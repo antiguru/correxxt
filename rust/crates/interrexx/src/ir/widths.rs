@@ -70,6 +70,26 @@ impl Widths {
         LOWERED.with(std::cell::Cell::get).unwrap_or(Widths::REAL)
     }
 
+    /// Sets the width `key` names (`registers`, `ops`, `constants`,
+    /// `arithmetic_sites`, `send_sites` or `call_sites`) to `value`, and
+    /// answers whether `key` names one. A value past the field's type panics.
+    #[cfg(test)]
+    pub(crate) fn set(&mut self, key: &str, value: u64) -> bool {
+        fn fits<T: TryFrom<u64>>(key: &str, value: u64) -> T {
+            T::try_from(value).unwrap_or_else(|_| panic!("{key}={value} does not fit its width"))
+        }
+        match key {
+            "registers" => self.registers = fits(key, value),
+            "ops" => self.ops = fits(key, value),
+            "constants" => self.constants = fits(key, value),
+            "arithmetic_sites" => self.arithmetic_sites = fits(key, value),
+            "send_sites" => self.send_sites = fits(key, value),
+            "call_sites" => self.call_sites = fits(key, value),
+            _ => return false,
+        }
+        true
+    }
+
     /// Runs `run` with `self` in force on this thread, and the widths before
     /// it in force again afterwards.
     #[cfg(test)]

@@ -607,34 +607,25 @@ fn the_recorded_chunks_render_as_committed() {
             let mut trace = ChunkTrace::of(TraceMode::NORMAL);
             let mut widths = Widths::REAL;
             for (key, values) in &case.args {
-                let value = || match values.as_slice() {
+                let value = match values.as_slice() {
                     [value] => value.as_str(),
                     other => panic!("{key}={other:?} is not one value"),
                 };
-                let number = |what: &str| -> u32 {
-                    value()
-                        .parse()
-                        .unwrap_or_else(|_| panic!("{what}={} is not a width", value()))
-                };
-                let narrow = |what: &str| -> u16 {
-                    u16::try_from(number(what)).unwrap_or_else(|_| panic!("{what} is a u16"))
-                };
-                match key.as_str() {
-                    "trace" => {
-                        trace = match value() {
-                            "r" => traced(),
-                            "i" => intermediates(),
-                            other => panic!("trace={other:?} is not a setting"),
-                        }
-                    }
-                    "registers" => widths.registers = narrow(key),
-                    "ops" => widths.ops = number(key),
-                    "constants" => widths.constants = number(key),
-                    "arithmetic_sites" => widths.arithmetic_sites = number(key),
-                    "send_sites" => widths.send_sites = number(key),
-                    "call_sites" => widths.call_sites = narrow(key),
-                    other => panic!("{other} is not an argument of compile"),
+                if key == "trace" {
+                    trace = match value {
+                        "r" => traced(),
+                        "i" => intermediates(),
+                        other => panic!("trace={other:?} is not a setting"),
+                    };
+                    continue;
                 }
+                let width = value
+                    .parse()
+                    .unwrap_or_else(|_| panic!("{key}={value} is not a width"));
+                assert!(
+                    widths.set(key, width),
+                    "{key} is not an argument of compile"
+                );
             }
             let chunk =
                 match widths.lowered(|| compile_for_test_under(case.input.as_bytes(), trace)) {

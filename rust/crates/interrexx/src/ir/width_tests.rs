@@ -21,23 +21,13 @@ fn the_width_cases_run_as_recorded() {
                 let [value] = values.as_slice() else {
                     panic!("{key}={values:?} is not one value");
                 };
-                let number = || -> u32 {
-                    value
-                        .parse()
-                        .unwrap_or_else(|_| panic!("{key}={value} is not a width"))
-                };
-                let narrow = || -> u16 {
-                    u16::try_from(number()).unwrap_or_else(|_| panic!("{key} is a u16"))
-                };
-                match key.as_str() {
-                    "registers" => widths.registers = narrow(),
-                    "ops" => widths.ops = number(),
-                    "constants" => widths.constants = number(),
-                    "arithmetic_sites" => widths.arithmetic_sites = number(),
-                    "send_sites" => widths.send_sites = number(),
-                    "call_sites" => widths.call_sites = narrow(),
-                    other => panic!("{other} is not an argument of program"),
-                }
+                let width = value
+                    .parse()
+                    .unwrap_or_else(|_| panic!("{key}={value} is not a width"));
+                assert!(
+                    widths.set(key, width),
+                    "{key} is not an argument of program"
+                );
             }
             let outcome = crate::run_program_with_widths(
                 "/w/case.rex",

@@ -84,8 +84,8 @@ refused: CallSites
 
 # a loop condition counts against the op stream's width
 # A `WHILE` condition's ops live outside the stream, in the chunk's condition
-# table, and count against the same width: the three stream ops and the
-# condition's three fit in six and not in five.
+# table, and count against the same width: the width is the stream's ops and
+# the condition's together, and one fewer refuses.
 compile ops=6
 do while x < 1; end
 ----
