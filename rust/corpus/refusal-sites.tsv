@@ -332,7 +332,7 @@ Raised	stream_not_writeable	body	crates/interrexx/src/error.rs	off-send-surface	
 Raised	stream_target_option	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	syntax	body+send	crates/interrexx/src/error.rs	agrees	yes	Stream not initialized	s = .Stream~new('t.txt'); s~uninit; s~flush -- flush is the guarded half of oracle-crashes.txt entry 12b, so both sides raise 48.1 at rc 208 rather than the segfault the unguarded half gives
 Raised	syntax_additional	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
-Raised	system_resources	body+send	crates/interrexx/src/error.rs	agrees	yes	5.0	.array~new(999999999999999)
+Raised	system_resources	body+ir+send	crates/interrexx/src/error.rs	agrees	yes	5.0	.array~new(999999999999999)
 Raised	too_many_arguments	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	too_many_external_arguments	body+send	crates/interrexx/src/error.rs	agrees	yes	88.922	.K~sep(1) on a class method bound to file_separator
 Raised	too_many_internal_arguments	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-

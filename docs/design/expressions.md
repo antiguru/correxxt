@@ -415,26 +415,28 @@ clause it never reaches. So the widths split by what they bound, read from the r
 `ir.rs` and `ir/compile.rs`:
 
 * **A width of one clause raises when that clause runs.** The clause compiles, in place of its
-  ops, to one op that raises `SYNTAX 5` at the clause: it is traced as the clause is, the body's
-  own `SIGNAL ON SYNTAX` traps it, and a clause that never runs never raises. Emitting a clause
-  is a transaction over everything the compiler accumulates for the body, not only its ops: when
-  the clause opens, the compiler marks the op stream, the jump patches, the register top, the
-  length of the constant table, of the arithmetic hints and of the send and call sites, and the
-  control-region stack. A refused clause takes each of them back to its mark, including changes
-  to existing control regions and patches. The constant table also drops the interning entries
-  of the constants it removes, so a later clause does not find an index past the table's end.
-  Check body-wide widths against the committed state after determining whether the clause fits
-  its own limits. If tentative entries would overflow a body-wide table, record the overflow
-  and finish checking the clause's local limits before deciding which refusal to emit. The
-  replacement raise op counts against the committed op stream. The compiler then goes on with
-  the next clause, and a dead clause that was replaced cannot exhaust a body-wide table. These widths are the registers, the
-  arguments of one call, the items of one `RAISE ARRAY` and the entries of one `PARSE` template.
-  Registers count what is pending in the clause and what an enclosing `DO`, `LOOP` or
-  `SELECT CASE` holds across its body, so a clause nested in enough loops can pass the width
-  with little of its own. A `DO`, `LOOP` or `SELECT CASE` whose own header registers do not fit
-  raises at its header clause, and the `END` of such a loop, which reads them, compiles to the
-  same op. The width of a clause's expression slots, which today's ops carry, goes with
-  `NodePath` in step 2, since an op names its node by `ExprId`.
+  ops, to its region and one op that raises `SYNTAX 5` at the clause: it is traced as the clause
+  is, the body's own `SIGNAL ON SYNTAX` traps it, and a clause that never runs never raises. A
+  refused clause is rolled back by compiling the body again. Compiling a clause writes the
+  body-wide tables (the constants, the arithmetic hints, the send and call sites) and tables
+  indexed by later instructions (the ops owed in front of them, a `SELECT`'s record for each of its
+  `WHEN`s, the register top to put back, the loop that an `END` closes, a loop's condition), so the
+  compile keeps one mark per instruction instead of undoing each table. A clause that passes a
+  width of one clause abandons the attempt and names its index; the compiler marks it, and the
+  clauses it owns, and compiles the body again from the start, where a marked clause emits only
+  its region and the raising op. A fresh attempt leaves nothing of a refused clause in any table,
+  by construction. A body with no refused clause compiles once, and each refused clause costs one
+  more attempt. The body-wide widths are checked once, against the finished attempt, so they see
+  only the clauses that compiled, and a dead clause that was refused cannot exhaust a body-wide
+  table. These widths are the registers, the arguments of one call, the items of one
+  `RAISE ARRAY` and the entries of one `PARSE` template. Registers count what is pending in the
+  clause and what an enclosing `DO`, `LOOP` or `SELECT CASE` holds across its body, so a clause
+  nested in enough loops can pass the width with little of its own. A `DO`, `LOOP` or
+  `SELECT CASE` whose own header registers do not fit raises at its header clause, and the clauses
+  that read what the header would have recorded compile to the same op: the `END` of such a loop,
+  and the listed `WHEN`s and the `END` of such a `SELECT CASE`. An `IF` or `WHEN` whose condition
+  does not fit refuses only its own clause. The width of a clause's expression slots, which
+  today's ops carry, goes with `NodePath` in step 2, since an op names its node by `ExprId`.
 * **A width of the whole body refuses the body before it runs.** These are the op stream, the
   constant table, and the arithmetic, send and call sites, each counted over the body. They raise
   `SYNTAX 5` when the body is entered, in the activation that enters it, before any clause of the

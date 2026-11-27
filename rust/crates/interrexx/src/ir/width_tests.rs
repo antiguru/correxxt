@@ -2,7 +2,25 @@
 //! `src/ir/width_cases/`, run with lowered widths, and the ones that reach a
 //! real width.
 
-use super::Widths;
+use super::golden::render;
+use super::{Chunk, Refused, Widths};
+
+/// Parses `source` and compiles its main body under the setting every
+/// activation starts at, with the widths in force on this thread.
+fn compile_for_test(source: &[u8]) -> Result<Chunk, Refused> {
+    let program = interrexx_parse::parse_program(source.to_vec()).expect("the program parses");
+    let plan = crate::plan::Plan::build(
+        &program.main,
+        &program.symbols,
+        Some(&program.source),
+        crate::plan::BodyKind::Plain,
+    );
+    super::compile(
+        &program.main,
+        &plan,
+        crate::trace::ChunkTrace::of(crate::trace::TraceMode::NORMAL),
+    )
+}
 
 /// The cases in `src/ir/width_cases/`: each `program` case runs its input with
 /// the `Widths` fields its arguments name lowered (`call_sites=1`) and answers
@@ -103,4 +121,47 @@ fn a_body_of_u16_max_call_sites_compiles_and_one_more_is_refused() {
         compile(widest + 1),
         Err(super::Refused::Body(super::Width::CallSites))
     ));
+}
+
+/// A clause past the register width is compiled again as the raising region
+/// alone, so nothing it took before it ran out stays in a body-wide table: the
+/// body's tables are those of the clauses before it.
+#[test]
+fn a_refused_clause_leaves_no_entry_in_any_table() {
+    // The refused clause interns a constant, takes an arithmetic hint, a send
+    // site, a call site and a `.NAME` memo, and then runs out of registers.
+    let before = b"zp = 'a' + 1; zq = zp~abs; zr = f(1)\n";
+    let refused = b"zs = 'b' + 2 + zp~sign + g(3) + .true + (1 + (1 + (1 + (1 + 1))))\n";
+    let narrow = Widths {
+        registers: 4,
+        ..Widths::REAL
+    };
+    let alone = narrow.lowered(|| compile_for_test(before)).expect("fits");
+    let both = narrow
+        .lowered(|| compile_for_test(&[&before[..], refused].concat()))
+        .expect("fits");
+    assert!(
+        render(&both).contains("Exhausted index=3"),
+        "{}",
+        render(&both)
+    );
+    assert_eq!(both.table_lengths(), alone.table_lengths());
+}
+
+/// The arguments of a message assignment are its positions and the assigned
+/// value, counted in a `u16`: one position too many raises 5 at that clause,
+/// which the body's own trap sees.
+#[test]
+fn a_message_assignment_past_the_argument_width_raises_5_at_its_clause() {
+    let mut source = b"a = .o~new\nsignal on syntax\na~m(".to_vec();
+    source.extend(b",".repeat(usize::from(u16::MAX) - 1));
+    source.extend_from_slice(b"1) = 2\nexit\nsyntax: say rc sigl\n::class o\n::method \"M=\"\n");
+    let outcome = crate::run_program("/w/args.rex", source, crate::Invocation::none());
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "5 3\n",
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    assert_eq!(outcome.exit_code, 0);
 }

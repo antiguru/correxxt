@@ -405,6 +405,9 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             Op::Escape { index: at } => {
                 out.push_str(&format!("{index}: Escape index={at}\n"));
             }
+            Op::Exhausted { index: at } => {
+                out.push_str(&format!("{index}: Exhausted index={at}\n"));
+            }
             Op::EndWhen => {
                 out.push_str(&format!("{index}: EndWhen\n"));
             }

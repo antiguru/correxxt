@@ -247,6 +247,7 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 | Op::Message { index }
                 | Op::Expose { index }
                 | Op::Exec { index }
+                | Op::Exhausted { index }
                 | Op::Escape { index }
                 | Op::CallExpr { index, .. }
                 | Op::TraceFunction { index, .. }

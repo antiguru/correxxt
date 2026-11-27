@@ -358,6 +358,11 @@ pub(crate) enum Op {
     /// `Interp::exec_instruction` that its kind names -- the shared
     /// implementation named, entered without `Op::Clause`'s region around it.
     Exec { index: u32 },
+    /// Raises `SYNTAX 5`, with no subcode, at the clause at `index`: the
+    /// clause passed a width of one clause, and compiled to its region and
+    /// this op alone (`docs/design/expressions.md`, "Where Error 5 is
+    /// raised").
+    Exhausted { index: u32 },
     /// Answers the `Flow` the `LEAVE`/`ITERATE` at `index` resolves to: the
     /// instruction's own name, if it has one, and the [`crate::run::
     /// LeaveOrigin`] captured here rather than reconstructed later.

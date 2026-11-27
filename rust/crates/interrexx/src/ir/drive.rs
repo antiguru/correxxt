@@ -401,6 +401,7 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::Expose { .. } => "Expose",
         Op::Exec { .. } => "Exec",
         Op::Escape { .. } => "Escape",
+        Op::Exhausted { .. } => "Exhausted",
         Op::Jump { .. } => "Jump",
         Op::JumpUnless { .. } => "JumpUnless",
         Op::ConditionJump { .. } => "ConditionJump",
@@ -1552,6 +1553,12 @@ macro_rules! region_ops {
                 // with the clause this region has open; which `Flow`
                 // carries it is the only thing the two keywords
                 // differ in, and the clause is what says which.
+                // A clause past a width of one clause raises `SYNTAX 5` as it
+                // runs, so the failing clause is this region's.
+                Op::Exhausted { $index: at } => {
+                    debug_assert_names_the_clause($code, *at, $clause, "Exhausted");
+                    break $cold Err(Raised::system_resources().into());
+                }
                 Op::Escape { $index: at } => {
                     debug_assert_names_the_clause($code, *at, $clause, "Escape");
                     let origin = Box::new(

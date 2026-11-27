@@ -87,6 +87,7 @@ impl Root {
             | Op::Message { .. }
             | Op::Expose { .. }
             | Op::Exec { .. }
+            | Op::Exhausted { .. }
             | Op::Escape { .. }
             | Op::TraceFunction { .. }
             | Op::EndBranch

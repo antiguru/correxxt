@@ -102,6 +102,7 @@ impl ValidOps {
                 | Op::Message { .. }
                 | Op::Expose { .. }
                 | Op::Exec { .. }
+                | Op::Exhausted { .. }
                 | Op::ReplyCheck { .. }
                 | Op::UseArg(UseArgOp::CheckCount | UseArgOp::Bind { .. })
                 | Op::Escape { .. }

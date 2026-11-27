@@ -739,6 +739,8 @@ fn pass_of(
                 | Op::Escape { .. }
                 | Op::Return { .. }
                 | Op::Signal { .. } => Step::Op { pc: at },
+                // A refused clause raises, so its loop stays with the driver.
+                Op::Exhausted { .. } => return None,
                 _ => return None,
             };
             // Any other op the host runs might take pushed arguments the

@@ -32,6 +32,23 @@ pub(crate) enum Width {
     CallSites,
 }
 
+impl Width {
+    /// Whether the width bounds one clause rather than the whole body. A
+    /// clause past one raises `SYNTAX 5` when it runs; a body past any other
+    /// raises it when the body is entered.
+    pub(crate) fn bounds_a_clause(self) -> bool {
+        match self {
+            Width::Registers | Width::CallArguments | Width::Template | Width::RaiseItems => true,
+            Width::Ops
+            | Width::Instructions
+            | Width::Constants
+            | Width::ArithmeticSites
+            | Width::SendSites
+            | Width::CallSites => false,
+        }
+    }
+}
+
 /// How many of each counted thing a body may hold.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Widths {
