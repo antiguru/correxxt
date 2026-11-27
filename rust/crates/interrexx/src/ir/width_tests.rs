@@ -6,7 +6,8 @@ use super::Widths;
 
 /// The cases in `src/ir/width_cases/`: each `program` case runs its input with
 /// the `Widths` fields its arguments name lowered (`call_sites=1`) and answers
-/// the exit code, stdout and stderr as `rc>`, `out>` and `err>` lines.
+/// the exit code, stdout and stderr as `rc>`, `out>` and `err>` lines, and
+/// checks that no body was counted in `Outcome::chunks_refused`.
 /// `REWRITE=1` re-records them.
 #[test]
 fn the_width_cases_run_as_recorded() {
@@ -43,6 +44,9 @@ fn the_width_cases_run_as_recorded() {
                 case.input.clone().into_bytes(),
                 widths,
             );
+            // A body past a width raises 5; only the operand check counts as a
+            // refusal.
+            assert_eq!(outcome.chunks_refused, 0, "a width refusal was counted");
             let mut rendered = format!("rc> {}\n", outcome.exit_code);
             for line in String::from_utf8_lossy(&outcome.stdout).lines() {
                 rendered.push_str(&format!("out> {line}\n"));
