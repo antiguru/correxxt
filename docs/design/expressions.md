@@ -422,11 +422,19 @@ clause it never reaches. So the widths split by what they bound, read from the r
   indexed by later instructions (the ops owed in front of them, a `SELECT`'s record for each of its
   `WHEN`s, the register top to put back, the loop that an `END` closes, a loop's condition), so the
   compile keeps one mark per instruction instead of undoing each table. A clause that passes a
-  width of one clause abandons the attempt and names its index; the compiler marks it, and the
-  clauses it owns, and compiles the body again from the start, where a marked clause emits only
-  its region and the raising op. A fresh attempt leaves nothing of a refused clause in any table,
-  by construction. A body with no refused clause compiles once, and each refused clause costs one
-  more attempt. The body-wide widths are checked once, against the finished attempt, so they see
+  width of one clause is marked, with the clauses it owns, and the attempt goes on collecting: the
+  register top goes back to where the clause opened, every later clause that refuses is marked
+  too, and the attempt's output is discarded. The compiler then compiles the body again from the
+  start, where a marked clause emits only its region and the raising op. A fresh attempt leaves
+  nothing of a refused clause in any table, by construction. Whether a clause passes a width of one
+  clause depends only on the clause and the register top it opens at, and a marked clause leaves
+  that top where it found it, so a collected clause refuses in the next attempt too; each marked
+  clause records the top it refused at, and a debug build asserts every later attempt opens it
+  there. An attempt is one walk of the whole body. A body with no refused clause compiles once,
+  and one with refused clauses twice: the attempt that meets the first refusal finds every later
+  one. An attempt cut short while collecting, by a body width that the refused clauses' leftover
+  entries pushed past, answers nothing about the body and is followed by another. The body-wide
+  widths are checked once, against the finished attempt, so they see
   only the clauses that compiled, and a dead clause that was refused cannot exhaust a body-wide
   table. These widths are the registers, the arguments of one call, the items of one
   `RAISE ARRAY` and the entries of one `PARSE` template. Registers count what is pending in the

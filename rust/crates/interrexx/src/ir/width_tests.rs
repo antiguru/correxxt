@@ -148,6 +148,36 @@ fn a_refused_clause_leaves_no_entry_in_any_table() {
     assert_eq!(both.table_lengths(), alone.table_lengths());
 }
 
+/// Refusals after the first are found by the attempt that meets the first:
+/// clauses that refuse independently of each other, behind a nest of loops
+/// that holds most of the registers and one header that refuses, cost one
+/// attempt that marks them all and one that compiles the chunk.
+#[test]
+fn independent_refused_clauses_are_found_in_one_attempt() {
+    let refused = 6;
+    let mut source = b"do i = 1 to 1\ndo j = 1 to 1\ndo k = 1 to 1 + (1 + (1 + 1))\n".to_vec();
+    for _ in 0..refused {
+        source.extend_from_slice(b"x = 1 + (1 + (1 + 1))\nsay x\n");
+    }
+    source.extend_from_slice(b"end\nend\nend\n");
+    let narrow = Widths {
+        registers: 6,
+        ..Widths::REAL
+    };
+    let attempts = super::compile::compile_attempts();
+    let chunk = narrow.lowered(|| compile_for_test(&source)).expect("fits");
+    let attempts = super::compile::compile_attempts() - attempts;
+    let rendered = render(&chunk);
+    // The refused header, its `END`, and each assignment; every `SAY` compiles.
+    assert_eq!(
+        rendered.matches("Exhausted").count(),
+        refused + 2,
+        "{rendered}"
+    );
+    assert_eq!(rendered.matches("Say").count(), refused, "{rendered}");
+    assert!(attempts <= 2, "{attempts} attempts\n{rendered}");
+}
+
 /// The arguments of a message assignment are its positions and the assigned
 /// value, counted in a `u16`: one position too many raises 5 at that clause,
 /// which the body's own trap sees.

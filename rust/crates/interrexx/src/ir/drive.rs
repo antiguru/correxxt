@@ -1549,16 +1549,16 @@ macro_rules! region_ops {
                         Err(failure) => break $cold Err(failure),
                     }
                 }
-                // `LEAVE`/`ITERATE`, through `leave_origin`
-                // with the clause this region has open; which `Flow`
-                // carries it is the only thing the two keywords
-                // differ in, and the clause is what says which.
                 // A clause past a width of one clause raises `SYNTAX 5` as it
                 // runs, so the failing clause is this region's.
                 Op::Exhausted { $index: at } => {
                     debug_assert_names_the_clause($code, *at, $clause, "Exhausted");
                     break $cold Err(Raised::system_resources().into());
                 }
+                // `LEAVE`/`ITERATE`, through `leave_origin`
+                // with the clause this region has open; which `Flow`
+                // carries it is the only thing the two keywords
+                // differ in, and the clause is what says which.
                 Op::Escape { $index: at } => {
                     debug_assert_names_the_clause($code, *at, $clause, "Escape");
                     let origin = Box::new(

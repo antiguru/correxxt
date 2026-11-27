@@ -245,31 +245,67 @@ fn compile_settled(
     // that clause and the clauses it owns marked: a marked clause compiles to
     // its region and [`Op::Exhausted`] alone. An attempt writes tables indexed
     // by later instructions as well as the body-wide ones, so a fresh attempt is
-    // what leaves nothing of the refused clause behind in any of them. Each
-    // attempt that fails marks a clause no earlier attempt marked, because a
-    // marked clause cannot pass a width of one clause.
+    // what leaves nothing of the refused clause behind in any of them. An
+    // attempt costs a walk of the whole body, so refusals are found together:
+    // an attempt that meets one keeps walking and marks every later clause
+    // that refuses too ([`compile_attempt`] has why it marks exactly the
+    // clauses the next attempt refuses), and the next attempt compiles the
+    // chunk. Each attempt that does not answer a chunk marks at least one
+    // clause, and a marked clause cannot pass a width of one clause, so the
+    // loop ends.
     let widths = Widths::current();
-    let mut refused = vec![false; body.instructions.len()];
+    let mut marks = vec![Marked::No; body.instructions.len()];
+    // Whether the last attempt walked the whole body collecting, after which
+    // no clause is left to refuse.
+    let mut collected_whole = false;
     loop {
-        match compile_attempt(body, plan, trace, settled, &settings, &refused, widths) {
+        let marked = marked_count(&marks);
+        let attempt = compile_attempt(body, plan, trace, settled, &settings, &mut marks, widths);
+        debug_assert!(
+            !(collected_whole && marked_count(&marks) > marked),
+            "an attempt after one that collected the whole body marked another clause"
+        );
+        match attempt {
             Ok(chunk) => return Ok(chunk),
-            Err(Attempt::Refused(refusal)) => return Err(refusal),
-            Err(Attempt::Clause(index)) => {
-                debug_assert!(!refused[index], "a refused clause refused again");
-                refused[index] = true;
-                for owned in owned_by(body, index) {
-                    refused[owned] = true;
-                }
+            // A body refusal met while collecting is not this body's answer:
+            // the clauses that attempt walked past were compiled with tables
+            // still holding a refused clause's partial entries.
+            Err(Attempt::Refused(refusal)) if marked_count(&marks) == marked => {
+                return Err(refusal);
+            }
+            Err(attempt) => {
+                debug_assert!(
+                    marked_count(&marks) > marked,
+                    "an attempt answered no chunk and marked no clause"
+                );
+                collected_whole = matches!(attempt, Attempt::Clauses);
             }
         }
     }
 }
 
+/// How an attempt compiles a clause.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Marked {
+    /// As written.
+    No,
+    /// As a clause that raises `SYNTAX 5`: it passed a width of one clause
+    /// when it opened with the register top `top`.
+    Refused { top: u16 },
+    /// As a clause that raises `SYNTAX 5`, because the header that owns it
+    /// ([`owned_by`]) is refused.
+    Owned,
+}
+
+fn marked_count(marks: &[Marked]) -> usize {
+    marks.iter().filter(|&&mark| mark != Marked::No).count()
+}
+
 /// Why one attempt at compiling a body answered no chunk.
 enum Attempt {
-    /// The clause at this index passed a width of one clause; the next
-    /// attempt compiles it as a clause that raises `SYNTAX 5`.
-    Clause(usize),
+    /// Clauses passed a width of one clause, and are marked for the next
+    /// attempt to compile as clauses that raise `SYNTAX 5`.
+    Clauses,
     /// The body is refused whole.
     Refused(Refused),
 }
@@ -312,17 +348,39 @@ fn owned_by(body: &CodeBody, index: usize) -> impl Iterator<Item = usize> {
     whens.iter().copied().chain(end.filter(|&end| end < len))
 }
 
-/// One attempt at [`compile_settled`]'s body, with the clauses `refused`
+/// One attempt at [`compile_settled`]'s body, with the clauses `marks`
 /// marks compiled as clauses that raise.
+///
+/// **A clause that passes a width of one clause is marked, and the walk goes
+/// on collecting.** The register top is put back to where the clause opened,
+/// the clause's raising region follows what it emitted, and every later
+/// clause that refuses is marked as well. The attempt then answers
+/// [`Attempt::Clauses`] rather than a chunk, so no chunk is built from the
+/// ops and table entries a refused clause left behind. A clause is marked
+/// only if it refuses in the next attempt too, by this rule: whether a clause
+/// passes a width of one clause depends only on the clause and the register
+/// top it opens at, since a register is the one entry it takes that earlier
+/// clauses hold, and the other widths of one clause count its own arguments,
+/// template and items. A marked clause leaves the top where it found it, and
+/// so does a collected one once its top is put back: a header records the
+/// release of what it holds (`release_at`) only after its last allocation,
+/// so one that refuses has recorded none. The entries a refused clause left
+/// in the body-wide tables count towards no width of one clause; a body
+/// width they push past while collecting answers nothing about the body
+/// ([`compile_settled`]). Each marked clause records the top it refused at,
+/// and every later attempt asserts the clause opens there.
 fn compile_attempt(
     body: &CodeBody,
     plan: &Plan,
     trace: ChunkTrace,
     settled: bool,
     settings: &[super::trace_flow::Setting],
-    refused: &[bool],
+    marks: &mut [Marked],
     widths: Widths,
 ) -> Result<Chunk, Attempt> {
+    #[cfg(test)]
+    count_compile_attempt();
+    let mut collecting = false;
     let len = body.instructions.len();
     let mut ops: Vec<Op> = Vec::with_capacity(len);
     let mut op_of = Vec::with_capacity(len + 1);
@@ -384,23 +442,35 @@ fn compile_attempt(
         if let Some(mark) = release_at[index] {
             registers.release(mark);
         }
-        register_tops.push(registers.mark().0);
+        let opening = registers.mark();
+        register_tops.push(opening.0);
         emit_before(&mut ops, &mut patches, &mut landing, &mut before[index])?;
         first_op_of.push(op_index(&ops)?);
-        // A clause refused by an earlier attempt: its region holds its echo
-        // and the op that raises `SYNTAX 5` there, so it is traced, trapped
-        // and located as the clause is, and raises only if it runs.
-        if refused[index] {
-            let at = op_index(&ops)?;
-            let clause = instruction_index(index)?;
-            ops.push(Op::Clause {
-                index: clause,
-                end: 0,
-            });
-            push_echo(&mut ops, echoes(trace, instruction), clause);
-            ops.push(Op::Exhausted { index: clause });
-            close_region(&mut ops, at)?;
-            continue;
+        // A marked `IF` owes no `Before::ThenEnd` and a marked `WHEN` no
+        // `Before::SelectBranchEnd`, so the last clause of the branch falls
+        // through into the `ELSE` or into the next `WHEN`'s test. Nothing runs
+        // that branch: no label may lie inside an `IF`, `SELECT` or `DO`
+        // (47.2, 47.3, 47.4), so the only way into it is through the marked
+        // clause, which raises, and `SYNTAX` cannot be trapped by `CALL ON`
+        // to resume past it.
+        if marks[index] != Marked::No {
+            debug_assert_no_label_in_branch(body, index);
+        }
+        match marks[index] {
+            Marked::No => {}
+            Marked::Refused { top } => {
+                debug_assert_eq!(
+                    top, opening.0,
+                    "clause {index} was marked as refused at another register top than it opens \
+                     at, so it may not refuse here"
+                );
+                push_raising_region(&mut ops, trace, instruction, index)?;
+                continue;
+            }
+            Marked::Owned => {
+                push_raising_region(&mut ops, trace, instruction, index)?;
+                continue;
+            }
         }
         // This clause's own answers, which is where a per-body `bool` used to
         // stand. The `>K>` op asks a different bit than the value echoes:
@@ -1878,9 +1948,22 @@ fn compile_attempt(
         })();
         match emitted {
             Ok(()) => {}
-            Err(width) if width.bounds_a_clause() => return Err(Attempt::Clause(index)),
+            Err(width) if width.bounds_a_clause() => {
+                marks[index] = Marked::Refused { top: opening.0 };
+                for owned in owned_by(body, index) {
+                    if marks[owned] == Marked::No {
+                        marks[owned] = Marked::Owned;
+                    }
+                }
+                collecting = true;
+                registers.release(opening);
+                push_raising_region(&mut ops, trace, instruction, index)?;
+            }
             Err(width) => return Err(Refused::Body(width).into()),
         }
+    }
+    if collecting {
+        return Err(Attempt::Clauses);
     }
     // A branch that ends at the body's own end still owes its boundary, and
     // there is no instruction iteration left to emit it in.
@@ -1979,6 +2062,49 @@ fn compile_attempt(
         condition_of: condition_of.into_boxed_slice(),
         loop_test_of: loop_test_of.into_boxed_slice(),
     })
+}
+
+/// That no label lies inside the branches the `IF` or listed `WHEN` at
+/// `index` chooses between, which is what lets a marked one drop its branch's
+/// end jump.
+fn debug_assert_no_label_in_branch(body: &CodeBody, index: usize) {
+    if !cfg!(debug_assertions) {
+        return;
+    }
+    let instructions = &body.instructions;
+    let end = match &instructions[index].kind {
+        InstructionKind::If { false_target, .. } => if_targets(instructions, *false_target).resume,
+        kind @ (InstructionKind::When { .. } | InstructionKind::WhenCase { .. }) => {
+            when_targets(kind, instructions.len()).body_end
+        }
+        _ => return,
+    };
+    debug_assert!(
+        !instructions[index + 1..end]
+            .iter()
+            .any(|instruction| matches!(instruction.kind, InstructionKind::Label { .. })),
+        "a label inside the branches of the marked clause {index}"
+    );
+}
+
+/// The region of a clause marked as refused: its echo and the op that raises
+/// `SYNTAX 5` there, so it is traced, trapped and located as the clause is,
+/// and raises only if it runs.
+fn push_raising_region(
+    ops: &mut Vec<Op>,
+    trace: ChunkTrace,
+    instruction: &Instruction,
+    index: usize,
+) -> Result<(), Width> {
+    let at = op_index(ops)?;
+    let clause = instruction_index(index)?;
+    ops.push(Op::Clause {
+        index: clause,
+        end: 0,
+    });
+    push_echo(ops, echoes(trace, instruction), clause);
+    ops.push(Op::Exhausted { index: clause });
+    close_region(ops, at)
 }
 
 /// The first of `counts` past its width: each entry is a table's length, its
@@ -3201,6 +3327,24 @@ fn count_compile_call() {
 #[cfg(test)]
 pub(crate) fn compile_calls() -> usize {
     COMPILE_CALLS.with(|calls| calls.get())
+}
+
+// How many attempts the compiles on this thread made, which is what tells a
+// body whose refusals were found together from one compiled again per
+// refusal: both answer the same chunk.
+#[cfg(test)]
+thread_local! {
+    static COMPILE_ATTEMPTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn count_compile_attempt() {
+    COMPILE_ATTEMPTS.with(|attempts| attempts.set(attempts.get() + 1));
+}
+
+#[cfg(test)]
+pub(crate) fn compile_attempts() -> usize {
+    COMPILE_ATTEMPTS.with(|attempts| attempts.get())
 }
 
 #[cfg(test)]
