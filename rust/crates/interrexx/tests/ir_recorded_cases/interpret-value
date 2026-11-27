@@ -128,3 +128,15 @@ f: return arg() arg(2, 'o')
 ----
 rc> 0
 out> 3 1 3 2
+
+# an INTERPRET string with more call sites than a u16 indexes raises 5 at the INTERPRET
+# The string's body passes the call site width, so it raises when it is
+# entered, where the running body's trap sees it with SIGL at the INTERPRET.
+program
+signal on syntax
+interpret copies('x = f();', 65536)
+exit
+syntax: say rc sigl
+----
+rc> 0
+out> 5 2

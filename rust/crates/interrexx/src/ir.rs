@@ -21,9 +21,11 @@ mod counters;
 pub(crate) mod drive;
 pub(crate) mod trace_flow;
 mod valid;
+mod widths;
 pub(crate) use compile::{compile, compile_unsettled};
 pub(crate) use drive::{DriveStart, Driven, Level};
 pub(crate) use golden::render_annotated;
+pub(crate) use widths::{Width, Widths};
 
 // `render` serialises an op stream back to text. Nothing the interpreter does
 // at run time reads a chunk that way; its callers are the golden tests and
@@ -32,6 +34,9 @@ mod golden;
 
 #[cfg(test)]
 mod golden_tests;
+
+#[cfg(test)]
+mod width_tests;
 
 // The corpus-wide statement of the same promotion set `golden_tests` pins per
 // construct: an invariant derived from each body's own instructions rather
@@ -549,17 +554,23 @@ impl PlanSlot {
     }
 }
 
-/// The one way [`compile`] can fail: a body that does not fit the index
-/// widths this stream commits to, not a language construct it refuses (the
-/// plan's Decisions section: "the compiler has one error, and it is a
-/// machine width rather than a language construct"). Every instruction
-/// still compiles; this reports that the *stream* built from them does not
-/// fit some index's width.
+/// Why [`compile`] answered no chunk. Neither is a language construct the
+/// compiler refuses: every instruction compiles.
 #[derive(Debug)]
-pub(crate) struct ChunkTooLarge {
-    /// What overflowed: the `u32` op stream, or the `u16` register file.
-    #[allow(dead_code, reason = "no production caller renders a refusal's reason")]
-    pub(crate) what: &'static str,
+pub(crate) enum Refused {
+    /// The body passes a width of the compiled form, which raises `SYNTAX 5`
+    /// when the body is entered (`docs/design/expressions.md`, "Where Error 5
+    /// is raised").
+    Body(Width),
+    /// An op names a register outside the chunk's register count: the
+    /// compiler is wrong, and the run ends loudly.
+    Operand,
+}
+
+impl From<Width> for Refused {
+    fn from(width: Width) -> Refused {
+        Refused::Body(width)
+    }
 }
 
 /// Whether a compiled arithmetic site keeps a hint about which path to try
@@ -597,7 +608,7 @@ struct Hints {
     /// One slot per arithmetic op, or **empty** when [`QUICKENING`] is off.
     slots: Vec<PatchSlot>,
     /// How many arithmetic ops have taken a slot.
-    next: u32,
+    next: usize,
 }
 
 impl Hints {
@@ -609,16 +620,21 @@ impl Hints {
     }
 
     /// Reserves the slot for one arithmetic op, answering the index it
-    /// carries.
-    fn reserve(&mut self) -> Result<u32, ChunkTooLarge> {
+    /// carries. It never fails: `compile` compares the count with
+    /// [`Widths::arithmetic_sites`] once the body is compiled, and a site past
+    /// `u32` answers `u32::MAX`, in a chunk that check refuses.
+    fn reserve(&mut self) -> u32 {
         let at = self.next;
-        self.next = at.checked_add(1).ok_or(ChunkTooLarge {
-            what: "arithmetic sites past u32",
-        })?;
+        self.next += 1;
         if QUICKENING {
             self.slots.push(PatchSlot::new());
         }
-        Ok(at)
+        u32::try_from(at).unwrap_or(u32::MAX)
+    }
+
+    /// How many arithmetic ops have taken a slot.
+    fn len(&self) -> usize {
+        self.next
     }
 
     /// Whether site `at` is still worth trying the small-integer path for.
@@ -713,7 +729,7 @@ struct Calls {
     /// so that the indices the ops carry are the same whether or not the table
     /// exists -- [`Hints::next`]'s own reason, so that a golden op stream reads
     /// identically under either setting.
-    next: u16,
+    next: usize,
 }
 
 impl Calls {
@@ -726,16 +742,17 @@ impl Calls {
         }
     }
 
-    /// Files one send's message name, answering the site it has.
-    fn reserve_send(&mut self, name: Box<[u8]>) -> Result<u32, ChunkTooLarge> {
-        let at = u32::try_from(self.sends.len()).map_err(|_| ChunkTooLarge {
-            what: "send sites past u32",
-        })?;
+    /// Files one send's message name, answering the site it has. It never
+    /// fails: `compile` compares the count with [`Widths::send_sites`] once the
+    /// body is compiled, and a site past `u32` answers `u32::MAX`, in a chunk
+    /// that check refuses.
+    fn reserve_send(&mut self, name: Box<[u8]>) -> u32 {
+        let at = u32::try_from(self.sends.len()).unwrap_or(u32::MAX);
         self.sends.push(SendSite {
             name,
             memo: Cell::new(None),
         });
-        Ok(at)
+        at
     }
 
     /// Files one `.NAME` read's memo, answering the site its load carries.
@@ -747,16 +764,22 @@ impl Calls {
         at
     }
 
-    /// Reserves the slot for one call op, answering the index it carries.
-    fn reserve(&mut self) -> Result<u16, ChunkTooLarge> {
+    /// Reserves the slot for one call op, answering the index it carries. It
+    /// never fails: `compile` compares the count with [`Widths::call_sites`]
+    /// once the body is compiled, and a site past the `u16` indices answers
+    /// [`UNCACHED_CALL`], in a chunk that check refuses.
+    fn reserve(&mut self) -> u16 {
         let at = self.next;
-        self.next = at.checked_add(1).ok_or(ChunkTooLarge {
-            what: "call sites past u16",
-        })?;
+        self.next += 1;
         if CALL_SITE_CACHE {
             self.slots.push(CallSite::new());
         }
-        Ok(at)
+        u16::try_from(at).unwrap_or(UNCACHED_CALL)
+    }
+
+    /// How many call ops have taken a slot.
+    fn len(&self) -> usize {
+        self.next
     }
 
     /// What site `at` resolved to last time, or `None` for a site that has not
@@ -918,6 +941,19 @@ pub(crate) struct Chunk {
 }
 
 impl Chunk {
+    /// The length of each body-wide table: the constants, the arithmetic
+    /// hints, the send sites, the call sites and the `.NAME` memos.
+    #[cfg(test)]
+    pub(crate) fn table_lengths(&self) -> [usize; 5] {
+        [
+            self.consts.len(),
+            self.hints.len(),
+            self.calls.sends.len(),
+            self.calls.len(),
+            self.calls.environments.len(),
+        ]
+    }
+
     /// The op instruction `index` starts at, or `None` when the map is
     /// shorter than the body it belongs to.
     fn op_at(&self, index: usize) -> Option<u32> {

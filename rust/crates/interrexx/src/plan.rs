@@ -1047,16 +1047,21 @@ impl Interp {
     }
 
     /// The chunk for one body **under one trace setting**, from the cache or
-    /// compiled and cached, keyed as plans are plus the trace setting.
+    /// compiled and cached, keyed as plans are plus the trace setting. A body
+    /// refused for a width is not cached: each entry compiles it again and
+    /// refuses it again. Only [`Refused::Operand`] counts in
+    /// `chunks_refused`.
+    ///
+    /// [`Refused::Operand`]: crate::ir::Refused::Operand
     pub(crate) fn chunk_for(
         &mut self,
         key: BodyKey,
         trace: ChunkTrace,
         body: &CodeBody,
         plan: &Plan,
-    ) -> Option<Rc<crate::ir::Chunk>> {
+    ) -> Result<Rc<crate::ir::Chunk>, crate::ir::Refused> {
         if let Some(chunk) = plan.last_chunk(key, trace) {
-            return Some(chunk);
+            return Ok(chunk);
         }
         let chunk = match self.chunks.get(&(key, trace)) {
             Some(chunk) => Rc::clone(chunk),
@@ -1066,14 +1071,16 @@ impl Interp {
                     self.chunks.insert((key, trace), Rc::clone(&chunk));
                     chunk
                 }
-                Err(_) => {
-                    self.chunks_refused += 1;
-                    return None;
+                Err(refused) => {
+                    if matches!(refused, crate::ir::Refused::Operand) {
+                        self.chunks_refused += 1;
+                    }
+                    return Err(refused);
                 }
             },
         };
         *plan.last_chunk.0.borrow_mut() = Some((key, trace, Rc::clone(&chunk)));
-        Some(chunk)
+        Ok(chunk)
     }
 
     /// `body` compiled under `trace`, settling each clause's trace setting at compile time
@@ -1084,7 +1091,7 @@ impl Interp {
         body: &CodeBody,
         plan: &Plan,
         trace: ChunkTrace,
-    ) -> Result<crate::ir::Chunk, crate::ir::ChunkTooLarge> {
+    ) -> Result<crate::ir::Chunk, crate::ir::Refused> {
         if self.clause_exits || self.trace_switchable {
             crate::ir::compile_unsettled(body, plan, trace)
         } else {

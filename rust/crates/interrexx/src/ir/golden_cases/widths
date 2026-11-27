@@ -1,0 +1,101 @@
+# a body at a body-wide width compiles, and one past it is refused
+# Each width of the whole body is compared once with the finished compile:
+# the op stream with the loop conditions, the constants, and the arithmetic,
+# send and call sites. A body at the width renders its chunk; a body one past
+# it answers the width it passed, which raises SYNTAX 5 when it is entered.
+compile ops=6
+zz = 'a'; zz = 'b'
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Store index=0 at=0 src=0
+3: Clause index=1 end=6
+4: Const dst=0 konst=1
+5: Store index=1 at=0 src=0
+registers: 1
+consts: 'a' 'b'
+
+compile ops=5
+zz = 'a'; zz = 'b'
+----
+refused: Ops
+
+compile constants=2
+zz = 'a'; zz = 'b'
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: Store index=0 at=0 src=0
+3: Clause index=1 end=6
+4: Const dst=0 konst=1
+5: Store index=1 at=0 src=0
+registers: 1
+consts: 'a' 'b'
+
+compile constants=2
+zz = 'a'; zz = 'b'; zz = 'c'
+----
+refused: Constants
+
+compile arithmetic_sites=1
+zz = x + 1
+----
+0: Clause index=0 end=5
+1: Load read=Simple at=1 dst=0
+2: LoadConstant dst=1
+3: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+4: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+compile arithmetic_sites=1
+zz = x + 1; zz = x + 2
+----
+refused: ArithmeticSites
+
+compile send_sites=1
+zz = x~a
+----
+0: CallingClause index=0 end=4
+1: Load read=Simple at=1 dst=0
+2: Send site=0 recv=0 argc=0 dst=0 form=Value
+3: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+compile send_sites=1
+zz = x~a; zz = x~b
+----
+refused: SendSites
+
+compile call_sites=1
+zz = f()
+----
+0: CallingClause index=0 end=3
+1: CallArgs slot=0 path=root site=0 argc=0 dst=0
+2: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+compile call_sites=1
+zz = f(); zz = g()
+----
+refused: CallSites
+
+# a loop condition counts against the op stream's width
+# A `WHILE` condition's ops live outside the stream, in the chunk's condition
+# table, and count against the same width: the three stream ops and the
+# condition's three fit in six and not in five.
+compile ops=6
+do while x < 1; end
+----
+0: Clause index=0 end=2
+1: LoopRun index=0
+2: LoopNext index=0
+registers: 2
+consts:
+
+compile ops=5
+do while x < 1; end
+----
+refused: Ops

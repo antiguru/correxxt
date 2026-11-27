@@ -419,9 +419,10 @@ pub struct Outcome {
     /// the run, for this crate's tests.
     #[cfg(test)]
     pub failure_level_roots: usize,
-    /// How many times the run declined to compile a body because it does not
-    /// fit the compiled stream's index widths. Such a body raises
-    /// [`Loud::chunk_refused`]; there is no second engine to run it.
+    /// How many times the compiler emitted an op naming a register outside
+    /// its chunk's register count, which ends the run with
+    /// [`Loud::chunk_refused`]: the compiler is wrong. A body past a width of
+    /// its compiled form raises `SYNTAX 5` instead and is not counted.
     pub chunks_refused: usize,
     /// The simulation mode's report, for a run in it.
     pub sim: Option<SimReport>,
@@ -881,14 +882,11 @@ impl Loud {
         }
     }
 
-    /// A body the compiler refused: one needing more registers, slots or call
-    /// arguments than a `u16` indexes, or more ops than a `u32` does
-    /// (`ChunkTooLarge`).
+    /// A chunk whose ops name a register outside its register count
+    /// (`Refused::Operand`): the operand check found the compiler wrong.
     fn chunk_refused() -> Loud {
         Loud {
-            message: "a body does not fit the compiled stream's index widths, and there is no \
-                      longer a second engine to run it"
-                .to_string(),
+            message: "a compiled body names a register outside its register count".to_string(),
         }
     }
 
@@ -1365,10 +1363,10 @@ struct Interp {
     /// program is freed: a frame may still run one, and its interned literals, pinned copies
     /// and call-site holds are released with the program's rows, as a cached chunk's are.
     retired_chunks: Vec<(BodyKey, Rc<crate::ir::Chunk>)>,
-    /// How many times `chunk_for` has refused a body because it does not fit
-    /// the index widths the compiled stream commits to (`ChunkTooLarge`) --
-    /// never because a body contains a construct the compiler does not
-    /// know, which does not exist: every instruction compiles.
+    /// How many times `chunk_for` has refused a body for a register operand
+    /// outside its chunk's count (`Refused::Operand`). A body past a width is
+    /// not counted, and no body is refused for a construct the compiler does
+    /// not know: every instruction compiles.
     chunks_refused: usize,
     /// Whether a program has written any package's `.ROUTINES` table, which
     /// is the one test a routine lookup makes while none has.
@@ -4436,6 +4434,24 @@ pub(crate) fn run_program_on_stack(
     })
 }
 
+/// [`run_program`] with `widths` in force on the interpreter thread, so a test
+/// reaches a width of the compiled form with a small program.
+#[cfg(test)]
+pub(crate) fn run_program_with_widths(path: &str, text: Vec<u8>, widths: ir::Widths) -> Outcome {
+    let path = path.as_bytes().to_vec();
+    on_interpreter_thread(move || {
+        widths.lowered(|| {
+            execute_kept(
+                &path,
+                text,
+                Entry::Run,
+                Invocation::none(),
+                Some(INTERPRETER_STACK_BYTES),
+            )
+        })
+    })
+}
+
 /// `run_program`, except that `Heap::collect` runs after every allocation
 /// instead of never. `Outcome::collections` shows the mode collected.
 #[doc(hidden)]
@@ -4475,7 +4491,8 @@ pub fn render_ir(text: Vec<u8>, setting: &[u8]) -> Result<String, String> {
         let plan = plan::Plan::build(body, &program.symbols, Some(&program.source), kind);
         match ir::compile(body, &plan, trace) {
             Ok(chunk) => out.push_str(&ir::render_annotated(&chunk, body, &program.source)),
-            Err(error) => out.push_str(&format!("(refused: {error:?})\n")),
+            Err(ir::Refused::Body(width)) => out.push_str(&format!("(refused: {width:?})\n")),
+            Err(ir::Refused::Operand) => out.push_str("(refused: Operand)\n"),
         }
     }
     Ok(out)
@@ -5025,19 +5042,11 @@ fn execute_kept(
             NOT_IMPLEMENTED_EXIT
         }
         Err(Failure::Raised(raised)) => {
-            // `run_activation` records the site on the way out. An empty
-            // stack here would mean a condition escaped without passing an
-            // instruction loop, which nothing in this crate can do; it
-            // renders visibly rather than panicking, on the error path's
-            // standing rule that a reportable condition must never become a
-            // crash.
-            if failure_sites.is_empty() {
-                failure_sites.push(FailureSite::Clause {
-                    line: 0,
-                    text: b"<no failing clause recorded>".to_vec(),
-                    indent: 0,
-                });
-            }
+            // `run_activation` records the site on the way out. The stack is
+            // empty only for a condition raised before the main program's
+            // first clause, a body past a width of its compiled form
+            // (`docs/design/expressions.md`, "Where Error 5 is raised"): the
+            // report then names the program with no line.
             let site = ClauseSite {
                 path,
                 sites: &failure_sites,

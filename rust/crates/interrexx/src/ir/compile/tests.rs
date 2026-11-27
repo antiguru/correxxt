@@ -11,7 +11,7 @@ use super::{
 /// inside another's mark does not.
 #[test]
 fn a_released_register_is_handed_out_again_and_a_nested_one_is_not() {
-    let mut registers = Registers::new();
+    let mut registers = Registers::new(super::Widths::REAL.registers);
 
     let outer = registers.mark();
     assert_eq!(registers.alloc().expect("in range"), 0);
@@ -39,7 +39,7 @@ fn a_released_register_is_handed_out_again_and_a_nested_one_is_not() {
 /// number of registers handed out and not what is live at the end.
 #[test]
 fn the_high_water_mark_is_the_deepest_the_stack_reached() {
-    let mut registers = Registers::new();
+    let mut registers = Registers::new(super::Widths::REAL.registers);
     assert_eq!(registers.high_water(), 0, "an empty body reserves nothing");
 
     for _ in 0..2 {
@@ -58,14 +58,14 @@ fn the_high_water_mark_is_the_deepest_the_stack_reached() {
 /// error, and it is a machine width rather than a language construct").
 #[test]
 fn a_register_file_wider_than_u16_is_refused() {
-    let mut registers = Registers::new();
+    let mut registers = Registers::new(super::Widths::REAL.registers);
     for expected in 0..u16::MAX {
         assert_eq!(registers.alloc().expect("in range"), expected);
     }
     assert_eq!(registers.high_water(), u16::MAX);
     assert_eq!(
-        registers.alloc().expect_err("one past the last index").what,
-        "registers"
+        registers.alloc().expect_err("one past the last index"),
+        super::Width::Registers
     );
 }
 

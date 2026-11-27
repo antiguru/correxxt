@@ -11,7 +11,7 @@ use interrexx_parse::{ExprView, InstructionKind, parse_program};
 
 use super::Op;
 use super::golden::render;
-use super::{Chunk, ChunkTooLarge, NodePath};
+use super::{Chunk, NodePath, Refused, Widths};
 use crate::Interp;
 use crate::plan::{BodyKey, BodyKind, Plan, ProgramId};
 use crate::trace::{ChunkTrace, TraceMode};
@@ -20,13 +20,13 @@ use crate::trace::{ChunkTrace, TraceMode};
 /// activation starts at** -- the three steps `Interp::chunk_for` otherwise
 /// runs one at a time, collapsed for tests that only want the resulting
 /// `Chunk`. `#[cfg(test)]` only: this is not a crate entry point.
-fn compile_for_test(source: &[u8]) -> Result<Chunk, ChunkTooLarge> {
+fn compile_for_test(source: &[u8]) -> Result<Chunk, Refused> {
     compile_for_test_under(source, ChunkTrace::of(TraceMode::NORMAL))
 }
 
 /// [`compile_for_test`] under a named trace setting, which is an input to
 /// what `compile` emits.
-fn compile_for_test_under(source: &[u8], trace: ChunkTrace) -> Result<Chunk, ChunkTooLarge> {
+fn compile_for_test_under(source: &[u8], trace: ChunkTrace) -> Result<Chunk, Refused> {
     let program = parse_program(source.to_vec()).expect("test program parses");
     let plan = Plan::build(
         &program.main,
@@ -596,20 +596,52 @@ fn a_return_expression_outside_the_native_set_keeps_its_return_op() {
 /// under the setting `trace=` names (`r` for `TRACE R`, `i` for `TRACE I`,
 /// none for the setting every activation starts at) and answers the op stream
 /// [`render`] writes, the registers the chunk reserves and its constant table.
+/// A `Widths` field given as an argument (`constants=2`) lowers that width for
+/// the compile, and a body past it answers `refused:` and the width.
 /// `REWRITE=1` re-records them after an intended change to the compiler.
 #[test]
 fn the_recorded_chunks_render_as_committed() {
     datadriven::walk("src/ir/golden_cases", |file| {
         file.run(|case| {
             assert_eq!(case.directive, "compile", "the one directive");
-            let trace = match case.args.get("trace").map(|values| values.as_slice()) {
-                None => ChunkTrace::of(TraceMode::NORMAL),
-                Some([setting]) if setting == "r" => traced(),
-                Some([setting]) if setting == "i" => intermediates(),
-                Some(other) => panic!("trace={other:?} is not a setting"),
-            };
+            let mut trace = ChunkTrace::of(TraceMode::NORMAL);
+            let mut widths = Widths::REAL;
+            for (key, values) in &case.args {
+                let value = || match values.as_slice() {
+                    [value] => value.as_str(),
+                    other => panic!("{key}={other:?} is not one value"),
+                };
+                let number = |what: &str| -> u32 {
+                    value()
+                        .parse()
+                        .unwrap_or_else(|_| panic!("{what}={} is not a width", value()))
+                };
+                let narrow = |what: &str| -> u16 {
+                    u16::try_from(number(what)).unwrap_or_else(|_| panic!("{what} is a u16"))
+                };
+                match key.as_str() {
+                    "trace" => {
+                        trace = match value() {
+                            "r" => traced(),
+                            "i" => intermediates(),
+                            other => panic!("trace={other:?} is not a setting"),
+                        }
+                    }
+                    "registers" => widths.registers = narrow(key),
+                    "ops" => widths.ops = number(key),
+                    "constants" => widths.constants = number(key),
+                    "arithmetic_sites" => widths.arithmetic_sites = number(key),
+                    "send_sites" => widths.send_sites = number(key),
+                    "call_sites" => widths.call_sites = narrow(key),
+                    other => panic!("{other} is not an argument of compile"),
+                }
+            }
             let chunk =
-                compile_for_test_under(case.input.as_bytes(), trace).expect("the chunk fits");
+                match widths.lowered(|| compile_for_test_under(case.input.as_bytes(), trace)) {
+                    Ok(chunk) => chunk,
+                    Err(Refused::Body(width)) => return format!("refused: {width:?}\n"),
+                    Err(Refused::Operand) => panic!("the compiler emitted an unallocated register"),
+                };
             let consts: String = chunk
                 .consts
                 .iter()

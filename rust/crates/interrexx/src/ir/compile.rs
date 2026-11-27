@@ -11,8 +11,8 @@ use interrexx_parse::{
 };
 
 use super::{
-    Calls, Chunk, ChunkTooLarge, ClauseOpening, ClausePosition, ConditionKeyword, ConditionOps,
-    Hints, LoopTestOps, NodePath, Op, ParseOpening, PlanSlot, SendForm, UseArgOp,
+    Calls, Chunk, ClauseOpening, ClausePosition, ConditionKeyword, ConditionOps, Hints,
+    LoopTestOps, NodePath, Op, ParseOpening, PlanSlot, Refused, SendForm, UseArgOp, Width, Widths,
 };
 use crate::eval::{SymbolRead, is_arithmetic, is_concatenation, is_native_binary};
 use crate::plan::Plan;
@@ -37,6 +37,8 @@ use invariants::{
 struct Registers {
     /// The next index `alloc` hands out.
     next: u16,
+    /// How many registers may be live at once ([`Widths::registers`]).
+    width: u16,
     /// The largest `next` ever reached, which is what [`Chunk::registers`]
     /// records -- the size of the region the driver has to reserve for a run
     /// of this chunk to address every register it names.
@@ -48,9 +50,10 @@ struct Registers {
 struct Mark(u16);
 
 impl Registers {
-    fn new() -> Registers {
+    fn new(width: u16) -> Registers {
         Registers {
             next: 0,
+            width,
             high_water: 0,
         }
     }
@@ -59,15 +62,15 @@ impl Registers {
         Mark(self.next)
     }
 
-    /// The next register, or the refusal a body needing more than `u16::MAX`
+    /// The next register, or the refusal a body needing more than its width
     /// live at once earns (the plan's Decisions section: "register indices
     /// are `u16`").
-    fn alloc(&mut self) -> Result<u16, ChunkTooLarge> {
+    fn alloc(&mut self) -> Result<u16, Width> {
         let index = self.next;
-        self.next = self
-            .next
-            .checked_add(1)
-            .ok_or(ChunkTooLarge { what: "registers" })?;
+        if index >= self.width {
+            return Err(Width::Registers);
+        }
+        self.next = index + 1;
         self.high_water = self.high_water.max(self.next);
         Ok(index)
     }
@@ -101,16 +104,18 @@ impl<'a> Constants<'a> {
         }
     }
 
-    /// The entry `bytes` has, adding one if this is the first occurrence.
-    fn intern(&mut self, bytes: &'a [u8]) -> Result<u32, ChunkTooLarge> {
+    /// The entry `bytes` has, adding one if this is the first occurrence. It
+    /// never fails: `compile` compares the table's length with
+    /// [`Widths::constants`] once the body is compiled, and an entry past
+    /// `u32` answers `u32::MAX`, in a chunk that check refuses.
+    fn intern(&mut self, bytes: &'a [u8]) -> u32 {
         if let Some(&at) = self.index.get(bytes) {
-            return Ok(at);
+            return at;
         }
-        let at =
-            u32::try_from(self.values.len()).map_err(|_| ChunkTooLarge { what: "constants" })?;
+        let at = u32::try_from(self.values.len()).unwrap_or(u32::MAX);
         self.values.push(Box::from(bytes));
         self.index.insert(bytes, at);
-        Ok(at)
+        at
     }
 }
 
@@ -192,11 +197,7 @@ enum PatchKind {
 }
 
 /// Compiles `body` into a [`Chunk`], once, whole.
-pub(crate) fn compile(
-    body: &CodeBody,
-    plan: &Plan,
-    trace: ChunkTrace,
-) -> Result<Chunk, ChunkTooLarge> {
+pub(crate) fn compile(body: &CodeBody, plan: &Plan, trace: ChunkTrace) -> Result<Chunk, Refused> {
     compile_settled(body, plan, trace, true)
 }
 
@@ -207,7 +208,7 @@ pub(crate) fn compile_unsettled(
     body: &CodeBody,
     plan: &Plan,
     trace: ChunkTrace,
-) -> Result<Chunk, ChunkTooLarge> {
+) -> Result<Chunk, Refused> {
     compile_settled(body, plan, trace, false)
 }
 
@@ -216,7 +217,7 @@ fn compile_settled(
     plan: &Plan,
     trace: ChunkTrace,
     settled: bool,
-) -> Result<Chunk, ChunkTooLarge> {
+) -> Result<Chunk, Refused> {
     #[cfg(test)]
     count_compile_call();
 
@@ -240,10 +241,11 @@ fn compile_settled(
         assert_analysis_only_narrows(plan, trace, &settings);
     }
 
+    let widths = Widths::current();
     let len = body.instructions.len();
     let mut ops: Vec<Op> = Vec::with_capacity(len);
     let mut op_of = Vec::with_capacity(len + 1);
-    let mut registers = Registers::new();
+    let mut registers = Registers::new(widths.registers);
     let mut consts = Constants::new();
     let mut hints = Hints::new();
     let mut calls = Calls::new();
@@ -353,7 +355,7 @@ fn compile_settled(
                     if role == HeaderRole::Counter {
                         ops.push(Op::Const {
                             dst,
-                            konst: consts.intern(b"0")?,
+                            konst: consts.intern(b"0"),
                         });
                         ops.push(Op::LoopHeaderValue { role, src: dst });
                         continue;
@@ -1117,7 +1119,7 @@ fn compile_settled(
                 };
                 let reserve_site = |calls: &mut Calls| {
                     if qualified {
-                        Ok(super::UNCACHED_CALL)
+                        super::UNCACHED_CALL
                     } else {
                         calls.reserve()
                     }
@@ -1159,13 +1161,13 @@ fn compile_settled(
                     )?;
                     ops.push(Op::CallNamed {
                         index: instruction_index(index)?,
-                        site: reserve_site(&mut calls)?,
+                        site: reserve_site(&mut calls),
                         argc,
                     });
                 } else {
                     ops.push(Op::Call {
                         index: instruction_index(index)?,
-                        site: reserve_site(&mut calls)?,
+                        site: reserve_site(&mut calls),
                     });
                 }
                 close_region(&mut ops, at)?;
@@ -1265,16 +1267,14 @@ fn compile_settled(
                     true,
                 )?
                 .checked_add(assigned)
-                .ok_or(ChunkTooLarge {
-                    what: "call arguments past u16",
-                })?;
+                .ok_or(Width::CallArguments)?;
                 // The message-assignment form sends the term's name with `=`
                 // appended.
                 let (name, form) = match value {
                     Some(_) => ([&name[..], b"="].concat(), SendForm::Assign),
                     None => (name.to_vec(), SendForm::Clause),
                 };
-                let site = calls.reserve_send(name.into_boxed_slice())?;
+                let site = calls.reserve_send(name.into_boxed_slice());
                 ops.push(if scope == Op::NO_SCOPE {
                     Op::Send {
                         site,
@@ -1564,15 +1564,14 @@ fn compile_settled(
                 ));
                 if let (Some(items), Some(array)) = (&raise.array, at(layout.array)) {
                     for (k, item) in items.iter().enumerate() {
-                        let slot = u32::try_from(k).ok().and_then(|k| k.checked_add(4)).ok_or(
-                            ChunkTooLarge {
-                                what: "RAISE ARRAY items past u32",
-                            },
-                        )?;
+                        let slot = u32::try_from(k)
+                            .ok()
+                            .and_then(|k| k.checked_add(4))
+                            .ok_or(Width::RaiseItems)?;
                         let dst = u16::try_from(k + 1)
                             .ok()
                             .and_then(|k| array.checked_add(k))
-                            .ok_or(ChunkTooLarge { what: "registers" })?;
+                            .ok_or(Width::Registers)?;
                         match item {
                             Some(expr) => {
                                 steps.push((Some((body.expr(*expr), slot)), RaisePart::Item, dst))
@@ -1783,6 +1782,17 @@ fn compile_settled(
     op_of.push(end);
     first_op_of.push(end);
 
+    // **The body-wide tables are checked once, against the finished body.**
+    // Their entries never fail as they are taken, so every clause compiled in
+    // full and these lengths are the body's own.
+    check_body_widths([
+        (ops.len() + conditions.len(), widths.ops, Width::Ops),
+        (consts.values.len(), widths.constants, Width::Constants),
+        (hints.len(), widths.arithmetic_sites, Width::ArithmeticSites),
+        (calls.sends.len(), widths.send_sites, Width::SendSites),
+        (calls.len(), u32::from(widths.call_sites), Width::CallSites),
+    ])?;
+
     for patch in patches {
         // In range for every target: both tables have an entry per
         // instruction plus the end one, and `if_targets` clamps `None` to
@@ -1859,6 +1869,18 @@ fn compile_settled(
     })
 }
 
+/// The first of `counts` past its width: each entry is a table's length, its
+/// width and the width it names.
+fn check_body_widths(counts: [(usize, u32, Width); 5]) -> Result<(), Width> {
+    match counts
+        .into_iter()
+        .find(|&(len, width, _)| len > usize::cast_from(width))
+    {
+        Some((_, _, width)) => Err(width),
+        None => Ok(()),
+    }
+}
+
 /// Whether `expr` is built from reads, literals and operators alone, which is
 /// what [`Chunk::conditions`] may hold: no call, which would have to park the
 /// driver, and no comma list, whose elements are judged one by one.
@@ -1895,7 +1917,7 @@ fn push_value<'a>(
     index: u32,
     slot: u32,
     dst: u16,
-) -> Result<(), ChunkTooLarge> {
+) -> Result<(), Width> {
     if native_shape(expr, Some(NodePath::ROOT)) {
         push_native(
             ops,
@@ -1937,7 +1959,7 @@ fn push_condition<'a>(
     dst: u16,
     keyword: ConditionKeyword,
     patch: &mut impl FnMut(u32),
-) -> Result<bool, ChunkTooLarge> {
+) -> Result<bool, Width> {
     let comma_list = matches!(condition.kind(), ExprView::Logical(_));
     let items: Vec<ExprRef<'a>> = match condition.kind() {
         ExprView::Logical(items) => items.iter().flatten().collect(),
@@ -2083,7 +2105,7 @@ fn push_template<'a>(
     src: Option<u16>,
     (opening, strings): (ParseOpening, u8),
     untraced: bool,
-) -> Result<(), ChunkTooLarge> {
+) -> Result<(), Width> {
     let runs = untraced && opening != ParseOpening::Engine && compiled_template(body, parse);
     /// The operand of `entry` that the stream evaluates: one that is not a
     /// literal or a simple variable, which the walk reads where it reaches
@@ -2103,7 +2125,7 @@ fn push_template<'a>(
                 )
             })
     }
-    let width = |at: usize| u16::try_from(at).map_err(|_| ChunkTooLarge { what: "template" });
+    let width = |at: usize| u16::try_from(at).map_err(|_| Width::Template);
     // The entries whose operand the stream evaluates, each the start of a
     // run, and the template's end. A template the walk runs whole has none.
     let starts: Vec<usize> = if runs {
@@ -2273,10 +2295,8 @@ fn push_arguments<'a>(
     index: u32,
     address: impl Fn(usize) -> (u32, Option<NodePath>),
     trace_omitted: bool,
-) -> Result<u16, ChunkTooLarge> {
-    let argc = u16::try_from(args.len()).map_err(|_| ChunkTooLarge {
-        what: "call arguments past u16",
-    })?;
+) -> Result<u16, Width> {
+    let argc = u16::try_from(args.len()).map_err(|_| Width::CallArguments)?;
     for (k, arg) in args.iter().enumerate() {
         let src = match arg {
             None => Op::ARG_OMITTED,
@@ -2329,7 +2349,7 @@ fn push_scope<'a>(
     scope: Option<ExprRef<'a>>,
     index: u32,
     recv: u16,
-) -> Result<u16, ChunkTooLarge> {
+) -> Result<u16, Width> {
     let Some(scope) = scope else {
         return Ok(Op::NO_SCOPE);
     };
@@ -2372,12 +2392,12 @@ fn push_native<'a>(
     slot: u32,
     path: Option<NodePath>,
     dst: u16,
-) -> Result<(), ChunkTooLarge> {
+) -> Result<(), Width> {
     match expr.kind() {
         ExprView::Literal(bytes) => {
             ops.push(Op::Const {
                 dst,
-                konst: consts.intern(bytes)?,
+                konst: consts.intern(bytes),
             });
             // Behind the load rather than in front of it, because `eval.rs`
             // emits this line post-order, with the value in hand.
@@ -2465,7 +2485,7 @@ fn push_native<'a>(
             ops.push(if is_arithmetic(op) {
                 Op::Arith {
                     op,
-                    hint: hints.reserve()?,
+                    hint: hints.reserve(),
                     lhs: dst,
                     rhs,
                     dst,
@@ -2528,14 +2548,12 @@ fn push_native<'a>(
         // The call's address leads back to the target and to any arguments
         // that need the expression evaluator.
         ExprView::Call { args, .. } | ExprView::QualifiedCall { args, .. } => {
-            let slot16 = u16::try_from(slot).map_err(|_| ChunkTooLarge {
-                what: "expression slots past u16",
-            })?;
+            let slot16 = u16::try_from(slot).map_err(|_| Width::RaiseItems)?;
             let path = path.expect("native_shape accepts a call only where an address reaches it");
             let qualified = matches!(expr.kind(), ExprView::QualifiedCall { .. });
             let reserve_site = |calls: &mut Calls| {
                 if qualified {
-                    Ok(super::UNCACHED_CALL)
+                    super::UNCACHED_CALL
                 } else {
                     calls.reserve()
                 }
@@ -2565,7 +2583,7 @@ fn push_native<'a>(
                 ops.push(Op::CallArgs {
                     slot: slot16,
                     path,
-                    site: reserve_site(calls)?,
+                    site: reserve_site(calls),
                     argc,
                     dst,
                 });
@@ -2585,7 +2603,7 @@ fn push_native<'a>(
                 index,
                 slot,
                 path,
-                site: reserve_site(calls)?,
+                site: reserve_site(calls),
                 dst,
             });
             // Behind the call rather than in front of it, because `eval.rs`
@@ -2649,7 +2667,7 @@ fn push_native<'a>(
                 |k| (slot, path.nth(k + 1)),
                 true,
             )?;
-            let site = calls.reserve_send(Box::from(&name[..]))?;
+            let site = calls.reserve_send(Box::from(&name[..]));
             ops.push(if scope == Op::NO_SCOPE && !cascade {
                 Op::Send {
                     site,
@@ -2678,9 +2696,7 @@ fn push_native<'a>(
         // `>name`/`<name`, which traces as an operator (`>O>`) through the
         // same node-addressed echo a call's `>F>` uses.
         ExprView::VariableReference { .. } => {
-            let slot = u16::try_from(slot).map_err(|_| ChunkTooLarge {
-                what: "expression slots past u16",
-            })?;
+            let slot = u16::try_from(slot).map_err(|_| Width::RaiseItems)?;
             let path =
                 path.expect("native_shape accepts a reference only where an address reaches it");
             ops.push(Op::Reference { slot, path, dst });
@@ -2695,9 +2711,7 @@ fn push_native<'a>(
         }
         // `namespace:Name`, whose `>N>` line is the node-addressed echo too.
         ExprView::ClassResolver { .. } => {
-            let slot = u16::try_from(slot).map_err(|_| ChunkTooLarge {
-                what: "expression slots past u16",
-            })?;
+            let slot = u16::try_from(slot).map_err(|_| Width::RaiseItems)?;
             let path = path
                 .expect("native_shape accepts a class resolver only where an address reaches it");
             ops.push(Op::ClassAt { slot, path, dst });
@@ -2865,7 +2879,7 @@ fn emit_before(
     patches: &mut Vec<Patch>,
     landing: &mut [Option<u32>],
     before: &mut [Before],
-) -> Result<(), ChunkTooLarge> {
+) -> Result<(), Width> {
     before.reverse();
     // **A `SELECT` branch's close goes in front of everything else here**,
     // which is where the driver used to ask the question: it tested for an
@@ -2942,7 +2956,7 @@ fn release_to(slot: &mut Option<Mark>, mark: Mark) {
 /// Rewrites the [`Op::Clause`] at `at` so that its `end` is the position one
 /// past everything pushed since -- the region's own end -- and so that it is
 /// an [`Op::CallingClause`] where the region holds an op a callee resumes.
-fn close_region(ops: &mut [Op], at: u32) -> Result<(), ChunkTooLarge> {
+fn close_region(ops: &mut [Op], at: u32) -> Result<(), Width> {
     let end = op_index(ops)?;
     let (head, region) = ops[usize::cast_from(at)..].split_at_mut(1);
     let calling = region.iter().any(|op| {
@@ -3001,13 +3015,13 @@ fn clause_positions(body: &CodeBody, plan: &Plan) -> Option<Vec<ClausePosition>>
 }
 
 /// The index the next op will be pushed at, refused rather than wrapped.
-fn op_index(ops: &[Op]) -> Result<u32, ChunkTooLarge> {
-    u32::try_from(ops.len()).map_err(|_| ChunkTooLarge { what: "op stream" })
+fn op_index(ops: &[Op]) -> Result<u32, Width> {
+    u32::try_from(ops.len()).map_err(|_| Width::Ops)
 }
 
 /// An instruction index as an op payload, refused rather than wrapped.
-fn instruction_index(index: usize) -> Result<u32, ChunkTooLarge> {
-    u32::try_from(index).map_err(|_| ChunkTooLarge { what: "op stream" })
+fn instruction_index(index: usize) -> Result<u32, Width> {
+    u32::try_from(index).map_err(|_| Width::Instructions)
 }
 
 /// **What wiring the analysis into emission may and may not do**, asserted

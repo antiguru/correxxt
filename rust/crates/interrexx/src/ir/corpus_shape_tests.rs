@@ -393,10 +393,10 @@ fn check_body(
     let plan = Plan::build(body, symbols, Some(source), BodyKind::Plain);
     let chunk = match super::compile(body, &plan, ChunkTrace::of(TraceMode::NORMAL)) {
         Ok(chunk) => chunk,
-        // The one error `compile` has is a machine width, and no corpus
-        // program is four billion instructions long. Loud rather than
-        // skipped, because a refusal here would make every assertion below
-        // vacuous for that body.
+        // `compile` refuses a body past a width of its compiled form, which
+        // no corpus body reaches, or one whose ops name an unallocated
+        // register. Loud rather than skipped, because a refusal here would
+        // make every assertion below vacuous for that body.
         Err(error) => panic!("{where_}: compile refused this body: {error:?}"),
     };
     let regions = regions(&chunk);

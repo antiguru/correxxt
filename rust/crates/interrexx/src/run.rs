@@ -620,10 +620,18 @@ impl Interp {
                 let Some(body) = body_of(&program, selector) else {
                     return Err(Loud::missing_body().into());
                 };
-                let Some(chunk) = self.chunk_for(key, trace, body, &plan) else {
-                    return Err(Loud::chunk_refused().into());
-                };
-                chunk
+                // A body past a width of its compiled form raises 5 in the
+                // activation that enters it, before any of its clauses runs
+                // (`docs/design/expressions.md`, "Where Error 5 is raised").
+                match self.chunk_for(key, trace, body, &plan) {
+                    Ok(chunk) => chunk,
+                    Err(crate::ir::Refused::Body(_)) => {
+                        return Err(Raised::system_resources().into());
+                    }
+                    Err(crate::ir::Refused::Operand) => {
+                        return Err(Loud::chunk_refused().into());
+                    }
+                }
             }
         };
         Ok(crate::ir::Level {

@@ -2,7 +2,7 @@
 
 This note designs the replacement of the boxed `Expr` tree (`interrexx-parse/src/ast.rs`) with a
 flat arena of nodes in post-order, built by an operator-precedence parser and run only by the
-compiled engine, for #609 and #69. It is a design for review; nothing in it is built yet.
+compiled engine, for #609 and #69. [Landing it](#landing-it) orders the steps that build it.
 
 ## Problem
 

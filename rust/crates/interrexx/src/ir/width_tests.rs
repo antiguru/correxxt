@@ -1,0 +1,112 @@
+//! Programs that pass a width of the compiled form: the cases in
+//! `src/ir/width_cases/`, run with lowered widths, and the ones that reach a
+//! real width.
+
+use super::Widths;
+
+/// The cases in `src/ir/width_cases/`: each `program` case runs its input with
+/// the `Widths` fields its arguments name lowered (`call_sites=1`) and answers
+/// the exit code, stdout and stderr as `rc>`, `out>` and `err>` lines.
+/// `REWRITE=1` re-records them.
+#[test]
+fn the_width_cases_run_as_recorded() {
+    let mut cases = 0;
+    datadriven::walk("src/ir/width_cases", |file| {
+        file.run(|case| {
+            cases += 1;
+            assert_eq!(case.directive, "program", "the one directive");
+            let mut widths = Widths::REAL;
+            for (key, values) in &case.args {
+                let [value] = values.as_slice() else {
+                    panic!("{key}={values:?} is not one value");
+                };
+                let number = || -> u32 {
+                    value
+                        .parse()
+                        .unwrap_or_else(|_| panic!("{key}={value} is not a width"))
+                };
+                let narrow = || -> u16 {
+                    u16::try_from(number()).unwrap_or_else(|_| panic!("{key} is a u16"))
+                };
+                match key.as_str() {
+                    "registers" => widths.registers = narrow(),
+                    "ops" => widths.ops = number(),
+                    "constants" => widths.constants = number(),
+                    "arithmetic_sites" => widths.arithmetic_sites = number(),
+                    "send_sites" => widths.send_sites = number(),
+                    "call_sites" => widths.call_sites = narrow(),
+                    other => panic!("{other} is not an argument of program"),
+                }
+            }
+            let outcome = crate::run_program_with_widths(
+                "/w/case.rex",
+                case.input.clone().into_bytes(),
+                widths,
+            );
+            let mut rendered = format!("rc> {}\n", outcome.exit_code);
+            for line in String::from_utf8_lossy(&outcome.stdout).lines() {
+                rendered.push_str(&format!("out> {line}\n"));
+            }
+            for line in String::from_utf8_lossy(&outcome.stderr).lines() {
+                rendered.push_str(&format!("err> {line}\n"));
+            }
+            rendered
+        });
+    });
+    assert!(cases > 0, "src/ir/width_cases ran no case");
+}
+
+/// A routine with one call site more than a `u16` indexes raises 5 at the
+/// `CALL` that enters it: the caller's trap sees it with `SIGL` at the `CALL`,
+/// and the routine's first clause never runs.
+#[test]
+fn a_routine_with_more_call_sites_than_u16_raises_5_at_the_call() {
+    let mut source = b"signal on syntax\ncall r\nsay 'not here'\nexit\n\
+                       syntax: say rc condition('o')~code sigl\nexit\n::routine r\nsay 'in r'\n"
+        .to_vec();
+    for _ in 0..=usize::from(u16::MAX) {
+        source.extend_from_slice(b"x = f()\n");
+    }
+    source.extend_from_slice(b"f: return 1\n");
+    let outcome = crate::run_program("/w/sites.rex", source, crate::Invocation::none());
+    assert_eq!(String::from_utf8_lossy(&outcome.stdout), "5 5.0 2\n");
+    assert_eq!(
+        outcome.exit_code,
+        0,
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+}
+
+/// The call site width is `u16::MAX` sites, so the last index handed out is
+/// one below the uncached-call sentinel, and one site more refuses the body.
+#[test]
+fn a_body_of_u16_max_call_sites_compiles_and_one_more_is_refused() {
+    let compile = |sites: usize| {
+        let program =
+            interrexx_parse::parse_program(b"x = f()\n".repeat(sites)).expect("the program parses");
+        let plan = crate::plan::Plan::build(
+            &program.main,
+            &program.symbols,
+            Some(&program.source),
+            crate::plan::BodyKind::Plain,
+        );
+        super::compile(
+            &program.main,
+            &plan,
+            crate::trace::ChunkTrace::of(crate::trace::TraceMode::NORMAL),
+        )
+    };
+    let widest = usize::from(u16::MAX);
+    let chunk = compile(widest).expect("a body at the width compiles");
+    assert_eq!(chunk.table_lengths()[3], widest);
+    let last_site = chunk.ops.iter().rev().find_map(|op| match *op {
+        super::Op::CallArgs { site, .. } => Some(site),
+        _ => None,
+    });
+    assert_eq!(last_site, Some(u16::MAX - 1));
+    assert!(matches!(
+        compile(widest + 1),
+        Err(super::Refused::Body(super::Width::CallSites))
+    ));
+}

@@ -47,7 +47,14 @@ impl Interp {
         // included, with nothing fragment-specific to add.
         let chunk = match self.compile_chunk(&fragment.body, &fragment_plan, self.chunk_trace()) {
             Ok(chunk) => chunk,
-            Err(_) => {
+            // A fragment past a width of its compiled form raises 5 at the
+            // `INTERPRET`, where the running body's trap sees it as it sees a
+            // syntax error in the string.
+            Err(crate::ir::Refused::Body(_)) => {
+                self.seal_site_level();
+                return Err(crate::error::Raised::system_resources().into());
+            }
+            Err(crate::ir::Refused::Operand) => {
                 self.seal_site_level();
                 return Err(Loud::chunk_refused().into());
             }
