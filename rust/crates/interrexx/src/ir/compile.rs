@@ -10,6 +10,7 @@ use interrexx_parse::{
     SymbolId, Use,
 };
 
+use super::drive::GuardInfo;
 use super::{
     Calls, Chunk, ChunkTooLarge, ClauseOpening, ClausePosition, ConditionKeyword, ConditionOps,
     Hints, LoopTestOps, NodePath, Op, ParseOpening, PlanSlot, SendForm, UseArgOp,
@@ -141,10 +142,16 @@ enum Before {
     /// the `OTHERWISE` body.
     SelectBranchEnd,
     /// A labelled `DO` block runs out in front of this instruction, its
-    /// `END` ([`Op::EndWhen`]). It goes after the boundaries of any `IF`
-    /// ending there: they belong inside the block, and an `IF` whose
-    /// condition is false lands past them on this op.
+    /// `END` or its first CATCH or FINALLY clause ([`Op::EndWhen`]). It goes
+    /// after the boundaries of any `IF` ending there: they belong inside the
+    /// block, and an `IF` whose condition is false lands past them on this
+    /// op.
     BlockEnd,
+    /// The jump past the CATCH clauses of a block, in front of one of them:
+    /// the block's body running off its end, or a CATCH clause running off
+    /// its own. It goes last, after every boundary the instructions before
+    /// it owe.
+    GuardJump { target: usize, kind: PatchKind },
 }
 
 /// What a listed `WHEN` needs from the `SELECT` that collected it, recorded
@@ -189,6 +196,10 @@ enum PatchKind {
     /// [`emit_before`] records as it emits it: past the ops the last listed
     /// `WHEN`'s branch owes in front of the `OTHERWISE`.
     EnterOtherwise(usize),
+    /// The [`Op::LoopNext`] of the loop at this index with CATCH clauses,
+    /// which is not its `END`'s first op: that is the `END`'s own clause, run
+    /// once a CATCH clause has ended the loop.
+    LoopNext(usize),
 }
 
 /// Compiles `body` into a [`Chunk`], once, whole.
@@ -296,6 +307,13 @@ fn compile_settled(
     let mut condition_of: Vec<Option<ConditionOps>> = vec![None; len];
     let mut loop_test_of: Vec<Option<LoopTestOps>> = vec![None; len];
 
+    // The blocks with CATCH clauses ([`Op::GuardEnter`]), and, by
+    // instruction, whether one opens there; for a loop among them, its
+    // `Op::LoopNext`, which the body's own end jumps to.
+    let mut guards: Vec<GuardInfo> = Vec::new();
+    let mut guarded: Vec<bool> = vec![false; len];
+    let mut loop_next_at: Vec<Option<u32>> = vec![None; len];
+
     for (index, instruction) in body.instructions.iter().enumerate() {
         op_of.push(op_index(&ops)?);
         if let Some(mark) = release_at[index] {
@@ -304,6 +322,43 @@ fn compile_settled(
         register_tops.push(registers.mark().0);
         emit_before(&mut ops, &mut patches, &mut landing, &mut before[index])?;
         first_op_of.push(op_index(&ops)?);
+        // A block with CATCH clauses opens its guard ahead of its own clause,
+        // so that its header is covered (`r[instr.catch.covers]`). Its body
+        // running off its end skips the clauses: a loop's to its pass
+        // boundary, a block's to its `END` or FINALLY; a `SELECT`'s branches
+        // each end ahead of them. A CATCH clause running off its end skips
+        // the ones after it.
+        if let Some(info) = GuardInfo::of(body, index) {
+            let after = info.finally.unwrap_or(info.end);
+            match &instruction.kind {
+                InstructionKind::Do(_) | InstructionKind::Loop(_) if info.repeats => {
+                    before[info.handlers].push(Before::GuardJump {
+                        target: info.end,
+                        kind: PatchKind::LoopNext(index),
+                    });
+                }
+                InstructionKind::Do(_) | InstructionKind::Loop(_) => {
+                    before[info.handlers].push(Before::GuardJump {
+                        target: after,
+                        kind: PatchKind::Enter,
+                    });
+                }
+                _ => {}
+            }
+            for catch in info.catches.iter().skip(1) {
+                before[catch.index].push(Before::GuardJump {
+                    target: after,
+                    kind: PatchKind::Enter,
+                });
+            }
+            ops.push(Op::GuardEnter {
+                guard: u32::try_from(guards.len()).map_err(|_| ChunkTooLarge {
+                    what: "guards past u32",
+                })?,
+            });
+            guarded[index] = true;
+            guards.push(info);
+        }
         // This clause's own answers, which is where a per-body `bool` used to
         // stand. The `>K>` op asks a different bit than the value echoes:
         // `TraceMode::results`' own doc names `>>>`/`>K>` as the pair it owns,
@@ -519,7 +574,7 @@ fn compile_settled(
                     && matches!(body_node.kind, LoopKind::Simple)
                     && body_node.label.is_some()
                 {
-                    before[end].push(Before::BlockEnd);
+                    before[crate::run::block_body_end(body_node, end)].push(Before::BlockEnd);
                 }
                 // Past the `END`, so nothing between here and there can reuse a
                 // register the running loop still reads. A loop whose `END` is
@@ -684,9 +739,13 @@ fn compile_settled(
                         );
                         before[*otherwise_index].push(Before::EnterOtherwise(index));
                         // The `OTHERWISE` body's own end, which is the
-                        // `SELECT`'s: `otherwise_frame` gives that frame this
-                        // same range.
-                        before[select_end].push(Before::SelectBranchEnd);
+                        // `SELECT`'s, or its first CATCH or FINALLY clause:
+                        // `otherwise_frame` gives that frame this same range.
+                        let branches_end = handlers
+                            .as_deref()
+                            .and_then(crate::run::first_handler)
+                            .unwrap_or(select_end);
+                        before[branches_end].push(Before::SelectBranchEnd);
                         (*otherwise_index, PatchKind::EnterOtherwise(index))
                     }
                     // Landing on the `END` is what makes 7.3 the `END`'s own
@@ -1372,9 +1431,26 @@ fn compile_settled(
             // check. An `END` closing anything else keeps the delegating
             // `Op::Exec` region below.
             InstructionKind::End { .. } if loop_of_end[index].is_some() => {
-                ops.push(Op::LoopNext {
-                    index: loop_of_end[index].expect("the guard just observed it"),
-                });
+                let owner = loop_of_end[index].expect("the guard just observed it");
+                let owner_index = usize::cast_from(owner);
+                // A loop with CATCH clauses: the `END`'s own clause comes
+                // first, which a CATCH clause runs into once it has ended the
+                // loop; the body's end jumps past it to the pass boundary.
+                if guarded[owner_index] {
+                    let at = op_index(&ops)?;
+                    let echo = echoes(trace, instruction);
+                    ops.push(Op::Clause {
+                        index: instruction_index(index)?,
+                        end: 0,
+                    });
+                    push_echo(&mut ops, echo, instruction_index(index)?);
+                    ops.push(Op::Exec {
+                        index: instruction_index(index)?,
+                    });
+                    close_region(&mut ops, at)?;
+                    loop_next_at[owner_index] = Some(op_index(&ops)?);
+                }
+                ops.push(Op::LoopNext { index: owner });
             }
             // An instruction whose expression is its first act: the
             // expression's ops, then `Op::ExecValue`, which does the rest.
@@ -1785,6 +1861,13 @@ fn compile_settled(
     let end = op_index(&ops)?;
     op_of.push(end);
     first_op_of.push(end);
+    // Each CATCH clause is entered at its own first op, past the ops in
+    // front of it that the instructions before it owe.
+    for info in &mut guards {
+        for catch in &mut info.catches {
+            catch.entry = first_op_of[catch.index];
+        }
+    }
 
     for patch in patches {
         // In range for every target: both tables have an entry per
@@ -1802,6 +1885,11 @@ fn compile_settled(
             // `EnterOtherwise` in front of it.
             PatchKind::EnterOtherwise(select) => {
                 landing[select].expect("a SELECT's EnterOtherwise is emitted before patching")
+            }
+            // Every guarded loop's `END` recorded its `LoopNext` as it
+            // compiled, and every `END` compiled before patching.
+            PatchKind::LoopNext(owner) => {
+                loop_next_at[owner].expect("a guarded loop's LoopNext is emitted before patching")
             }
         };
         match &mut ops[usize::cast_from(patch.op)] {
@@ -1863,6 +1951,7 @@ fn compile_settled(
         conditions: super::valid::ValidOps::new(conditions, registers)?,
         condition_of: condition_of.into_boxed_slice(),
         loop_test_of: loop_test_of.into_boxed_slice(),
+        guards: (!guards.is_empty()).then(|| guards.into_iter().map(std::rc::Rc::new).collect()),
     })
 }
 
@@ -2907,6 +2996,7 @@ fn emit_before(
         Before::SelectBranchEnd => 0,
         Before::ThenEnd { .. } | Before::EnterOtherwise(_) => 1,
         Before::BlockEnd => 2,
+        Before::GuardJump { .. } => 3,
     });
     debug_assert!(
         before.iter().rev().skip(1).all(|entry| !matches!(
@@ -2946,6 +3036,15 @@ fn emit_before(
                 landing[*owner] = Some(if closes { start } else { op_index(ops)? });
             }
             Before::SelectBranchEnd | Before::BlockEnd => ops.push(Op::EndWhen),
+            Before::GuardJump { target, kind } => {
+                let op = op_index(ops)?;
+                ops.push(Op::Jump { target: 0 });
+                patches.push(Patch {
+                    op,
+                    target: *target,
+                    kind: *kind,
+                });
+            }
             Before::EnterOtherwise(select) => {
                 landing[*select] = Some(op_index(ops)?);
                 ops.push(Op::EnterOtherwise {

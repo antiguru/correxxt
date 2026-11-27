@@ -93,6 +93,7 @@ impl Root {
             | Op::EndWhen
             | Op::EnterWhen { .. }
             | Op::EnterOtherwise { .. }
+            | Op::GuardEnter { .. }
             | Op::Jump { .. }
             | Op::JumpUnless { .. }
             | Op::ConditionJump { .. } => None,

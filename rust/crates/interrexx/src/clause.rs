@@ -94,6 +94,12 @@ impl ClauseState {
         self.current_clause_index
     }
 
+    /// Moves the running clause to `line`, for a condition the clause raises
+    /// at another clause's line (`r[instr.select.handlers.nomatch]`).
+    pub(crate) fn relocate(&mut self, line: usize) {
+        self.current_clause_line = line;
+    }
+
     /// The zero state `Interp::new` starts from.
     pub(crate) fn new() -> ClauseState {
         ClauseState {

@@ -141,6 +141,49 @@ after 3
 after 4
 ```
 
+r[cond.traps.catch]
+A condition is settled where it is raised, before any level ends. The level
+that raises it is asked first: a trap that the level set itself answers it.
+Then the CATCH clauses of the blocks that are running, innermost first, in that
+level and in the levels that called it through internal routines and
+INTERPRET, are tried, and the first that matches catches it ([the CATCH
+rule](r:instr.catch.precedence)); a trap that a level only inherited from the
+level whose block is running, and the traps of that level itself, yield to the
+CATCH. Only when no CATCH matches does the trap of the raising level answer as
+[the choice rule](r:cond.traps.choice) says, or the condition goes on as an
+untrapped one. A CALL trap that a CATCH overrides is not called, and its state
+does not change.
+
+```rexx
+call on notready name nr
+signal on syntax
+do
+  call r
+  say 'back'
+catch syntax
+  say 'caught at' sigl
+end
+do
+  x = linein('/nonexistent/file')
+  say 'not reached'
+catch notready
+  say 'caught notready'
+end
+x = linein('/nonexistent/file')
+exit
+r:
+  x = 1/0
+nr: say 'call trap'
+  return
+syntax: say 'syntax trap'
+```
+
+```output
+caught at 4
+caught notready
+call trap
+```
+
 ## SIGNAL traps
 
 r[cond.traps.signal]

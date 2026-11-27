@@ -76,16 +76,6 @@ const REST_LEFT_OUT: &[(&str, &str, &str)] = &[
         "TEST_UNINIT_CLASS",
         "loops until a weak reference is cleared, which here it is not before memory runs out",
     ),
-    (
-        "base/keyword/RAISE.testGroup",
-        "TEST_RAISE_SYNTAX_BAD_CODE",
-        "uses CATCH, of language level 6.07 (Deviation 179, #804)",
-    ),
-    (
-        "base/keyword/RAISE.testGroup",
-        "TEST_RAISE_SYNTAX_UNKNOWN_CODE",
-        "uses CATCH, of language level 6.07 (Deviation 179, #804)",
-    ),
 ];
 
 /// The runs here, by group, part and mode, that need not be an outcome

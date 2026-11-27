@@ -522,7 +522,11 @@ impl Interp {
             b"ERROR" | b"FAILURE" => rc_text,
             _ => None,
         };
-        let trap = caller.and_then(|_| self.trap_at_depth(sender.depth, &name));
+        let code = match &rc {
+            Some(rc) => crate::ir::drive::RaisedCode::Text(rc),
+            None => crate::ir::drive::RaisedCode::None,
+        };
+        let trap = caller.and_then(|_| self.trap_at_depth(sender.depth, &name, code));
         match trap {
             Some(trap) if trap.call && sender.reply_issued && result.is_some() => {
                 self.activity.pending_additional = None;
@@ -827,8 +831,10 @@ impl Interp {
             return Ok(finish(result));
         }
         let name = raised.condition.as_bytes();
-        let trap =
-            caller.and_then(|caller| Some((caller, self.trap_at_depth(sender.depth, name)?)));
+        let trap = caller.and_then(|caller| {
+            let code = crate::ir::drive::RaisedCode::of(raised);
+            Some((caller, self.trap_at_depth(sender.depth, name, code)?))
+        });
         match trap {
             Some((_, trap)) if trap.call && sender.reply_issued && result.is_some() => {
                 Err(Raised::return_after_reply().into())

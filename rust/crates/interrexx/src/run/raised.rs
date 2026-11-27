@@ -57,7 +57,7 @@ pub(crate) fn raised_available_not_logical(found: &[u8]) -> Raised {
 
 /// 7.3: a `SELECT` reached its `END` with every `WHEN` false and no
 /// `OTHERWISE`. `Error_When_expected_nootherwise`, no inserts.
-pub(super) fn raised_select_no_when() -> Raised {
+pub(crate) fn raised_select_no_when() -> Raised {
     Raised::syntax(7, 3, Vec::new())
 }
 

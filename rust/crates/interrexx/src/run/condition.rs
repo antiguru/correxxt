@@ -44,6 +44,7 @@ impl Interp {
                     call,
                     label: std::rc::Rc::from(label.as_ref()),
                     delayed: false,
+                    catch: false,
                 };
                 self.activation_mut()
                     .traps
@@ -252,7 +253,7 @@ impl Interp {
         let trapping = self
             .trap_frame()
             .map_or(self.activation().id, |activation| activation.id);
-        match self.trap_for(b"NOTREADY") {
+        match self.trap_or_catch_for(b"NOTREADY", crate::ir::drive::RaisedCode::None) {
             // Raised again while its handler runs, the trap being delayed. One
             // raised while an earlier one is only queued is held as well, and
             // calls the handler again (`r[cond.traps.delay]`, upstream bug
@@ -323,7 +324,10 @@ impl Interp {
         if let Some(hooked) = self.novalue_hooked.take() {
             return hooked;
         }
-        if self.trap_for(b"NOVALUE").is_none_or(|trap| trap.call) {
+        if self
+            .trap_or_catch_for(b"NOVALUE", crate::ir::drive::RaisedCode::None)
+            .is_none_or(|trap| trap.call)
+        {
             if self.condition_raises_syntax(b"NOVALUE") {
                 return Err(Raised::unassigned_variable(&self.derived_name_text(read)).into());
             }
@@ -348,7 +352,9 @@ impl Interp {
     #[cold]
     #[inline(never)]
     pub(crate) fn novalue_answer(&mut self, derived: ObjRef) -> ObjRef {
-        let syntax = self.trap_for(b"NOVALUE").is_none_or(|trap| trap.call)
+        let syntax = self
+            .trap_or_catch_for(b"NOVALUE", crate::ir::drive::RaisedCode::None)
+            .is_none_or(|trap| trap.call)
             && self.condition_raises_syntax(b"NOVALUE");
         if syntax {
             return derived;
@@ -563,7 +569,10 @@ impl Interp {
         if operand.digit_count() <= digits {
             return Ok(());
         }
-        if self.trap_for(b"LOSTDIGITS").is_some_and(|trap| !trap.call) {
+        if self
+            .trap_or_catch_for(b"LOSTDIGITS", crate::ir::drive::RaisedCode::None)
+            .is_some_and(|trap| !trap.call)
+        {
             let text = description(self);
             return Err(Raised {
                 description: Some(text),
@@ -636,10 +645,14 @@ impl Interp {
         {
             return Err(failure);
         }
-        let Some(trap) = self.trap_for(raised.condition.as_bytes()) else {
+        // An active CATCH clause of this activation, or of a caller whose
+        // trap this internal routine inherited, takes it where the failure
+        // reaches that block (`r[instr.catch.precedence]`).
+        let code = crate::ir::drive::RaisedCode::of(raised);
+        let Some(trap) = self.trap_or_catch_for(raised.condition.as_bytes(), code) else {
             return Err(failure);
         };
-        if trap.call {
+        if trap.call || trap.catch {
             return Err(failure);
         }
         // Resolved **before** anything is cleared or removed, because a label
@@ -672,7 +685,7 @@ impl Interp {
                 return self.offer_to_trap(missing);
             }
         };
-        let Failure::Raised(mut raised) = failure else {
+        let Failure::Raised(raised) = failure else {
             unreachable!("matched Failure::Raised immediately above")
         };
         // Removed when it fires (`Activation::traps`' own doc comment has
@@ -685,6 +698,45 @@ impl Interp {
             Some(_) => traps.remove(raised.condition.as_bytes()),
             None => traps.remove(b"ANY".as_slice()),
         };
+        Ok(match self.take_trapped_condition(raised, false)? {
+            Some(exit) => Flow::Exit(exit),
+            None => Flow::Signal(target),
+        })
+    }
+
+    /// Whether a trap or a CATCH clause of the running activation may take
+    /// `raised` where it is now, rather than the levels it is still to
+    /// leave: [`Interp::offer_to_trap`]'s search, without its rewrites.
+    pub(crate) fn offered_here(&self, raised: &Raised) -> bool {
+        let here = match raised.delivery.search {
+            Search::Here => true,
+            Search::Top => self.activation().entry != Entry::InternalCall,
+            Search::Caller | Search::AboveTop | Search::Nobody => false,
+        };
+        here && !self
+            .running_activation()
+            .is_some_and(|a| a.flags.forwarded())
+    }
+
+    /// `raised`, taken by a CATCH clause of the running activation: what
+    /// taking it by a `SIGNAL ON` trap does, with `CATCH` as the condition
+    /// object's `INSTRUCTION` (`r[instr.catch.information]`). `Some` with the
+    /// program's exit value where a `CALL ON` handler the raising clause owed
+    /// ended it.
+    pub(crate) fn take_caught_condition(
+        &mut self,
+        raised: Box<Raised>,
+    ) -> Result<Option<Option<ObjRef>>, Failure> {
+        self.take_trapped_condition(raised, true)
+    }
+
+    /// The condition information a trap that fired, or a CATCH clause, sets
+    /// from `raised`.
+    fn take_trapped_condition(
+        &mut self,
+        mut raised: Box<Raised>,
+        catch: bool,
+    ) -> Result<Option<Option<ObjRef>>, Failure> {
         // **Inherited item I11, and the reason it is this task's.** Both
         // halves of the echo stack are dropped: a trapped condition prints
         // no report at all, so the sites it accumulated must not survive to
@@ -742,6 +794,10 @@ impl Interp {
             None => self.build_trapped_condition_object(&raised, &unwound)?,
         };
         raised.delivery.held = false;
+        if catch {
+            let instruction = self.text(b"CATCH");
+            self.condition_put(object, b"INSTRUCTION", instruction)?;
+        }
         self.attach_condition(object);
         self.activation_mut()
             .replace_condition(Some(TrappedCondition {
@@ -777,9 +833,9 @@ impl Interp {
             self.heap_limit_raised();
         }
         if let Some(exit) = self.deliver_pending(false)? {
-            return Ok(Flow::Exit(exit.value()));
+            return Ok(Some(exit.value()));
         }
-        Ok(Flow::Signal(target))
+        Ok(None)
     }
 
     /// Runs every handler this clause boundary owes, in the order the
@@ -1079,11 +1135,21 @@ impl Interp {
     }
 
     /// The trap the activation at `depth` has enabled, or `None` past the
-    /// outermost level.
-    fn trap_at_depth(&self, depth: usize, condition: &[u8]) -> Option<Trap> {
+    /// outermost level; [`Trap::caught`] where an active CATCH clause of that
+    /// activation takes the condition with `code` first
+    /// (`r[instr.catch.precedence]`).
+    fn trap_at_depth(
+        &self,
+        depth: usize,
+        condition: &[u8],
+        code: crate::ir::drive::RaisedCode<'_>,
+    ) -> Option<Trap> {
         let frame = self.frame_at(depth)?;
         if ignored_in_debug_pause(frame, condition) {
             return None;
+        }
+        if self.catch_at(frame, condition, code) {
+            return Some(Trap::caught());
         }
         let traps = &frame.traps;
         traps

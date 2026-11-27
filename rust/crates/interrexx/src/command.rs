@@ -1647,7 +1647,15 @@ impl Interp {
             None => None,
         };
         let description = held.description_is_nil.then_some(ObjRef::NIL);
-        match self.trap_for(name) {
+        let rc_text = match held.result {
+            Some(result) => self.plain_code_text(result),
+            None => None,
+        };
+        let code = match &rc_text {
+            Some(text) if command_status => crate::ir::drive::RaisedCode::Text(text),
+            _ => crate::ir::drive::RaisedCode::None,
+        };
+        match self.trap_or_catch_for(name, code) {
             Some(trap) if trap.call => {
                 self.activity.pending_rc = rc;
                 self.activity.pending_additional = held.additional;
@@ -1720,7 +1728,11 @@ impl Interp {
             description: Some(command.to_vec()),
             ..Raised::condition(std::borrow::Cow::Borrowed(condition))
         };
-        match self.trap_for(condition.as_bytes()) {
+        let code = rc.to_string().into_bytes();
+        match self.trap_or_catch_for(
+            condition.as_bytes(),
+            crate::ir::drive::RaisedCode::Text(&code),
+        ) {
             // rexxref (Condition traps, CALL ON): a trap is in the delayed
             // state from the raise on, and an ERROR or FAILURE raised again
             // while it is delayed is ignored -- as here, after a redirect

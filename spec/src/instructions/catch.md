@@ -1,0 +1,485 @@
+---
+element: CATCH
+kind: instruction
+syntax: "DO ... [CATCH [name =] condition [code] [, condition [code]]... [instructions]]... [FINALLY ...] END [name]"
+rexxref: "CATCH and FINALLY Blocks > CATCH Clauses"
+deviations: [187]
+---
+
+# CATCH
+
+CATCH is a clause at the end of a DO, LOOP or SELECT block. It names the
+conditions it catches, and the instructions that follow it, up to the next
+CATCH, the FINALLY or the END of the block, form its clause. While the block
+runs, a condition it names that is raised there ends the block and runs the
+clause instead of going to a trap. This page specifies where a CATCH stands,
+what it names, which conditions it catches and from where, what the program
+sees in its clause, and how it is traced. The FINALLY clause that may follow
+is [FINALLY](finally.md)'s; traps are [the traps chapter](../conditions/traps.md)'s.
+
+## Where it stands
+
+r[instr.catch.form]
+A CATCH belongs to the innermost DO, LOOP or SELECT block that is open where
+it stands. A block may have any number of them. They come after the
+instructions of the block and before its FINALLY, if it has one, and its END.
+In a SELECT they follow the last WHEN or OTHERWISE and the instructions of
+that branch. The condition list ends the clause, so an instruction may follow
+it on the same line after a semicolon. A clause that starts with CATCH and
+goes on with `=` or `:` is an assignment or a label ([the keyword
+rule](r:instr.index.keywords)).
+
+```rexx
+do
+  say 1/0
+catch syntax; say 'caught'
+end
+loop label lp i = 1 to 2
+  say i
+catch notready
+end lp
+select
+  when 1/0 then nop
+  otherwise nop
+catch syntax
+  say 'in the select'
+end
+catch = 5; say catch
+```
+
+```output
+caught
+1
+2
+in the select
+5
+```
+
+r[instr.catch.errors]
+A CATCH with no DO, LOOP or SELECT open around it raises `SYNTAX 10.8`, one
+that is the instruction of a THEN raises `10.9`, and one that is the
+instruction of an ELSE raises `10.11`. A condition list that is empty, or that
+has nothing or a string where a name belongs, raises `20.936`; `USER` with no
+name after it raises `20.915`; a name that is not a condition, `PROPAGATE`
+included, raises `25.939`; a code given as a literal that is not an error
+number raises `35.937`; a variable name before `=` that is a number raises
+`31.2`; and anything after a complete item other than a comma raises `21.904`.
+These errors are found when the program is read, as [the rule for a program
+that is read](r:lex.index.read-first) says.
+
+```rexx
+call try 'catch syntax'
+call try 'do; if 1 then catch syntax; end'
+call try 'do; if 1 then nop; else catch syntax; end'
+call try 'do; nop; catch; end'
+call try 'do; nop; catch user; end'
+call try 'do; nop; catch propagate; end'
+call try 'do; nop; catch syntax "abc"; end'
+call try 'do; nop; catch 1 = syntax; end'
+call try 'do; nop; catch syntax 1 2; end'
+exit
+try:
+  signal on syntax name e
+  r = .routine~new('t', arg(1))
+  say arg(1) '=> ok'
+  return
+e: say arg(1) '=>' condition('o')~code
+  return
+```
+
+```output
+catch syntax => 10.8
+do; if 1 then catch syntax; end => 10.9
+do; if 1 then nop; else catch syntax; end => 10.11
+do; nop; catch; end => 20.936
+do; nop; catch user; end => 20.915
+do; nop; catch propagate; end => 25.939
+do; nop; catch syntax "abc"; end => 35.937
+do; nop; catch 1 = syntax; end => 31.2
+do; nop; catch syntax 1 2; end => 21.904
+```
+
+## What it names
+
+r[instr.catch.conditions]
+A CATCH names one or more conditions, separated by commas: ERROR, FAILURE,
+HALT, LOSTDIGITS, NOMETHOD, NOSTRING, NOTREADY, NOVALUE, SYNTAX, `USER`
+followed by the name of a user condition, or ANY, which matches every
+condition. A condition matches the CATCH if it matches any of its items.
+
+```rexx
+do
+  call r
+catch notready, user stop
+  say 'caught' condition('c')
+end
+do
+  x = .nil~nosuchmethod
+catch any
+  say 'any' condition('c')
+end
+exit
+::routine r
+  raise user stop
+```
+
+```output
+caught USER STOP
+any NOMETHOD
+```
+
+r[instr.catch.code]
+An item for SYNTAX, ERROR or FAILURE may be followed by a code, which narrows
+it to the conditions with that code. The code is a literal, a number or a
+string, or a simple symbol whose value is the code, a minus sign allowed
+before a number for ERROR and FAILURE. A SYNTAX code with no fraction matches
+every error of that major number, and one with a fraction only that error.
+An ERROR or FAILURE code matches when it is equal as a string, character for
+character, to the return code of the command. A symbol is read when the
+condition is raised, among the variables of the code that holds the block, not
+those of a routine that is running when the condition is raised, and a symbol
+with no value stands for its own name without raising NOVALUE.
+
+```rexx
+code = 42.3
+do
+  call r
+catch syntax 41
+  say 'not this one'
+catch syntax code
+  say 'caught' condition('o')~code
+end
+do
+  say 1/0
+catch syntax 42
+  say 'major' condition('o')~code
+end
+exit
+r: procedure
+  code = 41
+  x = 1/0
+```
+
+```output
+caught 42.3
+major 42.3
+```
+
+r[instr.catch.order]
+The CATCH clauses of a block are tried in the order they stand, and the
+first that matches is the one that runs. A condition that none of them
+matches goes on as if the block had no CATCH clause.
+
+```rexx
+do
+  say 1/0
+catch notready
+  say 'notready'
+catch syntax 42.3
+  say 'the second'
+catch syntax
+  say 'the third'
+end
+```
+
+```output
+the second
+```
+
+## What it covers
+
+r[instr.catch.covers]
+A block's CATCH clauses catch the conditions raised while the block runs:
+in its instructions, the WHEN and OTHERWISE parts of a SELECT, the expressions
+of a loop's header and of SELECT CASE, an INTERPRET in the block, and the
+internal routines it calls, with or without PROCEDURE. A condition raised in
+an external routine or a method is caught only if it leaves that routine or
+method, as a SYNTAX error does. The block does not catch a condition that
+a RAISE in its own instructions, or in an internal routine it calls, raises
+([RAISE](raise.md) raises it for the caller), except that of RAISE SYNTAX,
+which is raised where it runs. The CATCH clauses do not cover each other: a condition raised in one of
+them goes past the block.
+A SELECT none of whose WHEN tests is true and that has no OTHERWISE raises
+`SYNTAX 7.3` inside the block, at the line of its first CATCH clause, so its
+own CATCH clauses can catch it.
+
+```rexx
+do i = 1 to 1/0
+  say i
+catch syntax
+  say 'header' i
+end
+do
+  call r
+  say 'not reached'
+catch syntax
+  say 'from the routine at line' sigl
+end
+do
+  interpret 'x = 1/0'
+catch syntax
+  say 'from interpret'
+end
+do
+  do
+    say 1/0
+  catch syntax
+    say 'inner'
+    say 1/0
+  catch syntax
+    say 'not the inner block'
+  end
+catch syntax
+  say 'outer'
+end
+exit
+r: procedure
+  x = 1/0
+```
+
+```output
+header I
+from the routine at line 7
+from interpret
+inner
+outer
+```
+
+```rexx
+select
+  when 0 then nop
+catch syntax 7
+  say 'caught' condition('o')~code sigl
+end
+```
+
+```output
+caught 7.3 3
+```
+
+r[instr.catch.ends]
+A condition that a CATCH catches ends the block, and every block and loop
+inside it that is still open, at the point where it was raised. A loop's
+control variable keeps the value it had. The CATCH clause then runs, and when
+it reaches its end, control passes to the clause after the END of the block;
+for a loop, no further pass runs.
+
+```rexx
+loop j = 1 to 5
+  if j = 3 then x = 1/0
+  say 'j' j
+catch syntax
+  say 'caught at' j
+end
+say 'after' j
+```
+
+```output
+j 1
+j 2
+caught at 3
+after 3
+```
+
+r[instr.catch.inside]
+In a CATCH clause the block has ended: its CATCH clauses no longer catch, and
+the traps of the program are as they were. A LEAVE or an ITERATE with no
+name in the CATCH of a block that is not a loop acts on the loop around the
+block. One with no name in the CATCH of a loop, or one whose name selects
+the block that owns the CATCH, raises `SYNTAX 28.6` for LEAVE and `28.7` for
+ITERATE, naming the line of that block, when it runs. A LEAVE or ITERATE that
+selects a loop outside the block acts on that loop.
+
+```rexx
+do i = 1 to 3
+  do
+    if i = 2 then x = 1/0
+    say i
+  catch syntax
+    iterate
+  end
+end
+signal on syntax
+loop k = 1 to 2
+  x = 1/0
+catch syntax
+  leave
+end
+exit
+syntax: say condition('o')~code
+```
+
+```output
+1
+3
+28.6
+```
+
+## Where a condition goes
+
+r[instr.catch.precedence]
+While a block with CATCH clauses runs, a condition that one of them matches is
+caught by it rather than by a SIGNAL ON or CALL ON trap of the same code,
+whether the trap was set before the block or inside it. After the block, the
+trap answers again. An internal routine that sets a trap of its own catches
+the condition in its own trap first; a trap that the routine only inherited
+from its caller yields to the caller's CATCH. With blocks nested, the
+innermost that matches catches the condition.
+
+```rexx
+signal on syntax
+do
+  signal on syntax
+  x = 1/0
+catch syntax
+  say 'catch'
+end
+do
+  call r
+  say 'back'
+catch syntax
+  say 'not this one'
+end
+x = 1/0
+exit
+r:
+  signal on syntax name rtrap
+  x = 1/0
+  return
+rtrap: say 'own trap'
+  return
+syntax: say 'trap' sigl
+```
+
+```output
+catch
+own trap
+back
+trap 14
+```
+
+r[instr.catch.trapped]
+NOVALUE, NOSTRING and LOSTDIGITS are raised only where a trap for them is on.
+A CATCH naming the condition or ANY counts as such a trap while its block
+runs, in the internal routines the block calls as well. NOSTRING is the
+exception: a CATCH does not count for it, so no CATCH catches NOSTRING. While
+a block with a CATCH for NOVALUE runs, the NOVALUE that `::OPTIONS NOVALUE
+SYNTAX` would turn into a SYNTAX error is raised as NOVALUE and caught; after
+the block the option applies again.
+
+```rexx
+numeric digits 5
+do
+  y = 1234567 + 1
+catch lostdigits
+  say 'lostdigits'
+end
+do
+  call r
+catch novalue
+  say 'novalue' condition('d')
+end
+exit
+r: procedure
+  say zz
+```
+
+```output
+lostdigits
+novalue ZZ
+```
+
+## What the clause sees
+
+r[instr.catch.information]
+When a CATCH clause starts, the condition it caught is the current one, as for
+a trap: `CONDITION('C')` answers its name, `CONDITION('D')` its description,
+`CONDITION('I')` answers `CATCH`, `CONDITION('S')` answers `OFF`, and the
+INSTRUCTION entry of the condition object is `CATCH`. `RC` is set for SYNTAX,
+ERROR and FAILURE, and `SIGL` to the line where the condition was raised, or
+to the line of the CALL or INTERPRET of the block through which it arrived.
+After the block, `CONDITION` goes on answering the caught condition until
+another is caught.
+
+```rexx
+rc = 'old'
+do
+  nop
+  x = 1/0
+catch syntax
+  say rc sigl condition('c') condition('i') condition('s')
+end
+say condition('c') condition('i')
+```
+
+```output
+42 4 SYNTAX CATCH OFF
+SYNTAX CATCH
+```
+
+r[instr.catch.variable]
+A CATCH whose condition list is preceded by a variable and `=` assigns that
+variable, when its clause starts, a copy of the condition object. The
+variable may be simple, a stem or compound. Only the clause that runs assigns
+its variable.
+
+```rexx
+do
+  x = 1/0
+catch s.k = syntax
+  say s.k~code s.k~instruction
+catch other = notready
+end
+say symbol('other')
+```
+
+```output
+42.3 CATCH
+LIT
+```
+
+## Tracing
+
+r[instr.catch.trace]
+A CATCH clause is traced only when it catches, as the whole clause, its
+condition list included, at the indentation of the block that owns it; its
+instructions are traced one level deeper, and the END of the block follows.
+The search for a matching clause is not traced. Under `TRACE I` the
+assignment of a CATCH variable is traced as an assignment. In interactive
+tracing, the program pauses after the CATCH clause, before its first
+instruction, where the condition and `RC` and `SIGL` can be inspected. A
+condition raised by a line typed at a pause in the block is reported at the
+pause, as any error in such a line is, and the block's CATCH clauses do not
+see it.
+
+```rexx
+.traceoutput~destination(.output)
+trace r
+do
+  x = 1/0
+catch notready
+  say 'no'
+catch syntax
+  say 'yes'
+end
+```
+
+```output
+     3 *-* do
+     4 *-*   x = 1/0
+     7 *-* catch syntax
+     8 *-*   say 'yes'
+       >>>     "yes"
+yes
+     9 *-* end
+```
+
+## Deviations
+
+r[instr.catch.deviation.187]
+The traceback of a HALT or NOMETHOD condition that is raised by RAISE in a
+block with a CATCH or FINALLY clause, and that nothing catches, shows the
+RAISE clause at the indentation of its block, as for a block without those
+clauses ([Deviation 187](../deviations.md)). ooRexx shows it at the
+indentation of the code around the block. The standard output and exit code
+are the same on both.

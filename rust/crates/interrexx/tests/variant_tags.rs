@@ -54,7 +54,7 @@ tags!(instruction_tag, INSTRUCTION_TAGS, InstructionKind, {
     InstructionKind::When { .. } => ("When", Reach::Implemented),
     InstructionKind::WhenCase { .. } => ("WhenCase", Reach::Implemented),
     InstructionKind::Otherwise => ("Otherwise", Reach::Implemented),
-    InstructionKind::Catch(_) => ("Catch", Reach::ParsedOnly),
+    InstructionKind::Catch(_) => ("Catch", Reach::Implemented),
     InstructionKind::Finally { .. } => ("Finally", Reach::ParsedOnly),
     InstructionKind::Leave { .. } => ("Leave", Reach::Implemented),
     InstructionKind::Iterate { .. } => ("Iterate", Reach::Implemented),

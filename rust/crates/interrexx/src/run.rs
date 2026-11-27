@@ -55,8 +55,8 @@ pub(crate) use raised::{
 // `SELECT`'s own clauses, and where `IF`, `WHEN` and `SELECT` send control.
 mod select;
 pub(crate) use select::{
-    Absorbed, SelectEscape, SelectResume, absorb, if_targets, otherwise_range, otherwise_resume,
-    select_escape, select_parts, when_resume, when_targets,
+    Absorbed, SelectEscape, SelectResume, absorb, block_body_end, first_handler, if_targets,
+    otherwise_range, otherwise_resume, select_escape, select_parts, when_resume, when_targets,
 };
 
 // `INTERPRET` fragments, `DROP`, and the interactive debug pause.
@@ -947,9 +947,14 @@ impl Interp {
             // independently stepped for a decision of its own, only ever
             // run past inside a bounded sub-loop.
             InstructionKind::Otherwise => Ok(Flow::Next),
-            InstructionKind::Catch(_) | InstructionKind::Finally { .. } => {
-                Err(Loud::instruction(&instruction.kind).into())
+            // A CATCH clause runs only when its block caught a condition,
+            // which is how control reaches it (`r[instr.catch.variable]`).
+            InstructionKind::Catch(catch) => {
+                self.enter_catch_clause(code, catch)?;
+                Ok(Flow::Next)
             }
+            // FINALLY does not run yet (Deviation 179).
+            InstructionKind::Finally { .. } => Err(Loud::instruction(&instruction.kind).into()),
 
             // `DO`/`LOOP`, `IF` and `SELECT` are **not** reachable here, and
             // neither is a `WHEN`/`WHEN CASE`: every one is a listed branch of
@@ -1003,6 +1008,9 @@ impl Interp {
                 let closes = closes
                     .as_ref()
                     .expect("an End's closes is only None while its body is still being assembled");
+                if let Some(flow) = self.end_guarded_block(code, closes.block, index, source)? {
+                    return Ok(flow);
+                }
                 match closes.style {
                     EndStyle::Select => Err(raised_select_no_when().into()),
                     EndStyle::Otherwise
@@ -3427,7 +3435,7 @@ impl Interp {
 
     /// Assigns `origin`'s own captured site to `self.failure_site`, first
     /// call wins, at `origin`'s own captured indent.
-    fn record_leave_failure(&mut self, origin: &LeaveOrigin) {
+    pub(crate) fn record_leave_failure(&mut self, origin: &LeaveOrigin) {
         self.record_failure_site_at(origin.site.clone(), origin.indent);
     }
 
