@@ -947,8 +947,11 @@ impl Loud {
         }
     }
 
-    /// A compiled op that runs or traces a call does not describe the call it
-    /// was emitted for -- an internal inconsistency, never a program error.
+    /// A compiled op that runs or traces a call or send names a node or an
+    /// instruction of the wrong kind for it, or counts more arguments than
+    /// the argument stack holds -- an internal inconsistency, never a program
+    /// error. A node id is never out of range here: the compiler took it from
+    /// the chunk's own body.
     fn call_op_off_its_node() -> Loud {
         Loud {
             message: "a compiled call op does not name a call of its own body".to_string(),

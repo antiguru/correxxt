@@ -54,17 +54,17 @@ registers: 3
 consts: 'abc'
 
 # a call promotes at the root and below it
-# A call compiles to `super::Op::CallExpr` wherever an address reaches it
-# inside a slot that compiles natively, and the address the op carries is the
-# route down to it: the same call at the root, as a left operand and as a
-# right operand gets the same op under a different address each time.
+# A call compiles to `super::Op::CallArgs` wherever it sits in a slot that
+# compiles natively, and the op names the call's own node: the same call at
+# the root, as a left operand and as a right operand gets the same op naming a
+# different node each time.
 compile
 zz = length('abc')
 ----
 0: CallingClause index=0 end=5
 1: Const dst=1 konst=0
 2: PushArg src=1
-3: CallArgs slot=0 path=root site=0 argc=1 dst=0
+3: CallArgs node=2 site=0 argc=1 dst=0
 4: Store index=0 at=0 src=0
 registers: 2
 consts: 'abc'
@@ -75,7 +75,7 @@ zz = length('abc') + 1
 0: CallingClause index=0 end=7
 1: Const dst=1 konst=0
 2: PushArg src=1
-3: CallArgs slot=0 path=root.L site=0 argc=1 dst=0
+3: CallArgs node=2 site=0 argc=1 dst=0
 4: LoadConstant dst=1
 5: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
 6: Store index=0 at=0 src=0
@@ -89,7 +89,7 @@ zz = 1 + length('abc')
 1: LoadConstant dst=0
 2: Const dst=2 konst=0
 3: PushArg src=2
-4: CallArgs slot=0 path=root.R site=0 argc=1 dst=1
+4: CallArgs node=3 site=0 argc=1 dst=1
 5: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
 6: Store index=0 at=0 src=0
 registers: 3
@@ -101,10 +101,10 @@ zz = length('ab') + length('cd')
 0: CallingClause index=0 end=9
 1: Const dst=1 konst=0
 2: PushArg src=1
-3: CallArgs slot=0 path=root.L site=0 argc=1 dst=0
+3: CallArgs node=2 site=0 argc=1 dst=0
 4: Const dst=2 konst=1
 5: PushArg src=2
-6: CallArgs slot=0 path=root.R site=1 argc=1 dst=1
+6: CallArgs node=4 site=1 argc=1 dst=1
 7: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
 8: Store index=0 at=0 src=0
 registers: 3
@@ -261,7 +261,7 @@ compile
 zw = >zv
 ----
 0: Clause index=0 end=3
-1: Reference slot=0 path=root dst=0
+1: Reference node=1 dst=0
 2: Store index=0 at=0 src=0
 registers: 1
 consts:
@@ -302,10 +302,11 @@ zw = za + zb * zc
 registers: 3
 consts:
 
-# the value shapes outside the native set stay general
-# **The value shapes that still do not promote**, which stay on
-# `super::Op::EvalExpr` entire however ordinary the rest of the expression
-# around them is.
+# a cascade and a reference compile beside the rest of the expression
+# A cascade and a reference compile to ops of their own, alone and beside
+# ordinary operators and calls. The node that leaves its whole slot to
+# `super::Op::EvalExpr` is a call, send or list of more arguments than an
+# op's `argc` holds, which `golden_tests.rs` builds.
 compile
 zw = za~~x
 ----
@@ -332,7 +333,7 @@ compile
 zw = >za
 ----
 0: Clause index=0 end=3
-1: Reference slot=0 path=root dst=0
+1: Reference node=1 dst=0
 2: Store index=0 at=0 src=0
 registers: 1
 consts:
@@ -345,7 +346,7 @@ zw = za~~x || length('a')
 2: SendWith site=0 recv=0 argc=0 dst=0 scope=- form=Cascade
 3: Const dst=2 konst=0
 4: PushArg src=2
-5: CallArgs slot=0 path=root.R site=0 argc=1 dst=1
+5: CallArgs node=4 site=0 argc=1 dst=1
 6: Binary op=|| lhs=0 rhs=1 dst=0
 7: Store index=0 at=0 src=0
 registers: 3
@@ -556,7 +557,7 @@ end
 2: LoopHeaderValue role=Initial src=0
 3: Load read=Simple at=1 dst=2
 4: PushArg src=2
-5: CallArgs slot=1 path=root site=0 argc=1 dst=1
+5: CallArgs node=2 site=0 argc=1 dst=1
 6: LoopHeaderValue role=To src=1
 7: LoopRun index=0
 8: Clause index=1 end=9
@@ -564,9 +565,9 @@ end
 registers: 3
 consts:
 
-# a header slot outside the native set leaves the other slots native
-# **One header expression outside the native set leaves the others native**,
-# because each slot is its own decision.
+# a cascade in a header slot compiles to ops of its own
+# A cascade in a `DO` header's slot compiles to its own ops, and the header's
+# other slots beside it; each slot is its own decision.
 compile
 do i = za~~x to 3
   nop
@@ -690,10 +691,10 @@ say 'b'
 registers: 2
 consts: 'a' 'b'
 
-# a condition outside the native set stays one eval expr
-# **A condition outside the native set stays one `super::Op::EvalExpr` and
-# takes no `ConditionJump` op**, which is the adjacent refusal to the two streams
-# above.
+# a cascade in a condition compiles to ops of its own
+# A cascade in an `IF` condition compiles to its own ops and a
+# `ConditionJump`, as the two streams above do. A condition that stays one
+# `super::Op::EvalExpr` is in `golden_tests.rs`.
 compile
 if za~~x then nop
 ----
@@ -856,11 +857,9 @@ say 'after'
 registers: 2
 consts: 'a' 'after'
 
-# a call in a whens condition is addressed at the conditions slot
-# A call inside a `WHEN`'s condition takes an `super::Op::CallExpr`
-# addressed at slot `0` and the route down to it, which is what
-# `Interp::chunk_node_at`'s own `When` arm resolves. `root.L` is that route:
-# the `>` is the condition's own root and the call is its left operand.
+# a call in a whens condition names its node
+# A call inside a `WHEN`'s condition takes an `super::Op::CallArgs` naming
+# the call's node, the left operand of the condition's `>`.
 compile
 zs = 'abcd'
 select
@@ -874,7 +873,7 @@ end
 4: CallingClause index=2 end=11
 5: Load read=Simple at=0 dst=1
 6: PushArg src=1
-7: CallArgs slot=0 path=root.L site=0 argc=1 dst=0
+7: CallArgs node=3 site=0 argc=1 dst=0
 8: LoadConstant dst=1
 9: Binary op=> lhs=0 rhs=1 dst=0
 10: ConditionJump index=2 reg=0 keyword=WHEN target=15
@@ -996,8 +995,8 @@ registers: 1
 consts:
 
 # a call argument that is a call compiles to ops of its own
-# A call in a `CALL`'s argument compiles to ops of its own, addressed at the
-# argument's own slot.
+# A call in a `CALL`'s argument compiles to ops of its own, naming the
+# argument's call node.
 compile
 call zsub 1, length('x')
 ----
@@ -1006,7 +1005,7 @@ call zsub 1, length('x')
 2: PushArg src=0
 3: Const dst=2 konst=0
 4: PushArg src=2
-5: CallArgs slot=1 path=root site=0 argc=1 dst=1
+5: CallArgs node=2 site=0 argc=1 dst=1
 6: PushArg src=1
 7: CallNamed index=0 site=1 argc=2
 registers: 3
@@ -1024,7 +1023,7 @@ call zsub >zp
 1: LoadConstant dst=0
 2: Store index=0 at=0 src=0
 3: Clause index=1 end=7
-4: Reference slot=0 path=root dst=0
+4: Reference node=2 dst=0
 5: PushArg src=0
 6: CallNamed index=1 site=0 argc=1
 registers: 1
@@ -1079,7 +1078,7 @@ compile
 call zns:zrtn zfirst(), , zlast
 ----
 0: CallingClause index=0 end=7
-1: CallArgs slot=0 path=root site=0 argc=0 dst=0
+1: CallArgs node=0 site=0 argc=0 dst=0
 2: PushArg src=0
 3: PushArg src=omitted
 4: Load read=Simple at=0 dst=1
@@ -1095,8 +1094,8 @@ compile
 call (ztarget()) 1
 ----
 0: CallingClause index=0 end=4
-1: CallArgs slot=0 path=root site=0 argc=0 dst=0
-2: TraceFunction index=0 slot=0 path=root src=0
+1: CallArgs node=0 site=0 argc=0 dst=0
+2: TraceFunction node=0 src=0
 3: ExecWith index=0 src=0
 registers: 1
 consts:
@@ -1213,17 +1212,16 @@ queue
 registers: 1
 consts: 'a' 'b'
 
-# a call in a returns expression is addressed at the returns slot
+# a call in a returns expression names its node
 # A call that is the whole of a `RETURN`'s expression takes an
-# `super::Op::CallExpr` addressed at slot `0` with no descent, which is
-# what `Interp::chunk_node_at`'s own arm for these instructions resolves.
+# `super::Op::CallArgs` naming the expression's root.
 compile
 return length(zs)
 ----
 0: CallingClause index=0 end=5
 1: Load read=Simple at=0 dst=1
 2: PushArg src=1
-3: CallArgs slot=0 path=root site=0 argc=1 dst=0
+3: CallArgs node=1 site=0 argc=1 dst=0
 4: Return index=0 src=0 keyword=RETURN
 registers: 2
 consts:
@@ -1245,7 +1243,7 @@ consts:
 # a calls echo is compiled only under a setting that echoes values
 # **A call's `>F>` echo is compiled only where the clause echoes values**,
 # as every other value echo is: under `TRACE I` it follows the call op and
-# repeats its address, and under `TRACE R` and the default setting it is not
+# names its node, and under `TRACE R` and the default setting it is not
 # there at all (the goldens above), rather than being dispatched and refused
 # on every execution.
 compile trace=i
@@ -1257,8 +1255,8 @@ zz = length('abc') + 1
 3: TraceLiteral src=1
 4: PushArg src=1
 5: TraceArgument src=1
-6: CallArgs slot=0 path=root.L site=0 argc=1 dst=0
-7: TraceFunction index=0 slot=0 path=root.L src=0
+6: CallArgs node=2 site=0 argc=1 dst=0
+7: TraceFunction node=2 src=0
 8: LoadConstant dst=1
 9: TraceLiteral src=1
 10: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
@@ -1274,7 +1272,7 @@ zz = length('abc') + 1
 1: TraceClause index=0
 2: Const dst=1 konst=0
 3: PushArg src=1
-4: CallArgs slot=0 path=root.L site=0 argc=1 dst=0
+4: CallArgs node=2 site=0 argc=1 dst=0
 5: LoadConstant dst=1
 6: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
 7: Store index=0 at=0 src=0
@@ -1345,7 +1343,7 @@ end
 2: LoopTest index=0 end=9
 3: Load read=Simple at=0 dst=1
 4: PushArg src=1
-5: CallArgs slot=65535 path=root.L site=0 argc=1 dst=0
+5: CallArgs node=1 site=0 argc=1 dst=0
 6: LoadConstant dst=1
 7: Binary op=> lhs=0 rhs=1 dst=0
 8: LoopTested index=0 src=0
@@ -1404,7 +1402,7 @@ end
 0: CallingClause index=0 end=5
 1: Load read=Simple at=0 dst=1
 2: PushArg src=1
-3: CallArgs slot=0 path=root site=0 argc=1 dst=0
+3: CallArgs node=1 site=0 argc=1 dst=0
 4: SelectCase index=0 src=0
 5: Clause index=1 end=8
 6: WhenTest index=1 case=0 dst=1
@@ -1490,21 +1488,21 @@ a = b~~append(1)
 registers: 2
 consts:
 
-# A reference and a namespace class are addressed like a call, and echo
-# through the same node-addressed line.
+# A reference and a namespace class name their node as a call does, and echo
+# through the same node-named line.
 compile trace=i
 zr = >zv
 zc = rexx:string
 ----
 0: Clause index=0 end=5
 1: TraceClause index=0
-2: Reference slot=0 path=root dst=0
-3: TraceFunction index=0 slot=0 path=root src=0
+2: Reference node=1 dst=0
+3: TraceFunction node=1 src=0
 4: Store index=0 at=0 src=0
 5: Clause index=1 end=10
 6: TraceClause index=1
-7: ClassAt slot=0 path=root dst=0
-8: TraceFunction index=1 slot=0 path=root src=0
+7: ClassAt node=3 dst=0
+8: TraceFunction node=3 src=0
 9: Store index=1 at=2 src=0
 registers: 1
 consts:
@@ -1633,7 +1631,7 @@ raise syntax (zn) return (zr) description ('d' zd) array (zf(1), , 'x')
 6: RaisePart index=0 part=Description src=2
 7: LoadConstant dst=9
 8: PushArg src=9
-9: CallArgs slot=4 path=root site=0 argc=1 dst=5
+9: CallArgs node=6 site=0 argc=1 dst=5
 10: Const dst=7 konst=1
 11: RaisePart index=0 part=Array src=4
 12: Load read=Simple at=2 dst=8
@@ -1686,8 +1684,8 @@ end
 2: LoadConstant dst=0
 3: TraceLiteral src=0
 4: ConditionJump index=0 reg=0 keyword=LIST ITEM target=13
-5: CallArgs slot=2 path=root site=0 argc=0 dst=0
-6: TraceFunction index=0 slot=2 path=root src=0
+5: CallArgs node=1 site=0 argc=0 dst=0
+6: TraceFunction node=1 src=0
 7: ConditionJump index=0 reg=0 keyword=LIST LAST target=13
 8: Clause index=1 end=10
 9: TraceClause index=1
@@ -1701,8 +1699,8 @@ end
 17: LoadConstant dst=0
 18: TraceLiteral src=0
 19: ConditionJump index=4 reg=0 keyword=LIST ITEM target=29
-20: CallArgs slot=2 path=root site=1 argc=0 dst=0
-21: TraceFunction index=4 slot=2 path=root src=0
+20: CallArgs node=4 site=1 argc=0 dst=0
+21: TraceFunction node=4 src=0
 22: ConditionJump index=4 reg=0 keyword=LIST LAST target=29
 23: EnterWhen select=3 when=4
 24: Clause index=5 end=26

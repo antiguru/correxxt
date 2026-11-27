@@ -1,7 +1,7 @@
 # What promoting `PARSE`/`ARG`/`PULL` and `SIGNAL` has to keep, in three kinds.
 
 # a PARSE VALUE whose expression is a function call, which is the shape
-# that addresses a node through `Interp::chunk_node_at`
+# whose op names a node
 program
 parse value maker() with q1 q2 q3
 say '<'q1'|'q2'|'q3'>'

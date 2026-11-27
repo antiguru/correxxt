@@ -195,3 +195,28 @@ fn a_message_assignment_past_the_argument_width_raises_5_at_its_clause() {
     );
     assert_eq!(outcome.exit_code, 0);
 }
+
+/// A call holds its arguments' registers until it runs, so a nest of calls
+/// each pending under an operator runs out of registers at the clause, which
+/// raises 5 there and is not handed to the evaluator.
+#[test]
+fn register_exhaustion_raises_5_where_the_evaluator_printed_a_value() {
+    let levels = 33_000; // two values pending per level: past u16 registers, under MAX_EXPR_DEPTH
+    let source = format!(
+        "signal on syntax; a = .o~new\nx = {}1{}\nsay x; exit\n\
+         syntax: say rc condition('o')~code sigl; exit\n::class o\n::method m; return arg(1)\n",
+        "1 + a~m(".repeat(levels),
+        ")".repeat(levels)
+    );
+    let outcome = crate::run_program(
+        "/w/regs.rex",
+        source.into_bytes(),
+        crate::Invocation::none(),
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "5 5.0 2\n",
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+}

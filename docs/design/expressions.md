@@ -390,10 +390,11 @@ The register allocator is stack-disciplined (`Registers`' mark and release), so 
 bounds is the number of values pending at once in one body, not the number a body computes. A
 value pending for a nested operand holds its register for as long as that operand runs: the left
 operand of `1 + (1 + (1 + ...))`, the receiver of `a~m(a~m(...))`, the first argument of
-`f(1, f(1, ...))`, whose register the call's result takes. Only deep right nesting of that kind
-reaches the width. A wide call does not, because each argument goes to the driver's argument
-stack after its root and frees its register, and a flat chain does not, because it holds two
-registers however long it runs.
+`f(1, f(1, ...))`, whose register the call's result takes. Deep right nesting of that kind reaches
+the width, and so does a wide call: each argument goes to the driver's argument stack after its
+root but holds its register until the call, send or list op runs, so a call wide enough to pass
+the register width raises 5. A flat chain does not, because it holds two registers however long it
+runs.
 
 A slot that needs more registers than the width holds raises Error 5, with no subcode, where today
 it is `ChunkTooLarge` and a loud refusal. This is a resource limit set by the register width, as
@@ -468,7 +469,7 @@ order. `guard_exposes`, `value_only` and `calls_nothing` are scans of the same k
 ### Retiring the evaluator
 
 The tree-walking evaluator (`eval.rs`'s `eval` and `eval_node`, the expression paths of
-`dispatch.rs`) goes, and with it `Op::EvalExpr`, `Op::CallExpr` and `MAX_EVAL_DEPTH`. Every
+`dispatch.rs`) goes, and with it `Op::EvalExpr` and `MAX_EVAL_DEPTH`. Every
 expression runs on compiled ops. Traced code already does: a chunk is compiled under the trace
 setting in force, and the trace echoes are ops. `INTERPRET` already does: it compiles its fragment
 to a chunk of its own. What reaches the evaluator today, read from the compiler and the callers of
@@ -480,9 +481,12 @@ to a chunk of its own. What reaches the evaluator today, read from the compiler 
   that resolves in the namespace, its arguments pushed as `CallArgs` pushes them. A `Logical`
   list compiles each part followed by a test that jumps to the false exit, with the keyword the
   test reports, which is the short circuit `ConditionJump` already gives a single condition.
-* **`Op::CallExpr`**, a call whose arguments are not all native: the driver goes back to the node
-  and evaluates the arguments through `eval`. Once every node kind compiles, every call is
-  `CallArgs`.
+* **A call, send or list of more arguments than an op's `argc` holds** (`u16`). From step 2 its
+  whole slot falls back to `Op::EvalExpr`. `Op::CallExpr` ran a call whose arguments were not
+  all native; once every node is addressable, this call is the only such one, so `Op::CallExpr`
+  goes in step 2 and a call op always takes its arguments from the driver's argument stack.
+  Step 4 decides what such a slot does once the evaluator is gone: raise 5, or park the
+  arguments past the width.
 * **`Op::Message`**, a message instruction whose term does not compile: a `~~` cascade that is not
   an assignment, or one with a part that falls back. `exec_message` evaluates the term. A cascade
   instruction compiles as a send whose answer is dropped, and the op takes the receiver and
@@ -536,8 +540,8 @@ compiler in three ways:
   of its own in `jit_host.rs`'s step match: a native step, a `Step::Op` the driver runs from
   inside the compiled loop, or a refusal with the reason. The match's catch-all
   arm refuses the whole loop without saying so, so an op left to it costs speed silently; the pull
-  request that adds an op names it there. The arms for `Op::EvalExpr` and `Op::CallExpr` go with
-  those ops.
+  request that adds an op names it there. The arms for `Op::EvalExpr` go with that op, and those
+  for `Op::CallExpr` with it in step 2.
 * The `jit` CI job builds the feature, so a type change the host misses fails there.
 
 `INTERPRET`ed code is still never compiled by the JIT, as `decisions.md` records.
@@ -733,7 +737,9 @@ one stack.
    its removal. This step closes the first half of #69, and changes no error code.
 2. **IR compilation as a loop.** `push_native`, `native_shape`, `value_only`, `push_arguments` and
    `push_scope` as loops; ops address nodes by `ExprId`; `NodePath` and the slot-and-path lookup
-   go; goldens are re-recorded. The flat chain that aborts in `push_native` today runs, and so does
+   go; a slot holding a call, send or list of more arguments than `u16` holds falls back whole to
+   `Op::EvalExpr`, so `Op::CallExpr`, with its driver functions and JIT arms, goes; goldens are
+   re-recorded. The flat chain that aborts in `push_native` today runs, and so does
    the chain whose leftmost term is a call, which no longer falls back for width. Register
    exhaustion raises Error 5 from this step on, because a slot that ran on the evaluator for width
    now compiles and can pass the register width (see Risks), and so does every other width
@@ -745,7 +751,8 @@ one stack.
 4. **Retiring the evaluator.** Ops for `QualifiedCall`, `Logical` lists and cascade message
    instructions; the step functions, message-term assignment, PARSE template patterns and
    `::CONSTANT` values, on both of their paths, taking their values from registers; the
-   call-resolution witnesses of Risks carried to the compiled path; `Op::EvalExpr`, `Op::CallExpr`,
+   call-resolution witnesses of Risks carried to the compiled path; what a slot holding a call,
+   send or list of more arguments than `u16` holds does without the evaluator; `Op::EvalExpr`,
    `eval.rs`'s tree walker and `MAX_EVAL_DEPTH` removed; the JIT host's arms. If it is too large
    to review as one, it splits where it stays green: first the new ops, which leave
    `Op::EvalExpr` with no slot to compile, then the step functions, which leave `eval` with no
@@ -925,8 +932,8 @@ same way.
   so an argument that adds the routine to the package is seen. #994 moves a qualified call's
   namespace lookup after its arguments on both paths. The corpus alone does not show that the
   earlier lookup was unobservable, so the tests carry the witnesses explicitly, each in a slot
-  that compiles natively today and in one that runs on the evaluator (a call nested past
-  `NodePath`'s width, or traced with an argument that falls back), and step 4 keeps every one with
+  that compiles natively today and in one that runs on the evaluator (from step 2, a slot that
+  also holds a call of more arguments than `u16` holds), and step 4 keeps every one with
   its expected output once both shapes compile:
   * #994's `qualified_calls_resolve_after_arguments_in_the_driver_and_walker`: an argument that
     rebinds the namespace reaches the new package, an argument that creates the namespace is

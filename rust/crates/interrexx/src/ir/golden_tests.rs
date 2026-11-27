@@ -4,14 +4,13 @@
 //! chunk cache's "compiled once" guarantee, and the cases that build their
 //! source or check the interpreter.
 
-use interrexx_cast::CastFrom;
 use std::rc::Rc;
 
-use interrexx_parse::{ExprView, InstructionKind, parse_program};
+use interrexx_parse::{ExprView, InstructionKind, Target, parse_program};
 
 use super::Op;
 use super::golden::render;
-use super::{Chunk, NodePath, Refused, Widths};
+use super::{Chunk, Refused, Widths};
 use crate::Interp;
 use crate::plan::{BodyKey, BodyKind, Plan, ProgramId};
 use crate::trace::{ChunkTrace, TraceMode};
@@ -44,8 +43,8 @@ fn intermediates() -> ChunkTrace {
 
 #[test]
 fn use_arg_compiles_defaults_without_splitting_the_default_free_binder() {
-    let chunk = compile_for_test(b"use strict arg >a, b = (a + 1), , d = (f())\n")
-        .expect("compiled defaults");
+    let source = b"use strict arg >a, b = (a + 1), , d = (f())\n";
+    let chunk = compile_for_test(source).expect("compiled defaults");
     let ops = render(&chunk);
     assert!(ops.contains("UseArg CheckCount"), "{ops}");
     assert!(ops.contains("UseArg Bind { slot: 1, skip: 4 }"), "{ops}");
@@ -53,7 +52,10 @@ fn use_arg_compiles_defaults_without_splitting_the_default_free_binder() {
         ops.contains("UseArg BindDefault { slot: 1, src: 0 }"),
         "{ops}"
     );
-    assert!(ops.contains("CallArgs slot=3 path=root"), "{ops}");
+    assert!(
+        ops.contains(&format!("CallArgs node={} ", call_node(source, "f"))),
+        "{ops}"
+    );
     assert!(!ops.contains("EvalExpr") && !ops.contains("Exec"), "{ops}");
 
     let chunk = compile_for_test(b"use strict arg >a, b\n").expect("compiled USE ARG");
@@ -65,13 +67,39 @@ fn traced() -> ChunkTrace {
     ChunkTrace::of(crate::trace::mode_from_setting(b"r").expect("R is a valid TRACE setting"))
 }
 
-/// A call the address cannot reach leaves the whole slot general, which is the
-/// answer it had before there was an address at all.
+/// The arena index of the one call to `name` in `source`'s main body: the
+/// node a call op compiled for it names.
+fn call_node(source: &[u8], name: &str) -> usize {
+    let program = parse_program(source.to_vec()).expect("test program parses");
+    let mut found = Vec::new();
+    for instruction in &program.main.instructions {
+        instruction.kind.for_each_root(&mut |root| {
+            for node in program.main.exprs.subtree(root) {
+                let callee = match node.kind() {
+                    ExprView::Call { .. } => match node.call_target() {
+                        Some(Target::Symbol(id)) => program.symbols.name(id).to_string(),
+                        Some(Target::Literal(bytes)) => String::from_utf8_lossy(bytes).into_owned(),
+                        None => continue,
+                    },
+                    ExprView::QualifiedCall { name, .. } => program.symbols.name(name).to_string(),
+                    _ => continue,
+                };
+                if callee.eq_ignore_ascii_case(name) {
+                    found.push(node.id().index());
+                }
+            }
+        });
+    }
+    assert_eq!(found.len(), 1, "one call to {name}");
+    found[0]
+}
+
+/// A call takes a call op at any depth: the op names its node by id, which
+/// has no depth to run out of.
 #[test]
-fn a_call_nested_past_the_paths_width_leaves_the_slot_general() {
+fn a_call_at_any_depth_takes_a_call_op() {
     // `zz = zb + (zb + (... length('abc') ...))`, right-nested so that the
-    // call sits `depth` steps down and every one of those steps is the `R`
-    // one.
+    // call sits `depth` levels down.
     fn nested(depth: usize) -> Vec<u8> {
         let mut source = b"zz = ".to_vec();
         for _ in 0..depth {
@@ -82,28 +110,40 @@ fn a_call_nested_past_the_paths_width_leaves_the_slot_general() {
         source
     }
 
-    let mut path = NodePath::ROOT;
-    let mut width = 0usize;
-    while let Some(deeper) = path.child(true) {
-        path = deeper;
-        width += 1;
+    for depth in [31, 64] {
+        let source = nested(depth);
+        let rendered = render(&compile_for_test(&source).expect("the chunk fits"));
+        assert_eq!(
+            rendered.matches("CallArgs node=").count(),
+            1,
+            "depth {depth}\n{rendered}"
+        );
+        assert!(
+            rendered.contains(&format!("CallArgs node={} ", call_node(&source, "length"))),
+            "depth {depth}\n{rendered}"
+        );
+        assert!(
+            !rendered.contains("EvalExpr"),
+            "a slot whose every node has an op still fell back to eval.rs at depth \
+             {depth}\n{rendered}"
+        );
     }
+}
 
-    let at_the_width = compile_for_test(&nested(width)).expect("the chunk fits");
-    let rendered = render(&at_the_width);
-    let address = format!("root{}", ".R".repeat(width));
-    assert!(
-        rendered.contains(&format!("CallArgs slot=0 path={address} site=0 argc=1 ")),
-        "the call at the deepest address a NodePath carries did not take one\n{rendered}"
-    );
-    assert!(
-        !rendered.contains("EvalExpr"),
-        "a slot whose every node has an op still fell back to eval.rs\n{rendered}"
-    );
+/// A call of more arguments than an op's `argc` holds: the one node that
+/// leaves its whole slot to the evaluator.
+fn wide_call() -> String {
+    format!("f({})", vec!["1"; usize::from(u16::MAX) + 1].join(","))
+}
 
-    let past_the_width = compile_for_test(&nested(width + 1)).expect("the chunk fits");
+/// A call whose arguments do not fit an op's `argc` leaves its whole slot to
+/// `Op::EvalExpr`, the operator around it included.
+#[test]
+fn a_call_of_more_than_u16_arguments_leaves_its_slot_to_the_evaluator() {
+    let source = format!("zz = 1 + {}\n", wide_call());
+    let chunk = compile_for_test(source.as_bytes()).expect("the chunk fits");
     assert_eq!(
-        render(&past_the_width),
+        render(&chunk),
         "0: Clause index=0 end=3\n\
          1: EvalExpr index=0 slot=0 dst=0\n\
          2: Store index=0 at=0 src=0\n"
@@ -119,33 +159,31 @@ fn qualified_calls_use_call_ops_in_computed_clauses() {
     );
     let chunk = compile_for_test(source.as_bytes()).expect("compiled qualified calls");
     let rendered = render(&chunk);
-    assert!(
-        rendered.contains("CallArgs slot=0 path=root "),
-        "{rendered}"
-    );
-    assert!(
-        rendered.contains("CallArgs slot=0 path=root.R "),
-        "{rendered}"
-    );
-    assert!(
-        rendered.contains("CallExpr index=2 slot=0 path=root "),
-        "{rendered}"
-    );
+    for name in ["digits", "number", "f"] {
+        let node = call_node(source.as_bytes(), name);
+        assert!(
+            rendered.contains(&format!("CallArgs node={node} site=65535 ")),
+            "{name}\n{rendered}"
+        );
+    }
+    assert_eq!(rendered.matches("CallArgs node=").count(), 5, "{rendered}");
     assert!(!rendered.contains("EvalExpr"), "{rendered}");
 
     let traced =
         compile_for_test_under(source.as_bytes(), intermediates()).expect("compiled TRACE I");
     let rendered = render(&traced);
+    let node = call_node(source.as_bytes(), "f");
     assert!(
-        rendered.contains("CallArgs slot=0 path=root "),
+        rendered.contains(&format!("CallArgs node={node} ")),
         "{rendered}"
     );
     assert!(
-        rendered.contains("CallExpr index=2 slot=0 path=root "),
+        rendered.contains(&format!("TraceFunction node={node} ")),
         "{rendered}"
     );
-    assert!(
-        rendered.contains("TraceFunction index=2 slot=0 path=root "),
+    assert_eq!(
+        rendered.matches("TraceFunction node=").count(),
+        5,
         "{rendered}"
     );
 }
@@ -319,19 +357,31 @@ fn a_select_with_an_otherwise_compiles_to_a_scan_chain_and_two_frames() {
     );
 }
 
-/// An expression whose qualified call is deeper than a call op can address.
-fn unaddressable_call() -> String {
-    let depth = usize::cast_from(u32::BITS);
-    format!("{}zn:zf(){}", "0 + (".repeat(depth), ")".repeat(depth))
+/// **A condition outside the native set stays one [`super::Op::EvalExpr`]
+/// and takes no `ConditionJump` op**, which is the adjacent refusal to the
+/// native `IF` streams in `golden_cases/compile`.
+#[test]
+fn a_condition_outside_the_native_set_stays_one_eval_expr() {
+    let source = format!("if {} then nop\n", wide_call());
+    let chunk = compile_for_test(source.as_bytes()).expect("compiles");
+    assert_eq!(
+        render(&chunk),
+        "0: Clause index=0 end=3\n\
+         1: EvalExpr index=0 slot=0 dst=0\n\
+         2: JumpUnless reg=0 target=6\n\
+         3: Clause index=1 end=4\n\
+         4: Clause index=2 end=5\n\
+         5: EndBranch\n"
+    );
 }
 
 /// **A `WHEN`'s condition outside the native set stays one
 /// [`super::Op::WhenTest`] and takes no `ConditionJump` op**, which is the
 /// adjacent refusal to the two `SELECT` streams above and the sibling of
-/// `a_condition_outside_the_native_set_stays_one_eval_expr`.
+/// [`a_condition_outside_the_native_set_stays_one_eval_expr`].
 #[test]
 fn a_when_condition_outside_the_native_set_stays_one_when_test() {
-    let source = format!("select\n  when {} then nop\nend\n", unaddressable_call());
+    let source = format!("select\n  when {} then nop\nend\n", wide_call());
     let chunk = compile_for_test(source.as_bytes()).expect("compiles");
     assert_eq!(
         render(&chunk),
@@ -582,7 +632,7 @@ fn making_the_trace_switchable_recompiles_each_body_unsettled() {
 /// fallback and **not** the `IF` one.
 #[test]
 fn a_return_expression_outside_the_native_set_keeps_its_return_op() {
-    let source = format!("return {}\n", unaddressable_call());
+    let source = format!("return {}\n", wide_call());
     let chunk = compile_for_test(source.as_bytes()).expect("compiles");
     assert_eq!(
         render(&chunk),
@@ -741,13 +791,14 @@ fn precomputed_parse_requires_fixed_inline_pieces() {
 }
 
 #[test]
-fn parse_trigger_calls_address_their_own_template_entries() {
+fn parse_trigger_calls_name_their_own_template_entries() {
     let source = b"parse value input() with a ' ' b (separator(a)) c, d +(position(c)) e\n";
     let rendered = render(&compile_for_test(source).expect("the chunk fits"));
-    for (slot, site) in [(0, 0), (2, 1), (5, 2)] {
+    for (name, site) in [("input", 0), ("separator", 1), ("position", 2)] {
+        let node = call_node(source, name);
         assert!(
-            rendered.contains(&format!("CallArgs slot={slot} path=root site={site} ")),
-            "{rendered}"
+            rendered.contains(&format!("CallArgs node={node} site={site} ")),
+            "{name}\n{rendered}"
         );
     }
     assert_eq!(rendered.matches("ParseRun").count(), 2, "{rendered}");
@@ -791,21 +842,22 @@ fn forward_options_compile_with_early_checks_and_their_own_slots() {
     let source = b"forward array (last(), , 'z') class (scope()) message (name()) to (target())";
     let chunk = compile_for_test(source).expect("compiled FORWARD");
     let ops = render(&chunk);
+    let call = |name| format!("CallArgs node={} ", call_node(source, name));
     let mut after = 0;
     for line in [
-        "part=Method",
-        "CallArgs slot=0 path=root",
-        "part=To",
-        "CallArgs slot=1 path=root",
-        "part=Message",
-        "CallArgs slot=2 path=root",
-        "part=Class",
-        "CallArgs slot=4 path=root",
-        "PushArg src=omitted",
-        "ExecWith index=0 src=0",
+        "part=Method".to_string(),
+        call("target"),
+        "part=To".to_string(),
+        call("name"),
+        "part=Message".to_string(),
+        call("scope"),
+        "part=Class".to_string(),
+        call("last"),
+        "PushArg src=omitted".to_string(),
+        "ExecWith index=0 src=0".to_string(),
     ] {
         let at = ops[after..]
-            .find(line)
+            .find(line.as_str())
             .unwrap_or_else(|| panic!("{line}\n{ops}"));
         after += at + line.len();
     }

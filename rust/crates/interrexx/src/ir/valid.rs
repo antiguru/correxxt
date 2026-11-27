@@ -26,7 +26,6 @@ impl ValidOps {
                 | Op::Store { src, .. } => inside(src),
                 Op::PushArg { src } | Op::TraceArgument { src } => arg(src),
                 Op::EvalExpr { dst, .. }
-                | Op::CallExpr { dst, .. }
                 | Op::CallArgs { dst, .. }
                 | Op::Const { dst, .. }
                 | Op::LoadConstant { dst, .. }

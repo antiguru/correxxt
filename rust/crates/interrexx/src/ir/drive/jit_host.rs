@@ -544,8 +544,7 @@ fn pass_of(
                         chunk.resolved_call(site, generation),
                         Some(Resolved::Builtin(_))
                     ),
-                    Op::CallExpr { .. }
-                    | Op::CallNamed { .. }
+                    Op::CallNamed { .. }
                     | Op::Call { .. }
                     | Op::Send { .. }
                     | Op::SendWith { .. }
@@ -714,7 +713,6 @@ fn pass_of(
                 | Op::Store { .. }
                 | Op::Exec { .. }
                 | Op::CallArgs { .. }
-                | Op::CallExpr { .. }
                 | Op::CallNamed { .. }
                 | Op::Call { .. }
                 | Op::Send { .. }
@@ -1262,8 +1260,7 @@ impl Host for Driven<'_, '_> {
             // completion: the driver's own `begin_call_args`, without the
             // region around it.
             Some(&Op::CallArgs {
-                slot,
-                path,
+                node,
                 site,
                 argc,
                 dst,
@@ -1274,17 +1271,9 @@ impl Host for Driven<'_, '_> {
                     Some(Resolved::Builtin(_))
                 ) =>
             {
-                let Some(open) = &self.open else {
-                    return self.stop(JitExit::Fail(
-                        Loud::op_not_driven("an op with no clause").into(),
-                    ));
-                };
-                let Some(clause) = self.code.body.instructions.get(open.index) else {
-                    return self.stop(JitExit::Fail(Loud::chunk_map_too_short().into()));
-                };
                 return match self
                     .interp
-                    .begin_call_args(self.code, self.chunk, clause, slot, path, site, argc)
+                    .begin_call_args(self.code, self.chunk, node, site, argc)
                 {
                     Ok(Started::Ran(value)) => {
                         self.registers.set(dst, value);

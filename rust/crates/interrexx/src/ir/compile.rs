@@ -12,13 +12,13 @@ use interrexx_parse::{
 
 use super::{
     Calls, Chunk, ClauseOpening, ClausePosition, ConditionKeyword, ConditionOps, Hints,
-    LoopTestOps, NodePath, Op, ParseOpening, PlanSlot, Refused, SendForm, UseArgOp, Width, Widths,
+    LoopTestOps, Op, ParseOpening, PlanSlot, Refused, SendForm, UseArgOp, Width, Widths,
 };
 use crate::eval::{SymbolRead, is_arithmetic, is_concatenation, is_native_binary};
 use crate::plan::Plan;
 use crate::run::{
-    FORWARD_ARRAY_SLOT, ForwardPart, HeaderRole, LOOP_CONDITION_SLOT, QueueKeyword, ReturnKeyword,
-    if_targets, loop_header_plan, otherwise_range, when_targets,
+    FORWARD_ARRAY_SLOT, ForwardPart, HeaderRole, QueueKeyword, ReturnKeyword, if_targets,
+    loop_header_plan, otherwise_range, when_targets,
 };
 use crate::trace::ChunkTrace;
 
@@ -26,9 +26,9 @@ mod invariants;
 use invariants::{
     assert_call_echoes_follow_their_op, assert_exec_regions_hold_nothing_else,
     assert_keyword_echoes_precede_their_value, assert_literal_echoes_follow_their_load,
-    assert_operator_echoes_follow_their_op, assert_prefix_echoes_follow_their_op,
-    assert_read_echoes_follow_their_load, assert_region_ops_name_their_clause,
-    assert_trace_ops_open_a_clause_region,
+    assert_node_ops_lie_in_their_clause, assert_operator_echoes_follow_their_op,
+    assert_prefix_echoes_follow_their_op, assert_read_echoes_follow_their_load,
+    assert_region_ops_name_their_clause, assert_trace_ops_open_a_clause_region,
 };
 
 /// The compile-time register stack (the plan's Decisions section: "register
@@ -539,7 +539,7 @@ fn compile_attempt(
                         // `eval_chunk_expr` is where a slot with no expression then
                         // ends up, and it is loud there.
                         match crate::run::loop_header_slot(body, body_node, slot) {
-                            Some(expr) if native_shape(expr, Some(NodePath::ROOT)) => push_native(
+                            Some(expr) if native_shape(expr) => push_native(
                                 &mut ops,
                                 echoes_values,
                                 &mut consts,
@@ -548,9 +548,6 @@ fn compile_attempt(
                                 &mut calls,
                                 plan,
                                 expr,
-                                instruction_index(index)?,
-                                slot,
-                                Some(NodePath::ROOT),
                                 dst,
                             )?,
                             _ => ops.push(Op::EvalExpr {
@@ -589,7 +586,7 @@ fn compile_attempt(
                     // intermediates.
                     if let Some(conditional) = &body_node.conditional
                         && !value_only(body.expr(conditional.condition))
-                        && native_shape(body.expr(conditional.condition), Some(NodePath::ROOT))
+                        && native_shape(body.expr(conditional.condition))
                         && plan.trace_events().get(index) == Some(&crate::trace::TraceEvent::Keeps)
                     {
                         // **A condition that calls or sends is a region of its own
@@ -619,9 +616,6 @@ fn compile_attempt(
                             &mut calls,
                             plan,
                             body.expr(conditional.condition),
-                            instruction_index(index)?,
-                            LOOP_CONDITION_SLOT,
-                            Some(NodePath::ROOT),
                             dst,
                         )?;
                         ops.push(Op::LoopTested {
@@ -635,7 +629,7 @@ fn compile_attempt(
                         loop_test_of[index] = Some(LoopTestOps { test, body });
                     } else if let Some(conditional) = &body_node.conditional
                         && value_only(body.expr(conditional.condition))
-                        && native_shape(body.expr(conditional.condition), Some(NodePath::ROOT))
+                        && native_shape(body.expr(conditional.condition))
                     {
                         let dst = registers.alloc()?;
                         let start = op_index(&conditions)?;
@@ -648,9 +642,6 @@ fn compile_attempt(
                             &mut calls,
                             plan,
                             body.expr(conditional.condition),
-                            instruction_index(index)?,
-                            0,
-                            Some(NodePath::ROOT),
                             dst,
                         )?;
                         debug_assert!(
@@ -805,7 +796,7 @@ fn compile_attempt(
                     if let (Some(dst), Some(case)) =
                         (case_reg, case.as_ref().map(|case| body.expr(*case)))
                     {
-                        if native_shape(case, Some(NodePath::ROOT)) {
+                        if native_shape(case) {
                             push_native(
                                 &mut ops,
                                 echoes_values,
@@ -815,9 +806,6 @@ fn compile_attempt(
                                 &mut calls,
                                 plan,
                                 case,
-                                instruction_index(index)?,
-                                0,
-                                Some(NodePath::ROOT),
                                 dst,
                             )?;
                             ops.push(Op::SelectCase {
@@ -1279,7 +1267,7 @@ fn compile_attempt(
                     registers.release(mark);
                 }
                 // A named or qualified CALL: argument k is expression slot k.
-                // Where an argument cannot be addressed, the call walks its
+                // Where an argument does not compile, the call walks its
                 // arguments and traces them itself.
                 InstructionKind::Call(call)
                     if matches!(&**call, Call::Named { .. } | Call::Qualified { .. }) =>
@@ -1305,14 +1293,9 @@ fn compile_attempt(
                     });
                     push_echo(&mut ops, echo, instruction_index(index)?);
                     // **The arguments become ops of their own where they can**,
-                    // exactly as `ExprView::Call`'s arm does it. Argument `k` is
-                    // the instruction's expression slot `k`.
+                    // exactly as `ExprView::Call`'s arm does it.
                     let args = body.args(args);
-                    let native = u16::try_from(args.len()).is_ok()
-                        && args.iter().all(|arg| {
-                            arg.is_none_or(|expr| native_shape(expr, Some(NodePath::ROOT)))
-                        });
-                    if native {
+                    if native_arguments(args) {
                         let argc = push_arguments(
                             &mut ops,
                             echoes_values,
@@ -1322,13 +1305,6 @@ fn compile_attempt(
                             &mut calls,
                             plan,
                             args,
-                            instruction_index(index)?,
-                            |k| {
-                                (
-                                    u32::try_from(k).expect("an argument of one clause"),
-                                    Some(NodePath::ROOT),
-                                )
-                            },
                             true,
                         )?;
                         ops.push(Op::CallNamed {
@@ -1383,9 +1359,6 @@ fn compile_attempt(
                         &mut calls,
                         plan,
                         target,
-                        instruction_index(index)?,
-                        0,
-                        NodePath::ROOT.nth(0),
                         recv,
                     )?;
                     let scope = push_scope(
@@ -1397,7 +1370,6 @@ fn compile_attempt(
                         &mut calls,
                         plan,
                         super_class,
-                        instruction_index(index)?,
                         recv,
                     )?;
                     let assigned = match value.as_ref().map(|value| body.expr(*value)) {
@@ -1412,9 +1384,6 @@ fn compile_attempt(
                                 &mut calls,
                                 plan,
                                 value,
-                                instruction_index(index)?,
-                                1,
-                                Some(NodePath::ROOT),
                                 src,
                             )?;
                             ops.push(Op::PushArg { src });
@@ -1434,8 +1403,6 @@ fn compile_attempt(
                         &mut calls,
                         plan,
                         args,
-                        instruction_index(index)?,
-                        |k| (0, NodePath::ROOT.nth(k + 1)),
                         true,
                     )?
                     .checked_add(assigned)
@@ -1855,7 +1822,7 @@ fn compile_attempt(
                 InstructionKind::Guard(guard)
                     if let Some(condition) = guard.condition.as_ref().map(|c| body.expr(*c))
                         && value_only(condition)
-                        && native_shape(condition, Some(NodePath::ROOT)) =>
+                        && native_shape(condition) =>
                 {
                     let mark = registers.mark();
                     let dst = registers.alloc()?;
@@ -1869,9 +1836,6 @@ fn compile_attempt(
                         &mut calls,
                         plan,
                         condition,
-                        instruction_index(index)?,
-                        0,
-                        Some(NodePath::ROOT),
                         dst,
                     )?;
                     condition_of[index] = Some(ConditionOps {
@@ -2022,6 +1986,7 @@ fn compile_attempt(
     assert_call_echoes_follow_their_op(&ops);
     assert_keyword_echoes_precede_their_value(&ops);
     assert_region_ops_name_their_clause(&ops);
+    assert_node_ops_lie_in_their_clause(body, &ops);
     assert_exec_regions_hold_nothing_else(&ops);
 
     let consts = consts.values;
@@ -2140,8 +2105,8 @@ fn value_only(expr: ExprRef<'_>) -> bool {
 /// `dst`.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the emission sinks, the plan a read resolves its slot against, and the address an \
-              EvalExpr or a call op has to name"
+    reason = "the emission sinks, the plan a read resolves its slot against, and the slot an \
+              EvalExpr names"
 )]
 fn push_value<'a>(
     ops: &mut Vec<Op>,
@@ -2156,7 +2121,7 @@ fn push_value<'a>(
     slot: u32,
     dst: u16,
 ) -> Result<(), Width> {
-    if native_shape(expr, Some(NodePath::ROOT)) {
+    if native_shape(expr) {
         push_native(
             ops,
             echoes_values,
@@ -2166,9 +2131,6 @@ fn push_value<'a>(
             calls,
             plan,
             expr,
-            index,
-            slot,
-            Some(NodePath::ROOT),
             dst,
         )
     } else {
@@ -2178,8 +2140,7 @@ fn push_value<'a>(
 }
 
 /// A native condition branches out of its one clause region when any of its
-/// values is false. Only a comma list addresses its values in slots starting
-/// at one; slot zero is the unsplit condition.
+/// values is false.
 #[expect(
     clippy::too_many_arguments,
     reason = "the expression emitter's state plus the branch patch"
@@ -2203,19 +2164,10 @@ fn push_condition<'a>(
         ExprView::Logical(items) => items.iter().flatten().collect(),
         _ => vec![condition],
     };
-    if u16::try_from(items.len()).is_err()
-        || items
-            .iter()
-            .any(|&item| !native_shape(item, Some(NodePath::ROOT)))
-    {
+    if u16::try_from(items.len()).is_err() || items.iter().any(|&item| !native_shape(item)) {
         return Ok(false);
     }
     for (item_at, &item) in items.iter().enumerate() {
-        let slot = if comma_list {
-            u32::try_from(item_at).expect("an item of one clause") + 1
-        } else {
-            0
-        };
         push_native(
             ops,
             echoes_values,
@@ -2225,9 +2177,6 @@ fn push_condition<'a>(
             calls,
             plan,
             item,
-            index,
-            slot,
-            Some(NodePath::ROOT),
             dst,
         )?;
         let keyword = if !comma_list {
@@ -2312,7 +2261,7 @@ fn compiled_template(body: &CodeBody, parse: &interrexx_parse::Parse) -> bool {
             trigger
                 .value
                 .as_ref()
-                .is_none_or(|operand| native_shape(body.expr(*operand), Some(NodePath::ROOT)))
+                .is_none_or(|operand| native_shape(body.expr(*operand)))
         })
 }
 
@@ -2399,20 +2348,7 @@ fn push_template<'a>(
         let mark = registers.mark();
         let dst = registers.alloc()?;
         push_native(
-            ops,
-            false,
-            consts,
-            registers,
-            hints,
-            calls,
-            plan,
-            operand,
-            index,
-            // Slot zero names the PARSE VALUE source. A trigger's slot
-            // follows its template index, including any comma fences.
-            u32::from(width(from + 1)?),
-            Some(NodePath::ROOT),
-            dst,
+            ops, false, consts, registers, hints, calls, plan, operand, dst,
         )?;
         registers.release(mark);
         ops.push(Op::ParseRun {
@@ -2428,45 +2364,38 @@ fn push_template<'a>(
 
 /// Whether `expr` compiles to native ops entire, with `eval.rs` not entered
 /// for any part of it.
-fn native_shape(expr: ExprRef<'_>, path: Option<NodePath>) -> bool {
+fn native_shape(expr: ExprRef<'_>) -> bool {
     match expr.kind() {
         ExprView::Literal(_)
         | ExprView::Constant(_)
         | ExprView::Variable(_)
         | ExprView::Stem(_)
         | ExprView::Compound(_)
-        | ExprView::DotVariable(_) => true,
-        // A call needs an address, and a node past the width has none. The
-        // whole slot then falls to `Op::EvalExpr`, which is the answer it had
-        // before there was an address at all.
-        ExprView::Call { .. } | ExprView::QualifiedCall { .. } => path.is_some(),
-        // A send needs an address for the same reason; the receiver is child
-        // 0 and the arguments follow it. A `:scope` override has no address
-        // of its own, so a call in it leaves the slot general.
+        | ExprView::DotVariable(_)
+        | ExprView::VariableReference { .. }
+        | ExprView::ClassResolver { .. } => true,
+        // A call, send or list whose argument count does not fit an op's
+        // `argc` leaves the whole slot to `Op::EvalExpr`.
+        ExprView::Call { args, .. } | ExprView::QualifiedCall { args, .. } => {
+            native_arguments(args)
+        }
+        // The receiver, then the `:scope` override, then the arguments: the
+        // order the send evaluates them in.
         ExprView::Message {
             target,
             super_class,
             args,
             ..
-        } => {
-            path.is_some()
-                && native_shape(target, descend_nth(path, 0))
-                && super_class.is_none_or(|scope| native_shape(scope, None))
-                && native_arguments(args, path, 1)
-        }
-        ExprView::List(items) => native_arguments(items, path, 0),
-        // A reference names its variable through its address.
-        ExprView::VariableReference { .. } | ExprView::ClassResolver { .. } => path.is_some(),
+        } => native_shape(target) && super_class.is_none_or(native_shape) && native_arguments(args),
+        ExprView::List(items) => native_arguments(items),
         ExprView::Binary { op, left, right } => {
-            is_native_binary(op)
-                && native_shape(left, descend(path, false))
-                && native_shape(right, descend(path, true))
+            is_native_binary(op) && native_shape(left) && native_shape(right)
         }
         // No operator condition beside the operand's, unlike the arm above:
         // `Interp::apply_prefix` matches `PrefixOp` exhaustively, so a variant
         // added to that enum is a compile error there rather than an operator
         // silently promoted here.
-        ExprView::Prefix { operand, .. } => native_shape(operand, descend(path, false)),
+        ExprView::Prefix { operand, .. } => native_shape(operand),
         _ => false,
     }
 }
@@ -2486,40 +2415,24 @@ fn native_message_instruction(term: ExprRef<'_>, value: Option<ExprRef<'_>>) -> 
         return false;
     };
     (value.is_some() || !cascade)
-        && native_shape(target, NodePath::ROOT.nth(0))
-        && super_class.is_none_or(|scope| native_shape(scope, None))
-        && native_arguments(args, Some(NodePath::ROOT), 1)
-        && value.is_none_or(|value| native_shape(value, Some(NodePath::ROOT)))
+        && native_shape(target)
+        && super_class.is_none_or(native_shape)
+        && native_arguments(args)
+        && value.is_none_or(native_shape)
 }
 
-/// The address of one child of the node addressed by `path`: the right child
-/// when `right`, and the left or only one otherwise.
-fn descend(path: Option<NodePath>, right: bool) -> Option<NodePath> {
-    path?.child(right)
+/// Whether every one of `args` is omitted or compiles to native ops, and
+/// their count fits an op.
+fn native_arguments(args: Args<'_>) -> bool {
+    u16::try_from(args.len()).is_ok() && args.iter().all(|arg| arg.is_none_or(native_shape))
 }
 
-/// The address of child `index` of the node with a list of children that
-/// `path` addresses.
-fn descend_nth(path: Option<NodePath>, index: usize) -> Option<NodePath> {
-    path?.nth(index)
-}
-
-/// Whether every one of `args` is omitted or compiles to native ops, each at
-/// child `first + k` of the node `path` addresses, and their count fits an op.
-fn native_arguments(args: Args<'_>, path: Option<NodePath>, first: usize) -> bool {
-    u16::try_from(args.len()).is_ok()
-        && args
-            .iter()
-            .enumerate()
-            .all(|(k, arg)| arg.is_none_or(|expr| native_shape(expr, descend_nth(path, first + k))))
-}
-
-/// The ops that push each of `args` onto the driver's argument stack, the
-/// `k`th addressed by `address(k)`, and the `>A>` line each owes: an omitted
-/// position's too where `trace_omitted`. Answers how many were pushed.
+/// The ops that push each of `args` onto the driver's argument stack, and
+/// the `>A>` line each owes: an omitted position's too where
+/// `trace_omitted`. Answers how many were pushed.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the emission sinks, the plan a read resolves its slot against, and the address               each argument's own call ops name"
+    reason = "the emission sinks and the plan a read resolves its slot against"
 )]
 fn push_arguments<'a>(
     ops: &mut Vec<Op>,
@@ -2530,16 +2443,13 @@ fn push_arguments<'a>(
     calls: &mut Calls,
     plan: &Plan,
     args: Args<'a>,
-    index: u32,
-    address: impl Fn(usize) -> (u32, Option<NodePath>),
     trace_omitted: bool,
 ) -> Result<u16, Width> {
     let argc = u16::try_from(args.len()).map_err(|_| Width::CallArguments)?;
-    for (k, arg) in args.iter().enumerate() {
+    for arg in args.iter() {
         let src = match arg {
             None => Op::ARG_OMITTED,
             Some(expr) => {
-                let (slot, path) = address(k);
                 let src = registers.alloc()?;
                 push_native(
                     ops,
@@ -2550,9 +2460,6 @@ fn push_arguments<'a>(
                     calls,
                     plan,
                     expr,
-                    index,
-                    slot,
-                    path,
                     src,
                 )?;
                 src
@@ -2570,8 +2477,7 @@ fn push_arguments<'a>(
 
 /// The ops of a send's `:scope` override, if it has one, into a register of
 /// their own, and its check against the receiver in `recv`; answers that
-/// register, or [`Op::NO_SCOPE`]. The override has no address, so it holds no
-/// call ([`native_shape`]).
+/// register, or [`Op::NO_SCOPE`].
 #[expect(
     clippy::too_many_arguments,
     reason = "the emission sinks, the plan a read resolves its slot against, and the receiver"
@@ -2585,7 +2491,6 @@ fn push_scope<'a>(
     calls: &mut Calls,
     plan: &Plan,
     scope: Option<ExprRef<'a>>,
-    index: u32,
     recv: u16,
 ) -> Result<u16, Width> {
     let Some(scope) = scope else {
@@ -2601,9 +2506,6 @@ fn push_scope<'a>(
         calls,
         plan,
         scope,
-        index,
-        0,
-        None,
         reg,
     )?;
     ops.push(Op::SendScope { recv, scope: reg });
@@ -2614,8 +2516,7 @@ fn push_scope<'a>(
 /// in register `dst`.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the emission sinks, the plan a read resolves its slot against, and the address a \
-              call op has to name"
+    reason = "the emission sinks and the plan a read resolves its slot against"
 )]
 fn push_native<'a>(
     ops: &mut Vec<Op>,
@@ -2626,9 +2527,6 @@ fn push_native<'a>(
     calls: &mut Calls,
     plan: &Plan,
     expr: ExprRef<'a>,
-    index: u32,
-    slot: u32,
-    path: Option<NodePath>,
     dst: u16,
 ) -> Result<(), Width> {
     match expr.kind() {
@@ -2694,9 +2592,6 @@ fn push_native<'a>(
                 calls,
                 plan,
                 left,
-                index,
-                slot,
-                descend(path, false),
                 dst,
             )?;
             let mark = registers.mark();
@@ -2710,9 +2605,6 @@ fn push_native<'a>(
                 calls,
                 plan,
                 right,
-                index,
-                slot,
-                descend(path, true),
                 rhs,
             )?;
             // **Only arithmetic takes a hint slot**, because only arithmetic
@@ -2770,9 +2662,6 @@ fn push_native<'a>(
                 calls,
                 plan,
                 operand,
-                index,
-                slot,
-                descend(path, false),
                 dst,
             )?;
             ops.push(Op::Prefix { op, src: dst, dst });
@@ -2783,74 +2672,40 @@ fn push_native<'a>(
                 ops.push(Op::TracePrefix { op, src: dst });
             }
         }
-        // The call's address leads back to the target and to any arguments
-        // that need the expression evaluator.
+        // **The arguments become ops of their own**, and the call op takes
+        // their values off the driver's argument stack instead of walking
+        // back to the node for expressions and evaluating each through
+        // `eval`. Their registers are held until the call has run.
         ExprView::Call { args, .. } | ExprView::QualifiedCall { args, .. } => {
-            let slot16 = u16::try_from(slot).map_err(|_| Width::RaiseItems)?;
-            let path = path.expect("native_shape accepts a call only where an address reaches it");
-            let qualified = matches!(expr.kind(), ExprView::QualifiedCall { .. });
-            let reserve_site = |calls: &mut Calls| {
-                if qualified {
-                    super::UNCACHED_CALL
-                } else {
-                    calls.reserve()
-                }
+            let mark = registers.mark();
+            let argc = push_arguments(
+                ops,
+                echoes_values,
+                consts,
+                registers,
+                hints,
+                calls,
+                plan,
+                args,
+                true,
+            )?;
+            let site = if matches!(expr.kind(), ExprView::QualifiedCall { .. }) {
+                super::UNCACHED_CALL
+            } else {
+                calls.reserve()
             };
-            // **The arguments become ops of their own where they can.** Then
-            // the call op takes values off the driver's argument stack
-            // instead of walking back to the node for expressions and
-            // evaluating each through `eval`. What that saves is the descent,
-            // the name lookup and one `eval` entry per argument; measured on
-            // a ladder of `zq = length(s)` clauses, a builtin call cost 617
-            // instructions against the -O3 interpreter's 293.
-            if native_arguments(args, Some(path), 0) {
-                let mark = registers.mark();
-                let argc = push_arguments(
-                    ops,
-                    echoes_values,
-                    consts,
-                    registers,
-                    hints,
-                    calls,
-                    plan,
-                    args,
-                    index,
-                    |k| (slot, path.nth(k)),
-                    true,
-                )?;
-                ops.push(Op::CallArgs {
-                    slot: slot16,
-                    path,
-                    site: reserve_site(calls),
-                    argc,
-                    dst,
-                });
-                registers.release(mark);
-                if echoes_values {
-                    ops.push(Op::TraceFunction {
-                        index,
-                        slot: slot16,
-                        path,
-                        src: dst,
-                    });
-                }
-                return Ok(());
-            }
-            let slot = slot16;
-            ops.push(Op::CallExpr {
-                index,
-                slot,
-                path,
-                site: reserve_site(calls),
+            ops.push(Op::CallArgs {
+                node: expr.id(),
+                site,
+                argc,
                 dst,
             });
+            registers.release(mark);
             // Behind the call rather than in front of it, because `eval.rs`
             // emits this line post-order, with the value in hand.
             if echoes_values {
                 ops.push(Op::TraceFunction {
-                    index,
-                    slot,
-                    path,
+                    node: expr.id(),
                     src: dst,
                 });
             }
@@ -2864,7 +2719,6 @@ fn push_native<'a>(
             args,
             cascade,
         } => {
-            let path = path.expect("native_shape accepts a send only where an address reaches it");
             push_native(
                 ops,
                 echoes_values,
@@ -2874,9 +2728,6 @@ fn push_native<'a>(
                 calls,
                 plan,
                 target,
-                index,
-                slot,
-                path.nth(0),
                 dst,
             )?;
             let mark = registers.mark();
@@ -2889,7 +2740,6 @@ fn push_native<'a>(
                 calls,
                 plan,
                 super_class,
-                index,
                 dst,
             )?;
             let argc = push_arguments(
@@ -2901,8 +2751,6 @@ fn push_native<'a>(
                 calls,
                 plan,
                 args,
-                index,
-                |k| (slot, path.nth(k + 1)),
                 true,
             )?;
             let site = calls.reserve_send(Box::from(&name[..]));
@@ -2932,32 +2780,28 @@ fn push_native<'a>(
             registers.release(mark);
         }
         // `>name`/`<name`, which traces as an operator (`>O>`) through the
-        // same node-addressed echo a call's `>F>` uses.
+        // same node-named echo a call's `>F>` uses.
         ExprView::VariableReference { .. } => {
-            let slot = u16::try_from(slot).map_err(|_| Width::RaiseItems)?;
-            let path =
-                path.expect("native_shape accepts a reference only where an address reaches it");
-            ops.push(Op::Reference { slot, path, dst });
+            ops.push(Op::Reference {
+                node: expr.id(),
+                dst,
+            });
             if echoes_values {
                 ops.push(Op::TraceFunction {
-                    index,
-                    slot,
-                    path,
+                    node: expr.id(),
                     src: dst,
                 });
             }
         }
-        // `namespace:Name`, whose `>N>` line is the node-addressed echo too.
+        // `namespace:Name`, whose `>N>` line is the node-named echo too.
         ExprView::ClassResolver { .. } => {
-            let slot = u16::try_from(slot).map_err(|_| Width::RaiseItems)?;
-            let path = path
-                .expect("native_shape accepts a class resolver only where an address reaches it");
-            ops.push(Op::ClassAt { slot, path, dst });
+            ops.push(Op::ClassAt {
+                node: expr.id(),
+                dst,
+            });
             if echoes_values {
                 ops.push(Op::TraceFunction {
-                    index,
-                    slot,
-                    path,
+                    node: expr.id(),
                     src: dst,
                 });
             }
@@ -2975,8 +2819,6 @@ fn push_native<'a>(
                 calls,
                 plan,
                 items,
-                index,
-                |k| (slot, descend_nth(path, k)),
                 false,
             )?;
             ops.push(Op::List { argc, dst });
@@ -3200,7 +3042,7 @@ fn close_region(ops: &mut [Op], at: u32) -> Result<(), Width> {
     let calling = region.iter().any(|op| {
         matches!(
             op,
-            Op::CallExpr { .. } | Op::CallArgs { .. } | Op::Send { .. } | Op::SendWith { .. }
+            Op::CallArgs { .. } | Op::Send { .. } | Op::SendWith { .. }
         )
     });
     match &mut head[0] {

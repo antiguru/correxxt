@@ -2,6 +2,7 @@
 
 use super::super::Op;
 use interrexx_cast::CastFrom;
+use interrexx_parse::CodeBody;
 
 /// **Every [`Op::TraceClause`] is the first op of a [`Op::Clause`] region**,
 /// which is both halves of that op's own contract at once.
@@ -127,53 +128,74 @@ pub(super) fn assert_prefix_echoes_follow_their_op(ops: &[Op]) {
     }
 }
 
-/// **Every [`Op::TraceFunction`] sits immediately behind the [`Op::CallExpr`]
-/// it echoes**, reading that op's destination register and repeating its whole
-/// address.
+/// **Every [`Op::TraceFunction`] sits immediately behind the [`Op::CallArgs`],
+/// [`Op::Reference`] or [`Op::ClassAt`] it echoes**, reading that op's
+/// destination register and naming its node.
 pub(super) fn assert_call_echoes_follow_their_op(ops: &[Op]) {
     for (at, op) in ops.iter().enumerate() {
-        let Op::TraceFunction {
-            index: echoed,
-            slot: echoed_slot,
-            path: echoed_path,
-            src,
-        } = op
-        else {
+        let Op::TraceFunction { node: echoed, src } = op else {
             continue;
         };
         let runs_it = at
             .checked_sub(1)
             .and_then(|before| ops.get(before))
-            .is_some_and(|before| {
-                match before {
-                    Op::CallExpr {
-                        index,
-                        slot,
-                        path,
-                        dst,
-                        ..
-                    } => {
-                        index == echoed && slot == echoed_slot && path == echoed_path && dst == src
-                    }
-                    // No `index` of its own to compare -- `Op::CallArgs`'s own
-                    // doc has why it carries none, and this check is what
-                    // gives it the echo's instead.
-                    Op::CallArgs {
-                        slot, path, dst, ..
-                    }
-                    | Op::Reference { slot, path, dst }
-                    | Op::ClassAt { slot, path, dst } => {
-                        slot == echoed_slot && path == echoed_path && dst == src
-                    }
-                    _ => false,
-                }
+            .is_some_and(|before| match before {
+                Op::CallArgs { node, dst, .. }
+                | Op::Reference { node, dst }
+                | Op::ClassAt { node, dst } => node == echoed && dst == src,
+                _ => false,
             });
         assert!(
             runs_it,
-            "the function echo at {at} does not follow the call whose address and register it \
+            "the function echo at {at} does not follow the call whose node and register it \
              names, so it echoes a value that call did not produce or reads a node that call \
              did not run"
         );
+    }
+}
+
+/// **Every node an op inside a region names lies in an expression slot of
+/// that region's clause**, which is what makes the node the op reads the one
+/// the clause evaluates. A slot's subtree is the contiguous id range from its
+/// first node to its root.
+pub(super) fn assert_node_ops_lie_in_their_clause(body: &CodeBody, ops: &[Op]) {
+    for (at, op) in ops.iter().enumerate() {
+        let (Op::Clause { index, end }
+        | Op::CallingClause { index, end }
+        | Op::LoopTest { index, end }) = op
+        else {
+            continue;
+        };
+        let mut slots = Vec::new();
+        if let Some(clause) = body.instructions.get(usize::cast_from(*index)) {
+            clause.kind.for_each_root(&mut |root| {
+                slots.push(body.exprs.node(root).first().index()..=root.index());
+            });
+        }
+        slots.sort_by_key(|slot| *slot.start());
+        for (inside, op) in ops[at + 1..usize::cast_from(*end).min(ops.len())]
+            .iter()
+            .enumerate()
+        {
+            let (Op::CallArgs { node, .. }
+            | Op::TraceFunction { node, .. }
+            | Op::Reference { node, .. }
+            | Op::ClassAt { node, .. }) = op
+            else {
+                continue;
+            };
+            let node = node.index();
+            let lies_in_a_slot = slots
+                .partition_point(|slot| *slot.start() <= node)
+                .checked_sub(1)
+                .is_some_and(|slot| slots[slot].contains(&node));
+            assert!(
+                lies_in_a_slot,
+                "the op at {} names node {node}, which lies in no expression of clause {index}, \
+                 so the driver would read a node the clause does not evaluate",
+                at + 1 + inside
+            );
+        }
     }
 }
 
@@ -249,8 +271,6 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 | Op::Exec { index }
                 | Op::Exhausted { index }
                 | Op::Escape { index }
-                | Op::CallExpr { index, .. }
-                | Op::TraceFunction { index, .. }
                 | Op::ConditionJump { index, .. }
                 | Op::LoopRun { index }
                 | Op::LoopNext { index }
@@ -274,6 +294,7 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 | Op::SendScope { .. }
                 | Op::Reference { .. }
                 | Op::ClassAt { .. }
+                | Op::TraceFunction { .. }
                 | Op::List { .. }
                 | Op::EndBranch
                 | Op::EndWhen
