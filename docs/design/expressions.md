@@ -433,12 +433,12 @@ clause it never reaches. So the widths split by what they bound, read from the r
   clause records the top it refused at, and a debug build asserts every later attempt opens it
   there. An attempt is one walk of the whole body. A body with no refused clause compiles once,
   and one with refused clauses twice: the attempt that meets the first refusal finds every later
-  one. An attempt cut short while collecting, by a body width that the refused clauses' leftover
-  entries pushed past, answers nothing about the body and is followed by another. The body-wide
-  widths are checked once, against the finished attempt, so they see
-  only the clauses that compiled, and a dead clause that was refused cannot exhaust a body-wide
-  table. These widths are the registers, the arguments of one call, the items of one
-  `RAISE ARRAY` and the entries of one `PARSE` template. Registers count what is pending in the
+  one. The body-wide widths are checked once, against an attempt that collected nothing, so they
+  see only the clauses that compiled, and a dead clause that was refused cannot exhaust a
+  body-wide table. The one body refusal a collecting attempt can still meet is an op or
+  instruction index past `u32`, which no program reaches; the compiler then compiles again rather
+  than answer it. The widths of one clause are the registers, the arguments of one call, the items
+  of one `RAISE ARRAY` and the entries of one `PARSE` template. Registers count what is pending in the
   clause and what an enclosing `DO`, `LOOP` or `SELECT CASE` holds across its body, so a clause
   nested in enough loops can pass the width with little of its own. A `DO`, `LOOP` or
   `SELECT CASE` whose own header registers do not fit raises at its header clause, and the clauses

@@ -365,10 +365,12 @@ fn owned_by(body: &CodeBody, index: usize) -> impl Iterator<Item = usize> {
 /// so does a collected one once its top is put back: a header records the
 /// release of what it holds (`release_at`) only after its last allocation,
 /// so one that refuses has recorded none. The entries a refused clause left
-/// in the body-wide tables count towards no width of one clause; a body
-/// width they push past while collecting answers nothing about the body
-/// ([`compile_settled`]). Each marked clause records the top it refused at,
-/// and every later attempt asserts the clause opens there.
+/// in the body-wide tables count towards no width: those tables are checked
+/// only against an attempt that collected nothing. The one body refusal a
+/// collecting attempt can meet is an op or instruction index past `u32`,
+/// which no program reaches; [`compile_settled`] then compiles again. Each
+/// marked clause records the top it refused at, and every later attempt
+/// asserts the clause opens there.
 fn compile_attempt(
     body: &CodeBody,
     plan: &Plan,
