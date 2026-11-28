@@ -1351,6 +1351,7 @@ lang/hash_index_own_methods.rex
 lang/hash_compare_request_level.rex
 lang/builtin_beep_filespec_directory_arguments.rex
 lang/builtin_argument_error_frame.rex
+lang/package_routine_beside_builtin_errors.rex
 lang/library_routine_site_add_routine_filespec.rex
 lang/library_routine_site_after_add_package_filespec.rex
 lang/library_routine_site_twice_security_filespec.rex
