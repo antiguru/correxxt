@@ -303,4 +303,6 @@
   - [X2C](builtins/x2c.md)
   - [X2D](builtins/x2d.md)
   - [XRANGE](builtins/xrange.md)
+- [Experimental language features](experimental/index.md)
+  - [UNICODE_LITERALS](experimental/unicode-literals.md)
 - [Deviations](deviations.md)

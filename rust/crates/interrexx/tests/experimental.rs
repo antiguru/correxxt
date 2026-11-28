@@ -26,7 +26,9 @@ use std::path::PathBuf;
 const CASES: &str = "tests/experimental_cases";
 
 /// The exit code of `SYNTAX 25.924`, the refusal of an unknown `::OPTIONS`
-/// keyword.
+/// keyword. A case that the stable build runs and finds refused with it, and
+/// with nothing written, is the stable refusal end to end.
+// spec: exp.index.stable
 const REFUSED: i32 = 231;
 
 /// A directory of its own for the files one case writes.

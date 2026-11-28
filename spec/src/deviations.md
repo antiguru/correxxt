@@ -1661,3 +1661,16 @@ an `unsigned short`, so a macro added at 65537 reads back as 1. A position other
 than 1 or 2 names no place in the search for a routine, so such a macro is
 reported as present but no call finds it. The RexxUtil functions take `B` and
 `A` only, on both interpreters. Ruled by the owner in #1054.
+
+## 186. Experimental language features
+
+On a nightly build, `::OPTIONS EXPERIMENTAL` with the name of an experimental
+language feature is accepted, and the package means what the feature's page in
+the chapter on experimental features says. ooRexx raises `SYNTAX 25.924` for
+the word `EXPERIMENTAL`, and a stable build of interrexx does so too. A name
+that is no feature raises `25.924` on both builds. One entry covers every
+feature of the chapter, whose examples run on a nightly build and are not
+compared with ooRexx ([rule](r:dir.options.deviation.186)). If ooRexx adopts a
+feature like one of them, interrexx follows ooRexx's form and the feature
+leaves this Deviation. Ruled by the owner, who also ruled that the faults of
+a feature are the existing error 25.924 and error 15.

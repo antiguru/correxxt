@@ -11,7 +11,7 @@ mod render;
 
 use std::path::PathBuf;
 
-pub use front_matter::{FrontMatter, Kind};
+pub use front_matter::{EXPERIMENTAL_FEATURES, FrontMatter, Kind};
 pub use load::{load, prefix_for};
 pub use page::{Example, Page, Rule, RuleLink, deviation_number, parse_page};
 pub use render::render;

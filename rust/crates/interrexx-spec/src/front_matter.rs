@@ -47,7 +47,16 @@ pub struct FrontMatter {
     pub ansi: Option<String>,
     pub rexxref: Option<String>,
     pub deviations: Vec<u32>,
+    /// The experimental language feature the page specifies, in the spelling
+    /// `::OPTIONS EXPERIMENTAL` takes. Such a page's examples run on a nightly
+    /// build only, and the oracle does not see them.
+    pub experimental: Option<String>,
 }
+
+/// The names of the experimental language features, which a page's
+/// `experimental` key may hold. `interrexx-spec` does not depend on the
+/// parser, so a test in `interrexx` checks that each one is a feature there.
+pub const EXPERIMENTAL_FEATURES: &[&str] = &["UNICODE_LITERALS"];
 
 enum Value {
     Scalar(String),
@@ -92,6 +101,7 @@ impl Parser<'_> {
         let mut ansi = None;
         let mut rexxref = None;
         let mut deviations = None;
+        let mut experimental = None;
         let mut seen: Vec<&str> = Vec::new();
         let mut in_nested = false;
 
@@ -121,7 +131,15 @@ impl Parser<'_> {
                 self.problem(line, format!("expected `key: value`, found `{text}`"));
                 continue;
             }
-            let known = ["element", "kind", "syntax", "ansi", "rexxref", "deviations"];
+            let known = [
+                "element",
+                "kind",
+                "syntax",
+                "ansi",
+                "rexxref",
+                "deviations",
+                "experimental",
+            ];
             let Some(&key) = known.iter().find(|k| **k == key) else {
                 self.problem(line, format!("unknown front matter key `{key}`"));
                 continue;
@@ -173,6 +191,18 @@ impl Parser<'_> {
                 ("syntax", Value::Scalar(s)) => syntax = Some(s),
                 ("ansi", Value::Scalar(s)) => ansi = Some(s),
                 ("rexxref", Value::Scalar(s)) => rexxref = Some(s),
+                ("experimental", Value::Scalar(s)) => {
+                    match EXPERIMENTAL_FEATURES
+                        .iter()
+                        .find(|name| name.eq_ignore_ascii_case(&s))
+                    {
+                        Some(name) => experimental = Some((*name).to_string()),
+                        None => self.problem(
+                            line,
+                            format!("`experimental` names `{s}`, which is no experimental feature"),
+                        ),
+                    }
+                }
                 _ => {}
             }
         }
@@ -198,6 +228,7 @@ impl Parser<'_> {
             ansi,
             rexxref,
             deviations: deviations.unwrap_or_default(),
+            experimental,
         })
     }
 

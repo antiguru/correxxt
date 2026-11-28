@@ -319,6 +319,9 @@ fn check(spec_root: &Path, repo: &Path, cited: &Citations) -> Vec<Problem> {
     let run_dir = Scratch::new("run");
     for page in pages.iter().filter(|p| examples_selected(spec_root, p)) {
         for example in &page.examples {
+            if !runs_on_this_build(page) {
+                continue;
+            }
             if let Some(message) = run_example(page, example, &run_dir.0) {
                 problems.push(problem(&page.path, example.line, message));
             }
@@ -1036,11 +1039,20 @@ fn oracle_gate_on() -> bool {
     std::env::var_os("REXX_SPEC_ORACLE").is_some_and(|v| !v.is_empty() && v != "0")
 }
 
-/// Whether `example` is marked `no-oracle`, or is under a deviation rule its
-/// page lists: the rule's ID ends `.deviation.N` and `N` is in the page's
-/// `deviations`.
+/// Whether the examples of `page` run on this build: those of a page that
+/// specifies an experimental feature run on a nightly build only, since the
+/// stable build refuses the feature (`docs/design/experimental.md`).
+fn runs_on_this_build(page: &interrexx_spec::Page) -> bool {
+    interrexx::NIGHTLY || page.front.experimental.is_none()
+}
+
+/// Whether `example` is marked `no-oracle`, is on a page that specifies an
+/// experimental feature, which the oracle does not have, or is under a
+/// deviation rule its page lists: the rule's ID ends `.deviation.N` and `N` is
+/// in the page's `deviations`.
 fn exempt_from_the_oracle(page: &interrexx_spec::Page, example: &interrexx_spec::Example) -> bool {
     example.no_oracle
+        || page.front.experimental.is_some()
         || interrexx_spec::deviation_number(&example.rule)
             .is_some_and(|n| page.front.deviations.contains(&n))
 }
@@ -1246,6 +1258,62 @@ fn only_a_listed_deviation_rule_is_exempt_from_the_oracle() {
     // An ID that only contains `.deviation.` is not a deviation rule at all:
     // the page does not parse, so no example of it reaches the oracle.
     assert!(page("deviations: [1]\n", "bif.t.deviation.pending").is_err());
+}
+
+#[test]
+fn an_experimental_page_is_exempt_from_the_oracle() {
+    let page = |front: &str| {
+        let text = format!(
+            "---\nelement: T\nkind: builtin\n{front}---\n\n\
+             r[bif.t.one]\nA rule.\n\n```rexx\nnop\n```\n\n```output\n```\n"
+        );
+        interrexx_spec::parse_page(Path::new("builtins/t.md"), &text).expect("the page parses")
+    };
+    let experimental = page("experimental: UNICODE_LITERALS\n");
+    assert!(exempt_from_the_oracle(
+        &experimental,
+        &experimental.examples[0]
+    ));
+    let plain = page("");
+    assert!(!exempt_from_the_oracle(&plain, &plain.examples[0]));
+}
+
+/// An experimental page's example is checked on a nightly build and left alone
+/// on a stable one: a right answer passes on both, a wrong one fails on
+/// nightly only. The program is the one that is read differently on the two.
+#[test]
+fn an_experimental_pages_examples_run_on_nightly_only() {
+    let check_page = |output: &str| {
+        let scratch = Scratch::new("experimental-page");
+        let root = tree_with_front(
+            &scratch,
+            "experimental: UNICODE_LITERALS\n",
+            &page_with_example(
+                "say c2x(\"41\"U)\n::options experimental unicode_literals",
+                output,
+            ),
+        );
+        check_fixture(&root)
+    };
+    let right = check_page("\n41");
+    assert!(right.is_empty(), "{}", render(&right));
+    let wrong = check_page("\nx");
+    assert_eq!(
+        wrong.len(),
+        usize::from(interrexx::NIGHTLY),
+        "{}",
+        render(&wrong)
+    );
+}
+
+#[test]
+fn the_spec_names_only_features_the_parser_has() {
+    for name in interrexx_spec::EXPERIMENTAL_FEATURES {
+        assert!(
+            interrexx_parse::Feature::from_name(name.as_bytes()).is_some(),
+            "{name} is not a feature of the parser"
+        );
+    }
 }
 
 #[test]
