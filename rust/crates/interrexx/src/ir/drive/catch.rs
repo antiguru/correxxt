@@ -340,7 +340,7 @@ impl Interp {
             .collect();
         for (at, level) in chain.iter().enumerate() {
             let caller = chain.get(at + 1).copied();
-            if own_trap(level, caller, condition) || level.entry != Entry::InternalCall {
+            if level.entry != Entry::InternalCall || own_trap(level, caller, condition) {
                 return trap;
             }
             let Some(caller) = caller else {
@@ -584,8 +584,8 @@ impl Interp {
     }
 }
 
-/// Whether `level` holds a trap for `condition` it set itself rather than
-/// one it inherited from `caller`, its caller, as an internal routine does.
+/// Whether `level`, an internal routine, holds a trap for `condition` it set
+/// itself rather than one it inherited from `caller`, its caller.
 fn own_trap(level: &Activation, caller: Option<&Activation>, condition: &[u8]) -> bool {
     let trap = level
         .traps
@@ -594,9 +594,6 @@ fn own_trap(level: &Activation, caller: Option<&Activation>, condition: &[u8]) -
     let Some(trap) = trap else {
         return false;
     };
-    if level.entry != Entry::InternalCall {
-        return true;
-    }
     let inherited = caller.and_then(|caller| {
         caller
             .traps
