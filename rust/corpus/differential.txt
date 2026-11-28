@@ -1364,6 +1364,7 @@ lang/catch_callon_user.rex
 lang/catch_clause_not_covered.rex
 lang/catch_codevar_procedure.rex
 lang/catch_code_var.rex
+lang/catch_code_var_call_on.rex
 lang/catch_do_over_catch.rex
 lang/catch_error_code_obj.rex
 lang/catch_errorfailure_untrapped.rex
@@ -1411,5 +1412,6 @@ lang/catch_select_branches_and_trap_inside.rex
 lang/catch_variable_trace_intermediates.rex
 lang/catch_clauses_inactive_in_clause.rex
 lang/catch_interactive_typed_errors.rex
+lang/catch_interactive_typed_novalue.rex
 lang/catch_trace_changed_in_body.rex
 lang/catch_hot_loops.rex
