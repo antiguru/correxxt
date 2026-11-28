@@ -742,17 +742,18 @@ one stack.
    its removal. This step closes the first half of #69, and changes no error code.
 2. **IR compilation as a loop.** `push_native`, `native_shape`, `value_only`, `push_arguments` and
    `push_scope` as loops; ops address nodes by `ExprId`; `NodePath` and the slot-and-path lookup
-   go; a slot holding a call, send or list of more arguments than `u16` holds falls back whole to
-   `Op::EvalExpr`, so `Op::CallExpr`, with its driver functions and JIT arms, goes; goldens are
-   re-recorded. The flat chain that aborts in `push_native` today runs, and so does
+   go; the plan's `note` scans the slot's range, since a flat chain reaches it before the
+   compiler; a slot holding a call, send or list of more arguments than `u16` holds falls back
+   whole to `Op::EvalExpr`, so `Op::CallExpr`, with its driver functions and JIT arms, goes;
+   goldens are re-recorded. The flat chain that aborts in `push_native` today runs, and so does
    the chain whose leftmost term is a call, which no longer falls back for width. Register
    exhaustion raises Error 5 from this step on, because a slot that ran on the evaluator for width
    now compiles and can pass the register width (see Risks), and so does every other width
    refusal of the compiler, so that no step leaves a loud refusal a program can reach. A width of
    one clause raises when that clause runs and a width of the body when the body is entered (see
    [IR compilation](#ir-compilation)).
-3. **The scans.** `note`, `guard_exposes`, `calls_nothing`, and the remaining shallow matches;
-   `note` and `guard_exposes` read a variable reference's symbol from its payload.
+3. **The scans.** `guard_exposes`, `calls_nothing`, and the remaining shallow matches;
+   `guard_exposes` reads a variable reference's symbol from its payload.
 4. **Retiring the evaluator.** Ops for `QualifiedCall`, `Logical` lists and cascade message
    instructions; the step functions, message-term assignment, PARSE template patterns and
    `::CONSTANT` values, on both of their paths, taking their values from registers; the
