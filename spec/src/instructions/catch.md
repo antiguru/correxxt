@@ -517,9 +517,11 @@ yes
 ## Deviations
 
 r[instr.catch.deviation.187]
-The traceback of a HALT or NOMETHOD condition that is raised by RAISE in a
-block with a CATCH or FINALLY clause, and that nothing catches, shows the
-RAISE clause at the indentation of its block, as for a block without those
-clauses ([Deviation 187](../deviations.md)). ooRexx shows it at the
-indentation of the code around the block. The standard output and exit code
-are the same on both.
+The traceback of a HALT or NOMETHOD condition that a RAISE with no RETURN
+raises in an internal routine or an INTERPRET, and that nothing catches, shows
+each of its clauses at the indentation of its block, whether or not the block
+has CATCH or FINALLY clauses ([Deviation 187](../deviations.md)). ooRexx
+shows a clause inside such a block, in the levels the condition leaves up to
+the program, routine or method that reports it, at the indentation of the
+outermost such block around it. The standard output and exit code are the same
+on both.
