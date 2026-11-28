@@ -1415,3 +1415,6 @@ lang/catch_interactive_typed_errors.rex
 lang/catch_interactive_typed_novalue.rex
 lang/catch_trace_changed_in_body.rex
 lang/catch_hot_loops.rex
+lang/catch_halt_vs_syntax.rex
+lang/catch_leave_kinds.rex
+lang/catch_any_lostdigits.rex

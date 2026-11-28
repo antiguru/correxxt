@@ -204,8 +204,41 @@ becomes a SYNTAX error ([the untrapped rule](r:instr.raise.untrapped)) of the
 program, routine or method whose code the RAISE is in. Where the RAISE runs in
 that code itself, the blocks running there catch the error. Where it runs in an
 internal routine or an INTERPRET, no CATCH of that program, routine or method
-catches the error, though its traps answer it; once the error leaves it, the
-CATCH clauses of its caller catch it as any SYNTAX error.
+catches the error, though its traps answer it.
+Once the error leaves a called or function routine or a method, the CATCH
+clauses of the caller see it in its original kind first: a CATCH HALT or CATCH
+NOMETHOD there takes it as that condition, whatever CATCH SYNTAX clauses are
+listed before it, and only if no clause for that condition is listed does a
+CATCH SYNTAX take it, as `SYNTAX 4` or `SYNTAX 97`. If the caller does not
+catch it either, it is a SYNTAX error from there on. At the level of the
+program that was started, there is no caller to see it in its original kind, so
+a CATCH HALT there does not take it and a CATCH SYNTAX does.
+
+```rexx
+do
+  call ext
+catch syntax
+  say 'syntax' rc
+catch halt
+  say 'halt' condition('C')
+end
+do
+  call ext
+catch syntax
+  say 'syntax' rc
+end
+exit
+::routine ext
+call r
+return
+r: raise halt
+```
+
+```output
+halt HALT
+syntax 4
+```
+
 A SELECT none of whose WHEN tests is true and that has no OTHERWISE raises
 `SYNTAX 7.3` inside the block, at the line of its first CATCH clause, so its
 own CATCH clauses can catch it.

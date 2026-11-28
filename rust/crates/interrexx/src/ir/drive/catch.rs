@@ -35,9 +35,6 @@ pub(crate) struct GuardInfo {
     /// Whether a clause names `LOSTDIGITS` or `ANY`, which arms the check
     /// that raises `LOSTDIGITS` (`r[instr.catch.trapped]`).
     pub(crate) lostdigits: bool,
-    /// Whether a clause names `NOSTRING` or `ANY`, which arms the
-    /// required-string protocol's raise (`r[instr.catch.trapped]`).
-    pub(crate) nostring: bool,
 }
 
 /// One CATCH clause.
@@ -107,7 +104,6 @@ impl GuardInfo {
             })
         };
         let lostdigits = names(b"LOSTDIGITS");
-        let nostring = names(b"NOSTRING");
         Some(GuardInfo {
             owner,
             end,
@@ -117,7 +113,6 @@ impl GuardInfo {
             finally: handlers.finally,
             catches,
             lostdigits,
-            nostring,
         })
     }
 }
@@ -224,9 +219,6 @@ impl Interp {
     pub(crate) fn enter_guard(&mut self, info: &Rc<GuardInfo>) {
         if info.lostdigits {
             self.lostdigits_armed = true;
-        }
-        if info.nostring {
-            self.reqstr_armed = true;
         }
         let activation = self.activation().id;
         self.activity.frames.push(Frame {
