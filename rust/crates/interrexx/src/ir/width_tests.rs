@@ -219,4 +219,6 @@ fn register_exhaustion_raises_5_where_the_evaluator_printed_a_value() {
         "{}",
         String::from_utf8_lossy(&outcome.stderr)
     );
+    assert_eq!(outcome.exit_code, 0);
+    assert_eq!(outcome.chunks_refused, 0, "a width refusal was counted");
 }

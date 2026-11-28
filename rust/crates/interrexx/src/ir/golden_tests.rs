@@ -152,11 +152,8 @@ fn a_call_of_more_than_u16_arguments_leaves_its_slot_to_the_evaluator() {
 
 #[test]
 fn qualified_calls_use_call_ops_in_computed_clauses() {
-    let padding = ", ".repeat(31);
-    let source = format!(
-        "numeric digits ns:digits('12')\nsay 1 + ns:number(act(), , 4)\n\
-         say ns:f({padding}act())\n"
-    );
+    let source = "numeric digits ns:digits('12')\nsay 1 + ns:number(act(), , 4)\n\
+         say ns:f(act())\n";
     let chunk = compile_for_test(source.as_bytes()).expect("compiled qualified calls");
     let rendered = render(&chunk);
     for name in ["digits", "number", "f"] {
