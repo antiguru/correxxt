@@ -101,6 +101,7 @@ say " 41"U
 ::options experimental unicode_literals
 ----
 241
+     1 *-* say " 41"U
 Error 15 running t.rex line 1:  Invalid hexadecimal or binary string.
 Error 15.1:  Invalid location of whitespace character in position 1 in hexadecimal string.
 
@@ -109,6 +110,7 @@ say "41 "U
 ::options experimental unicode_literals
 ----
 241
+     1 *-* say "41 "U
 Error 15 running t.rex line 1:  Invalid hexadecimal or binary string.
 Error 15.1:  Invalid location of whitespace character in position 3 in hexadecimal string.
 
@@ -118,6 +120,7 @@ say "4G"U
 ::options experimental unicode_literals
 ----
 241
+     1 *-* say "4G"U
 Error 15 running t.rex line 1:  Invalid hexadecimal or binary string.
 Error 15.3:  Characters of a hexadecimal string must be 0-9, a-f, A-F, or whitespace; found "G".
 
@@ -127,6 +130,7 @@ say "1234567"U
 ::options experimental unicode_literals
 ----
 241
+     1 *-* say "1234567"U
 Error 15 running t.rex line 1:  Invalid hexadecimal or binary string.
 
 error
@@ -134,6 +138,7 @@ say "110000"U
 ::options experimental unicode_literals
 ----
 241
+     1 *-* say "110000"U
 Error 15 running t.rex line 1:  Invalid hexadecimal or binary string.
 
 error
@@ -141,6 +146,7 @@ say "D800"U
 ::options experimental unicode_literals
 ----
 241
+     1 *-* say "D800"U
 Error 15 running t.rex line 1:  Invalid hexadecimal or binary string.
 
 # a seventh digit is a fault even when the value is small
@@ -149,4 +155,39 @@ say "0000041"U
 ::options experimental unicode_literals
 ----
 241
+     1 *-* say "0000041"U
 Error 15 running t.rex line 1:  Invalid hexadecimal or binary string.
+
+# a fault in a continued clause reports the clause's first line and echoes the clause
+error
+say 1
+say 2,
+  "4G"U
+::options experimental unicode_literals
+----
+241
+     2 *-* say 2,  "4G"U
+Error 15 running t.rex line 2:  Invalid hexadecimal or binary string.
+Error 15.3:  Characters of a hexadecimal string must be 0-9, a-f, A-F, or whitespace; found "G".
+
+# a fault in an INTERPRET echoes the clause as the literal's own source gives it
+error
+say 1
+interpret 'say c2x("4G"U)'
+::options experimental unicode_literals
+----
+241
+     2 *-* say c2x("4G"U
+     2 *-* interpret 'say c2x("4G"U)'
+Error 15 running t.rex line 2:  Invalid hexadecimal or binary string.
+Error 15.3:  Characters of a hexadecimal string must be 0-9, a-f, A-F, or whitespace; found "G".
+
+# a method built from a string is read with only the features its source enables
+program
+m = .Method~new('m', 'return "41"U')
+.C~define('M', m)
+say .C~new~m
+::class C
+::options experimental unicode_literals
+----
+41U

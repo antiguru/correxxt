@@ -7,8 +7,9 @@
 //! Directives:
 //!
 //! * `program`: the answer is the program's standard output.
-//! * `error`: the answer is the exit code on one line, then the `Error ...`
-//!   lines the program wrote to standard error.
+//! * `error`: the answer is the exit code on one line, then the traceback
+//!   (`*-*`) and `Error ...` lines the program wrote to standard error, in
+//!   order.
 //!
 //! A line `=====name` in a case's input ends the program and starts the text of
 //! a file `name` written beside it, which the program may require.
@@ -86,6 +87,10 @@ fn experimental() {
             let _ = std::fs::remove_dir_all(&dir);
             if !NIGHTLY && program.to_lowercase().contains("::options experimental") {
                 assert_eq!(outcome.exit_code, REFUSED, "{program}: {stderr}");
+                assert!(
+                    stderr.lines().any(|line| line.starts_with("Error 25.924")),
+                    "{program}: {stderr}"
+                );
                 assert_eq!(stdout, "", "{program}");
                 return expected_in(&filename, &case.input);
             }
@@ -96,7 +101,10 @@ fn experimental() {
                 }
                 "error" => {
                     let mut answer = format!("{}\n", outcome.exit_code);
-                    for line in stderr.lines().filter(|line| line.starts_with("Error ")) {
+                    for line in stderr
+                        .lines()
+                        .filter(|line| line.starts_with("Error ") || line.contains(" *-* "))
+                    {
                         answer.push_str(line);
                         answer.push('\n');
                     }

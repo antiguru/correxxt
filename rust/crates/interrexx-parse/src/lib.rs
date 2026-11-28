@@ -305,7 +305,7 @@ fn parse(
     checked: bool,
     required_level: Option<&token::RequiredLanguage>,
 ) -> Result<Parsed, (ParseError, Vec<Directive>)> {
-    let (mut scanned, scan_error) = scan_to_error(source);
+    let (mut scanned, mut scan_error) = scan_to_error(source);
     let features = source.features().union(feature::collect(
         &scanned.tokens,
         &scanned.symbols,
@@ -313,10 +313,13 @@ fn parse(
         feature::CHANNEL,
     ));
     // After `collect`, so a literal ahead of the directive that enables the
-    // feature is read with it, and before the clauses are split.
-    if features.contains(Feature::UnicodeLiterals) {
-        feature::rewrite_unicode_literals(&mut scanned.tokens, &scanned.symbols)
-            .map_err(|error| (error, Vec::new()))?;
+    // feature is read with it, and before the clauses are split. A fault is a
+    // scan error: it stops the tokens at its clause, and it comes before any
+    // scanner error, which lies in a later clause.
+    if features.contains(Feature::UnicodeLiterals)
+        && let Err(error) = feature::rewrite_unicode_literals(&mut scanned.tokens, &scanned.symbols)
+    {
+        scan_error = Some(error);
     }
     // Declared ahead of `ctx`, which borrows it, and dropped with the parse.
     // A `Selector` in the arena holds the name's bytes itself, so what the

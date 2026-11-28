@@ -67,17 +67,6 @@ impl Features {
         self.0 |= feature.bit();
     }
 
-    /// The set as the number an image stores.
-    pub(crate) fn bits(self) -> u32 {
-        self.0
-    }
-
-    /// The set `bits` stores, or `None` for a bit no feature owns, which only
-    /// an image of another build can carry.
-    pub(crate) fn from_bits(bits: u32) -> Option<Features> {
-        (bits & !Feature::UnicodeLiterals.bit() == 0).then_some(Features(bits))
-    }
-
     pub(crate) fn union(self, other: Features) -> Features {
         Features(self.0 | other.0)
     }
@@ -149,15 +138,28 @@ pub(crate) fn collect(
 ///
 /// A blank at the start or end of the group list is 15.1, a character that is
 /// neither a hex digit nor a blank is 15.3, and a group of more than six
-/// digits, a value above `10FFFF` or a surrogate is 15, all raised at the
-/// literal's offset.
+/// digits, a value above `10FFFF` or a surrogate is 15. A fault is reported as
+/// a scan error is: against its clause, which it echoes up to the literal, with
+/// `tokens` cut before that clause.
 pub(crate) fn rewrite_unicode_literals(
     tokens: &mut Vec<Token>,
     symbols: &SymbolTable,
 ) -> Result<(), ParseError> {
     let mut out = Vec::with_capacity(tokens.len());
+    // Where the clause being read starts, as an index into `out` and a byte
+    // offset, so a fault can drop the clause as a scan error does.
+    let mut clause_first = 0;
+    let mut clause_start = None;
     let mut index = 0;
     while index < tokens.len() {
+        if tokens[index].kind.tag() == Tag::Eoc {
+            out.push(tokens[index].clone());
+            index += 1;
+            clause_first = out.len();
+            clause_start = None;
+            continue;
+        }
+        let start_byte = *clause_start.get_or_insert(tokens[index].span.start);
         let marked = match (&tokens[index], tokens.get(index + 1)) {
             (
                 Token {
@@ -174,12 +176,22 @@ pub(crate) fn rewrite_unicode_literals(
             _ => None,
         };
         if let Some((value, start, end)) = marked {
-            out.push(Token {
-                kind: TokenKind::Literal {
-                    value: encode_codepoints(value, start)?.into_boxed_slice(),
-                },
-                span: start..end,
-            });
+            match encode_codepoints(value, start) {
+                Ok(bytes) => out.push(Token {
+                    kind: TokenKind::Literal {
+                        value: bytes.into_boxed_slice(),
+                    },
+                    span: start..end,
+                }),
+                Err(error) => {
+                    // As a scan error: the tokens stop before the clause, and
+                    // the error echoes the clause up to the literal's end, so a
+                    // fault reads like the `X` literal's.
+                    out.truncate(clause_first);
+                    *tokens = out;
+                    return Err(error.echoing(start_byte..end));
+                }
+            }
             index += 2;
         } else {
             out.push(tokens[index].clone());
