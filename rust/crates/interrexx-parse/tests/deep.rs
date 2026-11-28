@@ -170,3 +170,32 @@ fn a_long_guard_condition_parses_on_a_default_stack_thread() {
         .join()
         .expect("parses without overflowing");
 }
+
+/// Builds `depth` DO blocks nested inside one another, each closed by a
+/// FINALLY clause, with a NOP at the innermost.
+fn nested_finally_program(depth: usize) -> Vec<u8> {
+    let mut src = "do\n".repeat(depth);
+    src.push_str("nop\n");
+    src.push_str(&"finally\nnop\nend\n".repeat(depth));
+    src.into_bytes()
+}
+
+/// Translating nested blocks costs time linear in the clauses: a FINALLY does
+/// not walk the body of its block for a FORWARD (`r[instr.finally.forward]`),
+/// and a clause does not walk the open blocks for a FINALLY clause it stands in
+/// (`r[instr.finally.static]`). Either walk makes this depth quadratic, which
+/// is far past the bound; linear work is far under it.
+#[test]
+fn nested_blocks_with_finally_translate_in_linear_time() {
+    let source = nested_finally_program(300_000);
+    let start = std::time::Instant::now();
+    let program = with_parser_stack(|| parse_program(source))
+        .expect("spawns")
+        .expect("parses");
+    let spent = start.elapsed();
+    drop(program);
+    assert!(
+        spent < std::time::Duration::from_secs(5),
+        "300,000 nested blocks with FINALLY took {spent:?} to translate"
+    );
+}

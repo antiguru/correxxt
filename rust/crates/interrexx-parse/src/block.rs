@@ -122,6 +122,12 @@ pub(crate) struct Block<'a> {
     /// The names `USE LOCAL` listed, seeded with the five names always present.
     /// `None` until a `USE LOCAL`.
     local: Option<Vec<Box<[u8]>>>,
+    /// The index of the last FORWARD without CONTINUE added, which a FINALLY
+    /// compares with its block's own index (`r[instr.finally.forward]`).
+    last_forward: Option<usize>,
+    /// Where each FINALLY frame stands in `control`, innermost last, so that a
+    /// clause finds the FINALLY clause it is in without a walk of the stack.
+    open_finally: Vec<usize>,
 }
 
 impl<'a> Block<'a> {
@@ -142,6 +148,8 @@ impl<'a> Block<'a> {
             pending_then: None,
             exposed: None,
             local: None,
+            last_forward: None,
+            open_finally: Vec::new(),
         }
     }
 
@@ -210,6 +218,9 @@ impl<'a> Block<'a> {
     }
 
     fn push(&mut self, kind: Control, index: Option<usize>, parent: Option<usize>) {
+        if kind == Control::Finally {
+            self.open_finally.push(self.control.len());
+        }
         self.control.push(Frame {
             kind,
             index,
@@ -218,9 +229,14 @@ impl<'a> Block<'a> {
     }
 
     fn pop(&mut self) -> Frame {
-        self.control
+        let frame = self
+            .control
             .pop()
-            .expect("the First frame is never popped before the body ends")
+            .expect("the First frame is never popped before the body ends");
+        if frame.kind == Control::Finally {
+            self.open_finally.pop();
+        }
+        frame
     }
 
     // ---- the chain ----
@@ -228,8 +244,14 @@ impl<'a> Block<'a> {
     /// Append, and nothing else.
     fn add_clause(&mut self, instruction: Instruction) -> usize {
         let index = self.instructions.len();
-        if let InstructionKind::Label { name } = &instruction.kind {
-            self.labels.entry(name.clone()).or_insert(index);
+        match &instruction.kind {
+            InstructionKind::Label { name } => {
+                self.labels.entry(name.clone()).or_insert(index);
+            }
+            InstructionKind::Forward(forward) if !forward.continue_ => {
+                self.last_forward = Some(index);
+            }
+            _ => {}
         }
         self.instructions.push(instruction);
         index
@@ -590,7 +612,7 @@ impl<'a> Block<'a> {
             }
         };
         if finally {
-            self.forward_in_block(owner, index, byte)?;
+            self.forward_in_block(owner, byte)?;
         }
         let (control, slot) = match &mut self.instructions[index].kind {
             InstructionKind::Catch(handler) => (Control::Catch, &mut handler.block),
@@ -613,22 +635,15 @@ impl<'a> Block<'a> {
         Ok(())
     }
 
-    /// 99.952 for the FINALLY at `finally`, of the block opened at `owner`,
-    /// where a FORWARD without CONTINUE stands in that block before it,
-    /// naming the line of the last such FORWARD (`r[instr.finally.forward]`).
-    fn forward_in_block(
-        &self,
-        owner: usize,
-        finally: usize,
-        byte: usize,
-    ) -> Result<(), ParseError> {
-        let forward = self.instructions[owner + 1..finally]
-            .iter()
-            .rev()
-            .find(|i| matches!(&i.kind, InstructionKind::Forward(f) if !f.continue_));
-        match forward {
+    /// 99.952 for a FINALLY of the block opened at `owner`, where a FORWARD
+    /// without CONTINUE stands in that block before it, naming the line of the
+    /// last such FORWARD (`r[instr.finally.forward]`). Every clause added since
+    /// `owner` stands in its block, which is still open, so the last FORWARD
+    /// added is in it exactly when its index is past `owner`'s.
+    fn forward_in_block(&self, owner: usize, byte: usize) -> Result<(), ParseError> {
+        match self.last_forward.filter(|&forward| forward > owner) {
             Some(forward) => {
-                let line = self.line_insert(forward.clause_span.start);
+                let line = self.line_insert(self.instructions[forward].clause_span.start);
                 Err(ParseError::raise(E99_952, byte, [line]))
             }
             None => Ok(()),
@@ -639,11 +654,7 @@ impl<'a> Block<'a> {
     /// would transfer control out of it (`r[instr.finally.static]`), naming
     /// the innermost FINALLY clause's line.
     fn leaves_finally(&self, instruction: &Instruction) -> Result<(), ParseError> {
-        let Some(at) = self
-            .control
-            .iter()
-            .rposition(|frame| frame.kind == Control::Finally)
-        else {
+        let Some(&at) = self.open_finally.last() else {
             return Ok(());
         };
         let leaves = match &instruction.kind {
