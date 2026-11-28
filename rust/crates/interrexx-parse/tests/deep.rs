@@ -186,6 +186,10 @@ fn nested_finally_program(depth: usize) -> Vec<u8> {
 /// (`r[instr.finally.static]`). Either walk makes this depth quadratic, which
 /// is far past the bound; linear work is far under it.
 #[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "this test bounds real translation time"
+)]
 fn nested_blocks_with_finally_translate_in_linear_time() {
     let source = nested_finally_program(300_000);
     let start = std::time::Instant::now();
