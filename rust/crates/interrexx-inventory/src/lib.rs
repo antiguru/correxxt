@@ -65,32 +65,37 @@ pub mod errors {
     /// `text` with `&1`, `&2`, ... replaced by the values of the same
     /// position. A position with no value stays as written.
     pub fn substitute<V: AsRef<[u8]>>(text: &str, values: &[V]) -> Vec<u8> {
-        fill_places(text, |_, index| {
-            values.get(index).map(|value| value.as_ref().to_vec())
-        })
+        let Ok(filled) = fill_places(text, |_, index| {
+            Ok::<_, std::convert::Infallible>(
+                values.get(index).map(|value| value.as_ref().to_vec()),
+            )
+        });
+        filled
     }
 
-    /// `text` with its first `values.len()` places filled from `values`
-    /// (`r[bif.errortext.values]`): each of them, counted along the text, takes
-    /// the value at the position its digit names, or nothing where that value
-    /// is absent; every place after those stays as written.
-    pub fn substitute_leading<V: AsRef<[u8]>>(text: &str, values: &[Option<V>]) -> Vec<u8> {
+    /// `text` with its first `count` places filled (`r[bif.errortext.values.fill]`):
+    /// each of them, counted along the text, takes what `value` answers for the
+    /// zero-based position its digit names, asked when that place is reached;
+    /// every place after those stays as written and `value` is not asked for
+    /// it. The first error `value` answers ends the fill.
+    pub fn substitute_leading<E>(
+        text: &str,
+        count: usize,
+        mut value: impl FnMut(usize) -> Result<Vec<u8>, E>,
+    ) -> Result<Vec<u8>, E> {
         fill_places(text, |occurrence, index| {
-            (occurrence < values.len()).then(|| {
-                values
-                    .get(index)
-                    .and_then(|value| value.as_ref())
-                    .map(|value| value.as_ref().to_vec())
-                    .unwrap_or_default()
-            })
+            (occurrence < count).then(|| value(index)).transpose()
         })
     }
 
     /// The places of `text`, an `&` and a digit 1-9, each replaced by what
     /// `fill` answers for its occurrence number and its zero-based position
     /// number, or kept as written for `None`. What was put in is not scanned
-    /// again.
-    fn fill_places(text: &str, mut fill: impl FnMut(usize, usize) -> Option<Vec<u8>>) -> Vec<u8> {
+    /// again. The first error `fill` answers ends the scan.
+    fn fill_places<E>(
+        text: &str,
+        mut fill: impl FnMut(usize, usize) -> Result<Option<Vec<u8>>, E>,
+    ) -> Result<Vec<u8>, E> {
         let mut out = Vec::with_capacity(text.len());
         let mut occurrence = 0;
         let mut bytes = text.as_bytes().iter().copied().peekable();
@@ -102,7 +107,7 @@ pub mod errors {
             match bytes.peek().copied() {
                 Some(digit @ b'1'..=b'9') => {
                     bytes.next();
-                    match fill(occurrence, usize::from(digit - b'1')) {
+                    match fill(occurrence, usize::from(digit - b'1'))? {
                         Some(value) => out.extend_from_slice(&value),
                         None => out.extend_from_slice(&[b'&', digit]),
                     }
@@ -111,7 +116,7 @@ pub mod errors {
                 _ => out.push(b'&'),
             }
         }
-        out
+        Ok(out)
     }
 }
 

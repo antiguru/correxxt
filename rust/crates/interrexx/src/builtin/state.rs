@@ -179,8 +179,8 @@ pub(crate) fn errortext(
         }
         Err(other) => return Err(other),
     };
-    // The values are read whether or not the code has a message, after the
-    // code itself (`r[bif.errortext.values]`).
+    // The values are checked whether or not the code has a message, after
+    // the code itself (`r[bif.errortext.values]`).
     let values = match super::arg(args, 2) {
         Some(value) => Some(errortext_values(interp, name, value)?),
         None => None,
@@ -191,35 +191,48 @@ pub(crate) fn errortext(
         .and_then(|(major, minor)| interrexx_inventory::errors::lookup(major, minor))
         .map(|message| message.text)
         .unwrap_or_default();
-    Ok(match values {
-        Some(values) => {
-            let filled = interrexx_inventory::errors::substitute_leading(text, &values);
-            interp.text_built(filled)
+    let filled = match values {
+        Some(Values::One(item)) => {
+            interrexx_inventory::errors::substitute_leading(text, 1, |index| {
+                Ok::<_, Failure>(if index == 0 { item.clone() } else { Vec::new() })
+            })?
         }
-        None => interp.text(text.as_bytes()),
-    })
+        // Each item is read from the array, and rendered, only as it fills its
+        // place, so a rendering that changes the array changes what the later
+        // places read (`r[bif.errortext.values.fill]`).
+        Some(Values::Array { array, size }) => {
+            interrexx_inventory::errors::substitute_leading(text, size, |index| {
+                match interp.single_dimensional_item(array, index) {
+                    Some(item) => interp.string_value_text(item),
+                    None => Ok(Vec::new()),
+                }
+            })?
+        }
+        None => return Ok(interp.text(text.as_bytes())),
+    };
+    Ok(interp.text_built(filled))
 }
 
-/// The values argument of `ERRORTEXT` as one rendering per item, an empty
-/// slot as `None`: a string is an array of that one item, an array holds its
-/// own, and anything else is refused. No item is converted by a `STRING`
-/// method (`r[bif.errortext.values]`).
-fn errortext_values(
-    interp: &mut Interp,
-    name: &[u8],
-    value: ObjRef,
-) -> Result<Vec<Option<Vec<u8>>>, Failure> {
+/// The values argument of `ERRORTEXT` (`r[bif.errortext.values]`).
+enum Values {
+    /// A string, which stands for an array of that one item.
+    One(Vec<u8>),
+    /// A single-dimensional array and its size when ERRORTEXT was called.
+    Array { array: ObjRef, size: usize },
+}
+
+/// The values argument of `ERRORTEXT`: a string is an array of that one item,
+/// an array holds its own, and anything else is refused. No `STRING` method is
+/// sent to it (`r[bif.errortext.values]`).
+fn errortext_values(interp: &mut Interp, name: &[u8], value: ObjRef) -> Result<Values, Failure> {
     if interp.is_string_valued(value) {
-        return Ok(vec![Some(interp.to_text(value).into_owned())]);
+        return Ok(Values::One(interp.to_text(value).into_owned()));
     }
-    let Some(slots) = interp.single_dimensional_slots(value) else {
+    let Some(size) = interp.single_dimensional_size(value) else {
         let found = interp.string_value_text(value)?;
         return Err(Raised::argument_not_an_array(name, 2, &found).into());
     };
-    slots
-        .into_iter()
-        .map(|slot| slot.map(|item| interp.string_value_text(item)).transpose())
-        .collect()
+    Ok(Values::Array { array: value, size })
 }
 
 /// `SOURCELINE()`: the program's line count, or `SOURCELINE(n)`: line `n`.

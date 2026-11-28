@@ -291,8 +291,12 @@ past its size. Every place after those `k` stays as written, `&i`. A string has
 size 1. What was put in a place is not read for places again, so an item `&2`
 appears as it is. An error code with no message answers the null string whatever
 `values` holds, and a message with no places, such as that of an error number,
-comes back unchanged. The example uses the message of `40.912`, which has three places, and leaves its
-wording alone: it looks for the values and counts the places that are left.
+comes back unchanged. The size is read once, when ERRORTEXT is called. An item
+is read from the array when its place is reached, after the items of the places
+before it have been put in, so a rendering of an earlier item that changes the
+array changes what a later place reads. The example uses the message of
+`40.912`, which has three places, and leaves its wording alone: it looks for
+the values and counts the places that are left.
 
 ```rexx
 t = errortext('40.912', .array~of('AAA', 'BBB', 'CCC', 'DDD'))
@@ -327,7 +331,10 @@ An item is put in as its string value when it is a string or a number, as its
 contents when it is a `MutableBuffer`, and otherwise as the name that an error
 message gives an object, which is its `OBJECTNAME` ([the name
 rule](r:class.object.objectname)): `an Array` or `The NIL object`, unless its
-class has an `OBJECTNAME` of its own. No `STRING` method is sent to it.
+class has an `OBJECTNAME` of its own. No `STRING` method is sent to it. An item
+is rendered only when it fills a place: one past the first `k` places, one whose
+index no filled place names, and every item for a code with no places or no
+message is sent nothing.
 
 ```rexx
 t = errortext('40.912', .array~of(.zq~new, .nil, .mutablebuffer~new('MMM')))
@@ -346,6 +353,47 @@ say (pos('an Array', t) > 0) (pos('3.10', t) > 0) (pos('4.50', t) > 0)
 ```output
 1 1 1
 1 1 1
+```
+
+```rexx
+call show '40.912', 5
+call show 40, 2
+call show '60.1', 1
+a = .array~of(.zq~new('A'), .zq~new('B'), .zq~new('C'))
+.local~values = a
+t = errortext('40.912', a)
+say (pos('obj A', t) > 0) (pos('obj B', t) > 0) (pos('obj C', t) > 0) a~size
+exit
+show: procedure
+  use arg code, k
+  a = .array~new
+  do i = 1 to k
+    a[i] = .zq~new(i)
+  end
+  .local~values = .nil
+  t = errortext(code, a)
+  say code 'done'
+  return
+::class zq
+::method init
+  expose n
+  use arg n
+::method objectname
+  expose n
+  say 'OBJECTNAME' n
+  if n == 'A' then .values~empty
+  return 'obj' n
+```
+
+```output
+OBJECTNAME 1
+OBJECTNAME 2
+OBJECTNAME 3
+40.912 done
+40 done
+60.1 done
+OBJECTNAME A
+1 0 0 3
 ```
 
 r[bif.errortext.values.condition]

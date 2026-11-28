@@ -55,15 +55,12 @@ pub(super) fn collection_store(interp: &Interp, receiver: ObjRef) -> ObjRef {
 }
 
 impl Interp {
-    /// The slots of `value` when it is a single-dimensional array or an
-    /// instance of an `Array` subclass, trailing empty ones included, and
+    /// The size of `value` when it is a single-dimensional array or an
+    /// instance of an `Array` subclass, trailing empty slots included, and
     /// `None` for anything else, a `Queue` and a `CircularQueue`, which keep
     /// their items in an array of their own, included. Nothing is sent to
     /// `value`.
-    pub(crate) fn single_dimensional_slots(
-        &mut self,
-        value: ObjRef,
-    ) -> Option<Vec<Option<ObjRef>>> {
+    pub(crate) fn single_dimensional_size(&mut self, value: ObjRef) -> Option<usize> {
         let plain_array = self.object_model().array;
         let is_array = self.array_body(value).is_some()
             || self
@@ -75,7 +72,15 @@ impl Interp {
         let (slots, dimensions) = self.array_body(collection_store(self, value))?;
         dimensions
             .is_none_or(|held| held.len() == 1)
-            .then(|| slots.to_vec())
+            .then_some(slots.len())
+    }
+
+    /// The item of the array `value` at zero-based `offset` as it stands now,
+    /// `None` for an empty slot or one past its end. Nothing is sent to
+    /// `value`.
+    pub(crate) fn single_dimensional_item(&self, value: ObjRef, offset: usize) -> Option<ObjRef> {
+        let (slots, _) = self.array_body(collection_store(self, value))?;
+        slots.get(offset).copied().flatten()
     }
 }
 
