@@ -434,6 +434,11 @@ impl Interp {
 
     /// The condition `raise` raises, from what its parts left.
     fn raise_held(&mut self, raise: &Raise, held: RaiseHeld) -> Result<Flow, Failure> {
+        // With RETURN or EXIT, the RAISE leaves as those do
+        // (`r[instr.finally.dynamic]`).
+        if let Some(result) = &raise.result {
+            self.finally_left_by("RAISE", result.exit)?;
+        }
         if raise.propagate {
             return self.raise_propagate(raise, held);
         }

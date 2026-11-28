@@ -1,0 +1,386 @@
+//! FINALLY clauses at run time: what the guard of a block holds while its
+//! FINALLY clause runs, how the clause is entered on every route out of the
+//! block, and the run-time check that keeps control inside a running clause
+//! (`r[instr.finally.runs]`, `r[instr.finally.dynamic]`).
+
+use interrexx_core::ObjRef;
+use interrexx_parse::ProgramSource;
+
+use super::catch::{GuardFrame, GuardState};
+use super::{Frame, FrameKind};
+use crate::activation::{ActivationId, Entry, Trap};
+use crate::error::FailureSite;
+use crate::plan::Package;
+use crate::run::Flow;
+use crate::{Code, Failure, Interp, Loud, Raised};
+
+/// A FINALLY clause that is running, and what is to happen when it ends.
+pub(crate) struct Finally {
+    pub(super) pending: Pending,
+    /// The line of the FINALLY clause, which 98.953 names.
+    line: usize,
+}
+
+/// What a FINALLY clause holds while it runs (`r[instr.finally.resume]`).
+pub(crate) enum Pending {
+    /// The block's body or a CATCH clause ran into it: execution goes on
+    /// past the block.
+    Fallthrough,
+    /// A transfer of control that left the block, completed once the clause
+    /// ends: a `LEAVE`, `ITERATE`, `RETURN`, `EXIT` or `SIGNAL`, or the end of
+    /// a loop.
+    Flow(Flow),
+    /// A condition that left the block, or an `EXIT` from a function call,
+    /// raised again once the clause ends.
+    Failure(Box<HeldFailure>),
+}
+
+/// A failure held while a FINALLY clause runs, with the state of the
+/// activity that describes it: the clause runs as code that has raised
+/// nothing, and the failure goes on afterwards with its report, its
+/// traceback and its objects as they were.
+pub(crate) struct HeldFailure {
+    failure: Failure,
+    site: Option<FailureSite>,
+    sites: Vec<FailureSite>,
+    frame: Option<ObjRef>,
+    frames: Vec<ObjRef>,
+    origin: Option<(Package, Option<usize>)>,
+    propagated: bool,
+    reraised: bool,
+    propagate_absorb: usize,
+    reraise_leaving: usize,
+    /// `pending_additional`, `pending_result`, `pending_description`,
+    /// `pending_rc`, `reraised_object` and `traceback_object`.
+    objects: [Option<ObjRef>; 6],
+    /// The line `SIGL` is set to where a trap takes the failure.
+    line: usize,
+}
+
+/// A trap of an activation that a failure on its way out of a block with a
+/// FINALLY clause took before the clause ran. It is off while the clauses
+/// run, and takes the failure once they have (`r[instr.finally.replace]`).
+pub(crate) struct ClaimedTrap {
+    activation: ActivationId,
+    name: Box<[u8]>,
+    trap: Trap,
+}
+
+/// What [`Interp::settle_guard`] does with a `Flow` leaving a guard.
+pub(super) enum GuardLeft {
+    /// The flow goes on outward.
+    Flow(Flow),
+    /// The block's FINALLY clause runs first, from this op.
+    At(u32),
+}
+
+impl Frame {
+    /// The objects a FINALLY clause running under this frame holds, which
+    /// live while the clause runs Rexx code.
+    pub(crate) fn held_objects(&self, out: &mut Vec<ObjRef>) {
+        let FrameKind::Guard(GuardFrame {
+            state: GuardState::Finally(finally),
+            ..
+        }) = &self.kind
+        else {
+            return;
+        };
+        match &finally.pending {
+            Pending::Fallthrough => {}
+            Pending::Flow(Flow::Return(value) | Flow::Exit(value)) => out.extend(*value),
+            Pending::Flow(_) => {}
+            // An `EXIT`'s value that a function call answers is rooted
+            // when its activation ends (`Interp::root_exit_value`).
+            Pending::Failure(held) => {
+                out.extend(held.frame);
+                out.extend(held.frames.iter().copied());
+                out.extend(held.objects.iter().flatten().copied());
+            }
+        }
+    }
+}
+
+impl Interp {
+    /// `failure`, held with the activity's state that describes it, which is
+    /// cleared for the FINALLY clause.
+    pub(super) fn hold_failure(&mut self, failure: Failure) -> Box<HeldFailure> {
+        let activity = &mut self.activity;
+        Box::new(HeldFailure {
+            failure,
+            site: activity.failure_site.take(),
+            sites: std::mem::take(&mut activity.failure_sites),
+            frame: activity.failure_frame.take(),
+            frames: std::mem::take(&mut activity.failure_frames),
+            origin: activity.failure_origin.take(),
+            propagated: std::mem::take(&mut activity.failure_propagated),
+            reraised: std::mem::take(&mut activity.failure_reraised),
+            propagate_absorb: std::mem::take(&mut activity.propagate_absorb),
+            reraise_leaving: std::mem::take(&mut activity.reraise_leaving),
+            objects: [
+                activity.pending_additional.take(),
+                activity.pending_result.take(),
+                activity.pending_description.take(),
+                activity.pending_rc.take(),
+                activity.reraised_object.take(),
+                activity.traceback_object.take(),
+            ],
+            line: activity.clause_state.line(),
+        })
+    }
+
+    /// The failure `held` holds, with the activity's state as it was when
+    /// it was held.
+    pub(super) fn restore_failure(&mut self, held: Box<HeldFailure>) -> Failure {
+        let HeldFailure {
+            failure,
+            site,
+            sites,
+            frame,
+            frames,
+            origin,
+            propagated,
+            reraised,
+            propagate_absorb,
+            reraise_leaving,
+            objects:
+                [
+                    additional,
+                    result,
+                    description,
+                    rc,
+                    reraised_object,
+                    traceback,
+                ],
+            line,
+        } = *held;
+        let activity = &mut self.activity;
+        activity.failure_site = site;
+        activity.failure_sites = sites;
+        activity.failure_frame = frame;
+        activity.failure_frames = frames;
+        activity.failure_origin = origin;
+        activity.failure_propagated = propagated;
+        activity.failure_reraised = reraised;
+        activity.propagate_absorb = propagate_absorb;
+        activity.reraise_leaving = reraise_leaving;
+        activity.pending_additional = additional;
+        activity.pending_result = result;
+        activity.pending_description = description;
+        activity.pending_rc = rc;
+        activity.reraised_object = reraised_object;
+        activity.traceback_object = traceback;
+        activity.clause_state.relocate(line);
+        failure
+    }
+
+    /// Starts the FINALLY clause of the guard on top of the frame stack,
+    /// holding `pending`, and answers the op it starts at.
+    pub(super) fn open_finally(
+        &mut self,
+        code: &Code<'_>,
+        source: Option<&ProgramSource>,
+        pending: Pending,
+    ) -> Result<u32, Failure> {
+        let Some(Frame {
+            kind: FrameKind::Guard(guard),
+            ..
+        }) = self.activity.frames.last()
+        else {
+            return Err(Loud::op_not_driven("a FINALLY clause with no guard").into());
+        };
+        let Some(index) = guard.info.finally else {
+            return Err(Loud::op_not_driven("a FINALLY clause its block lacks").into());
+        };
+        let entry = guard.info.finally_entry;
+        let end = guard.info.end;
+        let line = code
+            .body
+            .instructions
+            .get(index)
+            .and_then(|instruction| self.clause_line_at(code, index, instruction, source))
+            .unwrap_or(0);
+        let Some(frame) = self.activity.frames.last_mut() else {
+            unreachable!("the guard was observed on top just above")
+        };
+        // The clause's own instructions are its range from now on, so that a
+        // transfer inside it stays inside it.
+        frame.start = index + 1;
+        frame.end = end;
+        if let FrameKind::Guard(guard) = &mut frame.kind {
+            guard.state = GuardState::Finally(Finally { pending, line });
+        }
+        Ok(entry)
+    }
+
+    /// The FINALLY clause of the block `block`, reached by running into it
+    /// from the block's body or a CATCH clause; reached from a route out of
+    /// the block, it is already running.
+    pub(crate) fn enter_finally(
+        &mut self,
+        code: &Code<'_>,
+        source: Option<&ProgramSource>,
+        block: Option<usize>,
+    ) -> Result<(), Failure> {
+        let here = self.activation().id;
+        match self.activity.frames.last() {
+            Some(Frame {
+                kind: FrameKind::Guard(guard),
+                ..
+            }) if guard.activation == here && Some(guard.info.owner) == block => {
+                if guard.finally_owed() {
+                    self.open_finally(code, source, Pending::Fallthrough)?;
+                }
+                Ok(())
+            }
+            _ => Err(Loud::op_not_driven("a FINALLY clause with no guard").into()),
+        }
+    }
+
+    /// [`Interp::settle`]'s answer for a guard a `Flow` escapes: the guard
+    /// is closed and the flow goes on, or its FINALLY clause runs first,
+    /// holding the flow (`r[instr.finally.runs]`). A flow that leaves a
+    /// FINALLY clause that is running ends it, and what it held is lost.
+    pub(super) fn settle_guard(
+        &mut self,
+        code: &Code<'_>,
+        source: Option<&ProgramSource>,
+        guard: GuardFrame,
+        start: usize,
+        end: usize,
+        flow: Flow,
+    ) -> Result<GuardLeft, Failure> {
+        if !guard.finally_owed() {
+            if matches!(guard.state, GuardState::Finally(_)) {
+                return Ok(GuardLeft::Flow(flow));
+            }
+            return self
+                .leave_guard(code, source, &guard, flow)
+                .map(GuardLeft::Flow);
+        }
+        let flow = self.leave_guard(code, source, &guard, flow);
+        // The guard stays open, so that its FINALLY clause runs on the way
+        // out, also for the error a CATCH clause's `LEAVE` raises.
+        self.activity.frames.push(Frame {
+            op_end: u32::MAX,
+            start,
+            end,
+            kind: FrameKind::Guard(guard),
+        });
+        let flow = flow?;
+        self.open_finally(code, source, Pending::Flow(flow))
+            .map(GuardLeft::At)
+    }
+
+    /// 98.953 where `keyword` would leave a FINALLY clause that is running:
+    /// a FINALLY clause of the running activation or, where `chain`, of the
+    /// callers an internal routine returns into as far as the first that is
+    /// not one (`r[instr.finally.dynamic]`). Translation finds every such
+    /// instruction written in the clause, so only one run by INTERPRET, read
+    /// at an interactive pause or in an internal routine the clause calls
+    /// reaches this.
+    pub(crate) fn finally_left_by(&self, keyword: &str, chain: bool) -> Result<(), Failure> {
+        if !self.guards_open() {
+            return Ok(());
+        }
+        let mut levels = Vec::new();
+        for level in self.frames() {
+            levels.push(level.id);
+            if !chain || level.entry != Entry::InternalCall {
+                break;
+            }
+        }
+        let running = self
+            .activity
+            .frames
+            .iter()
+            .rev()
+            .find_map(|frame| match &frame.kind {
+                FrameKind::Guard(GuardFrame {
+                    activation,
+                    state: GuardState::Finally(finally),
+                    ..
+                }) if levels.contains(activation) => Some(finally.line),
+                _ => None,
+            });
+        match running {
+            Some(line) => Err(Raised::syntax(
+                98,
+                953,
+                vec![keyword.as_bytes().to_vec(), line.to_string().into_bytes()],
+            )
+            .into()),
+            None => Ok(()),
+        }
+    }
+
+    /// [`Interp::finally_left_by`] for an internal routine running off the
+    /// end of its code, which is an `EXIT`, reported at the routine's last
+    /// clause.
+    pub(crate) fn finally_left_at_end(
+        &mut self,
+        code: &Code<'_>,
+        source: Option<&ProgramSource>,
+    ) -> Result<(), Failure> {
+        if self.activation().entry != Entry::InternalCall {
+            return Ok(());
+        }
+        let left = self.finally_left_by("EXIT", true);
+        if left.is_err()
+            && let Some(last) = code.body.instructions.len().checked_sub(1)
+            && let Some(instruction) = code.body.instructions.get(last)
+        {
+            self.record_failure_site(code, last, source, instruction);
+        }
+        left
+    }
+
+    /// Takes the running activation's `SIGNAL ON` trap that takes `failure`,
+    /// if one does, before the FINALLY clauses the failure leaves run: the
+    /// trap is off while they run (`r[instr.finally.replace]`).
+    pub(super) fn claim_trap(&mut self, failure: &mut Failure) {
+        let Failure::Raised(raised) = failure else {
+            return;
+        };
+        let code = super::RaisedCode::of(raised);
+        let Some(trap) = self.trap_or_catch_for(raised.condition.as_bytes(), code) else {
+            return;
+        };
+        if trap.call || trap.catch {
+            return;
+        }
+        let condition = raised.condition.as_bytes();
+        let activation = self.activation().id;
+        let traps = &mut self.activation_mut().traps;
+        let name: Box<[u8]> = match traps.get(condition) {
+            Some(_) => condition.into(),
+            None => b"ANY".as_slice().into(),
+        };
+        traps.remove(&name);
+        raised.delivery.claimed = true;
+        self.activity.finally_claim = Some(Box::new(ClaimedTrap {
+            activation,
+            name,
+            trap,
+        }));
+    }
+
+    /// Puts back the trap `raised` took on its way out of the running
+    /// activation's FINALLY clauses, now that they have run, for it to take
+    /// the condition.
+    pub(crate) fn release_claimed_trap(&mut self, raised: &mut Raised) {
+        if !raised.delivery.claimed {
+            return;
+        }
+        raised.delivery.claimed = false;
+        let here = self.activation().id;
+        let Some(claim) = self
+            .activity
+            .finally_claim
+            .take_if(|claim| claim.activation == here)
+        else {
+            return;
+        };
+        let ClaimedTrap { name, trap, .. } = *claim;
+        self.activation_mut().traps.insert(name, trap);
+    }
+}

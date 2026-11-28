@@ -200,31 +200,14 @@ pub(super) fn assert_keyword_echoes_precede_their_value(ops: &[Op]) {
 }
 
 /// Every [`Op::Exec`] region holds nothing but its own [`Op::Clause`], the
-/// optional [`Op::TraceClause`] between them, and the `Exec` itself. The one
-/// exception is a block with a FINALLY, whose own region steps the block first
-/// and never returns from that step (`r[instr.finally.deviation.179]`): its
-/// one `Exec` names the block and comes straight after the echo, and the
-/// block's ops follow it. `has_finally` answers whether the instruction at an
-/// index is such a block; no other region may take that shape.
-pub(super) fn assert_exec_regions_hold_nothing_else(ops: &[Op], has_finally: impl Fn(u32) -> bool) {
+/// optional [`Op::TraceClause`] between them, and the `Exec` itself.
+pub(super) fn assert_exec_regions_hold_nothing_else(ops: &[Op]) {
     for (at, op) in ops.iter().enumerate() {
-        let (Op::Clause { index, end } | Op::CallingClause { index, end }) = op else {
+        let (Op::Clause { end, .. } | Op::CallingClause { end, .. }) = op else {
             continue;
         };
         let inside = &ops[at + 1..usize::cast_from(*end).min(ops.len())];
         if !inside.iter().any(|op| matches!(op, Op::Exec { .. })) {
-            continue;
-        }
-        let past_echo = match inside {
-            [Op::TraceClause { .. }, rest @ ..] => rest,
-            rest => rest,
-        };
-        if let [Op::Exec { index: stepped }, rest @ ..] = past_echo
-            && stepped == index
-            && has_finally(*index)
-            && !rest.is_empty()
-            && !rest.iter().any(|op| matches!(op, Op::Exec { .. }))
-        {
             continue;
         }
         for (offset, op) in inside.iter().enumerate() {

@@ -55,6 +55,10 @@ pub(crate) struct Delivery {
     /// search is [`Search::Top`], no CATCH clause takes it; the traps of the
     /// activation that raises it do (`r[instr.catch.covers]`).
     pub(crate) uncaught_report: bool,
+    /// The raising activation's `SIGNAL ON` trap took it on its way out of
+    /// a block with a FINALLY clause, and is off until the clauses have run
+    /// (`Activity::finally_claim`).
+    pub(crate) claimed: bool,
 }
 
 /// One value a catalogue message interpolates: **bytes, not text**.

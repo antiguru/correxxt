@@ -1115,9 +1115,8 @@ fn sweep_every_corpus_body() {
 }
 
 /// **A block with a FINALLY compiles to the same one region per clause as any
-/// other body**, its refusal included (`r[instr.finally.deviation.179]`). No
-/// corpus program can hold a FINALLY while the block is refused, since the
-/// oracle runs it, so the sweep's own check runs on these bodies here.
+/// other body**, for DO, a LOOP left by LEAVE, SELECT CASE and a SELECT with
+/// OTHERWISE.
 #[test]
 fn a_block_with_a_finally_keeps_one_region_per_clause() {
     let text = b"do\n  nop\nfinally\n  nop\nend\n\

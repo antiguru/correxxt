@@ -591,6 +591,12 @@ impl Interp {
     /// trap table, and either transfers control or hands the failure back to
     /// keep unwinding.
     pub(crate) fn offer_to_trap(&mut self, failure: Failure) -> Result<Flow, Failure> {
+        let mut failure = failure;
+        if let Failure::Raised(raised) = &mut failure {
+            // A trap the condition took before the FINALLY clauses it left
+            // ran takes it now (`r[instr.finally.replace]`).
+            self.release_claimed_trap(raised);
+        }
         let Failure::Raised(raised) = &failure else {
             return Err(failure);
         };
@@ -1176,6 +1182,7 @@ impl Interp {
     /// because `SIGNAL` reaches across an activation boundary on its own.
     pub(crate) fn signal_to_label(&mut self, name: &[u8]) -> Result<Flow, Failure> {
         let target = self.resolve_signal_target(name)?;
+        self.finally_left_by("SIGNAL", false)?;
         // Set only once the target actually resolves -- an unresolved `SIGNAL` (16.1) ends the
         // program regardless.
         self.set_sigl(self.activity.clause_state.line());

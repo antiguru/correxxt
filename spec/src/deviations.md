@@ -1517,13 +1517,10 @@ tracks doing the same.
 ## 179. Language level 6.06
 
 interrexx implements language level 6.06. `.RexxInfo~languageLevel`, and the
-level in `PARSE VERSION` and `.RexxInfo~name`, read 6.06, and interrexx reads
-the FINALLY clause of level 6.07 but does not run it: execution that starts a
-block that has a FINALLY ends the program with a message naming the clause.
-Neither is the THROW instruction of level 6.07: a clause that starts with THROW
-is a command, a
-condition object has no `THROWN` entry, and the native interface's interface
-versions are those of level 6.06. Its function
+level in `PARSE VERSION` and `.RexxInfo~name`, read 6.06. Nor is the THROW
+instruction of level 6.07 part of interrexx: a clause that starts with THROW is
+a command, a condition object has no `THROWN` entry, and the native interface's
+interface versions are those of level 6.06. Its function
 tables have the `Throw` and `ThrowObject` members, so that code written for
 level 6.07 builds, but a call of one ends the process with a message naming
 the member. ooRexx is at level
@@ -1681,3 +1678,14 @@ of an internal routine, and the CALL or INTERPRET clause in such a block of the
 routine that called it. A RAISE in the code of the program, routine or method
 itself, and the levels that call it, keep their indentation on both
 ([rule](r:instr.catch.deviation.187)). Ruled by the owner on 2026-11-27.
+
+## 188. The FINALLY clause after a RETURN, EXIT or SIGNAL typed at a pause
+
+A RETURN, EXIT or SIGNAL typed at an interactive trace pause in a block with a
+FINALLY clause leaves the block as the same instruction in the program does:
+the FINALLY clause is traced when it starts, and its instructions and the END
+of the block as they run. ooRexx runs the clause without tracing the FINALLY
+itself after a typed RETURN or SIGNAL, and without tracing anything of the
+clause after a typed EXIT
+([rule](r:instr.finally.deviation.188)). Ruled by the owner on 2026-11-27, and
+for EXIT and SIGNAL on 2026-11-28.

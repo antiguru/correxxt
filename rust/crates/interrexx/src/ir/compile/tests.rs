@@ -351,72 +351,29 @@ fn a_region_op_naming_a_neighbouring_instruction_is_refused() {
 #[test]
 #[should_panic(expected = "op 2 sits in the Exec region of clause 0")]
 fn an_exec_region_holding_an_op_that_drives_clauses_is_refused() {
-    assert_exec_regions_hold_nothing_else(
-        &[
-            Op::Clause { index: 0, end: 4 },
-            Op::TraceClause { index: 0 },
-            Op::LoopRun { index: 0 },
-            Op::Exec { index: 0 },
-        ],
-        |_| false,
-    );
+    assert_exec_regions_hold_nothing_else(&[
+        Op::Clause { index: 0, end: 4 },
+        Op::TraceClause { index: 0 },
+        Op::LoopRun { index: 0 },
+        Op::Exec { index: 0 },
+    ]);
 }
 
-/// An op left behind a delegating `Exec`, in the region of an instruction
-/// with no FINALLY: the driver's `Exec` arm never returns to it, so only the
-/// refusal of a block with a FINALLY (`r[instr.finally.deviation.179]`) may
-/// take this shape.
-#[test]
-#[should_panic(expected = "op 2 sits in the Exec region of clause 0")]
-fn an_op_behind_the_exec_of_a_block_without_a_finally_is_refused() {
-    assert_exec_regions_hold_nothing_else(
-        &[
-            Op::Clause { index: 0, end: 3 },
-            Op::Exec { index: 0 },
-            Op::LoopRun { index: 0 },
-        ],
-        |_| false,
-    );
-}
-
-/// The same shape, where the `Exec` names another instruction than the
-/// region's own, even though both are blocks with a FINALLY.
-#[test]
-#[should_panic(expected = "op 2 sits in the Exec region of clause 0")]
-fn an_exec_stepping_another_blocks_finally_is_refused() {
-    assert_exec_regions_hold_nothing_else(
-        &[
-            Op::Clause { index: 0, end: 3 },
-            Op::Exec { index: 1 },
-            Op::LoopRun { index: 0 },
-        ],
-        |_| true,
-    );
-}
-
-/// The arrangements that must stay accepted: the shape `compile` actually
-/// emits, echoed and not, a region with no `Exec` in it at all, whose ops
-/// this check has no opinion about, and the region of a block with a FINALLY,
-/// which steps the block straight after its echo.
+/// The two arrangements that must stay accepted: the shape `compile`
+/// actually emits, echoed and not, and a region with no `Exec` in it at
+/// all, whose ops this check has no opinion about.
 #[test]
 fn the_emitted_exec_shapes_and_every_other_region_are_accepted() {
-    assert_exec_regions_hold_nothing_else(
-        &[
-            Op::Clause { index: 0, end: 3 },
-            Op::TraceClause { index: 0 },
-            Op::Exec { index: 0 },
-            Op::Clause { index: 1, end: 5 },
-            Op::Exec { index: 1 },
-            Op::Clause { index: 2, end: 8 },
-            Op::LoopRun { index: 2 },
-            Op::LoopNext { index: 2 },
-            Op::Clause { index: 3, end: 12 },
-            Op::TraceClause { index: 3 },
-            Op::Exec { index: 3 },
-            Op::LoopRun { index: 3 },
-        ],
-        |index| index == 3,
-    );
+    assert_exec_regions_hold_nothing_else(&[
+        Op::Clause { index: 0, end: 3 },
+        Op::TraceClause { index: 0 },
+        Op::Exec { index: 0 },
+        Op::Clause { index: 1, end: 5 },
+        Op::Exec { index: 1 },
+        Op::Clause { index: 2, end: 8 },
+        Op::LoopRun { index: 2 },
+        Op::LoopNext { index: 2 },
+    ]);
 }
 
 /// The same for the echo op, which carries an index of its own and reaches

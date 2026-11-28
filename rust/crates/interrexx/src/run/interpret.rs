@@ -533,7 +533,7 @@ pub(crate) enum Pause {
 /// Whether a debug pause follows an instruction of `kind` once its own work is
 /// done, as instructions end in a pause, or a block header's in a conditional
 /// one. `INTERPRET` pauses before its fragment instead. `CALL ON` and `CALL
-/// OFF` do not pause. `REPLY` pauses once the activation is marked as having
+/// OFF` do not pause, nor does FINALLY (`r[instr.finally.trace]`). `REPLY` pauses once the activation is marked as having
 /// replied and before the caller goes on, so its banner comes there and the
 /// continuation, which shares the activation's debug state, does not print it
 /// again.
@@ -543,6 +543,7 @@ pub(crate) fn pauses_after(kind: &InstructionKind) -> bool {
         InstructionKind::Then
             | InstructionKind::Else { .. }
             | InstructionKind::Otherwise
+            | InstructionKind::Finally { .. }
             | InstructionKind::End { .. }
             | InstructionKind::Return { .. }
             | InstructionKind::Exit { .. }

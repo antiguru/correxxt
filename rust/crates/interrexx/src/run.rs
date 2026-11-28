@@ -953,30 +953,17 @@ impl Interp {
                 self.enter_catch_clause(code, catch)?;
                 Ok(Flow::Next)
             }
-            // FINALLY does not run yet (Deviation 179).
-            InstructionKind::Finally { .. } => Err(Loud::instruction(&instruction.kind).into()),
+            // A FINALLY clause runs whenever control leaves its block
+            // (`r[instr.finally.runs]`).
+            InstructionKind::Finally { block } => {
+                self.enter_finally(code, source, *block)?;
+                Ok(Flow::Next)
+            }
 
             // `DO`/`LOOP`, `IF` and `SELECT` are **not** reachable here, and
             // neither is a `WHEN`/`WHEN CASE`: every one is a listed branch of
             // its `SELECT`, which tests it without stepping it, since the
             // parser refuses a `WHEN` anywhere else with 9.1.
-            // The exception is a block with a FINALLY, which the compiled
-            // block's own clause region steps as it starts, so that its FINALLY
-            // refuses it (`r[instr.finally.deviation.179]`).
-            InstructionKind::Do(body_node) | InstructionKind::Loop(body_node)
-                if let Some(finally) = body_node
-                    .handlers
-                    .as_ref()
-                    .and_then(|handlers| handlers.finally) =>
-            {
-                Err(Loud::instruction(&code.body.instructions[finally].kind).into())
-            }
-            InstructionKind::Select {
-                handlers: Some(handlers),
-                ..
-            } if let Some(finally) = handlers.finally => {
-                Err(Loud::instruction(&code.body.instructions[finally].kind).into())
-            }
             InstructionKind::Do(_)
             | InstructionKind::Loop(_)
             | InstructionKind::If { .. }
@@ -2465,10 +2452,12 @@ impl Interp {
                 if value.is_some() && self.activation().reply != ReplyState::None {
                     return Err(Raised::return_after_reply().into());
                 }
+                self.finally_left_by("RETURN", false)?;
                 Ok(Flow::Return(value))
             }
             ReturnKeyword::Exit => {
                 self.exit_after_reply(value)?;
+                self.finally_left_by("EXIT", true)?;
                 Ok(Flow::Exit(value))
             }
         }

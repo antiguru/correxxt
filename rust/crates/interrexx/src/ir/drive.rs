@@ -3767,6 +3767,13 @@ impl Interp {
                                                 Err(failure) => break 'ended Err(failure),
                                             }
                                         }
+                                        // An internal routine running off the end
+                                        // of its code is an `EXIT`
+                                        // (`r[instr.finally.dynamic]`).
+                                        if let Err(failure) = self.finally_left_at_end(code, source)
+                                        {
+                                            break 'ended Err(failure);
+                                        }
                                         break 'ended Ok(END_OF_BODY);
                                     }
                                     let Some(at) = chunk.op_at(entry) else {
@@ -3911,17 +3918,18 @@ impl Interp {
                                     // A CATCH clause of a block this level has open
                                     // comes before the level's traps
                                     // (`r[instr.catch.precedence]`).
-                                    let failure = match self.catch_failure(base, failure) {
-                                        Ok(Caught::At(at)) => {
-                                            next = Next::At(at);
-                                            continue;
-                                        }
-                                        Ok(Caught::Exit(value)) => {
-                                            self.unwind_frames(base);
-                                            break 'ended Ok(Ended::Exited(value));
-                                        }
-                                        Err(failure) => failure,
-                                    };
+                                    let failure =
+                                        match self.catch_failure(code, source, base, failure) {
+                                            Ok(Caught::At(at)) => {
+                                                next = Next::At(at);
+                                                continue;
+                                            }
+                                            Ok(Caught::Exit(value)) => {
+                                                self.unwind_frames(base);
+                                                break 'ended Ok(Ended::Exited(value));
+                                            }
+                                            Err(failure) => failure,
+                                        };
                                     // A `Flow` that left through `settle` has already
                                     // popped every frame this level opened, so this
                                     // fires only where a `Failure` unwound past them.
@@ -3942,6 +3950,9 @@ impl Interp {
                             // owns; a `Signal` writes the `pc` that `Next::Body`
                             // then reads back.
                             if matches!(flow, Flow::Next) {
+                                if let Err(failure) = self.finally_left_at_end(code, source) {
+                                    break 'ended Err(failure);
+                                }
                                 break 'ended Ok(END_OF_BODY);
                             }
                             let mut flow = flow;
@@ -4529,7 +4540,7 @@ impl Interp {
             match self.run_ops_from(code, chunk, registers, at, start, end, source, base) {
                 // A CATCH clause of a block this range has open
                 // (`r[instr.catch.covers]`).
-                Err(failure) => match self.catch_failure(base, failure) {
+                Err(failure) => match self.catch_failure(code, source, base, failure) {
                     Ok(Caught::At(entry)) => at = entry,
                     Ok(Caught::Exit(value)) => break Ok(Flow::Exit(value)),
                     Err(failure) => break Err(failure),
@@ -5096,9 +5107,17 @@ impl Interp {
                             flow =
                                 self.leave_select(code, frame.index, frame.label, resume, other)?;
                         }
-                        FrameKind::Guard(guard) => {
-                            flow = self.settle_guard(code, source, guard, other)?;
-                        }
+                        FrameKind::Guard(guard) => match self.settle_guard(
+                            code,
+                            source,
+                            guard,
+                            frame_start,
+                            frame_end,
+                            other,
+                        )? {
+                            finally::GuardLeft::Flow(left) => flow = left,
+                            finally::GuardLeft::At(at) => return Ok(Settled::At(at)),
+                        },
                         // A `LEAVE`/`ITERATE` that reached this
                         // loop, decided by the same `do_body_outcome` the
                         // nested form hands the answering `Flow` to. An
@@ -5394,6 +5413,8 @@ pub(crate) mod jit_host;
 
 mod catch;
 pub(crate) use catch::{Caught, GuardInfo, RaisedCode};
+mod finally;
+pub(crate) use finally::ClaimedTrap;
 
 #[cfg(test)]
 mod tests;

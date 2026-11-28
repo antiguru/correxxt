@@ -209,6 +209,9 @@ pub(crate) struct Activity {
     /// level whose trap took the condition, which seal no site: the trapping
     /// level's own site is the one the propagate restored.
     pub(crate) propagate_absorb: usize,
+    /// The trap a failure took on its way out of a block with a FINALLY
+    /// clause, off while the clauses it leaves run.
+    pub(crate) finally_claim: Option<Box<crate::ir::drive::ClaimedTrap>>,
     /// The absolute indent the next clause echoes at, in place of the one its
     /// position gives: a `LEAVE` or `ITERATE` that `=` runs again at a debug
     /// pause echoes at the indent of the loop level it reached, not the one
@@ -784,6 +787,7 @@ impl Activity {
             #[cfg(any(unix, windows))]
             socket_wait: None,
             propagate_absorb: 0,
+            finally_claim: None,
             pending_result: None,
             pending_description: None,
             pending_rc: None,
@@ -954,7 +958,7 @@ impl Activity {
             flat_loops: _,
             flat_top: _,
             loop_objects,
-            frames: _,
+            frames,
             // A saved convention is the caller's, whose arguments and
             // receiver that caller's temps and registers root; a lent argument
             // stack holds values its caller's registers root; a parked level's
@@ -982,6 +986,8 @@ impl Activity {
             #[cfg(any(unix, windows))]
                 socket_wait: _,
             propagate_absorb: _,
+            // A trap, which holds a label and no object.
+            finally_claim: _,
             pending_result,
             pending_description,
             pending_rc,
@@ -1075,6 +1081,11 @@ impl Activity {
             out.extend(exec.watched.iter().flat_map(|var| [var.owner, var.scope]));
         }
         out.extend(loop_objects.iter().map(|(_, object)| *object));
+        // What a running FINALLY clause holds: a value to return, or a
+        // condition's objects (`r[instr.finally.resume]`).
+        for frame in frames {
+            frame.held_objects(out);
+        }
         if let Some(send) = guarded_send {
             send.object_roots(out);
         }
