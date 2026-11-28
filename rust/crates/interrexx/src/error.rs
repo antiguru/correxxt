@@ -50,6 +50,11 @@ pub(crate) struct Delivery {
     /// by a `SIGNAL ON`: trapped with the object it was raised with, which
     /// `Activity::reraised_object` carries.
     pub(crate) held: bool,
+    /// The report of an untrapped `HALT` or `NOMETHOD` that a `RAISE` with no
+    /// `RETURN` raised in an internal routine or an `INTERPRET` below this
+    /// activation, which raises the report: its traps take it, its CATCH
+    /// clauses do not (`r[instr.catch.covers]`).
+    pub(crate) uncaught_at: Option<crate::activation::ActivationId>,
 }
 
 /// One value a catalogue message interpolates: **bytes, not text**.

@@ -618,7 +618,7 @@ impl Interp {
             // as an ordinary error of the level that raises it.
             None if halt => {
                 let mut raised = Raised::halt();
-                raised.delivery.search = if exits { Search::Top } else { Search::Here };
+                self.deliver_untrapped_report(&mut raised, exits);
                 Err(raised.into())
             }
             None if name.as_ref() == b"NOMETHOD" => {
@@ -642,7 +642,7 @@ impl Interp {
                     }
                     (None, _) => Raised::syntax(97, 5, Vec::new()),
                 };
-                raised.delivery.search = if exits { Search::Top } else { Search::Here };
+                self.deliver_untrapped_report(&mut raised, exits);
                 Err(raised.into())
             }
             // The `RETURN` check.
@@ -864,7 +864,7 @@ impl Interp {
             }
             None if name == b"HALT" => {
                 let mut raised = Raised::halt();
-                raised.delivery.search = if returns { Search::Here } else { Search::Top };
+                self.deliver_untrapped_report(&mut raised, !returns);
                 Err(raised.into())
             }
             None if name == b"NOMETHOD" => {
@@ -877,7 +877,7 @@ impl Interp {
                     }
                     _ => Raised::syntax(97, 5, Vec::new()),
                 };
-                raised.delivery.search = if returns { Search::Here } else { Search::Top };
+                self.deliver_untrapped_report(&mut raised, !returns);
                 Err(raised.into())
             }
             None if sender.reply_issued && result.is_some() => {
@@ -891,6 +891,24 @@ impl Interp {
                 Ok(finish(result))
             }
             None => Ok(finish(result)),
+        }
+    }
+
+    /// Sends `raised`, the report of an untrapped `HALT` or `NOMETHOD`, on
+    /// its way: from the raising level where the `RAISE` returns, else from
+    /// the first activation that is not an internal call. Raised there by a
+    /// `RAISE` in an internal routine or an `INTERPRET`, the report is taken
+    /// by that activation's traps but not by its CATCH clauses
+    /// (`r[instr.catch.covers]`).
+    fn deliver_untrapped_report(&self, raised: &mut Raised, exits: bool) {
+        if !exits {
+            raised.delivery.search = Search::Here;
+            return;
+        }
+        raised.delivery.search = Search::Top;
+        let top = self.first_non_internal_depth();
+        if top > 0 || self.fragments_within(top) > 0 {
+            raised.delivery.uncaught_at = self.frame_at(top).map(|activation| activation.id);
         }
     }
 

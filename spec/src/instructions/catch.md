@@ -199,6 +199,13 @@ a RAISE in its own instructions, or in an internal routine it calls, raises
 ([RAISE](raise.md) raises it for the caller), except that of RAISE SYNTAX,
 which is raised where it runs. The CATCH clauses do not cover each other: a condition raised in one of
 them goes past the block.
+A HALT or NOMETHOD that a RAISE with no RETURN raises and that no trap answers
+becomes a SYNTAX error ([the untrapped rule](r:instr.raise.untrapped)) of the
+program, routine or method whose code the RAISE is in. Where the RAISE runs in
+that code itself, the blocks running there catch the error. Where it runs in an
+internal routine or an INTERPRET, no CATCH of that program, routine or method
+catches the error, though its traps answer it; once the error leaves it, the
+CATCH clauses of its caller catch it as any SYNTAX error.
 A SELECT none of whose WHEN tests is true and that has no OTHERWISE raises
 `SYNTAX 7.3` inside the block, at the line of its first CATCH clause, so its
 own CATCH clauses can catch it.
@@ -255,6 +262,32 @@ end
 
 ```output
 caught 7.3 3
+```
+
+```rexx
+do
+  raise halt
+catch syntax
+  say 'own code' rc
+end
+do
+  call ext
+catch syntax
+  say 'caller' rc
+end
+exit
+::routine ext
+do
+  call r
+catch syntax
+  say 'not caught here'
+end
+r: raise halt
+```
+
+```output
+own code 4
+caller 4
 ```
 
 r[instr.catch.ends]
