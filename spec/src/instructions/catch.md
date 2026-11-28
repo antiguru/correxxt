@@ -394,11 +394,10 @@ trap 14
 r[instr.catch.trapped]
 NOVALUE, NOSTRING and LOSTDIGITS are raised only where a trap for them is on.
 A CATCH naming the condition or ANY counts as such a trap while its block
-runs, in the internal routines the block calls as well. NOSTRING is the
-exception: a CATCH does not count for it, so no CATCH catches NOSTRING. While
-a block with a CATCH for NOVALUE runs, the NOVALUE that `::OPTIONS NOVALUE
-SYNTAX` would turn into a SYNTAX error is raised as NOVALUE and caught; after
-the block the option applies again.
+runs, in the internal routines the block calls as well. While a block with a
+CATCH for NOVALUE or NOSTRING runs, the condition that `::OPTIONS NOVALUE
+SYNTAX` or `::OPTIONS NOSTRING SYNTAX` would turn into a SYNTAX error is
+raised as itself and caught; after the block the option applies again.
 
 ```rexx
 numeric digits 5
@@ -412,6 +411,12 @@ do
 catch novalue
   say 'novalue' condition('d')
 end
+do
+  say 'x' .object~new
+catch nostring
+  say 'nostring' condition('d')
+end
+say 'x' .object~new
 exit
 r: procedure
   say zz
@@ -420,6 +425,8 @@ r: procedure
 ```output
 lostdigits
 novalue ZZ
+nostring an Object
+x an Object
 ```
 
 ## What the clause sees

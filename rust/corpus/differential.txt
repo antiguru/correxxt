@@ -1386,6 +1386,8 @@ lang/catch_method_notready.rex
 lang/catch_multi_catch.rex
 lang/catch_nomethod.rex
 lang/catch_nostring.rex
+lang/catch_nostring_options.rex
+lang/catch_nostring_raised.rex
 lang/catch_notready.rex
 lang/catch_novalue_internal.rex
 lang/catch_novalue.rex
