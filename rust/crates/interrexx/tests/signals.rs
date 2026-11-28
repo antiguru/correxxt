@@ -374,6 +374,26 @@ fn call_on_halt_takes_a_signal() {
     );
 }
 
+/// A CATCH naming HALT around the interrupted clause catches the halt at
+/// the end of that clause (`r[instr.catch.precedence]`).
+#[test]
+fn catch_halt_takes_a_signal() {
+    halts(
+        "catch",
+        "do\n  say 'ready'\n  rc = SysSleep(5)\n  say 'after' rc\n\
+         catch halt\n  say 'caught' condition('C') condition('I') condition('D') sigl rc\n\
+         end\nsay 'end'\n",
+        "ready\n",
+        "INT",
+        Launch::Plain,
+        &Ended {
+            code: Some(0),
+            stdout: "ready\ncaught HALT CATCH  3 4\nend\n".to_string(),
+            stderr: String::new(),
+        },
+    );
+}
+
 /// The halt reaches a trace destination's `LINEOUT` spinning inside a
 /// delivery, whose `SIGNAL ON HALT` ends the spin. Measured, the oracle 10 of
 /// 10 under `timeout -s TERM 1`.
