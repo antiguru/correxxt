@@ -505,3 +505,21 @@ fn an_empty_element_list_is_a_source_with_no_lines() {
     let at = blanks.main.instructions[0].clause_span.start;
     assert_eq!(blanks.source.line_of(at), 3);
 }
+
+#[test]
+fn program_features_follow_the_directive() {
+    use interrexx_parse::{Feature, NIGHTLY};
+    let text = b"say 1\n::options experimental unicode_literals\n".to_vec();
+    match parse_program(text) {
+        Ok(program) => {
+            assert!(NIGHTLY, "the stable build must refuse the option");
+            assert!(program.features.contains(Feature::UnicodeLiterals));
+        }
+        Err(error) => {
+            assert!(!NIGHTLY, "the nightly build must accept the option");
+            assert_eq!((error.code(), error.sub()), (25, 924));
+        }
+    }
+    let plain = parse_program(b"say 1\n::options digits 9\n".to_vec()).unwrap();
+    assert!(!plain.features.contains(Feature::UnicodeLiterals));
+}

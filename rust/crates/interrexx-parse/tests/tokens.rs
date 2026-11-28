@@ -56,7 +56,9 @@ fn keyword_tables_keep_the_cpp_table_order() {
     assert_eq!(keywords.conditions.len(), 12);
     assert_eq!(keywords.parse_options.len(), 10);
     assert_eq!(keywords.directives.len(), 9);
-    assert_eq!(keywords.sub_directives.len(), 40);
+    // One row beyond the oracle's table: `EXPERIMENTAL`, which only a nightly
+    // build treats as a keyword.
+    assert_eq!(keywords.sub_directives.len(), 41);
 
     // The first and last entries, and unchanged positions within the table.
     assert_eq!(

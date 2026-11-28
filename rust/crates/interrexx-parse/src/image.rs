@@ -24,6 +24,7 @@ use crate::ast::*;
 use crate::exprs::{
     BytesRange, CallTarget, EdgeRange, ExprId, Exprs, Inconsistent, Node, NodeKind,
 };
+use crate::feature::Features;
 use crate::selector::{Selector, SelectorTable};
 use crate::source::{ProgramSource, SourceKind};
 use crate::token::{Operator, SymbolId, SymbolTable};
@@ -101,6 +102,7 @@ fn read_program(image: &[u8], whole: Option<&'static [u8]>, text: &[u8]) -> Opti
         symbols: Image::get(&mut input)?,
         main: Image::get(&mut input)?,
         directives: Image::get(&mut input)?,
+        features: Features::default(),
     };
     if !input.bytes.is_empty() || (whole.is_none() && program.check().is_err()) {
         return None;

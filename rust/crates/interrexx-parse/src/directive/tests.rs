@@ -9,6 +9,7 @@ use crate::ast::{
 use crate::block::translate_block;
 use crate::clause::{ClauseCursor, split_clauses};
 use crate::directive_body;
+use crate::feature::Channel;
 use crate::selector::SelectorTable;
 use crate::token::{Keywords, ParseCtx, ParseError, SymbolTable};
 use crate::{ProgramSource, SourceKind, scan};
@@ -17,13 +18,13 @@ use super::{
     DIR_ANNOTATE, DIR_ATTRIBUTE, DIR_CLASS, DIR_CONSTANT, DIR_METHOD, DIR_OPTIONS, DIR_REQUIRES,
     DIR_RESOURCE, DIR_ROUTINE, Declared, SUBDIR_ABSTRACT, SUBDIR_ALL, SUBDIR_ATTRIBUTE,
     SUBDIR_CLASS, SUBDIR_CONDITION, SUBDIR_CONSTANT, SUBDIR_DELEGATE, SUBDIR_DIGITS, SUBDIR_END,
-    SUBDIR_ERROR, SUBDIR_EXTERNAL, SUBDIR_FAILURE, SUBDIR_FORM, SUBDIR_FUZZ, SUBDIR_GET,
-    SUBDIR_GUARDED, SUBDIR_INHERIT, SUBDIR_LIBRARY, SUBDIR_LOSTDIGITS, SUBDIR_METACLASS,
-    SUBDIR_METHOD, SUBDIR_MIXINCLASS, SUBDIR_NAMESPACE, SUBDIR_NOPROLOG, SUBDIR_NOSTRING,
-    SUBDIR_NOTREADY, SUBDIR_NOVALUE, SUBDIR_NUMERIC, SUBDIR_PACKAGE, SUBDIR_PRIVATE, SUBDIR_PROLOG,
-    SUBDIR_PROTECTED, SUBDIR_PUBLIC, SUBDIR_ROUTINE, SUBDIR_SET, SUBDIR_SUBCLASS, SUBDIR_SYNTAX,
-    SUBDIR_TRACE, SUBDIR_UNGUARDED, SUBDIR_UNPROTECTED, SUBKEY_ENGINEERING, SUBKEY_INHERIT,
-    SUBKEY_NOINHERIT, SUBKEY_SCIENTIFIC, parse_directive,
+    SUBDIR_ERROR, SUBDIR_EXPERIMENTAL, SUBDIR_EXTERNAL, SUBDIR_FAILURE, SUBDIR_FORM, SUBDIR_FUZZ,
+    SUBDIR_GET, SUBDIR_GUARDED, SUBDIR_INHERIT, SUBDIR_LIBRARY, SUBDIR_LOSTDIGITS,
+    SUBDIR_METACLASS, SUBDIR_METHOD, SUBDIR_MIXINCLASS, SUBDIR_NAMESPACE, SUBDIR_NOPROLOG,
+    SUBDIR_NOSTRING, SUBDIR_NOTREADY, SUBDIR_NOVALUE, SUBDIR_NUMERIC, SUBDIR_PACKAGE,
+    SUBDIR_PRIVATE, SUBDIR_PROLOG, SUBDIR_PROTECTED, SUBDIR_PUBLIC, SUBDIR_ROUTINE, SUBDIR_SET,
+    SUBDIR_SUBCLASS, SUBDIR_SYNTAX, SUBDIR_TRACE, SUBDIR_UNGUARDED, SUBDIR_UNPROTECTED,
+    SUBKEY_ENGINEERING, SUBKEY_INHERIT, SUBKEY_NOINHERIT, SUBKEY_SCIENTIFIC, parse_directive_on,
 };
 
 /// Parses `text` whole, the way `translate` does: one code body, then every `::`
@@ -31,6 +32,16 @@ use super::{
 fn parse_with_symbols(
     text: &str,
     kind: SourceKind,
+) -> Result<(Vec<Directive>, SymbolTable), ParseError> {
+    parse_on(text, kind, Channel::Nightly)
+}
+
+/// [`parse_with_symbols`] on `channel`. The helpers below read on nightly, so a
+/// test of a feature does not depend on how the suite was built.
+fn parse_on(
+    text: &str,
+    kind: SourceKind,
+    channel: Channel,
 ) -> Result<(Vec<Directive>, SymbolTable), ParseError> {
     let source = ProgramSource::new(text.as_bytes().to_vec(), kind);
     let scanned = scan(&source)?;
@@ -55,7 +66,7 @@ fn parse_with_symbols(
         }
         let mut declared = Declared::default();
         while failure.is_none() && cursor.peek().is_some() {
-            match parse_directive(&ctx, &mut cursor, &mut declared) {
+            match parse_directive_on(&ctx, &mut cursor, &mut declared, channel) {
                 Ok(mut directive) => {
                     // The same dispatch the public entry point uses, rather than
                     // a copy of it, so a directive kind that gains a body cannot
@@ -333,18 +344,18 @@ fn string(bytes: &[u8]) -> String {
 }
 
 #[test]
-fn the_directive_tables_are_nine_and_forty_entries() {
+fn the_directive_tables_are_nine_and_forty_one_entries() {
     // Asserted so that a mis-extraction fails loudly rather than silently
     // narrowing the task. NOT nine and thirty-six: that split is an artefact of
     // an unanchored grep over the enum, and it would leave the sub-directive
-    // table four entries short.
+    // table short.
     let mut symbols = SymbolTable::default();
     let keywords = Keywords::new(&mut symbols);
     assert_eq!(keywords.directives.len(), 9, "the directive table is not 9");
     assert_eq!(
         keywords.sub_directives.len(),
-        40,
-        "the sub-directive table is not 40"
+        41,
+        "the sub-directive table is not 41"
     );
 }
 
@@ -391,6 +402,7 @@ fn sub_directive_indices_still_name_their_own_spellings() {
         (SUBDIR_DIGITS, "DIGITS"),
         (SUBDIR_END, "END"),
         (SUBDIR_ERROR, "ERROR"),
+        (SUBDIR_EXPERIMENTAL, "EXPERIMENTAL"),
         (SUBDIR_EXTERNAL, "EXTERNAL"),
         (SUBDIR_FAILURE, "FAILURE"),
         (SUBDIR_FORM, "FORM"),
@@ -528,7 +540,7 @@ fn every_sub_directive_is_reachable_and_every_one_is_refusable() {
     // Each row was run through `rexxc`. Thirty-eight are rc 0; the two that are
     // not are marked, and their non-zero rc is what proves the parse got past
     // this module.
-    let accepted: [(&str, &str); 40] = [
+    let accepted: [(&str, &str); 41] = [
         ("ABSTRACT", "::class c abstract\n"),
         ("ALL", "::options all syntax\n"),
         ("ATTRIBUTE", "::method m attribute\n"),
@@ -547,6 +559,8 @@ fn every_sub_directive_is_reachable_and_every_one_is_refusable() {
         ("ERROR", "::options error syntax\n"),
         // rc 158, Error 98.903: the library does not exist, which is a run-time
         // failure of a program that parsed.
+        // Nightly only, which `ok` reads.
+        ("EXPERIMENTAL", "::options experimental unicode_literals\n"),
         ("EXTERNAL", "::routine r external \"LIBRARY x\"\n"),
         ("FAILURE", "::options failure syntax\n"),
         ("FORM", "::options form scientific\n"),
@@ -1421,4 +1435,66 @@ fn a_body_error_is_reported_against_the_body_and_not_the_directive() {
     let text = "::class c\n\n\n\n::method m junk\n";
     assert_eq!(err(text), (25, 902));
     assert_eq!(err_byte(text), text.find("::method").expect("line 5"));
+}
+
+/// The error `text` raises on `channel`, as `(code, sub)` and its first insert.
+fn err_on(text: &str, channel: Channel) -> ((u16, u16), Vec<u8>) {
+    let error = parse_on(text, SourceKind::Program, channel).expect_err("an error was expected");
+    (
+        (error.code, error.sub),
+        error.inserts().first().cloned().unwrap_or_default(),
+    )
+}
+
+#[test]
+fn experimental_on_stable_is_25_924_naming_experimental() {
+    for text in [
+        "::options experimental unicode_literals\n",
+        "::options experimental\n",
+        "::options experimental unicode_literalz\n",
+    ] {
+        assert_eq!(
+            err_on(text, Channel::Stable),
+            ((25, 924), b"EXPERIMENTAL".to_vec()),
+            "{text:?}"
+        );
+    }
+}
+
+#[test]
+fn experimental_unknown_name_is_25_924_naming_it() {
+    assert_eq!(
+        err_on(
+            "::options experimental unicode_literalz\n",
+            Channel::Nightly
+        ),
+        ((25, 924), b"UNICODE_LITERALZ".to_vec())
+    );
+}
+
+#[test]
+fn experimental_without_name_is_25_924_naming_experimental() {
+    for text in ["::options experimental\n", "::options experimental \"x\"\n"] {
+        assert_eq!(
+            err_on(text, Channel::Nightly),
+            ((25, 924), b"EXPERIMENTAL".to_vec()),
+            "{text:?}"
+        );
+    }
+}
+
+#[test]
+fn experimental_known_name_is_accepted() {
+    ok("::options experimental unicode_literals experimental UNICODE_LITERALS\n");
+    let directives = ok("::options experimental unicode_literals digits 12\n");
+    let [
+        Directive {
+            kind: DirectiveKind::Options(options),
+            ..
+        },
+    ] = &directives[..]
+    else {
+        panic!("one ::OPTIONS directive expected");
+    };
+    assert_eq!(options, &[PackageOption::Digits(12)]);
 }
