@@ -1,7 +1,8 @@
 # `"1F3B7"U` in a package that enables UNICODE_LITERALS
 # (docs/design/experimental.md, "The first feature"). A package that does not
-# enable it reads the same text as two terms joined by abuttal. The cases run on both builds: the nightly build accepts the option
-# and the stable build refuses it.
+# enable it reads the same text as two terms joined by abuttal. The cases run
+# on both builds: the nightly build accepts the option and the stable build
+# refuses it.
 # spec: dir.options.deviation.186
 
 # one codepoint, written as its UTF-8 bytes

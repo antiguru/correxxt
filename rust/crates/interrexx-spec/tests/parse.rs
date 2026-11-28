@@ -538,22 +538,3 @@ fn prose_after_the_first_rule_must_be_a_note() {
     assert_eq!(lines, [20, 23], "{found:?}");
     assert!(found[0].1.contains("informative note"), "{found:?}");
 }
-
-#[test]
-fn experimental_key_is_read() {
-    let text = "---\nelement: X\nkind: concept\nexperimental: UNICODE_LITERALS\n---\n";
-    let page = parse(text).unwrap();
-    assert_eq!(page.front.experimental.as_deref(), Some("UNICODE_LITERALS"));
-    let plain = parse("---\nelement: X\nkind: concept\n---\n").unwrap();
-    assert_eq!(plain.front.experimental, None);
-}
-
-#[test]
-fn an_unknown_experimental_feature_is_a_problem() {
-    let p = problems("---\nelement: X\nkind: concept\nexperimental: NO_SUCH_FEATURE\n---\n");
-    assert_eq!(p.len(), 1, "{p:?}");
-    assert_eq!(p[0].0, 4);
-    assert!(p[0].1.contains("NO_SUCH_FEATURE"), "{p:?}");
-    let p = problems("---\nelement: X\nkind: concept\nexperimental: [UNICODE_LITERALS]\n---\n");
-    assert_eq!(p.len(), 1, "{p:?}");
-}

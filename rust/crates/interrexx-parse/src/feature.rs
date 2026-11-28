@@ -35,13 +35,22 @@ pub enum Feature {
 }
 
 impl Feature {
+    /// Every feature.
+    pub const ALL: &'static [Feature] = &[Feature::UnicodeLiterals];
+
+    /// The name `::OPTIONS EXPERIMENTAL` takes for this feature, in capitals.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Feature::UnicodeLiterals => "UNICODE_LITERALS",
+        }
+    }
+
     /// The feature `name` spells, in any case.
     pub fn from_name(name: &[u8]) -> Option<Feature> {
-        const NAMES: [(&[u8], Feature); 1] = [(b"UNICODE_LITERALS", Feature::UnicodeLiterals)];
-        NAMES
+        Feature::ALL
             .iter()
-            .find(|(spelling, _)| spelling.eq_ignore_ascii_case(name))
-            .map(|&(_, feature)| feature)
+            .copied()
+            .find(|feature| feature.name().as_bytes().eq_ignore_ascii_case(name))
     }
 
     /// The bit this feature owns in [`Features`].

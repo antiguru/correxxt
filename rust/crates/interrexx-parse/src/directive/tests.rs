@@ -1448,6 +1448,7 @@ fn err_on(text: &str, channel: Channel) -> ((u16, u16), Vec<u8>) {
     )
 }
 
+// spec: exp.index.stable
 #[test]
 fn experimental_on_stable_is_25_924_naming_experimental() {
     for text in [

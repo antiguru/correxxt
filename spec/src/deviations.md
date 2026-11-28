@@ -1673,4 +1673,5 @@ feature of the chapter, whose examples run on a nightly build and are not
 compared with ooRexx ([rule](r:dir.options.deviation.186)). If ooRexx adopts a
 feature like one of them, interrexx follows ooRexx's form and the feature
 leaves this Deviation. Ruled by the owner, who also ruled that the faults of
-a feature are the existing error 25.924 and error 15.
+a feature use codes ooRexx already defines (25.924, and error 15 for
+`UNICODE_LITERALS`).

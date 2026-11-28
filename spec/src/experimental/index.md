@@ -1,7 +1,6 @@
 ---
 element: "Experimental language features"
 kind: chapter
-experimental: UNICODE_LITERALS
 deviations: [186]
 ---
 
@@ -51,7 +50,9 @@ or a value that is not a symbol raises `SYNTAX 25.924`, the error of an
 `::OPTIONS` word that is no option, as [the option rule](r:dir.options.syntax)
 says. The fault is found when the program is read, so [as the read
 rule](r:lex.index.read-first) says a program file with one writes nothing and
-exits with 231.
+exits with 231. The first insert of the error is the symbol that is no feature,
+as written in capitals, and `EXPERIMENTAL` when no name follows and when the
+value is not a symbol.
 
 ```rexx
 call try '::options experimental bogus'
@@ -66,16 +67,16 @@ try:
   p = .package~new('spec-exp-fault', src)
   say arg(1) '=> ok'
   return
-e: say arg(1) '=>' condition('o')~code
+e: say arg(1) '=>' condition('o')~code condition('o')~additional[1]
   return
 ```
 
 ```output
-::options experimental bogus => 25.924
-::options experimental => 25.924
-::options experimental "unicode_literals" => 25.924
-::options experimental 5 => 25.924
-::options experimental unicode_literals bogus => 25.924
+::options experimental bogus => 25.924 BOGUS
+::options experimental => 25.924 EXPERIMENTAL
+::options experimental "unicode_literals" => 25.924 EXPERIMENTAL
+::options experimental 5 => 25.924 5
+::options experimental unicode_literals bogus => 25.924 BOGUS
 ```
 
 ```rexx
@@ -89,7 +90,9 @@ say 'before'
 r[exp.index.stable]
 A stable build, which is what a release ships, does not accept the option: on
 it `EXPERIMENTAL` is a word that is no option, whatever follows it, and
-raises `SYNTAX 25.924` as [the fault rule](r:exp.index.fault) says. So a
+raises `SYNTAX 25.924` as [the fault rule](r:exp.index.fault) says, with
+`EXPERIMENTAL` as the first insert. The message does not mention the nightly
+build, and there is no instruction that tells a program to ask for one. So a
 program that uses an experimental feature never runs on a stable build with
 another meaning. Neither the environment, a command-line flag nor an interface
 for embedding turns the features on in a stable build.

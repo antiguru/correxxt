@@ -188,8 +188,9 @@ page records why they are the way they are.
   `nightly` Cargo feature accepts the option, and the stable build, which releases ship, refuses
   it with `SYNTAX 25.924` exactly as ooRexx does. That `cfg` is the only one: the code of every
   feature is compiled into both builds and only the gate differs, so CI never leaves code on the
-  stable build uncompiled. A feature's faults reuse 25.924 and error 15, because `errors.tsv`
-  comes from the pinned ooRexx and holds no code of interrexx's own. The Deviation, 186, and
+  stable build uncompiled. A feature's faults use codes ooRexx already defines (25.924, and error 15
+  for `UNICODE_LITERALS`), because `errors.tsv` comes from the pinned ooRexx and holds no code of
+  interrexx's own. The Deviation, 186, and
   the choice of 25.924 were ruled by the owner. If ooRexx adopts an equivalent feature, interrexx
   follows ooRexx's form. A feature that changes what valid text means keeps its opt-in after it is
   stabilised, since making it the default would change programs that never opted in.

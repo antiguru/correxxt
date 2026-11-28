@@ -1,7 +1,6 @@
 ---
 element: "UNICODE_LITERALS"
 kind: concept
-experimental: UNICODE_LITERALS
 ---
 
 # UNICODE_LITERALS
@@ -82,9 +81,10 @@ A blank or tab at the start or the end of a codepoint string raises `SYNTAX
 15.1`, and a character that is neither a hexadecimal digit, a blank nor a tab
 raises `SYNTAX 15.3`, as for [a hexadecimal string](r:lex.literals.hex.blank).
 The secondary messages of 15.1 and 15.3 name a hexadecimal string, as for an
-X literal. The first of them that applies is raised, in the order of
-[the digit order rule](r:lex.literals.digit.order). Both are found when the
-program is read.
+X literal. A blank or tab at an edge is found before a character that is no
+digit, as [the digit order rule](r:lex.literals.digit.order) orders those two.
+Which of 15.3 and 15.0 is raised for a string with both faults is not
+specified. Both are found when the program is read.
 
 ```rexx
 call try ' 41'

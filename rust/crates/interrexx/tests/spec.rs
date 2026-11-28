@@ -1039,20 +1039,27 @@ fn oracle_gate_on() -> bool {
     std::env::var_os("REXX_SPEC_ORACLE").is_some_and(|v| !v.is_empty() && v != "0")
 }
 
-/// Whether the examples of `page` run on this build: those of a page that
-/// specifies an experimental feature run on a nightly build only, since the
-/// stable build refuses the feature (`docs/design/experimental.md`).
-fn runs_on_this_build(page: &interrexx_spec::Page) -> bool {
-    interrexx::NIGHTLY || page.front.experimental.is_none()
+/// Whether `page` is in the experimental chapter, `spec/src/experimental/`.
+fn in_experimental_chapter(page: &interrexx_spec::Page) -> bool {
+    page.path
+        .parent()
+        .is_some_and(|dir| dir.file_name().is_some_and(|name| name == "experimental"))
 }
 
-/// Whether `example` is marked `no-oracle`, is on a page that specifies an
-/// experimental feature, which the oracle does not have, or is under a
+/// Whether the examples of `page` run on this build: those of the experimental
+/// chapter run on a nightly build only, since the stable build refuses the
+/// features (`docs/design/experimental.md`).
+fn runs_on_this_build(page: &interrexx_spec::Page) -> bool {
+    interrexx::NIGHTLY || !in_experimental_chapter(page)
+}
+
+/// Whether `example` is marked `no-oracle`, is on a page of the experimental
+/// chapter, whose features the oracle does not have, or is under a
 /// deviation rule its page lists: the rule's ID ends `.deviation.N` and `N` is
 /// in the page's `deviations`.
 fn exempt_from_the_oracle(page: &interrexx_spec::Page, example: &interrexx_spec::Example) -> bool {
     example.no_oracle
-        || page.front.experimental.is_some()
+        || in_experimental_chapter(page)
         || interrexx_spec::deviation_number(&example.rule)
             .is_some_and(|n| page.front.deviations.contains(&n))
 }
@@ -1262,38 +1269,54 @@ fn only_a_listed_deviation_rule_is_exempt_from_the_oracle() {
 
 #[test]
 fn an_experimental_page_is_exempt_from_the_oracle() {
-    let page = |front: &str| {
-        let text = format!(
-            "---\nelement: T\nkind: builtin\n{front}---\n\n\
-             r[bif.t.one]\nA rule.\n\n```rexx\nnop\n```\n\n```output\n```\n"
-        );
-        interrexx_spec::parse_page(Path::new("builtins/t.md"), &text).expect("the page parses")
+    let page = |path: &str| {
+        let text = "---\nelement: T\nkind: builtin\n---\n\n\
+                    r[bif.t.one]\nA rule.\n\n```rexx\nnop\n```\n\n```output\n```\n";
+        interrexx_spec::parse_page(Path::new(path), text).expect("the page parses")
     };
-    let experimental = page("experimental: UNICODE_LITERALS\n");
+    let experimental = page("spec/src/experimental/t.md");
     assert!(exempt_from_the_oracle(
         &experimental,
         &experimental.examples[0]
     ));
-    let plain = page("");
+    let plain = page("spec/src/builtins/t.md");
     assert!(!exempt_from_the_oracle(&plain, &plain.examples[0]));
 }
 
-/// An experimental page's example is checked on a nightly build and left alone
-/// on a stable one: a right answer passes on both, a wrong one fails on
-/// nightly only. The program is the one that is read differently on the two.
+/// A specification tree holding the introduction and one page of the
+/// experimental chapter, `body` after front matter.
+fn tree_with_experimental_page(scratch: &Scratch, body: &str) -> PathBuf {
+    let root = scratch.0.join("spec");
+    write(&root.join("withdrawn.txt"), "");
+    write(
+        &root.join("src/SUMMARY.md"),
+        "# Summary\n\n- [Intro](introduction.md)\n- [T](experimental/t.md)\n",
+    );
+    write(
+        &root.join("src/introduction.md"),
+        "---\nelement: \"Introduction\"\nkind: chapter\n---\n\n# Introduction\n",
+    );
+    write(
+        &root.join("src/experimental/t.md"),
+        &format!("---\nelement: T\nkind: concept\n---\n\n{body}"),
+    );
+    root
+}
+
+/// A page of the experimental chapter has its examples checked on a nightly
+/// build and left alone on a stable one: a right answer passes on both, a
+/// wrong one fails on nightly only. The program is the one that is read
+/// differently on the two.
 #[test]
 fn an_experimental_pages_examples_run_on_nightly_only() {
     let check_page = |output: &str| {
         let scratch = Scratch::new("experimental-page");
-        let root = tree_with_front(
-            &scratch,
-            "experimental: UNICODE_LITERALS\n",
-            &page_with_example(
-                "say c2x(\"41\"U)\n::options experimental unicode_literals",
-                output,
-            ),
-        );
-        check_fixture(&root)
+        let body = page_with_example(
+            "say c2x(\"41\"U)\n::options experimental unicode_literals",
+            output,
+        )
+        .replace("bif.t.one", "exp.t.one");
+        check_fixture(&tree_with_experimental_page(&scratch, &body))
     };
     let right = check_page("\n41");
     assert!(right.is_empty(), "{}", render(&right));
@@ -1306,14 +1329,29 @@ fn an_experimental_pages_examples_run_on_nightly_only() {
     );
 }
 
+/// The features of the parser and the pages of the experimental chapter, one
+/// page per feature named for it, agree in both directions.
 #[test]
-fn the_spec_names_only_features_the_parser_has() {
-    for name in interrexx_spec::EXPERIMENTAL_FEATURES {
-        assert!(
-            interrexx_parse::Feature::from_name(name.as_bytes()).is_some(),
-            "{name} is not a feature of the parser"
-        );
-    }
+fn the_experimental_chapter_has_a_page_for_each_feature_and_no_other() {
+    let dir = repo_root().join("spec/src/experimental");
+    let mut pages: Vec<String> = fs::read_dir(&dir)
+        .expect("reading the experimental chapter")
+        .map(|entry| {
+            entry
+                .expect("a directory entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .filter(|name| name != "index.md")
+        .collect();
+    let mut features: Vec<String> = interrexx_parse::Feature::ALL
+        .iter()
+        .map(|feature| format!("{}.md", feature.name().to_lowercase().replace('_', "-")))
+        .collect();
+    pages.sort();
+    features.sort();
+    assert_eq!(pages, features);
 }
 
 #[test]
