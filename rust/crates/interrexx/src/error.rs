@@ -51,10 +51,10 @@ pub(crate) struct Delivery {
     /// `Activity::reraised_object` carries.
     pub(crate) held: bool,
     /// The report of an untrapped `HALT` or `NOMETHOD` that a `RAISE` with no
-    /// `RETURN` raised in an internal routine or an `INTERPRET` below this
-    /// activation, which raises the report: its traps take it, its CATCH
-    /// clauses do not (`r[instr.catch.covers]`).
-    pub(crate) uncaught_at: Option<crate::activation::ActivationId>,
+    /// `RETURN` raised in an internal routine or an `INTERPRET`: while its
+    /// search is [`Search::Top`], no CATCH clause takes it; the traps of the
+    /// activation that raises it do (`r[instr.catch.covers]`).
+    pub(crate) uncaught_report: bool,
 }
 
 /// One value a catalogue message interpolates: **bytes, not text**.

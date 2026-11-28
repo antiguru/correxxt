@@ -9,6 +9,7 @@ use interrexx_parse::{CatchCode, CodeBody, InstructionKind, LoopKind, ProgramSou
 
 use super::{Frame, FrameKind};
 use crate::activation::{Activation, ActivationId, Entry, Trap};
+use crate::error::Search;
 use crate::run::{Flow, LeaveOrigin};
 use crate::{Code, Failure, Interp, Loud, Raised};
 
@@ -378,7 +379,7 @@ impl Interp {
         };
         // The report of an untrapped HALT or NOMETHOD that a RAISE below this
         // level raised passes its CATCH clauses (`r[instr.catch.covers]`).
-        let passes = raised.delivery.uncaught_at == Some(self.activation().id);
+        let passes = raised.delivery.uncaught_report && raised.delivery.search == Search::Top;
         if passes || !self.offered_here(raised) {
             return Err(self.leaving_guards(base, failure));
         }
