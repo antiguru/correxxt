@@ -537,9 +537,9 @@ fn the_five_shared_spellings_mean_different_things_by_position() {
 /// second pairing every one with a directive that does not.
 #[test]
 fn every_sub_directive_is_reachable_and_every_one_is_refusable() {
-    // Each row was run through `rexxc`. Thirty-eight are rc 0; the two that are
-    // not are marked, and their non-zero rc is what proves the parse got past
-    // this module.
+    // Each row but `EXPERIMENTAL` was run through `rexxc`. The rows that are
+    // not rc 0 are marked, and their non-zero rc is what proves the parse got
+    // past this module.
     let accepted: [(&str, &str); 41] = [
         ("ABSTRACT", "::class c abstract\n"),
         ("ALL", "::options all syntax\n"),
@@ -557,10 +557,11 @@ fn every_sub_directive_is_reachable_and_every_one_is_refusable() {
         ("DIGITS", "::options digits 12\n"),
         ("END", "::resource d end stop\nline\nSTOP\n"),
         ("ERROR", "::options error syntax\n"),
+        // Nightly only, which `ok` reads. Not run through `rexxc`: the oracle
+        // refuses the option with 25.924.
+        ("EXPERIMENTAL", "::options experimental unicode_literals\n"),
         // rc 158, Error 98.903: the library does not exist, which is a run-time
         // failure of a program that parsed.
-        // Nightly only, which `ok` reads.
-        ("EXPERIMENTAL", "::options experimental unicode_literals\n"),
         ("EXTERNAL", "::routine r external \"LIBRARY x\"\n"),
         ("FAILURE", "::options failure syntax\n"),
         ("FORM", "::options form scientific\n"),
@@ -614,7 +615,8 @@ fn every_sub_directive_is_reachable_and_every_one_is_refusable() {
 
     // The other direction. `::REQUIRES` accepts exactly two sub-directives, so
     // every other one is refused there with 25.904; the two it accepts are
-    // refused by `::CLASS` with 25.901. Measured, all forty.
+    // refused by `::CLASS` with 25.901. Measured on every row but
+    // `EXPERIMENTAL`, which the oracle refuses.
     for (spelling, _) in accepted {
         let (text, expected) = match spelling {
             "NAMESPACE" | "LIBRARY" => (format!("::class c {spelling}\n"), (25, 901)),

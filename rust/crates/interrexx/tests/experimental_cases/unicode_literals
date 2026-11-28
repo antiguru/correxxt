@@ -1,0 +1,152 @@
+# `"1F3B7"U` in a package that enables UNICODE_LITERALS
+# (docs/design/experimental.md, "The first feature"). A package that does not
+# enable it reads the same text as two terms joined by abuttal.
+
+# one codepoint, written as its UTF-8 bytes
+program
+say c2x("1F3B7"U)
+::options experimental unicode_literals
+----
+F09F8EB7
+
+# blank-separated groups, each a codepoint of one to six digits
+program
+say c2x("41 E4  1F3B7"U)
+::options experimental unicode_literals
+----
+41C3A4F09F8EB7
+
+# the marker is accepted in either case
+program
+say c2x("e4"u)
+::options experimental unicode_literals
+----
+C3A4
+
+# the empty literal is the null string
+program
+say length(""U)
+::options experimental unicode_literals
+----
+0
+
+# the option holds for the text before the directive that enables it
+program
+say c2x("1F3B7"U)
+call helper
+::routine helper
+  say c2x("E4"U)
+::options experimental unicode_literals
+----
+F09F8EB7
+C3A4
+
+# only a symbol spelled exactly U, directly after the string, is the marker
+program
+U.x='q'; Ux='r'; say "41"U.x "41"Ux "41" U
+::options experimental unicode_literals
+----
+41q 41r 41 U
+
+# a comment between the string and the U leaves two terms, which abut as they do without the option
+program
+say "41"/**/U
+::options experimental unicode_literals
+----
+41U
+
+# without the option the text is abuttal, as it is today
+program
+say "41"U; U=7; say "41"U
+----
+41U
+417
+
+# an INTERPRET is read with the features of the package that runs it
+program
+interpret 'say c2x("E4"U)'
+::options experimental unicode_literals
+----
+C3A4
+
+# a routine built from a string is read with only the features its source enables
+program
+.Routine~new('r', 'return "41"U')~call
+say result
+::options experimental unicode_literals
+----
+41U
+
+# a required package is read with only the features its own source enables
+program
+say r()
+::requires "req.rex"
+::options experimental unicode_literals
+=====req.rex
+::routine r public
+  return "41"U
+----
+41U
+
+# six digits and the last codepoint are accepted, with leading zeros counted
+program
+say c2x("10FFFF"U) c2x("00041"U) c2x("D7FF E000"U)
+::options experimental unicode_literals
+----
+F48FBFBF 41 ED9FBFEE8080
+
+# a blank at either end of the group list is 15.1
+error
+say " 41"U
+::options experimental unicode_literals
+----
+241
+Error 15 running t.rex line 1:  Invalid hexadecimal or binary string.
+Error 15.1:  Invalid location of whitespace character in position 1 in hexadecimal string.
+
+error
+say "41 "U
+::options experimental unicode_literals
+----
+241
+Error 15 running t.rex line 1:  Invalid hexadecimal or binary string.
+Error 15.1:  Invalid location of whitespace character in position 3 in hexadecimal string.
+
+# a character that is not a hexadecimal digit or blank is 15.3
+error
+say "4G"U
+::options experimental unicode_literals
+----
+241
+Error 15 running t.rex line 1:  Invalid hexadecimal or binary string.
+Error 15.3:  Characters of a hexadecimal string must be 0-9, a-f, A-F, or whitespace; found "G".
+
+# more than six digits, above 10FFFF, and the surrogate range are error 15
+error
+say "1234567"U
+::options experimental unicode_literals
+----
+241
+Error 15 running t.rex line 1:  Invalid hexadecimal or binary string.
+
+error
+say "110000"U
+::options experimental unicode_literals
+----
+241
+Error 15 running t.rex line 1:  Invalid hexadecimal or binary string.
+
+error
+say "D800"U
+::options experimental unicode_literals
+----
+241
+Error 15 running t.rex line 1:  Invalid hexadecimal or binary string.
+
+# a seventh digit is a fault even when the value is small
+error
+say "0000041"U
+::options experimental unicode_literals
+----
+241
+Error 15 running t.rex line 1:  Invalid hexadecimal or binary string.

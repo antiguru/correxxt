@@ -305,13 +305,19 @@ fn parse(
     checked: bool,
     required_level: Option<&token::RequiredLanguage>,
 ) -> Result<Parsed, (ParseError, Vec<Directive>)> {
-    let (scanned, scan_error) = scan_to_error(source);
+    let (mut scanned, scan_error) = scan_to_error(source);
     let features = source.features().union(feature::collect(
         &scanned.tokens,
         &scanned.symbols,
         scanned.keywords,
         feature::CHANNEL,
     ));
+    // After `collect`, so a literal ahead of the directive that enables the
+    // feature is read with it, and before the clauses are split.
+    if features.contains(Feature::UnicodeLiterals) {
+        feature::rewrite_unicode_literals(&mut scanned.tokens, &scanned.symbols)
+            .map_err(|error| (error, Vec::new()))?;
+    }
     // Declared ahead of `ctx`, which borrows it, and dropped with the parse.
     // A `Selector` in the arena holds the name's bytes itself, so what the
     // pool's own entry buys is finding a spelling again while the parse is

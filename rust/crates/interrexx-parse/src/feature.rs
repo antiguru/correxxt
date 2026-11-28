@@ -1,7 +1,9 @@
 //! The experimental language features, and which of them a package enabled
 //! (`docs/design/experimental.md`).
 
-use crate::token::{Keywords, SymbolTable, Tag, Token, TokenKind};
+use interrexx_inventory::errors::{E15_0, E15_1, E15_3};
+
+use crate::token::{Keywords, ParseError, SymbolTable, Tag, Token, TokenKind};
 
 /// Whether this is a nightly build, the only one that accepts `::OPTIONS
 /// EXPERIMENTAL`. This is the one place the build's channel is decided: every
@@ -65,6 +67,17 @@ impl Features {
         self.0 |= feature.bit();
     }
 
+    /// The set as the number an image stores.
+    pub(crate) fn bits(self) -> u32 {
+        self.0
+    }
+
+    /// The set `bits` stores, or `None` for a bit no feature owns, which only
+    /// an image of another build can carry.
+    pub(crate) fn from_bits(bits: u32) -> Option<Features> {
+        (bits & !Feature::UnicodeLiterals.bit() == 0).then_some(Features(bits))
+    }
+
     pub(crate) fn union(self, other: Features) -> Features {
         Features(self.0 | other.0)
     }
@@ -121,6 +134,99 @@ pub(crate) fn collect(
         }
     }
     features
+}
+
+/// Rewrites each `"..."U` of `tokens` into the one literal it spells
+/// (`UNICODE_LITERALS` in `docs/design/experimental.md`).
+///
+/// A literal followed with no gap by a symbol spelled `U` or `u`, and nothing
+/// more, is the codepoint literal: the scanner already declines an `X` or `B`
+/// marker followed by a symbol character, so what abuts here is never the tail
+/// of a hex or binary literal. Adjacency is the span test, since a blank
+/// between the two is a token of its own and `"41" U` stays two terms.
+///
+/// # Errors
+///
+/// A blank at the start or end of the group list is 15.1, a character that is
+/// neither a hex digit nor a blank is 15.3, and a group of more than six
+/// digits, a value above `10FFFF` or a surrogate is 15, all raised at the
+/// literal's offset.
+pub(crate) fn rewrite_unicode_literals(
+    tokens: &mut Vec<Token>,
+    symbols: &SymbolTable,
+) -> Result<(), ParseError> {
+    let mut out = Vec::with_capacity(tokens.len());
+    let mut index = 0;
+    while index < tokens.len() {
+        let marked = match (&tokens[index], tokens.get(index + 1)) {
+            (
+                Token {
+                    kind: TokenKind::Literal { value },
+                    span,
+                },
+                Some(Token {
+                    kind: TokenKind::Symbol { id, .. },
+                    span: marker,
+                }),
+            ) if marker.start == span.end && symbols.name(*id) == "U" => {
+                Some((value, span.start, marker.end))
+            }
+            _ => None,
+        };
+        if let Some((value, start, end)) = marked {
+            out.push(Token {
+                kind: TokenKind::Literal {
+                    value: encode_codepoints(value, start)?.into_boxed_slice(),
+                },
+                span: start..end,
+            });
+            index += 2;
+        } else {
+            out.push(tokens[index].clone());
+            index += 1;
+        }
+    }
+    *tokens = out;
+    Ok(())
+}
+
+/// The UTF-8 encoding of the blank-separated hexadecimal codepoints in
+/// `group_list`; `at` is the literal's offset, where a fault is raised.
+fn encode_codepoints(group_list: &[u8], at: usize) -> Result<Vec<u8>, ParseError> {
+    let blank = |byte: &u8| matches!(byte, b' ' | b'\t');
+    if group_list.is_empty() {
+        return Ok(Vec::new());
+    }
+    for (position, edge) in [
+        (1, group_list.first()),
+        (group_list.len(), group_list.last()),
+    ] {
+        if edge.is_some_and(blank) {
+            return Err(ParseError::raise(
+                E15_1,
+                at,
+                [position.to_string().into_bytes()],
+            ));
+        }
+    }
+    let mut out = Vec::new();
+    for group in group_list.split(blank).filter(|group| !group.is_empty()) {
+        let mut value: u32 = 0;
+        for &digit in group {
+            let nibble = char::from(digit)
+                .to_digit(16)
+                .ok_or_else(|| ParseError::raise(E15_3, at, [vec![digit]]))?;
+            // Saturates well above the range check, so a long group cannot wrap.
+            value = value.saturating_mul(16).saturating_add(nibble);
+        }
+        let scalar = (group.len() <= 6)
+            .then(|| char::from_u32(value))
+            .flatten()
+            .ok_or_else(|| ParseError::raise(E15_0, at, []))?;
+        let mut buffer = [0u8; 4];
+        out.extend_from_slice(scalar.encode_utf8(&mut buffer).as_bytes());
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

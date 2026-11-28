@@ -34,7 +34,7 @@ const MAGIC: &[u8; 8] = b"RXPARSED";
 
 /// The layout this module writes and reads. A change to what any type below
 /// writes changes it.
-const FORMAT: u32 = 4;
+const FORMAT: u32 = 5;
 
 /// `program`, which was parsed from its own source text, as an image.
 pub fn program_image(program: &Program) -> Vec<u8> {
@@ -48,6 +48,7 @@ pub fn program_image(program: &Program) -> Vec<u8> {
     program.symbols.put(&mut out);
     program.main.put(&mut out);
     program.directives.put(&mut out);
+    program.features.put(&mut out);
     out.0
 }
 
@@ -102,7 +103,7 @@ fn read_program(image: &[u8], whole: Option<&'static [u8]>, text: &[u8]) -> Opti
         symbols: Image::get(&mut input)?,
         main: Image::get(&mut input)?,
         directives: Image::get(&mut input)?,
-        features: Features::default(),
+        features: Image::get(&mut input)?,
     };
     if !input.bytes.is_empty() || (whole.is_none() && program.check().is_err()) {
         return None;
@@ -240,6 +241,18 @@ impl Image for u32 {
 
     fn get(input: &mut Reader<'_>) -> Option<Self> {
         u32::try_from(input.usize()?).ok()
+    }
+}
+
+/// The features a package enabled, which an `INTERPRET` in a restored program
+/// is read with.
+impl Image for Features {
+    fn put(&self, out: &mut Writer) {
+        self.bits().put(out);
+    }
+
+    fn get(input: &mut Reader<'_>) -> Option<Self> {
+        Features::from_bits(u32::get(input)?)
     }
 }
 

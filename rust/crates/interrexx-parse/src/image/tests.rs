@@ -3,10 +3,11 @@ use super::{
     program_from_static_image, program_image,
 };
 use crate::exprs::{ExprId, Inconsistent, NodeKind};
+use crate::feature::{Feature, Features};
 use crate::token::SymbolId;
 use crate::{
-    CodeBody, ConstantValue, DirectiveKind, InstructionKind, Program, parse_known_program,
-    parse_program,
+    CodeBody, ConstantValue, DirectiveKind, InstructionKind, Program, ProgramSource, SourceKind,
+    parse_known_program, parse_program, program_from,
 };
 
 /// An image of `FORMAT_3_TEXT`, written by the layout before
@@ -29,6 +30,7 @@ fn assert_same(read: &Program, parsed: &Program, what: &str) {
     }
     assert_eq!(read.main, parsed.main, "{what}: main body");
     assert_eq!(read.directives, parsed.directives, "{what}: directives");
+    assert_eq!(read.features, parsed.features, "{what}: features");
 }
 
 fn round_trip(text: &[u8], parsed: &Program, what: &str) {
@@ -401,4 +403,21 @@ fn a_built_in_image_is_not_validated() {
     let image: &'static [u8] = Box::leak(image.into_boxed_slice());
     let read = program_from_static_image(image, ARENA_TEXT).expect("a built-in image is read");
     assert!(read.check().is_err());
+}
+
+/// A restored program keeps the features its package enabled, so an
+/// `INTERPRET` in a program restored from a compiled image is read with them
+/// (`docs/design/experimental.md`). The features are given to the source
+/// rather than named by a directive, so the test runs on both builds.
+#[test]
+fn an_image_carries_the_packages_features() {
+    let text = b"say 1\n";
+    let mut features = Features::default();
+    features.insert(Feature::UnicodeLiterals);
+    let source = ProgramSource::new(text.to_vec(), SourceKind::Program).with_features(features);
+    let parsed = program_from(source).expect("parses");
+    assert!(parsed.features.contains(Feature::UnicodeLiterals));
+    let read = program_from_image(&program_image(&parsed), text).expect("its own image");
+    assert_eq!(read.features, features);
+    assert_same(&read, &parsed, "a package with a feature");
 }
