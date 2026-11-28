@@ -82,8 +82,8 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_PROFILE_TEST_DEBUG: "0"
         run: >
-          cargo nextest archive --locked --workspace --archive-file "$ARCHIVE"
-          --zstd-long --zstd-level 10
+          cargo nextest archive --locked --workspace --features interrexx/nightly
+          --archive-file "$ARCHIVE" --zstd-long --zstd-level 10
       - name: Check the standalone filter names
         # Every test the `standalone` profile filters out must still exist in the archive, so a
         # renamed test cannot silently leave the upstream set. A step here, not a test, because
@@ -341,6 +341,18 @@ jobs:
         run: >
           cargo build --locked --release
           -p interrexx -p interrexx-capi -p interrexx-capi-rxapi -p interrexx-rxapi
+      - name: Stable build refuses the experimental option
+        # The shipped default build's gate, checked end to end: the archive above is the
+        # nightly build, so only this binary shows that a stable build rejects the option.
+        run: |
+          prog="$RUNNER_TEMP/experimental.rexx"
+          printf '%s\n' 'say "body"' '::options experimental unicode_literals' > "$prog"
+          status=0
+          memcap 8G target/release/rexx "$prog" > "$RUNNER_TEMP/out" 2> "$RUNNER_TEMP/err" || status=$?
+          cat "$RUNNER_TEMP/err"
+          test "$status" -eq 231
+          test ! -s "$RUNNER_TEMP/out"
+          grep -q '25\.924' "$RUNNER_TEMP/err"
       - name: BSF4ooRexx test groups
         working-directory: .
         run: scripts/run-bsf4oorexx.sh
