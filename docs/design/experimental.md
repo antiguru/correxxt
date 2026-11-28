@@ -146,11 +146,16 @@ oracle, `say "41"U` prints `41U`, and with `U=7` it prints `417`. In a package t
 
 * The `U` is recognised where an `X` or a `B` would be, in either case, and under the same rule
   for what may follow it.
-* The content is hexadecimal codepoints separated by blanks, under the grouping rules of an `X`
-  literal. The value is the UTF-8 encoding of each codepoint in turn. Strings stay byte strings
-  (D14): the literal is a way to write bytes, not a new kind of value.
-* A codepoint above `10FFFF` or in the surrogate range `D800`–`DFFF` is a syntax error at read
-  time, as an invalid character in an `X` literal is.
+* The content is codepoints separated by blanks (spaces or tabs): each group of one to six
+  hexadecimal digits is one codepoint, so `"41 1F3B7"U` is two. The value is the UTF-8 encoding
+  of each codepoint in turn, and `""U` is the null string. Strings stay byte strings (D14): the
+  literal is a way to write bytes, not a new kind of value. The `X` literal's pairing rule does not
+  apply, since a group is a number, not a run of bytes.
+* The faults are the `X` literal's where they mean the same thing: a blank at the start or end is
+  15.1, a character that is not a hexadecimal digit or blank is 15.3. A group of more than six
+  digits, a codepoint above `10FFFF`, or one in the surrogate range `D800`–`DFFF` is error 15 with
+  no subcode ("Invalid hexadecimal or binary string"), which ooRexx defines, so no new code is
+  needed. Each is raised when the program is read.
 * Named codepoints, `"(SAXOPHONE)"U` in TUTOR's notation, need a Unicode name table and are not
   part of this feature.
 
@@ -178,5 +183,3 @@ oracle, `say "41"U` prints `41U`, and with `U=7` it prints `417`. In a package t
 ## Left to the builder
 
 * How the package's feature set reaches the lexer before the body is given meaning.
-* The exact grouping rules of the `U` literal, by reference to the `X` literal's rules in the
-  spec.
