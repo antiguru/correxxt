@@ -25,9 +25,9 @@ walks that chain one native frame per term:
 `Drop` on `Expr` and `calls_nothing` are already iterative, each with a worklist of its own.
 
 The result is a defect against the language, not only a crash. `r[expr.index.nesting]` says that
-many terms side by side at one level are not nesting and have no limit. Today a long flat chain
-aborts the process in `push_native`, and a shorter one whose leftmost term is a function call
-compiles to `Op::EvalExpr` (the call is past `NodePath`'s width), where the evaluator's
+many terms side by side at one level are not nesting and have no limit. A compile that recurses
+once per node aborts the process on a long flat chain. An address that is a route from the slot's
+root has a width, and a call past it leaves its slot to `Op::EvalExpr`, where the evaluator's
 `MAX_EVAL_DEPTH` raises 11.1 for a program the rule says runs.
 
 The owner has ruled out the patch that suggests itself: rewriting each recursive walker with an
@@ -119,10 +119,9 @@ The field names and widths are a sketch; the implementation fixes them with a si
   `GUARD ... WHEN` watches, so `GUARD ON WHEN check(>x)`, whose only variable is the reference,
   is accepted as it is today and not refused with 99.913. Neither reads the variable.
   `ClassResolver` is a leaf already.
-* **Every node is addressable by its id.** An op that names a node today does it by instruction
-  index, expression slot and `NodePath`, a 31-step route from the slot's root; past that width a
-  node has no address and its whole slot falls back to `Op::EvalExpr`. An `ExprId` addresses any
-  node of the body, so `NodePath`, the slot-and-path lookup in `run.rs` and the width fallback go.
+* **Every node is addressable by its id.** An op names a node by its `ExprId`, which addresses any
+  node of the body. An address that is a route from the slot's root would have a width, past
+  which a node has no address and its whole slot falls back to `Op::EvalExpr`; an id has none.
 * **The AST stays plain owned Rust data** (D13). The arena is a few vectors.
 
 `Debug`, `PartialEq` and `Clone` are derived on `Exprs`, and over flat vectors they are loops. An
@@ -370,14 +369,19 @@ reserved before the arguments. The arguments have been pushed onto the driver's 
 the time the call op writes, so the register is free. Golden register numbers change for calls;
 register counts do not grow.
 
+An `Omitted` node takes no register, unless it is the slot's first node, where it takes `dst`. A
+call or list whose first position is omitted releases its arguments' registers once they are
+pushed and takes its result register after them. Otherwise `f(,,,x)` would hold a register per
+omitted position.
+
 The ops interleaved between children come from the child-root events: `PushArg` and
 `TraceArgument` after each argument's root (an `Omitted` node pushes `ARG_OMITTED`), and
 `SendScope` after a message's scope term. The trace echoes (`TraceLiteral`, `TraceRead`,
 `TraceOperator`, `TracePrefix`, `TraceFunction`) already follow their node's op, which is the
 post-order the loop visits in.
 
-`native_shape` goes once every node kind has ops (see below); until then it is a forward
-attribute, and `value_only` is a scan. The first change keeps every compile decision as it is, so
+`native_shape` goes once every node kind has ops (see below); until then it is a scan over the
+slot's range, as `value_only` is. The first change keeps every compile decision as it is, so
 that the golden diff shows only addresses and call registers. With every node addressable, the
 width fallback to `Op::EvalExpr` disappears, so a slot that falls back today only because a call
 or a send sits too deep compiles natively.
@@ -438,7 +442,8 @@ clause it never reaches. So the widths split by what they bound, read from the r
   body-wide table. The one body refusal a collecting attempt can still meet is an op or
   instruction index past `u32`, which no program reaches; the compiler then compiles again rather
   than answer it. The widths of one clause are the registers, the arguments of one call, the items
-  of one `RAISE ARRAY` and the entries of one `PARSE` template. Registers count what is pending in the
+  of one `RAISE ARRAY` and the entries of one `PARSE` template.
+  Registers count what is pending in the
   clause and what an enclosing `DO`, `LOOP` or `SELECT CASE` holds across its body, so a clause
   nested in enough loops can pass the width with little of its own. A `DO`, `LOOP` or
   `SELECT CASE` whose own header registers do not fit raises at its header clause, and the clauses
@@ -475,10 +480,10 @@ setting in force, and the trace echoes are ops. `INTERPRET` already does: it com
 to a chunk of its own. What reaches the evaluator today, read from the compiler and the callers of
 `Interp::eval`, is:
 
-* **Slots that compile to `Op::EvalExpr`.** `native_shape` declines a `QualifiedCall` and a
-  `Logical` list, and any call, send, variable reference or class lookup past `NodePath`'s width.
-  The width goes with the arena. A `QualifiedCall` gets an op of its own, a call through a site
-  that resolves in the namespace, its arguments pushed as `CallArgs` pushes them. A `Logical`
+* **Slots that compile to `Op::EvalExpr`.** `native_shape` declines a slot holding a `Logical`
+  list, or a call, send or list of more arguments than an op's `argc` holds (the next item). It
+  also checks each binary operator for a native op, and every operator a `Binary` node can hold
+  (all but the prefix-only `\`) has one. A `Logical`
   list compiles each part followed by a test that jumps to the false exit, with the keyword the
   test reports, which is the short circuit `ConditionJump` already gives a single condition.
 * **A call, send or list of more arguments than an op's `argc` holds** (`u16`). From step 2 its

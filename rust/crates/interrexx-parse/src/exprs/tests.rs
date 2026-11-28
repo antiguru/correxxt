@@ -203,6 +203,48 @@ fn an_omitted_argument_is_a_node_that_widens_nothing() {
     assert_eq!(exprs.node(call).span(), 0..1);
 }
 
+#[test]
+fn ids_run_from_the_first_node_to_the_root() {
+    // `1 + f(2, 3)`
+    let mut exprs = Exprs::default();
+    let one = literal(&mut exprs, b"1", 0);
+    let two = literal(&mut exprs, b"2", 6);
+    let three = literal(&mut exprs, b"3", 9);
+    let args = exprs.push_edges(&[two, three]);
+    let call = exprs.push(
+        NodeKind::Call {
+            target: CallTarget::Symbol(symbol(0)),
+            args,
+        },
+        4..5,
+    );
+    let sum = exprs.push(
+        NodeKind::Binary {
+            op: Operator::Plus,
+            left: one,
+            right: call,
+        },
+        2..3,
+    );
+    let kinds: Vec<&NodeKind> = exprs.range(sum).iter().map(|node| node.kind()).collect();
+    let ids = exprs.ids(sum);
+    assert_eq!(ids.len(), kinds.len());
+    assert_eq!(
+        ids.map(|id| exprs.node(id).kind()).collect::<Vec<_>>(),
+        kinds
+    );
+    assert_eq!(
+        exprs
+            .ids(sum)
+            .rev()
+            .map(|id| exprs.node(id).kind())
+            .collect::<Vec<_>>(),
+        kinds.into_iter().rev().collect::<Vec<_>>()
+    );
+    // A subtree's ids stop at its own root and start at its own first node.
+    assert_eq!(exprs.ids(call).collect::<Vec<_>>(), [two, three, call]);
+}
+
 /// The first `children` of `a~m:s(1)`'s receiver, scope and argument, under
 /// a message with `scoped` as given, answering the message's id.
 fn scoped_message(exprs: &mut Exprs, scoped: bool, children: usize) -> ExprId {

@@ -6,8 +6,8 @@ use interrexx_cast::CastFrom;
 use rustc_hash::FxHashMap;
 
 use interrexx_parse::{
-    Args, Call, CodeBody, ExprRef, ExprView, Instruction, InstructionKind, LoopKind, ParseSource,
-    SymbolId, Use,
+    Args, Call, CodeBody, ExprId, ExprRef, ExprView, Exprs, Instruction, InstructionKind, LoopKind,
+    NodeKind, ParseSource, SymbolId, Use,
 };
 
 use super::{
@@ -541,7 +541,7 @@ fn compile_attempt(
                         // `eval_chunk_expr` is where a slot with no expression then
                         // ends up, and it is loud there.
                         match crate::run::loop_header_slot(body, body_node, slot) {
-                            Some(expr) if native_shape(expr) => push_native(
+                            Some(expr) if native_shape(&body.exprs, expr.id()) => compile_slot(
                                 &mut ops,
                                 echoes_values,
                                 &mut consts,
@@ -549,7 +549,8 @@ fn compile_attempt(
                                 &mut hints,
                                 &mut calls,
                                 plan,
-                                expr,
+                                &body.exprs,
+                                expr.id(),
                                 dst,
                             )?,
                             _ => ops.push(Op::EvalExpr {
@@ -587,8 +588,8 @@ fn compile_attempt(
                     // header walks the expression instead whenever `TRACE` shows
                     // intermediates.
                     if let Some(conditional) = &body_node.conditional
-                        && !value_only(body.expr(conditional.condition))
-                        && native_shape(body.expr(conditional.condition))
+                        && !value_only(&body.exprs, conditional.condition)
+                        && native_shape(&body.exprs, conditional.condition)
                         && plan.trace_events().get(index) == Some(&crate::trace::TraceEvent::Keeps)
                     {
                         // **A condition that calls or sends is a region of its own
@@ -609,7 +610,7 @@ fn compile_attempt(
                             index: instruction_index(index)?,
                             end: 0,
                         });
-                        push_native(
+                        compile_slot(
                             &mut ops,
                             false,
                             &mut consts,
@@ -617,7 +618,8 @@ fn compile_attempt(
                             &mut hints,
                             &mut calls,
                             plan,
-                            body.expr(conditional.condition),
+                            &body.exprs,
+                            conditional.condition,
                             dst,
                         )?;
                         ops.push(Op::LoopTested {
@@ -630,12 +632,12 @@ fn compile_attempt(
                         }
                         loop_test_of[index] = Some(LoopTestOps { test, body });
                     } else if let Some(conditional) = &body_node.conditional
-                        && value_only(body.expr(conditional.condition))
-                        && native_shape(body.expr(conditional.condition))
+                        && value_only(&body.exprs, conditional.condition)
+                        && native_shape(&body.exprs, conditional.condition)
                     {
                         let dst = registers.alloc()?;
                         let start = op_index(&conditions)?;
-                        push_native(
+                        compile_slot(
                             &mut conditions,
                             false,
                             &mut consts,
@@ -643,7 +645,8 @@ fn compile_attempt(
                             &mut hints,
                             &mut calls,
                             plan,
-                            body.expr(conditional.condition),
+                            &body.exprs,
+                            conditional.condition,
                             dst,
                         )?;
                         debug_assert!(
@@ -731,7 +734,8 @@ fn compile_attempt(
                         &mut hints,
                         &mut calls,
                         plan,
-                        body.expr(*condition),
+                        &body.exprs,
+                        *condition,
                         instruction_index(index)?,
                         dst,
                         ConditionKeyword::If,
@@ -798,8 +802,8 @@ fn compile_attempt(
                     if let (Some(dst), Some(case)) =
                         (case_reg, case.as_ref().map(|case| body.expr(*case)))
                     {
-                        if native_shape(case) {
-                            push_native(
+                        if native_shape(&body.exprs, case.id()) {
+                            compile_slot(
                                 &mut ops,
                                 echoes_values,
                                 &mut consts,
@@ -807,7 +811,8 @@ fn compile_attempt(
                                 &mut hints,
                                 &mut calls,
                                 plan,
-                                case,
+                                &body.exprs,
+                                case.id(),
                                 dst,
                             )?;
                             ops.push(Op::SelectCase {
@@ -928,7 +933,8 @@ fn compile_attempt(
                             &mut hints,
                             &mut calls,
                             plan,
-                            body.expr(*condition),
+                            &body.exprs,
+                            *condition,
                             instruction_index(index)?,
                             dst,
                             ConditionKeyword::When,
@@ -980,7 +986,8 @@ fn compile_attempt(
                         &mut hints,
                         &mut calls,
                         plan,
-                        body.expr(*value),
+                        &body.exprs,
+                        *value,
                         instruction_index(index)?,
                         0,
                         dst,
@@ -1023,7 +1030,8 @@ fn compile_attempt(
                                 &mut hints,
                                 &mut calls,
                                 plan,
-                                body.expr(*expression),
+                                &body.exprs,
+                                *expression,
                                 instruction_index(index)?,
                                 0,
                                 dst,
@@ -1064,7 +1072,8 @@ fn compile_attempt(
                                 &mut hints,
                                 &mut calls,
                                 plan,
-                                body.expr(*expression),
+                                &body.exprs,
+                                *expression,
                                 instruction_index(index)?,
                                 0,
                                 dst,
@@ -1112,7 +1121,8 @@ fn compile_attempt(
                                 &mut hints,
                                 &mut calls,
                                 plan,
-                                body.expr(*expression),
+                                &body.exprs,
+                                *expression,
                                 instruction_index(index)?,
                                 0,
                                 dst,
@@ -1207,7 +1217,8 @@ fn compile_attempt(
                                 &mut hints,
                                 &mut calls,
                                 plan,
-                                body.expr(*expression),
+                                &body.exprs,
+                                *expression,
                                 instruction_index(index)?,
                                 0,
                                 dst,
@@ -1251,7 +1262,8 @@ fn compile_attempt(
                                 &mut hints,
                                 &mut calls,
                                 plan,
-                                body.expr(*expression),
+                                &body.exprs,
+                                *expression,
                                 instruction_index(index)?,
                                 0,
                                 dst,
@@ -1297,7 +1309,7 @@ fn compile_attempt(
                     // **The arguments become ops of their own where they can**,
                     // exactly as `ExprView::Call`'s arm does it.
                     let args = body.args(args);
-                    if native_arguments(args) {
+                    if native_arguments(&body.exprs, args) {
                         let argc = push_arguments(
                             &mut ops,
                             echoes_values,
@@ -1306,6 +1318,7 @@ fn compile_attempt(
                             &mut hints,
                             &mut calls,
                             plan,
+                            &body.exprs,
                             args,
                             true,
                         )?;
@@ -1328,10 +1341,7 @@ fn compile_attempt(
                 // arguments, and the send. The term is slot 0 and the assigned
                 // value slot 1.
                 InstructionKind::Message { term, value }
-                    if native_message_instruction(
-                        body.expr(*term),
-                        value.as_ref().map(|value| body.expr(*value)),
-                    ) =>
+                    if native_message_instruction(&body.exprs, *term, *value) =>
                 {
                     let ExprView::Message {
                         target,
@@ -1352,7 +1362,7 @@ fn compile_attempt(
                     });
                     push_echo(&mut ops, echo, instruction_index(index)?);
                     let recv = registers.alloc()?;
-                    push_native(
+                    compile_slot(
                         &mut ops,
                         echoes_values,
                         &mut consts,
@@ -1360,7 +1370,8 @@ fn compile_attempt(
                         &mut hints,
                         &mut calls,
                         plan,
-                        target,
+                        &body.exprs,
+                        target.id(),
                         recv,
                     )?;
                     let scope = push_scope(
@@ -1371,13 +1382,14 @@ fn compile_attempt(
                         &mut hints,
                         &mut calls,
                         plan,
+                        &body.exprs,
                         super_class,
                         recv,
                     )?;
-                    let assigned = match value.as_ref().map(|value| body.expr(*value)) {
+                    let assigned = match *value {
                         Some(value) => {
                             let src = registers.alloc()?;
-                            push_native(
+                            compile_slot(
                                 &mut ops,
                                 echoes_values,
                                 &mut consts,
@@ -1385,6 +1397,7 @@ fn compile_attempt(
                                 &mut hints,
                                 &mut calls,
                                 plan,
+                                &body.exprs,
                                 value,
                                 src,
                             )?;
@@ -1404,6 +1417,7 @@ fn compile_attempt(
                         &mut hints,
                         &mut calls,
                         plan,
+                        &body.exprs,
                         args,
                         true,
                     )?
@@ -1542,7 +1556,8 @@ fn compile_attempt(
                         &mut hints,
                         &mut calls,
                         plan,
-                        expression,
+                        &body.exprs,
+                        expression.id(),
                         instruction_index(index)?,
                         0,
                         dst,
@@ -1601,7 +1616,8 @@ fn compile_attempt(
                             &mut hints,
                             &mut calls,
                             plan,
-                            expr,
+                            &body.exprs,
+                            expr.id(),
                             clause,
                             u32::try_from(slot).expect("one of the option parts"),
                             src,
@@ -1625,7 +1641,8 @@ fn compile_attempt(
                                     &mut hints,
                                     &mut calls,
                                     plan,
-                                    body.expr(*expr),
+                                    &body.exprs,
+                                    *expr,
                                     clause,
                                     FORWARD_ARRAY_SLOT
                                         + u32::try_from(slot)
@@ -1743,7 +1760,8 @@ fn compile_attempt(
                                 &mut hints,
                                 &mut calls,
                                 plan,
-                                expr,
+                                &body.exprs,
+                                expr.id(),
                                 clause,
                                 slot,
                                 src,
@@ -1803,7 +1821,8 @@ fn compile_attempt(
                             &mut hints,
                             &mut calls,
                             plan,
-                            body.expr(*default),
+                            &body.exprs,
+                            *default,
                             clause,
                             u32::from(slot),
                             src,
@@ -1822,14 +1841,14 @@ fn compile_attempt(
                 // stays the delegating `Op::Exec` region below. The registers are
                 // the clause's own while it runs, which nothing else holds.
                 InstructionKind::Guard(guard)
-                    if let Some(condition) = guard.condition.as_ref().map(|c| body.expr(*c))
-                        && value_only(condition)
-                        && native_shape(condition) =>
+                    if let Some(condition) = guard.condition
+                        && value_only(&body.exprs, condition)
+                        && native_shape(&body.exprs, condition) =>
                 {
                     let mark = registers.mark();
                     let dst = registers.alloc()?;
                     let start = op_index(&conditions)?;
-                    push_native(
+                    compile_slot(
                         &mut conditions,
                         false,
                         &mut consts,
@@ -1837,6 +1856,7 @@ fn compile_attempt(
                         &mut hints,
                         &mut calls,
                         plan,
+                        &body.exprs,
                         condition,
                         dst,
                     )?;
@@ -2086,21 +2106,24 @@ fn check_body_widths(counts: [(usize, u32, Width); 5]) -> Result<(), Width> {
     }
 }
 
-/// Whether `expr` is built from reads, literals and operators alone, which is
-/// what [`Chunk::conditions`] may hold: no call, which would have to park the
-/// driver, and no comma list, whose elements are judged one by one.
-fn value_only(expr: ExprRef<'_>) -> bool {
-    match expr.kind() {
-        ExprView::Literal(_)
-        | ExprView::Constant(_)
-        | ExprView::Variable(_)
-        | ExprView::Stem(_)
-        | ExprView::Compound(_)
-        | ExprView::DotVariable(_) => true,
-        ExprView::Binary { left, right, .. } => value_only(left) && value_only(right),
-        ExprView::Prefix { operand, .. } => value_only(operand),
-        _ => false,
-    }
+/// Whether the slot rooted at `root` is built from reads, literals and
+/// operators alone, which is what [`Chunk::conditions`] may hold: no call,
+/// which would have to park the driver, and no comma list, whose elements are
+/// judged one by one.
+fn value_only(exprs: &Exprs, root: ExprId) -> bool {
+    exprs.range(root).iter().all(|node| {
+        matches!(
+            node.kind(),
+            NodeKind::Literal(_)
+                | NodeKind::Constant(_)
+                | NodeKind::Variable(_)
+                | NodeKind::Stem(_)
+                | NodeKind::Compound(_)
+                | NodeKind::DotVariable(_)
+                | NodeKind::Binary { .. }
+                | NodeKind::Prefix { .. }
+        )
+    })
 }
 
 /// The ops that leave expression `slot` of instruction `index` in register
@@ -2118,13 +2141,14 @@ fn push_value<'a>(
     hints: &mut Hints,
     calls: &mut Calls,
     plan: &Plan,
-    expr: ExprRef<'a>,
+    exprs: &'a Exprs,
+    expr: ExprId,
     index: u32,
     slot: u32,
     dst: u16,
 ) -> Result<(), Width> {
-    if native_shape(expr) {
-        push_native(
+    if native_shape(exprs, expr) {
+        compile_slot(
             ops,
             echoes_values,
             consts,
@@ -2132,6 +2156,7 @@ fn push_value<'a>(
             hints,
             calls,
             plan,
+            exprs,
             expr,
             dst,
         )
@@ -2155,22 +2180,24 @@ fn push_condition<'a>(
     hints: &mut Hints,
     calls: &mut Calls,
     plan: &Plan,
-    condition: ExprRef<'a>,
+    exprs: &'a Exprs,
+    condition: ExprId,
     index: u32,
     dst: u16,
     keyword: ConditionKeyword,
     patch: &mut impl FnMut(u32),
 ) -> Result<bool, Width> {
+    let condition = exprs.get(condition);
     let comma_list = matches!(condition.kind(), ExprView::Logical(_));
-    let items: Vec<ExprRef<'a>> = match condition.kind() {
-        ExprView::Logical(items) => items.iter().flatten().collect(),
-        _ => vec![condition],
+    let items: Vec<ExprId> = match condition.kind() {
+        ExprView::Logical(items) => items.iter().flatten().map(|item| item.id()).collect(),
+        _ => vec![condition.id()],
     };
-    if u16::try_from(items.len()).is_err() || items.iter().any(|&item| !native_shape(item)) {
+    if u16::try_from(items.len()).is_err() || items.iter().any(|&item| !native_shape(exprs, item)) {
         return Ok(false);
     }
     for (item_at, &item) in items.iter().enumerate() {
-        push_native(
+        compile_slot(
             ops,
             echoes_values,
             consts,
@@ -2178,6 +2205,7 @@ fn push_condition<'a>(
             hints,
             calls,
             plan,
+            exprs,
             item,
             dst,
         )?;
@@ -2263,7 +2291,7 @@ fn compiled_template(body: &CodeBody, parse: &interrexx_parse::Parse) -> bool {
             trigger
                 .value
                 .as_ref()
-                .is_none_or(|operand| native_shape(body.expr(*operand)))
+                .is_none_or(|operand| native_shape(&body.exprs, *operand))
         })
 }
 
@@ -2349,8 +2377,17 @@ fn push_template<'a>(
         };
         let mark = registers.mark();
         let dst = registers.alloc()?;
-        push_native(
-            ops, false, consts, registers, hints, calls, plan, operand, dst,
+        compile_slot(
+            ops,
+            false,
+            consts,
+            registers,
+            hints,
+            calls,
+            plan,
+            &body.exprs,
+            operand.id(),
+            dst,
         )?;
         registers.release(mark);
         ops.push(Op::ParseRun {
@@ -2364,74 +2401,79 @@ fn push_template<'a>(
     Ok(())
 }
 
-/// Whether `expr` compiles to native ops entire, with `eval.rs` not entered
-/// for any part of it.
-fn native_shape(expr: ExprRef<'_>) -> bool {
-    match expr.kind() {
-        ExprView::Literal(_)
-        | ExprView::Constant(_)
-        | ExprView::Variable(_)
-        | ExprView::Stem(_)
-        | ExprView::Compound(_)
-        | ExprView::DotVariable(_)
-        | ExprView::VariableReference { .. }
-        | ExprView::ClassResolver { .. } => true,
+/// Whether the slot rooted at `root` compiles to native ops entire, with
+/// `eval.rs` not entered for any part of it: whether every node of its range
+/// is one the compiler has ops for.
+fn native_shape(exprs: &Exprs, root: ExprId) -> bool {
+    exprs.range(root).iter().all(|node| match node.kind() {
+        NodeKind::Literal(_)
+        | NodeKind::Constant(_)
+        | NodeKind::Variable(_)
+        | NodeKind::Stem(_)
+        | NodeKind::Compound(_)
+        | NodeKind::DotVariable(_)
+        | NodeKind::VariableReference { .. }
+        | NodeKind::ClassResolver { .. }
+        | NodeKind::Omitted => true,
         // A call, send or list whose argument count does not fit an op's
         // `argc` leaves the whole slot to `Op::EvalExpr`.
-        ExprView::Call { args, .. } | ExprView::QualifiedCall { args, .. } => {
-            native_arguments(args)
-        }
-        // The receiver, then the `:scope` override, then the arguments: the
-        // order the send evaluates them in.
-        ExprView::Message {
-            target,
-            super_class,
-            args,
-            ..
-        } => native_shape(target) && super_class.is_none_or(native_shape) && native_arguments(args),
-        ExprView::List(items) => native_arguments(items),
-        ExprView::Binary { op, left, right } => {
-            is_native_binary(op) && native_shape(left) && native_shape(right)
-        }
-        // No operator condition beside the operand's, unlike the arm above:
-        // `Interp::apply_prefix` matches `PrefixOp` exhaustively, so a variant
-        // added to that enum is a compile error there rather than an operator
-        // silently promoted here.
-        ExprView::Prefix { operand, .. } => native_shape(operand),
-        _ => false,
-    }
+        NodeKind::Call { args, .. }
+        | NodeKind::QualifiedCall { args, .. }
+        | NodeKind::List(args) => u16::try_from(exprs.edges(*args).len()).is_ok(),
+        NodeKind::Message {
+            scoped, children, ..
+        } => u16::try_from(message_argc(exprs.edges(*children).len(), *scoped)).is_ok(),
+        NodeKind::Binary { op, .. } => is_native_binary(*op),
+        // No operator condition, unlike the arm above: `Interp::apply_prefix`
+        // matches `PrefixOp` exhaustively, so a variant added to that enum is
+        // a compile error there rather than an operator silently promoted
+        // here.
+        NodeKind::Prefix { .. } => true,
+        NodeKind::Logical(_) => false,
+    })
+}
+
+/// How many arguments a message node with `children` children passes: all
+/// but its receiver and, where `scoped`, its scope.
+fn message_argc(children: usize, scoped: bool) -> usize {
+    children - 1 - usize::from(scoped)
 }
 
 /// Whether a message instruction's term and assigned `value` compile to
 /// native ops. A cascade answers its receiver, which only the assignment
 /// form, whose answer is never the term's, can ignore.
-fn native_message_instruction(term: ExprRef<'_>, value: Option<ExprRef<'_>>) -> bool {
+fn native_message_instruction(exprs: &Exprs, term: ExprId, value: Option<ExprId>) -> bool {
     let ExprView::Message {
         target,
         super_class,
         args,
         cascade,
         ..
-    } = term.kind()
+    } = exprs.get(term).kind()
     else {
         return false;
     };
     (value.is_some() || !cascade)
-        && native_shape(target)
-        && super_class.is_none_or(native_shape)
-        && native_arguments(args)
-        && value.is_none_or(native_shape)
+        && native_shape(exprs, target.id())
+        && super_class.is_none_or(|scope| native_shape(exprs, scope.id()))
+        && native_arguments(exprs, args)
+        && value.is_none_or(|value| native_shape(exprs, value))
 }
 
 /// Whether every one of `args` is omitted or compiles to native ops, and
 /// their count fits an op.
-fn native_arguments(args: Args<'_>) -> bool {
-    u16::try_from(args.len()).is_ok() && args.iter().all(|arg| arg.is_none_or(native_shape))
+fn native_arguments(exprs: &Exprs, args: Args<'_>) -> bool {
+    u16::try_from(args.len()).is_ok()
+        && args
+            .iter()
+            .all(|arg| arg.is_none_or(|arg| native_shape(exprs, arg.id())))
 }
 
-/// The ops that push each of `args` onto the driver's argument stack, and
-/// the `>A>` line each owes: an omitted position's too where
-/// `trace_omitted`. Answers how many were pushed.
+/// The ops that push each of `args`, an instruction's own list or a message
+/// instruction's arguments, onto the driver's argument stack, and the `>A>`
+/// line each owes: an omitted position's too where `trace_omitted`. Each
+/// present one is a slot of its own, in a register of its own. Answers how
+/// many were pushed.
 #[expect(
     clippy::too_many_arguments,
     reason = "the emission sinks and the plan a read resolves its slot against"
@@ -2444,6 +2486,7 @@ fn push_arguments<'a>(
     hints: &mut Hints,
     calls: &mut Calls,
     plan: &Plan,
+    exprs: &'a Exprs,
     args: Args<'a>,
     trace_omitted: bool,
 ) -> Result<u16, Width> {
@@ -2453,7 +2496,7 @@ fn push_arguments<'a>(
             None => Op::ARG_OMITTED,
             Some(expr) => {
                 let src = registers.alloc()?;
-                push_native(
+                compile_slot(
                     ops,
                     echoes_values,
                     consts,
@@ -2461,7 +2504,8 @@ fn push_arguments<'a>(
                     hints,
                     calls,
                     plan,
-                    expr,
+                    exprs,
+                    expr.id(),
                     src,
                 )?;
                 src
@@ -2477,9 +2521,9 @@ fn push_arguments<'a>(
     Ok(argc)
 }
 
-/// The ops of a send's `:scope` override, if it has one, into a register of
-/// their own, and its check against the receiver in `recv`; answers that
-/// register, or [`Op::NO_SCOPE`].
+/// The ops of a message instruction's `:scope` override, if it has one, into
+/// a register of their own, and its check against the receiver in `recv`;
+/// answers that register, or [`Op::NO_SCOPE`].
 #[expect(
     clippy::too_many_arguments,
     reason = "the emission sinks, the plan a read resolves its slot against, and the receiver"
@@ -2492,6 +2536,7 @@ fn push_scope<'a>(
     hints: &mut Hints,
     calls: &mut Calls,
     plan: &Plan,
+    exprs: &'a Exprs,
     scope: Option<ExprRef<'a>>,
     recv: u16,
 ) -> Result<u16, Width> {
@@ -2499,7 +2544,7 @@ fn push_scope<'a>(
         return Ok(Op::NO_SCOPE);
     };
     let reg = registers.alloc()?;
-    push_native(
+    compile_slot(
         ops,
         echoes_values,
         consts,
@@ -2507,20 +2552,76 @@ fn push_scope<'a>(
         hints,
         calls,
         plan,
-        scope,
+        exprs,
+        scope.id(),
         reg,
     )?;
     ops.push(Op::SendScope { recv, scope: reg });
     Ok(reg)
 }
 
-/// The ops that leave `expr` -- which [`native_shape`] has already accepted --
-/// in register `dst`.
+/// A node of a slot that has run and whose parent has not: an operand of an
+/// operator still to come.
+struct Pending {
+    /// The register holding the node's value, or `None` for an omitted
+    /// position that took none.
+    reg: Option<u16>,
+    /// The register top before the node's subtree took any register, which
+    /// releasing to frees everything the subtree still holds.
+    mark: Mark,
+}
+
+/// How many children a node of `kind` has.
+fn child_count(exprs: &Exprs, kind: &NodeKind) -> usize {
+    match kind {
+        NodeKind::Prefix { .. } => 1,
+        NodeKind::Binary { .. } => 2,
+        NodeKind::Call { args, .. }
+        | NodeKind::QualifiedCall { args, .. }
+        | NodeKind::Message { children: args, .. }
+        | NodeKind::List(args)
+        | NodeKind::Logical(args) => exprs.edges(*args).len(),
+        NodeKind::Literal(_)
+        | NodeKind::Constant(_)
+        | NodeKind::Variable(_)
+        | NodeKind::Stem(_)
+        | NodeKind::Compound(_)
+        | NodeKind::DotVariable(_)
+        | NodeKind::VariableReference { .. }
+        | NodeKind::ClassResolver { .. }
+        | NodeKind::Omitted => 0,
+    }
+}
+
+/// The ops that leave the slot rooted at `root` -- which [`native_shape`]
+/// has already accepted -- in register `dst`.
+///
+/// **One pass over the slot's range, in index order**, which is evaluation
+/// order with every node after its children: no recursion, so a chain as long
+/// as the parser accepts costs heap rather than stack. `stack` holds one
+/// [`Pending`] per node that has run and whose parent has not, which are
+/// exactly the operands of the operators still to come; a node with `c`
+/// children finds them as the top `c` entries, its first child lowest.
+///
+/// **A node's value lands in its first child's register**, and only a later
+/// child takes a register of its own, which is what keeps a left-nested
+/// chain's register cost at two however long it runs: each operator writes
+/// its result back into the register the next one reads as its left. An op
+/// reads every source before it writes its destination, which is the whole of
+/// what makes the aliasing safe. The slot's first node takes `dst`, so the
+/// root's value ends there.
+///
+/// **A later child's register is held until its parent's op has run**: a
+/// call's, send's or list's arguments are read from their registers by a
+/// builtin the JIT calls in place, as well as pushed, and a release any
+/// earlier would hand one out to the next argument. An omitted position takes
+/// no register; a call or list whose first position is omitted takes its own
+/// after its arguments'.
 #[expect(
     clippy::too_many_arguments,
-    reason = "the emission sinks and the plan a read resolves its slot against"
+    reason = "the emission sinks, the plan a read resolves its slot against, and the slot"
 )]
-fn push_native<'a>(
+fn compile_slot<'a>(
     ops: &mut Vec<Op>,
     echoes_values: bool,
     consts: &mut Constants<'a>,
@@ -2528,306 +2629,287 @@ fn push_native<'a>(
     hints: &mut Hints,
     calls: &mut Calls,
     plan: &Plan,
-    expr: ExprRef<'a>,
+    exprs: &'a Exprs,
+    root: ExprId,
     dst: u16,
 ) -> Result<(), Width> {
-    match expr.kind() {
-        ExprView::Literal(bytes) => {
-            ops.push(Op::Const {
-                dst,
-                konst: consts.intern(bytes),
-            });
-            // Behind the load rather than in front of it, because `eval.rs`
-            // emits this line post-order, with the value in hand.
-            if echoes_values {
-                ops.push(Op::TraceLiteral { src: dst });
+    let first = exprs.node(root).first();
+    let mut stack: Vec<Pending> = Vec::new();
+    for id in exprs.ids(root) {
+        let node = exprs.node(id);
+        let kind = node.kind();
+        let at = stack.len() - child_count(exprs, kind);
+        let omitted = matches!(kind, NodeKind::Omitted);
+        let (reg, mark) = match stack.get(at) {
+            None => {
+                let mark = registers.mark();
+                let reg = if id == first {
+                    Some(dst)
+                } else if omitted {
+                    None
+                } else {
+                    Some(registers.alloc()?)
+                };
+                (reg, mark)
             }
-        }
-        // A constant symbol's value is its own upcased spelling, which lives
-        // in the symbol table rather than in the node -- so the symbol travels
-        // in the op and the spelling is read at run time, where the table is
-        // in hand. The echo behind it is the literal's, because the line is the
-        // same `>L>`.
-        ExprView::Constant(id) => {
-            ops.push(Op::LoadConstant { symbol: id, dst });
-            if echoes_values {
-                ops.push(Op::TraceLiteral { src: dst });
+            Some(&Pending {
+                reg: Some(reg),
+                mark,
+            }) => (Some(reg), mark),
+            // A call or list whose first position is omitted: every argument
+            // is pushed by now, so the registers they hold go back and the
+            // result takes the lowest.
+            Some(&Pending { reg: None, mark }) => {
+                registers.release(mark);
+                (Some(registers.alloc()?), mark)
             }
-        }
-        // The three bare-symbol reads. **`ExprView::DotVariable` and
-        // `ExprView::VariableReference` are not among them and are not
-        // reads**: they trace `>E>` and `>O>` rather than `>V>`.
-        ExprView::Variable(id) => push_read(ops, echoes_values, plan, SymbolRead::Simple, id, dst),
-        ExprView::Stem(id) => push_read(ops, echoes_values, plan, SymbolRead::Stem, id, dst),
-        ExprView::Compound(id) => {
-            push_read(ops, echoes_values, plan, SymbolRead::Compound, id, dst)
-        }
-        ExprView::DotVariable(id) => {
-            ops.push(Op::Load {
-                symbol: id,
-                read: SymbolRead::Environment,
-                at: calls.reserve_environment(),
-                dst,
-            });
-            if echoes_values {
-                ops.push(Op::TraceRead {
-                    symbol: id,
+        };
+        let operands = &stack[at..];
+        let operand = |at: usize| {
+            operands[at]
+                .reg
+                .expect("an operator's operand and a message's scope are never omitted")
+        };
+        // Present for every node but an omitted one.
+        let r = reg.unwrap_or(Op::ARG_OMITTED);
+        match kind {
+            NodeKind::Literal(bytes) => {
+                ops.push(Op::Const {
+                    dst: r,
+                    konst: consts.intern(exprs.bytes(*bytes)),
+                });
+                // Behind the load rather than in front of it, because
+                // `eval.rs` emits this line post-order, with the value in
+                // hand.
+                if echoes_values {
+                    ops.push(Op::TraceLiteral { src: r });
+                }
+            }
+            // A constant symbol's value is its own upcased spelling, which
+            // lives in the symbol table rather than in the node -- so the
+            // symbol travels in the op and the spelling is read at run time,
+            // where the table is in hand. The echo behind it is the literal's,
+            // because the line is the same `>L>`.
+            NodeKind::Constant(symbol) => {
+                ops.push(Op::LoadConstant {
+                    symbol: *symbol,
+                    dst: r,
+                });
+                if echoes_values {
+                    ops.push(Op::TraceLiteral { src: r });
+                }
+            }
+            // The three bare-symbol reads. **`DotVariable` and
+            // `VariableReference` are not among them and are not reads**:
+            // they trace `>E>` and `>O>` rather than `>V>`.
+            NodeKind::Variable(symbol) => {
+                push_read(ops, echoes_values, plan, SymbolRead::Simple, *symbol, r);
+            }
+            NodeKind::Stem(symbol) => {
+                push_read(ops, echoes_values, plan, SymbolRead::Stem, *symbol, r);
+            }
+            NodeKind::Compound(symbol) => {
+                push_read(ops, echoes_values, plan, SymbolRead::Compound, *symbol, r);
+            }
+            NodeKind::DotVariable(symbol) => {
+                ops.push(Op::Load {
+                    symbol: *symbol,
                     read: SymbolRead::Environment,
-                    src: dst,
+                    at: calls.reserve_environment(),
+                    dst: r,
                 });
-            }
-        }
-        ExprView::Binary { op, left, right } => {
-            // **The left operand lands in `dst` itself and only the right one
-            // takes a register of its own**, which is what keeps a chain's
-            // register cost at two however long it runs: `za + zb + zc + zd`
-            // is left-nested, so each operator writes its result back into the
-            // register the next one reads as its left. Both sources are read
-            // before the destination is written, which is the whole of what
-            // makes the aliasing safe.
-            push_native(
-                ops,
-                echoes_values,
-                consts,
-                registers,
-                hints,
-                calls,
-                plan,
-                left,
-                dst,
-            )?;
-            let mark = registers.mark();
-            let rhs = registers.alloc()?;
-            push_native(
-                ops,
-                echoes_values,
-                consts,
-                registers,
-                hints,
-                calls,
-                plan,
-                right,
-                rhs,
-            )?;
-            // **Only arithmetic takes a hint slot**, because only arithmetic
-            // has a second path for one to choose. `Chunk::hints` is dense over
-            // the ops that can specialise, so a slot reserved for an operator
-            // that never reads one would shift every later arithmetic site's
-            // index by one and hand it somebody else's decision.
-            ops.push(if is_arithmetic(op) {
-                Op::Arith {
-                    op,
-                    hint: hints.reserve(),
-                    lhs: dst,
-                    rhs,
-                    dst,
+                if echoes_values {
+                    ops.push(Op::TraceRead {
+                        symbol: *symbol,
+                        read: SymbolRead::Environment,
+                        src: r,
+                    });
                 }
-            } else {
-                Op::Binary {
-                    op,
-                    lhs: dst,
-                    rhs,
-                    dst,
-                    text: crate::eval::compares_as_text(op, left, right),
-                    // The left operand compiled into `dst` ends in its own
-                    // concatenation op, which is what `onto` claims.
-                    onto: is_concatenation(op)
-                        && matches!(
-                            left.kind(),
-                            ExprView::Binary { op: inner, .. } if is_concatenation(inner)
+            }
+            // `>name`/`<name`, which traces as an operator (`>O>`) through
+            // the same node-named echo a call's `>F>` uses.
+            NodeKind::VariableReference { .. } => {
+                ops.push(Op::Reference { node: id, dst: r });
+                if echoes_values {
+                    ops.push(Op::TraceFunction { node: id, src: r });
+                }
+            }
+            // `namespace:Name`, whose `>N>` line is the node-named echo too.
+            NodeKind::ClassResolver { .. } => {
+                ops.push(Op::ClassAt { node: id, dst: r });
+                if echoes_values {
+                    ops.push(Op::TraceFunction { node: id, src: r });
+                }
+            }
+            // Its position's push is its parent's to emit.
+            NodeKind::Omitted => {}
+            NodeKind::Prefix { op, .. } => {
+                ops.push(Op::Prefix {
+                    op: *op,
+                    src: r,
+                    dst: r,
+                });
+                // Behind the operation rather than in front of it, because
+                // `eval.rs` emits this line post-order, with the value in
+                // hand -- so an inner operator's line precedes the outer
+                // one's.
+                if echoes_values {
+                    ops.push(Op::TracePrefix { op: *op, src: r });
+                }
+            }
+            NodeKind::Binary { op, left, right } => {
+                let op = *op;
+                // **Only arithmetic takes a hint slot**, because only
+                // arithmetic has a second path for one to choose.
+                // `Chunk::hints` is dense over the ops that can specialise, so
+                // a slot reserved for an operator that never reads one would
+                // shift every later arithmetic site's index by one and hand it
+                // somebody else's decision.
+                ops.push(if is_arithmetic(op) {
+                    Op::Arith {
+                        op,
+                        hint: hints.reserve(),
+                        lhs: r,
+                        rhs: operand(1),
+                        dst: r,
+                    }
+                } else {
+                    Op::Binary {
+                        op,
+                        lhs: r,
+                        rhs: operand(1),
+                        dst: r,
+                        text: crate::eval::compares_as_text(
+                            op,
+                            exprs.get(*left),
+                            exprs.get(*right),
                         ),
-                }
-            });
-            // Behind the operation rather than in front of it, because
-            // `eval.rs` emits this line post-order, with the value in hand --
-            // so an inner operator's line precedes the outer one's.
-            if echoes_values {
-                ops.push(Op::TraceOperator { op, src: dst });
-            }
-            // Held until the operation has run: the right operand's register
-            // is live right up to it, and a release any earlier would hand it
-            // out to the next operand of an enclosing operator.
-            registers.release(mark);
-        }
-        ExprView::Prefix { op, operand } => {
-            // **The operand lands in `dst` itself and no register is taken**,
-            // which is the one-operand case of the discipline the binary arm
-            // above states: the operand is read before the destination is
-            // written, so a chain of prefixes costs the registers its innermost
-            // term does and no more.
-            push_native(
-                ops,
-                echoes_values,
-                consts,
-                registers,
-                hints,
-                calls,
-                plan,
-                operand,
-                dst,
-            )?;
-            ops.push(Op::Prefix { op, src: dst, dst });
-            // Behind the operation rather than in front of it, because
-            // `eval.rs` emits this line post-order, with the value in hand --
-            // so an inner operator's line precedes the outer one's.
-            if echoes_values {
-                ops.push(Op::TracePrefix { op, src: dst });
-            }
-        }
-        // **The arguments become ops of their own**, and the call op takes
-        // their values off the driver's argument stack instead of walking
-        // back to the node for expressions and evaluating each through
-        // `eval`. Their registers are held until the call has run.
-        ExprView::Call { args, .. } | ExprView::QualifiedCall { args, .. } => {
-            let mark = registers.mark();
-            let argc = push_arguments(
-                ops,
-                echoes_values,
-                consts,
-                registers,
-                hints,
-                calls,
-                plan,
-                args,
-                true,
-            )?;
-            let site = if matches!(expr.kind(), ExprView::QualifiedCall { .. }) {
-                super::UNCACHED_CALL
-            } else {
-                calls.reserve()
-            };
-            ops.push(Op::CallArgs {
-                node: expr.id(),
-                site,
-                argc,
-                dst,
-            });
-            registers.release(mark);
-            // Behind the call rather than in front of it, because `eval.rs`
-            // emits this line post-order, with the value in hand.
-            if echoes_values {
-                ops.push(Op::TraceFunction {
-                    node: expr.id(),
-                    src: dst,
+                        // The left operand, whose value is in `r`, ends in its
+                        // own concatenation op, which is what `onto` claims.
+                        onto: is_concatenation(op)
+                            && matches!(
+                                exprs.node(*left).kind(),
+                                NodeKind::Binary { op: inner, .. } if is_concatenation(*inner)
+                            ),
+                    }
                 });
+                // Behind the operation, post-order, as the prefix's line.
+                if echoes_values {
+                    ops.push(Op::TraceOperator { op, src: r });
+                }
             }
-        }
-        // The receiver lands in `dst` itself, which the send reads before it
-        // writes its answer there.
-        ExprView::Message {
-            target,
-            name,
-            super_class,
-            args,
-            cascade,
-        } => {
-            push_native(
-                ops,
-                echoes_values,
-                consts,
-                registers,
-                hints,
-                calls,
-                plan,
-                target,
-                dst,
-            )?;
-            let mark = registers.mark();
-            let scope = push_scope(
-                ops,
-                echoes_values,
-                consts,
-                registers,
-                hints,
-                calls,
-                plan,
-                super_class,
-                dst,
-            )?;
-            let argc = push_arguments(
-                ops,
-                echoes_values,
-                consts,
-                registers,
-                hints,
-                calls,
-                plan,
-                args,
-                true,
-            )?;
-            let site = calls.reserve_send(Box::from(&name[..]));
-            ops.push(if scope == Op::NO_SCOPE && !cascade {
-                Op::Send {
+            // **The arguments are ops of their own**, pushed as each one ran,
+            // and the call op takes their values off the driver's argument
+            // stack instead of walking back to the node for expressions and
+            // evaluating each through `eval`.
+            NodeKind::Call { .. } | NodeKind::QualifiedCall { .. } => {
+                let site = if matches!(kind, NodeKind::QualifiedCall { .. }) {
+                    super::UNCACHED_CALL
+                } else {
+                    calls.reserve()
+                };
+                ops.push(Op::CallArgs {
+                    node: id,
                     site,
-                    recv: dst,
-                    argc,
-                    dst,
-                    form: SendForm::Value,
+                    argc: u16::try_from(operands.len()).map_err(|_| Width::CallArguments)?,
+                    dst: r,
+                });
+                // Behind the call rather than in front of it, because
+                // `eval.rs` emits this line post-order, with the value in
+                // hand.
+                if echoes_values {
+                    ops.push(Op::TraceFunction { node: id, src: r });
                 }
-            } else {
-                Op::SendWith {
-                    site,
-                    recv: dst,
-                    argc,
-                    dst,
-                    scope,
-                    // `~~` answers the receiver.
-                    form: if cascade {
-                        SendForm::Cascade
-                    } else {
-                        SendForm::Value
-                    },
-                }
-            });
-            registers.release(mark);
-        }
-        // `>name`/`<name`, which traces as an operator (`>O>`) through the
-        // same node-named echo a call's `>F>` uses.
-        ExprView::VariableReference { .. } => {
-            ops.push(Op::Reference {
-                node: expr.id(),
-                dst,
-            });
-            if echoes_values {
-                ops.push(Op::TraceFunction {
-                    node: expr.id(),
-                    src: dst,
+            }
+            // The receiver is the first child, so its register is the send's
+            // own: the send reads it before it writes its answer there.
+            NodeKind::Message {
+                name,
+                cascade,
+                scoped,
+                ..
+            } => {
+                let argc = u16::try_from(message_argc(operands.len(), *scoped))
+                    .map_err(|_| Width::CallArguments)?;
+                let scope = if *scoped { operand(1) } else { Op::NO_SCOPE };
+                let site = calls.reserve_send(Box::from(&name[..]));
+                ops.push(if !scoped && !cascade {
+                    Op::Send {
+                        site,
+                        recv: r,
+                        argc,
+                        dst: r,
+                        form: SendForm::Value,
+                    }
+                } else {
+                    Op::SendWith {
+                        site,
+                        recv: r,
+                        argc,
+                        dst: r,
+                        scope,
+                        // `~~` answers the receiver.
+                        form: if *cascade {
+                            SendForm::Cascade
+                        } else {
+                            SendForm::Value
+                        },
+                    }
                 });
             }
-        }
-        // `namespace:Name`, whose `>N>` line is the node-named echo too.
-        ExprView::ClassResolver { .. } => {
-            ops.push(Op::ClassAt {
-                node: expr.id(),
-                dst,
-            });
-            if echoes_values {
-                ops.push(Op::TraceFunction {
-                    node: expr.id(),
-                    src: dst,
+            NodeKind::List(_) => {
+                ops.push(Op::List {
+                    argc: u16::try_from(operands.len()).map_err(|_| Width::CallArguments)?,
+                    dst: r,
                 });
             }
+            NodeKind::Logical(_) => {
+                unreachable!("native_shape declines a slot holding a conditional's list")
+            }
         }
-        // An omitted item owes no `>A>` line, where an omitted argument owes
-        // an empty one (`eval_list`).
-        ExprView::List(items) => {
-            let mark = registers.mark();
-            let argc = push_arguments(
-                ops,
-                echoes_values,
-                consts,
-                registers,
-                hints,
-                calls,
-                plan,
-                items,
-                false,
-            )?;
-            ops.push(Op::List { argc, dst });
-            registers.release(mark);
+        // The later children's registers, held up to the op that read them.
+        if let [Pending { reg: Some(_), .. }, second, ..] = operands {
+            registers.release(second.mark);
         }
-        _ => unreachable!("this descends only into an expression native_shape accepted"),
+        stack.truncate(at);
+        stack.push(Pending { reg, mark });
+        // The slot's root is a child of a node outside the range, if of any:
+        // its push is the caller's to emit.
+        if id == root {
+            continue;
+        }
+        let parent = node
+            .parent()
+            .expect("a node of a slot's range below its root has a parent in it");
+        match exprs.node(parent).kind() {
+            NodeKind::Message { .. } if node.position() == 0 => {}
+            NodeKind::Message { scoped: true, .. } if node.position() == 1 => {
+                let recv = stack[stack.len() - 2]
+                    .reg
+                    .expect("a message's receiver is never omitted");
+                ops.push(Op::SendScope { recv, scope: r });
+            }
+            // An omitted item owes no `>A>` line, where an omitted argument
+            // owes an empty one (`eval_list`).
+            parent @ (NodeKind::Call { .. }
+            | NodeKind::QualifiedCall { .. }
+            | NodeKind::Message { .. }
+            | NodeKind::List(_)) => {
+                let src = if omitted { Op::ARG_OMITTED } else { r };
+                ops.push(Op::PushArg { src });
+                // Behind the argument's own ops, so its `>L>`/`>V>` lines
+                // print first -- the order `invoke_call`'s own loop produces.
+                if echoes_values && !(omitted && matches!(parent, NodeKind::List(_))) {
+                    ops.push(Op::TraceArgument { src });
+                }
+            }
+            _ => {}
+        }
     }
+    debug_assert!(
+        matches!(stack.as_slice(), [Pending { reg: Some(reg), .. }] if *reg == dst),
+        "a slot leaves exactly its root's value, in dst"
+    );
     Ok(())
 }
 

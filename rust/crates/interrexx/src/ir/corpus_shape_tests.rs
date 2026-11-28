@@ -750,14 +750,14 @@ fn check_body(
         }
 
         // The expression a promoted clause's region must end in, for the
-        // constructs whose expression `compile` offers to `push_native` as a
+        // constructs whose expression `compile` offers to `compile_slot` as a
         // whole slot. A `WHEN CASE`'s values are compared inside
         // `Op::WhenTest`, which is not a slot this file has anything to state
         // about that the op's presence in the stream has not already said.
         let expected = match &instruction.kind {
             InstructionKind::Assignment { value, .. } => Some(root_of(body.expr(*value))),
             // A `SAY`, a `RETURN`, an `EXIT`, a `PUSH` and a `QUEUE` are one
-            // row: each offers its whole expression to `push_native` and each
+            // row: each offers its whole expression to `compile_slot` and each
             // bare form holds none, so `None` here is a clause whose region
             // ends in no `Root` at all.
             InstructionKind::Say { expression }

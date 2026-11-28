@@ -154,3 +154,103 @@ fn the_deepest_interpret_traces_its_value_before_running_out_of_stack() {
         "{stderr}"
     );
 }
+
+/// How many terms the flat-chain tests below join: enough that compiling a
+/// slot by recursion over its nodes overflows a 33 MiB interpreter thread.
+const TERMS: usize = 200_000;
+
+/// `source` run on a 33 MiB interpreter thread, 1 MiB above the 32 MiB
+/// control-stack reserve.
+///
+/// **A regression aborts this unit-test binary rather than failing the test
+/// that runs it**: a compile that recurses over the chain overflows the
+/// thread's real stack. Run each chain test on its own
+/// (`cargo test -p interrexx --lib tests::resources::a_long`) when checking
+/// that it fails with the loop reverted.
+fn on_33_mib(source: String) -> crate::Outcome {
+    crate::run_program_on_stack(
+        "/w/r.rex",
+        source.into_bytes(),
+        crate::Invocation::none(),
+        33 * 1024 * 1024,
+    )
+}
+
+#[test]
+fn a_long_flat_chain_compiles_and_prints() {
+    let source = format!("x = {}\nsay x\n", vec!["1"; TERMS].join(" + "));
+    let outcome = on_33_mib(source);
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        format!("{TERMS}\n"),
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+}
+
+#[test]
+fn a_long_flat_chain_traces_every_term_under_trace_i() {
+    let source = format!("trace i\nx = {}\nsay x\n", vec!["1"; TERMS].join(" + "));
+    let outcome = on_33_mib(source);
+    let err = String::from_utf8_lossy(&outcome.stderr);
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        format!("{TERMS}\n")
+    );
+    assert_eq!(
+        err.lines().filter(|line| line.contains(">L>")).count(),
+        TERMS
+    );
+    assert_eq!(
+        err.lines().filter(|line| line.contains(">O>")).count(),
+        TERMS - 1
+    );
+}
+
+/// A `GUARD WHEN` condition that only reads and compares compiles to the
+/// side table of conditions, by the same loop as a clause's slot.
+#[test]
+fn a_long_flat_chain_guards_a_method() {
+    let source = format!(
+        "say .g~new~m\n::class g\n::method init\n  expose n\n  n = 1\n\
+         ::method m\n  expose n\n  guard on when {} > 0\n  return 'passed'\n",
+        vec!["n"; TERMS].join(" + ")
+    );
+    let outcome = on_33_mib(source);
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "passed\n",
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+}
+
+#[test]
+fn a_long_chain_whose_leftmost_term_is_a_call_prints() {
+    let source = format!("x = abs(1) + {}\nsay x\n", vec!["1"; TERMS - 1].join(" + "));
+    let outcome = on_33_mib(source);
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        format!("{TERMS}\n"),
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+}
+
+#[test]
+fn a_long_prefix_chain_compiles_and_prints() {
+    const {
+        assert!(
+            TERMS.is_multiple_of(2),
+            "an even count of minus signs negates nothing"
+        )
+    };
+    let source = format!("x = {}1\nsay x\n", "- ".repeat(TERMS));
+    let outcome = on_33_mib(source);
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "1\n",
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+}

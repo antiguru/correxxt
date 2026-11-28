@@ -62,19 +62,19 @@ compile
 zz = length('abc')
 ----
 0: CallingClause index=0 end=5
-1: Const dst=1 konst=0
-2: PushArg src=1
+1: Const dst=0 konst=0
+2: PushArg src=0
 3: CallArgs node=2 site=0 argc=1 dst=0
 4: Store index=0 at=0 src=0
-registers: 2
+registers: 1
 consts: 'abc'
 
 compile
 zz = length('abc') + 1
 ----
 0: CallingClause index=0 end=7
-1: Const dst=1 konst=0
-2: PushArg src=1
+1: Const dst=0 konst=0
+2: PushArg src=0
 3: CallArgs node=2 site=0 argc=1 dst=0
 4: LoadConstant dst=1
 5: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
@@ -87,28 +87,80 @@ zz = 1 + length('abc')
 ----
 0: CallingClause index=0 end=7
 1: LoadConstant dst=0
-2: Const dst=2 konst=0
-3: PushArg src=2
+2: Const dst=1 konst=0
+3: PushArg src=1
 4: CallArgs node=3 site=0 argc=1 dst=1
 5: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
 6: Store index=0 at=0 src=0
-registers: 3
+registers: 2
 consts: 'abc'
 
 compile
 zz = length('ab') + length('cd')
 ----
 0: CallingClause index=0 end=9
-1: Const dst=1 konst=0
-2: PushArg src=1
+1: Const dst=0 konst=0
+2: PushArg src=0
 3: CallArgs node=2 site=0 argc=1 dst=0
-4: Const dst=2 konst=1
-5: PushArg src=2
+4: Const dst=1 konst=1
+5: PushArg src=1
 6: CallArgs node=4 site=1 argc=1 dst=1
 7: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
 8: Store index=0 at=0 src=0
-registers: 3
+registers: 2
 consts: 'ab' 'cd'
+
+# a call's result takes its first argument's register
+# The first argument's register is the call's own: the call op reads its
+# arguments off the driver's argument stack before it writes its answer.
+compile
+x = f(1)
+----
+0: CallingClause index=0 end=5
+1: LoadConstant dst=0
+2: PushArg src=0
+3: CallArgs node=2 site=0 argc=1 dst=0
+4: Store index=0 at=0 src=0
+registers: 1
+consts:
+
+# an omitted argument takes no register
+# An omitted position pushes `ARG_OMITTED` and holds no register, so a call
+# whose leading positions are omitted costs the registers of its present
+# arguments and its own.
+compile
+x = 1 + f(,,,2)
+----
+0: CallingClause index=0 end=10
+1: LoadConstant dst=0
+2: PushArg src=omitted
+3: PushArg src=omitted
+4: PushArg src=omitted
+5: LoadConstant dst=1
+6: PushArg src=1
+7: CallArgs node=6 site=0 argc=4 dst=1
+8: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+9: Store index=0 at=0 src=0
+registers: 2
+consts:
+
+# an operand's register is held while its later siblings run
+# A node's value stays in its register until its parent's op has read it:
+# the inner sum's register is not handed to the `4` that follows it.
+compile
+zz = 1 + (2 + 3) * 4
+----
+0: Clause index=0 end=9
+1: LoadConstant dst=0
+2: LoadConstant dst=1
+3: LoadConstant dst=2
+4: Arith op=+ hint=0 lhs=1 rhs=2 dst=1
+5: LoadConstant dst=2
+6: Arith op=* hint=1 lhs=1 rhs=2 dst=1
+7: Arith op=+ hint=2 lhs=0 rhs=1 dst=0
+8: Store index=0 at=0 src=0
+registers: 3
+consts:
 
 # every instruction of an all delegating body compiles to one exec op
 # An instruction whose whole execution is one `Interp::exec_instruction`
@@ -344,12 +396,12 @@ zw = za~~x || length('a')
 0: CallingClause index=0 end=8
 1: Load read=Simple at=1 dst=0
 2: SendWith site=0 recv=0 argc=0 dst=0 scope=- form=Cascade
-3: Const dst=2 konst=0
-4: PushArg src=2
+3: Const dst=1 konst=0
+4: PushArg src=1
 5: CallArgs node=4 site=0 argc=1 dst=1
 6: Binary op=|| lhs=0 rhs=1 dst=0
 7: Store index=0 at=0 src=0
-registers: 3
+registers: 2
 consts: 'a'
 
 compile
@@ -555,14 +607,14 @@ end
 0: CallingClause index=0 end=8
 1: LoadConstant dst=0
 2: LoopHeaderValue role=Initial src=0
-3: Load read=Simple at=1 dst=2
-4: PushArg src=2
+3: Load read=Simple at=1 dst=1
+4: PushArg src=1
 5: CallArgs node=2 site=0 argc=1 dst=1
 6: LoopHeaderValue role=To src=1
 7: LoopRun index=0
 8: Clause index=1 end=9
 9: LoopNext index=0
-registers: 3
+registers: 2
 consts:
 
 # a cascade in a header slot compiles to ops of its own
@@ -586,7 +638,7 @@ registers: 2
 consts:
 
 # a header operands register goes back to the body
-# **A register `push_native` took for an operand inside a header goes back
+# **A register `compile_slot` took for an operand inside a header goes back
 # before the body's clauses are emitted**, and the header's own registers do
 # not.
 compile
@@ -871,8 +923,8 @@ end
 2: Store index=0 at=0 src=0
 3: Clause index=1 end=4
 4: CallingClause index=2 end=11
-5: Load read=Simple at=0 dst=1
-6: PushArg src=1
+5: Load read=Simple at=0 dst=0
+6: PushArg src=0
 7: CallArgs node=3 site=0 argc=1 dst=0
 8: LoadConstant dst=1
 9: Binary op=> lhs=0 rhs=1 dst=0
@@ -1003,12 +1055,12 @@ call zsub 1, length('x')
 0: CallingClause index=0 end=8
 1: LoadConstant dst=0
 2: PushArg src=0
-3: Const dst=2 konst=0
-4: PushArg src=2
+3: Const dst=1 konst=0
+4: PushArg src=1
 5: CallArgs node=2 site=0 argc=1 dst=1
 6: PushArg src=1
 7: CallNamed index=0 site=1 argc=2
-registers: 3
+registers: 2
 consts: 'x'
 
 # an argument that is not a plain value keeps the whole call unpromoted
@@ -1219,11 +1271,11 @@ compile
 return length(zs)
 ----
 0: CallingClause index=0 end=5
-1: Load read=Simple at=0 dst=1
-2: PushArg src=1
+1: Load read=Simple at=0 dst=0
+2: PushArg src=0
 3: CallArgs node=1 site=0 argc=1 dst=0
 4: Return index=0 src=0 keyword=RETURN
-registers: 2
+registers: 1
 consts:
 
 # a traced exit carries its clause echo op
@@ -1251,10 +1303,10 @@ zz = length('abc') + 1
 ----
 0: CallingClause index=0 end=13
 1: TraceClause index=0
-2: Const dst=1 konst=0
-3: TraceLiteral src=1
-4: PushArg src=1
-5: TraceArgument src=1
+2: Const dst=0 konst=0
+3: TraceLiteral src=0
+4: PushArg src=0
+5: TraceArgument src=0
 6: CallArgs node=2 site=0 argc=1 dst=0
 7: TraceFunction node=2 src=0
 8: LoadConstant dst=1
@@ -1270,8 +1322,8 @@ zz = length('abc') + 1
 ----
 0: CallingClause index=0 end=8
 1: TraceClause index=0
-2: Const dst=1 konst=0
-3: PushArg src=1
+2: Const dst=0 konst=0
+3: PushArg src=0
 4: CallArgs node=2 site=0 argc=1 dst=0
 5: LoadConstant dst=1
 6: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
@@ -1341,8 +1393,8 @@ end
 0: Clause index=0 end=2
 1: LoopRun index=0
 2: LoopTest index=0 end=9
-3: Load read=Simple at=0 dst=1
-4: PushArg src=1
+3: Load read=Simple at=0 dst=0
+4: PushArg src=0
 5: CallArgs node=1 site=0 argc=1 dst=0
 6: LoadConstant dst=1
 7: Binary op=> lhs=0 rhs=1 dst=0
@@ -1400,8 +1452,8 @@ select case length(s)
 end
 ----
 0: CallingClause index=0 end=5
-1: Load read=Simple at=0 dst=1
-2: PushArg src=1
+1: Load read=Simple at=0 dst=0
+2: PushArg src=0
 3: CallArgs node=1 site=0 argc=1 dst=0
 4: SelectCase index=0 src=0
 5: Clause index=1 end=8
@@ -1629,8 +1681,8 @@ raise syntax (zn) return (zr) description ('d' zd) array (zf(1), , 'x')
 4: Load read=Simple at=1 dst=9
 5: Binary op=blank lhs=2 rhs=9 dst=2
 6: RaisePart index=0 part=Description src=2
-7: LoadConstant dst=9
-8: PushArg src=9
+7: LoadConstant dst=5
+8: PushArg src=5
 9: CallArgs node=6 site=0 argc=1 dst=5
 10: Const dst=7 konst=1
 11: RaisePart index=0 part=Array src=4

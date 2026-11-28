@@ -368,6 +368,15 @@ impl Exprs {
         &self.nodes[self.node(id).first.index()..=id.index()]
     }
 
+    /// The ids of the subtree rooted at `root`, in index order: `first(root)`
+    /// to `root`, one per node of [`Exprs::range`].
+    pub fn ids(
+        &self,
+        root: ExprId,
+    ) -> impl DoubleEndedIterator<Item = ExprId> + ExactSizeIterator + '_ {
+        (self.node(root).first.index()..root.index() + 1).map(ExprId::after)
+    }
+
     pub fn edges(&self, range: EdgeRange) -> &[ExprId] {
         &self.edges[usize::cast_from(range.start)..usize::cast_from(range.end)]
     }
