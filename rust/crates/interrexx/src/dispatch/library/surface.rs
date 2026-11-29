@@ -35,6 +35,7 @@ impl Surface for Interp {
         frame.additional = None;
         frame.result = None;
         frame.condition = None;
+        frame.rc = None;
         frame.callee = false;
         frame.levels = None;
     }
@@ -74,6 +75,7 @@ impl Surface for Interp {
         frame.additional = additional;
         frame.result = None;
         frame.condition = None;
+        frame.rc = None;
         frame.callee = false;
         frame.levels = None;
     }
@@ -936,8 +938,9 @@ impl Surface for Interp {
         additional: Option<ObjRef>,
     ) {
         let thrown = self.api_thrown(name, rc, description, additional);
-        if let Some((raised, additional)) = self.held(thrown) {
+        if let Some((raised, additional, rc)) = self.held(thrown) {
             self.hold_raised(raised, additional, None, None);
+            self.native_frame_mut().rc = rc;
         }
     }
 }
@@ -988,7 +991,7 @@ impl Interp {
         rc: Option<ObjRef>,
         description: Option<ObjRef>,
         additional: Option<ObjRef>,
-    ) -> Result<(Raised, Option<ObjRef>), Failure> {
+    ) -> Result<(Raised, Option<ObjRef>, Option<ObjRef>), Failure> {
         let misuse =
             |message: &[u8]| Failure::from(Raised::syntax(93, 900, vec![message.to_vec()]));
         let Some(name) = name else {
@@ -1032,7 +1035,9 @@ impl Interp {
         };
         if name == b"SYNTAX" {
             let code = rc.expect("checked above");
-            return self.api_thrown_syntax(code, description, additional);
+            return self
+                .api_thrown_syntax(code, description, additional)
+                .map(|(raised, additional)| (raised, additional, None));
         }
         let mut raised = Raised {
             description,
@@ -1040,7 +1045,7 @@ impl Interp {
             ..Raised::condition(Cow::Owned(String::from_utf8_lossy(&name).into_owned()))
         };
         raised.delivery.marks.set_thrown(true);
-        Ok((raised, additional))
+        Ok((raised, additional, rc))
     }
 
     /// Holds `raised` on the running native frame, with the objects its
@@ -1056,6 +1061,7 @@ impl Interp {
         frame.raised = Some(raised.into());
         frame.additional = additional;
         frame.result = result;
+        frame.rc = None;
         frame.condition = condition;
         frame.callee = false;
         frame.levels = None;

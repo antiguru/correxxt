@@ -618,6 +618,41 @@ end
 40.1 1
 ```
 
+An RC that is an object is kept as it is, and the condition object's `RC` is
+that object. Every condition `THROW` takes can be thrown, a tab separating the
+words of a `USER` name as a blank does, and a `SYNTAX` condition carries the
+description.
+
+```rexx
+throw = .context~package~findRoutine('FXTHROW')
+tests = .array~of(.array~of('error', .array~new), -
+  .array~of('failure', .mystr~new(7)), -
+  .array~of('user'||'09'x||'tabbed'), -
+  .array~of('halt'), .array~of('lostdigits'), .array~of('nomethod'), -
+  .array~of('nostring'), .array~of('notready'), .array~of('novalue'), -
+  .array~of('syntax', 40.1, 'text'))
+do args over tests
+  do
+    throw~callWith(args)
+  catch c = any
+    say c~condition c~thrown c~rc~class '['c~description']'
+  end
+end
+::requires 'specfixture' LIBRARY
+::class mystr subclass string
+```
+
+```output
+ERROR 1 The Array class []
+FAILURE 1 The MYSTR class []
+USER TABBED 1 The Object class []
+HALT 1 The Object class []
+LOSTDIGITS 1 The Object class []
+NOMETHOD 1 The Object class []
+NOSTRING 1 The Object class []
+NOTREADY 1 The Object class []
+NOVALUE 1 The Object class []
+SYNTAX 1 The String class [text]
 r[native.calls.throw.handler]
 A command handler that throws a condition throws it at the clause that issued
 the command, from where it goes on as above, and `RC` is not set.
@@ -660,13 +695,10 @@ caught before
 
 r[native.calls.throw.exit]
 A system exit that throws a condition throws it at the clause the exit was
-called for: the SAY, PULL or trace line of an `RXSIO` exit, the clause of an
-`RXMSQ`, `RXFNC`, `RXOFNC`, `RXEXF`, `RXCMD`, `RXNOVAL` or `RXVALUE` exit, and
-for `RXHLT` and `RXTRC`, which are called after a clause, the clause that has
-just run. A CATCH clause around that clause takes it. Nothing in the program
-can take a condition that an `RXINI` or `RXTER` exit throws, as they run before
-the first clause and after the last: the program ends with it, and the call
-that ran the program answers it as its condition.
+called for: the SAY clause for an `RXSIO` exit, the clause of an `RXMSQ`,
+`RXFNC`, `RXCMD`, `RXNOVAL` or `RXVALUE` exit, and for `RXHLT` and `RXTRC`,
+which are called after a clause, the clause that has just run. A CATCH clause
+around that clause takes it.
 
 r[native.calls.throw-object]
 `ThrowObject`, in the thread table from `THREAD_INTERFACE_VERSION_5_3_0` on,
@@ -676,7 +708,7 @@ an object that fails the checks raises the error it raises, not thrown. Unlike
 `Throw`, the call returns: the condition is held for the routine, which goes on
 running, and is thrown when it returns, as `Throw` throws it. The condition
 object of the thrown condition is a copy whose `THROWN` entry is `1`; the
-object passed is not changed. A condition other than SYNTAX is thrown as it
+object the caller passed keeps the entries it had. A condition other than SYNTAX is thrown as it
 is, so `::OPTIONS` that turn a raised condition into an error do not apply to
 it.
 

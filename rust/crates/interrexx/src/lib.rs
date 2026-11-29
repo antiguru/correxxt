@@ -2242,6 +2242,8 @@ struct NativeFrame {
     additional: Option<ObjRef>,
     /// The held condition's `RESULT` object, where the raise named one.
     result: Option<ObjRef>,
+    /// The held thrown condition's `RC` object, where `Throw` was given one.
+    rc: Option<ObjRef>,
     /// The held condition's object, once a callback asked for it.
     condition: Option<ObjRef>,
     /// Whether the held condition is one Rexx code a `CallRoutine` or
@@ -2305,7 +2307,7 @@ impl NativeFrame {
         }
         out.extend(self.lent.iter().copied());
         out.extend(
-            [self.additional, self.result, self.condition]
+            [self.additional, self.result, self.rc, self.condition]
                 .into_iter()
                 .flatten(),
         );

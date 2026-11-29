@@ -1186,6 +1186,7 @@ impl Interp {
                 raised: None,
                 additional: None,
                 result: None,
+                rc: None,
                 condition: None,
                 callee: false,
                 levels: None,
@@ -1292,6 +1293,7 @@ impl Interp {
             frame.raised = None;
             frame.additional = None;
             frame.result = None;
+            frame.rc = None;
         }
         let answer = Popped {
             raised: frame.raised.take(),
@@ -1301,6 +1303,11 @@ impl Interp {
             result: frame.result.take(),
         };
         frame.condition = None;
+        // A thrown condition's `RC` object goes on to its condition object.
+        if let Some(rc) = frame.rc.take() {
+            self.roots.activity_mut().push_temp(rc);
+            self.activity.pending_rc = Some(rc);
+        }
         // The levels of a condition the call raises again go back on the
         // activity for its report; a cleared one's are forgotten.
         if let Some(levels) = frame.levels.take()
@@ -2671,6 +2678,7 @@ impl Interp {
         frame.additional = additional;
         frame.result = None;
         frame.condition = None;
+        frame.rc = None;
         frame.callee = false;
         frame.levels = Some(levels);
         Condition
