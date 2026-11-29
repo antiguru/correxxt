@@ -213,6 +213,9 @@ CATCH SYNTAX take it, as `SYNTAX 4` or `SYNTAX 97`. If the caller does not
 catch it either, it is a SYNTAX error from there on. At the level of the
 program that was started, there is no caller to see it in its original kind, so
 a CATCH HALT there does not take it and a CATCH SYNTAX does.
+A SELECT none of whose WHEN tests is true and that has no OTHERWISE raises
+`SYNTAX 7.3` inside the block, at the line of its first CATCH clause, so its
+own CATCH clauses can catch it.
 
 ```rexx
 do
@@ -238,10 +241,6 @@ r: raise halt
 halt HALT
 syntax 4
 ```
-
-A SELECT none of whose WHEN tests is true and that has no OTHERWISE raises
-`SYNTAX 7.3` inside the block, at the line of its first CATCH clause, so its
-own CATCH clauses can catch it.
 
 ```rexx
 do i = 1 to 1/0
