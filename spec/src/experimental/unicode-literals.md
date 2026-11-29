@@ -9,7 +9,8 @@ This page specifies an experimental feature, enabled by `::OPTIONS EXPERIMENTAL
 UNICODE_LITERALS` as [the chapter](r:exp.index.option) says. It adds a third
 kind of literal string beside the [hexadecimal and binary
 strings](r:lex.literals.hex), written as codepoints. Strings stay strings of
-bytes, and no builtin counts anything but bytes.
+bytes, and no builtin counts anything but bytes. Issue #1196 tracks the
+feature.
 
 ## The literal
 
