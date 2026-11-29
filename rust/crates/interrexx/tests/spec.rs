@@ -319,10 +319,7 @@ fn check(spec_root: &Path, repo: &Path, cited: &Citations, only: Option<&OsStr>)
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let run_dir = Scratch::new("run");
-    for page in pages
-        .iter()
-        .filter(|p| examples_selected(spec_root, p, only))
-    {
+    for page in selected_pages(spec_root, &pages, only, &mut problems) {
         for example in &page.examples {
             if let Some(message) = run_example(page, example, &run_dir.0) {
                 problems.push(problem(&page.path, example.line, message));
@@ -408,6 +405,34 @@ fn examples_selected(spec_root: &Path, page: &interrexx_spec::Page, only: Option
         .strip_prefix(&src)
         .unwrap_or(&page.path)
         .starts_with(only)
+}
+
+/// The pages of `pages` whose examples run under `only`, as [`examples_selected`] says. A
+/// selection that matches no page is a problem naming it, so a value that names a page wrongly,
+/// such as one without its `.md`, does not pass having run nothing.
+fn selected_pages<'p>(
+    spec_root: &Path,
+    pages: &'p [interrexx_spec::Page],
+    only: Option<&OsStr>,
+    problems: &mut Vec<Problem>,
+) -> Vec<&'p interrexx_spec::Page> {
+    let selected: Vec<_> = pages
+        .iter()
+        .filter(|p| examples_selected(spec_root, p, only))
+        .collect();
+    if let Some(only) = only
+        && selected.is_empty()
+    {
+        problems.push(problem(
+            &spec_root.join("src"),
+            0,
+            format!(
+                "the page selection `{}` matches no page",
+                only.to_string_lossy()
+            ),
+        ));
+    }
+    selected
 }
 
 /// Points this process's API connection at a service of its own, so the
@@ -1003,7 +1028,7 @@ fn a_page_selection_leaves_the_fixture_checks_whole() {
 }
 
 /// A page selection matches whole path components: `built` selects nothing under
-/// `builtins/`, and `builtins` selects the fixture page there.
+/// `builtins/`, which is reported, and `builtins` selects the fixture page there.
 #[test]
 fn a_page_selection_matches_whole_path_components() {
     let scratch = Scratch::new("selection");
@@ -1017,7 +1042,12 @@ fn a_page_selection_matches_whole_path_components() {
         )
     };
     let partial = check_under("built");
-    assert!(partial.is_empty(), "{}", render(&partial));
+    assert_eq!(partial.len(), 1, "{}", render(&partial));
+    assert!(
+        partial[0].message.contains("`built` matches no page"),
+        "{}",
+        partial[0].message
+    );
     let whole = check_under("builtins");
     assert_eq!(whole.len(), 1, "{}", render(&whole));
 }
@@ -1151,10 +1181,7 @@ fn oracle_disagreements(spec_root: &Path, oracle: &Oracle, only: Option<&OsStr>)
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("creating the oracle program directory");
     let mut n = 0;
-    for page in pages
-        .iter()
-        .filter(|p| examples_selected(spec_root, p, only))
-    {
+    for page in selected_pages(spec_root, &pages, only, &mut problems) {
         for example in &page.examples {
             if exempt_from_the_oracle(page, example) {
                 continue;
