@@ -1435,7 +1435,9 @@ nothing takes is reported as `SYNTAX 4.901` with its description: interrexx does
 so for any instance of String that is not null, an instance of a subclass of
 String included, where ooRexx reports `SYNTAX 4.1` for a number an operator made,
 for some numbers written as literals, such as `1 + 2` and `12`, and for an
-instance of a subclass of String. Ruled by the
+instance of a subclass of String. So does whether the native API's `Throw` takes
+a number as its description: interrexx takes one, where ooRexx raises
+`SYNTAX 93.900` for a number such as `1 + 2`. Ruled by the
 owner on 2026-11-21 (#891), and for THROW on 2026-11-29.
 
 ## 174. An operand made by an operation takes part with the digits it shows
