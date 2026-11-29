@@ -425,15 +425,15 @@ impl Interp {
         // level raised passes its CATCH clauses (`r[instr.catch.covers]`).
         let offered = match &failure {
             Failure::Raised(raised) => {
-                let passes =
-                    raised.delivery.uncaught_report && raised.delivery.search == Search::Top;
+                let passes = raised.delivery.marks.uncaught_report()
+                    && raised.delivery.search == Search::Top;
                 !passes && self.offered_here(raised)
             }
             Failure::Exited(_) => false,
             _ => return Err(failure),
         };
         let claimed = match &failure {
-            Failure::Raised(raised) => raised.delivery.claimed,
+            Failure::Raised(raised) => raised.delivery.marks.claimed(),
             _ => false,
         };
         let mut found = None;

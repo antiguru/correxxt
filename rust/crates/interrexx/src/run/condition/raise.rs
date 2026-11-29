@@ -913,7 +913,7 @@ impl Interp {
         raised.delivery.search = Search::Top;
         let top = self.first_non_internal_depth();
         if top > 0 || self.fragments_within(top) > 0 {
-            raised.delivery.uncaught_report = true;
+            raised.delivery.marks.set_uncaught_report();
         }
     }
 

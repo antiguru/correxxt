@@ -584,6 +584,9 @@ impl Activity {
             routing_trace,
             rerun_pending,
             // State the shortcut does not consult.
+            // A quiet method raises nothing, so no trap a FINALLY clause
+            // claimed is released in it.
+            finally_claim: _,
             builtin_answered_nothing: _,
             value_buffer: _,
             running: _,

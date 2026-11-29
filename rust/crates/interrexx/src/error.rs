@@ -50,15 +50,45 @@ pub(crate) struct Delivery {
     /// by a `SIGNAL ON`: trapped with the object it was raised with, which
     /// `Activity::reraised_object` carries.
     pub(crate) held: bool,
+    /// The CATCH-era marks of this raise, one byte so the error payload stays
+    /// small ([`Marks`]).
+    pub(crate) marks: Marks,
+}
+
+/// Two marks a raise carries on its way out of guarded blocks.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Marks(u8);
+
+impl Marks {
+    const UNCAUGHT_REPORT: u8 = 1;
+    const CLAIMED: u8 = 2;
+
     /// The report of an untrapped `HALT` or `NOMETHOD` that a `RAISE` with no
     /// `RETURN` raised in an internal routine or an `INTERPRET`: while its
     /// search is [`Search::Top`], no CATCH clause takes it; the traps of the
     /// activation that raises it do (`r[instr.catch.covers]`).
-    pub(crate) uncaught_report: bool,
+    pub(crate) fn uncaught_report(self) -> bool {
+        self.0 & Self::UNCAUGHT_REPORT != 0
+    }
+
+    pub(crate) fn set_uncaught_report(&mut self) {
+        self.0 |= Self::UNCAUGHT_REPORT;
+    }
+
     /// The raising activation's `SIGNAL ON` trap took it on its way out of
     /// a block with a FINALLY clause, and is off until the clauses have run
     /// (`Activity::finally_claim`).
-    pub(crate) claimed: bool,
+    pub(crate) fn claimed(self) -> bool {
+        self.0 & Self::CLAIMED != 0
+    }
+
+    pub(crate) fn set_claimed(&mut self, claimed: bool) {
+        if claimed {
+            self.0 |= Self::CLAIMED;
+        } else {
+            self.0 &= !Self::CLAIMED;
+        }
+    }
 }
 
 /// One value a catalogue message interpolates: **bytes, not text**.

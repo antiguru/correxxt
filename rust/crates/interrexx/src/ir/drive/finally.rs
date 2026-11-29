@@ -356,7 +356,7 @@ impl Interp {
             None => b"ANY".as_slice().into(),
         };
         traps.remove(&name);
-        raised.delivery.claimed = true;
+        raised.delivery.marks.set_claimed(true);
         self.activity.finally_claim = Some(Box::new(ClaimedTrap {
             activation,
             name,
@@ -368,10 +368,10 @@ impl Interp {
     /// activation's FINALLY clauses, now that they have run, for it to take
     /// the condition.
     pub(crate) fn release_claimed_trap(&mut self, raised: &mut Raised) {
-        if !raised.delivery.claimed {
+        if !raised.delivery.marks.claimed() {
             return;
         }
-        raised.delivery.claimed = false;
+        raised.delivery.marks.set_claimed(false);
         let here = self.activation().id;
         let Some(claim) = self
             .activity
