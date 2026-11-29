@@ -344,9 +344,11 @@ jobs:
       - name: Stable build refuses the experimental option
         # The shipped default build's gate, checked end to end: the archive above is the
         # nightly build, so only this binary shows that a stable build rejects the option.
+        # The `U` literal ahead of the directive pins that a stable build does not read it:
+        # the answer is 25.924, not the 15.3 a rewritten `"4G"U` would raise.
         run: |
           prog="$RUNNER_TEMP/experimental.rexx"
-          printf '%s\n' 'say "body"' '::options experimental unicode_literals' > "$prog"
+          printf '%s\n' 'say "4G"U' '::options experimental unicode_literals' > "$prog"
           status=0
           memcap 8G target/release/rexx "$prog" > "$RUNNER_TEMP/out" 2> "$RUNNER_TEMP/err" || status=$?
           cat "$RUNNER_TEMP/err"

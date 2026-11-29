@@ -106,7 +106,8 @@ codes of its own: `errors.tsv` is generated from the pinned ooRexx, and a mechan
 that ooRexx does not have waits until a feature needs one.
 
 * On the stable build, `EXPERIMENTAL` itself is the unknown keyword, whatever follows it, so the
-  stable build answers byte for byte what ooRexx answers. The message does not mention the
+  stable build raises exactly the error it raises for any other unknown `::OPTIONS` keyword:
+  code 25.924, the same insert, return code and traceback. The message does not mention the
   nightly build; `rexx -v` does.
 * On the nightly build, a name that is not a feature is the insert. So is `EXPERIMENTAL` when no
   name follows it, and a value that is not a symbol.

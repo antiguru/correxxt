@@ -57,9 +57,14 @@ pub fn program_image(program: &Program) -> Vec<u8> {
 /// # Errors
 ///
 /// The first arena invariant `program` breaks, as [`Program::check`] reports
-/// it, and then no image is written.
+/// it, and then no image is written. A program that enabled an experimental
+/// feature is refused too ([`Inconsistent::Features`]): the image does not hold
+/// the set, so a program read back would silently read without it.
 pub fn checked_program_image(program: &Program) -> Result<Vec<u8>, Inconsistent> {
     program.check()?;
+    if program.features != Features::default() {
+        return Err(Inconsistent::Features);
+    }
     Ok(program_image(program))
 }
 

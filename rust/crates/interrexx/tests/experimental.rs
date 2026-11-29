@@ -15,7 +15,7 @@
 //! a file `name` written beside it, which the program may require.
 //!
 //! The channel is read at run time, so the same cases run on both builds: a
-//! case whose program contains `::options experimental` must be refused on the
+//! case with a line that starts with `::options experimental` must be refused on the
 //! stable build with 25.924, which exits 231 and writes nothing to standard
 //! output, and then the case's expected block is not compared. Every other
 //! case is compared on both builds.
@@ -56,6 +56,17 @@ fn expected_in(filename: &str, input: &str) -> String {
     format!("{}\n", block.trim_end_matches('\n'))
 }
 
+/// Whether a line of `program` is the directive that opts in: it starts, after
+/// blanks and in any case, with `::options experimental`. The same words inside
+/// a string are program text.
+fn opts_in(program: &str) -> bool {
+    program.lines().any(|line| {
+        line.trim_start()
+            .to_lowercase()
+            .starts_with("::options experimental")
+    })
+}
+
 #[test]
 fn experimental() {
     let mut cases = 0;
@@ -87,7 +98,7 @@ fn experimental() {
             let stderr = String::from_utf8_lossy(&outcome.stderr)
                 .replace(path.to_str().expect("a UTF-8 path"), "t.rex");
             let _ = std::fs::remove_dir_all(&dir);
-            if !NIGHTLY && program.to_lowercase().contains("::options experimental") {
+            if !NIGHTLY && opts_in(&program) {
                 assert_eq!(outcome.exit_code, REFUSED, "{program}: {stderr}");
                 assert!(
                     stderr.lines().any(|line| line.starts_with("Error 25.924")),

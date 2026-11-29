@@ -194,3 +194,14 @@ say .C~new~m
 ::options experimental unicode_literals
 ----
 41U
+
+# a directive inside an INTERPRET string does not enable the feature for that
+# string, so a package that did not opt in answers 99.914 like the stable build
+error
+interpret 'say "4G"U; ::options experimental unicode_literals'
+----
+157
+     1 *-* ::options experimental unicode_literals
+     1 *-* interpret 'say "4G"U; ::options experimental unicode_literals'
+Error 99 running t.rex line 1:  Translation error.
+Error 99.914:  INTERPRET data must not contain directive instructions.

@@ -1316,9 +1316,10 @@ impl<'a, 'd> Dir<'a, 'd> {
     }
 
     /// The name that follows the `EXPERIMENTAL` keyword `token`. Every fault is
-    /// 25.924, the unknown-keyword error: on the stable channel the keyword
+    /// 25.924, the unknown-keyword error (`r[exp.index.fault]`): on the stable channel the keyword
     /// itself is the unknown one, whatever follows it, and on nightly it is
-    /// the name that is not a feature, or the keyword when no symbol follows.
+    /// the name that is not a feature, or the keyword when no symbol follows
+    /// (`r[exp.index.stable]`).
     fn experimental_option(
         &mut self,
         token: &Token,

@@ -14,8 +14,9 @@ feature may change or be removed between any two versions, so the pages of this
 chapter describe the current form and promise nothing beyond it.
 
 The examples of this chapter run on a nightly build and are not compared with
-ooRexx, which has no such features. The one page of the chapter is
-[`UNICODE_LITERALS`](unicode-literals.md).
+ooRexx, which has no such features. The features are:
+
+* [`UNICODE_LITERALS`](unicode-literals.md)
 
 ## The option
 

@@ -1,5 +1,5 @@
 //! The experimental language features, and which of them a package enabled
-//! (`docs/design/experimental.md`).
+//! (`r[exp.index.option]`, `r[exp.index.scope]`).
 
 use interrexx_inventory::errors::{E15_0, E15_1, E15_3};
 
@@ -86,7 +86,8 @@ impl Features {
 ///
 /// Lenient: it takes each `EXPERIMENTAL` followed by a symbol that names a
 /// feature and skips anything else, since `::OPTIONS` itself raises the
-/// errors. Empty on the stable channel, which refuses the option.
+/// errors. Empty on the stable channel, which refuses the option
+/// (`r[exp.index.stable]`).
 pub(crate) fn collect(
     tokens: &[Token],
     symbols: &SymbolTable,
@@ -135,7 +136,7 @@ pub(crate) fn collect(
 }
 
 /// Rewrites each `"..."U` of `tokens` into the one literal it spells
-/// (`UNICODE_LITERALS` in `docs/design/experimental.md`).
+/// (`r[exp.unicode-literals.value]`, `r[exp.unicode-literals.suffix]`).
 ///
 /// A literal followed with no gap by a symbol spelled `U` or `u`, and nothing
 /// more, is the codepoint literal: the scanner already declines an `X` or `B`
@@ -212,7 +213,9 @@ pub(crate) fn rewrite_unicode_literals(
 }
 
 /// The UTF-8 encoding of the blank-separated hexadecimal codepoints in
-/// `group_list`; `at` is the literal's offset, where a fault is raised.
+/// `group_list` (`r[exp.unicode-literals.value]`); `at` is the literal's
+/// offset, where a fault is raised. The faults are those of
+/// `r[exp.unicode-literals.blank]` and `r[exp.unicode-literals.range]`.
 fn encode_codepoints(group_list: &[u8], at: usize) -> Result<Vec<u8>, ParseError> {
     let blank = |byte: &u8| matches!(byte, b' ' | b'\t');
     if group_list.is_empty() {

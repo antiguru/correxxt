@@ -306,12 +306,19 @@ fn parse(
     required_level: Option<&token::RequiredLanguage>,
 ) -> Result<Parsed, (ParseError, Vec<Directive>)> {
     let (mut scanned, mut scan_error) = scan_to_error(source);
-    let features = source.features().union(feature::collect(
-        &scanned.tokens,
-        &scanned.symbols,
-        scanned.keywords,
-        feature::CHANNEL,
-    ));
+    // An `INTERPRET` string has no directives of its own that count: it reads
+    // with what the caller passed, so a directive inside it cannot change how
+    // the rest of that string is read.
+    let features = if source.kind() == SourceKind::Interpret {
+        source.features()
+    } else {
+        source.features().union(feature::collect(
+            &scanned.tokens,
+            &scanned.symbols,
+            scanned.keywords,
+            feature::CHANNEL,
+        ))
+    };
     // After `collect`, so a literal ahead of the directive that enables the
     // feature is read with it, and before the clauses are split. A fault is a
     // scan error: it stops the tokens at its clause, and it comes before any
