@@ -505,23 +505,13 @@ fn refusing_members() -> BTreeSet<String> {
     refusing
 }
 
-/// The members of language level 6.07 that refuse at level 6.06: THROW's
-/// entry points (Deviation 179).
-const LATER_LEVEL: [&str; 4] = [
-    "RexxThreadInterface.ThrowObject",
-    "MethodContextInterface.Throw",
-    "CallContextInterface.Throw",
-    "ExitContextInterface.Throw",
-];
-
 /// **No stub remains that a populated table should have replaced**: the
-/// embedding API's members, the last to refuse (ruling R4), are written, so
-/// the members of a populated table that refuse are exactly the later
-/// level's, derived from the header's members rather than from a list.
+/// embedding API's members (ruling R4) and THROW's, the last to refuse, are
+/// written, so no member of a populated table refuses, derived from the
+/// header's members rather than from a list.
 #[test]
 fn no_populated_table_member_refuses() {
-    let later: BTreeSet<String> = LATER_LEVEL.iter().map(ToString::to_string).collect();
-    assert_eq!(refusing_members(), later);
+    assert_eq!(refusing_members(), BTreeSet::new());
 }
 
 /// The negative control for the comparison above: a refusing table compared
@@ -725,7 +715,6 @@ fn the_test_extensions_reach_only_members_that_answer() {
         .filter(|member| {
             refusing.contains(member)
                 && !OWED.contains(&member.as_str())
-                && !LATER_LEVEL.contains(&member.as_str())
         })
         .collect();
     assert!(reached.is_empty(), "reached and refusing: {reached:?}");

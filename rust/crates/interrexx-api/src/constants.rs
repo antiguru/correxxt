@@ -272,7 +272,7 @@ pub const API_VERSIONS: &[CConstant] = &[
     decimal("THREAD_INTERFACE_VERSION_4_1_1", 101),
     decimal("THREAD_INTERFACE_VERSION_4_2_0", 102),
     decimal("THREAD_INTERFACE_VERSION_5_0_0", 103),
-    decimal("THREAD_INTERFACE_VERSION_5_3_0", 104),
+    decimal("THREAD_INTERFACE_VERSION_5_3_0", 105),
     decimal(
         "THREAD_INTERFACE_VERSION",
         i64_from_isize(THREAD_INTERFACE_VERSION),
@@ -280,18 +280,21 @@ pub const API_VERSIONS: &[CConstant] = &[
     decimal("METHOD_INTERFACE_VERSION_4_0_0", 100),
     decimal("METHOD_INTERFACE_VERSION_4_2_0", 101),
     decimal("METHOD_INTERFACE_VERSION_5_0_0", 102),
+    decimal("METHOD_INTERFACE_VERSION_5_3_0", 103),
     decimal(
         "METHOD_INTERFACE_VERSION",
         i64_from_isize(METHOD_INTERFACE_VERSION),
     ),
     decimal("CALL_INTERFACE_VERSION_4_0_0", 100),
     decimal("CALL_INTERFACE_VERSION_5_0_0", 101),
+    decimal("CALL_INTERFACE_VERSION_5_3_0", 102),
     decimal(
         "CALL_INTERFACE_VERSION",
         i64_from_isize(CALL_INTERFACE_VERSION),
     ),
     decimal("EXIT_INTERFACE_VERSION_4_0_0", 100),
     decimal("EXIT_INTERFACE_VERSION_5_0_0", 101),
+    decimal("EXIT_INTERFACE_VERSION_5_3_0", 102),
     decimal(
         "EXIT_INTERFACE_VERSION",
         i64_from_isize(EXIT_INTERFACE_VERSION),

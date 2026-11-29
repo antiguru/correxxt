@@ -494,6 +494,237 @@ fields, in this order, are:
 * `position`, a `size_t`: the number of the line the condition was raised on.
 * `program`, an `RXSTRING`: the name of the program that was running.
 
+## Thrown conditions
+
+r[native.calls.throw]
+A routine, a method or a handler may throw a condition with `Throw`, which the
+method, call and exit context tables have from the interface versions
+`METHOD_INTERFACE_VERSION_5_3_0`, `CALL_INTERFACE_VERSION_5_3_0` and
+`EXIT_INTERFACE_VERSION_5_3_0` on. The call does not return: the code after it
+does not run and the routine or method delivers no result. The condition is
+thrown at the clause that called the routine or method, as
+[THROW](r:instr.throw.propagation) throws it where it runs: it goes from caller
+to caller until a CATCH clause or a SIGNAL ON trap takes it, a CALL ON trap
+never does, its condition object's `THROWN` entry is `1`, and one that nothing
+takes is [reported](r:instr.throw.untrapped) as a THROW's is. SYNTAX is thrown
+as [THROW SYNTAX](r:instr.throw.syntax) throws it, by an error code written as
+in Rexx, with the additional object as its substitutions.
+
+```rexx
+after = 'unset'
+call on user lost name never
+do
+  call middle
+catch c = user lost
+  say 'caught' c~condition c~description c~thrown after
+end
+do
+  call fxthrow 'syntax', '40.1', , .array~of('FX')
+catch c = syntax
+  say c~code c~thrown c~additional[1]
+end
+do
+  call fxthrow 'Error', 7
+catch c = error
+  say c~condition c~rc c~thrown
+end
+exit
+never: say 'CALL ON ran'; return
+middle:
+  call fxthrow 'user lost', , 'gone'
+  say 'not reached'
+  return
+::requires 'specfixture' LIBRARY
+```
+
+```output
+caught USER LOST gone 1 unset
+40.1 1 FX
+ERROR 7 1
+```
+
+```rexx
+say 'start'
+call r
+say 'not reached'
+exit
+r: procedure
+  call fxthrow 'user nobody', , 'from native code'
+::requires 'specfixture' LIBRARY
+```
+
+```output rc=252
+start
+```
+
+r[native.calls.throw.arguments]
+The name is a condition name that THROW takes, in either case: ERROR,
+FAILURE, HALT, LOSTDIGITS, NOMETHOD, NOSTRING, NOTREADY, NOVALUE or SYNTAX, or
+USER and one word, the words separated by blanks or tabs. ERROR, FAILURE and
+SYNTAX require an RC, the code for SYNTAX, and no other condition takes one.
+The description, where there is one, is a String, a number included
+([Deviation 173](r:native.calls.deviation.173)). The checks are made in that
+order, and then a SYNTAX code and its additional object are checked as THROW
+SYNTAX checks them. Where an argument fails a check, the call raises an error
+in the routine or method instead of throwing a condition, and does not return:
+`SYNTAX 93.900` where the name, the RC or the description fails, and the error
+of [THROW SYNTAX](r:instr.throw.number) for a code it does not take.
+
+```rexx
+throw = .context~package~findRoutine('FXTHROW')
+tests = .array~of(.array~new, .array~of('any'), .array~of('user a b'), -
+  .array~of('error'), .array~of('halt', 5), .array~of('halt', , .array~new), -
+  .array~of('syntax', 'abc'), .array~of('syntax', '93.9'), -
+  .array~of('syntax', 40.1, .array~new), .array~of('Syntax', '+40.1 '))
+do args over tests
+  do
+    throw~callWith(args)
+  catch c = syntax
+    say c~code c~thrown
+  end
+end
+::requires 'specfixture' LIBRARY
+```
+
+```output
+93.900 0
+93.900 0
+93.900 0
+93.900 0
+93.900 0
+93.900 0
+33.905 0
+98.940 0
+93.900 0
+40.1 1
+```
+
+r[native.calls.throw.handler]
+A command handler that throws a condition throws it at the clause that issued
+the command, from where it goes on as above, and `RC` is not set.
+
+```rexx
+call fxaddhandler 'N2ZQT'
+call on user late name never
+do
+  call issue
+catch c = user late
+  say 'caught' c~description c~thrown
+end
+exit
+never: say 'CALL ON ran'; return
+issue: procedure
+  address N2ZQT 'throw USER LATE'
+  say 'not reached'
+  return
+::requires 'specfixture' LIBRARY
+```
+
+```output
+caught from the handler 1
+```
+
+```rexx
+call fxaddhandler 'N2ZQT'
+rc = 'before'
+do
+  address N2ZQT 'throw USER LATE'
+catch c = user late
+  say 'caught' rc
+end
+::requires 'specfixture' LIBRARY
+```
+
+```output
+caught before
+```
+
+r[native.calls.throw.exit]
+A system exit that throws a condition throws it at the clause the exit was
+called for: the SAY, PULL or trace line of an `RXSIO` exit, the clause of an
+`RXMSQ`, `RXFNC`, `RXOFNC`, `RXEXF`, `RXCMD`, `RXNOVAL` or `RXVALUE` exit, and
+for `RXHLT` and `RXTRC`, which are called after a clause, the clause that has
+just run. A CATCH clause around that clause takes it. Nothing in the program
+can take a condition that an `RXINI` or `RXTER` exit throws, as they run before
+the first clause and after the last: the program ends with it, and the call
+that ran the program answers it as its condition.
+
+r[native.calls.throw-object]
+`ThrowObject`, in the thread table from `THREAD_INTERFACE_VERSION_5_3_0` on,
+throws the condition a condition object describes. It checks and reads the
+object as [`RaiseConditionObject`](r:native.calls.condition-object) does, and
+an object that fails the checks raises the error it raises, not thrown. Unlike
+`Throw`, the call returns: the condition is held for the routine, which goes on
+running, and is thrown when it returns, as `Throw` throws it. The condition
+object of the thrown condition is a copy whose `THROWN` entry is `1`; the
+object passed is not changed. A condition other than SYNTAX is thrown as it
+is, so `::OPTIONS` that turn a raised condition into an error do not apply to
+it.
+
+```rexx
+after = 'unset'
+d = .directory~new
+d~condition = 'USER SAVED'
+d~description = 'again'
+do
+  call fxthrowobject d
+catch c = user saved
+  say c~description c~thrown after d~hasIndex('THROWN')
+end
+e = .directory~new
+e~condition = 'ERROR'
+e~rc = 5
+call on error name raised
+do
+  call f e
+catch c = error
+  say 'caught' c~rc c~thrown
+end
+do
+  call fxthrowobject .directory~new
+catch c = syntax
+  say c~code c~thrown
+end
+exit
+raised: say 'CALL ON ran'; return
+f: procedure
+  call fxthrowobject arg(1)
+  return
+::requires 'specfixture' LIBRARY
+::options error syntax
+```
+
+```output
+again 1 ran on 0
+caught 5 1
+93.900 0
+```
+
+r[native.calls.send.thrown]
+A thrown condition that leaves code a routine or method runs through
+`CallRoutine` or `SendMessage` is held for the routine as a raised one is
+([the send rule](r:native.calls.send)), and its condition object's `THROWN`
+entry is `1`. Where the routine does not clear it, it is thrown again when the
+routine returns, at the clause that called the routine, and goes on from there.
+
+```rexx
+o = .thrower~new
+do
+  call fxsendkeep o, 'go'
+  say 'not reached'
+catch c = user boom
+  say 'caught' c~thrown seen
+end
+::requires 'specfixture' LIBRARY
+::class thrower
+::method go
+  throw user boom
+```
+
+```output
+caught 1 1
+```
+
 ## The caller's state
 
 r[native.calls.variables]

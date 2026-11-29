@@ -151,13 +151,13 @@ handles! {
 /// `INSTANCE_INTERFACE_VERSION`.
 pub const INSTANCE_INTERFACE_VERSION: wholenumber_t = 102;
 /// `THREAD_INTERFACE_VERSION`.
-pub const THREAD_INTERFACE_VERSION: wholenumber_t = 104;
+pub const THREAD_INTERFACE_VERSION: wholenumber_t = 105;
 /// `METHOD_INTERFACE_VERSION`.
-pub const METHOD_INTERFACE_VERSION: wholenumber_t = 102;
+pub const METHOD_INTERFACE_VERSION: wholenumber_t = 103;
 /// `CALL_INTERFACE_VERSION`.
-pub const CALL_INTERFACE_VERSION: wholenumber_t = 101;
+pub const CALL_INTERFACE_VERSION: wholenumber_t = 102;
 /// `EXIT_INTERFACE_VERSION`.
-pub const EXIT_INTERFACE_VERSION: wholenumber_t = 101;
+pub const EXIT_INTERFACE_VERSION: wholenumber_t = 102;
 /// `REDIRECT_INTERFACE_VERSION`.
 pub const REDIRECT_INTERFACE_VERSION: wholenumber_t = 100;
 

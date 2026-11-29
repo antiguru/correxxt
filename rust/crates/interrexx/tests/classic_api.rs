@@ -841,7 +841,7 @@ fn rexx_start_runs_twice_and_from_two_activities_at_once() {
 /// instance's own search path and extensions, and every system exit, as context exits and as
 /// registered ones; and `Terminate` after the creating thread detached, from that thread or from
 /// one never attached (`detach_root_terminate`), and a context exit's `Throw`
-/// (`TestContextExitThrow`). The oracle's counts: `INVOCATION` 56 tests and 309 assertions,
+/// (`TestContextExitThrow`, spec: native.calls.throw.exit). The oracle's counts: `INVOCATION` 56 tests and 309 assertions,
 /// `ProcessInvocation` 61 and 298, with no failure. `TestLoadLibrary` loads
 /// `rxmath`, which this crate runs in Rust. `TestTerminateOnOtherThreadUninitWaitsForGuard` fails
 /// here and makes neither of its two assertions: the uninit method it waits for sends to an
