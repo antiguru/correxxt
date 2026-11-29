@@ -260,6 +260,7 @@ Raised	procedure_out_of_place	body	crates/interrexx/src/error.rs	off-send-surfac
 Raised	queue_failure	body+send	crates/interrexx/src/dispatch/queue_methods.rs	agrees	yes	48.1	queue 'x' after the API service was killed under the program (rxapi.rs a_killed_daemon_gives_a_clean_error): 48.1 SYSTEM QUEUE (RXAPI_NORXAPI) on both
 Raised	queue_target_option	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	raise_syntax_condition	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	throw_syntax_condition	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-
 Raised	raised_available_not_logical	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-
 Raised	raised_digit_led	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-
 Raised	raised_dot_led	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-

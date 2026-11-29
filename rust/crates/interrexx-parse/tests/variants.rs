@@ -234,13 +234,6 @@ fn every_variant_is_constructed_by_the_corpus_and_samples() {
         });
     }
 
-    // The parser accepts THROW before the execution corpus can run it.
-    let catch = parse_program(b"do; catch syntax; finally; end; throw halt".to_vec())
-        .expect("CATCH, FINALLY and THROW parse");
-    each_instruction(&catch, &mut |i| {
-        instructions.seen.insert(instruction_tag(&i.kind));
-    });
-
     let mut report = String::new();
     for cov in [
         &instructions,

@@ -34,7 +34,7 @@ struct Unwinding {
     frame: Option<ObjRef>,
     frames: Vec<ObjRef>,
     origin: Option<(Package, Option<usize>)>,
-    propagated: bool,
+    propagated: crate::activity::Propagated,
     reraised: bool,
     reraised_object: Option<ObjRef>,
 }
@@ -55,6 +55,7 @@ mod key {
     pub(super) const RC: &[u8] = b"RC";
     pub(super) const RESULT: &[u8] = b"RESULT";
     pub(super) const STACKFRAMES: &[u8] = b"STACKFRAMES";
+    pub(super) const THROWN: &[u8] = b"THROWN";
     pub(super) const TRACEBACK: &[u8] = b"TRACEBACK";
 
     /// The order of a `SYNTAX` condition's entries, then the trap's
@@ -74,6 +75,7 @@ mod key {
         PACKAGE,
         CONDITION,
         PROPAGATED,
+        THROWN,
         INSTRUCTION,
     ];
 
@@ -82,6 +84,7 @@ mod key {
         CONDITION,
         DESCRIPTION,
         PROPAGATED,
+        THROWN,
         RC,
         ADDITIONAL,
         RESULT,
@@ -231,7 +234,7 @@ impl Interp {
                     sites: &sites,
                     frames: self.activity.failure_frames.clone(),
                     origin,
-                    propagated: self.activity.failure_propagated,
+                    propagated: self.activity.failure_propagated.level,
                     reraised: self.activity.failure_reraised,
                 };
                 self.build_condition_object_from(raised, None, false, Some(&unwound))
@@ -672,6 +675,26 @@ impl Interp {
         Ok(object)
     }
 
+    /// The object a `THROW PROPAGATE` passed on, taken by a trap: `PROPAGATED`
+    /// says whether it left a level that is not an internal routine since it
+    /// was thrown again, and the rest is what it was taken with
+    /// (`r[instr.throw.propagate]`).
+    pub(crate) fn trap_thrown_condition_object(
+        &mut self,
+        object: ObjRef,
+        propagated: bool,
+    ) -> Result<ObjRef, Failure> {
+        self.roots.activity_mut().push_temp(object);
+        let propagated = match propagated {
+            true => crate::eval::LOGICAL_TRUE,
+            false => crate::eval::LOGICAL_FALSE,
+        };
+        self.condition_put(object, key::PROPAGATED, propagated)?;
+        let instruction = self.text(b"SIGNAL");
+        self.condition_put(object, key::INSTRUCTION, instruction)?;
+        Ok(object)
+    }
+
     /// Marks the object of a condition held while its trap was delayed as
     /// taken by the `SIGNAL ON` trap that released it; the rest of it is the
     /// raise's (rexxref `condtra.xml`, CALL ON: the update of the condition
@@ -832,6 +855,12 @@ impl Interp {
             false => crate::eval::LOGICAL_FALSE,
         };
         entries.push((key::PROPAGATED, propagated));
+        // r[cond.information.object.thrown]
+        let thrown = match raised.delivery.marks.thrown() {
+            true => crate::eval::LOGICAL_TRUE,
+            false => crate::eval::LOGICAL_FALSE,
+        };
+        entries.push((key::THROWN, thrown));
         self.roots.activity_mut().push_temp(frames);
         entries.push((key::STACKFRAMES, frames));
         self.roots.activity_mut().push_temp(traceback);

@@ -2250,7 +2250,7 @@ fn a_conversion_this_phase_does_not_model_is_loud_where_the_ones_it_models_answe
         // measured, oracle rc 0 and the array holds `14` items.
         (
             "signal on syntax\nsay 1 + 'a'\nsyntax:\nsay condition('O')~request('ARRAY')~items\n",
-            "14\n",
+            "15\n",
         ),
         (".K~objectName = 'named'\nsay .K\n::class K\n", "named\n"),
         (

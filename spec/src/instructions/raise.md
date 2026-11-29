@@ -1572,6 +1572,32 @@ lbl: raise propagate array ('p', 'q') description 'd4'
 4 [d4] array p,q
 ```
 
+r[instr.raise.propagate.thrown]
+RAISE PROPAGATE raises the condition it passes on, even one that
+[THROW](throw.md) threw: it goes where a raised condition goes, and `THROWN`
+in its object is `0` ([the thrown rule](r:cond.information.object.thrown)).
+
+```rexx
+do
+  call r
+catch c = user x
+  say 'outer' c~thrown c~propagated
+end
+exit
+::routine r
+  do
+    call r2
+  catch user x
+    raise propagate
+  end
+::routine r2
+  throw user x
+```
+
+```output
+outer 0 1
+```
+
 r[instr.raise.propagate.none]
 When the code that holds RAISE PROPAGATE has no recorded condition, the clause
 raises `SYNTAX 98.918`, in the way [a SYNTAX](r:instr.raise.here) is raised.

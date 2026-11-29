@@ -1240,14 +1240,14 @@ pub(super) fn record_held(
             interp.notify_parties(message)?;
             Ok(answer)
         }
-        // Only a `SYNTAX` condition notifies the message, and only the one in
-        // the activation's single slot: a send made later from the same
-        // activation took it over. Any other leaves the message uncompleted.
-        // The message reads as not run until the failure is settled
-        // (`r[class.message.send.settled]`): the slot keeps it for the
+        // Only a `SYNTAX` or a thrown condition notifies the message, and only
+        // the one in the activation's single slot: a send made later from the
+        // same activation took it over. Any other leaves the message
+        // uncompleted. The message reads as not run until the failure is
+        // settled (`r[class.message.send.settled]`): the slot keeps it for the
         // activation's trap search ([`Interp::notify_slot_failure`]).
         Err(Failure::Raised(raised))
-            if raised.condition == "SYNTAX" && interp.notify_slot() == Some(message) =>
+            if raised.travels() && interp.notify_slot() == Some(message) =>
         {
             let Some(sender) = interp.activity.running.as_deref().map(|running| running.id) else {
                 unreachable!("a notify slot belongs to a running activation")

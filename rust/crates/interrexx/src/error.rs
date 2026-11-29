@@ -55,13 +55,29 @@ pub(crate) struct Delivery {
     pub(crate) marks: Marks,
 }
 
-/// Two marks a raise carries on its way out of guarded blocks.
+/// The marks a raise carries on its way out of guarded blocks and levels.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Marks(u8);
 
 impl Marks {
     const UNCAUGHT_REPORT: u8 = 1;
     const CLAIMED: u8 = 2;
+    const THROWN: u8 = 4;
+
+    /// A `THROW` raised it, or `THROW PROPAGATE` passed it on: it travels
+    /// from level to level until a CATCH clause or a `SIGNAL ON` trap takes
+    /// it (`r[instr.throw.propagation]`).
+    pub(crate) fn thrown(self) -> bool {
+        self.0 & Self::THROWN != 0
+    }
+
+    pub(crate) fn set_thrown(&mut self, thrown: bool) {
+        if thrown {
+            self.0 |= Self::THROWN;
+        } else {
+            self.0 &= !Self::THROWN;
+        }
+    }
 
     /// The report of an untrapped `HALT` or `NOMETHOD` that a `RAISE` with no
     /// `RETURN` raised in an internal routine or an `INTERPRET`: while its
@@ -205,6 +221,31 @@ impl Raised {
         // `SIGNAL ON SYNTAX` there traps. The `(4, 1)` catalogue entry's `&1`
         // is the condition's own name.
         Raised::syntax(4, 1, vec![b"HALT".to_vec()])
+    }
+
+    /// Whether this travels outward from level to level until a trap takes
+    /// it, as a `SYNTAX` condition and a thrown one do.
+    pub(crate) fn travels(&self) -> bool {
+        self.condition == "SYNTAX" || self.delivery.marks.thrown()
+    }
+
+    /// What an untrapped condition is reported as once no level is left to
+    /// take it: a thrown condition other than `SYNTAX` is 4.1, or 4.901 with
+    /// its description (`r[instr.throw.untrapped]`); anything else is itself.
+    pub(crate) fn uncaught(&self) -> Cow<'_, Raised> {
+        if self.condition == "SYNTAX" || !self.delivery.marks.thrown() {
+            return Cow::Borrowed(self);
+        }
+        let name = self.condition.as_bytes().to_vec();
+        let mut report = match self.description.as_deref() {
+            Some(description) if !description.is_empty() => {
+                Raised::syntax(4, 901, vec![name, description.to_vec()])
+            }
+            _ => Raised::syntax(4, 1, vec![name]),
+        };
+        report.position = self.position;
+        report.delivery = self.delivery;
+        Cow::Owned(report)
     }
 
     /// 41.1, raised when arithmetic meets an operand that is not a number.

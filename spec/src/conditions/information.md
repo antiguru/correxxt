@@ -131,6 +131,8 @@ level that raised it and `0` otherwise, as
 [the propagated rule](r:cond.information.propagated) specifies, which leaves
 it unspecified for a condition that a built-in function or method, or a method
 of the class library, raised itself.
+`THROWN` is `1` for a condition that THROW threw and `0` for any other, as
+[the thrown rule](r:cond.information.object.thrown) says.
 `STACKFRAMES` and `TRACEBACK` are lists with one item for each active level of Rexx code at
 that time, the main program's included. Whether a built-in method has a level
 is not specified ([the built-in rule](r:class.stackframe.builtin)), and the text
@@ -190,7 +192,8 @@ show: procedure
   o = arg(1)
   all = 1
   do k over .array~of('CONDITION', 'DESCRIPTION', 'INSTRUCTION',,
-      'PACKAGE', 'PROGRAM', 'PROPAGATED', 'STACKFRAMES', 'TRACEBACK')
+      'PACKAGE', 'PROGRAM', 'PROPAGATED', 'STACKFRAMES', 'THROWN',,
+      'TRACEBACK')
     if \o~hasIndex(k) then all = 0
   end
   line = left(o~condition, 10) 'common='all
@@ -261,6 +264,38 @@ h: say arg(1)~hasindex('ADDITIONAL')
 ```output
 1 0
 0
+```
+
+r[cond.information.object.thrown]
+`THROWN` is `1` in the object of a condition that [THROW](../instructions/throw.md)
+threw, or that THROW PROPAGATE threw again, and `0` in that of every other
+condition, a condition that a RAISE raised and one that RAISE PROPAGATE raised
+again included, whether it was thrown before or not ([the thrown rule of
+RAISE](r:instr.raise.propagate.thrown)).
+
+```rexx
+do
+  throw user u
+catch c = user u
+  say 'thrown' c~thrown
+end
+do
+  x = 1 / 0
+catch c = syntax
+  say 'error' c~thrown
+end
+call on user v name h
+call r
+exit
+h: say 'raised' condition('o')~thrown
+  return
+r: raise user v return
+```
+
+```output
+thrown 1
+error 0
+raised 0
 ```
 
 r[cond.information.library]

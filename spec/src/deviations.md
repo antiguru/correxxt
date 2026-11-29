@@ -1517,16 +1517,13 @@ tracks doing the same.
 ## 179. Language level 6.06
 
 interrexx implements language level 6.06. `.RexxInfo~languageLevel`, and the
-level in `PARSE VERSION` and `.RexxInfo~name`, read 6.06. Nor is the THROW
-instruction of level 6.07 part of interrexx: a clause that starts with THROW is
-a command, a condition object has no `THROWN` entry, and the native interface's
-interface versions are those of level 6.06. Its function
-tables have the `Throw` and `ThrowObject` members, so that code written for
-level 6.07 builds, but a call of one ends the process with a message naming
-the member. ooRexx is at level
-6.07: THROW raises a condition that goes from caller to caller until it is
-caught, every condition object has a `THROWN` entry, and the level reads 6.07.
-Ruled by the owner on 2026-11-17 (#796), and for THROW on 2026-11-24 (#804).
+level in `PARSE VERSION` and `.RexxInfo~name`, read 6.06, and the native
+interface's interface versions are those of level 6.06. Its function tables
+have the `Throw` and `ThrowObject` members, so that code written for level 6.07
+builds, but a call of one ends the process with a message naming the member.
+ooRexx is at level 6.07: native code throws a condition with those members, and
+the level reads 6.07. Ruled by the owner on 2026-11-17 (#796), and for THROW on
+2026-11-24 (#804).
 
 The same difference applies to the [required language level in compiled
 images](r:env.invocation.rexxc.required-level). ooRexx records 6.07 when a
