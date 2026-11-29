@@ -41,13 +41,10 @@ fn fresh_run_dir() -> PathBuf {
 }
 
 /// `stdout` with the build date, the last three words of the line, replaced by
-/// `<date>`, and the language level before it, a word `n.nn`, by `<level>`.
-/// The two sides answer different levels by decision (Deviation 179;
-/// `docs/design/decisions.md`, the language level is the one interrexx
-/// implements), so the level is not compared; every other word is.
-fn mask_date_and_level(stdout: &mut Vec<u8>) {
+/// `<date>`: each binary has its own, so it is not compared; every other word,
+/// the language level among them, is.
+fn mask_date(stdout: &mut Vec<u8>) {
     let text = String::from_utf8_lossy(stdout).into_owned();
-    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
     let masked: Vec<String> = text
         .lines()
         .map(|line| {
@@ -56,44 +53,31 @@ fn mask_date_and_level(stdout: &mut Vec<u8>) {
                 return line.to_string();
             };
             words.truncate(keep);
-            if let Some(level) = words.last_mut()
-                && level
-                    .split_once('.')
-                    .is_some_and(|(major, minor)| digits(major) && digits(minor))
-            {
-                *level = "<level>";
-            }
             format!("{} <date>", words.join(" "))
         })
         .collect();
     *stdout = format!("{}\n", masked.join("\n")).into_bytes();
 }
 
-/// The level and the date are the only words masked: two levels mask alike,
-/// and a change to any other word still differs.
+/// The date is the only part masked: two dates mask alike, and a change to any
+/// other word, the level included, still differs.
 #[test]
-fn only_the_language_level_and_the_build_date_are_masked() {
-    const OURS: &str = "REXX-ooRexx_5.3.0(MT)_64-bit 6.06 14 Nov 2026";
+fn only_the_build_date_is_masked() {
+    const OURS: &str = "REXX-ooRexx_5.3.0(MT)_64-bit 6.07 14 Nov 2026";
     let masked = |line: &str| {
         let mut bytes = line.as_bytes().to_vec();
-        mask_date_and_level(&mut bytes);
+        mask_date(&mut bytes);
         String::from_utf8(bytes).expect("the mask keeps UTF-8")
     };
-    assert_eq!(
-        masked(OURS),
-        "REXX-ooRexx_5.3.0(MT)_64-bit <level> <date>\n"
-    );
-    assert_eq!(
-        masked(&OURS.replace("6.06 14 Nov", "6.07 30 Jul")),
-        masked(OURS)
-    );
+    assert_eq!(masked(OURS), "REXX-ooRexx_5.3.0(MT)_64-bit 6.07 <date>\n");
+    assert_eq!(masked(&OURS.replace("14 Nov", "30 Jul")), masked(OURS));
     for (from, to) in [
         ("REXX-ooRexx", "REXX-ooRexy"),
         ("5.3.0", "5.3.1"),
         ("(MT)", "(ST)"),
         ("64-bit", "32-bit"),
-        ("6.06", "6.06 extra"),
-        ("6.06", "6.x"),
+        ("6.07", "6.06"),
+        ("6.07", "6.07 extra"),
     ] {
         assert_ne!(
             masked(&OURS.replacen(from, to, 1)),
@@ -103,11 +87,11 @@ fn only_the_language_level_and_the_build_date_are_masked() {
     }
 }
 
-/// The language level `PARSE VERSION` answers is 6.06, the level interrexx
-/// implements (Deviation 179): the oracle comparison masks it, so it is
-/// checked here, with no oracle and so with no gate.
+/// The language level `PARSE VERSION` answers is 6.07
+/// (r[instr.parse.version.level]), checked here with no oracle and so with no
+/// gate.
 #[test]
-fn parse_version_answers_language_level_6_06() {
+fn parse_version_answers_language_level_6_07() {
     let dir = fresh_run_dir();
     let file = dir.join("parse_version_level.rex");
     fs::write(&file, b"parse version . level .\nsay level\n")
@@ -123,7 +107,7 @@ fn parse_version_answers_language_level_6_06() {
     );
     assert_eq!(
         String::from_utf8_lossy(&rust.stdout),
-        "6.06\n",
+        "6.07\n",
         "stderr: {}",
         String::from_utf8_lossy(&rust.stderr)
     );
@@ -173,18 +157,17 @@ fn parse_version_still_answers_what_the_oracle_answers() {
         cpp.termination
     );
 
-    // The build date is each binary's own and the level is licensed; the rest
-    // of the string must agree.
+    // The build date is each binary's own; the rest of the string must agree.
     let (mut rust, mut cpp) = (rust, cpp);
-    mask_date_and_level(&mut rust.stdout);
-    mask_date_and_level(&mut cpp.stdout);
+    mask_date(&mut rust.stdout);
+    mask_date(&mut cpp.stdout);
     let diffs = descriptor_diffs(&rust, &cpp);
     assert!(
         diffs.is_empty(),
         "PARSE VERSION disagrees with the oracle on [{}]. This crate's \
          version.rs VERSION constant is a recorded measurement of the \
-         oracle's own build name, which a rebuilt oracle changes; the \
-         language level is interrexx's own (Deviation 179). Re-measure \
+         oracle's own build name and level, which a rebuilt oracle \
+         changes. Re-measure \
          rather than editing this test:\n  rust:   {:?}\n  oracle: {:?}\n  \
          exit: rust {} oracle {}",
         diffs.join(", "),

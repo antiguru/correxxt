@@ -1522,18 +1522,11 @@ nothing is said. ooRexx runs each attached thread's messages on that thread,
 alongside the other activities, and each such program completes. Issue #681
 tracks doing the same.
 
-## 179. Language level 6.06
+## 179. Withdrawn
 
-interrexx implements language level 6.06. `.RexxInfo~languageLevel`, and the
-level in `PARSE VERSION` and `.RexxInfo~name`, read 6.06. ooRexx is at level
-6.07, and the level reads 6.07. Ruled by the owner on 2026-11-17 (#796), and for
-THROW on 2026-11-24 (#804).
-
-The same difference applies to the [required language level in compiled
-images](r:env.invocation.rexxc.required-level). ooRexx records 6.07 when a
-program uses one of its new forms, including a call to BEEP, DIRECTORY or
-FILESPEC that resolves to its built-in. interrexx treats these calls as
-ordinary routine calls and they do not raise the required level (#861).
+The language level: interrexx implements level 6.07, the level of ooRexx, and
+reads 6.07 where ooRexx does, the required level of a compiled image included.
+Ruled by the owner on 2026-11-27 (#804).
 
 ## 180. Withdrawn
 

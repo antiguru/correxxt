@@ -65,7 +65,7 @@ pub const CURRENT_INTERPRETER_VERSION: c_int = 0x0005_0300;
 /// `REXX_CURRENT_LANGUAGE_LEVEL`, which the instance
 /// table's `LanguageLevel` answers. `tests/load.rs` re-reads the
 /// header and asserts this value against it.
-pub const CURRENT_LANGUAGE_LEVEL: usize = 0x0606;
+pub const CURRENT_LANGUAGE_LEVEL: usize = 0x0607;
 
 /// The symbol `OOREXX_GET_PACKAGE` publishes.
 const GET_PACKAGE_SYMBOL: &[u8] = b"RexxGetPackage\0";

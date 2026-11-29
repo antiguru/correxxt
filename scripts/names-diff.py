@@ -107,12 +107,6 @@ EXCEPTIONS = [
         "macro REXX_CLASSIC_ROUTINE_PROTOTYPE",
         "ours declares the function through the handler typedef, the same function type",
     ),
-    (
-        "both",
-        "macro REXX_CURRENT_LANGUAGE_LEVEL",
-        "interrexx reports level 6.06 until the features of 6.07 are all in; only the reported "
-        "level differs (decisions.md, the language level; Deviation 179)",
-    ),
 ]
 
 # The headers of a tree, relative to its root, that are listed but not compiled: the platform

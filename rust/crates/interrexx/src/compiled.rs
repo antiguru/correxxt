@@ -391,7 +391,7 @@ mod tests {
         version[38] = version[38].wrapping_add(1);
         let mut language_level = image.clone();
         let level_at = SHEBANG.len() + REQUIRED_LEVEL_AT;
-        language_level[level_at..level_at + 4].copy_from_slice(&60700u32.to_le_bytes());
+        language_level[level_at..level_at + 4].copy_from_slice(&60800u32.to_le_bytes());
         let mut past = image.clone();
         past[SHEBANG.len() + LENGTH_AT] += 1;
         let mut short = image.clone();
