@@ -373,6 +373,9 @@ pub enum InstructionKind {
     },
     Forward(Box<Forward>),
     Raise(Box<Raise>),
+    /// `THROW`, whose operands are RAISE's without RETURN and EXIT: its
+    /// `result` is always `None`.
+    Throw(Box<Raise>),
     Use(Box<Use>),
 
     // ---- settings (4) ----
@@ -433,6 +436,7 @@ impl InstructionKind {
             InstructionKind::Reply { .. } => "REPLY",
             InstructionKind::Forward(_) => "FORWARD",
             InstructionKind::Raise(_) => "RAISE",
+            InstructionKind::Throw(_) => "THROW",
             InstructionKind::Use(_) => "USE",
             InstructionKind::Numeric { .. } => "NUMERIC",
             InstructionKind::Address(_) => "ADDRESS",
@@ -524,7 +528,7 @@ impl InstructionKind {
                 }
                 array.iter().flatten().flatten().copied().for_each(&mut *f);
             }
-            InstructionKind::Raise(raise) => {
+            InstructionKind::Raise(raise) | InstructionKind::Throw(raise) => {
                 let Raise {
                     condition: _,
                     propagate: _,

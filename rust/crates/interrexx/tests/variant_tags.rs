@@ -71,6 +71,7 @@ tags!(instruction_tag, INSTRUCTION_TAGS, InstructionKind, {
     InstructionKind::Use(_) => ("Use", Reach::Implemented),
     InstructionKind::Signal(_) => ("Signal", Reach::Implemented),
     InstructionKind::Raise(_) => ("Raise", Reach::Implemented),
+    InstructionKind::Throw(_) => ("Throw", Reach::ParsedOnly),
     InstructionKind::Push { .. } => ("Push", Reach::Implemented),
     InstructionKind::Queue { .. } => ("Queue", Reach::Implemented),
     InstructionKind::Parse(_) => ("Parse", Reach::Implemented),

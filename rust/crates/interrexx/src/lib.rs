@@ -519,6 +519,7 @@ impl Loud {
             | InstructionKind::Push { .. }
             | InstructionKind::Queue { .. }
             | InstructionKind::Raise { .. }
+            | InstructionKind::Throw { .. }
             | InstructionKind::Reply { .. }
             | InstructionKind::Return { .. }
             | InstructionKind::Say { .. }

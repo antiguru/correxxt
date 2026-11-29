@@ -67,6 +67,7 @@ tags!(instruction_tag, INSTRUCTION_TAGS, InstructionKind, {
     InstructionKind::Reply { .. } => "Reply",
     InstructionKind::Forward(_) => "Forward",
     InstructionKind::Raise(_) => "Raise",
+    InstructionKind::Throw(_) => "Throw",
     InstructionKind::Use(_) => "Use",
     InstructionKind::Numeric { .. } => "Numeric",
     InstructionKind::Address(_) => "Address",
@@ -233,10 +234,9 @@ fn every_variant_is_constructed_by_the_corpus_and_samples() {
         });
     }
 
-    // The parser accepts CATCH and FINALLY before the execution corpus can
-    // run them.
-    let catch =
-        parse_program(b"do; catch syntax; finally; end".to_vec()).expect("CATCH and FINALLY parse");
+    // The parser accepts THROW before the execution corpus can run it.
+    let catch = parse_program(b"do; catch syntax; finally; end; throw halt".to_vec())
+        .expect("CATCH, FINALLY and THROW parse");
     each_instruction(&catch, &mut |i| {
         instructions.seen.insert(instruction_tag(&i.kind));
     });

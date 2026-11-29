@@ -689,6 +689,7 @@ image_enum!(InstructionKind {
     39 => Nop,
     40 => Catch(handler),
     41 => Finally { block },
+    42 => Throw(raise),
 });
 
 image_struct!(Handlers { catches, finally });
