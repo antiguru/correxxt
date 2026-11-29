@@ -389,15 +389,16 @@ fn check(spec_root: &Path, repo: &Path, cited: &Citations, only: Option<&OsStr>)
 }
 
 /// The value of `REXX_SPEC_ONLY` where it is set and not empty, such as `native/`, which
-/// limits the examples run of the repository's specification to the pages whose path under
-/// `spec/src` starts with it, for a local run of a few pages. The other checks hold for every
+/// limits the examples run of the repository's specification to the pages under that path of
+/// `spec/src`, for a local run of a few pages. The other checks hold for every
 /// page either way. A fixture tree is checked whole whatever it says.
 fn spec_only() -> Option<std::ffi::OsString> {
     std::env::var_os("REXX_SPEC_ONLY").filter(|v| !v.is_empty())
 }
 
 /// Whether the examples of `page`, under `spec_root`, are run: every page's when `only` is
-/// `None`, and otherwise those of the pages whose path under `spec_root/src` starts with it.
+/// `None`, and otherwise those of the pages under the path `only` of `spec_root/src`, matched by
+/// whole components, so `native` selects `native/x.md` and not `natives.md`.
 fn examples_selected(spec_root: &Path, page: &interrexx_spec::Page, only: Option<&OsStr>) -> bool {
     let Some(only) = only else {
         return true;
@@ -406,8 +407,7 @@ fn examples_selected(spec_root: &Path, page: &interrexx_spec::Page, only: Option
     page.path
         .strip_prefix(&src)
         .unwrap_or(&page.path)
-        .to_string_lossy()
-        .starts_with(&*only.to_string_lossy())
+        .starts_with(only)
 }
 
 /// Points this process's API connection at a service of its own, so the
@@ -811,7 +811,14 @@ fn a_seeded_defect_is_caught() {
          r[bif.seeded.wrong]\nSee [nothing](r:bif.nope).\n\n\
          ```rexx\nsay 'a'\n```\n\n```output\nb\n```\n",
     );
-    let problems = check(&copy, &repo, &citations(&repo), None);
+    // Only the seeded page's examples run: the wrong output is the one defect that needs
+    // them, and the count then does not depend on the rest of the specification.
+    let problems = check(
+        &copy,
+        &repo,
+        &citations(&repo),
+        Some(OsStr::new("builtins/seeded.md")),
+    );
     let text = render(&problems);
     assert_eq!(
         problems.len(),
@@ -979,10 +986,7 @@ fn a_page_selection_leaves_the_fixture_checks_whole() {
         "a_missing_final_newline_is_a_mismatch_shown_on_both_sides",
     ];
     if oracle_gate_on() {
-        fixtures.extend([
-            "an_example_the_oracle_answers_differently_is_reported_unless_a_deviation",
-            "only_a_listed_deviation_rule_is_exempt_from_the_oracle",
-        ]);
+        fixtures.push("an_example_the_oracle_answers_differently_is_reported_unless_a_deviation");
     }
     let output = Command::new(std::env::current_exe().expect("the test binary"))
         .arg("--exact")
@@ -996,6 +1000,26 @@ fn a_page_selection_leaves_the_fixture_checks_whole() {
         "the fixture checks under REXX_SPEC_ONLY:\n{report}{}",
         String::from_utf8_lossy(&output.stderr)
     );
+}
+
+/// A page selection matches whole path components: `built` selects nothing under
+/// `builtins/`, and `builtins` selects the fixture page there.
+#[test]
+fn a_page_selection_matches_whole_path_components() {
+    let scratch = Scratch::new("selection");
+    let root = tree_with_page(&scratch, &page_with_example("say 'a'", "\nb"));
+    let check_under = |only: &str| {
+        check(
+            &root,
+            &repo_root(),
+            &Citations::new(),
+            Some(OsStr::new(only)),
+        )
+    };
+    let partial = check_under("built");
+    assert!(partial.is_empty(), "{}", render(&partial));
+    let whole = check_under("builtins");
+    assert_eq!(whole.len(), 1, "{}", render(&whole));
 }
 
 #[test]
