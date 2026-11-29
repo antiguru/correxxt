@@ -618,6 +618,7 @@ end
 40.1 1
 ```
 
+r[native.calls.throw.names]
 An RC that is an object is kept as it is, and the condition object's `RC` is
 that object. Every condition `THROW` takes can be thrown, a tab separating the
 words of a `USER` name as a blank does, and a `SYNTAX` condition carries the
@@ -653,6 +654,8 @@ NOSTRING 1 The Object class []
 NOTREADY 1 The Object class []
 NOVALUE 1 The Object class []
 SYNTAX 1 The String class [text]
+```
+
 r[native.calls.throw.handler]
 A command handler that throws a condition throws it at the clause that issued
 the command, from where it goes on as above, and `RC` is not set.
