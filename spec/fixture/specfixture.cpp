@@ -572,6 +572,14 @@ RexxMethod1(RexxObjectPtr, FxObjGet, CSTRING, name)
     return value == NULLOBJECT ? context->String("(unset)") : value;
 }
 
+// Throws the condition `name`; the call does not return.
+// Serves r[native.calls.throw].
+RexxMethod1(CSTRING, FxMethodThrow, CSTRING, name)
+{
+    context->Throw(name, NULLOBJECT, NULLOBJECT, NULLOBJECT);
+    return "returned";
+}
+
 // Serves r[native.calls.raise].
 RexxMethod1(CSTRING, FxMethodRaise, CSTRING, message)
 {
@@ -652,6 +660,7 @@ static RexxMethodEntry fixtureMethods[] =
     REXX_METHOD(FxObjSet, FxObjSet),
     REXX_METHOD(FxObjGet, FxObjGet),
     REXX_METHOD(FxMethodRaise, FxMethodRaise),
+    REXX_METHOD(FxMethodThrow, FxMethodThrow),
     REXX_LAST_METHOD()
 };
 

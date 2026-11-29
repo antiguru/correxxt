@@ -387,7 +387,10 @@ impl Interp {
             Some(value) => {
                 let (carried, array) = self.syntax_additional_array(value)?;
                 self.roots.activity_mut().push_temp(carried);
-                let slots = self.array_slots(array).map(<[_]>::to_vec).unwrap_or_default();
+                let slots = self
+                    .array_slots(array)
+                    .map(<[_]>::to_vec)
+                    .unwrap_or_default();
                 let mut substitutions = Vec::with_capacity(slots.len());
                 for slot in slots {
                     substitutions.push(match slot {

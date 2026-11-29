@@ -989,7 +989,8 @@ impl Interp {
         description: Option<ObjRef>,
         additional: Option<ObjRef>,
     ) -> Result<(Raised, Option<ObjRef>), Failure> {
-        let misuse = |message: &[u8]| Failure::from(Raised::syntax(93, 900, vec![message.to_vec()]));
+        let misuse =
+            |message: &[u8]| Failure::from(Raised::syntax(93, 900, vec![message.to_vec()]));
         let Some(name) = name else {
             return Err(misuse(b"Throw requires a condition name"));
         };
@@ -1000,9 +1001,6 @@ impl Interp {
             .collect();
         let name = match words.as_slice() {
             [b"USER", user] => [b"USER ".as_slice(), user].concat(),
-            [b"USER", ..] => {
-                return Err(misuse(b"Throw requires USER and one user condition name"));
-            }
             [single] if THROWABLE.contains(single) => single.to_vec(),
             _ => {
                 let mut message = b"Throw must name a condition THROW accepts; found \"".to_vec();

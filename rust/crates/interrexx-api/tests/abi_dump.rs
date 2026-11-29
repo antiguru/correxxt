@@ -1136,13 +1136,11 @@ fn differences(measured: &Facts, expected: &Facts) -> Vec<String> {
 
 /// The facts on which the pinned upstream headers differ from `include/` by design, each with
 /// its reason; the dump against `include/` has none.
-const UPSTREAM_DIFFERENCES: &[(&str, &str)] = &[
-    (
-        "const REXX_CURRENT_LANGUAGE_LEVEL",
-        "interrexx implements level 6.06, the pinned headers name 6.07 (decisions.md, the \
+const UPSTREAM_DIFFERENCES: &[(&str, &str)] = &[(
+    "const REXX_CURRENT_LANGUAGE_LEVEL",
+    "interrexx implements level 6.06, the pinned headers name 6.07 (decisions.md, the \
          language level)",
-    ),
-];
+)];
 
 fn check(language: Language, headers: Headers) {
     let dir = scratch(&format!(

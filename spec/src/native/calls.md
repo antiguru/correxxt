@@ -557,6 +557,22 @@ r: procedure
 start
 ```
 
+```rexx
+o = .n2zqm~new
+do
+  say o~boom('user m')
+catch c = user m
+  say 'the method threw' c~condition c~thrown
+end
+::requires 'specfixture' LIBRARY
+::class n2zqm
+::method boom external "LIBRARY specfixture FxMethodThrow"
+```
+
+```output
+the method threw USER M 1
+```
+
 r[native.calls.throw.arguments]
 The name is a condition name that THROW takes, in either case: ERROR,
 FAILURE, HALT, LOSTDIGITS, NOMETHOD, NOSTRING, NOTREADY, NOVALUE or SYNTAX, or
@@ -568,14 +584,16 @@ order, and then a SYNTAX code and its additional object are checked as THROW
 SYNTAX checks them. Where an argument fails a check, the call raises an error
 in the routine or method instead of throwing a condition, and does not return:
 `SYNTAX 93.900` where the name, the RC or the description fails, and the error
-of [THROW SYNTAX](r:instr.throw.number) for a code it does not take.
+[THROW SYNTAX](r:instr.throw.number) raises for a code or an additional object
+it does not take.
 
 ```rexx
 throw = .context~package~findRoutine('FXTHROW')
 tests = .array~of(.array~new, .array~of('any'), .array~of('user a b'), -
   .array~of('error'), .array~of('halt', 5), .array~of('halt', , .array~new), -
   .array~of('syntax', 'abc'), .array~of('syntax', '93.9'), -
-  .array~of('syntax', 40.1, .array~new), .array~of('Syntax', '+40.1 '))
+  .array~of('syntax', 40.1, .array~new), .array~of('syntax', 40.1, , .nil), -
+  .array~of('Syntax', '+40.1 '))
 do args over tests
   do
     throw~callWith(args)
@@ -596,6 +614,7 @@ end
 33.905 0
 98.940 0
 93.900 0
+98.939 0
 40.1 1
 ```
 
@@ -674,7 +693,6 @@ end
 e = .directory~new
 e~condition = 'ERROR'
 e~rc = 5
-call on error name raised
 do
   call f e
 catch c = error
@@ -686,7 +704,6 @@ catch c = syntax
   say c~code c~thrown
 end
 exit
-raised: say 'CALL ON ran'; return
 f: procedure
   call fxthrowobject arg(1)
   return

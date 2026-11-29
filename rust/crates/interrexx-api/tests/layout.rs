@@ -712,10 +712,7 @@ fn the_test_extensions_reach_only_members_that_answer() {
     ];
     let reached: BTreeSet<String> = members_the_test_extensions_call()
         .into_iter()
-        .filter(|member| {
-            refusing.contains(member)
-                && !OWED.contains(&member.as_str())
-        })
+        .filter(|member| refusing.contains(member) && !OWED.contains(&member.as_str()))
         .collect();
     assert!(reached.is_empty(), "reached and refusing: {reached:?}");
 }

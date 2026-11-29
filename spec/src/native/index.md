@@ -98,6 +98,7 @@ and these methods:
 | `FxScope` | none | the class that defines the method |
 | `FxObjSet`, `FxObjGet` | a variable name, and for `FxObjSet` a value | set and get (or `(unset)`) an object variable of the method's scope |
 | `FxMethodRaise` | a message | raises `SYNTAX 93.900` with it, and answers `returned` |
+| `FxMethodThrow` | a condition name | throws the condition; the call does not return |
 
 A loader runs when the library is loaded, and adds 1 to the entry
 `SPECFIXTURE.LOADS` of `.local`, which it creates with the value 1.
