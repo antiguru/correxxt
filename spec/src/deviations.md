@@ -1430,7 +1430,11 @@ description that is any instance of String, where ooRexx reports none for a
 description such as `2 + 3`. So does whether `Message~result` takes the `CODE`
 of a changed SYNTAX condition object: interrexx takes any instance of String
 that names an error number, where ooRexx raises `SYNTAX 93.900` for a number an
-operator made, such as `40.1 + 0`. Ruled by the owner on 2026-11-21 (#891).
+operator made, such as `40.1 + 0`. So does whether a thrown condition that
+nothing takes is reported as `SYNTAX 4.901` with its description: interrexx does
+so for any instance of String that is not null, where ooRexx reports `SYNTAX
+4.1` for a number an operator or a literal made, such as `1 + 2`. Ruled by the
+owner on 2026-11-21 (#891), and for THROW on 2026-11-29.
 
 ## 174. An operand made by an operation takes part with the digits it shows
 

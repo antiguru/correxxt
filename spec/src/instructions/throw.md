@@ -3,6 +3,7 @@ element: THROW
 kind: instruction
 syntax: "THROW condition [DESCRIPTION expr] [ADDITIONAL expr | ARRAY (expr, ...)]"
 rexxref: "Keyword Instructions > THROW"
+deviations: [173]
 ---
 
 # THROW
@@ -433,4 +434,29 @@ end
      5 *-* catch user x
      6 *-*   nop
      7 *-* end
+```
+
+## Deviations
+
+r[instr.throw.deviation.173]
+[The rule for a condition that nothing takes](r:instr.throw.untrapped) reports
+`SYNTAX 4.901` for a description that is any instance of String that is not
+null, a number an operator or a literal made included: `1 + 2` gives `4.901`
+here. ooRexx reports `SYNTAX 4.1` for such a number, whose internal form is a
+number object rather than a string ([Deviation 173](../deviations.md)).
+
+```rexx
+.traceoutput~destination(.errorCodes~new)
+call r
+r: procedure
+  throw user badCount description (1 + 2)
+::class errorCodes
+::method unknown
+  use arg name, args
+  parse value args[1] with first code .
+  if first == 'Error' & code \== '4' then .output~lineout(code)
+```
+
+```output rc=252
+4.901:
 ```
