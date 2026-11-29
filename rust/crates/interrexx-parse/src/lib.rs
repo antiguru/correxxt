@@ -220,13 +220,15 @@ pub fn program_from(source: ProgramSource) -> Result<Program, Rejected> {
     program_from_tracking(source, None)
 }
 
-/// The minimum language level of a compiled program using 6.05 or 6.06 features.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+/// The minimum language level a compiled program records
+/// (r[env.invocation.rexxc.required-level]).
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum RequiredLanguageLevel {
     #[default]
     V6_05 = 60500,
     V6_06 = 60600,
+    V6_07 = 60700,
 }
 
 /// Parses a whole program and records which language level its translation requires.
@@ -411,13 +413,13 @@ fn translate<'a>(
         let mut directive = parse_directive(ctx, cursor, &mut declared)?;
         if let Some(required_level) = ctx.required_level {
             // A directive's constant expression has no body-local labels.
-            required_level.finish_body(false);
+            required_level.finish_body(|_| false);
             if let DirectiveKind::Options(options) = &directive.kind
                 && options
                     .iter()
                     .any(|option| matches!(option, PackageOption::NumericInherit(_)))
             {
-                required_level.level.set(RequiredLanguageLevel::V6_06);
+                required_level.raise(RequiredLanguageLevel::V6_06);
             }
         }
         if declared.bound {
