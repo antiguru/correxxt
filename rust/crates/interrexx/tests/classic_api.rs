@@ -207,11 +207,7 @@ fn count(stdout: &str, label: &str) -> usize {
 }
 
 /// The tests a group run leaves out, as the group, the test and the reason.
-const NOT_RUN: &[(&str, &str, &str)] = &[(
-    "INVOCATION",
-    "TestContextExitThrow",
-    "level 6.07 THROW (Deviation 179, #804)",
-)];
+const NOT_RUN: &[(&str, &str, &str)] = &[];
 
 /// Renames the method `test` in the copied group file `group_file`, so the framework does not
 /// count it a test; it must be defined there once.
@@ -844,8 +840,8 @@ fn rexx_start_runs_twice_and_from_two_activities_at_once() {
 /// direct, redirecting and registered command environments, a classic subcommand handler, the
 /// instance's own search path and extensions, and every system exit, as context exits and as
 /// registered ones; and `Terminate` after the creating thread detached, from that thread or from
-/// one never attached (`detach_root_terminate`). The oracle's counts: `INVOCATION` 55 tests and
-/// 295 assertions with `TestContextExitThrow` left out ([`NOT_RUN`]), 56 and 309 with it,
+/// one never attached (`detach_root_terminate`), and a context exit's `Throw`
+/// (`TestContextExitThrow`). The oracle's counts: `INVOCATION` 56 tests and 309 assertions,
 /// `ProcessInvocation` 61 and 298, with no failure. `TestLoadLibrary` loads
 /// `rxmath`, which this crate runs in Rust. `TestTerminateOnOtherThreadUninitWaitsForGuard` fails
 /// here and makes neither of its two assertions: the uninit method it waits for sends to an
@@ -853,7 +849,7 @@ fn rexx_start_runs_twice_and_from_two_activities_at_once() {
 /// marked.
 #[test]
 fn the_invocation_group_runs_programs_in_instances() {
-    an_invocation_group_runs_programs_in_instances("INVOCATION", 55, 295, &[]);
+    an_invocation_group_runs_programs_in_instances("INVOCATION", 56, 309, &[]);
 }
 
 #[test]

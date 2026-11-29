@@ -296,9 +296,21 @@ pub trait Surface {
     /// running activity, or of every activity, turned on or off.
     fn set_trace(&mut self, all: bool, on: bool);
 
-    /// `RaiseConditionObject`: the condition `condition` describes held for
-    /// the call to raise once it returns; `false` where it is no directory.
-    fn raise_condition_object(&mut self, condition: ObjRef) -> bool;
+    /// `RaiseConditionObject` and, `thrown`, `ThrowObject`: the condition
+    /// `condition` describes held for the call to raise, or throw, once it
+    /// returns; `false` where it is no directory.
+    fn raise_condition_object(&mut self, condition: ObjRef, thrown: bool) -> bool;
+
+    /// `Throw`: the condition `name` names, with its RC, description and
+    /// additional object, held thrown for the call, or the error its
+    /// arguments are; `name` is `None` where the extension passed none.
+    fn throw(
+        &mut self,
+        name: Option<&[u8]>,
+        rc: Option<ObjRef>,
+        description: Option<ObjRef>,
+        additional: Option<ObjRef>,
+    );
 
     /// `handler` answers commands
     /// to `name`, covering the handler in use under it.
@@ -570,6 +582,27 @@ impl Activation<'_> {
         self.with_surface("RexxThreadInterface.RaiseCondition", (), |cx| {
             let surface = cx.host.surface().expect("checked by with_surface");
             surface.raise_condition(&name, description, additional, result);
+        });
+    }
+
+    /// `Throw` through the table `slot` names: `name` as the extension passed
+    /// it, `None` for a null pointer.
+    pub fn throw(
+        &self,
+        slot: &'static str,
+        name: Option<&[u8]>,
+        rc: RexxObjectPtr,
+        description: RexxObjectPtr,
+        additional: RexxObjectPtr,
+    ) {
+        let (rc, description, additional) = (
+            self.resolve(rc),
+            self.resolve(description),
+            self.resolve(additional),
+        );
+        self.with_surface(slot, (), |cx| {
+            let surface = cx.host.surface().expect("checked by with_surface");
+            surface.throw(name, rc, description, additional);
         });
     }
 
@@ -2155,12 +2188,16 @@ impl Activation<'_> {
         });
     }
 
-    /// `RaiseConditionObject`: a null or unknown handle is 93.911, one naming
-    /// no directory 93.948, as the stub reports them.
-    pub fn raise_condition_object(&self, handle: RexxObjectPtr) {
-        const SLOT: &str = "RexxThreadInterface.RaiseConditionObject";
+    /// `RaiseConditionObject` and, `thrown`, `ThrowObject`: a null or unknown
+    /// handle is 93.911, one naming no directory 93.948, as the stub reports
+    /// them.
+    pub fn raise_condition_object(&self, handle: RexxObjectPtr, thrown: bool) {
+        let slot = match thrown {
+            true => "RexxThreadInterface.ThrowObject",
+            false => "RexxThreadInterface.RaiseConditionObject",
+        };
         let condition = self.resolve(handle);
-        self.with_surface(SLOT, (), |cx| {
+        self.with_surface(slot, (), |cx| {
             // Each substitution held by this call while the array is made.
             let argument = |cx: &mut Conversion<'_>, texts: &[&[u8]]| {
                 let items: Vec<Option<ObjRef>> = texts
@@ -2183,7 +2220,7 @@ impl Activation<'_> {
                 return;
             };
             let surface = cx.host.surface().expect("checked by with_surface");
-            if !surface.raise_condition_object(condition) {
+            if !surface.raise_condition_object(condition, thrown) {
                 let substitutions = argument(cx, &[b"1", b"Directory"]);
                 let surface = cx.host.surface().expect("checked by with_surface");
                 surface.raise_exception(93_948, Some(substitutions));

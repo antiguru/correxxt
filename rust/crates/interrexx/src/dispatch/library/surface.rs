@@ -842,8 +842,11 @@ impl Surface for Interp {
     /// The condition a copy of `condition` describes, with its description,
     /// additional information, result and `RC`; a `SYNTAX` one by its `CODE`,
     /// with the `RC`, `ERRORTEXT` and `MESSAGE` that follow from it. An object
-    /// that describes no condition is 93.900.
-    fn raise_condition_object(&mut self, condition: ObjRef) -> bool {
+    /// that describes no condition is 93.900. `thrown`, for `ThrowObject`, the
+    /// condition is thrown and the calling activation's `::OPTIONS` do not
+    /// turn it into an error (`r[native.calls.throw-object]`); an error the
+    /// object is, is raised.
+    fn raise_condition_object(&mut self, condition: ObjRef, thrown: bool) -> bool {
         if !Surface::is_of_class(self, condition, "Directory") {
             return false;
         }
@@ -900,7 +903,9 @@ impl Surface for Interp {
                 ..Raised::syntax(major, minor, substitutions)
             }
         } else {
-            if let Some(escalated) = self.options_escalation(&name, description.as_deref(), result)
+            if !thrown
+                && let Some(escalated) =
+                    self.options_escalation(&name, description.as_deref(), result)
             {
                 self.hold_raised(escalated, None, None, None);
                 return true;
@@ -912,8 +917,28 @@ impl Surface for Interp {
                 ..Raised::condition(Cow::Owned(String::from_utf8_lossy(&name).into_owned()))
             }
         };
+        let mut raised = raised;
+        raised.delivery.marks.set_thrown(thrown);
         self.hold_raised(raised, additional, result, None);
         true
+    }
+
+    /// `Throw`: the condition `name` names thrown, as `THROW` throws it, where
+    /// its arguments are those of a `THROW` that accepts them; otherwise the
+    /// error they are is raised, 93.900 where `THROW` would not take them and
+    /// the error `THROW SYNTAX` gives for a code it does not take
+    /// (`r[native.calls.throw]`).
+    fn throw(
+        &mut self,
+        name: Option<&[u8]>,
+        rc: Option<ObjRef>,
+        description: Option<ObjRef>,
+        additional: Option<ObjRef>,
+    ) {
+        let thrown = self.api_thrown(name, rc, description, additional);
+        if let Some((raised, additional)) = self.held(thrown) {
+            self.hold_raised(raised, additional, None, None);
+        }
     }
 }
 
@@ -939,7 +964,87 @@ fn valid_error_code(code: &[u8]) -> Option<(u16, u16)> {
     Some((major, minor))
 }
 
+/// The conditions `Throw` can throw besides `USER` ones: those `THROW` names.
+const THROWABLE: &[&[u8]] = &[
+    b"ERROR",
+    b"FAILURE",
+    b"HALT",
+    b"LOSTDIGITS",
+    b"NOMETHOD",
+    b"NOSTRING",
+    b"NOTREADY",
+    b"NOVALUE",
+    b"SYNTAX",
+];
+
 impl Interp {
+    /// What `Throw` throws, with the object its `ADDITIONAL` entry holds, or
+    /// the error its arguments are (`r[native.calls.throw]`): the name is
+    /// checked first, then the RC, then the description, then a `SYNTAX`
+    /// code and its additional information, as `THROW SYNTAX` checks them.
+    fn api_thrown(
+        &mut self,
+        name: Option<&[u8]>,
+        rc: Option<ObjRef>,
+        description: Option<ObjRef>,
+        additional: Option<ObjRef>,
+    ) -> Result<(Raised, Option<ObjRef>), Failure> {
+        let misuse = |message: &[u8]| Failure::from(Raised::syntax(93, 900, vec![message.to_vec()]));
+        let Some(name) = name else {
+            return Err(misuse(b"Throw requires a condition name"));
+        };
+        let upper = name.to_ascii_uppercase();
+        let words: Vec<&[u8]> = upper
+            .split(|byte| matches!(byte, b' ' | b'\t'))
+            .filter(|word| !word.is_empty())
+            .collect();
+        let name = match words.as_slice() {
+            [b"USER", user] => [b"USER ".as_slice(), user].concat(),
+            [b"USER", ..] => {
+                return Err(misuse(b"Throw requires USER and one user condition name"));
+            }
+            [single] if THROWABLE.contains(single) => single.to_vec(),
+            _ => {
+                let mut message = b"Throw must name a condition THROW accepts; found \"".to_vec();
+                message.extend_from_slice(name);
+                message.push(b'"');
+                return Err(misuse(&message));
+            }
+        };
+        let coded = matches!(name.as_slice(), b"ERROR" | b"FAILURE" | b"SYNTAX");
+        let rc = match (rc, coded) {
+            (None, true) => {
+                return Err(misuse(
+                    b"Throw requires an RC for an ERROR, FAILURE or SYNTAX condition",
+                ));
+            }
+            (Some(_), false) => {
+                return Err(misuse(
+                    b"Throw must not have an RC for a condition other than ERROR, FAILURE or SYNTAX",
+                ));
+            }
+            (rc, _) => rc,
+        };
+        let description = match description {
+            Some(object) if !Surface::is_string(self, object) => {
+                return Err(misuse(b"The description of Throw must be a string"));
+            }
+            Some(object) => Some(self.unsent_string_value_text(object)),
+            None => None,
+        };
+        if name == b"SYNTAX" {
+            let code = rc.expect("checked above");
+            return self.api_thrown_syntax(code, description, additional);
+        }
+        let mut raised = Raised {
+            description,
+            rc: rc.map(|rc| self.unsent_string_value_text(rc)),
+            ..Raised::condition(Cow::Owned(String::from_utf8_lossy(&name).into_owned()))
+        };
+        raised.delivery.marks.set_thrown(true);
+        Ok((raised, additional))
+    }
+
     /// Holds `raised` on the running native frame, with the objects its
     /// condition object names, for the call to raise once it returns.
     fn hold_raised(
