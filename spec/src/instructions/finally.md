@@ -592,10 +592,10 @@ f
 ## Deviations
 
 r[instr.finally.deviation.187]
-The traceback of an untrapped HALT or NOMETHOD condition raised by RAISE in a
-block with a FINALLY clause shows the RAISE at the indentation of its block,
-as [the CATCH page says](r:instr.catch.deviation.187) for blocks with CATCH
-or FINALLY clauses ([Deviation 187](../deviations.md)).
+A block with a FINALLY clause keeps its indentation in the traceback of an
+untrapped HALT or NOMETHOD that a RAISE with no RETURN raises in an internal
+routine or an INTERPRET, as [the CATCH page says](r:instr.catch.deviation.187)
+for blocks with CATCH or FINALLY clauses ([Deviation 187](../deviations.md)).
 
 r[instr.finally.deviation.188]
 A RETURN, EXIT or SIGNAL typed at an interactive pause in a block with a
