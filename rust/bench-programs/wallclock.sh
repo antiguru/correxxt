@@ -10,8 +10,8 @@
 #      ORACLE_ROOT   the oracle's build directory (default third_party/oracle)
 #      PROGRAMS      the programs to run (default: callgrind.sh's PROGRAMS)
 #
-# Each binary is copied to OUTDIR/stage/rexx before each of its runs; bash's
-# `time` times the interpreter process.
+# OUTDIR/stage/rexx points to each binary before its run so it can find its
+# companion libraries. Bash's `time` times the interpreter process.
 # Exits 1 if a run exits non-zero or its stdout differs from the first binary's
 # (except on TIMED).
 set -u
@@ -61,7 +61,7 @@ run() { # arm program round
     if [ "$1" = oracle ]; then
         t=$( { cd "$d"; ( ulimit -v 1048576; export LD_LIBRARY_PATH=$lib; time "$oracle_root/bin/rexx" "$(prog "$2")" > "$f.out" 2> "$f.err"; echo $? > "$f.rc" ); } 2>&1 )
     else
-        cp "${bin[$1]}" "$out/stage/rexx"
+        ln -sfn "${bin[$1]}" "$out/stage/rexx" || exit 1
         t=$( { cd "$d"; ( export LD_LIBRARY_PATH=$lib; time "$out/stage/rexx" "$(prog "$2")" > "$f.out" 2> "$f.err"; echo $? > "$f.rc" ); } 2>&1 )
     fi
     rmdir "$d"

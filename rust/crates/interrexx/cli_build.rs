@@ -12,7 +12,6 @@ pub fn fingerprint(crate_dir: &Path, unit: &std::ffi::OsStr, epoch: i64) -> u64 
     for name in [
         "interrexx",
         "interrexx-api",
-        "interrexx-capi",
         "interrexx-cast",
         "interrexx-classes",
         "interrexx-core",
@@ -21,7 +20,6 @@ pub fn fingerprint(crate_dir: &Path, unit: &std::ffi::OsStr, epoch: i64) -> u64 
         "interrexx-num",
         "interrexx-parse",
         "interrexx-rxapi",
-        "interrexx-upstream",
     ] {
         for part in [
             "Cargo.toml",
@@ -52,19 +50,27 @@ fn track(root: &Path, path: &Path, hash: &mut DefaultHasher) {
 }
 
 fn hash_path(root: &Path, path: &Path, hash: &mut DefaultHasher) {
-    path.strip_prefix(root)
-        .expect("a workspace input")
-        .hash(hash);
-    if path.is_dir() {
-        let mut entries: Vec<_> = fs::read_dir(path)
-            .expect("read the source directory")
-            .map(|entry| entry.expect("read a source entry").path())
+    let Ok(metadata) = fs::symlink_metadata(path) else {
+        return;
+    };
+    if metadata.is_dir() {
+        let Ok(entries) = fs::read_dir(path) else {
+            return;
+        };
+        let mut entries: Vec<_> = entries
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
             .collect();
         entries.sort();
         for entry in entries {
             hash_path(root, &entry, hash);
         }
-    } else {
-        fs::read(path).expect("read a build input").hash(hash);
+    } else if metadata.is_file()
+        && let Ok(bytes) = fs::read(path)
+    {
+        path.strip_prefix(root)
+            .expect("a workspace input")
+            .hash(hash);
+        bytes.hash(hash);
     }
 }

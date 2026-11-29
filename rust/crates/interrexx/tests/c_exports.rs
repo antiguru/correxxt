@@ -20,6 +20,7 @@ mod cli_build;
 fn cargo_layouts_ignore_the_old_library_after_a_source_edit() {
     use std::ffi::OsStr;
     use std::fs;
+    use std::os::unix::fs::symlink;
     use std::path::{Path, PathBuf};
     use std::process::Command;
 
@@ -39,6 +40,13 @@ fn cargo_layouts_ignore_the_old_library_after_a_source_edit() {
     let unit = OsStr::new("same-cargo-unit");
     fs::write(&source, "pub const VALUE: u8 = 1;").unwrap();
     let old_build = cli_build::fingerprint(&engine, unit, 0);
+
+    symlink("missing", source.with_file_name(".#lib.rs")).unwrap();
+    let capi_src = engine.with_file_name("interrexx-capi").join("src");
+    fs::create_dir_all(&capi_src).unwrap();
+    fs::write(capi_src.join("exports.rs"), "// C API change").unwrap();
+    assert_eq!(cli_build::fingerprint(&engine, unit, 0), old_build);
+
     fs::write(&source, "pub const VALUE: u8 = 2;").unwrap();
     let build = cli_build::fingerprint(&engine, unit, 0);
     assert_ne!(old_build, build);
