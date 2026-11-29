@@ -748,6 +748,11 @@ impl Interp {
             self.roots.activity_mut().push_temp(object);
         }
         let unwound = levels.unwound();
+        let [description, rc] = levels.thrown_objects();
+        if description.is_some() || rc.is_some() {
+            self.activity.pending_description = description;
+            self.activity.pending_rc = rc;
+        }
         let object = match levels.reraised_object() {
             Some(object) => self.reraise_condition_object(object, unwound.origin),
             None => self.build_condition_object_from(raised, None, true, Some(&unwound)),

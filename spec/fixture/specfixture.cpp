@@ -229,6 +229,20 @@ RexxRoutine2(RexxObjectPtr, FxSend, RexxObjectPtr, target, CSTRING, message)
     return answer == NULLOBJECT ? context->String("no result") : answer;
 }
 
+// Sends `message` to `target` and clears a condition the message raised without reading it,
+// answering `cleared`, or the message's result.
+// Serves r[native.calls.send.cleared].
+RexxRoutine2(RexxObjectPtr, FxDiscard, RexxObjectPtr, target, CSTRING, message)
+{
+    RexxObjectPtr answer = context->SendMessage0(target, message);
+    if (context->CheckCondition())
+    {
+        context->ClearCondition();
+        return context->String("cleared");
+    }
+    return answer == NULLOBJECT ? context->String("no result") : answer;
+}
+
 // Raises the condition described by a directory.
 // Serves r[native.calls.condition-object.code-spelling].
 RexxRoutine1(RexxObjectPtr, FxConditionCode, RexxObjectPtr, condition)
@@ -541,6 +555,7 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxCondition, FxCondition),
     REXX_TYPED_ROUTINE(FxConditionObject, FxConditionObject),
     REXX_TYPED_ROUTINE(FxSend, FxSend),
+    REXX_TYPED_ROUTINE(FxDiscard, FxDiscard),
     REXX_TYPED_ROUTINE(FxConditionCode, FxConditionCode),
     REXX_TYPED_ROUTINE(FxSetVar, FxSetVar),
     REXX_TYPED_ROUTINE(FxGetVar, FxGetVar),

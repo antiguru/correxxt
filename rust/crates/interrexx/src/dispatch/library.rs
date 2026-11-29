@@ -2634,11 +2634,10 @@ impl Interp {
         let failure = refused.unwrap_or(failure);
         // A thrown condition carries its ADDITIONAL object to the native
         // call, as a raised one carries it in its condition object.
-        let additional = match &failure {
-            Failure::Raised(raised) if raised.delivery.marks.thrown() => {
-                self.activity.pending_additional.take()
-            }
-            _ => None,
+        let thrown = matches!(&failure, Failure::Raised(raised) if raised.delivery.marks.thrown());
+        let additional = match thrown {
+            true => self.activity.pending_additional.take(),
+            false => None,
         };
         // A refusal in a message an attached thread sent has no call whose
         // return would end the program with it, so the program's end reports
@@ -2649,7 +2648,15 @@ impl Interp {
         {
             self.keep_late_failure(Failure::Loud(loud.clone()));
         }
-        let levels = self.take_failure_levels();
+        let mut levels = self.take_failure_levels();
+        // The thrown condition's own description and RC objects go with it,
+        // so a call that clears it leaves nothing for the next condition.
+        if thrown {
+            levels.hold_thrown_objects(
+                self.activity.pending_description.take(),
+                self.activity.pending_rc.take(),
+            );
+        }
         let frame = self
             .activity
             .native_handles

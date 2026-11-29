@@ -460,6 +460,11 @@ pub(crate) struct FailureLevels {
     reraise_leaving: usize,
     propagate_absorb: usize,
     failed_sends: Vec<ObjRef>,
+    /// The `DESCRIPTION` and `RC` objects of a thrown condition held by a
+    /// native call, which belong to that condition and not to the activity
+    /// (`r[instr.throw.information]`): a call that clears the condition
+    /// drops them with it.
+    thrown_objects: [Option<ObjRef>; 2],
 }
 
 impl FailureLevels {
@@ -483,11 +488,23 @@ impl FailureLevels {
     }
 
     /// The objects these levels name, for a holder's roots.
+    /// Hands the condition's own `DESCRIPTION` and `RC` objects to these
+    /// levels, which keep them for as long as the condition is held.
+    pub(crate) fn hold_thrown_objects(&mut self, description: Option<ObjRef>, rc: Option<ObjRef>) {
+        self.thrown_objects = [description, rc];
+    }
+
+    /// The `DESCRIPTION` and `RC` objects the condition was thrown with.
+    pub(crate) fn thrown_objects(&self) -> [Option<ObjRef>; 2] {
+        self.thrown_objects
+    }
+
     pub(crate) fn object_roots(&self, out: &mut Vec<ObjRef>) {
         out.extend(self.frame);
         out.extend(self.frames.iter().copied());
         out.extend(self.reraised_object);
         out.extend(self.traceback_object);
+        out.extend(self.thrown_objects.iter().flatten().copied());
         out.extend(self.failed_sends.iter().copied());
     }
 }
@@ -3836,6 +3853,7 @@ impl Interp {
             reraise_leaving: std::mem::take(&mut activity.reraise_leaving),
             propagate_absorb: std::mem::take(&mut activity.propagate_absorb),
             failed_sends: std::mem::take(&mut activity.failed_sends),
+            thrown_objects: [None, None],
         };
         self.root_failure_levels(&kept);
         kept
@@ -3858,6 +3876,7 @@ impl Interp {
             reraise_leaving: activity.reraise_leaving,
             propagate_absorb: activity.propagate_absorb,
             failed_sends: activity.failed_sends.clone(),
+            thrown_objects: [None, None],
         };
         self.root_failure_levels(&kept);
         kept
@@ -3872,6 +3891,7 @@ impl Interp {
             .chain(&kept.reraised_object)
             .chain(&kept.traceback_object)
             .chain(&kept.failed_sends)
+            .chain(kept.thrown_objects.iter().flatten())
         {
             temps.push_temp(object);
         }
@@ -3899,6 +3919,11 @@ impl Interp {
         activity.reraise_leaving = kept.reraise_leaving;
         activity.propagate_absorb = kept.propagate_absorb;
         activity.failed_sends = kept.failed_sends;
+        let [description, rc] = kept.thrown_objects;
+        if description.is_some() || rc.is_some() {
+            activity.pending_description = description;
+            activity.pending_rc = rc;
+        }
     }
 
     /// Forgets every level a failure has left, which a trap or a report has

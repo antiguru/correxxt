@@ -354,6 +354,29 @@ fine / no result / condition 40.900
 still running
 ```
 
+r[native.calls.send.cleared]
+A condition that a routine clears without reading it leaves nothing behind: the
+description, the return code and the additional information that it was thrown
+with are dropped with it, and the next condition raised starts from its own.
+
+```rexx
+o = .n3zqs~new
+say fxdiscard(o, 'bad')
+signal on nomethod name later
+.nil~zork
+later:
+say 'description' condition('d') 'rc' condition('o')~rc
+::requires 'specfixture' LIBRARY
+::class n3zqs
+::method bad
+  throw error (7) description 'left over'
+```
+
+```output
+cleared
+description ZORK rc The NIL object
+```
+
 r[native.calls.condition-object.code-spelling]
 `RaiseConditionObject` raises the condition described by a directory.
 For a `SYNTAX` condition the supplied `CODE` spelling is kept in
