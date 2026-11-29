@@ -49,9 +49,10 @@ a variable
 ```
 
 r[instr.throw.errors]
-A THROW with no condition word, or with a string or anything else in its
-place, raises `SYNTAX 20.937`; `USER` with no name after it raises `20.915`; a
-word that is not a condition word, `ANY` included, raises `25.940`; an option
+A THROW with nothing after it, or with a string in the place of the condition
+word, raises `SYNTAX 20.937`; `USER` with no name after it raises `20.915`; a
+word that is not a condition word, `ANY` included, and a number or a name such
+as `.nil` in its place, raise `25.940`; an option
 that is not one of THROW's, RETURN and EXIT included, or anything else after a
 complete option raises `25.941`; DESCRIPTION given twice raises `25.908`, and
 ADDITIONAL or ARRAY given twice, or both given, `25.909`; DESCRIPTION or
@@ -65,6 +66,8 @@ call try 'throw'
 call try 'throw "user"'
 call try 'throw user'
 call try 'throw any'
+call try 'throw 5'
+call try 'throw .nil'
 call try 'throw user x return 1'
 call try 'throw user x description "a" || "b"'
 call try 'throw user x description "a" description "b"'
@@ -88,6 +91,8 @@ throw => 20.937
 throw "user" => 20.937
 throw user => 20.915
 throw any => 25.940
+throw 5 => 25.940
+throw .nil => 25.940
 throw user x return 1 => 25.941
 throw user x description "a" || "b" => 25.941
 throw user x description "a" description "b" => 25.908
@@ -137,9 +142,9 @@ CATCH](r:instr.catch.precedence) says, and otherwise a SIGNAL ON trap for it,
 or for ANY, does. A CALL ON trap never takes a thrown condition, nor does a
 SIGNAL ON SYNTAX trap a thrown condition other than SYNTAX. When nothing takes
 it, the code ends, the FINALLY clauses of the blocks it leaves run as
-[the order rule of FINALLY](r:instr.finally.order) says, and the condition is
-raised in its caller, at the clause that called it, where it is offered in the
-same way. An internal routine, an external routine, a method, the text of an
+[the order rule of FINALLY](r:instr.finally.order) says, and the caller then
+receives the condition at the clause that started the code, and offers it
+in the same way. An internal routine, an external routine, a method, the text of an
 INTERPRET and a routine or method that a built-in method or function runs, a
 comparator that `sortWith` sends, an `INIT`, a `STRING` or an `UNKNOWN` method
 for example, are each such code, and so is a method that `Message~send` runs.
@@ -212,10 +217,9 @@ r[instr.throw.information]
 A CATCH clause or a trap that takes a thrown condition sets the condition
 information as for any condition it takes, and `THROWN` in the condition object
 is `1` ([the thrown rule](r:cond.information.object.thrown)). `POSITION` is the
-line of the THROW. `SIGL` is the line of the THROW where the code that holds it
-takes the condition, the clause of that code an inherited trap of an internal
-routine took it in included, and otherwise the clause of the taking code that
-called outward. `PROPAGATED` is `1` when the condition has left a level before
+line of the THROW. `SIGL` is the line of the clause that the taking code was running: the
+THROW itself when that code ran it, which includes a trap that an internal
+routine inherited, and otherwise the clause that called outward toward it. `PROPAGATED` is `1` when the condition has left a level before
 it was taken, except that a CATCH clause sees `0` for a condition that left
 only internal routines, as it does for a SYNTAX error.
 
@@ -441,15 +445,35 @@ end
 r[instr.throw.deviation.173]
 [The rule for a condition that nothing takes](r:instr.throw.untrapped) reports
 `SYNTAX 4.901` for a description that is any instance of String that is not
-null, a number an operator or a literal made included: `1 + 2` gives `4.901`
-here. ooRexx reports `SYNTAX 4.1` for such a number, whose internal form is a
-number object rather than a string ([Deviation 173](../deviations.md)).
+null, an instance of a subclass of String, a number an operator made and a
+number written as a literal included: `1 + 2` gives `4.901` here. ooRexx
+reports `SYNTAX 4.1` for a number an operator made and for some numbers written
+as literals, such as `12`, whose internal form is a number object rather than a
+string, and for an instance of a subclass of String
+([Deviation 173](../deviations.md)).
 
 ```rexx
 .traceoutput~destination(.errorCodes~new)
 call r
 r: procedure
   throw user badCount description (1 + 2)
+::class errorCodes
+::method unknown
+  use arg name, args
+  parse value args[1] with first code .
+  if first == 'Error' & code \== '4' then .output~lineout(code)
+```
+
+```output rc=252
+4.901:
+```
+
+```rexx
+.traceoutput~destination(.errorCodes~new)
+call r
+r: procedure
+  throw user badCount description (.sub~new('three'))
+::class sub subclass string
 ::class errorCodes
 ::method unknown
   use arg name, args

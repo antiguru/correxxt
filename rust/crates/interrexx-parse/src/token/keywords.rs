@@ -73,8 +73,8 @@ impl Keywords {
     }
 }
 
-// The six tables, kept in ASCII order, which is load-bearing since `index_of`
-// returns a position that the caller maps to its own enum.
+// The six tables. A word's position in its table is load-bearing, since
+// `index_of` returns it and the caller maps it to its own enum.
 
 const INSTRUCTIONS: [&str; 38] = [
     "ADDRESS",
