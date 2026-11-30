@@ -308,9 +308,9 @@ r: procedure
 start
 ```
 
-A description that THROW PROPAGATE gives counts the same way: here it is not a
-string, so the report is `SYNTAX 4.1` although the condition was first thrown
-with a string description.
+> A description that THROW PROPAGATE gives counts the same way: here it is not
+> a string, so the report is `SYNTAX 4.1` although the condition was first
+> thrown with a string description.
 
 ```rexx
 .traceoutput~destination(.errorCodes~new)
