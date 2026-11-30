@@ -3911,7 +3911,7 @@ impl Interp {
                                     // A CATCH clause of a block this level has open
                                     // comes before the level's traps
                                     // (`r[instr.catch.precedence]`).
-                                    let failure = match self.catch_failure(code, base, failure) {
+                                    let failure = match self.catch_failure(base, failure) {
                                         Ok(Caught::At(at)) => {
                                             next = Next::At(at);
                                             continue;
@@ -4529,7 +4529,7 @@ impl Interp {
             match self.run_ops_from(code, chunk, registers, at, start, end, source, base) {
                 // A CATCH clause of a block this range has open
                 // (`r[instr.catch.covers]`).
-                Err(failure) => match self.catch_failure(code, base, failure) {
+                Err(failure) => match self.catch_failure(base, failure) {
                     Ok(Caught::At(entry)) => at = entry,
                     Ok(Caught::Exit(value)) => break Ok(Flow::Exit(value)),
                     Err(failure) => break Err(failure),

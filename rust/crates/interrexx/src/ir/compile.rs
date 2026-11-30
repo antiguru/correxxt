@@ -7,7 +7,7 @@ use rustc_hash::FxHashMap;
 
 use interrexx_parse::{
     Args, Call, CodeBody, ExprRef, ExprView, Instruction, InstructionKind, LoopKind, ParseSource,
-    SymbolId, Use,
+    SymbolId, SymbolTable, Use,
 };
 
 use super::drive::GuardInfo;
@@ -205,10 +205,11 @@ enum PatchKind {
 /// Compiles `body` into a [`Chunk`], once, whole.
 pub(crate) fn compile(
     body: &CodeBody,
+    symbols: &SymbolTable,
     plan: &Plan,
     trace: ChunkTrace,
 ) -> Result<Chunk, ChunkTooLarge> {
-    compile_settled(body, plan, trace, true)
+    compile_settled(body, symbols, plan, trace, true)
 }
 
 /// [`compile`] for a body whose trace setting can change from outside it between any two of
@@ -216,14 +217,16 @@ pub(crate) fn compile(
 /// clause's setting is settled and every echo keeps its run-time gate.
 pub(crate) fn compile_unsettled(
     body: &CodeBody,
+    symbols: &SymbolTable,
     plan: &Plan,
     trace: ChunkTrace,
 ) -> Result<Chunk, ChunkTooLarge> {
-    compile_settled(body, plan, trace, false)
+    compile_settled(body, symbols, plan, trace, false)
 }
 
 fn compile_settled(
     body: &CodeBody,
+    symbols: &SymbolTable,
     plan: &Plan,
     trace: ChunkTrace,
     settled: bool,
@@ -328,7 +331,7 @@ fn compile_settled(
         // boundary, a block's to its `END` or FINALLY; a `SELECT`'s branches
         // each end ahead of them. A CATCH clause running off its end skips
         // the ones after it.
-        if let Some(info) = GuardInfo::of(body, index) {
+        if let Some(info) = GuardInfo::of(body, symbols, index) {
             let after = info.finally.unwrap_or(info.end);
             match &instruction.kind {
                 InstructionKind::Do(_) | InstructionKind::Loop(_) if info.repeats => {

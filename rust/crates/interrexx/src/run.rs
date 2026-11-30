@@ -620,7 +620,7 @@ impl Interp {
                 let Some(body) = body_of(&program, selector) else {
                     return Err(Loud::missing_body().into());
                 };
-                let Some(chunk) = self.chunk_for(key, trace, body, &plan) else {
+                let Some(chunk) = self.chunk_for(key, trace, body, &program.symbols, &plan) else {
                     return Err(Loud::chunk_refused().into());
                 };
                 chunk

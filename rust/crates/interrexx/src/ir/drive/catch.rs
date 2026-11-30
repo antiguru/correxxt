@@ -5,7 +5,9 @@
 use std::rc::Rc;
 
 use interrexx_core::{Body, Decoded, ObjRef};
-use interrexx_parse::{CatchCode, CodeBody, InstructionKind, LoopKind, ProgramSource, SymbolId};
+use interrexx_parse::{
+    CatchCode, CodeBody, InstructionKind, LoopKind, ProgramSource, SymbolId, SymbolTable,
+};
 
 use super::{Frame, FrameKind};
 use crate::activation::{Activation, ActivationId, Entry, Trap};
@@ -52,14 +54,25 @@ pub(crate) struct CatchInfo {
 #[derive(Debug)]
 pub(crate) struct CatchName {
     pub(crate) name: Box<[u8]>,
-    pub(crate) code: Option<CatchCode>,
+    pub(crate) code: Option<ClauseCode>,
+}
+
+/// The code a CATCH clause names, with a code variable's name resolved
+/// against the symbol table of the code the clause is in.
+#[derive(Debug)]
+pub(crate) enum ClauseCode {
+    /// A literal code.
+    Literal(Box<[u8]>),
+    /// The name of a variable whose value is the code (`r[instr.catch.code]`).
+    Variable(Box<[u8]>),
 }
 
 impl GuardInfo {
-    /// The guard of the block `owner` opens in `body`, or `None` where that
-    /// instruction opens no block with CATCH clauses. The entries of the
-    /// clauses are left for the compiler to fill in.
-    pub(crate) fn of(body: &CodeBody, owner: usize) -> Option<GuardInfo> {
+    /// The guard of the block `owner` opens in `body`, whose symbols are in
+    /// `symbols`, or `None` where that instruction opens no block with CATCH
+    /// clauses. The entries of the clauses are left for the compiler to fill
+    /// in.
+    pub(crate) fn of(body: &CodeBody, symbols: &SymbolTable, owner: usize) -> Option<GuardInfo> {
         let (handlers, end, label, repeats) = match &body.instructions.get(owner)?.kind {
             InstructionKind::Do(block) | InstructionKind::Loop(block) => (
                 block.handlers.as_deref()?,
@@ -88,7 +101,12 @@ impl GuardInfo {
                         .iter()
                         .map(|condition| CatchName {
                             name: condition.name.clone(),
-                            code: condition.code.clone(),
+                            code: condition.code.as_ref().map(|code| match code {
+                                CatchCode::Literal(text) => ClauseCode::Literal(text.clone()),
+                                CatchCode::Variable(id) => {
+                                    ClauseCode::Variable(symbols.name(*id).as_bytes().into())
+                                }
+                            }),
                         })
                         .collect(),
                 }),
@@ -195,12 +213,13 @@ fn whole(text: &[u8]) -> Option<u32> {
 }
 
 /// Whether the clause naming `names` takes `condition` with `code`.
-/// `variable` reads a code variable's value as the clause compares it.
+/// `variable` reads the code variable it is given the name of, as the clause
+/// compares it.
 fn clause_takes(
     names: &[CatchName],
     condition: &[u8],
     code: RaisedCode<'_>,
-    variable: &mut dyn FnMut(SymbolId) -> Vec<u8>,
+    variable: &mut dyn FnMut(&[u8]) -> Vec<u8>,
 ) -> bool {
     names.iter().any(|name| {
         if *name.name != *b"ANY" && *name.name != *condition {
@@ -208,8 +227,8 @@ fn clause_takes(
         }
         match &name.code {
             None => true,
-            Some(CatchCode::Literal(want)) => code_matches(want, code),
-            Some(CatchCode::Variable(id)) => code_matches(&variable(*id), code),
+            Some(ClauseCode::Literal(want)) => code_matches(want, code),
+            Some(ClauseCode::Variable(name)) => code_matches(&variable(name), code),
         }
     })
 }
@@ -241,10 +260,9 @@ impl Interp {
             .any(|frame| matches!(frame.kind, FrameKind::Guard(_)))
     }
 
-    /// A code variable's value in `activation`, as text: its own name where
-    /// it is unset, with no `NOVALUE` (`r[instr.catch.code]`).
-    fn code_variable(&self, activation: &Activation, id: SymbolId) -> Vec<u8> {
-        let name = activation.program.symbols.name(id).as_bytes();
+    /// The code variable `name`'s value in `activation`, as text: its own
+    /// name where it is unset, with no `NOVALUE` (`r[instr.catch.code]`).
+    fn code_variable(&self, activation: &Activation, name: &[u8]) -> Vec<u8> {
         let slot = activation
             .plan
             .slot_of(name)
@@ -286,8 +304,8 @@ impl Interp {
             .any(|frame| match &frame.kind {
                 FrameKind::Guard(guard) if guard.activation == activation.id && !guard.catching => {
                     guard.info.catches.iter().any(|catch| {
-                        clause_takes(&catch.names, condition, code, &mut |id| {
-                            self.code_variable(activation, id)
+                        clause_takes(&catch.names, condition, code, &mut |name| {
+                            self.code_variable(activation, name)
                         })
                     })
                 }
@@ -354,7 +372,6 @@ impl Interp {
     /// guard catches it.
     pub(crate) fn catch_failure(
         &mut self,
-        code: &Code<'_>,
         base: usize,
         failure: Failure,
     ) -> Result<Caught, Failure> {
@@ -387,14 +404,13 @@ impl Interp {
                 let condition = raised.condition.as_bytes();
                 let code_of = RaisedCode::of(raised);
                 let clause = info.catches.iter().position(|catch| {
-                    clause_takes(&catch.names, condition, code_of, &mut |id| match self
+                    clause_takes(&catch.names, condition, code_of, &mut |name| match self
                         .running_activation()
                     {
                         Some(running) if running.id == activation => {
-                            let name = code.symbols.name(id).as_bytes();
                             self.running_code_variable(name)
                         }
-                        _ => code.symbols.name(id).as_bytes().to_vec(),
+                        _ => name.to_vec(),
                     })
                 });
                 if let Some(clause) = clause {
@@ -417,7 +433,7 @@ impl Interp {
         if raised.condition == "SYNTAX"
             && let Some(replaced) = self.notify_slot_failure(&raised)
         {
-            return self.catch_failure(code, base, replaced);
+            return self.catch_failure(base, replaced);
         }
         self.unwind_frames(at + 1);
         // The clauses run from the first CATCH to the block's END: a jump
