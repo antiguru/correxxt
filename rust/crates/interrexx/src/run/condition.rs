@@ -886,6 +886,13 @@ impl Interp {
         self.deliver_pending(true)
     }
 
+    /// The `CALL ON` handlers a clause that failed queued, run where a
+    /// FINALLY clause starts in its place, leaving a halt request queued as
+    /// [`Interp::take_caught_condition`] does.
+    pub(crate) fn deliver_failed_clause_traps(&mut self) -> Result<Option<HandlerExit>, Failure> {
+        self.deliver_pending(false)
+    }
+
     /// [`Interp::deliver_pending_traps`], leaving a halt request queued where
     /// `requests` is false.
     fn deliver_pending(&mut self, requests: bool) -> Result<Option<HandlerExit>, Failure> {

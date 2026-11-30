@@ -1422,7 +1422,9 @@ lang/catch_clause_inner_loop.rex
 lang/catch_code_var_interpret.rex
 lang/catch_command_codes.rex
 lang/finally_after_otherwise.rex
+lang/finally_call_on_handler_exits.rex
 lang/finally_call_on_in_clause.rex
+lang/finally_call_on_queued_by_failure.rex
 lang/finally_catch_raises_clause_sees.rex
 lang/finally_claim_nested_routine.rex
 lang/finally_claimed_any_before_clause_trap.rex
@@ -1479,6 +1481,7 @@ lang/finally_signal_on_fires_in_clause.rex
 lang/finally_signal_on_information.rex
 lang/finally_signal_on_set_in_clause.rex
 lang/finally_signal.rex
+lang/finally_signal_sets_sigl.rex
 lang/finally_trace_a_select.rex
 lang/finally_trace_leave.rex
 lang/finally_trace_l.rex

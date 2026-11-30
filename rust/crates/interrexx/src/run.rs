@@ -2569,15 +2569,32 @@ impl Interp {
         // A tagged integer, which renders its digits whatever `NUMERIC
         // DIGITS` is, as the text of them does.
         let value = self.counted(line);
-        // Not through `assign_by_name`: that reads the name's shape and then
-        // hashes it, and `SIGL` is a simple name whose slot the plan already
-        // holds. The fallback covers a plan with no name map at all.
-        let slot = match self.activation().plan.sigl_slot {
-            Some(slot) => slot,
-            None => self.slot_of(b"SIGL"),
-        };
+        self.restore_sigl(value);
+    }
+
+    /// The running activation's `SIGL`, which a `SIGNAL` held by a FINALLY
+    /// clause sets again once the clause has run (`r[instr.finally.resume]`).
+    pub(crate) fn sigl_value(&mut self) -> Option<ObjRef> {
+        let slot = self.sigl_slot();
+        self.variable(self.activation().frame, slot)
+    }
+
+    /// Sets `SIGL` to `value`.
+    pub(crate) fn restore_sigl(&mut self, value: ObjRef) {
+        let slot = self.sigl_slot();
         let frame = self.activation().frame;
         self.set_variable(frame, slot, value);
+    }
+
+    /// The slot `SIGL` lives in. Not through `assign_by_name`: that reads the
+    /// name's shape and then hashes it, and `SIGL` is a simple name whose slot
+    /// the plan already holds. The fallback covers a plan with no name map at
+    /// all.
+    fn sigl_slot(&mut self) -> usize {
+        match self.activation().plan.sigl_slot {
+            Some(slot) => slot,
+            None => self.slot_of(b"SIGL"),
+        }
     }
 
     /// The slot `RESULT` lives in, from the plan when it has one.

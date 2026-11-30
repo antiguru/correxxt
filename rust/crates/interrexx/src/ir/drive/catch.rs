@@ -518,9 +518,25 @@ impl Interp {
             true => self.claim_in_flight(&failure),
         };
         self.unwind_frames(at + 1);
+        let site = self.activity.failure_site.clone();
         let held = self.hold_failure(failure, claim);
-        self.open_finally(code, source, super::finally::Pending::Failure(held))
-            .map(Caught::At)
+        let entry = self.open_finally(code, source, super::finally::Pending::Failure(held))?;
+        // The `CALL ON` handlers the failing clause queued run at its
+        // boundary, which is the start of the FINALLY clause: they run before
+        // its first instruction, called from inside it
+        // (`r[instr.finally.handlers]`). A condition one of them raises
+        // replaces the held failure, as one the clause raises does, and its
+        // traceback names the failing clause as the handler's caller.
+        match self.deliver_failed_clause_traps() {
+            Ok(Some(exit)) => Ok(Caught::Exit(exit.value())),
+            Ok(None) => Ok(Caught::At(entry)),
+            Err(failure) => {
+                if self.activity.failure_site.is_none() {
+                    self.activity.failure_site = site;
+                }
+                self.catch_failure(code, source, base, failure)
+            }
+        }
     }
 
     /// The running activation's code variable `name`, as text.
@@ -640,6 +656,12 @@ impl Interp {
             // end goes to: it runs now.
             Pending::Flow(Flow::Goto(target)) if target == end => Ok(Some(Flow::Next)),
             Pending::Flow(flow) => Ok(Some(flow)),
+            Pending::Signal { target, sigl } => {
+                if let Some(sigl) = sigl {
+                    self.restore_sigl(sigl);
+                }
+                Ok(Some(Flow::Signal(target)))
+            }
             Pending::Failure(held) => Err(self.restore_failure(held)),
         }
     }

@@ -100,8 +100,9 @@ and compile it with the interpreter you will use to run it.
 
 ## Known limits
 
-- Language level 6.06 predates the `CATCH` and `FINALLY` clauses and the
-  `THROW` instruction. [Deviation 179](../spec/src/deviations.md#179-language-level-606)
+- The language level reads 6.06. Of level 6.07, the `CATCH` and `FINALLY`
+  clauses run, and the `THROW` instruction is not part of interrexx.
+  [Deviation 179](../spec/src/deviations.md#179-language-level-606)
 - Deeply nested calls raise `SYNTAX 11.1`. The implementation caps live call
   activations at about ten thousand, and available control-stack space can
   cause the condition earlier.

@@ -296,7 +296,9 @@ continues after the END, a LEAVE, ITERATE, RETURN, EXIT or SIGNAL completes,
 with the value its expression had, and a condition goes on to the next block
 that has a CATCH or FINALLY clause, to a trap, or to the caller. The clause
 does not see what is waiting, and the waiting values live until it is done
-with them, whatever the clause does in the meantime.
+with them, whatever the clause does in the meantime. A SIGNAL sets `SIGL` to
+its own line when it completes, so a call in the clause does not change what
+the label sees.
 
 ```rexx
 signal on syntax
@@ -326,6 +328,28 @@ body 3
 clause 3
 clause before the trap
 trapped 41.1
+```
+
+```rexx
+do
+  do
+    signal there
+  finally
+    call r
+  end
+finally
+  call r
+end
+exit
+there:
+say 'sigl' sigl
+exit
+r:
+  return
+```
+
+```output
+sigl 3
 ```
 
 r[instr.finally.order]
@@ -427,6 +451,32 @@ the clause
 forwarded n
 the method clause
 done
+```
+
+r[instr.finally.handlers]
+Where the clause that a condition leaves the block from also raised conditions
+that `CALL ON` traps took, their handlers run when the FINALLY clause starts,
+before its first instruction, in the order the conditions were raised, as they
+would at the end of that clause. They are called from the FINALLY clause: an
+EXIT in one raises `SYNTAX 98.953` (`r[instr.finally.dynamic]`), and a
+condition one raises replaces the one the block is left for.
+
+```rexx
+call on notready
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+notready:
+  say 'handler' sigl
+  return
+```
+
+```output rc=214
+handler 3
+clause
 ```
 
 r[instr.finally.replace]

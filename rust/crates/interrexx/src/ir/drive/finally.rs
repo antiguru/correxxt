@@ -28,8 +28,12 @@ pub(crate) enum Pending {
     Fallthrough,
     /// A transfer of control that left the block, completed once the clause
     /// ends: a `LEAVE`, `ITERATE`, `RETURN`, `EXIT` or `SIGNAL`, or the end of
-    /// a loop.
+    /// a loop. A `SIGNAL` is [`Pending::Signal`].
     Flow(Flow),
+    /// A `SIGNAL` that left the block, with the `SIGL` it set, which a call
+    /// in the clause may change and which is set again when the `SIGNAL`
+    /// completes (`r[instr.finally.resume]`).
+    Signal { target: usize, sigl: Option<ObjRef> },
     /// A condition that left the block, or an `EXIT` from a function call,
     /// raised again once the clause ends.
     Failure(Box<HeldFailure>),
@@ -97,6 +101,7 @@ impl Frame {
             Pending::Fallthrough => {}
             Pending::Flow(Flow::Return(value) | Flow::Exit(value)) => out.extend(*value),
             Pending::Flow(_) => {}
+            Pending::Signal { sigl, .. } => out.extend(*sigl),
             Pending::Failure(held) => {
                 // An `EXIT`'s value that a function call answers: the root
                 // its activation ended with is taken by the next one that
@@ -287,9 +292,14 @@ impl Interp {
             end,
             kind: FrameKind::Guard(guard),
         });
-        let flow = flow?;
-        self.open_finally(code, source, Pending::Flow(flow))
-            .map(GuardLeft::At)
+        let pending = match flow? {
+            Flow::Signal(target) => Pending::Signal {
+                target,
+                sigl: self.sigl_value(),
+            },
+            flow => Pending::Flow(flow),
+        };
+        self.open_finally(code, source, pending).map(GuardLeft::At)
     }
 
     /// 98.953 where `keyword` would leave a FINALLY clause that is running:
