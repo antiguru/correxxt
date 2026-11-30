@@ -460,6 +460,7 @@ pub(crate) struct FailureLevels {
     reraise_leaving: usize,
     propagate_absorb: usize,
     failed_sends: Vec<ObjRef>,
+    settled_condition: Option<ObjRef>,
 }
 
 impl FailureLevels {
@@ -3830,6 +3831,7 @@ impl Interp {
             reraise_leaving: std::mem::take(&mut activity.reraise_leaving),
             propagate_absorb: std::mem::take(&mut activity.propagate_absorb),
             failed_sends: std::mem::take(&mut activity.failed_sends),
+            settled_condition: activity.settled_condition.take(),
         };
         self.root_failure_levels(&kept);
         kept
@@ -3852,6 +3854,7 @@ impl Interp {
             reraise_leaving: activity.reraise_leaving,
             propagate_absorb: activity.propagate_absorb,
             failed_sends: activity.failed_sends.clone(),
+            settled_condition: activity.settled_condition,
         };
         self.root_failure_levels(&kept);
         kept
@@ -3866,6 +3869,7 @@ impl Interp {
             .chain(&kept.reraised_object)
             .chain(&kept.traceback_object)
             .chain(&kept.failed_sends)
+            .chain(&kept.settled_condition)
         {
             temps.push_temp(object);
         }
@@ -3875,7 +3879,8 @@ impl Interp {
                 + usize::from(kept.frame.is_some())
                 + usize::from(kept.reraised_object.is_some())
                 + usize::from(kept.traceback_object.is_some())
-                + kept.failed_sends.len();
+                + kept.failed_sends.len()
+                + usize::from(kept.settled_condition.is_some());
         }
     }
 
@@ -3893,12 +3898,14 @@ impl Interp {
         activity.reraise_leaving = kept.reraise_leaving;
         activity.propagate_absorb = kept.propagate_absorb;
         activity.failed_sends = kept.failed_sends;
+        activity.settled_condition = kept.settled_condition;
     }
 
     /// Forgets every level a failure has left, which a trap or a report has
     /// already taken what it needs from.
     pub(crate) fn clear_failure_levels(&mut self) {
-        self.complete_failed_sends();
+        self.forget_own_failed_sends();
+        self.activity.settled_condition = None;
         self.activity.failure_site = None;
         self.activity.failure_sites.clear();
         self.activity.failure_frame = None;
@@ -3910,7 +3917,6 @@ impl Interp {
         self.activity.traceback_object = None;
         self.activity.reraise_leaving = 0;
         self.activity.propagate_absorb = 0;
-        self.activity.failed_sends.clear();
     }
 
     /// The clause boundary a promoted construct owes once the branch it chose

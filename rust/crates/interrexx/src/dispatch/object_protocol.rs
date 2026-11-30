@@ -1249,8 +1249,13 @@ pub(super) fn record_held(
         Err(Failure::Raised(raised))
             if raised.condition == "SYNTAX" && interp.notify_slot() == Some(message) =>
         {
+            let Some(sender) = interp.activity.running.as_deref().map(|running| running.id) else {
+                unreachable!("a notify slot belongs to a running activation")
+            };
             interp.activity.failed_sends.push(message);
-            interp.unsettled_sends.insert(message, raised.clone());
+            interp
+                .unsettled_sends
+                .insert(message, (raised.clone(), sender));
             Err(Failure::Raised(raised))
         }
         Err(other) => Err(other),
@@ -1563,10 +1568,16 @@ impl Interp {
     /// is answered, to be offered in place of this one.
     pub(crate) fn notify_slot_failure(&mut self, raised: &Raised) -> Option<Failure> {
         self.activity.running.as_deref_mut()?.notify_message.take();
-        if self.activity.failed_sends.is_empty() {
+        if !self.has_own_failed_sends() {
             return None;
         }
-        let messages = self.activity.failed_sends.clone();
+        let messages: Vec<ObjRef> = self
+            .activity
+            .failed_sends
+            .iter()
+            .copied()
+            .filter(|&message| self.settles_here(message))
+            .collect();
         // The condition goes on to a trap or a report, which builds its own
         // object from what the raise supplied: the messages' object shares it.
         let activity = &self.activity;
@@ -1581,7 +1592,7 @@ impl Interp {
             self.roots.activity_mut().push_temp(object);
         }
         let mut notified = self.settle_failed_sends(raised);
-        for message in messages {
+        for &message in &messages {
             if notified.is_err() {
                 break;
             }
@@ -1590,6 +1601,9 @@ impl Interp {
             }
         }
         if notified.is_ok() {
+            self.activity.settled_condition = messages
+                .iter()
+                .find_map(|&message| self.native_entry(message, MESSAGE_CONDITION));
             let [additional, result, description, rc] = supplied;
             let activity = &mut self.activity;
             activity.pending_additional = additional;

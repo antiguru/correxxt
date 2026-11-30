@@ -165,6 +165,7 @@ lang/message_send_unknown_method.rex
 lang/message_send_unknown_method_on_nil.rex
 lang/message_send_unknown_method_on_a_number.rex
 lang/message_send_settled_handled.rex
+lang/message_send_settled_instruction.rex
 lang/message_send_settled_supplied.rex
 lang/message_send_settled_unhandled.rex
 lang/message_send_scope_override.rex

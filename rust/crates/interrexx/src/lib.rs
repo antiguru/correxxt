@@ -1494,10 +1494,11 @@ struct Interp {
     /// its `condition` field (`:135`).
     message_outcomes: FxHashMap<ObjRef, Option<Box<Raised>>>,
     /// The failure of each held send that has failed and is not yet settled
-    /// (`r[class.message.send.settled]`), moved to `message_outcomes` when it
-    /// is: until then the message reads as not run. Each is in its activity's
-    /// `failed_sends`, which roots it.
-    unsettled_sends: FxHashMap<ObjRef, Box<Raised>>,
+    /// (`r[class.message.send.settled]`), with the activation that made the
+    /// send, moved to `message_outcomes` when it is: until then the message
+    /// reads as not run. Each is in its activity's `failed_sends`, which
+    /// roots it.
+    unsettled_sends: FxHashMap<ObjRef, (Box<Raised>, activation::ActivationId)>,
     /// The `Message` objects a start has been sent to, which cannot be sent,
     /// started or replied again -- `MessageClass`'s `flagMsgActivated`.
     started_messages: rustc_hash::FxHashSet<ObjRef>,

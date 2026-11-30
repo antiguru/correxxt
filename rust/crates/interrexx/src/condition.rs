@@ -185,7 +185,7 @@ impl Interp {
     /// condition object no trap built: the object of the levels it has left,
     /// or the kept object a level raised again.
     pub(crate) fn settle_failed_sends(&mut self, raised: &Raised) -> Result<(), Failure> {
-        if self.activity.failed_sends.is_empty() {
+        if !self.has_own_failed_sends() {
             return Ok(());
         }
         self.complete_failed_sends();
@@ -217,31 +217,95 @@ impl Interp {
             settlement.finish(self, object, before);
         });
         if attached.is_err() {
-            self.activity.failed_sends.clear();
+            self.forget_own_failed_sends();
         }
         self.roots.activity_mut().pop_frame(frame);
         attached
     }
 
-    /// Every message whose send the unwinding failure ended completed, with
-    /// that failure as its error (`r[class.message.send.settled]`).
+    /// Whether `message`, a failed send, is one the running activation may
+    /// settle: one another activation made waits for that one to be done with
+    /// its condition (`r[class.message.send.settled]`).
+    pub(crate) fn settles_here(&self, message: ObjRef) -> bool {
+        match self.unsettled_sends.get(&message) {
+            Some((_, sender)) => {
+                self.activity.running.as_deref().map(|running| running.id) == Some(*sender)
+            }
+            None => true,
+        }
+    }
+
+    /// Whether a failed send is one the running activation may settle.
+    pub(crate) fn has_own_failed_sends(&self) -> bool {
+        self.activity
+            .failed_sends
+            .iter()
+            .any(|&message| self.settles_here(message))
+    }
+
+    /// The failed sends the running activation may settle, taken off the
+    /// activity's list, which keeps the others.
+    fn take_own_failed_sends(&mut self) -> Vec<ObjRef> {
+        let (own, others): (Vec<ObjRef>, Vec<ObjRef>) = self
+            .activity
+            .failed_sends
+            .iter()
+            .partition(|&&message| self.settles_here(message));
+        self.activity.failed_sends = others;
+        own
+    }
+
+    /// The failed sends the running activation may settle completed, and
+    /// taken off the activity's list.
+    pub(crate) fn forget_own_failed_sends(&mut self) {
+        self.complete_failed_sends();
+        self.take_own_failed_sends();
+    }
+
+    /// Every message whose send the unwinding failure ended, and that the
+    /// running activation may settle, completed, with that failure as its
+    /// error (`r[class.message.send.settled]`).
     pub(crate) fn complete_failed_sends(&mut self) {
         for at in 0..self.activity.failed_sends.len() {
             let message = self.activity.failed_sends[at];
-            if let Some(raised) = self.unsettled_sends.remove(&message) {
+            if !self.settles_here(message) {
+                continue;
+            }
+            if let Some((raised, _)) = self.unsettled_sends.remove(&message) {
                 self.message_outcomes.insert(message, Some(raised));
                 self.message_completed(message);
             }
         }
     }
 
+    /// Names `instruction` as what takes the condition in the object the
+    /// failed sends it ended were given when they were settled.
+    pub(crate) fn name_settled_handler(&mut self, instruction: &[u8]) -> Result<(), Failure> {
+        let Some(object) = self.activity.settled_condition.take() else {
+            return Ok(());
+        };
+        let frame = self.roots.activity_mut().push_frame();
+        self.roots.activity_mut().push_temp(object);
+        let instruction = self.text(instruction);
+        let put = self.condition_put(object, key::INSTRUCTION, instruction);
+        self.roots.activity_mut().pop_frame(frame);
+        put
+    }
+
     /// What `Message~error` answers for every message whose send the
-    /// condition behind `object` ended.
+    /// condition behind `object` ended, and that the running activation may
+    /// settle.
     pub(crate) fn attach_condition(&mut self, object: ObjRef) {
         self.complete_failed_sends();
-        for message in std::mem::take(&mut self.activity.failed_sends) {
+        let frame = self.roots.activity_mut().push_frame();
+        let own = self.take_own_failed_sends();
+        for &message in &own {
+            self.roots.activity_mut().push_temp(message);
+        }
+        for message in own {
             self.set_native_entry(message, crate::dispatch::MESSAGE_CONDITION, object);
         }
+        self.roots.activity_mut().pop_frame(frame);
     }
 
     /// The objects `message`'s `~notify` named sent `messageComplete` while the

@@ -398,6 +398,11 @@ pub(crate) struct Activity {
     /// The messages whose send failed with the condition now unwinding,
     /// until its condition object is built.
     pub(crate) failed_sends: Vec<ObjRef>,
+    /// The condition object the failed sends of the condition now unwinding
+    /// were given when they were settled, until the trap or CATCH clause
+    /// that takes the condition is known: that adds its `INSTRUCTION` to it
+    /// (`r[class.message.send.settled]`).
+    pub(crate) settled_condition: Option<ObjRef>,
     /// The guard locks methods entered by a send wait to reserve, until a
     /// clause boundary of each takes it or parks for it.
     pub(crate) guard_waits: Vec<crate::guards::GuardWait>,
@@ -684,6 +689,7 @@ impl Activity {
             number: _,
             spawner: _,
             failed_sends: _,
+            settled_condition: _,
             guarded_send: _,
             retraced: _,
             lock_to_lender: _,
@@ -852,6 +858,7 @@ impl Activity {
             spawner: None,
             splits_owed: 0,
             failed_sends: Vec::new(),
+            settled_condition: None,
             guard_waits: Vec::new(),
             guarded_send: None,
             retraced: None,
@@ -1056,6 +1063,7 @@ impl Activity {
             spawner,
             splits_owed: _,
             failed_sends,
+            settled_condition,
             // Each key's object is its waiting activation's receiver.
             guard_waits: _,
             guarded_send,
@@ -1107,6 +1115,7 @@ impl Activity {
         out.extend(*failure_frame);
         out.extend(failure_frames.iter().copied());
         out.extend(failed_sends.iter().copied());
+        out.extend(*settled_condition);
         match spawner {
             Some(Spawner::Frame {
                 frame: Some((frame, executable)),
