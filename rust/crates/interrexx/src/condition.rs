@@ -188,6 +188,7 @@ impl Interp {
         if self.activity.failed_sends.is_empty() {
             return Ok(());
         }
+        self.complete_failed_sends();
         #[cfg(test)]
         let settlement = settlement_observer::Settlement::start(self);
         let frame = self.roots.activity_mut().push_frame();
@@ -222,9 +223,22 @@ impl Interp {
         attached
     }
 
+    /// Every message whose send the unwinding failure ended completed, with
+    /// that failure as its error (`r[class.message.send.settled]`).
+    pub(crate) fn complete_failed_sends(&mut self) {
+        for at in 0..self.activity.failed_sends.len() {
+            let message = self.activity.failed_sends[at];
+            if let Some(raised) = self.unsettled_sends.remove(&message) {
+                self.message_outcomes.insert(message, Some(raised));
+                self.message_completed(message);
+            }
+        }
+    }
+
     /// What `Message~error` answers for every message whose send the
     /// condition behind `object` ended.
     pub(crate) fn attach_condition(&mut self, object: ObjRef) {
+        self.complete_failed_sends();
         for message in std::mem::take(&mut self.activity.failed_sends) {
             self.set_native_entry(message, crate::dispatch::MESSAGE_CONDITION, object);
         }

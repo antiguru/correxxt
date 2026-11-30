@@ -1243,16 +1243,14 @@ pub(super) fn record_held(
         // Only a `SYNTAX` condition notifies the message, and only the one in
         // the activation's single slot: a send made later from the same
         // activation took it over. Any other leaves the message uncompleted.
-        // The slot keeps it for the activation's trap search
-        // ([`Interp::notify_slot_failure`]).
+        // The message reads as not run until the failure is settled
+        // (`r[class.message.send.settled]`): the slot keeps it for the
+        // activation's trap search ([`Interp::notify_slot_failure`]).
         Err(Failure::Raised(raised))
             if raised.condition == "SYNTAX" && interp.notify_slot() == Some(message) =>
         {
             interp.activity.failed_sends.push(message);
-            interp
-                .message_outcomes
-                .insert(message, Some(raised.clone()));
-            interp.message_completed(message);
+            interp.unsettled_sends.insert(message, raised.clone());
             Err(Failure::Raised(raised))
         }
         Err(other) => Err(other),
@@ -1262,6 +1260,7 @@ pub(super) fn record_held(
 /// The outcome of an earlier send forgotten.
 fn clear_completion(interp: &mut Interp, message: ObjRef) {
     interp.message_outcomes.remove(&message);
+    interp.unsettled_sends.remove(&message);
     interp.unnotified_messages.remove(&message);
     interp.remove_native_entry(message, MESSAGE_RESULT);
     interp.remove_native_entry(message, MESSAGE_CONDITION);
@@ -1555,27 +1554,34 @@ impl Interp {
             .is_some_and(|native| native.caller == Some(running.id))
     }
 
-    /// A notifier's error as a `SYNTAX` failure reaches the running
-    /// activation: the message in its slot, failed by this condition, is given
-    /// the condition object and its notifiers run, the levels the failure left
-    /// below them. A notifier's failure is answered, to be offered in place of
-    /// this one.
+    /// Settles the sends the running activation made that `raised`, a
+    /// `SYNTAX` failure, ended (`r[class.message.send.settled]`): each is
+    /// completed, given the condition object, and its notifiers run, the
+    /// levels the failure left below them. A message the slot no longer holds,
+    /// because a later send from the activation took it over, is settled too
+    /// ([Deviation 189](r:class.message.deviation.189)). A notifier's failure
+    /// is answered, to be offered in place of this one.
     pub(crate) fn notify_slot_failure(&mut self, raised: &Raised) -> Option<Failure> {
-        let message = self
-            .activity
-            .running
-            .as_deref_mut()?
-            .notify_message
-            .take()?;
-        if !self.activity.failed_sends.contains(&message)
-            || self.native_entry(message, MESSAGE_PARTIES).is_none()
-        {
+        self.activity.running.as_deref_mut()?.notify_message.take();
+        if self.activity.failed_sends.is_empty() {
             return None;
         }
-        if let Err(failure) = self.settle_failed_sends(raised) {
-            return Some(failure);
+        let messages = self.activity.failed_sends.clone();
+        let frame = self.roots.activity_mut().push_frame();
+        for &message in &messages {
+            self.roots.activity_mut().push_temp(message);
         }
-        self.notify_failed_send(message, true).err()
+        let mut notified = self.settle_failed_sends(raised);
+        for message in messages {
+            if notified.is_err() {
+                break;
+            }
+            if self.native_entry(message, MESSAGE_PARTIES).is_some() {
+                notified = self.notify_failed_send(message, true);
+            }
+        }
+        self.roots.activity_mut().pop_frame(frame);
+        notified.err()
     }
 
     /// Whether `object` is a `Message` this crate built.

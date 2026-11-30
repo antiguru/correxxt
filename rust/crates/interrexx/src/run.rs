@@ -3898,6 +3898,7 @@ impl Interp {
     /// Forgets every level a failure has left, which a trap or a report has
     /// already taken what it needs from.
     pub(crate) fn clear_failure_levels(&mut self) {
+        self.complete_failed_sends();
         self.activity.failure_site = None;
         self.activity.failure_sites.clear();
         self.activity.failure_frame = None;

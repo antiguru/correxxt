@@ -508,6 +508,18 @@ impl Interp {
         let Some(at) = owed else {
             return Err(failure);
         };
+        // A failed send this level handles, by a trap of its own or a CATCH
+        // clause of a block further out, is settled before the FINALLY
+        // clauses run (`r[class.message.send.settled]`).
+        if offered
+            && !claimed
+            && let Failure::Raised(raised) = &failure
+            && raised.condition == "SYNTAX"
+            && self.handled_here(raised)
+            && let Some(replaced) = self.notify_slot_failure(raised)
+        {
+            return self.catch_failure(code, source, base, replaced);
+        }
         // This level's trap that takes the condition is taken now, before
         // the FINALLY clauses run, and is off while they do
         // (`r[instr.finally.replace]`).
@@ -537,6 +549,21 @@ impl Interp {
                 self.catch_failure(code, source, base, failure)
             }
         }
+    }
+
+    /// Whether the running activation takes `raised` itself: a `SIGNAL ON`
+    /// trap of its own or inherited takes it, or a CATCH clause of one of its
+    /// open blocks does.
+    fn handled_here(&self, raised: &Raised) -> bool {
+        let condition = raised.condition.as_bytes();
+        let code = RaisedCode::of(raised);
+        let trapped = self
+            .trap_or_catch_for(condition, code)
+            .is_some_and(|trap| !trap.call && !trap.catch);
+        trapped
+            || self
+                .running_activation()
+                .is_some_and(|running| self.guards_take(running, condition, code))
     }
 
     /// The running activation's code variable `name`, as text.
