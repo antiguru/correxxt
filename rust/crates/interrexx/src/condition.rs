@@ -188,7 +188,6 @@ impl Interp {
         if !self.has_own_failed_sends() {
             return Ok(());
         }
-        self.complete_failed_sends();
         #[cfg(test)]
         let settlement = settlement_observer::Settlement::start(self);
         let frame = self.roots.activity_mut().push_frame();
