@@ -38,16 +38,18 @@ The regular tests on a fresh clone need the ooTest and ooRexx language reference
 Fetch both at their pinned revisions from the repository root with
 `scripts/setup-third-party.sh --standalone`. Setup reuses existing checkouts at their current
 revisions. It needs `svn` and skips the ooRexx submodule and build. The preflight checks the
-input files and looks for `svn`, `cc`, `c++`, and `g++` on `PATH`. Some Linux tests also
-need `/usr/bin/time` and a non-root user.
-Run the tests under the memory cap described in [Developing interrexx](docs/developing.md#running-oorexx-and-interrexx).
+input files and looks for `svn`, `c++`, `g++`, and the C compiler (`CC` or `cc`).
+Some Linux tests also need `/usr/bin/time` and a non-root user.
+The examples use Linux's memory cap. On macOS, use `../scripts/rss-cap.sh 8388608`
+from `rust/` in place of the `systemd-run` prefix. See
+[Developing interrexx](docs/developing.md#running-oorexx-and-interrexx).
 
 ```sh
 scripts/setup-third-party.sh --standalone
 python3 rust/scripts/test_preflight.py --standalone
 cd rust
-cargo nextest run --workspace --profile standalone
-cargo test --workspace --doc
+systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo nextest run --workspace --profile standalone
+systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo test --workspace --doc
 ```
 
 The upstream tests and the comparisons against an ooRexx build need the pinned `third_party/ooRexx`
@@ -57,8 +59,8 @@ together with the regular tests:
 ```sh
 scripts/setup-third-party.sh
 cd rust
-cargo nextest run --workspace --profile ci
-cargo test --workspace --doc
+systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo nextest run --workspace --profile ci
+systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo test --workspace --doc
 ```
 
 Install nextest with `cargo install cargo-nextest --locked` or from a prebuilt binary

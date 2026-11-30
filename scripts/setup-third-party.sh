@@ -12,6 +12,10 @@ SVN=https://svn.code.sf.net/p/oorexx/code-0
 
 books=(rexxref)
 if [ "$#" -eq 0 ]; then
+    if [ -e build ] && [ ! -L build ]; then
+        echo "Move the existing build path aside before running setup so it can link build to third_party/oracle." >&2
+        exit 1
+    fi
     git submodule update --init third_party/ooRexx
     # The compile date is observable through .RexxInfo and PARSE VERSION.
     export SOURCE_DATE_EPOCH=1785412800

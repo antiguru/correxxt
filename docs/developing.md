@@ -10,8 +10,8 @@ needs the ooTest and language reference checkouts. From the repository root,
 `scripts/setup-third-party.sh --standalone` fetches the pinned revisions into `ootest/` and
 `oodocs/rexxref/` without building ooRexx or initializing the submodule.
 `python3 rust/scripts/test_preflight.py --standalone` checks those inputs and looks for `svn`,
-`cc`, `c++`, and `g++` on `PATH`. With `-- COMMAND`, the preflight runs the command only when
-its checks pass.
+`c++`, `g++`, and the C compiler (`CC` or `cc`). With `-- COMMAND`, the preflight runs the
+command only when its checks pass.
 
 The submodule and the oracle are needed only for the upstream tier of the tests and for the oracle
 comparisons (`docs/design/testing.md`). `scripts/setup-third-party.sh` checks out the pinned

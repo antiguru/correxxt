@@ -71,7 +71,49 @@ class Prerequisites(unittest.TestCase):
         ):
             self.assertEqual(preflight.main(["--standalone", "--", "cargo", "nextest"]), 1)
         self.assertIn("Rust test tools missing from PATH: c++", stderr.getvalue())
+        self.assertIn("Install Subversion and a C/C++ toolchain", stderr.getvalue())
         execute.assert_not_called()
+
+    def test_cc_override_replaces_the_default_compiler_check(self):
+        with (
+            patch.dict(preflight.os.environ, {"CC": "/toolchain/gcc"}),
+            patch.object(preflight, "missing_inputs", return_value=[]),
+            patch.object(preflight.shutil, "which",
+                         side_effect=lambda name: None if name == "cc" else name) as which,
+            patch.object(preflight.os, "execvp") as execute,
+        ):
+            self.assertEqual(preflight.main(["--standalone", "--", "cargo", "nextest"]), 0)
+        which.assert_any_call("/toolchain/gcc")
+        execute.assert_called_once_with("cargo", ["cargo", "nextest"])
+
+    def test_incomplete_checkout_gets_the_standalone_remedy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "ootest").mkdir()
+            stderr = StringIO()
+            with (
+                patch.object(preflight, "__file__", root / "rust/scripts/test_preflight.py"),
+                patch.object(preflight.shutil, "which", side_effect=lambda name: name),
+                redirect_stderr(stderr),
+            ):
+                self.assertEqual(preflight.main(["--standalone"]), 1)
+        self.assertIn("Move the incomplete ootest checkout aside", stderr.getvalue())
+        self.assertIn("scripts/setup-third-party.sh --standalone", stderr.getvalue())
+        self.assertNotIn("Move the existing build path aside", stderr.getvalue())
+
+    def test_existing_build_directory_gets_the_full_setup_remedy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "build").mkdir()
+            stderr = StringIO()
+            with (
+                patch.object(preflight, "__file__", root / "rust/scripts/test_preflight.py"),
+                patch.object(preflight.shutil, "which", side_effect=lambda name: name),
+                redirect_stderr(stderr),
+            ):
+                self.assertEqual(preflight.main([]), 1)
+        self.assertIn("Move the existing build path aside", stderr.getvalue())
+        self.assertIn("scripts/setup-third-party.sh\n", stderr.getvalue())
 
 
 if __name__ == "__main__":

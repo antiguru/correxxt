@@ -24,7 +24,6 @@ SUITE_DIRS = tuple(f"ootest/ooRexx/{name}" for name in (
 DOCS = tuple(f"oodocs/rexxref/en-US/{name}.xml" for name in (
     "provide", "fundclasses", "collclasses", "utilityclasses", "streamclasses",
 ))
-TOOLS = ("svn", "cc", "c++", "g++")
 
 
 def missing_inputs(root, standalone=False):
@@ -47,14 +46,25 @@ def main(argv):
         print(USAGE, file=sys.stderr)
         return 2
     missing = missing_inputs(root, standalone)
-    missing_tools = [name for name in TOOLS if shutil.which(name) is None]
+    tools = ("svn", os.environ.get("CC", "cc"), "c++", "g++")
+    missing_tools = [name for name in tools if shutil.which(name) is None]
     if missing_tools:
         print(f"Rust test tools missing from PATH: {', '.join(missing_tools)}",
+              file=sys.stderr)
+        print("Install Subversion and a C/C++ toolchain as needed, and check PATH and CC.",
               file=sys.stderr)
     if missing:
         print(f"Rust test prerequisites missing in {root}:", file=sys.stderr)
         for path in missing:
             print(f"  {root / path}", file=sys.stderr)
+        build = root / "build"
+        if any(path in NATIVE for path in missing) and build.exists() and not build.is_symlink():
+            print("Move the existing build path aside so setup can create the oracle link.",
+                  file=sys.stderr)
+        for checkout in ("ootest", "oodocs/rexxref"):
+            if (root / checkout).exists() and any(path.startswith(checkout + "/") for path in missing):
+                print(f"Move the incomplete {checkout} checkout aside so setup can fetch the pinned revision.",
+                      file=sys.stderr)
         option = " --standalone" if standalone else ""
         print(f"Run from the checkout root:\n  scripts/setup-third-party.sh{option}\n"
               f"Then rerun: python3 rust/scripts/test_preflight.py{option}", file=sys.stderr)
