@@ -109,13 +109,16 @@ ADDITIONAL and ARRAY are evaluated, by the rules that RAISE applies to its
 value ([the number rule of RAISE](r:instr.raise.number)): a value that is not
 an error number raises `SYNTAX 33.905`, and one that names no error the
 interpreter has a message for raises `SYNTAX 98.940`. Either is raised in the
-code that holds the clause, as an error of that clause.
+code that holds the clause, as an error of that clause. A value that names an
+error with a message is thrown as that error, `33.904` and `98.941` included.
 
 ```rexx
 call try '42.3.1'
 call try '-1'
 call try '42.30'
 call try '42.999'
+call try '33.904'
+call try '98.941'
 exit
 try:
   signal on syntax name e
@@ -130,6 +133,10 @@ show: say 'evaluated'; return 'd'
 -1 => 33.905
 42.30 => 98.940
 42.999 => 98.940
+evaluated
+33.904 => 33.904
+evaluated
+98.941 => 98.941
 ```
 
 ## Where the condition goes
@@ -328,6 +335,33 @@ end
 
 ```output rc=252
 4.1:
+```
+
+> With no DESCRIPTION on the clause, the description that counts is the one the
+> condition was raised with, by RAISE as by THROW, whether a CATCH clause or the
+> handler of a trap took it. A change that a handler makes to the `DESCRIPTION`
+> entry of the condition object does not reach the report: here the report is
+> `SYNTAX 4.901`, with the description `no port`.
+
+```rexx
+.traceoutput~destination(.errorCodes~new)
+do
+  call r
+catch user stop
+  condition('o')~description = .object~new
+  throw propagate
+end
+::routine r
+  raise user stop description 'no port'
+::class errorCodes
+::method unknown
+  use arg name, args
+  parse value args[1] with first code .
+  if first == 'Error' & code \== '4' then .output~lineout(code)
+```
+
+```output rc=252
+4.901:
 ```
 
 r[instr.throw.threads]

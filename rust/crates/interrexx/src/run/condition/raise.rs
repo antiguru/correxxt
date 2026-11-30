@@ -472,6 +472,13 @@ impl Interp {
             Some([_, text]) if raise.condition.as_ref() == b"NOMETHOD" => {
                 Some(self.to_text(text).to_vec())
             }
+            // Kept as raised, for the report of a later THROW PROPAGATE that
+            // nothing takes (`r[instr.throw.propagate]`,
+            // `r[instr.throw.untrapped]`); a change to the condition object's
+            // entry does not reach it.
+            Some([value, _]) if raise.condition.as_ref() != b"SYNTAX" => {
+                self.thrown_description(value)?
+            }
             _ => None,
         };
         let result = held.result;

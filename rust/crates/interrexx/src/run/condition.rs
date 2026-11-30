@@ -1049,6 +1049,9 @@ impl Interp {
         // cleared.
         let mut raised = Raised::condition(condition_name(&pending.condition));
         raised.rc = pending.rc.clone();
+        // For the report of a THROW PROPAGATE in the handler that nothing
+        // takes (`r[instr.throw.untrapped]`).
+        raised.description = pending.description.clone();
         // **Saved and restored, not cleared**: clearing is right only when
         // nothing was active before -- and one clause can queue a `CALL ON`
         // condition *and* raise a `SIGNAL ON`-trapped one, so a `SIGNAL`
