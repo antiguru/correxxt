@@ -1418,3 +1418,4 @@ lang/catch_hot_loops.rex
 lang/catch_halt_vs_syntax.rex
 lang/catch_leave_kinds.rex
 lang/catch_any_lostdigits.rex
+lang/catch_clause_inner_loop.rex

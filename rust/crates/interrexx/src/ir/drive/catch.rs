@@ -420,12 +420,19 @@ impl Interp {
             return self.catch_failure(code, base, replaced);
         }
         self.unwind_frames(at + 1);
+        // The clauses run from the first CATCH to the block's END: a jump
+        // that stays among them, such as an inner loop's exit, stays inside
+        // the guard, which closes at that END.
         if let Some(Frame {
             kind: FrameKind::Guard(guard),
+            start,
+            end,
             ..
         }) = self.activity.frames.last_mut()
         {
             guard.catching = true;
+            *start = guard.info.handlers;
+            *end = guard.info.end;
         }
         match self.take_caught_condition(raised)? {
             Some(exit) => Ok(Caught::Exit(exit)),
