@@ -33,8 +33,10 @@ if directory(root) == '' then call fail 'cannot enter the checkout:' root
 commit = gitId('rev-parse HEAD')
 oracle = gitId('rev-parse' commit':third_party/ooRexx')
 if (options~hasIndex('--corpus-log') | options~hasIndex('--suite-report')) & ,
-    options['--run-commit'] \== commit then
+    \options~hasIndex('--run-commit') then
   call fail 'observations require --run-commit' commit
+if options~hasIndex('--run-commit') & options['--run-commit'] \== commit then
+  call fail '--run-commit does not match the inventory commit' commit
 
 revisions = .array~new
 do line over inventory(commit, 'suite-revision.txt')
@@ -43,8 +45,17 @@ end
 if revisions~items <> 1 then call fail 'suite-revision.txt does not contain an SVN revision'
 revision = revisions[1]
 if \decimal(revision) then call fail 'suite-revision.txt does not contain an SVN revision'
-programs = dataLines(inventory(commit, 'differential.txt'))~items
-unfiled = records(inventory(commit, 'unfiled.txt'), 2, 'unfiled.txt')
+included = .table~new
+do line over inventoryLines(inventory(commit, 'differential.txt'))
+  included[line] = .true
+end
+programs = included~items
+unfiled = .array~new
+do line over inventoryLines(inventory(commit, 'unfiled.txt'))
+  if pos('09'x, line) = 0 then call fail 'unfiled.txt has a malformed row:' line
+  parse var line path '09'x reason
+  unfiled~append(.array~of(path, reason))
+end
 builtins = .table~new
 do fields over records(inventory(commit, 'builtin-status.txt'), 2, 'builtin-status.txt')
   status = fields[2]
@@ -53,7 +64,10 @@ do fields over records(inventory(commit, 'builtin-status.txt'), 2, 'builtin-stat
 end
 deviations = .table~new
 do fields over records(inventory(commit, 'deviations.tsv'), 4, 'deviations.tsv')
-  call increment deviations, fields[2]
+  status = fields[2]
+  if status \== 'active' & status \== 'withdrawn' then
+    call fail 'deviations.tsv has an unknown status:' status
+  call increment deviations, status
 end
 counts = .table~new
 reasons = .table~new
@@ -190,7 +204,9 @@ failed:
   if file~open('read') \== 'READY:' then signal cannotRead
   lines = .array~new
   do while file~lines('N') > 0
-    lines~append(file~lineIn)
+    line = file~lineIn
+    if right(line, 1) == '0d'x then line = left(line, length(line) - 1)
+    lines~append(line)
   end
   file~close
   return lines
@@ -212,6 +228,35 @@ cannotRead:
     if \line~startsWith('#') & \blank(line) then data~append(line)
   end
   return data
+
+::routine inventoryLines
+  use strict arg lines
+  data = .array~new
+  do line over lines
+    line = trimInventoryLine(line)
+    if line \== '' & \line~startsWith('#') then data~append(line)
+  end
+  return data
+
+::routine trimInventoryLine
+  use strict arg line
+  ascii = '090a0b0c0d20'x
+  /* The corpus readers use Rust's str::trim on UTF-8 input. */
+  unicode = 'c285 c2a0 e19a80 e28080 e28081 e28082 e28083 e28084 e28085 e28086' ,
+            'e28087 e28088 e28089 e2808a e280a8 e280a9 e280af e2819f e38080'
+  do forever
+    before = line
+    first = verify(line, ascii)
+    if first = 0 then return ''
+    last = length(line) - verify(reverse(line), ascii) + 1
+    line = substr(line, first, last - first + 1)
+    do marker over unicode~makeArray(' ')
+      char = x2c(marker)
+      if line~startsWith(char) then line = substr(line, length(char) + 1)
+      if line~endsWith(char) then line = left(line, length(line) - length(char))
+    end
+    if line == before then return line
+  end
 
 ::routine records
   use strict arg lines, width, source
@@ -273,16 +318,21 @@ cannotRead:
   use strict arg lines, programs
   prefix = 'interrexx differential corpus report -- rust/corpus/differential.txt -- shard '
   strict = 'mode: STRICT (the gate) -- REXX_CORPUS_GATE is set'
+  report = '*** REPORT MODE -- NOT THE GATE. Set REXX_CORPUS_GATE=1 to run this as the gate. ***'
   seen = .table~new
   matched = 0
   total = 0
   width = 0
-  do i = 1 to lines~items - 2
-    if \lines[i]~startsWith(prefix) | lines[i + 1] \== strict then iterate
+  do i = 1 to lines~items
+    if \lines[i]~startsWith(prefix) then iterate
+    if lines[i + 1] == report then iterate
+    if lines[i + 1] \== strict | i + 2 > lines~items then
+      call fail 'corpus log has an incomplete shard report at line' i
     parse value substr(lines[i], length(prefix) + 1) with shard ' of ' count
     parse value lines[i + 2] with matches ' of ' size ' matching' trailing
-    if trailing \== '' | right(lines[i + 2], 9) \== ' matching' then iterate
-    if \decimal(shard) | \decimal(count) | \decimal(matches) | \decimal(size) then iterate
+    if trailing \== '' | right(lines[i + 2], 9) \== ' matching' | ,
+        \decimal(shard) | \decimal(count) | \decimal(matches) | \decimal(size) then
+      call fail 'corpus log has a malformed shard report at line' i
     shard = shard + 0
     count = count + 0
     if seen~items = 0 then width = count

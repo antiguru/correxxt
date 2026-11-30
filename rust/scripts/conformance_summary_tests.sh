@@ -19,8 +19,8 @@ export REXX_API_DIR="$scratch/api"
 cp "$here/conformance_summary.rex" "$repo/rust/scripts/"
 cd "$repo/rust/corpus"
 printf '%s\n' 13624 > suite-revision.txt
-printf '%s\n' '# included paths' '' lang/one.rex lang/two.rex lang/three.rex > differential.txt
-printf 'lang/four.rex\tRecorded Deviation\n' > unfiled.txt
+printf '  # included paths\n\nlang/one.rex\n\tlang/two.rex \t\nlang/three.rex\n \xc2\xa0lang/one.rex\n' > differential.txt
+printf '  # excluded paths\n  lang/four.rex\tRecorded\tDeviation  \n' > unfiled.txt
 printf 'LENGTH\timplemented\nBEEP\tlater-level\n' > builtin-status.txt
 printf '1\tactive\t-\t-\n2\twithdrawn\t-\t-\n' > deviations.tsv
 cat > suite-licences.txt <<'TSV'
@@ -97,7 +97,7 @@ shows '| Streams | 1 | 0 | 0 |'
 shows '| RexxUtil | 0 | 0 | 1 |'
 shows '| Platform extensions | 0 | 0 | 1 |'
 shows '| RexxUtil | NotRun | restrictOS line 12 | 1 |'
-shows '| lang/four.rex | Recorded Deviation |'
+shows $'| lang/four.rex | Recorded\tDeviation |'
 shows 'No strict corpus log supplied.'
 shows 'No ooTest per-test report supplied.'
 if grep -Fq 'Program comparisons reported' summary.md; then exit 1; fi
@@ -116,7 +116,13 @@ clean_stderr
 shows 'Strict differential reports cover 2 of 2 shards.'
 shows '| 3 | 2 | 1 |'
 
+sed $'s/$/\r/' 'corpus complete.log' > crlf.log
+render --run-commit "$commit" --corpus-log crlf.log
+clean_stderr
+shows 'Strict differential reports cover 2 of 2 shards.'
+
 rejects 'observations require --run-commit' --corpus-log 'corpus first.log'
+rejects '--run-commit does not match the inventory commit' --run-commit "$pin"
 sed 's/revision 13624/revision 13625/' 'suite results.tsv' > invalid.tsv
 rejects 'does not match the ooTest pin' --run-commit "$commit" --suite-report invalid.tsv
 sed 's/blocked: timeout/passed eventually/' 'suite results.tsv' > invalid.tsv
@@ -125,8 +131,18 @@ cat 'corpus first.log' 'corpus first.log' > invalid.log
 rejects 'repeated or inconsistent shard indices' --run-commit "$commit" --corpus-log invalid.log
 shard 0 1 1 > invalid.log
 rejects 'does not match the tracked inventory size' --run-commit "$commit" --corpus-log invalid.log
-sed 's/mode: STRICT/mode: REPORT/' 'corpus first.log' > invalid.log
+sed '2s/.*/*** REPORT MODE -- NOT THE GATE. Set REXX_CORPUS_GATE=1 to run this as the gate. ***/' \
+    'corpus first.log' > invalid.log
 rejects 'no strict differential report' --run-commit "$commit" --corpus-log invalid.log
+sed '$d' 'corpus first.log' > invalid.log
+rejects 'incomplete shard report' --run-commit "$commit" --corpus-log invalid.log
+{ cat 'corpus first.log'; shard 1 1 1 | sed '3s/.*/output from another process/'; } > invalid.log
+rejects 'malformed shard report' --run-commit "$commit" --corpus-log invalid.log
 rejects 'cannot read' --run-commit "$commit" --suite-report missing.tsv
+
+printf '3\tretired\t-\t-\n' >> "$repo/rust/corpus/deviations.tsv"
+git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
+    commit -qm 'Invalid deviation' -- rust/corpus/deviations.tsv
+rejects 'deviations.tsv has an unknown status: retired'
 
 printf '%s\n' 'Conformance summary CLI checks passed.'
