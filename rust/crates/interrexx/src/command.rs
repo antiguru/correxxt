@@ -1587,7 +1587,7 @@ impl Interp {
             }
             None => {
                 if let Some(condition) = outcome.status.condition() {
-                    let supplied = outcome.supplied.as_ref().map(|supplied| supplied.object);
+                    let supplied = outcome.supplied.as_ref();
                     let shown = outcome.shown.as_deref().unwrap_or(command);
                     self.raise_command_condition(condition, shown, outcome.rc, supplied)?;
                 }
@@ -1635,27 +1635,28 @@ impl Interp {
         if command_status && self.condition_raises_syntax(name) {
             return Err(self.handler_escalation(held, name));
         }
-        let raised = Raised {
-            description: held.description.clone(),
-            ..Raised::condition(std::borrow::Cow::Owned(
-                String::from_utf8_lossy(name).into_owned(),
-            ))
-        };
         let rc = match held.result {
             Some(result) => Some(result),
             None if command_status => Some(ObjRef::NIL),
             None => None,
         };
         let description = held.description_is_nil.then_some(ObjRef::NIL);
+        // The code a CATCH clause compares, carried on the condition so that
+        // the clause this decision finds is the one that takes it
+        // (`r[instr.catch.code]`); `pending_rc` still gives the condition
+        // and `RC` the object itself.
         let rc_text = match held.result {
-            Some(result) => self.plain_code_text(result),
-            None => None,
+            Some(result) if command_status => self.plain_code_text(result),
+            _ => None,
         };
-        let code = match &rc_text {
-            Some(text) if command_status => crate::ir::drive::RaisedCode::Text(text),
-            _ => crate::ir::drive::RaisedCode::None,
+        let raised = Raised {
+            description: held.description.clone(),
+            rc: rc_text,
+            ..Raised::condition(std::borrow::Cow::Owned(
+                String::from_utf8_lossy(name).into_owned(),
+            ))
         };
-        match self.trap_or_catch_for(name, code) {
+        match self.trap_or_catch_for(name, crate::ir::drive::RaisedCode::of(&raised)) {
             Some(trap) if trap.call => {
                 self.activity.pending_rc = rc;
                 self.activity.pending_additional = held.additional;
@@ -1695,13 +1696,14 @@ impl Interp {
     /// exiting 3 reaches a lone `SIGNAL ON FAILURE` handler not at all.
     ///
     /// `supplied` is the `RC` a security manager set: the condition carries
-    /// that object as its `RC` and no `RESULT`, as the command check builds it.
+    /// that object as its `RC` and no `RESULT`, as the command check builds it,
+    /// and a CATCH clause compares its text (`r[instr.catch.code]`).
     fn raise_command_condition(
         &mut self,
         condition: &'static str,
         command: &[u8],
         rc: i32,
-        supplied: Option<ObjRef>,
+        supplied: Option<&Supplied>,
     ) -> Result<(), Failure> {
         // **Ahead of the traps**, which is where it is checked. That cannot
         // overtake a handler: arming one clears the escalation first
@@ -1715,23 +1717,27 @@ impl Interp {
                 escalated(condition.as_bytes(), command, &rc.to_string().into_bytes()).into(),
             );
         }
-        let rendered = rc.to_string().into_bytes();
+        let code = match supplied {
+            Some(supplied) => supplied.text.clone(),
+            None => rc.to_string().into_bytes(),
+        };
         // One `Raised` for both branches. `result` beside `rc` is what parts
         // a command's condition from every other: measured, its directory
         // carries `RESULT` under `SIGNAL ON` and under `CALL ON` alike, where
         // `raise error 5` carries `RC` alone.
         let raised = Raised {
             // A supplied `RC` is already the variable's value, and
-            // `pending_rc` carries it into the condition object.
-            rc: supplied.is_none().then_some(rendered),
-            result_is_rc: true,
+            // `pending_rc` carries it into the condition object; its text
+            // is only the code a CATCH clause compares.
+            rc: Some(code),
+            result_is_rc: supplied.is_none(),
             description: Some(command.to_vec()),
             ..Raised::condition(std::borrow::Cow::Borrowed(condition))
         };
-        let code = rc.to_string().into_bytes();
+        let supplied_object = supplied.map(|supplied| supplied.object);
         match self.trap_or_catch_for(
             condition.as_bytes(),
-            crate::ir::drive::RaisedCode::Text(&code),
+            crate::ir::drive::RaisedCode::of(&raised),
         ) {
             // rexxref (Condition traps, CALL ON): a trap is in the delayed
             // state from the raise on, and an ERROR or FAILURE raised again
@@ -1739,14 +1745,14 @@ impl Interp {
             // target's method raised the same condition in this clause.
             Some(trap) if trap.call && self.call_trap_delayed(condition.as_bytes()) => Ok(()),
             Some(trap) if trap.call => {
-                self.activity.pending_rc = supplied;
+                self.activity.pending_rc = supplied_object;
                 // Built now, not at delivery: by then this clause has
                 // finished and `POSITION` and `STACKFRAMES` no longer exist
                 // to be read.
                 let object = self.build_condition_object(&raised, Some(true))?;
                 self.activity.pending_traps.push_back(crate::PendingTrap {
                     condition: condition.as_bytes().into(),
-                    rc: raised.rc.clone(),
+                    rc: raised.rc.clone().filter(|_| supplied.is_none()),
                     description: Some(command.to_vec()),
                     object: Some(object),
                     activation: self.activation().id,
@@ -1758,7 +1764,7 @@ impl Interp {
                 Ok(())
             }
             Some(_) => {
-                self.activity.pending_rc = supplied;
+                self.activity.pending_rc = supplied_object;
                 Err(raised.into())
             }
             None if condition == "FAILURE" => {

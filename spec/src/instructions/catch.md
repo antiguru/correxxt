@@ -135,10 +135,12 @@ string, or a simple symbol whose value is the code, a minus sign allowed
 before a number for ERROR and FAILURE. A SYNTAX code with no fraction matches
 every error of that major number, and one with a fraction only that error.
 An ERROR or FAILURE code matches when it is equal as a string, character for
-character, to the return code of the command. A symbol is read when the
-condition is raised, among the variables of the code that holds the block, not
-those of a routine that is running when the condition is raised, and a symbol
-with no value stands for its own name without raising NOVALUE.
+character, to the return code of the command, as the environment or a security
+manager spelled it: `04` matches a return code of `04` and not one of `4`. A
+symbol is read when the condition is raised, among the variables of the code
+that holds the block, not those of a routine that is running when the
+condition is raised, and a symbol with no value stands for its own name without
+raising NOVALUE.
 
 ```rexx
 code = 42.3
