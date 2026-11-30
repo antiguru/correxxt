@@ -39,17 +39,32 @@ fn cargo_layouts_ignore_the_old_library_after_a_source_edit() {
     fs::create_dir_all(source.parent().unwrap()).unwrap();
     let unit = OsStr::new("same-cargo-unit");
     fs::write(&source, "pub const VALUE: u8 = 1;").unwrap();
+    let companions = [
+        ("interrexx-capi", "exports.rs"),
+        ("interrexx-upstream", "lib.rs"),
+    ]
+    .map(|(name, file)| {
+        let path = engine.with_file_name(name).join("src").join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, "// Original library source").unwrap();
+        (name, path)
+    });
     let old_build = cli_build::fingerprint(&engine, unit, 0);
 
     symlink("missing", source.with_file_name(".#lib.rs")).unwrap();
-    let capi_src = engine.with_file_name("interrexx-capi").join("src");
-    fs::create_dir_all(&capi_src).unwrap();
-    fs::write(capi_src.join("exports.rs"), "// C API change").unwrap();
     assert_eq!(cli_build::fingerprint(&engine, unit, 0), old_build);
+
+    let mut previous_build = old_build;
+    for (name, path) in companions {
+        fs::write(path, "// Changed library source").unwrap();
+        let build = cli_build::fingerprint(&engine, unit, 0);
+        assert_ne!(build, previous_build, "{name} must change the fingerprint");
+        previous_build = build;
+    }
 
     fs::write(&source, "pub const VALUE: u8 = 2;").unwrap();
     let build = cli_build::fingerprint(&engine, unit, 0);
-    assert_ne!(old_build, build);
+    assert_ne!(previous_build, build);
 
     let bin = root.join("build/checkout/target/debug");
     let exe = bin.join("rexx");

@@ -12,6 +12,7 @@ pub fn fingerprint(crate_dir: &Path, unit: &std::ffi::OsStr, epoch: i64) -> u64 
     for name in [
         "interrexx",
         "interrexx-api",
+        "interrexx-capi",
         "interrexx-cast",
         "interrexx-classes",
         "interrexx-core",
@@ -20,6 +21,7 @@ pub fn fingerprint(crate_dir: &Path, unit: &std::ffi::OsStr, epoch: i64) -> u64 
         "interrexx-num",
         "interrexx-parse",
         "interrexx-rxapi",
+        "interrexx-upstream",
     ] {
         for part in [
             "Cargo.toml",
