@@ -1567,9 +1567,18 @@ impl Interp {
             return None;
         }
         let messages = self.activity.failed_sends.clone();
+        // The condition goes on to a trap or a report, which builds its own
+        // object from what the raise supplied: the messages' object shares it.
+        let activity = &self.activity;
+        let supplied = [
+            activity.pending_additional,
+            activity.pending_result,
+            activity.pending_description,
+            activity.pending_rc,
+        ];
         let frame = self.roots.activity_mut().push_frame();
-        for &message in &messages {
-            self.roots.activity_mut().push_temp(message);
+        for &object in messages.iter().chain(supplied.iter().flatten()) {
+            self.roots.activity_mut().push_temp(object);
         }
         let mut notified = self.settle_failed_sends(raised);
         for message in messages {
@@ -1579,6 +1588,14 @@ impl Interp {
             if self.native_entry(message, MESSAGE_PARTIES).is_some() {
                 notified = self.notify_failed_send(message, true);
             }
+        }
+        if notified.is_ok() {
+            let [additional, result, description, rc] = supplied;
+            let activity = &mut self.activity;
+            activity.pending_additional = additional;
+            activity.pending_result = result;
+            activity.pending_description = description;
+            activity.pending_rc = rc;
         }
         self.roots.activity_mut().pop_frame(frame);
         notified.err()
