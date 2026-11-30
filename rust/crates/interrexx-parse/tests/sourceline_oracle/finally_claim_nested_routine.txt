@@ -30,5 +30,5 @@ two:
   return
 t2: say 'two trapped' condition('C') rc; return
 sub: signal on novalue name t3
-  do; say undefinedvar; finally; nop; end
+  do; say undefinedvar; finally nop; end
 t3: say 'sub trapped' condition('C'); return
