@@ -522,3 +522,41 @@ fn program_features_follow_the_directive() {
     let plain = parse_program(b"say 1\n::options digits 9\n".to_vec()).unwrap();
     assert!(!plain.features.contains(Feature::UnicodeLiterals));
 }
+
+/// A codepoint literal merges two tokens into one, so each `::RESOURCE` after
+/// it must still find its own body: the first by the merges ahead of it, the
+/// second by more merges than the first.
+#[test]
+fn resources_after_codepoint_literals_keep_their_bodies() {
+    if !interrexx_parse::NIGHTLY {
+        return;
+    }
+    let text = b"say c2x(\"E4\"U)\n\
+        ::resource one\nfirst\n::END\n\
+        ::routine r\n  return \"41\"U || \"42\"u\n\
+        ::resource two\nsecond\n::END\n\
+        ::options experimental unicode_literals\n";
+    let program = parse_program(text.to_vec()).expect("parses on the nightly build");
+    let bodies: Vec<(String, Vec<String>)> = program
+        .directives
+        .iter()
+        .filter_map(|d| match &d.kind {
+            DirectiveKind::Resource(resource) => Some((
+                String::from_utf8_lossy(&resource.name).into_owned(),
+                resource
+                    .lines
+                    .iter()
+                    .map(|line| String::from_utf8_lossy(&text[line.clone()]).into_owned())
+                    .collect(),
+            )),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        bodies,
+        [
+            ("ONE".to_owned(), vec!["first".to_owned()]),
+            ("TWO".to_owned(), vec!["second".to_owned()]),
+        ]
+    );
+}

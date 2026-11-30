@@ -3,6 +3,7 @@
 
 use interrexx_inventory::errors::{E15_0, E15_1, E15_3};
 
+use crate::scanner::ResourceBody;
 use crate::token::{Keywords, ParseError, SymbolTable, Tag, Token, TokenKind};
 
 /// Whether this is a nightly build, the only one that accepts `::OPTIONS
@@ -116,20 +117,30 @@ pub(crate) fn collect(
             clause_start = directive.kind.tag() == Tag::Eoc;
             continue;
         }
-        let mut previous_experimental = false;
+        // Set while the next token is the value of the option before it, to
+        // whether that option is `EXPERIMENTAL`. A value is skipped as
+        // `Dir::options` reads it, so `EXPERIMENTAL` as another option's value
+        // is no keyword.
+        let mut value_of_experimental = None;
         for token in real.by_ref() {
             if token.kind.tag() == Tag::Eoc {
                 clause_start = true;
                 break;
             }
-            if previous_experimental
-                && let TokenKind::Symbol { id, .. } = token.kind
-                && let Some(feature) = Feature::from_name(symbols.name(id).as_bytes())
-            {
-                features.insert(feature);
+            if let Some(experimental) = value_of_experimental.take() {
+                if experimental
+                    && let TokenKind::Symbol { id, .. } = token.kind
+                    && let Some(feature) = Feature::from_name(symbols.name(id).as_bytes())
+                {
+                    features.insert(feature);
+                }
+                continue;
             }
-            previous_experimental = index(token, &keywords.sub_directives)
-                == Some(crate::directive::SUBDIR_EXPERIMENTAL);
+            if let Some(keyword) = index(token, &keywords.sub_directives)
+                && crate::directive::option_takes_value(keyword)
+            {
+                value_of_experimental = Some(keyword == crate::directive::SUBDIR_EXPERIMENTAL);
+            }
         }
     }
     features
@@ -151,11 +162,18 @@ pub(crate) fn collect(
 /// digits, a value above `10FFFF` or a surrogate is 15. A fault is reported as
 /// a scan error is: against its clause, which it echoes up to the literal, with
 /// `tokens` cut before that clause.
+///
+/// Each of `resources` names its directive by token index, so its index moves
+/// down by the number of literals merged ahead of it; a body whose directive
+/// is cut off with the tokens is dropped.
 pub(crate) fn rewrite_unicode_literals(
     tokens: &mut Vec<Token>,
+    resources: &mut Vec<ResourceBody>,
     symbols: &SymbolTable,
 ) -> Result<(), ParseError> {
     let mut out = Vec::with_capacity(tokens.len());
+    // The index in `tokens` of each literal merged with its marker, in order.
+    let mut merged = Vec::new();
     // Where the clause being read starts, as an index into `out` and a byte
     // offset, so a fault can drop the clause as a scan error does.
     let mut clause_first = 0;
@@ -199,17 +217,31 @@ pub(crate) fn rewrite_unicode_literals(
                     // fault reads like the `X` literal's.
                     out.truncate(clause_first);
                     *tokens = out;
+                    renumber(resources, &merged, clause_first);
                     return Err(error.echoing(start_byte..end));
                 }
             }
+            merged.push(index);
             index += 2;
         } else {
             out.push(tokens[index].clone());
             index += 1;
         }
     }
+    renumber(resources, &merged, out.len());
     *tokens = out;
     Ok(())
+}
+
+/// Moves each body's directive index past the merges in `merged`, and drops a
+/// body whose directive is at or after `kept`, the new length of the tokens. A
+/// merge takes the literal and its marker, never a `::`, so every merge ahead
+/// of a directive lies wholly ahead of it.
+fn renumber(resources: &mut Vec<ResourceBody>, merged: &[usize], kept: usize) {
+    for body in resources.iter_mut() {
+        body.directive -= merged.partition_point(|&at| at < body.directive);
+    }
+    resources.retain(|body| body.directive < kept);
 }
 
 /// The UTF-8 encoding of the blank-separated hexadecimal codepoints in

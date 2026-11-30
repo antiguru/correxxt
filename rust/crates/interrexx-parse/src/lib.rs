@@ -324,7 +324,11 @@ fn parse(
     // scan error: it stops the tokens at its clause, and it comes before any
     // scanner error, which lies in a later clause.
     if features.contains(Feature::UnicodeLiterals)
-        && let Err(error) = feature::rewrite_unicode_literals(&mut scanned.tokens, &scanned.symbols)
+        && let Err(error) = feature::rewrite_unicode_literals(
+            &mut scanned.tokens,
+            &mut scanned.resources,
+            &scanned.symbols,
+        )
     {
         scan_error = Some(error);
     }

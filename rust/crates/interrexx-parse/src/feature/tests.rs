@@ -28,6 +28,10 @@ fn collect_finds_a_name_on_any_options_directive() {
         "::options digits 9\n",
         "say experimental unicode_literals\n",
         "::routine experimental unicode_literals\n",
+        // EXPERIMENTAL as the value of another option is no keyword.
+        "::options trace experimental unicode_literals\n",
+        "::options novalue experimental unicode_literals\n",
+        "::options digits experimental unicode_literals\n",
     ] {
         assert_eq!(
             collected(text, Channel::Nightly),

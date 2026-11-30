@@ -112,8 +112,31 @@ const SUBDIR_TRACE: usize = 38;
 const SUBDIR_UNGUARDED: usize = 39;
 const SUBDIR_UNPROTECTED: usize = 40;
 
+/// Whether the `::OPTIONS` keyword at `sub_directive` takes the token after it
+/// as its value, as `Dir::options` reads it. A word that is no option keyword
+/// takes none. `feature::collect` reads the clause with this ahead of the
+/// parse, so a value spelled `EXPERIMENTAL` enables nothing.
+pub(crate) fn option_takes_value(sub_directive: usize) -> bool {
+    matches!(
+        sub_directive,
+        SUBDIR_DIGITS
+            | SUBDIR_FORM
+            | SUBDIR_FUZZ
+            | SUBDIR_TRACE
+            | SUBDIR_NUMERIC
+            | SUBDIR_ALL
+            | SUBDIR_ERROR
+            | SUBDIR_FAILURE
+            | SUBDIR_LOSTDIGITS
+            | SUBDIR_NOSTRING
+            | SUBDIR_NOTREADY
+            | SUBDIR_NOVALUE
+            | SUBDIR_EXPERIMENTAL
+    )
+}
+
 // Positions in the `SUB_KEYWORDS` table, for the two option arguments that
-// resolve against it. `INHERIT` is a row of BOTH tables, at 22 here and at 16
+// resolve against it. `INHERIT` is a row of BOTH tables, at 22 here and at 17
 // in `SUB_DIRECTIVES`, which is exactly why an index is never shared between
 // them.
 const SUBKEY_ENGINEERING: usize = 12;
