@@ -571,14 +571,15 @@ fn native_array_section(
     let Some(start) = start else {
         return Ok(Some(same_class_array(interp, receiver, Vec::new())?));
     };
-    let slots = slots_of(interp, receiver)?;
-    let available = slots.len().saturating_sub(start.saturating_sub(1));
-    let count = count.map_or(available, |count| count.min(available));
-    let taken: Vec<Option<ObjRef>> = slots
-        .into_iter()
-        .skip(start.saturating_sub(1))
-        .take(count)
-        .collect();
+    // Coercion can run Rexx code that changes the receiver's slots.
+    let taken = read_slots(interp, receiver, |slots| {
+        let offset = start.saturating_sub(1).min(slots.len());
+        let available = slots.len() - offset;
+        let count = count.map_or(available, |count| count.min(available));
+        #[cfg(test)]
+        super::note_slots_copied(count);
+        slots[offset..offset + count].to_vec()
+    })?;
     Ok(Some(same_class_array(interp, receiver, taken)?))
 }
 

@@ -474,6 +474,52 @@ fn appends_and_reads_copy_slots_linearly() {
     );
 }
 
+#[test]
+fn array_section_copies_only_its_slots_after_coercion() {
+    let source = "\
+a = .sparse~new(4096)
+a[10] = 'before'
+a[12] = 'last'
+s = a~section(10, .count~new(a))
+say s~class~id s~size s~items s[1] s~hasIndex(2) s[3]
+exit
+
+::class sparse subclass array
+::class count
+::method init
+  expose target
+  use arg target
+::method request
+  expose target
+  target[10] = 'after'
+  return '3'
+";
+    let (exit_code, stdout, stderr, copied) = std::thread::Builder::new()
+        .stack_size(crate::INTERPRETER_STACK_BYTES)
+        .spawn(move || {
+            let before = super::array::slots_copied();
+            let outcome = crate::execute_on(
+                b"/t.rex",
+                source.as_bytes().to_vec(),
+                false,
+                crate::Invocation::none(),
+                Some(crate::INTERPRETER_STACK_BYTES),
+            );
+            (
+                outcome.exit_code,
+                outcome.stdout,
+                outcome.stderr,
+                super::array::slots_copied() - before,
+            )
+        })
+        .expect("the interpreter thread")
+        .join()
+        .expect("the run did not panic");
+    assert_eq!(exit_code, 0, "{}", String::from_utf8_lossy(&stderr));
+    assert_eq!(stdout, b"SPARSE 3 2 after 0 last\n");
+    assert_eq!(copied, 3, "only the section's slots are copied");
+}
+
 /// One `Array~append` shape: `setup` builds `s` (`2N` standing for twice
 /// `n`), then `n` appends, then one more and the array's readings, which
 /// must be the oracle's `expected(n)` (measured at 2,000 and 200,000, twice
