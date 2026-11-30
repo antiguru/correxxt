@@ -1464,6 +1464,7 @@ lang/finally_raise_plain_internal.rex
 lang/finally_raise_replaces_return.rex
 lang/finally_raise_return_internal.rex
 lang/finally_raise_syntax_in_clause.rex
+lang/finally_reply_guard_then_exit.rex
 lang/finally_reply_in_block.rex
 lang/finally_reply_internal.rex
 lang/finally_reply_then_leave_clause.rex
