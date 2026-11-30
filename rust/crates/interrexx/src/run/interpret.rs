@@ -456,6 +456,14 @@ impl Interp {
             Ok(flow @ (Flow::Exit(_) | Flow::Return(_) | Flow::Signal(_))) => Ok(Some(flow)),
             Ok(_) => Ok(None),
             Err(Failure::Raised(raised)) => {
+                // The paused code is done with the condition: a send of the
+                // line that it ended is settled (`r[class.message.send.settled]`),
+                // and a notifier's error is reported in its place.
+                let raised = match self.notify_slot_failure(&raised) {
+                    Some(Failure::Raised(replaced)) => replaced,
+                    Some(other) => return Err(other),
+                    None => raised,
+                };
                 self.report_debug_error(&raised);
                 self.clear_failure_levels();
                 Ok(None)
