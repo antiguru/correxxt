@@ -324,7 +324,9 @@ whose `CONDITION` entry names it and whose other entries, such as
 raised as [the rule above](r:native.calls.condition) says. A `SYNTAX`
 condition is raised by its `CODE`, and a `CODE` of the form of [the number of
 RAISE SYNTAX](r:instr.raise.number) that no error has raises `SYNTAX 98.941`,
-as RAISE SYNTAX does, with the same `ADDITIONAL` item.
+as RAISE SYNTAX does, with the same `ADDITIONAL` item. The `RC` entry of any
+other condition is kept as the object it is: the condition object's `RC` is
+that object, and so is the `RC` variable a CALL ON or SIGNAL ON trap sets.
 
 ```rexx
 call on user n2zqobj name h
@@ -358,6 +360,29 @@ handler USER N2ZQOBJ desc
 93.9 => 98.941 93.9
 40.999 => 98.941 40.999
 2.1 => 98.941 2.1
+```
+
+```rexx
+call on error name h
+d = .directory~new
+d~condition = 'ERROR'
+d~rc = .array~of(1, 2)
+call fxconditionobject d
+say 'after' rc~class~id
+signal on failure name s
+d~condition = 'FAILURE'
+call fxconditionobject d
+exit
+h: say 'handler' condition('o')~rc~class~id rc~class~id
+  return
+s: say 'signal' condition('o')~rc~class~id rc~class~id
+::requires 'specfixture' LIBRARY
+```
+
+```output
+handler Array Array
+after Array
+signal Array Array
 ```
 
 r[native.calls.send]
@@ -713,7 +738,11 @@ running, and is thrown when it returns, as `Throw` throws it. The condition
 object of the thrown condition is a copy whose `THROWN` entry is `1`; the
 object the caller passed keeps the entries it had. A condition other than SYNTAX is thrown as it
 is, so `::OPTIONS` that turn a raised condition into an error do not apply to
-it.
+it, and its `RC` is the object the `RC` entry holds, as
+[`Throw`](r:native.calls.throw.names) keeps the object it is given. A `SYNTAX`
+error the routine raises after `ThrowObject` is raised in place of the thrown
+condition, and nothing of the thrown condition, its `RC` included, goes to the
+error.
 
 ```rexx
 after = 'unset'
@@ -750,6 +779,28 @@ f: procedure
 again 1 ran on 0
 caught 5 1
 93.900 0
+```
+
+```rexx
+d = .directory~new
+d~condition = 'ERROR'
+d~rc = .array~of(1, 2)
+do
+  call fxthrowobject d
+catch c = error
+  say c~rc~class~id c~rc[2] c~thrown
+end
+do
+  call fxthrowobjectraise d
+catch c = syntax
+  say c~code c~rc c~thrown
+end
+::requires 'specfixture' LIBRARY
+```
+
+```output
+Array 2 1
+40.900 40 0
 ```
 
 r[native.calls.send.thrown]

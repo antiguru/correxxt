@@ -586,7 +586,9 @@ impl Activation<'_> {
     }
 
     /// `Throw` through the table `slot` names: `name` as the extension passed
-    /// it, `None` for a null pointer.
+    /// it, `None` for a null pointer. A null `rc`, `description` or
+    /// `additional` is an argument not given; a handle this call does not
+    /// hold is 93.911 naming its argument, as `ThrowObject` reports one.
     pub fn throw(
         &self,
         slot: &'static str,
@@ -595,12 +597,23 @@ impl Activation<'_> {
         description: RexxObjectPtr,
         additional: RexxObjectPtr,
     ) {
+        let handles = [(rc, b"2"), (description, b"3"), (additional, b"4")];
+        let unknown = handles
+            .iter()
+            .find(|(handle, _)| !handle.is_null() && self.resolve(*handle).is_none())
+            .map(|&(_, position)| position);
         let (rc, description, additional) = (
             self.resolve(rc),
             self.resolve(description),
             self.resolve(additional),
         );
         self.with_surface(slot, (), |cx| {
+            if let Some(position) = unknown {
+                let substitutions = substitutions(cx, &[position]);
+                let surface = cx.host.surface().expect("checked by with_surface");
+                surface.raise_exception(93_911, Some(substitutions));
+                return;
+            }
             let surface = cx.host.surface().expect("checked by with_surface");
             surface.throw(name, rc, description, additional);
         });
@@ -2198,19 +2211,7 @@ impl Activation<'_> {
         };
         let condition = self.resolve(handle);
         self.with_surface(slot, (), |cx| {
-            // Each substitution held by this call while the array is made.
-            let argument = |cx: &mut Conversion<'_>, texts: &[&[u8]]| {
-                let items: Vec<Option<ObjRef>> = texts
-                    .iter()
-                    .map(|text| {
-                        let string = cx.host.new_string(text);
-                        cx.host.register_local(string);
-                        Some(string)
-                    })
-                    .collect();
-                let surface = cx.host.surface().expect("checked by with_surface");
-                surface.new_array(&items)
-            };
+            let argument = substitutions;
             // `Error_Incorrect_method_null` and `Error_Incorrect_method_noclass`,
             // naming argument 1 (and the Directory class).
             let Some(condition) = condition else {
@@ -2332,4 +2333,19 @@ fn in_caller<R>(
         answer = serve.take().map(|serve| serve(surface));
     });
     answer.expect("in_caller runs its closure once")
+}
+
+/// An array of `texts` as strings, the substitutions of an error a member
+/// raises, each held by the running call while the array is made.
+fn substitutions(cx: &mut Conversion<'_>, texts: &[&[u8]]) -> ObjRef {
+    let items: Vec<Option<ObjRef>> = texts
+        .iter()
+        .map(|text| {
+            let string = cx.host.new_string(text);
+            cx.host.register_local(string);
+            Some(string)
+        })
+        .collect();
+    let surface = cx.host.surface().expect("checked by with_surface");
+    surface.new_array(&items)
 }

@@ -583,6 +583,7 @@ fn a_signature_refusal_is_numbered_for_a_method_or_a_routine() {
             reserved: false,
             additional: None,
             result: None,
+            rc: None,
         },
         true,
         None,
@@ -1042,6 +1043,79 @@ fn an_abandoned_calls_frame_holds_until_its_completion() {
     assert_eq!(retired(&mut interp), 0);
     assert!(!rooted(&interp));
     assert_eq!(interp.kept_holders.get(&carried), None);
+}
+
+/// **An abandoned call's thrown condition leaves its objects to no other
+/// condition**: the `RC` object `Throw` gave it and the `DESCRIPTION` and
+/// `RC` objects of a condition thrown through a message it sent are dropped
+/// with the condition, not left pending for the next condition object built
+/// (`r[native.calls.throw.names]`).
+#[test]
+fn an_abandoned_calls_thrown_objects_reach_no_other_condition() {
+    use interrexx_core::ObjRef;
+    for levels in [false, true] {
+        let mut interp = Interp::new();
+        let rc = interp.text(b"the RC");
+        let description = interp.text(b"the description");
+        interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
+        let mut raised = crate::Raised::condition("ERROR".into());
+        raised.delivery.marks.set_thrown(true);
+        let held = match levels {
+            false => None,
+            true => {
+                let mut held = interp.take_failure_levels();
+                held.hold_thrown_objects(Some(description), Some(rc));
+                Some(held)
+            }
+        };
+        let frame = interp.native_frame_mut();
+        frame.raised = Some(raised.into());
+        frame.rc = (!levels).then_some(rc);
+        frame.levels = held;
+        let token = interp.native_token();
+        interp.activity.native_call = Some(Box::new(super::NativeInFlight {
+            method: None,
+            call: None,
+            frame: token,
+            pending: None,
+            stage: super::Stage::Left,
+            park: None,
+        }));
+        interp.abandon_native_call(ObjRef::NIL);
+        assert_eq!(
+            (
+                interp.activity.pending_rc,
+                interp.activity.pending_description
+            ),
+            (None, None),
+            "levels {levels}: the abandon left the thrown objects pending"
+        );
+        interp.end_abandoned_call(token);
+    }
+}
+
+/// **A popped call's thrown `RC` object is pending only once its condition is
+/// raised**: popping the frame leaves nothing pending, which a caller that
+/// raises something else in its place relies on, and raising the condition
+/// hands the object on (`r[native.calls.throw.names]`).
+#[test]
+fn a_popped_rc_object_is_pending_only_once_raised() {
+    use interrexx_core::ObjRef;
+    let mut interp = Interp::new();
+    let rc = interp.text(b"the RC");
+    interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
+    let mut raised = crate::Raised::condition("ERROR".into());
+    raised.delivery.marks.set_thrown(true);
+    let frame = interp.native_frame_mut();
+    frame.raised = Some(raised.into());
+    frame.rc = Some(rc);
+    let mut popped = interp.pop_native_frame();
+    assert_eq!(
+        interp.activity.pending_rc, None,
+        "the pop left the RC pending"
+    );
+    assert!(popped.raise(&mut interp).is_some());
+    assert_eq!(interp.activity.pending_rc, Some(rc));
 }
 
 /// **Copies of handle-carried values stay bounded without a collection**:

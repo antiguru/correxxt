@@ -863,6 +863,7 @@ impl Surface for Interp {
             entry(self, b"DESCRIPTION").map(|text| self.unsent_string_value_text(text));
         let additional = entry(self, b"ADDITIONAL");
         let result = entry(self, b"RESULT");
+        let mut rc_object = None;
         let raised = if name == b"SYNTAX" {
             let code = entry(self, b"CODE")
                 .filter(|&code| self.is_string(code))
@@ -912,7 +913,10 @@ impl Surface for Interp {
                 self.hold_raised(escalated, None, None, None);
                 return true;
             }
-            let rc = entry(self, b"RC").map(|rc| self.unsent_string_value_text(rc));
+            // The `RC` object goes on to the condition object as it is
+            // (`r[native.calls.condition-object]`).
+            rc_object = entry(self, b"RC");
+            let rc = rc_object.map(|rc| self.unsent_string_value_text(rc));
             Raised {
                 description,
                 rc,
@@ -922,6 +926,7 @@ impl Surface for Interp {
         let mut raised = raised;
         raised.delivery.marks.set_thrown(thrown);
         self.hold_raised(raised, additional, result, None);
+        self.native_frame_mut().rc = rc_object;
         true
     }
 

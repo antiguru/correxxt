@@ -177,12 +177,12 @@ page records why they are the way they are.
   `SSIZE_MIN` to be 0. These are fixes, not Deviations.
 * **The language level is the one interrexx implements, not the pinned one** (2026-11-17, #796).
   `REXX_CURRENT_LANGUAGE_LEVEL`, `LanguageLevel`, `.RexxInfo~languageLevel` and `PARSE VERSION`
-  answer 6.06 while the pinned ooRexx answers 6.07, whose native `Throw` and `ThrowObject`
-  members interrexx does not run, so a program that asks for the level is not told features are
-  there that are not. `include/` declares `REXX_LANGUAGE_6_07`, which only names the level, and
-  the names diff lists the differing current level with this reason, and those entry points and
-  their interface versions too. The level moves when the
-  features of the next level are in.
+  answer 6.06 while the pinned ooRexx answers 6.07, so a program that asks for the level is not
+  told features are there that are not. interrexx runs the native `Throw` and `ThrowObject`
+  members and carries the pinned interface versions that announce them; what differs is the
+  reported level alone (Deviation 179). `include/` declares `REXX_LANGUAGE_6_07`, which only
+  names the level, and the names diff lists the differing current level with this reason. The
+  level moves when the features of the next level are in.
 * **Experimental language features are a nightly channel, and the one standing Deviation covers
   them** (2026-11-28). A package opts in with `::OPTIONS EXPERIMENTAL name`; only a build with the
   `nightly` Cargo feature accepts the option, and the stable build, which releases ship, refuses

@@ -290,6 +290,16 @@ RexxRoutine1(CSTRING, FxThrowObject, RexxObjectPtr, condition)
     return "returned";
 }
 
+// Throws the condition the condition object `condition` describes, then raises SYNTAX 40.900
+// with `after` and answers `returned`.
+// Serves r[native.calls.throw-object].
+RexxRoutine1(CSTRING, FxThrowObjectRaise, RexxObjectPtr, condition)
+{
+    context->ThrowObject((RexxDirectoryObject)condition);
+    context->RaiseException1(Rexx_Error_Incorrect_call_user_defined, context->String("after"));
+    return "returned";
+}
+
 // Sends `message` to `target`, sets the caller's variable `SEEN` to the `THROWN` entry of the
 // condition the message left pending, or to `none`, and answers `returned`. It does not clear
 // the condition.
@@ -629,6 +639,7 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxSendEntry, FxSendEntry),
     REXX_TYPED_ROUTINE(FxThrow, FxThrow),
     REXX_TYPED_ROUTINE(FxThrowObject, FxThrowObject),
+    REXX_TYPED_ROUTINE(FxThrowObjectRaise, FxThrowObjectRaise),
     REXX_TYPED_ROUTINE(FxSendKeep, FxSendKeep),
     REXX_TYPED_ROUTINE(FxConditionCode, FxConditionCode),
     REXX_TYPED_ROUTINE(FxSetVar, FxSetVar),
