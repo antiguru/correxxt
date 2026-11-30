@@ -308,6 +308,28 @@ r: procedure
 start
 ```
 
+A description that THROW PROPAGATE gives counts the same way: here it is not a
+string, so the report is `SYNTAX 4.1` although the condition was first thrown
+with a string description.
+
+```rexx
+.traceoutput~destination(.errorCodes~new)
+do
+  throw user x description 'first'
+catch user x
+  throw propagate description (.object~new)
+end
+::class errorCodes
+::method unknown
+  use arg name, args
+  parse value args[1] with first code .
+  if first == 'Error' & code \== '4' then .output~lineout(code)
+```
+
+```output rc=252
+4.1:
+```
+
 r[instr.throw.threads]
 A thrown condition that nothing takes in the code a started message runs ends
 that code, and the message has an error whose condition object is the thrown

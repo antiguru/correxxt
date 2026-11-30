@@ -487,7 +487,6 @@ impl FailureLevels {
         self.reraised_object
     }
 
-    /// The objects these levels name, for a holder's roots.
     /// Hands the condition's own `DESCRIPTION` and `RC` objects to these
     /// levels, which keep them for as long as the condition is held.
     pub(crate) fn hold_thrown_objects(&mut self, description: Option<ObjRef>, rc: Option<ObjRef>) {
@@ -499,6 +498,7 @@ impl FailureLevels {
         self.thrown_objects
     }
 
+    /// The objects these levels name, for a holder's roots.
     pub(crate) fn object_roots(&self, out: &mut Vec<ObjRef>) {
         out.extend(self.frame);
         out.extend(self.frames.iter().copied());

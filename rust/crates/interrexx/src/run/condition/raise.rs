@@ -774,7 +774,13 @@ impl Interp {
         if let Some(object) = self.activation().condition().and_then(|c| c.object) {
             if let Some((value, text)) = description {
                 self.condition_put(object, b"DESCRIPTION", value)?;
-                passed.description = Some(text);
+                // A thrown condition keeps its description as text only where
+                // it is a string, as a fresh `THROW` does
+                // (`r[instr.throw.untrapped]`).
+                passed.description = match thrown {
+                    true => self.thrown_description(value)?,
+                    false => Some(text),
+                };
             }
             if let Some(value) = additional {
                 self.condition_put(object, b"ADDITIONAL", value)?;

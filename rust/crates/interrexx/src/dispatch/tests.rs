@@ -2247,7 +2247,8 @@ fn a_conversion_this_phase_does_not_model_is_loud_where_the_ones_it_models_answe
         ("say .K~request('ARRAY')\n::class K\n", "The NIL object\n"),
         ("say .Array~request('CLASS')\n", "The Array class\n"),
         // A condition object is a store-backed `Directory`, which converts:
-        // measured, oracle rc 0 and the array holds `14` items.
+        // measured, oracle rc 0 and the array holds `15` items, the
+        // `THROWN` entry among them.
         (
             "signal on syntax\nsay 1 + 'a'\nsyntax:\nsay condition('O')~request('ARRAY')~items\n",
             "15\n",

@@ -1542,6 +1542,7 @@ lang/throw_options_parenthesised.rex
 lang/throw_propagate_call_on.rex
 lang/throw_propagate_call_on_routine.rex
 lang/throw_propagate_description.rex
+lang/throw_propagate_description_object.rex
 lang/throw_propagated_internal.rex
 lang/throw_propagated_internal_traps.rex
 lang/throw_propagate_levels.rex
