@@ -267,7 +267,7 @@ pub(crate) struct Activity {
     pub(crate) api_bases: Vec<ApiBase>,
     /// Whether the dispatcher took a condition during the current send.
     pub(crate) input_dispatch_trapped: bool,
-    /// A SYNTAX condition the dispatcher took, which `RedirectionDispatcher::
+    /// A SYNTAX or thrown condition the dispatcher took, which `RedirectionDispatcher::
     /// handleError` hands to the command's own callout to raise once the
     /// command completes.
     pub(crate) input_dispatch_syntax: Option<Failure>,

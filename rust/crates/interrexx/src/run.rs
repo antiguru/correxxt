@@ -3808,12 +3808,12 @@ impl Interp {
     }
 
     /// Runs `write`, a redirect target's write, where `held` may already hold a
-    /// SYNTAX condition an earlier write raised: a SYNTAX condition `write`
-    /// raises replaces it, with its own levels in place of the earlier one's,
-    /// as the handler keeps the last one its callbacks raised. Any other
-    /// condition, which only a `SIGNAL ON` trap of the clause's activation lets
-    /// through, and any other failure is answered at once, unwinding through
-    /// the handler, and only SYNTAX is held.
+    /// SYNTAX or thrown condition an earlier write raised: such a condition
+    /// `write` raises replaces it, with its own levels in place of the earlier
+    /// one's, as the handler keeps the last one its callbacks raised
+    /// (`r[instr.throw.propagation]`). Any other condition, which only a
+    /// `SIGNAL ON` trap of the clause's activation lets through, and any other
+    /// failure is answered at once, unwinding through the handler.
     pub(crate) fn write_holding_last(
         &mut self,
         held: &mut Option<Failure>,
@@ -3827,7 +3827,7 @@ impl Interp {
                 }
                 Ok(())
             }
-            Err(Failure::Raised(raised)) if raised.condition == "SYNTAX" => {
+            Err(Failure::Raised(raised)) if raised.travels() => {
                 *held = Some(Failure::Raised(raised));
                 Ok(())
             }

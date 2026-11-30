@@ -1109,7 +1109,9 @@ impl Interp {
                 Ok(Some(value)) => value,
                 // `readBuffered` stops at a `LINEIN` that answers nothing.
                 Ok(None) => return Ok(lines),
-                Err(Failure::Raised(raised)) if raised.condition == "SYNTAX" => {
+                // A SYNTAX or thrown condition ends the input, and is raised
+                // once the command has run (`r[instr.throw.propagation]`).
+                Err(Failure::Raised(raised)) if raised.travels() => {
                     self.activity.input_dispatch_syntax = Some(Failure::Raised(raised));
                     return Ok(lines);
                 }

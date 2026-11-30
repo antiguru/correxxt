@@ -1511,6 +1511,7 @@ lang/throw_after_reply_caught.rex
 lang/throw_after_reply.rex
 lang/throw_call_on_ignored.rex
 lang/throw_caught_from_routine.rex
+lang/throw_command_redirect.rex
 lang/throw_condition_information.rex
 lang/throw_description_object_caught.rex
 lang/throw_description_object.rex
