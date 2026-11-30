@@ -1,4 +1,4 @@
-count 95
+count 108
 /* A failed send's condition object gains the INSTRUCTION of what takes the
    condition once that is known: at once in the sender, before a FINALLY
    clause where a trap or an outer CATCH will take it, and in a caller. */
@@ -36,6 +36,10 @@ m = .message~new(.t~new, 'bad')
 signal on syntax name h3
 call r m
 h3: say 'routine caller trap' m~errorCondition~instruction
+m = .message~new(.t~new, 'bad')
+signal on syntax name h5
+call g2 m
+h5: say 'trap past a clause' m~errorCondition~instruction
 m = .message~new(.t~new, 'bad')
 signal on syntax name h4
 x = .v~new~relay(m)
@@ -79,6 +83,15 @@ g: procedure
     call f m
   finally
     say 'middle clause' m~errorCondition~instruction
+  end
+  return
+g2: procedure
+  use arg m
+  signal off syntax
+  do
+    call f m
+  finally
+    say 'unhandled middle clause' m~errorCondition~hasIndex('INSTRUCTION')
   end
   return
 ::routine r

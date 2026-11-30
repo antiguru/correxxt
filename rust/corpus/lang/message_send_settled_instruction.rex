@@ -36,6 +36,10 @@ signal on syntax name h3
 call r m
 h3: say 'routine caller trap' m~errorCondition~instruction
 m = .message~new(.t~new, 'bad')
+signal on syntax name h5
+call g2 m
+h5: say 'trap past a clause' m~errorCondition~instruction
+m = .message~new(.t~new, 'bad')
 signal on syntax name h4
 x = .v~new~relay(m)
 h4: say 'method caller trap' m~errorCondition~instruction
@@ -78,6 +82,15 @@ g: procedure
     call f m
   finally
     say 'middle clause' m~errorCondition~instruction
+  end
+  return
+g2: procedure
+  use arg m
+  signal off syntax
+  do
+    call f m
+  finally
+    say 'unhandled middle clause' m~errorCondition~hasIndex('INSTRUCTION')
   end
   return
 ::routine r
