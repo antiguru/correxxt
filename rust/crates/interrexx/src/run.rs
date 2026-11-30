@@ -2446,7 +2446,11 @@ impl Interp {
         // evaluates its expression first and only then checks. `EXIT` checks in
         // the same order. The bare form of either is legal after a reply:
         // `reply 'v'` then `say 'tail'` then `return` is rc 0 with both lines
-        // printed and an empty stderr.
+        // printed and an empty stderr. Which of 98.936/98.937 and 98.953 an
+        // instruction that has both faults raises is unspecified
+        // (`r[conv.error.precedence]`): `RETURN` checks the reply first and
+        // `EXIT` the FINALLY clause first, so a refused `EXIT` leaves the
+        // reply as it was.
         match keyword {
             ReturnKeyword::Return => {
                 if value.is_some() && self.activation().reply != ReplyState::None {
@@ -2456,8 +2460,8 @@ impl Interp {
                 Ok(Flow::Return(value))
             }
             ReturnKeyword::Exit => {
-                self.exit_after_reply(value)?;
                 self.finally_left_by("EXIT", true)?;
+                self.exit_after_reply(value)?;
                 Ok(Flow::Exit(value))
             }
         }

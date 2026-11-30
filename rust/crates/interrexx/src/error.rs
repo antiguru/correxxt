@@ -77,7 +77,7 @@ impl Marks {
 
     /// The raising activation's `SIGNAL ON` trap took it on its way out of
     /// a block with a FINALLY clause, and is off until the clauses have run
-    /// (`Activity::finally_claim`).
+    /// (`ClaimedTrap`).
     pub(crate) fn claimed(self) -> bool {
         self.0 & Self::CLAIMED != 0
     }

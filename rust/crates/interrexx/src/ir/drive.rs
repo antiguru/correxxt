@@ -267,6 +267,71 @@ pub(crate) enum FrameKind {
     Guard(catch::GuardFrame),
 }
 
+/// The frames the op driver has open on one activity, innermost last, with
+/// how many of them are guards, so that a `RETURN`, `EXIT` or `SIGNAL` and
+/// a raised condition learn that no CATCH or FINALLY clause is open without a
+/// walk over every level's frames.
+#[derive(Default)]
+pub(crate) struct Frames {
+    stack: Vec<Frame>,
+    guards: usize,
+}
+
+impl Frames {
+    fn counted(frame: &Frame) -> usize {
+        usize::from(matches!(frame.kind, FrameKind::Guard(_)))
+    }
+
+    pub(crate) fn push(&mut self, frame: Frame) {
+        self.guards += Self::counted(&frame);
+        self.stack.push(frame);
+    }
+
+    pub(crate) fn pop(&mut self) -> Option<Frame> {
+        let frame = self.stack.pop()?;
+        self.guards -= Self::counted(&frame);
+        Some(frame)
+    }
+
+    pub(crate) fn pop_if(&mut self, pred: impl FnOnce(&mut Frame) -> bool) -> Option<Frame> {
+        let frame = self.stack.pop_if(pred)?;
+        self.guards -= Self::counted(&frame);
+        Some(frame)
+    }
+
+    /// The frames from `at` on, which this stack no longer holds.
+    pub(crate) fn split_off(&mut self, at: usize) -> Frames {
+        let stack = self.stack.split_off(at);
+        let guards = stack.iter().map(Self::counted).sum();
+        self.guards -= guards;
+        Frames { stack, guards }
+    }
+
+    /// Whether any frame is a guard.
+    pub(crate) fn guards_open(&self) -> bool {
+        debug_assert_eq!(
+            self.guards,
+            self.stack.iter().map(Self::counted).sum::<usize>(),
+            "the guard count matches the frames"
+        );
+        self.guards != 0
+    }
+}
+
+impl std::ops::Deref for Frames {
+    type Target = [Frame];
+
+    fn deref(&self) -> &[Frame] {
+        &self.stack
+    }
+}
+
+impl std::ops::DerefMut for Frames {
+    fn deref_mut(&mut self) -> &mut [Frame] {
+        &mut self.stack
+    }
+}
+
 /// What an open labelled block needs to answer an escaping `Flow`.
 pub(crate) struct BlockFrame {
     /// The `DO` instruction, which `pop_search_frame` resets a forwarded

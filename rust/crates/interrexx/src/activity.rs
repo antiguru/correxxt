@@ -122,7 +122,7 @@ pub(crate) struct Activity {
     pub(crate) loop_objects: Vec<(usize, ObjRef)>,
     /// The constructs the op driver has open, innermost last, across
     /// every level of it at once.
-    pub(crate) frames: Vec<crate::ir::drive::Frame>,
+    pub(crate) frames: crate::ir::drive::Frames,
     /// The level state each call whose callee is running saved, innermost
     /// last.
     pub(crate) call_tails: Vec<crate::run::CallTail>,
@@ -210,7 +210,8 @@ pub(crate) struct Activity {
     /// level's own site is the one the propagate restored.
     pub(crate) propagate_absorb: usize,
     /// The trap a failure took on its way out of a block with a FINALLY
-    /// clause, off while the clauses it leaves run.
+    /// clause, from the end of the clause that held it to the trap or the
+    /// next clause the failure reaches.
     pub(crate) finally_claim: Option<Box<crate::ir::drive::ClaimedTrap>>,
     /// The absolute indent the next clause echoes at, in place of the one its
     /// position gives: a `LEAVE` or `ITERATE` that `=` runs again at a debug
@@ -770,7 +771,7 @@ impl Activity {
             flat_top: None,
             loop_objects: Vec::new(),
             flat_spares: Vec::new(),
-            frames: Vec::new(),
+            frames: crate::ir::drive::Frames::default(),
             call_tails: Vec::new(),
             parked_calls: Vec::new(),
             parked_keeps: Vec::new(),
@@ -1086,7 +1087,7 @@ impl Activity {
         out.extend(loop_objects.iter().map(|(_, object)| *object));
         // What a running FINALLY clause holds: a value to return, or a
         // condition's objects (`r[instr.finally.resume]`).
-        for frame in frames {
+        for frame in frames.iter() {
             frame.held_objects(out);
         }
         if let Some(send) = guarded_send {

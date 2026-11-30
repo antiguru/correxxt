@@ -1424,6 +1424,8 @@ lang/catch_command_codes.rex
 lang/finally_after_otherwise.rex
 lang/finally_call_on_in_clause.rex
 lang/finally_catch_raises_clause_sees.rex
+lang/finally_claim_nested_routine.rex
+lang/finally_claimed_any_before_clause_trap.rex
 lang/finally_clause_error_replaces_caught.rex
 lang/finally_condition_information.rex
 lang/finally_deeper_exit.rex
@@ -1431,6 +1433,7 @@ lang/finally_exit_from_catch_internal.rex
 lang/finally_exit_internal_from_block.rex
 lang/finally_exit_internal_levels.rex
 lang/finally_exit_main_nested.rex
+lang/finally_exit_value_call_in_clause.rex
 lang/finally_external_exit_allowed.rex
 lang/finally_external_method_reply.rex
 lang/finally_fired_trap_stays_off.rex
@@ -1463,6 +1466,7 @@ lang/finally_raise_return_internal.rex
 lang/finally_raise_syntax_in_clause.rex
 lang/finally_reply_in_block.rex
 lang/finally_reply_internal.rex
+lang/finally_reply_then_leave_clause.rex
 lang/finally_return_in_catch.rex
 lang/finally_return.rex
 lang/finally_return_value_first.rex

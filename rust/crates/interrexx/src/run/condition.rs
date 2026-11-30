@@ -591,18 +591,37 @@ impl Interp {
     /// trap table, and either transfers control or hands the failure back to
     /// keep unwinding.
     pub(crate) fn offer_to_trap(&mut self, failure: Failure) -> Result<Flow, Failure> {
+        // A trap the condition took before the FINALLY clauses it left ran
+        // takes it now, from outside the table, whatever traps the clauses
+        // set (`r[instr.finally.replace]`).
         let mut failure = failure;
-        if let Failure::Raised(raised) = &mut failure {
-            // A trap the condition took before the FINALLY clauses it left
-            // ran takes it now (`r[instr.finally.replace]`).
-            self.release_claimed_trap(raised);
+        let mut claim = match &mut failure {
+            Failure::Raised(raised) => self.release_claimed_trap(raised),
+            _ => None,
+        };
+        let offered = self.offer_to_trap_with(failure, &mut claim);
+        if let Some(claim) = claim {
+            self.unclaim_trap(claim);
         }
+        offered
+    }
+
+    /// [`Interp::offer_to_trap`], with the trap the failure claimed, if it
+    /// did, which it takes where a trap of this activation would.
+    fn offer_to_trap_with(
+        &mut self,
+        failure: Failure,
+        claim: &mut Option<crate::ir::drive::ClaimedTrap>,
+    ) -> Result<Flow, Failure> {
         let Failure::Raised(raised) = &failure else {
             return Err(failure);
         };
         if raised.condition == "SYNTAX"
             && let Some(replaced) = self.notify_slot_failure(raised)
         {
+            if let Some(claim) = claim.take() {
+                self.unclaim_trap(claim);
+            }
             return self.offer_to_trap(replaced);
         }
         match raised.delivery.search {
@@ -625,7 +644,7 @@ impl Interp {
                     unreachable!("matched Failure::Raised immediately above")
                 };
                 raised.delivery.search = Search::Here;
-                return self.offer_to_trap(Failure::Raised(raised));
+                return self.offer_to_trap_with(Failure::Raised(raised), claim);
             }
             Search::AboveTop if self.activation().entry == Entry::InternalCall => {
                 return Err(failure);
@@ -654,9 +673,18 @@ impl Interp {
         // An active CATCH clause of this activation, or of a caller whose
         // trap this internal routine inherited, takes it where the failure
         // reaches that block (`r[instr.catch.precedence]`).
-        let code = crate::ir::drive::RaisedCode::of(raised);
-        let Some(trap) = self.trap_or_catch_for(raised.condition.as_bytes(), code) else {
-            return Err(failure);
+        // A claimed trap is out of the table already.
+        let claimed = claim.take().map(|claim| claim.trap);
+        let from_claim = claimed.is_some();
+        let trap = match claimed {
+            Some(trap) => trap,
+            None => {
+                let code = crate::ir::drive::RaisedCode::of(raised);
+                match self.trap_or_catch_for(raised.condition.as_bytes(), code) {
+                    Some(trap) => trap,
+                    None => return Err(failure),
+                }
+            }
         };
         if trap.call || trap.catch {
             return Err(failure);
@@ -683,10 +711,8 @@ impl Interp {
                 self.activity.pending_result = None;
                 self.activity.pending_description = None;
                 self.activity.pending_rc = None;
-                let traps = &mut self.activation_mut().traps;
-                match traps.get(raised.condition.as_bytes()) {
-                    Some(_) => traps.remove(raised.condition.as_bytes()),
-                    None => traps.remove(b"ANY".as_slice()),
+                if !from_claim {
+                    self.remove_fired_trap(raised.condition.as_bytes());
                 }
                 return self.offer_to_trap(missing);
             }
@@ -698,16 +724,25 @@ impl Interp {
         // the two probes). Only the entry that matched goes: the condition's
         // own entry when there is one (`trap_for` prefers it), else `ANY`.
         // Each trap keeps its own state, so a specific trap that fires leaves
-        // `ANY` on to answer a later condition.
-        let traps = &mut self.activation_mut().traps;
-        match traps.get(raised.condition.as_bytes()) {
-            Some(_) => traps.remove(raised.condition.as_bytes()),
-            None => traps.remove(b"ANY".as_slice()),
-        };
+        // `ANY` on to answer a later condition. A claimed trap is out
+        // already.
+        if !from_claim {
+            self.remove_fired_trap(raised.condition.as_bytes());
+        }
         Ok(match self.take_trapped_condition(raised, false)? {
             Some(exit) => Flow::Exit(exit),
             None => Flow::Signal(target),
         })
+    }
+
+    /// Removes the running activation's trap that `trap_for` finds for
+    /// `condition`: its own entry where it has one, else `ANY`.
+    fn remove_fired_trap(&mut self, condition: &[u8]) {
+        let traps = &mut self.activation_mut().traps;
+        match traps.get(condition) {
+            Some(_) => traps.remove(condition),
+            None => traps.remove(b"ANY".as_slice()),
+        };
     }
 
     /// Whether a trap or a CATCH clause of the running activation may take

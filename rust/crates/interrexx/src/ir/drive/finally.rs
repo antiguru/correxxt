@@ -55,15 +55,23 @@ pub(crate) struct HeldFailure {
     objects: [Option<ObjRef>; 6],
     /// The line `SIGL` is set to where a trap takes the failure.
     line: usize,
+    /// The trap that took the failure before the clause ran, which takes it
+    /// once the clause has run; lost with the failure where the clause
+    /// replaces it.
+    claim: Option<ClaimedTrap>,
 }
 
 /// A trap of an activation that a failure on its way out of a block with a
 /// FINALLY clause took before the clause ran. It is off while the clauses
-/// run, and takes the failure once they have (`r[instr.finally.replace]`).
+/// run, and takes the failure once they have (`r[instr.finally.replace]`):
+/// the clause's [`HeldFailure`] holds it, and
+/// `Activity::finally_claim` between the clause's end and the trap
+/// or the next FINALLY clause the failure reaches.
 pub(crate) struct ClaimedTrap {
     activation: ActivationId,
+    /// The entry of the trap table it was taken from.
     name: Box<[u8]>,
-    trap: Trap,
+    pub(crate) trap: Trap,
 }
 
 /// What [`Interp::settle_guard`] does with a `Flow` leaving a guard.
@@ -89,9 +97,13 @@ impl Frame {
             Pending::Fallthrough => {}
             Pending::Flow(Flow::Return(value) | Flow::Exit(value)) => out.extend(*value),
             Pending::Flow(_) => {}
-            // An `EXIT`'s value that a function call answers is rooted
-            // when its activation ends (`Interp::root_exit_value`).
             Pending::Failure(held) => {
+                // An `EXIT`'s value that a function call answers: the root
+                // its activation ended with is taken by the next one that
+                // ends with a value, which a call in the clause may be.
+                if let Failure::Exited(Some(value)) = held.failure {
+                    out.push(value);
+                }
                 out.extend(held.frame);
                 out.extend(held.frames.iter().copied());
                 out.extend(held.objects.iter().flatten().copied());
@@ -102,8 +114,12 @@ impl Frame {
 
 impl Interp {
     /// `failure`, held with the activity's state that describes it, which is
-    /// cleared for the FINALLY clause.
-    pub(super) fn hold_failure(&mut self, failure: Failure) -> Box<HeldFailure> {
+    /// cleared for the FINALLY clause, and with the trap that took it.
+    pub(super) fn hold_failure(
+        &mut self,
+        failure: Failure,
+        claim: Option<ClaimedTrap>,
+    ) -> Box<HeldFailure> {
         let activity = &mut self.activity;
         Box::new(HeldFailure {
             failure,
@@ -125,6 +141,7 @@ impl Interp {
                 activity.traceback_object.take(),
             ],
             line: activity.clause_state.line(),
+            claim,
         })
     }
 
@@ -152,6 +169,7 @@ impl Interp {
                     traceback,
                 ],
             line,
+            claim,
         } = *held;
         let activity = &mut self.activity;
         activity.failure_site = site;
@@ -170,6 +188,9 @@ impl Interp {
         activity.reraised_object = reraised_object;
         activity.traceback_object = traceback;
         activity.clause_state.relocate(line);
+        if let Some(claim) = claim {
+            activity.finally_claim = Some(Box::new(claim));
+        }
         failure
     }
 
@@ -337,16 +358,14 @@ impl Interp {
     /// Takes the running activation's `SIGNAL ON` trap that takes `failure`,
     /// if one does, before the FINALLY clauses the failure leaves run: the
     /// trap is off while they run (`r[instr.finally.replace]`).
-    pub(super) fn claim_trap(&mut self, failure: &mut Failure) {
+    pub(super) fn claim_trap(&mut self, failure: &mut Failure) -> Option<ClaimedTrap> {
         let Failure::Raised(raised) = failure else {
-            return;
+            return None;
         };
         let code = super::RaisedCode::of(raised);
-        let Some(trap) = self.trap_or_catch_for(raised.condition.as_bytes(), code) else {
-            return;
-        };
+        let trap = self.trap_or_catch_for(raised.condition.as_bytes(), code)?;
         if trap.call || trap.catch {
-            return;
+            return None;
         }
         let condition = raised.condition.as_bytes();
         let activation = self.activation().id;
@@ -357,30 +376,50 @@ impl Interp {
         };
         traps.remove(&name);
         raised.delivery.marks.set_claimed(true);
-        self.activity.finally_claim = Some(Box::new(ClaimedTrap {
+        Some(ClaimedTrap {
             activation,
             name,
             trap,
-        }));
+        })
     }
 
-    /// Puts back the trap `raised` took on its way out of the running
-    /// activation's FINALLY clauses, now that they have run, for it to take
-    /// the condition.
-    pub(crate) fn release_claimed_trap(&mut self, raised: &mut Raised) {
-        if !raised.delivery.marks.claimed() {
-            return;
+    /// The trap that took `failure`, a failure of the running activation a
+    /// FINALLY clause held, on its way to the next clause or to the trap.
+    pub(super) fn claim_in_flight(&mut self, failure: &Failure) -> Option<ClaimedTrap> {
+        match failure {
+            Failure::Raised(raised) => self.claim_in_flight_of(raised),
+            _ => None,
         }
-        raised.delivery.marks.set_claimed(false);
+    }
+
+    fn claim_in_flight_of(&mut self, raised: &Raised) -> Option<ClaimedTrap> {
+        if !raised.delivery.marks.claimed() {
+            return None;
+        }
         let here = self.activation().id;
-        let Some(claim) = self
+        let claim = self
             .activity
             .finally_claim
-            .take_if(|claim| claim.activation == here)
-        else {
+            .take_if(|claim| claim.activation == here)?;
+        Some(*claim)
+    }
+
+    /// The trap `raised` took on its way out of the running activation's
+    /// FINALLY clauses, which takes it now that they have run, whatever
+    /// traps the clauses set (`r[instr.finally.replace]`).
+    pub(crate) fn release_claimed_trap(&mut self, raised: &mut Raised) -> Option<ClaimedTrap> {
+        let claim = self.claim_in_flight_of(raised);
+        raised.delivery.marks.set_claimed(false);
+        claim
+    }
+
+    /// Puts `claim` back in its activation's trap table, for a failure that
+    /// goes on without the condition it took.
+    pub(crate) fn unclaim_trap(&mut self, claim: ClaimedTrap) {
+        if claim.activation != self.activation().id {
             return;
-        };
-        let ClaimedTrap { name, trap, .. } = *claim;
+        }
+        let ClaimedTrap { name, trap, .. } = claim;
         self.activation_mut().traps.insert(name, trap);
     }
 }

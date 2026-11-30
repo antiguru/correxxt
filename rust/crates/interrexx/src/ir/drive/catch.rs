@@ -281,10 +281,7 @@ impl Interp {
 
     /// Whether any guard is open on this activity's frame stack.
     pub(super) fn guards_open(&self) -> bool {
-        self.activity
-            .frames
-            .iter()
-            .any(|frame| matches!(frame.kind, FrameKind::Guard(_)))
+        self.activity.frames.guards_open()
     }
 
     /// The code variable `name`'s value in `activation`, as text: its own
@@ -515,11 +512,13 @@ impl Interp {
         // the FINALLY clauses run, and is off while they do
         // (`r[instr.finally.replace]`).
         let mut failure = failure;
-        if offered && !claimed {
-            self.claim_trap(&mut failure);
-        }
+        let claim = match claimed {
+            false if offered => self.claim_trap(&mut failure),
+            false => None,
+            true => self.claim_in_flight(&failure),
+        };
         self.unwind_frames(at + 1);
-        let held = self.hold_failure(failure);
+        let held = self.hold_failure(failure, claim);
         self.open_finally(code, source, super::finally::Pending::Failure(held))
             .map(Caught::At)
     }
