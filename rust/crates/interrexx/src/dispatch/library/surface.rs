@@ -121,8 +121,12 @@ impl Surface for Interp {
         };
         let (raised, additional, result) = (raised.clone(), frame.additional, frame.result);
         let levels = frame.levels.clone();
+        // The frame keeps its `RC` object for the condition object the caller
+        // builds once the call returns (`r[native.calls.condition-object]`).
+        let rc = frame.rc;
         self.activity.pending_additional = additional;
         self.activity.pending_result = result;
+        self.activity.pending_rc = rc;
         let object = self
             .build_native_condition_object(&raised, levels.as_ref())
             .ok()?;

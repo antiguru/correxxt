@@ -1036,7 +1036,7 @@ impl Interp {
             Ok(value) => match popped.raise(self) {
                 None => Ok(value),
                 Some(raised) => {
-                    let held = (raised, popped.additional, popped.result);
+                    let held = (raised, popped.additional, popped.result, popped.rc.take());
                     self.raise_held_condition(held, value, trapped)
                 }
             },
@@ -1053,15 +1053,16 @@ impl Interp {
     /// call's failure (`r[instr.throw.propagation]`); any other is offered to the caller's trap, and the call answers the
     /// condition's `RESULT` where no `SIGNAL ON` takes it, or else `returned`,
     /// what the call itself returned. As with `RAISE`, an untrapped `HALT` or
-    /// `NOMETHOD` is an error. `held` is the condition with its `ADDITIONAL`
-    /// and `RESULT` objects.
+    /// `NOMETHOD` is an error. `held` is the condition with its `ADDITIONAL`,
+    /// `RESULT` and `RC` objects; the `RC` object goes on only to the condition
+    /// object a trap takes (`r[native.calls.condition-object]`).
     fn raise_held_condition(
         &mut self,
-        held: (Failure, Option<ObjRef>, Option<ObjRef>),
+        held: (Failure, Option<ObjRef>, Option<ObjRef>, Option<ObjRef>),
         returned: Option<ObjRef>,
         trapped: Option<ObjRef>,
     ) -> Result<Option<ObjRef>, Failure> {
-        let (raised, additional, result) = held;
+        let (raised, additional, result, rc) = held;
         let answer = result.or(returned);
         let condition = match &raised {
             Failure::Raised(held) if !held.travels() => held.condition.to_string(),
@@ -1083,6 +1084,7 @@ impl Interp {
                     None => {
                         self.activity.pending_additional = additional;
                         self.activity.pending_result = result;
+                        self.activity.pending_rc = rc;
                         self.build_condition_object(held, Some(true))?
                     }
                 };
@@ -1103,6 +1105,7 @@ impl Interp {
             Some(_) => {
                 self.activity.pending_additional = additional;
                 self.activity.pending_result = result;
+                self.activity.pending_rc = rc;
                 Err(raised)
             }
             None if condition == "HALT" => {
@@ -1471,20 +1474,24 @@ struct Popped {
     reserved: bool,
     additional: Option<ObjRef>,
     result: Option<ObjRef>,
-    /// The `RC` object a thrown condition was given, which goes on to its
-    /// condition object only where the condition is raised
-    /// ([`Popped::raise`]).
+    /// The `RC` object the held condition was given, which goes on to a
+    /// condition object only where one is built for that condition
+    /// ([`Popped::raise`], [`Interp::raise_held_condition`]).
     rc: Option<ObjRef>,
 }
 
 impl Popped {
-    /// The held condition, for the caller to raise, with its `RC` object
-    /// handed to the condition object built for it
-    /// (`r[native.calls.throw.names]`). A condition its call drops instead,
-    /// as an abandoned call does, leaves its object to no other condition.
+    /// The held condition, for the caller to raise. A `SYNTAX` or thrown
+    /// condition hands its `RC` object to the condition object built where
+    /// it is taken (`r[native.calls.throw.names]`); any other keeps it here,
+    /// for [`Interp::raise_held_condition`] to hand on only where a trap
+    /// takes the condition. A condition left untrapped, or dropped as an
+    /// abandoned call drops it, leaves its object to no other condition
+    /// (`r[native.calls.condition-object]`).
     fn raise(&mut self, interp: &mut Interp) -> Option<Failure> {
         let raised = self.raised.take();
-        if raised.is_some()
+        if let Some(Failure::Raised(held)) = &raised
+            && held.travels()
             && let Some(rc) = self.rc.take()
         {
             interp.activity.pending_rc = Some(rc);

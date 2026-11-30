@@ -1068,6 +1068,42 @@ fn an_embedded_heap_limit_runs_the_halt_exit_before_raising() {
     );
 }
 
+// spec: native.calls.condition-object
+/// A context `SAY` exit that raises `ERROR` from a condition object whose `RC` is an array: a
+/// `CALL ON` trap and a `SIGNAL ON` trap each get that array as the condition object's `RC` and
+/// as the `RC` variable, and with no trap the array goes to no later condition. Measured on the
+/// oracle with the same driver and program.
+#[test]
+fn an_exit_raises_a_condition_object_with_its_rc_object() {
+    let output = run_driver(
+        "exit_rc",
+        &[(
+            "exit_rc.rex",
+            "call on error name h\n\
+             say 'raise'\n\
+             call off error\n\
+             say 'raise'\n\
+             signal on syntax name t\n\
+             x = 1 / 0\n\
+             t: say condition('o')~code condition('o')~rc~class~id\n\
+             signal on error name s\n\
+             say 'raise'\n\
+             exit\n\
+             h: say 'handler' condition('o')~rc~class~id rc~class~id\n\
+             return\n\
+             s: say 'signal' condition('o')~rc~class~id rc~class~id\n",
+        )],
+        &[],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "handler Array Array\n42.3 String\nsignal Array Array\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 /// A native `+` that assigns its receiver's object variable `K` with `SetObjectVariable`, sent
 /// from `t.k = t.k + 1` in a method of the same class that exposes `k`: the write takes its tail
 /// from `k` as the native left it, so it lands on `t.B` and `t.A` keeps the stem's default.

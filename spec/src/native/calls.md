@@ -327,6 +327,9 @@ RAISE SYNTAX](r:instr.raise.number) that no error has raises `SYNTAX 98.941`,
 as RAISE SYNTAX does, with the same `ADDITIONAL` item. The `RC` entry of any
 other condition is kept as the object it is: the condition object's `RC` is
 that object, and so is the `RC` variable a CALL ON or SIGNAL ON trap sets.
+`GetConditionInfo`, called by the routine while it holds the condition, gives
+the same object. A condition that no trap takes leaves its object to no other
+condition.
 
 ```rexx
 call on user n2zqobj name h
@@ -383,6 +386,32 @@ s: say 'signal' condition('o')~rc~class~id rc~class~id
 handler Array Array
 after Array
 signal Array Array
+```
+
+```rexx
+seen = 'unset'
+d = .directory~new
+d~condition = 'ERROR'
+d~rc = .array~of(1, 2)
+say fxconditionrc(d, 'raise') seen~class~id
+do
+  call fxconditionrc d, 'throw'
+catch c = error
+  say 'caught' c~rc~class~id seen~class~id
+end
+say fxconditionobject(d)
+signal on syntax name s
+x = 1 / 0
+exit
+s: say condition('o')~code condition('o')~rc~class~id
+::requires 'specfixture' LIBRARY
+```
+
+```output
+returned Array
+caught Array Array
+returned
+42.3 String
 ```
 
 r[native.calls.send]

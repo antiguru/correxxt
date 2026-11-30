@@ -2242,7 +2242,8 @@ struct NativeFrame {
     additional: Option<ObjRef>,
     /// The held condition's `RESULT` object, where the raise named one.
     result: Option<ObjRef>,
-    /// The held thrown condition's `RC` object, where `Throw` was given one.
+    /// The held condition's `RC` object, where `Throw`, `ThrowObject` or
+    /// `RaiseConditionObject` was given one.
     rc: Option<ObjRef>,
     /// The held condition's object, once a callback asked for it.
     condition: Option<ObjRef>,

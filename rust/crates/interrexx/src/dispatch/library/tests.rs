@@ -1094,28 +1094,41 @@ fn an_abandoned_calls_thrown_objects_reach_no_other_condition() {
     }
 }
 
-/// **A popped call's thrown `RC` object is pending only once its condition is
+/// **A popped call's `RC` object is pending only once a thrown condition is
 /// raised**: popping the frame leaves nothing pending, which a caller that
-/// raises something else in its place relies on, and raising the condition
-/// hands the object on (`r[native.calls.throw.names]`).
+/// raises something else in its place relies on, and raising a thrown
+/// condition hands the object on (`r[native.calls.throw.names]`). A raised
+/// condition that is not thrown keeps it on the popped frame, for the trap
+/// that takes it, so that an untrapped one leaves it to no other condition
+/// (`r[native.calls.condition-object]`).
 #[test]
 fn a_popped_rc_object_is_pending_only_once_raised() {
     use interrexx_core::ObjRef;
-    let mut interp = Interp::new();
-    let rc = interp.text(b"the RC");
-    interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
-    let mut raised = crate::Raised::condition("ERROR".into());
-    raised.delivery.marks.set_thrown(true);
-    let frame = interp.native_frame_mut();
-    frame.raised = Some(raised.into());
-    frame.rc = Some(rc);
-    let mut popped = interp.pop_native_frame();
-    assert_eq!(
-        interp.activity.pending_rc, None,
-        "the pop left the RC pending"
-    );
-    assert!(popped.raise(&mut interp).is_some());
-    assert_eq!(interp.activity.pending_rc, Some(rc));
+    for thrown in [true, false] {
+        let mut interp = Interp::new();
+        let rc = interp.text(b"the RC");
+        interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
+        let mut raised = crate::Raised::condition("ERROR".into());
+        raised.delivery.marks.set_thrown(thrown);
+        let frame = interp.native_frame_mut();
+        frame.raised = Some(raised.into());
+        frame.rc = Some(rc);
+        let mut popped = interp.pop_native_frame();
+        assert_eq!(
+            interp.activity.pending_rc, None,
+            "thrown {thrown}: the pop left the RC pending"
+        );
+        assert!(popped.raise(&mut interp).is_some());
+        let (pending, kept) = match thrown {
+            true => (Some(rc), None),
+            false => (None, Some(rc)),
+        };
+        assert_eq!(
+            (interp.activity.pending_rc, popped.rc),
+            (pending, kept),
+            "thrown {thrown}"
+        );
+    }
 }
 
 /// **Copies of handle-carried values stay bounded without a collection**:

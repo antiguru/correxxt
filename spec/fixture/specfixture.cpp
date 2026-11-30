@@ -300,6 +300,25 @@ RexxRoutine1(CSTRING, FxThrowObjectRaise, RexxObjectPtr, condition)
     return "returned";
 }
 
+// Raises the condition the condition object `condition` describes, or throws it where `how` is
+// `throw`, then sets the caller's variable `SEEN` to the `RC` entry of the condition the routine
+// holds, as `GetConditionInfo` answers it, and answers `returned`.
+// Serves r[native.calls.condition-object].
+RexxRoutine2(CSTRING, FxConditionRc, RexxObjectPtr, condition, CSTRING, how)
+{
+    if (strcmp(how, "throw") == 0)
+    {
+        context->ThrowObject((RexxDirectoryObject)condition);
+    }
+    else
+    {
+        context->RaiseConditionObject((RexxDirectoryObject)condition);
+    }
+    RexxObjectPtr seen = context->DirectoryAt(context->GetConditionInfo(), "RC");
+    context->SetContextVariable("SEEN", seen == NULLOBJECT ? context->String("none") : seen);
+    return "returned";
+}
+
 // Sends `message` to `target`, sets the caller's variable `SEEN` to the `THROWN` entry of the
 // condition the message left pending, or to `none`, and answers `returned`. It does not clear
 // the condition.
@@ -641,6 +660,7 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxThrowObject, FxThrowObject),
     REXX_TYPED_ROUTINE(FxThrowObjectRaise, FxThrowObjectRaise),
     REXX_TYPED_ROUTINE(FxSendKeep, FxSendKeep),
+    REXX_TYPED_ROUTINE(FxConditionRc, FxConditionRc),
     REXX_TYPED_ROUTINE(FxConditionCode, FxConditionCode),
     REXX_TYPED_ROUTINE(FxSetVar, FxSetVar),
     REXX_TYPED_ROUTINE(FxGetVar, FxGetVar),
