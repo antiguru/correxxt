@@ -3,6 +3,8 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
+use crate::feature::Features;
+
 /// Where a `ProgramSource`'s text came from, which decides how it is divided
 /// into lines.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -41,6 +43,10 @@ pub struct ProgramSource {
     traceable: bool,
     /// The name the image gives the routine it holds, for a restored source.
     image_name: Option<Box<[u8]>>,
+    /// The features the caller enables for this text, beyond those its own
+    /// `::OPTIONS` directives name: what an `INTERPRET` string, which has no
+    /// directives, is read with.
+    features: Features,
 }
 
 impl ProgramSource {
@@ -55,6 +61,7 @@ impl ProgramSource {
                 interpret_line: 1,
                 traceable: true,
                 image_name: None,
+                features: Features::default(),
             };
         }
 
@@ -98,6 +105,7 @@ impl ProgramSource {
             interpret_line: 1,
             traceable: true,
             image_name: None,
+            features: Features::default(),
         }
     }
 
@@ -154,7 +162,21 @@ impl ProgramSource {
             interpret_line,
             traceable,
             image_name,
+            features: Features::default(),
         }
+    }
+
+    /// This source with `features` enabled for it, in addition to any its own
+    /// directives name.
+    #[must_use]
+    pub fn with_features(mut self, features: Features) -> Self {
+        self.features = features;
+        self
+    }
+
+    /// The features the caller enabled for this source.
+    pub fn features(&self) -> Features {
+        self.features
     }
 
     pub fn image_name(&self) -> Option<&[u8]> {
@@ -185,6 +207,7 @@ impl ProgramSource {
             interpret_line: 1,
             traceable: true,
             image_name: None,
+            features: Features::default(),
         }
     }
 

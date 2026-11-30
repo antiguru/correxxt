@@ -321,6 +321,9 @@ fn check(spec_root: &Path, repo: &Path, cited: &Citations, only: Option<&OsStr>)
     let run_dir = Scratch::new("run");
     for page in selected_pages(spec_root, &pages, only, &mut problems) {
         for example in &page.examples {
+            if !runs_on_this_build(page) {
+                continue;
+            }
             if let Some(message) = run_example(page, example, &run_dir.0) {
                 problems.push(problem(&page.path, example.line, message));
             }
@@ -1136,11 +1139,27 @@ fn oracle_gate_on() -> bool {
     std::env::var_os("REXX_SPEC_ORACLE").is_some_and(|v| !v.is_empty() && v != "0")
 }
 
-/// Whether `example` is marked `no-oracle`, or is under a deviation rule its
-/// page lists: the rule's ID ends `.deviation.N` and `N` is in the page's
-/// `deviations`.
+/// Whether `page` is in the experimental chapter, `spec/src/experimental/`.
+fn in_experimental_chapter(page: &interrexx_spec::Page) -> bool {
+    page.path
+        .parent()
+        .is_some_and(|dir| dir.file_name().is_some_and(|name| name == "experimental"))
+}
+
+/// Whether the examples of `page` run on this build: those of the experimental
+/// chapter run on a nightly build only, since the stable build refuses the
+/// features (`docs/design/experimental.md`).
+fn runs_on_this_build(page: &interrexx_spec::Page) -> bool {
+    interrexx::NIGHTLY || !in_experimental_chapter(page)
+}
+
+/// Whether `example` is marked `no-oracle`, is on a page of the experimental
+/// chapter, whose features the oracle does not have, or is under a
+/// deviation rule its page lists: the rule's ID ends `.deviation.N` and `N` is
+/// in the page's `deviations`.
 fn exempt_from_the_oracle(page: &interrexx_spec::Page, example: &interrexx_spec::Example) -> bool {
     example.no_oracle
+        || in_experimental_chapter(page)
         || interrexx_spec::deviation_number(&example.rule)
             .is_some_and(|n| page.front.deviations.contains(&n))
 }
@@ -1347,6 +1366,93 @@ fn only_a_listed_deviation_rule_is_exempt_from_the_oracle() {
     // An ID that only contains `.deviation.` is not a deviation rule at all:
     // the page does not parse, so no example of it reaches the oracle.
     assert!(page("deviations: [1]\n", "bif.t.deviation.pending").is_err());
+}
+
+#[test]
+fn an_experimental_page_is_exempt_from_the_oracle() {
+    let page = |path: &str| {
+        let text = "---\nelement: T\nkind: builtin\n---\n\n\
+                    r[bif.t.one]\nA rule.\n\n```rexx\nnop\n```\n\n```output\n```\n";
+        interrexx_spec::parse_page(Path::new(path), text).expect("the page parses")
+    };
+    let experimental = page("spec/src/experimental/t.md");
+    assert!(exempt_from_the_oracle(
+        &experimental,
+        &experimental.examples[0]
+    ));
+    let plain = page("spec/src/builtins/t.md");
+    assert!(!exempt_from_the_oracle(&plain, &plain.examples[0]));
+}
+
+/// A specification tree holding the introduction and one page of the
+/// experimental chapter, `body` after front matter.
+fn tree_with_experimental_page(scratch: &Scratch, body: &str) -> PathBuf {
+    let root = scratch.0.join("spec");
+    write(&root.join("withdrawn.txt"), "");
+    write(
+        &root.join("src/SUMMARY.md"),
+        "# Summary\n\n- [Intro](introduction.md)\n- [T](experimental/t.md)\n",
+    );
+    write(
+        &root.join("src/introduction.md"),
+        "---\nelement: \"Introduction\"\nkind: chapter\n---\n\n# Introduction\n",
+    );
+    write(
+        &root.join("src/experimental/t.md"),
+        &format!("---\nelement: T\nkind: concept\n---\n\n{body}"),
+    );
+    root
+}
+
+/// A page of the experimental chapter has its examples checked on a nightly
+/// build and left alone on a stable one: a right answer passes on both, a
+/// wrong one fails on nightly only. The program is the one that is read
+/// differently on the two.
+#[test]
+fn an_experimental_pages_examples_run_on_nightly_only() {
+    let check_page = |output: &str| {
+        let scratch = Scratch::new("experimental-page");
+        let body = page_with_example(
+            "say c2x(\"41\"U)\n::options experimental unicode_literals",
+            output,
+        )
+        .replace("bif.t.one", "exp.t.one");
+        check_fixture(&tree_with_experimental_page(&scratch, &body))
+    };
+    let right = check_page("\n41");
+    assert!(right.is_empty(), "{}", render(&right));
+    let wrong = check_page("\nx");
+    assert_eq!(
+        wrong.len(),
+        usize::from(interrexx::NIGHTLY),
+        "{}",
+        render(&wrong)
+    );
+}
+
+/// The features of the parser and the pages of the experimental chapter, one
+/// page per feature named for it, agree in both directions.
+#[test]
+fn the_experimental_chapter_has_a_page_for_each_feature_and_no_other() {
+    let dir = repo_root().join("spec/src/experimental");
+    let mut pages: Vec<String> = fs::read_dir(&dir)
+        .expect("reading the experimental chapter")
+        .map(|entry| {
+            entry
+                .expect("a directory entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .filter(|name| name != "index.md")
+        .collect();
+    let mut features: Vec<String> = interrexx_parse::Feature::ALL
+        .iter()
+        .map(|feature| format!("{}.md", feature.name().to_lowercase().replace('_', "-")))
+        .collect();
+    pages.sort();
+    features.sort();
+    assert_eq!(pages, features);
 }
 
 #[test]

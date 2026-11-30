@@ -182,6 +182,8 @@ assets = [
 ]
 
 [features]
+# The nightly channel, which accepts `::OPTIONS EXPERIMENTAL` (`docs/design/experimental.md`).
+nightly = ["interrexx-parse/nightly"]
 # The pinned-park counter, `src/pinning.rs`.
 pinning = []
 # The sharing-fraction instrument, `Outcome::sharing`.

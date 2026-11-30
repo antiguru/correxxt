@@ -31,6 +31,7 @@ macro_rules! unshared {
         answer
     }};
 }
+pub use interrexx_parse::NIGHTLY;
 #[cfg(feature = "pinning")]
 pub use pinning::{ParkKind, PinKind, PinReport};
 

@@ -1328,7 +1328,16 @@ fn the_classic_family_answers_as_the_oracle_does() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        expand(FAMILY_STDOUT).replace("<version>", env!("CARGO_PKG_VERSION"))
+        expand(FAMILY_STDOUT)
+            .replace("<version>", env!("CARGO_PKG_VERSION"))
+            .replace(
+                "5.3.0 compatible)",
+                if interrexx::NIGHTLY {
+                    "5.3.0 compatible) (nightly)"
+                } else {
+                    "5.3.0 compatible)"
+                }
+            )
     );
     let dir = scratch().join("driver-family");
     assert_eq!(

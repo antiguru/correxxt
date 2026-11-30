@@ -35,5 +35,10 @@ interrexx-lib.workspace = true
 name = "parse"
 harness = false
 
+[features]
+# Accepts `::OPTIONS EXPERIMENTAL`: the nightly channel (`docs/design/experimental.md`).
+# No crate enables this for another, so a plain build is stable.
+nightly = []
+
 [lints]
 workspace = true

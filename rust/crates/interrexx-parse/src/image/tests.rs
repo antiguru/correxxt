@@ -389,6 +389,17 @@ fn a_checked_image_is_refused_for_an_inconsistent_arena() {
     );
 }
 
+/// An image does not hold a program's feature set, so one for a program that
+/// enabled a feature is refused rather than written to read back without it.
+#[test]
+fn a_checked_image_is_refused_for_a_program_with_features() {
+    let mut program = parse_program(ARENA_TEXT.to_vec()).expect("parses");
+    program
+        .features
+        .insert(crate::feature::Feature::UnicodeLiterals);
+    assert_eq!(checked_program_image(&program), Err(Inconsistent::Features));
+}
+
 /// The image built into the interpreter is not validated: a program read
 /// from one holds the arena the image holds, and the body decodes when read.
 #[test]

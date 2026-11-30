@@ -23,6 +23,7 @@ use crate::clause::{Clause, ClauseCursor};
 use crate::convert::{ARGUMENT_DIGITS, check_trace_setting, is_number, whole_number};
 use crate::expr::{Terminators, display_value, parse_expr};
 use crate::exprs::{Bounds, ExprId};
+use crate::feature::{CHANNEL, Channel, Feature};
 use crate::scanner::{MAX_SYMBOL_LENGTH, is_symbol_char};
 use crate::token::{
     Operator, ParseCtx, ParseError, SymbolClass, SymbolId, Tag, Token, TokenCursor, TokenKind,
@@ -37,12 +38,12 @@ const DIR_ATTRIBUTE: usize = 1;
 const DIR_CLASS: usize = 2;
 const DIR_CONSTANT: usize = 3;
 const DIR_METHOD: usize = 4;
-const DIR_OPTIONS: usize = 5;
+pub(crate) const DIR_OPTIONS: usize = 5;
 const DIR_REQUIRES: usize = 6;
 const DIR_RESOURCE: usize = 7;
 const DIR_ROUTINE: usize = 8;
 
-// Positions in the `SUB_DIRECTIVES` table, pinned the same way. All forty are
+// Positions in the `SUB_DIRECTIVES` table, pinned the same way. Every row is
 // named, and `tests::every_sub_directive_is_reachable` pairs each with a
 // directive that accepts it.
 /// The option slots one directive has filled: the slot, the sub-directive
@@ -79,39 +80,63 @@ const SUBDIR_DELEGATE: usize = 6;
 const SUBDIR_DIGITS: usize = 7;
 const SUBDIR_END: usize = 8;
 const SUBDIR_ERROR: usize = 9;
-const SUBDIR_EXTERNAL: usize = 10;
-const SUBDIR_FAILURE: usize = 11;
-const SUBDIR_FORM: usize = 12;
-const SUBDIR_FUZZ: usize = 13;
-const SUBDIR_GET: usize = 14;
-const SUBDIR_GUARDED: usize = 15;
-const SUBDIR_INHERIT: usize = 16;
-const SUBDIR_LIBRARY: usize = 17;
-const SUBDIR_LOSTDIGITS: usize = 18;
-const SUBDIR_METACLASS: usize = 19;
-const SUBDIR_METHOD: usize = 20;
-const SUBDIR_MIXINCLASS: usize = 21;
-const SUBDIR_NAMESPACE: usize = 22;
-const SUBDIR_NOPROLOG: usize = 23;
-const SUBDIR_NOSTRING: usize = 24;
-const SUBDIR_NOTREADY: usize = 25;
-const SUBDIR_NOVALUE: usize = 26;
-const SUBDIR_NUMERIC: usize = 27;
-const SUBDIR_PACKAGE: usize = 28;
-const SUBDIR_PRIVATE: usize = 29;
-const SUBDIR_PROLOG: usize = 30;
-const SUBDIR_PROTECTED: usize = 31;
-const SUBDIR_PUBLIC: usize = 32;
-const SUBDIR_ROUTINE: usize = 33;
-const SUBDIR_SET: usize = 34;
-const SUBDIR_SUBCLASS: usize = 35;
-const SUBDIR_SYNTAX: usize = 36;
-const SUBDIR_TRACE: usize = 37;
-const SUBDIR_UNGUARDED: usize = 38;
-const SUBDIR_UNPROTECTED: usize = 39;
+pub(crate) const SUBDIR_EXPERIMENTAL: usize = 10;
+const SUBDIR_EXTERNAL: usize = 11;
+const SUBDIR_FAILURE: usize = 12;
+const SUBDIR_FORM: usize = 13;
+const SUBDIR_FUZZ: usize = 14;
+const SUBDIR_GET: usize = 15;
+const SUBDIR_GUARDED: usize = 16;
+const SUBDIR_INHERIT: usize = 17;
+const SUBDIR_LIBRARY: usize = 18;
+const SUBDIR_LOSTDIGITS: usize = 19;
+const SUBDIR_METACLASS: usize = 20;
+const SUBDIR_METHOD: usize = 21;
+const SUBDIR_MIXINCLASS: usize = 22;
+const SUBDIR_NAMESPACE: usize = 23;
+const SUBDIR_NOPROLOG: usize = 24;
+const SUBDIR_NOSTRING: usize = 25;
+const SUBDIR_NOTREADY: usize = 26;
+const SUBDIR_NOVALUE: usize = 27;
+const SUBDIR_NUMERIC: usize = 28;
+const SUBDIR_PACKAGE: usize = 29;
+const SUBDIR_PRIVATE: usize = 30;
+const SUBDIR_PROLOG: usize = 31;
+const SUBDIR_PROTECTED: usize = 32;
+const SUBDIR_PUBLIC: usize = 33;
+const SUBDIR_ROUTINE: usize = 34;
+const SUBDIR_SET: usize = 35;
+const SUBDIR_SUBCLASS: usize = 36;
+const SUBDIR_SYNTAX: usize = 37;
+const SUBDIR_TRACE: usize = 38;
+const SUBDIR_UNGUARDED: usize = 39;
+const SUBDIR_UNPROTECTED: usize = 40;
+
+/// Whether the `::OPTIONS` keyword at `sub_directive` takes the token after it
+/// as its value, as `Dir::options` reads it. A word that is no option keyword
+/// takes none. `feature::collect` reads the clause with this ahead of the
+/// parse, so a value spelled `EXPERIMENTAL` enables nothing.
+pub(crate) fn option_takes_value(sub_directive: usize) -> bool {
+    matches!(
+        sub_directive,
+        SUBDIR_DIGITS
+            | SUBDIR_FORM
+            | SUBDIR_FUZZ
+            | SUBDIR_TRACE
+            | SUBDIR_NUMERIC
+            | SUBDIR_ALL
+            | SUBDIR_ERROR
+            | SUBDIR_FAILURE
+            | SUBDIR_LOSTDIGITS
+            | SUBDIR_NOSTRING
+            | SUBDIR_NOTREADY
+            | SUBDIR_NOVALUE
+            | SUBDIR_EXPERIMENTAL
+    )
+}
 
 // Positions in the `SUB_KEYWORDS` table, for the two option arguments that
-// resolve against it. `INHERIT` is a row of BOTH tables, at 22 here and at 16
+// resolve against it. `INHERIT` is a row of BOTH tables, at 22 here and at 17
 // in `SUB_DIRECTIVES`, which is exactly why an index is never shared between
 // them.
 const SUBKEY_ENGINEERING: usize = 12;
@@ -217,10 +242,21 @@ pub(crate) fn parse_directive<'a>(
     cursor: &mut ClauseCursor,
     declared: &mut Declared<'a>,
 ) -> Result<Directive, ParseError> {
+    parse_directive_on(ctx, cursor, declared, CHANNEL)
+}
+
+/// [`parse_directive`] on `channel`, which only a test passes other than this
+/// build's own.
+pub(crate) fn parse_directive_on<'a>(
+    ctx: &'a ParseCtx<'a>,
+    cursor: &mut ClauseCursor,
+    declared: &mut Declared<'a>,
+    channel: Channel,
+) -> Result<Directive, ParseError> {
     let clause = cursor
         .next_clause()
         .expect("parse_directive on an exhausted cursor");
-    let mut parser = Dir::new(ctx, clause, declared);
+    let mut parser = Dir::new(ctx, clause, declared, channel);
     let kind = parser.dispatch(cursor)?;
     // A body check that read past the last clause has met a scanner error there
     // first, if there is one, before anything is resolved.
@@ -240,13 +276,20 @@ struct Dir<'a, 'd> {
     /// clause, not of the offending token.
     clause_byte: usize,
     declared: &'d mut Declared<'a>,
+    /// The channel `::OPTIONS EXPERIMENTAL` is checked against.
+    channel: Channel,
     /// Whether the parse reached the point where this directive's `EXTERNAL` is
     /// resolved.
     bound: bool,
 }
 
 impl<'a, 'd> Dir<'a, 'd> {
-    fn new(ctx: &'a ParseCtx<'a>, clause: Clause, declared: &'d mut Declared<'a>) -> Self {
+    fn new(
+        ctx: &'a ParseCtx<'a>,
+        clause: Clause,
+        declared: &'d mut Declared<'a>,
+        channel: Channel,
+    ) -> Self {
         let clause_byte = ctx
             .tokens
             .get(clause.tokens.start)
@@ -257,6 +300,7 @@ impl<'a, 'd> Dir<'a, 'd> {
             clause,
             clause_byte,
             declared,
+            channel,
             bound: false,
         }
     }
@@ -1282,10 +1326,36 @@ impl<'a, 'd> Dir<'a, 'd> {
                     };
                     options.push(PackageOption::NumericInherit(inherit));
                 }
+                // Enables a feature for the whole package, which the
+                // pre-pass `feature::collect` has already read, so there is
+                // nothing to record here.
+                Some(SUBDIR_EXPERIMENTAL) => {
+                    self.experimental_option(token, self.channel)?;
+                }
                 _ => return Err(self.found(E25_924, Some(token))),
             }
         }
         Ok(DirectiveKind::Options(options))
+    }
+
+    /// The name that follows the `EXPERIMENTAL` keyword `token`. Every fault is
+    /// 25.924, the unknown-keyword error (`r[exp.index.fault]`): on the stable channel the keyword
+    /// itself is the unknown one, whatever follows it, and on nightly it is
+    /// the name that is not a feature, or the keyword when no symbol follows
+    /// (`r[exp.index.stable]`).
+    fn experimental_option(
+        &mut self,
+        token: &Token,
+        channel: Channel,
+    ) -> Result<Feature, ParseError> {
+        if channel == Channel::Stable {
+            return Err(self.found(E25_924, Some(token)));
+        }
+        let name = match self.next_real() {
+            Some(name) if name.kind.tag() == Tag::Symbol => name,
+            _ => return Err(self.found(E25_924, Some(token))),
+        };
+        Feature::from_name(&self.value_of(name)).ok_or_else(|| self.found(E25_924, Some(name)))
     }
 
     /// 33.1 for a package `digits` that does not exceed its `fuzz`.

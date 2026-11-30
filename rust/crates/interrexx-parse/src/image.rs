@@ -24,6 +24,7 @@ use crate::ast::*;
 use crate::exprs::{
     BytesRange, CallTarget, EdgeRange, ExprId, Exprs, Inconsistent, Node, NodeKind,
 };
+use crate::feature::Features;
 use crate::selector::{Selector, SelectorTable};
 use crate::source::{ProgramSource, SourceKind};
 use crate::token::{Operator, SymbolId, SymbolTable};
@@ -56,9 +57,14 @@ pub fn program_image(program: &Program) -> Vec<u8> {
 /// # Errors
 ///
 /// The first arena invariant `program` breaks, as [`Program::check`] reports
-/// it, and then no image is written.
+/// it, and then no image is written. A program that enabled an experimental
+/// feature is refused too ([`Inconsistent::Features`]): the image does not hold
+/// the set, so a program read back would silently read without it.
 pub fn checked_program_image(program: &Program) -> Result<Vec<u8>, Inconsistent> {
     program.check()?;
+    if program.features != Features::default() {
+        return Err(Inconsistent::Features);
+    }
     Ok(program_image(program))
 }
 
@@ -101,6 +107,7 @@ fn read_program(image: &[u8], whole: Option<&'static [u8]>, text: &[u8]) -> Opti
         symbols: Image::get(&mut input)?,
         main: Image::get(&mut input)?,
         directives: Image::get(&mut input)?,
+        features: Features::default(),
     };
     if !input.bytes.is_empty() || (whole.is_none() && program.check().is_err()) {
         return None;

@@ -1750,6 +1750,7 @@ impl Interp {
             source,
             main,
             symbols,
+            features,
             ..
         } = parsed;
         let program = Rc::new(Program {
@@ -1771,6 +1772,7 @@ impl Interp {
                 clause_span: 0..0,
             }],
             symbols,
+            features,
         });
         let program_id = self.load_program(program);
         self.compiled_method_names.insert(program_id, name.into());
@@ -1895,6 +1897,7 @@ impl Interp {
             source,
             main,
             symbols,
+            features,
             ..
         } = parsed;
         let routine_name = source.image_name().unwrap_or(name).into();
@@ -1911,6 +1914,7 @@ impl Interp {
                 clause_span: 0..0,
             }],
             symbols,
+            features,
         });
         let program_id = self.load_program(program);
         self.compiled_method_names.insert(program_id, name.into());
@@ -1990,6 +1994,7 @@ impl Interp {
             main,
             mut directives,
             symbols,
+            features,
         } = parsed;
         let body = directives.len();
         directives.push(Directive {
@@ -2021,6 +2026,7 @@ impl Interp {
             main: CodeBody::default(),
             directives,
             symbols,
+            features,
         });
         let id = self.load_program(Rc::clone(&program));
         record(self, id);

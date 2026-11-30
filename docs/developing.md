@@ -197,6 +197,10 @@ From `rust/`, under the memory cap:
   gate this way in `.github/workflows/gate.yml`: nightly on main unless the last successful
   nightly tested the same commit, on a change to the pinned ooRexx or
   `scripts/setup-third-party.sh`, on a pull request labelled `gate`, and by hand.
+* `--features nightly` on `cargo nextest run -p interrexx` (or `cargo test`) builds the nightly
+  channel, which accepts `::OPTIONS EXPERIMENTAL` and so runs the experimental features and the
+  examples of `spec/src/experimental/`. Without it the build is stable, which refuses the option
+  and skips those examples. Tests branch on `interrexx::NIGHTLY` at run time, so they pass on both.
 * `cargo test --workspace --no-fail-fast` runs the same tests, one binary after another, and
   stays supported. `cargo nextest run -p interrexx --test NAME` or `-E 'test(NAME)'` runs a
   subset; `cargo nextest list` shows what a filter matches.
