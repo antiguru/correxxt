@@ -788,7 +788,13 @@ leaves run, and before the handlers of the `CALL ON` traps that the clause took
 ([handlers](r:instr.finally.handlers)). Where it does not, the message is
 settled as the condition leaves that code: after its FINALLY clauses have run,
 and before anything in its caller runs, the caller's own FINALLY clauses
-included.
+included. While the message waits, a condition that the code that made the
+send takes itself, such as one that a FINALLY clause of that code raises and
+catches, settles the message with that condition instead. The condition object
+the message is given has no `INSTRUCTION` entry at first; it gains one,
+`SIGNAL` or `CATCH`, once what takes the condition is known: where it is taken,
+or, where a FINALLY clause runs before a trap or CATCH clause of the same code
+takes it, before that clause runs.
 
 ```rexx
 m = .message~new(.t~new, 'boom')
