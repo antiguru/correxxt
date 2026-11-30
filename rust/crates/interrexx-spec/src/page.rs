@@ -26,8 +26,9 @@ pub struct Example {
     pub rc: i32,
     /// The open issue that tracks an interrexx failure of this example.
     pub defect: Option<u32>,
-    /// The oracle crashes or answers an accident of memory on this program,
-    /// so the oracle gate does not run it.
+    /// The oracle crashes, answers an accident of memory, or answers
+    /// differently depending on its host on this program, so the oracle gate
+    /// does not run it.
     pub no_oracle: bool,
 }
 

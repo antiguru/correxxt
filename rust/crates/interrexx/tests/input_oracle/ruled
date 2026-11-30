@@ -213,3 +213,14 @@ err>      6 *-* say 'main'
 err>        >>>   "main"
 err> T2
 err>      7 *-* exit
+
+# Whether the oracle writes the bell for an accepted BEEP call depends on the
+# host it runs on (r[bif.beep.bell]); each line starts with the bell, code 7.
+run
+lang/builtin_beep_accepted_arguments.rex
+----
+rc> 0
+out> beep('4E1', 0) -> 
+out> beep(' 40.0 ', 0) -> 
+out> beep(32767, ' 0E2 ') -> 
+out> []

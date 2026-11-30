@@ -19,6 +19,8 @@ standard output when no tone can be sounded.
 > sounded, so every accepted call in them writes the bell character, code 7.
 > Their output blocks are marked `escaped` and show it as `\a`, as
 > [Reading an example](../introduction.md#reading-an-example) describes.
+> Whether the oracle writes that bell depends on the host it runs on, so the
+> examples with an accepted call are also marked `no-oracle`.
 
 ## Arguments
 
@@ -78,7 +80,7 @@ call try 100, ''
 call try .nil, 0
 call try 'x', 0
 call try '36.9999999999999999994', 0
-call try 100, '60000.000000000000001'
+call try 100, '0.9999999999999999999'
 exit
 try:
   signal on syntax name e
@@ -89,7 +91,7 @@ e: say condition('o')~code
   return
 ```
 
-```output escaped
+```output escaped no-oracle
 40.927
 40.927
 40.927
@@ -182,7 +184,7 @@ call beep 32767, 0
 say symbol('RESULT') length(result)
 ```
 
-```output escaped
+```output escaped no-oracle
 \a\a[] 0
 \aVAR 0
 ```
