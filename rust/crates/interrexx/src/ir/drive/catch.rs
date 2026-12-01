@@ -479,10 +479,11 @@ impl Interp {
                 unreachable!("only a raised condition is offered to a CATCH clause")
             };
             // A failure leaving a native method's message send settles it
-            // first, as it does for a trap.
-            if raised.condition == "SYNTAX"
-                && let Some(replaced) = self.notify_slot_failure(&raised)
-            {
+            // first, as it does for a trap, and so does a condition that
+            // replaced a failed send's in a FINALLY clause it leaves
+            // (`r[class.message.send.settled.replaced]`).
+            self.release_held_above(at + 1);
+            if let Some(replaced) = self.notify_slot_failure(&raised) {
                 return self.catch_failure(code, source, base, replaced);
             }
             self.unwind_frames(at + 1);
@@ -517,9 +518,8 @@ impl Interp {
             && let Failure::Raised(raised) = &failure
             && let Some(instruction) = self.handler_here(raised)
         {
-            if raised.condition == "SYNTAX"
-                && let Some(replaced) = self.notify_slot_failure(raised)
-            {
+            self.release_held_above(at + 1);
+            if let Some(replaced) = self.notify_slot_failure(raised) {
                 return self.catch_failure(code, source, base, replaced);
             }
             self.name_settled_handler(instruction)?;
@@ -535,7 +535,8 @@ impl Interp {
         };
         self.unwind_frames(at + 1);
         let site = self.activity.failure_site.clone();
-        let held = self.hold_failure(failure, claim);
+        let sends = self.hold_failed_sends(&failure);
+        let held = self.hold_failure(failure, claim, sends);
         let entry = self.open_finally(code, source, super::finally::Pending::Failure(held))?;
         // The `CALL ON` handlers the failing clause queued run at its
         // boundary, which is the start of the FINALLY clause: they run before

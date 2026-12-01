@@ -1275,6 +1275,10 @@ fn clear_completion(interp: &mut Interp, message: ObjRef) {
     // for it would drop that activation's next failed send of the message.
     let running = interp.activity.running.as_deref().map(|running| running.id);
     let listed = interp.activity.failed_sends.contains(&message);
+    interp
+        .activity
+        .waiting_sends
+        .retain(|waiting| waiting.message != message);
     if let Some((_, sender)) = interp.unsettled_sends.remove(&message)
         && Some(sender) != running
         && !listed
@@ -1583,21 +1587,52 @@ impl Interp {
     /// completed, given the condition object, and its notifiers run, the
     /// levels the failure left below them. A message the slot no longer holds,
     /// because a later send from the activation took it over, is settled too
-    /// ([Deviation 189](r:class.message.deviation.189)). A notifier's failure
+    /// ([Deviation 189](r:class.message.deviation.189)). A send whose
+    /// condition `raised`, of any kind, replaced is settled with its own
+    /// object (`r[class.message.send.settled.replaced]`). A notifier's failure
     /// is answered, to be offered in place of this one.
     pub(crate) fn notify_slot_failure(&mut self, raised: &Raised) -> Option<Failure> {
-        self.activity.running.as_deref_mut()?.notify_message.take();
+        self.settle_sends(Some(raised))
+    }
+
+    /// The running activation's failed sends whose condition another
+    /// replaced, settled with their own object as that code ends by anything
+    /// but a condition (`r[class.message.send.settled.replaced]`). A
+    /// notifier's failure is answered.
+    pub(crate) fn settle_replaced_at_end(&mut self) -> Result<(), Failure> {
+        if self.activity.waiting_sends.is_empty() {
+            return Ok(());
+        }
+        match self.settle_sends(None) {
+            Some(failure) => Err(failure),
+            None => Ok(()),
+        }
+    }
+
+    /// [`Interp::notify_slot_failure`], or with no condition
+    /// [`Interp::settle_replaced_at_end`].
+    fn settle_sends(&mut self, raised: Option<&Raised>) -> Option<Failure> {
+        let syntax = raised.is_some_and(|raised| raised.condition == "SYNTAX");
+        let running = self.activity.running.as_deref_mut()?;
+        if syntax {
+            running.notify_message.take();
+        }
         self.drop_superseded_sends();
-        if !self.has_own_failed_sends() {
+        let replaced = self.replaced_sends();
+        let plain: Vec<ObjRef> = match syntax {
+            true => self
+                .activity
+                .failed_sends
+                .iter()
+                .copied()
+                .filter(|&message| self.settles_here(message) && !replaced.contains(&message))
+                .collect(),
+            false => Vec::new(),
+        };
+        if replaced.is_empty() && plain.is_empty() {
             return None;
         }
-        let messages: Vec<ObjRef> = self
-            .activity
-            .failed_sends
-            .iter()
-            .copied()
-            .filter(|&message| self.settles_here(message))
-            .collect();
+        let messages: Vec<ObjRef> = replaced.iter().chain(&plain).copied().collect();
         // The condition goes on to a trap or a report, which builds its own
         // object from what the raise supplied: the messages' object shares it.
         let activity = &self.activity;
@@ -1611,7 +1646,13 @@ impl Interp {
         for &object in messages.iter().chain(supplied.iter().flatten()) {
             self.roots.activity_mut().push_temp(object);
         }
-        let mut notified = self.settle_failed_sends(raised);
+        let mut notified = match raised {
+            Some(raised) if syntax => self.settle_failed_sends(raised),
+            _ => {
+                self.settle_replaced_sends();
+                Ok(())
+            }
+        };
         for &message in &messages {
             if notified.is_err() {
                 break;
@@ -1621,9 +1662,11 @@ impl Interp {
             }
         }
         if notified.is_ok() {
-            self.activity.settled_condition = messages
-                .iter()
-                .find_map(|&message| self.native_entry(message, MESSAGE_CONDITION));
+            if !plain.is_empty() {
+                self.activity.settled_condition = plain
+                    .iter()
+                    .find_map(|&message| self.native_entry(message, MESSAGE_CONDITION));
+            }
             let [additional, result, description, rc] = supplied;
             let activity = &mut self.activity;
             activity.pending_additional = additional;

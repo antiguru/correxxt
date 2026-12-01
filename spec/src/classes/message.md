@@ -788,9 +788,11 @@ leaves run, and before the handlers of the `CALL ON` traps that the clause took
 ([handlers](r:instr.finally.handlers)). Where it does not, the message is
 settled as the condition leaves that code: after its FINALLY clauses have run,
 and before anything in its caller runs, the caller's own FINALLY clauses
-included. While the message waits, a condition that the code that made the
-send takes itself, such as one that a FINALLY clause of that code raises and
-catches, settles the message with that condition instead. The condition object
+included. A message is only ever settled with the condition of its own send:
+a condition that a FINALLY clause of that code raises while the message waits
+settles nothing, whether the clause catches it or it ends the clause and
+replaces the one the message waits with, as [the rule for a replaced
+condition](r:class.message.send.settled.replaced) says. The condition object
 the message is given has no `INSTRUCTION` entry at first; it gains one,
 `SIGNAL` or `CATCH`, once what takes the condition is known: where it is taken,
 or, where a FINALLY clause runs before a trap or CATCH clause of the same code
@@ -852,6 +854,95 @@ sender, finally: 0 0 The NIL object
 notified
 caller, finally: 1 1
 caught by the caller
+```
+
+r[class.message.send.settled.replaced]
+Where a condition that a FINALLY clause of the code that made a failed send
+raises ends the clause and replaces the condition the message waits with
+([replace](r:instr.finally.replace)), the message is still settled with the
+condition object of its own send, whatever the other condition is and whatever
+then happens to it. It is settled as [the settlement
+rule](r:class.message.send.settled) says, with the other condition in place of
+its own: at once where that code takes the other condition itself, with a
+`SIGNAL ON` trap or a CATCH clause, and otherwise as the other condition, or
+the return a `RAISE` makes, ends that code, after its FINALLY clauses have run
+and before anything in its caller runs. Its condition object has no
+`INSTRUCTION` entry, since nothing took that condition, and `result` raises it
+again. A condition that the FINALLY clause raises and takes itself ends
+nothing: the message waits on and is settled as its own condition goes on.
+ooRexx differs ([Deviation 189](r:class.message.deviation.189)). In the
+example the FINALLY clause raises a `USER` condition that the caller catches,
+then a division by zero that ends the clause, then one that the clause
+catches itself.
+
+```rexx
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call user m
+catch user boom
+  say 'caught' condition('C') m~completed m~hasError m~errorCondition~code
+end
+signal on syntax name raised
+r = m~result
+raised: say 'result raised' condition('O')~code
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call divide m
+catch syntax
+  say 'caught' condition('O')~code m~errorCondition~code
+end
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call caught m
+catch syntax
+  say 'caught' condition('O')~code m~errorCondition~code
+end
+exit
+::routine user
+  use arg m
+  do
+    m~send
+  finally
+    raise user boom
+  end
+::routine divide
+  use arg m
+  do
+    m~send
+  finally
+    x = 1/0
+  end
+::routine caught
+  use arg m
+  do
+    m~send
+  finally
+    do
+      x = 1/0
+    catch syntax
+      say 'finally caught' condition('O')~code m~completed
+    end
+  end
+::class t
+::method boom
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified' arg(1)~errorCondition~code
+```
+
+```output no-oracle
+notified 40.1
+caught USER BOOM 1 1 40.1
+result raised 40.1
+notified 40.1
+caught 42.3 40.1
+finally caught 42.3 0
+notified 40.1
+caught 40.1 40.1
 ```
 
 r[class.message.send.settled.again]
@@ -2458,7 +2549,7 @@ bad: say arg(1) '=>' condition('o')~code
 
 r[class.message.deviation.189]
 A message whose send ended with an error is settled as [the settlement
-rule](r:class.message.send.settled) says in two cases where ooRexx never
+rule](r:class.message.send.settled) says in cases where ooRexx never
 settles it ([Deviation 189](../deviations.md)): where the condition leaves an
 internal routine that made the send for an internal routine with a FINALLY
 clause, and a CATCH clause further out takes it; and where the code that made
@@ -2478,6 +2569,20 @@ raising it, even where the new send answered a result. In the second example
 another activity sends the message again, in the third a line typed at a pause
 does (its trace output is dropped). On ooRexx each of these prints `notified`
 twice and ends with `1 1 0`.
+Where a condition that a FINALLY clause raises replaces the condition a failed
+send waits with, the message is settled with its own condition, as [the rule
+for a replaced condition](r:class.message.send.settled.replaced) says. ooRexx
+settles it with the next `SYNTAX` condition that the code that made the send
+deals with instead: a `SYNTAX` condition that replaces the waiting one, one
+that the FINALLY clause raises and catches itself, or the 4.1 that an untrapped
+`HALT` becomes. Where no `SYNTAX` condition comes, as where the clause raises a
+`USER`, `HALT` or `ERROR` condition that a trap takes or that ends that code, or
+a trap of that code takes a `NOVALUE` condition, ooRexx never settles it, and
+its `result` waits for ever. In the fourth example the FINALLY clause catches
+a division by zero, then raises one, then raises a `USER` condition. On ooRexx
+it prints `notified 42.3` before `finally caught 42.3 1`, `caught 40.1 42.3`,
+then `notified 42.3` and `caught 42.3 42.3`, and for the `USER` condition no
+`notified` and `caught 0 0`.
 
 ```rexx
 m = .message~new(.t~new, 'boom')
@@ -2627,4 +2732,70 @@ sender:
 notified
 caught 40.1
 1 0 1
+```
+
+```rexx
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call caught m
+catch syntax
+  say 'caught' condition('O')~code m~errorCondition~code
+end
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call divide m
+catch syntax
+  say 'caught' condition('O')~code m~errorCondition~code
+end
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call user m
+catch user boom
+  say 'caught' m~completed m~hasError
+end
+exit
+::routine caught
+  use arg m
+  do
+    m~send
+  finally
+    do
+      x = 1/0
+    catch syntax
+      say 'finally caught' condition('O')~code m~completed
+    end
+  end
+::routine divide
+  use arg m
+  do
+    m~send
+  finally
+    x = 1/0
+  end
+::routine user
+  use arg m
+  do
+    m~send
+  finally
+    raise user boom
+  end
+::class t
+::method boom
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified' arg(1)~errorCondition~code
+```
+
+```output
+finally caught 42.3 0
+notified 40.1
+caught 40.1 40.1
+notified 40.1
+caught 42.3 40.1
+notified 40.1
+caught 1 1
 ```

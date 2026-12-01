@@ -276,3 +276,132 @@ out> line 1 1
 out> caught 40.1 first
 out> completed 1 hasError 1
 out> error second
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_other_condition.rex
+----
+rc> 0
+out> r trapped
+out> f-fin 0 0
+out> notified 1 1 42.3
+out> caught 1 1 42.3
+out> g-fin caught 0 0
+out> g-fin 0 0
+out> notified 1 1 42.3
+out> caught g 1 1 42.3
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_replaced.rex
+----
+rc> 0
+out> -- user, caller catch
+out> finally 0 0
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught USER BOOM
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- user, caller call on
+out> finally 0 0
+out> messageComplete 1 SYNTAX 40.1 first
+out> call on handler USER BOOM 1 1
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- user, caller signal on
+out> finally 0 0
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller trapped USER BOOM 1
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- user, untrapped
+out> finally 0 0
+out> messageComplete 1 SYNTAX 40.1 first
+out> after call
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- halt, caller catch
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught halt
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- error, caller catch
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught error
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- syntax, caller catch
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught 42.3
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- same code, caller catch
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught 40.1 second
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- finally catches its own
+out> finally caught 42.3 0 0
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught 40.1
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 1
+out> result raised 40.1 first
+out> -- novalue, sender trap set before
+out> messageComplete 1 SYNTAX 40.1 first
+out> sender trapped NOVALUE 1 1
+out> returned from trap
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- novalue, sender trap set in finally
+out> messageComplete 1 SYNTAX 40.1 first
+out> sender trapped NOVALUE 1 1
+out> returned from trap
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- novalue, catch in sender
+out> messageComplete 1 SYNTAX 40.1 first
+out> sender caught NOVALUE 1 1
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- novalue, sender trap past an outer finally
+out> messageComplete 1 SYNTAX 40.1 first
+out> outer finally 1 1
+out> sender trapped NOVALUE 1 1
+out> returned from trap
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- outer finally of the sender
+out> outer finally 0 0
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught USER BOOM
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- internal routine, the raise ends the program
+out> internal, finally 0
+out> messageComplete 1 SYNTAX 40.1 first
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_replaced_halt.rex
+----
+rc> 252
+out> finally 0 0
+out> messageComplete 1 SYNTAX 40.1 first
+err>     15 *-*   raise halt
+err>      6 *-* call f m
+err> Error 4 running <dir>/message_send_settled_replaced_halt.rex line 15:  Program interrupted.
+err> Error 4.1:  Program interrupted with HALT condition.

@@ -4078,6 +4078,25 @@ impl Interp {
                     } else {
                         ended
                     };
+                    // A failed send whose condition another replaced is
+                    // settled as the code that made it ends, whatever ends it
+                    // (`r[class.message.send.settled.replaced]`).
+                    let ended = match ended {
+                        Ok(_) | Err(Failure::Exited(_))
+                            if !self.activity.waiting_sends.is_empty() =>
+                        {
+                            let value = match &ended {
+                                Ok(ended) => ended.value_ref(),
+                                Err(Failure::Exited(value)) => *value,
+                                Err(_) => None,
+                            };
+                            if let Some(value) = value {
+                                self.roots.activity_mut().push_temp(value);
+                            }
+                            self.settle_replaced_at_end().and(ended)
+                        }
+                        ended => ended,
+                    };
                     // Released on both paths rather than only on `Ok`: the loud
                     // and raised paths leave the activation for its caller to
                     // tear down, and a frame left behind would keep its
@@ -5127,6 +5146,7 @@ impl Interp {
     #[cold]
     #[inline(never)]
     fn unwind_frames(&mut self, base: usize) {
+        self.release_held_above(base);
         while self.activity.frames.len() > base {
             let Some(frame) = self.activity.frames.pop() else {
                 return;

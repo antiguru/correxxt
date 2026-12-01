@@ -166,7 +166,6 @@ lang/message_send_unknown_method_on_nil.rex
 lang/message_send_unknown_method_on_a_number.rex
 lang/message_send_settled_handled.rex
 lang/message_send_settled_instruction.rex
-lang/message_send_settled_other_condition.rex
 lang/message_send_settled_pause.rex
 lang/message_send_settled_pause_waiting.rex
 lang/message_send_settled_resent.rex

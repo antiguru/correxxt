@@ -616,9 +616,7 @@ impl Interp {
         let Failure::Raised(raised) = &failure else {
             return Err(failure);
         };
-        if raised.condition == "SYNTAX"
-            && let Some(replaced) = self.notify_slot_failure(raised)
-        {
+        if let Some(replaced) = self.notify_slot_failure(raised) {
             if let Some(claim) = claim.take() {
                 self.unclaim_trap(claim);
             }

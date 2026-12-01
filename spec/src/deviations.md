@@ -1690,7 +1690,7 @@ clause after a typed EXIT
 ([rule](r:instr.finally.deviation.188)). Ruled by the owner on 2026-11-27, and
 for EXIT and SIGNAL on 2026-11-28.
 
-## 189. A failed send that ooRexx never settles, or settles twice
+## 189. A failed send that ooRexx never settles, settles twice, or settles with another condition
 
 A message whose `send`, `sendWith`, `messageComplete` or `triggered` ended with
 an error is settled, as [the rule](r:class.message.send.settled) says, in two
@@ -1705,5 +1705,11 @@ settled and that anything but the code that made it sends again (a routine or
 method that code calls, another activity, or a line typed at an interactive
 pause) is settled by the new send alone, where ooRexx settles the earlier send
 as well: its targets are sent `messageComplete` twice and the message keeps
-the earlier error ([rule](r:class.message.deviation.189)). Ruled by the owner
-on 2026-11-30, and for a send made again on 2026-12-01.
+the earlier error. A failed send whose condition another condition replaces,
+one that a FINALLY clause of the code that made the send raises, is settled
+with its own condition all the same: ooRexx settles it with the next `SYNTAX`
+condition that code deals with (a replacing `SYNTAX` condition, one the clause
+catches itself, or the 4.1 an untrapped `HALT` becomes), and never where no
+`SYNTAX` condition comes, so that its `result` waits for ever
+([rule](r:class.message.deviation.189)). Ruled by the owner on 2026-11-30, for
+a send made again on 2026-12-01, and for a replaced condition on 2026-12-01.
