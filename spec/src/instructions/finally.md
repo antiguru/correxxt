@@ -700,19 +700,3 @@ body
 clause
      8 *-* end
 ```
-
-```rexx
-.traceoutput~destination(.output)
-trace r
-select case f()
-  when 1 then nop
-finally
-  nop
-end
-exit
-f: say 'in f'; return 1
-```
-
-```output rc=120
-     3 *-* select case f()
-```
