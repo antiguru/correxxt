@@ -855,13 +855,18 @@ caught by the caller
 ```
 
 r[class.message.send.settled.again]
-Where the code that made a failed send sends the message again while that send
-waits to be settled, the new send replaces it, as a new run of a message
-replaces what the last one left: the message is settled by the new send alone,
-its targets are sent `messageComplete` once for it, and the condition of the
-earlier send settles nothing when it leaves that code. In the example the
-FINALLY clause sends the message again, and this time the send answers a
-result.
+Where a message is sent again while a failed send of it waits to be settled,
+the new send replaces that send, as a new run of a message replaces what the
+last one left, whoever sends it again: the code that made the failed send, a
+routine or method that code calls, another activity, or a line typed at an
+interactive pause. The message is settled by the new send alone: its targets
+are sent `messageComplete` once for it, `result`, `hasError` and
+`errorCondition` answer for the new send only, and the condition of the earlier
+send settles nothing when it leaves the code that made it. Where anything but
+the code that made the failed send sends it again, ooRexx differs ([Deviation
+189](r:class.message.deviation.189)). In the example the FINALLY clause of the
+code that made the send sends the message again, and this time the send
+answers a result.
 
 ```rexx
 t = .t~new
@@ -2460,9 +2465,19 @@ clause, and a CATCH clause further out takes it; and where the code that made
 the send does not take the condition and a FINALLY clause of that code sends
 another message before the condition leaves it. ooRexx leaves the message with
 `completed` and `hasError` 0 for good and sends its targets nothing, and in the
-first case `result` waits for ever. On ooRexx the example prints `0` for
+first case `result` waits for ever. On ooRexx the first example prints `0` for
 `outer, finally` and `0 0` for each `caught`, prints no `notified`, and does
-not end.
+not end. A failed send that waits to be settled and that anything but the code
+that made it sends again (a routine or method that code calls, another
+activity, or a line typed at an interactive pause) is settled by the new send
+alone, as [the rule for a send made again](r:class.message.send.settled.again)
+says. ooRexx settles the earlier send as well when its condition leaves the
+code that made it: it sends the targets `messageComplete` a second time, and
+the message answers the earlier send's error, `hasError` 1 and `result`
+raising it, even where the new send answered a result. In the second example
+another activity sends the message again, in the third a line typed at a pause
+does (its trace output is dropped). On ooRexx each of these prints `notified`
+twice and ends with `1 1 0`.
 
 ```rexx
 m = .message~new(.t~new, 'boom')
@@ -2516,4 +2531,100 @@ result raised 42.3
 another, finally: 1
 notified
 caught: 1 1
+```
+
+```rexx
+t = .t~new
+m = .message~new(t, 'foo')
+m~notify(.n~new)
+do
+  call sender t, m
+catch syntax
+  say 'caught' condition('O')~code
+end
+say m~completed m~hasError (m~errorCondition == .nil)
+exit
+sender:
+  do
+    arg(2)~send
+  finally
+    arg(1)~ok = 1
+    say 'sent again:' .r~new~start('resend', arg(2))~result
+  end
+  return
+::class r
+::method resend
+  use arg m
+  m~send
+  return m~result
+::class t
+::attribute ok
+::method init
+  self~ok = 0
+::method foo
+  if self~ok then return 'good'
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+```
+
+```output
+notified
+sent again: good
+caught 40.1
+1 0 1
+```
+
+```rexx
+.debuginput~destination(.in~new(.array~of('t~ok = 1', 'm~send', '')))
+.traceoutput~destination(.sh~new)
+t = .t~new
+m = .message~new(t, 'foo')
+m~notify(.n~new)
+do
+  call sender
+catch syntax
+  say 'caught' condition('O')~code
+end
+say m~completed m~hasError (m~errorCondition == .nil)
+exit
+sender:
+  do
+    m~send
+  finally
+    trace ?r
+    nop
+    trace o
+  end
+  return
+::class t
+::attribute ok
+::method init
+  self~ok = 0
+::method foo
+  if self~ok then return 'good'
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  return a[i]
+::class sh
+::method lineout
+  return 0
+```
+
+```output
+notified
+caught 40.1
+1 0 1
 ```

@@ -1268,7 +1268,16 @@ fn clear_completion(interp: &mut Interp, message: ObjRef) {
     // An earlier failed send this activity has not yet settled is forgotten
     // with its outcome: the message is settled by the new send alone
     // (`r[class.message.send.settled.again]`).
-    interp.unsettled_sends.remove(&message);
+    // An earlier send another activation made leaves its entry in that
+    // activation's list, which may be another activity's or set aside: it is
+    // marked, and dropped unsettled when that activation settles the sends
+    // its condition ended.
+    let running = interp.activity.running.as_deref().map(|running| running.id);
+    if let Some((_, sender)) = interp.unsettled_sends.remove(&message)
+        && Some(sender) != running
+    {
+        interp.superseded_sends.insert((message, sender));
+    }
     interp
         .activity
         .failed_sends
@@ -1575,6 +1584,7 @@ impl Interp {
     /// is answered, to be offered in place of this one.
     pub(crate) fn notify_slot_failure(&mut self, raised: &Raised) -> Option<Failure> {
         self.activity.running.as_deref_mut()?.notify_message.take();
+        self.drop_superseded_sends();
         if !self.has_own_failed_sends() {
             return None;
         }

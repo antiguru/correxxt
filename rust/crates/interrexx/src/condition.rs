@@ -234,6 +234,22 @@ impl Interp {
         }
     }
 
+    /// The running activation's failed sends that other code sent again
+    /// before they were settled taken off the activity's list: the new send
+    /// alone settles each (`r[class.message.send.settled.again]`).
+    pub(crate) fn drop_superseded_sends(&mut self) {
+        if self.superseded_sends.is_empty() {
+            return;
+        }
+        let Some(running) = self.activity.running.as_deref().map(|running| running.id) else {
+            return;
+        };
+        let superseded = &mut self.superseded_sends;
+        self.activity
+            .failed_sends
+            .retain(|&message| !superseded.remove(&(message, running)));
+    }
+
     /// Whether a failed send is one the running activation may settle.
     pub(crate) fn has_own_failed_sends(&self) -> bool {
         self.activity
