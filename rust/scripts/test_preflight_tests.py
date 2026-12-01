@@ -74,17 +74,32 @@ class Prerequisites(unittest.TestCase):
         self.assertIn("Install Subversion and a C/C++ toolchain", stderr.getvalue())
         execute.assert_not_called()
 
-    def test_cc_override_replaces_the_default_compiler_check(self):
+    def test_cc_override_does_not_replace_the_compiler_the_tests_call(self):
+        stderr = StringIO()
         with (
             patch.dict(preflight.os.environ, {"CC": "/toolchain/gcc"}),
             patch.object(preflight, "missing_inputs", return_value=[]),
             patch.object(preflight.shutil, "which",
-                         side_effect=lambda name: None if name == "cc" else name) as which,
+                         side_effect=lambda name: None if name == "cc" else name),
             patch.object(preflight.os, "execvp") as execute,
+            redirect_stderr(stderr),
         ):
-            self.assertEqual(preflight.main(["--standalone", "--", "cargo", "nextest"]), 0)
-        which.assert_any_call("/toolchain/gcc")
-        execute.assert_called_once_with("cargo", ["cargo", "nextest"])
+            self.assertEqual(preflight.main(["--standalone", "--", "cargo", "nextest"]), 1)
+        self.assertIn("Rust test tools missing from PATH: cc", stderr.getvalue())
+        execute.assert_not_called()
+
+    def test_fresh_checkout_does_not_get_move_aside_advice(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stderr = StringIO()
+            with (
+                patch.object(preflight, "__file__", root / "rust/scripts/test_preflight.py"),
+                patch.object(preflight.shutil, "which", side_effect=lambda name: name),
+                redirect_stderr(stderr),
+            ):
+                self.assertEqual(preflight.main(["--standalone"]), 1)
+        self.assertNotIn("Move", stderr.getvalue())
+        self.assertIn("scripts/setup-third-party.sh --standalone", stderr.getvalue())
 
     def test_incomplete_checkout_gets_the_standalone_remedy(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -104,7 +119,10 @@ class Prerequisites(unittest.TestCase):
     def test_existing_build_directory_gets_the_full_setup_remedy(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "build").mkdir()
+            for path in preflight.NATIVE:
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.touch()
             stderr = StringIO()
             with (
                 patch.object(preflight, "__file__", root / "rust/scripts/test_preflight.py"),
@@ -112,8 +130,58 @@ class Prerequisites(unittest.TestCase):
                 redirect_stderr(stderr),
             ):
                 self.assertEqual(preflight.main([]), 1)
+                (root / "build").rename(root / "oracle")
+                (root / "build").symlink_to("oracle", target_is_directory=True)
+                with redirect_stderr(StringIO()) as linked_stderr:
+                    self.assertEqual(preflight.main([]), 1)
+                self.assertNotIn("Move the existing build path aside", linked_stderr.getvalue())
+                with redirect_stderr(StringIO()) as standalone_stderr:
+                    (root / "build").unlink()
+                    (root / "oracle").rename(root / "build")
+                    self.assertEqual(preflight.main(["--standalone"]), 1)
+                self.assertNotIn("Move the existing build path aside", standalone_stderr.getvalue())
         self.assertIn("Move the existing build path aside", stderr.getvalue())
         self.assertIn("scripts/setup-third-party.sh\n", stderr.getvalue())
+
+    def test_complete_stale_checkout_blocks_the_command(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for path in (*preflight.SUITE_FILES, *preflight.DOCS):
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.touch()
+            for path in preflight.SUITE_DIRS:
+                (root / path).mkdir(parents=True, exist_ok=True)
+            metadata = root / "rust/corpus/docs/hierarchy-edges.txt"
+            metadata.parent.mkdir(parents=True)
+            metadata.write_text("# derived-at: oodocs/rexxref/en-US r13624\n", encoding="utf-8")
+            (metadata.parent.parent / "suite-revision.txt").write_text("13623\n", encoding="utf-8")
+            stderr = StringIO()
+            command = ["--standalone", "--", "cargo", "nextest"]
+            with (
+                patch.object(preflight, "__file__", root / "rust/scripts/test_preflight.py"),
+                patch.object(preflight.shutil, "which", side_effect=lambda name: name),
+                patch.object(preflight.os, "execvp") as execute,
+                patch.object(preflight.subprocess, "run") as svn,
+                redirect_stderr(stderr),
+            ):
+                svn.return_value.returncode = 0
+                svn.return_value.stdout = "13624\n"
+                self.assertEqual(preflight.main(command), 1)
+                execute.assert_not_called()
+                svn.assert_any_call(
+                    ["svn", "info", "--show-item", "revision", str(root / "ootest")],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertIn("Move ootest aside. It is at r13624, and setup needs r13623.",
+                              stderr.getvalue())
+                self.assertNotIn("Move oodocs/rexxref aside", stderr.getvalue())
+                svn.side_effect = [
+                    preflight.subprocess.CompletedProcess([], 0, "13623\n"),
+                    preflight.subprocess.CompletedProcess([], 0, "13624\n"),
+                ]
+                self.assertEqual(preflight.main(command), 0)
+                execute.assert_called_once_with("cargo", ["cargo", "nextest"])
 
 
 if __name__ == "__main__":
