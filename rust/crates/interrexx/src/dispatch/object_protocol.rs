@@ -1619,16 +1619,23 @@ impl Interp {
         }
         self.drop_superseded_sends();
         let replaced = self.replaced_sends();
-        let plain: Vec<ObjRef> = match syntax {
-            true => self
-                .activity
-                .failed_sends
-                .iter()
-                .copied()
-                .filter(|&message| self.settles_here(message) && !replaced.contains(&message))
-                .collect(),
-            false => Vec::new(),
-        };
+        let plain: Vec<ObjRef> = self
+            .activity
+            .failed_sends
+            .iter()
+            .copied()
+            .filter(|&message| self.settles_here(message) && !replaced.contains(&message))
+            .collect();
+        // A failed send's SYNTAX is the condition that leaves the code that
+        // made it until another replaces it, and a replaced send waits for its
+        // own object: no other condition, and no other end of that code,
+        // finds a send still to settle with the condition that ends it
+        // (`r[class.message.send.settled.replaced]`).
+        debug_assert!(
+            syntax || plain.is_empty(),
+            "a failed send waits unsettled while a condition other than its own SYNTAX \
+             leaves the code that made it (r[class.message.send.settled.replaced])"
+        );
         if replaced.is_empty() && plain.is_empty() {
             return None;
         }
@@ -1647,8 +1654,8 @@ impl Interp {
             self.roots.activity_mut().push_temp(object);
         }
         let mut notified = match raised {
-            Some(raised) if syntax => self.settle_failed_sends(raised),
-            _ => {
+            Some(raised) => self.settle_failed_sends(raised),
+            None => {
                 self.settle_replaced_sends();
                 Ok(())
             }
