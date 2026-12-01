@@ -775,6 +775,11 @@ impl Interp {
             self.activity.pending_rc = rc;
         }
         let object = match levels.reraised_object() {
+            // One that `THROW PROPAGATE` passed on keeps the entries it was
+            // taken with, as a trap takes it (`r[instr.throw.propagate]`).
+            Some(object) if raised.delivery.marks.thrown() && !unwound.reraised => {
+                self.propagate_thrown_condition_object(object, unwound.propagated)
+            }
             Some(object) => self.reraise_condition_object(object, unwound.origin),
             None => self.build_condition_object_from(raised, None, true, Some(&unwound)),
         };

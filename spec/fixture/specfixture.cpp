@@ -229,6 +229,23 @@ RexxRoutine2(RexxObjectPtr, FxSend, RexxObjectPtr, target, CSTRING, message)
     return answer == NULLOBJECT ? context->String("no result") : answer;
 }
 
+// Sends `message` to `target` and answers the entry `name` of the condition the message raised,
+// or `(none)` where the condition has no such entry, clearing the condition; answers
+// `no condition` where the message raised none.
+// Serves r[native.calls.send.entries].
+RexxRoutine3(RexxObjectPtr, FxSendEntry, RexxObjectPtr, target, CSTRING, message, CSTRING, name)
+{
+    context->SendMessage0(target, message);
+    if (!context->CheckCondition())
+    {
+        return context->String("no condition");
+    }
+    RexxDirectoryObject info = context->GetConditionInfo();
+    RexxObjectPtr entry = context->DirectoryAt(info, name);
+    context->ClearCondition();
+    return entry == NULLOBJECT ? context->String("(none)") : entry;
+}
+
 // Sends `message` to `target` and clears a condition the message raised without reading it,
 // answering `cleared`, or the message's result.
 // Serves r[native.calls.send.cleared].
@@ -556,6 +573,7 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxConditionObject, FxConditionObject),
     REXX_TYPED_ROUTINE(FxSend, FxSend),
     REXX_TYPED_ROUTINE(FxDiscard, FxDiscard),
+    REXX_TYPED_ROUTINE(FxSendEntry, FxSendEntry),
     REXX_TYPED_ROUTINE(FxConditionCode, FxConditionCode),
     REXX_TYPED_ROUTINE(FxSetVar, FxSetVar),
     REXX_TYPED_ROUTINE(FxGetVar, FxGetVar),

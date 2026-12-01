@@ -354,6 +354,45 @@ fine / no result / condition 40.900
 still running
 ```
 
+r[native.calls.send.entries]
+The condition a routine reads after a message has the entries a CATCH clause
+around the send would see. A condition that THROW PROPAGATE passed on keeps
+the entries it was taken with ([the THROW PROPAGATE rule](r:instr.throw.propagate)),
+so its `POSITION` is the line of the THROW and not that of THROW PROPAGATE.
+One that a message's `result` raises again is raised from the clause that asked
+for it ([the `result` rule](r:class.message.result)), and its `POSITION` is
+that clause's line.
+
+```rexx
+o = .n4zqs~new
+say fxsendentry(o, 'passed', 'POSITION') fxsendentry(o, 'passed', 'PROPAGATED')
+say fxsendentry(o, 'passed', 'THROWN') fxsendentry(o, 'ok', 'POSITION')
+say fxsendentry(o, 'again', 'POSITION')
+::requires 'specfixture' LIBRARY
+::class n4zqs
+::method passed
+  do
+    throw user x
+  catch user x
+    throw propagate
+  end
+::method ok
+  return 'fine'
+::method again
+  m = .message~new(self, 'passed')
+  do
+    m~send
+  catch user x
+  end
+  return m~result
+```
+
+```output
+9 1
+1 no condition
+21
+```
+
 r[native.calls.send.cleared]
 A condition that a routine clears without reading it leaves nothing behind: the
 description, the return code and the additional information that it was thrown
