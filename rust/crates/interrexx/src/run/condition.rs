@@ -837,7 +837,7 @@ impl Interp {
             let instruction = self.text(b"CATCH");
             self.condition_put(object, b"INSTRUCTION", instruction)?;
         }
-        self.attach_condition(object);
+        self.attach_trapped_condition(object);
         self.activation_mut()
             .replace_condition(Some(TrappedCondition {
                 name: raised.condition.as_bytes().into(),

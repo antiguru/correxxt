@@ -1,8 +1,8 @@
-/* The condition object a failed send's errorCondition answers is fixed when
-   the send is settled: neither the trap that takes the send's condition nor
-   a trap of the condition result raises again writes into it, and a send
-   that fails untrapped in a started activity keeps an object of its own
-   (r[class.message.errorcondition.fixed]). */
+/* A failed send's errorCondition object is fixed once the send is settled:
+   no trap writes into it, result sets RC, ERRORTEXT and MESSAGE from a CODE
+   Rexx code changed in the copy it raises alone, and a send failing untrapped
+   in a started activity keeps an object of its own
+   (r[class.message.errorcondition.fixed], r[class.message.result.changed]). */
 say '-- sender catch'
 m = .message~new(.t~new, 'foo')
 do
@@ -55,7 +55,7 @@ signal off syntax
 say 'start result raised' condition('O')~code (m~errorCondition == r~errorCondition)
 call show m, 'after'
 call show r, 'start message'
-exit
+call changedObject; exit
 
 reraise: procedure
   use arg m
@@ -113,3 +113,33 @@ syntax:
 ::method go
   use arg m
   m~send
+::class v
+::method divide
+  return 1/0
+
+::routine showText
+  use arg e, label
+  say ' ' label 'code' e~code 'rc' e~rc 'additional' e~hasIndex('ADDITIONAL')
+  say '   ' e~errortext '|' e~message
+
+::routine changedObject
+  say '-- result after Rexx code changed the object'
+  m = .message~new(.v~new, 'divide')
+  do; m~send; catch syntax; nop; end
+  e = m~errorCondition
+  e['CODE'] = '40.1'
+  e['ADDITIONAL'] = .array~of('ZROUT')
+  call showText e, 'changed'
+  do
+    x = m~result
+  catch c = syntax
+    call showText c, 'result caught'
+  end
+  call showText e, 'after'
+  e~remove('ADDITIONAL')
+  do
+    x = m~result
+  catch c = syntax
+    say ' ' 'result caught additional' c~additional~items
+  end
+  call showText e, 'removed'

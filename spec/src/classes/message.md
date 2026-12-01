@@ -1426,7 +1426,8 @@ count got 2
 
 r[class.message.errorcondition.fixed]
 The condition object that `errorCondition` answers for a failed send is fixed
-once the send is settled: no trap or CATCH clause writes into it afterwards.
+once the send is settled: the interpreter never writes into it afterwards,
+neither a trap or CATCH clause nor `result`.
 The trap or CATCH clause that takes the condition of the send, in the code that
 made it or further out, gets a copy of its own, and the object has no
 `INSTRUCTION` entry, also where the condition was a condition object raised
@@ -1435,8 +1436,10 @@ and a trap of it changes that copy alone: the `INSTRUCTION` and `POSITION` it
 gives stay out of the object. A send made in an activity that `start` began,
 which fails there with nothing to take its condition, is given an object of its
 own, which is not the one the message of the `start` answers as its
-`errorCondition`. Rexx code may still change the object itself, as [the rule
-for a changed object](r:class.message.result.changed) says. ooRexx differs
+`errorCondition`. Rexx code may still change the object itself: the object
+keeps what the program put there, and `result` makes the condition it raises
+from it, as [the rule for a changed object](r:class.message.result.changed)
+says. ooRexx differs
 ([Deviation 189](r:class.message.deviation.189)). In the example the
 `POSITION` of the object stays the line of the error in `boom`.
 
@@ -1539,8 +1542,10 @@ r[class.message.result.changed]
 The SYNTAX error that `result` raises again is made from the `CODE` and the
 `ADDITIONAL` that the object `errorCondition` answers holds at that time,
 which Rexx code may have changed, as RAISE SYNTAX with them would make it: the
-`RC`, `ERRORTEXT` and `MESSAGE` of the object are set again from them, and an
-`ADDITIONAL` that was removed is an empty array again; `DESCRIPTION` stays.
+`RC`, `ERRORTEXT` and `MESSAGE` of the copy it raises are set from them, and an
+`ADDITIONAL` that was removed is an empty array in that copy; `DESCRIPTION`
+stays. The object `errorCondition` answers keeps exactly what the program put
+there ([fixed](r:class.message.errorcondition.fixed)).
 `result` raises `SYNTAX 93.900` instead when the `CODE` is not a string that
 names an error number of RAISE SYNTAX, an instance of a subclass of String
 included, or is missing, and when the
@@ -2641,7 +2646,10 @@ the send gives it an `INSTRUCTION` entry, and each trap of the condition that
 what the object holds depends on what was last done with `result`. For a send
 that fails with nothing to take its condition in an activity that `start`
 began, ooRexx gives the message the object that the message of the `start`
-answers, so that a trap of that message's `result` writes into it as well. On
+answers, so that a trap of that message's `result` writes into it as well.
+Where Rexx code changed the `CODE` or `ADDITIONAL` of the object, ooRexx's
+`result` writes the `RC`, `ERRORTEXT` and `MESSAGE` it makes from them back
+into it, and an empty `ADDITIONAL` where that entry was removed. On
 ooRexx the example of that rule prints `caught CATCH 1`, `result 42.3 CATCH 0
 1 0` twice and `started 1 0`.
 

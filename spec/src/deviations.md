@@ -1716,7 +1716,11 @@ writes into it afterwards: the trap that takes the send's condition adds its
 `INSTRUCTION`, and each trap of the condition `result` raises again sets its own
 `INSTRUCTION` and `POSITION`. A send that fails untrapped in an activity that
 `start` began is given an object of its own, where ooRexx gives it the object
-of the `start` message, which a trap of that message's `result` writes into
+of the `start` message, which a trap of that message's `result` writes into.
+Where Rexx code changed the object's `CODE` or `ADDITIONAL`, ooRexx's `result`
+writes the `RC`, `ERRORTEXT` and `MESSAGE` it makes from them back into it, and
+an empty `ADDITIONAL` where that entry was removed
 ([rule](r:class.message.deviation.189)). Ruled by the owner on 2026-11-30, for
 a send made again on 2026-12-01, for a replaced condition on 2026-12-01, and
-for the fixed condition object on 2026-12-01.
+for the fixed condition object on 2026-12-01, extended to `result`'s write-back
+on 2026-12-01.

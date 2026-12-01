@@ -1812,8 +1812,10 @@ impl Interp {
 impl Interp {
     /// The SYNTAX condition a kept condition object stands for once Rexx code
     /// may have changed it, made again from its `CODE` and `ADDITIONAL` as
-    /// `RAISE SYNTAX` makes one: `RC`, `ERRORTEXT` and `MESSAGE` are written
-    /// back from them, and a `CODE` that is not a string naming a valid error
+    /// `RAISE SYNTAX` makes one: `RC`, `ERRORTEXT` and `MESSAGE` are set
+    /// from them in `object`, the copy `result` raises and never the object
+    /// `errorCondition` answers (`r[class.message.errorcondition.fixed]`),
+    /// and a `CODE` that is not a string naming a valid error
     /// number, or an `ADDITIONAL` that is not an `Array`, is 93.900 here
     /// instead (`r[class.message.result.changed]`). A code with no message is
     /// raised as `RAISE SYNTAX` raises it, 98.941.
@@ -1895,16 +1897,16 @@ fn message_result(interp: &mut Interp, message: ObjRef) -> Result<Option<ObjRef>
             let Some(object) = interp.native_entry(message, MESSAGE_CONDITION) else {
                 return Err(Failure::Raised(raised));
             };
+            // A copy, which the rebuild below and the trap that takes it
+            // change in place of the object `errorCondition` answers
+            // (`r[class.message.errorcondition.fixed]`).
+            let copy = interp.condition_copy(object)?;
             let raised = if raised.condition == "SYNTAX" {
-                interp.rebuilt_kept_syntax(*raised, object)?
+                interp.rebuilt_kept_syntax(*raised, copy)?
             } else {
                 *raised
             };
-            let lines = interp.traceback_lines(object)?;
-            // A copy, which the trap that takes it changes in place of the
-            // object `errorCondition` answers
-            // (`r[class.message.errorcondition.fixed]`).
-            let copy = interp.condition_copy(object)?;
+            let lines = interp.traceback_lines(copy)?;
             interp.reraise_kept_condition(raised, copy, lines)
         }
         Some(None) => {

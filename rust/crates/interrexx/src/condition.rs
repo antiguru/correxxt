@@ -481,6 +481,25 @@ impl Interp {
         self.roots.activity_mut().pop_frame(frame);
     }
 
+    /// [`Interp::attach_condition`] for a trap or CATCH clause that takes the
+    /// condition, with `object` the trap's own, which holds its
+    /// `INSTRUCTION` and which the trap goes on to change. No failed send is
+    /// ever settled with it: every failed send the running activation may
+    /// settle and whose condition this is was settled with an object of its
+    /// own while the condition unwound to the trap
+    /// ([`Interp::settle_failed_sends`]), and one whose condition another
+    /// replaced is settled with its own here; so after that, none is left on
+    /// the activity's list for `object` to reach
+    /// (`r[class.message.errorcondition.fixed]`).
+    pub(crate) fn attach_trapped_condition(&mut self, object: ObjRef) {
+        self.settle_replaced_sends();
+        debug_assert!(
+            !self.has_own_failed_sends(),
+            "a failed send would be settled with the trap's condition object"
+        );
+        self.attach_condition(object);
+    }
+
     /// The objects `message`'s `~notify` named sent `messageComplete` while the
     /// condition its send failed with unwinds, its record set aside meanwhile.
     /// A notifier's failure is answered with its own record in the activity's,

@@ -535,6 +535,16 @@ out>   started code 40.1 instruction 0 position 102 propagated 1
 out> start result raised 40.1 0
 out>   after code 40.1 instruction 0 position 102 propagated 1
 out>   start message code 40.1 instruction 0 position 102 propagated 1
+out> -- result after Rexx code changed the object
+out>   changed code 40.1 rc 42 additional 1
+out>     Arithmetic overflow/underflow. | Arithmetic overflow; divisor must not be zero.
+out>   result caught code 40.1 rc 40 additional 1
+out>     Incorrect call to routine. | External routine "ZROUT" failed.
+out>   after code 40.1 rc 42 additional 1
+out>     Arithmetic overflow/underflow. | Arithmetic overflow; divisor must not be zero.
+out>   result caught additional 0
+out>   removed code 40.1 rc 42 additional 0
+out>     Arithmetic overflow/underflow. | Arithmetic overflow; divisor must not be zero.
 err>    102 *-* raise syntax 40.1 array('first')
 err>        *-* Built-in method "SEND", scope "Message".
 err>    115 *-* m~send
