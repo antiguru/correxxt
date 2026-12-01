@@ -63,19 +63,24 @@ to the next.
 | `FxDouble` | a binary floating-point number | the number |
 | `FxLogical` | a logical value | the value |
 | `FxItems` | an Array | the number of its items |
+| `FxIsString` | any object | what `IsString` answers for the object, `1` or `0` |
 | `FxOptional` | an optional 32-bit integer | the number, or `omitted` |
 | `FxArgs` | any arguments | the size of the argument list and the number of arguments given |
 | `FxName` | none | the name it was called by |
 | `FxNothing` | none | no result |
 | `FxRaise` | a message | raises `SYNTAX 40.900` with it, sets the caller's variable `AFTER` to `ran on`, and answers `returned` |
+| `FxRaiseNumber` | an error number, written as the major number times 1000 plus the minor | raises that `SYNTAX` error with no substitutions, and answers `returned` |
 | `FxCondition` | a name, a description and an object | raises the condition of that name with them, and answers `returned` |
+| `FxConditionObject` | a condition directory | raises the condition the directory describes, and answers `returned` |
 | `FxSend` | an object and a message name | sends the message and answers its result, `no result`, or `condition` and the code of a condition the message raised, which it clears |
 | `FxSendEntry` | an object, a message name and an entry name | sends the message and answers that entry of the condition the message raised, or `(none)` if the condition has no such entry, and clears the condition; answers `no condition` if the message raised none |
 | `FxDiscard` | an object and a message name | sends the message and answers its result, `no result`, or `cleared` for a condition the message raised, which it clears without reading |
 | `FxConditionCode` | a condition directory | raises the condition described by the directory |
 | `FxThrow` | an optional condition name, RC, description and additional object | throws the condition with them; the call does not return, and the caller's variable `AFTER` is never set |
 | `FxThrowObject` | a condition directory | throws the condition described by the directory, sets the caller's variable `AFTER` to `ran on`, and answers `returned` |
+| `FxThrowObjectRaise` | a condition directory | throws the condition the directory describes, then raises `SYNTAX 40.900` with the message `after`, and answers `returned` |
 | `FxSendKeep` | an object and a message name | sends the message, sets the caller's variable `SEEN` to the `THROWN` entry of the condition the message left pending, or to `none`, and answers `returned`, leaving the condition pending |
+| `FxConditionRc` | a condition directory, and `raise` or `throw` | raises the condition the directory describes, or throws it where the second argument is `throw`, sets the caller's variable `SEEN` to the `RC` entry of the condition `GetConditionInfo` then gives, or to `none`, and answers `returned` |
 | `FxSetVar`, `FxGetVar`, `FxDropVar` | a variable name, and for `FxSetVar` a value | set, get (or `(unset)`) and drop a variable of the caller |
 | `FxNumeric` | none | the caller's `DIGITS`, `FUZZ` and `FORM` |
 | `FxOnThread` | an object and a message name | starts a thread that attaches to the interpreter, sends the message to the object and detaches; answers `1` at once |
