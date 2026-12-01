@@ -902,6 +902,64 @@ caught 40.1
 1 0 good 1
 ```
 
+r[class.message.send.settled.pause]
+A line typed at an interactive pause ([lines](r:env.debugging.input.clause))
+is code of its own for [the settlement rule](r:class.message.send.settled). A
+send the line makes that fails is settled when its condition ends the line,
+before the error is reported, or at once where a CATCH clause in the line
+takes the condition. A failed send of the paused code that still waits is not
+settled by a condition of the line, whether the condition ends the line or a
+CATCH clause in the line takes it: the paused code settles it as the rule says.
+The trace output is dropped in the example.
+
+```rexx
+.debuginput~destination(.in~new(.array~of('x = 1/0', -
+  'do; x = 1/0; catch syntax; nop; end', 'say "line:" m~completed', '')))
+.traceoutput~destination(.sh~new)
+m = .message~new(.t~new, 'bad')
+m~notify(.n~new)
+do
+  call sender
+catch syntax
+  say 'caught' condition('O')~code
+end
+exit
+sender:
+  do
+    m~send
+  finally
+    trace ?r
+    nop
+    trace o
+  end
+  return
+::class t
+::method bad
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  return a[i]
+::class sh
+::method lineout
+  return 0
+```
+
+```output
+line: 0
+notified
+caught 40.1
+```
+
 r[class.message.sendwith]
 `sendWith(target, array)` is `send` with the arguments of the message in an
 array, and it replaces the arguments always. The array is required

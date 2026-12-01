@@ -435,6 +435,19 @@ impl Interp {
         // clauses of an `INTERPRET` do: a `CALL` of a label in the line sets
         // `SIGL` to it.
         let saved_override = self.activity.clause_line_override.replace(line);
+        // The paused code's failed sends that still wait are not the line's:
+        // the line settles only the sends it made, and leaves those to the
+        // paused code (`r[class.message.send.settled.pause]`).
+        let waiting_frame = self.roots.activity_mut().push_frame();
+        let waiting = std::mem::take(&mut self.activity.failed_sends);
+        for &message in &waiting {
+            self.roots.activity_mut().push_temp(message);
+        }
+        let unsettled: Vec<_> = waiting
+            .iter()
+            .copied()
+            .filter(|message| self.unsettled_sends.contains_key(message))
+            .collect();
         let outcome = pinned!(
             self,
             crate::pinning::PinKind::Interpret,
@@ -450,18 +463,18 @@ impl Interp {
         self.leave_fragment(saved_entry);
         self.replace_debug_pause(saved_pause);
         self.restore_clause_state(saved_clause);
-        match outcome {
+        let ended = match outcome {
             // An `EXIT`, `RETURN` or `SIGNAL` the line ran leaves the paused
             // clause as it would from the program.
             Ok(flow @ (Flow::Exit(_) | Flow::Return(_) | Flow::Signal(_))) => Ok(Some(flow)),
             Ok(_) => Ok(None),
-            Err(Failure::Raised(raised)) => {
-                // The paused code is done with the condition: a send of the
-                // line that it ended is settled (`r[class.message.send.settled]`),
+            Err(Failure::Raised(raised)) => 'failed: {
+                // The line is done with the condition: a send of the line that
+                // it ended is settled (`r[class.message.send.settled.pause]`),
                 // and a notifier's error is reported in its place.
                 let raised = match self.notify_slot_failure(&raised) {
                     Some(Failure::Raised(replaced)) => replaced,
-                    Some(other) => return Err(other),
+                    Some(other) => break 'failed Err(other),
                     None => raised,
                 };
                 self.report_debug_error(&raised);
@@ -469,7 +482,17 @@ impl Interp {
                 Ok(None)
             }
             Err(other) => Err(other),
-        }
+        };
+        // A waiting send the line sent again is the line's from then on.
+        let line_sends = std::mem::replace(&mut self.activity.failed_sends, waiting);
+        let unsettled_sends = &self.unsettled_sends;
+        self.activity.failed_sends.retain(|message| {
+            !line_sends.contains(message)
+                && (!unsettled.contains(message) || unsettled_sends.contains_key(message))
+        });
+        self.activity.failed_sends.extend(line_sends);
+        self.roots.activity_mut().pop_frame(waiting_frame);
+        ended
     }
 
     /// The two lines a failing pause line prints: the major and the sub, each
