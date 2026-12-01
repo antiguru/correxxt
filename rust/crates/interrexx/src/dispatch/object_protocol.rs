@@ -1583,7 +1583,7 @@ impl Interp {
     }
 
     /// Settles the sends the running activation made that `raised`, a
-    /// `SYNTAX` failure, ended (`r[class.message.send.settled]`): each is
+    /// `SYNTAX` or thrown failure, ended (`r[class.message.send.settled]`): each is
     /// completed, given the condition object, and its notifiers run, the
     /// levels the failure left below them. A message the slot no longer holds,
     /// because a later send from the activation took it over, is settled too
