@@ -221,6 +221,15 @@ impl Interp {
     fn settlement_object(&mut self, raised: &Raised) -> Result<ObjRef, Failure> {
         let origin = self.activity.failure_origin;
         match self.activity.reraised_object {
+            // One that `THROW PROPAGATE` passed on keeps the entries it was
+            // taken with, as a trap takes it (`r[instr.throw.propagate]`),
+            // in a copy of its own (`r[class.message.errorcondition.fixed]`).
+            Some(object) if raised.delivery.marks.thrown() && !self.activity.failure_reraised => {
+                let copy = self.condition_copy(object)?;
+                crate::dispatch::hash::directory_remove(self, copy, key::INSTRUCTION)?;
+                let propagated = self.activity.failure_propagated.level;
+                self.propagate_thrown_condition_object(copy, propagated)
+            }
             Some(object) => {
                 let copy = self.condition_copy(object)?;
                 crate::dispatch::hash::directory_remove(self, copy, key::INSTRUCTION)?;
@@ -684,14 +693,26 @@ impl Interp {
         object: ObjRef,
         propagated: bool,
     ) -> Result<ObjRef, Failure> {
+        let object = self.propagate_thrown_condition_object(object, propagated)?;
+        let instruction = self.text(b"SIGNAL");
+        self.condition_put(object, key::INSTRUCTION, instruction)?;
+        Ok(object)
+    }
+
+    /// The object a `THROW PROPAGATE` passed on, with `PROPAGATED` saying
+    /// whether it left a level since it was thrown again; its other entries
+    /// are what it was taken with (`r[instr.throw.propagate]`).
+    fn propagate_thrown_condition_object(
+        &mut self,
+        object: ObjRef,
+        propagated: bool,
+    ) -> Result<ObjRef, Failure> {
         self.roots.activity_mut().push_temp(object);
         let propagated = match propagated {
             true => crate::eval::LOGICAL_TRUE,
             false => crate::eval::LOGICAL_FALSE,
         };
         self.condition_put(object, key::PROPAGATED, propagated)?;
-        let instruction = self.text(b"SIGNAL");
-        self.condition_put(object, key::INSTRUCTION, instruction)?;
         Ok(object)
     }
 

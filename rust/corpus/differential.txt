@@ -167,6 +167,7 @@ lang/message_send_unknown_method_on_a_number.rex
 lang/message_send_settled_handled.rex
 lang/message_send_settled_pause.rex
 lang/message_send_settled_pause_waiting.rex
+lang/message_send_settled_propagated.rex
 lang/message_send_settled_resent.rex
 lang/message_send_settled_resent_called.rex
 lang/message_send_settled_supplied.rex
