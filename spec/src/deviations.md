@@ -1711,9 +1711,10 @@ as well: its targets are sent `messageComplete` twice and the message keeps
 the earlier error. A failed send whose condition another condition replaces,
 one that a FINALLY clause of the code that made the send raises, is settled
 with its own condition all the same: ooRexx settles it with the next `SYNTAX`
-condition that code deals with (a replacing `SYNTAX` condition, one the clause
-catches itself, or the 4.1 an untrapped `HALT` becomes), and never where no
-`SYNTAX` condition comes, so that its `result` waits for ever. The condition
+condition, or condition THROW raises, that code deals with (a replacing `SYNTAX`
+or thrown condition, one the clause catches itself, or the 4.1 an untrapped
+`HALT` becomes), and never where neither comes, so that its `result` waits for
+ever. The condition
 object `errorCondition` answers is fixed once the send is settled, where ooRexx
 writes into it afterwards: the trap that takes the send's condition adds its
 `INSTRUCTION`, and each trap of the condition `result` raises again sets its own
