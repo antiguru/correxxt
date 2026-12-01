@@ -1268,13 +1268,16 @@ fn clear_completion(interp: &mut Interp, message: ObjRef) {
     // An earlier failed send this activity has not yet settled is forgotten
     // with its outcome: the message is settled by the new send alone
     // (`r[class.message.send.settled.again]`).
-    // An earlier send another activation made leaves its entry in that
-    // activation's list, which may be another activity's or set aside: it is
+    // An earlier send another activation made whose entry is not in this
+    // activity's list, because it is another activity's or set aside, is
     // marked, and dropped unsettled when that activation settles the sends
-    // its condition ended.
+    // its condition ended. An entry in this list is dropped here, and a mark
+    // for it would drop that activation's next failed send of the message.
     let running = interp.activity.running.as_deref().map(|running| running.id);
+    let listed = interp.activity.failed_sends.contains(&message);
     if let Some((_, sender)) = interp.unsettled_sends.remove(&message)
         && Some(sender) != running
+        && !listed
     {
         interp.superseded_sends.insert((message, sender));
     }

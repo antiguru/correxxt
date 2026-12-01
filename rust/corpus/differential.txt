@@ -170,6 +170,7 @@ lang/message_send_settled_other_condition.rex
 lang/message_send_settled_pause.rex
 lang/message_send_settled_pause_waiting.rex
 lang/message_send_settled_resent.rex
+lang/message_send_settled_resent_called.rex
 lang/message_send_settled_supplied.rex
 lang/message_send_settled_unhandled.rex
 lang/message_send_scope_override.rex
