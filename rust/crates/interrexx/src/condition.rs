@@ -283,7 +283,7 @@ impl Interp {
                 });
                 continue;
             }
-            if raised.condition != "SYNTAX" {
+            if !raised.travels() {
                 continue;
             }
             let object = match built {

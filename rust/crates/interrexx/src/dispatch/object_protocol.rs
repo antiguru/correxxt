@@ -1612,9 +1612,11 @@ impl Interp {
     /// [`Interp::notify_slot_failure`], or with no condition
     /// [`Interp::settle_replaced_at_end`].
     fn settle_sends(&mut self, raised: Option<&Raised>) -> Option<Failure> {
-        let syntax = raised.is_some_and(|raised| raised.condition == "SYNTAX");
+        // A send's own failure is a `SYNTAX` condition or a thrown one: those
+        // alone end a send and leave it unsettled (`record_held`).
+        let own = raised.is_some_and(Raised::travels);
         let running = self.activity.running.as_deref_mut()?;
-        if syntax {
+        if own {
             running.notify_message.take();
         }
         self.drop_superseded_sends();
@@ -1626,14 +1628,14 @@ impl Interp {
             .copied()
             .filter(|&message| self.settles_here(message) && !replaced.contains(&message))
             .collect();
-        // A failed send's SYNTAX is the condition that leaves the code that
-        // made it until another replaces it, and a replaced send waits for its
-        // own object: no other condition, and no other end of that code,
-        // finds a send still to settle with the condition that ends it
+        // A failed send's own condition, `SYNTAX` or thrown, is the one that
+        // leaves the code that made it until another replaces it, and a
+        // replaced send waits for its own object: no other condition, and no
+        // other end of that code, finds a send still to settle with the condition that ends it
         // (`r[class.message.send.settled.replaced]`).
         debug_assert!(
-            syntax || plain.is_empty(),
-            "a failed send waits unsettled while a condition other than its own SYNTAX \
+            own || plain.is_empty(),
+            "a failed send waits unsettled while a condition other than its own \
              leaves the code that made it (r[class.message.send.settled.replaced])"
         );
         if replaced.is_empty() && plain.is_empty() {

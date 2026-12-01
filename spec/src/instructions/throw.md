@@ -399,6 +399,60 @@ answered first
 caught after the reply
 ```
 
+r[instr.throw.send]
+A message whose `send` ends with a thrown condition is settled as one that
+ends with an error is ([the settlement rule](r:class.message.send.settled)),
+and only ever with the condition of its own send. A THROW or THROW PROPAGATE
+that a FINALLY clause runs while the message waits, and that ends the code that
+made the send, replaces its condition and settles nothing; nor does a `SYNTAX`
+condition that replaces a thrown one ([the rule for a replaced
+condition](r:class.message.send.settled.replaced)). The condition object that
+`errorCondition` answers for a thrown condition has `THROWN` `1` and no
+`INSTRUCTION` entry, and what takes the condition does not change it
+([fixed](r:class.message.errorcondition.fixed)). ooRexx differs ([Deviation
+189](r:class.message.deviation.189)).
+
+```rexx
+m = .message~new(.t~new, 'boom')
+do
+  call sender m
+catch c = user late
+  say 'caught' c~condition m~hasError m~errorCondition~code
+end
+m = .message~new(.t~new, 'late')
+do
+  call divider m
+catch c = syntax
+  e = m~errorCondition
+  say 'caught' c~code e~condition e~thrown e~hasIndex('INSTRUCTION')
+end
+exit
+sender: procedure
+  use arg m
+  do
+    m~send
+  finally
+    throw user late
+  end
+divider: procedure
+  use arg m
+  do
+    m~send
+  finally
+    x = 1/0
+  end
+::class t
+::method boom
+  return 1/0
+::method late
+  throw user late
+```
+
+```output no-oracle
+caught USER LATE 1 42.3
+caught 42.3 USER LATE 1 0
+```
+
 ## THROW PROPAGATE
 
 r[instr.throw.propagate]

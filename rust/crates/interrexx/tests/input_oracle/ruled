@@ -459,18 +459,18 @@ run
 lang/condition_object_hash.rex
 ----
 rc> 0
-out> The Directory class 13
-out>  ADDITIONAL CODE CONDITION DESCRIPTION ERRORTEXT MESSAGE PACKAGE POSITION PROGRAM PROPAGATED RC STACKFRAMES TRACEBACK
+out> The Directory class 14
+out>  ADDITIONAL CODE CONDITION DESCRIPTION ERRORTEXT MESSAGE PACKAGE POSITION PROGRAM PROPAGATED RC STACKFRAMES THROWN TRACEBACK
 out> 1 0 0
 out> 42.3 42.3 42.3
 out> 0 1 CODE
-out> 13 13 The Supplier class
-out> 0 14
-out> 15 13 1
-out> 1 0 1 13 60
-out> call-on 10: ADDITIONAL CONDITION DESCRIPTION INSTRUCTION PACKAGE POSITION PROGRAM PROPAGATED STACKFRAMES TRACEBACK
-out> novalue 9: CONDITION DESCRIPTION INSTRUCTION PACKAGE POSITION PROGRAM PROPAGATED STACKFRAMES TRACEBACK
-out> propagated 1 14: ADDITIONAL CODE CONDITION DESCRIPTION ERRORTEXT INSTRUCTION MESSAGE PACKAGE POSITION PROGRAM PROPAGATED RC STACKFRAMES TRACEBACK
+out> 14 14 The Supplier class
+out> 0 15
+out> 16 14 1
+out> 1 0 1 14 58
+out> call-on 11: ADDITIONAL CONDITION DESCRIPTION INSTRUCTION PACKAGE POSITION PROGRAM PROPAGATED STACKFRAMES THROWN TRACEBACK
+out> novalue 10: CONDITION DESCRIPTION INSTRUCTION PACKAGE POSITION PROGRAM PROPAGATED STACKFRAMES THROWN TRACEBACK
+out> propagated 1 15: ADDITIONAL CODE CONDITION DESCRIPTION ERRORTEXT INSTRUCTION MESSAGE PACKAGE POSITION PROGRAM PROPAGATED RC STACKFRAMES THROWN TRACEBACK
 out> 1
 
 # Deviation 189 (r[class.message.deviation.189]).
@@ -550,3 +550,43 @@ err>        *-* Built-in method "SEND", scope "Message".
 err>    115 *-* m~send
 err> Error 40 running <dir>/message_errorcondition_fixed.rex line 102:  Incorrect call to routine.
 err> Error 40.1:  External routine "first" failed.
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_propagated.rex
+----
+rc> 0
+out> direct: position 86 propagated 1 instruction CATCH description thrown
+out> catch: position 86 propagated 1 instruction CATCH description thrown
+out> catch errorCondition: position 86 propagated 1 instruction The NIL object description thrown
+out> finally clause 0
+out> finally: position 86 propagated 1 instruction CATCH description thrown
+out> finally errorCondition: position 86 propagated 1 instruction The NIL object description thrown
+out> signal: position 86 propagated 1 instruction SIGNAL description thrown
+out> signal errorCondition: position 86 propagated 1 instruction The NIL object description thrown
+out> sender clause 1
+out> unhandled: position 86 propagated 1 instruction CATCH description thrown
+out> unhandled errorCondition: position 86 propagated 1 instruction The NIL object description thrown
+out> result: position 92 propagated 1 instruction CATCH description thrown
+out> result errorCondition: position 92 propagated 1 instruction The NIL object description thrown
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_replaced_thrown.rex
+----
+rc> 0
+out> notified syntax, finally throws: SYNTAX 0 0
+out> caught USER Y 1 1 SYNTAX 40.1
+out> notified thrown, finally divides: USER X 0 1
+out> caught 42.3 1 1 USER X own
+out> notified thrown, finally throws: USER X 0 1
+out> caught USER Y USER X
+out> notified syntax, finally propagates: SYNTAX 0 0
+out> caught USER Y SYNTAX
+out> notified thrown, finally propagates: USER X 0 1
+out> caught USER Y USER X
+out> fixed CATCH 0 1 0
+out> again SIGNAL 0 1 1
+out> notified sent again: no error
+out> sent again: good
+out> caught USER X 0 good
