@@ -1,0 +1,41 @@
+# A DO block, refused as it starts.
+program
+say 'before'
+do
+  say 'in the block'
+finally
+  say 'in the FINALLY clause'
+end
+say 'after'
+----
+rc> 120
+out> before
+err> interrexx: FINALLY is not implemented
+
+# A LOOP block with a control variable, reached in the last pass of a loop
+# hot enough to be compiled for its passes.
+program
+do n = 1 to 200000
+  if n < 200000 then iterate
+  say 'last pass'
+  loop i = 1 to 2
+    say i
+  finally
+    say 'in the FINALLY clause'
+  end
+end
+----
+rc> 120
+out> last pass
+err> interrexx: FINALLY is not implemented
+
+# A SELECT block left by a taken WHEN.
+program
+select
+  when 1 then say 'in the WHEN'
+finally
+  say 'in the FINALLY clause'
+end
+----
+rc> 120
+err> interrexx: FINALLY is not implemented

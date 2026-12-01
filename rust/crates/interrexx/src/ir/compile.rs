@@ -346,14 +346,7 @@ fn compile_settled(
                     end: 0,
                 });
                 push_echo(&mut ops, echo, instruction_index(index)?);
-                push_finally_refusal(
-                    &mut ops,
-                    body_node
-                        .handlers
-                        .as_ref()
-                        .and_then(|handlers| handlers.finally),
-                    instruction_index(index)?,
-                );
+                push_finally_refusal(&mut ops, finally_of(instruction), instruction_index(index)?);
                 for (slot, &(role, dst)) in header.iter().enumerate() {
                     let slot = instruction_index(slot)?;
                     // The counter's reset value, filed before any header
@@ -619,7 +612,6 @@ fn compile_settled(
                 whens,
                 otherwise,
                 end,
-                handlers,
                 ..
             } => {
                 let select_end = otherwise_range(len, *end);
@@ -640,11 +632,7 @@ fn compile_settled(
                     end: 0,
                 });
                 push_echo(&mut ops, echo, instruction_index(index)?);
-                push_finally_refusal(
-                    &mut ops,
-                    handlers.as_ref().and_then(|handlers| handlers.finally),
-                    instruction_index(index)?,
-                );
+                push_finally_refusal(&mut ops, finally_of(instruction), instruction_index(index)?);
                 if let (Some(dst), Some(case)) =
                     (case_reg, case.as_ref().map(|case| body.expr(*case)))
                 {
@@ -1832,7 +1820,11 @@ fn compile_settled(
     assert_call_echoes_follow_their_op(&ops);
     assert_keyword_echoes_precede_their_value(&ops);
     assert_region_ops_name_their_clause(&ops);
-    assert_exec_regions_hold_nothing_else(&ops);
+    assert_exec_regions_hold_nothing_else(&ops, |index| {
+        body.instructions
+            .get(usize::cast_from(index))
+            .is_some_and(|instruction| finally_of(instruction).is_some())
+    });
 
     let consts = consts.values;
     // Sized from the ops rather than from the program's symbol table, which
@@ -2863,6 +2855,17 @@ fn echoes(trace: ChunkTrace, instruction: &Instruction) -> bool {
         matches!(instruction.kind, InstructionKind::Label { .. }),
         matches!(instruction.kind, InstructionKind::Command { .. }),
     )
+}
+
+/// The FINALLY clause of a DO, LOOP or SELECT block, if it has one.
+fn finally_of(instruction: &Instruction) -> Option<usize> {
+    match &instruction.kind {
+        InstructionKind::Do(body_node) | InstructionKind::Loop(body_node) => {
+            body_node.handlers.as_ref()?.finally
+        }
+        InstructionKind::Select { handlers, .. } => handlers.as_ref()?.finally,
+        _ => None,
+    }
 }
 
 /// A block with a FINALLY is refused as it starts, whichever way it would be
