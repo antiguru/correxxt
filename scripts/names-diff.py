@@ -110,8 +110,8 @@ EXCEPTIONS = [
     (
         "both",
         "macro REXX_CURRENT_LANGUAGE_LEVEL",
-        "interrexx implements level 6.06; 6.07 adds CATCH, FINALLY and THROW, which it does not have "
-        "(decisions.md, the language level)",
+        "interrexx reports level 6.06 until the features of 6.07 are all in; only the reported "
+        "level differs (decisions.md, the language level; Deviation 179)",
     ),
 ]
 
