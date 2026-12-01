@@ -837,7 +837,6 @@ impl Interp {
             let instruction = self.text(b"CATCH");
             self.condition_put(object, b"INSTRUCTION", instruction)?;
         }
-        self.name_settled_handler(if catch { b"CATCH" } else { b"SIGNAL" })?;
         self.attach_condition(object);
         self.activation_mut()
             .replace_condition(Some(TrappedCondition {

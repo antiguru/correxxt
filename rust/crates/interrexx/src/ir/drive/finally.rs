@@ -56,9 +56,8 @@ pub(crate) struct HeldFailure {
     propagate_absorb: usize,
     reraise_leaving: usize,
     /// `pending_additional`, `pending_result`, `pending_description`,
-    /// `pending_rc`, `reraised_object`, `traceback_object` and
-    /// `settled_condition`.
-    objects: [Option<ObjRef>; 7],
+    /// `pending_rc`, `reraised_object` and `traceback_object`.
+    objects: [Option<ObjRef>; 6],
     /// The line `SIGL` is set to where a trap takes the failure.
     line: usize,
     /// The trap that took the failure before the clause ran, which takes it
@@ -150,7 +149,6 @@ impl Interp {
                 activity.pending_rc.take(),
                 activity.reraised_object.take(),
                 activity.traceback_object.take(),
-                activity.settled_condition.take(),
             ],
             line: activity.clause_state.line(),
             claim,
@@ -180,7 +178,6 @@ impl Interp {
                     rc,
                     reraised_object,
                     traceback,
-                    settled,
                 ],
             line,
             claim,
@@ -203,7 +200,6 @@ impl Interp {
         activity.pending_rc = rc;
         activity.reraised_object = reraised_object;
         activity.traceback_object = traceback;
-        activity.settled_condition = settled;
         activity.clause_state.relocate(line);
         if let Some(claim) = claim {
             activity.finally_claim = Some(Box::new(claim));

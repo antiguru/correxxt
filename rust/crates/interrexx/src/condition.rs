@@ -211,12 +211,18 @@ impl Interp {
     }
 
     /// The condition object the failed sends `raised` ended are given where
-    /// no trap builds one: that of the levels it has left, or the kept
-    /// object a level raised again.
+    /// no trap builds one: that of the levels it has left, or a copy of the
+    /// kept object a level raised again, which the trap that takes it goes
+    /// on to change, without the `INSTRUCTION` a trap gave it
+    /// (`r[class.message.errorcondition.fixed]`).
     fn settlement_object(&mut self, raised: &Raised) -> Result<ObjRef, Failure> {
         let origin = self.activity.failure_origin;
         match self.activity.reraised_object {
-            Some(object) => self.reraise_condition_object(object, origin),
+            Some(object) => {
+                let copy = self.condition_copy(object)?;
+                crate::dispatch::hash::directory_remove(self, copy, key::INSTRUCTION)?;
+                self.reraise_condition_object(copy, origin)
+            }
             None => {
                 // The levels already left, as a trap takes them: a level still
                 // running contributes its live frame instead.
@@ -454,20 +460,6 @@ impl Interp {
                 self.message_completed(message);
             }
         }
-    }
-
-    /// Names `instruction` as what takes the condition in the object the
-    /// failed sends it ended were given when they were settled.
-    pub(crate) fn name_settled_handler(&mut self, instruction: &[u8]) -> Result<(), Failure> {
-        let Some(object) = self.activity.settled_condition.take() else {
-            return Ok(());
-        };
-        let frame = self.roots.activity_mut().push_frame();
-        self.roots.activity_mut().push_temp(object);
-        let instruction = self.text(instruction);
-        let put = self.condition_put(object, key::INSTRUCTION, instruction);
-        self.roots.activity_mut().pop_frame(frame);
-        put
     }
 
     /// What `Message~error` answers for every message whose send the

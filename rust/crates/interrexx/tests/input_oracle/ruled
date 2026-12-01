@@ -353,7 +353,7 @@ out> finally caught 42.3 0 0
 out> messageComplete 1 SYNTAX 40.1 first
 out> caller caught 40.1
 out> completed 1 hasError 1
-out> errorCondition SYNTAX 40.1 first instruction 1
+out> errorCondition SYNTAX 40.1 first instruction 0
 out> result raised 40.1 first
 out> -- novalue, sender trap set before
 out> messageComplete 1 SYNTAX 40.1 first
@@ -405,3 +405,138 @@ err>     15 *-*   raise halt
 err>      6 *-* call f m
 err> Error 4 running <dir>/message_send_settled_replaced_halt.rex line 15:  Program interrupted.
 err> Error 4.1:  Program interrupted with HALT condition.
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_instruction.rex
+----
+rc> 0
+out> trap 0 0 The NIL object
+out> notified 0
+out> trap 1 0 The NIL object
+out> clause The NIL object
+out> trap 0 1 The NIL object
+out> notified 0
+out> clause The NIL object
+out> trap 1 1 The NIL object
+out> catch 0 The NIL object
+out> notified 0
+out> catch 1 The NIL object
+out> inner clause The NIL object
+out> caught The NIL object
+out> sender clause 0
+out> caller trap The NIL object
+out> sender clause 0
+out> caller catch The NIL object
+out> sender clause 0
+out> middle clause The NIL object
+out> trap over a clause The NIL object
+out> routine caller trap The NIL object
+out> sender clause 0
+out> unhandled middle clause 0
+out> trap past a clause The NIL object
+out> method caller trap The NIL object
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_result_reraise.rex
+----
+rc> 214
+out> trapped 42.3 position 16 instruction SIGNAL propagated 1
+out> traceback 1     35 *-* y = x / 0
+out> kept position 35
+out> trapped 42.3 position 16 instruction SIGNAL propagated 1
+out> traceback 1     35 *-* y = x / 0
+err>     35 *-* y = x / 0
+err> Error 42 running <dir>/message_result_reraise.rex line 35:  Arithmetic overflow/underflow.
+err> Error 42.3:  Arithmetic overflow; divisor must not be zero.
+err>     35 *-* y = x / 0
+err> Error 42 running <dir>/message_result_reraise.rex line 30:  Arithmetic overflow/underflow.
+err> Error 42.3:  Arithmetic overflow; divisor must not be zero.
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/condition_object_hash.rex
+----
+rc> 0
+out> The Directory class 13
+out>  ADDITIONAL CODE CONDITION DESCRIPTION ERRORTEXT MESSAGE PACKAGE POSITION PROGRAM PROPAGATED RC STACKFRAMES TRACEBACK
+out> 1 0 0
+out> 42.3 42.3 42.3
+out> 0 1 CODE
+out> 13 13 The Supplier class
+out> 0 14
+out> 15 13 1
+out> 1 0 1 13 60
+out> call-on 10: ADDITIONAL CONDITION DESCRIPTION INSTRUCTION PACKAGE POSITION PROGRAM PROPAGATED STACKFRAMES TRACEBACK
+out> novalue 9: CONDITION DESCRIPTION INSTRUCTION PACKAGE POSITION PROGRAM PROPAGATED STACKFRAMES TRACEBACK
+out> propagated 1 14: ADDITIONAL CODE CONDITION DESCRIPTION ERRORTEXT INSTRUCTION MESSAGE PACKAGE POSITION PROGRAM PROPAGATED RC STACKFRAMES TRACEBACK
+out> 1
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_errorcondition_fixed.rex
+----
+rc> 0
+out> -- sender catch
+out>   caught code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> -- sender signal on
+out> result trapped 40.1 SIGNAL
+out>   trapped code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> -- caller catch
+out>   caught code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> -- re-raised result fails another send
+out>   caught code 40.1 instruction 0 position 106 propagated 1
+out>   first code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 106 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 106 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 106 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 106 propagated 1
+out> -- propagated condition fails another send
+out>   trapped code 42.3 instruction 0 position 41 propagated 1
+out> result caught 42.3 CATCH
+out>   after catch code 42.3 instruction 0 position 41 propagated 1
+out> result trapped 42.3 SIGNAL
+out>   after signal code 42.3 instruction 0 position 41 propagated 1
+out> result caught 42.3 CATCH
+out>   after catch code 42.3 instruction 0 position 41 propagated 1
+out> result trapped 42.3 SIGNAL
+out>   after signal code 42.3 instruction 0 position 41 propagated 1
+out> -- untrapped in a started activity
+out>   started code 40.1 instruction 0 position 102 propagated 1
+out> start result raised 40.1 0
+out>   after code 40.1 instruction 0 position 102 propagated 1
+out>   start message code 40.1 instruction 0 position 102 propagated 1
+err>    102 *-* raise syntax 40.1 array('first')
+err>        *-* Built-in method "SEND", scope "Message".
+err>    115 *-* m~send
+err> Error 40 running <dir>/message_errorcondition_fixed.rex line 102:  Incorrect call to routine.
+err> Error 40.1:  External routine "first" failed.

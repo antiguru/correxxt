@@ -1669,11 +1669,6 @@ impl Interp {
             }
         }
         if notified.is_ok() {
-            if !plain.is_empty() {
-                self.activity.settled_condition = plain
-                    .iter()
-                    .find_map(|&message| self.native_entry(message, MESSAGE_CONDITION));
-            }
             let [additional, result, description, rc] = supplied;
             let activity = &mut self.activity;
             activity.pending_additional = additional;
@@ -1906,7 +1901,11 @@ fn message_result(interp: &mut Interp, message: ObjRef) -> Result<Option<ObjRef>
                 *raised
             };
             let lines = interp.traceback_lines(object)?;
-            interp.reraise_kept_condition(raised, object, lines)
+            // A copy, which the trap that takes it changes in place of the
+            // object `errorCondition` answers
+            // (`r[class.message.errorcondition.fixed]`).
+            let copy = interp.condition_copy(object)?;
+            interp.reraise_kept_condition(raised, copy, lines)
         }
         Some(None) => {
             let held = interp.native_entry(message, MESSAGE_RESULT);

@@ -165,7 +165,6 @@ lang/message_send_unknown_method.rex
 lang/message_send_unknown_method_on_nil.rex
 lang/message_send_unknown_method_on_a_number.rex
 lang/message_send_settled_handled.rex
-lang/message_send_settled_instruction.rex
 lang/message_send_settled_pause.rex
 lang/message_send_settled_pause_waiting.rex
 lang/message_send_settled_resent.rex
@@ -797,7 +796,6 @@ lang/context_thread_sequential.rex
 lang/context_thread_pool_bound.rex
 lang/context_thread_lazy.rex
 lang/message_start_error_condition.rex
-lang/message_result_reraise.rex
 lang/message_result_relayed.rex
 lang/message_accessors.rex
 lang/message_reuse.rex
@@ -1099,7 +1097,6 @@ lang/object_copy_method.rex
 lang/unknown_argument_list.rex
 lang/define_methods_supplier.rex
 lang/array_argument_callers.rex
-lang/condition_object_hash.rex
 lang/package_tables_hash.rex
 lang/package_option_writes.rex
 lang/package_default_options.rex

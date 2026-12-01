@@ -793,10 +793,8 @@ a condition that a FINALLY clause of that code raises while the message waits
 settles nothing, whether the clause catches it or it ends the clause and
 replaces the one the message waits with, as [the rule for a replaced
 condition](r:class.message.send.settled.replaced) says. The condition object
-the message is given has no `INSTRUCTION` entry at first; it gains one,
-`SIGNAL` or `CATCH`, once what takes the condition is known: where it is taken,
-or, where a FINALLY clause runs before a trap or CATCH clause of the same code
-takes it, before that clause runs.
+the message is given has no `INSTRUCTION` entry, and what takes the condition
+does not change it ([fixed](r:class.message.errorcondition.fixed)).
 
 ```rexx
 m = .message~new(.t~new, 'boom')
@@ -1424,6 +1422,58 @@ request ARRAY
 makearray
 replied
 count got 2
+```
+
+r[class.message.errorcondition.fixed]
+The condition object that `errorCondition` answers for a failed send is fixed
+once the send is settled: no trap or CATCH clause writes into it afterwards.
+The trap or CATCH clause that takes the condition of the send, in the code that
+made it or further out, gets a copy of its own, and the object has no
+`INSTRUCTION` entry, also where the condition was a condition object raised
+again, as by `RAISE PROPAGATE` or `result`. Each `result` raises a new copy,
+and a trap of it changes that copy alone: the `INSTRUCTION` and `POSITION` it
+gives stay out of the object. A send made in an activity that `start` began,
+which fails there with nothing to take its condition, is given an object of its
+own, which is not the one the message of the `start` answers as its
+`errorCondition`. Rexx code may still change the object itself, as [the rule
+for a changed object](r:class.message.result.changed) says. ooRexx differs
+([Deviation 189](r:class.message.deviation.189)). In the example the
+`POSITION` of the object stays the line of the error in `boom`.
+
+```rexx
+m = .message~new(.t~new, 'boom')
+do
+  m~send
+catch syntax
+  say 'caught' condition('O')~instruction m~errorCondition~hasIndex('INSTRUCTION')
+end
+line = m~errorCondition~position
+do 2
+  do
+    x = m~result
+  catch c = syntax
+    say 'result' c~code c~instruction (c == m~errorCondition) -
+      m~errorCondition~hasIndex('INSTRUCTION') (m~errorCondition~position = line)
+  end
+end
+m = .message~new(.t~new, 'boom')
+r = .t~new~start('run', m)
+r~wait
+say 'started' (m~errorCondition == r~errorCondition) -
+  m~errorCondition~hasIndex('INSTRUCTION')
+::class t
+::method boom
+  return 1/0
+::method run
+  use arg m
+  m~send
+```
+
+```output no-oracle
+caught CATCH 0
+result 42.3 CATCH 0 0 1
+result 42.3 CATCH 0 0 1
+started 0 0
 ```
 
 ### Waiting for the message
@@ -2583,6 +2633,17 @@ a division by zero, then raises one, then raises a `USER` condition. On ooRexx
 it prints `notified 42.3` before `finally caught 42.3 1`, `caught 40.1 42.3`,
 then `notified 42.3` and `caught 42.3 42.3`, and for the `USER` condition no
 `notified` and `caught 0 0`.
+The condition object that `errorCondition` answers is fixed once the send is
+settled, as [the rule](r:class.message.errorcondition.fixed) says. ooRexx
+writes into it afterwards: the trap or CATCH clause that takes the condition of
+the send gives it an `INSTRUCTION` entry, and each trap of the condition that
+`result` raises again sets its `INSTRUCTION` and `POSITION` to its own, so that
+what the object holds depends on what was last done with `result`. For a send
+that fails with nothing to take its condition in an activity that `start`
+began, ooRexx gives the message the object that the message of the `start`
+answers, so that a trap of that message's `result` writes into it as well. On
+ooRexx the example of that rule prints `caught CATCH 1`, `result 42.3 CATCH 0
+1 0` twice and `started 1 0`.
 
 ```rexx
 m = .message~new(.t~new, 'boom')

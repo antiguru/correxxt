@@ -1,6 +1,6 @@
-/* A failed send's condition object gains the INSTRUCTION of what takes the
-   condition once that is known: at once in the sender, before a FINALLY
-   clause where a trap or an outer CATCH will take it, and in a caller. */
+/* A failed send's condition object has no INSTRUCTION entry, whatever takes
+   the condition: a trap or CATCH clause in the sender, one further out over a
+   FINALLY clause, or one in a caller (r[class.message.errorcondition.fixed]). */
 call a 0, 0
 call a 1, 0
 call a 0, 1

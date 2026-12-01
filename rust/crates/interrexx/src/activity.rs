@@ -398,11 +398,6 @@ pub(crate) struct Activity {
     /// The messages whose send failed with the condition now unwinding,
     /// until its condition object is built.
     pub(crate) failed_sends: Vec<ObjRef>,
-    /// The condition object the failed sends of the condition now unwinding
-    /// were given when they were settled, until the trap or CATCH clause
-    /// that takes the condition is known: that adds its `INSTRUCTION` to it
-    /// (`r[class.message.send.settled]`).
-    pub(crate) settled_condition: Option<ObjRef>,
     /// The failed sends of `failed_sends` whose condition a FINALLY clause of
     /// the code that made the send holds, or that another condition replaced,
     /// each with the condition object it is settled with: its own
@@ -718,7 +713,6 @@ impl Activity {
             number: _,
             spawner: _,
             failed_sends: _,
-            settled_condition: _,
             waiting_sends: _,
             guarded_send: _,
             retraced: _,
@@ -888,7 +882,6 @@ impl Activity {
             spawner: None,
             splits_owed: 0,
             failed_sends: Vec::new(),
-            settled_condition: None,
             waiting_sends: Vec::new(),
             guard_waits: Vec::new(),
             guarded_send: None,
@@ -1094,7 +1087,6 @@ impl Activity {
             spawner,
             splits_owed: _,
             failed_sends,
-            settled_condition,
             waiting_sends,
             // Each key's object is its waiting activation's receiver.
             guard_waits: _,
@@ -1147,7 +1139,6 @@ impl Activity {
         out.extend(*failure_frame);
         out.extend(failure_frames.iter().copied());
         out.extend(failed_sends.iter().copied());
-        out.extend(*settled_condition);
         out.extend(
             waiting_sends
                 .iter()

@@ -511,18 +511,16 @@ impl Interp {
         };
         // A failed send this level handles, by a trap of its own or a CATCH
         // clause of a block further out, is settled before the FINALLY
-        // clauses run, and the condition object of a settled one names what
-        // takes it (`r[class.message.send.settled]`).
+        // clauses run (`r[class.message.send.settled]`).
         if offered
             && !claimed
             && let Failure::Raised(raised) = &failure
-            && let Some(instruction) = self.handler_here(raised)
+            && self.handler_here(raised)
         {
             self.release_held_above(at + 1);
             if let Some(replaced) = self.notify_slot_failure(raised) {
                 return self.catch_failure(code, source, base, replaced);
             }
-            self.name_settled_handler(instruction)?;
         }
         // This level's trap that takes the condition is taken now, before
         // the FINALLY clauses run, and is off while they do
@@ -556,21 +554,17 @@ impl Interp {
         }
     }
 
-    /// What in the running activation takes `raised` itself, as the
-    /// condition object's `INSTRUCTION` names it: a CATCH clause of one of
-    /// its open blocks, or a `SIGNAL ON` trap of its own or inherited.
-    fn handler_here(&self, raised: &Raised) -> Option<&'static [u8]> {
+    /// Whether the running activation takes `raised` itself: with a CATCH
+    /// clause of one of its open blocks, or a `SIGNAL ON` trap of its own or
+    /// inherited.
+    fn handler_here(&self, raised: &Raised) -> bool {
         let condition = raised.condition.as_bytes();
         let code = RaisedCode::of(raised);
-        if self
-            .running_activation()
+        self.running_activation()
             .is_some_and(|running| self.guards_take(running, condition, code))
-        {
-            return Some(b"CATCH");
-        }
-        self.trap_or_catch_for(condition, code)
-            .is_some_and(|trap| !trap.call && !trap.catch)
-            .then_some(b"SIGNAL".as_slice())
+            || self
+                .trap_or_catch_for(condition, code)
+                .is_some_and(|trap| !trap.call && !trap.catch)
     }
 
     /// The running activation's code variable `name`, as text.
