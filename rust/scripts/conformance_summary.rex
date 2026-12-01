@@ -371,8 +371,14 @@ cannotRead:
     area = suiteArea(fields[1])
     do column = 4 to 5
       engine = engines[column - 3]
-      parse value fields[column] with status ': ' .
-      if \valid~hasItem(status) then call fail source 'has an unknown verdict:' fields[column]
+      verdict = fields[column]
+      parse var verdict status ': ' reason
+      select
+        when status == 'blocked' | status == 'blocked at load' then
+          known = verdict \== status & \blank(reason)
+        otherwise known = valid~hasItem(verdict)
+      end
+      if \known then call fail source 'has an unknown verdict:' verdict
       key = area || tab || engine
       if \counts~hasIndex(key) then counts[key] = .table~new
       call increment counts[key], status

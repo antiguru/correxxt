@@ -199,7 +199,7 @@ const DIRECTIVES: [&str; 9] = [
     "ROUTINE",
 ];
 
-const SUB_DIRECTIVES: [&str; 40] = [
+const SUB_DIRECTIVES: [&str; 41] = [
     "ABSTRACT",
     "ALL",
     "ATTRIBUTE",
@@ -210,6 +210,7 @@ const SUB_DIRECTIVES: [&str; 40] = [
     "DIGITS",
     "END",
     "ERROR",
+    "EXPERIMENTAL",
     "EXTERNAL",
     "FAILURE",
     "FORM",

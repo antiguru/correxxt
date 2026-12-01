@@ -35,6 +35,7 @@ pub fn prefix_for(relative: &Path) -> Option<String> {
         "environment" => "env",
         "concurrency" => "conc",
         "native" => "native",
+        "experimental" => "exp",
         _ => return None,
     };
     let stem = file.strip_suffix(".md")?;

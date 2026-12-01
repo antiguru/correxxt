@@ -127,6 +127,10 @@ sed 's/revision 13624/revision 13625/' 'suite results.tsv' > invalid.tsv
 rejects 'does not match the ooTest pin' --run-commit "$commit" --suite-report invalid.tsv
 sed 's/blocked: timeout/passed eventually/' 'suite results.tsv' > invalid.tsv
 rejects 'unknown verdict' --run-commit "$commit" --suite-report invalid.tsv
+sed 's/blocked: timeout/passed: unexpected reason/' 'suite results.tsv' > invalid.tsv
+rejects 'unknown verdict' --run-commit "$commit" --suite-report invalid.tsv
+sed 's/blocked: timeout/blocked/' 'suite results.tsv' > invalid.tsv
+rejects 'unknown verdict' --run-commit "$commit" --suite-report invalid.tsv
 cat 'corpus first.log' 'corpus first.log' > invalid.log
 rejects 'repeated or inconsistent shard indices' --run-commit "$commit" --corpus-log invalid.log
 shard 0 1 1 > invalid.log
@@ -144,5 +148,10 @@ printf '3\tretired\t-\t-\n' >> "$repo/rust/corpus/deviations.tsv"
 git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
     commit -qm 'Invalid deviation' -- rust/corpus/deviations.tsv
 rejects 'deviations.tsv has an unknown status: retired'
+
+printf 'lang/five.rex is missing its tab\n' >> "$repo/rust/corpus/unfiled.txt"
+git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
+    commit -qm 'Invalid unfiled entry' -- rust/corpus/unfiled.txt
+rejects 'unfiled.txt has a malformed row'
 
 printf '%s\n' 'Conformance summary CLI checks passed.'

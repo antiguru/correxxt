@@ -15,8 +15,12 @@ impl Interp {
     ///      2 *-*   interpret "leave outer"
     /// ```
     pub(super) fn run_fragment(&mut self, text: Vec<u8>) -> Result<Flow, Failure> {
+        // Read with the features of the package the running code belongs to,
+        // and nothing of the string's own (`docs/design/experimental.md`).
+        let features = self.activation().program.features;
         let source =
-            interrexx_parse::ProgramSource::interpret(text, self.activity.clause_state.line());
+            interrexx_parse::ProgramSource::interpret(text, self.activity.clause_state.line())
+                .with_features(features);
         let fragment: Rc<Fragment> = match interrexx_parse::fragment_from(source) {
             Ok(fragment) => Rc::new(fragment),
             Err(rejected) => return Err(self.raise_parse_failure(&rejected, None)),

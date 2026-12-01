@@ -39,6 +39,8 @@ pub fn recorded<'a>(lines: impl IntoIterator<Item = &'a str>, oracle: bool) -> V
             && let Some(rest) = line.strip_prefix("interrexx ")
             && let Some((_, tail)) = rest.split_once(" (Open Object Rexx ")
         {
+            // The channel marker is a property of the build, not of the recorded text.
+            let tail = tail.strip_suffix(" (nightly)").unwrap_or(tail);
             out.push(format!("interrexx <version> (Open Object Rexx {tail}"));
         } else {
             out.push(line.to_string());

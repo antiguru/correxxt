@@ -657,6 +657,20 @@ const UNREACHED_BY_FILE: &[((u16, u16), Unreached)] = &[
     ((99, 915), Unreached::InterpretOnly),
     ((99, 923), Unreached::InterpretOnly),
     ((99, 924), Unreached::InterpretOnly),
+    // Raised only for a `"..."U` literal in a package that enables
+    // `UNICODE_LITERALS`, which the oracle refuses: `tests/experimental.rs` of
+    // `interrexx` runs those programs. The probes are the same literals
+    // without the option, which read as abuttal.
+    (
+        (15, 0),
+        Unreached::NoProgram {
+            probes: &[
+                b"say \"1234567\"U\n",
+                b"say \"110000\"U\n",
+                b"say \"D800\"U\n",
+            ],
+        },
+    ),
     (
         (27, 903),
         Unreached::NoProgram {

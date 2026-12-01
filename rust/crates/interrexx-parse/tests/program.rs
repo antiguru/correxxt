@@ -505,3 +505,58 @@ fn an_empty_element_list_is_a_source_with_no_lines() {
     let at = blanks.main.instructions[0].clause_span.start;
     assert_eq!(blanks.source.line_of(at), 3);
 }
+
+#[test]
+fn program_features_follow_the_directive() {
+    use interrexx_parse::{Feature, NIGHTLY};
+    let text = b"say 1\n::options experimental unicode_literals\n".to_vec();
+    let parsed = parse_program(text);
+    if NIGHTLY {
+        let program = parsed.expect("the nightly build must accept the option");
+        assert!(program.features.contains(Feature::UnicodeLiterals));
+    } else {
+        let error = parsed.expect_err("the stable build must refuse the option");
+        assert_eq!((error.code(), error.sub()), (25, 924));
+        assert_eq!(error.inserts(), [b"EXPERIMENTAL".to_vec()]);
+    }
+    let plain = parse_program(b"say 1\n::options digits 9\n".to_vec()).unwrap();
+    assert!(!plain.features.contains(Feature::UnicodeLiterals));
+}
+
+/// A codepoint literal merges two tokens into one, so each `::RESOURCE` after
+/// it must still find its own body: the first by the merges ahead of it, the
+/// second by more merges than the first.
+#[test]
+fn resources_after_codepoint_literals_keep_their_bodies() {
+    if !interrexx_parse::NIGHTLY {
+        return;
+    }
+    let text = b"say c2x(\"E4\"U)\n\
+        ::resource one\nfirst\n::END\n\
+        ::routine r\n  return \"41\"U || \"42\"u\n\
+        ::resource two\nsecond\n::END\n\
+        ::options experimental unicode_literals\n";
+    let program = parse_program(text.to_vec()).expect("parses on the nightly build");
+    let bodies: Vec<(String, Vec<String>)> = program
+        .directives
+        .iter()
+        .filter_map(|d| match &d.kind {
+            DirectiveKind::Resource(resource) => Some((
+                String::from_utf8_lossy(&resource.name).into_owned(),
+                resource
+                    .lines
+                    .iter()
+                    .map(|line| String::from_utf8_lossy(&text[line.clone()]).into_owned())
+                    .collect(),
+            )),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        bodies,
+        [
+            ("ONE".to_owned(), vec!["first".to_owned()]),
+            ("TWO".to_owned(), vec!["second".to_owned()]),
+        ]
+    );
+}

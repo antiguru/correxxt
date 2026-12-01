@@ -68,8 +68,7 @@ pub(super) fn array_slots_owned(
 
 #[cfg(test)]
 thread_local! {
-    /// How many slots [`array_slots_owned`] and `collection::occupied` have
-    /// copied on this thread.
+    /// How many array slots collection primitives have copied on this thread.
     static SLOTS_COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
