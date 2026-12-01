@@ -286,15 +286,17 @@ item removed, or one made with room for more than it holds, is as large as it
 was. Let that size be `k`. The first `k` places of the message, counted from its
 start in the order they stand there, which is not necessarily the order of their
 numbers, are filled. The place `&i` is replaced by the item at index `i`, or by
-the null string where the array has no item at `i`, which includes an index
-past its size. Every place after those `k` stays as written, `&i`. A string has
+the null string where the array has no item at `i` when that place is reached,
+which includes an index past the array's size at that moment. Every place after
+those `k` stays as written, `&i`. A string has
 size 1. What was put in a place is not read for places again, so an item `&2`
 appears as it is. An error code with no message answers the null string whatever
 `values` holds, and a message with no places, such as that of an error number,
-comes back unchanged. The size is read once, when ERRORTEXT is called. An item
-is read from the array when its place is reached, after the items of the places
-before it have been put in, so a rendering of an earlier item that changes the
-array changes what a later place reads. The example uses the message of
+comes back unchanged. The size is read once, when ERRORTEXT is called, and
+decides only how many places are filled. An item is read from the array when
+its place is reached, after the items of the places before it have been put in,
+so a rendering of an earlier item that changes the array changes what a later
+place reads, even one whose index is past `k`. The example uses the message of
 `40.912`, which has three places, and leaves its wording alone: it looks for
 the values and counts the places that are left.
 

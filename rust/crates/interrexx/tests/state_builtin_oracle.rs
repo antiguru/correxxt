@@ -273,7 +273,7 @@ const CASES: &[Case] = &[
     },
     Case {
         name: "errortext_values_not_converted",
-        source: "signal on syntax name e; x = errortext('40.912', .zq~new)\n::class zq\n::method makearray\n  say 'MAKEARRAY sent'\n  return .array~of(1)\n::method string\n  say 'STRING sent'\n  return 'zq'; say 'no error'; exit; e: say condition('o')~code",
+        source: "signal on syntax name e; x = errortext('40.912', .zq~new); say 'no error'; exit; e: say condition('o')~code\n::class zq\n::method makearray\n  say 'MAKEARRAY sent'\n  return .array~of(1)\n::method string\n  say 'STRING sent'\n  return 'zq'",
     },
     Case {
         name: "errortext_values_bad_without_message",
