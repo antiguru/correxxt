@@ -35,7 +35,8 @@
 #       (`docs/design/decisions.md`, the language level), which has no such
 #       clause, so the condition a body expects its clause to catch ends the
 #       program instead. The two missing-comma fixtures accept NOTREADY as
-#       a code variable and reach the CATCH runtime refusal.
+#       a code variable and reach the CATCH runtime refusal, and a block with
+#       a FINALLY reaches the FINALLY runtime refusal as it starts.
 #
 #       RAISE::test_RAISE_RETURN_result_signal_on and ...EXIT...: the bodies
 #       call the group's ::routines raisableConditions and signalOnResult,
@@ -68,8 +69,8 @@ CATCH::test_code_syntax_variable	RAISED
 CATCH::test_code_syntax_variable_major	RAISED
 CATCH::test_missing_comma	defect:catch-runtime
 CATCH::test_variable_none	RAISED
-FINALLY::test_catch_code_error_ignored	RAISED
-FINALLY::test_catch_code_matched	RAISED
-FINALLY::test_catch_code_not_matched	RAISED
+FINALLY::test_catch_code_error_ignored	defect:finally-runtime
+FINALLY::test_catch_code_matched	defect:finally-runtime
+FINALLY::test_catch_code_not_matched	defect:finally-runtime
 RAISE::test_RAISE_EXIT_result_signal_on	RAISED
 RAISE::test_RAISE_RETURN_result_signal_on	RAISED

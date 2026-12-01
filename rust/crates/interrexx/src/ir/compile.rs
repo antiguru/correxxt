@@ -312,6 +312,27 @@ fn compile_settled(
         let pool = super::trace_flow::for_emission(plan, index, settings[index]);
         let echoes_values = pool.echoes_values();
         let echoes_keyword = pool.echoes_keyword();
+        // A block with a FINALLY is refused as it starts, whichever way it
+        // would be left (`r[instr.finally.deviation.179]`): the FINALLY's own
+        // clause, run in front of the block's, is what refuses.
+        let handlers = match &instruction.kind {
+            InstructionKind::Do(body_node) | InstructionKind::Loop(body_node) => {
+                body_node.handlers.as_deref()
+            }
+            InstructionKind::Select { handlers, .. } => handlers.as_deref(),
+            _ => None,
+        };
+        if let Some(finally) = handlers.and_then(|handlers| handlers.finally) {
+            let at = op_index(&ops)?;
+            ops.push(Op::Clause {
+                index: instruction_index(finally)?,
+                end: 0,
+            });
+            ops.push(Op::Exec {
+                index: instruction_index(finally)?,
+            });
+            close_region(&mut ops, at)?;
+        }
         match &instruction.kind {
             // `DO` and `LOOP` are the same construct under two spellings
             // (`step`'s own arm matches them together), so they compile the

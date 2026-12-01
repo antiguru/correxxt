@@ -231,11 +231,13 @@ end
 ## Deviations
 
 r[instr.finally.deviation.179]
-interrexx reads FINALLY clauses as this page says, but it does not run them:
-execution that reaches a FINALLY ends the program with a message naming it
-([Deviation 179](../deviations.md)). The program ends with exit code 120 and
-writes the message to standard error. ooRexx runs the clause whenever control
-leaves the block.
+interrexx reads FINALLY clauses as this page says, but it does not run them: a
+DO, LOOP or SELECT block that has a FINALLY ends the program with a message
+naming the FINALLY when it starts, before its first clause, whichever way it
+would be left ([Deviation 179](../deviations.md)). The program ends with exit
+code 120 and writes the message to standard error. A block that never starts
+does not end the program, and a block left by a taken WHEN or by LEAVE ends it
+all the same. ooRexx runs the clause whenever control leaves the block.
 
 ```rexx
 say 'before'
@@ -249,5 +251,30 @@ say 'after'
 
 ```output rc=120
 before
-in the block
+```
+
+```rexx
+say 'before'
+select
+  when 1 then say 'in the WHEN'
+finally
+  say 'in the FINALLY clause'
+end
+say 'after'
+```
+
+```output rc=120
+before
+```
+
+```rexx
+loop i = 1 to 3
+  leave
+finally
+  say 'in the FINALLY clause'
+end
+say 'after'
+```
+
+```output rc=120
 ```
