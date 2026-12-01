@@ -485,12 +485,22 @@ impl Interp {
         };
         // A waiting send the line sent again is the line's from then on.
         let line_sends = std::mem::replace(&mut self.activity.failed_sends, waiting);
+        #[cfg(test)]
+        let paused = self.activity.failed_sends.clone();
         let unsettled_sends = &self.unsettled_sends;
         self.activity.failed_sends.retain(|message| {
             !line_sends.contains(message)
                 && (!unsettled.contains(message) || unsettled_sends.contains_key(message))
         });
+        #[cfg(test)]
+        let line = line_sends.clone();
         self.activity.failed_sends.extend(line_sends);
+        #[cfg(test)]
+        crate::condition::send_lists_observer::pause_line_merged(
+            &line,
+            &paused,
+            &self.activity.failed_sends,
+        );
         self.roots.activity_mut().pop_frame(waiting_frame);
         ended
     }

@@ -416,6 +416,8 @@ impl Interp {
         self.activity
             .waiting_sends
             .retain(|waiting| !dropped.contains(&waiting.message));
+        #[cfg(test)]
+        send_lists_observer::superseded_dropped(&dropped, &self.activity.waiting_sends);
     }
 
     /// Whether a failed send is one the running activation may settle.
@@ -1044,3 +1046,6 @@ mod tests;
 
 #[cfg(test)]
 pub(crate) mod settlement_observer;
+
+#[cfg(test)]
+pub(crate) mod send_lists_observer;
