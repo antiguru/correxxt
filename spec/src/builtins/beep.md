@@ -207,3 +207,28 @@ a: say 'after' condition('c')
 ```output
 after SYNTAX
 ```
+
+> Here `.OUTPUT` goes to an object that counts the lines it is sent. The bell
+> still reaches standard output, and the object counts only the `SAY`.
+
+```rexx
+sink = .counter~new
+.output~destination(sink)
+say 'hidden'
+call beep 100, 0
+.output~destination
+say 'shown' sink~count
+exit
+::class counter
+::attribute count
+::method init
+  expose count
+  count = 0
+::method say
+  expose count
+  count += 1
+```
+
+```output escaped no-oracle
+\ashown 1
+```

@@ -7,3 +7,4 @@ lang/requires_manager_rename.rex
 lang/security_manager_requires_replacement.rex
 lang/debug_call_return.rex
 lang/scope_debug_pause_routine.rex
+lang/builtin_beep_accepted_arguments.rex
