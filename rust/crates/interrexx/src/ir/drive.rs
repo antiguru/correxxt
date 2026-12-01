@@ -3983,27 +3983,51 @@ impl Interp {
                                     // A CATCH clause of a block this level has open
                                     // comes before the level's traps
                                     // (`r[instr.catch.precedence]`).
-                                    let failure =
-                                        match self.catch_failure(code, source, base, failure) {
-                                            Ok(Caught::At(at)) => {
+                                    let left = match self.catch_failure(code, source, base, failure)
+                                    {
+                                        Ok(Caught::At(at)) => {
+                                            next = Next::At(at);
+                                            continue;
+                                        }
+                                        // A handler's EXIT leaves through the
+                                        // FINALLY clauses of the blocks still
+                                        // open, as any EXIT does
+                                        // (`r[instr.finally.runs]`).
+                                        Ok(Caught::Exit(value)) => match self.settle(
+                                            code,
+                                            chunk,
+                                            registers,
+                                            base,
+                                            Flow::Exit(value),
+                                            0,
+                                            0,
+                                            len,
+                                            source,
+                                        ) {
+                                            Ok(Settled::At(at)) => {
                                                 next = Next::At(at);
                                                 continue;
                                             }
-                                            Ok(Caught::Exit(value)) => {
-                                                self.unwind_frames(base);
-                                                break 'ended Ok(Ended::Exited(value));
-                                            }
-                                            Err(failure) => failure,
-                                        };
-                                    // A `Flow` that left through `settle` has already
-                                    // popped every frame this level opened, so this
-                                    // fires only where a `Failure` unwound past them.
-                                    if self.activity.frames.len() > base {
-                                        self.unwind_frames(base);
-                                    }
-                                    match self.offer_to_trap(failure) {
+                                            Ok(Settled::Escaped(flow)) => Ok(flow),
+                                            Err(failure) => Err(failure),
+                                        },
+                                        Err(failure) => Err(failure),
+                                    };
+                                    match left {
                                         Ok(flow) => flow,
-                                        Err(failure) => break 'ended Err(failure),
+                                        Err(failure) => {
+                                            // A `Flow` that left through `settle` has
+                                            // already popped every frame this level
+                                            // opened, so this fires only where a
+                                            // `Failure` unwound past them.
+                                            if self.activity.frames.len() > base {
+                                                self.unwind_frames(base);
+                                            }
+                                            match self.offer_to_trap(failure) {
+                                                Ok(flow) => flow,
+                                                Err(failure) => break 'ended Err(failure),
+                                            }
+                                        }
                                     }
                                 }
                             };
@@ -4601,13 +4625,35 @@ impl Interp {
         #[cfg(test)]
         record_frame_floor(base);
         let mut at = at;
+        let mut failed = None;
         let flow = loop {
-            match self.run_ops_from(code, chunk, registers, at, start, end, source, base) {
+            let ran = match failed.take() {
+                Some(failure) => Err(failure),
+                None => self.run_ops_from(code, chunk, registers, at, start, end, source, base),
+            };
+            match ran {
                 // A CATCH clause of a block this range has open
                 // (`r[instr.catch.covers]`).
                 Err(failure) => match self.catch_failure(code, source, base, failure) {
                     Ok(Caught::At(entry)) => at = entry,
-                    Ok(Caught::Exit(value)) => break Ok(Flow::Exit(value)),
+                    // A handler's EXIT leaves through the FINALLY clauses of
+                    // the blocks still open, as any EXIT does
+                    // (`r[instr.finally.runs]`).
+                    Ok(Caught::Exit(value)) => match self.settle(
+                        code,
+                        chunk,
+                        registers,
+                        base,
+                        Flow::Exit(value),
+                        at,
+                        start,
+                        end,
+                        source,
+                    ) {
+                        Ok(Settled::At(entry)) => at = entry,
+                        Ok(Settled::Escaped(flow)) => break Ok(flow),
+                        Err(failure) => failed = Some(failure),
+                    },
                     Err(failure) => break Err(failure),
                 },
                 flow => break flow,

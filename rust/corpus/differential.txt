@@ -1442,6 +1442,8 @@ lang/finally_exit_internal_from_block.rex
 lang/finally_exit_internal_levels.rex
 lang/finally_exit_main_nested.rex
 lang/finally_exit_value_call_in_clause.rex
+lang/finally_handler_exit_under_catch.rex
+lang/finally_handler_exit_under_catch_interpret.rex
 lang/finally_external_exit_allowed.rex
 lang/finally_external_method_reply.rex
 lang/finally_fired_trap_stays_off.rex
