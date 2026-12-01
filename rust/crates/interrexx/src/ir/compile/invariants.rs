@@ -200,7 +200,10 @@ pub(super) fn assert_keyword_echoes_precede_their_value(ops: &[Op]) {
 }
 
 /// Every [`Op::Exec`] region holds nothing but its own [`Op::Clause`], the
-/// optional [`Op::TraceClause`] between them, and the `Exec` itself.
+/// optional [`Op::TraceClause`] between them, and the `Exec` itself. The one
+/// exception is a block with a FINALLY, whose own region steps the block first
+/// and never returns from that step (`r[instr.finally.deviation.179]`): its
+/// one `Exec` comes straight after the echo, and the block's ops follow it.
 pub(super) fn assert_exec_regions_hold_nothing_else(ops: &[Op]) {
     for (at, op) in ops.iter().enumerate() {
         let (Op::Clause { end, .. } | Op::CallingClause { end, .. }) = op else {
@@ -208,6 +211,16 @@ pub(super) fn assert_exec_regions_hold_nothing_else(ops: &[Op]) {
         };
         let inside = &ops[at + 1..usize::cast_from(*end).min(ops.len())];
         if !inside.iter().any(|op| matches!(op, Op::Exec { .. })) {
+            continue;
+        }
+        let past_echo = match inside {
+            [Op::TraceClause { .. }, rest @ ..] => rest,
+            rest => rest,
+        };
+        if let [Op::Exec { .. }, rest @ ..] = past_echo
+            && !rest.is_empty()
+            && !rest.iter().any(|op| matches!(op, Op::Exec { .. }))
+        {
             continue;
         }
         for (offset, op) in inside.iter().enumerate() {

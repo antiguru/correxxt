@@ -1112,3 +1112,26 @@ fn sweep_every_corpus_body() {
         );
     }
 }
+
+/// **A block with a FINALLY compiles to the same one region per clause as any
+/// other body**, its refusal included (`r[instr.finally.deviation.179]`). No
+/// corpus program can hold a FINALLY while the block is refused, since the
+/// oracle runs it, so the sweep's own check runs on these bodies here.
+#[test]
+fn a_block_with_a_finally_keeps_one_region_per_clause() {
+    let text = b"do\n  nop\nfinally\n  nop\nend\n\
+        loop i = 1 to 2\n  leave\nfinally\n  nop\nend\n\
+        select case 1\n  when 1 then nop\nfinally\n  nop\nend\n\
+        select\n  when 1 then nop\n  otherwise nop\nfinally\n  nop\nend\n";
+    let program = parse_program(text.to_vec()).expect("the FINALLY blocks parse");
+    let mut seen = Seen::default();
+    for (body, what) in bodies(&program) {
+        check_body(
+            body,
+            &program.symbols,
+            &program.source,
+            &format!("finally blocks {what}"),
+            &mut seen,
+        );
+    }
+}

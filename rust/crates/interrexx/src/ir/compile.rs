@@ -312,27 +312,6 @@ fn compile_settled(
         let pool = super::trace_flow::for_emission(plan, index, settings[index]);
         let echoes_values = pool.echoes_values();
         let echoes_keyword = pool.echoes_keyword();
-        // A block with a FINALLY is refused as it starts, whichever way it
-        // would be left (`r[instr.finally.deviation.179]`): the FINALLY's own
-        // clause, run in front of the block's, is what refuses.
-        let handlers = match &instruction.kind {
-            InstructionKind::Do(body_node) | InstructionKind::Loop(body_node) => {
-                body_node.handlers.as_deref()
-            }
-            InstructionKind::Select { handlers, .. } => handlers.as_deref(),
-            _ => None,
-        };
-        if let Some(finally) = handlers.and_then(|handlers| handlers.finally) {
-            let at = op_index(&ops)?;
-            ops.push(Op::Clause {
-                index: instruction_index(finally)?,
-                end: 0,
-            });
-            ops.push(Op::Exec {
-                index: instruction_index(finally)?,
-            });
-            close_region(&mut ops, at)?;
-        }
         match &instruction.kind {
             // `DO` and `LOOP` are the same construct under two spellings
             // (`step`'s own arm matches them together), so they compile the
@@ -367,6 +346,14 @@ fn compile_settled(
                     end: 0,
                 });
                 push_echo(&mut ops, echo, instruction_index(index)?);
+                push_finally_refusal(
+                    &mut ops,
+                    body_node
+                        .handlers
+                        .as_ref()
+                        .and_then(|handlers| handlers.finally),
+                    instruction_index(index)?,
+                );
                 for (slot, &(role, dst)) in header.iter().enumerate() {
                     let slot = instruction_index(slot)?;
                     // The counter's reset value, filed before any header
@@ -632,6 +619,7 @@ fn compile_settled(
                 whens,
                 otherwise,
                 end,
+                handlers,
                 ..
             } => {
                 let select_end = otherwise_range(len, *end);
@@ -652,6 +640,11 @@ fn compile_settled(
                     end: 0,
                 });
                 push_echo(&mut ops, echo, instruction_index(index)?);
+                push_finally_refusal(
+                    &mut ops,
+                    handlers.as_ref().and_then(|handlers| handlers.finally),
+                    instruction_index(index)?,
+                );
                 if let (Some(dst), Some(case)) =
                     (case_reg, case.as_ref().map(|case| body.expr(*case)))
                 {
@@ -2870,6 +2863,16 @@ fn echoes(trace: ChunkTrace, instruction: &Instruction) -> bool {
         matches!(instruction.kind, InstructionKind::Label { .. }),
         matches!(instruction.kind, InstructionKind::Command { .. }),
     )
+}
+
+/// A block with a FINALLY is refused as it starts, whichever way it would be
+/// left (`r[instr.finally.deviation.179]`): the block's own clause region steps
+/// the block before its header, and that step is what refuses, so the block's
+/// own line is the last one traced.
+fn push_finally_refusal(ops: &mut Vec<Op>, finally: Option<usize>, index: u32) {
+    if finally.is_some() {
+        ops.push(Op::Exec { index });
+    }
 }
 
 /// Pushes the clause echo op, if `echo`, as the **first** op of the region

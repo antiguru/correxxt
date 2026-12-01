@@ -237,7 +237,9 @@ naming the FINALLY when it starts, before its first clause, whichever way it
 would be left ([Deviation 179](../deviations.md)). The program ends with exit
 code 120 and writes the message to standard error. A block that never starts
 does not end the program, and a block left by a taken WHEN or by LEAVE ends it
-all the same. ooRexx runs the clause whenever control leaves the block.
+all the same. Under TRACE, the block's own DO, LOOP or SELECT clause is the
+last clause traced, and none of its expressions is evaluated. ooRexx runs the
+clause whenever control leaves the block.
 
 ```rexx
 say 'before'
@@ -277,4 +279,20 @@ say 'after'
 ```
 
 ```output rc=120
+```
+
+```rexx
+.traceoutput~destination(.output)
+trace r
+select case f()
+  when 1 then nop
+finally
+  nop
+end
+exit
+f: say 'in f'; return 1
+```
+
+```output rc=120
+     3 *-* select case f()
 ```
