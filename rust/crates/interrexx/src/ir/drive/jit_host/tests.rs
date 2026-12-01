@@ -506,3 +506,59 @@ fn compiled_passes_count_the_clauses_the_driver_counts() {
         );
     }
 }
+
+/// A block with CATCH and FINALLY clauses in a compiled body opens and closes
+/// its guard in compiled code: a pass that raises nothing does not leave it,
+/// and one whose condition a CATCH clause takes leaves for the driver, which
+/// runs the clause, and the next pass runs compiled again.
+#[test]
+fn a_guarded_block_stays_compiled_until_a_condition_is_caught() {
+    let entries = |every: u32| {
+        reset_compiled_runs();
+        ran(format!(
+            "t = 0; n = 0\n\
+             do i = 1 to {}\n\
+             \x20 x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i\n\
+             \x20 x = x + 1; y = y + 2; z = z + 3; w = w + 4\n\
+             \x20 v = i\n\
+             \x20 if i // {every} = 0 then v = 'x'\n\
+             \x20 do\n\
+             \x20   t = t + v\n\
+             \x20 catch syntax\n\
+             \x20   n = n + 1\n\
+             \x20 finally\n\
+             \x20   t = t + 1\n\
+             \x20 end\n\
+             end\n\
+             say t n",
+            super::THRESHOLD + 4000
+        )
+        .as_bytes());
+        (compiled_runs(), retirements())
+    };
+    assert_eq!(entries(100_000), (1, 0), "a pass with no condition left");
+    // Caught at 8000, 9000, 10000 and 11000, past the compile.
+    assert_eq!(entries(1000), (5, 0), "a caught condition's pass");
+}
+
+/// A loop with CATCH and FINALLY clauses of its own compiles: its guard was
+/// opened before its first pass, and its clauses run in the driver once the
+/// loop has ended.
+#[test]
+fn a_loop_with_its_own_handlers_compiles() {
+    reset_compiled_runs();
+    ran(format!(
+        "t = 0\n\
+         do i = 1 to {}\n\
+         \x20 t = t + i; u = t // 7; v = u * 3 - i\n\
+         catch syntax\n\
+         \x20 say 'caught'\n\
+         finally\n\
+         \x20 t = t + 1\n\
+         end\n\
+         say t",
+        super::THRESHOLD + 2000
+    )
+    .as_bytes());
+    assert_eq!(compiled_runs(), 1, "the loop did not compile, or left");
+}
