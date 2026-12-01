@@ -203,3 +203,44 @@ fn nested_blocks_with_finally_translate_in_linear_time() {
         "300,000 nested blocks with FINALLY took {spent:?} to translate"
     );
 }
+
+/// Builds one block closed by a FINALLY clause, and inside that clause
+/// `depth` labelled DO blocks nested inside one another, each holding a LEAVE.
+/// With `innermost`, each LEAVE names its own block; otherwise each names the
+/// outermost of them.
+fn leaves_in_finally_program(depth: usize, innermost: bool) -> Vec<u8> {
+    let mut src = String::from("do\nnop\nfinally\n");
+    for k in 0..depth {
+        let target = if innermost { k } else { 0 };
+        src.push_str(&format!("do label a{k}\nleave a{target}\n"));
+    }
+    src.push_str(&"end\n".repeat(depth));
+    src.push_str("end\n");
+    src.into_bytes()
+}
+
+/// A LEAVE or ITERATE inside a FINALLY clause finds the block it selects
+/// without a walk of the blocks opened since the FINALLY
+/// (`r[instr.finally.static]`), whether that block is the innermost or the
+/// outermost of them. A walk from either end makes one of these depths
+/// quadratic, which is far past the bound; linear work is far under it.
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "this test bounds real translation time"
+)]
+fn leaves_inside_a_finally_translate_in_linear_time() {
+    for innermost in [true, false] {
+        let source = leaves_in_finally_program(100_000, innermost);
+        let start = std::time::Instant::now();
+        let program = with_parser_stack(|| parse_program(source))
+            .expect("spawns")
+            .expect("parses");
+        let spent = start.elapsed();
+        drop(program);
+        assert!(
+            spent < std::time::Duration::from_secs(5),
+            "100,000 LEAVEs inside a FINALLY (innermost: {innermost}) took {spent:?} to translate"
+        );
+    }
+}

@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use rustc_hash::FxHashMap;
+
 use interrexx_inventory::errors::{
     E7_1, E7_2, E8_2, E9_1, E9_2, E10_1, E10_2, E10_3, E10_4, E10_5, E10_6, E10_7, E10_8, E10_9,
     E10_11, E10_12, E10_13, E10_14, E10_15, E14_1, E14_2, E14_3, E14_4, E14_5, E14_901, E47_2,
@@ -128,6 +130,12 @@ pub(crate) struct Block<'a> {
     /// Where each FINALLY frame stands in `control`, innermost last, so that a
     /// clause finds the FINALLY clause it is in without a walk of the stack.
     open_finally: Vec<usize>,
+    /// Where each repetitive loop frame stands in `control`, innermost last:
+    /// the blocks an unnamed LEAVE or ITERATE may select.
+    open_loops: Vec<usize>,
+    /// Where each labelled block frame stands in `control`, innermost last,
+    /// by label: the blocks a named LEAVE or ITERATE may select.
+    open_labels: FxHashMap<SymbolId, Vec<usize>>,
 }
 
 impl<'a> Block<'a> {
@@ -150,6 +158,8 @@ impl<'a> Block<'a> {
             local: None,
             last_forward: None,
             open_finally: Vec::new(),
+            open_loops: Vec::new(),
+            open_labels: FxHashMap::default(),
         }
     }
 
@@ -218,14 +228,21 @@ impl<'a> Block<'a> {
     }
 
     fn push(&mut self, kind: Control, index: Option<usize>, parent: Option<usize>) {
-        if kind == Control::Finally {
-            self.open_finally.push(self.control.len());
-        }
-        self.control.push(Frame {
+        let at = self.control.len();
+        let frame = Frame {
             kind,
             index,
             parent,
-        });
+        };
+        match kind {
+            Control::Finally => self.open_finally.push(at),
+            Control::Loop => self.open_loops.push(at),
+            _ => {}
+        }
+        if let Some(label) = self.label(frame) {
+            self.open_labels.entry(label).or_default().push(at);
+        }
+        self.control.push(frame);
     }
 
     fn pop(&mut self) -> Frame {
@@ -233,8 +250,20 @@ impl<'a> Block<'a> {
             .control
             .pop()
             .expect("the First frame is never popped before the body ends");
-        if frame.kind == Control::Finally {
-            self.open_finally.pop();
+        match frame.kind {
+            Control::Finally => {
+                self.open_finally.pop();
+            }
+            Control::Loop => {
+                self.open_loops.pop();
+            }
+            _ => {}
+        }
+        if let Some(label) = self.label(frame) {
+            self.open_labels
+                .get_mut(&label)
+                .and_then(Vec::pop)
+                .expect("a labelled frame was recorded when it was pushed");
         }
         frame
     }
@@ -664,9 +693,15 @@ impl<'a> Block<'a> {
             InstructionKind::Signal(signal) => !matches!(**signal, Signal::Trap(_)),
             InstructionKind::Raise(raise) => raise.result.is_some(),
             InstructionKind::Forward(forward) => !forward.continue_,
+            // The innermost block the name selects is the target, so the
+            // instruction leaves the clause exactly when that block stands
+            // below the FINALLY or there is none.
             InstructionKind::Leave { name } | InstructionKind::Iterate { name } => {
-                let inside = &self.control[at + 1..];
-                !inside.iter().any(|frame| self.selects(*frame, *name))
+                let innermost = match name {
+                    Some(name) => self.open_labels.get(name).and_then(|open| open.last()),
+                    None => self.open_loops.last(),
+                };
+                innermost.is_none_or(|&target| target < at)
             }
             _ => false,
         };
@@ -686,11 +721,10 @@ impl<'a> Block<'a> {
         ))
     }
 
-    /// Whether a LEAVE or ITERATE with `name` would select the block `frame`
-    /// stands for: a named one selects a block of that name, an unnamed one
-    /// a repetitive loop (`r[instr.leave.target]`).
-    fn selects(&self, frame: Frame, name: Option<SymbolId>) -> bool {
-        let label = match frame.kind {
+    /// The label a LEAVE or ITERATE with a name selects the block `frame`
+    /// stands for by (`r[instr.leave.target]`), if it is a labelled block.
+    fn label(&self, frame: Frame) -> Option<SymbolId> {
+        match frame.kind {
             Control::Do | Control::Loop => match &self.instructions[frame.index()].kind {
                 InstructionKind::Do(body) | InstructionKind::Loop(body) => body.label,
                 other => panic!("a DO or LOOP frame stands for a loop, not {other:?}"),
@@ -699,11 +733,7 @@ impl<'a> Block<'a> {
                 InstructionKind::Select { label, .. } => *label,
                 other => panic!("a SELECT frame stands for a SELECT, not {other:?}"),
             },
-            _ => return false,
-        };
-        match name {
-            Some(name) => label == Some(name),
-            None => frame.kind == Control::Loop,
+            _ => None,
         }
     }
 
