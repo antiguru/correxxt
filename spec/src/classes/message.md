@@ -854,6 +854,54 @@ caller, finally: 1 1
 caught by the caller
 ```
 
+r[class.message.send.settled.again]
+Where the code that made a failed send sends the message again while that send
+waits to be settled, the new send replaces it, as a new run of a message
+replaces what the last one left: the message is settled by the new send alone,
+its targets are sent `messageComplete` once for it, and the condition of the
+earlier send settles nothing when it leaves that code. In the example the
+FINALLY clause sends the message again, and this time the send answers a
+result.
+
+```rexx
+t = .t~new
+m = .message~new(t, 'foo')
+m~notify(.n~new)
+do
+  call sender t, m
+catch syntax
+  say 'caught' condition('O')~code
+end
+say m~completed m~hasError m~result (m~errorCondition == .nil)
+exit
+sender:
+  do
+    arg(2)~send
+  finally
+    arg(1)~ok = 1
+    arg(2)~send
+    say 'sent again:' arg(2)~result
+  end
+  return
+::class t
+::attribute ok
+::method init
+  self~ok = 0
+::method foo
+  if self~ok then return 'good'
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+```
+
+```output
+notified
+sent again: good
+caught 40.1
+1 0 good 1
+```
+
 r[class.message.sendwith]
 `sendWith(target, array)` is `send` with the arguments of the message in an
 array, and it replaces the arguments always. The array is required

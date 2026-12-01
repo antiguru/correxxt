@@ -1265,7 +1265,14 @@ pub(super) fn record_held(
 /// The outcome of an earlier send forgotten.
 fn clear_completion(interp: &mut Interp, message: ObjRef) {
     interp.message_outcomes.remove(&message);
+    // An earlier failed send this activity has not yet settled is forgotten
+    // with its outcome: the message is settled by the new send alone
+    // (`r[class.message.send.settled.again]`).
     interp.unsettled_sends.remove(&message);
+    interp
+        .activity
+        .failed_sends
+        .retain(|&failed| failed != message);
     interp.unnotified_messages.remove(&message);
     interp.remove_native_entry(message, MESSAGE_RESULT);
     interp.remove_native_entry(message, MESSAGE_CONDITION);
