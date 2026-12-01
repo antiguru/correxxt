@@ -330,8 +330,10 @@ say countstr('&', errortext('40.912', .array~of('&1', '&2', '&3')))
 
 r[bif.errortext.values.item]
 An item is put in as its string value when it is a string or a number, as its
-contents when it is a `MutableBuffer`, and otherwise as the name that an error
-message gives an object, which is its `OBJECTNAME` ([the name
+contents when it is a `MutableBuffer`, and as its default value, put in by
+these same rules, when it is a `Stem`; a `Stem` that has no default value is put
+in as its name. Any other item is put in as the name that an error message
+gives an object, which is its `OBJECTNAME` ([the name
 rule](r:class.object.objectname)): `an Array` or `The NIL object`, unless its
 class has an `OBJECTNAME` of its own. No `STRING` method is sent to it. An item
 is rendered only when it fills a place: one past the first `k` places, one whose
@@ -343,6 +345,11 @@ t = errortext('40.912', .array~of(.zq~new, .nil, .mutablebuffer~new('MMM')))
 say (pos('a ZQ', t) > 0) (pos('The NIL object', t) > 0) (pos('MMM', t) > 0)
 t = errortext('40.912', .array~of(.array~of(1), 3.10, '4.50'))
 say (pos('an Array', t) > 0) (pos('3.10', t) > 0) (pos('4.50', t) > 0)
+s. = 'SSS'
+d. = .array~of(1)
+drop v.
+t = errortext('40.912', .array~of(s., d., v.))
+say (pos('SSS', t) > 0) (pos('an Array', t) > 0) (pos('V.', t) > 0) (pos('a Stem', t) > 0)
 ::class zq
 ::method string
   say 'STRING sent'
@@ -355,6 +362,7 @@ say (pos('an Array', t) > 0) (pos('3.10', t) > 0) (pos('4.50', t) > 0)
 ```output
 1 1 1
 1 1 1
+1 1 1 0
 ```
 
 ```rexx
