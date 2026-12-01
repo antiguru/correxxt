@@ -1954,7 +1954,8 @@ fn compile_settled(
         conditions: super::valid::ValidOps::new(conditions, registers)?,
         condition_of: condition_of.into_boxed_slice(),
         loop_test_of: loop_test_of.into_boxed_slice(),
-        guards: (!guards.is_empty()).then(|| guards.into_iter().map(std::rc::Rc::new).collect()),
+        guards: (!guards.is_empty())
+            .then(|| Box::new(guards.into_iter().map(std::rc::Rc::new).collect())),
     })
 }
 

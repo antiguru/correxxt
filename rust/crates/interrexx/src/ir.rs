@@ -921,9 +921,15 @@ pub(crate) struct Chunk {
     pub(crate) jit: Box<drive::jit_host::Loops>,
     /// The blocks with CATCH clauses, which [`Op::GuardEnter`] indexes.
     /// `None` for the chunk of a body that has none, which is nearly every
-    /// one: a thin pointer, so that the chunk stays as wide as it was.
-    guards: Option<Box<[std::rc::Rc<drive::GuardInfo>]>>,
+    /// one. The slice is boxed again so that the field is one word, as the
+    /// `jit` field is boxed: a boxed slice is two, a pointer and a length.
+    guards: GuardTable,
 }
+
+/// [`Chunk::guards`]' type, one word wide.
+type GuardTable = Option<Box<Box<[std::rc::Rc<drive::GuardInfo>]>>>;
+
+const _: () = assert!(size_of::<GuardTable>() == size_of::<usize>());
 
 impl Chunk {
     /// The op instruction `index` starts at, or `None` when the map is
