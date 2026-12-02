@@ -603,6 +603,40 @@ cleanup
      4 *-*   m~send
 ```
 
+```rexx
+signal on syntax
+call r
+exit
+r:
+do
+  call sub
+finally
+  say 'cleanup'
+end
+return
+syntax:
+  c = condition('o')
+  do frame over c~stackframes
+    say frame~line frame~traceline
+  end
+  do line over c~traceback
+    say line
+  end
+  exit
+::routine sub
+  x = 1/0
+```
+
+```output
+cleanup
+21     21 *-* x = 1/0
+6      6 *-*     call sub
+2      2 *-* call r
+    21 *-* x = 1/0
+     6 *-*     call sub
+     2 *-* call r
+```
+
 ## What it may not do while it runs
 
 r[instr.finally.dynamic]
