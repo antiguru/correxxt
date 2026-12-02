@@ -2163,9 +2163,9 @@ fn compile_attempt(
     assert_call_echoes_follow_their_op(&ops);
     assert_keyword_echoes_precede_their_value(&ops);
     assert_region_ops_name_their_clause(&ops);
-    // Debug builds only: it walks every region's slots and sorts their
-    // ranges, which costs every compile, `INTERPRET`'s too, what the checks
-    // beside it do not. Its own tests call it directly, in every profile.
+    // Debug builds only: unlike the checks beside it, it walks and sorts
+    // every region's slots, a cost every compile pays, `INTERPRET`'s
+    // included. Its own tests call it directly, in every profile.
     if cfg!(debug_assertions) {
         assert_node_ops_lie_in_their_clause(body, &ops);
     }
