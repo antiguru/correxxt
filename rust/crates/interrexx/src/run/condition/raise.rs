@@ -510,6 +510,8 @@ impl Interp {
         };
         let rc_text = held.code.map(|[_, code]| self.to_text(code).to_vec());
         let description_object = held.description.map(|[value, _]| value);
+        let object_description =
+            description_object.is_some_and(|value| !self.is_string_valued(value));
         let description = match held.description {
             Some([_, text]) if raise.condition.as_ref() == b"NOMETHOD" => {
                 Some(self.to_text(text).to_vec())
@@ -679,6 +681,10 @@ impl Interp {
                 let mut raised = Raised::condition(condition_name(&name));
                 raised.rc = rc;
                 raised.description = description;
+                raised
+                    .delivery
+                    .marks
+                    .set_object_description(object_description);
                 // Captured here, where the raising activation is still
                 // current: it is popped by the `Flow::Return` this branch
                 // does not take, and a `SIGNAL ON` handler sees the caller's
