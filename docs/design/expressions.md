@@ -114,10 +114,10 @@ The field names and widths are a sketch; the implementation fixes them with a si
   `scoped`, then the arguments. That is the order they are evaluated in.
 * **`VariableReference` is a leaf.** Its operand is never evaluated, only named, so it is not a
   child; the symbol and whether it is a stem are the node's payload. The scans that collect the
-  symbols an expression names read that payload, as they visit the child today: the plan's
-  `note` gives the symbol its variable slot, and `guard_exposes` counts it among the variables a
-  `GUARD ... WHEN` watches, so `GUARD ON WHEN check(>x)`, whose only variable is the reference,
-  is accepted as it is today and not refused with 99.913. Neither reads the variable.
+  symbols an expression names read that payload: the plan's `note` gives the symbol its variable
+  slot, and `guard_exposes` counts it among the variables a `GUARD ... WHEN` watches, so
+  `GUARD ON WHEN check(>x)`, whose only variable is the reference, is accepted and not refused
+  with 99.913. Neither reads the variable.
   `ClassResolver` is a leaf already.
 * **Every node is addressable by its id.** An op names a node by its `ExprId`, which addresses any
   node of the body. An address that is a route from the slot's root would have a width, past
@@ -370,9 +370,9 @@ the time the call op writes, so the register is free. Golden register numbers ch
 register counts do not grow.
 
 An `Omitted` node takes no register, unless it is the slot's first node, where it takes `dst`. A
-call or list whose first position is omitted releases its arguments' registers once they are
-pushed and takes its result register after them. Otherwise `f(,,,x)` would hold a register per
-omitted position.
+call or list whose first position is omitted releases its arguments' registers once they are pushed,
+and its result takes the lowest of them, which the op writes only after reading its arguments.
+Otherwise `f(,,,x)` would hold a register per omitted position.
 
 The ops interleaved between children come from the child-root events: `PushArg` and
 `TraceArgument` after each argument's root (an `Omitted` node pushes `ARG_OMITTED`), and
@@ -443,17 +443,15 @@ clause it never reaches. So the widths split by what they bound, read from the r
   instruction index past `u32`, which no program reaches; the compiler then compiles again rather
   than answer it. The widths of one clause are the registers, the arguments of one call, the items
   of one `RAISE ARRAY` and the entries of one `PARSE` template.
-  Registers count what is pending in the
-  clause and what an enclosing `DO`, `LOOP` or `SELECT CASE` holds across its body, so a clause
-  nested in enough loops can pass the width with little of its own. A `DO`, `LOOP` or
-  `SELECT CASE` whose own header registers do not fit raises at its header clause, and the clauses
-  that read what the header would have recorded compile to the same op: the `END` of such a loop,
-  and the listed `WHEN`s and the `END` of such a `SELECT CASE`. A block with CATCH or FINALLY
-  clauses opens its guard ahead of a refused header as it does ahead of one that compiled, since
-  the guard covers the header's expressions (`r[instr.catch.covers]`): its CATCH clauses catch the
-  5, and its `END`, which a CATCH or FINALLY clause runs into to close the guard, is not refused.
-  An `IF` or `WHEN` whose condition does not fit refuses only its own clause. The width of a clause's expression slots, which
-  today's ops carry, goes with `NodePath` in step 2, since an op names its node by `ExprId`.
+  Registers count what is pending in the clause and what an enclosing `DO`, `LOOP` or `SELECT CASE`
+  holds across its body, so a clause nested in enough loops can pass the width with little of its
+  own. A `DO`, `LOOP` or `SELECT CASE` whose own header registers do not fit raises at its header
+  clause, and the clauses that read what the header would have recorded compile to the same op: the
+  `END` of such a loop, and the listed `WHEN`s and the `END` of such a `SELECT CASE`. A block with
+  CATCH or FINALLY clauses opens its guard ahead of a refused header as it does ahead of one that
+  compiled, since the guard covers the header's expressions (`r[instr.catch.covers]`): its CATCH
+  clauses catch the 5, and its `END`, which a CATCH or FINALLY clause runs into to close the guard,
+  is not refused. An `IF` or `WHEN` whose condition does not fit refuses only its own clause.
 * **A width of the whole body refuses the body before it runs.** These are the op stream, the
   constant table, and the arithmetic, send and call sites, each counted over the body. They raise
   `SYNTAX 5` when the body is entered, in the activation that enters it, before any clause of the
@@ -485,8 +483,8 @@ to a chunk of its own. What reaches the evaluator today, read from the compiler 
 
 * **Slots that compile to `Op::EvalExpr`.** `native_shape` declines a slot holding a `Logical`
   list, or a call, send or list of more arguments than an op's `argc` holds (the next item). It
-  also checks each binary operator for a native op, and every operator a `Binary` node can hold
-  (all but the prefix-only `\`) has one. A `Logical`
+  also checks each binary operator for a native op, and every operator the parser puts in a `Binary`
+  node (all but the prefix-only `\`) has one. A `Logical`
   list compiles each part followed by a test that jumps to the false exit, with the keyword the
   test reports, which is the short circuit `ConditionJump` already gives a single condition.
 * **A call, send or list of more arguments than an op's `argc` holds** (`u16`). From step 2 its
@@ -544,12 +542,11 @@ it reads a node only for an assignment target's kind, which is a leaf its op nam
 compiler in three ways:
 
 * It reads expression nodes only through the ids its ops carry, never by walking a subtree.
-* Every op this design adds (the qualified call, the logical tests, the cascade send) gets an arm
-  of its own in `jit_host.rs`'s step match: a native step, a `Step::Op` the driver runs from
-  inside the compiled loop, or a refusal with the reason. The match's catch-all
-  arm refuses the whole loop without saying so, so an op left to it costs speed silently; the pull
-  request that adds an op names it there. The arms for `Op::EvalExpr` go with that op, and those
-  for `Op::CallExpr` with it in step 2.
+* Every op this design adds (the logical tests, the cascade send) gets an arm of its own in
+  `jit_host.rs`'s step match: a native step, a `Step::Op` the driver runs from inside the compiled
+  loop, or a refusal with the reason. The match's catch-all arm refuses the whole loop without
+  saying so, so an op left to it costs speed silently; the pull request that adds an op names it
+  there. The arms for `Op::EvalExpr` go with that op.
 * The `jit` CI job builds the feature, so a type change the host misses fails there.
 
 `INTERPRET`ed code is still never compiled by the JIT, as `decisions.md` records.
@@ -757,15 +754,14 @@ one stack.
    [IR compilation](#ir-compilation)).
 3. **The scans.** `guard_exposes`, `calls_nothing`, and the remaining shallow matches;
    `guard_exposes` reads a variable reference's symbol from its payload.
-4. **Retiring the evaluator.** Ops for `QualifiedCall`, `Logical` lists and cascade message
-   instructions; the step functions, message-term assignment, PARSE template patterns and
-   `::CONSTANT` values, on both of their paths, taking their values from registers; the
-   call-resolution witnesses of Risks carried to the compiled path; what a slot holding a call,
-   send or list of more arguments than `u16` holds does without the evaluator; `Op::EvalExpr`,
-   `eval.rs`'s tree walker and `MAX_EVAL_DEPTH` removed; the JIT host's arms. If it is too large
-   to review as one, it splits where it stays green: first the new ops, which leave
-   `Op::EvalExpr` with no slot to compile, then the step functions, which leave `eval` with no
-   caller.
+4. **Retiring the evaluator.** Ops for `Logical` lists and cascade message instructions; the step
+   functions, message-term assignment, PARSE template patterns and `::CONSTANT` values, on both of
+   their paths, taking their values from registers; the call-resolution witnesses of Risks carried
+   to the compiled path; what a slot holding a call, send or list of more arguments than `u16` holds
+   does without the evaluator; `Op::EvalExpr`, `eval.rs`'s tree walker and `MAX_EVAL_DEPTH` removed;
+   the JIT host's arms. If it is too large to review as one, it splits where it stays green: first
+   the new ops, which leave `Op::EvalExpr` with no slot to compile, then the step functions, which
+   leave `eval` with no caller.
 5. **Removing the view.** `ExprRef::kind()` and its child views go, so that the only way into the
    arena is the range and per-node operand ids. The end-to-end flat-chain test lands here, if it
    has not landed earlier as an expected failure.
@@ -809,10 +805,10 @@ under a named mistake of the new code.
   a `SYNTAX` condition with code 5 and no subcode at that clause. A program test in the same step
   nests `1 + a~m(1 + a~m(...))`, which keeps two values pending per level, deep enough to pass the
   width while staying under `MAX_EXPR_DEPTH`; it traps the error with `SIGNAL ON SYNTAX` and goes
-  on. Today it prints its value, because the slot runs on the evaluator past `NodePath`'s width, so
-  the test pins the move from a value to Error 5. In step 7, `1 + (1 + (...))`, `a~m(a~m(...))` and
-  `f(1, f(1, ...))`, which keep one value pending per level and so pass the width only past
-  `MAX_EXPR_DEPTH`, raise Error 5 the same way; today each raises 11.1 from the parser.
+  on. The test pins that the slot raises Error 5 at its clause rather than running on the evaluator.
+  In step 7, `1 + (1 + (...))`, `a~m(a~m(...))` and `f(1, f(1, ...))`, which keep one value pending
+  per level and so pass the width only past `MAX_EXPR_DEPTH`, raise Error 5 the same way; today each
+  raises 11.1 from the parser.
 * **Every compiler width raises 5.** In step 2, each `ChunkTooLarge` reason a program can reach
   raises a `SYNTAX` condition with code 5, built from an oversized input where that is cheap and
   otherwise with the width lowered under `cfg(test)`; the `ValidOps` operand check stays loud.
@@ -960,10 +956,10 @@ same way.
   report another of them. That is allowed; what must hold is that the reported fault is present,
   which the comparison above checks and the reviewed list makes visible. An expression with one
   fault should report the code it reports today; a difference there is a defect of the new parser.
-* **A program that runs today raises 5.** A slot that passes the register width while staying
-  under `MAX_EXPR_DEPTH`, such as `1 + a~m(1 + a~m(...))` nested deep, runs today because it
-  falls back to the evaluator for `NodePath`'s width. From step 2 it compiles and raises Error 5.
-  That follows from keeping registers `u16` with no parking, and the test above pins it.
+* **A slot past the register width raises 5.** A slot that passes the register width while staying
+  under `MAX_EXPR_DEPTH`, such as `1 + a~m(1 + a~m(...))` nested deep, compiles and raises Error 5
+  rather than falling back to the evaluator. That follows from keeping registers `u16` with no
+  parking, and the test above pins it.
 * **Golden and image churn.** Every golden with a node address and every recorded image change
   once.
 * **The view lives for several steps.** It keeps the recursive consumers compiling, which makes

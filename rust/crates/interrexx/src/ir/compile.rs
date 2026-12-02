@@ -501,7 +501,8 @@ fn compile_attempt(
         // is raised where the header's own expressions are evaluated, which
         // the guard covers, so its CATCH clauses catch it as they catch any
         // error of the header. Its body is never reached, since no label may
-        // lie inside the block (47.4), so a refused loop has no pass boundary
+        // lie inside the block (`r[lex.clauses.label]`), so a refused loop
+        // has no pass boundary
         // and its body's end jumps past the clauses as a block's does. Its
         // `END` stays the clause a CATCH or FINALLY clause runs into
         // ([`owned_by`]).
@@ -541,7 +542,7 @@ fn compile_attempt(
         // `Before::SelectBranchEnd`, so the last clause of the branch falls
         // through into the `ELSE` or into the next `WHEN`'s test. Nothing runs
         // that branch: no label may lie inside an `IF`, `SELECT` or `DO`
-        // (47.2, 47.3, 47.4), so the only way into it is through the marked
+        // (`r[lex.clauses.label]`), so the only way into it is through the marked
         // clause, which raises. `SYNTAX` cannot be trapped by `CALL ON` to
         // resume past it, and a CATCH clause that catches it resumes at that
         // CATCH clause, which no branch of its block's body contains.
@@ -2746,8 +2747,9 @@ fn child_count(exprs: &Exprs, kind: &NodeKind) -> usize {
 /// call's, send's or list's arguments are read from their registers by a
 /// builtin the JIT calls in place, as well as pushed, and a release any
 /// earlier would hand one out to the next argument. An omitted position takes
-/// no register; a call or list whose first position is omitted takes its own
-/// after its arguments'.
+/// no register; a call or list whose first position is omitted releases its
+/// arguments' registers once they are pushed, and its result takes the lowest
+/// of them, which the op writes only after reading its arguments.
 #[expect(
     clippy::too_many_arguments,
     reason = "the emission sinks, the plan a read resolves its slot against, and the slot"
@@ -2789,7 +2791,9 @@ fn compile_slot<'a>(
             }) => (Some(reg), mark),
             // A call or list whose first position is omitted: every argument
             // is pushed by now, so the registers they hold go back and the
-            // result takes the lowest.
+            // result takes the lowest. No op is emitted between this release
+            // and the call or list op, and that op reads its arguments before
+            // it writes its result, so the shared register is safe.
             Some(&Pending { reg: None, mark }) => {
                 registers.release(mark);
                 (Some(registers.alloc()?), mark)

@@ -5076,11 +5076,10 @@ fn execute_kept(
             NOT_IMPLEMENTED_EXIT
         }
         Err(Failure::Raised(raised)) => {
-            // `run_activation` records the site on the way out. The stack is
-            // empty only for a condition raised before the main program's
-            // first clause, a body past a width of its compiled form
-            // (`docs/design/expressions.md`, "Where Error 5 is raised"): the
-            // report then names the program with no line.
+            // `run_activation` records the site on the way out. An empty
+            // stack, as for a main program whose body is past a width of its
+            // compiled form (`docs/design/expressions.md`, "Where Error 5 is
+            // raised"), names the program with no line.
             let site = ClauseSite {
                 path,
                 sites: &failure_sites,

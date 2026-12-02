@@ -2386,8 +2386,8 @@ impl Raised {
                 FailureSite::Reraised { .. } => {}
             }
         }
-        // The innermost *clause* entry's line. A report with no level at all
-        // is a main program that raised before its first clause, and names the
+        // The innermost *clause* entry's line. A report with no level at all,
+        // as for a main program that raised before its first clause, names the
         // program with no line, as a `Packaged` level does. A
         // `Rendered` entry is skipped rather than counted: it has no line of
         // its own, and the sending clause's line is reported above it. **The

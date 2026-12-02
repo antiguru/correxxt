@@ -590,8 +590,7 @@ fn pass_of(
                 // A call its site has resolved to a quiet builtin, with few
                 // enough arguments to carry: its pushes are dropped, and the
                 // call reads their registers itself (`Host::quiet_builtin`),
-                // which nothing writes before the call, since the compiler
-                // releases them only after it.
+                // which nothing writes between the pushes and the call.
                 Op::CallArgs { site, argc, .. }
                     if let Some(Resolved::Builtin(target)) =
                         chunk.resolved_call(site, generation)
