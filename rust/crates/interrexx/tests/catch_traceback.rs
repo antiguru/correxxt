@@ -73,7 +73,7 @@ fn an_untrapped_raise_keeps_its_block_indentation_under_a_finally() {
     }
 }
 
-/// spec: instr.catch.handlers, instr.finally.handlers
+/// spec: instr.catch.handlers, instr.finally.handlers, cond.traps.signal.call
 ///
 /// An error that nothing takes, raised by a `CALL ON` handler that a failing
 /// clause queued and that runs as a CATCH or FINALLY clause of its block
