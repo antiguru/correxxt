@@ -292,7 +292,8 @@ impl Interp {
                     // The trap that later takes the condition builds its own
                     // object with the raise's objects too
                     // (`r[instr.raise.description]`,
-                    // `r[instr.raise.additional]`), so this build leaves them
+                    // `r[instr.raise.additional]`,
+                    // `r[instr.throw.information]`), so this build leaves them
                     // in place. The build roots each it takes as a temporary
                     // of this frame, and they are back before the frame goes.
                     let kept = (
