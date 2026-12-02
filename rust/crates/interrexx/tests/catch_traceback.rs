@@ -1,5 +1,5 @@
-//! The traceback of an untrapped condition raised in a block with CATCH
-//! clauses, which is written to stderr and so is out of reach of a
+//! The traceback of an untrapped condition raised in a block with CATCH or
+//! FINALLY clauses, which is written to stderr and so is out of reach of a
 //! specification example.
 
 use interrexx::{Invocation, run_program};
@@ -48,5 +48,27 @@ fn an_untrapped_raise_keeps_its_block_indentation_under_a_catch() {
             assert!(guarded.lines().any(|at| at == line), "{line}\n{guarded}");
             assert_eq!(guarded, plain, "{program}");
         }
+    }
+}
+
+/// spec: instr.finally.deviation.187
+///
+/// The same for a block with a FINALLY clause, which runs before the report.
+#[test]
+fn an_untrapped_raise_keeps_its_block_indentation_under_a_finally() {
+    for condition in ["halt", "nomethod"] {
+        let plain = stderr_of(&format!(
+            "call r\nexit\nr:\ndo\n  raise {condition}\n  nop\n  nop\nend\n"
+        ));
+        let guarded = stderr_of(&format!(
+            "call r\nexit\nr:\ndo\n  raise {condition}\nfinally\n  nop\nend\n"
+        ));
+        let first = guarded.lines().next().expect("a traceback line");
+        assert_eq!(
+            first,
+            format!("     5 *-*     raise {condition}"),
+            "{guarded}"
+        );
+        assert_eq!(guarded, plain, "{condition}");
     }
 }

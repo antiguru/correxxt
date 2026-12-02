@@ -434,6 +434,11 @@ impl Interp {
 
     /// The condition `raise` raises, from what its parts left.
     fn raise_held(&mut self, raise: &Raise, held: RaiseHeld) -> Result<Flow, Failure> {
+        // With RETURN or EXIT, the RAISE leaves as those do
+        // (`r[instr.finally.dynamic]`).
+        if let Some(result) = &raise.result {
+            self.finally_left_by("RAISE", result.exit)?;
+        }
         if raise.propagate {
             return self.raise_propagate(raise, held);
         }
@@ -908,7 +913,7 @@ impl Interp {
         raised.delivery.search = Search::Top;
         let top = self.first_non_internal_depth();
         if top > 0 || self.fragments_within(top) > 0 {
-            raised.delivery.uncaught_report = true;
+            raised.delivery.marks.set_uncaught_report();
         }
     }
 

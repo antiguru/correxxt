@@ -340,7 +340,7 @@ fn compile_settled(
                         kind: PatchKind::LoopNext(index),
                     });
                 }
-                InstructionKind::Do(_) | InstructionKind::Loop(_) => {
+                InstructionKind::Do(_) | InstructionKind::Loop(_) if !info.catches.is_empty() => {
                     before[info.handlers].push(Before::GuardJump {
                         target: after,
                         kind: PatchKind::Enter,
@@ -404,7 +404,6 @@ fn compile_settled(
                     end: 0,
                 });
                 push_echo(&mut ops, echo, instruction_index(index)?);
-                push_finally_refusal(&mut ops, finally_of(instruction), instruction_index(index)?);
                 for (slot, &(role, dst)) in header.iter().enumerate() {
                     let slot = instruction_index(slot)?;
                     // The counter's reset value, filed before any header
@@ -691,7 +690,6 @@ fn compile_settled(
                     end: 0,
                 });
                 push_echo(&mut ops, echo, instruction_index(index)?);
-                push_finally_refusal(&mut ops, finally_of(instruction), instruction_index(index)?);
                 if let (Some(dst), Some(case)) =
                     (case_reg, case.as_ref().map(|case| body.expr(*case)))
                 {
@@ -1871,6 +1869,9 @@ fn compile_settled(
         for catch in &mut info.catches {
             catch.entry = first_op_of[catch.index];
         }
+        if let Some(finally) = info.finally {
+            info.finally_entry = first_op_of[finally];
+        }
     }
 
     for patch in patches {
@@ -1912,11 +1913,7 @@ fn compile_settled(
     assert_call_echoes_follow_their_op(&ops);
     assert_keyword_echoes_precede_their_value(&ops);
     assert_region_ops_name_their_clause(&ops);
-    assert_exec_regions_hold_nothing_else(&ops, |index| {
-        body.instructions
-            .get(usize::cast_from(index))
-            .is_some_and(|instruction| finally_of(instruction).is_some())
-    });
+    assert_exec_regions_hold_nothing_else(&ops);
 
     let consts = consts.values;
     // Sized from the ops rather than from the program's symbol table, which
@@ -2949,27 +2946,6 @@ fn echoes(trace: ChunkTrace, instruction: &Instruction) -> bool {
         matches!(instruction.kind, InstructionKind::Label { .. }),
         matches!(instruction.kind, InstructionKind::Command { .. }),
     )
-}
-
-/// The FINALLY clause of a DO, LOOP or SELECT block, if it has one.
-fn finally_of(instruction: &Instruction) -> Option<usize> {
-    match &instruction.kind {
-        InstructionKind::Do(body_node) | InstructionKind::Loop(body_node) => {
-            body_node.handlers.as_ref()?.finally
-        }
-        InstructionKind::Select { handlers, .. } => handlers.as_ref()?.finally,
-        _ => None,
-    }
-}
-
-/// A block with a FINALLY is refused as it starts, whichever way it would be
-/// left (`r[instr.finally.deviation.179]`): the block's own clause region steps
-/// the block before its header, and that step is what refuses, so the block's
-/// own line is the last one traced.
-fn push_finally_refusal(ops: &mut Vec<Op>, finally: Option<usize>, index: u32) {
-    if finally.is_some() {
-        ops.push(Op::Exec { index });
-    }
 }
 
 /// Pushes the clause echo op, if `echo`, as the **first** op of the region

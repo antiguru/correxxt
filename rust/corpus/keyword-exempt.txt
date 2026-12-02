@@ -30,15 +30,11 @@
 #       C++ oracle exits 3 on the same program, so this is the extraction and
 #       not a divergence.
 #
-#       CATCH::test_code_error* and CATCH::test_code_failure: the bodies call
-#       the group's ::routines raiseErrorRc and raiseFailureRc, which the
-#       extracted program does not carry; the C++ oracle raises 43.1 on the
-#       same call, so this is agreement with the oracle.
-#
-#       FINALLY::*: the bodies use FINALLY clauses, which belong to language
-#       level 6.07; interrexx reads them but does not run them (Deviation 179),
-#       so a body with a block that has a FINALLY ends with the refusal as
-#       that block starts.
+#       CATCH::test_code_error*, CATCH::test_code_failure and
+#       FINALLY::test_catch_code_error_ignored: the bodies call the group's
+#       ::routines raiseErrorRc and raiseFailureRc, which the extracted
+#       program does not carry; the C++ oracle raises 43.1 on the same call,
+#       so this is agreement with the oracle.
 #
 #       RAISE::test_RAISE_RETURN_result_signal_on and ...EXIT...: the bodies
 #       call the group's ::routines raisableConditions and signalOnResult,
@@ -59,8 +55,6 @@ CATCH::test_code_error_variable_unset	RAISED
 CATCH::test_code_error_variable_value	RAISED
 CATCH::test_code_failure	RAISED
 NUMERIC::test_42	RAISED
-FINALLY::test_catch_code_error_ignored	defect:finally-runtime
-FINALLY::test_catch_code_matched	defect:finally-runtime
-FINALLY::test_catch_code_not_matched	defect:finally-runtime
+FINALLY::test_catch_code_error_ignored	RAISED
 RAISE::test_RAISE_EXIT_result_signal_on	RAISED
 RAISE::test_RAISE_RETURN_result_signal_on	RAISED

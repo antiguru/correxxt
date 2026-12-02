@@ -1517,13 +1517,10 @@ tracks doing the same.
 ## 179. Language level 6.06
 
 interrexx implements language level 6.06. `.RexxInfo~languageLevel`, and the
-level in `PARSE VERSION` and `.RexxInfo~name`, read 6.06, and interrexx reads
-the FINALLY clause of level 6.07 but does not run it: execution that starts a
-block that has a FINALLY ends the program with a message naming the clause.
-Neither is the THROW instruction of level 6.07: a clause that starts with THROW
-is a command, a
-condition object has no `THROWN` entry, and the native interface's interface
-versions are those of level 6.06. Its function
+level in `PARSE VERSION` and `.RexxInfo~name`, read 6.06. Nor is the THROW
+instruction of level 6.07 part of interrexx: a clause that starts with THROW is
+a command, a condition object has no `THROWN` entry, and the native interface's
+interface versions are those of level 6.06. Its function
 tables have the `Throw` and `ThrowObject` members, so that code written for
 level 6.07 builds, but a call of one ends the process with a message naming
 the member. ooRexx is at level
@@ -1681,3 +1678,49 @@ of an internal routine, and the CALL or INTERPRET clause in such a block of the
 routine that called it. A RAISE in the code of the program, routine or method
 itself, and the levels that call it, keep their indentation on both
 ([rule](r:instr.catch.deviation.187)). Ruled by the owner on 2026-11-27.
+
+## 188. The FINALLY clause after a RETURN, EXIT or SIGNAL typed at a pause
+
+A RETURN, EXIT or SIGNAL typed at an interactive trace pause in a block with a
+FINALLY clause leaves the block as the same instruction in the program does:
+the FINALLY clause is traced when it starts, and its instructions and the END
+of the block as they run. ooRexx runs the clause without tracing the FINALLY
+itself after a typed RETURN or SIGNAL, and without tracing anything of the
+clause after a typed EXIT
+([rule](r:instr.finally.deviation.188)). Ruled by the owner on 2026-11-27, and
+for EXIT and SIGNAL on 2026-11-28.
+
+## 189. A failed send that ooRexx never settles, settles twice, settles with another condition, or changes once settled
+
+A message whose `send`, `sendWith`, `messageComplete` or `triggered` ended with
+an error is settled, as [the rule](r:class.message.send.settled) says, in two
+cases where ooRexx leaves it unsettled for good: `completed` and `hasError`
+stay 0, `errorCondition` stays `.nil`, its targets are sent nothing, and
+`result` waits for ever. The first is a condition that leaves the internal
+routine that made the send for an internal routine with a FINALLY clause, and
+that a CATCH clause further out takes. The second is a condition that the code
+that made the send does not take, where a FINALLY clause of that code sends
+another message before the condition leaves it. A failed send that waits to be
+settled and that anything but the code that made it sends again (a routine or
+method that code calls, another activity, or a line typed at an interactive
+pause) is settled by the new send alone, where ooRexx settles the earlier send
+as well: its targets are sent `messageComplete` twice and the message keeps
+the earlier error. A failed send whose condition another condition replaces,
+one that a FINALLY clause of the code that made the send raises, is settled
+with its own condition all the same: ooRexx settles it with the next `SYNTAX`
+condition that code deals with (a replacing `SYNTAX` condition, one the clause
+catches itself, or the 4.1 an untrapped `HALT` becomes), and never where no
+`SYNTAX` condition comes, so that its `result` waits for ever. The condition
+object `errorCondition` answers is fixed once the send is settled, where ooRexx
+writes into it afterwards: the trap that takes the send's condition adds its
+`INSTRUCTION`, and each trap of the condition `result` raises again sets its own
+`INSTRUCTION` and `POSITION`. A send that fails untrapped in an activity that
+`start` began is given an object of its own, where ooRexx gives it the object
+of the `start` message, which a trap of that message's `result` writes into.
+Where Rexx code changed the object's `CODE` or `ADDITIONAL`, ooRexx's `result`
+writes the `RC`, `ERRORTEXT` and `MESSAGE` it makes from them back into it, and
+an empty `ADDITIONAL` where that entry was removed
+([rule](r:class.message.deviation.189)). Ruled by the owner on 2026-11-30, for
+a send made again on 2026-12-01, for a replaced condition on 2026-12-01, and
+for the fixed condition object on 2026-12-01, extended to `result`'s write-back
+on 2026-12-01.

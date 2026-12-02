@@ -267,6 +267,71 @@ pub(crate) enum FrameKind {
     Guard(catch::GuardFrame),
 }
 
+/// The frames the op driver has open on one activity, innermost last, with
+/// how many of them are guards, so that a `RETURN`, `EXIT` or `SIGNAL` and
+/// a raised condition learn that no CATCH or FINALLY clause is open without a
+/// walk over every level's frames.
+#[derive(Default)]
+pub(crate) struct Frames {
+    stack: Vec<Frame>,
+    guards: usize,
+}
+
+impl Frames {
+    fn counted(frame: &Frame) -> usize {
+        usize::from(matches!(frame.kind, FrameKind::Guard(_)))
+    }
+
+    pub(crate) fn push(&mut self, frame: Frame) {
+        self.guards += Self::counted(&frame);
+        self.stack.push(frame);
+    }
+
+    pub(crate) fn pop(&mut self) -> Option<Frame> {
+        let frame = self.stack.pop()?;
+        self.guards -= Self::counted(&frame);
+        Some(frame)
+    }
+
+    pub(crate) fn pop_if(&mut self, pred: impl FnOnce(&mut Frame) -> bool) -> Option<Frame> {
+        let frame = self.stack.pop_if(pred)?;
+        self.guards -= Self::counted(&frame);
+        Some(frame)
+    }
+
+    /// The frames from `at` on, which this stack no longer holds.
+    pub(crate) fn split_off(&mut self, at: usize) -> Frames {
+        let stack = self.stack.split_off(at);
+        let guards = stack.iter().map(Self::counted).sum();
+        self.guards -= guards;
+        Frames { stack, guards }
+    }
+
+    /// Whether any frame is a guard.
+    pub(crate) fn guards_open(&self) -> bool {
+        debug_assert_eq!(
+            self.guards,
+            self.stack.iter().map(Self::counted).sum::<usize>(),
+            "the guard count matches the frames"
+        );
+        self.guards != 0
+    }
+}
+
+impl std::ops::Deref for Frames {
+    type Target = [Frame];
+
+    fn deref(&self) -> &[Frame] {
+        &self.stack
+    }
+}
+
+impl std::ops::DerefMut for Frames {
+    fn deref_mut(&mut self) -> &mut [Frame] {
+        &mut self.stack
+    }
+}
+
 /// What an open labelled block needs to answer an escaping `Flow`.
 pub(crate) struct BlockFrame {
     /// The `DO` instruction, which `pop_search_frame` resets a forwarded
@@ -3767,6 +3832,13 @@ impl Interp {
                                                 Err(failure) => break 'ended Err(failure),
                                             }
                                         }
+                                        // An internal routine running off the end
+                                        // of its code is an `EXIT`
+                                        // (`r[instr.finally.dynamic]`).
+                                        if let Err(failure) = self.finally_left_at_end(code, source)
+                                        {
+                                            break 'ended Err(failure);
+                                        }
                                         break 'ended Ok(END_OF_BODY);
                                     }
                                     let Some(at) = chunk.op_at(entry) else {
@@ -3911,26 +3983,51 @@ impl Interp {
                                     // A CATCH clause of a block this level has open
                                     // comes before the level's traps
                                     // (`r[instr.catch.precedence]`).
-                                    let failure = match self.catch_failure(base, failure) {
+                                    let left = match self.catch_failure(code, source, base, failure)
+                                    {
                                         Ok(Caught::At(at)) => {
                                             next = Next::At(at);
                                             continue;
                                         }
-                                        Ok(Caught::Exit(value)) => {
-                                            self.unwind_frames(base);
-                                            break 'ended Ok(Ended::Exited(value));
-                                        }
-                                        Err(failure) => failure,
+                                        // A handler's EXIT leaves through the
+                                        // FINALLY clauses of the blocks still
+                                        // open, as any EXIT does
+                                        // (`r[instr.finally.runs]`).
+                                        Ok(Caught::Exit(value)) => match self.settle(
+                                            code,
+                                            chunk,
+                                            registers,
+                                            base,
+                                            Flow::Exit(value),
+                                            0,
+                                            0,
+                                            len,
+                                            source,
+                                        ) {
+                                            Ok(Settled::At(at)) => {
+                                                next = Next::At(at);
+                                                continue;
+                                            }
+                                            Ok(Settled::Escaped(flow)) => Ok(flow),
+                                            Err(failure) => Err(failure),
+                                        },
+                                        Err(failure) => Err(failure),
                                     };
-                                    // A `Flow` that left through `settle` has already
-                                    // popped every frame this level opened, so this
-                                    // fires only where a `Failure` unwound past them.
-                                    if self.activity.frames.len() > base {
-                                        self.unwind_frames(base);
-                                    }
-                                    match self.offer_to_trap(failure) {
+                                    match left {
                                         Ok(flow) => flow,
-                                        Err(failure) => break 'ended Err(failure),
+                                        Err(failure) => {
+                                            // A `Flow` that left through `settle` has
+                                            // already popped every frame this level
+                                            // opened, so this fires only where a
+                                            // `Failure` unwound past them.
+                                            if self.activity.frames.len() > base {
+                                                self.unwind_frames(base);
+                                            }
+                                            match self.offer_to_trap(failure) {
+                                                Ok(flow) => flow,
+                                                Err(failure) => break 'ended Err(failure),
+                                            }
+                                        }
                                     }
                                 }
                             };
@@ -3942,6 +4039,9 @@ impl Interp {
                             // owns; a `Signal` writes the `pc` that `Next::Body`
                             // then reads back.
                             if matches!(flow, Flow::Next) {
+                                if let Err(failure) = self.finally_left_at_end(code, source) {
+                                    break 'ended Err(failure);
+                                }
                                 break 'ended Ok(END_OF_BODY);
                             }
                             let mut flow = flow;
@@ -3977,6 +4077,25 @@ impl Interp {
                         }
                     } else {
                         ended
+                    };
+                    // A failed send whose condition another replaced is
+                    // settled as the code that made it ends, whatever ends it
+                    // (`r[class.message.send.settled.replaced]`).
+                    let ended = match ended {
+                        Ok(_) | Err(Failure::Exited(_))
+                            if !self.activity.waiting_sends.is_empty() =>
+                        {
+                            let value = match &ended {
+                                Ok(ended) => ended.value_ref(),
+                                Err(Failure::Exited(value)) => *value,
+                                Err(_) => None,
+                            };
+                            if let Some(value) = value {
+                                self.roots.activity_mut().push_temp(value);
+                            }
+                            self.settle_replaced_at_end().and(ended)
+                        }
+                        ended => ended,
                     };
                     // Released on both paths rather than only on `Ok`: the loud
                     // and raised paths leave the activation for its caller to
@@ -4525,13 +4644,35 @@ impl Interp {
         #[cfg(test)]
         record_frame_floor(base);
         let mut at = at;
+        let mut failed = None;
         let flow = loop {
-            match self.run_ops_from(code, chunk, registers, at, start, end, source, base) {
+            let ran = match failed.take() {
+                Some(failure) => Err(failure),
+                None => self.run_ops_from(code, chunk, registers, at, start, end, source, base),
+            };
+            match ran {
                 // A CATCH clause of a block this range has open
                 // (`r[instr.catch.covers]`).
-                Err(failure) => match self.catch_failure(base, failure) {
+                Err(failure) => match self.catch_failure(code, source, base, failure) {
                     Ok(Caught::At(entry)) => at = entry,
-                    Ok(Caught::Exit(value)) => break Ok(Flow::Exit(value)),
+                    // A handler's EXIT leaves through the FINALLY clauses of
+                    // the blocks still open, as any EXIT does
+                    // (`r[instr.finally.runs]`).
+                    Ok(Caught::Exit(value)) => match self.settle(
+                        code,
+                        chunk,
+                        registers,
+                        base,
+                        Flow::Exit(value),
+                        at,
+                        start,
+                        end,
+                        source,
+                    ) {
+                        Ok(Settled::At(entry)) => at = entry,
+                        Ok(Settled::Escaped(flow)) => break Ok(flow),
+                        Err(failure) => failed = Some(failure),
+                    },
                     Err(failure) => break Err(failure),
                 },
                 flow => break flow,
@@ -5005,6 +5146,7 @@ impl Interp {
     #[cold]
     #[inline(never)]
     fn unwind_frames(&mut self, base: usize) {
+        self.release_held_above(base);
         while self.activity.frames.len() > base {
             let Some(frame) = self.activity.frames.pop() else {
                 return;
@@ -5096,9 +5238,17 @@ impl Interp {
                             flow =
                                 self.leave_select(code, frame.index, frame.label, resume, other)?;
                         }
-                        FrameKind::Guard(guard) => {
-                            flow = self.settle_guard(code, source, guard, other)?;
-                        }
+                        FrameKind::Guard(guard) => match self.settle_guard(
+                            code,
+                            source,
+                            guard,
+                            frame_start,
+                            frame_end,
+                            other,
+                        )? {
+                            finally::GuardLeft::Flow(left) => flow = left,
+                            finally::GuardLeft::At(at) => return Ok(Settled::At(at)),
+                        },
                         // A `LEAVE`/`ITERATE` that reached this
                         // loop, decided by the same `do_body_outcome` the
                         // nested form hands the answering `Flow` to. An
@@ -5394,6 +5544,8 @@ pub(crate) mod jit_host;
 
 mod catch;
 pub(crate) use catch::{Caught, GuardInfo, RaisedCode};
+mod finally;
+pub(crate) use finally::ClaimedTrap;
 
 #[cfg(test)]
 mod tests;

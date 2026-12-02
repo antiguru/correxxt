@@ -2,7 +2,7 @@
 element: "Message"
 kind: class
 rexxref: "Builtin Classes > Fundamental Classes > Message Class; Builtin Classes > Fundamental Classes > Message Class > new (Class Method); Builtin Classes > Fundamental Classes > Message Class > arguments; Builtin Classes > Fundamental Classes > Message Class > completed; Builtin Classes > Fundamental Classes > Message Class > errorCondition; Builtin Classes > Fundamental Classes > Message Class > halt; Builtin Classes > Fundamental Classes > Message Class > hasError; Builtin Classes > Fundamental Classes > Message Class > hasResult; Builtin Classes > Fundamental Classes > Message Class > messageComplete; Builtin Classes > Fundamental Classes > Message Class > messageName; Builtin Classes > Fundamental Classes > Message Class > notify; Builtin Classes > Fundamental Classes > Message Class > reply; Builtin Classes > Fundamental Classes > Message Class > replyWith; Builtin Classes > Fundamental Classes > Message Class > result; Builtin Classes > Fundamental Classes > Message Class > send; Builtin Classes > Fundamental Classes > Message Class > sendWith; Builtin Classes > Fundamental Classes > Message Class > start; Builtin Classes > Fundamental Classes > Message Class > startWith; Builtin Classes > Fundamental Classes > Message Class > target; Builtin Classes > Fundamental Classes > Message Class > triggered; Builtin Classes > Fundamental Classes > Message Class > wait; Builtin Classes > Utility Classes > AlarmNotification Class > cancel"
-deviations: [105, 107, 109, 113, 116, 118, 124, 173]
+deviations: [105, 107, 109, 113, 116, 118, 124, 173, 189]
 ---
 
 # Message
@@ -772,6 +772,288 @@ x = .message~new(t, .array~of("show", .u))~send => 93.957
 unknown NOSUCHZZ 2
 ```
 
+r[class.message.send.settled]
+When the message of a `send`, `sendWith`, `messageComplete` or `triggered`
+ends with an error, it is settled once the code that made the send has done
+with the condition, and not before: then `completed` and `hasError` answer 1,
+`errorCondition` answers the condition object, and the targets that `notify`
+named are sent `messageComplete`, all at the same moment. Until then the
+message reads as one that has not been run. The code that made the send is the
+program, routine, method or internal routine running the clause with the
+send. Where that code takes the condition itself, with a `SIGNAL ON` trap that
+is on in it (`ANY` included, and a trap that an internal routine inherited) or
+with a CATCH clause of a block around the clause in the same code, the message
+is settled at once: before the FINALLY clauses of the blocks the condition
+leaves run, and before the handlers of the `CALL ON` traps that the clause took
+([handlers](r:instr.finally.handlers)). Where it does not, the message is
+settled as the condition leaves that code: after its FINALLY clauses have run,
+and before anything in its caller runs, the caller's own FINALLY clauses
+included. A message is only ever settled with the condition of its own send:
+a condition that a FINALLY clause of that code raises while the message waits
+settles nothing, whether the clause catches it or it ends the clause and
+replaces the one the message waits with, as [the rule for a replaced
+condition](r:class.message.send.settled.replaced) says. The condition object
+the message is given has no `INSTRUCTION` entry, and what takes the condition
+does not change it ([fixed](r:class.message.errorcondition.fixed)).
+
+```rexx
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+signal on syntax name trapped
+do
+  m~send
+finally
+  say 'trap here, finally:' m~completed m~hasError (m~errorCondition~class~id)
+end
+trapped:
+say 'trapped:' m~completed m~hasError
+do
+  do
+    m~send
+  finally
+    say 'catch here, finally:' m~completed m~hasError
+  end
+catch syntax
+  say 'caught:' m~completed m~hasError
+end
+do
+  do
+    call sender m
+  finally
+    say 'caller, finally:' m~completed m~hasError
+  end
+catch syntax
+  say 'caught by the caller'
+end
+exit
+sender:
+  do
+    arg(1)~send
+  finally
+    say 'sender, finally:' arg(1)~completed arg(1)~hasError (arg(1)~errorCondition)
+  end
+  return
+::class t
+::method boom
+  return 1/0
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+```
+
+```output
+notified
+trap here, finally: 1 1 Directory
+trapped: 1 1
+notified
+catch here, finally: 1 1
+caught: 1 1
+sender, finally: 0 0 The NIL object
+notified
+caller, finally: 1 1
+caught by the caller
+```
+
+r[class.message.send.settled.replaced]
+Where a condition that a FINALLY clause of the code that made a failed send
+raises ends the clause and replaces the condition the message waits with
+([replace](r:instr.finally.replace)), the message is still settled with the
+condition object of its own send, whatever the other condition is and whatever
+then happens to it. It is settled as [the settlement
+rule](r:class.message.send.settled) says, with the other condition in place of
+its own: at once where that code takes the other condition itself, with a
+`SIGNAL ON` trap or a CATCH clause, and otherwise as the other condition, or
+the return a `RAISE` makes, ends that code, after its FINALLY clauses have run
+and before anything in its caller runs. Its condition object has no
+`INSTRUCTION` entry, since nothing took that condition, and `result` raises it
+again. A condition that the FINALLY clause raises and takes itself ends
+nothing: the message waits on and is settled as its own condition goes on.
+ooRexx differs ([Deviation 189](r:class.message.deviation.189)). In the
+example the FINALLY clause raises a `USER` condition that the caller catches,
+then a division by zero that ends the clause, then one that the clause
+catches itself.
+
+```rexx
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call user m
+catch user boom
+  say 'caught' condition('C') m~completed m~hasError m~errorCondition~code
+end
+signal on syntax name raised
+r = m~result
+raised: say 'result raised' condition('O')~code
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call divide m
+catch syntax
+  say 'caught' condition('O')~code m~errorCondition~code
+end
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call caught m
+catch syntax
+  say 'caught' condition('O')~code m~errorCondition~code
+end
+exit
+::routine user
+  use arg m
+  do
+    m~send
+  finally
+    raise user boom
+  end
+::routine divide
+  use arg m
+  do
+    m~send
+  finally
+    x = 1/0
+  end
+::routine caught
+  use arg m
+  do
+    m~send
+  finally
+    do
+      x = 1/0
+    catch syntax
+      say 'finally caught' condition('O')~code m~completed
+    end
+  end
+::class t
+::method boom
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified' arg(1)~errorCondition~code
+```
+
+```output no-oracle
+notified 40.1
+caught USER BOOM 1 1 40.1
+result raised 40.1
+notified 40.1
+caught 42.3 40.1
+finally caught 42.3 0
+notified 40.1
+caught 40.1 40.1
+```
+
+r[class.message.send.settled.again]
+Where a message is sent again while a failed send of it waits to be settled,
+the new send replaces that send, as a new run of a message replaces what the
+last one left, whoever sends it again: the code that made the failed send, a
+routine or method that code calls, another activity, or a line typed at an
+interactive pause. The message is settled by the new send alone: its targets
+are sent `messageComplete` once for it, `result`, `hasError` and
+`errorCondition` answer for the new send only, and the condition of the earlier
+send settles nothing when it leaves the code that made it. Where anything but
+the code that made the failed send sends it again, ooRexx differs ([Deviation
+189](r:class.message.deviation.189)). In the example the FINALLY clause of the
+code that made the send sends the message again, and this time the send
+answers a result.
+
+```rexx
+t = .t~new
+m = .message~new(t, 'foo')
+m~notify(.n~new)
+do
+  call sender t, m
+catch syntax
+  say 'caught' condition('O')~code
+end
+say m~completed m~hasError m~result (m~errorCondition == .nil)
+exit
+sender:
+  do
+    arg(2)~send
+  finally
+    arg(1)~ok = 1
+    arg(2)~send
+    say 'sent again:' arg(2)~result
+  end
+  return
+::class t
+::attribute ok
+::method init
+  self~ok = 0
+::method foo
+  if self~ok then return 'good'
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+```
+
+```output
+notified
+sent again: good
+caught 40.1
+1 0 good 1
+```
+
+r[class.message.send.settled.pause]
+A line typed at an interactive pause ([lines](r:env.debugging.input.clause))
+is code of its own for [the settlement rule](r:class.message.send.settled). A
+send the line makes that fails is settled when its condition ends the line,
+before the error is reported, or at once where a CATCH clause in the line
+takes the condition. A failed send of the paused code that still waits is not
+settled by a condition of the line, whether the condition ends the line or a
+CATCH clause in the line takes it: the paused code settles it as the rule says.
+The trace output is dropped in the example.
+
+```rexx
+.debuginput~destination(.in~new(.array~of('x = 1/0', -
+  'do; x = 1/0; catch syntax; nop; end', 'say "line:" m~completed', '')))
+.traceoutput~destination(.sh~new)
+m = .message~new(.t~new, 'bad')
+m~notify(.n~new)
+do
+  call sender
+catch syntax
+  say 'caught' condition('O')~code
+end
+exit
+sender:
+  do
+    m~send
+  finally
+    trace ?r
+    nop
+    trace o
+  end
+  return
+::class t
+::method bad
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  return a[i]
+::class sh
+::method lineout
+  return 0
+```
+
+```output
+line: 0
+notified
+caught 40.1
+```
+
 r[class.message.sendwith]
 `sendWith(target, array)` is `send` with the arguments of the message in an
 array, and it replaces the arguments always. The array is required
@@ -1142,6 +1424,61 @@ replied
 count got 2
 ```
 
+r[class.message.errorcondition.fixed]
+The condition object that `errorCondition` answers for a failed send is fixed
+once the send is settled: the interpreter never writes into it afterwards,
+neither a trap or CATCH clause nor `result`.
+The trap or CATCH clause that takes the condition of the send, in the code that
+made it or further out, gets a copy of its own, and the object has no
+`INSTRUCTION` entry, also where the condition was a condition object raised
+again, as by `RAISE PROPAGATE` or `result`. Each `result` raises a new copy,
+and a trap of it changes that copy alone: the `INSTRUCTION` and `POSITION` it
+gives stay out of the object. A send made in an activity that `start` began,
+which fails there with nothing to take its condition, is given an object of its
+own, which is not the one the message of the `start` answers as its
+`errorCondition`. Rexx code may still change the object itself: the object
+keeps what the program put there, and `result` makes the condition it raises
+from it, as [the rule for a changed object](r:class.message.result.changed)
+says. ooRexx differs
+([Deviation 189](r:class.message.deviation.189)). In the example the
+`POSITION` of the object stays the line of the error in `boom`.
+
+```rexx
+m = .message~new(.t~new, 'boom')
+do
+  m~send
+catch syntax
+  say 'caught' condition('O')~instruction m~errorCondition~hasIndex('INSTRUCTION')
+end
+line = m~errorCondition~position
+do 2
+  do
+    x = m~result
+  catch c = syntax
+    say 'result' c~code c~instruction (c == m~errorCondition) -
+      m~errorCondition~hasIndex('INSTRUCTION') (m~errorCondition~position = line)
+  end
+end
+m = .message~new(.t~new, 'boom')
+r = .t~new~start('run', m)
+r~wait
+say 'started' (m~errorCondition == r~errorCondition) -
+  m~errorCondition~hasIndex('INSTRUCTION')
+::class t
+::method boom
+  return 1/0
+::method run
+  use arg m
+  m~send
+```
+
+```output no-oracle
+caught CATCH 0
+result 42.3 CATCH 0 0 1
+result 42.3 CATCH 0 0 1
+started 0 0
+```
+
 ### Waiting for the message
 
 r[class.message.result]
@@ -1205,8 +1542,10 @@ r[class.message.result.changed]
 The SYNTAX error that `result` raises again is made from the `CODE` and the
 `ADDITIONAL` that the object `errorCondition` answers holds at that time,
 which Rexx code may have changed, as RAISE SYNTAX with them would make it: the
-`RC`, `ERRORTEXT` and `MESSAGE` of the object are set again from them, and an
-`ADDITIONAL` that was removed is an empty array again; `DESCRIPTION` stays.
+`RC`, `ERRORTEXT` and `MESSAGE` of the copy it raises are set from them, and an
+`ADDITIONAL` that was removed is an empty array in that copy; `DESCRIPTION`
+stays. The object `errorCondition` answers keeps exactly what the program put
+there ([fixed](r:class.message.errorcondition.fixed)).
 `result` raises `SYNTAX 93.900` instead when the `CODE` is not a string that
 names an error number of RAISE SYNTAX, an instance of a subclass of String
 included, or is missing, and when the
@@ -2261,4 +2600,271 @@ bad: say arg(1) '=>' condition('o')~code
 .message~new(t, 'count')~sendWith(t, a) => 88.913
 .message~new(t, 'count')~startWith(t, a) => 88.913
 .message~new(t, 'count')~replyWith(t, a) => 88.913
+```
+
+r[class.message.deviation.189]
+A message whose send ended with an error is settled as [the settlement
+rule](r:class.message.send.settled) says in cases where ooRexx never
+settles it ([Deviation 189](../deviations.md)): where the condition leaves an
+internal routine that made the send for an internal routine with a FINALLY
+clause, and a CATCH clause further out takes it; and where the code that made
+the send does not take the condition and a FINALLY clause of that code sends
+another message before the condition leaves it. ooRexx leaves the message with
+`completed` and `hasError` 0 for good and sends its targets nothing, and in the
+first case `result` waits for ever. On ooRexx the first example prints `0` for
+`outer, finally` and `0 0` for each `caught`, prints no `notified`, and does
+not end. A failed send that waits to be settled and that anything but the code
+that made it sends again (a routine or method that code calls, another
+activity, or a line typed at an interactive pause) is settled by the new send
+alone, as [the rule for a send made again](r:class.message.send.settled.again)
+says. ooRexx settles the earlier send as well when its condition leaves the
+code that made it: it sends the targets `messageComplete` a second time, and
+the message answers the earlier send's error, `hasError` 1 and `result`
+raising it, even where the new send answered a result. In the second example
+another activity sends the message again, in the third a line typed at a pause
+does (its trace output is dropped). On ooRexx each of these prints `notified`
+twice and ends with `1 1 0`.
+Where a condition that a FINALLY clause raises replaces the condition a failed
+send waits with, the message is settled with its own condition, as [the rule
+for a replaced condition](r:class.message.send.settled.replaced) says. ooRexx
+settles it with the next `SYNTAX` condition that the code that made the send
+deals with instead: a `SYNTAX` condition that replaces the waiting one, one
+that the FINALLY clause raises and catches itself, or the 4.1 that an untrapped
+`HALT` becomes. Where no `SYNTAX` condition comes, as where the clause raises a
+`USER`, `HALT` or `ERROR` condition that a trap takes or that ends that code, or
+a trap of that code takes a `NOVALUE` condition, ooRexx never settles it, and
+its `result` waits for ever. In the fourth example the FINALLY clause catches
+a division by zero, then raises one, then raises a `USER` condition. On ooRexx
+it prints `notified 42.3` before `finally caught 42.3 1`, `caught 40.1 42.3`,
+then `notified 42.3` and `caught 42.3 42.3`, and for the `USER` condition no
+`notified` and `caught 0 0`.
+The condition object that `errorCondition` answers is fixed once the send is
+settled, as [the rule](r:class.message.errorcondition.fixed) says. ooRexx
+writes into it afterwards: the trap or CATCH clause that takes the condition of
+the send gives it an `INSTRUCTION` entry, and each trap of the condition that
+`result` raises again sets its `INSTRUCTION` and `POSITION` to its own, so that
+what the object holds depends on what was last done with `result`. For a send
+that fails with nothing to take its condition in an activity that `start`
+began, ooRexx gives the message the object that the message of the `start`
+answers, so that a trap of that message's `result` writes into it as well.
+Where Rexx code changed the `CODE` or `ADDITIONAL` of the object, ooRexx's
+`result` writes the `RC`, `ERRORTEXT` and `MESSAGE` it makes from them back
+into it, and an empty `ADDITIONAL` where that entry was removed. On
+ooRexx the example of that rule prints `caught CATCH 1`, `result 42.3 CATCH 0
+1 0` twice and `started 1 0`.
+
+```rexx
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call outer m
+catch syntax
+  say 'caught:' m~completed m~hasError
+end
+signal on syntax name again
+r = m~result
+again: say 'result raised' condition('O')~code
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call another m
+catch syntax
+  say 'caught:' m~completed m~hasError
+end
+exit
+outer:
+  do
+    call sender arg(1)
+  finally
+    say 'outer, finally:' arg(1)~completed
+  end
+  return
+sender:
+  arg(1)~send
+  return
+another:
+  do
+    arg(1)~send
+  finally
+    say 'another, finally:' .message~new(-1, 'abs')~send
+  end
+  return
+::class t
+::method boom
+  return 1/0
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+```
+
+```output
+notified
+outer, finally: 1
+caught: 1 1
+result raised 42.3
+another, finally: 1
+notified
+caught: 1 1
+```
+
+```rexx
+t = .t~new
+m = .message~new(t, 'foo')
+m~notify(.n~new)
+do
+  call sender t, m
+catch syntax
+  say 'caught' condition('O')~code
+end
+say m~completed m~hasError (m~errorCondition == .nil)
+exit
+sender:
+  do
+    arg(2)~send
+  finally
+    arg(1)~ok = 1
+    say 'sent again:' .r~new~start('resend', arg(2))~result
+  end
+  return
+::class r
+::method resend
+  use arg m
+  m~send
+  return m~result
+::class t
+::attribute ok
+::method init
+  self~ok = 0
+::method foo
+  if self~ok then return 'good'
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+```
+
+```output
+notified
+sent again: good
+caught 40.1
+1 0 1
+```
+
+```rexx
+.debuginput~destination(.in~new(.array~of('t~ok = 1', 'm~send', '')))
+.traceoutput~destination(.sh~new)
+t = .t~new
+m = .message~new(t, 'foo')
+m~notify(.n~new)
+do
+  call sender
+catch syntax
+  say 'caught' condition('O')~code
+end
+say m~completed m~hasError (m~errorCondition == .nil)
+exit
+sender:
+  do
+    m~send
+  finally
+    trace ?r
+    nop
+    trace o
+  end
+  return
+::class t
+::attribute ok
+::method init
+  self~ok = 0
+::method foo
+  if self~ok then return 'good'
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  return a[i]
+::class sh
+::method lineout
+  return 0
+```
+
+```output
+notified
+caught 40.1
+1 0 1
+```
+
+```rexx
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call caught m
+catch syntax
+  say 'caught' condition('O')~code m~errorCondition~code
+end
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call divide m
+catch syntax
+  say 'caught' condition('O')~code m~errorCondition~code
+end
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call user m
+catch user boom
+  say 'caught' m~completed m~hasError
+end
+exit
+::routine caught
+  use arg m
+  do
+    m~send
+  finally
+    do
+      x = 1/0
+    catch syntax
+      say 'finally caught' condition('O')~code m~completed
+    end
+  end
+::routine divide
+  use arg m
+  do
+    m~send
+  finally
+    x = 1/0
+  end
+::routine user
+  use arg m
+  do
+    m~send
+  finally
+    raise user boom
+  end
+::class t
+::method boom
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified' arg(1)~errorCondition~code
+```
+
+```output
+finally caught 42.3 0
+notified 40.1
+caught 40.1 40.1
+notified 40.1
+caught 42.3 40.1
+notified 40.1
+caught 1 1
 ```

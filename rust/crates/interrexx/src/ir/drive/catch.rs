@@ -9,6 +9,7 @@ use interrexx_parse::{
     CatchCode, CodeBody, InstructionKind, LoopKind, ProgramSource, SymbolId, SymbolTable,
 };
 
+use super::finally::Pending;
 use super::{Frame, FrameKind};
 use crate::activation::{Activation, ActivationId, Entry, Trap};
 use crate::error::Search;
@@ -29,9 +30,11 @@ pub(crate) struct GuardInfo {
     /// Whether the owner is a repetitive loop, which an unnamed `LEAVE` or
     /// `ITERATE` selects.
     pub(crate) repeats: bool,
-    /// The block's FINALLY clause, which does not run yet: every route to it
-    /// is refused (`r[instr.finally.deviation.179]`).
+    /// The block's FINALLY clause.
     pub(crate) finally: Option<usize>,
+    /// The op the FINALLY clause starts at, where every route out of the
+    /// block goes first (`r[instr.finally.runs]`).
+    pub(crate) finally_entry: u32,
     /// The CATCH clauses, in source order.
     pub(crate) catches: Box<[CatchInfo]>,
     /// Whether a clause names `LOSTDIGITS` or `ANY`, which arms the check
@@ -88,7 +91,7 @@ impl GuardInfo {
             } => (handlers.as_deref()?, (*end)?, *label, false),
             _ => return None,
         };
-        let first = *handlers.catches.first()?;
+        let first = crate::run::first_handler(handlers)?;
         let catches: Box<[CatchInfo]> = handlers
             .catches
             .iter()
@@ -129,6 +132,7 @@ impl GuardInfo {
             label,
             repeats,
             finally: handlers.finally,
+            finally_entry: 0,
             catches,
             lostdigits,
         })
@@ -137,12 +141,35 @@ impl GuardInfo {
 
 /// One open guard on the frame stack.
 pub(crate) struct GuardFrame {
-    info: Rc<GuardInfo>,
+    pub(super) info: Rc<GuardInfo>,
     /// The activation whose code the block is in.
-    activation: ActivationId,
+    pub(super) activation: ActivationId,
+    pub(super) state: GuardState,
+}
+
+/// How far control has got through a guarded block.
+pub(crate) enum GuardState {
+    /// The block's own instructions, or its header, are running.
+    Body,
     /// One of the block's CATCH clauses is running: the block has ended, and
     /// its clauses catch nothing more (`r[instr.catch.inside]`).
-    catching: bool,
+    Catching,
+    /// The block's FINALLY clause is running, and what is to happen once it
+    /// ends (`r[instr.finally.resume]`).
+    Finally(super::finally::Finally),
+}
+
+impl GuardFrame {
+    /// Whether one of the block's CATCH clauses is running.
+    fn catching(&self) -> bool {
+        matches!(self.state, GuardState::Catching)
+    }
+
+    /// Whether the block's FINALLY clause is still to run when control
+    /// leaves the block.
+    pub(super) fn finally_owed(&self) -> bool {
+        self.info.finally.is_some() && !matches!(self.state, GuardState::Finally(_))
+    }
 }
 
 /// The code a raised condition carries, which a CATCH clause's code is
@@ -247,17 +274,14 @@ impl Interp {
             kind: FrameKind::Guard(GuardFrame {
                 info: Rc::clone(info),
                 activation,
-                catching: false,
+                state: GuardState::Body,
             }),
         });
     }
 
     /// Whether any guard is open on this activity's frame stack.
-    fn guards_open(&self) -> bool {
-        self.activity
-            .frames
-            .iter()
-            .any(|frame| matches!(frame.kind, FrameKind::Guard(_)))
+    pub(super) fn guards_open(&self) -> bool {
+        self.activity.frames.guards_open()
     }
 
     /// The code variable `name`'s value in `activation`, as text: its own
@@ -302,7 +326,10 @@ impl Interp {
             .iter()
             .rev()
             .any(|frame| match &frame.kind {
-                FrameKind::Guard(guard) if guard.activation == activation.id && !guard.catching => {
+                FrameKind::Guard(guard)
+                    if guard.activation == activation.id
+                        && matches!(guard.state, GuardState::Body) =>
+                {
                     guard.info.catches.iter().any(|catch| {
                         clause_takes(&catch.names, condition, code, &mut |name| {
                             self.code_variable(activation, name)
@@ -364,14 +391,19 @@ impl Interp {
         trap
     }
 
-    /// Where `failure`, which has left a clause of this level, goes when one
-    /// of the guards this level opened above `base` catches it: the frames
-    /// above that guard are closed, the condition is taken as a trap takes
-    /// one, with `CATCH` as its instruction, and control goes to the CATCH
-    /// clause (`r[instr.catch.ends]`). Answers the failure back where no
-    /// guard catches it.
+    /// Where `failure`, which has left a clause of this level, goes while a
+    /// guard this level opened above `base` is open. A CATCH clause of one of
+    /// them that takes it closes the frames above that guard, takes the
+    /// condition as a trap takes one, with `CATCH` as its instruction, and
+    /// runs (`r[instr.catch.ends]`). A FINALLY clause owed on the way runs
+    /// first, holding the failure until it ends (`r[instr.finally.order]`); a
+    /// FINALLY clause the failure leaves loses what it held
+    /// (`r[instr.finally.replace]`). Answers the failure back where no guard
+    /// takes it and no FINALLY clause is owed.
     pub(crate) fn catch_failure(
         &mut self,
+        code: &Code<'_>,
+        source: Option<&ProgramSource>,
         base: usize,
         failure: Failure,
     ) -> Result<Caught, Failure> {
@@ -383,22 +415,41 @@ impl Interp {
         if !open {
             return Err(failure);
         }
-        let Failure::Raised(raised) = &failure else {
-            return Err(failure);
-        };
+        // A condition is offered to CATCH clauses where a trap of this level
+        // could take it; an `EXIT` reached through a function call only runs
+        // the FINALLY clauses it leaves.
         // The report of an untrapped HALT or NOMETHOD that a RAISE below this
         // level raised passes its CATCH clauses (`r[instr.catch.covers]`).
-        let passes = raised.delivery.uncaught_report && raised.delivery.search == Search::Top;
-        if passes || !self.offered_here(raised) {
-            return Err(self.leaving_guards(base, failure));
-        }
+        let offered = match &failure {
+            Failure::Raised(raised) => {
+                let passes = raised.delivery.marks.uncaught_report()
+                    && raised.delivery.search == Search::Top;
+                !passes && self.offered_here(raised)
+            }
+            Failure::Exited(_) => false,
+            _ => return Err(failure),
+        };
+        let claimed = match &failure {
+            Failure::Raised(raised) => raised.delivery.marks.claimed(),
+            _ => false,
+        };
         let mut found = None;
+        let mut owed = None;
         let frames = self.activity.frames.len();
         for at in (base..frames).rev() {
             let FrameKind::Guard(guard) = &self.activity.frames[at].kind else {
                 continue;
             };
-            if !guard.catching {
+            // The failure leaves this FINALLY clause, and what it held is
+            // lost; a trap that took a condition it held stays off.
+            if let GuardState::Finally(_) = &guard.state {
+                continue;
+            }
+            if offered
+                && !claimed
+                && matches!(guard.state, GuardState::Body)
+                && let Failure::Raised(raised) = &failure
+            {
                 let info = Rc::clone(&guard.info);
                 let activation = guard.activation;
                 let condition = raised.condition.as_bytes();
@@ -419,55 +470,101 @@ impl Interp {
                 }
             }
             if guard.info.finally.is_some() {
-                return Err(finally_refused());
+                owed = Some(at);
+                break;
             }
         }
-        let Some((at, info, clause)) = found else {
+        if let Some((at, info, clause)) = found {
+            let Failure::Raised(raised) = failure else {
+                unreachable!("only a raised condition is offered to a CATCH clause")
+            };
+            // A failure leaving a native method's message send settles it
+            // first, as it does for a trap, and so does a condition that
+            // replaced a failed send's in a FINALLY clause it leaves
+            // (`r[class.message.send.settled.replaced]`).
+            self.release_held_above(at + 1);
+            if let Some(replaced) = self.notify_slot_failure(&raised) {
+                return self.catch_failure(code, source, base, replaced);
+            }
+            self.unwind_frames(at + 1);
+            // The clauses run from the first CATCH to the block's END: a jump
+            // that stays among them, such as an inner loop's exit, stays
+            // inside the guard, which closes at that END.
+            if let Some(Frame {
+                kind: FrameKind::Guard(guard),
+                start,
+                end,
+                ..
+            }) = self.activity.frames.last_mut()
+            {
+                guard.state = GuardState::Catching;
+                *start = guard.info.handlers;
+                *end = guard.info.end;
+            }
+            return match self.take_caught_condition(raised)? {
+                Some(exit) => Ok(Caught::Exit(exit)),
+                None => Ok(Caught::At(info.catches[clause].entry)),
+            };
+        }
+        let Some(at) = owed else {
             return Err(failure);
         };
-        let Failure::Raised(raised) = failure else {
-            unreachable!("matched Failure::Raised above")
+        // A failed send this level handles, by a trap of its own or a CATCH
+        // clause of a block further out, is settled before the FINALLY
+        // clauses run (`r[class.message.send.settled]`).
+        if offered
+            && !claimed
+            && let Failure::Raised(raised) = &failure
+            && self.handler_here(raised)
+        {
+            self.release_held_above(at + 1);
+            if let Some(replaced) = self.notify_slot_failure(raised) {
+                return self.catch_failure(code, source, base, replaced);
+            }
+        }
+        // This level's trap that takes the condition is taken now, before
+        // the FINALLY clauses run, and is off while they do
+        // (`r[instr.finally.replace]`).
+        let mut failure = failure;
+        let claim = match claimed {
+            false if offered => self.claim_trap(&mut failure),
+            false => None,
+            true => self.claim_in_flight(&failure),
         };
-        // A failure leaving a native method's message send settles it first,
-        // as it does for a trap.
-        if raised.condition == "SYNTAX"
-            && let Some(replaced) = self.notify_slot_failure(&raised)
-        {
-            return self.catch_failure(base, replaced);
-        }
         self.unwind_frames(at + 1);
-        // The clauses run from the first CATCH to the block's END: a jump
-        // that stays among them, such as an inner loop's exit, stays inside
-        // the guard, which closes at that END.
-        if let Some(Frame {
-            kind: FrameKind::Guard(guard),
-            start,
-            end,
-            ..
-        }) = self.activity.frames.last_mut()
-        {
-            guard.catching = true;
-            *start = guard.info.handlers;
-            *end = guard.info.end;
-        }
-        match self.take_caught_condition(raised)? {
-            Some(exit) => Ok(Caught::Exit(exit)),
-            None => Ok(Caught::At(info.catches[clause].entry)),
+        let site = self.activity.failure_site.clone();
+        let sends = self.hold_failed_sends(&failure);
+        let held = self.hold_failure(failure, claim, sends);
+        let entry = self.open_finally(code, source, super::finally::Pending::Failure(held))?;
+        // The `CALL ON` handlers the failing clause queued run at its
+        // boundary, which is the start of the FINALLY clause: they run before
+        // its first instruction, called from inside it
+        // (`r[instr.finally.handlers]`). A condition one of them raises
+        // replaces the held failure, as one the clause raises does, and its
+        // traceback names the failing clause as the handler's caller.
+        match self.deliver_failed_clause_traps() {
+            Ok(Some(exit)) => Ok(Caught::Exit(exit.value())),
+            Ok(None) => Ok(Caught::At(entry)),
+            Err(failure) => {
+                if self.activity.failure_site.is_none() {
+                    self.activity.failure_site = site;
+                }
+                self.catch_failure(code, source, base, failure)
+            }
         }
     }
 
-    /// `failure`, which no guard of this level catches, or the refusal of a
-    /// FINALLY clause it would run on its way out.
-    fn leaving_guards(&self, base: usize, failure: Failure) -> Failure {
-        let finally = self.activity.frames.get(base..).is_some_and(|frames| {
-            frames.iter().any(|frame| {
-                matches!(&frame.kind, FrameKind::Guard(guard) if guard.info.finally.is_some())
-            })
-        });
-        match finally {
-            true => finally_refused(),
-            false => failure,
-        }
+    /// Whether the running activation takes `raised` itself: with a CATCH
+    /// clause of one of its open blocks, or a `SIGNAL ON` trap of its own or
+    /// inherited.
+    fn handler_here(&self, raised: &Raised) -> bool {
+        let condition = raised.condition.as_bytes();
+        let code = RaisedCode::of(raised);
+        self.running_activation()
+            .is_some_and(|running| self.guards_take(running, condition, code))
+            || self
+                .trap_or_catch_for(condition, code)
+                .is_some_and(|trap| !trap.call && !trap.catch)
     }
 
     /// The running activation's code variable `name`, as text.
@@ -484,14 +581,14 @@ impl Interp {
     /// What a `Flow` leaving the guarded block `guard` does to it: a `LEAVE`
     /// or `ITERATE` in one of its CATCH clauses that selects the block is
     /// 28.6 or 28.7 (`r[instr.catch.inside]`); anything else leaves it.
-    fn leave_guard(
+    pub(super) fn leave_guard(
         &mut self,
         code: &Code<'_>,
         source: Option<&ProgramSource>,
         guard: &GuardFrame,
         flow: Flow,
     ) -> Result<Flow, Failure> {
-        if guard.catching {
+        if guard.catching() {
             let selects = |name: Option<SymbolId>| match name {
                 Some(name) => guard.info.label == Some(name),
                 None => guard.info.repeats,
@@ -514,20 +611,20 @@ impl Interp {
                 return Err(Raised::syntax(28, sub, vec![line.to_string().into_bytes()]).into());
             }
         }
-        if guard.info.finally.is_some() {
-            return Err(finally_refused());
-        }
         Ok(flow)
     }
 
-    /// The `END` of a block with CATCH clauses, before it runs as any `END`
-    /// does: `Some` with the `Flow` it answers once its guard is closed,
-    /// where the guard of the block `owner` is the frame on top. Falling
-    /// into the `END` from the block's body closes the guard; from a CATCH
-    /// clause it closes it and, for a loop, ends the loop
-    /// (`r[instr.catch.ends]`). A `SELECT` whose `WHEN`s were all false
-    /// raises 7.3 there, at its first CATCH clause, inside the guard
-    /// (`r[instr.catch.covers]`).
+    /// The `END` of a block with CATCH or FINALLY clauses, before it runs as
+    /// any `END` does: `Some` with the `Flow` it answers once its guard is
+    /// closed, where the guard of the block `owner` is the frame on top.
+    /// Falling into the `END` from the block's body closes the guard; from a
+    /// CATCH clause it closes it and, for a loop, ends the loop
+    /// (`r[instr.catch.ends]`). From a FINALLY clause it does what the
+    /// clause held: goes on past the block, completes the transfer of
+    /// control that left it, or raises the condition again
+    /// (`r[instr.finally.resume]`). A `SELECT` whose `WHEN`s were all false
+    /// raises 7.3 there, at its first CATCH or FINALLY clause, inside the
+    /// guard (`r[instr.catch.covers]`).
     pub(crate) fn end_guarded_block(
         &mut self,
         code: &Code<'_>,
@@ -546,7 +643,6 @@ impl Interp {
         if guard.info.owner != owner || guard.activation != here {
             return Ok(None);
         }
-        let catching = guard.catching;
         let repeats = guard.info.repeats;
         let first = guard.info.handlers;
         let select = matches!(
@@ -556,7 +652,7 @@ impl Interp {
                 ..
             })
         );
-        if !catching && select {
+        if matches!(guard.state, GuardState::Body) && select {
             let Some(instruction) = code.body.instructions.get(first) else {
                 return Err(Loud::chunk_map_too_short().into());
             };
@@ -566,11 +662,36 @@ impl Interp {
             self.record_failure_site(code, first, source, instruction);
             return Err(crate::run::raised::raised_select_no_when().into());
         }
-        self.activity.frames.pop();
-        Ok(Some(match catching && repeats {
+        let Some(Frame {
+            kind: FrameKind::Guard(guard),
+            ..
+        }) = self.activity.frames.pop()
+        else {
+            unreachable!("the guard was observed on top just above")
+        };
+        let ended = match repeats {
             true => Flow::Goto(end + 1),
             false => Flow::Next,
-        }))
+        };
+        let pending = match guard.state {
+            GuardState::Body => return Ok(Some(Flow::Next)),
+            GuardState::Catching => return Ok(Some(ended)),
+            GuardState::Finally(finally) => finally.pending,
+        };
+        match pending {
+            Pending::Fallthrough => Ok(Some(ended)),
+            // The `END` itself, which the `OTHERWISE` branch running off its
+            // end goes to: it runs now.
+            Pending::Flow(Flow::Goto(target)) if target == end => Ok(Some(Flow::Next)),
+            Pending::Flow(flow) => Ok(Some(flow)),
+            Pending::Signal { target, sigl } => {
+                if let Some(sigl) = sigl {
+                    self.restore_sigl(sigl);
+                }
+                Ok(Some(Flow::Signal(target)))
+            }
+            Pending::Failure(held) => Err(self.restore_failure(held)),
+        }
     }
 }
 
@@ -619,23 +740,4 @@ fn own_trap(level: &Activation, caller: Option<&Activation>, condition: &[u8]) -
     !inherited.is_some_and(|inherited| {
         Rc::ptr_eq(&inherited.label, &trap.label) && inherited.call == trap.call
     })
-}
-
-/// The refusal of a FINALLY clause that would run now (Deviation 179).
-fn finally_refused() -> Failure {
-    Loud::instruction(&InstructionKind::Finally { block: None }).into()
-}
-
-impl Interp {
-    /// [`Interp::settle`]'s answer for a guard a `Flow` escapes: the guard
-    /// is closed, and the flow goes on, or a failure.
-    pub(super) fn settle_guard(
-        &mut self,
-        code: &Code<'_>,
-        source: Option<&ProgramSource>,
-        guard: GuardFrame,
-        flow: Flow,
-    ) -> Result<Flow, Failure> {
-        self.leave_guard(code, source, &guard, flow)
-    }
 }

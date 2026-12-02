@@ -953,30 +953,17 @@ impl Interp {
                 self.enter_catch_clause(code, catch)?;
                 Ok(Flow::Next)
             }
-            // FINALLY does not run yet (Deviation 179).
-            InstructionKind::Finally { .. } => Err(Loud::instruction(&instruction.kind).into()),
+            // A FINALLY clause runs whenever control leaves its block
+            // (`r[instr.finally.runs]`).
+            InstructionKind::Finally { block } => {
+                self.enter_finally(code, source, *block)?;
+                Ok(Flow::Next)
+            }
 
             // `DO`/`LOOP`, `IF` and `SELECT` are **not** reachable here, and
             // neither is a `WHEN`/`WHEN CASE`: every one is a listed branch of
             // its `SELECT`, which tests it without stepping it, since the
             // parser refuses a `WHEN` anywhere else with 9.1.
-            // The exception is a block with a FINALLY, which the compiled
-            // block's own clause region steps as it starts, so that its FINALLY
-            // refuses it (`r[instr.finally.deviation.179]`).
-            InstructionKind::Do(body_node) | InstructionKind::Loop(body_node)
-                if let Some(finally) = body_node
-                    .handlers
-                    .as_ref()
-                    .and_then(|handlers| handlers.finally) =>
-            {
-                Err(Loud::instruction(&code.body.instructions[finally].kind).into())
-            }
-            InstructionKind::Select {
-                handlers: Some(handlers),
-                ..
-            } if let Some(finally) = handlers.finally => {
-                Err(Loud::instruction(&code.body.instructions[finally].kind).into())
-            }
             InstructionKind::Do(_)
             | InstructionKind::Loop(_)
             | InstructionKind::If { .. }
@@ -2459,15 +2446,21 @@ impl Interp {
         // evaluates its expression first and only then checks. `EXIT` checks in
         // the same order. The bare form of either is legal after a reply:
         // `reply 'v'` then `say 'tail'` then `return` is rc 0 with both lines
-        // printed and an empty stderr.
+        // printed and an empty stderr. Which of 98.936/98.937 and 98.953 an
+        // instruction that has both faults raises is unspecified
+        // (`r[conv.error.precedence]`): `RETURN` checks the reply first and
+        // `EXIT` the FINALLY clause first, so a refused `EXIT` leaves the
+        // reply as it was.
         match keyword {
             ReturnKeyword::Return => {
                 if value.is_some() && self.activation().reply != ReplyState::None {
                     return Err(Raised::return_after_reply().into());
                 }
+                self.finally_left_by("RETURN", false)?;
                 Ok(Flow::Return(value))
             }
             ReturnKeyword::Exit => {
+                self.finally_left_by("EXIT", true)?;
                 self.exit_after_reply(value)?;
                 Ok(Flow::Exit(value))
             }
@@ -2576,15 +2569,32 @@ impl Interp {
         // A tagged integer, which renders its digits whatever `NUMERIC
         // DIGITS` is, as the text of them does.
         let value = self.counted(line);
-        // Not through `assign_by_name`: that reads the name's shape and then
-        // hashes it, and `SIGL` is a simple name whose slot the plan already
-        // holds. The fallback covers a plan with no name map at all.
-        let slot = match self.activation().plan.sigl_slot {
-            Some(slot) => slot,
-            None => self.slot_of(b"SIGL"),
-        };
+        self.restore_sigl(value);
+    }
+
+    /// The running activation's `SIGL`, which a `SIGNAL` held by a FINALLY
+    /// clause sets again once the clause has run (`r[instr.finally.resume]`).
+    pub(crate) fn sigl_value(&mut self) -> Option<ObjRef> {
+        let slot = self.sigl_slot();
+        self.variable(self.activation().frame, slot)
+    }
+
+    /// Sets `SIGL` to `value`.
+    pub(crate) fn restore_sigl(&mut self, value: ObjRef) {
+        let slot = self.sigl_slot();
         let frame = self.activation().frame;
         self.set_variable(frame, slot, value);
+    }
+
+    /// The slot `SIGL` lives in. Not through `assign_by_name`: that reads the
+    /// name's shape and then hashes it, and `SIGL` is a simple name whose slot
+    /// the plan already holds. The fallback covers a plan with no name map at
+    /// all.
+    fn sigl_slot(&mut self) -> usize {
+        match self.activation().plan.sigl_slot {
+            Some(slot) => slot,
+            None => self.slot_of(b"SIGL"),
+        }
     }
 
     /// The slot `RESULT` lives in, from the plan when it has one.
@@ -3888,6 +3898,7 @@ impl Interp {
     /// Forgets every level a failure has left, which a trap or a report has
     /// already taken what it needs from.
     pub(crate) fn clear_failure_levels(&mut self) {
+        self.forget_own_failed_sends();
         self.activity.failure_site = None;
         self.activity.failure_sites.clear();
         self.activity.failure_frame = None;
@@ -3899,7 +3910,6 @@ impl Interp {
         self.activity.traceback_object = None;
         self.activity.reraise_leaving = 0;
         self.activity.propagate_absorb = 0;
-        self.activity.failed_sends.clear();
     }
 
     /// The clause boundary a promoted construct owes once the branch it chose

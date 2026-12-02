@@ -92,7 +92,7 @@ pub(crate) struct TrappedCondition {
 
 /// A unique identity for one activation, minted when it is pushed and never
 /// reused for the life of an `Interp`.
-#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub(crate) struct ActivationId(pub(crate) u64);
 
 /// The `ADDRESS` environment pair an activation carries: the target a command

@@ -117,11 +117,6 @@ impl RunOutcome {
     fn attribution(&self) -> Option<String> {
         match self {
             RunOutcome::Pass { .. } => None,
-            // The parser accepts FINALLY, but it does not run (Deviation 179).
-            RunOutcome::Blocked {
-                construct,
-                owner: None,
-            } if construct == "FINALLY" => Some("defect:finally-runtime".to_string()),
             RunOutcome::Blocked { owner, construct } => Some(
                 owner
                     .clone()

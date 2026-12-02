@@ -59,6 +59,8 @@ base/directives/METHOD.testGroup	whole	8	70	0	61	71	-	-
 base/directives/METHOD.testGroup	derived	8	70	14	55	71	-	-
 base/keyword/CALL.testGroup	whole	1	70	0	182	234	-	-
 base/keyword/CALL.testGroup	derived	1	70	14	91	112	-	-
+base/keyword/FINALLY.testGroup	whole	12	70	0	197	236	-	-
+base/keyword/FINALLY.testGroup	derived	12	70	14	30	36	-	-
 base/keyword/GUARD.testGroup	whole	336	70	0	29	31	-	-
 base/keyword/GUARD.testGroup	derived	336	70	14	25	56	-	-
 base/keyword/RAISE.testGroup	whole	3	70	0	41	53	-	-

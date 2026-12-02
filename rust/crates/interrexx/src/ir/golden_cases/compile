@@ -1825,3 +1825,85 @@ do label b; x = 1; catch syntax; x = 2; end b
 14: Exec index=4
 registers: 1
 consts:
+
+# a block with a FINALLY clause and no CATCH clause opens its guard too
+# The body runs into the FINALLY clause, with no jump in front of it
+# (`r[instr.finally.runs]`).
+compile
+do; x = 1; finally; x = 2; end
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=3
+2: LoopRun index=0
+3: Clause index=1 end=6
+4: LoadConstant dst=0
+5: Store index=1 at=0 src=0
+6: Clause index=2 end=8
+7: Exec index=2
+8: Clause index=3 end=11
+9: LoadConstant dst=0
+10: Store index=3 at=0 src=0
+11: Clause index=4 end=13
+12: Exec index=4
+registers: 1
+consts:
+
+# a block with CATCH and FINALLY clauses jumps to the FINALLY clause
+# The body's end and each CATCH clause's end jump past the CATCH clauses
+# after them to the FINALLY clause (`r[instr.finally.runs]`).
+compile
+do; x = 1; catch syntax; x = 2; catch notready; x = 3; finally; x = 4; end
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=3
+2: LoopRun index=0
+3: Clause index=1 end=6
+4: LoadConstant dst=0
+5: Store index=1 at=0 src=0
+6: Jump target=18
+7: Clause index=2 end=9
+8: Exec index=2
+9: Clause index=3 end=12
+10: LoadConstant dst=0
+11: Store index=3 at=0 src=0
+12: Jump target=18
+13: Clause index=4 end=15
+14: Exec index=4
+15: Clause index=5 end=18
+16: LoadConstant dst=0
+17: Store index=5 at=0 src=0
+18: Clause index=6 end=20
+19: Exec index=6
+20: Clause index=7 end=23
+21: LoadConstant dst=0
+22: Store index=7 at=0 src=0
+23: Clause index=8 end=25
+24: Exec index=8
+registers: 1
+consts:
+
+# a loop with a FINALLY clause gives its END a clause of its own
+# The FINALLY clause runs into the END's clause once the loop has ended
+# (`r[instr.finally.runs]`).
+compile
+loop 2; x = 1; finally; x = 2; end
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=5
+2: LoadConstant dst=0
+3: LoopHeaderValue role=Count src=0
+4: LoopRun index=0
+5: Clause index=1 end=8
+6: LoadConstant dst=1
+7: Store index=1 at=0 src=1
+8: Jump target=16
+9: Clause index=2 end=11
+10: Exec index=2
+11: Clause index=3 end=14
+12: LoadConstant dst=1
+13: Store index=3 at=0 src=1
+14: Clause index=4 end=16
+15: Exec index=4
+16: LoopNext index=0
+registers: 2
+consts:

@@ -1,0 +1,99 @@
+# A failed send of the paused code that a line typed at the pause sends
+# again is the line's from then on: no message is left in both the line's
+# list and the paused code's list (r[class.message.send.settled.again],
+# r[class.message.send.settled.pause]). The line's USER condition is
+# untrapped and ends the program.
+run
+.debuginput~destination(.in~new(.array~of('do; m~send; finally; raise user boom; end', -
+  'say "line:" m~completed m~hasError', '')))
+m = .message~new(.t~new, 'bad')
+m~notify(.n~new)
+do
+  call sender
+catch syntax
+  say 'caught' condition('O')~code condition('O')~additional[1]
+end
+exit
+sender:
+  do
+    m~send
+  finally
+    trace ?r
+    nop
+    trace o
+  end
+  return
+::class t
+::attribute n
+::method init
+  self~n = 0
+::method bad
+  self~n += 1
+  raise syntax 40.1 array('x' self~n)
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified' arg(1)~errorCondition~additional[1]
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  return a[i]
+----
+rc 0
+notified x 2
+pause line resends 1, in both lists 0
+superseded sends 0, waiting entries left 0
+
+# A failed send that another activity sends again while a FINALLY clause of
+# the code that made it holds its condition is dropped from that code's
+# list, and leaves no waiting entry behind
+# (r[class.message.send.settled.again]).
+run
+o = .t~new
+m = .message~new(o, 'foo')
+m~notify(.note~new)
+do
+  call a o, m
+catch user boom
+  say 'caught user'
+end
+say 'completed' m~completed 'hasError' m~hasError
+exit
+::routine a
+  use arg o, m
+  do
+    m~send
+  finally
+    o~ok = 1
+    r = .resender~new~start('go', m)
+    say 'other activity result' r~result
+    raise user boom
+  end
+::class resender
+::method go
+  use arg m
+  m~send
+  return m~result
+::class t
+::attribute ok
+::method init
+  self~ok = 0
+::method foo
+  if self~ok then return 'good'
+  raise syntax 40.1 array('first')
+::class note inherit MessageNotification
+::method messageComplete
+  say 'messageComplete' arg(1)~hasError
+----
+rc 0
+messageComplete 0
+other activity result good
+caught user
+completed 1 hasError 0
+pause line resends 0, in both lists 0
+superseded sends 1, waiting entries left 0

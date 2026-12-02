@@ -122,7 +122,7 @@ pub(crate) struct Activity {
     pub(crate) loop_objects: Vec<(usize, ObjRef)>,
     /// The constructs the op driver has open, innermost last, across
     /// every level of it at once.
-    pub(crate) frames: Vec<crate::ir::drive::Frame>,
+    pub(crate) frames: crate::ir::drive::Frames,
     /// The level state each call whose callee is running saved, innermost
     /// last.
     pub(crate) call_tails: Vec<crate::run::CallTail>,
@@ -209,6 +209,10 @@ pub(crate) struct Activity {
     /// level whose trap took the condition, which seal no site: the trapping
     /// level's own site is the one the propagate restored.
     pub(crate) propagate_absorb: usize,
+    /// The trap a failure took on its way out of a block with a FINALLY
+    /// clause, from the end of the clause that held it to the trap or the
+    /// next clause the failure reaches.
+    pub(crate) finally_claim: Option<Box<crate::ir::drive::ClaimedTrap>>,
     /// The absolute indent the next clause echoes at, in place of the one its
     /// position gives: a `LEAVE` or `ITERATE` that `=` runs again at a debug
     /// pause echoes at the indent of the loop level it reached, not the one
@@ -394,6 +398,11 @@ pub(crate) struct Activity {
     /// The messages whose send failed with the condition now unwinding,
     /// until its condition object is built.
     pub(crate) failed_sends: Vec<ObjRef>,
+    /// The failed sends of `failed_sends` whose condition a FINALLY clause of
+    /// the code that made the send holds, or that another condition replaced,
+    /// each with the condition object it is settled with: its own
+    /// (`r[class.message.send.settled.replaced]`).
+    pub(crate) waiting_sends: Vec<WaitingSend>,
     /// The guard locks methods entered by a send wait to reserve, until a
     /// clause boundary of each takes it or parks for it.
     pub(crate) guard_waits: Vec<crate::guards::GuardWait>,
@@ -450,6 +459,30 @@ pub(crate) struct Activity {
     /// The heap's tag for this activity, `Heap::sharing_tag`.
     #[cfg(feature = "sharing")]
     pub(crate) sharing_tag: u32,
+}
+
+/// A failed send whose condition a FINALLY clause of the code that made it
+/// holds, or another condition replaced ([`Activity::waiting_sends`]).
+pub(crate) struct WaitingSend {
+    pub(crate) message: ObjRef,
+    /// The condition object of the send's own failure, built as the
+    /// condition left the send's block for its FINALLY clause.
+    pub(crate) object: ObjRef,
+    /// Whether a FINALLY clause that is running holds the condition: the
+    /// send is not settled until the clause ends, and is settled with this
+    /// object where the clause ends by another condition.
+    pub(crate) held: bool,
+}
+
+/// A failed send whose condition a FINALLY clause held
+/// ([`Activity::waiting_sends`]).
+#[derive(Clone, Copy)]
+pub(crate) struct HeldSend {
+    pub(crate) message: ObjRef,
+    /// Whether the hold built the send's object, which it drops where the
+    /// clause ends normally; a send another condition had already replaced
+    /// keeps its object.
+    pub(crate) built: bool,
 }
 
 /// A [`MethodLevel`] not yet pushed: what pushing it needs, and where it
@@ -581,6 +614,9 @@ impl Activity {
             routing_trace,
             rerun_pending,
             // State the shortcut does not consult.
+            // A quiet method raises nothing, so no trap a FINALLY clause
+            // claimed is released in it.
+            finally_claim: _,
             builtin_answered_nothing: _,
             value_buffer: _,
             running: _,
@@ -677,6 +713,7 @@ impl Activity {
             number: _,
             spawner: _,
             failed_sends: _,
+            waiting_sends: _,
             guarded_send: _,
             retraced: _,
             lock_to_lender: _,
@@ -764,7 +801,7 @@ impl Activity {
             flat_top: None,
             loop_objects: Vec::new(),
             flat_spares: Vec::new(),
-            frames: Vec::new(),
+            frames: crate::ir::drive::Frames::default(),
             call_tails: Vec::new(),
             parked_calls: Vec::new(),
             parked_keeps: Vec::new(),
@@ -784,6 +821,7 @@ impl Activity {
             #[cfg(any(unix, windows))]
             socket_wait: None,
             propagate_absorb: 0,
+            finally_claim: None,
             pending_result: None,
             pending_description: None,
             pending_rc: None,
@@ -844,6 +882,7 @@ impl Activity {
             spawner: None,
             splits_owed: 0,
             failed_sends: Vec::new(),
+            waiting_sends: Vec::new(),
             guard_waits: Vec::new(),
             guarded_send: None,
             retraced: None,
@@ -954,7 +993,7 @@ impl Activity {
             flat_loops: _,
             flat_top: _,
             loop_objects,
-            frames: _,
+            frames,
             // A saved convention is the caller's, whose arguments and
             // receiver that caller's temps and registers root; a lent argument
             // stack holds values its caller's registers root; a parked level's
@@ -982,6 +1021,8 @@ impl Activity {
             #[cfg(any(unix, windows))]
                 socket_wait: _,
             propagate_absorb: _,
+            // A trap, which holds a label and no object.
+            finally_claim: _,
             pending_result,
             pending_description,
             pending_rc,
@@ -1046,6 +1087,7 @@ impl Activity {
             spawner,
             splits_owed: _,
             failed_sends,
+            waiting_sends,
             // Each key's object is its waiting activation's receiver.
             guard_waits: _,
             guarded_send,
@@ -1075,6 +1117,11 @@ impl Activity {
             out.extend(exec.watched.iter().flat_map(|var| [var.owner, var.scope]));
         }
         out.extend(loop_objects.iter().map(|(_, object)| *object));
+        // What a running FINALLY clause holds: a value to return, or a
+        // condition's objects (`r[instr.finally.resume]`).
+        for frame in frames.iter() {
+            frame.held_objects(out);
+        }
         if let Some(send) = guarded_send {
             send.object_roots(out);
         }
@@ -1092,6 +1139,11 @@ impl Activity {
         out.extend(*failure_frame);
         out.extend(failure_frames.iter().copied());
         out.extend(failed_sends.iter().copied());
+        out.extend(
+            waiting_sends
+                .iter()
+                .flat_map(|waiting| [waiting.message, waiting.object]),
+        );
         match spawner {
             Some(Spawner::Frame {
                 frame: Some((frame, executable)),

@@ -151,6 +151,20 @@ const DIFFERING: &[(&str, &str, &str, &str, &str)] = &[
         "failure, assertions 163, rc 1, last started TEST_RAISE_USER, failing [TEST_RAISE_SYNTAX_BAD_CODE TEST_RAISE_SYNTAX_UNKNOWN_CODE]",
         "the message texts of 33.904 and 98.941, whose wording is unspecified (r[conv.error.text])",
     ),
+    (
+        "base/keyword/FINALLY.testGroup",
+        "whole",
+        "normal",
+        "failure, assertions 298, rc 1, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing [TEST_CHILD_UNHANDLED]",
+        "Deviation 40: TEST_CHILD_UNHANDLED expects a child's merged OUTPUT and ERROR to show the FINALLY clauses' lines before the error report",
+    ),
+    (
+        "base/keyword/FINALLY.testGroup",
+        "whole",
+        "every",
+        "failure, assertions 298, rc 1, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing [TEST_CHILD_UNHANDLED]",
+        "Deviation 40: TEST_CHILD_UNHANDLED expects a child's merged OUTPUT and ERROR to show the FINALLY clauses' lines before the error report",
+    ),
 ];
 
 /// A run's refusal or summary, its status, the last test it started
