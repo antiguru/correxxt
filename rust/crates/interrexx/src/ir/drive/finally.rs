@@ -51,7 +51,7 @@ pub(crate) struct HeldFailure {
     frame: Option<ObjRef>,
     frames: Vec<ObjRef>,
     origin: Option<(Package, Option<usize>)>,
-    propagated: bool,
+    propagated: crate::activity::Propagated,
     reraised: bool,
     propagate_absorb: usize,
     reraise_leaving: usize,

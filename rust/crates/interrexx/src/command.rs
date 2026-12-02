@@ -1095,14 +1095,18 @@ impl Interp {
     }
 
     /// What a registered handler's answer makes of its command: `RC` and the
-    /// condition it raised, a `SYNTAX` one raised at once.
+    /// condition it raised, a `SYNTAX` or thrown one raised at once
+    /// (`r[instr.throw.propagation]`).
     fn registered_outcome(
         &mut self,
         handled: crate::dispatch::library::HandledCommand,
     ) -> Result<CommandOutcome, Failure> {
         let condition = match handled.raised {
             None => None,
-            Some(Failure::Raised(held)) if !held.condition.eq_ignore_ascii_case("SYNTAX") => {
+            Some(Failure::Raised(held))
+                if !held.condition.eq_ignore_ascii_case("SYNTAX")
+                    && !held.delivery.marks.thrown() =>
+            {
                 Some(Box::new(HandlerCondition {
                     name: held.condition.to_ascii_uppercase().into_bytes(),
                     description: held.description,

@@ -585,9 +585,9 @@ impl Plan {
 
     /// Registers every name one instruction's own fields could read -- the
     /// exhaustive match `build`'s doc comment describes, factored out to
-    /// its own function because the match itself, covering all
-    /// thirty-nine `InstructionKind` variants, does not fit inside a loop
-    /// body and stay readable.
+    /// its own function because the match itself, covering every
+    /// `InstructionKind` variant, does not fit inside a loop body and stay
+    /// readable.
     fn note_instruction(&mut self, body: &CodeBody, kind: &InstructionKind, symbols: &SymbolTable) {
         match kind {
             InstructionKind::Assignment { target, value } => {
@@ -678,7 +678,7 @@ impl Plan {
                     self.note_args(body.args(items), symbols);
                 }
             }
-            InstructionKind::Raise(raise) => {
+            InstructionKind::Raise(raise) | InstructionKind::Throw(raise) => {
                 self.note_opt(raise.rc.as_ref().map(|e| body.expr(*e)), symbols);
                 self.note_opt(raise.description.as_ref().map(|e| body.expr(*e)), symbols);
                 self.note_opt(raise.additional.as_ref().map(|e| body.expr(*e)), symbols);

@@ -57,6 +57,7 @@
   - [SAY](instructions/say.md)
   - [SELECT](instructions/select.md)
   - [SIGNAL](instructions/signal.md)
+  - [THROW](instructions/throw.md)
   - [TRACE](instructions/trace.md)
   - [USE](instructions/use.md)
 - [Parsing](parsing/index.md)

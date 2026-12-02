@@ -128,6 +128,19 @@ fn an_image_that_does_not_fit_is_refused() {
     assert!(program_from_image(&longer, text).is_none());
 }
 
+/// The THROW tag changed what an `InstructionKind` writes, and so the
+/// format: an image that says it has the layout before the tag is refused.
+#[test]
+fn an_image_of_the_layout_before_throw_is_refused() {
+    let text = b"do\n  throw user x\ncatch user x\nend\n";
+    let parsed = parse_program(text.to_vec()).expect("parses");
+    let image = program_image(&parsed);
+    assert!(program_from_image(&image, text).is_some());
+    let mut before_throw = image.clone();
+    before_throw[MAGIC.len()..MAGIC.len() + 4].copy_from_slice(&5u32.to_le_bytes());
+    assert!(program_from_image(&before_throw, text).is_none());
+}
+
 /// An image of the layout that wrote expression trees, not arenas, is
 /// refused, and the text it was made from parses, which is what the caller
 /// then does.

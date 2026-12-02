@@ -267,7 +267,7 @@ pub(crate) struct Activity {
     pub(crate) api_bases: Vec<ApiBase>,
     /// Whether the dispatcher took a condition during the current send.
     pub(crate) input_dispatch_trapped: bool,
-    /// A SYNTAX condition the dispatcher took, which `RedirectionDispatcher::
+    /// A SYNTAX or thrown condition the dispatcher took, which `RedirectionDispatcher::
     /// handleError` hands to the command's own callout to raise once the
     /// command completes.
     pub(crate) input_dispatch_syntax: Option<Failure>,
@@ -275,10 +275,9 @@ pub(crate) struct Activity {
     /// file and package a trapped condition names, and its line, which is
     /// the condition's `POSITION` (a native level has none).
     pub(crate) failure_origin: Option<(Package, Option<usize>)>,
-    /// Whether the SYNTAX failure has left a level that is not an internal
-    /// call, or was re-raised: it is marked `PROPAGATED` once the raising
-    /// activation does not trap it.
-    pub(crate) failure_propagated: bool,
+    /// How far the failure has travelled from the level that raised it,
+    /// which the `PROPAGATED` entry of the object a trap takes says.
+    pub(crate) failure_propagated: Propagated,
     /// Whether it was re-raised, so that `POSITION` is no longer the raise's.
     pub(crate) failure_reraised: bool,
     /// The line number every clause echo prints while an `INTERPRET`
@@ -834,7 +833,7 @@ impl Activity {
             failure_frame: None,
             failure_frames: Vec::new(),
             failure_origin: None,
-            failure_propagated: false,
+            failure_propagated: Propagated::default(),
             failure_reraised: false,
             native_reraise: false,
             native_reported_on_return: false,
@@ -1235,5 +1234,33 @@ impl Activity {
         {
             activation.object_roots(out);
         }
+    }
+}
+
+/// How far a failure now unwinding has travelled (`r[cond.information.propagated]`).
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Propagated {
+    /// It has left a level, or was raised again: what a `SIGNAL ON` trap
+    /// further out sees.
+    pub(crate) level: bool,
+    /// It has left a level that is not an internal routine, or was raised
+    /// again: what a CATCH clause sees, which takes a condition from the
+    /// internal routines it covers as from its own block
+    /// (`r[instr.catch.information]`).
+    pub(crate) routine: bool,
+}
+
+impl Propagated {
+    /// Left a level of every kind.
+    pub(crate) const BOTH: Propagated = Propagated {
+        level: true,
+        routine: true,
+    };
+}
+
+impl std::ops::BitOrAssign for Propagated {
+    fn bitor_assign(&mut self, other: Propagated) {
+        self.level |= other.level;
+        self.routine |= other.routine;
     }
 }

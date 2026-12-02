@@ -72,6 +72,16 @@ impl RaiseLayout {
     }
 }
 
+/// The operands of a `RAISE`. Only `RAISE` compiles to the register ops
+/// that read them; a `THROW` runs as one instruction, so one that reached
+/// these ops would be refused loudly.
+fn raise_of(kind: &InstructionKind) -> Option<&Raise> {
+    match kind {
+        InstructionKind::Raise(raise) => Some(raise),
+        _ => None,
+    }
+}
+
 /// Whether `raise` has a `RETURN` or `EXIT` expression.
 fn raise_has_result(raise: &Raise) -> bool {
     raise
@@ -138,11 +148,12 @@ impl Interp {
         &mut self,
         code: &Code<'_>,
         raise: &Raise,
+        thrown: bool,
     ) -> Result<Flow, Failure> {
         let mut held = RaiseHeld::default();
         if let Some(expr) = &raise.rc {
             let value = self.eval(code, code.body.expr(*expr))?;
-            held.code = Some(self.raise_code(raise, value)?);
+            held.code = Some(self.raise_code(raise, value, thrown)?);
         }
         if let Some(expr) = &raise.description {
             let value = self.eval(code, code.body.expr(*expr))?;
@@ -170,7 +181,7 @@ impl Interp {
             self.raise_result(value)?;
             held.result = Some(value);
         }
-        self.raise_held(raise, held)
+        self.raise_held(raise, held, thrown)
     }
 
     /// [`crate::ir::Op::RaisePart`]: `part` of the `RAISE` `instruction`,
@@ -186,7 +197,7 @@ impl Interp {
         part: RaisePart,
         src: u16,
     ) -> Result<(), Failure> {
-        let InstructionKind::Raise(raise) = &instruction.kind else {
+        let Some(raise) = raise_of(&instruction.kind) else {
             return Err(Loud::instruction(&instruction.kind).into());
         };
         let pair = |[value, derived]: [ObjRef; 2]| {
@@ -194,7 +205,7 @@ impl Interp {
             registers.set(src + 1, derived);
         };
         match part {
-            RaisePart::Code => pair(self.raise_code(raise, registers.get(src))?),
+            RaisePart::Code => pair(self.raise_code(raise, registers.get(src), false)?),
             RaisePart::Description => pair(self.raise_description(raise, registers.get(src))?),
             RaisePart::Additional => self.raise_additional_operand(raise, registers.get(src))?,
             RaisePart::Item => {
@@ -223,7 +234,7 @@ impl Interp {
         registers: RegFrame<'_>,
         base: u16,
     ) -> Result<Flow, Failure> {
-        let InstructionKind::Raise(raise) = &instruction.kind else {
+        let Some(raise) = raise_of(&instruction.kind) else {
             return Err(Loud::instruction(&instruction.kind).into());
         };
         let Some(layout) = RaiseLayout::of(raise) else {
@@ -237,7 +248,7 @@ impl Interp {
             array: layout.array.map(|at| registers.get(base + at)),
             result: layout.result.map(|at| registers.get(base + at)),
         };
-        self.raise_held(raise, held)
+        self.raise_held(raise, held, false)
     }
 
     /// The code part. Each option traces a `>K>` line as it is evaluated, at
@@ -256,7 +267,12 @@ impl Interp {
     /// ```
     /// Answers the value, which the condition object and the variable `RC`
     /// hold as it is for `ERROR` or `FAILURE`, and the string of the code.
-    fn raise_code(&mut self, raise: &Raise, value: ObjRef) -> Result<[ObjRef; 2], Failure> {
+    fn raise_code(
+        &mut self,
+        raise: &Raise,
+        value: ObjRef,
+        thrown: bool,
+    ) -> Result<[ObjRef; 2], Failure> {
         let indent = self.activity.clause_state.current_value_indent;
         self.roots.activity_mut().push_temp(value);
         // **The line renders the object and the code is its string
@@ -289,7 +305,7 @@ impl Interp {
         if syntax {
             let text = self.to_text(code).to_vec();
             if names_no_error(&text) {
-                let mut raised = raise_syntax_condition(&text, Vec::new());
+                let mut raised = throw_syntax_condition(&text, Vec::new(), thrown);
                 raised.position = u32::try_from(self.activity.clause_state.line()).unwrap_or(0);
                 raised.delivery.search = Search::Here;
                 return Err(raised.into());
@@ -433,14 +449,19 @@ impl Interp {
     }
 
     /// The condition `raise` raises, from what its parts left.
-    fn raise_held(&mut self, raise: &Raise, held: RaiseHeld) -> Result<Flow, Failure> {
+    fn raise_held(
+        &mut self,
+        raise: &Raise,
+        held: RaiseHeld,
+        thrown: bool,
+    ) -> Result<Flow, Failure> {
         // With RETURN or EXIT, the RAISE leaves as those do
         // (`r[instr.finally.dynamic]`).
         if let Some(result) = &raise.result {
             self.finally_left_by("RAISE", result.exit)?;
         }
         if raise.propagate {
-            return self.raise_propagate(raise, held);
+            return self.raise_propagate(raise, held, thrown);
         }
         let rc_object = match raise.condition.as_ref() {
             b"ERROR" | b"FAILURE" => held.code.map(|[value, _]| value),
@@ -452,11 +473,21 @@ impl Interp {
             Some([_, text]) if raise.condition.as_ref() == b"NOMETHOD" => {
                 Some(self.to_text(text).to_vec())
             }
+            // Kept as raised, for the report of a later THROW PROPAGATE that
+            // nothing takes (`r[instr.throw.propagate]`,
+            // `r[instr.throw.untrapped]`); a change to the condition object's
+            // entry does not reach it.
+            Some([value, _]) if raise.condition.as_ref() != b"SYNTAX" => {
+                self.thrown_description(value)?
+            }
             _ => None,
         };
         let result = held.result;
         let returns = raise.result.as_ref().is_some_and(|result| !result.exit);
         let mut additional = Vec::new();
+        if thrown && raise.condition.as_ref() != b"SYNTAX" {
+            return self.throw_condition(raise, rc_text, rc_object, description_object);
+        }
 
         if raise.condition.as_ref() == b"SYNTAX" {
             // Catalogue substitution happens when the condition is raised,
@@ -482,7 +513,8 @@ impl Interp {
                     });
                 }
             }
-            let mut raised = raise_syntax_condition(rc_text.as_deref().unwrap_or(b""), additional);
+            let mut raised =
+                throw_syntax_condition(rc_text.as_deref().unwrap_or(b""), additional, thrown);
             raised.description = description;
             self.activity.pending_description = description_object;
             raised.position = u32::try_from(self.activity.clause_state.line()).unwrap_or(0);
@@ -490,7 +522,10 @@ impl Interp {
             // has a message, fails the clause itself, in the code that holds
             // it, whatever the tail says (r[instr.raise.number]).
             let invalid = names_no_error(rc_text.as_deref().unwrap_or(b""));
-            raised.delivery.search = if returns || invalid {
+            raised.delivery.marks.set_thrown(thrown);
+            // Thrown, it is raised where the THROW runs, as with a RETURN
+            // tail (`r[instr.throw.syntax]`).
+            raised.delivery.search = if returns || invalid || thrown {
                 Search::Here
             } else {
                 Search::Top
@@ -681,12 +716,55 @@ impl Interp {
         }
     }
 
+    /// `THROW` of a condition other than `SYNTAX`: raised where the `THROW`
+    /// runs, and offered there and at each level it then leaves to the CATCH
+    /// clauses and `SIGNAL ON` traps alone (`r[instr.throw.propagation]`).
+    /// The description is kept as text where it is a string, which its
+    /// report names when nothing takes it (`r[instr.throw.untrapped]`).
+    fn throw_condition(
+        &mut self,
+        raise: &Raise,
+        rc_text: Option<Vec<u8>>,
+        rc_object: Option<ObjRef>,
+        description_object: Option<ObjRef>,
+    ) -> Result<Flow, Failure> {
+        let mut raised = Raised::condition(condition_name(&raise.condition));
+        raised.rc = match raise.condition.as_ref() {
+            b"ERROR" | b"FAILURE" => rc_text,
+            _ => None,
+        };
+        raised.description = match description_object {
+            Some(object) => self.thrown_description(object)?,
+            None => None,
+        };
+        raised.position = u32::try_from(self.activity.clause_state.line()).unwrap_or(0);
+        raised.delivery.search = Search::Here;
+        raised.delivery.marks.set_thrown(true);
+        self.activity.pending_description = description_object;
+        self.activity.pending_rc = rc_object;
+        self.activity.pending_result = None;
+        Err(raised.into())
+    }
+
+    /// The text of a thrown condition's description, where it is a string.
+    fn thrown_description(&mut self, object: ObjRef) -> Result<Option<Vec<u8>>, Failure> {
+        if !self.is_string_valued(object) {
+            return Ok(None);
+        }
+        Ok(Some(self.string_value_text(object)?))
+    }
+
     /// `RAISE PROPAGATE`: re-raise the condition whose handler is running,
     /// with what its parts left. DESCRIPTION, then ADDITIONAL or ARRAY, then
     /// the tail, as `RAISE` evaluates them; they replace what the passed-on
     /// condition carries, and a `RETURN` or `EXIT` value replaces the
     /// condition object's `RESULT`.
-    fn raise_propagate(&mut self, raise: &Raise, held: RaiseHeld) -> Result<Flow, Failure> {
+    fn raise_propagate(
+        &mut self,
+        raise: &Raise,
+        held: RaiseHeld,
+        thrown: bool,
+    ) -> Result<Flow, Failure> {
         let description = held
             .description
             .map(|[value, text]| (value, self.to_text(text).to_vec()));
@@ -704,7 +782,13 @@ impl Interp {
         if let Some(object) = self.activation().condition().and_then(|c| c.object) {
             if let Some((value, text)) = description {
                 self.condition_put(object, b"DESCRIPTION", value)?;
-                passed.description = Some(text);
+                // A thrown condition keeps its description as text only where
+                // it is a string, as a fresh `THROW` does
+                // (`r[instr.throw.untrapped]`).
+                passed.description = match thrown {
+                    true => self.thrown_description(value)?,
+                    false => Some(text),
+                };
             }
             if let Some(value) = additional {
                 self.condition_put(object, b"ADDITIONAL", value)?;
@@ -714,6 +798,19 @@ impl Interp {
             && let Some(object) = self.activation().condition().and_then(|c| c.object)
         {
             self.condition_put(object, b"RESULT", result)?;
+        }
+        // RAISE PROPAGATE raises what it passes on, thrown or not
+        // (`r[instr.raise.propagate.thrown]`).
+        passed.delivery.marks.set_thrown(thrown);
+        if let Some(object) = self.activation().condition().and_then(|c| c.object) {
+            let value = match thrown {
+                true => crate::eval::LOGICAL_TRUE,
+                false => crate::eval::LOGICAL_FALSE,
+            };
+            self.condition_put(object, b"THROWN", value)?;
+        }
+        if thrown {
+            return Err(self.throw_propagated(passed, &active)?.into());
         }
         // By name: a trapped NOMETHOD carries its 97.1 for the untrapped
         // report, and is still re-raised as a condition.
@@ -772,6 +869,61 @@ impl Interp {
             self.activity.reraise_leaving = sender.depth;
         }
         Err(raised.into())
+    }
+
+    /// `THROW PROPAGATE`: `passed` thrown from this level, where its handler
+    /// runs, as the condition object it was taken with. Its report is the
+    /// one the condition had when it was taken, with the lines of the levels
+    /// it leaves from here (`r[instr.throw.propagate]`).
+    fn throw_propagated(
+        &mut self,
+        mut passed: Raised,
+        active: &Rc<ActiveCondition>,
+    ) -> Result<Raised, Failure> {
+        passed.delivery.search = Search::Here;
+        passed.delivery.positionless = false;
+        passed.delivery.held = false;
+        let object = self.activation().condition().and_then(|c| c.object);
+        let (site, sites) = (active.site.clone(), active.sites.clone());
+        self.clear_failure_levels();
+        self.activity.failure_site = site;
+        self.activity.failure_sites = sites;
+        // A `CALL ON` handler's condition carries no levels of its own: its
+        // report is its object's `TRACEBACK`, which holds every level there
+        // was when it was raised, and names its `POSITION`.
+        if active.site.is_none()
+            && let Some(object) = object
+        {
+            let lines = self.traceback_lines(object)?;
+            let line = self
+                .condition_entry(object, b"POSITION")
+                .and_then(|position| self.plain_code_text(position))
+                .and_then(|text| std::str::from_utf8(&text).ok()?.parse().ok());
+            self.activity.failure_sites = lines
+                .into_iter()
+                .map(|text| FailureSite::Rendered { text })
+                .collect();
+            self.activity.failure_site = Some(FailureSite::Reraised {
+                line: line.unwrap_or(0),
+                name: None,
+            });
+        }
+        // The levels from this one out to the one whose trap took it add no
+        // line: the condition's report already has theirs.
+        let trapper = self.trapping_depth(active);
+        self.activity.propagate_absorb = trapper + self.fragments_within(trapper);
+        // A `REPLY` since the trap left the levels above the trapping one on
+        // the sender's activity, and the object's traceback still has them.
+        if !active.replied
+            && self
+                .frame_at(trapper)
+                .is_some_and(|frame| frame.reply != ReplyState::None)
+            && let Some(object) = object
+        {
+            self.propagate_after_reply(object)?;
+        }
+        self.activity.reraised_object = object;
+        Ok(passed)
     }
 
     /// The levels of a propagate whose trapping activation has replied since

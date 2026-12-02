@@ -3596,6 +3596,7 @@ impl Interp {
     /// The traceback an untrapped condition writes on the started activity it
     /// ended, at once.
     fn report_started_failure(&mut self, raised: &crate::Raised) {
+        let raised = &*raised.uncaught();
         let mut sites = std::mem::take(&mut self.activity.failure_sites);
         sites.extend(self.activity.failure_site.take());
         let path = self.program_path.clone();

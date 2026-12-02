@@ -80,6 +80,26 @@ pub(super) fn raise_syntax_condition(text: &[u8], additional: Vec<Vec<u8>>) -> R
     }
 }
 
+/// [`raise_syntax_condition`] for `THROW SYNTAX` where `thrown`: its own
+/// faults are 33.905 and 98.940 where `RAISE`'s are 33.904 and 98.941; a
+/// value that names an error with a message, 33.904 and 98.941 included, is
+/// raised as named (`r[instr.throw.number]`).
+pub(super) fn throw_syntax_condition(
+    text: &[u8],
+    additional: Vec<Vec<u8>>,
+    thrown: bool,
+) -> Raised {
+    let mut raised = raise_syntax_condition(text, additional);
+    if thrown && names_no_error(text) {
+        match (raised.number, raised.sub) {
+            (33, 904) => raised.sub = 905,
+            (98, 941) => raised.sub = 940,
+            _ => {}
+        }
+    }
+    raised
+}
+
 /// Whether the text of a RAISE SYNTAX number is no error number, or one that
 /// names no error with a message: the clause's own faults, 33.904 and 98.941,
 /// raised where the clause is (r[instr.raise.number]).

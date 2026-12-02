@@ -34,7 +34,7 @@ struct Unwinding {
     frame: Option<ObjRef>,
     frames: Vec<ObjRef>,
     origin: Option<(Package, Option<usize>)>,
-    propagated: bool,
+    propagated: crate::activity::Propagated,
     reraised: bool,
     reraised_object: Option<ObjRef>,
 }
@@ -55,6 +55,7 @@ mod key {
     pub(super) const RC: &[u8] = b"RC";
     pub(super) const RESULT: &[u8] = b"RESULT";
     pub(super) const STACKFRAMES: &[u8] = b"STACKFRAMES";
+    pub(super) const THROWN: &[u8] = b"THROWN";
     pub(super) const TRACEBACK: &[u8] = b"TRACEBACK";
 
     /// The order of a `SYNTAX` condition's entries, then the trap's
@@ -74,6 +75,7 @@ mod key {
         PACKAGE,
         CONDITION,
         PROPAGATED,
+        THROWN,
         INSTRUCTION,
     ];
 
@@ -82,6 +84,7 @@ mod key {
         CONDITION,
         DESCRIPTION,
         PROPAGATED,
+        THROWN,
         RC,
         ADDITIONAL,
         RESULT,
@@ -218,6 +221,15 @@ impl Interp {
     fn settlement_object(&mut self, raised: &Raised) -> Result<ObjRef, Failure> {
         let origin = self.activity.failure_origin;
         match self.activity.reraised_object {
+            // One that `THROW PROPAGATE` passed on keeps the entries it was
+            // taken with, as a trap takes it (`r[instr.throw.propagate]`),
+            // in a copy of its own (`r[class.message.errorcondition.fixed]`).
+            Some(object) if raised.delivery.marks.thrown() && !self.activity.failure_reraised => {
+                let copy = self.condition_copy(object)?;
+                crate::dispatch::hash::directory_remove(self, copy, key::INSTRUCTION)?;
+                let propagated = self.activity.failure_propagated.level;
+                self.propagate_thrown_condition_object(copy, propagated)
+            }
             Some(object) => {
                 let copy = self.condition_copy(object)?;
                 crate::dispatch::hash::directory_remove(self, copy, key::INSTRUCTION)?;
@@ -231,7 +243,7 @@ impl Interp {
                     sites: &sites,
                     frames: self.activity.failure_frames.clone(),
                     origin,
-                    propagated: self.activity.failure_propagated,
+                    propagated: self.activity.failure_propagated.level,
                     reraised: self.activity.failure_reraised,
                 };
                 self.build_condition_object_from(raised, None, false, Some(&unwound))
@@ -271,7 +283,7 @@ impl Interp {
                 });
                 continue;
             }
-            if raised.condition != "SYNTAX" {
+            if !raised.travels() {
                 continue;
             }
             let object = match built {
@@ -280,7 +292,8 @@ impl Interp {
                     // The trap that later takes the condition builds its own
                     // object with the raise's objects too
                     // (`r[instr.raise.description]`,
-                    // `r[instr.raise.additional]`), so this build leaves them
+                    // `r[instr.raise.additional]`,
+                    // `r[instr.throw.information]`), so this build leaves them
                     // in place. The build roots each it takes as a temporary
                     // of this frame, and they are back before the frame goes.
                     let kept = (
@@ -672,6 +685,38 @@ impl Interp {
         Ok(object)
     }
 
+    /// The object a `THROW PROPAGATE` passed on, taken by a trap: `PROPAGATED`
+    /// says whether it left a level that is not an internal routine since it
+    /// was thrown again, and the rest is what it was taken with
+    /// (`r[instr.throw.propagate]`).
+    pub(crate) fn trap_thrown_condition_object(
+        &mut self,
+        object: ObjRef,
+        propagated: bool,
+    ) -> Result<ObjRef, Failure> {
+        let object = self.propagate_thrown_condition_object(object, propagated)?;
+        let instruction = self.text(b"SIGNAL");
+        self.condition_put(object, key::INSTRUCTION, instruction)?;
+        Ok(object)
+    }
+
+    /// The object a `THROW PROPAGATE` passed on, with `PROPAGATED` saying
+    /// whether it left a level since it was thrown again; its other entries
+    /// are what it was taken with (`r[instr.throw.propagate]`).
+    fn propagate_thrown_condition_object(
+        &mut self,
+        object: ObjRef,
+        propagated: bool,
+    ) -> Result<ObjRef, Failure> {
+        self.roots.activity_mut().push_temp(object);
+        let propagated = match propagated {
+            true => crate::eval::LOGICAL_TRUE,
+            false => crate::eval::LOGICAL_FALSE,
+        };
+        self.condition_put(object, key::PROPAGATED, propagated)?;
+        Ok(object)
+    }
+
     /// Marks the object of a condition held while its trap was delayed as
     /// taken by the `SIGNAL ON` trap that released it; the rest of it is the
     /// raise's (rexxref `condtra.xml`, CALL ON: the update of the condition
@@ -725,7 +770,17 @@ impl Interp {
             self.roots.activity_mut().push_temp(object);
         }
         let unwound = levels.unwound();
+        let [description, rc] = levels.thrown_objects();
+        if description.is_some() || rc.is_some() {
+            self.activity.pending_description = description;
+            self.activity.pending_rc = rc;
+        }
         let object = match levels.reraised_object() {
+            // One that `THROW PROPAGATE` passed on keeps the entries it was
+            // taken with, as a trap takes it (`r[instr.throw.propagate]`).
+            Some(object) if raised.delivery.marks.thrown() && !unwound.reraised => {
+                self.propagate_thrown_condition_object(object, unwound.propagated)
+            }
             Some(object) => self.reraise_condition_object(object, unwound.origin),
             None => self.build_condition_object_from(raised, None, true, Some(&unwound)),
         };
@@ -832,6 +887,12 @@ impl Interp {
             false => crate::eval::LOGICAL_FALSE,
         };
         entries.push((key::PROPAGATED, propagated));
+        // r[cond.information.object.thrown]
+        let thrown = match raised.delivery.marks.thrown() {
+            true => crate::eval::LOGICAL_TRUE,
+            false => crate::eval::LOGICAL_FALSE,
+        };
+        entries.push((key::THROWN, thrown));
         self.roots.activity_mut().push_temp(frames);
         entries.push((key::STACKFRAMES, frames));
         self.roots.activity_mut().push_temp(traceback);

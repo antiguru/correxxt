@@ -411,7 +411,7 @@ impl Interp {
     }
 
     /// Marks `failure`, a condition a native call ended with, as re-raised in the
-    /// call's caller when it is a `SYNTAX` condition, as
+    /// call's caller when it is a `SYNTAX` or a thrown condition, as
     /// [`Interp::raise_held_condition`] does: its POSITION, PROGRAM, PACKAGE and
     /// report line become the caller's clause's, PROPAGATED is 1, and its
     /// traceback keeps the raising line. For example, over `RxCalcSqrt` (by name
@@ -420,7 +420,7 @@ impl Interp {
     /// argument's MAKESTRING (40.1) alike (`lang/library_refusal_reraised.rex`,
     /// `lang/library_string_argument.rex`).
     fn reraise_in_caller(&mut self, failure: &Failure) {
-        if !matches!(failure, Failure::Raised(held) if held.condition != "SYNTAX") {
+        if !matches!(failure, Failure::Raised(held) if !held.travels()) {
             self.activity.native_reraise = true;
         }
     }
@@ -1025,6 +1025,11 @@ impl Interp {
                 let raised = popped
                     .raised
                     .expect("a host answering Raised holds the condition it raised");
+                // A thrown condition's ADDITIONAL object goes with it, as
+                // [`Interp::raise_held_condition`] sends it.
+                if popped.additional.is_some() {
+                    self.activity.pending_additional = popped.additional;
+                }
                 self.reraise_in_caller(&raised);
                 Err(raised)
             }
@@ -1044,8 +1049,8 @@ impl Interp {
     }
 
     /// A condition a callback raised and the extension did not clear, raised
-    /// once the call has returned: a `SYNTAX` condition as the call's failure;
-    /// any other is offered to the caller's trap, and the call answers the
+    /// once the call has returned: a `SYNTAX` or a thrown condition as the
+    /// call's failure (`r[instr.throw.propagation]`); any other is offered to the caller's trap, and the call answers the
     /// condition's `RESULT` where no `SIGNAL ON` takes it, or else `returned`,
     /// what the call itself returned. As with `RAISE`, an untrapped `HALT` or
     /// `NOMETHOD` is an error. `held` is the condition with its `ADDITIONAL`
@@ -1059,7 +1064,7 @@ impl Interp {
         let (raised, additional, result) = held;
         let answer = result.or(returned);
         let condition = match &raised {
-            Failure::Raised(held) if held.condition != "SYNTAX" => held.condition.to_string(),
+            Failure::Raised(held) if !held.travels() => held.condition.to_string(),
             _ => {
                 if additional.is_some() {
                     self.activity.pending_additional = additional;
@@ -1136,7 +1141,7 @@ impl Interp {
         let Some(Failure::Raised(held)) = &self.native_frame().raised else {
             return Ok(None);
         };
-        if held.condition == "SYNTAX"
+        if held.travels()
             || !self
                 .trap_for(held.condition.as_bytes())
                 .is_some_and(|trap| trap.call)
@@ -2632,6 +2637,13 @@ impl Interp {
             _ => None,
         };
         let failure = refused.unwrap_or(failure);
+        // A thrown condition carries its ADDITIONAL object to the native
+        // call, as a raised one carries it in its condition object.
+        let thrown = matches!(&failure, Failure::Raised(raised) if raised.delivery.marks.thrown());
+        let additional = match thrown {
+            true => self.activity.pending_additional.take(),
+            false => None,
+        };
         // A refusal in a message an attached thread sent has no call whose
         // return would end the program with it, so the program's end reports
         // it, as it does another activity's (`r[native.threads.attach]`).
@@ -2641,14 +2653,22 @@ impl Interp {
         {
             self.keep_late_failure(Failure::Loud(loud.clone()));
         }
-        let levels = self.take_failure_levels();
+        let mut levels = self.take_failure_levels();
+        // The thrown condition's own description and RC objects go with it,
+        // so a call that clears it leaves nothing for the next condition.
+        if thrown {
+            levels.hold_thrown_objects(
+                self.activity.pending_description.take(),
+                self.activity.pending_rc.take(),
+            );
+        }
         let frame = self
             .activity
             .native_handles
             .last_mut()
             .expect("a native activation is running");
         frame.raised = Some(failure);
-        frame.additional = None;
+        frame.additional = additional;
         frame.result = None;
         frame.condition = None;
         frame.callee = false;

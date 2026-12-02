@@ -1240,14 +1240,14 @@ pub(super) fn record_held(
             interp.notify_parties(message)?;
             Ok(answer)
         }
-        // Only a `SYNTAX` condition notifies the message, and only the one in
-        // the activation's single slot: a send made later from the same
-        // activation took it over. Any other leaves the message uncompleted.
-        // The message reads as not run until the failure is settled
-        // (`r[class.message.send.settled]`): the slot keeps it for the
+        // Only a `SYNTAX` or a thrown condition notifies the message, and only
+        // the one in the activation's single slot: a send made later from the
+        // same activation took it over. Any other leaves the message
+        // uncompleted. The message reads as not run until the failure is
+        // settled (`r[class.message.send.settled]`): the slot keeps it for the
         // activation's trap search ([`Interp::notify_slot_failure`]).
         Err(Failure::Raised(raised))
-            if raised.condition == "SYNTAX" && interp.notify_slot() == Some(message) =>
+            if raised.travels() && interp.notify_slot() == Some(message) =>
         {
             let Some(sender) = interp.activity.running.as_deref().map(|running| running.id) else {
                 unreachable!("a notify slot belongs to a running activation")
@@ -1583,7 +1583,7 @@ impl Interp {
     }
 
     /// Settles the sends the running activation made that `raised`, a
-    /// `SYNTAX` failure, ended (`r[class.message.send.settled]`): each is
+    /// `SYNTAX` or thrown failure, ended (`r[class.message.send.settled]`): each is
     /// completed, given the condition object, and its notifiers run, the
     /// levels the failure left below them. A message the slot no longer holds,
     /// because a later send from the activation took it over, is settled too
@@ -1612,9 +1612,11 @@ impl Interp {
     /// [`Interp::notify_slot_failure`], or with no condition
     /// [`Interp::settle_replaced_at_end`].
     fn settle_sends(&mut self, raised: Option<&Raised>) -> Option<Failure> {
-        let syntax = raised.is_some_and(|raised| raised.condition == "SYNTAX");
+        // A send's own failure is a `SYNTAX` condition or a thrown one: those
+        // alone end a send and leave it unsettled (`record_held`).
+        let own = raised.is_some_and(Raised::travels);
         let running = self.activity.running.as_deref_mut()?;
-        if syntax {
+        if own {
             running.notify_message.take();
         }
         self.drop_superseded_sends();
@@ -1626,14 +1628,14 @@ impl Interp {
             .copied()
             .filter(|&message| self.settles_here(message) && !replaced.contains(&message))
             .collect();
-        // A failed send's SYNTAX is the condition that leaves the code that
-        // made it until another replaces it, and a replaced send waits for its
-        // own object: no other condition, and no other end of that code,
-        // finds a send still to settle with the condition that ends it
+        // A failed send's own condition, `SYNTAX` or thrown, is the one that
+        // leaves the code that made it until another replaces it, and a
+        // replaced send waits for its own object: no other condition, and no
+        // other end of that code, finds a send still to settle with the condition that ends it
         // (`r[class.message.send.settled.replaced]`).
         debug_assert!(
-            syntax || plain.is_empty(),
-            "a failed send waits unsettled while a condition other than its own SYNTAX \
+            own || plain.is_empty(),
+            "a failed send waits unsettled while a condition other than its own \
              leaves the code that made it (r[class.message.send.settled.replaced])"
         );
         if replaced.is_empty() && plain.is_empty() {

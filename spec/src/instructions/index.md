@@ -75,7 +75,7 @@ The keyword instruction names are [ADDRESS](address.md), [ARG](arg.md),
 [PARSE](parse.md), [PROCEDURE](procedure.md), [PULL](pull.md),
 [PUSH](push.md), [QUEUE](queue.md), [RAISE](raise.md), [REPLY](reply.md),
 [RETURN](return.md), [SAY](say.md), [SELECT](select.md), [SIGNAL](signal.md),
-[TRACE](trace.md) and [USE](use.md). A clause that is not an assignment and
+[THROW](throw.md), [TRACE](trace.md) and [USE](use.md). A clause that is not an assignment and
 whose first token is one of these names is that instruction, whatever the case
 of the name. A name that is not on the list starts no keyword instruction. A
 clause that begins with such a name is a command, so that the name is

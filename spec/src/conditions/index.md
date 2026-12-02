@@ -33,8 +33,9 @@ The pages of this chapter are:
 * [Error numbers](errors.md): the numbers of the SYNTAX conditions and what
   each means.
 
-The [RAISE](../instructions/raise.md) instruction, which raises a condition on
-purpose, has a page of its own among the instructions. The
+The [RAISE](../instructions/raise.md) and [THROW](../instructions/throw.md)
+instructions, which raise a condition on purpose, have pages of their own among
+the instructions. The
 [CONDITION](../builtins/condition.md) builtin owns what a program reads back
 from a trapped condition, and this chapter links its rules.
 
@@ -240,6 +241,30 @@ mid:
 ```output rc=214
 before
 in mid
+```
+
+r[cond.index.thrown]
+A condition that [THROW](../instructions/throw.md) raises is thrown, and it
+goes where a SYNTAX condition goes rather than where a raised one does: it is
+offered first to the code that raised it and then to each caller in turn, as
+[the propagation rule of THROW](r:instr.throw.propagation) says, and only a
+CATCH clause or a SIGNAL ON trap takes it, never a CALL ON trap. Nothing taking
+it, it is not ignored and it does not become a SYNTAX condition at the level it
+leaves; it ends the program as [the untrapped rule of
+THROW](r:instr.throw.untrapped) says. Every other condition is raised, the
+ones that RAISE raises included.
+
+```rexx
+call on user late name never
+call r
+say 'not reached'
+exit
+never: say 'CALL ON ran'; return
+r: procedure
+  throw user late
+```
+
+```output rc=252
 ```
 
 r[cond.index.read]

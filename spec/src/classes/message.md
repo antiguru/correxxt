@@ -2627,11 +2627,12 @@ twice and ends with `1 1 0`.
 Where a condition that a FINALLY clause raises replaces the condition a failed
 send waits with, the message is settled with its own condition, as [the rule
 for a replaced condition](r:class.message.send.settled.replaced) says. ooRexx
-settles it with the next `SYNTAX` condition that the code that made the send
-deals with instead: a `SYNTAX` condition that replaces the waiting one, one
-that the FINALLY clause raises and catches itself, or the 4.1 that an untrapped
-`HALT` becomes. Where no `SYNTAX` condition comes, as where the clause raises a
-`USER`, `HALT` or `ERROR` condition that a trap takes or that ends that code, or
+settles it with the next `SYNTAX` condition, or condition that THROW raises,
+that the code that made the send deals with instead: a `SYNTAX` or thrown
+condition that replaces the waiting one, one that the FINALLY clause raises and
+catches itself, or the 4.1 that an untrapped `HALT` becomes. Where neither
+comes, as where the clause raises a `USER`, `HALT` or `ERROR` condition with
+RAISE that a trap takes or that ends that code, or
 a trap of that code takes a `NOVALUE` condition, ooRexx never settles it, and
 its `result` waits for ever. In the fourth example the FINALLY clause catches
 a division by zero, then raises one, then raises a `USER` condition. On ooRexx

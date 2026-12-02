@@ -1430,7 +1430,13 @@ description that is any instance of String, where ooRexx reports none for a
 description such as `2 + 3`. So does whether `Message~result` takes the `CODE`
 of a changed SYNTAX condition object: interrexx takes any instance of String
 that names an error number, where ooRexx raises `SYNTAX 93.900` for a number an
-operator made, such as `40.1 + 0`. Ruled by the owner on 2026-11-21 (#891).
+operator made, such as `40.1 + 0`. So does whether a thrown condition that
+nothing takes is reported as `SYNTAX 4.901` with its description: interrexx does
+so for any instance of String that is not null, an instance of a subclass of
+String included, where ooRexx reports `SYNTAX 4.1` for a number an operator made,
+for some numbers written as literals, such as `1 + 2` and `12`, and for an
+instance of a subclass of String. Ruled by the
+owner on 2026-11-21 (#891), and for THROW on 2026-11-29.
 
 ## 174. An operand made by an operation takes part with the digits it shows
 
@@ -1517,16 +1523,13 @@ tracks doing the same.
 ## 179. Language level 6.06
 
 interrexx implements language level 6.06. `.RexxInfo~languageLevel`, and the
-level in `PARSE VERSION` and `.RexxInfo~name`, read 6.06. Nor is the THROW
-instruction of level 6.07 part of interrexx: a clause that starts with THROW is
-a command, a condition object has no `THROWN` entry, and the native interface's
-interface versions are those of level 6.06. Its function
-tables have the `Throw` and `ThrowObject` members, so that code written for
-level 6.07 builds, but a call of one ends the process with a message naming
-the member. ooRexx is at level
-6.07: THROW raises a condition that goes from caller to caller until it is
-caught, every condition object has a `THROWN` entry, and the level reads 6.07.
-Ruled by the owner on 2026-11-17 (#796), and for THROW on 2026-11-24 (#804).
+level in `PARSE VERSION` and `.RexxInfo~name`, read 6.06, and the native
+interface's interface versions are those of level 6.06. Its function tables
+have the `Throw` and `ThrowObject` members, so that code written for level 6.07
+builds, but a call of one ends the process with a message naming the member.
+ooRexx is at level 6.07: native code throws a condition with those members, and
+the level reads 6.07. Ruled by the owner on 2026-11-17 (#796), and for THROW on
+2026-11-24 (#804).
 
 The same difference applies to the [required language level in compiled
 images](r:env.invocation.rexxc.required-level). ooRexx records 6.07 when a
@@ -1708,9 +1711,10 @@ as well: its targets are sent `messageComplete` twice and the message keeps
 the earlier error. A failed send whose condition another condition replaces,
 one that a FINALLY clause of the code that made the send raises, is settled
 with its own condition all the same: ooRexx settles it with the next `SYNTAX`
-condition that code deals with (a replacing `SYNTAX` condition, one the clause
-catches itself, or the 4.1 an untrapped `HALT` becomes), and never where no
-`SYNTAX` condition comes, so that its `result` waits for ever. The condition
+condition, or condition THROW raises, that code deals with (a replacing `SYNTAX`
+or thrown condition, one the clause catches itself, or the 4.1 an untrapped
+`HALT` becomes), and never where neither comes, so that its `result` waits for
+ever. The condition
 object `errorCondition` answers is fixed once the send is settled, where ooRexx
 writes into it afterwards: the trap that takes the send's condition adds its
 `INSTRUCTION`, and each trap of the condition `result` raises again sets its own

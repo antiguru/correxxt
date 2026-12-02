@@ -68,6 +68,37 @@ fxstring(12) fxstring(.nil) => 88.909
 fxitems(.array~of(1, , 3)) fxitems('a' || '0a'x || 'b') => 2 2
 ```
 
+r[native.calls.conversion.raised]
+A condition that an argument's conversion raises and does not trap, such as
+one that the argument's `makestring` method raises, is raised in the caller in
+place of the call, which does not run, for a method as for a routine. A thrown
+condition keeps its entries, its description and additional information among
+them.
+
+```rexx
+do
+  say fxstring(.n5zqs~new)
+catch c = user x
+  say 'routine' c~description~class '/' c~additional~class
+end
+do
+  say .n6zqs~new~raise(.n5zqs~new)
+catch c = user x
+  say 'method' c~description~class '/' c~additional~class
+end
+::requires 'specfixture' LIBRARY
+::class n5zqs
+::method makestring
+  throw user x description (.array~of(1)) additional (.array~of('more'))
+::class n6zqs
+::method raise external 'LIBRARY specfixture FxMethodRaise'
+```
+
+```output
+routine The Array class / The Array class
+method The Array class / The Array class
+```
+
 r[native.calls.count]
 A required argument that is omitted raises `SYNTAX 88.901`, and more arguments
 than the routine declares raise `88.922`. An optional argument that is omitted
@@ -352,6 +383,68 @@ say 'still running'
 ```output
 fine / no result / condition 40.900
 still running
+```
+
+r[native.calls.send.entries]
+The condition a routine reads after a message has the entries a CATCH clause
+around the send would see. A condition that THROW PROPAGATE passed on keeps
+the entries it was taken with ([the THROW PROPAGATE rule](r:instr.throw.propagate)),
+so its `POSITION` is the line of the THROW and not that of THROW PROPAGATE.
+One that a message's `result` raises again is raised from the clause that asked
+for it ([the `result` rule](r:class.message.result)), and its `POSITION` is
+that clause's line.
+
+```rexx
+o = .n4zqs~new
+say fxsendentry(o, 'passed', 'POSITION') fxsendentry(o, 'passed', 'PROPAGATED')
+say fxsendentry(o, 'passed', 'THROWN') fxsendentry(o, 'ok', 'POSITION')
+say fxsendentry(o, 'again', 'POSITION')
+::requires 'specfixture' LIBRARY
+::class n4zqs
+::method passed
+  do
+    throw user x
+  catch user x
+    throw propagate
+  end
+::method ok
+  return 'fine'
+::method again
+  m = .message~new(self, 'passed')
+  do
+    m~send
+  catch user x
+  end
+  return m~result
+```
+
+```output
+9 1
+1 no condition
+21
+```
+
+r[native.calls.send.cleared]
+A condition that a routine clears without reading it leaves nothing behind: the
+description, the return code and the additional information that it was thrown
+with are dropped with it, and the next condition raised starts from its own.
+
+```rexx
+o = .n3zqs~new
+say fxdiscard(o, 'bad')
+signal on nomethod name later
+.nil~zork
+later:
+say 'description' condition('d') 'rc' condition('o')~rc
+::requires 'specfixture' LIBRARY
+::class n3zqs
+::method bad
+  throw error (7) description 'left over'
+```
+
+```output
+cleared
+description ZORK rc The NIL object
 ```
 
 r[native.calls.condition-object.code-spelling]

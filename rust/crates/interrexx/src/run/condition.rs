@@ -6,7 +6,7 @@ pub(crate) use raise::{RaiseLayout, RaisePart, raise_slot};
 use super::{
     ActiveCondition, CallType, Code, ConditionTrap, Cow, Ended, Entry, Failure, Flow, HandlerExit,
     Interp, Loud, Novalue, Number, ObjRef, PendingTrap, Raise, Raised, Rc, ReplyState, Search,
-    Trap, TrappedCondition, body_of, names_no_error, raise_syntax_condition,
+    Trap, TrappedCondition, body_of, names_no_error, throw_syntax_condition,
 };
 use crate::error::FailureSite;
 
@@ -793,6 +793,10 @@ impl Interp {
         let origin = self.activity.failure_origin.take();
         self.hold_origin_package(origin);
         let propagated = std::mem::take(&mut self.activity.failure_propagated);
+        let propagated = match catch {
+            true => propagated.routine,
+            false => propagated.level,
+        };
         let reraised = std::mem::take(&mut self.activity.failure_reraised);
         self.activity.propagate_absorb = 0;
         // A propagated condition trapped here is reported by nothing, so a
@@ -823,6 +827,15 @@ impl Interp {
         };
         let object = match self.activity.reraised_object.take() {
             Some(object) if raised.delivery.held => self.trap_held_condition_object(object)?,
+            // A thrown condition raised again elsewhere, as a message's
+            // `RESULT` does, is positioned where it is raised again; one that
+            // `THROW PROPAGATE` passed on keeps its position.
+            Some(object) if raised.delivery.marks.thrown() && unwound.reraised => {
+                self.trap_reraised_condition_object(object, unwound.origin)?
+            }
+            Some(object) if raised.delivery.marks.thrown() => {
+                self.trap_thrown_condition_object(object, unwound.propagated)?
+            }
             // Any other condition is re-raised with the
             // object it was built with, where a SYNTAX condition's position
             // moves to this level.
@@ -1036,6 +1049,9 @@ impl Interp {
         // cleared.
         let mut raised = Raised::condition(condition_name(&pending.condition));
         raised.rc = pending.rc.clone();
+        // For the report of a THROW PROPAGATE in the handler that nothing
+        // takes (`r[instr.throw.untrapped]`).
+        raised.description = pending.description.clone();
         // **Saved and restored, not cleared**: clearing is right only when
         // nothing was active before -- and one clause can queue a `CALL ON`
         // condition *and* raise a `SIGNAL ON`-trapped one, so a `SIGNAL`

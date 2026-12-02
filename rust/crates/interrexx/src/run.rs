@@ -41,12 +41,12 @@ pub(crate) use indent::{all_indents, static_indent};
 // The `Raised` constructors for the conditions the instruction loop raises.
 pub(crate) mod raised;
 use raised::{
-    names_no_error, raise_syntax_condition, raised_available_not_logical, raised_digit_led,
-    raised_dot_led, raised_for_count_not_whole, raised_guard_not_logical, raised_iterate_no_loop,
+    names_no_error, raised_available_not_logical, raised_digit_led, raised_dot_led,
+    raised_for_count_not_whole, raised_guard_not_logical, raised_iterate_no_loop,
     raised_iterate_no_match, raised_iterate_wrong_kind, raised_leave_no_loop,
     raised_leave_no_match, raised_naming_the_operand, raised_repetition_count_not_whole,
     raised_select_no_when, raised_symbol_expected, raised_until_not_logical,
-    raised_when_case_not_logical, raised_while_not_logical,
+    raised_when_case_not_logical, raised_while_not_logical, throw_syntax_condition,
 };
 pub(crate) use raised::{
     raised_for_code, raised_from_settings, raised_if_not_logical, raised_when_not_logical,
@@ -453,13 +453,18 @@ pub(crate) struct FailureLevels {
     frame: Option<ObjRef>,
     frames: Vec<ObjRef>,
     origin: Option<(Package, Option<usize>)>,
-    propagated: bool,
+    propagated: crate::activity::Propagated,
     reraised: bool,
     reraised_object: Option<ObjRef>,
     traceback_object: Option<ObjRef>,
     reraise_leaving: usize,
     propagate_absorb: usize,
     failed_sends: Vec<ObjRef>,
+    /// The `DESCRIPTION` and `RC` objects of a thrown condition held by a
+    /// native call, which belong to that condition and not to the activity
+    /// (`r[instr.throw.information]`): a call that clears the condition
+    /// drops them with it.
+    thrown_objects: [Option<ObjRef>; 2],
 }
 
 impl FailureLevels {
@@ -471,7 +476,7 @@ impl FailureLevels {
             sites: &self.sites,
             frames: self.frames.clone(),
             origin: self.origin,
-            propagated: self.propagated,
+            propagated: self.propagated.level,
             reraised: self.reraised,
         }
     }
@@ -482,12 +487,24 @@ impl FailureLevels {
         self.reraised_object
     }
 
+    /// Hands the condition's own `DESCRIPTION` and `RC` objects to these
+    /// levels, which keep them for as long as the condition is held.
+    pub(crate) fn hold_thrown_objects(&mut self, description: Option<ObjRef>, rc: Option<ObjRef>) {
+        self.thrown_objects = [description, rc];
+    }
+
+    /// The `DESCRIPTION` and `RC` objects the condition was thrown with.
+    pub(crate) fn thrown_objects(&self) -> [Option<ObjRef>; 2] {
+        self.thrown_objects
+    }
+
     /// The objects these levels name, for a holder's roots.
     pub(crate) fn object_roots(&self, out: &mut Vec<ObjRef>) {
         out.extend(self.frame);
         out.extend(self.frames.iter().copied());
         out.extend(self.reraised_object);
         out.extend(self.traceback_object);
+        out.extend(self.thrown_objects.iter().flatten().copied());
         out.extend(self.failed_sends.iter().copied());
     }
 }
@@ -1141,7 +1158,10 @@ impl Interp {
             // `RAISE`, in all of its forms. See `exec_raise`, whose doc
             // comment carries the delivery table -- which is the whole of
             // this instruction and is not derivable from the grammar.
-            InstructionKind::Raise(raise) => self.exec_raise(code, raise),
+            InstructionKind::Raise(raise) => self.exec_raise(code, raise, false),
+            // `THROW`, RAISE's operands raised to travel level to level
+            // (`r[instr.throw.propagation]`).
+            InstructionKind::Throw(raise) => self.exec_raise(code, raise, true),
 
             // `PUSH`/`QUEUE line`. One arm, not two copies that can
             // drift: the two spellings differ only in
@@ -3641,8 +3661,11 @@ impl Interp {
         let Failure::Raised(raised) = failure else {
             return;
         };
-        if raised.condition == "SYNTAX" {
-            self.activity.failure_propagated = true;
+        if raised.travels() {
+            self.activity.failure_propagated.level = true;
+            if self.activation().entry != Entry::InternalCall {
+                self.activity.failure_propagated.routine = true;
+            }
         }
         if self.activity.reraise_leaving > 0 {
             self.activity.reraise_leaving -= 1;
@@ -3675,8 +3698,8 @@ impl Interp {
         arguments: &[Option<ObjRef>],
         program: crate::plan::ProgramId,
     ) {
-        if matches!(failure, Failure::Raised(raised) if raised.condition == "SYNTAX") {
-            self.activity.failure_propagated = true;
+        if matches!(failure, Failure::Raised(raised) if raised.travels()) {
+            self.activity.failure_propagated = crate::activity::Propagated::BOTH;
         }
         if self.activity.failure_frame.is_some() {
             return;
@@ -3731,7 +3754,7 @@ impl Interp {
     /// ([`FailureSite::Packaged`]) is one of those levels and names nothing.
     pub(crate) fn reraise_failure_levels(&mut self) {
         self.activity.failure_origin = None;
-        self.activity.failure_propagated = true;
+        self.activity.failure_propagated = crate::activity::Propagated::BOTH;
         self.activity.failure_reraised = true;
         for site in self
             .activity
@@ -3777,7 +3800,7 @@ impl Interp {
         self.activity.failure_sites = sites;
         self.activity.failure_site = Some(FailureSite::Reraised { line, name });
         self.activity.failure_origin = Some((package, Some(line)));
-        self.activity.failure_propagated = true;
+        self.activity.failure_propagated = crate::activity::Propagated::BOTH;
         self.activity.failure_reraised = true;
         self.activity.reraised_object = Some(object);
         raised.position = 0;
@@ -3785,12 +3808,12 @@ impl Interp {
     }
 
     /// Runs `write`, a redirect target's write, where `held` may already hold a
-    /// SYNTAX condition an earlier write raised: a SYNTAX condition `write`
-    /// raises replaces it, with its own levels in place of the earlier one's,
-    /// as the handler keeps the last one its callbacks raised. Any other
-    /// condition, which only a `SIGNAL ON` trap of the clause's activation lets
-    /// through, and any other failure is answered at once, unwinding through
-    /// the handler, and only SYNTAX is held.
+    /// SYNTAX or thrown condition an earlier write raised: such a condition
+    /// `write` raises replaces it, with its own levels in place of the earlier
+    /// one's, as the handler keeps the last one its callbacks raised
+    /// (`r[instr.throw.propagation]`). Any other condition, which only a
+    /// `SIGNAL ON` trap of the clause's activation lets through, and any other
+    /// failure is answered at once, unwinding through the handler.
     pub(crate) fn write_holding_last(
         &mut self,
         held: &mut Option<Failure>,
@@ -3804,7 +3827,7 @@ impl Interp {
                 }
                 Ok(())
             }
-            Err(Failure::Raised(raised)) if raised.condition == "SYNTAX" => {
+            Err(Failure::Raised(raised)) if raised.travels() => {
                 *held = Some(Failure::Raised(raised));
                 Ok(())
             }
@@ -3830,6 +3853,7 @@ impl Interp {
             reraise_leaving: std::mem::take(&mut activity.reraise_leaving),
             propagate_absorb: std::mem::take(&mut activity.propagate_absorb),
             failed_sends: std::mem::take(&mut activity.failed_sends),
+            thrown_objects: [None, None],
         };
         self.root_failure_levels(&kept);
         kept
@@ -3852,6 +3876,7 @@ impl Interp {
             reraise_leaving: activity.reraise_leaving,
             propagate_absorb: activity.propagate_absorb,
             failed_sends: activity.failed_sends.clone(),
+            thrown_objects: [None, None],
         };
         self.root_failure_levels(&kept);
         kept
@@ -3866,6 +3891,7 @@ impl Interp {
             .chain(&kept.reraised_object)
             .chain(&kept.traceback_object)
             .chain(&kept.failed_sends)
+            .chain(kept.thrown_objects.iter().flatten())
         {
             temps.push_temp(object);
         }
@@ -3893,6 +3919,11 @@ impl Interp {
         activity.reraise_leaving = kept.reraise_leaving;
         activity.propagate_absorb = kept.propagate_absorb;
         activity.failed_sends = kept.failed_sends;
+        let [description, rc] = kept.thrown_objects;
+        if description.is_some() || rc.is_some() {
+            activity.pending_description = description;
+            activity.pending_rc = rc;
+        }
     }
 
     /// Forgets every level a failure has left, which a trap or a report has
@@ -3904,7 +3935,7 @@ impl Interp {
         self.activity.failure_frame = None;
         self.activity.failure_frames.clear();
         self.activity.failure_origin = None;
-        self.activity.failure_propagated = false;
+        self.activity.failure_propagated = crate::activity::Propagated::default();
         self.activity.failure_reraised = false;
         self.activity.reraised_object = None;
         self.activity.traceback_object = None;

@@ -1816,6 +1816,7 @@ fn compile_settled(
             | InstructionKind::Reply { .. }
             | InstructionKind::Forward { .. }
             | InstructionKind::Raise { .. }
+            | InstructionKind::Throw { .. }
             | InstructionKind::Use { .. }
             | InstructionKind::Numeric { .. }
             | InstructionKind::Address { .. }

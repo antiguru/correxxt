@@ -519,6 +519,7 @@ impl Loud {
             | InstructionKind::Push { .. }
             | InstructionKind::Queue { .. }
             | InstructionKind::Raise { .. }
+            | InstructionKind::Throw { .. }
             | InstructionKind::Reply { .. }
             | InstructionKind::Return { .. }
             | InstructionKind::Say { .. }
@@ -4602,6 +4603,7 @@ fn report_late_failures(
                     path,
                     sites: &sites,
                 };
+                let raised = raised.uncaught();
                 interp.write_trace_report_lines(
                     &raised.report_lines(&site),
                     raised.delivery.stack_exhausted,
@@ -5014,7 +5016,7 @@ fn execute_kept(
     // takes a single field, never the whole struct.
     let refused_main = matches!(result, Err(Failure::Loud(_) | Failure::Slice));
     let error = match &result {
-        Err(Failure::Raised(raised)) => Some(i32::from(raised.number)),
+        Err(Failure::Raised(raised)) => Some(i32::from(raised.uncaught().number)),
         _ => None,
     };
     let returned = match &result {
@@ -5063,6 +5065,7 @@ fn execute_kept(
                 path,
                 sites: &failure_sites,
             };
+            let raised = raised.uncaught();
             interp.write_trace_report_lines(
                 &raised.report_lines(&site),
                 raised.delivery.stack_exhausted,

@@ -1933,3 +1933,20 @@ command; the example now runs the same commands in another order, which did
 not crash in 5 of 5 runs. The crash depends on heap layout, so another order
 may crash too. Probably the r13532 `sys_process_export` (SF #1711): an `unset`
 frees the old entry without taking it out of `environ`. No upstream ticket.
+
+## 72. A THROW of a condition other than SYNTAX typed at an interactive pause
+
+    trace ?r
+    x = 1
+    say 'after'
+
+with `throw user boom` as the first line of standard input (with or without a
+DESCRIPTION).
+
+Effect: SIGSEGV, rc 139, deterministic: 3 of 3 under the standard wrapper at
+r13624, with the input fed on stdin. The pause's prompt is the last thing
+written. A `throw syntax 40.1` or a `raise user boom` typed at the same pause
+does not crash. This crate shows the 4.1 or 4.901 error at the pause
+(`r[instr.catch.trace]`, `r[instr.throw.untrapped]`);
+`lang/throw_interactive_untrapped.rex` pins it. Cause not investigated; no
+upstream ticket.

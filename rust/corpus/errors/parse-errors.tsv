@@ -1320,3 +1320,43 @@ translation	7.1	1	select\nfinally\n nop\nend
 translation	9.1	4	select\n when 1 then nop\nfinally\n when 2 then nop\nend
 translation	9.2	4	select\n when 1 then nop\nfinally\n otherwise\n nop\nend
 translation	8.2	4	do\n nop\nfinally\n else nop\nend
+translation	20.937	1	throw
+translation	20.937	2	say 1\nthrow;
+translation	20.937	1	throw "user"
+translation	20.937	1	throw(x)
+translation	25.940	1	throw foo
+translation	25.940	1	throw any
+translation	25.940	1	throw 1
+translation	20.915	1	throw user
+translation	20.915	1	throw user "x"
+translation	25.941	1	throw user x foo
+translation	25.941	1	throw halt 'x'
+translation	25.941	1	throw user x return 1
+translation	25.941	1	throw user x exit
+translation	25.941	1	throw propagate return
+translation	25.941	1	throw propagate propagate
+translation	25.941	1	throw notready description "a" || "b"
+translation	35.938	1	throw user x description
+translation	35.938	1	throw propagate description
+translation	35.939	1	throw user x additional
+translation	25.908	1	throw user x description "a" description "b"
+translation	25.909	1	throw user x array (1) additional (2)
+translation	25.909	1	throw syntax 4 additional 3 additional 2
+translation	35.924	1	throw user x array 1
+translation	35.924	1	throw user x array
+translation	35.1	1	throw syntax
+translation	35.1	1	throw error
+translation	35.1	1	throw failure -1
+-	ok	-	throw user x
+-	ok	-	throw halt
+-	ok	-	throw propagate
+-	ok	-	throw propagate description "d" additional (1)
+-	ok	-	throw syntax 40.1 array ("F")
+-	ok	-	throw syntax 42.3.1
+-	ok	-	throw error 1 description "d" additional (1)
+-	ok	-	throw failure (-1) array (1,2)
+-	ok	-	throw user x description ("a" || "b")
+-	ok	-	throw = 3; say throw
+-	ok	-	signal throw\nthrow: say "label"
+-	ok	-	do\n nop\nfinally\n throw user x\nend
+-	ok	-	do\n throw user x\ncatch user x\n throw propagate\nend
