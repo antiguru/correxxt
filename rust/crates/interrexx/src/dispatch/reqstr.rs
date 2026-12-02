@@ -97,6 +97,13 @@ impl Interp {
         Ok(value)
     }
 
+    /// Whether a `SIGNAL ON` trap or an active CATCH clause takes NOSTRING
+    /// now, which turns a rendering into a raise (`r[instr.catch.trapped]`).
+    fn nostring_trapped(&self) -> bool {
+        self.trap_or_catch_for(b"NOSTRING", crate::ir::drive::RaisedCode::None)
+            .is_some_and(|trap| !trap.call)
+    }
+
     /// Whether the fast path is the right answer for `value` with the latch
     /// clear -- one test per limb the latch claims cannot fire.
     fn required_string_latch_holds(&mut self, value: ObjRef) -> bool {
@@ -106,9 +113,7 @@ impl Interp {
         // both and a clear latch here means it did not. The gate is the same
         // one `required_string_dispatch` applies, so this fires exactly where
         // that would have raised.
-        if self.trap_for(b"NOSTRING").is_some_and(|trap| !trap.call)
-            || self.condition_raises_syntax(b"NOSTRING")
-        {
+        if self.nostring_trapped() || self.condition_raises_syntax(b"NOSTRING") {
             return false;
         }
         // Limb 1's route: the conversion limbs, run in full, against the
@@ -208,7 +213,7 @@ impl Interp {
         // `CALL ON` trap is excluded because `CALL ON NOSTRING` is a parse
         // error and `CALL ON ANY` is measured not to catch a condition with
         // no resumption point.
-        if self.trap_for(b"NOSTRING").is_some_and(|trap| !trap.call) {
+        if self.nostring_trapped() {
             // The object is the condition's `ADDITIONAL`.
             self.activity.pending_additional = Some(value);
             return Err(Raised::nostring(&readable).into());

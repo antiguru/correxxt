@@ -4475,7 +4475,7 @@ pub fn render_ir(text: Vec<u8>, setting: &[u8]) -> Result<String, String> {
     for (body, what, kind) in ir_bodies(&program) {
         out.push_str(&format!("=== {what} ===\n"));
         let plan = plan::Plan::build(body, &program.symbols, Some(&program.source), kind);
-        match ir::compile(body, &plan, trace) {
+        match ir::compile(body, &program.symbols, &plan, trace) {
             Ok(chunk) => out.push_str(&ir::render_annotated(&chunk, body, &program.source)),
             Err(error) => out.push_str(&format!("(refused: {error:?})\n")),
         }

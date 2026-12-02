@@ -117,12 +117,7 @@ impl RunOutcome {
     fn attribution(&self) -> Option<String> {
         match self {
             RunOutcome::Pass { .. } => None,
-            // The parser accepts CATCH and FINALLY, but their runtime is still
-            // tracked by #804.
-            RunOutcome::Blocked {
-                construct,
-                owner: None,
-            } if construct == "CATCH" => Some("defect:catch-runtime".to_string()),
+            // The parser accepts FINALLY, but it does not run (Deviation 179).
             RunOutcome::Blocked {
                 construct,
                 owner: None,

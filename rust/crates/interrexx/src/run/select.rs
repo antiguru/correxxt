@@ -2,9 +2,10 @@
 
 use super::{
     Code, ConditionTrace, ExprRef, Failure, Flow, Instruction, InstructionKind, Interp,
-    LeaveOrigin, ObjRef, SymbolId, raised_iterate_wrong_kind, raised_when_not_logical,
+    LeaveOrigin, Loop, ObjRef, SymbolId, raised_iterate_wrong_kind, raised_when_not_logical,
     static_indent,
 };
+use interrexx_parse::Handlers;
 
 impl Interp {
     /// A `SELECT CASE`'s own `CASE` expression: the whole of what the
@@ -99,7 +100,12 @@ impl Interp {
     ) -> Result<Flow, Failure> {
         debug_assert_eq!(
             otherwise_end,
-            otherwise_range(code.body.instructions.len(), end),
+            code.body
+                .instructions
+                .get(index)
+                .and_then(|select| select_parts(&select.kind))
+                .and_then(|parts| parts.handlers)
+                .unwrap_or_else(|| otherwise_range(code.body.instructions.len(), end)),
             "an OTHERWISE branch was run over a range that is not its own"
         );
         let resume = otherwise_resume(code.body.instructions.len(), end);
@@ -262,6 +268,8 @@ pub(crate) struct SelectParts {
     pub(crate) otherwise: Option<usize>,
     /// The `END` that closes it.
     pub(crate) end: Option<usize>,
+    /// Its first CATCH or FINALLY clause, where its branches end.
+    pub(crate) handlers: Option<usize>,
 }
 
 /// [`SelectParts`] for a `Select` node, and `None` for anything else.
@@ -271,14 +279,32 @@ pub(crate) fn select_parts(kind: &InstructionKind) -> Option<SelectParts> {
             label,
             otherwise,
             end,
+            handlers,
             ..
         } => Some(SelectParts {
             label: *label,
             otherwise: *otherwise,
             end: *end,
+            handlers: handlers.as_deref().and_then(first_handler),
         }),
         _ => None,
     }
+}
+
+/// The first CATCH or FINALLY clause of a block, where its own instructions
+/// end (`r[instr.catch.form]`).
+pub(crate) fn first_handler(handlers: &Handlers) -> Option<usize> {
+    handlers.catches.first().copied().or(handlers.finally)
+}
+
+/// One past the last instruction of the body of the `DO` or `LOOP` `block`,
+/// whose `END` is `end`: its first CATCH or FINALLY clause, or that `END`.
+pub(crate) fn block_body_end(block: &Loop, end: usize) -> usize {
+    block
+        .handlers
+        .as_deref()
+        .and_then(first_handler)
+        .unwrap_or(end)
 }
 
 /// One past the last instruction of a `SELECT`'s `OTHERWISE` branch, which is

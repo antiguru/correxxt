@@ -1517,11 +1517,11 @@ tracks doing the same.
 ## 179. Language level 6.06
 
 interrexx implements language level 6.06. `.RexxInfo~languageLevel`, and the
-level in `PARSE VERSION` and `.RexxInfo~name`, read 6.06. interrexx reads and
-checks the CATCH and FINALLY clauses of level 6.07 but does not run them:
-execution that reaches a CATCH, or starts a block that has a FINALLY, ends the
-program with a message naming the clause. The THROW instruction of level 6.07 is
-not part of interrexx either: a clause that starts with THROW is a command, a
+level in `PARSE VERSION` and `.RexxInfo~name`, read 6.06, and interrexx reads
+the FINALLY clause of level 6.07 but does not run it: execution that starts a
+block that has a FINALLY ends the program with a message naming the clause.
+Neither is the THROW instruction of level 6.07: a clause that starts with THROW
+is a command, a
 condition object has no `THROWN` entry, and the native interface's interface
 versions are those of level 6.06. Its function
 tables have the `Throw` and `ThrowObject` members, so that code written for
@@ -1667,3 +1667,17 @@ feature like one of them, interrexx follows ooRexx's form and the feature
 leaves this Deviation. Ruled by the owner, who also ruled that the faults of
 a feature use codes ooRexx already defines (25.924, and error 15 for
 `UNICODE_LITERALS`).
+
+## 187. Traceback of a HALT or NOMETHOD raised below a block with CATCH or FINALLY
+
+An untrapped HALT or NOMETHOD that a RAISE with no RETURN raises in an
+internal routine or an INTERPRET ends the program with a traceback that shows
+each clause at the indentation of its block, as for any other block. ooRexx
+shows a clause of that traceback that is inside a DO, LOOP or SELECT block
+with CATCH or FINALLY clauses, in the internal routines and INTERPRET text the
+condition leaves and in the program, routine or method they belong to, at the
+indentation of the outermost such block around it: the RAISE in such a block
+of an internal routine, and the CALL or INTERPRET clause in such a block of the
+routine that called it. A RAISE in the code of the program, routine or method
+itself, and the levels that call it, keep their indentation on both
+([rule](r:instr.catch.deviation.187)). Ruled by the owner on 2026-11-27.

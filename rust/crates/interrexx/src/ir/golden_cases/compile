@@ -1715,3 +1715,113 @@ end
 31: Exec index=7
 registers: 1
 consts:
+
+# a block with a CATCH clause opens its guard ahead of its own clause
+# `Op::GuardEnter` is the first op of the DO; the body's end jumps past the
+# CATCH clauses to the END, and each later CATCH clause starts with a jump
+# past the ones after it (`r[instr.catch.covers]`).
+compile
+do; x = 1; catch syntax; x = 2; catch notready; x = 3; end
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=3
+2: LoopRun index=0
+3: Clause index=1 end=6
+4: LoadConstant dst=0
+5: Store index=1 at=0 src=0
+6: Jump target=18
+7: Clause index=2 end=9
+8: Exec index=2
+9: Clause index=3 end=12
+10: LoadConstant dst=0
+11: Store index=3 at=0 src=0
+12: Jump target=18
+13: Clause index=4 end=15
+14: Exec index=4
+15: Clause index=5 end=18
+16: LoadConstant dst=0
+17: Store index=5 at=0 src=0
+18: Clause index=6 end=20
+19: Exec index=6
+registers: 1
+consts:
+
+# a loop with a CATCH clause gives its END a clause of its own
+# The body's end jumps to the loop's `LoopNext`, past the END's own clause,
+# which a CATCH clause runs into once it has ended the loop
+# (`r[instr.catch.ends]`).
+compile
+loop 2; x = 1; catch syntax; x = 2; end
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=5
+2: LoadConstant dst=0
+3: LoopHeaderValue role=Count src=0
+4: LoopRun index=0
+5: Clause index=1 end=8
+6: LoadConstant dst=1
+7: Store index=1 at=0 src=1
+8: Jump target=16
+9: Clause index=2 end=11
+10: Exec index=2
+11: Clause index=3 end=14
+12: LoadConstant dst=1
+13: Store index=3 at=0 src=1
+14: Clause index=4 end=16
+15: Exec index=4
+16: LoopNext index=0
+registers: 2
+consts:
+
+# a SELECT with a CATCH clause ends its branches ahead of the clause
+compile
+select; when 1 then x = 1; otherwise x = 2; catch syntax; x = 3; end
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=2
+2: Clause index=1 end=5
+3: LoadConstant dst=0
+4: ConditionJump index=1 reg=0 keyword=WHEN target=11
+5: EnterWhen select=0 when=1
+6: Clause index=2 end=7
+7: Clause index=3 end=10
+8: LoadConstant dst=0
+9: Store index=3 at=0 src=0
+10: EndWhen
+11: EnterOtherwise select=0
+12: Clause index=4 end=13
+13: Clause index=5 end=16
+14: LoadConstant dst=0
+15: Store index=5 at=0 src=0
+16: EndWhen
+17: Clause index=6 end=19
+18: Exec index=6
+19: Clause index=7 end=22
+20: LoadConstant dst=0
+21: Store index=7 at=0 src=0
+22: Clause index=8 end=24
+23: Exec index=8
+registers: 1
+consts:
+
+# a labelled DO with a CATCH clause runs out at its first CATCH clause
+compile
+do label b; x = 1; catch syntax; x = 2; end b
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=3
+2: LoopRun index=0
+3: Clause index=1 end=6
+4: LoadConstant dst=0
+5: Store index=1 at=0 src=0
+6: EndWhen
+7: Jump target=13
+8: Clause index=2 end=10
+9: Exec index=2
+10: Clause index=3 end=13
+11: LoadConstant dst=0
+12: Store index=3 at=0 src=0
+13: Clause index=4 end=15
+14: Exec index=4
+registers: 1
+consts:

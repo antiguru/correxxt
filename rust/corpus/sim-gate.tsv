@@ -61,9 +61,7 @@ base/keyword/CALL.testGroup	whole	1	70	0	182	234	-	-
 base/keyword/CALL.testGroup	derived	1	70	14	91	112	-	-
 base/keyword/GUARD.testGroup	whole	336	70	0	29	31	-	-
 base/keyword/GUARD.testGroup	derived	336	70	14	25	56	-	-
-# RAISE leaves TEST_RAISE_SYNTAX_BAD_CODE and TEST_RAISE_SYNTAX_UNKNOWN_CODE out of whole: they
-# use CATCH, of language level 6.07 (decisions.md, the language level).
-base/keyword/RAISE.testGroup	whole	3	70	0	41	53	-	TEST_RAISE_SYNTAX_BAD_CODE TEST_RAISE_SYNTAX_UNKNOWN_CODE
+base/keyword/RAISE.testGroup	whole	3	70	0	41	53	-	-
 base/keyword/RAISE.testGroup	derived	3	70	14	20	25	-	-
 base/keyword/REPLY.testGroup	whole	1218	70	0	51	61	-	-
 base/keyword/REPLY.testGroup	derived	1098	70	14	51	61	-	-

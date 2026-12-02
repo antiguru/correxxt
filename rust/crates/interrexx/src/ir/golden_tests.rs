@@ -34,7 +34,7 @@ fn compile_for_test_under(source: &[u8], trace: ChunkTrace) -> Result<Chunk, Chu
         Some(&program.source),
         BodyKind::Plain,
     );
-    super::compile(&program.main, &plan, trace)
+    super::compile(&program.main, &program.symbols, &plan, trace)
 }
 
 /// The setting `TRACE I` puts in force, as far as compilation can see it.
@@ -162,7 +162,8 @@ fn a_compiled_read_names_the_symbol_its_expression_does() {
         Some(&program.source),
         BodyKind::Plain,
     );
-    let chunk = super::compile(&program.main, &plan, intermediates()).expect("compiles");
+    let chunk =
+        super::compile(&program.main, &program.symbols, &plan, intermediates()).expect("compiles");
 
     let InstructionKind::Assignment { value, .. } = &program.main.instructions[0].kind else {
         panic!("the program's one instruction is an assignment");
@@ -400,8 +401,13 @@ fn the_instruction_map_has_an_entry_one_past_the_last_instruction() {
         Some(&program.source),
         BodyKind::Plain,
     );
-    let chunk =
-        super::compile(&program.main, &plan, ChunkTrace::of(TraceMode::NORMAL)).expect("compiles");
+    let chunk = super::compile(
+        &program.main,
+        &program.symbols,
+        &plan,
+        ChunkTrace::of(TraceMode::NORMAL),
+    )
+    .expect("compiles");
     assert_eq!(
         chunk.op_of.len(),
         program.main.instructions.len() + 1,
@@ -437,13 +443,13 @@ fn chunk_for_compiles_a_body_once_across_repeated_lookups() {
 
     let untraced = ChunkTrace::of(TraceMode::NORMAL);
     let first = interp
-        .chunk_for(key, untraced, &program.main, &plan)
+        .chunk_for(key, untraced, &program.main, &program.symbols, &plan)
         .expect("compiles");
     let second = interp
-        .chunk_for(key, untraced, &program.main, &plan)
+        .chunk_for(key, untraced, &program.main, &program.symbols, &plan)
         .expect("cached");
     let third = interp
-        .chunk_for(key, untraced, &program.main, &plan)
+        .chunk_for(key, untraced, &program.main, &program.symbols, &plan)
         .expect("cached");
 
     assert_eq!(
@@ -480,10 +486,10 @@ fn one_body_under_two_trace_settings_is_two_cached_chunks() {
     let before = super::compile::compile_calls();
 
     let silent = interp
-        .chunk_for(key, untraced, &program.main, &plan)
+        .chunk_for(key, untraced, &program.main, &program.symbols, &plan)
         .expect("compiles");
     let echoing = interp
-        .chunk_for(key, traced(), &program.main, &plan)
+        .chunk_for(key, traced(), &program.main, &program.symbols, &plan)
         .expect("compiles");
 
     assert_eq!(
@@ -503,7 +509,7 @@ fn one_body_under_two_trace_settings_is_two_cached_chunks() {
         Rc::ptr_eq(
             &silent,
             &interp
-                .chunk_for(key, untraced, &program.main, &plan)
+                .chunk_for(key, untraced, &program.main, &program.symbols, &plan)
                 .expect("cached")
         ),
         "the first setting's chunk was evicted rather than kept beside the second's"
@@ -536,7 +542,7 @@ fn making_the_trace_switchable_recompiles_each_body_unsettled() {
     let mut interp = Interp::new();
     interp.plans.insert(key, Rc::clone(&plan));
     let settled = interp
-        .chunk_for(key, untraced, &program.main, &plan)
+        .chunk_for(key, untraced, &program.main, &program.symbols, &plan)
         .expect("compiles");
     assert!(settled.settled());
     #[cfg(debug_assertions)]
@@ -544,7 +550,7 @@ fn making_the_trace_switchable_recompiles_each_body_unsettled() {
 
     interp.make_trace_switchable();
     let unsettled = interp
-        .chunk_for(key, untraced, &program.main, &plan)
+        .chunk_for(key, untraced, &program.main, &program.symbols, &plan)
         .expect("compiles");
     assert!(
         !Rc::ptr_eq(&settled, &unsettled),
@@ -557,7 +563,7 @@ fn making_the_trace_switchable_recompiles_each_body_unsettled() {
         Rc::ptr_eq(
             &unsettled,
             &interp
-                .chunk_for(key, untraced, &program.main, &plan)
+                .chunk_for(key, untraced, &program.main, &program.symbols, &plan)
                 .expect("cached")
         ),
         "the unsettled chunk was not cached"

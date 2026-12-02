@@ -295,6 +295,7 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 | Op::EndWhen
                 | Op::EnterWhen { .. }
                 | Op::EnterOtherwise { .. }
+                | Op::GuardEnter { .. }
                 | Op::Const { .. }
                 | Op::LoadConstant { .. }
                 | Op::TraceLiteral { .. }

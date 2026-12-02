@@ -29,8 +29,10 @@ condition, the instruction of the trap, SIGNAL or CALL, the state of the trap,
 the description and the additional object, which
 [CONDITION](r:bif.condition.name) answers with its options. [The scope
 rule](r:bif.condition.scope) of CONDITION also says which code holds a record
-and how long it stays. A condition that no trap answers
-records nothing: it is ignored, or it becomes a SYNTAX condition, as
+and how long it stays. A CATCH clause that catches a condition records it in
+the same way for the code that holds its block, with the instruction `CATCH`
+and the state `OFF` ([the CATCH rule](r:instr.catch.information)). A
+condition that no trap or CATCH answers records nothing: it is ignored, or it becomes a SYNTAX condition, as
 [the untrapped rule](r:cond.index.untrapped) says.
 
 ```rexx

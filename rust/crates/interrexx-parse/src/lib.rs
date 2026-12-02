@@ -31,10 +31,11 @@ pub use ast::{
     AttributeStyle, Body, Call, Catch, CatchCode, CatchCondition, ClassDirective, ClassRef,
     CodeBody, ConditionOption, ConditionTrap, ConstantDirective, ConstantValue, ControlExpr,
     Controlled, Directive, DirectiveKind, EndStyle, EndTarget, ExternalSpec, Forward, Guard,
-    GuardOption, Instruction, InstructionKind, Loop, LoopConditional, LoopKind, MethodDirective,
-    NumericSetting, OptionsForm, OutputOption, PackageOption, Parse, ParseSource, ParseTrigger,
-    PrefixOp, Protection, Raise, RaiseResult, Redirection, Requires, Resource, RoutineDirective,
-    Signal, Tail, Trace, TriggerKind, Use, UseTarget, VariableRef, compound_parts,
+    GuardOption, Handlers, Instruction, InstructionKind, Loop, LoopConditional, LoopKind,
+    MethodDirective, NumericSetting, OptionsForm, OutputOption, PackageOption, Parse, ParseSource,
+    ParseTrigger, PrefixOp, Protection, Raise, RaiseResult, Redirection, Requires, Resource,
+    RoutineDirective, Signal, Tail, Trace, TriggerKind, Use, UseTarget, VariableRef,
+    compound_parts,
 };
 pub use convert::syntax_code;
 /// The parser's own nesting limit, exported because a caller has to be able

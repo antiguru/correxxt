@@ -1071,7 +1071,7 @@ impl Interp {
         let Failure::Raised(held) = &raised else {
             unreachable!("matched as a raise above")
         };
-        match self.trap_for(condition.as_bytes()) {
+        match self.trap_or_catch_for(condition.as_bytes(), crate::ir::drive::RaisedCode::of(held)) {
             Some(trap) if trap.call => {
                 let object = match trapped {
                     Some(object) => object,

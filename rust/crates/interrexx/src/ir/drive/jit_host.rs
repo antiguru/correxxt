@@ -474,6 +474,14 @@ fn pass_of(
     if first >= loop_pc {
         return None;
     }
+    // A loop with CATCH or FINALLY clauses runs in the driver, where its
+    // guard is (`r[instr.catch.covers]`).
+    if matches!(
+        kind_at(code, do_index),
+        Some(InstructionKind::Do(body) | InstructionKind::Loop(body)) if body.handlers.is_some()
+    ) {
+        return None;
+    }
     let mut steps = Vec::new();
     let mut test_invokes = 0;
     // The loop each loop record is: this one, then each inner loop in the

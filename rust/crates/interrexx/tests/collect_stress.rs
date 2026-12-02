@@ -58,6 +58,8 @@ fn run_directory(rel_path: &str) -> PathBuf {
 /// it observed beside this list whenever the two differ, and a program added to
 /// the corpus that collects nothing belongs here.
 const NO_ALLOCATION_PROGRAMS: &[&str] = &[
+    "lang/catch_any_variable.rex",
+    "lang/catch_user_rexx_call.rex",
     "lang/class_duplicate_attribute.rex",
     "lang/class_duplicate_class.rex",
     "lang/class_duplicate_constant.rex",

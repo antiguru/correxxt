@@ -28,6 +28,7 @@
   - [ARG](instructions/arg.md)
   - [Assignments](instructions/assignment.md)
   - [CALL](instructions/call.md)
+  - [CATCH](instructions/catch.md)
   - [Commands](instructions/command.md)
   - [DO](instructions/do.md)
   - [DROP](instructions/drop.md)

@@ -4040,7 +4040,10 @@ impl Interp {
         let target = self.message_target_text(receiver)?;
         let report = Raised::constant_not_initialized(&target, &declared);
         Err(
-            if self.trap_for(b"NOMETHOD").is_some_and(|trap| !trap.call) {
+            if self
+                .trap_or_catch_for(b"NOMETHOD", crate::ir::drive::RaisedCode::None)
+                .is_some_and(|trap| !trap.call)
+            {
                 Raised::nomethod(report, &declared).into()
             } else {
                 report.into()
@@ -4737,7 +4740,10 @@ impl Interp {
             Miss::Private => Raised::private_method(&target, name),
             Miss::PackageScope => Raised::package_scope_method(&target, name),
         };
-        if self.trap_for(b"NOMETHOD").is_some_and(|trap| !trap.call) {
+        if self
+            .trap_or_catch_for(b"NOMETHOD", crate::ir::drive::RaisedCode::None)
+            .is_some_and(|trap| !trap.call)
+        {
             // The receiver is the condition's `ADDITIONAL` (`reportNomethod`).
             self.activity.pending_additional = Some(receiver);
             Raised::nomethod(report, name).into()

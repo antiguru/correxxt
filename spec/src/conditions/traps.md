@@ -141,6 +141,85 @@ after 3
 after 4
 ```
 
+r[cond.traps.catch]
+While a block with CATCH clauses runs, a condition raised in it is settled
+before the levels it is raised in end. A trap that an internal routine below
+the block set itself, in that routine or in a routine it calls, answers first.
+Otherwise the CATCH clauses of the running blocks are tried, innermost first,
+in the level that raised the condition and in the levels that called it
+through internal routines and INTERPRET, and the first that matches catches it
+([the CATCH rule](r:instr.catch.precedence)). The traps of the level whose
+block is running yield to the CATCH, whether they were set before the block or
+inside it, and so does a trap an internal routine only inherited. Only when no
+CATCH matches does a trap answer as [the choice rule](r:cond.traps.choice)
+says, or the condition goes on as an untrapped one. A condition that leaves a
+method or an external routine, as a SYNTAX error does, is settled in the same
+way in the caller, after the method or routine has ended. A CALL trap that a
+CATCH overrides is not called, and its state does not change. Where a RAISE in
+an internal routine or an INTERPRET ends in the SYNTAX error of an untrapped
+HALT or NOMETHOD, the CATCH clauses of the level that raises it do not catch
+it ([the covers rule](r:instr.catch.covers)).
+
+```rexx
+call on notready name nr
+signal on syntax
+do
+  call r
+  say 'back'
+catch syntax
+  say 'caught at' sigl
+end
+do
+  x = linein('/nonexistent/file')
+  say 'not reached'
+catch notready
+  say 'caught notready'
+end
+x = linein('/nonexistent/file')
+do
+  signal on syntax name inside
+  x = 1/0
+catch syntax
+  say 'caught over the trap set inside'
+end
+do
+  call own
+  say 'back from own'
+catch syntax
+  say 'not reached'
+end
+do
+  .t~new~bad
+catch syntax
+  say 'from the method at' sigl
+end
+exit
+r:
+  x = 1/0
+own:
+  signal on syntax name owntrap
+  x = 1/0
+owntrap: say 'own trap'
+  return
+nr: say 'call trap'
+  return
+inside: say 'inside trap'
+syntax: say 'syntax trap'
+::class t
+::method bad
+  return 1/0
+```
+
+```output
+caught at 4
+caught notready
+call trap
+caught over the trap set inside
+own trap
+back from own
+from the method at 29
+```
+
 ## SIGNAL traps
 
 r[cond.traps.signal]

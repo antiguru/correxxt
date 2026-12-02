@@ -1,6 +1,7 @@
 //! Each clause's static nesting indent, and the printed indent built on it.
 
-use super::{Code, Instruction, InstructionKind, Interp};
+use super::{Code, Instruction, InstructionKind, Interp, block_body_end, first_handler};
+use interrexx_parse::Handlers;
 
 impl Interp {
     /// `target`'s own **absolute printed indent**: its lexical
@@ -68,7 +69,11 @@ fn fill_indents(
                 let end_index = body.end.expect(
                     "an unclosed DO/LOOP is error 14.1/14.5, so a body that parsed has this set",
                 );
-                fill_indents(instructions, body_start, end_index.min(len), base + 2, out);
+                let body_end = block_body_end(body, end_index);
+                fill_indents(instructions, body_start, body_end.min(len), base + 2, out);
+                if let Some(handlers) = body.handlers.as_deref() {
+                    fill_handler_indents(instructions, handlers, end_index, base, out);
+                }
                 // `END`'s own position: `indent_in_range` skips past it
                 // (`pc = end_index + 1`) and so answers for it from the
                 // enclosing level, which is what aligns an `END` with its
@@ -86,6 +91,11 @@ fn fill_indents(
                 ..
             } => {
                 let select_end = select_end.unwrap_or(len);
+                let handlers = match &instructions[pc].kind {
+                    InstructionKind::Select { handlers, .. } => handlers.as_deref(),
+                    _ => None,
+                };
+                let branches_end = handlers.and_then(first_handler).unwrap_or(select_end);
                 // The arm's own fallback, written first so the shapes below
                 // overwrite it: a position inside a `SELECT` that matches
                 // none of them keeps the enclosing level rather than
@@ -97,11 +107,14 @@ fn fill_indents(
                     fill_indents(
                         instructions,
                         otherwise_index + 1,
-                        select_end.min(len),
+                        branches_end.min(len),
                         base + 4,
                         out,
                     );
                     out[*otherwise_index] = base + 2;
+                }
+                if let Some(handlers) = handlers {
+                    fill_handler_indents(instructions, handlers, select_end, base, out);
                 }
                 for &when_index in whens.iter().rev() {
                     let (body_start, body_end) = match &instructions[when_index].kind {
@@ -124,6 +137,58 @@ fn fill_indents(
         }
         pc += 1;
     }
+}
+
+/// The CATCH and FINALLY clauses of a block at `base`, its own level, and
+/// their instructions two deeper (`r[instr.catch.trace]`).
+fn fill_handler_indents(
+    instructions: &[Instruction],
+    handlers: &Handlers,
+    end: usize,
+    base: usize,
+    out: &mut [usize],
+) {
+    let len = instructions.len();
+    let clauses: Vec<usize> = handlers
+        .catches
+        .iter()
+        .copied()
+        .chain(handlers.finally)
+        .collect();
+    for (at, &clause) in clauses.iter().enumerate() {
+        let clause_end = clauses.get(at + 1).copied().unwrap_or(end);
+        if clause < len {
+            out[clause] = base;
+        }
+        fill_indents(instructions, clause + 1, clause_end.min(len), base + 2, out);
+    }
+}
+
+/// The indent of `target` relative to the block whose CATCH and FINALLY
+/// clauses `handlers` are and whose `END` is `end`, where `target` is one of
+/// those clauses or inside one.
+fn handler_indent(
+    instructions: &[Instruction],
+    handlers: &Handlers,
+    end: usize,
+    target: usize,
+) -> Option<usize> {
+    let clauses: Vec<usize> = handlers
+        .catches
+        .iter()
+        .copied()
+        .chain(handlers.finally)
+        .collect();
+    for (at, &clause) in clauses.iter().enumerate() {
+        let clause_end = clauses.get(at + 1).copied().unwrap_or(end);
+        if target == clause {
+            return Some(0);
+        }
+        if target > clause && target < clause_end {
+            return Some(2 + indent_in_range(instructions, clause + 1, clause_end, target));
+        }
+    }
+    None
 }
 
 /// Every position's static clause indent, in one walk.
@@ -209,8 +274,16 @@ fn indent_in_range(instructions: &[Instruction], start: usize, end: usize, targe
                 let end_index = body.end.expect(
                     "an unclosed DO/LOOP is error 14.1/14.5, so a body that parsed has this set",
                 );
-                if target > pc && target < end_index {
-                    return 2 + indent_in_range(instructions, body_start, end_index, target);
+                let body_end = block_body_end(body, end_index);
+                if target > pc && target < body_end {
+                    return 2 + indent_in_range(instructions, body_start, body_end, target);
+                }
+                if target > pc
+                    && target < end_index
+                    && let Some(handlers) = body.handlers.as_deref()
+                    && let Some(indent) = handler_indent(instructions, handlers, end_index, target)
+                {
+                    return indent;
                 }
                 pc = end_index + 1;
                 continue;
@@ -222,6 +295,18 @@ fn indent_in_range(instructions: &[Instruction], start: usize, end: usize, targe
                 ..
             } => {
                 let select_end = select_end.unwrap_or(len);
+                let handlers = match &instructions[pc].kind {
+                    InstructionKind::Select { handlers, .. } => handlers.as_deref(),
+                    _ => None,
+                };
+                if target > pc
+                    && target < select_end
+                    && let Some(handlers) = handlers
+                    && let Some(indent) = handler_indent(instructions, handlers, select_end, target)
+                {
+                    return indent;
+                }
+                let branches_end = handlers.and_then(first_handler).unwrap_or(select_end);
                 if target > pc && target < select_end {
                     // Inside this SELECT's own scan-through-dispatch range:
                     // two spaces on their own (measured: a WHEN's own
@@ -282,11 +367,11 @@ fn indent_in_range(instructions: &[Instruction], start: usize, end: usize, targe
                         if target == *otherwise_index {
                             return 2;
                         }
-                        if target > *otherwise_index && target < select_end {
+                        if target > *otherwise_index && target < branches_end {
                             return 4 + indent_in_range(
                                 instructions,
                                 otherwise_index + 1,
-                                select_end,
+                                branches_end,
                                 target,
                             );
                         }

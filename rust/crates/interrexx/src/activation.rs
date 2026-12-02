@@ -34,6 +34,26 @@ pub(crate) struct Trap {
     /// The trap is armed but held while its own `CALL ON` handler runs and
     /// its conditions with it (`crate::DelayedTrap`).
     pub(crate) delayed: bool,
+    /// Not a trap in any table: an active CATCH clause that takes the
+    /// condition, which a raise treats as a `SIGNAL ON` trap would be
+    /// treated, so that the condition is raised as a failure for the guarded
+    /// block to catch (`r[instr.catch.precedence]`).
+    pub(crate) catch: bool,
+}
+
+impl Trap {
+    /// The stand-in [`Interp::trap_or_catch_for`] answers where a CATCH
+    /// clause takes the condition.
+    ///
+    /// [`Interp::trap_or_catch_for`]: crate::Interp::trap_or_catch_for
+    pub(crate) fn caught() -> Trap {
+        Trap {
+            call: false,
+            label: std::rc::Rc::from(&b""[..]),
+            delayed: false,
+            catch: true,
+        }
+    }
 }
 
 /// The condition a handler running in this activation was entered for: as much

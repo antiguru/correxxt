@@ -93,6 +93,7 @@ impl Root {
             | Op::EndWhen
             | Op::EnterWhen { .. }
             | Op::EnterOtherwise { .. }
+            | Op::GuardEnter { .. }
             | Op::Jump { .. }
             | Op::JumpUnless { .. }
             | Op::ConditionJump { .. } => None,
@@ -391,7 +392,7 @@ fn check_body(
     seen: &mut Seen,
 ) {
     let plan = Plan::build(body, symbols, Some(source), BodyKind::Plain);
-    let chunk = match super::compile(body, &plan, ChunkTrace::of(TraceMode::NORMAL)) {
+    let chunk = match super::compile(body, symbols, &plan, ChunkTrace::of(TraceMode::NORMAL)) {
         Ok(chunk) => chunk,
         // The one error `compile` has is a machine width, and no corpus
         // program is four billion instructions long. Loud rather than

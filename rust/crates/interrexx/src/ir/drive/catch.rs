@@ -1,0 +1,641 @@
+//! CATCH clauses at run time: the guard a block with CATCH clauses opens over
+//! its header and body, and where a raised condition goes while one is open
+//! (`r[instr.catch.covers]`, `r[instr.catch.precedence]`).
+
+use std::rc::Rc;
+
+use interrexx_core::{Body, Decoded, ObjRef};
+use interrexx_parse::{
+    CatchCode, CodeBody, InstructionKind, LoopKind, ProgramSource, SymbolId, SymbolTable,
+};
+
+use super::{Frame, FrameKind};
+use crate::activation::{Activation, ActivationId, Entry, Trap};
+use crate::error::Search;
+use crate::run::{Flow, LeaveOrigin};
+use crate::{Code, Failure, Interp, Loud, Raised};
+
+/// One block with CATCH clauses, as the chunk it compiled into records it.
+#[derive(Debug)]
+pub(crate) struct GuardInfo {
+    /// The `DO`, `LOOP` or `SELECT` that owns the clauses.
+    pub(crate) owner: usize,
+    /// Its `END`.
+    pub(crate) end: usize,
+    /// The first CATCH clause: one past the block's own instructions.
+    pub(crate) handlers: usize,
+    /// The name a `LEAVE` or `ITERATE` selects the block by.
+    pub(crate) label: Option<SymbolId>,
+    /// Whether the owner is a repetitive loop, which an unnamed `LEAVE` or
+    /// `ITERATE` selects.
+    pub(crate) repeats: bool,
+    /// The block's FINALLY clause, which does not run yet: every route to it
+    /// is refused (`r[instr.finally.deviation.179]`).
+    pub(crate) finally: Option<usize>,
+    /// The CATCH clauses, in source order.
+    pub(crate) catches: Box<[CatchInfo]>,
+    /// Whether a clause names `LOSTDIGITS` or `ANY`, which arms the check
+    /// that raises `LOSTDIGITS` (`r[instr.catch.trapped]`).
+    pub(crate) lostdigits: bool,
+}
+
+/// One CATCH clause.
+#[derive(Debug)]
+pub(crate) struct CatchInfo {
+    /// The CATCH instruction.
+    pub(crate) index: usize,
+    /// The op its clause starts at, where a condition it catches resumes.
+    pub(crate) entry: u32,
+    /// The conditions it names.
+    pub(crate) names: Box<[CatchName]>,
+}
+
+/// One condition a CATCH clause names, and the code it is restricted to.
+#[derive(Debug)]
+pub(crate) struct CatchName {
+    pub(crate) name: Box<[u8]>,
+    pub(crate) code: Option<ClauseCode>,
+}
+
+/// The code a CATCH clause names, with a code variable's name resolved
+/// against the symbol table of the code the clause is in.
+#[derive(Debug)]
+pub(crate) enum ClauseCode {
+    /// A literal code.
+    Literal(Box<[u8]>),
+    /// The name of a variable whose value is the code (`r[instr.catch.code]`).
+    Variable(Box<[u8]>),
+}
+
+impl GuardInfo {
+    /// The guard of the block `owner` opens in `body`, whose symbols are in
+    /// `symbols`, or `None` where that instruction opens no block with CATCH
+    /// clauses. The entries of the clauses are left for the compiler to fill
+    /// in.
+    pub(crate) fn of(body: &CodeBody, symbols: &SymbolTable, owner: usize) -> Option<GuardInfo> {
+        let (handlers, end, label, repeats) = match &body.instructions.get(owner)?.kind {
+            InstructionKind::Do(block) | InstructionKind::Loop(block) => (
+                block.handlers.as_deref()?,
+                block.end?,
+                block.label,
+                !matches!(block.kind, LoopKind::Simple),
+            ),
+            InstructionKind::Select {
+                handlers,
+                end,
+                label,
+                ..
+            } => (handlers.as_deref()?, (*end)?, *label, false),
+            _ => return None,
+        };
+        let first = *handlers.catches.first()?;
+        let catches: Box<[CatchInfo]> = handlers
+            .catches
+            .iter()
+            .filter_map(|&index| match &body.instructions.get(index)?.kind {
+                InstructionKind::Catch(catch) => Some(CatchInfo {
+                    index,
+                    entry: 0,
+                    names: catch
+                        .conditions
+                        .iter()
+                        .map(|condition| CatchName {
+                            name: condition.name.clone(),
+                            code: condition.code.as_ref().map(|code| match code {
+                                CatchCode::Literal(text) => ClauseCode::Literal(text.clone()),
+                                CatchCode::Variable(id) => {
+                                    ClauseCode::Variable(symbols.name(*id).as_bytes().into())
+                                }
+                            }),
+                        })
+                        .collect(),
+                }),
+                _ => None,
+            })
+            .collect();
+        let names = |wanted: &[u8]| {
+            catches.iter().any(|catch| {
+                catch
+                    .names
+                    .iter()
+                    .any(|name| *name.name == *wanted || *name.name == *b"ANY")
+            })
+        };
+        let lostdigits = names(b"LOSTDIGITS");
+        Some(GuardInfo {
+            owner,
+            end,
+            handlers: first,
+            label,
+            repeats,
+            finally: handlers.finally,
+            catches,
+            lostdigits,
+        })
+    }
+}
+
+/// One open guard on the frame stack.
+pub(crate) struct GuardFrame {
+    info: Rc<GuardInfo>,
+    /// The activation whose code the block is in.
+    activation: ActivationId,
+    /// One of the block's CATCH clauses is running: the block has ended, and
+    /// its clauses catch nothing more (`r[instr.catch.inside]`).
+    catching: bool,
+}
+
+/// The code a raised condition carries, which a CATCH clause's code is
+/// compared with (`r[instr.catch.code]`).
+#[derive(Clone, Copy)]
+pub(crate) enum RaisedCode<'a> {
+    /// None the clause can compare with.
+    None,
+    /// A `SYNTAX` condition's error number.
+    Syntax(u16, u16),
+    /// An `ERROR` or `FAILURE` condition's return code.
+    Text(&'a [u8]),
+}
+
+impl<'a> RaisedCode<'a> {
+    /// The code `raised` carries.
+    pub(crate) fn of(raised: &'a Raised) -> RaisedCode<'a> {
+        match raised.condition.as_ref() {
+            "SYNTAX" => RaisedCode::Syntax(raised.number, raised.sub),
+            "ERROR" | "FAILURE" => match &raised.rc {
+                Some(rc) => RaisedCode::Text(rc),
+                None => RaisedCode::None,
+            },
+            _ => RaisedCode::None,
+        }
+    }
+}
+
+/// Where a condition a CATCH clause took sends control.
+pub(crate) enum Caught {
+    /// The CATCH clause, at this op.
+    At(u32),
+    /// A `CALL ON` handler owed by the raising clause ended the program.
+    Exit(Option<ObjRef>),
+}
+
+/// Whether the clause code `want` matches `code`: the major number alone or
+/// the whole error number for `SYNTAX`, the return code compared as a string
+/// for `ERROR` and `FAILURE` (`r[instr.catch.code]`).
+fn code_matches(want: &[u8], code: RaisedCode<'_>) -> bool {
+    match code {
+        RaisedCode::None => false,
+        RaisedCode::Text(text) => want == text,
+        RaisedCode::Syntax(number, sub) => {
+            let mut parts = want.splitn(2, |&byte| byte == b'.');
+            let major = parts.next().and_then(whole);
+            let minor = parts.next().map(whole);
+            match (major, minor) {
+                (Some(major), None) => major == u32::from(number),
+                (Some(major), Some(Some(minor))) => {
+                    major == u32::from(number) && minor == u32::from(sub)
+                }
+                _ => false,
+            }
+        }
+    }
+}
+
+/// `text` as a whole number written in decimal digits alone.
+fn whole(text: &[u8]) -> Option<u32> {
+    if text.is_empty() || text.len() > 9 || !text.iter().all(u8::is_ascii_digit) {
+        return None;
+    }
+    Some(
+        text.iter()
+            .fold(0, |value, digit| value * 10 + u32::from(digit - b'0')),
+    )
+}
+
+/// Whether the clause naming `names` takes `condition` with `code`.
+/// `variable` reads the code variable it is given the name of, as the clause
+/// compares it.
+fn clause_takes(
+    names: &[CatchName],
+    condition: &[u8],
+    code: RaisedCode<'_>,
+    variable: &mut dyn FnMut(&[u8]) -> Vec<u8>,
+) -> bool {
+    names.iter().any(|name| {
+        if *name.name != *b"ANY" && *name.name != *condition {
+            return false;
+        }
+        match &name.code {
+            None => true,
+            Some(ClauseCode::Literal(want)) => code_matches(want, code),
+            Some(ClauseCode::Variable(name)) => code_matches(&variable(name), code),
+        }
+    })
+}
+
+impl Interp {
+    /// Opens the guard `info` describes for the running activation.
+    pub(crate) fn enter_guard(&mut self, info: &Rc<GuardInfo>) {
+        if info.lostdigits {
+            self.lostdigits_armed = true;
+        }
+        let activation = self.activation().id;
+        self.activity.frames.push(Frame {
+            op_end: u32::MAX,
+            start: info.owner + 1,
+            end: info.handlers,
+            kind: FrameKind::Guard(GuardFrame {
+                info: Rc::clone(info),
+                activation,
+                catching: false,
+            }),
+        });
+    }
+
+    /// Whether any guard is open on this activity's frame stack.
+    fn guards_open(&self) -> bool {
+        self.activity
+            .frames
+            .iter()
+            .any(|frame| matches!(frame.kind, FrameKind::Guard(_)))
+    }
+
+    /// The code variable `name`'s value in `activation`, as text: its own
+    /// name where it is unset, with no `NOVALUE` (`r[instr.catch.code]`).
+    fn code_variable(&self, activation: &Activation, name: &[u8]) -> Vec<u8> {
+        let slot = activation
+            .plan
+            .slot_of(name)
+            .or_else(|| activation.extra.get(name));
+        let running = self
+            .running_activation()
+            .is_some_and(|running| running.id == activation.id);
+        let value = slot.and_then(|slot| match running {
+            true => self.variable(activation.frame, slot),
+            false => self.roots.frame_slot(activation.frame, slot),
+        });
+        match value.and_then(|value| self.plain_code_text(value)) {
+            Some(text) => text,
+            None => name.to_vec(),
+        }
+    }
+
+    /// `value`'s bytes where it is a string the heap holds as one, which is
+    /// what a code variable compared with a condition's code holds.
+    pub(crate) fn plain_code_text(&self, value: ObjRef) -> Option<Vec<u8>> {
+        match value.decode() {
+            Decoded::SmallInt(n) => Some(n.to_string().into_bytes()),
+            Decoded::Text(inline) => Some(inline.to_vec()),
+            Decoded::Heap { .. } => match self.heap.get(value).map(|object| &object.body) {
+                Some(Body::Text { bytes, .. }) => Some(bytes.to_vec()),
+                _ => None,
+            },
+            Decoded::Nil => None,
+        }
+    }
+
+    /// Whether an open guard of `activation` whose CATCH clauses are active
+    /// takes `condition` with `code`.
+    fn guards_take(&self, activation: &Activation, condition: &[u8], code: RaisedCode<'_>) -> bool {
+        self.activity
+            .frames
+            .iter()
+            .rev()
+            .any(|frame| match &frame.kind {
+                FrameKind::Guard(guard) if guard.activation == activation.id && !guard.catching => {
+                    guard.info.catches.iter().any(|catch| {
+                        clause_takes(&catch.names, condition, code, &mut |name| {
+                            self.code_variable(activation, name)
+                        })
+                    })
+                }
+                _ => false,
+            })
+    }
+
+    /// Whether an active CATCH clause of `activation` takes `condition` with
+    /// `code`, where no guard is open answered without a walk.
+    pub(crate) fn catch_at(
+        &self,
+        activation: &Activation,
+        condition: &[u8],
+        code: RaisedCode<'_>,
+    ) -> bool {
+        self.guards_open() && self.guards_take(activation, condition, code)
+    }
+
+    /// The trap that takes `condition`, raised now with `code`, or
+    /// [`Trap::caught`] where an active CATCH clause takes it first
+    /// (`r[instr.catch.precedence]`). A CATCH clause of the raising
+    /// activation comes before its traps. An internal routine's trap it set
+    /// itself comes before the CATCH clauses of its callers; one it inherited
+    /// comes after them, up to the first caller that is not an internal
+    /// routine.
+    pub(crate) fn trap_or_catch_for(&self, condition: &[u8], code: RaisedCode<'_>) -> Option<Trap> {
+        let trap = self.trap_for(condition);
+        if !self.guards_open() {
+            return trap;
+        }
+        let Some(frame) = self.trap_frame() else {
+            return trap;
+        };
+        if frame.flags.debug_pause() && condition != b"SYNTAX" {
+            return trap;
+        }
+        if self.guards_take(frame, condition, code) {
+            return Some(Trap::caught());
+        }
+        let chain: Vec<&Activation> = self
+            .frames()
+            .skip_while(|activation| activation.id != frame.id)
+            .collect();
+        for (at, level) in chain.iter().enumerate() {
+            let caller = chain.get(at + 1).copied();
+            if level.entry != Entry::InternalCall || own_trap(level, caller, condition) {
+                return trap;
+            }
+            let Some(caller) = caller else {
+                return trap;
+            };
+            if self.guards_take(caller, condition, code) {
+                return Some(Trap::caught());
+            }
+        }
+        trap
+    }
+
+    /// Where `failure`, which has left a clause of this level, goes when one
+    /// of the guards this level opened above `base` catches it: the frames
+    /// above that guard are closed, the condition is taken as a trap takes
+    /// one, with `CATCH` as its instruction, and control goes to the CATCH
+    /// clause (`r[instr.catch.ends]`). Answers the failure back where no
+    /// guard catches it.
+    pub(crate) fn catch_failure(
+        &mut self,
+        base: usize,
+        failure: Failure,
+    ) -> Result<Caught, Failure> {
+        let open = self.activity.frames.get(base..).is_some_and(|frames| {
+            frames
+                .iter()
+                .any(|frame| matches!(frame.kind, FrameKind::Guard(_)))
+        });
+        if !open {
+            return Err(failure);
+        }
+        let Failure::Raised(raised) = &failure else {
+            return Err(failure);
+        };
+        // The report of an untrapped HALT or NOMETHOD that a RAISE below this
+        // level raised passes its CATCH clauses (`r[instr.catch.covers]`).
+        let passes = raised.delivery.uncaught_report && raised.delivery.search == Search::Top;
+        if passes || !self.offered_here(raised) {
+            return Err(self.leaving_guards(base, failure));
+        }
+        let mut found = None;
+        let frames = self.activity.frames.len();
+        for at in (base..frames).rev() {
+            let FrameKind::Guard(guard) = &self.activity.frames[at].kind else {
+                continue;
+            };
+            if !guard.catching {
+                let info = Rc::clone(&guard.info);
+                let activation = guard.activation;
+                let condition = raised.condition.as_bytes();
+                let code_of = RaisedCode::of(raised);
+                let clause = info.catches.iter().position(|catch| {
+                    clause_takes(&catch.names, condition, code_of, &mut |name| match self
+                        .running_activation()
+                    {
+                        Some(running) if running.id == activation => {
+                            self.running_code_variable(name)
+                        }
+                        _ => name.to_vec(),
+                    })
+                });
+                if let Some(clause) = clause {
+                    found = Some((at, info, clause));
+                    break;
+                }
+            }
+            if guard.info.finally.is_some() {
+                return Err(finally_refused());
+            }
+        }
+        let Some((at, info, clause)) = found else {
+            return Err(failure);
+        };
+        let Failure::Raised(raised) = failure else {
+            unreachable!("matched Failure::Raised above")
+        };
+        // A failure leaving a native method's message send settles it first,
+        // as it does for a trap.
+        if raised.condition == "SYNTAX"
+            && let Some(replaced) = self.notify_slot_failure(&raised)
+        {
+            return self.catch_failure(base, replaced);
+        }
+        self.unwind_frames(at + 1);
+        // The clauses run from the first CATCH to the block's END: a jump
+        // that stays among them, such as an inner loop's exit, stays inside
+        // the guard, which closes at that END.
+        if let Some(Frame {
+            kind: FrameKind::Guard(guard),
+            start,
+            end,
+            ..
+        }) = self.activity.frames.last_mut()
+        {
+            guard.catching = true;
+            *start = guard.info.handlers;
+            *end = guard.info.end;
+        }
+        match self.take_caught_condition(raised)? {
+            Some(exit) => Ok(Caught::Exit(exit)),
+            None => Ok(Caught::At(info.catches[clause].entry)),
+        }
+    }
+
+    /// `failure`, which no guard of this level catches, or the refusal of a
+    /// FINALLY clause it would run on its way out.
+    fn leaving_guards(&self, base: usize, failure: Failure) -> Failure {
+        let finally = self.activity.frames.get(base..).is_some_and(|frames| {
+            frames.iter().any(|frame| {
+                matches!(&frame.kind, FrameKind::Guard(guard) if guard.info.finally.is_some())
+            })
+        });
+        match finally {
+            true => finally_refused(),
+            false => failure,
+        }
+    }
+
+    /// The running activation's code variable `name`, as text.
+    fn running_code_variable(&self, name: &[u8]) -> Vec<u8> {
+        let value = self
+            .bound_slot_of(name)
+            .and_then(|slot| self.variable(self.activation().frame, slot));
+        match value.and_then(|value| self.plain_code_text(value)) {
+            Some(text) => text,
+            None => name.to_vec(),
+        }
+    }
+
+    /// What a `Flow` leaving the guarded block `guard` does to it: a `LEAVE`
+    /// or `ITERATE` in one of its CATCH clauses that selects the block is
+    /// 28.6 or 28.7 (`r[instr.catch.inside]`); anything else leaves it.
+    fn leave_guard(
+        &mut self,
+        code: &Code<'_>,
+        source: Option<&ProgramSource>,
+        guard: &GuardFrame,
+        flow: Flow,
+    ) -> Result<Flow, Failure> {
+        if guard.catching {
+            let selects = |name: Option<SymbolId>| match name {
+                Some(name) => guard.info.label == Some(name),
+                None => guard.info.repeats,
+            };
+            let refused = match &flow {
+                Flow::Leave(name, origin) if selects(*name) => Some((6, origin)),
+                Flow::Iterate(name, origin) if selects(*name) => Some((7, origin)),
+                _ => None,
+            };
+            if let Some((sub, origin)) = refused {
+                let origin: &LeaveOrigin = origin;
+                self.record_leave_failure(origin);
+                let owner = guard.info.owner;
+                let line = code
+                    .body
+                    .instructions
+                    .get(owner)
+                    .and_then(|instruction| self.clause_line_at(code, owner, instruction, source))
+                    .unwrap_or(0);
+                return Err(Raised::syntax(28, sub, vec![line.to_string().into_bytes()]).into());
+            }
+        }
+        if guard.info.finally.is_some() {
+            return Err(finally_refused());
+        }
+        Ok(flow)
+    }
+
+    /// The `END` of a block with CATCH clauses, before it runs as any `END`
+    /// does: `Some` with the `Flow` it answers once its guard is closed,
+    /// where the guard of the block `owner` is the frame on top. Falling
+    /// into the `END` from the block's body closes the guard; from a CATCH
+    /// clause it closes it and, for a loop, ends the loop
+    /// (`r[instr.catch.ends]`). A `SELECT` whose `WHEN`s were all false
+    /// raises 7.3 there, at its first CATCH clause, inside the guard
+    /// (`r[instr.catch.covers]`).
+    pub(crate) fn end_guarded_block(
+        &mut self,
+        code: &Code<'_>,
+        owner: usize,
+        end: usize,
+        source: Option<&ProgramSource>,
+    ) -> Result<Option<Flow>, Failure> {
+        let here = self.activation().id;
+        let Some(Frame {
+            kind: FrameKind::Guard(guard),
+            ..
+        }) = self.activity.frames.last()
+        else {
+            return Ok(None);
+        };
+        if guard.info.owner != owner || guard.activation != here {
+            return Ok(None);
+        }
+        let catching = guard.catching;
+        let repeats = guard.info.repeats;
+        let first = guard.info.handlers;
+        let select = matches!(
+            code.body.instructions.get(owner).map(|i| &i.kind),
+            Some(InstructionKind::Select {
+                otherwise: None,
+                ..
+            })
+        );
+        if !catching && select {
+            let Some(instruction) = code.body.instructions.get(first) else {
+                return Err(Loud::chunk_map_too_short().into());
+            };
+            if let Some(line) = self.clause_line_at(code, first, instruction, source) {
+                self.activity.clause_state.relocate(line);
+            }
+            self.record_failure_site(code, first, source, instruction);
+            return Err(crate::run::raised::raised_select_no_when().into());
+        }
+        self.activity.frames.pop();
+        Ok(Some(match catching && repeats {
+            true => Flow::Goto(end + 1),
+            false => Flow::Next,
+        }))
+    }
+}
+
+impl Interp {
+    /// A CATCH clause control has just reached by catching a condition: its
+    /// variable, if it names one, is assigned a copy of the condition object
+    /// (`r[instr.catch.variable]`).
+    pub(crate) fn enter_catch_clause(
+        &mut self,
+        code: &Code<'_>,
+        catch: &interrexx_parse::Catch,
+    ) -> Result<(), Failure> {
+        let Some(target) = catch.variable else {
+            return Ok(());
+        };
+        let Some(object) = self
+            .activation()
+            .condition()
+            .and_then(|caught| caught.object)
+        else {
+            return Ok(());
+        };
+        let copy = self.condition_copy(object)?;
+        // Traced at the depth of the clause's instructions, below the clause.
+        let indent = self.activity.clause_state.current_value_indent + 2;
+        self.assign_expr_target(code, code.body.expr(target), copy, indent, None)
+    }
+}
+
+/// Whether `level`, an internal routine, holds a trap for `condition` it set
+/// itself rather than one it inherited from `caller`, its caller.
+fn own_trap(level: &Activation, caller: Option<&Activation>, condition: &[u8]) -> bool {
+    let trap = level
+        .traps
+        .get(condition)
+        .or_else(|| level.traps.get(b"ANY".as_slice()));
+    let Some(trap) = trap else {
+        return false;
+    };
+    let inherited = caller.and_then(|caller| {
+        caller
+            .traps
+            .get(condition)
+            .or_else(|| caller.traps.get(b"ANY".as_slice()))
+    });
+    !inherited.is_some_and(|inherited| {
+        Rc::ptr_eq(&inherited.label, &trap.label) && inherited.call == trap.call
+    })
+}
+
+/// The refusal of a FINALLY clause that would run now (Deviation 179).
+fn finally_refused() -> Failure {
+    Loud::instruction(&InstructionKind::Finally { block: None }).into()
+}
+
+impl Interp {
+    /// [`Interp::settle`]'s answer for a guard a `Flow` escapes: the guard
+    /// is closed, and the flow goes on, or a failure.
+    pub(super) fn settle_guard(
+        &mut self,
+        code: &Code<'_>,
+        source: Option<&ProgramSource>,
+        guard: GuardFrame,
+        flow: Flow,
+    ) -> Result<Flow, Failure> {
+        self.leave_guard(code, source, &guard, flow)
+    }
+}
