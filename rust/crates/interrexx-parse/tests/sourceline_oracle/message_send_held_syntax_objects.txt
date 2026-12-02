@@ -1,7 +1,10 @@
-count 70
+count 96
 /* A raised SYNTAX condition whose failed send a FINALLY clause holds keeps
    the DESCRIPTION and ADDITIONAL objects its RAISE named, in the trap that
-   takes it and in the send's errorCondition, as it does with no FINALLY. */
+   takes it and in the send's errorCondition, as it does with no FINALLY.
+   The SIGNAL ON trap is taken both in a caller of a ::routine, which does
+   not inherit it, so the FINALLY clause holds the send, and in an internal
+   routine, which inherits it, so the trap takes the send directly. */
 m = .message~new(.t~new, 'plain')
 do
   call held m
@@ -24,7 +27,21 @@ m = .message~new(.t~new, 'plain')
 call signalled m
 m = .message~new(.t~new, 'objects')
 call signalled m
+m = .message~new(.t~new, 'plain')
+call routined m
+m = .message~new(.t~new, 'objects')
+call routined m
 exit
+
+routined: procedure
+  use arg m
+  signal on syntax name routinetrap
+  call heldr m
+  say 'after heldr'
+  return
+routinetrap:
+  call show 'signal on routine', condition('o'), m
+  return
 
 signalled: procedure
   use arg m
@@ -33,7 +50,7 @@ signalled: procedure
   say 'after held'
   return
 syntax:
-  call show 'signal on', condition('o'), m
+  call show 'signal on inherited', condition('o'), m
   return
 
 held: procedure
@@ -62,6 +79,15 @@ show: procedure
   say '  errorCondition:' e~code e~description~class -
     '['e~description~makeString']' e~additional~class e~additional~items
   say '  same:' (e~description == c~description) (e~additional[1] == c~additional[1])
+  return
+
+::routine heldr
+  use arg m
+  do
+    m~send
+  finally
+    say 'finally'
+  end
   return
 
 ::class t
