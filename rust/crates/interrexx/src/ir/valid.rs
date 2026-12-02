@@ -96,6 +96,7 @@ impl ValidOps {
                 | Op::EndWhen
                 | Op::EnterWhen { .. }
                 | Op::EnterOtherwise { .. }
+                | Op::GuardEnter { .. }
                 | Op::Call { .. }
                 | Op::CallNamed { .. }
                 | Op::Message { .. }

@@ -389,6 +389,30 @@ fn an_eager_level_inside_a_deferred_one_goes_on_above_it() {
     assert!(names(&interp).is_empty());
 }
 
+/// Comparing a string with a stored object can run the object's Rexx
+/// REQUEST under the collection primitive's level, as on the oracle.
+#[test]
+fn a_compared_method_lists_its_level_during_an_items_request() {
+    let source = "o = .k~new\n\
+                  say 'index' .array~of(o)~index('abc')\n\
+                  l = .list~new\n\
+                  l~append(o)\n\
+                  say 'has' l~hasItem('abc')\n\
+                  .myarr~define('find', .array~method('index'))\n\
+                  say 'alias' .myarr~of(o)~find('abc')\n\
+                  exit\n\
+                  ::class myarr subclass array\n\
+                  ::class k\n\
+                  ::method request\n\
+                  frames = .context~stackFrames\n\
+                  say frames[1]~name frames[2]~name frames[2]~type\n\
+                  return 'abc'\n";
+    let out = "REQUEST INDEX METHOD\nindex 1\n\
+               REQUEST HASITEM METHOD\nhas 1\n\
+               REQUEST FIND METHOD\nalias 1\n";
+    assert_eq!(run_source(source), (0, out.to_string(), String::new()));
+}
+
 /// Runs `source` and hands back `(exit code, stdout, stderr)`.
 fn run_source(source: &str) -> (i32, String, String) {
     let outcome = crate::run_program(
@@ -448,6 +472,52 @@ fn appends_and_reads_copy_slots_linearly() {
         large * 10 <= small * 25,
         "{small} slots copied at 2000, {large} at 4000"
     );
+}
+
+#[test]
+fn array_section_copies_only_its_slots_after_coercion() {
+    let source = "\
+a = .sparse~new(4096)
+a[10] = 'before'
+a[12] = 'last'
+s = a~section(10, .count~new(a))
+say s~class~id s~size s~items s[1] s~hasIndex(2) s[3]
+exit
+
+::class sparse subclass array
+::class count
+::method init
+  expose target
+  use arg target
+::method request
+  expose target
+  target[10] = 'after'
+  return '3'
+";
+    let (exit_code, stdout, stderr, copied) = std::thread::Builder::new()
+        .stack_size(crate::INTERPRETER_STACK_BYTES)
+        .spawn(move || {
+            let before = super::array::slots_copied();
+            let outcome = crate::execute_on(
+                b"/t.rex",
+                source.as_bytes().to_vec(),
+                false,
+                crate::Invocation::none(),
+                Some(crate::INTERPRETER_STACK_BYTES),
+            );
+            (
+                outcome.exit_code,
+                outcome.stdout,
+                outcome.stderr,
+                super::array::slots_copied() - before,
+            )
+        })
+        .expect("the interpreter thread")
+        .join()
+        .expect("the run did not panic");
+    assert_eq!(exit_code, 0, "{}", String::from_utf8_lossy(&stderr));
+    assert_eq!(stdout, b"SPARSE 3 2 after 0 last\n");
+    assert_eq!(copied, 3, "only the section's slots are copied");
 }
 
 /// One `Array~append` shape: `setup` builds `s` (`2N` standing for twice
@@ -2177,10 +2247,11 @@ fn a_conversion_this_phase_does_not_model_is_loud_where_the_ones_it_models_answe
         ("say .K~request('ARRAY')\n::class K\n", "The NIL object\n"),
         ("say .Array~request('CLASS')\n", "The Array class\n"),
         // A condition object is a store-backed `Directory`, which converts:
-        // measured, oracle rc 0 and the array holds `14` items.
+        // measured, oracle rc 0 and the array holds `15` items, the
+        // `THROWN` entry among them.
         (
             "signal on syntax\nsay 1 + 'a'\nsyntax:\nsay condition('O')~request('ARRAY')~items\n",
-            "14\n",
+            "15\n",
         ),
         (".K~objectName = 'named'\nsay .K\n::class K\n", "named\n"),
         (

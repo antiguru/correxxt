@@ -24,6 +24,7 @@ use crate::ast::*;
 use crate::exprs::{
     BytesRange, CallTarget, EdgeRange, ExprId, Exprs, Inconsistent, Node, NodeKind,
 };
+use crate::feature::Features;
 use crate::selector::{Selector, SelectorTable};
 use crate::source::{ProgramSource, SourceKind};
 use crate::token::{Operator, SymbolId, SymbolTable};
@@ -33,7 +34,7 @@ const MAGIC: &[u8; 8] = b"RXPARSED";
 
 /// The layout this module writes and reads. A change to what any type below
 /// writes changes it.
-const FORMAT: u32 = 4;
+const FORMAT: u32 = 6;
 
 /// `program`, which was parsed from its own source text, as an image.
 pub fn program_image(program: &Program) -> Vec<u8> {
@@ -56,9 +57,14 @@ pub fn program_image(program: &Program) -> Vec<u8> {
 /// # Errors
 ///
 /// The first arena invariant `program` breaks, as [`Program::check`] reports
-/// it, and then no image is written.
+/// it, and then no image is written. A program that enabled an experimental
+/// feature is refused too ([`Inconsistent::Features`]): the image does not hold
+/// the set, so a program read back would silently read without it.
 pub fn checked_program_image(program: &Program) -> Result<Vec<u8>, Inconsistent> {
     program.check()?;
+    if program.features != Features::default() {
+        return Err(Inconsistent::Features);
+    }
     Ok(program_image(program))
 }
 
@@ -101,6 +107,7 @@ fn read_program(image: &[u8], whole: Option<&'static [u8]>, text: &[u8]) -> Opti
         symbols: Image::get(&mut input)?,
         main: Image::get(&mut input)?,
         directives: Image::get(&mut input)?,
+        features: Features::default(),
     };
     if !input.bytes.is_empty() || (whole.is_none() && program.check().is_err()) {
         return None;
@@ -649,7 +656,7 @@ image_enum!(InstructionKind {
     6 => If { condition, false_target },
     7 => Then,
     8 => Else { then_exit },
-    9 => Select { label, case, whens, otherwise, end },
+    9 => Select { label, case, whens, otherwise, end, handlers },
     10 => When { condition, false_target, exit },
     11 => WhenCase { values, false_target, exit },
     12 => Otherwise,
@@ -681,7 +688,11 @@ image_enum!(InstructionKind {
     38 => Options { expression },
     39 => Nop,
     40 => Catch(handler),
+    41 => Finally { block },
+    42 => Throw(raise),
 });
+
+image_struct!(Handlers { catches, finally });
 
 image_struct!(Catch {
     variable,
@@ -704,7 +715,8 @@ image_struct!(Loop {
     counter,
     kind,
     conditional,
-    end
+    end,
+    handlers
 });
 
 image_enum!(LoopKind {

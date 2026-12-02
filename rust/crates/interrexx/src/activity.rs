@@ -122,7 +122,7 @@ pub(crate) struct Activity {
     pub(crate) loop_objects: Vec<(usize, ObjRef)>,
     /// The constructs the op driver has open, innermost last, across
     /// every level of it at once.
-    pub(crate) frames: Vec<crate::ir::drive::Frame>,
+    pub(crate) frames: crate::ir::drive::Frames,
     /// The level state each call whose callee is running saved, innermost
     /// last.
     pub(crate) call_tails: Vec<crate::run::CallTail>,
@@ -209,6 +209,10 @@ pub(crate) struct Activity {
     /// level whose trap took the condition, which seal no site: the trapping
     /// level's own site is the one the propagate restored.
     pub(crate) propagate_absorb: usize,
+    /// The trap a failure took on its way out of a block with a FINALLY
+    /// clause, from the end of the clause that held it to the trap or the
+    /// next clause the failure reaches.
+    pub(crate) finally_claim: Option<Box<crate::ir::drive::ClaimedTrap>>,
     /// The absolute indent the next clause echoes at, in place of the one its
     /// position gives: a `LEAVE` or `ITERATE` that `=` runs again at a debug
     /// pause echoes at the indent of the loop level it reached, not the one
@@ -263,7 +267,7 @@ pub(crate) struct Activity {
     pub(crate) api_bases: Vec<ApiBase>,
     /// Whether the dispatcher took a condition during the current send.
     pub(crate) input_dispatch_trapped: bool,
-    /// A SYNTAX condition the dispatcher took, which `RedirectionDispatcher::
+    /// A SYNTAX or thrown condition the dispatcher took, which `RedirectionDispatcher::
     /// handleError` hands to the command's own callout to raise once the
     /// command completes.
     pub(crate) input_dispatch_syntax: Option<Failure>,
@@ -271,10 +275,9 @@ pub(crate) struct Activity {
     /// file and package a trapped condition names, and its line, which is
     /// the condition's `POSITION` (a native level has none).
     pub(crate) failure_origin: Option<(Package, Option<usize>)>,
-    /// Whether the SYNTAX failure has left a level that is not an internal
-    /// call, or was re-raised: it is marked `PROPAGATED` once the raising
-    /// activation does not trap it.
-    pub(crate) failure_propagated: bool,
+    /// How far the failure has travelled from the level that raised it,
+    /// which the `PROPAGATED` entry of the object a trap takes says.
+    pub(crate) failure_propagated: Propagated,
     /// Whether it was re-raised, so that `POSITION` is no longer the raise's.
     pub(crate) failure_reraised: bool,
     /// The line number every clause echo prints while an `INTERPRET`
@@ -394,6 +397,11 @@ pub(crate) struct Activity {
     /// The messages whose send failed with the condition now unwinding,
     /// until its condition object is built.
     pub(crate) failed_sends: Vec<ObjRef>,
+    /// The failed sends of `failed_sends` whose condition a FINALLY clause of
+    /// the code that made the send holds, or that another condition replaced,
+    /// each with the condition object it is settled with: its own
+    /// (`r[class.message.send.settled.replaced]`).
+    pub(crate) waiting_sends: Vec<WaitingSend>,
     /// The guard locks methods entered by a send wait to reserve, until a
     /// clause boundary of each takes it or parks for it.
     pub(crate) guard_waits: Vec<crate::guards::GuardWait>,
@@ -452,6 +460,30 @@ pub(crate) struct Activity {
     pub(crate) sharing_tag: u32,
 }
 
+/// A failed send whose condition a FINALLY clause of the code that made it
+/// holds, or another condition replaced ([`Activity::waiting_sends`]).
+pub(crate) struct WaitingSend {
+    pub(crate) message: ObjRef,
+    /// The condition object of the send's own failure, built as the
+    /// condition left the send's block for its FINALLY clause.
+    pub(crate) object: ObjRef,
+    /// Whether a FINALLY clause that is running holds the condition: the
+    /// send is not settled until the clause ends, and is settled with this
+    /// object where the clause ends by another condition.
+    pub(crate) held: bool,
+}
+
+/// A failed send whose condition a FINALLY clause held
+/// ([`Activity::waiting_sends`]).
+#[derive(Clone, Copy)]
+pub(crate) struct HeldSend {
+    pub(crate) message: ObjRef,
+    /// Whether the hold built the send's object, which it drops where the
+    /// clause ends normally; a send another condition had already replaced
+    /// keeps its object.
+    pub(crate) built: bool,
+}
+
 /// A [`MethodLevel`] not yet pushed: what pushing it needs, and where it
 /// belongs.
 pub(crate) struct DeferredLevel {
@@ -459,6 +491,7 @@ pub(crate) struct DeferredLevel {
     /// level may be pushed.
     pub(crate) caller: Option<crate::activation::ActivationId>,
     pub(crate) name: &'static [u8],
+    pub(crate) resolution: Option<crate::dispatch::Resolution>,
     pub(crate) receiver: ObjRef,
     pub(crate) arguments: [Option<ObjRef>; DeferredLevel::MAX_ARGUMENTS],
     pub(crate) count: usize,
@@ -568,6 +601,147 @@ impl Activity {
         self.rerun_pending
     }
 
+    /// Whether the activity allows a leaf method to skip activation entry.
+    /// Name every field so new activity state is reviewed against the shortcut.
+    #[inline]
+    pub(crate) fn leaf_method_is_quiet(&self) -> bool {
+        let Self {
+            pending_traps,
+            guard_waits,
+            splits_owed,
+            deferred_level,
+            routing_trace,
+            rerun_pending,
+            // State the shortcut does not consult.
+            // A quiet method raises nothing, so no trap a FINALLY clause
+            // claimed is released in it.
+            finally_claim: _,
+            builtin_answered_nothing: _,
+            value_buffer: _,
+            running: _,
+            trace_cache: _,
+            reading_debug_input: _,
+            suspended: _,
+            spare_activations: _,
+            spare_exposed: _,
+            native_handles: _,
+            native_spares: _,
+            internal_levels: _,
+            internal_depth: _,
+            method_levels: _,
+            thread: _,
+            attached: _,
+            clause_state: _,
+            flat_loops: _,
+            flat_top: _,
+            loop_objects: _,
+            frames: _,
+            call_tails: _,
+            parked_calls: _,
+            parked_keeps: _,
+            parked_levels: _,
+            replied_level: _,
+            native_tails: _,
+            flat_spares: _,
+            pending_additional: _,
+            native_frames_owed: _,
+            pending_result: _,
+            pending_description: _,
+            pending_rc: _,
+            reraised_object: _,
+            traceback_object: _,
+            reraise_leaving: _,
+            #[cfg(unix)]
+                rxunixsys_errno: _,
+            #[cfg(any(unix, windows))]
+                rxsock_errno: _,
+            #[cfg(any(unix, windows))]
+                socket_wait: _,
+            propagate_absorb: _,
+            rerun_indent: _,
+            rerun_failure_indent: _,
+            activation_indent: _,
+            failure_site: _,
+            failure_sites: _,
+            failure_frame: _,
+            failure_frames: _,
+            native_reraise: _,
+            native_reported_on_return: _,
+            input_dispatch: _,
+            api_bases: _,
+            input_dispatch_trapped: _,
+            input_dispatch_syntax: _,
+            failure_origin: _,
+            failure_propagated: _,
+            failure_reraised: _,
+            clause_line_override: _,
+            fragment_depth: _,
+            debug_stop_owed: _,
+            fragments: _,
+            fragment_clause: _,
+            delivering: _,
+            delivers_for: _,
+            delivery_clauses: _,
+            depth_base: _,
+            guarded_slices: _,
+            depth: _,
+            max_depth: _,
+            stack_entry: _,
+            stack_first: _,
+            stack_deepest: _,
+            procedure_permitted: _,
+            region_procedure_permitted: _,
+            call_context: _,
+            last_name: _,
+            random_source: _,
+            requires_installing: _,
+            pin_depth: _,
+            driver_pins: _,
+            native_park: _,
+            #[cfg(windows)]
+                windows_util_wait: _,
+            native_call: _,
+            blocked: _,
+            resuming: _,
+            first: _,
+            root_then: _,
+            drive_floor: _,
+            sliced: _,
+            root_end: _,
+            delivery_failure: _,
+            number: _,
+            spawner: _,
+            failed_sends: _,
+            waiting_sends: _,
+            guarded_send: _,
+            retraced: _,
+            lock_to_lender: _,
+            kept_place: _,
+            running_methods: _,
+            guard_exec: _,
+            guard_posted: _,
+            when_parked: _,
+            asleep: _,
+            woken_by_halt: _,
+            queue_wait: _,
+            scoped_guard: _,
+            semaphore_wait: _,
+            parked_block: _,
+            parked_socket: _,
+            waiting_traced: _,
+            #[cfg(feature = "pinning")]
+                pins: _,
+            #[cfg(feature = "sharing")]
+                sharing_tag: _,
+        } = self;
+        pending_traps.is_empty()
+            && guard_waits.is_empty()
+            && *splits_owed == 0
+            && deferred_level.is_none()
+            && !*routing_trace
+            && !*rerun_pending
+    }
+
     /// Sets [`Activity::rerun_indent`], answering the one it replaces.
     pub(crate) fn replace_rerun_indent(&mut self, indent: Option<usize>) -> Option<usize> {
         let old = std::mem::replace(&mut self.rerun_indent, indent);
@@ -626,7 +800,7 @@ impl Activity {
             flat_top: None,
             loop_objects: Vec::new(),
             flat_spares: Vec::new(),
-            frames: Vec::new(),
+            frames: crate::ir::drive::Frames::default(),
             call_tails: Vec::new(),
             parked_calls: Vec::new(),
             parked_keeps: Vec::new(),
@@ -646,6 +820,7 @@ impl Activity {
             #[cfg(any(unix, windows))]
             socket_wait: None,
             propagate_absorb: 0,
+            finally_claim: None,
             pending_result: None,
             pending_description: None,
             pending_rc: None,
@@ -658,7 +833,7 @@ impl Activity {
             failure_frame: None,
             failure_frames: Vec::new(),
             failure_origin: None,
-            failure_propagated: false,
+            failure_propagated: Propagated::default(),
             failure_reraised: false,
             native_reraise: false,
             native_reported_on_return: false,
@@ -706,6 +881,7 @@ impl Activity {
             spawner: None,
             splits_owed: 0,
             failed_sends: Vec::new(),
+            waiting_sends: Vec::new(),
             guard_waits: Vec::new(),
             guarded_send: None,
             retraced: None,
@@ -816,7 +992,7 @@ impl Activity {
             flat_loops: _,
             flat_top: _,
             loop_objects,
-            frames: _,
+            frames,
             // A saved convention is the caller's, whose arguments and
             // receiver that caller's temps and registers root; a lent argument
             // stack holds values its caller's registers root; a parked level's
@@ -844,6 +1020,8 @@ impl Activity {
             #[cfg(any(unix, windows))]
                 socket_wait: _,
             propagate_absorb: _,
+            // A trap, which holds a label and no object.
+            finally_claim: _,
             pending_result,
             pending_description,
             pending_rc,
@@ -908,6 +1086,7 @@ impl Activity {
             spawner,
             splits_owed: _,
             failed_sends,
+            waiting_sends,
             // Each key's object is its waiting activation's receiver.
             guard_waits: _,
             guarded_send,
@@ -937,6 +1116,11 @@ impl Activity {
             out.extend(exec.watched.iter().flat_map(|var| [var.owner, var.scope]));
         }
         out.extend(loop_objects.iter().map(|(_, object)| *object));
+        // What a running FINALLY clause holds: a value to return, or a
+        // condition's objects (`r[instr.finally.resume]`).
+        for frame in frames.iter() {
+            frame.held_objects(out);
+        }
         if let Some(send) = guarded_send {
             send.object_roots(out);
         }
@@ -954,6 +1138,11 @@ impl Activity {
         out.extend(*failure_frame);
         out.extend(failure_frames.iter().copied());
         out.extend(failed_sends.iter().copied());
+        out.extend(
+            waiting_sends
+                .iter()
+                .flat_map(|waiting| [waiting.message, waiting.object]),
+        );
         match spawner {
             Some(Spawner::Frame {
                 frame: Some((frame, executable)),
@@ -1045,5 +1234,33 @@ impl Activity {
         {
             activation.object_roots(out);
         }
+    }
+}
+
+/// How far a failure now unwinding has travelled (`r[cond.information.propagated]`).
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Propagated {
+    /// It has left a level, or was raised again: what a `SIGNAL ON` trap
+    /// further out sees.
+    pub(crate) level: bool,
+    /// It has left a level that is not an internal routine, or was raised
+    /// again: what a CATCH clause sees, which takes a condition from the
+    /// internal routines it covers as from its own block
+    /// (`r[instr.catch.information]`).
+    pub(crate) routine: bool,
+}
+
+impl Propagated {
+    /// Left a level of every kind.
+    pub(crate) const BOTH: Propagated = Propagated {
+        level: true,
+        routine: true,
+    };
+}
+
+impl std::ops::BitOrAssign for Propagated {
+    fn bitor_assign(&mut self, other: Propagated) {
+        self.level |= other.level;
+        self.routine |= other.routine;
     }
 }

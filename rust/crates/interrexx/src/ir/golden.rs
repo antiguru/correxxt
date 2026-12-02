@@ -399,6 +399,9 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             Op::EnterWhen { select, when } => {
                 out.push_str(&format!("{index}: EnterWhen select={select} when={when}\n"));
             }
+            Op::GuardEnter { guard } => {
+                out.push_str(&format!("{index}: GuardEnter guard={guard}\n"));
+            }
             Op::EnterOtherwise { select } => {
                 out.push_str(&format!("{index}: EnterOtherwise select={select}\n"));
             }

@@ -31,6 +31,7 @@ macro_rules! unshared {
         answer
     }};
 }
+pub use interrexx_parse::NIGHTLY;
 #[cfg(feature = "pinning")]
 pub use pinning::{ParkKind, PinKind, PinReport};
 
@@ -495,6 +496,7 @@ impl Loud {
             | InstructionKind::Arg { .. }
             | InstructionKind::Call { .. }
             | InstructionKind::Catch(_)
+            | InstructionKind::Finally { .. }
             | InstructionKind::Do { .. }
             | InstructionKind::Drop { .. }
             | InstructionKind::Else { .. }
@@ -518,6 +520,7 @@ impl Loud {
             | InstructionKind::Push { .. }
             | InstructionKind::Queue { .. }
             | InstructionKind::Raise { .. }
+            | InstructionKind::Throw { .. }
             | InstructionKind::Reply { .. }
             | InstructionKind::Return { .. }
             | InstructionKind::Say { .. }
@@ -1492,6 +1495,19 @@ struct Interp {
     /// with -- `MessageClass`'s `flagResultReturned` and `flagRaiseError` and
     /// its `condition` field (`:135`).
     message_outcomes: FxHashMap<ObjRef, Option<Box<Raised>>>,
+    /// The failure of each held send that has failed and is not yet settled
+    /// (`r[class.message.send.settled]`), with the activation that made the
+    /// send, moved to `message_outcomes` when it is: until then the message
+    /// reads as not run. Each is in its activity's `failed_sends`, which
+    /// roots it.
+    unsettled_sends: FxHashMap<ObjRef, (Box<Raised>, activation::ActivationId)>,
+    /// Each failed send that code other than the activation that made it sent
+    /// again before it was settled, with that activation: the new send alone
+    /// settles the message (`r[class.message.send.settled.again]`), so the
+    /// entry the earlier send left in its activity's `failed_sends` is
+    /// dropped unsettled when that activation settles the sends its condition
+    /// ended ([`Interp::notify_slot_failure`]).
+    superseded_sends: rustc_hash::FxHashSet<(ObjRef, activation::ActivationId)>,
     /// The `Message` objects a start has been sent to, which cannot be sent,
     /// started or replied again -- `MessageClass`'s `flagMsgActivated`.
     started_messages: rustc_hash::FxHashSet<ObjRef>,
@@ -2197,6 +2213,11 @@ pub(crate) struct FragmentLevel {
     pub(crate) outer_clause: usize,
     /// Its frame's `~invocation`, minted on the first ask.
     pub(crate) invocation: Option<u32>,
+    /// The length of [`Activity::frames`] as it started: the frames from
+    /// there up are its own blocks'.
+    pub(crate) frames_base: usize,
+    /// Whether it is a line typed at an interactive pause.
+    pub(crate) pause: bool,
 }
 
 /// One native activation: what an extension writes its object variables
@@ -2227,6 +2248,9 @@ struct NativeFrame {
     additional: Option<ObjRef>,
     /// The held condition's `RESULT` object, where the raise named one.
     result: Option<ObjRef>,
+    /// The held condition's `RC` object, where `Throw`, `ThrowObject` or
+    /// `RaiseConditionObject` was given one.
+    rc: Option<ObjRef>,
     /// The held condition's object, once a callback asked for it.
     condition: Option<ObjRef>,
     /// Whether the held condition is one Rexx code a `CallRoutine` or
@@ -2290,7 +2314,7 @@ impl NativeFrame {
         }
         out.extend(self.lent.iter().copied());
         out.extend(
-            [self.additional, self.result, self.condition]
+            [self.additional, self.result, self.rc, self.condition]
                 .into_iter()
                 .flatten(),
         );
@@ -2498,6 +2522,8 @@ impl Interp {
             traced_variable: None,
             method_flag_writes: FxHashMap::default(),
             message_outcomes: FxHashMap::default(),
+            unsettled_sends: FxHashMap::default(),
+            superseded_sends: rustc_hash::FxHashSet::default(),
             started_messages: rustc_hash::FxHashSet::default(),
             unnotified_messages: rustc_hash::FxHashSet::default(),
             generated_methods: FxHashMap::default(),
@@ -3626,6 +3652,8 @@ impl Interp {
             traced_variable,
             method_flag_writes: _,
             message_outcomes: _,
+            unsettled_sends: _,
+            superseded_sends: _,
             started_messages: _,
             unnotified_messages: _,
             generated_methods: _,
@@ -3989,6 +4017,8 @@ impl Interp {
         self.method_flag_writes.retain(|object, _| live(object));
         self.executable_objects.retain(live);
         self.message_outcomes.retain(|message, _| live(message));
+        self.unsettled_sends.retain(|message, _| live(message));
+        self.superseded_sends.retain(|(message, _)| live(message));
         self.started_messages.retain(live);
         self.unnotified_messages.retain(live);
     }
@@ -4492,7 +4522,7 @@ pub fn render_ir(text: Vec<u8>, setting: &[u8]) -> Result<String, String> {
     for (body, what, kind) in ir_bodies(&program) {
         out.push_str(&format!("=== {what} ===\n"));
         let plan = plan::Plan::build(body, &program.symbols, Some(&program.source), kind);
-        match ir::compile(body, &plan, trace) {
+        match ir::compile(body, &program.symbols, &plan, trace) {
             Ok(chunk) => out.push_str(&ir::render_annotated(&chunk, body, &program.source)),
             Err(ir::Refused::Body(width)) => out.push_str(&format!("(refused: {width:?})\n")),
             Err(ir::Refused::Operand) => out.push_str("(refused: Operand)\n"),
@@ -4601,6 +4631,7 @@ fn report_late_failures(
                     path,
                     sites: &sites,
                 };
+                let raised = raised.uncaught();
                 interp.write_trace_report_lines(
                     &raised.report_lines(&site),
                     raised.delivery.stack_exhausted,
@@ -5013,7 +5044,7 @@ fn execute_kept(
     // takes a single field, never the whole struct.
     let refused_main = matches!(result, Err(Failure::Loud(_) | Failure::Slice));
     let error = match &result {
-        Err(Failure::Raised(raised)) => Some(i32::from(raised.number)),
+        Err(Failure::Raised(raised)) => Some(i32::from(raised.uncaught().number)),
         _ => None,
     };
     let returned = match &result {
@@ -5054,6 +5085,7 @@ fn execute_kept(
                 path,
                 sites: &failure_sites,
             };
+            let raised = raised.uncaught();
             interp.write_trace_report_lines(
                 &raised.report_lines(&site),
                 raised.delivery.stack_exhausted,

@@ -105,6 +105,24 @@ const IMPLEMENTED: &[Builtin] = &[
         run: state::address,
     },
     Builtin {
+        name: b"BEEP",
+        min: 2,
+        max: Some(2),
+        run: platform::beep_builtin,
+    },
+    Builtin {
+        name: b"DIRECTORY",
+        min: 0,
+        max: Some(1),
+        run: platform::directory_builtin,
+    },
+    Builtin {
+        name: b"FILESPEC",
+        min: 2,
+        max: Some(2),
+        run: platform::filespec_builtin,
+    },
+    Builtin {
         // Measured: `endlocal()` with nothing outstanding answers 0, and
         // `endlocal(1)` is 40.4 naming a maximum of 0.
         name: b"ENDLOCAL",
@@ -336,7 +354,7 @@ const IMPLEMENTED: &[Builtin] = &[
     Builtin {
         name: b"ERRORTEXT",
         min: 1,
-        max: Some(1),
+        max: Some(2),
         run: state::errortext,
     },
     Builtin {
@@ -879,7 +897,7 @@ pub(crate) fn raw_argument_positions(name: &'static [u8]) -> &'static [usize] {
 
 /// The whole of what [`raw_argument_positions`] answers, as a table, so a
 /// second builtin joining it is one row rather than a second branch.
-static RAW_ARGUMENT_POSITIONS: &[(&[u8], &[usize])] = &[(b"VALUE", &[2])];
+static RAW_ARGUMENT_POSITIONS: &[(&[u8], &[usize])] = &[(b"ERRORTEXT", &[2]), (b"VALUE", &[2])];
 
 /// One builtin call's arguments, in each of the readings a builtin needs of
 /// them.

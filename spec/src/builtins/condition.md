@@ -132,7 +132,9 @@ USER FOO
 
 r[bif.condition.instruction]
 After a trap has caught a condition, the option `I` answers `SIGNAL` when the
-trap is a SIGNAL ON trap and `CALL` when it is a CALL ON trap.
+trap is a SIGNAL ON trap and `CALL` when it is a CALL ON trap. After a
+CATCH clause has caught it, `I` answers `CATCH`
+([the CATCH rule](r:instr.catch.information)).
 
 ```rexx
 signal on syntax name s

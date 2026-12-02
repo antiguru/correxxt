@@ -6,7 +6,12 @@ It keeps ooRexx's dynamic object model and replaces the execution model: a regis
 
 This is an independent project, not affiliated with the Rexx Language Association or the ooRexx project.
 
+For installation, command examples and differences to check when moving from
+ooRexx, see the [user guide](docs/user-guide.md).
+
 ## Building
+
+On Linux and macOS, build the workspace. The Windows command is below.
 
 ```sh
 git clone https://github.com/antiguru/interrexx
@@ -14,7 +19,33 @@ cd interrexx/rust
 cargo build --release
 ```
 
-The build reads only files of this repository, so it needs no submodule. Binaries are `rexx` and `rexxc`.
+The build needs no submodule. Run `target/release/rexx` from the build or install it with
+its companion interpreter library. Building only the `rexx` binary, or using
+`cargo install interrexx` on its own, does not install the library.
+
+### Windows and macOS installs
+
+On Windows, build the launcher, SDK DLLs, and RXAPI daemon from `rust/`.
+
+```powershell
+cargo build --locked --release -p interrexx -p interrexx-capi -p interrexx-capi-rxapi -p interrexx-rxapi --lib --bin rexx --bin rxapi
+```
+
+Keep `rexx.exe`, `rexx.dll`, `rexxapi.dll`, and `rxapi.exe` together from
+`target/release/`. The Windows CI runtime artifact contains the same set.
+
+On macOS, use the workspace build above. Put `rexx` and `rxapi` in the installation's
+`bin/` directory. Copy `librexx.dylib` and `librexxapi.dylib` into its `lib/` directory
+under the names `librexx.4.dylib` and `librexxapi.4.dylib`.
+
+For native extension development on macOS, add the install-name aliases in Cargo's
+output directory. Use `target/debug` for a debug build.
+
+```sh
+cd target/release
+ln -sf librexx.dylib librexx.4.dylib
+ln -sf librexxapi.dylib librexxapi.4.dylib
+```
 
 ### Debian package
 
@@ -31,16 +62,22 @@ The package installs `rexx`, `rexxc`, `rexx-ir`, `rxapi`, `rxqueue` and `rxsubco
 
 ## Testing
 
-The regular tests need no ooRexx build and no submodule. They need the ooTest and ooRexx
-documentation checkouts, `svn` (the extractor tests read a checkout's revision) and a C and a C++ compiler (the ABI dump and the link test
-compile against `include/`). The preflight script lists the checkouts that are missing and prints
-the commands that fetch them:
+The regular tests on a fresh clone need the ooTest and ooRexx language reference checkouts.
+Fetch both at their pinned revisions from the repository root with
+`scripts/setup-third-party.sh --standalone`. Setup reuses existing checkouts at their current
+revisions. It needs `svn` and skips the ooRexx submodule and build. The preflight checks the
+input files and checkout revisions, and looks for `svn`, `cc`, `c++`, and `g++` on `PATH`.
+Some Linux tests also need `/usr/bin/time` and a non-root user.
+The examples use Linux's memory cap. On macOS, use `../scripts/rss-cap.sh 8388608`
+from `rust/` in place of the `systemd-run` prefix. See
+[Developing interrexx](docs/developing.md#running-oorexx-and-interrexx).
 
 ```sh
+scripts/setup-third-party.sh --standalone
 python3 rust/scripts/test_preflight.py --standalone
 cd rust
-cargo nextest run --workspace --profile standalone
-cargo test --workspace --doc
+systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo nextest run --workspace --profile standalone
+systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo test --workspace --doc
 ```
 
 The upstream tests and the comparisons against an ooRexx build need the pinned `third_party/ooRexx`
@@ -50,8 +87,8 @@ together with the regular tests:
 ```sh
 scripts/setup-third-party.sh
 cd rust
-cargo nextest run --workspace --profile ci
-cargo test --workspace --doc
+systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo nextest run --workspace --profile ci
+systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo test --workspace --doc
 ```
 
 Install nextest with `cargo install cargo-nextest --locked` or from a prebuilt binary
@@ -59,7 +96,8 @@ Install nextest with `cargo install cargo-nextest --locked` or from a prebuilt b
 `cargo test --workspace` has no filter, so on a checkout without the submodule it also runs the
 upstream tier, which fails.
 
-`docs/developing.md` covers running the tests and both interpreters safely; `docs/design/`
+See [Contributing](CONTRIBUTING.md) for a smaller first test run and the pull request rules.
+[Developing interrexx](docs/developing.md) covers the full checks, and `docs/design/`
 describes the implementation.
 
 ## License

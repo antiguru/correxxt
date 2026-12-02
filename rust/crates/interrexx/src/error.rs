@@ -50,6 +50,61 @@ pub(crate) struct Delivery {
     /// by a `SIGNAL ON`: trapped with the object it was raised with, which
     /// `Activity::reraised_object` carries.
     pub(crate) held: bool,
+    /// The CATCH-era marks of this raise, one byte so the error payload stays
+    /// small ([`Marks`]).
+    pub(crate) marks: Marks,
+}
+
+/// The marks a raise carries on its way out of guarded blocks and levels.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Marks(u8);
+
+impl Marks {
+    const UNCAUGHT_REPORT: u8 = 1;
+    const CLAIMED: u8 = 2;
+    const THROWN: u8 = 4;
+
+    /// A `THROW` raised it, or `THROW PROPAGATE` passed it on: it travels
+    /// from level to level until a CATCH clause or a `SIGNAL ON` trap takes
+    /// it (`r[instr.throw.propagation]`).
+    pub(crate) fn thrown(self) -> bool {
+        self.0 & Self::THROWN != 0
+    }
+
+    pub(crate) fn set_thrown(&mut self, thrown: bool) {
+        if thrown {
+            self.0 |= Self::THROWN;
+        } else {
+            self.0 &= !Self::THROWN;
+        }
+    }
+
+    /// The report of an untrapped `HALT` or `NOMETHOD` that a `RAISE` with no
+    /// `RETURN` raised in an internal routine or an `INTERPRET`: while its
+    /// search is [`Search::Top`], no CATCH clause takes it; the traps of the
+    /// activation that raises it do (`r[instr.catch.covers]`).
+    pub(crate) fn uncaught_report(self) -> bool {
+        self.0 & Self::UNCAUGHT_REPORT != 0
+    }
+
+    pub(crate) fn set_uncaught_report(&mut self) {
+        self.0 |= Self::UNCAUGHT_REPORT;
+    }
+
+    /// The raising activation's `SIGNAL ON` trap took it on its way out of
+    /// a block with a FINALLY clause, and is off until the clauses have run
+    /// (`ClaimedTrap`).
+    pub(crate) fn claimed(self) -> bool {
+        self.0 & Self::CLAIMED != 0
+    }
+
+    pub(crate) fn set_claimed(&mut self, claimed: bool) {
+        if claimed {
+            self.0 |= Self::CLAIMED;
+        } else {
+            self.0 &= !Self::CLAIMED;
+        }
+    }
 }
 
 /// One value a catalogue message interpolates: **bytes, not text**.
@@ -166,6 +221,31 @@ impl Raised {
         // `SIGNAL ON SYNTAX` there traps. The `(4, 1)` catalogue entry's `&1`
         // is the condition's own name.
         Raised::syntax(4, 1, vec![b"HALT".to_vec()])
+    }
+
+    /// Whether this travels outward from level to level until a trap takes
+    /// it, as a `SYNTAX` condition and a thrown one do.
+    pub(crate) fn travels(&self) -> bool {
+        self.condition == "SYNTAX" || self.delivery.marks.thrown()
+    }
+
+    /// What an untrapped condition is reported as once no level is left to
+    /// take it: a thrown condition other than `SYNTAX` is 4.1, or 4.901 with
+    /// its description (`r[instr.throw.untrapped]`); anything else is itself.
+    pub(crate) fn uncaught(&self) -> Cow<'_, Raised> {
+        if self.condition == "SYNTAX" || !self.delivery.marks.thrown() {
+            return Cow::Borrowed(self);
+        }
+        let name = self.condition.as_bytes().to_vec();
+        let mut report = match self.description.as_deref() {
+            Some(description) if !description.is_empty() => {
+                Raised::syntax(4, 901, vec![name, description.to_vec()])
+            }
+            _ => Raised::syntax(4, 1, vec![name]),
+        };
+        report.position = self.position;
+        report.delivery = self.delivery;
+        Cow::Owned(report)
     }
 
     /// 41.1, raised when arithmetic meets an operand that is not a number.
@@ -636,6 +716,29 @@ impl Raised {
         )
     }
 
+    /// 40.927: a builtin's argument is a whole number outside the range
+    /// that builtin takes. `minimum` and `maximum` are the bounds, and
+    /// `found` is the converted value.
+    pub(crate) fn argument_not_in_range(
+        routine: &[u8],
+        position: usize,
+        minimum: i64,
+        maximum: i64,
+        found: &[u8],
+    ) -> Raised {
+        Raised::syntax(
+            40,
+            927,
+            vec![
+                routine.to_vec(),
+                position.to_string().into_bytes(),
+                minimum.to_string().into_bytes(),
+                maximum.to_string().into_bytes(),
+                found.to_vec(),
+            ],
+        )
+    }
+
     /// 40.14: a builtin's argument converted to a whole number but is not
     /// strictly positive. Substituted as the same three slots -- routine,
     /// position, found -- as [`argument_not_whole`]'s.
@@ -701,6 +804,20 @@ impl Raised {
         Raised::syntax(
             40,
             926,
+            vec![
+                routine.to_vec(),
+                position.to_string().into_bytes(),
+                found.to_vec(),
+            ],
+        )
+    }
+
+    /// 40.912: a builtin's argument is neither a single-dimensional array nor a
+    /// string. `found` is the object's own rendering.
+    pub(crate) fn argument_not_an_array(routine: &[u8], position: usize, found: &[u8]) -> Raised {
+        Raised::syntax(
+            40,
+            912,
             vec![
                 routine.to_vec(),
                 position.to_string().into_bytes(),
@@ -1774,6 +1891,12 @@ impl Raised {
         ))
     }
 
+    /// The traceback line of an internal package routine called under an
+    /// external binding (r[dir.routine.external.traceback]).
+    pub(crate) fn external_routine_line(name: &[u8]) -> Vec<u8> {
+        built_in_frame_line([b"Compiled routine \"".as_slice(), name, b"\"."].concat())
+    }
+
     /// 101.20: the traceback line of a built-in method, laid out as
     /// [`Raised::compiled_routine_line`]'s.
     pub(crate) fn compiled_method_line(name: &[u8], scope: &str) -> Vec<u8> {
@@ -2202,18 +2325,22 @@ impl Raised {
     /// The lines a pause prints for a condition its own typed line raised:
     /// the debug prefix (101.4) and then the same major and sub text the
     /// report would carry, as the error of a `1/0` typed at a stop shows: the
-    /// prefix, `42:` and the text of 42, then the same with `42.3`.
+    /// prefix, `42:` and the text of 42, then the same with `42.3`. Nothing
+    /// takes a condition the line raised (`r[instr.catch.trace]`), so a thrown
+    /// one shows as the error it is reported as (`r[instr.throw.untrapped]`).
     pub(crate) fn debug_error_lines(&self) -> Vec<Vec<u8>> {
+        let this = self.uncaught();
+        let this = this.as_ref();
         let prefix = message_text(interrexx_inventory::errors::E101_4, []);
         let mut lines = Vec::new();
         let mut major = prefix.clone();
-        major.extend_from_slice(format!(" {}:   ", self.number).as_bytes());
-        major.extend_from_slice(&self.message(self.number, 0));
+        major.extend_from_slice(format!(" {}:   ", this.number).as_bytes());
+        major.extend_from_slice(&this.message(this.number, 0));
         lines.push(major);
-        if self.sub != 0 {
+        if this.sub != 0 {
             let mut sub = prefix;
-            sub.extend_from_slice(format!(" {}.{}:  ", self.number, self.sub).as_bytes());
-            sub.extend_from_slice(&self.message(self.number, self.sub));
+            sub.extend_from_slice(format!(" {}.{}:  ", this.number, this.sub).as_bytes());
+            sub.extend_from_slice(&this.message(this.number, this.sub));
             lines.push(sub);
         }
         lines

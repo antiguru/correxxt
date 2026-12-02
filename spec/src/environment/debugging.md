@@ -1350,6 +1350,69 @@ trapped SYNTAX
      9 *-* exit
 ```
 
+r[env.debugging.input.raise]
+A line can take a condition that is raised while it runs with a CATCH
+clause of a block in the line, whether a clause of the line raises it, such
+as a NOVALUE, or an INTERPRET in the line or a routine that the line calls
+does; the traps and the CATCH clauses of the program take none of them, as
+[the rule before](r:env.debugging.input.condition) says. A RAISE in the
+line's own clauses, of a condition other than SYNTAX, is the exception: the
+line's CATCH clauses do not take it, with RETURN or without, and it acts
+where the program is stopped. Nor do they take a RAISE without RETURN in an
+INTERPRET in the line or in an internal routine that the line calls, as a
+block's CATCH clauses do not in the program
+([what CATCH covers](r:instr.catch.covers)): it too ends the code that is
+stopped. Only with RETURN is such a RAISE the line's to take. Without RETURN
+a RAISE ends the code that is stopped, as [RAISE](r:instr.raise.leave) says,
+so that a trap of its caller can take the condition, and stopped in the
+program or in one of its internal routines, a
+RAISE HALT that nothing traps ends the program with error 4.1; with RETURN,
+the stopped code returns the value, and the condition is raised nowhere. Any
+other condition that the line raises and does not take, such as a NOVALUE or
+a condition that a routine the line calls raises and does not trap, ends with
+the line, and the pause goes on. A RAISE SYNTAX in a line is an error of the
+line ([Deviation 151](r:env.debugging.deviation.151)), and so is a THROW in a
+line that the line does not take, shown at the pause as the error that
+[an untrapped THROW](r:instr.throw.untrapped) is reported as. In the example
+the first line catches its own NOVALUE, and the second ends the routine
+`body`, so that the caller's trap takes the condition.
+
+```rexx
+.debuginput~destination(.in~new(.array~of('do; x = zz_q; catch novalue; say "line caught" condition("c"); end', 'raise user boom', '')))
+.traceoutput~destination(.quiet~new)
+signal on user boom name trapped
+call body
+say 'not reached'
+exit
+trapped: say 'trapped' condition('c')
+exit
+::routine body
+  trace ?a
+  nop
+  say 'after the stop'
+::class quiet
+::method lineout
+  return 0
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+```
+
+```output
+[read 1: do; x = zz_q; catch novalue; say "line caught" condition("c"); end]
+line caught NOVALUE
+[read 2: raise user boom]
+trapped USER BOOM
+```
+
 r[env.debugging.input.transfer]
 A line that runs EXIT, RETURN or SIGNAL carries it out as the program would at
 that point: EXIT ends the program with its value as the return code, RETURN

@@ -57,7 +57,7 @@ pub(crate) fn raised_available_not_logical(found: &[u8]) -> Raised {
 
 /// 7.3: a `SELECT` reached its `END` with every `WHEN` false and no
 /// `OTHERWISE`. `Error_When_expected_nootherwise`, no inserts.
-pub(super) fn raised_select_no_when() -> Raised {
+pub(crate) fn raised_select_no_when() -> Raised {
     Raised::syntax(7, 3, Vec::new())
 }
 
@@ -78,6 +78,26 @@ pub(super) fn raise_syntax_condition(text: &[u8], additional: Vec<Vec<u8>>) -> R
         Some(code) => raised_for_code(code, additional),
         None => Raised::syntax(33, 904, Vec::new()),
     }
+}
+
+/// [`raise_syntax_condition`] for `THROW SYNTAX` where `thrown`: its own
+/// faults are 33.905 and 98.940 where `RAISE`'s are 33.904 and 98.941; a
+/// value that names an error with a message, 33.904 and 98.941 included, is
+/// raised as named (`r[instr.throw.number]`).
+pub(super) fn throw_syntax_condition(
+    text: &[u8],
+    additional: Vec<Vec<u8>>,
+    thrown: bool,
+) -> Raised {
+    let mut raised = raise_syntax_condition(text, additional);
+    if thrown && names_no_error(text) {
+        match (raised.number, raised.sub) {
+            (33, 904) => raised.sub = 905,
+            (98, 941) => raised.sub = 940,
+            _ => {}
+        }
+    }
+    raised
 }
 
 /// Whether the text of a RAISE SYNTAX number is no error number, or one that

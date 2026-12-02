@@ -183,86 +183,6 @@ out> unchanged smreq.cls
 out> unchanged events: 2
 
 run
-lang/native_routine_argument_marshalling.rex
-----
-rc> 168
-out> beep(.object~new) -> 88.903
-out> beep('abc') -> 88.903
-out> beep(1.5) -> 88.903
-out> beep(40, 'x') -> 88.903
-out> beep(1e20) -> 88.903
-out> beep() -> 88.901
-out> beep(40) -> 88.901
-out> beep(1, 'x') -> 88.903
-out> beep(1, 1) -> 88.907
-out> beep(40, 70000) -> 88.907
-out> beep('4E1', 0) -> 
-out> beep(' 40.0 ', 0) -> 
-out> filespec('name', o) -> 88.909
-out> filespec(o, 'x') -> 88.909
-out> filespec('name', .k~new) -> 88.909
-out> filespec('n') -> 88.901
-out> filespec(.object~new) -> 88.909
-out> filespec('Z', .object~new) -> 88.909
-out> filespec('zz', 'a') -> 40.904
-out> filespec('', 'a') -> 40.904
-out> filespec('n', 'a/b'||'00'x||'c/d') -> 62
-out> filespec('e'||'00'x, 'a.b') -> 62
-out> directory(o) -> 88.909
-out> directory(.k~new) -> 88.909
-out> unwrapped
-err>        *-* Built-in routine "FILESPEC".
-err>     28 *-* say filespec('name', o)
-err> Error 88 running <dir>/native_routine_argument_marshalling.rex line 28:  Invalid argument.
-err> Error 88.909:  Argument 2 must have a string value.
-
-run
-lang/internal_routine_frame.rex
-----
-rc> 168
-out> before    leaf.txt
-out> 1
-err>        *-* Built-in routine "FILESPEC".
-err>     10 *-* say filespec('D')
-err> Error 88 running <dir>/internal_routine_frame.rex line 10:  Invalid argument.
-err> Error 88.901:  Missing argument 2.
-
-run
-lang/library_routine_site_add_routine_filespec.rex
-----
-rc> 0
-out> internal 1 b.c
-out> internal 2 added N
-
-run
-lang/library_routine_site_after_add_package_filespec.rex
-----
-rc> 0
-out> internal 1 b.c
-out> internal 2 pk N
-
-run
-lang/library_routine_site_twice_security_filespec.rex
-----
-rc> 0
-out> declined 1
-out> event CALL FILESPEC
-out> internal b.c
-out> event CALL FILESPEC
-out> internal c
-
-run
-lang/trapped_condition_native_levels_filespec.rex
-----
-rc> 0
-out> 88.901 10 1 trapped_condition_native_levels_filespec.rex 3
-out>       10 *-*   x = filespec('N')
-out>        5 *-* call t3
-out>   ROUTINE FILESPEC The NIL object 0 1
-out>   INTERNALCALL T3 10 0 0
-out>   PROGRAM <dir>/trapped_condition_native_levels_filespec.rex 5 0 0
-
-run
 lang/debug_call_return.rex
 ----
 rc> 0
@@ -288,10 +208,404 @@ err>        +++ "LINUX COMMAND <dir>/scope_debug_pause_routine.rex"
 err>      5 *-* x = 1
 err>        >>>   "1"
 err> +++ Interactive tracing is on; TRACE OFF ends it and an empty line continues.
-err>        >I> Routine "S", package "<dir>/scope_debug_pause_routine.rex".
-err>        <I< Routine "S", package "<dir>/scope_debug_pause_routine.rex".
 err> T1
 err>      6 *-* say 'main'
 err>        >>>   "main"
 err> T2
 err>      7 *-* exit
+
+# Whether the oracle writes the bell for an accepted BEEP call depends on the
+# host it runs on (r[bif.beep.bell]); each line starts with the bell, code 7.
+run
+lang/builtin_beep_accepted_arguments.rex
+----
+rc> 0
+out> beep('4E1', 0) -> 
+out> beep(' 40.0 ', 0) -> 
+out> beep(32767, ' 0E2 ') -> 
+out> []
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_resent_elsewhere.rex
+----
+rc> 0
+out> -- activity ok
+out> messageComplete 1 0
+out> sent by another activity: sent again
+out> caught 40.1 first
+out> completed 1 hasError 0
+out> result good errorCondition is nil 1
+out> -- activity fails
+out> messageComplete 1 1
+out> sent by another activity: failed again second
+out> caught 40.1 first
+out> completed 1 hasError 1
+out> error second
+out> -- routine ok
+out> messageComplete 1 0
+out> sent again
+out> caught 40.1 first
+out> completed 1 hasError 0
+out> result good errorCondition is nil 1
+out> -- routine fails
+out> messageComplete 1 1
+out> failed again second
+out> caught 40.1 first
+out> completed 1 hasError 1
+out> error second
+out> -- method ok
+out> messageComplete 1 0
+out> sent again
+out> caught 40.1 first
+out> completed 1 hasError 0
+out> result good errorCondition is nil 1
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_pause_resent.rex
+----
+rc> 0
+out> notified 1 0
+out> line 1 0 good
+out> caught 40.1 first
+out> completed 1 hasError 0
+out> result good errorCondition is nil 1
+out> notified 1 1
+out> line 1 1
+out> caught 40.1 first
+out> completed 1 hasError 1
+out> error second
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_other_condition.rex
+----
+rc> 0
+out> r trapped
+out> f-fin 0 0
+out> notified 1 1 42.3
+out> caught 1 1 42.3
+out> g-fin caught 0 0
+out> g-fin 0 0
+out> notified 1 1 42.3
+out> caught g 1 1 42.3
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_replaced.rex
+----
+rc> 0
+out> -- user, caller catch
+out> finally 0 0
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught USER BOOM
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- user, caller call on
+out> finally 0 0
+out> messageComplete 1 SYNTAX 40.1 first
+out> call on handler USER BOOM 1 1
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- user, caller signal on
+out> finally 0 0
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller trapped USER BOOM 1
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- user, untrapped
+out> finally 0 0
+out> messageComplete 1 SYNTAX 40.1 first
+out> after call
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- halt, caller catch
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught halt
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- error, caller catch
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught error
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- syntax, caller catch
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught 42.3
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- same code, caller catch
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught 40.1 second
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- finally catches its own
+out> finally caught 42.3 0 0
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught 40.1
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- novalue, sender trap set before
+out> messageComplete 1 SYNTAX 40.1 first
+out> sender trapped NOVALUE 1 1
+out> returned from trap
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- novalue, sender trap set in finally
+out> messageComplete 1 SYNTAX 40.1 first
+out> sender trapped NOVALUE 1 1
+out> returned from trap
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- novalue, catch in sender
+out> messageComplete 1 SYNTAX 40.1 first
+out> sender caught NOVALUE 1 1
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- novalue, sender trap past an outer finally
+out> messageComplete 1 SYNTAX 40.1 first
+out> outer finally 1 1
+out> sender trapped NOVALUE 1 1
+out> returned from trap
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- outer finally of the sender
+out> outer finally 0 0
+out> messageComplete 1 SYNTAX 40.1 first
+out> caller caught USER BOOM
+out> completed 1 hasError 1
+out> errorCondition SYNTAX 40.1 first instruction 0
+out> result raised 40.1 first
+out> -- internal routine, the raise ends the program
+out> internal, finally 0
+out> messageComplete 1 SYNTAX 40.1 first
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_replaced_halt.rex
+----
+rc> 252
+out> finally 0 0
+out> messageComplete 1 SYNTAX 40.1 first
+err>     15 *-*   raise halt
+err>      6 *-* call f m
+err> Error 4 running <dir>/message_send_settled_replaced_halt.rex line 15:  Program interrupted.
+err> Error 4.1:  Program interrupted with HALT condition.
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_instruction.rex
+----
+rc> 0
+out> trap 0 0 The NIL object
+out> notified 0
+out> trap 1 0 The NIL object
+out> clause The NIL object
+out> trap 0 1 The NIL object
+out> notified 0
+out> clause The NIL object
+out> trap 1 1 The NIL object
+out> catch 0 The NIL object
+out> notified 0
+out> catch 1 The NIL object
+out> inner clause The NIL object
+out> caught The NIL object
+out> sender clause 0
+out> caller trap The NIL object
+out> sender clause 0
+out> caller catch The NIL object
+out> sender clause 0
+out> middle clause The NIL object
+out> trap over a clause The NIL object
+out> routine caller trap The NIL object
+out> sender clause 0
+out> unhandled middle clause 0
+out> trap past a clause The NIL object
+out> method caller trap The NIL object
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_result_reraise.rex
+----
+rc> 214
+out> trapped 42.3 position 16 instruction SIGNAL propagated 1
+out> traceback 1     35 *-* y = x / 0
+out> kept position 35
+out> trapped 42.3 position 16 instruction SIGNAL propagated 1
+out> traceback 1     35 *-* y = x / 0
+err>     35 *-* y = x / 0
+err> Error 42 running <dir>/message_result_reraise.rex line 35:  Arithmetic overflow/underflow.
+err> Error 42.3:  Arithmetic overflow; divisor must not be zero.
+err>     35 *-* y = x / 0
+err> Error 42 running <dir>/message_result_reraise.rex line 30:  Arithmetic overflow/underflow.
+err> Error 42.3:  Arithmetic overflow; divisor must not be zero.
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/condition_object_hash.rex
+----
+rc> 0
+out> The Directory class 14
+out>  ADDITIONAL CODE CONDITION DESCRIPTION ERRORTEXT MESSAGE PACKAGE POSITION PROGRAM PROPAGATED RC STACKFRAMES THROWN TRACEBACK
+out> 1 0 0
+out> 42.3 42.3 42.3
+out> 0 1 CODE
+out> 14 14 The Supplier class
+out> 0 15
+out> 16 14 1
+out> 1 0 1 14 58
+out> call-on 11: ADDITIONAL CONDITION DESCRIPTION INSTRUCTION PACKAGE POSITION PROGRAM PROPAGATED STACKFRAMES THROWN TRACEBACK
+out> novalue 10: CONDITION DESCRIPTION INSTRUCTION PACKAGE POSITION PROGRAM PROPAGATED STACKFRAMES THROWN TRACEBACK
+out> propagated 1 15: ADDITIONAL CODE CONDITION DESCRIPTION ERRORTEXT INSTRUCTION MESSAGE PACKAGE POSITION PROGRAM PROPAGATED RC STACKFRAMES THROWN TRACEBACK
+out> 1
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_errorcondition_fixed.rex
+----
+rc> 0
+out> -- sender catch
+out>   caught code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> -- sender signal on
+out> result trapped 40.1 SIGNAL
+out>   trapped code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> -- caller catch
+out>   caught code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 102 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 102 propagated 1
+out> -- re-raised result fails another send
+out>   caught code 40.1 instruction 0 position 106 propagated 1
+out>   first code 40.1 instruction 0 position 102 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 106 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 106 propagated 1
+out> result caught 40.1 CATCH
+out>   after catch code 40.1 instruction 0 position 106 propagated 1
+out> result trapped 40.1 SIGNAL
+out>   after signal code 40.1 instruction 0 position 106 propagated 1
+out> -- propagated condition fails another send
+out>   trapped code 42.3 instruction 0 position 41 propagated 1
+out> result caught 42.3 CATCH
+out>   after catch code 42.3 instruction 0 position 41 propagated 1
+out> result trapped 42.3 SIGNAL
+out>   after signal code 42.3 instruction 0 position 41 propagated 1
+out> result caught 42.3 CATCH
+out>   after catch code 42.3 instruction 0 position 41 propagated 1
+out> result trapped 42.3 SIGNAL
+out>   after signal code 42.3 instruction 0 position 41 propagated 1
+out> -- untrapped in a started activity
+out>   started code 40.1 instruction 0 position 102 propagated 1
+out> start result raised 40.1 0
+out>   after code 40.1 instruction 0 position 102 propagated 1
+out>   start message code 40.1 instruction 0 position 102 propagated 1
+out> -- result after Rexx code changed the object
+out>   changed code 40.1 rc 42 additional 1
+out>     Arithmetic overflow/underflow. | Arithmetic overflow; divisor must not be zero.
+out>   result caught code 40.1 rc 40 additional 1
+out>     Incorrect call to routine. | External routine "ZROUT" failed.
+out>   after code 40.1 rc 42 additional 1
+out>     Arithmetic overflow/underflow. | Arithmetic overflow; divisor must not be zero.
+out>   result caught additional 0
+out>   removed code 40.1 rc 42 additional 0
+out>     Arithmetic overflow/underflow. | Arithmetic overflow; divisor must not be zero.
+err>    102 *-* raise syntax 40.1 array('first')
+err>        *-* Built-in method "SEND", scope "Message".
+err>    115 *-* m~send
+err> Error 40 running <dir>/message_errorcondition_fixed.rex line 102:  Incorrect call to routine.
+err> Error 40.1:  External routine "first" failed.
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_propagated.rex
+----
+rc> 0
+out> direct: position 86 propagated 1 instruction CATCH description thrown
+out> catch: position 86 propagated 1 instruction CATCH description thrown
+out> catch errorCondition: position 86 propagated 1 instruction The NIL object description thrown
+out> finally clause 0
+out> finally: position 86 propagated 1 instruction CATCH description thrown
+out> finally errorCondition: position 86 propagated 1 instruction The NIL object description thrown
+out> signal: position 86 propagated 1 instruction SIGNAL description thrown
+out> signal errorCondition: position 86 propagated 1 instruction The NIL object description thrown
+out> sender clause 1
+out> unhandled: position 86 propagated 1 instruction CATCH description thrown
+out> unhandled errorCondition: position 86 propagated 1 instruction The NIL object description thrown
+out> result: position 92 propagated 1 instruction CATCH description thrown
+out> result errorCondition: position 92 propagated 1 instruction The NIL object description thrown
+
+# Deviation 189 (r[class.message.deviation.189]).
+run
+lang/message_send_settled_replaced_thrown.rex
+----
+rc> 0
+out> notified syntax, finally throws: SYNTAX 0 0
+out> caught USER Y 1 1 SYNTAX 40.1
+out> notified thrown, finally divides: USER X 0 1
+out> caught 42.3 1 1 USER X own
+out> notified thrown, finally throws: USER X 0 1
+out> caught USER Y USER X
+out> notified syntax, finally propagates: SYNTAX 0 0
+out> caught USER Y SYNTAX
+out> notified thrown, finally propagates: USER X 0 1
+out> caught USER Y USER X
+out> fixed CATCH 0 1 0
+out> again SIGNAL 0 1 1
+out> notified sent again: no error
+out> sent again: good
+out> caught USER X 0 good
+
+# Not a ruling: the oracle crashes on this program (corpus/oracle-crashes.txt
+# entry 72), so this crate's answer is pinned here instead.
+run
+lang/throw_interactive_untrapped.rex
+----
+rc> 0
+out> body
+out> after
+err>        +++ "LINUX COMMAND <dir>/throw_interactive_untrapped.rex"
+err>      9 *-*   a = 1
+err>        >>>     "1"
+err> +++ Interactive tracing is on; TRACE OFF ends it and an empty line continues.
+err> +++ Interactive trace error 4:   Program interrupted.
+err> +++ Interactive trace error 4.1:  Program interrupted with USER BOOM condition.
+err> +++ Interactive trace error 4:   Program interrupted.
+err> +++ Interactive trace error 4.901:  Program interrupted with USER BOOM condition; no port.
+err> +++ Interactive trace error 40:   Incorrect call to routine.
+err> +++ Interactive trace error 40.1:  External routine "&1" failed.

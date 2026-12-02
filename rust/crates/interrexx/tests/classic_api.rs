@@ -207,11 +207,7 @@ fn count(stdout: &str, label: &str) -> usize {
 }
 
 /// The tests a group run leaves out, as the group, the test and the reason.
-const NOT_RUN: &[(&str, &str, &str)] = &[(
-    "INVOCATION",
-    "TestContextExitThrow",
-    "level 6.07 THROW (Deviation 179, #804)",
-)];
+const NOT_RUN: &[(&str, &str, &str)] = &[];
 
 /// Renames the method `test` in the copied group file `group_file`, so the framework does not
 /// count it a test; it must be defined there once.
@@ -844,8 +840,8 @@ fn rexx_start_runs_twice_and_from_two_activities_at_once() {
 /// direct, redirecting and registered command environments, a classic subcommand handler, the
 /// instance's own search path and extensions, and every system exit, as context exits and as
 /// registered ones; and `Terminate` after the creating thread detached, from that thread or from
-/// one never attached (`detach_root_terminate`). The oracle's counts: `INVOCATION` 55 tests and
-/// 295 assertions with `TestContextExitThrow` left out ([`NOT_RUN`]), 56 and 309 with it,
+/// one never attached (`detach_root_terminate`), and a context exit's `Throw`
+/// (`TestContextExitThrow`, spec: native.calls.throw.exit). The oracle's counts: `INVOCATION` 56 tests and 309 assertions,
 /// `ProcessInvocation` 61 and 298, with no failure. `TestLoadLibrary` loads
 /// `rxmath`, which this crate runs in Rust. `TestTerminateOnOtherThreadUninitWaitsForGuard` fails
 /// here and makes neither of its two assertions: the uninit method it waits for sends to an
@@ -853,7 +849,7 @@ fn rexx_start_runs_twice_and_from_two_activities_at_once() {
 /// marked.
 #[test]
 fn the_invocation_group_runs_programs_in_instances() {
-    an_invocation_group_runs_programs_in_instances("INVOCATION", 55, 295, &[]);
+    an_invocation_group_runs_programs_in_instances("INVOCATION", 56, 309, &[]);
 }
 
 #[test]
@@ -1035,6 +1031,74 @@ fn an_embedders_registered_library_serves_its_programs() {
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
         "requires: fromlib\nplain: fromlib\nafter unknown: sh\nknown: ELSEWHERE\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+// spec: env.invocation.heap-limit, env.invocation.heap-limit.raise
+/// The C API reads the host's limit. In a later program, the halt exit sees
+/// the array assigned by the clause whose collection leaves a 5.0 pending.
+#[test]
+fn an_embedded_heap_limit_runs_the_halt_exit_before_raising() {
+    let output = run_binary_with(
+        &driver("heap_limit"),
+        "heap_limit",
+        &[
+            (
+                "request.rex",
+                "return copies('x', 17 * 1024 * 1024)~length\n",
+            ),
+            (
+                "collect.rex",
+                "step = 6 * 1024 * 1024\n\
+                 held = .array~of(copies('x', step), copies('y', step), \
+                 copies('z', step), gc('force'))\nreturn 0\n",
+            ),
+        ],
+        &[],
+        &[(interrexx::HEAP_LIMIT_ENV, "16M")],
+        |_| {},
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "request condition 5.0\ncollect condition 5.0\nexit saw assignment 1\n"
+    );
+}
+
+// spec: native.calls.condition-object
+/// A context `SAY` exit that raises `ERROR` from a condition object whose `RC` is an array: a
+/// `CALL ON` trap and a `SIGNAL ON` trap each get that array as the condition object's `RC` and
+/// as the `RC` variable, and with no trap the array goes to no later condition. Measured on the
+/// oracle with the same driver and program.
+#[test]
+fn an_exit_raises_a_condition_object_with_its_rc_object() {
+    let output = run_driver(
+        "exit_rc",
+        &[(
+            "exit_rc.rex",
+            "call on error name h\n\
+             say 'raise'\n\
+             call off error\n\
+             say 'raise'\n\
+             signal on syntax name t\n\
+             x = 1 / 0\n\
+             t: say condition('o')~code condition('o')~rc~class~id\n\
+             signal on error name s\n\
+             say 'raise'\n\
+             exit\n\
+             h: say 'handler' condition('o')~rc~class~id rc~class~id\n\
+             return\n\
+             s: say 'signal' condition('o')~rc~class~id rc~class~id\n",
+        )],
+        &[],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "handler Array Array\n42.3 String\nsignal Array Array\n",
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
@@ -1296,7 +1360,16 @@ fn the_classic_family_answers_as_the_oracle_does() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        expand(FAMILY_STDOUT).replace("<version>", env!("CARGO_PKG_VERSION"))
+        expand(FAMILY_STDOUT)
+            .replace("<version>", env!("CARGO_PKG_VERSION"))
+            .replace(
+                "5.3.0 compatible)",
+                if interrexx::NIGHTLY {
+                    "5.3.0 compatible) (nightly)"
+                } else {
+                    "5.3.0 compatible)"
+                }
+            )
     );
     let dir = scratch().join("driver-family");
     assert_eq!(

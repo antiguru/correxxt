@@ -54,6 +54,36 @@ pub(super) fn collection_store(interp: &Interp, receiver: ObjRef) -> ObjRef {
     }
 }
 
+impl Interp {
+    /// The size of `value` when it is a single-dimensional array or an
+    /// instance of an `Array` subclass, trailing empty slots included, and
+    /// `None` for anything else, a `Queue` and a `CircularQueue`, which keep
+    /// their items in an array of their own, included. Nothing is sent to
+    /// `value`.
+    pub(crate) fn single_dimensional_size(&mut self, value: ObjRef) -> Option<usize> {
+        let plain_array = self.object_model().array;
+        let is_array = self.array_body(value).is_some()
+            || self
+                .class_of_value(value)
+                .is_some_and(|held| self.classes().is_a(held, plain_array));
+        if !is_array {
+            return None;
+        }
+        let (slots, dimensions) = self.array_body(collection_store(self, value))?;
+        dimensions
+            .is_none_or(|held| held.len() == 1)
+            .then_some(slots.len())
+    }
+
+    /// The item of the array `value` at zero-based `offset` as it stands now,
+    /// `None` for an empty slot or one past its end. Nothing is sent to
+    /// `value`.
+    pub(crate) fn single_dimensional_item(&self, value: ObjRef, offset: usize) -> Option<ObjRef> {
+        let (slots, _) = self.array_body(collection_store(self, value))?;
+        slots.get(offset).copied().flatten()
+    }
+}
+
 /// [`array_slots`] as an owned copy, for a caller that renders the slots and
 /// so needs `interp` back.
 pub(super) fn array_slots_owned(
@@ -68,8 +98,7 @@ pub(super) fn array_slots_owned(
 
 #[cfg(test)]
 thread_local! {
-    /// How many slots [`array_slots_owned`] and `collection::occupied` have
-    /// copied on this thread.
+    /// How many array slots collection primitives have copied on this thread.
     static SLOTS_COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 

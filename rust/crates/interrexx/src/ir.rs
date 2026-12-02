@@ -186,6 +186,10 @@ pub(crate) enum Op {
     /// which is [`Op::EnterWhen`]'s counterpart for the branch no `WHEN`
     /// owns.
     EnterOtherwise { select: u32 },
+    /// Opens the guard of the block whose CATCH clauses [`Chunk::guards`]
+    /// entry `guard` describes, ahead of the block's own clause, so that its
+    /// header is covered too (`r[instr.catch.covers]`).
+    GuardEnter { guard: u32 },
     /// Loads constant `konst` of [`Chunk::consts`] into register `dst`.
     Const { dst: u16, konst: u32 },
     /// Loads the value of the constant symbol `symbol` into register `dst`:
@@ -895,7 +899,17 @@ pub(crate) struct Chunk {
     /// that shape (#849).
     #[cfg(feature = "jit")]
     pub(crate) jit: Box<drive::jit_host::Loops>,
+    /// The blocks with CATCH clauses, which [`Op::GuardEnter`] indexes.
+    /// `None` for the chunk of a body that has none, which is nearly every
+    /// one. The slice is boxed again so that the field is one word, as the
+    /// `jit` field is boxed: a boxed slice is two, a pointer and a length.
+    guards: GuardTable,
 }
+
+/// [`Chunk::guards`]' type, one word wide.
+type GuardTable = Option<Box<Box<[std::rc::Rc<drive::GuardInfo>]>>>;
+
+const _: () = assert!(size_of::<GuardTable>() == size_of::<usize>());
 
 impl Chunk {
     /// The length of each body-wide table: the constants, the arithmetic
@@ -944,6 +958,11 @@ impl Chunk {
     /// stream.
     fn ops_in(&self, at: u32, end: u32) -> Option<&[Op]> {
         self.ops.get(usize::cast_from(at)..usize::cast_from(end))
+    }
+
+    /// The guard [`Op::GuardEnter`] entry `guard` opens.
+    pub(crate) fn guard(&self, guard: u32) -> Option<&std::rc::Rc<drive::GuardInfo>> {
+        self.guards.as_deref()?.get(usize::cast_from(guard))
     }
 
     /// The compiled condition of the loop at instruction `index`, if it

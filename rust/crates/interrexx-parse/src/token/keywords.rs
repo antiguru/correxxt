@@ -73,10 +73,10 @@ impl Keywords {
     }
 }
 
-// The six tables, kept in ASCII order, which is load-bearing since `index_of`
-// returns a position that the caller maps to its own enum.
+// The six tables. A word's position in its table is load-bearing, since
+// `index_of` returns it and the caller maps it to its own enum.
 
-const INSTRUCTIONS: [&str; 36] = [
+const INSTRUCTIONS: [&str; 38] = [
     "ADDRESS",
     "ARG",
     "CALL",
@@ -113,6 +113,8 @@ const INSTRUCTIONS: [&str; 36] = [
     "USE",
     "WHEN",
     "CATCH",
+    "FINALLY",
+    "THROW",
 ];
 
 const SUB_KEYWORDS: [&str; 50] = [
@@ -199,7 +201,7 @@ const DIRECTIVES: [&str; 9] = [
     "ROUTINE",
 ];
 
-const SUB_DIRECTIVES: [&str; 40] = [
+const SUB_DIRECTIVES: [&str; 41] = [
     "ABSTRACT",
     "ALL",
     "ATTRIBUTE",
@@ -210,6 +212,7 @@ const SUB_DIRECTIVES: [&str; 40] = [
     "DIGITS",
     "END",
     "ERROR",
+    "EXPERIMENTAL",
     "EXTERNAL",
     "FAILURE",
     "FORM",

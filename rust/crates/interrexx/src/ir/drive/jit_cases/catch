@@ -1,0 +1,396 @@
+# a loop's own CATCH takes a SYNTAX error raised on a late pass
+run
+t = 0; v = 1
+do i = 1 to 10000
+  x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  if i = 9500 then v = 'x'
+  t = t + v
+catch syntax
+  say 'caught' condition('o')~code i t
+finally
+  say 'finally' i
+end
+say t i
+----
+caught 41.1 9500 9499
+finally 9500
+9499 9500
+compiled: line 2
+
+# a loop's own CATCH takes a THROW of a user condition
+run
+t = 0
+do i = 1 to 10000
+  x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  t = t + i
+  if i = 9500 then throw user stop description ('at' i)
+catch user stop
+  say 'caught' condition('d') t
+end
+say t i
+----
+caught at 9500 45129750
+45129750 9500
+compiled: line 2
+
+# a loop's own FINALLY runs once, after the last pass
+run
+t = 0
+loop i = 1 to 10000
+  x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  t = t + i
+finally
+  say 'finally' i t
+end
+say t
+----
+finally 10001 50005000
+50005000
+compiled: line 2
+
+# LEAVE and ITERATE of a loop with a FINALLY
+run
+t = 0; s = 0
+do i = 1 to 20000
+  x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  if i // 2 = 0 then iterate
+  t = t + i
+  if i > 15000 then leave
+catch syntax
+  say 'not reached'
+finally
+  say 'finally' i t
+end
+say t i
+----
+finally 15001 56265001
+56265001 15001
+compiled: line 2
+
+# SIGNAL out of a loop with a FINALLY
+run
+t = 0
+do i = 1 to 10000
+  x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  t = t + i
+  if i = 9000 then signal out
+finally
+  say 'finally' i t
+end
+say 'not reached'
+out: say 'out' sigl i t
+----
+finally 9000 40504500
+out 6 9000 40504500
+compiled: line 2
+
+# RETURN out of a loop with a FINALLY, in a routine
+run
+say f(9000)
+exit
+f: procedure
+  t = 0; n = arg(1)
+  do i = 1 to 10000
+    x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+    x = x + 1; y = y + 2; z = z + 3; w = w + 4
+    t = t + i
+    if i = n then return t i
+  finally
+    say 'finally' i t
+  end
+  return 'not reached'
+----
+finally 9000 40504500
+40504500 9000
+compiled: line 5
+
+# EXIT out of a loop with a FINALLY
+run
+t = 0
+do i = 1 to 10000
+  x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  t = t + i
+  if i = 9000 then exit
+finally
+  say 'finally' i t
+end
+----
+finally 9000 40504500
+compiled: line 2
+
+# a block with CATCH inside a hot loop takes SYNTAX errors on some passes
+run
+t = 0; bad = 0; fin = 0
+do i = 1 to 10000
+  x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  v = i
+  if i // 1000 = 0 then v = 'x'
+  do
+    t = t + v
+  catch syntax
+    bad = bad + 1
+  finally
+    fin = fin + 1
+  end
+end
+say t bad fin i
+----
+49950000 10 10000 10001
+compiled: line 2
+
+# a block with CATCH inside a hot loop takes a THROW on a late pass
+run
+t = 0; n = 0
+do i = 1 to 10000
+  x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  do
+    t = t + i
+    if i = 9500 then throw user stop
+  catch user stop
+    n = n + 1
+    say 'caught at' i condition('c')
+  end
+end
+say t n i
+----
+caught at 9500 USER STOP
+50005000 1 10001
+compiled: line 2
+
+# a SELECT with CATCH and FINALLY inside a hot loop
+run
+a = 0; b = 0; c = 0; f = 0
+do i = 1 to 10000
+  x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  x = x - 1; y = y - 2; z = z - 3; w = w - 4
+  q = x + y; r = q - z; s = r + w; u = s - x
+  select
+    when i // 7 = 0 then a = a + 1 / (i // 2)
+    when i // 3 = 0 then b = b + 1
+    otherwise c = c + 1
+  catch syntax 42
+    a = a - 1
+  finally
+    f = f + 1
+  end
+end
+say a b c f
+----
+0 2857 5715 10000
+compiled: line 2
+
+# LEAVE, ITERATE, SIGNAL out of a block with a FINALLY inside a hot loop
+run
+t = 0; f = 0
+do i = 1 to 20000
+  x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  do
+    if i // 2 = 0 then iterate
+    t = t + i
+    if i > 15000 then leave
+  finally
+    f = f + 1
+  end
+end
+say t f i
+do j = 1 to 10000
+  x = j * 3 + 1; y = x - j; z = y * 2; w = z - x + j
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  do
+    if j = 9000 then signal out
+  finally
+    f = f + 1
+  end
+end
+out: say 'out' sigl j f
+----
+56265001 15001 15001
+out 18 9000 24001
+compiled: lines 2, 14
+
+# RETURN and EXIT out of a block with a FINALLY inside a hot loop
+run
+say f(9000)
+do i = 1 to 10000
+  x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  x = x - 1; y = y - 2; z = z - 3; w = w - 4
+  q = x + y; r = q - z; s = r + w; u = s - x
+  do
+    if i = 9500 then exit
+  finally
+    if i >= 9499 then say 'exit finally' i
+  end
+end
+exit
+f: procedure
+  t = 0; n = arg(1)
+  do i = 1 to 10000
+    x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+    x = x + 1; y = y + 2; z = z + 3; w = w + 4
+    x = x - 1; y = y - 2; z = z - 3; w = w - 4
+    q = x + y; r = q - z; s = r + w; u = s - x
+    do
+      t = t + i
+      if i = n then return t i
+    finally
+      if i >= n - 1 then say 'finally' i t
+    end
+  end
+  return 'not reached'
+----
+finally 8999 40495500
+finally 9000 40504500
+40504500 9000
+exit finally 9499
+exit finally 9500
+compiled: lines 2, 16
+
+# a hot loop inside a block takes its SYNTAX error to the outer CATCH
+run
+t = 0; v = 1
+do
+  do i = 1 to 10000
+    if i = 9500 then v = 'x'
+    t = t + v
+  end
+catch syntax
+  say 'caught' condition('o')~code i t
+finally
+  say 'finally' i
+end
+----
+caught 41.1 9500 9499
+finally 9500
+compiled: line 3
+
+# a hot loop inside a block takes a THROW to the outer CATCH
+run
+t = 0
+do
+  do i = 1 to 10000
+    t = t + i
+    if i = 9500 then throw user stop description 'late'
+  end
+catch user stop
+  say 'caught' condition('d') i t
+end
+----
+caught late 9500 45129750
+compiled: line 3
+
+# LEAVE, SIGNAL, RETURN and EXIT out of a hot loop run the outer FINALLY
+run
+t = 0
+do label outer
+  do i = 1 to 10000
+    x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+    x = x + 1; y = y + 2; z = z + 3; w = w + 4
+    t = t + i
+    if i = 9000 then leave outer
+  end
+  say 'not reached'
+finally
+  say 'finally leave' i t
+end
+do
+  do i = 1 to 10000
+    x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+    x = x + 1; y = y + 2; z = z + 3; w = w + 4
+    t = t + i
+    if i = 9000 then signal out
+  end
+finally
+  say 'finally signal' i
+end
+out: say 'out' sigl i t
+say g(9100)
+do
+  do i = 1 to 10000
+    x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+    x = x + 1; y = y + 2; z = z + 3; w = w + 4
+    t = t + i
+    if i = 9200 then exit
+  end
+finally
+  say 'finally exit' i t
+end
+exit
+g: procedure
+  t = 0; n = arg(1)
+  do
+    do i = 1 to 10000
+      x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+      x = x + 1; y = y + 2; z = z + 3; w = w + 4
+      t = t + i
+      if i = n then return i t
+    end
+  finally
+    say 'finally return' i t
+  end
+----
+finally leave 9000 40504500
+finally signal 9000
+out 18 9000 81009000
+finally return 9100 41409550
+9100 41409550
+finally exit 9200 123333600
+compiled: lines 3, 14, 26, 39
+
+# an inner loop with its own CATCH and FINALLY inside a hot loop
+run
+t = 0; n = 0; f = 0
+do i = 1 to 10000
+  x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  x = x - 1; y = y - 2; z = z - 3; w = w - 4
+  q = x + y; r = q - z; s = r + w; u = s - x
+  do j = 1 to 3
+    t = t + j
+    if i // 2500 = 0 & j = 2 then t = t + 'x'
+  catch syntax
+    n = n + 1
+  finally
+    f = f + 1
+  end
+end
+say t n f i
+----
+59988 4 10000 10001
+compiled: lines 2, 7
+
+# a labelled block's CATCH names a variable, and LEAVE and ITERATE leave it
+run
+t = 0; n = 0; f = 0; last = ''
+do i = 1 to 10000
+  x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  x = x - 1; y = y - 2; z = z - 3; w = w - 4
+  q = x + y; r = q - z; s = r + w; u = s - x
+  do label blk
+    if i // 5 = 0 then leave blk
+    if i // 7 = 0 then iterate
+    if i // 3001 = 0 then t = t + 'x'
+    t = t + 1
+  catch e = syntax
+    n = n + 1; last = e~code
+    if i > 9000 then iterate
+    t = t + 1000
+  finally
+    f = f + 1
+  end blk
+end
+say t n f last i
+----
+8854 3 10000 41.1 10001
+compiled: line 2

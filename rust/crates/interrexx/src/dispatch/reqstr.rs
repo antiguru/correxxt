@@ -46,6 +46,17 @@ enum StringConversion {
 }
 
 impl Interp {
+    /// The string read by a comparison. A bare stem supplies the rendering
+    /// of its default through NOSTRING (r[expr.comparison.stem]).
+    #[inline]
+    pub(crate) fn comparison_string_value(&mut self, value: ObjRef) -> Result<ObjRef, Failure> {
+        if self.is_stem_object(value) {
+            let readable = self.stem_string_value_text(value)?;
+            return self.fallback_string_value(value, readable);
+        }
+        self.required_string_value(value)
+    }
+
     /// Requests a string value, falling back to the receiver's readable
     /// string representation and offering NOSTRING when conversion fails.
     #[inline]
@@ -86,6 +97,13 @@ impl Interp {
         Ok(value)
     }
 
+    /// Whether a `SIGNAL ON` trap or an active CATCH clause takes NOSTRING
+    /// now, which turns a rendering into a raise (`r[instr.catch.trapped]`).
+    fn nostring_trapped(&self) -> bool {
+        self.trap_or_catch_for(b"NOSTRING", crate::ir::drive::RaisedCode::None)
+            .is_some_and(|trap| !trap.call)
+    }
+
     /// Whether the fast path is the right answer for `value` with the latch
     /// clear -- one test per limb the latch claims cannot fire.
     fn required_string_latch_holds(&mut self, value: ObjRef) -> bool {
@@ -95,9 +113,7 @@ impl Interp {
         // both and a clear latch here means it did not. The gate is the same
         // one `required_string_dispatch` applies, so this fires exactly where
         // that would have raised.
-        if self.trap_for(b"NOSTRING").is_some_and(|trap| !trap.call)
-            || self.condition_raises_syntax(b"NOSTRING")
-        {
+        if self.nostring_trapped() || self.condition_raises_syntax(b"NOSTRING") {
             return false;
         }
         // Limb 1's route: the conversion limbs, run in full, against the
@@ -181,6 +197,15 @@ impl Interp {
         } else {
             self.string_value_text(value)?
         };
+        self.fallback_string_value(value, readable)
+    }
+
+    /// Offers NOSTRING before returning the readable replacement.
+    fn fallback_string_value(
+        &mut self,
+        value: ObjRef,
+        readable: Vec<u8>,
+    ) -> Result<ObjRef, Failure> {
         // Gated on the trap rather than raised unconditionally, the shape
         // `Interp::novalue_raised` describes: an untrapped NOSTRING resumes
         // with the readable rendering, so a raise nothing can take would
@@ -188,7 +213,7 @@ impl Interp {
         // `CALL ON` trap is excluded because `CALL ON NOSTRING` is a parse
         // error and `CALL ON ANY` is measured not to catch a condition with
         // no resumption point.
-        if self.trap_for(b"NOSTRING").is_some_and(|trap| !trap.call) {
+        if self.nostring_trapped() {
             // The object is the condition's `ADDITIONAL`.
             self.activity.pending_additional = Some(value);
             return Err(Raised::nostring(&readable).into());

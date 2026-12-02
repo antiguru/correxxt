@@ -84,10 +84,12 @@ Raised	argument_not_a_number	body	crates/interrexx/src/error.rs	off-send-surface
 Raised	argument_not_a_pad	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	argument_not_a_pad_or_class_name	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	argument_not_a_symbol	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	argument_not_an_array	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	argument_not_an_error_code	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	argument_not_an_instance	send	crates/interrexx/src/error.rs	agrees	yes	88.914	p~addRoutine('X', 5) over p = .context~package -- the pair with argument_not_a_class is the class name substituted, and Routine is the one this row raises
 Raised	argument_not_convertible	send	crates/interrexx/src/error.rs	agrees	yes	93.953	.Package~new('X', 'Y', 'Z') -- the third argument is a parent context and anything that is not a Method, a Routine or a Package reaches this
 Raised	argument_not_in_list	body+send	crates/interrexx/src/error.rs	agrees	yes	40.904	say .Method~newFile('nofile.rex', 5)
+Raised	argument_not_in_range	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	argument_not_non_negative	send	crates/interrexx/src/error.rs	agrees	yes	93.906	.array~new(-1)
 Raised	argument_not_non_negative_call	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	argument_not_positive	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
@@ -258,6 +260,7 @@ Raised	procedure_out_of_place	body	crates/interrexx/src/error.rs	off-send-surfac
 Raised	queue_failure	body+send	crates/interrexx/src/dispatch/queue_methods.rs	agrees	yes	48.1	queue 'x' after the API service was killed under the program (rxapi.rs a_killed_daemon_gives_a_clean_error): 48.1 SYSTEM QUEUE (RXAPI_NORXAPI) on both
 Raised	queue_target_option	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	raise_syntax_condition	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	throw_syntax_condition	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-
 Raised	raised_available_not_logical	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-
 Raised	raised_digit_led	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-
 Raised	raised_dot_led	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-
@@ -330,7 +333,7 @@ Loud	store_op_off_its_node	ir	crates/interrexx/src/lib.rs	off-send-surface	-	-	-
 Raised	stream_not_readable	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	stream_not_writeable	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	stream_target_option	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
-Raised	syntax	body+send	crates/interrexx/src/error.rs	agrees	yes	Stream not initialized	s = .Stream~new('t.txt'); s~uninit; s~flush -- flush is the guarded half of oracle-crashes.txt entry 12b, so both sides raise 48.1 at rc 208 rather than the segfault the unguarded half gives
+Raised	syntax	body+ir+send	crates/interrexx/src/error.rs	agrees	yes	Stream not initialized	s = .Stream~new('t.txt'); s~uninit; s~flush -- flush is the guarded half of oracle-crashes.txt entry 12b, so both sides raise 48.1 at rc 208 rather than the segfault the unguarded half gives
 Raised	syntax_additional	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	system_resources	body+ir+send	crates/interrexx/src/error.rs	agrees	yes	5.0	.array~new(999999999999999)
 Raised	too_many_arguments	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-

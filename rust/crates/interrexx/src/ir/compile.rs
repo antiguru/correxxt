@@ -7,9 +7,10 @@ use rustc_hash::FxHashMap;
 
 use interrexx_parse::{
     Args, Call, CodeBody, ExprId, ExprRef, ExprView, Exprs, Instruction, InstructionKind, LoopKind,
-    NodeKind, ParseSource, SymbolId, Use,
+    NodeKind, ParseSource, SymbolId, SymbolTable, Use,
 };
 
+use super::drive::GuardInfo;
 use super::{
     Calls, Chunk, ClauseOpening, ClausePosition, ConditionKeyword, ConditionOps, Hints,
     LoopTestOps, Op, ParseOpening, PlanSlot, Refused, SendForm, UseArgOp, Width, Widths,
@@ -146,10 +147,16 @@ enum Before {
     /// the `OTHERWISE` body.
     SelectBranchEnd,
     /// A labelled `DO` block runs out in front of this instruction, its
-    /// `END` ([`Op::EndWhen`]). It goes after the boundaries of any `IF`
-    /// ending there: they belong inside the block, and an `IF` whose
-    /// condition is false lands past them on this op.
+    /// `END` or its first CATCH or FINALLY clause ([`Op::EndWhen`]). It goes
+    /// after the boundaries of any `IF` ending there: they belong inside the
+    /// block, and an `IF` whose condition is false lands past them on this
+    /// op.
     BlockEnd,
+    /// The jump past the CATCH clauses of a block, in front of one of them:
+    /// the block's body running off its end, or a CATCH clause running off
+    /// its own. It goes last, after every boundary the instructions before
+    /// it owe.
+    GuardJump { target: usize, kind: PatchKind },
 }
 
 /// What a listed `WHEN` needs from the `SELECT` that collected it, recorded
@@ -194,11 +201,20 @@ enum PatchKind {
     /// [`emit_before`] records as it emits it: past the ops the last listed
     /// `WHEN`'s branch owes in front of the `OTHERWISE`.
     EnterOtherwise(usize),
+    /// The [`Op::LoopNext`] of the loop at this index with CATCH clauses,
+    /// which is not its `END`'s first op: that is the `END`'s own clause, run
+    /// once a CATCH clause has ended the loop.
+    LoopNext(usize),
 }
 
 /// Compiles `body` into a [`Chunk`], once, whole.
-pub(crate) fn compile(body: &CodeBody, plan: &Plan, trace: ChunkTrace) -> Result<Chunk, Refused> {
-    compile_settled(body, plan, trace, true)
+pub(crate) fn compile(
+    body: &CodeBody,
+    symbols: &SymbolTable,
+    plan: &Plan,
+    trace: ChunkTrace,
+) -> Result<Chunk, Refused> {
+    compile_settled(body, symbols, plan, trace, true)
 }
 
 /// [`compile`] for a body whose trace setting can change from outside it between any two of
@@ -206,14 +222,16 @@ pub(crate) fn compile(body: &CodeBody, plan: &Plan, trace: ChunkTrace) -> Result
 /// clause's setting is settled and every echo keeps its run-time gate.
 pub(crate) fn compile_unsettled(
     body: &CodeBody,
+    symbols: &SymbolTable,
     plan: &Plan,
     trace: ChunkTrace,
 ) -> Result<Chunk, Refused> {
-    compile_settled(body, plan, trace, false)
+    compile_settled(body, symbols, plan, trace, false)
 }
 
 fn compile_settled(
     body: &CodeBody,
+    symbols: &SymbolTable,
     plan: &Plan,
     trace: ChunkTrace,
     settled: bool,
@@ -260,7 +278,9 @@ fn compile_settled(
     let mut collected_whole = false;
     loop {
         let marked = marked_count(&marks);
-        let attempt = compile_attempt(body, plan, trace, settled, &settings, &mut marks, widths);
+        let attempt = compile_attempt(
+            body, symbols, plan, trace, settled, &settings, &mut marks, widths,
+        );
         debug_assert!(
             !(collected_whole && marked_count(&marks) > marked),
             "an attempt after one that collected the whole body marked another clause"
@@ -329,7 +349,14 @@ impl From<Refused> for Attempt {
 /// from the header's registers, and a `SELECT CASE`'s listed `WHEN`s, which
 /// read its value's register, and its `END`, which releases it. Read from the
 /// tree, as the header's own arm finds them.
-fn owned_by(body: &CodeBody, index: usize) -> impl Iterator<Item = usize> {
+///
+/// The `END` of a header that opens a guard (`guarded`) is not among them: a
+/// CATCH clause that caught the header's `SYNTAX 5`, or a FINALLY clause,
+/// runs into it, and it closes the guard there as it does for a header that
+/// compiled (`r[instr.catch.ends]`), reading nothing the header records. It
+/// compiles as the delegating `END` clause, since a refused loop records no
+/// pass boundary for it.
+fn owned_by(body: &CodeBody, index: usize, guarded: bool) -> impl Iterator<Item = usize> {
     let len = body.instructions.len();
     let (whens, end): (&[usize], Option<usize>) = match &body.instructions[index].kind {
         InstructionKind::Do(body_node) | InstructionKind::Loop(body_node)
@@ -345,7 +372,10 @@ fn owned_by(body: &CodeBody, index: usize) -> impl Iterator<Item = usize> {
         } => (whens, Some(otherwise_range(len, *end))),
         _ => (&[], None),
     };
-    whens.iter().copied().chain(end.filter(|&end| end < len))
+    whens
+        .iter()
+        .copied()
+        .chain(end.filter(|&end| end < len && !guarded))
 }
 
 /// One attempt at [`compile_settled`]'s body, with the clauses `marks`
@@ -371,8 +401,13 @@ fn owned_by(body: &CodeBody, index: usize) -> impl Iterator<Item = usize> {
 /// which no program reaches; [`compile_settled`] then compiles again. Each
 /// marked clause records the top it refused at, and every later attempt
 /// asserts the clause opens there.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one attempt reads the whole compile's inputs"
+)]
 fn compile_attempt(
     body: &CodeBody,
+    symbols: &SymbolTable,
     plan: &Plan,
     trace: ChunkTrace,
     settled: bool,
@@ -439,6 +474,13 @@ fn compile_attempt(
     let mut condition_of: Vec<Option<ConditionOps>> = vec![None; len];
     let mut loop_test_of: Vec<Option<LoopTestOps>> = vec![None; len];
 
+    // The blocks with CATCH clauses ([`Op::GuardEnter`]), and, by
+    // instruction, whether one opens there; for a loop among them, its
+    // `Op::LoopNext`, which the body's own end jumps to.
+    let mut guards: Vec<GuardInfo> = Vec::new();
+    let mut guarded: Vec<bool> = vec![false; len];
+    let mut loop_next_at: Vec<Option<u32>> = vec![None; len];
+
     for (index, instruction) in body.instructions.iter().enumerate() {
         op_of.push(op_index(&ops)?);
         if let Some(mark) = release_at[index] {
@@ -448,13 +490,61 @@ fn compile_attempt(
         register_tops.push(opening.0);
         emit_before(&mut ops, &mut patches, &mut landing, &mut before[index])?;
         first_op_of.push(op_index(&ops)?);
+        // A block with CATCH clauses opens its guard ahead of its own clause,
+        // so that its header is covered (`r[instr.catch.covers]`). Its body
+        // running off its end skips the clauses: a loop's to its pass
+        // boundary, a block's to its `END` or FINALLY; a `SELECT`'s branches
+        // each end ahead of them. A CATCH clause running off its end skips
+        // the ones after it.
+        //
+        // **A refused header opens its guard too**: the `SYNTAX 5` it raises
+        // is raised where the header's own expressions are evaluated, which
+        // the guard covers, so its CATCH clauses catch it as they catch any
+        // error of the header. Its body is never reached, since no label may
+        // lie inside the block (47.4), so a refused loop has no pass boundary
+        // and its body's end jumps past the clauses as a block's does. Its
+        // `END` stays the clause a CATCH or FINALLY clause runs into
+        // ([`owned_by`]).
+        if let Some(info) = GuardInfo::of(body, symbols, index) {
+            let after = info.finally.unwrap_or(info.end);
+            let refused = marks[index] != Marked::No;
+            match &instruction.kind {
+                InstructionKind::Do(_) | InstructionKind::Loop(_) if info.repeats && !refused => {
+                    before[info.handlers].push(Before::GuardJump {
+                        target: info.end,
+                        kind: PatchKind::LoopNext(index),
+                    });
+                }
+                InstructionKind::Do(_) | InstructionKind::Loop(_) if !info.catches.is_empty() => {
+                    before[info.handlers].push(Before::GuardJump {
+                        target: after,
+                        kind: PatchKind::Enter,
+                    });
+                }
+                _ => {}
+            }
+            for catch in info.catches.iter().skip(1) {
+                before[catch.index].push(Before::GuardJump {
+                    target: after,
+                    kind: PatchKind::Enter,
+                });
+            }
+            // At most one guard opens per instruction, so a guard's index is
+            // never past the instruction's own.
+            ops.push(Op::GuardEnter {
+                guard: instruction_index(guards.len())?,
+            });
+            guarded[index] = true;
+            guards.push(info);
+        }
         // A marked `IF` owes no `Before::ThenEnd` and a marked `WHEN` no
         // `Before::SelectBranchEnd`, so the last clause of the branch falls
         // through into the `ELSE` or into the next `WHEN`'s test. Nothing runs
         // that branch: no label may lie inside an `IF`, `SELECT` or `DO`
         // (47.2, 47.3, 47.4), so the only way into it is through the marked
-        // clause, which raises, and `SYNTAX` cannot be trapped by `CALL ON`
-        // to resume past it.
+        // clause, which raises. `SYNTAX` cannot be trapped by `CALL ON` to
+        // resume past it, and a CATCH clause that catches it resumes at that
+        // CATCH clause, which no branch of its block's body contains.
         if marks[index] != Marked::No {
             debug_assert_no_label_in_branch(body, index);
         }
@@ -685,7 +775,7 @@ fn compile_attempt(
                         && matches!(body_node.kind, LoopKind::Simple)
                         && body_node.label.is_some()
                     {
-                        before[end].push(Before::BlockEnd);
+                        before[crate::run::block_body_end(body_node, end)].push(Before::BlockEnd);
                     }
                     // Past the `END`, so nothing between here and there can reuse a
                     // register the running loop still reads. A loop whose `END` is
@@ -779,6 +869,7 @@ fn compile_attempt(
                     whens,
                     otherwise,
                     end,
+                    handlers,
                     ..
                 } => {
                     let select_end = otherwise_range(len, *end);
@@ -848,9 +939,13 @@ fn compile_attempt(
                             );
                             before[*otherwise_index].push(Before::EnterOtherwise(index));
                             // The `OTHERWISE` body's own end, which is the
-                            // `SELECT`'s: `otherwise_frame` gives that frame this
-                            // same range.
-                            before[select_end].push(Before::SelectBranchEnd);
+                            // `SELECT`'s, or its first CATCH or FINALLY clause:
+                            // `otherwise_frame` gives that frame this same range.
+                            let branches_end = handlers
+                                .as_deref()
+                                .and_then(crate::run::first_handler)
+                                .unwrap_or(select_end);
+                            before[branches_end].push(Before::SelectBranchEnd);
                             (*otherwise_index, PatchKind::EnterOtherwise(index))
                         }
                         // Landing on the `END` is what makes 7.3 the `END`'s own
@@ -1525,9 +1620,26 @@ fn compile_attempt(
                 // check. An `END` closing anything else keeps the delegating
                 // `Op::Exec` region below.
                 InstructionKind::End { .. } if loop_of_end[index].is_some() => {
-                    ops.push(Op::LoopNext {
-                        index: loop_of_end[index].expect("the guard just observed it"),
-                    });
+                    let owner = loop_of_end[index].expect("the guard just observed it");
+                    let owner_index = usize::cast_from(owner);
+                    // A loop with CATCH clauses: the `END`'s own clause comes
+                    // first, which a CATCH clause runs into once it has ended the
+                    // loop; the body's end jumps past it to the pass boundary.
+                    if guarded[owner_index] {
+                        let at = op_index(&ops)?;
+                        let echo = echoes(trace, instruction);
+                        ops.push(Op::Clause {
+                            index: instruction_index(index)?,
+                            end: 0,
+                        });
+                        push_echo(&mut ops, echo, instruction_index(index)?);
+                        ops.push(Op::Exec {
+                            index: instruction_index(index)?,
+                        });
+                        close_region(&mut ops, at)?;
+                        loop_next_at[owner_index] = Some(op_index(&ops)?);
+                    }
+                    ops.push(Op::LoopNext { index: owner });
                 }
                 // An instruction whose expression is its first act: the
                 // expression's ops, then `Op::ExecValue`, which does the rest.
@@ -1887,6 +1999,7 @@ fn compile_attempt(
                 InstructionKind::Command { .. }
                 | InstructionKind::End { .. }
                 | InstructionKind::Catch(_)
+                | InstructionKind::Finally { .. }
                 | InstructionKind::Drop { .. }
                 | InstructionKind::Call(..)
                 | InstructionKind::Procedure { .. }
@@ -1895,6 +2008,7 @@ fn compile_attempt(
                 | InstructionKind::Reply { .. }
                 | InstructionKind::Forward { .. }
                 | InstructionKind::Raise { .. }
+                | InstructionKind::Throw { .. }
                 | InstructionKind::Use { .. }
                 | InstructionKind::Numeric { .. }
                 | InstructionKind::Address { .. }
@@ -1936,7 +2050,7 @@ fn compile_attempt(
             Ok(()) => {}
             Err(width) if width.bounds_a_clause() => {
                 marks[index] = Marked::Refused { top: opening.0 };
-                for owned in owned_by(body, index) {
+                for owned in owned_by(body, index, guarded[index]) {
                     if marks[owned] == Marked::No {
                         marks[owned] = Marked::Owned;
                     }
@@ -1962,6 +2076,16 @@ fn compile_attempt(
     let end = op_index(&ops)?;
     op_of.push(end);
     first_op_of.push(end);
+    // Each CATCH clause is entered at its own first op, past the ops in
+    // front of it that the instructions before it owe.
+    for info in &mut guards {
+        for catch in &mut info.catches {
+            catch.entry = first_op_of[catch.index];
+        }
+        if let Some(finally) = info.finally {
+            info.finally_entry = first_op_of[finally];
+        }
+    }
 
     // **The body-wide tables are checked once, against the finished body.**
     // Their entries never fail as they are taken, so every clause compiled in
@@ -1990,6 +2114,11 @@ fn compile_attempt(
             // `EnterOtherwise` in front of it.
             PatchKind::EnterOtherwise(select) => {
                 landing[select].expect("a SELECT's EnterOtherwise is emitted before patching")
+            }
+            // Every guarded loop's `END` recorded its `LoopNext` as it
+            // compiled, and every `END` compiled before patching.
+            PatchKind::LoopNext(owner) => {
+                loop_next_at[owner].expect("a guarded loop's LoopNext is emitted before patching")
             }
         };
         match &mut ops[usize::cast_from(patch.op)] {
@@ -2048,6 +2177,8 @@ fn compile_attempt(
         conditions: super::valid::ValidOps::new(conditions, registers)?,
         condition_of: condition_of.into_boxed_slice(),
         loop_test_of: loop_test_of.into_boxed_slice(),
+        guards: (!guards.is_empty())
+            .then(|| Box::new(guards.into_iter().map(std::rc::Rc::new).collect())),
     })
 }
 
@@ -3057,6 +3188,7 @@ fn emit_before(
         Before::SelectBranchEnd => 0,
         Before::ThenEnd { .. } | Before::EnterOtherwise(_) => 1,
         Before::BlockEnd => 2,
+        Before::GuardJump { .. } => 3,
     });
     debug_assert!(
         before.iter().rev().skip(1).all(|entry| !matches!(
@@ -3096,6 +3228,15 @@ fn emit_before(
                 landing[*owner] = Some(if closes { start } else { op_index(ops)? });
             }
             Before::SelectBranchEnd | Before::BlockEnd => ops.push(Op::EndWhen),
+            Before::GuardJump { target, kind } => {
+                let op = op_index(ops)?;
+                ops.push(Op::Jump { target: 0 });
+                patches.push(Patch {
+                    op,
+                    target: *target,
+                    kind: *kind,
+                });
+            }
             Before::EnterOtherwise(select) => {
                 landing[*select] = Some(op_index(ops)?);
                 ops.push(Op::EnterOtherwise {

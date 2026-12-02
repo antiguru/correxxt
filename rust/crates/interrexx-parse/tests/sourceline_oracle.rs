@@ -4,7 +4,7 @@
 //! counts as a full line).
 //! ```rexx
 //! parse arg f
-//! signal on syntax name fallback
+//! signal on any name fallback
 //! a = .Package~new(f)~source
 //! call report a
 //! exit 0

@@ -112,6 +112,22 @@ fn ran(source: &[u8]) -> crate::Interp {
     interp
 }
 
+#[test]
+fn prepared_parse_stays_in_generated_code_with_numeric_fuzz() {
+    reset_compiled_runs();
+    let limit = super::THRESHOLD + 2000;
+    ran(format!(
+        "numeric fuzz 1\n\
+         do {limit}\n\
+           parse value 'alpha beta' with a b\n\
+         end\n\
+         if a \\== 'alpha' | b \\== 'beta' then bad = 1 / 0"
+    )
+    .as_bytes());
+    assert!(compiled_runs() > 0);
+    assert_eq!(super::HOST_PARSE_GUARDS.with(std::cell::Cell::get), 0);
+}
+
 /// The most temporaries live at once in a run of `body` in a compiled loop
 /// of `n` passes, which also ran `counted` quietly.
 fn temps_high_water(body: &str, n: usize, counted: fn() -> usize) -> usize {
@@ -335,6 +351,92 @@ fn a_constant_used_only_in_until_can_run_in_generated_code() {
     check_header_constant("until i >= LIMIT");
 }
 
+#[test]
+fn a_routine_call_in_a_loop_test_resumes_the_compiled_caller() {
+    reset_compiled_runs();
+    let limit = super::THRESHOLD + 2000;
+    ran(format!(
+        "n = 0; hits = 0; m = 0\n\
+         do i = 1 while n + f(i) < {limit} * 2\n\
+           n = n + 1; a = n // 7; b = a * 3; c = b - i; d = c + a\n\
+           m = m + d; e = m // 11; g = e - b; h = g + c; k = h // 5\n\
+           a = k + d; b = a * 2; c = b - i; d = c + a; e = d // 5\n\
+           g = e + h; h = g - c; k = h // 7; a = k + d; b = a * 3\n\
+         end\n\
+         if n \\= {limit} | hits \\= {limit} + 1 then bad = 1 / 0\n\
+         exit\n\
+         f: hits = hits + 1\n\
+         return arg(1)"
+    )
+    .as_bytes());
+    assert!(super::COMPILED_RESUMES.with(std::cell::Cell::get) > 1900);
+}
+
+#[test]
+fn a_method_send_in_a_loop_body_resumes_with_live_operands() {
+    reset_compiled_runs();
+    let limit = super::THRESHOLD + 2000;
+    let source = format!(
+        "o = .probe~new; hits = 0; m = 0\n\
+         do i = 1 to {limit}\n\
+           x = i + o~next(i) + 3\n\
+           if x \\= i * 2 + 3 then bad = 1 / 0\n\
+           a = x // 7; b = a * 3; c = b - i; d = c + a\n\
+           m = m + d; e = m // 11; g = e - b; h = g + c; k = h // 5\n\
+         end\n\
+         if o~hits \\= {limit} then bad = 1 / 0\n\
+         ::class probe\n\
+         ::method init\n\
+           expose hits; hits = 0\n\
+         ::method next\n\
+           expose hits; hits = hits + 1; return arg(1)\n\
+         ::method hits\n\
+           expose hits; return hits"
+    );
+    let outcome = crate::execute(
+        "jit-resumed-method.rex",
+        source.into_bytes(),
+        false,
+        crate::Invocation::none(),
+    );
+    assert_eq!(outcome.exit_code, 0, "{outcome:?}");
+    assert!(super::COMPILED_RESUMES.with(std::cell::Cell::get) > 1900);
+}
+
+#[test]
+fn a_native_wait_resumes_the_compiled_caller_when_woken() {
+    reset_compiled_runs();
+    let wait_at = super::THRESHOLD + 1000;
+    let limit = wait_at + 1000;
+    let source = format!(
+        "sem = .EventSemaphore~new; m = 0; x = ''\n\
+         do i = 1 to {limit}\n\
+           a = i // 7; b = a * 3; c = b - i; d = c + a\n\
+           m = m + d; e = m // 11; g = e - b; h = g + c; k = h // 5\n\
+           if i = {wait_at} then x = i + sem~wait(0.001) + 3\n\
+         end\n\
+         if x \\= {wait_at} + 3 | i \\= {limit} + 1 then bad = 1 / 0"
+    );
+    let outcome = crate::execute(
+        "jit-resumed-native-wait.rex",
+        source.into_bytes(),
+        false,
+        crate::Invocation::none().with_deadline(std::time::Duration::from_secs(10)),
+    );
+    assert_eq!(outcome.exit_code, 0, "{outcome:?}");
+    assert_eq!(super::COMPILED_RESUMES.with(std::cell::Cell::get), 1);
+}
+
+#[test]
+fn exclusive_or_in_while_runs_in_generated_code() {
+    check_header_constant("while (i <= LIMIT) && (i < 0)");
+}
+
+#[test]
+fn negation_in_until_runs_in_generated_code() {
+    check_header_constant("until \\(i < LIMIT)");
+}
+
 fn check_header_constant(condition: &str) {
     let boundaries = |limit: u32| {
         reset_compiled_runs();
@@ -403,4 +505,60 @@ fn compiled_passes_count_the_clauses_the_driver_counts() {
             "{header}: the countdown ran out {compiled} times compiled and {driven} times driven"
         );
     }
+}
+
+/// A block with CATCH and FINALLY clauses in a compiled body opens and closes
+/// its guard in compiled code: a pass that raises nothing does not leave it,
+/// and one whose condition a CATCH clause takes leaves for the driver, which
+/// runs the clause, and the next pass runs compiled again.
+#[test]
+fn a_guarded_block_stays_compiled_until_a_condition_is_caught() {
+    let entries = |every: u32| {
+        reset_compiled_runs();
+        ran(format!(
+            "t = 0; n = 0\n\
+             do i = 1 to {}\n\
+             \x20 x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i\n\
+             \x20 x = x + 1; y = y + 2; z = z + 3; w = w + 4\n\
+             \x20 v = i\n\
+             \x20 if i // {every} = 0 then v = 'x'\n\
+             \x20 do\n\
+             \x20   t = t + v\n\
+             \x20 catch syntax\n\
+             \x20   n = n + 1\n\
+             \x20 finally\n\
+             \x20   t = t + 1\n\
+             \x20 end\n\
+             end\n\
+             say t n",
+            super::THRESHOLD + 4000
+        )
+        .as_bytes());
+        (compiled_runs(), retirements())
+    };
+    assert_eq!(entries(100_000), (1, 0), "a pass with no condition left");
+    // Caught at 8000, 9000, 10000 and 11000, past the compile.
+    assert_eq!(entries(1000), (5, 0), "a caught condition's pass");
+}
+
+/// A loop with CATCH and FINALLY clauses of its own compiles: its guard was
+/// opened before its first pass, and its clauses run in the driver once the
+/// loop has ended.
+#[test]
+fn a_loop_with_its_own_handlers_compiles() {
+    reset_compiled_runs();
+    ran(format!(
+        "t = 0\n\
+         do i = 1 to {}\n\
+         \x20 t = t + i; u = t // 7; v = u * 3 - i\n\
+         catch syntax\n\
+         \x20 say 'caught'\n\
+         finally\n\
+         \x20 t = t + 1\n\
+         end\n\
+         say t",
+        super::THRESHOLD + 2000
+    )
+    .as_bytes());
+    assert_eq!(compiled_runs(), 1, "the loop did not compile, or left");
 }

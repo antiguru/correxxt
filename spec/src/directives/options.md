@@ -3,7 +3,7 @@ element: "::OPTIONS"
 kind: directive
 syntax: "::OPTIONS option ..."
 rexxref: "Directives > ::OPTIONS"
-deviations: [103]
+deviations: [103, 186]
 ---
 
 # ::OPTIONS
@@ -819,3 +819,10 @@ say trace()
 ```output
 ?N
 ```
+
+r[dir.options.deviation.186]
+On a nightly build, EXPERIMENTAL is an option: it takes the name of an
+experimental language feature, and the package is read with that feature, as
+[the chapter on experimental features](r:exp.index.option) specifies. ooRexx has
+no such option and raises `SYNTAX 25.924` for the word. A stable build does not
+accept it, so on a stable build the word raises `25.924` as in ooRexx.

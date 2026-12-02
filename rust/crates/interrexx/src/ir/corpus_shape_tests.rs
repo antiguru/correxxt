@@ -94,6 +94,7 @@ impl Root {
             | Op::EndWhen
             | Op::EnterWhen { .. }
             | Op::EnterOtherwise { .. }
+            | Op::GuardEnter { .. }
             | Op::Jump { .. }
             | Op::JumpUnless { .. }
             | Op::ConditionJump { .. } => None,
@@ -359,7 +360,7 @@ fn check_body(
     seen: &mut Seen,
 ) {
     let plan = Plan::build(body, symbols, Some(source), BodyKind::Plain);
-    let chunk = match super::compile(body, &plan, ChunkTrace::of(TraceMode::NORMAL)) {
+    let chunk = match super::compile(body, symbols, &plan, ChunkTrace::of(TraceMode::NORMAL)) {
         Ok(chunk) => chunk,
         // `compile` refuses a body past a width of its compiled form, which
         // no corpus body reaches, or one whose ops name an unallocated
@@ -1075,6 +1076,28 @@ fn sweep_every_corpus_body() {
             seen.roots.contains_key(&root),
             "no promoted corpus clause has a {root:?} expression, so this sweep says nothing \
              about that shape"
+        );
+    }
+}
+
+/// **A block with a FINALLY compiles to the same one region per clause as any
+/// other body**, for DO, a LOOP left by LEAVE, SELECT CASE and a SELECT with
+/// OTHERWISE.
+#[test]
+fn a_block_with_a_finally_keeps_one_region_per_clause() {
+    let text = b"do\n  nop\nfinally\n  nop\nend\n\
+        loop i = 1 to 2\n  leave\nfinally\n  nop\nend\n\
+        select case 1\n  when 1 then nop\nfinally\n  nop\nend\n\
+        select\n  when 1 then nop\n  otherwise nop\nfinally\n  nop\nend\n";
+    let program = parse_program(text.to_vec()).expect("the FINALLY blocks parse");
+    let mut seen = Seen::default();
+    for (body, what) in bodies(&program) {
+        check_body(
+            body,
+            &program.symbols,
+            &program.source,
+            &format!("finally blocks {what}"),
+            &mut seen,
         );
     }
 }

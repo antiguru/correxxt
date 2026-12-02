@@ -728,7 +728,7 @@ fn a_stub_reaches_its_activation_through_the_thread_context() {
 /// A stub reaches the instance through the thread context, and the
 /// instance answers the version and level the frozen header names:
 /// measured, oracle, `orxmethod`'s `TestInterpreterVersion` is `328448` and
-/// `TestLanguageLevel` `1542`.
+/// `TestLanguageLevel` `1543`.
 #[test]
 fn a_stub_reaches_the_instance_through_the_thread_context() {
     let entry = stub_entry(b"instance", crate::ffi::instance_stub);
@@ -752,7 +752,7 @@ fn a_stub_reaches_the_instance_through_the_thread_context() {
             .map(|(_, value)| *value)
     };
     assert_eq!(variable(b"VERSION"), ObjRef::small_int(328_448));
-    assert_eq!(variable(b"LEVEL"), ObjRef::small_int(1542));
+    assert_eq!(variable(b"LEVEL"), ObjRef::small_int(1543));
 }
 
 /// **A call that reached an unwritten member refuses naming it, and a

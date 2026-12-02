@@ -293,6 +293,8 @@ pub enum InstructionKind {
         otherwise: Option<usize>,
         /// The `END` that closes this `SELECT`.
         end: Option<usize>,
+        /// The CATCH and FINALLY clauses at the end of the block, if any.
+        handlers: Option<Box<Handlers>>,
     },
     When {
         condition: ExprId,
@@ -314,6 +316,10 @@ pub enum InstructionKind {
     },
     Otherwise,
     Catch(Box<Catch>),
+    Finally {
+        /// The opening instruction. Set when the parser assembles the block.
+        block: Option<usize>,
+    },
     Leave {
         name: Option<SymbolId>,
     },
@@ -367,6 +373,9 @@ pub enum InstructionKind {
     },
     Forward(Box<Forward>),
     Raise(Box<Raise>),
+    /// `THROW`, whose operands are RAISE's without RETURN and EXIT: its
+    /// `result` is always `None`.
+    Throw(Box<Raise>),
     Use(Box<Use>),
 
     // ---- settings (4) ----
@@ -405,6 +414,7 @@ impl InstructionKind {
             InstructionKind::When { .. } | InstructionKind::WhenCase { .. } => "WHEN",
             InstructionKind::Otherwise => "OTHERWISE",
             InstructionKind::Catch(_) => "CATCH",
+            InstructionKind::Finally { .. } => "FINALLY",
             InstructionKind::Leave { .. } => "LEAVE",
             InstructionKind::Iterate { .. } => "ITERATE",
             InstructionKind::End { .. } => "END",
@@ -426,6 +436,7 @@ impl InstructionKind {
             InstructionKind::Reply { .. } => "REPLY",
             InstructionKind::Forward(_) => "FORWARD",
             InstructionKind::Raise(_) => "RAISE",
+            InstructionKind::Throw(_) => "THROW",
             InstructionKind::Use(_) => "USE",
             InstructionKind::Numeric { .. } => "NUMERIC",
             InstructionKind::Address(_) => "ADDRESS",
@@ -474,6 +485,7 @@ impl InstructionKind {
             | InstructionKind::Then
             | InstructionKind::Else { .. }
             | InstructionKind::Otherwise
+            | InstructionKind::Finally { .. }
             | InstructionKind::Leave { .. }
             | InstructionKind::Iterate { .. }
             | InstructionKind::End { .. }
@@ -516,7 +528,7 @@ impl InstructionKind {
                 }
                 array.iter().flatten().flatten().copied().for_each(&mut *f);
             }
-            InstructionKind::Raise(raise) => {
+            InstructionKind::Raise(raise) | InstructionKind::Throw(raise) => {
                 let Raise {
                     condition: _,
                     propagate: _,
@@ -559,6 +571,16 @@ impl InstructionKind {
             InstructionKind::Trace(Trace::Default | Trace::Setting(_) | Trace::Skip(_)) => {}
         }
     }
+}
+
+/// Where the CATCH and FINALLY clauses of a DO, LOOP or SELECT block stand
+/// (`r[instr.finally.form]`).
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
+pub struct Handlers {
+    /// The CATCH instructions, in source order.
+    pub catches: Vec<usize>,
+    /// The FINALLY instruction.
+    pub finally: Option<usize>,
 }
 
 /// A condition handler at the end of a DO, LOOP or SELECT block.
@@ -611,6 +633,8 @@ pub struct Loop {
     pub conditional: Option<LoopConditional>,
     /// The `END` that closes this block.
     pub end: Option<usize>,
+    /// The CATCH and FINALLY clauses at the end of the block, if any.
+    pub handlers: Option<Box<Handlers>>,
 }
 
 impl Loop {

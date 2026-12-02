@@ -2764,9 +2764,10 @@ impl Interp {
         }
         self.with_idle_activity(id, Interp::pop_attached_frame);
         let table = &mut self.activities;
-        let Some(idle) = table.idle[id.index()].take() else {
+        let Some(mut idle) = table.idle[id.index()].take() else {
             unreachable!("an attached handle names an idle activity");
         };
+        table.pool_frames(&mut idle.roots);
         table.ready.retain(|ready| *ready != id);
         table.free.push(id.0);
         if table.pooled.len() <= MAX_POOLED {
@@ -3595,6 +3596,7 @@ impl Interp {
     /// The traceback an untrapped condition writes on the started activity it
     /// ended, at once.
     fn report_started_failure(&mut self, raised: &crate::Raised) {
+        let raised = &*raised.uncaught();
         let mut sites = std::mem::take(&mut self.activity.failure_sites);
         sites.extend(self.activity.failure_site.take());
         let path = self.program_path.clone();
@@ -3997,7 +3999,8 @@ impl Interp {
     /// The halt a clause boundary delivers, at the end of the clause the
     /// request found running, in that clause's activation: a `CALL ON` trap
     /// queues it, a delayed one included, a `SIGNAL ON` trap takes it, and
-    /// untrapped it is 4.1.
+    /// untrapped it is 4.1, and an active CATCH clause that names it
+    /// catches it.
     pub(crate) fn raise_requested_halt(
         &mut self,
         description: Option<Vec<u8>>,
@@ -4012,7 +4015,9 @@ impl Interp {
             self.halt_clear_exit()?;
         }
         let description_object = description_is_nil.then_some(ObjRef::NIL);
-        match self.trap_for(b"HALT") {
+        // A CATCH clause naming HALT or ANY takes it before a trap
+        // (`r[instr.catch.precedence]`), as the guard it reaches decides.
+        match self.trap_or_catch_for(b"HALT", crate::ir::drive::RaisedCode::None) {
             Some(trap) if trap.call => {
                 self.activity.pending_description = description_object;
                 let object = self.build_condition_object(&raised, Some(true))?;

@@ -585,9 +585,9 @@ impl Plan {
 
     /// Registers every name one instruction's own fields could read -- the
     /// exhaustive match `build`'s doc comment describes, factored out to
-    /// its own function because the match itself, covering all
-    /// thirty-nine `InstructionKind` variants, does not fit inside a loop
-    /// body and stay readable.
+    /// its own function because the match itself, covering every
+    /// `InstructionKind` variant, does not fit inside a loop body and stay
+    /// readable.
     fn note_instruction(&mut self, body: &CodeBody, kind: &InstructionKind, symbols: &SymbolTable) {
         match kind {
             InstructionKind::Assignment { target, value } => {
@@ -643,6 +643,7 @@ impl Plan {
             | InstructionKind::Then
             | InstructionKind::Else { .. }
             | InstructionKind::Otherwise
+            | InstructionKind::Finally { .. }
             | InstructionKind::Leave { .. }
             | InstructionKind::Iterate { .. }
             | InstructionKind::End { .. }
@@ -677,7 +678,7 @@ impl Plan {
                     self.note_args(&body.exprs, body.args(items), symbols);
                 }
             }
-            InstructionKind::Raise(raise) => {
+            InstructionKind::Raise(raise) | InstructionKind::Throw(raise) => {
                 self.note_opt(&body.exprs, raise.rc.as_ref().copied(), symbols);
                 self.note_opt(&body.exprs, raise.description.as_ref().copied(), symbols);
                 self.note_opt(&body.exprs, raise.additional.as_ref().copied(), symbols);
@@ -1042,6 +1043,7 @@ impl Interp {
         key: BodyKey,
         trace: ChunkTrace,
         body: &CodeBody,
+        symbols: &SymbolTable,
         plan: &Plan,
     ) -> Result<Rc<crate::ir::Chunk>, crate::ir::Refused> {
         if let Some(chunk) = plan.last_chunk(key, trace) {
@@ -1049,7 +1051,7 @@ impl Interp {
         }
         let chunk = match self.chunks.get(&(key, trace)) {
             Some(chunk) => Rc::clone(chunk),
-            None => match self.compile_chunk(body, plan, trace) {
+            None => match self.compile_chunk(body, symbols, plan, trace) {
                 Ok(chunk) => {
                     let chunk = Rc::new(chunk);
                     self.chunks.insert((key, trace), Rc::clone(&chunk));
@@ -1073,13 +1075,14 @@ impl Interp {
     pub(crate) fn compile_chunk(
         &self,
         body: &CodeBody,
+        symbols: &SymbolTable,
         plan: &Plan,
         trace: ChunkTrace,
     ) -> Result<crate::ir::Chunk, crate::ir::Refused> {
         if self.clause_exits || self.trace_switchable {
-            crate::ir::compile_unsettled(body, plan, trace)
+            crate::ir::compile_unsettled(body, symbols, plan, trace)
         } else {
-            crate::ir::compile(body, plan, trace)
+            crate::ir::compile(body, symbols, plan, trace)
         }
     }
 

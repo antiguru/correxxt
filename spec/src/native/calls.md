@@ -68,6 +68,37 @@ fxstring(12) fxstring(.nil) => 88.909
 fxitems(.array~of(1, , 3)) fxitems('a' || '0a'x || 'b') => 2 2
 ```
 
+r[native.calls.conversion.raised]
+A condition that an argument's conversion raises and does not trap, such as
+one that the argument's `makestring` method raises, is raised in the caller in
+place of the call, which does not run, for a method as for a routine. A thrown
+condition keeps its entries, its description and additional information among
+them.
+
+```rexx
+do
+  say fxstring(.n5zqs~new)
+catch c = user x
+  say 'routine' c~description~class '/' c~additional~class
+end
+do
+  say .n6zqs~new~raise(.n5zqs~new)
+catch c = user x
+  say 'method' c~description~class '/' c~additional~class
+end
+::requires 'specfixture' LIBRARY
+::class n5zqs
+::method makestring
+  throw user x description (.array~of(1)) additional (.array~of('more'))
+::class n6zqs
+::method raise external 'LIBRARY specfixture FxMethodRaise'
+```
+
+```output
+routine The Array class / The Array class
+method The Array class / The Array class
+```
+
 r[native.calls.count]
 A required argument that is omitted raises `SYNTAX 88.901`, and more arguments
 than the routine declares raise `88.922`. An optional argument that is omitted
@@ -293,7 +324,12 @@ whose `CONDITION` entry names it and whose other entries, such as
 raised as [the rule above](r:native.calls.condition) says. A `SYNTAX`
 condition is raised by its `CODE`, and a `CODE` of the form of [the number of
 RAISE SYNTAX](r:instr.raise.number) that no error has raises `SYNTAX 98.941`,
-as RAISE SYNTAX does, with the same `ADDITIONAL` item.
+as RAISE SYNTAX does, with the same `ADDITIONAL` item. The `RC` entry of any
+other condition is kept as the object it is: the condition object's `RC` is
+that object, and so is the `RC` variable a CALL ON or SIGNAL ON trap sets.
+`GetConditionInfo`, called by the routine while it holds the condition, gives
+the same object. A condition that no trap takes leaves its object to no other
+condition.
 
 ```rexx
 call on user n2zqobj name h
@@ -329,6 +365,55 @@ handler USER N2ZQOBJ desc
 2.1 => 98.941 2.1
 ```
 
+```rexx
+call on error name h
+d = .directory~new
+d~condition = 'ERROR'
+d~rc = .array~of(1, 2)
+call fxconditionobject d
+say 'after' rc~class~id
+signal on failure name s
+d~condition = 'FAILURE'
+call fxconditionobject d
+exit
+h: say 'handler' condition('o')~rc~class~id rc~class~id
+  return
+s: say 'signal' condition('o')~rc~class~id rc~class~id
+::requires 'specfixture' LIBRARY
+```
+
+```output
+handler Array Array
+after Array
+signal Array Array
+```
+
+```rexx
+seen = 'unset'
+d = .directory~new
+d~condition = 'ERROR'
+d~rc = .array~of(1, 2)
+say fxconditionrc(d, 'raise') seen~class~id
+do
+  call fxconditionrc d, 'throw'
+catch c = error
+  say 'caught' c~rc~class~id seen~class~id
+end
+say fxconditionobject(d)
+signal on syntax name s
+x = 1 / 0
+exit
+s: say condition('o')~code condition('o')~rc~class~id
+::requires 'specfixture' LIBRARY
+```
+
+```output
+returned Array
+caught Array Array
+returned
+42.3 String
+```
+
 r[native.calls.send]
 A routine may send a message to an object and receive its result. A condition
 that the message raises and does not trap ends the message and is held for the
@@ -352,6 +437,68 @@ say 'still running'
 ```output
 fine / no result / condition 40.900
 still running
+```
+
+r[native.calls.send.entries]
+The condition a routine reads after a message has the entries a CATCH clause
+around the send would see. A condition that THROW PROPAGATE passed on keeps
+the entries it was taken with ([the THROW PROPAGATE rule](r:instr.throw.propagate)),
+so its `POSITION` is the line of the THROW and not that of THROW PROPAGATE.
+One that a message's `result` raises again is raised from the clause that asked
+for it ([the `result` rule](r:class.message.result)), and its `POSITION` is
+that clause's line.
+
+```rexx
+o = .n4zqs~new
+say fxsendentry(o, 'passed', 'POSITION') fxsendentry(o, 'passed', 'PROPAGATED')
+say fxsendentry(o, 'passed', 'THROWN') fxsendentry(o, 'ok', 'POSITION')
+say fxsendentry(o, 'again', 'POSITION')
+::requires 'specfixture' LIBRARY
+::class n4zqs
+::method passed
+  do
+    throw user x
+  catch user x
+    throw propagate
+  end
+::method ok
+  return 'fine'
+::method again
+  m = .message~new(self, 'passed')
+  do
+    m~send
+  catch user x
+  end
+  return m~result
+```
+
+```output
+9 1
+1 no condition
+21
+```
+
+r[native.calls.send.cleared]
+A condition that a routine clears without reading it leaves nothing behind: the
+description, the return code and the additional information that it was thrown
+with are dropped with it, and the next condition raised starts from its own.
+
+```rexx
+o = .n3zqs~new
+say fxdiscard(o, 'bad')
+signal on nomethod name later
+.nil~zork
+later:
+say 'description' condition('d') 'rc' condition('o')~rc
+::requires 'specfixture' LIBRARY
+::class n3zqs
+::method bad
+  throw error (7) description 'left over'
+```
+
+```output
+cleared
+description ZORK rc The NIL object
 ```
 
 r[native.calls.condition-object.code-spelling]
@@ -400,6 +547,315 @@ fields, in this order, are:
 * `errortext`, an `RXSTRING`: the condition's error text.
 * `position`, a `size_t`: the number of the line the condition was raised on.
 * `program`, an `RXSTRING`: the name of the program that was running.
+
+## Thrown conditions
+
+r[native.calls.throw]
+A routine, a method or a handler may throw a condition with `Throw`, which the
+method, call and exit context tables have from the interface versions
+`METHOD_INTERFACE_VERSION_5_3_0`, `CALL_INTERFACE_VERSION_5_3_0` and
+`EXIT_INTERFACE_VERSION_5_3_0` on. The call does not return: the code after it
+does not run and the routine or method delivers no result. The condition is
+thrown at the clause that called the routine or method, as
+[THROW](r:instr.throw.propagation) throws it where it runs: it goes from caller
+to caller until a CATCH clause or a SIGNAL ON trap takes it, a CALL ON trap
+never does, its condition object's `THROWN` entry is `1`, and one that nothing
+takes is [reported](r:instr.throw.untrapped) as a THROW's is. SYNTAX is thrown
+as [THROW SYNTAX](r:instr.throw.syntax) throws it, by an error code written as
+in Rexx, with the additional object as its substitutions.
+
+```rexx
+after = 'unset'
+call on user lost name never
+do
+  call middle
+catch c = user lost
+  say 'caught' c~condition c~description c~thrown after
+end
+do
+  call fxthrow 'syntax', '40.1', , .array~of('FX')
+catch c = syntax
+  say c~code c~thrown c~additional[1]
+end
+do
+  call fxthrow 'Error', 7
+catch c = error
+  say c~condition c~rc c~thrown
+end
+exit
+never: say 'CALL ON ran'; return
+middle:
+  call fxthrow 'user lost', , 'gone'
+  say 'not reached'
+  return
+::requires 'specfixture' LIBRARY
+```
+
+```output
+caught USER LOST gone 1 unset
+40.1 1 FX
+ERROR 7 1
+```
+
+```rexx
+say 'start'
+call r
+say 'not reached'
+exit
+r: procedure
+  call fxthrow 'user nobody', , 'from native code'
+::requires 'specfixture' LIBRARY
+```
+
+```output rc=252
+start
+```
+
+```rexx
+o = .n2zqm~new
+do
+  say o~boom('user m')
+catch c = user m
+  say 'the method threw' c~condition c~thrown
+end
+::requires 'specfixture' LIBRARY
+::class n2zqm
+::method boom external "LIBRARY specfixture FxMethodThrow"
+```
+
+```output
+the method threw USER M 1
+```
+
+r[native.calls.throw.arguments]
+The name is a condition name that THROW takes, in either case: ERROR,
+FAILURE, HALT, LOSTDIGITS, NOMETHOD, NOSTRING, NOTREADY, NOVALUE or SYNTAX, or
+USER and one word, the words separated by blanks or tabs. ERROR, FAILURE and
+SYNTAX require an RC, the code for SYNTAX, and no other condition takes one.
+The description, where there is one, is a String, a number included
+([Deviation 173](r:native.calls.deviation.173)). The checks are made in that
+order, and then a SYNTAX code and its additional object are checked as THROW
+SYNTAX checks them. Where an argument fails a check, the call raises an error
+in the routine or method instead of throwing a condition, and does not return:
+`SYNTAX 93.900` where the name, the RC or the description fails, and the error
+[THROW SYNTAX](r:instr.throw.number) raises for a code or an additional object
+it does not take.
+
+```rexx
+throw = .context~package~findRoutine('FXTHROW')
+tests = .array~of(.array~new, .array~of('any'), .array~of('user a b'), -
+  .array~of('error'), .array~of('halt', 5), .array~of('halt', , .array~new), -
+  .array~of('syntax', 'abc'), .array~of('syntax', '93.9'), -
+  .array~of('syntax', 40.1, .array~new), .array~of('syntax', 40.1, , .nil), -
+  .array~of('Syntax', '+40.1 '))
+do args over tests
+  do
+    throw~callWith(args)
+  catch c = syntax
+    say c~code c~thrown
+  end
+end
+::requires 'specfixture' LIBRARY
+```
+
+```output
+93.900 0
+93.900 0
+93.900 0
+93.900 0
+93.900 0
+93.900 0
+33.905 0
+98.940 0
+93.900 0
+98.939 0
+40.1 1
+```
+
+r[native.calls.throw.names]
+An RC that is an object is kept as it is, and the condition object's `RC` is
+that object. Every condition `THROW` takes can be thrown, a tab separating the
+words of a `USER` name as a blank does, and a `SYNTAX` condition carries the
+description.
+
+```rexx
+throw = .context~package~findRoutine('FXTHROW')
+tests = .array~of(.array~of('error', .array~new), -
+  .array~of('failure', .mystr~new(7)), -
+  .array~of('user'||'09'x||'tabbed'), -
+  .array~of('halt'), .array~of('lostdigits'), .array~of('nomethod'), -
+  .array~of('nostring'), .array~of('notready'), .array~of('novalue'), -
+  .array~of('syntax', 40.1, 'text'))
+do args over tests
+  do
+    throw~callWith(args)
+  catch c = any
+    say c~condition c~thrown c~rc~class '['c~description']'
+  end
+end
+::requires 'specfixture' LIBRARY
+::class mystr subclass string
+```
+
+```output
+ERROR 1 The Array class []
+FAILURE 1 The MYSTR class []
+USER TABBED 1 The Object class []
+HALT 1 The Object class []
+LOSTDIGITS 1 The Object class []
+NOMETHOD 1 The Object class []
+NOSTRING 1 The Object class []
+NOTREADY 1 The Object class []
+NOVALUE 1 The Object class []
+SYNTAX 1 The String class [text]
+```
+
+r[native.calls.throw.handler]
+A command handler that throws a condition throws it at the clause that issued
+the command, from where it goes on as above, and `RC` is not set.
+
+```rexx
+call fxaddhandler 'N2ZQT'
+call on user late name never
+do
+  call issue
+catch c = user late
+  say 'caught' c~description c~thrown
+end
+exit
+never: say 'CALL ON ran'; return
+issue: procedure
+  address N2ZQT 'throw USER LATE'
+  say 'not reached'
+  return
+::requires 'specfixture' LIBRARY
+```
+
+```output
+caught from the handler 1
+```
+
+```rexx
+call fxaddhandler 'N2ZQT'
+rc = 'before'
+do
+  address N2ZQT 'throw USER LATE'
+catch c = user late
+  say 'caught' rc
+end
+::requires 'specfixture' LIBRARY
+```
+
+```output
+caught before
+```
+
+r[native.calls.throw.exit]
+A system exit that throws a condition throws it at the clause the exit was
+called for: the SAY clause for an `RXSIO` exit, the clause of an `RXMSQ`,
+`RXFNC`, `RXCMD`, `RXNOVAL` or `RXVALUE` exit, and for `RXHLT` and `RXTRC`,
+which are called after a clause, the clause that has just run. A CATCH clause
+around that clause takes it.
+
+r[native.calls.throw-object]
+`ThrowObject`, in the thread table from `THREAD_INTERFACE_VERSION_5_3_0` on,
+throws the condition a condition object describes. It checks and reads the
+object as [`RaiseConditionObject`](r:native.calls.condition-object) does, and
+an object that fails the checks raises the error it raises, not thrown. Unlike
+`Throw`, the call returns: the condition is held for the routine, which goes on
+running, and is thrown when it returns, as `Throw` throws it. The condition
+object of the thrown condition is a copy whose `THROWN` entry is `1`; the
+object the caller passed keeps the entries it had. A condition other than SYNTAX is thrown as it
+is, so `::OPTIONS` that turn a raised condition into an error do not apply to
+it, and its `RC` is the object the `RC` entry holds, as
+[`Throw`](r:native.calls.throw.names) keeps the object it is given. A `SYNTAX`
+error the routine raises after `ThrowObject` is raised in place of the thrown
+condition, and nothing of the thrown condition, its `RC` included, goes to the
+error.
+
+```rexx
+after = 'unset'
+d = .directory~new
+d~condition = 'USER SAVED'
+d~description = 'again'
+do
+  call fxthrowobject d
+catch c = user saved
+  say c~description c~thrown after d~hasIndex('THROWN')
+end
+e = .directory~new
+e~condition = 'ERROR'
+e~rc = 5
+do
+  call f e
+catch c = error
+  say 'caught' c~rc c~thrown
+end
+do
+  call fxthrowobject .directory~new
+catch c = syntax
+  say c~code c~thrown
+end
+exit
+f: procedure
+  call fxthrowobject arg(1)
+  return
+::requires 'specfixture' LIBRARY
+::options error syntax
+```
+
+```output
+again 1 ran on 0
+caught 5 1
+93.900 0
+```
+
+```rexx
+d = .directory~new
+d~condition = 'ERROR'
+d~rc = .array~of(1, 2)
+do
+  call fxthrowobject d
+catch c = error
+  say c~rc~class~id c~rc[2] c~thrown
+end
+do
+  call fxthrowobjectraise d
+catch c = syntax
+  say c~code c~rc c~thrown
+end
+::requires 'specfixture' LIBRARY
+```
+
+```output
+Array 2 1
+40.900 40 0
+```
+
+r[native.calls.send.thrown]
+A thrown condition that leaves code a routine or method runs through
+`CallRoutine` or `SendMessage` is held for the routine as a raised one is
+([the send rule](r:native.calls.send)), and its condition object's `THROWN`
+entry is `1`. Where the routine does not clear it, it is thrown again when the
+routine returns, at the clause that called the routine, and goes on from there.
+
+```rexx
+o = .thrower~new
+do
+  call fxsendkeep o, 'go'
+  say 'not reached'
+catch c = user boom
+  say 'caught' c~thrown seen
+end
+::requires 'specfixture' LIBRARY
+::class thrower
+::method go
+  throw user boom
+```
+
+```output
+caught 1 1
+```
 
 ## The caller's state
 

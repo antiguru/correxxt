@@ -1213,7 +1213,7 @@ RexxInfo	fuzz	instance	answers	rc 0
 RexxInfo	internalDigits	instance	answers	rc 0
 RexxInfo	internalMaxNumber	instance	answers	rc 0
 RexxInfo	internalMinNumber	instance	answers	rc 0
-RexxInfo	languageLevel	instance	diverge	diverge-stdout
+RexxInfo	languageLevel	instance	answers	rc 0
 RexxInfo	libraryPath	instance	answers	rc 0
 RexxInfo	majorVersion	instance	answers	rc 0
 RexxInfo	maxArraySize	instance	answers	rc 0
@@ -1221,7 +1221,7 @@ RexxInfo	maxExponent	instance	answers	rc 0
 RexxInfo	maxPathLength	instance	answers	rc 0
 RexxInfo	minExponent	instance	answers	rc 0
 RexxInfo	modification	instance	answers	rc 0
-RexxInfo	name	instance	diverge	diverge-stdout
+RexxInfo	name	instance	answers	rc 0
 RexxInfo	package	instance	answers	rc 0
 RexxInfo	pathSeparator	instance	answers	rc 0
 RexxInfo	platform	instance	answers	rc 0

@@ -22,6 +22,9 @@ use std::process::{Command, Stdio};
 
 const CASE_DIR: &str = "tests/compiled/cases";
 
+/// The programs whose required language level the header records.
+const LEVEL_DIR: &str = "tests/compiled/levels";
+
 const PROGRAMS: &str = "tests/compiled/programs";
 
 /// An image the oracle's `rexxc` wrote.
@@ -517,42 +520,29 @@ fn the_oracle_header_records_the_required_language_level() {
 }
 
 fn check_required_language_level(side: Side) {
-    for (source, expected) in [
-        ("say 'hello'", 60500),
-        ("do i = 1 to 2; nop; end", 60500),
-        ("finally = 1; say finally; say errortext(40)", 60500),
-        ("/* call gc */ interpret 'call gc'", 60500),
-        ("call ('GC'); say .nil~gc", 60500),
-        ("say ns:gc(); call ns:gc", 60500),
-        ("say 'gc'(); call 'gc'", 60500),
-        ("say gc(); call gc; exit; gc: return 1", 60500),
-        ("say gc()", 60600),
-        ("call gc", 60600),
-        ("say 'GC'(); exit; gc: return 1", 60600),
-        ("call 'GC'; exit; gc: return 1", 60600),
-        ("call gc\n::routine gc\nreturn 1", 60600),
-        ("gc: return 1\n::routine r\ncall gc", 60600),
-        ("::class c\n::constant count (gc())", 60600),
-        ("::options numeric inherit", 60600),
-        ("::options numeric noinherit", 60600),
-    ] {
-        std::fs::write(side.dir.join("level.rex"), source).expect("the source");
-        let result = side
-            .command(&side.rexxc)
-            .args(["level.rex", "level.rxo", "-s"])
-            .output()
-            .expect("rexxc starts");
-        assert!(result.status.success(), "{source:?}: {result:?}");
-        let image = std::fs::read(side.dir.join("level.rxo")).expect("the image");
-        // ProgramMetaData::requiredLevel, 24 bytes from the header's tag.
-        assert_eq!(
-            u32::from_le_bytes(image[44..48].try_into().unwrap()),
-            expected,
-            "{source:?} on {}",
-            side.rexxc.display()
-        );
-    }
-    std::fs::write(side.dir.join("level.rex"), "say gc()").expect("the source");
+    datadriven::walk(LEVEL_DIR, |file| {
+        file.run(|case| {
+            assert_eq!(
+                case.directive, "level",
+                "unknown directive {:?}",
+                case.directive
+            );
+            std::fs::write(side.dir.join("level.rex"), &case.input).expect("the source");
+            let result = side
+                .command(&side.rexxc)
+                .args(["level.rex", "level.rxo", "-s"])
+                .output()
+                .expect("rexxc starts");
+            assert!(result.status.success(), "{:?}: {result:?}", case.input);
+            let image = std::fs::read(side.dir.join("level.rxo")).expect("the image");
+            // ProgramMetaData::requiredLevel, 24 bytes from the header's tag.
+            format!(
+                "{}\n",
+                u32::from_le_bytes(image[44..48].try_into().unwrap())
+            )
+        });
+    });
+    std::fs::write(side.dir.join("level.rex"), "do; nop; finally; nop; end").expect("the source");
     let result = side
         .command(&side.rexxc)
         .args(["level.rex", "level.rxo", "-s", "-e"])
@@ -565,7 +555,7 @@ fn check_required_language_level(side: Side) {
         .expect("the encoded image's opening");
     assert_eq!(
         u32::from_le_bytes(decode(&encoded[..72])[24..28].try_into().unwrap()),
-        60600
+        60700
     );
     std::fs::remove_dir_all(&side.dir).expect("the directory is removed");
 }

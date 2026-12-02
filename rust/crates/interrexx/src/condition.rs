@@ -5,6 +5,7 @@ use interrexx_cast::CastFrom;
 use interrexx_core::ObjRef;
 
 use crate::Interp;
+use crate::activity::{HeldSend, WaitingSend};
 use crate::dispatch::context::LiveLevel;
 use crate::error::{Failure, FailureSite, Raised};
 use crate::plan::Package;
@@ -33,7 +34,7 @@ struct Unwinding {
     frame: Option<ObjRef>,
     frames: Vec<ObjRef>,
     origin: Option<(Package, Option<usize>)>,
-    propagated: bool,
+    propagated: crate::activity::Propagated,
     reraised: bool,
     reraised_object: Option<ObjRef>,
 }
@@ -54,6 +55,7 @@ mod key {
     pub(super) const RC: &[u8] = b"RC";
     pub(super) const RESULT: &[u8] = b"RESULT";
     pub(super) const STACKFRAMES: &[u8] = b"STACKFRAMES";
+    pub(super) const THROWN: &[u8] = b"THROWN";
     pub(super) const TRACEBACK: &[u8] = b"TRACEBACK";
 
     /// The order of a `SYNTAX` condition's entries, then the trap's
@@ -73,6 +75,7 @@ mod key {
         PACKAGE,
         CONDITION,
         PROPAGATED,
+        THROWN,
         INSTRUCTION,
     ];
 
@@ -81,6 +84,7 @@ mod key {
         CONDITION,
         DESCRIPTION,
         PROPAGATED,
+        THROWN,
         RC,
         ADDITIONAL,
         RESULT,
@@ -183,31 +187,18 @@ impl Interp {
 
     /// Gives every message whose send the unwinding failure ended the
     /// condition object no trap built: the object of the levels it has left,
-    /// or the kept object a level raised again.
+    /// or the kept object a level raised again. A send whose condition
+    /// another replaced is given its own object
+    /// (`r[class.message.send.settled.replaced]`).
     pub(crate) fn settle_failed_sends(&mut self, raised: &Raised) -> Result<(), Failure> {
-        if self.activity.failed_sends.is_empty() {
+        self.settle_replaced_sends();
+        if !self.has_own_failed_sends() {
             return Ok(());
         }
         #[cfg(test)]
         let settlement = settlement_observer::Settlement::start(self);
         let frame = self.roots.activity_mut().push_frame();
-        let origin = self.activity.failure_origin;
-        let object = match self.activity.reraised_object {
-            Some(object) => self.reraise_condition_object(object, origin),
-            None => {
-                // The levels already left, as a trap takes them: a level still
-                // running contributes its live frame instead.
-                let sites = self.activity.failure_sites.clone();
-                let unwound = Unwound {
-                    sites: &sites,
-                    frames: self.activity.failure_frames.clone(),
-                    origin,
-                    propagated: self.activity.failure_propagated,
-                    reraised: self.activity.failure_reraised,
-                };
-                self.build_condition_object_from(raised, None, false, Some(&unwound))
-            }
-        };
+        let object = self.settlement_object(raised);
         let attached = object.map(|object| {
             #[cfg(test)]
             let before = settlement.before_attach(self);
@@ -216,18 +207,328 @@ impl Interp {
             settlement.finish(self, object, before);
         });
         if attached.is_err() {
-            self.activity.failed_sends.clear();
+            self.forget_own_failed_sends();
         }
         self.roots.activity_mut().pop_frame(frame);
         attached
     }
 
+    /// The condition object the failed sends `raised` ended are given where
+    /// no trap builds one: that of the levels it has left, or a copy of the
+    /// kept object a level raised again, which the trap that takes it goes
+    /// on to change, without the `INSTRUCTION` a trap gave it
+    /// (`r[class.message.errorcondition.fixed]`).
+    fn settlement_object(&mut self, raised: &Raised) -> Result<ObjRef, Failure> {
+        let origin = self.activity.failure_origin;
+        match self.activity.reraised_object {
+            // One that `THROW PROPAGATE` passed on keeps the entries it was
+            // taken with, as a trap takes it (`r[instr.throw.propagate]`),
+            // in a copy of its own (`r[class.message.errorcondition.fixed]`).
+            Some(object) if raised.delivery.marks.thrown() && !self.activity.failure_reraised => {
+                let copy = self.condition_copy(object)?;
+                crate::dispatch::hash::directory_remove(self, copy, key::INSTRUCTION)?;
+                let propagated = self.activity.failure_propagated.level;
+                self.propagate_thrown_condition_object(copy, propagated)
+            }
+            Some(object) => {
+                let copy = self.condition_copy(object)?;
+                crate::dispatch::hash::directory_remove(self, copy, key::INSTRUCTION)?;
+                self.reraise_condition_object(copy, origin)
+            }
+            None => {
+                // The levels already left, as a trap takes them: a level still
+                // running contributes its live frame instead.
+                let sites = self.activity.failure_sites.clone();
+                let unwound = Unwound {
+                    sites: &sites,
+                    frames: self.activity.failure_frames.clone(),
+                    origin,
+                    propagated: self.activity.failure_propagated.level,
+                    reraised: self.activity.failure_reraised,
+                };
+                self.build_condition_object_from(raised, None, false, Some(&unwound))
+            }
+        }
+    }
+
+    /// The running activation's failed sends that `failure`, about to be
+    /// held by a FINALLY clause, ended: each is given its own condition
+    /// object now, and is not settled while the clause runs
+    /// (`r[class.message.send.settled.replaced]`). A send whose condition
+    /// another had replaced keeps the object it has.
+    pub(crate) fn hold_failed_sends(&mut self, failure: &Failure) -> Vec<HeldSend> {
+        let Failure::Raised(raised) = failure else {
+            return Vec::new();
+        };
+        let own: Vec<ObjRef> = self
+            .activity
+            .failed_sends
+            .iter()
+            .copied()
+            .filter(|&message| self.settles_here(message))
+            .collect();
+        let mut held = Vec::new();
+        let mut built = None;
+        for message in own {
+            if let Some(waiting) = self
+                .activity
+                .waiting_sends
+                .iter_mut()
+                .find(|waiting| waiting.message == message)
+            {
+                waiting.held = true;
+                held.push(HeldSend {
+                    message,
+                    built: false,
+                });
+                continue;
+            }
+            if !raised.travels() {
+                continue;
+            }
+            let object = match built {
+                Some(object) => object,
+                None => {
+                    // The trap that later takes the condition builds its own
+                    // object with the raise's objects too
+                    // (`r[instr.raise.description]`,
+                    // `r[instr.raise.additional]`,
+                    // `r[instr.throw.information]`), so this build leaves them
+                    // in place. The build roots each it takes as a temporary
+                    // of this frame, and they are back before the frame goes.
+                    let kept = (
+                        self.activity.pending_description,
+                        self.activity.pending_rc,
+                        self.activity.pending_additional,
+                        self.activity.pending_result,
+                    );
+                    let frame = self.roots.activity_mut().push_frame();
+                    let object = self.settlement_object(raised);
+                    (
+                        self.activity.pending_description,
+                        self.activity.pending_rc,
+                        self.activity.pending_additional,
+                        self.activity.pending_result,
+                    ) = kept;
+                    self.roots.activity_mut().pop_frame(frame);
+                    // A send whose object cannot be built is settled as the
+                    // condition goes on, as one no FINALLY clause holds is.
+                    let Ok(object) = object else {
+                        return held;
+                    };
+                    built = Some(object);
+                    object
+                }
+            };
+            self.activity.waiting_sends.push(WaitingSend {
+                message,
+                object,
+                held: true,
+            });
+            held.push(HeldSend {
+                message,
+                built: true,
+            });
+        }
+        held
+    }
+
+    /// The failed sends a FINALLY clause held let go: where the clause ended
+    /// normally its condition goes on and settles them as it would have, and
+    /// where another condition ended it each waits to be settled with its
+    /// own object (`r[class.message.send.settled.replaced]`).
+    pub(crate) fn release_held_sends(&mut self, held: &[HeldSend], ended: bool) {
+        for send in held {
+            let Some(at) = self
+                .activity
+                .waiting_sends
+                .iter()
+                .position(|waiting| waiting.message == send.message)
+            else {
+                continue;
+            };
+            if ended && send.built {
+                self.activity.waiting_sends.remove(at);
+            } else {
+                self.activity.waiting_sends[at].held = false;
+            }
+        }
+    }
+
+    /// The running activation's failed sends whose condition another
+    /// replaced, completed with their own condition object and taken off the
+    /// activity's lists (`r[class.message.send.settled.replaced]`).
+    pub(crate) fn settle_replaced_sends(&mut self) {
+        let mut at = 0;
+        while at < self.activity.waiting_sends.len() {
+            let waiting = &self.activity.waiting_sends[at];
+            let message = waiting.message;
+            if waiting.held
+                || !self.activity.failed_sends.contains(&message)
+                || !self.settles_here(message)
+            {
+                at += 1;
+                continue;
+            }
+            let WaitingSend { object, .. } = self.activity.waiting_sends.remove(at);
+            let frame = self.roots.activity_mut().push_frame();
+            self.roots.activity_mut().push_temp(message);
+            self.roots.activity_mut().push_temp(object);
+            self.activity
+                .failed_sends
+                .retain(|&failed| failed != message);
+            if let Some((raised, _)) = self.unsettled_sends.remove(&message) {
+                self.message_outcomes.insert(message, Some(raised));
+                self.message_completed(message);
+            }
+            self.set_native_entry(message, crate::dispatch::MESSAGE_CONDITION, object);
+            self.roots.activity_mut().pop_frame(frame);
+        }
+    }
+
+    /// The running activation's failed sends whose condition another
+    /// replaced, which [`Interp::settle_failed_sends`] settles with their own
+    /// object.
+    pub(crate) fn replaced_sends(&self) -> Vec<ObjRef> {
+        self.activity
+            .waiting_sends
+            .iter()
+            .filter(|waiting| {
+                !waiting.held
+                    && self.activity.failed_sends.contains(&waiting.message)
+                    && self.settles_here(waiting.message)
+            })
+            .map(|waiting| waiting.message)
+            .collect()
+    }
+
+    /// Whether `message`, a failed send, is one the running activation may
+    /// settle: one another activation made waits for that one to be done with
+    /// its condition (`r[class.message.send.settled]`).
+    pub(crate) fn settles_here(&self, message: ObjRef) -> bool {
+        match self.unsettled_sends.get(&message) {
+            Some((_, sender)) => {
+                self.activity.running.as_deref().map(|running| running.id) == Some(*sender)
+                    && !self.send_held(message)
+            }
+            None => !self.send_held(message),
+        }
+    }
+
+    /// Whether a FINALLY clause that is running holds the condition
+    /// `message`'s failed send ended (`r[class.message.send.settled.replaced]`).
+    fn send_held(&self, message: ObjRef) -> bool {
+        self.activity
+            .waiting_sends
+            .iter()
+            .any(|waiting| waiting.message == message && waiting.held)
+    }
+
+    /// The running activation's failed sends that other code sent again
+    /// before they were settled taken off the activity's list: the new send
+    /// alone settles each (`r[class.message.send.settled.again]`).
+    pub(crate) fn drop_superseded_sends(&mut self) {
+        if self.superseded_sends.is_empty() {
+            return;
+        }
+        let Some(running) = self.activity.running.as_deref().map(|running| running.id) else {
+            return;
+        };
+        let superseded = &mut self.superseded_sends;
+        let mut dropped = Vec::new();
+        self.activity.failed_sends.retain(|&message| {
+            let keep = !superseded.remove(&(message, running));
+            if !keep {
+                dropped.push(message);
+            }
+            keep
+        });
+        // Its object is not wanted any more, and would live on with the entry.
+        self.activity
+            .waiting_sends
+            .retain(|waiting| !dropped.contains(&waiting.message));
+        #[cfg(test)]
+        send_lists_observer::superseded_dropped(&dropped, &self.activity.waiting_sends);
+    }
+
+    /// Whether a failed send is one the running activation may settle.
+    pub(crate) fn has_own_failed_sends(&self) -> bool {
+        self.activity
+            .failed_sends
+            .iter()
+            .any(|&message| self.settles_here(message))
+    }
+
+    /// The failed sends the running activation may settle, taken off the
+    /// activity's list, which keeps the others.
+    fn take_own_failed_sends(&mut self) -> Vec<ObjRef> {
+        let (own, others): (Vec<ObjRef>, Vec<ObjRef>) = self
+            .activity
+            .failed_sends
+            .iter()
+            .partition(|&&message| self.settles_here(message));
+        self.activity.failed_sends = others;
+        own
+    }
+
+    /// The failed sends the running activation may settle completed, and
+    /// taken off the activity's list.
+    pub(crate) fn forget_own_failed_sends(&mut self) {
+        self.settle_replaced_sends();
+        self.complete_failed_sends();
+        self.take_own_failed_sends();
+    }
+
+    /// Every message whose send the unwinding failure ended, and that the
+    /// running activation may settle, completed, with that failure as its
+    /// error (`r[class.message.send.settled]`).
+    pub(crate) fn complete_failed_sends(&mut self) {
+        for at in 0..self.activity.failed_sends.len() {
+            let message = self.activity.failed_sends[at];
+            if !self.settles_here(message) {
+                continue;
+            }
+            if let Some((raised, _)) = self.unsettled_sends.remove(&message) {
+                self.message_outcomes.insert(message, Some(raised));
+                self.message_completed(message);
+            }
+        }
+    }
+
     /// What `Message~error` answers for every message whose send the
-    /// condition behind `object` ended.
+    /// condition behind `object` ended, and that the running activation may
+    /// settle.
     pub(crate) fn attach_condition(&mut self, object: ObjRef) {
-        for message in std::mem::take(&mut self.activity.failed_sends) {
+        self.settle_replaced_sends();
+        self.complete_failed_sends();
+        let frame = self.roots.activity_mut().push_frame();
+        let own = self.take_own_failed_sends();
+        for &message in &own {
+            self.roots.activity_mut().push_temp(message);
+        }
+        for message in own {
             self.set_native_entry(message, crate::dispatch::MESSAGE_CONDITION, object);
         }
+        self.roots.activity_mut().pop_frame(frame);
+    }
+
+    /// [`Interp::attach_condition`] for a trap or CATCH clause that takes the
+    /// condition, with `object` the trap's own, which holds its
+    /// `INSTRUCTION` and which the trap goes on to change. No failed send is
+    /// ever settled with it: every failed send the running activation may
+    /// settle and whose condition this is was settled with an object of its
+    /// own while the condition unwound to the trap
+    /// ([`Interp::settle_failed_sends`]), and one whose condition another
+    /// replaced is settled with its own here; so after that, none is left on
+    /// the activity's list for `object` to reach
+    /// (`r[class.message.errorcondition.fixed]`).
+    pub(crate) fn attach_trapped_condition(&mut self, object: ObjRef) {
+        self.settle_replaced_sends();
+        debug_assert!(
+            !self.has_own_failed_sends(),
+            "a failed send would be settled with the trap's condition object"
+        );
+        self.attach_condition(object);
     }
 
     /// The objects `message`'s `~notify` named sent `messageComplete` while the
@@ -384,6 +685,38 @@ impl Interp {
         Ok(object)
     }
 
+    /// The object a `THROW PROPAGATE` passed on, taken by a trap: `PROPAGATED`
+    /// says whether it left a level that is not an internal routine since it
+    /// was thrown again, and the rest is what it was taken with
+    /// (`r[instr.throw.propagate]`).
+    pub(crate) fn trap_thrown_condition_object(
+        &mut self,
+        object: ObjRef,
+        propagated: bool,
+    ) -> Result<ObjRef, Failure> {
+        let object = self.propagate_thrown_condition_object(object, propagated)?;
+        let instruction = self.text(b"SIGNAL");
+        self.condition_put(object, key::INSTRUCTION, instruction)?;
+        Ok(object)
+    }
+
+    /// The object a `THROW PROPAGATE` passed on, with `PROPAGATED` saying
+    /// whether it left a level since it was thrown again; its other entries
+    /// are what it was taken with (`r[instr.throw.propagate]`).
+    fn propagate_thrown_condition_object(
+        &mut self,
+        object: ObjRef,
+        propagated: bool,
+    ) -> Result<ObjRef, Failure> {
+        self.roots.activity_mut().push_temp(object);
+        let propagated = match propagated {
+            true => crate::eval::LOGICAL_TRUE,
+            false => crate::eval::LOGICAL_FALSE,
+        };
+        self.condition_put(object, key::PROPAGATED, propagated)?;
+        Ok(object)
+    }
+
     /// Marks the object of a condition held while its trap was delayed as
     /// taken by the `SIGNAL ON` trap that released it; the rest of it is the
     /// raise's (rexxref `condtra.xml`, CALL ON: the update of the condition
@@ -437,7 +770,17 @@ impl Interp {
             self.roots.activity_mut().push_temp(object);
         }
         let unwound = levels.unwound();
+        let [description, rc] = levels.thrown_objects();
+        if description.is_some() || rc.is_some() {
+            self.activity.pending_description = description;
+            self.activity.pending_rc = rc;
+        }
         let object = match levels.reraised_object() {
+            // One that `THROW PROPAGATE` passed on keeps the entries it was
+            // taken with, as a trap takes it (`r[instr.throw.propagate]`).
+            Some(object) if raised.delivery.marks.thrown() && !unwound.reraised => {
+                self.propagate_thrown_condition_object(object, unwound.propagated)
+            }
             Some(object) => self.reraise_condition_object(object, unwound.origin),
             None => self.build_condition_object_from(raised, None, true, Some(&unwound)),
         };
@@ -544,6 +887,12 @@ impl Interp {
             false => crate::eval::LOGICAL_FALSE,
         };
         entries.push((key::PROPAGATED, propagated));
+        // r[cond.information.object.thrown]
+        let thrown = match raised.delivery.marks.thrown() {
+            true => crate::eval::LOGICAL_TRUE,
+            false => crate::eval::LOGICAL_FALSE,
+        };
+        entries.push((key::THROWN, thrown));
         self.roots.activity_mut().push_temp(frames);
         entries.push((key::STACKFRAMES, frames));
         self.roots.activity_mut().push_temp(traceback);
@@ -795,3 +1144,6 @@ mod tests;
 
 #[cfg(test)]
 pub(crate) mod settlement_observer;
+
+#[cfg(test)]
+pub(crate) mod send_lists_observer;

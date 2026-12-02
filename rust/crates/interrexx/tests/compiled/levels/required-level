@@ -1,0 +1,320 @@
+# The required language level the image header records
+# (r[env.invocation.rexxc.required-level]): each case is a program, its
+# result the level rexxc records for it.
+
+# Forms of every level that raise nothing.
+
+level
+say 'hello'
+----
+60500
+
+level
+do i = 1 to 2; nop; end
+----
+60500
+
+level
+finally = 1; say finally; say errortext(40)
+----
+60500
+
+level
+catch = 1; throw = 2; say catch throw
+----
+60500
+
+level
+/* call gc */ interpret 'call gc'
+----
+60500
+
+level
+interpret 'do; nop; finally; nop; end; throw halt; say beep(1, 1)'
+----
+60500
+
+level
+call ('GC'); say .nil~gc; say .nil~beep
+----
+60500
+
+level
+say ns:gc(); call ns:gc; say ns:directory()
+----
+60500
+
+level
+say 'gc'(); call 'gc'; call 'Beep'
+----
+60500
+
+# A symbol call of a name the body has a label for reaches the label.
+
+level
+say gc(); call gc; exit; gc: return 1
+----
+60500
+
+level
+say beep(1, 1); call directory; exit; beep: directory: return 1
+----
+60500
+
+level
+say filespec('n', 'x'); exit; filespec: return 1
+----
+60500
+
+level
+say errortext(40.1, 'x'); exit; errortext: return 1
+----
+60500
+
+# GC and the NUMERIC options of ::OPTIONS are 6.06.
+
+level
+say gc()
+----
+60600
+
+level
+call gc
+----
+60600
+
+level
+say 'GC'(); exit; gc: return 1
+----
+60600
+
+level
+call 'GC'; exit; gc: return 1
+----
+60600
+
+level
+call gc
+::routine gc
+return 1
+----
+60600
+
+level
+gc: return 1
+::routine r
+call gc
+----
+60600
+
+level
+::class c
+::constant count (gc())
+----
+60600
+
+level
+::options numeric inherit
+----
+60600
+
+level
+::options numeric noinherit
+----
+60600
+
+# CATCH, FINALLY and THROW are 6.07, in any body.
+
+level
+do; nop; catch syntax; nop; end
+----
+60700
+
+level
+do; nop; catch c = syntax; end
+----
+60700
+
+level
+do; nop; catch any; end
+----
+60700
+
+level
+do; nop; finally; nop; end
+----
+60700
+
+level
+loop 2; nop; finally; end
+----
+60700
+
+level
+select; when 1 then nop; finally; nop; end
+----
+60700
+
+level
+throw halt
+----
+60700
+
+level
+throw syntax 40
+----
+60700
+
+level
+throw propagate
+----
+60700
+
+level
+::method m
+do; catch syntax; end
+----
+60700
+
+level
+::routine r
+throw halt
+----
+60700
+
+# BEEP, DIRECTORY and FILESPEC calls that reach the built-in are 6.07.
+
+level
+say beep(1, 1)
+----
+60700
+
+level
+call beep 1, 1
+----
+60700
+
+level
+say directory()
+----
+60700
+
+level
+call directory
+----
+60700
+
+level
+say filespec('n', 'a/b')
+----
+60700
+
+level
+call filespec 'n', 'a/b'
+----
+60700
+
+level
+say 'BEEP'(1, 1)
+----
+60700
+
+level
+call 'DIRECTORY'
+----
+60700
+
+level
+say 'DIRECTORY'(); exit; directory: return 1
+----
+60700
+
+level
+call filespec 'n', 'x'
+::routine filespec
+return 1
+----
+60700
+
+level
+::class c
+::constant k (directory())
+----
+60700
+
+level
+::method m
+call directory
+----
+60700
+
+# ERRORTEXT is 6.07 with more than one argument, up to the last one given.
+
+level
+say errortext(40.1)
+----
+60500
+
+level
+say errortext(40.1,)
+----
+60500
+
+level
+say errortext(40.1,,)
+----
+60500
+
+level
+say errortext(40.1 'x')
+----
+60500
+
+level
+call errortext 40.1,
+----
+60500
+
+level
+say errortext(40.1, 'x')
+----
+60700
+
+level
+say errortext(40, 'x')
+----
+60700
+
+level
+say errortext(, 'x')
+----
+60700
+
+level
+say errortext(40.1, , 'x')
+----
+60700
+
+level
+call errortext 40.1, 'x'
+----
+60700
+
+level
+say 'ERRORTEXT'(40.1, 'x')
+----
+60700
+
+# The highest level any form needs.
+
+level
+say errortext(40.1, 'x'); x = gc()
+----
+60700
+
+level
+::options numeric inherit
+::routine r
+do; nop; finally; end
+----
+60700

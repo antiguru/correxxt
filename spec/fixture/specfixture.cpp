@@ -229,12 +229,110 @@ RexxRoutine2(RexxObjectPtr, FxSend, RexxObjectPtr, target, CSTRING, message)
     return answer == NULLOBJECT ? context->String("no result") : answer;
 }
 
+// Sends `message` to `target` and answers the entry `name` of the condition the message raised,
+// or `(none)` where the condition has no such entry, clearing the condition; answers
+// `no condition` where the message raised none.
+// Serves r[native.calls.send.entries].
+RexxRoutine3(RexxObjectPtr, FxSendEntry, RexxObjectPtr, target, CSTRING, message, CSTRING, name)
+{
+    context->SendMessage0(target, message);
+    if (!context->CheckCondition())
+    {
+        return context->String("no condition");
+    }
+    RexxDirectoryObject info = context->GetConditionInfo();
+    RexxObjectPtr entry = context->DirectoryAt(info, name);
+    context->ClearCondition();
+    return entry == NULLOBJECT ? context->String("(none)") : entry;
+}
+
+// Sends `message` to `target` and clears a condition the message raised without reading it,
+// answering `cleared`, or the message's result.
+// Serves r[native.calls.send.cleared].
+RexxRoutine2(RexxObjectPtr, FxDiscard, RexxObjectPtr, target, CSTRING, message)
+{
+    RexxObjectPtr answer = context->SendMessage0(target, message);
+    if (context->CheckCondition())
+    {
+        context->ClearCondition();
+        return context->String("cleared");
+    }
+    return answer == NULLOBJECT ? context->String("no result") : answer;
+}
+
 // Raises the condition described by a directory.
 // Serves r[native.calls.condition-object.code-spelling].
 RexxRoutine1(RexxObjectPtr, FxConditionCode, RexxObjectPtr, condition)
 {
     context->RaiseConditionObject(static_cast<RexxDirectoryObject>(condition));
     return NULLOBJECT;
+}
+
+// Throws the condition `name` with `rc`, `description` and `additional`, each passed on as it
+// came, an omitted one as none. The call does not return, so the caller's variable `AFTER` is
+// never set.
+// Serves r[native.calls.throw].
+RexxRoutine4(RexxObjectPtr, FxThrow, OPTIONAL_CSTRING, name, OPTIONAL_RexxObjectPtr, rc,
+             OPTIONAL_RexxObjectPtr, description, OPTIONAL_RexxObjectPtr, additional)
+{
+    context->Throw(name, rc, (RexxStringObject)description, additional);
+    context->SetContextVariable("AFTER", context->String("ran on"));
+    return context->String("returned");
+}
+
+// Throws the condition the condition object `condition` describes, then sets the caller's
+// variable `AFTER` and answers `returned`.
+// Serves r[native.calls.throw-object].
+RexxRoutine1(CSTRING, FxThrowObject, RexxObjectPtr, condition)
+{
+    context->ThrowObject((RexxDirectoryObject)condition);
+    context->SetContextVariable("AFTER", context->String("ran on"));
+    return "returned";
+}
+
+// Throws the condition the condition object `condition` describes, then raises SYNTAX 40.900
+// with `after` and answers `returned`.
+// Serves r[native.calls.throw-object].
+RexxRoutine1(CSTRING, FxThrowObjectRaise, RexxObjectPtr, condition)
+{
+    context->ThrowObject((RexxDirectoryObject)condition);
+    context->RaiseException1(Rexx_Error_Incorrect_call_user_defined, context->String("after"));
+    return "returned";
+}
+
+// Raises the condition the condition object `condition` describes, or throws it where `how` is
+// `throw`, then sets the caller's variable `SEEN` to the `RC` entry of the condition the routine
+// holds, as `GetConditionInfo` answers it, and answers `returned`.
+// Serves r[native.calls.condition-object].
+RexxRoutine2(CSTRING, FxConditionRc, RexxObjectPtr, condition, CSTRING, how)
+{
+    if (strcmp(how, "throw") == 0)
+    {
+        context->ThrowObject((RexxDirectoryObject)condition);
+    }
+    else
+    {
+        context->RaiseConditionObject((RexxDirectoryObject)condition);
+    }
+    RexxObjectPtr seen = context->DirectoryAt(context->GetConditionInfo(), "RC");
+    context->SetContextVariable("SEEN", seen == NULLOBJECT ? context->String("none") : seen);
+    return "returned";
+}
+
+// Sends `message` to `target`, sets the caller's variable `SEEN` to the `THROWN` entry of the
+// condition the message left pending, or to `none`, and answers `returned`. It does not clear
+// the condition.
+// Serves r[native.calls.send.thrown].
+RexxRoutine2(CSTRING, FxSendKeep, RexxObjectPtr, target, CSTRING, message)
+{
+    context->SendMessage0(target, message);
+    RexxObjectPtr seen = context->String("none");
+    if (context->CheckCondition())
+    {
+        seen = context->DirectoryAt(context->GetConditionInfo(), "THROWN");
+    }
+    context->SetContextVariable("SEEN", seen);
+    return "returned";
 }
 
 // The caller's variable pool.
@@ -399,11 +497,13 @@ RexxRoutine0(RexxObjectPtr, FxHaltThis)
 // ---------------------------------------------------------------------------------------------
 // A command handler.
 
-// Serves r[native.handlers.answer], r[native.handlers.condition], r[native.handlers.context].
+// Serves r[native.handlers.answer], r[native.handlers.condition], r[native.handlers.context],
+// r[native.calls.throw.handler].
 // Runs the command `WORD [VALUE]`: `rc N` answers N, `text S` answers the string S, `none`
 // answers nothing, `error N` and `failure N` raise that condition with the return code N, `var S`
-// sets the issuing program's variable `CMDVAR` to S and answers 0, and `address` answers the
-// environment's name. Any other command raises FAILURE with the return code -1.
+// sets the issuing program's variable `CMDVAR` to S and answers 0, `address` answers the
+// environment's name, and `throw NAME` throws the condition NAME with the description `from the
+// handler`. Any other command raises FAILURE with the return code -1.
 static RexxObjectPtr RexxEntry fixtureCommand(RexxExitContext *context, RexxStringObject address,
                                               RexxStringObject command)
 {
@@ -440,6 +540,11 @@ static RexxObjectPtr RexxEntry fixtureCommand(RexxExitContext *context, RexxStri
     if (strcmp(word, "address") == 0)
     {
         return address;
+    }
+    if (strcmp(word, "throw") == 0)
+    {
+        context->Throw(value, NULLOBJECT, context->String("from the handler"), NULLOBJECT);
+        return NULLOBJECT;
     }
     context->RaiseCondition("FAILURE", command, NULLOBJECT, context->WholeNumber(-1));
     return NULLOBJECT;
@@ -496,6 +601,14 @@ RexxMethod1(RexxObjectPtr, FxObjGet, CSTRING, name)
     return value == NULLOBJECT ? context->String("(unset)") : value;
 }
 
+// Throws the condition `name`; the call does not return.
+// Serves r[native.calls.throw].
+RexxMethod1(CSTRING, FxMethodThrow, CSTRING, name)
+{
+    context->Throw(name, NULLOBJECT, NULLOBJECT, NULLOBJECT);
+    return "returned";
+}
+
 // Serves r[native.calls.raise].
 RexxMethod1(CSTRING, FxMethodRaise, CSTRING, message)
 {
@@ -541,6 +654,13 @@ static RexxRoutineEntry fixtureRoutines[] =
     REXX_TYPED_ROUTINE(FxCondition, FxCondition),
     REXX_TYPED_ROUTINE(FxConditionObject, FxConditionObject),
     REXX_TYPED_ROUTINE(FxSend, FxSend),
+    REXX_TYPED_ROUTINE(FxDiscard, FxDiscard),
+    REXX_TYPED_ROUTINE(FxSendEntry, FxSendEntry),
+    REXX_TYPED_ROUTINE(FxThrow, FxThrow),
+    REXX_TYPED_ROUTINE(FxThrowObject, FxThrowObject),
+    REXX_TYPED_ROUTINE(FxThrowObjectRaise, FxThrowObjectRaise),
+    REXX_TYPED_ROUTINE(FxSendKeep, FxSendKeep),
+    REXX_TYPED_ROUTINE(FxConditionRc, FxConditionRc),
     REXX_TYPED_ROUTINE(FxConditionCode, FxConditionCode),
     REXX_TYPED_ROUTINE(FxSetVar, FxSetVar),
     REXX_TYPED_ROUTINE(FxGetVar, FxGetVar),
@@ -571,6 +691,7 @@ static RexxMethodEntry fixtureMethods[] =
     REXX_METHOD(FxObjSet, FxObjSet),
     REXX_METHOD(FxObjGet, FxObjGet),
     REXX_METHOD(FxMethodRaise, FxMethodRaise),
+    REXX_METHOD(FxMethodThrow, FxMethodThrow),
     REXX_LAST_METHOD()
 };
 

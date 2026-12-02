@@ -5,16 +5,17 @@ use std::ops::Range;
 use interrexx_inventory::errors::{
     E8_1, E9_1, E18_1, E18_2, E19_2, E19_3, E19_4, E20_901, E20_902, E20_905, E20_906, E20_907,
     E20_908, E20_909, E20_911, E20_912, E20_914, E20_915, E20_918, E20_922, E20_927, E20_931,
-    E20_936, E21_901, E21_903, E21_904, E21_905, E21_906, E21_907, E21_908, E21_909, E21_911,
-    E24_1, E25_1, E25_2, E25_3, E25_4, E25_11, E25_15, E25_17, E25_905, E25_906, E25_907, E25_908,
-    E25_909, E25_911, E25_912, E25_913, E25_914, E25_915, E25_916, E25_917, E25_918, E25_919,
-    E25_921, E25_922, E25_923, E25_929, E25_939, E26_7, E31_2, E31_3, E35_1, E35_912, E35_913,
-    E35_915, E35_916, E35_917, E35_918, E35_922, E35_923, E35_924, E35_925, E35_926, E35_927,
-    E35_928, E35_929, E35_930, E35_932, E35_933, E35_937, E46_1, E46_901, E46_902, E46_903, E47_1,
-    E49_2, E89_1, E99_907, E99_908, E99_910, E99_912, E99_913, E99_915, E99_923, E99_924, E99_930,
-    E99_948, E99_950, Msg,
+    E20_936, E20_937, E21_901, E21_903, E21_904, E21_905, E21_906, E21_907, E21_908, E21_909,
+    E21_911, E24_1, E25_1, E25_2, E25_3, E25_4, E25_11, E25_15, E25_17, E25_905, E25_906, E25_907,
+    E25_908, E25_909, E25_911, E25_912, E25_913, E25_914, E25_915, E25_916, E25_917, E25_918,
+    E25_919, E25_921, E25_922, E25_923, E25_929, E25_939, E25_940, E25_941, E26_7, E31_2, E31_3,
+    E35_1, E35_912, E35_913, E35_915, E35_916, E35_917, E35_918, E35_922, E35_923, E35_924,
+    E35_925, E35_926, E35_927, E35_928, E35_929, E35_930, E35_932, E35_933, E35_937, E35_938,
+    E35_939, E46_1, E46_901, E46_902, E46_903, E47_1, E49_2, E89_1, E99_907, E99_908, E99_910,
+    E99_912, E99_913, E99_915, E99_923, E99_924, E99_930, E99_948, E99_950, Msg,
 };
 
+use crate::RequiredLanguageLevel;
 use crate::ast::{
     Call, Catch, CatchCode, CatchCondition, ConditionTrap, Forward, Guard, Instruction,
     InstructionKind, NumericSetting, ParseSource, Raise, RaiseResult, Signal, Tail, Trace, Use,
@@ -78,6 +79,8 @@ const KW_TRACE: usize = 32;
 const KW_USE: usize = 33;
 const KW_WHEN: usize = 34;
 const KW_CATCH: usize = 35;
+const KW_FINALLY: usize = 36;
+const KW_THROW: usize = 37;
 
 // Positions in the `CONDITIONS` table. `CALL ON` accepts a strict subset of
 // what `SIGNAL ON` does, so both lists are spelled out at their use sites.
@@ -107,6 +110,35 @@ const POPT_UPPER: usize = 6;
 const POPT_VALUE: usize = 7;
 const POPT_VAR: usize = 8;
 const POPT_VERSION: usize = 9;
+
+/// The errors in which RAISE and THROW differ while their operands parse.
+struct RaiseCodes {
+    no_condition: Msg<0>,
+    unknown_condition: Msg<1>,
+    unknown_option: Msg<1>,
+    no_description: Msg<0>,
+    no_additional: Msg<0>,
+    /// Whether RETURN and EXIT are options.
+    result: bool,
+}
+
+const RAISE_CODES: RaiseCodes = RaiseCodes {
+    no_condition: E20_914,
+    unknown_condition: E25_906,
+    unknown_option: E25_907,
+    no_description: E35_922,
+    no_additional: E35_923,
+    result: true,
+};
+
+const THROW_CODES: RaiseCodes = RaiseCodes {
+    no_condition: E20_937,
+    unknown_condition: E25_940,
+    unknown_option: E25_941,
+    no_description: E35_938,
+    no_additional: E35_939,
+    result: false,
+};
 
 // Positions in the `SUB_KEYWORDS` table, pinned the same way by
 // `tests::keyword_indices_still_name_their_own_spellings`.
@@ -590,9 +622,9 @@ impl<'a> Inst<'a> {
                 self.next_real();
                 self.if_instruction(cursor, PendingThen::When, block)
             }
-            // `ELSE` and `OTHERWISE` parse nothing at all. Both take their
-            // location from the keyword token and let block translation trim
-            // whatever shares the line.
+            // `ELSE`, `OTHERWISE` and `FINALLY` parse nothing at all. Each
+            // takes its location from the keyword token and lets block
+            // translation trim whatever shares the line.
             KW_ELSE => {
                 self.next_real();
                 Ok(self.finish_split(
@@ -611,9 +643,20 @@ impl<'a> Inst<'a> {
                     Remainder::Instruction,
                 ))
             }
+            KW_FINALLY => {
+                self.next_real();
+                self.ctx.note_level(RequiredLanguageLevel::V6_07);
+                Ok(self.finish_split(
+                    cursor,
+                    InstructionKind::Finally { block: None },
+                    keyword_end,
+                    Remainder::Instruction,
+                ))
+            }
             KW_CATCH => {
                 self.next_real();
                 let catch = self.catch()?;
+                self.ctx.note_level(RequiredLanguageLevel::V6_07);
                 Ok(self.finish(cursor, InstructionKind::Catch(Box::new(catch))))
             }
             KW_END => {
@@ -763,8 +806,14 @@ impl<'a> Inst<'a> {
             }
             KW_RAISE => {
                 self.next_real();
-                let raise = self.raise()?;
+                let raise = self.raise(&RAISE_CODES)?;
                 Ok(self.finish(cursor, InstructionKind::Raise(Box::new(raise))))
+            }
+            KW_THROW => {
+                self.next_real();
+                let throw = self.raise(&THROW_CODES)?;
+                self.ctx.note_level(RequiredLanguageLevel::V6_07);
+                Ok(self.finish(cursor, InstructionKind::Throw(Box::new(throw))))
             }
             KW_USE => {
                 self.next_real();
@@ -1069,14 +1118,15 @@ impl<'a> Inst<'a> {
         }
     }
 
-    /// A condition name, then five options.
-    fn raise(&mut self) -> Result<Raise, ParseError> {
-        // Measured as 20.914 for a bare `raise`.
+    /// A condition name, then the options: RAISE's five, or THROW's three,
+    /// with `codes` naming the errors that differ between the two.
+    fn raise(&mut self, codes: &RaiseCodes) -> Result<Raise, ParseError> {
+        // Measured as 20.914 for a bare `raise`, 20.937 for a bare `throw`.
         let Some(token) = self.next_real() else {
-            return Err(self.error(E20_914, []));
+            return Err(self.error(codes.no_condition, []));
         };
         let TokenKind::Symbol { id, .. } = token.kind else {
-            return Err(self.error(E20_914, []));
+            return Err(self.error(codes.no_condition, []));
         };
         let which = self.ctx.keywords.conditions.index_of(id);
         let mut raise = Raise {
@@ -1119,20 +1169,19 @@ impl<'a> Inst<'a> {
             ) => {}
             // ANY reaches here, because nothing can be raised for every
             // condition at once: measured, `raise any` is rc 231, Error 25.906,
-            // as is `raise foo`.
-            _ => return Err(self.found(E25_906, Some(token))),
+            // as is `raise foo` (25.940 for THROW).
+            _ => return Err(self.found(codes.unknown_condition, Some(token))),
         }
 
         while let Some(token) = self.next_real() {
-            // Measured as 25.907.
+            // Measured as 25.907 (25.941 for THROW).
             if token.kind.tag() != Tag::Symbol {
-                return Err(self.found(E25_907, Some(token)));
+                return Err(self.found(codes.unknown_option, Some(token)));
             }
             match self.sub_keyword(token) {
-                // 25.908 and
-                // 35.922.
+                // 25.908, and 35.922 (35.938 for THROW).
                 Some(SUB_DESCRIPTION) => {
-                    self.forward_option(&mut raise.description, E25_908, E35_922)?;
+                    self.forward_option(&mut raise.description, E25_908, codes.no_description)?;
                 }
                 // ADDITIONAL and ARRAY exclude each other and share 25.909.
                 Some(SUB_ADDITIONAL) => {
@@ -1140,7 +1189,7 @@ impl<'a> Inst<'a> {
                         return Err(self.error(E25_909, []));
                     }
                     let Some(value) = parse_constant_expression(self.ctx, &mut self.cursor)? else {
-                        return Err(self.error(E35_923, []));
+                        return Err(self.error(codes.no_additional, []));
                     };
                     raise.additional = Some(value);
                 }
@@ -1158,8 +1207,9 @@ impl<'a> Inst<'a> {
                 }
                 // RETURN and EXIT exclude each other, share
                 // error 25.911, and both take an OPTIONAL value: measured,
-                // `raise error 1 return` is rc 0.
-                Some(index @ (SUB_RETURN | SUB_EXIT)) => {
+                // `raise error 1 return` is rc 0. THROW takes neither
+                // (measured, 25.941).
+                Some(index @ (SUB_RETURN | SUB_EXIT)) if codes.result => {
                     if raise.result.is_some() {
                         return Err(self.error(E25_911, []));
                     }
@@ -1169,7 +1219,7 @@ impl<'a> Inst<'a> {
                         value,
                     });
                 }
-                _ => return Err(self.found(E25_907, Some(token))),
+                _ => return Err(self.found(codes.unknown_option, Some(token))),
             }
         }
         Ok(raise)
@@ -1373,7 +1423,7 @@ impl<'a> Inst<'a> {
                     _ => {
                         let name = self.value_of(token);
                         let args = self.arg_list(None)?;
-                        self.ctx.note_symbol_call(*id);
+                        self.ctx.note_symbol_call(*id, args.len());
                         Ok(Call::Named {
                             name,
                             literal: false,
@@ -1387,7 +1437,7 @@ impl<'a> Inst<'a> {
             TokenKind::Literal { value } => {
                 let name = value.clone();
                 let args = self.arg_list(None)?;
-                self.ctx.note_literal_call(&name);
+                self.ctx.note_literal_call(&name, args.len());
                 Ok(Call::Named {
                     name,
                     literal: true,
@@ -1882,6 +1932,7 @@ fn select_node(label: Option<SymbolId>, case: Option<ExprId>) -> InstructionKind
         whens: Vec::new(),
         otherwise: None,
         end: None,
+        handlers: None,
     }
 }
 

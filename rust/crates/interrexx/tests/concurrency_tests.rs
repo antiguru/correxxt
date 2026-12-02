@@ -36,8 +36,6 @@ const EXCLUDED_DIRS: &[(&str, &str)] = &[
     ("extensions/", "native extension"),
     ("samples/", "native sample"),
     ("base/class/CommandHandler.testGroup", "CommandHandler"),
-    // FINALLY clauses are of language level 6.07 (decisions.md, the language level).
-    ("base/keyword/FINALLY.testGroup", "language level 6.07"),
 ];
 
 /// A `::METHOD`, `::ROUTINE` or `::RESOURCE` of a group file.
@@ -551,6 +549,8 @@ fn the_detector_tells_an_instruction_from_a_name_that_only_looks_like_one() {
     expect("TEST_CLASS", &["Alarm", "GUARD"]);
 }
 
+#[path = "../../interrexx-capi-rxapi/tests/support/cdylibs.rs"]
+mod cdylibs;
 #[path = "support/group_runner.rs"]
 mod group_runner;
 #[path = "support/suite_rows/mod.rs"]

@@ -169,6 +169,8 @@ pub(crate) enum Step {
     Store { pc: u32, slot: u32, src: u16 },
     /// The op at `pc`, through the host.
     Op { pc: u32 },
+    /// A call or send through the host, with a continuation at `pc + 1`.
+    Invoke { pc: u32 },
     /// A value echo op at `pc`: through the host while the block says `TRACE`
     /// shows intermediates (`Native::intermediates`), skipped otherwise, as
     /// the op's own gate would.
@@ -217,7 +219,7 @@ pub(crate) enum Step {
     /// while the block is steady; the op through the host otherwise.
     BlockStart { pc: u32 },
     /// An op between clause regions the host runs, which may answer
-    /// [`JUMP`]: a `SELECT`'s own ops.
+    /// [`JUMP`]: a `SELECT`'s own ops, and the opening of a block's guard.
     Between { pc: u32 },
     /// A loop's header test region's `Op::LoopTest` at `pc`: the region's
     /// clause, which the host opens and keeps, the steps after it up to its
@@ -268,13 +270,25 @@ pub(crate) enum CondStep {
         rhs: u16,
         dst: u16,
     },
-    /// `&` (`and`) or `|` of two values that are already `0` or `1`.
+    /// A binary operation on two values that are already `0` or `1`.
     Logic {
-        and: bool,
+        op: Logic,
         lhs: u16,
         rhs: u16,
         dst: u16,
     },
+    /// Logical negation of a value that is already `0` or `1`.
+    Not {
+        src: u16,
+        dst: u16,
+    },
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Logic {
+    And,
+    Or,
+    Xor,
 }
 
 /// What a loop's pass boundary tests besides its step.
@@ -546,6 +560,7 @@ pub(crate) struct Compiled {
     module: Option<JITModule>,
     entry: Entry,
     registers: u16,
+    resumes: Box<[u32]>,
 }
 
 impl Drop for Compiled {
@@ -560,13 +575,26 @@ impl Drop for Compiled {
 }
 
 impl Compiled {
+    pub(crate) fn can_resume(&self, at: u32) -> bool {
+        self.resumes.contains(&at)
+    }
+
     /// Runs passes against `registers` until a helper answers [`STOP`].
-    pub(crate) fn run(&self, registers: RegFrame<'_>, host: &mut dyn Host) -> u32 {
+    pub(crate) fn run(
+        &self,
+        registers: RegFrame<'_>,
+        host: &mut dyn Host,
+        resume: Option<u32>,
+        passes: u64,
+    ) -> (u32, u64) {
         assert!(
             registers.len() >= self.registers,
             "a compiled pass run against a frame smaller than the one it was compiled for"
         );
+        debug_assert!(resume.is_none_or(|at| self.can_resume(at)));
         let mut native = Native::new(registers.as_ptr().cast());
+        native.resume_at = u64::from(resume.unwrap_or(u32::MAX));
+        native.passes = passes;
         host.leave(&mut native);
         let mut ctx = Ctx {
             native,
@@ -580,7 +608,7 @@ impl Compiled {
         // Every exit is a helper's answer, so `enter` has already written
         // the block back; this is the same call made idempotent.
         ctx.host.enter(&mut ctx.native);
-        answer
+        (answer, ctx.native.passes)
     }
 }
 
@@ -804,6 +832,7 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
             Step::Open { .. }
             | Step::Close { .. }
             | Step::Op { .. }
+            | Step::Invoke { .. }
             | Step::Trace { .. }
             | Step::ParseGuard { .. }
             | Step::Jump { .. }
@@ -833,6 +862,7 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
                 .iter()
                 .map(|step| match *step {
                     CondStep::Const { dst, .. } | CondStep::Load { dst, .. } => dst,
+                    CondStep::Not { src, dst } => src.max(dst),
                     CondStep::Arith { lhs, rhs, dst, .. }
                     | CondStep::Compare { lhs, rhs, dst, .. }
                     | CondStep::Logic { lhs, rhs, dst, .. } => lhs.max(rhs).max(dst),
@@ -885,6 +915,14 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
         s.returns.push(AbiParam::new(types::I32));
         s
     };
+    let resumes: Box<[u32]> = pass
+        .steps
+        .iter()
+        .filter_map(|step| match *step {
+            Step::Invoke { pc } => Some(pc + 1),
+            _ => None,
+        })
+        .collect();
     {
         let mut b = FunctionBuilder::new(&mut context.func, &mut builder_context);
         let bare = b.import_signature(helper_signature(false));
@@ -913,6 +951,26 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
         let registers = b.ins().load(pointer, Emit::flags(), ctx, layout::REGISTERS);
         let no = b.ins().iconst(types::I64, 0);
         b.def_var(fast, no);
+        let mut resume_blocks = HashMap::new();
+        if !resumes.is_empty() {
+            let resume = b
+                .ins()
+                .load(types::I64, Emit::flags(), ctx, layout::RESUME_AT);
+            let fresh = b
+                .ins()
+                .icmp_imm_u(IntCC::Equal, resume, i64::from(u32::MAX));
+            let dispatch = b.create_block();
+            b.ins().brif(fresh, head, &[], dispatch, &[]);
+            b.switch_to_block(dispatch);
+            for &at in &resumes {
+                let block = b.create_block();
+                resume_blocks.insert(at, block);
+                let next = b.create_block();
+                let here = b.ins().icmp_imm_u(IntCC::Equal, resume, i64::from(at));
+                b.ins().brif(here, block, &[], next, &[]);
+                b.switch_to_block(next);
+            }
+        }
         b.ins().jump(head, &[]);
 
         let mut e = Emit {
@@ -1057,15 +1115,17 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
                     dst,
                 } => compare(&mut e, Slow::Host { clause_pc, pc }, op, lhs, rhs, dst),
                 Step::Op { pc } => e.slow_op(clause_pc, pc),
+                Step::Invoke { pc } => {
+                    e.slow_op(clause_pc, pc);
+                    let after = resume_blocks[&(pc + 1)];
+                    e.b.ins().jump(after, &[]);
+                    e.b.switch_to_block(after);
+                }
                 Step::ParseGuard { pc } => {
-                    let quick = e.load_native(types::I64, layout::QUICK_VALUES);
-                    let quick = e.b.ins().icmp_imm_u(IntCC::NotEqual, quick, 0);
-                    let intermediates = e.load_native(types::I64, layout::INTERMEDIATES);
-                    let quiet = e.b.ins().icmp_imm_u(IntCC::Equal, intermediates, 0);
-                    let ready = e.b.ins().band(quick, quiet);
+                    let tracing = e.load_native(types::I64, layout::PARSE_TRACED);
                     let slow = e.b.create_block();
                     let join = e.b.create_block();
-                    e.b.ins().brif(ready, join, &[], slow, &[]);
+                    e.b.ins().brif(tracing, slow, &[], join, &[]);
                     e.b.switch_to_block(slow);
                     e.slow_op(clause_pc, pc);
                     e.b.ins().jump(join, &[]);
@@ -1208,6 +1268,7 @@ pub(crate) fn compile(pass: &Pass) -> Option<Compiled> {
         module: Some(module),
         entry,
         registers: pass.registers,
+        resumes,
     })
 }
 
@@ -1491,7 +1552,7 @@ fn run_condition(e: &mut Emit<'_, '_>, steps: &[CondStep], dst: u16, bail: Block
             CondStep::Compare { op, lhs, rhs, dst } => {
                 compare(e, Slow::Bail(bail), op, lhs, rhs, dst);
             }
-            CondStep::Logic { and, lhs, rhs, dst } => {
+            CondStep::Logic { op, lhs, rhs, dst } => {
                 let left = e.register(lhs);
                 let right = e.register(rhs);
                 let left_true = holds(e, left, true);
@@ -1504,19 +1565,33 @@ fn run_condition(e: &mut Emit<'_, '_>, steps: &[CondStep], dst: u16, bail: Block
                 let on = e.b.create_block();
                 e.b.ins().brif(ok, on, &[], bail, &[]);
                 e.b.switch_to_block(on);
-                let both = if and {
-                    e.b.ins().band(left_true, right_true)
-                } else {
-                    e.b.ins().bor(left_true, right_true)
+                let truth = match op {
+                    Logic::And => e.b.ins().band(left_true, right_true),
+                    Logic::Or => e.b.ins().bor(left_true, right_true),
+                    Logic::Xor => e.b.ins().bxor(left_true, right_true),
                 };
-                let yes = e.b.ins().iconst(types::I64, layout::TRUE_BITS);
-                let no = e.b.ins().iconst(types::I64, layout::FALSE_BITS);
-                let value = e.b.ins().select(both, yes, no);
-                e.set_register(dst, value);
+                store_logical(e, dst, truth);
+            }
+            CondStep::Not { src, dst } => {
+                let value = e.register(src);
+                let is_true = holds(e, value, true);
+                let is_false = holds(e, value, false);
+                let ok = e.b.ins().bor(is_true, is_false);
+                let on = e.b.create_block();
+                e.b.ins().brif(ok, on, &[], bail, &[]);
+                e.b.switch_to_block(on);
+                store_logical(e, dst, is_false);
             }
         }
     }
     e.register(dst)
+}
+
+fn store_logical(e: &mut Emit<'_, '_>, dst: u16, truth: Value) {
+    let yes = e.b.ins().iconst(types::I64, layout::TRUE_BITS);
+    let no = e.b.ins().iconst(types::I64, layout::FALSE_BITS);
+    let value = e.b.ins().select(truth, yes, no);
+    e.set_register(dst, value);
 }
 
 /// Whether `value` is the logical `1` (`truth`) or `0`, as the condition's

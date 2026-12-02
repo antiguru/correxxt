@@ -5,6 +5,7 @@ mod support;
 mod watchdog;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -273,8 +274,9 @@ fn problem(path: &Path, line: usize, message: String) -> Problem {
 /// cited test, that every citation names a rule, that every example's output
 /// and exit code are what its page says, that deviations agree with rules and
 /// the Deviations table, and that rule links resolve. The table is read from
-/// `repo`; `cited` is every citation the checked tree is held to.
-fn check(spec_root: &Path, repo: &Path, cited: &Citations) -> Vec<Problem> {
+/// `repo`; `cited` is every citation the checked tree is held to; `only` selects
+/// the pages whose examples run, as [`examples_selected`] says.
+fn check(spec_root: &Path, repo: &Path, cited: &Citations, only: Option<&OsStr>) -> Vec<Problem> {
     let (pages, mut problems) = interrexx_spec::load(spec_root);
 
     let defined: BTreeSet<&str> = pages
@@ -317,8 +319,11 @@ fn check(spec_root: &Path, repo: &Path, cited: &Citations) -> Vec<Problem> {
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     let run_dir = Scratch::new("run");
-    for page in pages.iter().filter(|p| examples_selected(spec_root, p)) {
+    for page in selected_pages(spec_root, &pages, only, &mut problems) {
         for example in &page.examples {
+            if !runs_on_this_build(page) {
+                continue;
+            }
             if let Some(message) = run_example(page, example, &run_dir.0) {
                 problems.push(problem(&page.path, example.line, message));
             }
@@ -383,20 +388,54 @@ fn check(spec_root: &Path, repo: &Path, cited: &Citations) -> Vec<Problem> {
     problems
 }
 
-/// Whether the examples of `page`, under `spec_root`, are run. Every page's are, unless
-/// `REXX_SPEC_ONLY` is set and not empty: then only those of the pages whose path under
-/// `spec_root/src` starts with its value, such as `native/`, for a local run of a few pages. The
-/// other checks hold for every page either way.
-fn examples_selected(spec_root: &Path, page: &interrexx_spec::Page) -> bool {
-    let Some(only) = std::env::var_os("REXX_SPEC_ONLY").filter(|v| !v.is_empty()) else {
+/// The value of `REXX_SPEC_ONLY` where it is set and not empty, such as `native/`, which
+/// limits the examples run of the repository's specification to the pages under that path of
+/// `spec/src`, for a local run of a few pages. The other checks hold for every
+/// page either way. A fixture tree is checked whole whatever it says.
+fn spec_only() -> Option<std::ffi::OsString> {
+    std::env::var_os("REXX_SPEC_ONLY").filter(|v| !v.is_empty())
+}
+
+/// Whether the examples of `page`, under `spec_root`, are run: every page's when `only` is
+/// `None`, and otherwise those of the pages under the path `only` of `spec_root/src`, matched by
+/// whole components, so `native` selects `native/x.md` and not `natives.md`.
+fn examples_selected(spec_root: &Path, page: &interrexx_spec::Page, only: Option<&OsStr>) -> bool {
+    let Some(only) = only else {
         return true;
     };
     let src = spec_root.join("src");
     page.path
         .strip_prefix(&src)
         .unwrap_or(&page.path)
-        .to_string_lossy()
-        .starts_with(&*only.to_string_lossy())
+        .starts_with(only)
+}
+
+/// The pages of `pages` whose examples run under `only`, as [`examples_selected`] says. A
+/// selection that matches no page is a problem naming it, so a value that names a page wrongly,
+/// such as one without its `.md`, does not pass having run nothing.
+fn selected_pages<'p>(
+    spec_root: &Path,
+    pages: &'p [interrexx_spec::Page],
+    only: Option<&OsStr>,
+    problems: &mut Vec<Problem>,
+) -> Vec<&'p interrexx_spec::Page> {
+    let selected: Vec<_> = pages
+        .iter()
+        .filter(|p| examples_selected(spec_root, p, only))
+        .collect();
+    if let Some(only) = only
+        && selected.is_empty()
+    {
+        problems.push(problem(
+            &spec_root.join("src"),
+            0,
+            format!(
+                "the page selection `{}` matches no page",
+                only.to_string_lossy()
+            ),
+        ));
+    }
+    selected
 }
 
 /// Points this process's API connection at a service of its own, so the
@@ -762,13 +801,18 @@ fn check_example(rexx: &str, output: &str) -> Vec<Problem> {
 /// table, held to no citations: the repository's citations name rules of the
 /// specification, which a fixture tree does not hold.
 fn check_fixture(spec_root: &Path) -> Vec<Problem> {
-    check(spec_root, &repo_root(), &Citations::new())
+    check(spec_root, &repo_root(), &Citations::new(), None)
 }
 
 #[test]
 fn the_specification_holds() {
     let repo = repo_root();
-    let problems = check(&repo.join("spec"), &repo, &citations(&repo));
+    let problems = check(
+        &repo.join("spec"),
+        &repo,
+        &citations(&repo),
+        spec_only().as_deref(),
+    );
     assert!(
         problems.is_empty(),
         "the specification has {} problem(s):\n{}",
@@ -795,7 +839,14 @@ fn a_seeded_defect_is_caught() {
          r[bif.seeded.wrong]\nSee [nothing](r:bif.nope).\n\n\
          ```rexx\nsay 'a'\n```\n\n```output\nb\n```\n",
     );
-    let problems = check(&copy, &repo, &citations(&repo));
+    // Only the seeded page's examples run: the wrong output is the one defect that needs
+    // them, and the count then does not depend on the rest of the specification.
+    let problems = check(
+        &copy,
+        &repo,
+        &citations(&repo),
+        Some(OsStr::new("builtins/seeded.md")),
+    );
     let text = render(&problems);
     assert_eq!(
         problems.len(),
@@ -952,6 +1003,58 @@ fn a_defect_example_that_now_passes_is_reported() {
     );
 }
 
+/// `REXX_SPEC_ONLY` selects pages of the repository's specification, not of a fixture tree:
+/// this test binary, run again with it set to a path no fixture page is under, still finds
+/// the fixtures' mismatches, and with the oracle gate on the oracle's too.
+#[test]
+fn a_page_selection_leaves_the_fixture_checks_whole() {
+    let mut fixtures = vec![
+        "the_exit_code_is_compared",
+        "a_defect_example_that_now_passes_is_reported",
+        "a_missing_final_newline_is_a_mismatch_shown_on_both_sides",
+    ];
+    if oracle_gate_on() {
+        fixtures.push("an_example_the_oracle_answers_differently_is_reported_unless_a_deviation");
+    }
+    let output = Command::new(std::env::current_exe().expect("the test binary"))
+        .arg("--exact")
+        .args(&fixtures)
+        .env("REXX_SPEC_ONLY", "native/")
+        .output()
+        .expect("running the test binary again");
+    let report = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && report.contains(&format!("{} passed", fixtures.len())),
+        "the fixture checks under REXX_SPEC_ONLY:\n{report}{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// A page selection matches whole path components: `built` selects nothing under
+/// `builtins/`, which is reported, and `builtins` selects the fixture page there.
+#[test]
+fn a_page_selection_matches_whole_path_components() {
+    let scratch = Scratch::new("selection");
+    let root = tree_with_page(&scratch, &page_with_example("say 'a'", "\nb"));
+    let check_under = |only: &str| {
+        check(
+            &root,
+            &repo_root(),
+            &Citations::new(),
+            Some(OsStr::new(only)),
+        )
+    };
+    let partial = check_under("built");
+    assert_eq!(partial.len(), 1, "{}", render(&partial));
+    assert!(
+        partial[0].message.contains("`built` matches no page"),
+        "{}",
+        partial[0].message
+    );
+    let whole = check_under("builtins");
+    assert_eq!(whole.len(), 1, "{}", render(&whole));
+}
+
 #[test]
 fn a_malformed_defect_marker_is_reported() {
     let bad = check_example("say 'a'", " defect=7\na");
@@ -1036,11 +1139,27 @@ fn oracle_gate_on() -> bool {
     std::env::var_os("REXX_SPEC_ORACLE").is_some_and(|v| !v.is_empty() && v != "0")
 }
 
-/// Whether `example` is marked `no-oracle`, or is under a deviation rule its
-/// page lists: the rule's ID ends `.deviation.N` and `N` is in the page's
-/// `deviations`.
+/// Whether `page` is in the experimental chapter, `spec/src/experimental/`.
+fn in_experimental_chapter(page: &interrexx_spec::Page) -> bool {
+    page.path
+        .parent()
+        .is_some_and(|dir| dir.file_name().is_some_and(|name| name == "experimental"))
+}
+
+/// Whether the examples of `page` run on this build: those of the experimental
+/// chapter run on a nightly build only, since the stable build refuses the
+/// features (`docs/design/experimental.md`).
+fn runs_on_this_build(page: &interrexx_spec::Page) -> bool {
+    interrexx::NIGHTLY || !in_experimental_chapter(page)
+}
+
+/// Whether `example` is marked `no-oracle`, is on a page of the experimental
+/// chapter, whose features the oracle does not have, or is under a
+/// deviation rule its page lists: the rule's ID ends `.deviation.N` and `N` is
+/// in the page's `deviations`.
 fn exempt_from_the_oracle(page: &interrexx_spec::Page, example: &interrexx_spec::Example) -> bool {
     example.no_oracle
+        || in_experimental_chapter(page)
         || interrexx_spec::deviation_number(&example.rule)
             .is_some_and(|n| page.front.deviations.contains(&n))
 }
@@ -1069,8 +1188,9 @@ fn loader_path_with_fixture(oracle: &Oracle) -> std::ffi::OsString {
 /// input, and reports each whose stdout is not exactly the output block or
 /// whose exit code is not `rc`. An example under a rule `….deviation.N`
 /// whose page lists `N` in its `deviations` is the place the oracle is known
-/// to answer differently, and is exempt.
-fn oracle_disagreements(spec_root: &Path, oracle: &Oracle) -> Vec<Problem> {
+/// to answer differently, and is exempt. `only` selects the pages, as
+/// [`examples_selected`] says.
+fn oracle_disagreements(spec_root: &Path, oracle: &Oracle, only: Option<&OsStr>) -> Vec<Problem> {
     let (pages, mut problems) = interrexx_spec::load(spec_root);
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!(
         "spec-oracle-{}-{}",
@@ -1080,7 +1200,7 @@ fn oracle_disagreements(spec_root: &Path, oracle: &Oracle) -> Vec<Problem> {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("creating the oracle program directory");
     let mut n = 0;
-    for page in pages.iter().filter(|p| examples_selected(spec_root, p)) {
+    for page in selected_pages(spec_root, &pages, only, &mut problems) {
         for example in &page.examples {
             if exempt_from_the_oracle(page, example) {
                 continue;
@@ -1144,7 +1264,7 @@ fn examples_agree_with_the_oracle_or_are_deviations() {
     }
     let oracle = support::oracle::locate();
     let repo = repo_root();
-    let problems = oracle_disagreements(&repo.join("spec"), &oracle);
+    let problems = oracle_disagreements(&repo.join("spec"), &oracle, spec_only().as_deref());
     assert!(
         problems.is_empty(),
         "{} example(s) differ on the oracle:\n{}",
@@ -1162,7 +1282,7 @@ fn an_example_the_oracle_answers_differently_is_reported_unless_a_deviation() {
     let oracle = support::oracle::locate();
     let scratch = Scratch::new("oracle-seeded");
     let root = tree_with_page(&scratch, &page_with_example("say 1/3", "\nx"));
-    let problems = oracle_disagreements(&root, &oracle);
+    let problems = oracle_disagreements(&root, &oracle, None);
     assert_eq!(problems.len(), 1, "{}", render(&problems));
     let m = &problems[0].message;
     assert!(
@@ -1179,7 +1299,7 @@ fn an_example_the_oracle_answers_differently_is_reported_unless_a_deviation() {
          ## Deviations\n\n\
          r[bif.t.deviation.1]\nA rule.\n\n```rexx\nsay 1/3\n```\n\n```output\nx\n```\n",
     );
-    let problems = oracle_disagreements(&root, &oracle);
+    let problems = oracle_disagreements(&root, &oracle, None);
     assert_eq!(problems.len(), 1, "{}", render(&problems));
     assert!(
         problems[0].message.contains("bif.t.two"),
@@ -1194,7 +1314,7 @@ fn an_example_the_oracle_answers_differently_is_reported_unless_a_deviation() {
 
     // A defect marker is not an oracle exemption: the wrong body is reported.
     let root = tree_with_page(&scratch, &page_with_example("say 1/3", " defect=#7\nx"));
-    let problems = oracle_disagreements(&root, &oracle);
+    let problems = oracle_disagreements(&root, &oracle, None);
     assert_eq!(problems.len(), 1, "{}", render(&problems));
 
     // Under a deviation rule the page does not list, it is reported.
@@ -1203,7 +1323,7 @@ fn an_example_the_oracle_answers_differently_is_reported_unless_a_deviation() {
         "## Deviations\n\n\
          r[bif.t.deviation.1]\nA rule.\n\n```rexx\nsay 1/3\n```\n\n```output\nx\n```\n",
     );
-    let problems = oracle_disagreements(&root, &oracle);
+    let problems = oracle_disagreements(&root, &oracle, None);
     assert_eq!(problems.len(), 1, "{}", render(&problems));
     assert!(
         problems[0].message.contains("bif.t.deviation.1"),
@@ -1246,6 +1366,93 @@ fn only_a_listed_deviation_rule_is_exempt_from_the_oracle() {
     // An ID that only contains `.deviation.` is not a deviation rule at all:
     // the page does not parse, so no example of it reaches the oracle.
     assert!(page("deviations: [1]\n", "bif.t.deviation.pending").is_err());
+}
+
+#[test]
+fn an_experimental_page_is_exempt_from_the_oracle() {
+    let page = |path: &str| {
+        let text = "---\nelement: T\nkind: builtin\n---\n\n\
+                    r[bif.t.one]\nA rule.\n\n```rexx\nnop\n```\n\n```output\n```\n";
+        interrexx_spec::parse_page(Path::new(path), text).expect("the page parses")
+    };
+    let experimental = page("spec/src/experimental/t.md");
+    assert!(exempt_from_the_oracle(
+        &experimental,
+        &experimental.examples[0]
+    ));
+    let plain = page("spec/src/builtins/t.md");
+    assert!(!exempt_from_the_oracle(&plain, &plain.examples[0]));
+}
+
+/// A specification tree holding the introduction and one page of the
+/// experimental chapter, `body` after front matter.
+fn tree_with_experimental_page(scratch: &Scratch, body: &str) -> PathBuf {
+    let root = scratch.0.join("spec");
+    write(&root.join("withdrawn.txt"), "");
+    write(
+        &root.join("src/SUMMARY.md"),
+        "# Summary\n\n- [Intro](introduction.md)\n- [T](experimental/t.md)\n",
+    );
+    write(
+        &root.join("src/introduction.md"),
+        "---\nelement: \"Introduction\"\nkind: chapter\n---\n\n# Introduction\n",
+    );
+    write(
+        &root.join("src/experimental/t.md"),
+        &format!("---\nelement: T\nkind: concept\n---\n\n{body}"),
+    );
+    root
+}
+
+/// A page of the experimental chapter has its examples checked on a nightly
+/// build and left alone on a stable one: a right answer passes on both, a
+/// wrong one fails on nightly only. The program is the one that is read
+/// differently on the two.
+#[test]
+fn an_experimental_pages_examples_run_on_nightly_only() {
+    let check_page = |output: &str| {
+        let scratch = Scratch::new("experimental-page");
+        let body = page_with_example(
+            "say c2x(\"41\"U)\n::options experimental unicode_literals",
+            output,
+        )
+        .replace("bif.t.one", "exp.t.one");
+        check_fixture(&tree_with_experimental_page(&scratch, &body))
+    };
+    let right = check_page("\n41");
+    assert!(right.is_empty(), "{}", render(&right));
+    let wrong = check_page("\nx");
+    assert_eq!(
+        wrong.len(),
+        usize::from(interrexx::NIGHTLY),
+        "{}",
+        render(&wrong)
+    );
+}
+
+/// The features of the parser and the pages of the experimental chapter, one
+/// page per feature named for it, agree in both directions.
+#[test]
+fn the_experimental_chapter_has_a_page_for_each_feature_and_no_other() {
+    let dir = repo_root().join("spec/src/experimental");
+    let mut pages: Vec<String> = fs::read_dir(&dir)
+        .expect("reading the experimental chapter")
+        .map(|entry| {
+            entry
+                .expect("a directory entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .filter(|name| name != "index.md")
+        .collect();
+    let mut features: Vec<String> = interrexx_parse::Feature::ALL
+        .iter()
+        .map(|feature| format!("{}.md", feature.name().to_lowercase().replace('_', "-")))
+        .collect();
+    pages.sort();
+    features.sort();
+    assert_eq!(pages, features);
 }
 
 #[test]

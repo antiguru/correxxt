@@ -12,10 +12,11 @@ use interrexx_core::{
 use interrexx_parse::{Access, Args, ExprRef, Operator};
 
 use crate::activation::{Activation, MethodIdentity, Replied, ReplyState, TraceEntry, body_of};
+use crate::activity::DeferredLevel;
 use crate::error::{FailureSite, Raised};
 use crate::method_rows::MethodRows;
 use crate::plan::{BodyKey, Package, ProgramId};
-use crate::run::{MAX_ACTIVATION_DEPTH, Started};
+use crate::run::{InternalName, MAX_ACTIVATION_DEPTH, Started};
 use crate::scheduler::Scheduler;
 use crate::{Failure, Interp, Loud};
 
@@ -270,10 +271,12 @@ enum NativeBody {
     /// A [`NativeBody::Run`] that runs Rexx code under a stack frame of its
     /// own.
     Leveled(NativeMethod),
-    /// A [`NativeBody::Leveled`] whose Rexx code is only an argument's own
-    /// `==` or `HASHCODE`, so it takes its level only for an argument not of
-    /// a base class.
-    Compared(NativeMethod),
+    /// A [`NativeBody::Leveled`] that compares or hashes collection items.
+    /// Its row in [`COMPARED_METHODS`] supplies a name to hold without copying.
+    Compared {
+        run: NativeMethod,
+        row: u8,
+    },
 }
 
 /// The primitives that render their items by `stringValue`, which sends a
@@ -495,15 +498,27 @@ impl Interp {
         args: &[Option<ObjRef>],
         body: impl FnOnce(&mut Interp) -> Result<T, Failure>,
     ) -> Result<T, Failure> {
-        use crate::activity::DeferredLevel;
         if args.len() > DeferredLevel::MAX_ARGUMENTS {
             return self.primitive_level(receiver, name, args, body);
         }
+        self.hold_method_level(receiver, name, None, args, body)
+    }
+
+    #[inline]
+    fn hold_method_level<T>(
+        &mut self,
+        receiver: ObjRef,
+        name: &'static [u8],
+        resolution: Option<Resolution>,
+        args: &[Option<ObjRef>],
+        body: impl FnOnce(&mut Interp) -> Result<T, Failure>,
+    ) -> Result<T, Failure> {
         let mut arguments = [None; DeferredLevel::MAX_ARGUMENTS];
         arguments[..args.len()].copy_from_slice(args);
         let deferred = DeferredLevel {
             caller: self.running_activation().map(|activation| activation.id),
             name,
+            resolution,
             receiver,
             arguments,
             count: args.len(),
@@ -550,7 +565,7 @@ impl Interp {
             .push(crate::activity::MethodLevel {
                 caller: level.caller,
                 name: level.name.into(),
-                resolution: None,
+                resolution: level.resolution,
                 receiver: level.receiver,
                 arguments: level.arguments().into(),
             });
@@ -1594,7 +1609,7 @@ impl ObjectModel {
             );
         }
         for (rows, leveled) in [(COMPARED_METHODS, false), (RENDERING_METHODS, true)] {
-            for (class_id, method_name) in rows {
+            for (row, (class_id, method_name)) in rows.iter().enumerate() {
                 let class = classes
                     .lookup(class_id)
                     .or_else(|| classes.system_lookup(class_id))
@@ -1608,7 +1623,10 @@ impl ObjectModel {
                 if let NativeBody::Run(run) = entry.body {
                     entry.body = match leveled {
                         true => NativeBody::Leveled(run),
-                        false => NativeBody::Compared(run),
+                        false => NativeBody::Compared {
+                            run,
+                            row: u8::try_from(row).expect("compared method row fits in a byte"),
+                        },
                     };
                 }
             }
@@ -1876,6 +1894,14 @@ enum MemoTarget {
 struct MemoBody {
     installed: crate::InstalledMethodBody,
     super_scope: Option<ObjRef>,
+    leaf: Option<LeafReturn>,
+}
+
+/// A method body that needs no receiver, arguments, or allocated values.
+#[derive(Copy, Clone)]
+enum LeafReturn {
+    Empty,
+    Literal(ObjRef),
 }
 
 /// Where [`Interp::begin_method`] takes the method's super scope from.
@@ -2571,6 +2597,7 @@ impl Interp {
             Ok(Invocable::Rexx(installed)) => MemoTarget::Rexx(MemoBody {
                 installed,
                 super_scope: self.super_scope_in(behaviour, resolution.scope),
+                leaf: self.leaf_return(installed),
             }),
             Ok(Invocable::Generated(generated))
                 if matches!(
@@ -3091,7 +3118,7 @@ impl Interp {
     /// Whether `receiver` is a string, a number or an instance of a `String`
     /// subclass, which is what a `String` method works on.
     #[inline]
-    fn is_string_valued(&self, receiver: ObjRef) -> bool {
+    pub(crate) fn is_string_valued(&self, receiver: ObjRef) -> bool {
         match receiver.decode() {
             Decoded::Text(_) | Decoded::SmallInt(_) => true,
             Decoded::Nil => false,
@@ -3149,7 +3176,7 @@ impl Interp {
             // method "LENGTH"` line. The two differ because an attribute getter
             // and an abstract method raise directly where a primitive method
             // raises from inside an activation of its own.
-            self.begin_method(
+            return self.begin_method(
                 cleared,
                 installed,
                 resolution,
@@ -3157,8 +3184,8 @@ impl Interp {
                 receiver,
                 name,
                 args,
-            )?;
-            return Ok(Started::Entered);
+                None,
+            );
         }
         let outcome = match invocable {
             // A leveled primitive is run by `run_other`, off this path.
@@ -3172,13 +3199,33 @@ impl Interp {
                     (Arity::Fixed(arity), _) if args.len() > arity => {
                         Err(Raised::too_many_method_arguments(arity).into())
                     }
-                    (_, NativeBody::Compared(run)) if self.argument_may_run_rexx(args) => self
-                        .run_leveled(run, cleared, resolution, receiver, name, args)
-                        .map(NativeStarted::Ran),
-                    (
-                        _,
-                        NativeBody::Run(run) | NativeBody::Leveled(run) | NativeBody::Compared(run),
-                    ) => {
+                    (_, NativeBody::Compared { run, row }) => {
+                        let registered = COMPARED_METHODS[usize::from(row)].1.as_bytes();
+                        if name != registered
+                            || args.len() > DeferredLevel::MAX_ARGUMENTS
+                            || self.argument_may_run_rexx(args)
+                        {
+                            self.run_leveled(run, cleared, resolution, receiver, name, args)
+                                .map(NativeStarted::Ran)
+                        } else {
+                            let ran = self.hold_method_level(
+                                receiver,
+                                registered,
+                                Some(resolution),
+                                args,
+                                |interp| {
+                                    pinned!(
+                                        interp,
+                                        crate::pinning::PinKind::native(registered),
+                                        run(interp, cleared, receiver, args)
+                                    )
+                                },
+                            );
+                            self.serve_posted_halt();
+                            ran.map(NativeStarted::Ran)
+                        }
+                    }
+                    (_, NativeBody::Run(run) | NativeBody::Leveled(run)) => {
                         let ran = pinned!(
                             self,
                             crate::pinning::PinKind::native(name),
@@ -3262,8 +3309,8 @@ impl Interp {
             receiver,
             name,
             args,
-        )?;
-        Ok(Started::Entered)
+            body.leaf,
+        )
     }
 
     /// [`Interp::begin_invoke`] for the generated accessor a send site's memo
@@ -3993,7 +4040,10 @@ impl Interp {
         let target = self.message_target_text(receiver)?;
         let report = Raised::constant_not_initialized(&target, &declared);
         Err(
-            if self.trap_for(b"NOMETHOD").is_some_and(|trap| !trap.call) {
+            if self
+                .trap_or_catch_for(b"NOMETHOD", crate::ir::drive::RaisedCode::None)
+                .is_some_and(|trap| !trap.call)
+            {
                 Raised::nomethod(report, &declared).into()
             } else {
                 report.into()
@@ -4690,7 +4740,10 @@ impl Interp {
             Miss::Private => Raised::private_method(&target, name),
             Miss::PackageScope => Raised::package_scope_method(&target, name),
         };
-        if self.trap_for(b"NOMETHOD").is_some_and(|trap| !trap.call) {
+        if self
+            .trap_or_catch_for(b"NOMETHOD", crate::ir::drive::RaisedCode::None)
+            .is_some_and(|trap| !trap.call)
+        {
             // The receiver is the condition's `ADDITIONAL` (`reportNomethod`).
             self.activity.pending_additional = Some(receiver);
             Raised::nomethod(report, name).into()
@@ -4926,14 +4979,14 @@ impl Interp {
         self.blame_native_level(Raised::compiled_method_line(name, scope), level);
     }
 
-    /// The same for a routine of an internal package, whose traceback line
-    /// names the routine alone and upcased -- measured, `filespec('D')` is
-    /// reported for `Filespec` as `"FILESPEC"`. `given` is the `Routine` the
-    /// call ran, `.nil` for the one standing for the row.
+    /// The same for a routine of an internal package. A call through a named
+    /// binding uses the call's name and a compiled routine line. A direct call
+    /// names the row in capitals, and `Routine~call` uses the row's table spelling.
+    /// `given` is the `Routine` the call ran, `.nil` for the one standing for the row.
     pub(crate) fn blame_internal_routine(
         &mut self,
         row: &'static crate::internal_routines::InternalRoutine,
-        name: &[u8],
+        name: InternalName<'_>,
         arguments: &[Option<ObjRef>],
         failure: &Failure,
         given: ObjRef,
@@ -4941,13 +4994,26 @@ impl Interp {
         if self.activity.failure_site.is_some() {
             return;
         }
+        let upper;
+        let name_bytes = match name {
+            InternalName::Upper => {
+                upper = row.name.to_ascii_uppercase();
+                upper.as_bytes()
+            }
+            InternalName::Row => row.name.as_bytes(),
+            InternalName::Called(name) => name,
+        };
+        let trace_line = match name {
+            InternalName::Called(_) => Raised::external_routine_line(name_bytes),
+            _ => Raised::compiled_routine_line(name_bytes),
+        };
         let executable = match given {
             ObjRef::NIL => self.internal_routine_object(crate::internal_routines::index_of(row)),
             given => given,
         };
         let level = NativeLevel {
             method: false,
-            name,
+            name: name_bytes,
             target: ObjRef::NIL,
             arguments,
             executable: Some(executable),
@@ -4957,7 +5023,7 @@ impl Interp {
                 reported_on_return: false,
             }),
         };
-        self.blame_native_level(Raised::compiled_routine_line(name), level);
+        self.blame_native_level(trace_line, level);
     }
 
     /// The same for a routine of a loaded library, whose level carries the

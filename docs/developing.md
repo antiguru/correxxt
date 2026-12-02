@@ -5,21 +5,21 @@ and the reasons for them are in `docs/design/decisions.md`; read it before propo
 
 ## Setup
 
-A regular build and test run need no submodule and no ooRexx build. `cargo build` and
-`cargo nextest run --workspace --profile standalone` read only files of this repository, plus the
-ooTest (`ootest/`) and ooRexx documentation (`oodocs/`) checkouts, and the tools some tests run:
-`svn` and a C and a C++ compiler. `python3 rust/scripts/test_preflight.py --standalone`
-lists whichever of the two checkouts is missing and prints the `svn checkout` commands that fetch
-them; it checks the checkouts only, not the tools. `test_preflight.py --standalone -- COMMAND` runs
-the command only if nothing is missing.
+A regular build uses the files in this repository. The `standalone` nextest profile additionally
+needs the ooTest and language reference checkouts. From the repository root,
+`scripts/setup-third-party.sh --standalone` fetches the pinned revisions into `ootest/` and
+`oodocs/rexxref/` without building ooRexx or initializing the submodule.
+`python3 rust/scripts/test_preflight.py --standalone` checks those inputs and their revisions, and
+looks for `svn`, `cc`, `c++`, and `g++` on `PATH`. The tests call `cc` by name even when a Cargo
+build uses `CC`. With `-- COMMAND`, the preflight runs the command only when its checks pass.
 
 The submodule and the oracle are needed only for the upstream tier of the tests and for the oracle
 comparisons (`docs/design/testing.md`). `scripts/setup-third-party.sh` checks out the pinned
 `third_party/ooRexx` submodule, builds it as `third_party/oracle` (CMake `Release`), and checks out
-ooTest and the documentation at a fixed revision. Then `python3 rust/scripts/test_preflight.py`
-lists the checkouts and the oracle's `build/lib` libraries that are missing; it does not look at
-`third_party/ooRexx` or `third_party/oracle`. `test_preflight.py -- COMMAND` runs the command only
-if nothing is missing.
+ooTest and the documentation at a fixed revision. The script links the oracle into `build/`.
+`python3 rust/scripts/test_preflight.py` checks the tools and checkouts, plus the oracle
+libraries it finds in `build/lib/`. CMake is needed for the setup step, and `clang` and
+`clang++` are needed for the separate interface checks below.
 
 Three tables are generated from the pinned sources and checked in: `classes.tsv`, `errors.tsv`
 and `builtins.txt`, in the `data/` directories of `interrexx-classes` and `interrexx-inventory`.
@@ -104,6 +104,15 @@ specified, not the message text or the items of `ADDITIONAL`. See `docs/design/t
 
 ## Running ooRexx and interrexx
 
+Build the CLI and its companion libraries together from `rust/`:
+
+```sh
+cargo build --locked -p interrexx -p interrexx-capi -p interrexx-capi-rxapi --lib --bin rexx
+```
+
+Keep the executable and libraries in the same directory, or the sibling `bin/` and
+`lib/` directories of a Unix installation.
+
 Run both interpreters only under a memory cap; a runaway program takes the machine with it.
 
 ```sh
@@ -185,7 +194,10 @@ From `rust/`, under the memory cap:
   compile 32-bit. Tests that need a non-root user and `/usr/bin/time` fail without them, as on any
   host. `cargo clippy --workspace --all-targets --target i686-unknown-linux-gnu -- -D warnings`
   checks the 32-bit `cfg` arms from a 64-bit toolchain. A size pin (`assert!(size_of::<T>() == N)`) holds
-  for 64-bit targets only, under `#[cfg(target_pointer_width = "64")]`.
+  for 64-bit targets only, under `#[cfg(target_pointer_width = "64")]`. A test whose outcome
+  depends on how many bytes objects take, such as one that crosses `REXX_HEAP_LIMIT`, must hold
+  at both pointer widths: grow the heap step by step until it crosses, rather than sizing one
+  request to cross.
 * `cargo nextest run --workspace --profile ci`, then `cargo test --workspace --doc` (nextest does
   not run doc tests). Install nextest with `cargo install cargo-nextest --locked`. Run the gate
   with `REXX_CORPUS_GATE=1 cargo test --workspace --no-fail-fast` in a debug build, not under
@@ -194,6 +206,10 @@ From `rust/`, under the memory cap:
   gate this way in `.github/workflows/gate.yml`: nightly on main unless the last successful
   nightly tested the same commit, on a change to the pinned ooRexx or
   `scripts/setup-third-party.sh`, on a pull request labelled `gate`, and by hand.
+* `--features nightly` on `cargo nextest run -p interrexx` (or `cargo test`) builds the nightly
+  channel, which accepts `::OPTIONS EXPERIMENTAL` and so runs the experimental features and the
+  examples of `spec/src/experimental/`. Without it the build is stable, which refuses the option
+  and skips those examples. Tests branch on `interrexx::NIGHTLY` at run time, so they pass on both.
 * `cargo test --workspace --no-fail-fast` runs the same tests, one binary after another, and
   stays supported. `cargo nextest run -p interrexx --test NAME` or `-E 'test(NAME)'` runs a
   subset; `cargo nextest list` shows what a filter matches.

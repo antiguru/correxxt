@@ -18,6 +18,7 @@ mod directive;
 mod error;
 mod expr;
 mod exprs;
+mod feature;
 mod image;
 mod instruction;
 mod scanner;
@@ -30,10 +31,11 @@ pub use ast::{
     AttributeStyle, Body, Call, Catch, CatchCode, CatchCondition, ClassDirective, ClassRef,
     CodeBody, ConditionOption, ConditionTrap, ConstantDirective, ConstantValue, ControlExpr,
     Controlled, Directive, DirectiveKind, EndStyle, EndTarget, ExternalSpec, Forward, Guard,
-    GuardOption, Instruction, InstructionKind, Loop, LoopConditional, LoopKind, MethodDirective,
-    NumericSetting, OptionsForm, OutputOption, PackageOption, Parse, ParseSource, ParseTrigger,
-    PrefixOp, Protection, Raise, RaiseResult, Redirection, Requires, Resource, RoutineDirective,
-    Signal, Tail, Trace, TriggerKind, Use, UseTarget, VariableRef, compound_parts,
+    GuardOption, Handlers, Instruction, InstructionKind, Loop, LoopConditional, LoopKind,
+    MethodDirective, NumericSetting, OptionsForm, OutputOption, PackageOption, Parse, ParseSource,
+    ParseTrigger, PrefixOp, Protection, Raise, RaiseResult, Redirection, Requires, Resource,
+    RoutineDirective, Signal, Tail, Trace, TriggerKind, Use, UseTarget, VariableRef,
+    compound_parts,
 };
 pub use convert::syntax_code;
 /// The parser's own nesting limit, exported because a caller has to be able
@@ -45,6 +47,7 @@ pub use exprs::{
     Args, Bounds, Branches, BytesRange, CallTarget, EdgeRange, ExprId, ExprRef, ExprView, Exprs,
     Inconsistent, Node, NodeKind, Target,
 };
+pub use feature::{Feature, Features, NIGHTLY};
 pub use image::{
     checked_program_image, program_from_image, program_from_static_image, program_image,
 };
@@ -116,6 +119,9 @@ pub struct Program {
     /// Retained because a `SymbolId` is meaningless without it: the executor
     /// resolves names back to text to report them.
     pub symbols: SymbolTable,
+    /// The experimental features the package enabled with `::OPTIONS
+    /// EXPERIMENTAL`, joined with those the caller gave its source.
+    pub features: Features,
 }
 
 impl Program {
@@ -191,6 +197,7 @@ pub fn parse_known_program(text: Vec<u8>) -> Result<Program, ParseError> {
             main: parsed.main,
             directives: parsed.directives,
             symbols: parsed.symbols,
+            features: parsed.features,
         }),
         Err((error, _)) => Err(error),
     }
@@ -213,13 +220,15 @@ pub fn program_from(source: ProgramSource) -> Result<Program, Rejected> {
     program_from_tracking(source, None)
 }
 
-/// The minimum language level of a compiled program using 6.05 or 6.06 features.
-#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+/// The minimum language level a compiled program records
+/// (r[env.invocation.rexxc.required-level]).
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum RequiredLanguageLevel {
     #[default]
     V6_05 = 60500,
     V6_06 = 60600,
+    V6_07 = 60700,
 }
 
 /// Parses a whole program and records which language level its translation requires.
@@ -241,6 +250,7 @@ fn program_from_tracking(
             main: parsed.main,
             directives: parsed.directives,
             symbols: parsed.symbols,
+            features: parsed.features,
         }),
         Err((error, binds)) => Err(Rejected {
             error,
@@ -288,6 +298,7 @@ struct Parsed {
     main: CodeBody,
     directives: Vec<Directive>,
     symbols: SymbolTable,
+    features: Features,
 }
 
 /// The composition shared by both entry points. A failure carries
@@ -297,7 +308,33 @@ fn parse(
     checked: bool,
     required_level: Option<&token::RequiredLanguage>,
 ) -> Result<Parsed, (ParseError, Vec<Directive>)> {
-    let (scanned, scan_error) = scan_to_error(source);
+    let (mut scanned, mut scan_error) = scan_to_error(source);
+    // An `INTERPRET` string has no directives of its own that count: it reads
+    // with what the caller passed, so a directive inside it cannot change how
+    // the rest of that string is read.
+    let features = if source.kind() == SourceKind::Interpret {
+        source.features()
+    } else {
+        source.features().union(feature::collect(
+            &scanned.tokens,
+            &scanned.symbols,
+            scanned.keywords,
+            feature::CHANNEL,
+        ))
+    };
+    // After `collect`, so a literal ahead of the directive that enables the
+    // feature is read with it, and before the clauses are split. A fault is a
+    // scan error: it stops the tokens at its clause, and it comes before any
+    // scanner error, which lies in a later clause.
+    if features.contains(Feature::UnicodeLiterals)
+        && let Err(error) = feature::rewrite_unicode_literals(
+            &mut scanned.tokens,
+            &mut scanned.resources,
+            &scanned.symbols,
+        )
+    {
+        scan_error = Some(error);
+    }
     // Declared ahead of `ctx`, which borrows it, and dropped with the parse.
     // A `Selector` in the arena holds the name's bytes itself, so what the
     // pool's own entry buys is finding a spelling again while the parse is
@@ -336,6 +373,7 @@ fn parse(
             main,
             directives,
             symbols: scanned.symbols,
+            features,
         }),
         Err(error) => Err((cursor.echo(error), bound(&directives))),
     }
@@ -375,13 +413,13 @@ fn translate<'a>(
         let mut directive = parse_directive(ctx, cursor, &mut declared)?;
         if let Some(required_level) = ctx.required_level {
             // A directive's constant expression has no body-local labels.
-            required_level.finish_body(false);
+            required_level.finish_body(|_| false);
             if let DirectiveKind::Options(options) = &directive.kind
                 && options
                     .iter()
                     .any(|option| matches!(option, PackageOption::NumericInherit(_)))
             {
-                required_level.level.set(RequiredLanguageLevel::V6_06);
+                required_level.raise(RequiredLanguageLevel::V6_06);
             }
         }
         if declared.bound {

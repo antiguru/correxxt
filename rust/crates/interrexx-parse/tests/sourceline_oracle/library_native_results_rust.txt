@@ -2,8 +2,8 @@ count 42
 /* What a native method or routine's result comes back as: a float or a double
    at nine digits whatever the caller's NUMERIC DIGITS, a logical_t, a CSTRING
    up to its first NUL, a size_t, and a pointer written as a string. The
-   language level is not read: the library checks it against the level of the
-   headers it was built with, ooRexx's 6.07 (Deviation 179). */
+   language level, which the library checks against the level of the headers
+   it was built with, is not read here. */
 t = .T~new
 say 'float' t~float(1.1) t~float('1.5') t~float('1E30') t~float('1E40') t~float('-0') -
   t~float('1e-50') t~float('3.4028235E+38') t~float('3.4028236E+38')

@@ -18,6 +18,8 @@
 //! ([`private_service`]); the oracle's runs on its private
 //! `XDG_RUNTIME_DIR` (`support/oracle_runtime.rs`).
 
+#[path = "../../interrexx-capi-rxapi/tests/support/cdylibs.rs"]
+mod cdylibs;
 #[path = "support/group_runner.rs"]
 mod group_runner;
 
@@ -25,7 +27,7 @@ mod group_runner;
 /// nothing here.
 const COPY_HOOK: Option<fn(&std::path::Path, &str)> = None;
 
-// The C API, compiled in and exported as `rexx` does (`build.rs`), so a test
+// The C API, compiled in and exported by `build.rs`, so a test
 // library this process loads binds to this process's interpreter rather than
 // to the oracle's `librexx.so.4` and `librexxapi.so.4`.
 #[path = "../../interrexx-capi/src/exports.rs"]
@@ -64,49 +66,13 @@ const RECORDED: &[(&str, bool)] = &[
     // Deviation 173: expects no description from `DecodeConditionInfo` for
     // `RAISE ... DESCRIPTION (2 + 3)`, a number an operator made.
     ("METHOD.TESTDECODECONDITION03", true),
-    // Level 6.07 THROW (Deviation 179, #804): these call a Throw or ThrowObject
-    // member, which refuses by ending the process, so they run on neither side.
-    ("METHOD.TESTTHROWOBJECTUSER", false),
-    ("METHOD.TESTTHROWOBJECTHANDMADE", false),
-    ("METHOD.TESTTHROWOBJECTSYNTAX", false),
-    ("METHOD.TESTTHROWOBJECTCALLON", false),
-    ("METHOD.TESTTHROWOBJECTOPTIONSSYNTAX", false),
-    ("METHOD.TESTTHROWOBJECTERRORS", false),
-    ("METHOD.TESTTHROW01", false),
-    ("METHOD.TESTTHROW02", false),
-    ("METHOD.TESTTHROW03", false),
-    ("METHOD.TESTTHROW04", false),
-    ("METHOD.TESTTHROW06", false),
-    ("FUNCTION.TEST_ADDCOMMANDENVIRONMENT_THROW", false),
-    (
-        "FUNCTION.TEST_ADDCOMMANDENVIRONMENT_THROW_REDIRECTING",
-        false,
-    ),
-    ("FUNCTION.TEST_ADDCOMMANDENVIRONMENT_THROW_ERROR", false),
-    ("FUNCTION.TEST_NATIVECOMMANDHANDLER_FORWARD_THROW", false),
-    ("FUNCTION.TESTTHROWROUTINE01", false),
-    ("FUNCTION.TESTTHROWROUTINE02", false),
-    ("FUNCTION.TESTTHROWROUTINE03", false),
-    // Level 6.07 THROW (Deviation 179, #804): these need the THROW instruction,
-    // CATCH, a condition's THROWN entry or error 4.901, or call a Throw member
-    // in a child process.
-    ("METHOD.TESTRAISECONDITIONOBJECTTHROWNOBJECT", true),
-    ("METHOD.TESTRAISECONDITIONOBJECTTHROWNFROMCALLEE", true),
-    ("METHOD.TESTTHROWOBJECTFROMCALLEE", true),
-    ("METHOD.TESTCALLROUTINETHROWN01", true),
-    ("METHOD.TESTCALLROUTINETHROWN02", true),
-    ("METHOD.TESTSENDMESSAGETHROWN01", true),
-    ("METHOD.TESTSENDMESSAGETHROWN02", true),
-    ("METHOD.TESTTHROW05", true),
+    // The text of a 93.900 message is the program's, and its own here
+    // (`r[conv.error.text]`): Throw's argument errors.
+    ("METHOD.TESTTHROW06", true),
+    // The text of 4.901 differs (`r[conv.error.text]`): the uncaught report of
+    // a condition native code threw.
     ("METHOD.TESTTHROW07", true),
-    ("METHOD.TESTTHROWCONDITION01", true),
     ("FUNCTION.TEST_ADDCOMMANDENVIRONMENT_THROW_UNCAUGHT", true),
-    // Level 6.07 THROW (Deviation 179, #804): asserts the THROWN entry every
-    // condition object has at that level.
-    ("METHOD.TESTRAISECONDITIONOBJECTHANDMADE", true),
-    // Level 6.07 (Deviation 179, #804): the oracle's build of the test library
-    // expects the language level it was compiled for and refuses 6.06.
-    ("METHOD.TESTVERSION01", true),
 ];
 
 /// The tests whose outcome, assertion count, stderr and exit status agree while

@@ -17,6 +17,7 @@ fn compile_for_test(source: &[u8]) -> Result<Chunk, Refused> {
     );
     super::compile(
         &program.main,
+        &program.symbols,
         &plan,
         crate::trace::ChunkTrace::of(crate::trace::TraceMode::NORMAL),
     )
@@ -105,6 +106,7 @@ fn a_body_of_u16_max_call_sites_compiles_and_one_more_is_refused() {
         );
         super::compile(
             &program.main,
+            &program.symbols,
             &plan,
             crate::trace::ChunkTrace::of(crate::trace::TraceMode::NORMAL),
         )

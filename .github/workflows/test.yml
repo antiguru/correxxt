@@ -70,7 +70,7 @@ jobs:
           test ! -e third_party
           test ! -e build && test ! -L build
       - name: Install nextest
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest@0.9.150
       - name: Archive the test binaries
@@ -82,8 +82,12 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_PROFILE_TEST_DEBUG: "0"
         run: >
-          cargo nextest archive --locked --workspace --archive-file "$ARCHIVE"
-          --zstd-long --zstd-level 10
+          cargo nextest archive --locked --workspace --features interrexx/nightly
+          --archive-file "$ARCHIVE" --zstd-long --zstd-level 10
+      - name: Check the conformance summary renderer
+        run: |
+          ulimit -v 8388608
+          REXX="$PWD/target/debug/rexx" bash scripts/conformance_summary_tests.sh
       - name: Check the standalone filter names
         # Every test the `standalone` profile filters out must still exist in the archive, so a
         # renamed test cannot silently leave the upstream set. A step here, not a test, because
@@ -158,7 +162,7 @@ jobs:
           name: nextest-archive
           path: rust
       - name: Install nextest
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest@0.9.150
       - name: Install svn
@@ -195,7 +199,7 @@ jobs:
           name: nextest-archive
           path: rust
       - name: Install nextest
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest@0.9.150
       - name: Spec examples against the oracle
@@ -233,7 +237,7 @@ jobs:
           name: nextest-archive
           path: rust
       - name: Install nextest
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest@0.9.150
       - name: Ignored attached-thread tests
@@ -341,6 +345,20 @@ jobs:
         run: >
           cargo build --locked --release
           -p interrexx -p interrexx-capi -p interrexx-capi-rxapi -p interrexx-rxapi
+      - name: Stable build refuses the experimental option
+        # The shipped default build's gate, checked end to end: the archive above is the
+        # nightly build, so only this binary shows that a stable build rejects the option.
+        # The `U` literal ahead of the directive pins that a stable build does not read it:
+        # the answer is 25.924, not the 15.3 a rewritten `"4G"U` would raise.
+        run: |
+          prog="$RUNNER_TEMP/experimental.rexx"
+          printf '%s\n' 'say "4G"U' '::options experimental unicode_literals' > "$prog"
+          status=0
+          memcap 8G target/release/rexx "$prog" > "$RUNNER_TEMP/out" 2> "$RUNNER_TEMP/err" || status=$?
+          cat "$RUNNER_TEMP/err"
+          test "$status" -eq 231
+          test ! -s "$RUNNER_TEMP/out"
+          grep -q '25\.924' "$RUNNER_TEMP/err"
       - name: BSF4ooRexx test groups
         working-directory: .
         run: scripts/run-bsf4oorexx.sh
@@ -375,6 +393,13 @@ jobs:
           test ! -e third_party
           test ! -e build && test ! -L build
       - run: cargo test --locked --workspace --doc
+      - name: Rustdoc builds without warnings
+        # Every library's documentation, the published ones and the tool crates', with
+        # rustdoc's warnings (broken links, links to private items) as errors. The deploy
+        # (`deploy-spec.yml`) builds the published ones and fails on the same warnings.
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --locked --workspace --no-deps --lib
 
   # The `pinning` feature's reports, which the archive above is not built with: the
   # PinReport witnesses (which Rust frames keep an activity pinned where it parks), the
@@ -401,7 +426,7 @@ jobs:
           key: ${{ needs.third-party.outputs.key }}
           fail-on-cache-miss: true
       - name: Install nextest
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest@0.9.150
       - name: Install svn
@@ -427,7 +452,7 @@ jobs:
         with:
           cache-workspaces: rust
       - name: Install nextest
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest@0.9.150
       - name: Check the generated tables
@@ -483,7 +508,7 @@ jobs:
           name: nextest-archive
           path: rust
       - name: Install nextest
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest@0.9.150
       - name: Install svn
@@ -556,7 +581,7 @@ jobs:
           test -d ootest
           test -d oodocs
       - name: Install nextest
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest@0.9.150
       - name: Install svn
@@ -661,7 +686,7 @@ jobs:
           # See the build job.
           key: no-submodule-i686
       - name: Install nextest
-        uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: nextest@0.9.150
       - name: Put the 32-bit compiler wrappers first
@@ -710,6 +735,30 @@ jobs:
         # The raw calls only Apple's arms of `host` make, tested on every pull request rather than
         # only by the nightly. The build above made the test binaries, so this links and runs them.
         run: cargo test --locked --workspace --lib -- 'host::tests::'
+      - name: Share the installed CLI's state with a linked extension
+        run: |
+          repo="$(cd .. && pwd)"
+          prefix="$RUNNER_TEMP/interrexx"
+          mkdir -p "$prefix/bin" "$prefix/lib"
+          cp target/debug/rexx target/debug/rxapi "$prefix/bin/"
+          cp target/debug/librexx.dylib "$prefix/lib/librexx.4.dylib"
+          cp target/debug/librexxapi.dylib "$prefix/lib/librexxapi.4.dylib"
+          clang++ -dynamiclib -I ../include -I ../include/platform/unix \
+            ../ci/cli-registration.cpp "$prefix/lib/librexxapi.4.dylib" \
+            -Wl,-rpath,@loader_path -o "$prefix/lib/libcli-registration.dylib"
+          cd "$prefix/lib"
+          ln -s "$prefix/bin/rexx" "$RUNNER_TEMP/rexx-link"
+          "$repo/scripts/rss-cap.sh" 8388608 "$RUNNER_TEMP/rexx-link" "$repo/ci/cli-registration.rex"
+      - name: Share the Cargo CLI's state with a linked extension
+        run: |
+          repo="$(cd .. && pwd)"
+          cd target/debug
+          ln -sf librexx.dylib librexx.4.dylib
+          ln -sf librexxapi.dylib librexxapi.4.dylib
+          clang++ -dynamiclib -I "$repo/include" -I "$repo/include/platform/unix" \
+            "$repo/ci/cli-registration.cpp" ./librexxapi.4.dylib \
+            -Wl,-rpath,@loader_path -o libcli-registration.dylib
+          "$repo/scripts/rss-cap.sh" 8388608 ./rexx "$repo/ci/cli-registration.rex"
 
   # The check branch protection requires; it passes when every job above did.
   test:

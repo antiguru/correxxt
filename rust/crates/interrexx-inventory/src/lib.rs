@@ -65,7 +65,39 @@ pub mod errors {
     /// `text` with `&1`, `&2`, ... replaced by the values of the same
     /// position. A position with no value stays as written.
     pub fn substitute<V: AsRef<[u8]>>(text: &str, values: &[V]) -> Vec<u8> {
+        let Ok(filled) = fill_places(text, |_, index| {
+            Ok::<_, std::convert::Infallible>(
+                values.get(index).map(|value| value.as_ref().to_vec()),
+            )
+        });
+        filled
+    }
+
+    /// `text` with its first `count` places filled (`r[bif.errortext.values.fill]`):
+    /// each of them, counted along the text, takes what `value` answers for the
+    /// zero-based position its digit names, asked when that place is reached;
+    /// every place after those stays as written and `value` is not asked for
+    /// it. The first error `value` answers ends the fill.
+    pub fn substitute_leading<E>(
+        text: &str,
+        count: usize,
+        mut value: impl FnMut(usize) -> Result<Vec<u8>, E>,
+    ) -> Result<Vec<u8>, E> {
+        fill_places(text, |occurrence, index| {
+            (occurrence < count).then(|| value(index)).transpose()
+        })
+    }
+
+    /// The places of `text`, an `&` and a digit 1-9, each replaced by what
+    /// `fill` answers for its occurrence number and its zero-based position
+    /// number, or kept as written for `None`. What was put in is not scanned
+    /// again. The first error `fill` answers ends the scan.
+    fn fill_places<E>(
+        text: &str,
+        mut fill: impl FnMut(usize, usize) -> Result<Option<Vec<u8>>, E>,
+    ) -> Result<Vec<u8>, E> {
         let mut out = Vec::with_capacity(text.len());
+        let mut occurrence = 0;
         let mut bytes = text.as_bytes().iter().copied().peekable();
         while let Some(byte) = bytes.next() {
             if byte != b'&' {
@@ -75,15 +107,16 @@ pub mod errors {
             match bytes.peek().copied() {
                 Some(digit @ b'1'..=b'9') => {
                     bytes.next();
-                    match values.get(usize::from(digit - b'1')) {
-                        Some(value) => out.extend_from_slice(value.as_ref()),
+                    match fill(occurrence, usize::from(digit - b'1'))? {
+                        Some(value) => out.extend_from_slice(&value),
                         None => out.extend_from_slice(&[b'&', digit]),
                     }
+                    occurrence += 1;
                 }
                 _ => out.push(b'&'),
             }
         }
-        out
+        Ok(out)
     }
 }
 
@@ -125,33 +158,15 @@ pub mod builtins {
             .collect()
     }
 
-    /// The names of [`NAMES`] that are builtins only at a language level above
-    /// the one this crate implements (`docs/design/decisions.md`, the
-    /// language level), each with that level. At this crate's level each is
-    /// a routine of the `REXX` package, so a call to one is resolved past the
-    /// builtins and the running package's routines, and the name is neither
-    /// in scope nor excluded.
-    pub const LATER_LEVEL: &[(&str, &str)] = &[
-        ("BEEP", "6.07"),
-        ("DIRECTORY", "6.07"),
-        ("FILESPEC", "6.07"),
-    ];
-
-    /// Whether `name` is listed in [`LATER_LEVEL`].
-    pub fn is_later_level(name: &str) -> bool {
-        LATER_LEVEL.iter().any(|(later, _)| *later == name)
-    }
-
     /// The builtins this crate must be able to run: every name in [`NAMES`] that
-    /// is not excluded outright and not of a [later level](LATER_LEVEL), in
-    /// `NAMES` order. A partially excluded name is in here, because its
+    /// is not excluded outright, in `NAMES` order. A partially excluded name is in here, because its
     /// in-scope form still has to work.
     pub fn in_scope() -> Vec<&'static str> {
         let whole = wholly_excluded();
         NAMES
             .iter()
             .copied()
-            .filter(|name| !whole.contains(name) && !is_later_level(name))
+            .filter(|name| !whole.contains(name))
             .collect()
     }
 }

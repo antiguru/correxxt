@@ -25,12 +25,12 @@ use interrexx_cast::CastFrom;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use interrexx_parse::Operator;
+use interrexx_parse::{Operator, PrefixOp};
 
 use super::*;
 use crate::jit::layout::{self, Native};
 use crate::jit::{
-    self, Arith, BRANCH, CONTINUE, Compare, CondStep, FAST, Host, JUMP, Pass, STOP, Step,
+    self, Arith, BRANCH, CONTINUE, Compare, CondStep, FAST, Host, JUMP, Logic, Pass, STOP, Step,
 };
 use crate::run::FlatStep;
 use crate::run::{QuickKind, QuickTest};
@@ -44,6 +44,9 @@ const THRESHOLD: u32 = 7168;
 /// A body is compiled only when it has at least this many steps compiled code
 /// does itself for each op the host runs.
 const HOSTED_SHARE: usize = 8;
+/// Additional native work required when a loop test can leave generated
+/// code every pass and resume through a new entry.
+const TEST_RESUME_STEPS: usize = 48;
 /// Passes a compiled loop runs before its hosted ops are weighed.
 const RETIRE_AFTER: u64 = 16;
 /// A loop whose body has an op the compiled code does not take.
@@ -142,6 +145,14 @@ struct Open {
     entry: SteppedClause,
 }
 
+/// The compiled loop and its retirement accounting across a parked call.
+pub(super) struct JitResume {
+    loop_pc: u32,
+    do_index: u32,
+    passes: u64,
+    hosted: u64,
+}
+
 struct Driven<'a, 'c> {
     interp: &'a mut Interp,
     code: &'a Code<'c>,
@@ -205,8 +216,6 @@ impl Interp {
         top: bool,
         range: (usize, usize, usize),
     ) -> Option<JitAction> {
-        #[cfg(debug_assertions)]
-        let depth = self.activation_depth();
         let state = chunk.jit.state.get(usize::cast_from(do_index))?;
         let compiled = match state.get() {
             REFUSED => return None,
@@ -246,19 +255,108 @@ impl Interp {
                 ));
                 (compiled, budget, loops, tests)
             }
-            at => {
-                let all = chunk.jit.compiled.borrow();
-                let (compiled, budget, loops, tests) = all.get(usize::cast_from(at - THRESHOLD))?;
-                (
-                    Rc::clone(compiled),
-                    *budget,
-                    Rc::clone(loops),
-                    Rc::clone(tests),
-                )
-            }
+            at => chunk
+                .jit
+                .compiled
+                .borrow()
+                .get(usize::cast_from(at - THRESHOLD))?
+                .clone(),
         };
-        let (compiled, budget, loops, tests) = compiled;
         let first = pass_start(chunk, do_index)?;
+        Some(self.run_jit(
+            code,
+            chunk,
+            registers,
+            source,
+            (pc, do_index, first),
+            top,
+            range,
+            compiled,
+            None,
+        ))
+    }
+
+    /// Takes back a compiled caller only after the driver delivered the call
+    /// result. The parked level owns the register frame and the open clause;
+    /// there is no generated frame or slot pointer to keep across the call.
+    pub(super) fn resume_jit_region(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
+        source: Option<&ProgramSource>,
+        range: (usize, usize, usize),
+        parked: &mut Option<ParkedCall>,
+    ) -> Option<JitAction> {
+        let call = parked.as_ref()?;
+        let resume = call.jit.as_ref()?;
+        let sink = self.chunk_trace();
+        if sink.debugging() || sink != chunk.trace() || self.trace_switchable && chunk.settled() {
+            return None;
+        }
+        let at = chunk
+            .jit
+            .state
+            .get(usize::cast_from(resume.do_index))?
+            .get();
+        if at < THRESHOLD || at == REFUSED {
+            return None;
+        }
+        let compiled = chunk
+            .jit
+            .compiled
+            .borrow()
+            .get(usize::cast_from(at - THRESHOLD))?
+            .clone();
+        let first = pass_start(chunk, resume.do_index)?;
+        debug_assert!(compiled.0.can_resume(call.at));
+        let call = parked.take().expect("the parked call just read");
+        let resume = call.jit.expect("the resume record just read");
+        let (pc, do_index) = (resume.loop_pc, resume.do_index);
+        let open = Open {
+            pc: call.clause_pc,
+            index: call.index,
+            end: call.end,
+            entry: call.entry,
+        };
+        #[cfg(test)]
+        COMPILED_RESUMES.with(|runs| runs.set(runs.get() + 1));
+        Some(self.run_jit(
+            code,
+            chunk,
+            registers,
+            source,
+            (pc, do_index, first),
+            true,
+            range,
+            compiled,
+            Some((open, call.at, resume)),
+        ))
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the loop, its frame and any open clause"
+    )]
+    #[inline(never)]
+    fn run_jit(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
+        source: Option<&ProgramSource>,
+        (pc, do_index, first): (u32, u32, u32),
+        top: bool,
+        range: (usize, usize, usize),
+        (compiled, budget, loops, tests): Compiling,
+        resume: Option<(Open, u32, JitResume)>,
+    ) -> JitAction {
+        #[cfg(debug_assertions)]
+        let depth = self.activation_depth();
+        let (open, resume_at, passes, hosted) = match resume {
+            Some((open, at, resume)) => (Some(open), Some(at), resume.passes, resume.hosted),
+            None => (None, None, 0, 0),
+        };
         let mut driven = Driven {
             interp: self,
             code,
@@ -269,7 +367,7 @@ impl Interp {
             loop_pc: pc,
             do_index: usize::cast_from(do_index),
             first,
-            open: None,
+            open,
             range,
             jump_to: 0,
             loops,
@@ -277,7 +375,7 @@ impl Interp {
             loop_state: [LoopState::ASK; layout::MAX_LOOPS],
 
             budget,
-            hosted: 0,
+            hosted,
             retire: false,
             closed: false,
             exit: None,
@@ -290,7 +388,9 @@ impl Interp {
                 .borrow_mut()
                 .insert(chunk.opening_at(usize::cast_from(do_index)).position.line)
         });
-        let answer = compiled.run(registers, &mut driven);
+        let (answer, passes) = compiled.run(registers, &mut driven, resume_at, passes);
+        let hosted = driven.hosted;
+        let retire = driven.retire;
         debug_assert_eq!(answer, STOP, "compiled passes end only on a STOP");
         debug_assert!(
             driven.open.is_none(),
@@ -318,7 +418,7 @@ impl Interp {
                 Err(failure) => JitAction::Return(Err(failure)),
             }
         };
-        Some(match exit {
+        match exit {
             JitExit::At(target) => JitAction::At(target),
             JitExit::Slice(at) => JitAction::Return(Ok(Exit::Slice(at))),
             JitExit::Done(flow) => {
@@ -335,10 +435,25 @@ impl Interp {
                 end,
                 index,
             } => {
+                let resume = (!retire
+                    && matches!(park.deliver, Deliver::Register(_) | Deliver::Send)
+                    && compiled.can_resume(park.at))
+                .then_some(JitResume {
+                    loop_pc: pc,
+                    do_index,
+                    passes,
+                    hosted,
+                });
                 self.park_call(park, entry, clause_pc, end, index, false, false);
+                if let Some(parked) = self.activity.parked_calls.last_mut() {
+                    parked.jit = resume;
+                }
+                if retire {
+                    chunk.jit.state[usize::cast_from(do_index)].set(REFUSED);
+                }
                 JitAction::Return(Ok(Exit::Parked))
             }
-        })
+        }
     }
 }
 
@@ -359,7 +474,12 @@ fn pass_of(
     if first >= loop_pc {
         return None;
     }
+    // The clauses no pass runs, which are not weighed (`handler_clauses`).
+    let unweighed = handler_clauses(code, do_index)?;
     let mut steps = Vec::new();
+    // Indices into `steps` of the steps of the clauses `unweighed` holds.
+    let mut idle: Vec<std::ops::Range<usize>> = Vec::new();
+    let mut test_invokes = 0;
     // The loop each loop record is: this one, then each inner loop in the
     // order its start appears.
     let mut loops = vec![do_index];
@@ -380,14 +500,21 @@ fn pass_of(
                 pc += 1;
                 continue;
             }
-            // A `SELECT`'s own ops, which the host runs as the driver does.
-            Op::EnterWhen { .. } | Op::EnterOtherwise { .. } | Op::EndWhen => {
+            // A `SELECT`'s own ops, and the opening of the guard of a block
+            // with CATCH or FINALLY clauses, which the host runs as the driver
+            // does.
+            Op::EnterWhen { .. }
+            | Op::EnterOtherwise { .. }
+            | Op::EndWhen
+            | Op::GuardEnter { .. } => {
                 steps.push(Step::Between { pc });
                 pc += 1;
                 continue;
             }
-            Op::Jump { target } if inside(target) => {
-                steps.push(Step::Jump { target });
+            Op::Jump { target } if inside(land(chunk, target)) => {
+                steps.push(Step::Jump {
+                    target: land(chunk, target),
+                });
                 pc += 1;
                 continue;
             }
@@ -409,6 +536,7 @@ fn pass_of(
             return None;
         }
         let test = matches!(chunk.ops_in(pc, pc + 1)?.first()?, Op::LoopTest { .. });
+        let from = steps.len();
         if test {
             steps.push(Step::Test { pc });
         } else {
@@ -506,7 +634,9 @@ fn pass_of(
                     continue;
                 }
                 // The `END` of such a block answers `Flow::Next` and does
-                // nothing else; its clause, which counts it, stays.
+                // nothing else; its clause, which counts it, stays. One whose
+                // block has CATCH or FINALLY clauses closes the block's guard,
+                // which the host does.
                 Op::Exec { index }
                     if matches!(
                         kind_at(code, index),
@@ -514,6 +644,7 @@ fn pass_of(
                             closes: Some(closes),
                             ..
                         }) if matches!(closes.style, interrexx_parse::EndStyle::Do)
+                            && !guarded(code, closes.block)
                     ) =>
                 {
                     continue;
@@ -532,28 +663,6 @@ fn pass_of(
                     pending.truncate(left);
                 }
                 _ => {}
-            }
-            // **A test region whose call can park is the driver's.** A call
-            // to a routine or a send to a method runs its callee stackless
-            // from the driver, which then finishes the pass itself: compiled
-            // code would be entered and left on every pass and its body never
-            // run. A call its site resolved to a builtin runs to completion.
-            if test
-                && match *op {
-                    Op::CallArgs { site, .. } => !matches!(
-                        chunk.resolved_call(site, generation),
-                        Some(Resolved::Builtin(_))
-                    ),
-                    Op::CallNamed { .. }
-                    | Op::Call { .. }
-                    | Op::Send { .. }
-                    | Op::SendWith { .. }
-                    | Op::SendScope { .. }
-                    | Op::Message { .. } => true,
-                    _ => false,
-                }
-            {
-                return None;
             }
             let step = match *op {
                 Op::Const { dst, konst } => match chunk.interned_konst(konst) {
@@ -642,18 +751,22 @@ fn pass_of(
                 | Op::TracePrefix { .. } => Step::Trace { pc: at },
                 // A false condition leaves the clause. A true comma-list
                 // item can fall through to the next item in the same clause.
-                Op::ConditionJump { reg, target, .. } if inside(target) => Step::Branch {
-                    pc: at,
-                    reg,
-                    target,
-                    keep_open: at + 1 < end,
-                },
-                Op::JumpUnless { reg, target } if at + 1 == end && inside(target) => Step::Branch {
-                    pc: at,
-                    reg,
-                    target,
-                    keep_open: false,
-                },
+                Op::ConditionJump { reg, target, .. } if inside(land(chunk, target)) => {
+                    Step::Branch {
+                        pc: at,
+                        reg,
+                        target: land(chunk, target),
+                        keep_open: at + 1 < end,
+                    }
+                }
+                Op::JumpUnless { reg, target } if at + 1 == end && inside(land(chunk, target)) => {
+                    Step::Branch {
+                        pc: at,
+                        reg,
+                        target: land(chunk, target),
+                        keep_open: false,
+                    }
+                }
                 Op::Load {
                     read: SymbolRead::Simple,
                     at: slot,
@@ -707,16 +820,16 @@ fn pass_of(
                 // Ops that neither jump nor trace, which `general` runs; one
                 // that parks the clause for a callee hands it to the driver.
                 Op::PushArg { src } => Step::PushArg { src },
+                Op::CallArgs { .. } | Op::Send { .. } | Op::SendWith { .. } => {
+                    Step::Invoke { pc: at }
+                }
                 Op::Load { .. }
                 | Op::Binary { .. }
                 | Op::Prefix { .. }
                 | Op::Store { .. }
                 | Op::Exec { .. }
-                | Op::CallArgs { .. }
                 | Op::CallNamed { .. }
                 | Op::Call { .. }
-                | Op::Send { .. }
-                | Op::SendWith { .. }
                 | Op::SendScope { .. }
                 | Op::Reference { .. }
                 | Op::ClassAt { .. }
@@ -743,7 +856,7 @@ fn pass_of(
             };
             // Any other op the host runs might take pushed arguments the
             // pairing does not see: the pushes before it stay pushes.
-            if matches!(step, Step::Op { .. })
+            if matches!(step, Step::Op { .. } | Step::Invoke { .. })
                 && !matches!(
                     op,
                     Op::CallArgs { .. }
@@ -755,12 +868,20 @@ fn pass_of(
             {
                 pending.clear();
             }
+            if test && matches!(step, Step::Invoke { .. }) {
+                test_invokes += 1;
+            }
             steps.push(step);
         }
         steps.push(Step::Close { next: end });
+        if unweighed
+            .iter()
+            .any(|clauses| clauses.contains(&usize::cast_from(index)))
+        {
+            idle.push(from..steps.len());
+        }
         pc = end;
     }
-    steps.retain(|step| !matches!(step, Step::Dropped));
     // **Compiled only where it pays.** An op the host runs costs a call, the
     // block written back and read again, and the driver's own arm, which is
     // several times what the driver spends dispatching it; a body made mostly
@@ -768,22 +889,30 @@ fn pass_of(
     // An inner loop's own body is what compiling it alone would compile, so
     // it is not this loop's to weigh. What its start and its end cost every
     // pass of this loop, two calls to the host, is.
+    // A CATCH clause, and the handlers of the loop being compiled, run only
+    // after the driver took a condition or ended the loop, so they cost a
+    // pass nothing.
     let mut hosted = 0;
     let mut native = 0;
     let mut inner = 0usize;
-    for step in &steps {
+    for (at, step) in steps.iter().enumerate() {
+        let weighed = !idle.iter().any(|steps| steps.contains(&at));
         match step {
+            Step::Dropped => {}
             Step::Region { .. } => {
-                hosted += 2;
+                if weighed {
+                    hosted += 2;
+                }
                 inner += 1;
             }
             Step::InnerNext { .. } => inner = inner.saturating_sub(1),
+            _ if !weighed => {}
             // The test region's opening and its end, one call each where the
             // driver takes them in its own arms; an inner loop's are in its
             // `Step::Region`'s weight.
             Step::Test { .. } | Step::Tested { .. } if inner == 0 => hosted += 1,
             Step::Test { .. } | Step::Tested { .. } => {}
-            Step::Op { .. } | Step::Between { .. } => hosted += 1,
+            Step::Op { .. } | Step::Invoke { .. } | Step::Between { .. } => hosted += 1,
             Step::Builtin { .. }
             | Step::Compound { .. }
             | Step::Open { .. }
@@ -794,7 +923,8 @@ fn pass_of(
             _ => {}
         }
     }
-    if hosted * HOSTED_SHARE > native {
+    steps.retain(|step| !matches!(step, Step::Dropped));
+    if hosted * HOSTED_SHARE + test_invokes * TEST_RESUME_STEPS > native {
         return None;
     }
     let budget = u64::cast_from((native / HOSTED_SHARE).max(1));
@@ -825,6 +955,80 @@ fn pass_of(
         },
         budget,
     ))
+}
+
+/// The clauses of the body of the loop at instruction `do_index` that no
+/// pass runs, by instruction: the CATCH clauses of each block in it, which
+/// only a condition the driver took reaches (`r[instr.catch.ends]`), and the
+/// loop's own CATCH and FINALLY clauses, which run once it has ended or been
+/// left (`r[instr.finally.runs]`). `None` where `do_index` is not a loop
+/// with an `END`.
+fn handler_clauses(code: &Code<'_>, do_index: u32) -> Option<Vec<std::ops::Range<usize>>> {
+    let owner = usize::cast_from(do_index);
+    let Some(InstructionKind::Do(body) | InstructionKind::Loop(body)) = kind_at(code, do_index)
+    else {
+        return None;
+    };
+    let end = body.end?;
+    let mut clauses = Vec::new();
+    if let Some(first) = body.handlers.as_deref().and_then(crate::run::first_handler) {
+        clauses.push(first..end + 1);
+    }
+    for index in owner + 1..end {
+        let handlers = match kind_at(code, u32::try_from(index).ok()?) {
+            Some(InstructionKind::Do(block) | InstructionKind::Loop(block)) => {
+                block.handlers.as_deref()
+            }
+            Some(InstructionKind::Select { handlers, .. }) => handlers.as_deref(),
+            _ => None,
+        };
+        if let Some(handlers) = handlers
+            && let Some(&first) = handlers.catches.first()
+        {
+            let after = match handlers.finally {
+                Some(finally) => finally,
+                None => block_end(code, index)?,
+            };
+            clauses.push(first..after);
+        }
+    }
+    Some(clauses)
+}
+
+/// The `END` of the `DO`, `LOOP` or `SELECT` at instruction `index`.
+fn block_end(code: &Code<'_>, index: usize) -> Option<usize> {
+    match kind_at(code, u32::try_from(index).ok()?)? {
+        InstructionKind::Do(block) | InstructionKind::Loop(block) => block.end,
+        InstructionKind::Select { end, .. } => *end,
+        _ => None,
+    }
+}
+
+/// Whether the `DO`, `LOOP` or `SELECT` at instruction `block` has CATCH or
+/// FINALLY clauses.
+fn guarded(code: &Code<'_>, block: usize) -> bool {
+    match u32::try_from(block)
+        .ok()
+        .and_then(|index| kind_at(code, index))
+    {
+        Some(InstructionKind::Do(body) | InstructionKind::Loop(body)) => body.handlers.is_some(),
+        Some(InstructionKind::Select { handlers, .. }) => handlers.is_some(),
+        _ => false,
+    }
+}
+
+/// Where control that reaches op `target` goes on: past the `Op::Jump`s
+/// there, which do nothing else, such as the one that skips a block's CATCH
+/// clauses (`Before::GuardJump`), so that a branch to one lands where its
+/// generated code has a label.
+fn land(chunk: &Chunk, target: u32) -> u32 {
+    let mut at = target;
+    while let Some(&Op::Jump { target: next }) = chunk.ops_in(at, at + 1).and_then(<[Op]>::first)
+        && next > at
+    {
+        at = next;
+    }
+    at
 }
 
 /// The kind of instruction `index` of `code`, or `None` past its end.
@@ -915,17 +1119,27 @@ fn loop_test(code: &Code<'_>, chunk: &Chunk, do_index: u32) -> jit::LoopTest {
                 ..
             } if let Some(op) = quick_compare(op) => CondStep::Compare { op, lhs, rhs, dst },
             Op::Binary {
-                op: op @ (Operator::And | Operator::Or),
+                op: op @ (Operator::And | Operator::Or | Operator::Xor),
                 lhs,
                 rhs,
                 dst,
                 ..
             } => CondStep::Logic {
-                and: op == Operator::And,
+                op: match op {
+                    Operator::And => Logic::And,
+                    Operator::Or => Logic::Or,
+                    Operator::Xor => Logic::Xor,
+                    _ => unreachable!("only the three logical operators match"),
+                },
                 lhs,
                 rhs,
                 dst,
             },
+            Op::Prefix {
+                op: PrefixOp::Not,
+                src,
+                dst,
+            } => CondStep::Not { src, dst },
             _ => return jit::LoopTest::Host,
         };
         steps.push(step);
@@ -1176,6 +1390,16 @@ impl Host for Driven<'_, '_> {
 
     fn op(&mut self, pc: u32) -> u32 {
         self.hosted += 1;
+        #[cfg(test)]
+        if matches!(
+            self.chunk.ops_in(pc, pc + 1).and_then(<[Op]>::first),
+            Some(Op::ParseBegin {
+                opening: crate::ir::ParseOpening::Literal,
+                ..
+            })
+        ) {
+            HOST_PARSE_GUARDS.with(|guards| guards.set(guards.get() + 1));
+        }
         // Between clauses: the driver's own arms for these ops.
         match self.chunk.ops_in(pc, pc + 1).and_then(<[Op]>::first) {
             // An inner loop's pass boundary, as the driver's `Op::LoopNext` arm
@@ -1231,6 +1455,19 @@ impl Host for Driven<'_, '_> {
                         CONTINUE
                     }
                     Err(failure) => self.stop(JitExit::Fail(failure)),
+                };
+            }
+            // A block with CATCH or FINALLY clauses opens its guard, as the
+            // driver's arm does (`r[instr.catch.covers]`).
+            Some(&Op::GuardEnter { guard }) => {
+                return match self.chunk.guard(guard) {
+                    Some(info) => {
+                        self.interp.enter_guard(info);
+                        CONTINUE
+                    }
+                    None => self.stop(JitExit::Fail(
+                        Loud::op_not_driven("a guard the chunk lacks").into(),
+                    )),
                 };
             }
             Some(Op::EndWhen) => {
@@ -1483,6 +1720,7 @@ impl Host for Driven<'_, '_> {
             && fresh.steady == native.steady
             && fresh.small_int_bound == native.small_int_bound
             && fresh.quick_values == native.quick_values
+            && fresh.parse_traced == native.parse_traced
             && fresh.intermediates == native.intermediates
             && fresh.jump_to == native.jump_to
     }
@@ -1561,6 +1799,8 @@ impl Host for Driven<'_, '_> {
         let fuzz = settings.fuzz();
         native.small_int_bound = crate::value::small_int_bound(digits);
         native.quick_values = u64::from(fuzz == 0 && !mode.results);
+        let traced = interp.traced_mode();
+        native.parse_traced = u64::from(traced.results || traced.intermediates);
         native.intermediates = u64::from(interp.tracing_intermediates());
         // `Op::Load`'s and `Op::Store`'s fast paths reach the slot only for a
         // frame no `EXPOSE` redirects, and a store only while `TRACE` shows no
@@ -1979,10 +2219,12 @@ impl Driven<'_, '_> {
 #[cfg(test)]
 thread_local! {
     static COMPILED_RUNS: Cell<usize> = const { Cell::new(0) };
+    static COMPILED_RESUMES: Cell<usize> = const { Cell::new(0) };
     static QUIET_CALLS: Cell<usize> = const { Cell::new(0) };
     static QUIET_COMPOUNDS: Cell<usize> = const { Cell::new(0) };
     static HANDED_BACK: Cell<usize> = const { Cell::new(0) };
     static HOST_BOUNDARIES: Cell<usize> = const { Cell::new(0) };
+    static HOST_PARSE_GUARDS: Cell<usize> = const { Cell::new(0) };
     static RETIREMENTS: Cell<usize> = const { Cell::new(0) };
     static COMPILED_LINES: RefCell<std::collections::BTreeSet<u32>> =
         const { RefCell::new(std::collections::BTreeSet::new()) };
@@ -2003,10 +2245,12 @@ fn compiled_runs() -> usize {
 #[cfg(test)]
 fn reset_compiled_runs() {
     COMPILED_RUNS.with(|runs| runs.set(0));
+    COMPILED_RESUMES.with(|runs| runs.set(0));
     QUIET_CALLS.with(|calls| calls.set(0));
     QUIET_COMPOUNDS.with(|accesses| accesses.set(0));
     HANDED_BACK.with(|handed| handed.set(0));
     HOST_BOUNDARIES.with(|taken| taken.set(0));
+    HOST_PARSE_GUARDS.with(|guards| guards.set(0));
     RETIREMENTS.with(|retired| retired.set(0));
     COMPILED_LINES.with(|lines| lines.borrow_mut().clear());
 }

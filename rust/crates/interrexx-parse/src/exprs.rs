@@ -254,6 +254,9 @@ pub enum Inconsistent {
     Span { node: usize },
     /// A node names a symbol id past the end of the symbol table.
     Symbol { node: usize },
+    /// A program that enabled an experimental feature, which an image cannot
+    /// record.
+    Features,
 }
 
 /// What an arena's nodes index outside the arena: the source text, by their

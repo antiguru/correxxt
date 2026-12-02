@@ -1134,25 +1134,6 @@ fn differences(measured: &Facts, expected: &Facts) -> Vec<String> {
     found
 }
 
-/// The facts on which the pinned upstream headers differ from `include/` by design, each with
-/// its reason; the dump against `include/` has none.
-const UPSTREAM_DIFFERENCES: &[(&str, &str)] = &[
-    (
-        "const REXX_CURRENT_LANGUAGE_LEVEL",
-        "interrexx implements level 6.06, the pinned headers name 6.07 (decisions.md, the \
-         language level)",
-    ),
-    ("const CALL_INTERFACE_VERSION", THROW_VERSIONS),
-    ("const EXIT_INTERFACE_VERSION", THROW_VERSIONS),
-    ("const METHOD_INTERFACE_VERSION", THROW_VERSIONS),
-    ("const THREAD_INTERFACE_VERSION", THROW_VERSIONS),
-    ("const THREAD_INTERFACE_VERSION_5_3_0", THROW_VERSIONS),
-];
-
-/// Why the interface versions differ from the pinned headers'.
-const THROW_VERSIONS: &str = "the versions stay those of level 6.06: the Throw and ThrowObject \
-     members they announce belong to THROW, a level 6.07 feature, and refuse (Deviation 179)";
-
 fn check(language: Language, headers: Headers) {
     let dir = scratch(&format!(
         "{}-{}",
@@ -1165,18 +1146,7 @@ fn check(language: Language, headers: Headers) {
         &dump_program(),
         Some(headers),
     ));
-    let mut found = differences(&measured, &rust_facts());
-    if matches!(headers, Headers::Upstream) {
-        for (key, _reason) in UPSTREAM_DIFFERENCES {
-            let before = found.len();
-            found.retain(|line| !line.starts_with(&format!("{key}:")));
-            assert_eq!(
-                found.len() + 1,
-                before,
-                "{key} is listed as a difference by design but does not differ exactly once"
-            );
-        }
-    }
+    let found = differences(&measured, &rust_facts());
     assert!(
         found.is_empty(),
         "the Rust layout differs from the {} headers as {} sees them:\n{}",

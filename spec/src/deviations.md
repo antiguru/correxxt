@@ -1430,7 +1430,15 @@ description that is any instance of String, where ooRexx reports none for a
 description such as `2 + 3`. So does whether `Message~result` takes the `CODE`
 of a changed SYNTAX condition object: interrexx takes any instance of String
 that names an error number, where ooRexx raises `SYNTAX 93.900` for a number an
-operator made, such as `40.1 + 0`. Ruled by the owner on 2026-11-21 (#891).
+operator made, such as `40.1 + 0`. So does whether a thrown condition that
+nothing takes is reported as `SYNTAX 4.901` with its description: interrexx does
+so for any instance of String that is not null, an instance of a subclass of
+String included, where ooRexx reports `SYNTAX 4.1` for a number an operator made,
+for some numbers written as literals, such as `1 + 2` and `12`, and for an
+instance of a subclass of String. So does whether the native API's `Throw` takes
+a number as its description: interrexx takes one, where ooRexx raises
+`SYNTAX 93.900` for a number such as `1 + 2`. Ruled by the
+owner on 2026-11-21 (#891), and for THROW on 2026-11-29.
 
 ## 174. An operand made by an operation takes part with the digits it shows
 
@@ -1514,41 +1522,16 @@ nothing is said. ooRexx runs each attached thread's messages on that thread,
 alongside the other activities, and each such program completes. Issue #681
 tracks doing the same.
 
-## 179. Language level 6.06
+## 179. Withdrawn
 
-interrexx implements language level 6.06. BEEP, DIRECTORY and FILESPEC are
-routines of the REXX package, as at that level, not builtins: their argument
-errors are those of a native routine, of the 88.9xx family, a `::ROUTINE` of
-the same name or an RXFNC exit can replace them, the security manager is sent
-`CALL` for them, and an argument with no string value raises `SYNTAX 88.909`
-rather than NOSTRING. When no tone can be sounded, BEEP writes a bell
-character to standard output. `.RexxInfo~languageLevel`, and the level in
-`PARSE VERSION` and `.RexxInfo~name`, read 6.06, ERRORTEXT takes one
-argument, and the CATCH and FINALLY clauses of level 6.07 are not part of
-interrexx. Neither is the THROW instruction of level 6.07: a clause that starts
-with THROW is a command, a condition object has no `THROWN` entry, and the
-native interface's interface versions are those of level 6.06. Its function
-tables have the `Throw` and `ThrowObject` members, so that code written for
-level 6.07 builds, but a call of one ends the process with a message naming
-the member. ooRexx is at level
-6.07: the three are builtins there, with argument errors of the 40.xxx family,
-BEEP writes no bell, ERRORTEXT takes a second argument of values for an error
-code's message, THROW raises a condition that goes from caller to caller until
-it is caught, every condition object has a `THROWN` entry, and the level reads
-6.07. Ruled by the owner on 2026-11-17 (#796), and for THROW on 2026-11-24
-(#804).
-
-The same difference applies to the [required language level in compiled
-images](r:env.invocation.rexxc.required-level). ooRexx records 6.07 when a
-program uses one of its new forms, including a call to BEEP, DIRECTORY or
-FILESPEC that resolves to its built-in. interrexx treats these calls as
-ordinary routine calls and they do not raise the required level (#861).
+The language level: interrexx implements level 6.07, the level of ooRexx, and
+reads 6.07 where ooRexx does, the required level of a compiled image included.
+Ruled by the owner on 2026-11-27 (#804).
 
 ## 180. Withdrawn
 
 ERRORTEXT's argument: interrexx takes an error code `nn.nnn` as ooRexx does,
-ruled by the owner on 2026-11-19 (#796). Its second argument, a feature of
-level 6.07, is part of Deviation 179.
+ruled by the owner on 2026-11-19 (#796).
 
 ## 181. A TRACE in a string that an INTERPRET in a typed line runs
 
@@ -1661,3 +1644,78 @@ an `unsigned short`, so a macro added at 65537 reads back as 1. A position other
 than 1 or 2 names no place in the search for a routine, so such a macro is
 reported as present but no call finds it. The RexxUtil functions take `B` and
 `A` only, on both interpreters. Ruled by the owner in #1054.
+
+## 186. Experimental language features
+
+On a nightly build, `::OPTIONS EXPERIMENTAL` with the name of an experimental
+language feature is accepted, and the package means what the feature's page in
+the chapter on experimental features says. ooRexx raises `SYNTAX 25.924` for
+the word `EXPERIMENTAL`, and a stable build of interrexx does so too. A name
+that is no feature raises `25.924` on both builds. One entry covers every
+feature of the chapter, whose examples run on a nightly build and are not
+compared with ooRexx ([rule](r:dir.options.deviation.186)). If ooRexx adopts a
+feature like one of them, interrexx follows ooRexx's form and the feature
+leaves this Deviation. Ruled by the owner, who also ruled that the faults of
+a feature use codes ooRexx already defines (25.924, and error 15 for
+`UNICODE_LITERALS`).
+
+## 187. Traceback of a HALT or NOMETHOD raised below a block with CATCH or FINALLY
+
+An untrapped HALT or NOMETHOD that a RAISE with no RETURN raises in an
+internal routine or an INTERPRET ends the program with a traceback that shows
+each clause at the indentation of its block, as for any other block. ooRexx
+shows a clause of that traceback that is inside a DO, LOOP or SELECT block
+with CATCH or FINALLY clauses, in the internal routines and INTERPRET text the
+condition leaves and in the program, routine or method they belong to, at the
+indentation of the outermost such block around it: the RAISE in such a block
+of an internal routine, and the CALL or INTERPRET clause in such a block of the
+routine that called it. A RAISE in the code of the program, routine or method
+itself, and the levels that call it, keep their indentation on both
+([rule](r:instr.catch.deviation.187)). Ruled by the owner on 2026-11-27.
+
+## 188. The FINALLY clause after a RETURN, EXIT or SIGNAL typed at a pause
+
+A RETURN, EXIT or SIGNAL typed at an interactive trace pause in a block with a
+FINALLY clause leaves the block as the same instruction in the program does:
+the FINALLY clause is traced when it starts, and its instructions and the END
+of the block as they run. ooRexx runs the clause without tracing the FINALLY
+itself after a typed RETURN or SIGNAL, and without tracing anything of the
+clause after a typed EXIT
+([rule](r:instr.finally.deviation.188)). Ruled by the owner on 2026-11-27, and
+for EXIT and SIGNAL on 2026-11-28.
+
+## 189. A failed send that ooRexx never settles, settles twice, settles with another condition, or changes once settled
+
+A message whose `send`, `sendWith`, `messageComplete` or `triggered` ended with
+an error is settled, as [the rule](r:class.message.send.settled) says, in two
+cases where ooRexx leaves it unsettled for good: `completed` and `hasError`
+stay 0, `errorCondition` stays `.nil`, its targets are sent nothing, and
+`result` waits for ever. The first is a condition that leaves the internal
+routine that made the send for an internal routine with a FINALLY clause, and
+that a CATCH clause further out takes. The second is a condition that the code
+that made the send does not take, where a FINALLY clause of that code sends
+another message before the condition leaves it. A failed send that waits to be
+settled and that anything but the code that made it sends again (a routine or
+method that code calls, another activity, or a line typed at an interactive
+pause) is settled by the new send alone, where ooRexx settles the earlier send
+as well: its targets are sent `messageComplete` twice and the message keeps
+the earlier error. A failed send whose condition another condition replaces,
+one that a FINALLY clause of the code that made the send raises, is settled
+with its own condition all the same: ooRexx settles it with the next `SYNTAX`
+condition, or condition THROW raises, that code deals with (a replacing `SYNTAX`
+or thrown condition, one the clause catches itself, or the 4.1 an untrapped
+`HALT` becomes), and never where neither comes, so that its `result` waits for
+ever. The condition
+object `errorCondition` answers is fixed once the send is settled, where ooRexx
+writes into it afterwards: the trap that takes the send's condition adds its
+`INSTRUCTION`, and each trap of the condition `result` raises again sets its own
+`INSTRUCTION` and `POSITION`. A send that fails untrapped in an activity that
+`start` began is given an object of its own, where ooRexx gives it the object
+of the `start` message, which a trap of that message's `result` writes into.
+Where Rexx code changed the object's `CODE` or `ADDITIONAL`, ooRexx's `result`
+writes the `RC`, `ERRORTEXT` and `MESSAGE` it makes from them back into it, and
+an empty `ADDITIONAL` where that entry was removed
+([rule](r:class.message.deviation.189)). Ruled by the owner on 2026-11-30, for
+a send made again on 2026-12-01, for a replaced condition on 2026-12-01, and
+for the fixed condition object on 2026-12-01, extended to `result`'s write-back
+on 2026-12-01.

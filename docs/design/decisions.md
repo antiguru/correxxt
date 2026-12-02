@@ -16,6 +16,10 @@ page records why they are the way they are.
 * **A new Deviation needs the owner's ruling before it is written** (2026-10-19). That ooRexx is
   wrong decides what interrexx does; it does not license the difference. Implement the derived
   behaviour, then ask, citing the ruling in the entry.
+* **Deep expressions are fixed by their representation, not by limits or worklists** (2026-11-23,
+  #609, #69). An expression has no size limit, a fixed width of the compiled form running out
+  raises Error 5, there is one evaluator, and a recursive walker is not rewritten with an explicit
+  stack. `docs/design/expressions.md` gives the rulings and the reasons.
 * **A rule pins an `ADDITIONAL` item only where the program needs it** (2026-11-14, #675). Like a
   number parse error that carries the string that failed to parse, an item is stated only where it
   is needed to understand the error and the program cannot get it otherwise; the rest is
@@ -171,14 +175,26 @@ page records why they are the way they are.
   take `OSELF`. In ooRexx's headers the first does not compile, the second is 0 and the third
   fails in C. Code that builds against ooRexx's headers keeps its meaning, except code that took
   `SSIZE_MIN` to be 0. These are fixes, not Deviations.
-* **The language level is the one interrexx implements, not the pinned one** (2026-11-17, #796).
-  `REXX_CURRENT_LANGUAGE_LEVEL`, `LanguageLevel`, `.RexxInfo~languageLevel` and `PARSE VERSION`
-  answer 6.06 while the pinned ooRexx answers 6.07, whose CATCH and FINALLY clauses and THROW
-  instruction interrexx does not have, so a program that asks for the level is not told features are there that are
-  not. `include/` declares `REXX_LANGUAGE_6_07`, which only names the level, and
-  the names diff lists the differing current level with this reason, and the `Throw` and
-  `ThrowObject` entry points and interface versions of THROW too. The level moves when the
-  features of the next level are in.
+* **The language level is the one interrexx implements, and it implements the pinned one's**
+  (2026-11-17, #796; ruled by the owner on 2026-11-27, #804). `REXX_CURRENT_LANGUAGE_LEVEL`,
+  `LanguageLevel`, `.RexxInfo~languageLevel` and `PARSE VERSION` answer the level whose features
+  interrexx has, so a program that asks for the level is not told features are there that are
+  not. interrexx answers 6.07, the pinned ooRexx's level: it has the forms ooRexx r13624's rexxc
+  records as needing 6.07 (`r[env.invocation.rexxc.required-level]`) and the native `Throw` and
+  `ThrowObject` members. A pin of a later level moves interrexx's level once that level's
+  features are in.
+* **Experimental language features are a nightly channel, and the one standing Deviation covers
+  them** (2026-11-28). A package opts in with `::OPTIONS EXPERIMENTAL name`; only a build with the
+  `nightly` Cargo feature accepts the option, and the stable build, which releases ship, refuses
+  it with `SYNTAX 25.924` exactly as ooRexx does. That `cfg` is the only one: the code of every
+  feature is compiled into both builds and only the gate differs, so CI never leaves code on the
+  stable build uncompiled. A feature's faults use codes ooRexx already defines (25.924, and error 15
+  for `UNICODE_LITERALS`), because `errors.tsv` comes from the pinned ooRexx and holds no code of
+  interrexx's own. The Deviation, 186, and
+  the choice of 25.924 were ruled by the owner. If ooRexx adopts an equivalent feature, interrexx
+  follows ooRexx's form. A feature that changes what valid text means keeps its opt-in after it is
+  stabilised, since making it the default would change programs that never opted in.
+  `docs/design/experimental.md` has the design and `spec/src/experimental/` the rules.
 
 ## Performance
 
@@ -202,6 +218,10 @@ page records why they are the way they are.
 * **Pull requests are drafts, described as merged.** The body describes what the change contains,
   not how it came about, and carries no session link. Pull requests that touch the same files
   form one linear stack, so each can merge without conflicting with the next.
+* **Work not done in a pull request becomes an issue** (2026-11-24). A finding, follow-up or
+  deferred case that the pull request does not fix is filed as an issue, or added to an existing
+  one, and the pull request names it. Odd behaviour is checked against the specification first:
+  documented behaviour is not an issue.
 * **A toolchain migration also builds on Rust 1.98** (2026-11-12). CI follows stable, and people
   build with older toolchains.
 * `unsafe` and macros beyond small mechanical code need the owner's approval

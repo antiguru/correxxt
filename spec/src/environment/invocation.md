@@ -506,12 +506,20 @@ binary form does after its first line.
 
 r[env.invocation.rexxc.required-level]
 The image header records the program's required language level in both forms.
-It starts at 6.05 and rises to 6.06 if translation resolves a call to the GC
-built-in or the program explicitly selects NUMERIC INHERIT or NUMERIC NOINHERIT
-in an OPTIONS directive.
-A symbol call to a local label named GC does not use the built-in. The
-[language-level deviation](../deviations.md#179-language-level-606) covers
-features of 6.07.
+It starts at 6.05 and rises to the highest level among the forms the program
+uses. It is 6.06 for a call that translation resolves to the GC built-in, and
+for an OPTIONS directive that selects NUMERIC INHERIT or NUMERIC NOINHERIT. It
+is 6.07 for a CATCH or FINALLY clause, a THROW instruction, a call that
+translation resolves to the BEEP, DIRECTORY or FILESPEC built-in, and a call
+that translation resolves to the ERRORTEXT built-in with more than one
+argument, counted up to the last one given. A call resolves to the built-in
+when its name is the built-in's: a symbol name, or a literal name in
+uppercase, with no namespace. A symbol call does not resolve to the built-in
+when the code it is in (the main program, a routine or a method) has a label
+of its name, wherever the label is. A literal call resolves to it whatever
+labels there are, and a `::ROUTINE` of the name prevents neither. So
+`errortext(40.1, 'F')` needs 6.07 and `errortext(40.1,,)` only 6.05. Code that
+an INTERPRET instruction runs is not translated, and raises nothing.
 
 ### Running an image
 

@@ -45,6 +45,7 @@ tags!(instruction_tag, INSTRUCTION_TAGS, InstructionKind, {
     InstructionKind::WhenCase { .. } => "WhenCase",
     InstructionKind::Otherwise => "Otherwise",
     InstructionKind::Catch(_) => "Catch",
+    InstructionKind::Finally { .. } => "Finally",
     InstructionKind::Leave { .. } => "Leave",
     InstructionKind::Iterate { .. } => "Iterate",
     InstructionKind::End { .. } => "End",
@@ -66,6 +67,7 @@ tags!(instruction_tag, INSTRUCTION_TAGS, InstructionKind, {
     InstructionKind::Reply { .. } => "Reply",
     InstructionKind::Forward(_) => "Forward",
     InstructionKind::Raise(_) => "Raise",
+    InstructionKind::Throw(_) => "Throw",
     InstructionKind::Use(_) => "Use",
     InstructionKind::Numeric { .. } => "Numeric",
     InstructionKind::Address(_) => "Address",
@@ -231,12 +233,6 @@ fn every_variant_is_constructed_by_the_corpus_and_samples() {
             nodes.seen.insert(node_tag(node.kind()));
         });
     }
-
-    // The parser accepts CATCH before the execution corpus can run it.
-    let catch = parse_program(b"do; catch syntax; end".to_vec()).expect("CATCH parses");
-    each_instruction(&catch, &mut |i| {
-        instructions.seen.insert(instruction_tag(&i.kind));
-    });
 
     let mut report = String::new();
     for cov in [

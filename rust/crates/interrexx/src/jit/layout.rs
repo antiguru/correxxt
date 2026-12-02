@@ -47,6 +47,8 @@ pub(crate) struct Native {
     /// Non-zero when `NUMERIC FUZZ` is 0 and `TRACE` shows no results: what
     /// the driver's own quick comparison and quick condition test ask.
     pub(crate) quick_values: u64,
+    /// Non-zero when the template engine must emit PARSE value traces.
+    pub(crate) parse_traced: u64,
     /// Non-zero when `TRACE` shows intermediates, which every value echo op's
     /// own gate asks (`Interp::tracing_intermediates`).
     pub(crate) intermediates: u64,
@@ -60,6 +62,8 @@ pub(crate) struct Native {
     /// helpers clear it when they take the clause, and set it when an op
     /// hands the clause back.
     pub(crate) opened: u64,
+    /// The op after a parked call, or u32::MAX to enter at the pass boundary.
+    pub(crate) resume_at: u64,
 }
 
 impl Native {
@@ -74,10 +78,12 @@ impl Native {
             clause_at: CLAUSE_NONE,
             loops: [LoopRecord::default(); MAX_LOOPS],
             quick_values: 0,
+            parse_traced: 0,
             intermediates: 0,
             passes: 0,
             jump_to: 0,
             opened: 0,
+            resume_at: u64::from(u32::MAX),
         }
     }
 }
@@ -156,10 +162,12 @@ pub(crate) const LOOP_VALUE: usize = offset_of!(LoopRecord, value);
 pub(crate) const LOOP_DIRTY: usize = offset_of!(LoopRecord, dirty);
 pub(crate) const LOOP_FOR_REMAINING: usize = offset_of!(LoopRecord, for_remaining);
 pub(crate) const QUICK_VALUES: i32 = at(offset_of!(Native, quick_values));
+pub(crate) const PARSE_TRACED: i32 = at(offset_of!(Native, parse_traced));
 pub(crate) const INTERMEDIATES: i32 = at(offset_of!(Native, intermediates));
 pub(crate) const PASSES: i32 = at(offset_of!(Native, passes));
 pub(crate) const JUMP_TO: i32 = at(offset_of!(Native, jump_to));
 pub(crate) const OPENED: i32 = at(offset_of!(Native, opened));
+pub(crate) const RESUME_AT: i32 = at(offset_of!(Native, resume_at));
 
 /// A variable slot's size, and where its two words are.
 pub(crate) const SLOT_SIZE: i64 =

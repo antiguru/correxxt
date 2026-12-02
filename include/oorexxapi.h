@@ -64,6 +64,10 @@ typedef struct _RexxRoutineEntry RexxRoutineEntry;
 typedef struct _RexxMethodEntry RexxMethodEntry;
 typedef struct _RexxPackageEntry RexxPackageEntry;
 
+/**
+ * The type code, flags, and stored value of a native argument or result.
+ * See r[native.header.descriptors].
+ */
 struct _ValueDescriptor {
     union {
         RexxArrayObject value_ARGLIST;
@@ -164,6 +168,9 @@ struct _ValueDescriptor {
 #endif
 };
 
+/**
+ * The condition fields written by `DecodeConditionInfo`, with text in object handles.
+ */
 typedef struct {
     wholenumber_t code;
     wholenumber_t rc;
@@ -176,11 +183,17 @@ typedef struct {
     RexxArrayObject additional;
 } RexxCondition;
 
+/**
+ * A system exit callback and the exit code it serves.
+ */
 struct _RexxContextExit {
     RexxContextExitHandler *handler;
     int sysexit_code;
 };
 
+/**
+ * A row of a native package routine table. See r[native.header.tables].
+ */
 struct _RexxRoutineEntry {
     int style;
     int reserved1;
@@ -190,6 +203,9 @@ struct _RexxRoutineEntry {
     int reserved3;
 };
 
+/**
+ * A row of a native package method table. See r[native.header.tables].
+ */
 struct _RexxMethodEntry {
     int style;
     int reserved1;
@@ -199,6 +215,10 @@ struct _RexxMethodEntry {
     int reserved3;
 };
 
+/**
+ * The descriptor a native library returns from `RexxGetPackage`.
+ * See r[native.header.package].
+ */
 struct _RexxPackageEntry {
     int size;
     int apiVersion;
@@ -211,26 +231,47 @@ struct _RexxPackageEntry {
     RexxMethodEntry *methods;
 };
 
+/**
+ * `RexxContextEnvironment`: a command environment's handler and name, an
+ * entry of the `DIRECT_ENVIRONMENTS` option.
+ */
 typedef struct {
     RexxContextCommandHandler *handler;
     const char *name;
 } RexxContextEnvironment;
 
+/**
+ * `RexxRedirectingEnvironment`: a redirecting command environment's
+ * handler and name, an entry of the `REDIRECTING_ENVIRONMENTS` option.
+ */
 typedef struct {
     RexxRedirectingCommandHandler *handler;
     const char *name;
 } RexxRedirectingEnvironment;
 
+/**
+ * `RexxRegisteredEnvironment`: the name a subcommand handler is
+ * registered under and the environment name it serves, an entry of the
+ * `REGISTERED_ENVIRONMENTS` option.
+ */
 typedef struct {
     const char *registeredName;
     const char *name;
 } RexxRegisteredEnvironment;
 
+/**
+ * `RexxLibraryPackage`: a package's name and its table, the value of the
+ * `REGISTER_LIBRARY` option.
+ */
 typedef struct {
     const char *registeredName;
     RexxPackageEntry *table;
 } RexxLibraryPackage;
 
+/**
+ * `RexxOption`: one option of a new interpreter instance, its name and a
+ * value of the type the name implies.
+ */
 typedef struct {
     const char *optionName;
     ValueDescriptor option;
@@ -1341,18 +1382,21 @@ struct RexxIORedirectorContext_ {
 #define THREAD_INTERFACE_VERSION_4_1_1 101
 #define THREAD_INTERFACE_VERSION_4_2_0 102
 #define THREAD_INTERFACE_VERSION_5_0_0 103
-#define THREAD_INTERFACE_VERSION_5_3_0 104
-#define THREAD_INTERFACE_VERSION 104
+#define THREAD_INTERFACE_VERSION_5_3_0 105
+#define THREAD_INTERFACE_VERSION 105
 #define METHOD_INTERFACE_VERSION_4_0_0 100
 #define METHOD_INTERFACE_VERSION_4_2_0 101
 #define METHOD_INTERFACE_VERSION_5_0_0 102
-#define METHOD_INTERFACE_VERSION 102
+#define METHOD_INTERFACE_VERSION_5_3_0 103
+#define METHOD_INTERFACE_VERSION 103
 #define CALL_INTERFACE_VERSION_4_0_0 100
 #define CALL_INTERFACE_VERSION_5_0_0 101
-#define CALL_INTERFACE_VERSION 101
+#define CALL_INTERFACE_VERSION_5_3_0 102
+#define CALL_INTERFACE_VERSION 102
 #define EXIT_INTERFACE_VERSION_4_0_0 100
 #define EXIT_INTERFACE_VERSION_5_0_0 101
-#define EXIT_INTERFACE_VERSION 101
+#define EXIT_INTERFACE_VERSION_5_3_0 102
+#define EXIT_INTERFACE_VERSION 102
 #define REDIRECT_INTERFACE_VERSION_5_0_0 100
 #define REDIRECT_INTERFACE_VERSION 100
 #define REXX_INTERPRETER_4_0_0 0x00040000
@@ -1373,7 +1417,7 @@ struct RexxIORedirectorContext_ {
 #define REXX_LANGUAGE_6_05 0x00000605
 #define REXX_LANGUAGE_6_06 0x00000606
 #define REXX_LANGUAGE_6_07 0x00000607
-#define REXX_CURRENT_LANGUAGE_LEVEL 0x00000606
+#define REXX_CURRENT_LANGUAGE_LEVEL 0x00000607
 
 #define REXX_OPTIONAL_ARGUMENT 0x8000
 #define REXX_VALUE_ARGLIST 2

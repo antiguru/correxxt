@@ -114,6 +114,8 @@ pub(crate) struct ParkedCall {
     /// A `DO`/`LOOP` header's values the region had accumulated.
     header: Option<Box<LoopHeaderValues>>,
     deliver: Deliver,
+    #[cfg(feature = "jit")]
+    jit: Option<jit_host::JitResume>,
 }
 
 /// Where a parked call's answer goes.
@@ -261,6 +263,73 @@ pub(crate) enum FrameKind {
     /// A labelled `DO` block, which only a `LEAVE` naming its label or one
     /// passing through leaves other than by running off its `END`.
     Block(BlockFrame),
+    /// The guard of a block with CATCH clauses, under the block's own frame.
+    Guard(catch::GuardFrame),
+}
+
+/// The frames the op driver has open on one activity, innermost last, with
+/// how many of them are guards, so that a `RETURN`, `EXIT` or `SIGNAL` and
+/// a raised condition learn that no CATCH or FINALLY clause is open without a
+/// walk over every level's frames.
+#[derive(Default)]
+pub(crate) struct Frames {
+    stack: Vec<Frame>,
+    guards: usize,
+}
+
+impl Frames {
+    fn counted(frame: &Frame) -> usize {
+        usize::from(matches!(frame.kind, FrameKind::Guard(_)))
+    }
+
+    pub(crate) fn push(&mut self, frame: Frame) {
+        self.guards += Self::counted(&frame);
+        self.stack.push(frame);
+    }
+
+    pub(crate) fn pop(&mut self) -> Option<Frame> {
+        let frame = self.stack.pop()?;
+        self.guards -= Self::counted(&frame);
+        Some(frame)
+    }
+
+    pub(crate) fn pop_if(&mut self, pred: impl FnOnce(&mut Frame) -> bool) -> Option<Frame> {
+        let frame = self.stack.pop_if(pred)?;
+        self.guards -= Self::counted(&frame);
+        Some(frame)
+    }
+
+    /// The frames from `at` on, which this stack no longer holds.
+    pub(crate) fn split_off(&mut self, at: usize) -> Frames {
+        let stack = self.stack.split_off(at);
+        let guards = stack.iter().map(Self::counted).sum();
+        self.guards -= guards;
+        Frames { stack, guards }
+    }
+
+    /// Whether any frame is a guard.
+    pub(crate) fn guards_open(&self) -> bool {
+        debug_assert_eq!(
+            self.guards,
+            self.stack.iter().map(Self::counted).sum::<usize>(),
+            "the guard count matches the frames"
+        );
+        self.guards != 0
+    }
+}
+
+impl std::ops::Deref for Frames {
+    type Target = [Frame];
+
+    fn deref(&self) -> &[Frame] {
+        &self.stack
+    }
+}
+
+impl std::ops::DerefMut for Frames {
+    fn deref_mut(&mut self) -> &mut [Frame] {
+        &mut self.stack
+    }
 }
 
 /// What an open labelled block needs to answer an escaping `Flow`.
@@ -285,17 +354,19 @@ impl Frame {
     }
 
     /// The frame over the labelled block at `index` whose `END` is
-    /// `end_index`, which the op in front of that `END` closes.
+    /// `end_index`, which the op in front of `body_end` closes: that `END`,
+    /// or the block's first CATCH or FINALLY clause.
     fn block(
         chunk: &Chunk,
         index: usize,
+        body_end: usize,
         end_index: usize,
         label: Option<SymbolId>,
     ) -> Result<Self, Failure> {
         Ok(Frame {
-            op_end: op_at(chunk, end_index)?,
+            op_end: op_at(chunk, body_end)?,
             start: index + 1,
-            end: end_index,
+            end: body_end,
             kind: FrameKind::Block(BlockFrame {
                 index,
                 label,
@@ -375,6 +446,7 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::EndWhen => "EndWhen",
         Op::EnterWhen { .. } => "EnterWhen",
         Op::EnterOtherwise { .. } => "EnterOtherwise",
+        Op::GuardEnter { .. } => "GuardEnter",
         Op::Const { .. } => "Const",
         Op::LoadConstant { .. } => "LoadConstant",
         Op::TraceLiteral { .. } => "TraceLiteral",
@@ -1753,7 +1825,8 @@ macro_rules! region_ops {
                             let end_index = body.end.expect(
                                 "an unclosed DO is error 14.1, so a body that parsed has this set",
                             );
-                            match Frame::block($chunk, $index, end_index, body.label) {
+                            let body_end = crate::run::block_body_end(body, end_index);
+                            match Frame::block($chunk, $index, body_end, end_index, body.label) {
                                 Ok(frame) => $self.activity.frames.push(frame),
                                 Err(failure) => break $cold Err(failure),
                             }
@@ -1851,6 +1924,9 @@ macro_rules! region_ops {
                     break $cold Err(
                         Loud::op_not_driven("EnterOtherwise").into()
                     );
+                }
+                Op::GuardEnter { .. } => {
+                    break $cold Err(Loud::op_not_driven("GuardEnter").into());
                 }
                 Op::EndBranch => {
                     break $cold Err(Loud::op_not_driven("EndBranch").into());
@@ -2788,6 +2864,8 @@ impl Interp {
                     stale: chunk.trace().clause_echoes() != sink.clause_echoes(),
                     debugging: sink.debugging(),
                     header: None,
+                    #[cfg(feature = "jit")]
+                    jit: None,
                     deliver: Deliver::Exec,
                 }))
             }
@@ -3281,6 +3359,8 @@ impl Interp {
             stale,
             debugging,
             header,
+            #[cfg(feature = "jit")]
+            jit: None,
             deliver,
         });
     }
@@ -3449,6 +3529,9 @@ impl Interp {
             FrameKind::Loop => {
                 return Err(Loud::op_not_driven("a loop frame ran off its own end").into());
             }
+            FrameKind::Guard(_) => {
+                return Err(Loud::op_not_driven("a guard frame ran off its own end").into());
+            }
         };
         let flow = self.leave_branch(code, &frame, Flow::Next)?;
         Ok(
@@ -3601,6 +3684,13 @@ impl Interp {
                                                 Err(failure) => break 'ended Err(failure),
                                             }
                                         }
+                                        // An internal routine running off the end
+                                        // of its code is an `EXIT`
+                                        // (`r[instr.finally.dynamic]`).
+                                        if let Err(failure) = self.finally_left_at_end(code, source)
+                                        {
+                                            break 'ended Err(failure);
+                                        }
                                         break 'ended Ok(END_OF_BODY);
                                     }
                                     let Some(at) = chunk.op_at(entry) else {
@@ -3742,15 +3832,54 @@ impl Interp {
                                 // program, never `Flow::Next`, so a trapped condition
                                 // redirects this loop rather than ending it.
                                 Err(failure) => {
-                                    // A `Flow` that left through `settle` has already
-                                    // popped every frame this level opened, so this
-                                    // fires only where a `Failure` unwound past them.
-                                    if self.activity.frames.len() > base {
-                                        self.unwind_frames(base);
-                                    }
-                                    match self.offer_to_trap(failure) {
+                                    // A CATCH clause of a block this level has open
+                                    // comes before the level's traps
+                                    // (`r[instr.catch.precedence]`).
+                                    let left = match self.catch_failure(code, source, base, failure)
+                                    {
+                                        Ok(Caught::At(at)) => {
+                                            next = Next::At(at);
+                                            continue;
+                                        }
+                                        // A handler's EXIT leaves through the
+                                        // FINALLY clauses of the blocks still
+                                        // open, as any EXIT does
+                                        // (`r[instr.finally.runs]`).
+                                        Ok(Caught::Exit(value)) => match self.settle(
+                                            code,
+                                            chunk,
+                                            registers,
+                                            base,
+                                            Flow::Exit(value),
+                                            0,
+                                            0,
+                                            len,
+                                            source,
+                                        ) {
+                                            Ok(Settled::At(at)) => {
+                                                next = Next::At(at);
+                                                continue;
+                                            }
+                                            Ok(Settled::Escaped(flow)) => Ok(flow),
+                                            Err(failure) => Err(failure),
+                                        },
+                                        Err(failure) => Err(failure),
+                                    };
+                                    match left {
                                         Ok(flow) => flow,
-                                        Err(failure) => break 'ended Err(failure),
+                                        Err(failure) => {
+                                            // A `Flow` that left through `settle` has
+                                            // already popped every frame this level
+                                            // opened, so this fires only where a
+                                            // `Failure` unwound past them.
+                                            if self.activity.frames.len() > base {
+                                                self.unwind_frames(base);
+                                            }
+                                            match self.offer_to_trap(failure) {
+                                                Ok(flow) => flow,
+                                                Err(failure) => break 'ended Err(failure),
+                                            }
+                                        }
                                     }
                                 }
                             };
@@ -3762,6 +3891,9 @@ impl Interp {
                             // owns; a `Signal` writes the `pc` that `Next::Body`
                             // then reads back.
                             if matches!(flow, Flow::Next) {
+                                if let Err(failure) = self.finally_left_at_end(code, source) {
+                                    break 'ended Err(failure);
+                                }
                                 break 'ended Ok(END_OF_BODY);
                             }
                             let mut flow = flow;
@@ -3797,6 +3929,25 @@ impl Interp {
                         }
                     } else {
                         ended
+                    };
+                    // A failed send whose condition another replaced is
+                    // settled as the code that made it ends, whatever ends it
+                    // (`r[class.message.send.settled.replaced]`).
+                    let ended = match ended {
+                        Ok(_) | Err(Failure::Exited(_))
+                            if !self.activity.waiting_sends.is_empty() =>
+                        {
+                            let value = match &ended {
+                                Ok(ended) => ended.value_ref(),
+                                Err(Failure::Exited(value)) => *value,
+                                Err(_) => None,
+                            };
+                            if let Some(value) = value {
+                                self.roots.activity_mut().push_temp(value);
+                            }
+                            self.settle_replaced_at_end().and(ended)
+                        }
+                        ended => ended,
                     };
                     // Released on both paths rather than only on `Ok`: the loud
                     // and raised paths leave the activation for its caller to
@@ -4079,18 +4230,9 @@ impl Interp {
             }
         };
         match delivered {
-            Ok(()) => self.ops_loop_steady(
-                code,
-                chunk,
-                registers,
-                parked.at,
-                0,
-                len,
-                source,
-                base,
-                NO_GRANT,
-                Some(parked),
-            ),
+            Ok(()) => {
+                self.resume_delivered_region(code, chunk, registers, source, base, len, parked)
+            }
             Err(failure) => self.leave_parked(
                 code,
                 chunk,
@@ -4187,18 +4329,9 @@ impl Interp {
             parked.at -= 1;
         }
         match delivered {
-            Ok(()) => self.ops_loop_steady(
-                code,
-                chunk,
-                registers,
-                parked.at,
-                0,
-                len,
-                source,
-                base,
-                NO_GRANT,
-                Some(parked),
-            ),
+            Ok(()) => {
+                self.resume_delivered_region(code, chunk, registers, source, base, len, parked)
+            }
             Err(failure) => self.leave_parked(
                 code,
                 chunk,
@@ -4210,6 +4343,48 @@ impl Interp {
                 Err(failure),
             ),
         }
+    }
+
+    /// Continues a clause after the driver delivered its parked call's result.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the caller's original register frame and range"
+    )]
+    #[inline]
+    fn resume_delivered_region(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
+        source: Option<&ProgramSource>,
+        base: usize,
+        len: usize,
+        parked: ParkedCall,
+    ) -> Result<Exit, Failure> {
+        let at = parked.at;
+        #[cfg(feature = "jit")]
+        let (at, parked) = if parked.jit.is_some() {
+            let mut parked = Some(parked);
+            match self.resume_jit_region(
+                code,
+                chunk,
+                registers,
+                source,
+                (base, 0, len),
+                &mut parked,
+            ) {
+                Some(jit_host::JitAction::At(target)) => (target, None),
+                Some(jit_host::JitAction::Return(exit)) => return exit,
+                None => (at, parked),
+            }
+        } else {
+            (at, Some(parked))
+        };
+        #[cfg(not(feature = "jit"))]
+        let parked = Some(parked);
+        self.ops_loop_steady(
+            code, chunk, registers, at, 0, len, source, base, NO_GRANT, parked,
+        )
     }
 
     /// `parked`'s clause left with `ran` rather than running on: the clause
@@ -4317,7 +4492,41 @@ impl Interp {
         let base = self.activity.frames.len();
         #[cfg(test)]
         record_frame_floor(base);
-        let flow = self.run_ops_from(code, chunk, registers, at, start, end, source, base);
+        let mut at = at;
+        let mut failed = None;
+        let flow = loop {
+            let ran = match failed.take() {
+                Some(failure) => Err(failure),
+                None => self.run_ops_from(code, chunk, registers, at, start, end, source, base),
+            };
+            match ran {
+                // A CATCH clause of a block this range has open
+                // (`r[instr.catch.covers]`).
+                Err(failure) => match self.catch_failure(code, source, base, failure) {
+                    Ok(Caught::At(entry)) => at = entry,
+                    // A handler's EXIT leaves through the FINALLY clauses of
+                    // the blocks still open, as any EXIT does
+                    // (`r[instr.finally.runs]`).
+                    Ok(Caught::Exit(value)) => match self.settle(
+                        code,
+                        chunk,
+                        registers,
+                        base,
+                        Flow::Exit(value),
+                        at,
+                        start,
+                        end,
+                        source,
+                    ) {
+                        Ok(Settled::At(entry)) => at = entry,
+                        Ok(Settled::Escaped(flow)) => break Ok(flow),
+                        Err(failure) => failed = Some(failure),
+                    },
+                    Err(failure) => break Err(failure),
+                },
+                flow => break flow,
+            }
+        };
         // A `Flow` that left through `settle` has already popped every frame
         // this level opened, so this fires only where a `Failure` unwound past
         // them -- the point the `Vec` local to this call used to be dropped at.
@@ -4650,6 +4859,14 @@ impl Interp {
                             pc += 1;
                             continue 'ops;
                         }
+                        Op::GuardEnter { guard } => {
+                            let Some(info) = chunk.guard(*guard) else {
+                                return Err(Loud::op_not_driven("a guard the chunk lacks").into());
+                            };
+                            self.enter_guard(info);
+                            pc += 1;
+                            continue 'ops;
+                        }
                         // A loop's header test region, which a pass
                         // boundary jumped to: counted and opened here, like
                         // a clause, though its echo, line and indent are the
@@ -4778,6 +4995,7 @@ impl Interp {
     #[cold]
     #[inline(never)]
     fn unwind_frames(&mut self, base: usize) {
+        self.release_held_above(base);
         while self.activity.frames.len() > base {
             let Some(frame) = self.activity.frames.pop() else {
                 return;
@@ -4869,6 +5087,17 @@ impl Interp {
                             flow =
                                 self.leave_select(code, frame.index, frame.label, resume, other)?;
                         }
+                        FrameKind::Guard(guard) => match self.settle_guard(
+                            code,
+                            source,
+                            guard,
+                            frame_start,
+                            frame_end,
+                            other,
+                        )? {
+                            finally::GuardLeft::Flow(left) => flow = left,
+                            finally::GuardLeft::At(at) => return Ok(Settled::At(at)),
+                        },
                         // A `LEAVE`/`ITERATE` that reached this
                         // loop, decided by the same `do_body_outcome` the
                         // nested form hands the answering `Flow` to. An
@@ -4990,7 +5219,9 @@ impl Interp {
         let Some(otherwise) = parts.otherwise else {
             return Err(Loud::select_op_off_its_node().into());
         };
-        let otherwise_end = otherwise_range(code.body.instructions.len(), parts.end);
+        let otherwise_end = parts
+            .handlers
+            .unwrap_or_else(|| otherwise_range(code.body.instructions.len(), parts.end));
         Ok(SelectFrame {
             select,
             label: parts.label,
@@ -5159,6 +5390,11 @@ impl Interp {
 
 #[cfg(feature = "jit")]
 pub(crate) mod jit_host;
+
+mod catch;
+pub(crate) use catch::{Caught, GuardInfo, RaisedCode};
+mod finally;
+pub(crate) use finally::ClaimedTrap;
 
 #[cfg(test)]
 mod tests;

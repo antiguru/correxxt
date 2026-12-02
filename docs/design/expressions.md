@@ -448,8 +448,11 @@ clause it never reaches. So the widths split by what they bound, read from the r
   nested in enough loops can pass the width with little of its own. A `DO`, `LOOP` or
   `SELECT CASE` whose own header registers do not fit raises at its header clause, and the clauses
   that read what the header would have recorded compile to the same op: the `END` of such a loop,
-  and the listed `WHEN`s and the `END` of such a `SELECT CASE`. An `IF` or `WHEN` whose condition
-  does not fit refuses only its own clause. The width of a clause's expression slots, which
+  and the listed `WHEN`s and the `END` of such a `SELECT CASE`. A block with CATCH or FINALLY
+  clauses opens its guard ahead of a refused header as it does ahead of one that compiled, since
+  the guard covers the header's expressions (`r[instr.catch.covers]`): its CATCH clauses catch the
+  5, and its `END`, which a CATCH or FINALLY clause runs into to close the guard, is not refused.
+  An `IF` or `WHEN` whose condition does not fit refuses only its own clause. The width of a clause's expression slots, which
   today's ops carry, goes with `NodePath` in step 2, since an op names its node by `ExprId`.
 * **A width of the whole body refuses the body before it runs.** These are the op stream, the
   constant table, and the arithmetic, send and call sites, each counted over the body. They raise

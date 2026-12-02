@@ -182,6 +182,8 @@ assets = [
 ]
 
 [features]
+# The nightly channel, which accepts `::OPTIONS EXPERIMENTAL` (`docs/design/experimental.md`).
+nightly = ["interrexx-parse/nightly"]
 # The pinned-park counter, `src/pinning.rs`.
 pinning = []
 # The sharing-fraction instrument, `Outcome::sharing`.
@@ -190,14 +192,14 @@ sharing = ["interrexx-core/sharing"]
 jit = ["interrexx-core/jit", "dep:cranelift-codegen", "dep:cranelift-frontend", "dep:cranelift-jit", "dep:cranelift-module", "dep:cranelift-native"]
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Wdk_System_SystemServices", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_Networking_WinSock", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Shutdown", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time", "Win32_System_WindowsProgramming", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61.2", features = ["Wdk_System_SystemServices", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_Networking_WinSock", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Shutdown", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 interrexx-oracle = { path = "../interrexx-oracle" }
 # Path-only dev-dependencies on workspace crates carry no version: cargo drops them
 # when packaging, which keeps the interrexx-capi cycle and unpublished crates out.
 # `librexx.so` and `librexxapi.so`, which `tests/classic_api.rs` compiles the ooTest native
-# libraries against. Test-only: the `rexx` executable compiles their export modules itself.
+# libraries against. The CLI loads the interpreter library at run time.
 interrexx-capi = { path = "../interrexx-capi" }
 interrexx-capi-rxapi = { path = "../interrexx-capi-rxapi" }
 

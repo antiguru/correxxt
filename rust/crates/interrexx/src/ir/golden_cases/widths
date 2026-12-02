@@ -159,6 +159,34 @@ end
 registers: 1
 consts:
 
+# a refused loop header with CATCH clauses still opens its guard
+# The guard covers the header, whose 5 its CATCH clause catches. The END is
+# the clause that clause runs into, and closes the guard: it is not refused,
+# and with no pass boundary the body's end jumps to it as a block's does.
+compile registers=4
+do i = 1 + (1 + (1 + (1 + 1))) to 3
+say i
+catch syntax
+say rc
+end
+----
+0: GuardEnter guard=0
+1: Clause index=0 end=3
+2: Exhausted index=0
+3: Clause index=1 end=6
+4: Load read=Simple at=0 dst=0
+5: Say index=1 src=0
+6: Jump target=12
+7: Clause index=2 end=9
+8: Exec index=2
+9: Clause index=3 end=12
+10: Load read=Simple at=1 dst=0
+11: Say index=3 src=0
+12: Clause index=4 end=14
+13: Exec index=4
+registers: 1
+consts:
+
 # a refused SELECT CASE refuses its listed WHENs and its END
 # Each of them reads or releases the register the header would have held.
 compile registers=4
