@@ -72,11 +72,12 @@ impl RaiseLayout {
     }
 }
 
-/// The operands of a `RAISE` or a `THROW`, and whether it is the `THROW`.
-pub(crate) fn raise_of(kind: &InstructionKind) -> Option<(&Raise, bool)> {
+/// The operands of a `RAISE`. Only `RAISE` compiles to the register ops
+/// that read them; a `THROW` runs as one instruction, so one that reached
+/// these ops would be refused loudly.
+fn raise_of(kind: &InstructionKind) -> Option<&Raise> {
     match kind {
-        InstructionKind::Raise(raise) => Some((raise, false)),
-        InstructionKind::Throw(raise) => Some((raise, true)),
+        InstructionKind::Raise(raise) => Some(raise),
         _ => None,
     }
 }
@@ -196,7 +197,7 @@ impl Interp {
         part: RaisePart,
         src: u16,
     ) -> Result<(), Failure> {
-        let Some((raise, thrown)) = raise_of(&instruction.kind) else {
+        let Some(raise) = raise_of(&instruction.kind) else {
             return Err(Loud::instruction(&instruction.kind).into());
         };
         let pair = |[value, derived]: [ObjRef; 2]| {
@@ -204,7 +205,7 @@ impl Interp {
             registers.set(src + 1, derived);
         };
         match part {
-            RaisePart::Code => pair(self.raise_code(raise, registers.get(src), thrown)?),
+            RaisePart::Code => pair(self.raise_code(raise, registers.get(src), false)?),
             RaisePart::Description => pair(self.raise_description(raise, registers.get(src))?),
             RaisePart::Additional => self.raise_additional_operand(raise, registers.get(src))?,
             RaisePart::Item => {
@@ -233,7 +234,7 @@ impl Interp {
         registers: RegFrame<'_>,
         base: u16,
     ) -> Result<Flow, Failure> {
-        let Some((raise, thrown)) = raise_of(&instruction.kind) else {
+        let Some(raise) = raise_of(&instruction.kind) else {
             return Err(Loud::instruction(&instruction.kind).into());
         };
         let Some(layout) = RaiseLayout::of(raise) else {
@@ -247,7 +248,7 @@ impl Interp {
             array: layout.array.map(|at| registers.get(base + at)),
             result: layout.result.map(|at| registers.get(base + at)),
         };
-        self.raise_held(raise, held, thrown)
+        self.raise_held(raise, held, false)
     }
 
     /// The code part. Each option traces a `>K>` line as it is evaluated, at
