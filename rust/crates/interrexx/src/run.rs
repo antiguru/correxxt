@@ -947,12 +947,31 @@ impl Interp {
             // independently stepped for a decision of its own, only ever
             // run past inside a bounded sub-loop.
             InstructionKind::Otherwise => Ok(Flow::Next),
-            InstructionKind::Catch(_) => Err(Loud::instruction(&instruction.kind).into()),
+            InstructionKind::Catch(_) | InstructionKind::Finally { .. } => {
+                Err(Loud::instruction(&instruction.kind).into())
+            }
 
             // `DO`/`LOOP`, `IF` and `SELECT` are **not** reachable here, and
             // neither is a `WHEN`/`WHEN CASE`: every one is a listed branch of
             // its `SELECT`, which tests it without stepping it, since the
             // parser refuses a `WHEN` anywhere else with 9.1.
+            // The exception is a block with a FINALLY, which the compiled
+            // block's own clause region steps as it starts, so that its FINALLY
+            // refuses it (`r[instr.finally.deviation.179]`).
+            InstructionKind::Do(body_node) | InstructionKind::Loop(body_node)
+                if let Some(finally) = body_node
+                    .handlers
+                    .as_ref()
+                    .and_then(|handlers| handlers.finally) =>
+            {
+                Err(Loud::instruction(&code.body.instructions[finally].kind).into())
+            }
+            InstructionKind::Select {
+                handlers: Some(handlers),
+                ..
+            } if let Some(finally) = handlers.finally => {
+                Err(Loud::instruction(&code.body.instructions[finally].kind).into())
+            }
             InstructionKind::Do(_)
             | InstructionKind::Loop(_)
             | InstructionKind::If { .. }

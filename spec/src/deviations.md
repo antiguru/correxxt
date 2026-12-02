@@ -1517,9 +1517,11 @@ tracks doing the same.
 ## 179. Language level 6.06
 
 interrexx implements language level 6.06. `.RexxInfo~languageLevel`, and the
-level in `PARSE VERSION` and `.RexxInfo~name`, read 6.06, and the CATCH and
-FINALLY clauses of level 6.07 are not part of interrexx. Neither is the THROW
-instruction of level 6.07: a clause that starts with THROW is a command, a
+level in `PARSE VERSION` and `.RexxInfo~name`, read 6.06. interrexx reads and
+checks the CATCH and FINALLY clauses of level 6.07 but does not run them:
+execution that reaches a CATCH, or starts a block that has a FINALLY, ends the
+program with a message naming the clause. The THROW instruction of level 6.07 is
+not part of interrexx either: a clause that starts with THROW is a command, a
 condition object has no `THROWN` entry, and the native interface's interface
 versions are those of level 6.06. Its function
 tables have the `Throw` and `ThrowObject` members, so that code written for
