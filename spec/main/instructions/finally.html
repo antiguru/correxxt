@@ -1,0 +1,839 @@
+<!DOCTYPE HTML>
+<html lang="en" class="light" dir="ltr">
+    <head>
+        <!-- Book generated using mdBook -->
+        <meta charset="UTF-8">
+        <title>FINALLY - The interrexx Language Specification</title>
+
+
+        <!-- Custom HTML head -->
+        
+        <meta name="description" content="">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#ffffff">
+
+        <link rel="icon" href="../favicon.svg">
+        <link rel="shortcut icon" href="../favicon.png">
+        <link rel="stylesheet" href="../css/variables.css">
+        <link rel="stylesheet" href="../css/general.css">
+        <link rel="stylesheet" href="../css/chrome.css">
+        <link rel="stylesheet" href="../css/print.css" media="print">
+
+        <!-- Fonts -->
+        <link rel="stylesheet" href="../FontAwesome/css/font-awesome.css">
+        <link rel="stylesheet" href="../fonts/fonts.css">
+
+        <!-- Highlight.js Stylesheets -->
+        <link rel="stylesheet" href="../highlight.css">
+        <link rel="stylesheet" href="../tomorrow-night.css">
+        <link rel="stylesheet" href="../ayu-highlight.css">
+
+        <!-- Custom theme stylesheets -->
+
+    </head>
+    <body class="sidebar-visible no-js">
+    <div id="body-container">
+        <!-- Provide site root to javascript -->
+        <script>
+            var path_to_root = "../";
+            var default_theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "navy" : "light";
+        </script>
+
+        <!-- Work around some values being stored in localStorage wrapped in quotes -->
+        <script>
+            try {
+                var theme = localStorage.getItem('mdbook-theme');
+                var sidebar = localStorage.getItem('mdbook-sidebar');
+
+                if (theme.startsWith('"') && theme.endsWith('"')) {
+                    localStorage.setItem('mdbook-theme', theme.slice(1, theme.length - 1));
+                }
+
+                if (sidebar.startsWith('"') && sidebar.endsWith('"')) {
+                    localStorage.setItem('mdbook-sidebar', sidebar.slice(1, sidebar.length - 1));
+                }
+            } catch (e) { }
+        </script>
+
+        <!-- Set the theme before any content is loaded, prevents flash -->
+        <script>
+            var theme;
+            try { theme = localStorage.getItem('mdbook-theme'); } catch(e) { }
+            if (theme === null || theme === undefined) { theme = default_theme; }
+            var html = document.querySelector('html');
+            html.classList.remove('light')
+            html.classList.add(theme);
+            var body = document.querySelector('body');
+            body.classList.remove('no-js')
+            body.classList.add('js');
+        </script>
+
+        <input type="checkbox" id="sidebar-toggle-anchor" class="hidden">
+
+        <!-- Hide / unhide sidebar before it is displayed -->
+        <script>
+            var body = document.querySelector('body');
+            var sidebar = null;
+            var sidebar_toggle = document.getElementById("sidebar-toggle-anchor");
+            if (document.body.clientWidth >= 1080) {
+                try { sidebar = localStorage.getItem('mdbook-sidebar'); } catch(e) { }
+                sidebar = sidebar || 'visible';
+            } else {
+                sidebar = 'hidden';
+            }
+            sidebar_toggle.checked = sidebar === 'visible';
+            body.classList.remove('sidebar-visible');
+            body.classList.add("sidebar-" + sidebar);
+        </script>
+
+        <nav id="sidebar" class="sidebar" aria-label="Table of contents">
+            <div class="sidebar-scrollbox">
+                <ol class="chapter"><li class="chapter-item expanded "><a href="../introduction.html"><strong aria-hidden="true">1.</strong> Introduction</a></li><li class="chapter-item expanded "><a href="../conventions.html"><strong aria-hidden="true">2.</strong> Conventions</a></li><li class="chapter-item expanded "><a href="../lexical/index.html"><strong aria-hidden="true">3.</strong> Lexical structure</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../lexical/characters.html"><strong aria-hidden="true">3.1.</strong> Characters</a></li><li class="chapter-item expanded "><a href="../lexical/comments.html"><strong aria-hidden="true">3.2.</strong> Comments</a></li><li class="chapter-item expanded "><a href="../lexical/literals.html"><strong aria-hidden="true">3.3.</strong> Literals</a></li><li class="chapter-item expanded "><a href="../lexical/symbols.html"><strong aria-hidden="true">3.4.</strong> Symbols</a></li><li class="chapter-item expanded "><a href="../lexical/operators.html"><strong aria-hidden="true">3.5.</strong> Operators and special characters</a></li><li class="chapter-item expanded "><a href="../lexical/clauses.html"><strong aria-hidden="true">3.6.</strong> Clauses</a></li></ol></li><li class="chapter-item expanded "><a href="../numbers/index.html"><strong aria-hidden="true">4.</strong> Numbers</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../numbers/formats.html"><strong aria-hidden="true">4.1.</strong> Formats</a></li><li class="chapter-item expanded "><a href="../numbers/limits.html"><strong aria-hidden="true">4.2.</strong> Limits</a></li><li class="chapter-item expanded "><a href="../numbers/arithmetic.html"><strong aria-hidden="true">4.3.</strong> Arithmetic</a></li><li class="chapter-item expanded "><a href="../numbers/settings.html"><strong aria-hidden="true">4.4.</strong> Settings</a></li><li class="chapter-item expanded "><a href="../numbers/comparison.html"><strong aria-hidden="true">4.5.</strong> Comparison</a></li></ol></li><li class="chapter-item expanded "><a href="../expressions/index.html"><strong aria-hidden="true">5.</strong> Expressions</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../expressions/terms.html"><strong aria-hidden="true">5.1.</strong> Terms</a></li><li class="chapter-item expanded "><a href="../expressions/variables.html"><strong aria-hidden="true">5.2.</strong> Variables</a></li><li class="chapter-item expanded "><a href="../expressions/concatenation.html"><strong aria-hidden="true">5.3.</strong> Concatenation</a></li><li class="chapter-item expanded "><a href="../expressions/arithmetic.html"><strong aria-hidden="true">5.4.</strong> Arithmetic operators</a></li><li class="chapter-item expanded "><a href="../expressions/comparison.html"><strong aria-hidden="true">5.5.</strong> Comparison operators</a></li><li class="chapter-item expanded "><a href="../expressions/logical.html"><strong aria-hidden="true">5.6.</strong> Logical operators</a></li><li class="chapter-item expanded "><a href="../expressions/messages.html"><strong aria-hidden="true">5.7.</strong> Message operators</a></li></ol></li><li class="chapter-item expanded "><a href="../instructions/index.html"><strong aria-hidden="true">6.</strong> Instructions</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../instructions/address.html"><strong aria-hidden="true">6.1.</strong> ADDRESS</a></li><li class="chapter-item expanded "><a href="../instructions/arg.html"><strong aria-hidden="true">6.2.</strong> ARG</a></li><li class="chapter-item expanded "><a href="../instructions/assignment.html"><strong aria-hidden="true">6.3.</strong> Assignments</a></li><li class="chapter-item expanded "><a href="../instructions/call.html"><strong aria-hidden="true">6.4.</strong> CALL</a></li><li class="chapter-item expanded "><a href="../instructions/catch.html"><strong aria-hidden="true">6.5.</strong> CATCH</a></li><li class="chapter-item expanded "><a href="../instructions/command.html"><strong aria-hidden="true">6.6.</strong> Commands</a></li><li class="chapter-item expanded "><a href="../instructions/do.html"><strong aria-hidden="true">6.7.</strong> DO</a></li><li class="chapter-item expanded "><a href="../instructions/drop.html"><strong aria-hidden="true">6.8.</strong> DROP</a></li><li class="chapter-item expanded "><a href="../instructions/exit.html"><strong aria-hidden="true">6.9.</strong> EXIT</a></li><li class="chapter-item expanded "><a href="../instructions/expose.html"><strong aria-hidden="true">6.10.</strong> EXPOSE</a></li><li class="chapter-item expanded "><a href="../instructions/finally.html" class="active"><strong aria-hidden="true">6.11.</strong> FINALLY</a></li><li class="chapter-item expanded "><a href="../instructions/forward.html"><strong aria-hidden="true">6.12.</strong> FORWARD</a></li><li class="chapter-item expanded "><a href="../instructions/guard.html"><strong aria-hidden="true">6.13.</strong> GUARD</a></li><li class="chapter-item expanded "><a href="../instructions/if.html"><strong aria-hidden="true">6.14.</strong> IF</a></li><li class="chapter-item expanded "><a href="../instructions/interpret.html"><strong aria-hidden="true">6.15.</strong> INTERPRET</a></li><li class="chapter-item expanded "><a href="../instructions/iterate.html"><strong aria-hidden="true">6.16.</strong> ITERATE</a></li><li class="chapter-item expanded "><a href="../instructions/leave.html"><strong aria-hidden="true">6.17.</strong> LEAVE</a></li><li class="chapter-item expanded "><a href="../instructions/loop.html"><strong aria-hidden="true">6.18.</strong> LOOP</a></li><li class="chapter-item expanded "><a href="../instructions/message.html"><strong aria-hidden="true">6.19.</strong> Message instructions</a></li><li class="chapter-item expanded "><a href="../instructions/nop.html"><strong aria-hidden="true">6.20.</strong> NOP</a></li><li class="chapter-item expanded "><a href="../instructions/numeric.html"><strong aria-hidden="true">6.21.</strong> NUMERIC</a></li><li class="chapter-item expanded "><a href="../instructions/options.html"><strong aria-hidden="true">6.22.</strong> OPTIONS</a></li><li class="chapter-item expanded "><a href="../instructions/parse.html"><strong aria-hidden="true">6.23.</strong> PARSE</a></li><li class="chapter-item expanded "><a href="../instructions/procedure.html"><strong aria-hidden="true">6.24.</strong> PROCEDURE</a></li><li class="chapter-item expanded "><a href="../instructions/pull.html"><strong aria-hidden="true">6.25.</strong> PULL</a></li><li class="chapter-item expanded "><a href="../instructions/push.html"><strong aria-hidden="true">6.26.</strong> PUSH</a></li><li class="chapter-item expanded "><a href="../instructions/queue.html"><strong aria-hidden="true">6.27.</strong> QUEUE</a></li><li class="chapter-item expanded "><a href="../instructions/raise.html"><strong aria-hidden="true">6.28.</strong> RAISE</a></li><li class="chapter-item expanded "><a href="../instructions/reply.html"><strong aria-hidden="true">6.29.</strong> REPLY</a></li><li class="chapter-item expanded "><a href="../instructions/return.html"><strong aria-hidden="true">6.30.</strong> RETURN</a></li><li class="chapter-item expanded "><a href="../instructions/say.html"><strong aria-hidden="true">6.31.</strong> SAY</a></li><li class="chapter-item expanded "><a href="../instructions/select.html"><strong aria-hidden="true">6.32.</strong> SELECT</a></li><li class="chapter-item expanded "><a href="../instructions/signal.html"><strong aria-hidden="true">6.33.</strong> SIGNAL</a></li><li class="chapter-item expanded "><a href="../instructions/throw.html"><strong aria-hidden="true">6.34.</strong> THROW</a></li><li class="chapter-item expanded "><a href="../instructions/trace.html"><strong aria-hidden="true">6.35.</strong> TRACE</a></li><li class="chapter-item expanded "><a href="../instructions/use.html"><strong aria-hidden="true">6.36.</strong> USE</a></li></ol></li><li class="chapter-item expanded "><a href="../parsing/index.html"><strong aria-hidden="true">7.</strong> Parsing</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../parsing/templates.html"><strong aria-hidden="true">7.1.</strong> Templates</a></li><li class="chapter-item expanded "><a href="../parsing/patterns.html"><strong aria-hidden="true">7.2.</strong> Patterns</a></li><li class="chapter-item expanded "><a href="../parsing/multiple.html"><strong aria-hidden="true">7.3.</strong> Several strings and case</a></li></ol></li><li class="chapter-item expanded "><a href="../directives/index.html"><strong aria-hidden="true">8.</strong> Directives</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../directives/class.html"><strong aria-hidden="true">8.1.</strong> ::CLASS</a></li><li class="chapter-item expanded "><a href="../directives/method.html"><strong aria-hidden="true">8.2.</strong> ::METHOD</a></li><li class="chapter-item expanded "><a href="../directives/attribute.html"><strong aria-hidden="true">8.3.</strong> ::ATTRIBUTE</a></li><li class="chapter-item expanded "><a href="../directives/constant.html"><strong aria-hidden="true">8.4.</strong> ::CONSTANT</a></li><li class="chapter-item expanded "><a href="../directives/routine.html"><strong aria-hidden="true">8.5.</strong> ::ROUTINE</a></li><li class="chapter-item expanded "><a href="../directives/requires.html"><strong aria-hidden="true">8.6.</strong> ::REQUIRES</a></li><li class="chapter-item expanded "><a href="../directives/options.html"><strong aria-hidden="true">8.7.</strong> ::OPTIONS</a></li><li class="chapter-item expanded "><a href="../directives/resource.html"><strong aria-hidden="true">8.8.</strong> ::RESOURCE</a></li><li class="chapter-item expanded "><a href="../directives/annotate.html"><strong aria-hidden="true">8.9.</strong> ::ANNOTATE</a></li></ol></li><li class="chapter-item expanded "><a href="../conditions/index.html"><strong aria-hidden="true">9.</strong> Conditions</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../conditions/traps.html"><strong aria-hidden="true">9.1.</strong> Condition traps</a></li><li class="chapter-item expanded "><a href="../conditions/information.html"><strong aria-hidden="true">9.2.</strong> Condition information</a></li><li class="chapter-item expanded "><a href="../conditions/syntax.html"><strong aria-hidden="true">9.3.</strong> SYNTAX</a></li><li class="chapter-item expanded "><a href="../conditions/error.html"><strong aria-hidden="true">9.4.</strong> ERROR and FAILURE</a></li><li class="chapter-item expanded "><a href="../conditions/halt.html"><strong aria-hidden="true">9.5.</strong> HALT</a></li><li class="chapter-item expanded "><a href="../conditions/novalue.html"><strong aria-hidden="true">9.6.</strong> NOVALUE</a></li><li class="chapter-item expanded "><a href="../conditions/nostring.html"><strong aria-hidden="true">9.7.</strong> NOSTRING</a></li><li class="chapter-item expanded "><a href="../conditions/nomethod.html"><strong aria-hidden="true">9.8.</strong> NOMETHOD</a></li><li class="chapter-item expanded "><a href="../conditions/notready.html"><strong aria-hidden="true">9.9.</strong> NOTREADY</a></li><li class="chapter-item expanded "><a href="../conditions/lostdigits.html"><strong aria-hidden="true">9.10.</strong> LOSTDIGITS</a></li><li class="chapter-item expanded "><a href="../conditions/user.html"><strong aria-hidden="true">9.11.</strong> USER conditions</a></li><li class="chapter-item expanded "><a href="../conditions/errors.html"><strong aria-hidden="true">9.12.</strong> Error numbers</a></li></ol></li><li class="chapter-item expanded "><a href="../classes/index.html"><strong aria-hidden="true">10.</strong> Classes</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../classes/methods.html"><strong aria-hidden="true">10.1.</strong> Method search</a></li><li class="chapter-item expanded "><a href="../classes/object.html"><strong aria-hidden="true">10.2.</strong> Object</a></li><li class="chapter-item expanded "><a href="../classes/class.html"><strong aria-hidden="true">10.3.</strong> Class</a></li><li class="chapter-item expanded "><a href="../classes/string.html"><strong aria-hidden="true">10.4.</strong> String</a></li><li class="chapter-item expanded "><a href="../classes/method.html"><strong aria-hidden="true">10.5.</strong> Method</a></li><li class="chapter-item expanded "><a href="../classes/routine.html"><strong aria-hidden="true">10.6.</strong> Routine</a></li><li class="chapter-item expanded "><a href="../classes/package.html"><strong aria-hidden="true">10.7.</strong> Package</a></li><li class="chapter-item expanded "><a href="../classes/message.html"><strong aria-hidden="true">10.8.</strong> Message</a></li><li class="chapter-item expanded "><a href="../classes/messagenotification.html"><strong aria-hidden="true">10.9.</strong> MessageNotification</a></li><li class="chapter-item expanded "><a href="../classes/alarmnotification.html"><strong aria-hidden="true">10.10.</strong> AlarmNotification</a></li><li class="chapter-item expanded "><a href="../classes/collection.html"><strong aria-hidden="true">10.11.</strong> Collection</a></li><li class="chapter-item expanded "><a href="../classes/mapcollection.html"><strong aria-hidden="true">10.12.</strong> MapCollection</a></li><li class="chapter-item expanded "><a href="../classes/orderedcollection.html"><strong aria-hidden="true">10.13.</strong> OrderedCollection</a></li><li class="chapter-item expanded "><a href="../classes/setcollection.html"><strong aria-hidden="true">10.14.</strong> SetCollection</a></li><li class="chapter-item expanded "><a href="../classes/array.html"><strong aria-hidden="true">10.15.</strong> Array</a></li><li class="chapter-item expanded "><a href="../classes/list.html"><strong aria-hidden="true">10.16.</strong> List</a></li><li class="chapter-item expanded "><a href="../classes/queue.html"><strong aria-hidden="true">10.17.</strong> Queue</a></li><li class="chapter-item expanded "><a href="../classes/circularqueue.html"><strong aria-hidden="true">10.18.</strong> CircularQueue</a></li><li class="chapter-item expanded "><a href="../classes/directory.html"><strong aria-hidden="true">10.19.</strong> Directory</a></li><li class="chapter-item expanded "><a href="../classes/stringtable.html"><strong aria-hidden="true">10.20.</strong> StringTable</a></li><li class="chapter-item expanded "><a href="../classes/properties.html"><strong aria-hidden="true">10.21.</strong> Properties</a></li><li class="chapter-item expanded "><a href="../classes/table.html"><strong aria-hidden="true">10.22.</strong> Table</a></li><li class="chapter-item expanded "><a href="../classes/identitytable.html"><strong aria-hidden="true">10.23.</strong> IdentityTable</a></li><li class="chapter-item expanded "><a href="../classes/relation.html"><strong aria-hidden="true">10.24.</strong> Relation</a></li><li class="chapter-item expanded "><a href="../classes/bag.html"><strong aria-hidden="true">10.25.</strong> Bag</a></li><li class="chapter-item expanded "><a href="../classes/set.html"><strong aria-hidden="true">10.26.</strong> Set</a></li><li class="chapter-item expanded "><a href="../classes/stem.html"><strong aria-hidden="true">10.27.</strong> Stem</a></li><li class="chapter-item expanded "><a href="../classes/datetime.html"><strong aria-hidden="true">10.28.</strong> DateTime</a></li><li class="chapter-item expanded "><a href="../classes/timespan.html"><strong aria-hidden="true">10.29.</strong> TimeSpan</a></li><li class="chapter-item expanded "><a href="../classes/comparable.html"><strong aria-hidden="true">10.30.</strong> Comparable</a></li><li class="chapter-item expanded "><a href="../classes/orderable.html"><strong aria-hidden="true">10.31.</strong> Orderable</a></li><li class="chapter-item expanded "><a href="../classes/comparators.html"><strong aria-hidden="true">10.32.</strong> Comparators</a></li><li class="chapter-item expanded "><a href="../classes/mutablebuffer.html"><strong aria-hidden="true">10.33.</strong> MutableBuffer</a></li><li class="chapter-item expanded "><a href="../classes/buffer.html"><strong aria-hidden="true">10.34.</strong> Buffer</a></li><li class="chapter-item expanded "><a href="../classes/pointer.html"><strong aria-hidden="true">10.35.</strong> Pointer</a></li><li class="chapter-item expanded "><a href="../classes/weakreference.html"><strong aria-hidden="true">10.36.</strong> WeakReference</a></li><li class="chapter-item expanded "><a href="../classes/variablereference.html"><strong aria-hidden="true">10.37.</strong> VariableReference</a></li><li class="chapter-item expanded "><a href="../classes/file.html"><strong aria-hidden="true">10.38.</strong> File</a></li><li class="chapter-item expanded "><a href="../classes/rexxcontext.html"><strong aria-hidden="true">10.39.</strong> RexxContext</a></li><li class="chapter-item expanded "><a href="../classes/stackframe.html"><strong aria-hidden="true">10.40.</strong> StackFrame</a></li><li class="chapter-item expanded "><a href="../classes/rexxinfo.html"><strong aria-hidden="true">10.41.</strong> RexxInfo</a></li><li class="chapter-item expanded "><a href="../classes/traceobject.html"><strong aria-hidden="true">10.42.</strong> TraceObject</a></li><li class="chapter-item expanded "><a href="../classes/validate.html"><strong aria-hidden="true">10.43.</strong> Validate</a></li><li class="chapter-item expanded "><a href="../classes/singleton.html"><strong aria-hidden="true">10.44.</strong> Singleton</a></li><li class="chapter-item expanded "><a href="../classes/alarm.html"><strong aria-hidden="true">10.45.</strong> Alarm</a></li><li class="chapter-item expanded "><a href="../classes/ticker.html"><strong aria-hidden="true">10.46.</strong> Ticker</a></li><li class="chapter-item expanded "><a href="../classes/monitor.html"><strong aria-hidden="true">10.47.</strong> Monitor</a></li><li class="chapter-item expanded "><a href="../classes/eventsemaphore.html"><strong aria-hidden="true">10.48.</strong> EventSemaphore</a></li><li class="chapter-item expanded "><a href="../classes/mutexsemaphore.html"><strong aria-hidden="true">10.49.</strong> MutexSemaphore</a></li><li class="chapter-item expanded "><a href="../classes/commandhandler.html"><strong aria-hidden="true">10.50.</strong> CommandHandler</a></li><li class="chapter-item expanded "><a href="../classes/nativecommandhandler.html"><strong aria-hidden="true">10.51.</strong> NativeCommandHandler</a></li><li class="chapter-item expanded "><a href="../classes/commandcontext.html"><strong aria-hidden="true">10.52.</strong> CommandContext</a></li><li class="chapter-item expanded "><a href="../classes/commandinput.html"><strong aria-hidden="true">10.53.</strong> CommandInput</a></li><li class="chapter-item expanded "><a href="../classes/commandoutput.html"><strong aria-hidden="true">10.54.</strong> CommandOutput</a></li><li class="chapter-item expanded "><a href="../classes/rexxqueue.html"><strong aria-hidden="true">10.55.</strong> RexxQueue</a></li><li class="chapter-item expanded "><a href="../classes/supplier.html"><strong aria-hidden="true">10.56.</strong> Supplier</a></li><li class="chapter-item expanded "><a href="../classes/streamsupplier.html"><strong aria-hidden="true">10.57.</strong> StreamSupplier</a></li><li class="chapter-item expanded "><a href="../classes/regularexpression.html"><strong aria-hidden="true">10.58.</strong> RegularExpression</a></li><li class="chapter-item expanded "><a href="../classes/stream.html"><strong aria-hidden="true">10.59.</strong> Stream</a></li><li class="chapter-item expanded "><a href="../classes/inputstream.html"><strong aria-hidden="true">10.60.</strong> InputStream</a></li><li class="chapter-item expanded "><a href="../classes/outputstream.html"><strong aria-hidden="true">10.61.</strong> OutputStream</a></li><li class="chapter-item expanded "><a href="../classes/inputoutputstream.html"><strong aria-hidden="true">10.62.</strong> InputOutputStream</a></li></ol></li><li class="chapter-item expanded "><a href="../environment/index.html"><strong aria-hidden="true">11.</strong> Environment</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../environment/objects.html"><strong aria-hidden="true">11.1.</strong> Environment objects</a></li><li class="chapter-item expanded "><a href="../environment/invocation.html"><strong aria-hidden="true">11.2.</strong> Invocation</a></li><li class="chapter-item expanded "><a href="../environment/search.html"><strong aria-hidden="true">11.3.</strong> Search</a></li><li class="chapter-item expanded "><a href="../environment/commands.html"><strong aria-hidden="true">11.4.</strong> Command environments</a></li><li class="chapter-item expanded "><a href="../environment/security.html"><strong aria-hidden="true">11.5.</strong> Security manager</a></li><li class="chapter-item expanded "><a href="../environment/debugging.html"><strong aria-hidden="true">11.6.</strong> Debugging</a></li></ol></li><li class="chapter-item expanded "><a href="../concurrency/index.html"><strong aria-hidden="true">12.</strong> Concurrency</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../concurrency/activities.html"><strong aria-hidden="true">12.1.</strong> Activities</a></li><li class="chapter-item expanded "><a href="../concurrency/locks.html"><strong aria-hidden="true">12.2.</strong> Locks</a></li><li class="chapter-item expanded "><a href="../concurrency/halt.html"><strong aria-hidden="true">12.3.</strong> Halt and program end</a></li></ol></li><li class="chapter-item expanded "><a href="../native/index.html"><strong aria-hidden="true">13.</strong> Native libraries</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../native/loading.html"><strong aria-hidden="true">13.1.</strong> Loading</a></li><li class="chapter-item expanded "><a href="../native/calls.html"><strong aria-hidden="true">13.2.</strong> Native routines and methods</a></li><li class="chapter-item expanded "><a href="../native/threads.html"><strong aria-hidden="true">13.3.</strong> Threads and halting</a></li><li class="chapter-item expanded "><a href="../native/handlers.html"><strong aria-hidden="true">13.4.</strong> Command handlers</a></li><li class="chapter-item expanded "><a href="../native/header.html"><strong aria-hidden="true">13.5.</strong> The header files</a></li></ol></li><li class="chapter-item expanded "><a href="../rexxutil/index.html"><strong aria-hidden="true">14.</strong> RexxUtil</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../rexxutil/sysfiledelete.html"><strong aria-hidden="true">14.1.</strong> SysFileDelete</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysfileexists.html"><strong aria-hidden="true">14.2.</strong> SysFileExists</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysisfile.html"><strong aria-hidden="true">14.3.</strong> SysIsFile</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysisfiledirectory.html"><strong aria-hidden="true">14.4.</strong> SysIsFileDirectory</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysisfilelink.html"><strong aria-hidden="true">14.5.</strong> SysIsFileLink</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysmkdir.html"><strong aria-hidden="true">14.6.</strong> SysMkDir</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysrmdir.html"><strong aria-hidden="true">14.7.</strong> SysRmDir</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysfilecopy.html"><strong aria-hidden="true">14.8.</strong> SysFileCopy</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysfilemove.html"><strong aria-hidden="true">14.9.</strong> SysFileMove</a></li><li class="chapter-item expanded "><a href="../rexxutil/systempfilename.html"><strong aria-hidden="true">14.10.</strong> SysTempFileName</a></li><li class="chapter-item expanded "><a href="../rexxutil/syssearchpath.html"><strong aria-hidden="true">14.11.</strong> SysSearchPath</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysfiletree.html"><strong aria-hidden="true">14.12.</strong> SysFileTree</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysfilesearch.html"><strong aria-hidden="true">14.13.</strong> SysFileSearch</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysgetfiledatetime.html"><strong aria-hidden="true">14.14.</strong> SysGetFileDateTime</a></li><li class="chapter-item expanded "><a href="../rexxutil/syssetfiledatetime.html"><strong aria-hidden="true">14.15.</strong> SysSetFileDateTime</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysdumpvariables.html"><strong aria-hidden="true">14.16.</strong> SysDumpVariables</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysstemcopy.html"><strong aria-hidden="true">14.17.</strong> SysStemCopy</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysstemdelete.html"><strong aria-hidden="true">14.18.</strong> SysStemDelete</a></li><li class="chapter-item expanded "><a href="../rexxutil/syssteminsert.html"><strong aria-hidden="true">14.19.</strong> SysStemInsert</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysstemsort.html"><strong aria-hidden="true">14.20.</strong> SysStemSort</a></li><li class="chapter-item expanded "><a href="../rexxutil/macrospace.html"><strong aria-hidden="true">14.21.</strong> The macrospace</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysaddrexxmacro.html"><strong aria-hidden="true">14.22.</strong> SysAddRexxMacro</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysdroprexxmacro.html"><strong aria-hidden="true">14.23.</strong> SysDropRexxMacro</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysqueryrexxmacro.html"><strong aria-hidden="true">14.24.</strong> SysQueryRexxMacro</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysreorderrexxmacro.html"><strong aria-hidden="true">14.25.</strong> SysReorderRexxMacro</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysclearrexxmacrospace.html"><strong aria-hidden="true">14.26.</strong> SysClearRexxMacroSpace</a></li><li class="chapter-item expanded "><a href="../rexxutil/syssaverexxmacrospace.html"><strong aria-hidden="true">14.27.</strong> SysSaveRexxMacroSpace</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysloadrexxmacrospace.html"><strong aria-hidden="true">14.28.</strong> SysLoadRexxMacroSpace</a></li><li class="chapter-item expanded "><a href="../rexxutil/syscreatepipe.html"><strong aria-hidden="true">14.29.</strong> SysCreatePipe</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysfork.html"><strong aria-hidden="true">14.30.</strong> SysFork</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysqueryprocess.html"><strong aria-hidden="true">14.31.</strong> SysQueryProcess</a></li><li class="chapter-item expanded "><a href="../rexxutil/syssetpriority.html"><strong aria-hidden="true">14.32.</strong> SysSetPriority</a></li><li class="chapter-item expanded "><a href="../rexxutil/syssleep.html"><strong aria-hidden="true">14.33.</strong> SysSleep</a></li><li class="chapter-item expanded "><a href="../rexxutil/syswait.html"><strong aria-hidden="true">14.34.</strong> SysWait</a></li><li class="chapter-item expanded "><a href="../rexxutil/syseventsem.html"><strong aria-hidden="true">14.35.</strong> Event semaphore functions</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysmutexsem.html"><strong aria-hidden="true">14.36.</strong> Mutex semaphore functions</a></li><li class="chapter-item expanded "><a href="../rexxutil/syscls.html"><strong aria-hidden="true">14.37.</strong> SysCls</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysformatmessage.html"><strong aria-hidden="true">14.38.</strong> SysFormatMessage</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysgeterrortext.html"><strong aria-hidden="true">14.39.</strong> SysGetErrorText</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysgetkey.html"><strong aria-hidden="true">14.40.</strong> SysGetKey</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysgetmessage.html"><strong aria-hidden="true">14.41.</strong> SysGetMessage</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysgetmessagex.html"><strong aria-hidden="true">14.42.</strong> SysGetMessageX</a></li><li class="chapter-item expanded "><a href="../rexxutil/syslinver.html"><strong aria-hidden="true">14.43.</strong> SysLinVer</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysutilversion.html"><strong aria-hidden="true">14.44.</strong> SysUtilVersion</a></li><li class="chapter-item expanded "><a href="../rexxutil/sysversion.html"><strong aria-hidden="true">14.45.</strong> SysVersion</a></li><li class="chapter-item expanded "><a href="../rexxutil/windows.html"><strong aria-hidden="true">14.46.</strong> Windows-only functions</a></li></ol></li><li class="chapter-item expanded "><a href="../rxmath/index.html"><strong aria-hidden="true">15.</strong> The rxmath library</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../rxmath/trigonometry.html"><strong aria-hidden="true">15.1.</strong> The trigonometric functions</a></li></ol></li><li class="chapter-item expanded "><a href="../rxunixsys/index.html"><strong aria-hidden="true">16.</strong> The rxunixsys library</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../rxunixsys/files.html"><strong aria-hidden="true">16.1.</strong> Files and directories</a></li><li class="chapter-item expanded "><a href="../rxunixsys/system.html"><strong aria-hidden="true">16.2.</strong> Processes, the system and file attributes</a></li><li class="chapter-item expanded "><a href="../rxunixsys/databases.html"><strong aria-hidden="true">16.3.</strong> Users, groups and services</a></li></ol></li><li class="chapter-item expanded "><a href="../rxsock/index.html"><strong aria-hidden="true">17.</strong> The rxsock library</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../rxsock/sockets.html"><strong aria-hidden="true">17.1.</strong> Sockets</a></li></ol></li><li class="chapter-item expanded "><a href="../builtins/index.html"><strong aria-hidden="true">18.</strong> Built-in functions</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../builtins/abbrev.html"><strong aria-hidden="true">18.1.</strong> ABBREV</a></li><li class="chapter-item expanded "><a href="../builtins/abs.html"><strong aria-hidden="true">18.2.</strong> ABS</a></li><li class="chapter-item expanded "><a href="../builtins/address.html"><strong aria-hidden="true">18.3.</strong> ADDRESS</a></li><li class="chapter-item expanded "><a href="../builtins/arg.html"><strong aria-hidden="true">18.4.</strong> ARG</a></li><li class="chapter-item expanded "><a href="../builtins/b2x.html"><strong aria-hidden="true">18.5.</strong> B2X</a></li><li class="chapter-item expanded "><a href="../builtins/beep.html"><strong aria-hidden="true">18.6.</strong> BEEP</a></li><li class="chapter-item expanded "><a href="../builtins/bitand.html"><strong aria-hidden="true">18.7.</strong> BITAND</a></li><li class="chapter-item expanded "><a href="../builtins/bitor.html"><strong aria-hidden="true">18.8.</strong> BITOR</a></li><li class="chapter-item expanded "><a href="../builtins/bitxor.html"><strong aria-hidden="true">18.9.</strong> BITXOR</a></li><li class="chapter-item expanded "><a href="../builtins/c2d.html"><strong aria-hidden="true">18.10.</strong> C2D</a></li><li class="chapter-item expanded "><a href="../builtins/c2x.html"><strong aria-hidden="true">18.11.</strong> C2X</a></li><li class="chapter-item expanded "><a href="../builtins/center.html"><strong aria-hidden="true">18.12.</strong> CENTER</a></li><li class="chapter-item expanded "><a href="../builtins/changestr.html"><strong aria-hidden="true">18.13.</strong> CHANGESTR</a></li><li class="chapter-item expanded "><a href="../builtins/charin.html"><strong aria-hidden="true">18.14.</strong> CHARIN</a></li><li class="chapter-item expanded "><a href="../builtins/charout.html"><strong aria-hidden="true">18.15.</strong> CHAROUT</a></li><li class="chapter-item expanded "><a href="../builtins/chars.html"><strong aria-hidden="true">18.16.</strong> CHARS</a></li><li class="chapter-item expanded "><a href="../builtins/compare.html"><strong aria-hidden="true">18.17.</strong> COMPARE</a></li><li class="chapter-item expanded "><a href="../builtins/condition.html"><strong aria-hidden="true">18.18.</strong> CONDITION</a></li><li class="chapter-item expanded "><a href="../builtins/copies.html"><strong aria-hidden="true">18.19.</strong> COPIES</a></li><li class="chapter-item expanded "><a href="../builtins/countstr.html"><strong aria-hidden="true">18.20.</strong> COUNTSTR</a></li><li class="chapter-item expanded "><a href="../builtins/d2c.html"><strong aria-hidden="true">18.21.</strong> D2C</a></li><li class="chapter-item expanded "><a href="../builtins/d2x.html"><strong aria-hidden="true">18.22.</strong> D2X</a></li><li class="chapter-item expanded "><a href="../builtins/datatype.html"><strong aria-hidden="true">18.23.</strong> DATATYPE</a></li><li class="chapter-item expanded "><a href="../builtins/date.html"><strong aria-hidden="true">18.24.</strong> DATE</a></li><li class="chapter-item expanded "><a href="../builtins/delstr.html"><strong aria-hidden="true">18.25.</strong> DELSTR</a></li><li class="chapter-item expanded "><a href="../builtins/delword.html"><strong aria-hidden="true">18.26.</strong> DELWORD</a></li><li class="chapter-item expanded "><a href="../builtins/digits.html"><strong aria-hidden="true">18.27.</strong> DIGITS</a></li><li class="chapter-item expanded "><a href="../builtins/directory.html"><strong aria-hidden="true">18.28.</strong> DIRECTORY</a></li><li class="chapter-item expanded "><a href="../builtins/endlocal.html"><strong aria-hidden="true">18.29.</strong> ENDLOCAL</a></li><li class="chapter-item expanded "><a href="../builtins/errortext.html"><strong aria-hidden="true">18.30.</strong> ERRORTEXT</a></li><li class="chapter-item expanded "><a href="../builtins/filespec.html"><strong aria-hidden="true">18.31.</strong> FILESPEC</a></li><li class="chapter-item expanded "><a href="../builtins/form.html"><strong aria-hidden="true">18.32.</strong> FORM</a></li><li class="chapter-item expanded "><a href="../builtins/format.html"><strong aria-hidden="true">18.33.</strong> FORMAT</a></li><li class="chapter-item expanded "><a href="../builtins/fuzz.html"><strong aria-hidden="true">18.34.</strong> FUZZ</a></li><li class="chapter-item expanded "><a href="../builtins/gc.html"><strong aria-hidden="true">18.35.</strong> GC</a></li><li class="chapter-item expanded "><a href="../builtins/insert.html"><strong aria-hidden="true">18.36.</strong> INSERT</a></li><li class="chapter-item expanded "><a href="../builtins/lastpos.html"><strong aria-hidden="true">18.37.</strong> LASTPOS</a></li><li class="chapter-item expanded "><a href="../builtins/left.html"><strong aria-hidden="true">18.38.</strong> LEFT</a></li><li class="chapter-item expanded "><a href="../builtins/length.html"><strong aria-hidden="true">18.39.</strong> LENGTH</a></li><li class="chapter-item expanded "><a href="../builtins/linein.html"><strong aria-hidden="true">18.40.</strong> LINEIN</a></li><li class="chapter-item expanded "><a href="../builtins/lineout.html"><strong aria-hidden="true">18.41.</strong> LINEOUT</a></li><li class="chapter-item expanded "><a href="../builtins/lines.html"><strong aria-hidden="true">18.42.</strong> LINES</a></li><li class="chapter-item expanded "><a href="../builtins/lower.html"><strong aria-hidden="true">18.43.</strong> LOWER</a></li><li class="chapter-item expanded "><a href="../builtins/max.html"><strong aria-hidden="true">18.44.</strong> MAX</a></li><li class="chapter-item expanded "><a href="../builtins/min.html"><strong aria-hidden="true">18.45.</strong> MIN</a></li><li class="chapter-item expanded "><a href="../builtins/overlay.html"><strong aria-hidden="true">18.46.</strong> OVERLAY</a></li><li class="chapter-item expanded "><a href="../builtins/pos.html"><strong aria-hidden="true">18.47.</strong> POS</a></li><li class="chapter-item expanded "><a href="../builtins/qualify.html"><strong aria-hidden="true">18.48.</strong> QUALIFY</a></li><li class="chapter-item expanded "><a href="../builtins/queued.html"><strong aria-hidden="true">18.49.</strong> QUEUED</a></li><li class="chapter-item expanded "><a href="../builtins/random.html"><strong aria-hidden="true">18.50.</strong> RANDOM</a></li><li class="chapter-item expanded "><a href="../builtins/reverse.html"><strong aria-hidden="true">18.51.</strong> REVERSE</a></li><li class="chapter-item expanded "><a href="../builtins/right.html"><strong aria-hidden="true">18.52.</strong> RIGHT</a></li><li class="chapter-item expanded "><a href="../builtins/rxfuncadd.html"><strong aria-hidden="true">18.53.</strong> RXFUNCADD</a></li><li class="chapter-item expanded "><a href="../builtins/rxfuncdrop.html"><strong aria-hidden="true">18.54.</strong> RXFUNCDROP</a></li><li class="chapter-item expanded "><a href="../builtins/rxfuncquery.html"><strong aria-hidden="true">18.55.</strong> RXFUNCQUERY</a></li><li class="chapter-item expanded "><a href="../builtins/rxqueue.html"><strong aria-hidden="true">18.56.</strong> RXQUEUE</a></li><li class="chapter-item expanded "><a href="../builtins/setlocal.html"><strong aria-hidden="true">18.57.</strong> SETLOCAL</a></li><li class="chapter-item expanded "><a href="../builtins/sign.html"><strong aria-hidden="true">18.58.</strong> SIGN</a></li><li class="chapter-item expanded "><a href="../builtins/sourceline.html"><strong aria-hidden="true">18.59.</strong> SOURCELINE</a></li><li class="chapter-item expanded "><a href="../builtins/space.html"><strong aria-hidden="true">18.60.</strong> SPACE</a></li><li class="chapter-item expanded "><a href="../builtins/stream.html"><strong aria-hidden="true">18.61.</strong> STREAM</a></li><li class="chapter-item expanded "><a href="../builtins/strip.html"><strong aria-hidden="true">18.62.</strong> STRIP</a></li><li class="chapter-item expanded "><a href="../builtins/substr.html"><strong aria-hidden="true">18.63.</strong> SUBSTR</a></li><li class="chapter-item expanded "><a href="../builtins/subword.html"><strong aria-hidden="true">18.64.</strong> SUBWORD</a></li><li class="chapter-item expanded "><a href="../builtins/symbol.html"><strong aria-hidden="true">18.65.</strong> SYMBOL</a></li><li class="chapter-item expanded "><a href="../builtins/time.html"><strong aria-hidden="true">18.66.</strong> TIME</a></li><li class="chapter-item expanded "><a href="../builtins/trace.html"><strong aria-hidden="true">18.67.</strong> TRACE</a></li><li class="chapter-item expanded "><a href="../builtins/translate.html"><strong aria-hidden="true">18.68.</strong> TRANSLATE</a></li><li class="chapter-item expanded "><a href="../builtins/trunc.html"><strong aria-hidden="true">18.69.</strong> TRUNC</a></li><li class="chapter-item expanded "><a href="../builtins/upper.html"><strong aria-hidden="true">18.70.</strong> UPPER</a></li><li class="chapter-item expanded "><a href="../builtins/userid.html"><strong aria-hidden="true">18.71.</strong> USERID</a></li><li class="chapter-item expanded "><a href="../builtins/value.html"><strong aria-hidden="true">18.72.</strong> VALUE</a></li><li class="chapter-item expanded "><a href="../builtins/var.html"><strong aria-hidden="true">18.73.</strong> VAR</a></li><li class="chapter-item expanded "><a href="../builtins/verify.html"><strong aria-hidden="true">18.74.</strong> VERIFY</a></li><li class="chapter-item expanded "><a href="../builtins/word.html"><strong aria-hidden="true">18.75.</strong> WORD</a></li><li class="chapter-item expanded "><a href="../builtins/wordindex.html"><strong aria-hidden="true">18.76.</strong> WORDINDEX</a></li><li class="chapter-item expanded "><a href="../builtins/wordlength.html"><strong aria-hidden="true">18.77.</strong> WORDLENGTH</a></li><li class="chapter-item expanded "><a href="../builtins/wordpos.html"><strong aria-hidden="true">18.78.</strong> WORDPOS</a></li><li class="chapter-item expanded "><a href="../builtins/words.html"><strong aria-hidden="true">18.79.</strong> WORDS</a></li><li class="chapter-item expanded "><a href="../builtins/x2b.html"><strong aria-hidden="true">18.80.</strong> X2B</a></li><li class="chapter-item expanded "><a href="../builtins/x2c.html"><strong aria-hidden="true">18.81.</strong> X2C</a></li><li class="chapter-item expanded "><a href="../builtins/x2d.html"><strong aria-hidden="true">18.82.</strong> X2D</a></li><li class="chapter-item expanded "><a href="../builtins/xrange.html"><strong aria-hidden="true">18.83.</strong> XRANGE</a></li></ol></li><li class="chapter-item expanded "><a href="../experimental/index.html"><strong aria-hidden="true">19.</strong> Experimental language features</a></li><li><ol class="section"><li class="chapter-item expanded "><a href="../experimental/unicode-literals.html"><strong aria-hidden="true">19.1.</strong> UNICODE_LITERALS</a></li></ol></li><li class="chapter-item expanded "><a href="../deviations.html"><strong aria-hidden="true">20.</strong> Deviations</a></li></ol>
+            </div>
+            <div id="sidebar-resize-handle" class="sidebar-resize-handle">
+                <div class="sidebar-resize-indicator"></div>
+            </div>
+        </nav>
+
+        <!-- Track and set sidebar scroll position -->
+        <script>
+            var sidebarScrollbox = document.querySelector('#sidebar .sidebar-scrollbox');
+            sidebarScrollbox.addEventListener('click', function(e) {
+                if (e.target.tagName === 'A') {
+                    sessionStorage.setItem('sidebar-scroll', sidebarScrollbox.scrollTop);
+                }
+            }, { passive: true });
+            var sidebarScrollTop = sessionStorage.getItem('sidebar-scroll');
+            sessionStorage.removeItem('sidebar-scroll');
+            if (sidebarScrollTop) {
+                // preserve sidebar scroll position when navigating via links within sidebar
+                sidebarScrollbox.scrollTop = sidebarScrollTop;
+            } else {
+                // scroll sidebar to current active section when navigating via "next/previous chapter" buttons
+                var activeSection = document.querySelector('#sidebar .active');
+                if (activeSection) {
+                    activeSection.scrollIntoView({ block: 'center' });
+                }
+            }
+        </script>
+
+        <div id="page-wrapper" class="page-wrapper">
+
+            <div class="page">
+                                <div id="menu-bar-hover-placeholder"></div>
+                <div id="menu-bar" class="menu-bar sticky">
+                    <div class="left-buttons">
+                        <label id="sidebar-toggle" class="icon-button" for="sidebar-toggle-anchor" title="Toggle Table of Contents" aria-label="Toggle Table of Contents" aria-controls="sidebar">
+                            <i class="fa fa-bars"></i>
+                        </label>
+                        <button id="theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="theme-list">
+                            <i class="fa fa-paint-brush"></i>
+                        </button>
+                        <ul id="theme-list" class="theme-popup" aria-label="Themes" role="menu">
+                            <li role="none"><button role="menuitem" class="theme" id="light">Light</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="rust">Rust</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="coal">Coal</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="navy">Navy</button></li>
+                            <li role="none"><button role="menuitem" class="theme" id="ayu">Ayu</button></li>
+                        </ul>
+                        <button id="search-toggle" class="icon-button" type="button" title="Search. (Shortkey: s)" aria-label="Toggle Searchbar" aria-expanded="false" aria-keyshortcuts="S" aria-controls="searchbar">
+                            <i class="fa fa-search"></i>
+                        </button>
+                    </div>
+
+                    <h1 class="menu-title">The interrexx Language Specification</h1>
+
+                    <div class="right-buttons">
+                        <a href="../print.html" title="Print this book" aria-label="Print this book">
+                            <i id="print-button" class="fa fa-print"></i>
+                        </a>
+
+                    </div>
+                </div>
+
+                <div id="search-wrapper" class="hidden">
+                    <form id="searchbar-outer" class="searchbar-outer">
+                        <input type="search" id="searchbar" name="searchbar" placeholder="Search this book ..." aria-controls="searchresults-outer" aria-describedby="searchresults-header">
+                    </form>
+                    <div id="searchresults-outer" class="searchresults-outer hidden">
+                        <div id="searchresults-header" class="searchresults-header"></div>
+                        <ul id="searchresults">
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Apply ARIA attributes after the sidebar and the sidebar toggle button are added to the DOM -->
+                <script>
+                    document.getElementById('sidebar-toggle').setAttribute('aria-expanded', sidebar === 'visible');
+                    document.getElementById('sidebar').setAttribute('aria-hidden', sidebar !== 'visible');
+                    Array.from(document.querySelectorAll('#sidebar a')).forEach(function(link) {
+                        link.setAttribute('tabIndex', sidebar === 'visible' ? 0 : -1);
+                    });
+                </script>
+
+                <div id="content" class="content">
+                    <main>
+                        <h1 id="finally"><a class="header" href="#finally">FINALLY</a></h1>
+<pre><code>DO ... [CATCH ...]... [FINALLY [instructions]] END [name]
+</code></pre>
+<p class="references">rexxref: CATCH and FINALLY Blocks &gt; FINALLY Clauses</p>
+<p class="deviations">Deviations: D187, D188</p>
+<p>FINALLY is a clause at the end of a DO, LOOP or SELECT block. The instructions
+that follow it, up to the END of the block, form the FINALLY clause of the
+block. Whenever control leaves the block, by any route, the clause runs first,
+and what was leaving the block goes on once the clause ends. This page
+specifies where a FINALLY may stand, which instructions its clause may hold,
+when the clause runs and what it may not do while it runs, and how it is
+traced. The blocks are those of <a href="do.html">DO</a>, <a href="loop.html">LOOP</a> and
+<a href="select.html">SELECT</a>; the CATCH clauses that may come before the FINALLY are
+<a href="catch.html">CATCH</a>'s.</p>
+<h2 id="where-it-stands"><a class="header" href="#where-it-stands">Where it stands</a></h2>
+<div class="rule" id="r-instr.finally.form"><a href="#r-instr.finally.form">[instr.finally.form]</a></div>
+<p>A FINALLY belongs to the innermost DO, LOOP or SELECT block that is open where
+it stands, and a block has at most one. It comes after the instructions of the
+block, and after its CATCH clauses when it has any, so it is the last clause
+before the END. In a SELECT it follows the last WHEN or OTHERWISE and the
+instructions of that branch. Like OTHERWISE, the keyword ends a clause of its
+own, so an instruction may follow it on the same line without a semicolon, and
+the FINALLY clause may be empty. The END of the block closes the FINALLY
+clause with it: the END name and the error for a block without an END are
+those of the block. A clause that starts with FINALLY and goes on with <code>=</code> or
+<code>:</code> is an assignment or a label, as for any keyword
+(<a href="index.html#r-instr.index.keywords">the keyword rule</a>).</p>
+<pre><code class="language-rexx">call try 'do; nop; finally; say 1; end'
+call try 'do; nop; catch syntax; nop; finally say 1; end'
+call try 'loop label lp i = 1 to 2; nop; finally; nop; end lp'
+call try 'select; when 1 then nop; otherwise nop; finally; end'
+call try 'select case 1; when 1 then nop; finally; nop; end'
+call try 'do; finally; end'
+call try 'finally = 6; say finally'
+call try 'signal finally; finally: say 1'
+call try 'do label a; nop; finally; nop; end b'
+call try 'loop 2; nop; finally; nop'
+exit
+try:
+  signal on syntax name e
+  r = .routine~new('t', arg(1))
+  say arg(1) '=&gt; ok'
+  return
+e: say arg(1) '=&gt;' condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">do; nop; finally; say 1; end =&gt; ok
+do; nop; catch syntax; nop; finally say 1; end =&gt; ok
+loop label lp i = 1 to 2; nop; finally; nop; end lp =&gt; ok
+select; when 1 then nop; otherwise nop; finally; end =&gt; ok
+select case 1; when 1 then nop; finally; nop; end =&gt; ok
+do; finally; end =&gt; ok
+finally = 6; say finally =&gt; ok
+signal finally; finally: say 1 =&gt; ok
+do label a; nop; finally; nop; end b =&gt; 10.2
+loop 2; nop; finally; nop =&gt; 14.5
+</code></pre>
+<div class="rule" id="r-instr.finally.errors"><a href="#r-instr.finally.errors">[instr.finally.errors]</a></div>
+<p>A FINALLY with no DO, LOOP or SELECT open around it raises <code>SYNTAX 10.12</code>, one
+that is the instruction of a THEN raises <code>10.13</code>, and one that is the
+instruction of an ELSE raises <code>10.14</code>. A CATCH or a second FINALLY after the
+FINALLY of a block raises <code>10.15</code> at that clause, naming the line of the
+FINALLY. The FINALLY clause is part of its block for the other rules: a label
+among its instructions raises <code>47.2</code>, in a SELECT as well, and a WHEN or an
+OTHERWISE after the FINALLY of a SELECT belongs to no SELECT, so it raises
+<code>9.1</code> or <code>9.2</code>. A SELECT whose FINALLY comes before any WHEN raises <code>7.1</code>.</p>
+<pre><code class="language-rexx">call try 'finally; nop'
+call try 'do; if 1 then finally; end'
+call try 'select; when 1 then finally; end'
+call try 'do; if 1 then nop; else finally; end'
+call try 'do; nop; finally; nop; catch syntax; end'
+call try 'do; nop; finally; nop; finally; end'
+call try 'do; nop; end; finally; nop'
+call try 'do; nop; finally; l: nop; end'
+call try 'select; when 1 then nop; finally; l: nop; end'
+call try 'select; when 1 then nop; finally; when 2 then nop; end'
+call try 'select; finally; nop; end'
+exit
+try:
+  signal on syntax name e
+  r = .routine~new('t', arg(1))
+  say arg(1) '=&gt; ok'
+  return
+e: say arg(1) '=&gt;' condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">finally; nop =&gt; 10.12
+do; if 1 then finally; end =&gt; 10.13
+select; when 1 then finally; end =&gt; 10.13
+do; if 1 then nop; else finally; end =&gt; 10.14
+do; nop; finally; nop; catch syntax; end =&gt; 10.15
+do; nop; finally; nop; finally; end =&gt; 10.15
+do; nop; end; finally; nop =&gt; 10.12
+do; nop; finally; l: nop; end =&gt; 47.2
+select; when 1 then nop; finally; l: nop; end =&gt; 47.2
+select; when 1 then nop; finally; when 2 then nop; end =&gt; 9.1
+select; finally; nop; end =&gt; 7.1
+</code></pre>
+<h2 id="what-its-clause-may-hold"><a class="header" href="#what-its-clause-may-hold">What its clause may hold</a></h2>
+<div class="rule" id="r-instr.finally.static"><a href="#r-instr.finally.static">[instr.finally.static]</a></div>
+<p>No instruction of a FINALLY clause may transfer control out of it, and one
+that would raises <code>SYNTAX 99.951</code> where it stands, naming its keyword and the
+line of the FINALLY. The rule covers every instruction between the FINALLY and
+its END, inside the blocks and CATCH clauses nested there as well, and these
+instructions break it: RETURN, EXIT, REPLY, SIGNAL to a label and SIGNAL
+VALUE, RAISE with RETURN or EXIT, and FORWARD without CONTINUE. A LEAVE or an
+ITERATE breaks it unless the block it selects is open inside the FINALLY
+clause: one with no name selects the innermost repetitive loop, one with a
+name the innermost block of that name (<a href="leave.html#r-instr.leave.target">the LEAVE
+rule</a>), and the search ends at the FINALLY, so the loop
+that owns the FINALLY is outside, and a LEAVE that would select no block at
+all breaks the rule too. Where FINALLY clauses are nested, the line named is
+that of the innermost one. SIGNAL ON and OFF, CALL, CALL ON, RAISE without
+RETURN or EXIT, FORWARD CONTINUE and INTERPRET are allowed.</p>
+<pre><code class="language-rexx">call try 'do; nop; finally; return; end'
+call try 'do; nop; finally; exit 1; end'
+call try 'do; nop; finally; signal x; end; x: nop'
+call try 'do; nop; finally; signal value "X"; end; x: nop'
+call try 'do; nop; finally; raise user x return; end'
+call try 'do; nop; finally; reply; end'
+call try 'do; nop; finally; forward to (.nil); end'
+call try 'do; nop; finally; do 2; if 1 then return; end; end'
+call try 'loop 2; nop; finally; leave; end'
+call try 'loop label l 2; nop; finally; iterate l; end'
+call try 'do; nop; finally; leave; end'
+call try 'do; nop; finally; leave zz; end'
+call try 'do; nop; finally; loop 3; leave; end; end'
+call try 'do; nop; finally; do label q; leave q; end; end'
+call try 'do; nop; finally; do i = 1 to 2; leave i; end; end'
+call try 'do; nop; finally; signal on syntax; call f; raise user x; end'
+call try 'do; nop; finally; forward continue to (.nil); end'
+exit
+try:
+  signal on syntax name e
+  r = .routine~new('t', arg(1))
+  say arg(1) '=&gt; ok'
+  return
+e: say arg(1) '=&gt;' condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">do; nop; finally; return; end =&gt; 99.951
+do; nop; finally; exit 1; end =&gt; 99.951
+do; nop; finally; signal x; end; x: nop =&gt; 99.951
+do; nop; finally; signal value "X"; end; x: nop =&gt; 99.951
+do; nop; finally; raise user x return; end =&gt; 99.951
+do; nop; finally; reply; end =&gt; 99.951
+do; nop; finally; forward to (.nil); end =&gt; 99.951
+do; nop; finally; do 2; if 1 then return; end; end =&gt; 99.951
+loop 2; nop; finally; leave; end =&gt; 99.951
+loop label l 2; nop; finally; iterate l; end =&gt; 99.951
+do; nop; finally; leave; end =&gt; 99.951
+do; nop; finally; leave zz; end =&gt; 99.951
+do; nop; finally; loop 3; leave; end; end =&gt; ok
+do; nop; finally; do label q; leave q; end; end =&gt; ok
+do; nop; finally; do i = 1 to 2; leave i; end; end =&gt; ok
+do; nop; finally; signal on syntax; call f; raise user x; end =&gt; ok
+do; nop; finally; forward continue to (.nil); end =&gt; ok
+</code></pre>
+<div class="rule" id="r-instr.finally.forward"><a href="#r-instr.finally.forward">[instr.finally.forward]</a></div>
+<p>A FORWARD without CONTINUE is refused when a block with a FINALLY holds it,
+whether as one of its own instructions, in one of its CATCH clauses, or inside
+a block nested in either. The FINALLY of such a block raises <code>SYNTAX 99.952</code>
+where it stands, naming the line of the last such FORWARD before it. The
+FINALLY is reached before any instruction of its own clause, so this error
+comes before a <code>99.951</code> in that clause. A FORWARD before the block, or one with
+CONTINUE, is no fault.</p>
+<pre><code class="language-rexx">call try 'do; forward to (.nil); finally; nop; end'
+call try 'do; nop; catch syntax; do; forward; end; finally; end'
+call try 'select; when 1 then forward; finally; end'
+call try 'do; forward; finally; return; end'
+call try 'forward to (.nil); do; nop; finally; nop; end'
+call try 'do; forward continue to (.nil); finally; nop; end'
+exit
+try:
+  signal on syntax name e
+  r = .routine~new('t', arg(1))
+  say arg(1) '=&gt; ok'
+  return
+e: say arg(1) '=&gt;' condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">do; forward to (.nil); finally; nop; end =&gt; 99.952
+do; nop; catch syntax; do; forward; end; finally; end =&gt; 99.952
+select; when 1 then forward; finally; end =&gt; 99.952
+do; forward; finally; return; end =&gt; 99.952
+forward to (.nil); do; nop; finally; nop; end =&gt; ok
+do; forward continue to (.nil); finally; nop; end =&gt; ok
+</code></pre>
+<div class="rule" id="r-instr.finally.read"><a href="#r-instr.finally.read">[instr.finally.read]</a></div>
+<p>The errors of the rules above are found when the program is read, as <a href="../lexical/index.html#r-lex.index.read-first">the rule for a
+program that is read</a> says, so no clause of the program
+runs, and the exit code is that of the error. In the text of an INTERPRET they
+are raised as <code>SYNTAX</code> conditions when the INTERPRET runs.</p>
+<pre><code class="language-rexx">say 'before'
+do
+  nop
+finally
+  return
+end
+</code></pre>
+<pre><code class="language-output rc=157"></code></pre>
+<h2 id="when-it-runs"><a class="header" href="#when-it-runs">When it runs</a></h2>
+<div class="rule" id="r-instr.finally.runs"><a href="#r-instr.finally.runs">[instr.finally.runs]</a></div>
+<p>The FINALLY clause runs once each time control leaves its block, whatever the
+route: the last instruction of the block or of a CATCH clause running into it,
+a loop ending, after its last iteration or with none at all, a LEAVE or an
+ITERATE of a loop outside the block, a RETURN, an EXIT, a SIGNAL, a trap
+taking control, a condition that no CATCH clause of the block catches, the 7.3
+of a SELECT whose WHEN expressions are all false, and the end of the program
+that a condition no one traps brings. A loop's own iterations do not leave it,
+so the clause of a loop runs once, after the last one.</p>
+<pre><code class="language-rexx">loop i = 1 to 3
+  do
+    if i = 2 then leave i
+  finally
+    say 'inner' i
+  end
+finally
+  say 'loop' i
+end
+say 'after' i
+do j = 1 to 0
+  nop
+finally
+  say 'zero iterations' j
+end
+say f()
+signal there
+say 'not reached'
+there:
+do
+  x = 1/0
+finally
+  say 'before the error report'
+end
+exit
+f:
+  do
+    return 'the value'
+  finally
+    say 'leaving f'
+  end
+</code></pre>
+<pre><code class="language-output rc=214">inner 1
+inner 2
+loop 2
+after 2
+zero iterations 1
+leaving f
+the value
+before the error report
+</code></pre>
+<div class="rule" id="r-instr.finally.resume"><a href="#r-instr.finally.resume">[instr.finally.resume]</a></div>
+<p>While the clause runs, what was leaving the block waits, and when the clause
+reaches its END that goes on as it would have without the clause: execution
+continues after the END, a LEAVE, ITERATE, RETURN, EXIT or SIGNAL completes,
+with the value its expression had, and a condition goes on to the next block
+that has a CATCH or FINALLY clause, to a trap, or to the caller. The clause
+does not see what is waiting, and the waiting values live until it is done
+with them, whatever the clause does in the meantime. A SIGNAL sets <code>SIGL</code> to
+its own line when it completes, so a call in the clause does not change what
+the label sees.</p>
+<pre><code class="language-rexx">signal on syntax
+loop i = 1 to 3
+  do
+    if i = 2 then iterate
+    say 'body' i
+  finally
+    say 'clause' i
+  end
+end
+do
+  x = 'a' + 1
+finally
+  say 'clause before the trap'
+end
+say 'not reached'
+syntax:
+say 'trapped' condition('O')~code
+</code></pre>
+<pre><code class="language-output">body 1
+clause 1
+clause 2
+body 3
+clause 3
+clause before the trap
+trapped 41.1
+</code></pre>
+<pre><code class="language-rexx">do
+  do
+    signal there
+  finally
+    call r
+  end
+finally
+  call r
+end
+exit
+there:
+say 'sigl' sigl
+exit
+r:
+  return
+</code></pre>
+<pre><code class="language-output">sigl 3
+</code></pre>
+<div class="rule" id="r-instr.finally.order"><a href="#r-instr.finally.order">[instr.finally.order]</a></div>
+<p>The expression of a RETURN or an EXIT is evaluated before the clause runs.
+Where control leaves several blocks at once, their FINALLY clauses run from
+the innermost outward, and those of the blocks inside a block whose CATCH
+clause catches a condition run before that CATCH clause. An EXIT in an
+internal routine ends the program, so the FINALLY clauses of the blocks it
+leaves in the routine and in each caller it ends run, from the routine
+outward.</p>
+<pre><code class="language-rexx">say f()
+do
+  do
+    x = 1/0
+  finally
+    say 'inner'
+  end
+catch syntax
+  say 'caught'
+finally
+  say 'outer'
+end
+call r
+say 'not reached'
+exit
+f:
+  v = 1
+  do
+    return v
+  finally
+    v = 2
+    say 'v is' v
+  end
+r:
+  do
+    call s
+  finally
+    say 'r'
+  end
+s:
+  do
+    exit 3
+  finally
+    say 's'
+  end
+</code></pre>
+<pre><code class="language-output rc=3">v is 2
+1
+inner
+caught
+outer
+s
+r
+</code></pre>
+<div class="rule" id="r-instr.finally.not-leaving"><a href="#r-instr.finally.not-leaving">[instr.finally.not-leaving]</a></div>
+<p>Some transfers do not leave the block, and its clause does not run for them: a
+CALL ON trap's handler, which returns into the block; a FORWARD with
+CONTINUE, which returns to the clause after it; and a REPLY, after which the
+method goes on with the block on another activity, where the clause runs when
+the block ends.</p>
+<pre><code class="language-rexx">call on halt
+do
+  call raisesHalt
+  say 'back in the block'
+finally
+  say 'the clause'
+end
+say .t~new~m
+exit
+halt:
+  say 'handler'
+  return
+::routine raisesHalt
+  raise halt
+::class t
+::method m
+  do
+    forward continue message 'n'
+    say 'forwarded' result
+  finally
+    say 'the method clause'
+  end
+  return 'done'
+::method n
+  return 'n'
+</code></pre>
+<pre><code class="language-output">handler
+back in the block
+the clause
+forwarded n
+the method clause
+done
+</code></pre>
+<div class="rule" id="r-instr.finally.handlers"><a href="#r-instr.finally.handlers">[instr.finally.handlers]</a></div>
+<p>Where the clause that a condition leaves the block from also raised conditions
+that <code>CALL ON</code> traps took, their handlers run when the FINALLY clause starts,
+before its first instruction, in the order the conditions were raised, as they
+would at the end of that clause. They are called from the FINALLY clause: an
+EXIT in one raises <code>SYNTAX 98.953</code> (<code>r[instr.finally.dynamic]</code>), and a
+condition one raises replaces the one the block is left for.</p>
+<pre><code class="language-rexx">call on notready
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+notready:
+  say 'handler' sigl
+  return
+</code></pre>
+<pre><code class="language-output rc=214">handler 3
+clause
+</code></pre>
+<div class="rule" id="r-instr.finally.replace"><a href="#r-instr.finally.replace">[instr.finally.replace]</a></div>
+<p>A condition raised in the clause, and not caught inside it, ends the clause:
+what was waiting is discarded, and the new condition goes on from the block
+in its place. A <code>SIGNAL ON</code> trap that took the waiting condition was turned
+off when it took it, before the clause ran, so the same kind of condition in
+the clause is not trapped by it; a trap that the clause sets may take a
+condition the clause raises. A RAISE without RETURN or EXIT in the clause
+ends it as well, as RAISE does, and what was waiting is lost.</p>
+<pre><code class="language-rexx">say f()
+signal on syntax
+do
+  x = 1/0
+finally
+  say 'cleanup'
+  y = 'a' + 1
+end
+exit
+f: procedure
+  signal on syntax
+  do
+    return 'result'
+  finally
+    x = 1/0
+  end
+syntax:
+  return 'error' rc 'instead of the result'
+</code></pre>
+<pre><code class="language-output rc=215">error 42 instead of the result
+cleanup
+</code></pre>
+<div class="rule" id="r-instr.finally.information"><a href="#r-instr.finally.information">[instr.finally.information]</a></div>
+<p>The condition that the block is left for is not yet trapped while the clause
+runs: <code>RC</code>, <code>SIGL</code> and <code>CONDITION()</code> are what they were before it was raised,
+unless a CATCH clause of the block took it, and a trap that takes it once the
+clause has run sets them then, with <code>SIGL</code> the line where it was raised.</p>
+<pre><code class="language-rexx">signal on syntax
+rc = 'unset'
+do
+  x = 1/0
+finally
+  say 'in the clause:' rc '['condition('C')']'
+end
+syntax:
+say 'trapped:' rc sigl condition('C')
+</code></pre>
+<pre><code class="language-output">in the clause: unset []
+trapped: 42 4 SYNTAX
+</code></pre>
+<h2 id="what-it-may-not-do-while-it-runs"><a class="header" href="#what-it-may-not-do-while-it-runs">What it may not do while it runs</a></h2>
+<div class="rule" id="r-instr.finally.dynamic"><a href="#r-instr.finally.dynamic">[instr.finally.dynamic]</a></div>
+<p>No instruction may leave a FINALLY clause that is running. The instructions
+that would, which translation cannot see in the clause, raise <code>SYNTAX 98.953</code>
+where they run, naming their keyword and the line of the FINALLY: a RETURN, an
+EXIT, a SIGNAL to a label or SIGNAL VALUE, or a RAISE with RETURN or EXIT, run
+by an INTERPRET in the clause or typed at an interactive pause in it, and an
+EXIT or a RAISE with EXIT in an internal routine that the clause calls, at any
+depth, which includes the routine running off the end of the program. The
+error is a condition raised there, so the FINALLY clauses of blocks between
+the instruction and the running clause run first. A RETURN from an internal
+routine, a RAISE with RETURN in one, and an EXIT of an external routine or a
+method leave nothing, and a LEAVE or ITERATE run by an INTERPRET never leaves
+the INTERPRET. A RAISE without RETURN or EXIT in an internal routine the
+clause calls ends the program as an untrapped RAISE does.</p>
+<pre><code class="language-rexx">call try 'interpret "return"'
+call try 'interpret "exit"'
+call try 'interpret "signal value ''THERE''"'
+call try 'interpret "raise user x return"'
+call try 'call leaves'
+call try 'call deeper'
+call try 'x = leaves()'
+call try 'call returns'
+call try 'call raisesReturn'
+call try 'interpret "do; return; finally; say ''inner clause''; end"'
+exit
+try:
+  do
+    do
+      nop
+    finally
+      interpret arg(1)
+      say arg(1) '=&gt; ok'
+    end
+  catch syntax
+    say arg(1) '=&gt;' condition('O')~code
+  end
+  return
+there:
+leaves: exit
+deeper: call leaves; return
+returns: return 1
+raisesReturn: raise user x return
+</code></pre>
+<pre><code class="language-output">interpret "return" =&gt; 98.953
+interpret "exit" =&gt; 98.953
+interpret "signal value 'THERE'" =&gt; 98.953
+interpret "raise user x return" =&gt; 98.953
+call leaves =&gt; 98.953
+call deeper =&gt; 98.953
+x = leaves() =&gt; 98.953
+call returns =&gt; ok
+call raisesReturn =&gt; ok
+inner clause
+interpret "do; return; finally; say 'inner clause'; end" =&gt; 98.953
+</code></pre>
+<h2 id="tracing"><a class="header" href="#tracing">Tracing</a></h2>
+<div class="rule" id="r-instr.finally.trace"><a href="#r-instr.finally.trace">[instr.finally.trace]</a></div>
+<p>The FINALLY clause is traced once, when control reaches it, at the
+indentation of its block, and its instructions one level deeper; the END of
+the block is traced when the clause reaches it. A loop traces its END after
+each iteration and its header once more for the test that ends it, as without
+the clause, and then the FINALLY. In interactive tracing, the program does not
+pause after the FINALLY itself, only after the instructions of its clause.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+trace r
+loop i = 1 to 2
+  nop
+finally
+  say 'f'
+end
+</code></pre>
+<pre><code class="language-output">     3 *-* loop i = 1 to 2
+       &gt;K&gt;   "TO" =&gt; "2"
+     4 *-*   nop
+     7 *-* end
+     3 *-* loop i = 1 to 2
+       &gt;&gt;&gt;     "1"
+       &gt;&gt;&gt;     "2"
+     4 *-*   nop
+     7 *-* end
+     3 *-* loop i = 1 to 2
+       &gt;&gt;&gt;     "2"
+       &gt;&gt;&gt;     "3"
+     5 *-* finally
+     6 *-*   say 'f'
+       &gt;&gt;&gt;     "f"
+f
+     7 *-* end
+</code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-instr.finally.deviation.187"><a href="#r-instr.finally.deviation.187">[instr.finally.deviation.187]</a></div>
+<p>A block with a FINALLY clause keeps its indentation in the traceback of an
+untrapped HALT or NOMETHOD that a RAISE with no RETURN raises in an internal
+routine or an INTERPRET, as <a href="catch.html#r-instr.catch.deviation.187">the CATCH page says</a>
+for blocks with CATCH or FINALLY clauses (<a href="../deviations.html">Deviation 187</a>).</p>
+<div class="rule" id="r-instr.finally.deviation.188"><a href="#r-instr.finally.deviation.188">[instr.finally.deviation.188]</a></div>
+<p>A RETURN, EXIT or SIGNAL typed at an interactive pause in a block with a
+FINALLY clause leaves the block as the same instruction in the program does,
+so the FINALLY clause is traced when it starts, before its instructions
+(<a href="../deviations.html">Deviation 188</a>). ooRexx runs the clause in that case
+without tracing the FINALLY clause itself after a typed RETURN or SIGNAL, and
+without tracing any of it after a typed EXIT. The standard output and exit
+code are the same on both.</p>
+<pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('', 'return')))
+.traceoutput~destination(.show~new)
+trace ?r
+do
+  say 'body'
+finally
+  say 'clause'
+end
+exit
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i &gt; a~items then return ''
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then .stdout~lineout('&lt;notice&gt;')
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+</code></pre>
+<pre><code class="language-output">     4 *-* do
+&lt;notice&gt;
+     5 *-*   say 'body'
+       &gt;&gt;&gt;     "body"
+body
+     6 *-* finally
+     7 *-*   say 'clause'
+       &gt;&gt;&gt;     "clause"
+clause
+     8 *-* end
+</code></pre>
+
+                    </main>
+
+                    <nav class="nav-wrapper" aria-label="Page navigation">
+                        <!-- Mobile navigation buttons -->
+                            <a rel="prev" href="../instructions/expose.html" class="mobile-nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                                <i class="fa fa-angle-left"></i>
+                            </a>
+
+                            <a rel="next prefetch" href="../instructions/forward.html" class="mobile-nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                                <i class="fa fa-angle-right"></i>
+                            </a>
+
+                        <div style="clear: both"></div>
+                    </nav>
+                </div>
+            </div>
+
+            <nav class="nav-wide-wrapper" aria-label="Page navigation">
+                    <a rel="prev" href="../instructions/expose.html" class="nav-chapters previous" title="Previous chapter" aria-label="Previous chapter" aria-keyshortcuts="Left">
+                        <i class="fa fa-angle-left"></i>
+                    </a>
+
+                    <a rel="next prefetch" href="../instructions/forward.html" class="nav-chapters next" title="Next chapter" aria-label="Next chapter" aria-keyshortcuts="Right">
+                        <i class="fa fa-angle-right"></i>
+                    </a>
+            </nav>
+
+        </div>
+
+
+
+
+        <script>
+            window.playground_copyable = true;
+        </script>
+
+
+        <script src="../elasticlunr.min.js"></script>
+        <script src="../mark.min.js"></script>
+        <script src="../searcher.js"></script>
+
+        <script src="../clipboard.min.js"></script>
+        <script src="../highlight.js"></script>
+        <script src="../book.js"></script>
+
+        <!-- Custom JS scripts -->
+        <script src="../assets/version-picker.js"></script>
+
+
+    </div>
+    </body>
+</html>

@@ -278,32 +278,33 @@
 <a href=#278 id=278 data-nosnippet>278</a>                | Op::EndWhen
 <a href=#279 id=279 data-nosnippet>279</a>                | Op::EnterWhen { .. }
 <a href=#280 id=280 data-nosnippet>280</a>                | Op::EnterOtherwise { .. }
-<a href=#281 id=281 data-nosnippet>281</a>                | Op::Const { .. }
-<a href=#282 id=282 data-nosnippet>282</a>                | Op::LoadConstant { .. }
-<a href=#283 id=283 data-nosnippet>283</a>                | Op::TraceLiteral { .. }
-<a href=#284 id=284 data-nosnippet>284</a>                | Op::Load { .. }
-<a href=#285 id=285 data-nosnippet>285</a>                | Op::TraceRead { .. }
-<a href=#286 id=286 data-nosnippet>286</a>                | Op::Arith { .. }
-<a href=#287 id=287 data-nosnippet>287</a>                | Op::Binary { .. }
-<a href=#288 id=288 data-nosnippet>288</a>                | Op::TraceOperator { .. }
-<a href=#289 id=289 data-nosnippet>289</a>                | Op::Prefix { .. }
-<a href=#290 id=290 data-nosnippet>290</a>                | Op::TracePrefix { .. }
-<a href=#291 id=291 data-nosnippet>291</a>                | Op::Jump { .. }
-<a href=#292 id=292 data-nosnippet>292</a>                | Op::PushArg { .. }
-<a href=#293 id=293 data-nosnippet>293</a>                | Op::TraceArgument { .. }
-<a href=#294 id=294 data-nosnippet>294</a>                | Op::CallArgs { .. }
-<a href=#295 id=295 data-nosnippet>295</a>                | Op::UseArg(..)
-<a href=#296 id=296 data-nosnippet>296</a>                | Op::ParseStore { .. }
-<a href=#297 id=297 data-nosnippet>297</a>                | Op::JumpUnless { .. } =&gt; <span class="prelude-val">None</span>,
-<a href=#298 id=298 data-nosnippet>298</a>            };
-<a href=#299 id=299 data-nosnippet>299</a>            <span class="macro">assert!</span>(
-<a href=#300 id=300 data-nosnippet>300</a>                named.is_none_or(|named| named == <span class="kw-2">*</span>index),
-<a href=#301 id=301 data-nosnippet>301</a>                <span class="string">"the op at {} names instruction {} inside the region of clause {index}, so the \
-<a href=#302 id=302 data-nosnippet>302</a>                 driver would hand it the wrong instruction"</span>,
-<a href=#303 id=303 data-nosnippet>303</a>                at + <span class="number">1 </span>+ inside,
-<a href=#304 id=304 data-nosnippet>304</a>                named.unwrap_or_default()
-<a href=#305 id=305 data-nosnippet>305</a>            );
-<a href=#306 id=306 data-nosnippet>306</a>        }
-<a href=#307 id=307 data-nosnippet>307</a>    }
-<a href=#308 id=308 data-nosnippet>308</a>}
+<a href=#281 id=281 data-nosnippet>281</a>                | Op::GuardEnter { .. }
+<a href=#282 id=282 data-nosnippet>282</a>                | Op::Const { .. }
+<a href=#283 id=283 data-nosnippet>283</a>                | Op::LoadConstant { .. }
+<a href=#284 id=284 data-nosnippet>284</a>                | Op::TraceLiteral { .. }
+<a href=#285 id=285 data-nosnippet>285</a>                | Op::Load { .. }
+<a href=#286 id=286 data-nosnippet>286</a>                | Op::TraceRead { .. }
+<a href=#287 id=287 data-nosnippet>287</a>                | Op::Arith { .. }
+<a href=#288 id=288 data-nosnippet>288</a>                | Op::Binary { .. }
+<a href=#289 id=289 data-nosnippet>289</a>                | Op::TraceOperator { .. }
+<a href=#290 id=290 data-nosnippet>290</a>                | Op::Prefix { .. }
+<a href=#291 id=291 data-nosnippet>291</a>                | Op::TracePrefix { .. }
+<a href=#292 id=292 data-nosnippet>292</a>                | Op::Jump { .. }
+<a href=#293 id=293 data-nosnippet>293</a>                | Op::PushArg { .. }
+<a href=#294 id=294 data-nosnippet>294</a>                | Op::TraceArgument { .. }
+<a href=#295 id=295 data-nosnippet>295</a>                | Op::CallArgs { .. }
+<a href=#296 id=296 data-nosnippet>296</a>                | Op::UseArg(..)
+<a href=#297 id=297 data-nosnippet>297</a>                | Op::ParseStore { .. }
+<a href=#298 id=298 data-nosnippet>298</a>                | Op::JumpUnless { .. } =&gt; <span class="prelude-val">None</span>,
+<a href=#299 id=299 data-nosnippet>299</a>            };
+<a href=#300 id=300 data-nosnippet>300</a>            <span class="macro">assert!</span>(
+<a href=#301 id=301 data-nosnippet>301</a>                named.is_none_or(|named| named == <span class="kw-2">*</span>index),
+<a href=#302 id=302 data-nosnippet>302</a>                <span class="string">"the op at {} names instruction {} inside the region of clause {index}, so the \
+<a href=#303 id=303 data-nosnippet>303</a>                 driver would hand it the wrong instruction"</span>,
+<a href=#304 id=304 data-nosnippet>304</a>                at + <span class="number">1 </span>+ inside,
+<a href=#305 id=305 data-nosnippet>305</a>                named.unwrap_or_default()
+<a href=#306 id=306 data-nosnippet>306</a>            );
+<a href=#307 id=307 data-nosnippet>307</a>        }
+<a href=#308 id=308 data-nosnippet>308</a>    }
+<a href=#309 id=309 data-nosnippet>309</a>}
 </code></pre></div></section></main></body></html>

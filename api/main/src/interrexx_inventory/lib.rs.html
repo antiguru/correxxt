@@ -65,94 +65,109 @@
 <a href=#65 id=65 data-nosnippet>65</a>    <span class="doccomment">/// `text` with `&amp;1`, `&amp;2`, ... replaced by the values of the same
 <a href=#66 id=66 data-nosnippet>66</a>    /// position. A position with no value stays as written.
 <a href=#67 id=67 data-nosnippet>67</a>    </span><span class="kw">pub fn </span>substitute&lt;V: AsRef&lt;[u8]&gt;&gt;(text: <span class="kw-2">&amp;</span>str, values: <span class="kw-2">&amp;</span>[V]) -&gt; Vec&lt;u8&gt; {
-<a href=#68 id=68 data-nosnippet>68</a>        <span class="kw">let </span><span class="kw-2">mut </span>out = Vec::with_capacity(text.len());
-<a href=#69 id=69 data-nosnippet>69</a>        <span class="kw">let </span><span class="kw-2">mut </span>bytes = text.as_bytes().iter().copied().peekable();
-<a href=#70 id=70 data-nosnippet>70</a>        <span class="kw">while let </span><span class="prelude-val">Some</span>(byte) = bytes.next() {
-<a href=#71 id=71 data-nosnippet>71</a>            <span class="kw">if </span>byte != <span class="string">b'&amp;' </span>{
-<a href=#72 id=72 data-nosnippet>72</a>                out.push(byte);
-<a href=#73 id=73 data-nosnippet>73</a>                <span class="kw">continue</span>;
-<a href=#74 id=74 data-nosnippet>74</a>            }
-<a href=#75 id=75 data-nosnippet>75</a>            <span class="kw">match </span>bytes.peek().copied() {
-<a href=#76 id=76 data-nosnippet>76</a>                <span class="prelude-val">Some</span>(digit @ <span class="string">b'1'</span>..=<span class="string">b'9'</span>) =&gt; {
-<a href=#77 id=77 data-nosnippet>77</a>                    bytes.next();
-<a href=#78 id=78 data-nosnippet>78</a>                    <span class="kw">match </span>values.get(usize::from(digit - <span class="string">b'1'</span>)) {
-<a href=#79 id=79 data-nosnippet>79</a>                        <span class="prelude-val">Some</span>(value) =&gt; out.extend_from_slice(value.as_ref()),
-<a href=#80 id=80 data-nosnippet>80</a>                        <span class="prelude-val">None </span>=&gt; out.extend_from_slice(<span class="kw-2">&amp;</span>[<span class="string">b'&amp;'</span>, digit]),
-<a href=#81 id=81 data-nosnippet>81</a>                    }
-<a href=#82 id=82 data-nosnippet>82</a>                }
-<a href=#83 id=83 data-nosnippet>83</a>                <span class="kw">_ </span>=&gt; out.push(<span class="string">b'&amp;'</span>),
-<a href=#84 id=84 data-nosnippet>84</a>            }
-<a href=#85 id=85 data-nosnippet>85</a>        }
-<a href=#86 id=86 data-nosnippet>86</a>        out
-<a href=#87 id=87 data-nosnippet>87</a>    }
-<a href=#88 id=88 data-nosnippet>88</a>}
-<a href=#89 id=89 data-nosnippet>89</a>
-<a href=#90 id=90 data-nosnippet>90</a><span class="kw">pub mod </span>builtins {
-<a href=#91 id=91 data-nosnippet>91</a>    <span class="macro">include!</span>(<span class="macro">concat!</span>(<span class="macro">env!</span>(<span class="string">"OUT_DIR"</span>), <span class="string">"/builtins.rs"</span>));
-<a href=#92 id=92 data-nosnippet>92</a>
-<a href=#93 id=93 data-nosnippet>93</a>    <span class="doccomment">/// The builtins excluded, whole or in part, each with its owner and the
-<a href=#94 id=94 data-nosnippet>94</a>    /// reason: the whole exclusions followed by the partial rows.
-<a href=#95 id=95 data-nosnippet>95</a>    </span><span class="kw">pub const </span>EXCLUDED: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str)] = <span class="kw-2">&amp;</span>[];
-<a href=#96 id=96 data-nosnippet>96</a>
-<a href=#97 id=97 data-nosnippet>97</a>    <span class="doccomment">/// The owner of `name`'s excluded form and its reason, or `None` for
-<a href=#98 id=98 data-nosnippet>98</a>    /// a name [`EXCLUDED`] does not list.
-<a href=#99 id=99 data-nosnippet>99</a>    </span><span class="kw">pub fn </span>owner_of(name: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;(<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str)&gt; {
-<a href=#100 id=100 data-nosnippet>100</a>        EXCLUDED
-<a href=#101 id=101 data-nosnippet>101</a>            .iter()
-<a href=#102 id=102 data-nosnippet>102</a>            .find(|(excluded, <span class="kw">_</span>, <span class="kw">_</span>)| <span class="kw-2">*</span>excluded == name)
-<a href=#103 id=103 data-nosnippet>103</a>            .map(|(<span class="kw">_</span>, owner, reason)| (<span class="kw-2">*</span>owner, <span class="kw-2">*</span>reason))
-<a href=#104 id=104 data-nosnippet>104</a>    }
-<a href=#105 id=105 data-nosnippet>105</a>
-<a href=#106 id=106 data-nosnippet>106</a>    <span class="doccomment">/// Every excluded name, in [`EXCLUDED`] order.
-<a href=#107 id=107 data-nosnippet>107</a>    </span><span class="kw">pub fn </span>excluded_names() -&gt; Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
-<a href=#108 id=108 data-nosnippet>108</a>        EXCLUDED.iter().map(|(name, <span class="kw">_</span>, <span class="kw">_</span>)| <span class="kw-2">*</span>name).collect()
-<a href=#109 id=109 data-nosnippet>109</a>    }
-<a href=#110 id=110 data-nosnippet>110</a>
-<a href=#111 id=111 data-nosnippet>111</a>    <span class="doccomment">/// The subset of [`EXCLUDED`] that is excluded only in part, and so is
-<a href=#112 id=112 data-nosnippet>112</a>    /// still in scope in its other form. Named rather than written as a
-<a href=#113 id=113 data-nosnippet>113</a>    /// literal `3` at the two places that subtract it, because "in
-<a href=#114 id=114 data-nosnippet>114</a>    /// `EXCLUDED`" and "excluded outright" are different sets and the
-<a href=#115 id=115 data-nosnippet>115</a>    /// difference is exactly these names.
-<a href=#116 id=116 data-nosnippet>116</a>    </span><span class="kw">pub const </span>PARTIALLY_EXCLUDED: <span class="kw-2">&amp;</span>[<span class="kw-2">&amp;</span>str] = <span class="kw-2">&amp;</span>[];
-<a href=#117 id=117 data-nosnippet>117</a>
-<a href=#118 id=118 data-nosnippet>118</a>    <span class="doccomment">/// The builtins excluded outright: [`EXCLUDED`] less
-<a href=#119 id=119 data-nosnippet>119</a>    /// [`PARTIALLY_EXCLUDED`], in `EXCLUDED` order.
-<a href=#120 id=120 data-nosnippet>120</a>    </span><span class="kw">pub fn </span>wholly_excluded() -&gt; Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
-<a href=#121 id=121 data-nosnippet>121</a>        EXCLUDED
-<a href=#122 id=122 data-nosnippet>122</a>            .iter()
-<a href=#123 id=123 data-nosnippet>123</a>            .map(|(name, <span class="kw">_</span>, <span class="kw">_</span>)| <span class="kw-2">*</span>name)
-<a href=#124 id=124 data-nosnippet>124</a>            .filter(|name| !PARTIALLY_EXCLUDED.contains(name))
-<a href=#125 id=125 data-nosnippet>125</a>            .collect()
-<a href=#126 id=126 data-nosnippet>126</a>    }
-<a href=#127 id=127 data-nosnippet>127</a>
-<a href=#128 id=128 data-nosnippet>128</a>    <span class="doccomment">/// The names of [`NAMES`] that are builtins only at a language level above
-<a href=#129 id=129 data-nosnippet>129</a>    /// the one this crate implements (`docs/design/decisions.md`, the
-<a href=#130 id=130 data-nosnippet>130</a>    /// language level), each with that level. At this crate's level each is
-<a href=#131 id=131 data-nosnippet>131</a>    /// a routine of the `REXX` package, so a call to one is resolved past the
-<a href=#132 id=132 data-nosnippet>132</a>    /// builtins and the running package's routines, and the name is neither
-<a href=#133 id=133 data-nosnippet>133</a>    /// in scope nor excluded.
-<a href=#134 id=134 data-nosnippet>134</a>    </span><span class="kw">pub const </span>LATER_LEVEL: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str)] = <span class="kw-2">&amp;</span>[
-<a href=#135 id=135 data-nosnippet>135</a>        (<span class="string">"BEEP"</span>, <span class="string">"6.07"</span>),
-<a href=#136 id=136 data-nosnippet>136</a>        (<span class="string">"DIRECTORY"</span>, <span class="string">"6.07"</span>),
-<a href=#137 id=137 data-nosnippet>137</a>        (<span class="string">"FILESPEC"</span>, <span class="string">"6.07"</span>),
-<a href=#138 id=138 data-nosnippet>138</a>    ];
-<a href=#139 id=139 data-nosnippet>139</a>
-<a href=#140 id=140 data-nosnippet>140</a>    <span class="doccomment">/// Whether `name` is listed in [`LATER_LEVEL`].
-<a href=#141 id=141 data-nosnippet>141</a>    </span><span class="kw">pub fn </span>is_later_level(name: <span class="kw-2">&amp;</span>str) -&gt; bool {
-<a href=#142 id=142 data-nosnippet>142</a>        LATER_LEVEL.iter().any(|(later, <span class="kw">_</span>)| <span class="kw-2">*</span>later == name)
-<a href=#143 id=143 data-nosnippet>143</a>    }
-<a href=#144 id=144 data-nosnippet>144</a>
-<a href=#145 id=145 data-nosnippet>145</a>    <span class="doccomment">/// The builtins this crate must be able to run: every name in [`NAMES`] that
-<a href=#146 id=146 data-nosnippet>146</a>    /// is not excluded outright and not of a [later level](LATER_LEVEL), in
-<a href=#147 id=147 data-nosnippet>147</a>    /// `NAMES` order. A partially excluded name is in here, because its
-<a href=#148 id=148 data-nosnippet>148</a>    /// in-scope form still has to work.
-<a href=#149 id=149 data-nosnippet>149</a>    </span><span class="kw">pub fn </span>in_scope() -&gt; Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
-<a href=#150 id=150 data-nosnippet>150</a>        <span class="kw">let </span>whole = wholly_excluded();
-<a href=#151 id=151 data-nosnippet>151</a>        NAMES
-<a href=#152 id=152 data-nosnippet>152</a>            .iter()
-<a href=#153 id=153 data-nosnippet>153</a>            .copied()
-<a href=#154 id=154 data-nosnippet>154</a>            .filter(|name| !whole.contains(name) &amp;&amp; !is_later_level(name))
-<a href=#155 id=155 data-nosnippet>155</a>            .collect()
-<a href=#156 id=156 data-nosnippet>156</a>    }
-<a href=#157 id=157 data-nosnippet>157</a>}
+<a href=#68 id=68 data-nosnippet>68</a>        <span class="kw">let </span><span class="prelude-val">Ok</span>(filled) = fill_places(text, |<span class="kw">_</span>, index| {
+<a href=#69 id=69 data-nosnippet>69</a>            <span class="prelude-val">Ok</span>::&lt;<span class="kw">_</span>, std::convert::Infallible&gt;(
+<a href=#70 id=70 data-nosnippet>70</a>                values.get(index).map(|value| value.as_ref().to_vec()),
+<a href=#71 id=71 data-nosnippet>71</a>            )
+<a href=#72 id=72 data-nosnippet>72</a>        });
+<a href=#73 id=73 data-nosnippet>73</a>        filled
+<a href=#74 id=74 data-nosnippet>74</a>    }
+<a href=#75 id=75 data-nosnippet>75</a>
+<a href=#76 id=76 data-nosnippet>76</a>    <span class="doccomment">/// `text` with its first `count` places filled (`r[bif.errortext.values.fill]`):
+<a href=#77 id=77 data-nosnippet>77</a>    /// each of them, counted along the text, takes what `value` answers for the
+<a href=#78 id=78 data-nosnippet>78</a>    /// zero-based position its digit names, asked when that place is reached;
+<a href=#79 id=79 data-nosnippet>79</a>    /// every place after those stays as written and `value` is not asked for
+<a href=#80 id=80 data-nosnippet>80</a>    /// it. The first error `value` answers ends the fill.
+<a href=#81 id=81 data-nosnippet>81</a>    </span><span class="kw">pub fn </span>substitute_leading&lt;E&gt;(
+<a href=#82 id=82 data-nosnippet>82</a>        text: <span class="kw-2">&amp;</span>str,
+<a href=#83 id=83 data-nosnippet>83</a>        count: usize,
+<a href=#84 id=84 data-nosnippet>84</a>        <span class="kw-2">mut </span>value: <span class="kw">impl </span>FnMut(usize) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, E&gt;,
+<a href=#85 id=85 data-nosnippet>85</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, E&gt; {
+<a href=#86 id=86 data-nosnippet>86</a>        fill_places(text, |occurrence, index| {
+<a href=#87 id=87 data-nosnippet>87</a>            (occurrence &lt; count).then(|| value(index)).transpose()
+<a href=#88 id=88 data-nosnippet>88</a>        })
+<a href=#89 id=89 data-nosnippet>89</a>    }
+<a href=#90 id=90 data-nosnippet>90</a>
+<a href=#91 id=91 data-nosnippet>91</a>    <span class="doccomment">/// The places of `text`, an `&amp;` and a digit 1-9, each replaced by what
+<a href=#92 id=92 data-nosnippet>92</a>    /// `fill` answers for its occurrence number and its zero-based position
+<a href=#93 id=93 data-nosnippet>93</a>    /// number, or kept as written for `None`. What was put in is not scanned
+<a href=#94 id=94 data-nosnippet>94</a>    /// again. The first error `fill` answers ends the scan.
+<a href=#95 id=95 data-nosnippet>95</a>    </span><span class="kw">fn </span>fill_places&lt;E&gt;(
+<a href=#96 id=96 data-nosnippet>96</a>        text: <span class="kw-2">&amp;</span>str,
+<a href=#97 id=97 data-nosnippet>97</a>        <span class="kw-2">mut </span>fill: <span class="kw">impl </span>FnMut(usize, usize) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;Vec&lt;u8&gt;&gt;, E&gt;,
+<a href=#98 id=98 data-nosnippet>98</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, E&gt; {
+<a href=#99 id=99 data-nosnippet>99</a>        <span class="kw">let </span><span class="kw-2">mut </span>out = Vec::with_capacity(text.len());
+<a href=#100 id=100 data-nosnippet>100</a>        <span class="kw">let </span><span class="kw-2">mut </span>occurrence = <span class="number">0</span>;
+<a href=#101 id=101 data-nosnippet>101</a>        <span class="kw">let </span><span class="kw-2">mut </span>bytes = text.as_bytes().iter().copied().peekable();
+<a href=#102 id=102 data-nosnippet>102</a>        <span class="kw">while let </span><span class="prelude-val">Some</span>(byte) = bytes.next() {
+<a href=#103 id=103 data-nosnippet>103</a>            <span class="kw">if </span>byte != <span class="string">b'&amp;' </span>{
+<a href=#104 id=104 data-nosnippet>104</a>                out.push(byte);
+<a href=#105 id=105 data-nosnippet>105</a>                <span class="kw">continue</span>;
+<a href=#106 id=106 data-nosnippet>106</a>            }
+<a href=#107 id=107 data-nosnippet>107</a>            <span class="kw">match </span>bytes.peek().copied() {
+<a href=#108 id=108 data-nosnippet>108</a>                <span class="prelude-val">Some</span>(digit @ <span class="string">b'1'</span>..=<span class="string">b'9'</span>) =&gt; {
+<a href=#109 id=109 data-nosnippet>109</a>                    bytes.next();
+<a href=#110 id=110 data-nosnippet>110</a>                    <span class="kw">match </span>fill(occurrence, usize::from(digit - <span class="string">b'1'</span>))<span class="question-mark">? </span>{
+<a href=#111 id=111 data-nosnippet>111</a>                        <span class="prelude-val">Some</span>(value) =&gt; out.extend_from_slice(<span class="kw-2">&amp;</span>value),
+<a href=#112 id=112 data-nosnippet>112</a>                        <span class="prelude-val">None </span>=&gt; out.extend_from_slice(<span class="kw-2">&amp;</span>[<span class="string">b'&amp;'</span>, digit]),
+<a href=#113 id=113 data-nosnippet>113</a>                    }
+<a href=#114 id=114 data-nosnippet>114</a>                    occurrence += <span class="number">1</span>;
+<a href=#115 id=115 data-nosnippet>115</a>                }
+<a href=#116 id=116 data-nosnippet>116</a>                <span class="kw">_ </span>=&gt; out.push(<span class="string">b'&amp;'</span>),
+<a href=#117 id=117 data-nosnippet>117</a>            }
+<a href=#118 id=118 data-nosnippet>118</a>        }
+<a href=#119 id=119 data-nosnippet>119</a>        <span class="prelude-val">Ok</span>(out)
+<a href=#120 id=120 data-nosnippet>120</a>    }
+<a href=#121 id=121 data-nosnippet>121</a>}
+<a href=#122 id=122 data-nosnippet>122</a>
+<a href=#123 id=123 data-nosnippet>123</a><span class="kw">pub mod </span>builtins {
+<a href=#124 id=124 data-nosnippet>124</a>    <span class="macro">include!</span>(<span class="macro">concat!</span>(<span class="macro">env!</span>(<span class="string">"OUT_DIR"</span>), <span class="string">"/builtins.rs"</span>));
+<a href=#125 id=125 data-nosnippet>125</a>
+<a href=#126 id=126 data-nosnippet>126</a>    <span class="doccomment">/// The builtins excluded, whole or in part, each with its owner and the
+<a href=#127 id=127 data-nosnippet>127</a>    /// reason: the whole exclusions followed by the partial rows.
+<a href=#128 id=128 data-nosnippet>128</a>    </span><span class="kw">pub const </span>EXCLUDED: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str, <span class="kw-2">&amp;</span>str)] = <span class="kw-2">&amp;</span>[];
+<a href=#129 id=129 data-nosnippet>129</a>
+<a href=#130 id=130 data-nosnippet>130</a>    <span class="doccomment">/// The owner of `name`'s excluded form and its reason, or `None` for
+<a href=#131 id=131 data-nosnippet>131</a>    /// a name [`EXCLUDED`] does not list.
+<a href=#132 id=132 data-nosnippet>132</a>    </span><span class="kw">pub fn </span>owner_of(name: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;(<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str, <span class="kw-2">&amp;</span><span class="lifetime">'static </span>str)&gt; {
+<a href=#133 id=133 data-nosnippet>133</a>        EXCLUDED
+<a href=#134 id=134 data-nosnippet>134</a>            .iter()
+<a href=#135 id=135 data-nosnippet>135</a>            .find(|(excluded, <span class="kw">_</span>, <span class="kw">_</span>)| <span class="kw-2">*</span>excluded == name)
+<a href=#136 id=136 data-nosnippet>136</a>            .map(|(<span class="kw">_</span>, owner, reason)| (<span class="kw-2">*</span>owner, <span class="kw-2">*</span>reason))
+<a href=#137 id=137 data-nosnippet>137</a>    }
+<a href=#138 id=138 data-nosnippet>138</a>
+<a href=#139 id=139 data-nosnippet>139</a>    <span class="doccomment">/// Every excluded name, in [`EXCLUDED`] order.
+<a href=#140 id=140 data-nosnippet>140</a>    </span><span class="kw">pub fn </span>excluded_names() -&gt; Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
+<a href=#141 id=141 data-nosnippet>141</a>        EXCLUDED.iter().map(|(name, <span class="kw">_</span>, <span class="kw">_</span>)| <span class="kw-2">*</span>name).collect()
+<a href=#142 id=142 data-nosnippet>142</a>    }
+<a href=#143 id=143 data-nosnippet>143</a>
+<a href=#144 id=144 data-nosnippet>144</a>    <span class="doccomment">/// The subset of [`EXCLUDED`] that is excluded only in part, and so is
+<a href=#145 id=145 data-nosnippet>145</a>    /// still in scope in its other form. Named rather than written as a
+<a href=#146 id=146 data-nosnippet>146</a>    /// literal `3` at the two places that subtract it, because "in
+<a href=#147 id=147 data-nosnippet>147</a>    /// `EXCLUDED`" and "excluded outright" are different sets and the
+<a href=#148 id=148 data-nosnippet>148</a>    /// difference is exactly these names.
+<a href=#149 id=149 data-nosnippet>149</a>    </span><span class="kw">pub const </span>PARTIALLY_EXCLUDED: <span class="kw-2">&amp;</span>[<span class="kw-2">&amp;</span>str] = <span class="kw-2">&amp;</span>[];
+<a href=#150 id=150 data-nosnippet>150</a>
+<a href=#151 id=151 data-nosnippet>151</a>    <span class="doccomment">/// The builtins excluded outright: [`EXCLUDED`] less
+<a href=#152 id=152 data-nosnippet>152</a>    /// [`PARTIALLY_EXCLUDED`], in `EXCLUDED` order.
+<a href=#153 id=153 data-nosnippet>153</a>    </span><span class="kw">pub fn </span>wholly_excluded() -&gt; Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
+<a href=#154 id=154 data-nosnippet>154</a>        EXCLUDED
+<a href=#155 id=155 data-nosnippet>155</a>            .iter()
+<a href=#156 id=156 data-nosnippet>156</a>            .map(|(name, <span class="kw">_</span>, <span class="kw">_</span>)| <span class="kw-2">*</span>name)
+<a href=#157 id=157 data-nosnippet>157</a>            .filter(|name| !PARTIALLY_EXCLUDED.contains(name))
+<a href=#158 id=158 data-nosnippet>158</a>            .collect()
+<a href=#159 id=159 data-nosnippet>159</a>    }
+<a href=#160 id=160 data-nosnippet>160</a>
+<a href=#161 id=161 data-nosnippet>161</a>    <span class="doccomment">/// The builtins this crate must be able to run: every name in [`NAMES`] that
+<a href=#162 id=162 data-nosnippet>162</a>    /// is not excluded outright, in `NAMES` order. A partially excluded name is in here, because its
+<a href=#163 id=163 data-nosnippet>163</a>    /// in-scope form still has to work.
+<a href=#164 id=164 data-nosnippet>164</a>    </span><span class="kw">pub fn </span>in_scope() -&gt; Vec&lt;<span class="kw-2">&amp;</span><span class="lifetime">'static </span>str&gt; {
+<a href=#165 id=165 data-nosnippet>165</a>        <span class="kw">let </span>whole = wholly_excluded();
+<a href=#166 id=166 data-nosnippet>166</a>        NAMES
+<a href=#167 id=167 data-nosnippet>167</a>            .iter()
+<a href=#168 id=168 data-nosnippet>168</a>            .copied()
+<a href=#169 id=169 data-nosnippet>169</a>            .filter(|name| !whole.contains(name))
+<a href=#170 id=170 data-nosnippet>170</a>            .collect()
+<a href=#171 id=171 data-nosnippet>171</a>    }
+<a href=#172 id=172 data-nosnippet>172</a>}
 </code></pre></div></section></main></body></html>

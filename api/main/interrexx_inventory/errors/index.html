@@ -8,4 +8,8 @@ the expectation.</dd><dt><a class="fn" href="fn.lookup.html" title="fn interrexx
 A test that expects a message renders it through this function rather
 than quoting the text, so that a change of wording alone fails
 nothing.</dd><dt><a class="fn" href="fn.substitute.html" title="fn interrexx_inventory::errors::substitute">substitute</a></dt><dd><code>text</code> with <code>&amp;1</code>, <code>&amp;2</code>, … replaced by the values of the same
-position. A position with no value stays as written.</dd></dl></section></div></main></body></html>
+position. A position with no value stays as written.</dd><dt><a class="fn" href="fn.substitute_leading.html" title="fn interrexx_inventory::errors::substitute_leading">substitute_<wbr>leading</a></dt><dd><code>text</code> with its first <code>count</code> places filled (<code>r[bif.errortext.values.fill]</code>):
+each of them, counted along the text, takes what <code>value</code> answers for the
+zero-based position its digit names, asked when that place is reached;
+every place after those stays as written and <code>value</code> is not asked for
+it. The first error <code>value</code> answers ends the fill.</dd></dl></section></div></main></body></html>
