@@ -46,3 +46,5 @@ bif.index.call.native.deviation.179
 cond.errors.deviation.179
 cond.nostring.deviation.179
 env.security.call.deviation.179
+class.rexxinfo.version.deviation.179
+instr.parse.version.deviation.179

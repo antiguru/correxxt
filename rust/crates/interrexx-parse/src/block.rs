@@ -912,7 +912,7 @@ pub(crate) fn translate_block(
             block.pop();
             let body = block.finish(ctx.take_exprs());
             if let Some(required_level) = ctx.required_level {
-                required_level.finish_body(body.labels.contains_key(b"GC".as_slice()));
+                required_level.finish_body(|name| body.labels.contains_key(name));
             }
             return Ok(body);
         };

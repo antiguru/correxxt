@@ -71,9 +71,6 @@ const RECORDED: &[(&str, bool)] = &[
     // a condition native code threw.
     ("METHOD.TESTTHROW07", true),
     ("FUNCTION.TEST_ADDCOMMANDENVIRONMENT_THROW_UNCAUGHT", true),
-    // Level 6.07 (Deviation 179, #804): the oracle's build of the test library
-    // expects the language level it was compiled for and refuses 6.06.
-    ("METHOD.TESTVERSION01", true),
 ];
 
 /// The tests whose outcome, assertion count, stderr and exit status agree while

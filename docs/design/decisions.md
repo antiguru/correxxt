@@ -175,14 +175,14 @@ page records why they are the way they are.
   take `OSELF`. In ooRexx's headers the first does not compile, the second is 0 and the third
   fails in C. Code that builds against ooRexx's headers keeps its meaning, except code that took
   `SSIZE_MIN` to be 0. These are fixes, not Deviations.
-* **The language level is the one interrexx implements, not the pinned one** (2026-11-17, #796).
-  `REXX_CURRENT_LANGUAGE_LEVEL`, `LanguageLevel`, `.RexxInfo~languageLevel` and `PARSE VERSION`
-  answer 6.06 while the pinned ooRexx answers 6.07, so a program that asks for the level is not
-  told features are there that are not. interrexx runs the native `Throw` and `ThrowObject`
-  members and carries the pinned interface versions that announce them; what differs is the
-  reported level alone (Deviation 179). `include/` declares `REXX_LANGUAGE_6_07`, which only
-  names the level, and the names diff lists the differing current level with this reason. The
-  level moves when the features of the next level are in.
+* **The language level is the one interrexx implements, and it implements the pinned one's**
+  (2026-11-17, #796; ruled by the owner on 2026-11-27, #804). `REXX_CURRENT_LANGUAGE_LEVEL`,
+  `LanguageLevel`, `.RexxInfo~languageLevel` and `PARSE VERSION` answer the level whose features
+  interrexx has, so a program that asks for the level is not told features are there that are
+  not. interrexx answers 6.07, the pinned ooRexx's level: it has the forms ooRexx r13624's rexxc
+  records as needing 6.07 (`r[env.invocation.rexxc.required-level]`) and the native `Throw` and
+  `ThrowObject` members. A pin of a later level moves interrexx's level once that level's
+  features are in.
 * **Experimental language features are a nightly channel, and the one standing Deviation covers
   them** (2026-11-28). A package opts in with `::OPTIONS EXPERIMENTAL name`; only a build with the
   `nightly` Cargo feature accepts the option, and the stable build, which releases ship, refuses

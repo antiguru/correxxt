@@ -54,35 +54,67 @@ impl ParseCtx<'_> {
         std::mem::take(&mut *self.exprs.borrow_mut())
     }
 
-    pub(crate) fn note_symbol_call(&self, id: SymbolId) {
+    /// A call of a symbol name with `count` arguments, up to the last one
+    /// given: it uses the built-in unless the body has a label of that name,
+    /// which is only known once the body is read.
+    pub(crate) fn note_symbol_call(&self, id: SymbolId, count: usize) {
         if let Some(required_level) = self.required_level
-            && self.symbols.name(id) == "GC"
+            && let Some(builtin) = builtin_level(self.symbols.name(id).as_bytes(), count)
         {
-            required_level.pending_gc.set(true);
+            required_level.pending.borrow_mut().push(builtin);
         }
     }
 
-    pub(crate) fn note_literal_call(&self, name: &[u8]) {
+    /// A call of a literal name, which skips internal labels.
+    pub(crate) fn note_literal_call(&self, name: &[u8], count: usize) {
         if let Some(required_level) = self.required_level
-            && name == b"GC"
+            && let Some((_, level)) = builtin_level(name, count)
         {
-            // A literal call skips internal labels.
-            required_level.level.set(RequiredLanguageLevel::V6_06);
+            required_level.raise(level);
         }
+    }
+
+    /// A clause of a form that `level` introduced.
+    pub(crate) fn note_level(&self, level: RequiredLanguageLevel) {
+        if let Some(required_level) = self.required_level {
+            required_level.raise(level);
+        }
+    }
+}
+
+/// The built-in that a call of `name` with `count` arguments reaches when it
+/// raises the required level, and the level it raises it to
+/// (r[env.invocation.rexxc.required-level]).
+fn builtin_level(name: &[u8], count: usize) -> Option<(&'static [u8], RequiredLanguageLevel)> {
+    match name {
+        b"GC" => Some((b"GC", RequiredLanguageLevel::V6_06)),
+        b"BEEP" => Some((b"BEEP", RequiredLanguageLevel::V6_07)),
+        b"DIRECTORY" => Some((b"DIRECTORY", RequiredLanguageLevel::V6_07)),
+        b"FILESPEC" => Some((b"FILESPEC", RequiredLanguageLevel::V6_07)),
+        b"ERRORTEXT" if count > 1 => Some((b"ERRORTEXT", RequiredLanguageLevel::V6_07)),
+        _ => None,
     }
 }
 
 #[derive(Default)]
 pub(crate) struct RequiredLanguage {
     pub(crate) level: Cell<RequiredLanguageLevel>,
-    pending_gc: Cell<bool>,
+    /// The symbol calls of the body being read that raise the level unless
+    /// the body has a label of their name.
+    pending: RefCell<Vec<(&'static [u8], RequiredLanguageLevel)>>,
 }
 
 impl RequiredLanguage {
+    pub(crate) fn raise(&self, level: RequiredLanguageLevel) {
+        self.level.set(self.level.get().max(level));
+    }
+
     /// The label may appear after the call, so resolve it after parsing the body.
-    pub(crate) fn finish_body(&self, has_gc_label: bool) {
-        if self.pending_gc.replace(false) && !has_gc_label {
-            self.level.set(RequiredLanguageLevel::V6_06);
+    pub(crate) fn finish_body(&self, has_label: impl Fn(&[u8]) -> bool) {
+        for (name, level) in self.pending.take() {
+            if !has_label(name) {
+                self.raise(level);
+            }
         }
     }
 }

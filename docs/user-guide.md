@@ -94,15 +94,11 @@ and compile it with the interpreter you will use to run it.
   messages can differ.
   [Errors and results](../spec/src/conventions.md#errors-and-results)
 - `rexx -v` identifies the implementation. `PARSE VERSION` still uses the
-  ooRexx-style format and reports language level 6.06.
-  [Deviation 96](../spec/src/deviations.md#96-version-and-library-banners),
-  [Deviation 179](../spec/src/deviations.md#179-language-level-606)
+  ooRexx-style format and reports language level 6.07.
+  [Deviation 96](../spec/src/deviations.md#96-version-and-library-banners)
 
 ## Known limits
 
-- The language level reads 6.06. Of level 6.07, the `CATCH` and `FINALLY`
-  clauses run, and the `THROW` instruction is not part of interrexx.
-  [Deviation 179](../spec/src/deviations.md#179-language-level-606)
 - Deeply nested calls raise `SYNTAX 11.1`. The implementation caps live call
   activations at about ten thousand, and available control-stack space can
   cause the condition earlier.

@@ -75,6 +75,7 @@ fn level_code(level: RequiredLanguageLevel) -> u32 {
     match level {
         RequiredLanguageLevel::V6_05 => 60500,
         RequiredLanguageLevel::V6_06 => 60600,
+        RequiredLanguageLevel::V6_07 => 60700,
     }
 }
 
@@ -220,9 +221,15 @@ fn image_source(image: &[u8]) -> Restore {
     let (prefix, length) = header.split_at(LENGTH_AT);
     let length = u64::from_le_bytes(length.try_into().expect("an 8-byte length field"));
     // The old writer always stored 6.06, including for programs using only
-    // 6.05 features. Both headers have the same layout and integrity checks.
-    if prefix != header_prefix(RequiredLanguageLevel::V6_05)
-        && prefix != header_prefix(RequiredLanguageLevel::V6_06)
+    // 6.05 features. Every level's header has the same layout and integrity
+    // checks.
+    if [
+        RequiredLanguageLevel::V6_05,
+        RequiredLanguageLevel::V6_06,
+        RequiredLanguageLevel::V6_07,
+    ]
+    .into_iter()
+    .all(|level| prefix != header_prefix(level))
     {
         return Restore::Rejected;
     }
@@ -311,7 +318,7 @@ fn decode(text: &[u8]) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use RequiredLanguageLevel::{V6_05, V6_06};
+    use RequiredLanguageLevel::{V6_05, V6_06, V6_07};
 
     const SOURCE: &[u8] = b"say 'hello'\n::routine r\nreturn 1\n";
 
@@ -327,8 +334,9 @@ mod tests {
     #[test]
     fn both_forms_round_trip() {
         for encode in [false, true] {
-            // Images made before the level was inferred all stored 6.06.
-            for level in [V6_05, V6_06] {
+            // Every level restores; images made before the level was
+            // inferred all stored 6.06.
+            for level in [V6_05, V6_06, V6_07] {
                 let image = write_image_for_level(SOURCE, NAME, encode, level);
                 assert!(image.starts_with(b"#!/usr/bin/env rexx\n/**/@REXX"));
                 assert_eq!(restore(&image), compiled(SOURCE, NAME));
@@ -383,7 +391,7 @@ mod tests {
         version[38] = version[38].wrapping_add(1);
         let mut language_level = image.clone();
         let level_at = SHEBANG.len() + REQUIRED_LEVEL_AT;
-        language_level[level_at..level_at + 4].copy_from_slice(&60700u32.to_le_bytes());
+        language_level[level_at..level_at + 4].copy_from_slice(&60800u32.to_le_bytes());
         let mut past = image.clone();
         past[SHEBANG.len() + LENGTH_AT] += 1;
         let mut short = image.clone();

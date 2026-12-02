@@ -295,14 +295,6 @@ const SEEDED_SENDS: &[(&str, &str)] = &[
     ("File", "hashCode"),
 ];
 
-/// Sends whose answer differs from the oracle's by a Deviation: the
-/// language level, 6.06 here and 6.07 in ooRexx (Deviation 179), which
-/// `RexxInfo~languageLevel` answers and `RexxInfo~name` includes. Such a row is
-/// `diverge`, and reaching that from `answers` is not a regression. What
-/// either side answers is not left open: `corpus/introspection-arity.tsv`
-/// records both values in full, and its test fails when either moves.
-const DEVIATING_SENDS: &[(&str, &str)] = &[("RexxInfo", "languageLevel"), ("RexxInfo", "name")];
-
 /// Rows whose answer is a path naming the interpreter that ran, so neither
 /// side's rendering can match the other's: the probe prints the answer's
 /// class and whether the file it names exists.
@@ -1299,13 +1291,7 @@ fn run_table(shard: Option<usize>) {
         let seeded = SEEDED_SENDS
             .iter()
             .any(|(class, method)| *class == row.class && *method == row.method);
-        let deviating = DEVIATING_SENDS
-            .iter()
-            .any(|(class, method)| *class == row.class && *method == row.method);
-        if !(seeded && cell.verdict == Body::Unstable)
-            && !(deviating && cell.verdict == Body::Diverge)
-            && regressed(was.verdict, cell.verdict)
-        {
+        if !(seeded && cell.verdict == Body::Unstable) && regressed(was.verdict, cell.verdict) {
             regressions.push(format!(
                 "{} {} ({} arm): {} -> {} [{}]",
                 row.class,

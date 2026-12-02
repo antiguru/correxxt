@@ -581,3 +581,40 @@ out> rs 1 line one -- not a comment
 out> pa 1
 out> ra 1 0
 out> ca 1 0
+
+# An image that records 6.07 (r[env.invocation.rexxc.required-level]) runs,
+# in both forms.
+compile
+level607.rex
+level607.rxo
+-s
+----
+rc> 0
+
+compile
+level607.rex
+level607e.rxo
+-s
+-e
+----
+rc> 0
+
+rexx
+level607.rxo
+----
+rc> 0
+out> caught USER OOPS thrown
+out> finally
+out> c.rex
+out> External routine "F" failed.
+out> caught syntax
+
+rexx
+level607e.rxo
+----
+rc> 0
+out> caught USER OOPS thrown
+out> finally
+out> c.rex
+out> External routine "F" failed.
+out> caught syntax

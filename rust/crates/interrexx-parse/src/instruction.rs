@@ -15,6 +15,7 @@ use interrexx_inventory::errors::{
     E99_912, E99_913, E99_915, E99_923, E99_924, E99_930, E99_948, E99_950, Msg,
 };
 
+use crate::RequiredLanguageLevel;
 use crate::ast::{
     Call, Catch, CatchCode, CatchCondition, ConditionTrap, Forward, Guard, Instruction,
     InstructionKind, NumericSetting, ParseSource, Raise, RaiseResult, Signal, Tail, Trace, Use,
@@ -644,6 +645,7 @@ impl<'a> Inst<'a> {
             }
             KW_FINALLY => {
                 self.next_real();
+                self.ctx.note_level(RequiredLanguageLevel::V6_07);
                 Ok(self.finish_split(
                     cursor,
                     InstructionKind::Finally { block: None },
@@ -654,6 +656,7 @@ impl<'a> Inst<'a> {
             KW_CATCH => {
                 self.next_real();
                 let catch = self.catch()?;
+                self.ctx.note_level(RequiredLanguageLevel::V6_07);
                 Ok(self.finish(cursor, InstructionKind::Catch(Box::new(catch))))
             }
             KW_END => {
@@ -809,6 +812,7 @@ impl<'a> Inst<'a> {
             KW_THROW => {
                 self.next_real();
                 let throw = self.raise(&THROW_CODES)?;
+                self.ctx.note_level(RequiredLanguageLevel::V6_07);
                 Ok(self.finish(cursor, InstructionKind::Throw(Box::new(throw))))
             }
             KW_USE => {
@@ -1419,7 +1423,7 @@ impl<'a> Inst<'a> {
                     _ => {
                         let name = self.value_of(token);
                         let args = self.arg_list(None)?;
-                        self.ctx.note_symbol_call(*id);
+                        self.ctx.note_symbol_call(*id, args.len());
                         Ok(Call::Named {
                             name,
                             literal: false,
@@ -1433,7 +1437,7 @@ impl<'a> Inst<'a> {
             TokenKind::Literal { value } => {
                 let name = value.clone();
                 let args = self.arg_list(None)?;
-                self.ctx.note_literal_call(&name);
+                self.ctx.note_literal_call(&name, args.len());
                 Ok(Call::Named {
                     name,
                     literal: true,

@@ -1052,7 +1052,7 @@ impl<'a, 'c> Parser<'a, 'c> {
                     Some(Tag::LeftParen) => {
                         self.advance();
                         let args = self.call_args(Some(Tag::RightParen))?;
-                        self.ctx.note_symbol_call(id);
+                        self.ctx.note_symbol_call(id, args.len());
                         let extent = self.extent(from);
                         let args = self.ctx.exprs.borrow_mut().push_edges(&args);
                         Ok(Some(self.ctx.push(
@@ -1075,7 +1075,7 @@ impl<'a, 'c> Parser<'a, 'c> {
                 if self.peek_tag() == Some(Tag::LeftParen) {
                     self.advance();
                     let args = self.call_args(Some(Tag::RightParen))?;
-                    self.ctx.note_literal_call(value);
+                    self.ctx.note_literal_call(value, args.len());
                     let extent = self.extent(from);
                     let (args, name) = {
                         let mut exprs = self.ctx.exprs.borrow_mut();
