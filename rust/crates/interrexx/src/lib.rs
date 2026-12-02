@@ -2215,6 +2215,8 @@ pub(crate) struct FragmentLevel {
     /// The length of [`Activity::frames`] as it started: the frames from
     /// there up are its own blocks'.
     pub(crate) frames_base: usize,
+    /// Whether it is a line typed at an interactive pause.
+    pub(crate) pause: bool,
 }
 
 /// One native activation: what an extension writes its object variables

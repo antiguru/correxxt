@@ -1208,7 +1208,9 @@ impl Interp {
     ) -> Option<Trap> {
         let frame = self.frame_at(depth)?;
         if ignored_in_debug_pause(frame, condition) {
-            return None;
+            return self
+                .pause_line_catches(frame, condition, code)
+                .then(Trap::caught);
         }
         if self.catch_at(frame, condition, code) {
             return Some(Trap::caught());

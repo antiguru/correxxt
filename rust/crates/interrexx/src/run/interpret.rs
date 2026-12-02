@@ -429,6 +429,9 @@ impl Interp {
             self.activity.clause_state.current_value_indent,
         );
         self.enter_fragment_level(line, indent);
+        if let Some(level) = self.activity.fragments.last_mut() {
+            level.pause = true;
+        }
         let nested = self.activity.clause_line_override.is_some();
         let saved_entry = self.enter_fragment(nested);
         // The clauses of the line answer to the paused clause's line, as the
@@ -459,6 +462,18 @@ impl Interp {
             // clause as it would from the program.
             Ok(flow @ (Flow::Exit(_) | Flow::Return(_) | Flow::Signal(_))) => Ok(Some(flow)),
             Ok(_) => Ok(None),
+            // A `RAISE` in the line of a condition other than SYNTAX that the
+            // line does not take itself, and the report of an untrapped
+            // `HALT` or `NOMETHOD` it made, act where the program is stopped,
+            // as the paused clause would raise them. A thrown condition is
+            // an error of the line (`r[env.debugging.input.raise]`).
+            Err(Failure::Raised(raised))
+                if !raised.delivery.marks.thrown()
+                    && (raised.condition != "SYNTAX"
+                        || raised.delivery.marks.uncaught_report()) =>
+            {
+                Err(Failure::Raised(raised))
+            }
             Err(Failure::Raised(raised)) => 'failed: {
                 // The line is done with the condition: a send of the line that
                 // it ended is settled (`r[class.message.send.settled.pause]`),
@@ -572,6 +587,7 @@ impl Interp {
             outer_clause: self.activity.fragment_clause,
             invocation: None,
             frames_base: self.activity.frames.len(),
+            pause: false,
         });
     }
 

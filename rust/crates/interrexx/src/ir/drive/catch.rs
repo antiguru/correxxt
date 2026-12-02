@@ -380,6 +380,9 @@ impl Interp {
             return trap;
         };
         if frame.flags.debug_pause() && condition != b"SYNTAX" {
+            if self.pause_line_catches(frame, condition, code) {
+                return Some(Trap::caught());
+            }
             return trap;
         }
         if self.guards_take(frame, condition, code) {
@@ -586,6 +589,28 @@ impl Interp {
             || self
                 .trap_or_catch_for(condition, code)
                 .is_some_and(|trap| !trap.call && !trap.catch)
+    }
+
+    /// Whether a CATCH clause of a line typed at a pause of `activation` takes
+    /// `condition` with `code`: while the line runs, the paused code's traps
+    /// and CATCH clauses take nothing but SYNTAX, and the line's own CATCH
+    /// clauses take any condition (`r[env.debugging.input.raise]`).
+    pub(crate) fn pause_line_catches(
+        &self,
+        activation: &Activation,
+        condition: &[u8],
+        code: RaisedCode<'_>,
+    ) -> bool {
+        self.guards_open()
+            && self
+                .activity
+                .fragments
+                .iter()
+                .rev()
+                .find(|level| level.pause && level.owner == activation.id)
+                .is_some_and(|level| {
+                    self.guards_take_from(level.frames_base, activation, condition, code)
+                })
     }
 
     /// The first frame of the innermost `INTERPRET` text or pause line, where

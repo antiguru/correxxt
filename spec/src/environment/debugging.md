@@ -1350,6 +1350,59 @@ trapped SYNTAX
      9 *-* exit
 ```
 
+r[env.debugging.input.raise]
+A line can take any condition that is raised while it runs with a CATCH
+clause of a block in the line, whether the line raises the condition or a
+routine that it calls does; the traps and the CATCH clauses of the program
+take none of them, as [the rule before](r:env.debugging.input.condition)
+says. A condition other than SYNTAX that the line does not take goes on from
+where the program is stopped, as if the clause that the stop follows had raised
+it. So a RAISE in a line ends the code that is stopped, as
+[RAISE](r:instr.raise.leave) says, and a trap of its caller can take the
+condition; stopped in the program or in one of its internal routines, a RAISE
+HALT that nothing traps ends the program with error 4.1. A RAISE SYNTAX in a
+line is an error of the line ([Deviation 151](r:env.debugging.deviation.151)),
+and so is a THROW in a line that the line does not take, shown at the pause as
+the error that [an untrapped THROW](r:instr.throw.untrapped) is reported as.
+In the example the first line catches its own NOVALUE, and the second ends the
+routine `body`, so that the caller's trap takes the condition.
+
+```rexx
+.debuginput~destination(.in~new(.array~of('do; x = zz_q; catch novalue; say "line caught" condition("c"); end', 'raise user boom', '')))
+.traceoutput~destination(.quiet~new)
+signal on user boom name trapped
+call body
+say 'not reached'
+exit
+trapped: say 'trapped' condition('c')
+exit
+::routine body
+  trace ?a
+  nop
+  say 'after the stop'
+::class quiet
+::method lineout
+  return 0
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+```
+
+```output
+[read 1: do; x = zz_q; catch novalue; say "line caught" condition("c"); end]
+line caught NOVALUE
+[read 2: raise user boom]
+trapped USER BOOM
+```
+
 r[env.debugging.input.transfer]
 A line that runs EXIT, RETURN or SIGNAL carries it out as the program would at
 that point: EXIT ends the program with its value as the return code, RETURN
