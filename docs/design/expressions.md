@@ -493,8 +493,7 @@ to a chunk of its own. What reaches the evaluator today, read from the compiler 
   whole slot falls back to `Op::EvalExpr`. `Op::CallExpr` ran a call whose arguments were not
   all native; once every node is addressable, this call is the only such one, so `Op::CallExpr`
   goes in step 2 and a call op always takes its arguments from the driver's argument stack.
-  Step 4 decides what such a slot does once the evaluator is gone: raise 5, or park the
-  arguments past the width.
+  Once the evaluator is gone such a slot raises 5, as every width does.
 * **`Op::Message`**, a message instruction whose term does not compile: a `~~` cascade that is not
   an assignment, or one with a part that falls back. `exec_message` evaluates the term. A cascade
   instruction compiles as a send whose answer is dropped, and the op takes the receiver and
@@ -759,8 +758,8 @@ one stack.
 4. **Retiring the evaluator.** Ops for `Logical` lists and cascade message instructions; the step
    functions, message-term assignment, PARSE template patterns and `::CONSTANT` values, on both of
    their paths, taking their values from registers; the call-resolution witnesses of Risks carried
-   to the compiled path; what a slot holding a call, send or list of more arguments than `u16` holds
-   does without the evaluator, and a `RAISE ... ARRAY` too wide for its layout; `Op::EvalExpr`,
+   to the compiled path; a slot holding a call, send or list of more arguments than `u16` holds,
+   and a `RAISE ... ARRAY` too wide for its layout, raise 5 without the evaluator; `Op::EvalExpr`,
    `eval.rs`'s tree walker and `MAX_EVAL_DEPTH` removed;
    the JIT host's arms. If it is too large to review as one, it splits where it stays green: first
    the new ops, which leave `Op::EvalExpr` with no slot to compile, then the step functions, which

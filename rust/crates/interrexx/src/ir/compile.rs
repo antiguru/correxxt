@@ -426,6 +426,8 @@ fn compile_attempt(
     let mut hints = Hints::new();
     let mut calls = Calls::new();
     let mut patches: Vec<Patch> = Vec::new();
+    // The pending-operand stack every slot's [`compile_slot`] uses in turn.
+    let mut stack: Vec<Pending> = Vec::new();
     // Indexed by instruction: the op that goes in front of that instruction's
     // own, emitted at its `op_of` entry. A `Vec` keyed by the instruction the
     // op sits in front of, rather than a stack, because each entry belongs to
@@ -639,6 +641,7 @@ fn compile_attempt(
                                 &mut registers,
                                 &mut hints,
                                 &mut calls,
+                                &mut stack,
                                 plan,
                                 &body.exprs,
                                 expr.id(),
@@ -708,6 +711,7 @@ fn compile_attempt(
                             &mut registers,
                             &mut hints,
                             &mut calls,
+                            &mut stack,
                             plan,
                             &body.exprs,
                             conditional.condition,
@@ -735,6 +739,7 @@ fn compile_attempt(
                             &mut registers,
                             &mut hints,
                             &mut calls,
+                            &mut stack,
                             plan,
                             &body.exprs,
                             conditional.condition,
@@ -824,6 +829,7 @@ fn compile_attempt(
                         &mut registers,
                         &mut hints,
                         &mut calls,
+                        &mut stack,
                         plan,
                         &body.exprs,
                         *condition,
@@ -902,6 +908,7 @@ fn compile_attempt(
                                 &mut registers,
                                 &mut hints,
                                 &mut calls,
+                                &mut stack,
                                 plan,
                                 &body.exprs,
                                 case.id(),
@@ -1028,6 +1035,7 @@ fn compile_attempt(
                             &mut registers,
                             &mut hints,
                             &mut calls,
+                            &mut stack,
                             plan,
                             &body.exprs,
                             *condition,
@@ -1081,6 +1089,7 @@ fn compile_attempt(
                         &mut registers,
                         &mut hints,
                         &mut calls,
+                        &mut stack,
                         plan,
                         &body.exprs,
                         *value,
@@ -1125,6 +1134,7 @@ fn compile_attempt(
                                 &mut registers,
                                 &mut hints,
                                 &mut calls,
+                                &mut stack,
                                 plan,
                                 &body.exprs,
                                 *expression,
@@ -1167,6 +1177,7 @@ fn compile_attempt(
                                 &mut registers,
                                 &mut hints,
                                 &mut calls,
+                                &mut stack,
                                 plan,
                                 &body.exprs,
                                 *expression,
@@ -1216,6 +1227,7 @@ fn compile_attempt(
                                 &mut registers,
                                 &mut hints,
                                 &mut calls,
+                                &mut stack,
                                 plan,
                                 &body.exprs,
                                 *expression,
@@ -1273,6 +1285,7 @@ fn compile_attempt(
                             &mut registers,
                             &mut hints,
                             &mut calls,
+                            &mut stack,
                             plan,
                             parse,
                             instruction_index(index)?,
@@ -1312,6 +1325,7 @@ fn compile_attempt(
                                 &mut registers,
                                 &mut hints,
                                 &mut calls,
+                                &mut stack,
                                 plan,
                                 &body.exprs,
                                 *expression,
@@ -1357,6 +1371,7 @@ fn compile_attempt(
                                 &mut registers,
                                 &mut hints,
                                 &mut calls,
+                                &mut stack,
                                 plan,
                                 &body.exprs,
                                 *expression,
@@ -1413,6 +1428,7 @@ fn compile_attempt(
                             &mut registers,
                             &mut hints,
                             &mut calls,
+                            &mut stack,
                             plan,
                             &body.exprs,
                             args,
@@ -1465,6 +1481,7 @@ fn compile_attempt(
                         &mut registers,
                         &mut hints,
                         &mut calls,
+                        &mut stack,
                         plan,
                         &body.exprs,
                         target.id(),
@@ -1477,6 +1494,7 @@ fn compile_attempt(
                         &mut registers,
                         &mut hints,
                         &mut calls,
+                        &mut stack,
                         plan,
                         &body.exprs,
                         super_class,
@@ -1492,6 +1510,7 @@ fn compile_attempt(
                                 &mut registers,
                                 &mut hints,
                                 &mut calls,
+                                &mut stack,
                                 plan,
                                 &body.exprs,
                                 value,
@@ -1512,6 +1531,7 @@ fn compile_attempt(
                         &mut registers,
                         &mut hints,
                         &mut calls,
+                        &mut stack,
                         plan,
                         &body.exprs,
                         args,
@@ -1668,6 +1688,7 @@ fn compile_attempt(
                         &mut registers,
                         &mut hints,
                         &mut calls,
+                        &mut stack,
                         plan,
                         &body.exprs,
                         expression.id(),
@@ -1728,6 +1749,7 @@ fn compile_attempt(
                             &mut registers,
                             &mut hints,
                             &mut calls,
+                            &mut stack,
                             plan,
                             &body.exprs,
                             expr.id(),
@@ -1753,6 +1775,7 @@ fn compile_attempt(
                                     &mut registers,
                                     &mut hints,
                                     &mut calls,
+                                    &mut stack,
                                     plan,
                                     &body.exprs,
                                     *expr,
@@ -1836,7 +1859,8 @@ fn compile_attempt(
                     ));
                     if let (Some(items), Some(array)) = (&raise.array, at(layout.array)) {
                         for (k, item) in items.iter().enumerate() {
-                            // Never fails: `RaiseLayout::of` admits only an array whose items fit a `u16`.
+                            // Never fails: `RaiseLayout::of` admits only an array whose
+                            // items fit a `u16`.
                             let slot = instruction_index(k + 4)?;
                             let dst = u16::try_from(k + 1)
                                 .ok()
@@ -1870,6 +1894,7 @@ fn compile_attempt(
                                 &mut registers,
                                 &mut hints,
                                 &mut calls,
+                                &mut stack,
                                 plan,
                                 &body.exprs,
                                 expr.id(),
@@ -1931,6 +1956,7 @@ fn compile_attempt(
                             &mut registers,
                             &mut hints,
                             &mut calls,
+                            &mut stack,
                             plan,
                             &body.exprs,
                             *default,
@@ -1966,6 +1992,7 @@ fn compile_attempt(
                         &mut registers,
                         &mut hints,
                         &mut calls,
+                        &mut stack,
                         plan,
                         &body.exprs,
                         condition,
@@ -2136,7 +2163,12 @@ fn compile_attempt(
     assert_call_echoes_follow_their_op(&ops);
     assert_keyword_echoes_precede_their_value(&ops);
     assert_region_ops_name_their_clause(&ops);
-    assert_node_ops_lie_in_their_clause(body, &ops);
+    // Debug builds only: it walks every region's slots and sorts their
+    // ranges, which costs every compile, `INTERPRET`'s too, what the checks
+    // beside it do not. Its own tests call it directly, in every profile.
+    if cfg!(debug_assertions) {
+        assert_node_ops_lie_in_their_clause(body, &ops);
+    }
     assert_exec_regions_hold_nothing_else(&ops);
 
     let consts = consts.values;
@@ -2270,6 +2302,7 @@ fn push_value<'a>(
     registers: &mut Registers,
     hints: &mut Hints,
     calls: &mut Calls,
+    stack: &mut Vec<Pending>,
     plan: &Plan,
     exprs: &'a Exprs,
     expr: ExprId,
@@ -2285,6 +2318,7 @@ fn push_value<'a>(
             registers,
             hints,
             calls,
+            stack,
             plan,
             exprs,
             expr,
@@ -2309,6 +2343,7 @@ fn push_condition<'a>(
     registers: &mut Registers,
     hints: &mut Hints,
     calls: &mut Calls,
+    stack: &mut Vec<Pending>,
     plan: &Plan,
     exprs: &'a Exprs,
     condition: ExprId,
@@ -2334,6 +2369,7 @@ fn push_condition<'a>(
             registers,
             hints,
             calls,
+            stack,
             plan,
             exprs,
             item,
@@ -2446,6 +2482,7 @@ fn push_template<'a>(
     registers: &mut Registers,
     hints: &mut Hints,
     calls: &mut Calls,
+    stack: &mut Vec<Pending>,
     plan: &Plan,
     parse: &'a interrexx_parse::Parse,
     index: u32,
@@ -2514,6 +2551,7 @@ fn push_template<'a>(
             registers,
             hints,
             calls,
+            stack,
             plan,
             &body.exprs,
             operand.id(),
@@ -2615,6 +2653,7 @@ fn push_arguments<'a>(
     registers: &mut Registers,
     hints: &mut Hints,
     calls: &mut Calls,
+    stack: &mut Vec<Pending>,
     plan: &Plan,
     exprs: &'a Exprs,
     args: Args<'a>,
@@ -2633,6 +2672,7 @@ fn push_arguments<'a>(
                     registers,
                     hints,
                     calls,
+                    stack,
                     plan,
                     exprs,
                     expr.id(),
@@ -2665,6 +2705,7 @@ fn push_scope<'a>(
     registers: &mut Registers,
     hints: &mut Hints,
     calls: &mut Calls,
+    stack: &mut Vec<Pending>,
     plan: &Plan,
     exprs: &'a Exprs,
     scope: Option<ExprRef<'a>>,
@@ -2681,6 +2722,7 @@ fn push_scope<'a>(
         registers,
         hints,
         calls,
+        stack,
         plan,
         exprs,
         scope.id(),
@@ -2731,7 +2773,11 @@ fn child_count(exprs: &Exprs, kind: &NodeKind) -> usize {
 /// as the parser accepts costs heap rather than stack. `stack` holds one
 /// [`Pending`] per node that has run and whose parent has not, which are
 /// exactly the operands of the operators still to come; a node with `c`
-/// children finds them as the top `c` entries, its first child lowest.
+/// children finds them as the top `c` entries, its first child lowest. The
+/// attempt owns `stack` and hands the same one to every slot, so its
+/// allocation is made once per attempt rather than once per slot; a slot
+/// clears it on entry, because a width refusal leaves the refused slot's
+/// entries behind.
 ///
 /// **A node's value lands in its first child's register**, and only a later
 /// child takes a register of its own, which is what keeps a left-nested
@@ -2759,13 +2805,14 @@ fn compile_slot<'a>(
     registers: &mut Registers,
     hints: &mut Hints,
     calls: &mut Calls,
+    stack: &mut Vec<Pending>,
     plan: &Plan,
     exprs: &'a Exprs,
     root: ExprId,
     dst: u16,
 ) -> Result<(), Width> {
     let first = exprs.node(root).first();
-    let mut stack: Vec<Pending> = Vec::new();
+    stack.clear();
     for id in exprs.ids(root) {
         let node = exprs.node(id);
         let kind = node.kind();
