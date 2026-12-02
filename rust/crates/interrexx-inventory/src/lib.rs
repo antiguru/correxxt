@@ -130,12 +130,9 @@ pub mod builtins {
     /// language level), each with that level. At this crate's level each is
     /// a routine of the `REXX` package, so a call to one is resolved past the
     /// builtins and the running package's routines, and the name is neither
-    /// in scope nor excluded.
-    pub const LATER_LEVEL: &[(&str, &str)] = &[
-        ("BEEP", "6.07"),
-        ("DIRECTORY", "6.07"),
-        ("FILESPEC", "6.07"),
-    ];
+    /// in scope nor excluded. Empty while this crate implements the level
+    /// of the pinned ooRexx.
+    pub const LATER_LEVEL: &[(&str, &str)] = &[];
 
     /// Whether `name` is listed in [`LATER_LEVEL`].
     pub fn is_later_level(name: &str) -> bool {

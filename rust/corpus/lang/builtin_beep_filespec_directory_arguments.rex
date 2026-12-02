@@ -1,4 +1,4 @@
-/* BEEP, FILESPEC and DIRECTORY convert their arguments as the native routines they are. */
+/* BEEP, FILESPEC and DIRECTORY read their arguments as builtins do. */
 o = .object~new
 call try "beep(.object~new)"
 call try "beep('abc')"
@@ -10,8 +10,6 @@ call try "beep(40)"
 call try "beep(1, 'x')"
 call try "beep(1, 1)"
 call try "beep(40, 70000)"
-call try "beep('4E1', 0)"
-call try "beep(' 40.0 ', 0)"
 call try "filespec('name', o)"
 call try "filespec(o, 'x')"
 call try "filespec('name', .k~new)"

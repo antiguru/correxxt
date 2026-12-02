@@ -104,8 +104,9 @@ the mismatch on interrexx; when the example starts to pass, it reports that
 the marker is to be removed.
 
 An output marked `no-oracle` (combinable with the other markers) is an example
-the oracle crashes on or answers with an accident of memory; the oracle gate
-does not run it.
+the oracle crashes on, answers with an accident of memory, or answers
+differently depending on the host it runs on; the oracle gate does not run
+it.
 
 An output marked `escaped` (combinable with the other markers) writes a
 character that cannot be shown as itself with an escape: `\a` or `\x07` is the

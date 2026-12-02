@@ -815,7 +815,7 @@ impl Interp {
         }
         if let Err(failure) = &outcome {
             // One of these is reported under its own routine line, whether the
-            // argument marshalling or the body raised: `filespec('D')` and
+            // argument marshalling or the body raised: `SysFileExists()` and
             // `SysSleep('abc')` both carry it.
             self.blame_internal_routine(row, name, &args[from..], failure, executable);
         }
