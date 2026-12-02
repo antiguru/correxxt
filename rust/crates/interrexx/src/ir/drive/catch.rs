@@ -594,7 +594,8 @@ impl Interp {
     /// Whether a CATCH clause of a line typed at a pause of `activation` takes
     /// `condition` with `code`: while the line runs, the paused code's traps
     /// and CATCH clauses take nothing but SYNTAX, and the line's own CATCH
-    /// clauses take any condition (`r[env.debugging.input.raise]`).
+    /// clauses take a condition raised in it, but for a `RAISE` in the line's
+    /// own clauses, which its caller sees to (`r[env.debugging.input.raise]`).
     pub(crate) fn pause_line_catches(
         &self,
         activation: &Activation,
@@ -611,6 +612,15 @@ impl Interp {
                 .is_some_and(|level| {
                     self.guards_take_from(level.frames_base, activation, condition, code)
                 })
+    }
+
+    /// Whether `activation` is running the clauses of a line typed at its
+    /// pause itself, not an `INTERPRET` in that line.
+    pub(crate) fn running_pause_line(&self, activation: &Activation) -> bool {
+        self.activity
+            .fragments
+            .last()
+            .is_some_and(|level| level.pause && level.owner == activation.id)
     }
 
     /// The first frame of the innermost `INTERPRET` text or pause line, where

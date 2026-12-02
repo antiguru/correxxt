@@ -1351,14 +1351,15 @@ trapped SYNTAX
 ```
 
 r[env.debugging.input.raise]
-A line can take any condition that is raised while it runs with a CATCH
-clause of a block in the line, whether the line raises the condition or a
-routine that it calls does; the traps and the CATCH clauses of the program
-take none of them, as [the rule before](r:env.debugging.input.condition)
-says. A RAISE in the line itself, of a condition other than SYNTAX, acts
-where the program is stopped: without RETURN it ends the code that is stopped,
-as
-[RAISE](r:instr.raise.leave) says, so that a trap of its caller can take the
+A line can take a condition that is raised while it runs with a CATCH
+clause of a block in the line, whether a clause of the line raises it, such
+as a NOVALUE, or an INTERPRET in the line or a routine that the line calls
+does; the traps and the CATCH clauses of the program take none of them, as
+[the rule before](r:env.debugging.input.condition) says. A RAISE in the
+line's own clauses, of a condition other than SYNTAX, is the exception: the
+line's CATCH clauses do not take it, with RETURN or without, and it acts
+where the program is stopped. Without RETURN it ends the code that is
+stopped, as [RAISE](r:instr.raise.leave) says, so that a trap of its caller can take the
 condition, and stopped in the program or in one of its internal routines, a
 RAISE HALT that nothing traps ends the program with error 4.1; with RETURN,
 the stopped code returns the value, and the condition is raised nowhere. Any

@@ -169,6 +169,7 @@ lang/message_send_settled_pause.rex
 lang/message_send_settled_pause_waiting.rex
 lang/message_send_settled_propagated_required.rex
 lang/message_send_settled_interpret.rex
+lang/message_send_settled_interpret_finally.rex
 lang/message_send_settled_resent.rex
 lang/message_send_settled_resent_called.rex
 lang/message_send_settled_supplied.rex

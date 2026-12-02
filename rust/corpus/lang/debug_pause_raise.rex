@@ -2,13 +2,17 @@
    where the program is stopped. Without RETURN it ends the stopped routine or
    method, so that its caller's trap takes the condition; RAISE ... RETURN
    hands back its value and raises the condition nowhere; a condition that a
-   routine the line calls raises ends with the line. The trace output, whose
+   routine the line calls raises ends with the line. A CATCH clause of the
+   line does not take a RAISE in the line's own clauses, with RETURN or
+   without. The trace output, whose
    wording is the interpreter's own, is dropped. */
 .traceoutput~destination(.quiet~new)
 call probe 'raise user boom'
 call probe 'raise halt'
 call probe 'say "line"; raise user boom return 5'
 call probe 'call h'
+call probe 'do; raise user boom; catch user boom; say "the line took it"; end'
+call probe 'do; do; raise user boom return 5; end; catch user boom; say "the line took it"; end'
 signal on user boom name method_trapped
 .debuginput~destination(.in~new(.array~of('raise user boom', '')))
 say .o~new~m
