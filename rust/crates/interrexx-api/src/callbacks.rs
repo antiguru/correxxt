@@ -2346,8 +2346,6 @@ fn in_caller<R>(
     answer.expect("in_caller runs its closure once")
 }
 
-/// An array of `texts` as strings, the substitutions of an error a member
-/// raises, each held by the running call while the array is made.
 /// Raises 93.911 naming the argument at `position`: a handle the call does
 /// not hold.
 fn unknown_handle(cx: &mut Conversion<'_>, position: &[u8]) {
@@ -2356,6 +2354,8 @@ fn unknown_handle(cx: &mut Conversion<'_>, position: &[u8]) {
     surface.raise_exception(93_911, Some(substitutions));
 }
 
+/// An array of `texts` as strings, the substitutions of an error a member
+/// raises, each held by the running call while the array is made.
 fn substitutions(cx: &mut Conversion<'_>, texts: &[&[u8]]) -> ObjRef {
     let items: Vec<Option<ObjRef>> = texts
         .iter()
