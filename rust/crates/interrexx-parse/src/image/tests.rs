@@ -426,3 +426,91 @@ fn a_built_in_image_is_not_validated() {
     let read = program_from_static_image(image, ARENA_TEXT).expect("a built-in image is read");
     assert!(read.check().is_err());
 }
+
+const LEAVE_TEXT: &[u8] =
+    b"do label lab forever; leave lab; end\nsay 2\n::routine r\ndo label m forever; leave m; end\n";
+
+/// The image of `LEAVE_TEXT` parsed and then edited.
+fn edited_leave_image(edit: impl FnOnce(&mut Program)) -> Vec<u8> {
+    let mut program = parse_program(LEAVE_TEXT.to_vec()).expect("parses");
+    edit(&mut program);
+    program_image(&program)
+}
+
+/// Sets the name of every `LEAVE` in `body` to `id`.
+fn set_leave_names(body: &mut CodeBody, id: SymbolId) {
+    for instruction in &mut body.instructions {
+        if let InstructionKind::Leave { name } = &mut instruction.kind {
+            *name = Some(id);
+        }
+    }
+}
+
+/// An image whose instructions name a symbol id past the symbol table, or
+/// whose line index holds a line that is not a range of the text, is
+/// refused: read, it would panic the first time the id or the line is used.
+/// The unedited image of the same text is read.
+#[test]
+fn an_image_whose_symbol_ids_or_lines_are_out_of_range_is_refused() {
+    let unedited = program_image(&parse_program(LEAVE_TEXT.to_vec()).expect("parses"));
+    assert!(program_from_image(&unedited, LEAVE_TEXT).is_some());
+    let past_the_table = |program: &Program| SymbolId::from_index(program.symbols.len() + 3);
+    let line_moved = |line: usize, to: (Option<usize>, Option<usize>)| {
+        edited_leave_image(move |program| {
+            let (text, lines, kind, interpret_line, traceable, image_name) = program.source.parts();
+            let mut lines = lines.to_vec();
+            let (start, end) = &mut lines[line];
+            if let Some(new) = to.0 {
+                *start = new;
+            }
+            if let Some(new) = to.1 {
+                *end = new;
+            }
+            program.source = crate::source::ProgramSource::from_parts(
+                text.to_vec(),
+                lines,
+                kind,
+                interpret_line,
+                traceable,
+                image_name.map(Box::from),
+            );
+        })
+    };
+    let cases: Vec<(&str, Vec<u8>)> = vec![
+        (
+            "a LEAVE in the main body naming an id past the table",
+            edited_leave_image(|program| {
+                let beyond = past_the_table(program).expect("an id");
+                set_leave_names(&mut program.main, beyond);
+            }),
+        ),
+        (
+            "a LEAVE in a routine's body naming an id past the table",
+            edited_leave_image(|program| {
+                let beyond = past_the_table(program).expect("an id");
+                set_leave_names(routine_body(program), beyond);
+            }),
+        ),
+        (
+            "a LEAVE naming the id one past the table",
+            edited_leave_image(|program| {
+                let one_past = SymbolId::from_index(program.symbols.len()).expect("an id");
+                set_leave_names(&mut program.main, one_past);
+            }),
+        ),
+        (
+            "a line ending past the text",
+            line_moved(1, (None, Some(LEAVE_TEXT.len() + 1))),
+        ),
+        (
+            "a line ending before it starts",
+            line_moved(1, (Some(12), Some(11))),
+        ),
+    ];
+    for (what, image) in cases {
+        assert!(
+            program_from_image(&image, LEAVE_TEXT).is_none(),
+            "{what}: the image is read"
+        );
+    }
+}

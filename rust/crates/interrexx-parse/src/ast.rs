@@ -162,7 +162,7 @@ impl std::ops::Deref for Body {
     fn deref(&self) -> &CodeBody {
         self.decoded.get_or_init(|| {
             let encoded = self.encoded.expect("a body is decoded or holds its image");
-            crate::image::decode_body(encoded)
+            crate::image::decode_body(encoded, None)
                 .expect("a body image the program's image check accepted decodes")
         })
     }
