@@ -400,9 +400,9 @@ root but holds its register until the call, send or list op runs, so a call wide
 the register width raises 5. A flat chain does not, because it holds two registers however long it
 runs.
 
-A slot that needs more registers than the width holds raises Error 5, with no subcode. This is a resource limit set by the register width, as
-the depth of routine calls is set by the interpreter's stack, and not a rule of the language, so it
-raises 5 and not 11.1. If generated code ever meets it, values past the width could be parked on
+A slot that needs more registers than the width holds raises Error 5, with no subcode. This is a
+resource limit set by the register width, as the depth of routine calls is set by the
+interpreter's stack, and not a rule of the language, so it raises 5 and not 11.1. If generated code ever meets it, values past the width could be parked on
 the driver's argument stack and taken back before the op that consumes them, without widening
 `Op`.
 
