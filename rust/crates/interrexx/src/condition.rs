@@ -277,8 +277,26 @@ impl Interp {
             let object = match built {
                 Some(object) => object,
                 None => {
+                    // The trap that later takes the condition builds its own
+                    // object with the raise's objects too
+                    // (`r[instr.raise.description]`,
+                    // `r[instr.raise.additional]`), so this build leaves them
+                    // in place. The build roots each it takes as a temporary
+                    // of this frame, and they are back before the frame goes.
+                    let kept = (
+                        self.activity.pending_description,
+                        self.activity.pending_rc,
+                        self.activity.pending_additional,
+                        self.activity.pending_result,
+                    );
                     let frame = self.roots.activity_mut().push_frame();
                     let object = self.settlement_object(raised);
+                    (
+                        self.activity.pending_description,
+                        self.activity.pending_rc,
+                        self.activity.pending_additional,
+                        self.activity.pending_result,
+                    ) = kept;
                     self.roots.activity_mut().pop_frame(frame);
                     // A send whose object cannot be built is settled as the
                     // condition goes on, as one no FINALLY clause holds is.

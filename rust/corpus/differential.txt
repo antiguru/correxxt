@@ -171,6 +171,7 @@ lang/message_send_settled_resent.rex
 lang/message_send_settled_resent_called.rex
 lang/message_send_settled_supplied.rex
 lang/message_send_settled_unhandled.rex
+lang/message_send_held_syntax_objects.rex
 lang/message_send_scope_override.rex
 lang/message_send_too_many_arguments.rex
 lang/message_send_missing_argument.rex
