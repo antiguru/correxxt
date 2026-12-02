@@ -474,15 +474,11 @@ fn pass_of(
     if first >= loop_pc {
         return None;
     }
-    // A loop with CATCH or FINALLY clauses runs in the driver, where its
-    // guard is (`r[instr.catch.covers]`).
-    if matches!(
-        kind_at(code, do_index),
-        Some(InstructionKind::Do(body) | InstructionKind::Loop(body)) if body.handlers.is_some()
-    ) {
-        return None;
-    }
+    // The clauses no pass runs, which are not weighed (`handler_clauses`).
+    let unweighed = handler_clauses(code, do_index)?;
     let mut steps = Vec::new();
+    // Indices into `steps` of the steps of the clauses `unweighed` holds.
+    let mut idle: Vec<std::ops::Range<usize>> = Vec::new();
     let mut test_invokes = 0;
     // The loop each loop record is: this one, then each inner loop in the
     // order its start appears.
@@ -504,14 +500,21 @@ fn pass_of(
                 pc += 1;
                 continue;
             }
-            // A `SELECT`'s own ops, which the host runs as the driver does.
-            Op::EnterWhen { .. } | Op::EnterOtherwise { .. } | Op::EndWhen => {
+            // A `SELECT`'s own ops, and the opening of the guard of a block
+            // with CATCH or FINALLY clauses, which the host runs as the driver
+            // does.
+            Op::EnterWhen { .. }
+            | Op::EnterOtherwise { .. }
+            | Op::EndWhen
+            | Op::GuardEnter { .. } => {
                 steps.push(Step::Between { pc });
                 pc += 1;
                 continue;
             }
-            Op::Jump { target } if inside(target) => {
-                steps.push(Step::Jump { target });
+            Op::Jump { target } if inside(land(chunk, target)) => {
+                steps.push(Step::Jump {
+                    target: land(chunk, target),
+                });
                 pc += 1;
                 continue;
             }
@@ -533,6 +536,7 @@ fn pass_of(
             return None;
         }
         let test = matches!(chunk.ops_in(pc, pc + 1)?.first()?, Op::LoopTest { .. });
+        let from = steps.len();
         if test {
             steps.push(Step::Test { pc });
         } else {
@@ -630,7 +634,9 @@ fn pass_of(
                     continue;
                 }
                 // The `END` of such a block answers `Flow::Next` and does
-                // nothing else; its clause, which counts it, stays.
+                // nothing else; its clause, which counts it, stays. One whose
+                // block has CATCH or FINALLY clauses closes the block's guard,
+                // which the host does.
                 Op::Exec { index }
                     if matches!(
                         kind_at(code, index),
@@ -638,6 +644,7 @@ fn pass_of(
                             closes: Some(closes),
                             ..
                         }) if matches!(closes.style, interrexx_parse::EndStyle::Do)
+                            && !guarded(code, closes.block)
                     ) =>
                 {
                     continue;
@@ -744,18 +751,22 @@ fn pass_of(
                 | Op::TracePrefix { .. } => Step::Trace { pc: at },
                 // A false condition leaves the clause. A true comma-list
                 // item can fall through to the next item in the same clause.
-                Op::ConditionJump { reg, target, .. } if inside(target) => Step::Branch {
-                    pc: at,
-                    reg,
-                    target,
-                    keep_open: at + 1 < end,
-                },
-                Op::JumpUnless { reg, target } if at + 1 == end && inside(target) => Step::Branch {
-                    pc: at,
-                    reg,
-                    target,
-                    keep_open: false,
-                },
+                Op::ConditionJump { reg, target, .. } if inside(land(chunk, target)) => {
+                    Step::Branch {
+                        pc: at,
+                        reg,
+                        target: land(chunk, target),
+                        keep_open: at + 1 < end,
+                    }
+                }
+                Op::JumpUnless { reg, target } if at + 1 == end && inside(land(chunk, target)) => {
+                    Step::Branch {
+                        pc: at,
+                        reg,
+                        target: land(chunk, target),
+                        keep_open: false,
+                    }
+                }
                 Op::Load {
                     read: SymbolRead::Simple,
                     at: slot,
@@ -862,9 +873,14 @@ fn pass_of(
             steps.push(step);
         }
         steps.push(Step::Close { next: end });
+        if unweighed
+            .iter()
+            .any(|clauses| clauses.contains(&usize::cast_from(index)))
+        {
+            idle.push(from..steps.len());
+        }
         pc = end;
     }
-    steps.retain(|step| !matches!(step, Step::Dropped));
     // **Compiled only where it pays.** An op the host runs costs a call, the
     // block written back and read again, and the driver's own arm, which is
     // several times what the driver spends dispatching it; a body made mostly
@@ -872,16 +888,24 @@ fn pass_of(
     // An inner loop's own body is what compiling it alone would compile, so
     // it is not this loop's to weigh. What its start and its end cost every
     // pass of this loop, two calls to the host, is.
+    // A CATCH clause, and the handlers of the loop being compiled, run only
+    // after the driver took a condition or ended the loop, so they cost a
+    // pass nothing.
     let mut hosted = 0;
     let mut native = 0;
     let mut inner = 0usize;
-    for step in &steps {
+    for (at, step) in steps.iter().enumerate() {
+        let weighed = !idle.iter().any(|steps| steps.contains(&at));
         match step {
+            Step::Dropped => {}
             Step::Region { .. } => {
-                hosted += 2;
+                if weighed {
+                    hosted += 2;
+                }
                 inner += 1;
             }
             Step::InnerNext { .. } => inner = inner.saturating_sub(1),
+            _ if !weighed => {}
             // The test region's opening and its end, one call each where the
             // driver takes them in its own arms; an inner loop's are in its
             // `Step::Region`'s weight.
@@ -898,6 +922,7 @@ fn pass_of(
             _ => {}
         }
     }
+    steps.retain(|step| !matches!(step, Step::Dropped));
     if hosted * HOSTED_SHARE + test_invokes * TEST_RESUME_STEPS > native {
         return None;
     }
@@ -929,6 +954,80 @@ fn pass_of(
         },
         budget,
     ))
+}
+
+/// The clauses of the body of the loop at instruction `do_index` that no
+/// pass runs, by instruction: the CATCH clauses of each block in it, which
+/// only a condition the driver took reaches (`r[instr.catch.ends]`), and the
+/// loop's own CATCH and FINALLY clauses, which run once it has ended or been
+/// left (`r[instr.finally.runs]`). `None` where `do_index` is not a loop
+/// with an `END`.
+fn handler_clauses(code: &Code<'_>, do_index: u32) -> Option<Vec<std::ops::Range<usize>>> {
+    let owner = usize::cast_from(do_index);
+    let Some(InstructionKind::Do(body) | InstructionKind::Loop(body)) = kind_at(code, do_index)
+    else {
+        return None;
+    };
+    let end = body.end?;
+    let mut clauses = Vec::new();
+    if let Some(first) = body.handlers.as_deref().and_then(crate::run::first_handler) {
+        clauses.push(first..end + 1);
+    }
+    for index in owner + 1..end {
+        let handlers = match kind_at(code, u32::try_from(index).ok()?) {
+            Some(InstructionKind::Do(block) | InstructionKind::Loop(block)) => {
+                block.handlers.as_deref()
+            }
+            Some(InstructionKind::Select { handlers, .. }) => handlers.as_deref(),
+            _ => None,
+        };
+        if let Some(handlers) = handlers
+            && let Some(&first) = handlers.catches.first()
+        {
+            let after = match handlers.finally {
+                Some(finally) => finally,
+                None => block_end(code, index)?,
+            };
+            clauses.push(first..after);
+        }
+    }
+    Some(clauses)
+}
+
+/// The `END` of the `DO`, `LOOP` or `SELECT` at instruction `index`.
+fn block_end(code: &Code<'_>, index: usize) -> Option<usize> {
+    match kind_at(code, u32::try_from(index).ok()?)? {
+        InstructionKind::Do(block) | InstructionKind::Loop(block) => block.end,
+        InstructionKind::Select { end, .. } => *end,
+        _ => None,
+    }
+}
+
+/// Whether the `DO`, `LOOP` or `SELECT` at instruction `block` has CATCH or
+/// FINALLY clauses.
+fn guarded(code: &Code<'_>, block: usize) -> bool {
+    match u32::try_from(block)
+        .ok()
+        .and_then(|index| kind_at(code, index))
+    {
+        Some(InstructionKind::Do(body) | InstructionKind::Loop(body)) => body.handlers.is_some(),
+        Some(InstructionKind::Select { handlers, .. }) => handlers.is_some(),
+        _ => false,
+    }
+}
+
+/// Where control that reaches op `target` goes on: past the `Op::Jump`s
+/// there, which do nothing else, such as the one that skips a block's CATCH
+/// clauses (`Before::GuardJump`), so that a branch to one lands where its
+/// generated code has a label.
+fn land(chunk: &Chunk, target: u32) -> u32 {
+    let mut at = target;
+    while let Some(&Op::Jump { target: next }) = chunk.ops_in(at, at + 1).and_then(<[Op]>::first)
+        && next > at
+    {
+        at = next;
+    }
+    at
 }
 
 /// The kind of instruction `index` of `code`, or `None` past its end.
@@ -1355,6 +1454,19 @@ impl Host for Driven<'_, '_> {
                         CONTINUE
                     }
                     Err(failure) => self.stop(JitExit::Fail(failure)),
+                };
+            }
+            // A block with CATCH or FINALLY clauses opens its guard, as the
+            // driver's arm does (`r[instr.catch.covers]`).
+            Some(&Op::GuardEnter { guard }) => {
+                return match self.chunk.guard(guard) {
+                    Some(info) => {
+                        self.interp.enter_guard(info);
+                        CONTINUE
+                    }
+                    None => self.stop(JitExit::Fail(
+                        Loud::op_not_driven("a guard the chunk lacks").into(),
+                    )),
                 };
             }
             Some(Op::EndWhen) => {

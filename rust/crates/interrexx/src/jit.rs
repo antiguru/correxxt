@@ -219,7 +219,7 @@ pub(crate) enum Step {
     /// while the block is steady; the op through the host otherwise.
     BlockStart { pc: u32 },
     /// An op between clause regions the host runs, which may answer
-    /// [`JUMP`]: a `SELECT`'s own ops.
+    /// [`JUMP`]: a `SELECT`'s own ops, and the opening of a block's guard.
     Between { pc: u32 },
     /// A loop's header test region's `Op::LoopTest` at `pc`: the region's
     /// clause, which the host opens and keeps, the steps after it up to its
