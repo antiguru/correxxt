@@ -836,6 +836,14 @@ impl Interp {
                     true => self.thrown_description(value)?,
                     false => Some(text),
                 };
+                // The replacement decides how an uncaught `THROW PROPAGATE`
+                // reports it, as the first description did
+                // (`r[instr.throw.untrapped]`).
+                let object_description = !self.is_string_valued(value);
+                passed
+                    .delivery
+                    .marks
+                    .set_object_description(object_description);
             }
             if let Some(value) = additional {
                 self.condition_put(object, b"ADDITIONAL", value)?;
