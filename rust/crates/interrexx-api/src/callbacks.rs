@@ -566,6 +566,9 @@ impl Activation<'_> {
     }
 
     /// `RaiseCondition`, with `name` upper-cased as `new_upper_string` does.
+    /// A null `description`, `additional` or `result` is an argument not
+    /// given; a handle this call does not hold is 93.911 naming its argument,
+    /// as `throw` reports one, and no condition is raised.
     pub fn raise_condition(
         &self,
         name: &[u8],
@@ -573,6 +576,11 @@ impl Activation<'_> {
         additional: RexxObjectPtr,
         result: RexxObjectPtr,
     ) {
+        let handles = [(description, b"2"), (additional, b"3"), (result, b"4")];
+        let unknown = handles
+            .iter()
+            .find(|(handle, _)| !handle.is_null() && self.resolve(*handle).is_none())
+            .map(|&(_, position)| position);
         let (description, additional, result) = (
             self.resolve(description),
             self.resolve(additional),
@@ -580,6 +588,12 @@ impl Activation<'_> {
         );
         let name = name.to_ascii_uppercase();
         self.with_surface("RexxThreadInterface.RaiseCondition", (), |cx| {
+            if let Some(position) = unknown {
+                let substitutions = substitutions(cx, &[position]);
+                let surface = cx.host.surface().expect("checked by with_surface");
+                surface.raise_exception(93_911, Some(substitutions));
+                return;
+            }
             let surface = cx.host.surface().expect("checked by with_surface");
             surface.raise_condition(&name, description, additional, result);
         });
