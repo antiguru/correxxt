@@ -112,41 +112,75 @@ fn run_in(dir: &Path, name: &str, program: &str) -> Outcome {
 /// the command's clause** (`r[native.calls.throw.handler]`): its `POSITION`
 /// is that clause's line, and so is the line the error report names, while
 /// the traceback still echoes the clauses the callback ran. Measured on the
-/// oracle with the same programs: the trapped run prints `7 7` and these
-/// three traceback lines, and each untrapped report names line 6.
+/// oracle with the same programs: each trapped run prints the command's line
+/// 7 as `POSITION` (and as `SIGL` under SIGNAL ON) and these three traceback
+/// lines, and each untrapped report names line 6.
 #[test]
 fn a_condition_left_by_a_command_handlers_callback_is_raised_at_the_command() {
     let dir = fresh_dir("command-handler-position");
     build_library(&dir);
-    let trapped = "call AddProbe\n\
-                   .local~probe = .Probe~new\n\
-                   call sub\n\
-                   exit\n\
-                   sub:\n\
-                   \x20 signal on syntax\n\
-                   \x20 address probe 'go'\n\
-                   \x20 return\n\
-                   syntax:\n\
-                   \x20 c = condition('o')\n\
-                   \x20 say sigl c~position\n\
-                   \x20 do l over c~traceback; say l; end\n\
-                   \x20 return\n\
-                   ::routine AddProbe external 'LIBRARY probe AddProbe'\n\
-                   ::class Probe\n\
-                   ::method run\n\
-                   \x20 x = 1/0\n";
-    let outcome = run_in(&dir, "trapped.rex", trapped);
-    assert_eq!(
+    let signal_on = |condition: &str, raise: &str| {
+        format!(
+            "call AddProbe\n\
+             .local~probe = .Probe~new\n\
+             call sub\n\
+             exit\n\
+             sub:\n\
+             \x20 signal on {condition} name trapped\n\
+             \x20 address probe 'go'\n\
+             \x20 return\n\
+             trapped:\n\
+             \x20 c = condition('o')\n\
+             \x20 say sigl c~position\n\
+             \x20 do l over c~traceback; say l; end\n\
+             \x20 return\n\
+             ::routine AddProbe external 'LIBRARY probe AddProbe'\n\
+             ::class Probe\n\
+             ::method run\n\
+             \x20 {raise}\n"
+        )
+    };
+    let caught = "call AddProbe\n\
+                  .local~probe = .Probe~new\n\
+                  call sub\n\
+                  exit\n\
+                  sub:\n\
+                  \x20 do\n\
+                  \x20   address probe 'go'\n\
+                  \x20   say 'not here'\n\
+                  \x20 catch c = user boom\n\
+                  \x20   say c~position\n\
+                  \x20   do l over c~traceback; say l; end\n\
+                  \x20 end\n\
+                  \x20 return\n\
+                  ::routine AddProbe external 'LIBRARY probe AddProbe'\n\
+                  ::class Probe\n\
+                  ::method run\n\
+                  \x20 throw user boom\n";
+    for (program, expected) in [
         (
-            String::from_utf8_lossy(&outcome.stdout).into_owned(),
-            outcome.exit_code
+            signal_on("syntax", "x = 1/0"),
+            "7 7\n    17 *-* x = 1/0\n     7 *-*   address probe 'go'\n     3 *-* call sub\n",
         ),
         (
-            "7 7\n    17 *-* x = 1/0\n     7 *-*   address probe 'go'\n     3 *-* call sub\n"
-                .to_owned(),
-            0
-        )
-    );
+            signal_on("user boom", "throw user boom"),
+            "7 7\n    17 *-* throw user boom\n     7 *-*   address probe 'go'\n     3 *-* call sub\n",
+        ),
+        (
+            caught.to_owned(),
+            "7\n    17 *-* throw user boom\n     7 *-*     address probe 'go'\n     3 *-* call sub\n",
+        ),
+    ] {
+        let outcome = run_in(&dir, "trapped.rex", &program);
+        assert_eq!(
+            (
+                String::from_utf8_lossy(&outcome.stdout).into_owned(),
+                outcome.exit_code
+            ),
+            (expected.to_owned(), 0),
+            "{program}"
+        );
+    }
     for (raise, report) in [
         ("x = 1/0", "Arithmetic overflow/underflow."),
         ("throw user boom", "Program interrupted."),
