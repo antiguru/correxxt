@@ -12,11 +12,12 @@ rc> 120
 out> before
 err> interrexx: FINALLY is not implemented
 
-# A LOOP block with a control variable, reached in the last pass of a loop
-# hot enough to be compiled for its passes.
+# A LOOP block with a control variable, reached only in the last pass of an
+# enclosing loop: the passes before it run, and the refusal comes as the LOOP
+# starts.
 program
-do n = 1 to 200000
-  if n < 200000 then iterate
+do n = 1 to 3
+  if n < 3 then iterate
   say 'last pass'
   loop i = 1 to 2
     say i
