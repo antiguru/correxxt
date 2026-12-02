@@ -84,6 +84,10 @@ jobs:
         run: >
           cargo nextest archive --locked --workspace --features interrexx/nightly
           --archive-file "$ARCHIVE" --zstd-long --zstd-level 10
+      - name: Check the conformance summary renderer
+        run: |
+          ulimit -v 8388608
+          REXX="$PWD/target/debug/rexx" bash scripts/conformance_summary_tests.sh
       - name: Check the standalone filter names
         # Every test the `standalone` profile filters out must still exist in the archive, so a
         # renamed test cannot silently leave the upstream set. A step here, not a test, because
