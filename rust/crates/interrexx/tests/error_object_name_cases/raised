@@ -31,3 +31,33 @@ b = .badname~new
 call t 'raise syntax 98.900 array(b) return', b
 ----
 98.900 1 3
+
+# The condition OBJECTNAME raised is dropped whole: the DESCRIPTION,
+# ADDITIONAL and RESULT it gave are not those of the error then raised, which
+# has the entries it has for an object without an OBJECTNAME of its own.
+program
+call try .leaky~new
+call try .plain~new
+exit
+try: procedure
+  use arg b
+  signal on syntax name e1
+  b~foo
+e1:
+  c = condition('o')
+  say c~code '['c~description']' c~additional~items c~additional[2] c~hasIndex('RESULT')
+  signal on syntax name e2
+  x = errortext('40.912', b)
+e2:
+  c = condition('o')
+  say c~code '['c~description']' c~additional~items c~hasIndex('RESULT')
+  return
+::class leaky
+::method objectname
+  raise syntax 93.900 array('boom') description 'leaked' return 'r'
+::class plain
+----
+97.1 [] 2 FOO 0
+40.912 [] 3 0
+97.1 [] 2 FOO 0
+40.912 [] 3 0

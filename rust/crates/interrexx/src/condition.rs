@@ -543,14 +543,29 @@ impl Interp {
     ) -> Result<Option<Vec<u8>>, Failure> {
         let frame = self.roots.activity_mut().push_frame();
         self.roots.activity_mut().push_temp(value);
+        // What a raise supplied for the condition object still to be built:
+        // a condition the rendering raised and that is dropped must not leave
+        // its own in their place.
+        let activity = &self.activity;
+        let supplied = [
+            activity.pending_additional,
+            activity.pending_result,
+            activity.pending_description,
+            activity.pending_rc,
+        ];
+        for object in supplied.into_iter().flatten() {
+            self.roots.activity_mut().push_temp(object);
+        }
         let unwinding = self.set_aside_unwinding();
         let answer = match self.string_value_text(value) {
             Ok(text) => {
                 self.restore_unwinding(unwinding);
+                self.restore_supplied(supplied);
                 Ok(Some(text))
             }
             Err(Failure::Raised(_)) => {
                 self.restore_unwinding(unwinding);
+                self.restore_supplied(supplied);
                 Ok(None)
             }
             Err(failure) => {
@@ -560,6 +575,16 @@ impl Interp {
         };
         self.roots.activity_mut().pop_frame(frame);
         answer
+    }
+
+    /// Puts back the `ADDITIONAL`, `RESULT`, `DESCRIPTION` and `RC` a raise
+    /// supplied, as [`Interp::string_value_text_aside`] took them.
+    fn restore_supplied(&mut self, [additional, result, description, rc]: [Option<ObjRef>; 4]) {
+        let activity = &mut self.activity;
+        activity.pending_additional = additional;
+        activity.pending_result = result;
+        activity.pending_description = description;
+        activity.pending_rc = rc;
     }
 
     /// The objects `message`'s `~notify` named sent `messageComplete` while the
