@@ -569,4 +569,36 @@
 <a href=#569 id=569 data-nosnippet>569</a></span><span class="kw">pub extern </span><span class="string">"system" </span><span class="kw">fn </span>RexxSetProcessMessages(_turn_on: i32) -&gt; i32 {
 <a href=#570 id=570 data-nosnippet>570</a>    <span class="number">1
 <a href=#571 id=571 data-nosnippet>571</a></span>}
+<a href=#572 id=572 data-nosnippet>572</a>
+<a href=#573 id=573 data-nosnippet>573</a><span class="doccomment">/// Private CLI build identity, checked from the file before loading it.
+<a href=#574 id=574 data-nosnippet>574</a></span><span class="attr">#[used]
+<a href=#575 id=575 data-nosnippet>575</a>#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#576 id=576 data-nosnippet>576</a>#[cfg_attr(target_vendor = <span class="string">"apple"</span>, <span class="kw">unsafe</span>(link_section = <span class="string">"__DATA,__rx_build"</span>))]
+<a href=#577 id=577 data-nosnippet>577</a>#[cfg_attr(windows, <span class="kw">unsafe</span>(link_section = <span class="string">".rxbld"</span>))]
+<a href=#578 id=578 data-nosnippet>578</a>#[cfg_attr(
+<a href=#579 id=579 data-nosnippet>579</a>    all(unix, not(target_vendor = <span class="string">"apple"</span>)),
+<a href=#580 id=580 data-nosnippet>580</a>    <span class="kw">unsafe</span>(link_section = <span class="string">".rexx_build"</span>)
+<a href=#581 id=581 data-nosnippet>581</a>)]
+<a href=#582 id=582 data-nosnippet>582</a></span><span class="kw">pub static </span>interrexx_cli_build_v1: [u8; <span class="number">8</span>] = interrexx::launcher::CLI_BUILD_ID;
+<a href=#583 id=583 data-nosnippet>583</a>
+<a href=#584 id=584 data-nosnippet>584</a><span class="doccomment">/// Private CLI entry point.
+<a href=#585 id=585 data-nosnippet>585</a>///
+<a href=#586 id=586 data-nosnippet>586</a>/// # Safety
+<a href=#587 id=587 data-nosnippet>587</a>/// `arguments` points to `length` readable bytes from the executable's
+<a href=#588 id=588 data-nosnippet>588</a>/// command line. Each argument ends with a NUL and its bytes use the host's
+<a href=#589 id=589 data-nosnippet>589</a>/// `OsString` encoding. The storage stays live for this call.
+<a href=#590 id=590 data-nosnippet>590</a></span><span class="attr">#[<span class="kw">unsafe</span>(no_mangle)]
+<a href=#591 id=591 data-nosnippet>591</a></span><span class="kw">pub unsafe extern </span><span class="string">"C" </span><span class="kw">fn </span>interrexx_main_v1(arguments: <span class="kw-2">*const </span>u8, length: usize) -&gt; u8 {
+<a href=#592 id=592 data-nosnippet>592</a>    <span class="comment">// SAFETY: the executable owns the bytes for the duration of the call.
+<a href=#593 id=593 data-nosnippet>593</a>    </span><span class="kw">let </span>arguments = <span class="kw">unsafe </span>{ std::slice::from_raw_parts(arguments, length) };
+<a href=#594 id=594 data-nosnippet>594</a>    <span class="kw">let </span>args = arguments
+<a href=#595 id=595 data-nosnippet>595</a>        .strip_suffix(<span class="string">b"\0"</span>)
+<a href=#596 id=596 data-nosnippet>596</a>        .map_or_else(Vec::new, |arguments| {
+<a href=#597 id=597 data-nosnippet>597</a>            arguments
+<a href=#598 id=598 data-nosnippet>598</a>                .split(|byte| <span class="kw-2">*</span>byte == <span class="number">0</span>)
+<a href=#599 id=599 data-nosnippet>599</a>                .map(&lt;[u8]&gt;::to_vec)
+<a href=#600 id=600 data-nosnippet>600</a>                .collect()
+<a href=#601 id=601 data-nosnippet>601</a>        });
+<a href=#602 id=602 data-nosnippet>602</a>    std::panic::catch_unwind(|| interrexx::launcher::run_cli(<span class="kw-2">&amp;</span>args)).unwrap_or(<span class="number">101</span>)
+<a href=#603 id=603 data-nosnippet>603</a>}
 </code></pre></div></section></main></body></html>
