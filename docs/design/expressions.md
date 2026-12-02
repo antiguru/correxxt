@@ -441,8 +441,10 @@ clause it never reaches. So the widths split by what they bound, read from the r
   see only the clauses that compiled, and a dead clause that was refused cannot exhaust a
   body-wide table. The one body refusal a collecting attempt can still meet is an op or
   instruction index past `u32`, which no program reaches; the compiler then compiles again rather
-  than answer it. The widths of one clause are the registers, the arguments of one call, the items
-  of one `RAISE ARRAY` and the entries of one `PARSE` template.
+  than answer it. The widths of one clause are the registers, the arguments of one call and the
+  entries of one `PARSE` template. A `RAISE ... ARRAY` too wide for its layout runs through the
+  delegating `Op::Exec` on the evaluator, like a call with more arguments than `u16` holds, and
+  raises 5 once the evaluator goes.
   Registers count what is pending in the clause and what an enclosing `DO`, `LOOP` or `SELECT CASE`
   holds across its body, so a clause nested in enough loops can pass the width with little of its
   own. A `DO`, `LOOP` or `SELECT CASE` whose own header registers do not fit raises at its header
@@ -758,7 +760,8 @@ one stack.
    functions, message-term assignment, PARSE template patterns and `::CONSTANT` values, on both of
    their paths, taking their values from registers; the call-resolution witnesses of Risks carried
    to the compiled path; what a slot holding a call, send or list of more arguments than `u16` holds
-   does without the evaluator; `Op::EvalExpr`, `eval.rs`'s tree walker and `MAX_EVAL_DEPTH` removed;
+   does without the evaluator, and a `RAISE ... ARRAY` too wide for its layout; `Op::EvalExpr`,
+   `eval.rs`'s tree walker and `MAX_EVAL_DEPTH` removed;
    the JIT host's arms. If it is too large to review as one, it splits where it stays green: first
    the new ops, which leave `Op::EvalExpr` with no slot to compile, then the step functions, which
    leave `eval` with no caller.
@@ -801,14 +804,14 @@ under a named mistake of the new code.
   nested deeper than `MAX_EXPR_DEPTH`, parse, compile, run and trace, and print their value. Today
   each raises 11.1 from the parser.
 * **Register exhaustion raises 5.** In step 2, a compiler unit test pins the change itself: a
-  clause whose registers today make the body's refusal a loud error compiles to the op that raises
+  clause whose registers pass the width compiles to the op that raises
   a `SYNTAX` condition with code 5 and no subcode at that clause. A program test in the same step
   nests `1 + a~m(1 + a~m(...))`, which keeps two values pending per level, deep enough to pass the
   width while staying under `MAX_EXPR_DEPTH`; it traps the error with `SIGNAL ON SYNTAX` and goes
   on. The test pins that the slot raises Error 5 at its clause rather than running on the evaluator.
   In step 7, `1 + (1 + (...))`, `a~m(a~m(...))` and `f(1, f(1, ...))`, which keep one value pending
-  per level and so pass the width only past `MAX_EXPR_DEPTH`, raise Error 5 the same way; today each
-  raises 11.1 from the parser.
+  per level and so pass the width only past `MAX_EXPR_DEPTH`, raise Error 5 the same way rather
+  than 11.1 from the parser.
 * **Every compiler width raises 5.** In step 2, each `ChunkTooLarge` reason a program can reach
   raises a `SYNTAX` condition with code 5, built from an oversized input where that is cheap and
   otherwise with the width lowered under `cfg(test)`; the `ValidOps` operand check stays loud.

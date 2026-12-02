@@ -15,9 +15,6 @@ pub(crate) enum Width {
     CallArguments,
     /// The entries of one `PARSE` template, which an op counts in a `u16`.
     Template,
-    /// The items of one `RAISE ARRAY`, and the expression slots of one
-    /// clause, which an op names in a `u16`.
-    RaiseItems,
     /// The op stream, conditions included: [`Widths::ops`].
     Ops,
     /// The instructions of one body, which an op names in a `u32`.
@@ -38,7 +35,7 @@ impl Width {
     /// raises it when the body is entered.
     pub(crate) fn bounds_a_clause(self) -> bool {
         match self {
-            Width::Registers | Width::CallArguments | Width::Template | Width::RaiseItems => true,
+            Width::Registers | Width::CallArguments | Width::Template => true,
             Width::Ops
             | Width::Instructions
             | Width::Constants

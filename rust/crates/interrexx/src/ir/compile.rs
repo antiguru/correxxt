@@ -1836,10 +1836,8 @@ fn compile_attempt(
                     ));
                     if let (Some(items), Some(array)) = (&raise.array, at(layout.array)) {
                         for (k, item) in items.iter().enumerate() {
-                            let slot = u32::try_from(k)
-                                .ok()
-                                .and_then(|k| k.checked_add(4))
-                                .ok_or(Width::RaiseItems)?;
+                            // Never fails: `RaiseLayout::of` admits only an array whose items fit a `u16`.
+                            let slot = instruction_index(k + 4)?;
                             let dst = u16::try_from(k + 1)
                                 .ok()
                                 .and_then(|k| array.checked_add(k))
