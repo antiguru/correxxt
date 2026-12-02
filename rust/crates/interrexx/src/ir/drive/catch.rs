@@ -321,8 +321,21 @@ impl Interp {
     /// Whether an open guard of `activation` whose CATCH clauses are active
     /// takes `condition` with `code`.
     fn guards_take(&self, activation: &Activation, condition: &[u8], code: RaisedCode<'_>) -> bool {
+        self.guards_take_from(0, activation, condition, code)
+    }
+
+    /// [`Interp::guards_take`] for the guards from the frame `base` up.
+    fn guards_take_from(
+        &self,
+        base: usize,
+        activation: &Activation,
+        condition: &[u8],
+        code: RaisedCode<'_>,
+    ) -> bool {
         self.activity
             .frames
+            .get(base..)
+            .unwrap_or_default()
             .iter()
             .rev()
             .any(|frame| match &frame.kind {
@@ -556,15 +569,30 @@ impl Interp {
 
     /// Whether the running activation takes `raised` itself: with a CATCH
     /// clause of one of its open blocks, or a `SIGNAL ON` trap of its own or
-    /// inherited.
+    /// inherited. In an `INTERPRET` text or a pause line, which is code of its
+    /// own for settling a failed send, only a CATCH clause of a block of the
+    /// text takes it there: a trap is the code's around the text, wherever it
+    /// was set (`r[class.message.send.settled]`).
     fn handler_here(&self, raised: &Raised) -> bool {
         let condition = raised.condition.as_bytes();
         let code = RaisedCode::of(raised);
+        if let Some(base) = self.text_frames_base() {
+            return self
+                .running_activation()
+                .is_some_and(|running| self.guards_take_from(base, running, condition, code));
+        }
         self.running_activation()
             .is_some_and(|running| self.guards_take(running, condition, code))
             || self
                 .trap_or_catch_for(condition, code)
                 .is_some_and(|trap| !trap.call && !trap.catch)
+    }
+
+    /// The first frame of the innermost `INTERPRET` text or pause line, where
+    /// the running activation is running one.
+    fn text_frames_base(&self) -> Option<usize> {
+        let level = self.activity.fragments.last()?;
+        (self.running_activation()?.id == level.owner).then_some(level.frames_base)
     }
 
     /// The running activation's code variable `name`, as text.

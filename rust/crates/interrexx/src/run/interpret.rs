@@ -438,16 +438,7 @@ impl Interp {
         // The paused code's failed sends that still wait are not the line's:
         // the line settles only the sends it made, and leaves those to the
         // paused code (`r[class.message.send.settled.pause]`).
-        let waiting_frame = self.roots.activity_mut().push_frame();
-        let waiting = std::mem::take(&mut self.activity.failed_sends);
-        for &message in &waiting {
-            self.roots.activity_mut().push_temp(message);
-        }
-        let unsettled: Vec<_> = waiting
-            .iter()
-            .copied()
-            .filter(|message| self.unsettled_sends.contains_key(message))
-            .collect();
+        let outer = self.set_aside_failed_sends();
         let outcome = pinned!(
             self,
             crate::pinning::PinKind::Interpret,
@@ -483,26 +474,79 @@ impl Interp {
             }
             Err(other) => Err(other),
         };
-        // A waiting send the line sent again is the line's from then on.
-        let line_sends = std::mem::replace(&mut self.activity.failed_sends, waiting);
+        self.restore_failed_sends(outer);
+        ended
+    }
+
+    /// The running code's failed sends, taken off the activity's list while
+    /// an `INTERPRET` text or a pause line, which is code of its own for
+    /// settling a failed send, runs: the text settles only the sends it makes
+    /// (`r[class.message.send.settled]`, `r[class.message.send.settled.pause]`).
+    pub(super) fn set_aside_failed_sends(&mut self) -> OuterSends {
+        let frame = self.roots.activity_mut().push_frame();
+        let waiting = std::mem::take(&mut self.activity.failed_sends);
+        for &message in &waiting {
+            self.roots.activity_mut().push_temp(message);
+        }
+        let unsettled = waiting
+            .iter()
+            .copied()
+            .filter(|message| self.unsettled_sends.contains_key(message))
+            .collect();
+        OuterSends {
+            frame,
+            waiting,
+            unsettled,
+        }
+    }
+
+    /// Puts back the sends [`Interp::set_aside_failed_sends`] took, as the
+    /// text ends: one the text settled by sending it again is gone, and a
+    /// send the text left listed is the running code's from then on.
+    pub(super) fn restore_failed_sends(&mut self, outer: OuterSends) {
+        let OuterSends {
+            frame,
+            waiting,
+            unsettled,
+        } = outer;
+        let text_sends = std::mem::replace(&mut self.activity.failed_sends, waiting);
         #[cfg(test)]
         let paused = self.activity.failed_sends.clone();
         let unsettled_sends = &self.unsettled_sends;
         self.activity.failed_sends.retain(|message| {
-            !line_sends.contains(message)
+            !text_sends.contains(message)
                 && (!unsettled.contains(message) || unsettled_sends.contains_key(message))
         });
         #[cfg(test)]
-        let line = line_sends.clone();
-        self.activity.failed_sends.extend(line_sends);
+        let text = text_sends.clone();
+        self.activity.failed_sends.extend(text_sends);
         #[cfg(test)]
         crate::condition::send_lists_observer::pause_line_merged(
-            &line,
+            &text,
             &paused,
             &self.activity.failed_sends,
         );
-        self.roots.activity_mut().pop_frame(waiting_frame);
-        ended
+        self.roots.activity_mut().pop_frame(frame);
+    }
+
+    /// The failed sends of an `INTERPRET` text settled as the text ends:
+    /// those its condition ended, after the text's own FINALLY clauses ran
+    /// and before anything around the `INTERPRET` runs, and those whose
+    /// condition another replaced, however the text ends
+    /// (`r[class.message.send.settled]`). A notifier's failure is answered in
+    /// place of the text's outcome.
+    pub(super) fn settle_text_sends(
+        &mut self,
+        outcome: Result<Flow, Failure>,
+    ) -> Result<Flow, Failure> {
+        match outcome {
+            Err(Failure::Raised(raised)) => match self.notify_slot_failure(&raised) {
+                Some(replaced) => Err(replaced),
+                None => Err(Failure::Raised(raised)),
+            },
+            Ok(flow) => self.settle_replaced_at_end().map(|()| flow),
+            other => other,
+        }
     }
 
     /// The two lines a failing pause line prints: the major and the sub, each
@@ -527,6 +571,7 @@ impl Interp {
             indent,
             outer_clause: self.activity.fragment_clause,
             invocation: None,
+            frames_base: self.activity.frames.len(),
         });
     }
 
@@ -593,4 +638,16 @@ pub(crate) fn pauses_after(kind: &InstructionKind) -> bool {
             | InstructionKind::Guard(_)
             | InstructionKind::Interpret { .. }
     ) && !matches!(kind, InstructionKind::Call(call) if matches!(**call, interrexx_parse::Call::Trap(_)))
+}
+
+/// The failed sends [`Interp::set_aside_failed_sends`] took off the
+/// activity's list, held until [`Interp::restore_failed_sends`] puts them
+/// back.
+pub(super) struct OuterSends {
+    /// The root frame that keeps them alive meanwhile.
+    frame: interrexx_core::FrameId,
+    /// The list as the text started.
+    waiting: Vec<interrexx_core::ObjRef>,
+    /// Those of them not yet settled then.
+    unsettled: Vec<interrexx_core::ObjRef>,
 }

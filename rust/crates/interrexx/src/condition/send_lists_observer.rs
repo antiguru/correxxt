@@ -29,8 +29,9 @@ pub(crate) fn take() -> Lists {
     LISTS.with(|lists| std::mem::take(&mut *lists.borrow_mut()))
 }
 
-/// A pause line has ended: `line` is its list, `paused` the paused code's
-/// as the line found it, and `merged` the paused code's list from then on.
+/// A pause line, or the string of an INTERPRET instruction, has ended:
+/// `line` is its list, `paused` the list of the code it runs in as it found
+/// that list, and `merged` that code's list from then on.
 pub(crate) fn pause_line_merged(line: &[ObjRef], paused: &[ObjRef], merged: &[ObjRef]) {
     let resent = line
         .iter()
