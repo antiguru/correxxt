@@ -1,12 +1,14 @@
-/* r[env.debugging.input.raise]: a condition other than SYNTAX that a line
-   typed at a pause raises goes on from where the program is stopped. A RAISE
-   in the line ends the stopped routine or method, so that its caller's trap
-   takes the condition, and RAISE ... RETURN hands back its value. The trace
-   output, whose wording is the interpreter's own, is dropped. */
+/* r[env.debugging.input.raise]: a RAISE in a line typed at a pause acts
+   where the program is stopped. Without RETURN it ends the stopped routine or
+   method, so that its caller's trap takes the condition; RAISE ... RETURN
+   hands back its value and raises the condition nowhere; a condition that a
+   routine the line calls raises ends with the line. The trace output, whose
+   wording is the interpreter's own, is dropped. */
 .traceoutput~destination(.quiet~new)
 call probe 'raise user boom'
 call probe 'raise halt'
 call probe 'say "line"; raise user boom return 5'
+call probe 'call h'
 signal on user boom name method_trapped
 .debuginput~destination(.in~new(.array~of('raise user boom', '')))
 say .o~new~m
@@ -29,6 +31,8 @@ trapped: say 'trapped' condition('C')
   nop
   say 'after the stop'
   return 'normal'
+::routine h
+  raise user boom
 ::class o
 ::method m
   trace ?a

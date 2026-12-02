@@ -441,7 +441,16 @@ impl Interp {
         // The paused code's failed sends that still wait are not the line's:
         // the line settles only the sends it made, and leaves those to the
         // paused code (`r[class.message.send.settled.pause]`).
-        let outer = self.set_aside_failed_sends();
+        let waiting_frame = self.roots.activity_mut().push_frame();
+        let waiting = std::mem::take(&mut self.activity.failed_sends);
+        for &message in &waiting {
+            self.roots.activity_mut().push_temp(message);
+        }
+        let unsettled: Vec<_> = waiting
+            .iter()
+            .copied()
+            .filter(|message| self.unsettled_sends.contains_key(message))
+            .collect();
         let outcome = pinned!(
             self,
             crate::pinning::PinKind::Interpret,
@@ -489,59 +498,26 @@ impl Interp {
             }
             Err(other) => Err(other),
         };
-        self.restore_failed_sends(outer);
-        ended
-    }
-
-    /// The running code's failed sends, taken off the activity's list while
-    /// an `INTERPRET` text or a pause line, which is code of its own for
-    /// settling a failed send, runs: the text settles only the sends it makes
-    /// (`r[class.message.send.settled]`, `r[class.message.send.settled.pause]`).
-    pub(super) fn set_aside_failed_sends(&mut self) -> OuterSends {
-        let frame = self.roots.activity_mut().push_frame();
-        let waiting = std::mem::take(&mut self.activity.failed_sends);
-        for &message in &waiting {
-            self.roots.activity_mut().push_temp(message);
-        }
-        let unsettled = waiting
-            .iter()
-            .copied()
-            .filter(|message| self.unsettled_sends.contains_key(message))
-            .collect();
-        OuterSends {
-            frame,
-            waiting,
-            unsettled,
-        }
-    }
-
-    /// Puts back the sends [`Interp::set_aside_failed_sends`] took, as the
-    /// text ends: one the text settled by sending it again is gone, and a
-    /// send the text left listed is the running code's from then on.
-    pub(super) fn restore_failed_sends(&mut self, outer: OuterSends) {
-        let OuterSends {
-            frame,
-            waiting,
-            unsettled,
-        } = outer;
-        let text_sends = std::mem::replace(&mut self.activity.failed_sends, waiting);
+        // A waiting send the line sent again is the line's from then on.
+        let line_sends = std::mem::replace(&mut self.activity.failed_sends, waiting);
         #[cfg(test)]
         let paused = self.activity.failed_sends.clone();
         let unsettled_sends = &self.unsettled_sends;
         self.activity.failed_sends.retain(|message| {
-            !text_sends.contains(message)
+            !line_sends.contains(message)
                 && (!unsettled.contains(message) || unsettled_sends.contains_key(message))
         });
         #[cfg(test)]
-        let text = text_sends.clone();
-        self.activity.failed_sends.extend(text_sends);
+        let line = line_sends.clone();
+        self.activity.failed_sends.extend(line_sends);
         #[cfg(test)]
         crate::condition::send_lists_observer::pause_line_merged(
-            &text,
+            &line,
             &paused,
             &self.activity.failed_sends,
         );
-        self.roots.activity_mut().pop_frame(frame);
+        self.roots.activity_mut().pop_frame(waiting_frame);
+        ended
     }
 
     /// The failed sends of an `INTERPRET` text settled as the text ends:
@@ -654,16 +630,4 @@ pub(crate) fn pauses_after(kind: &InstructionKind) -> bool {
             | InstructionKind::Guard(_)
             | InstructionKind::Interpret { .. }
     ) && !matches!(kind, InstructionKind::Call(call) if matches!(**call, interrexx_parse::Call::Trap(_)))
-}
-
-/// The failed sends [`Interp::set_aside_failed_sends`] took off the
-/// activity's list, held until [`Interp::restore_failed_sends`] puts them
-/// back.
-pub(super) struct OuterSends {
-    /// The root frame that keeps them alive meanwhile.
-    frame: interrexx_core::FrameId,
-    /// The list as the text started.
-    waiting: Vec<interrexx_core::ObjRef>,
-    /// Those of them not yet settled then.
-    unsettled: Vec<interrexx_core::ObjRef>,
 }

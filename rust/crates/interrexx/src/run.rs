@@ -2829,7 +2829,13 @@ impl Interp {
         let saved_entry = self.enter_fragment(saved_line.is_some());
         // The string's clauses are code of their own for settling a failed
         // send, as an internal routine's are (`r[class.message.send.settled]`).
-        let outer = self.set_aside_failed_sends();
+        // The code around it has no failed send listed while it runs: one is
+        // settled where that code takes its condition, and a FINALLY clause
+        // that runs as the condition leaves holds it as a waiting send.
+        debug_assert!(
+            self.activity.failed_sends.is_empty(),
+            "an INTERPRET runs with a failed send of the code around it listed"
+        );
         let flow = pinned!(
             self,
             crate::pinning::PinKind::Interpret,
@@ -2869,9 +2875,7 @@ impl Interp {
         self.activity.clause_state.current_value_indent = base_indent;
         self.activity.activation_indent = saved_base;
         self.activity.clause_line_override = saved_line;
-        let flow = self.settle_text_sends(flow);
-        self.restore_failed_sends(outer);
-        flow
+        self.settle_text_sends(flow)
     }
 
     /// `OPTIONS`'s work after its expression, from its value: the string
