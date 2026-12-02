@@ -421,9 +421,10 @@ pub struct Outcome {
     #[cfg(test)]
     pub failure_level_roots: usize,
     /// How many times the compiler emitted an op naming a register outside
-    /// its chunk's register count, which ends the run with
-    /// [`Loud::chunk_refused`]: the compiler is wrong. A body past a width of
-    /// its compiled form raises `SYNTAX 5` instead and is not counted.
+    /// its chunk's register count, which ends the run with a loud refusal
+    /// (`Loud::chunk_refused`): the compiler is wrong. A body or clause past
+    /// a width of its compiled form raises `SYNTAX 5` instead and is not
+    /// counted.
     pub chunks_refused: usize,
     /// The simulation mode's report, for a run in it.
     pub sim: Option<SimReport>,
@@ -1370,9 +1371,9 @@ struct Interp {
     /// and call-site holds are released with the program's rows, as a cached chunk's are.
     retired_chunks: Vec<(BodyKey, Rc<crate::ir::Chunk>)>,
     /// How many times `chunk_for` has refused a body for a register operand
-    /// outside its chunk's count (`Refused::Operand`). A body past a width is
-    /// not counted, and no body is refused for a construct the compiler does
-    /// not know: every instruction compiles.
+    /// outside its chunk's count (`Refused::Operand`). A body or clause past a
+    /// width raises `SYNTAX 5` and is not counted, and no body is refused for
+    /// a construct the compiler does not know: every instruction compiles.
     chunks_refused: usize,
     /// Whether a program has written any package's `.ROUTINES` table, which
     /// is the one test a routine lookup makes while none has.

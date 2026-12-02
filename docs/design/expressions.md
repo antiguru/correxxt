@@ -400,15 +400,14 @@ root but holds its register until the call, send or list op runs, so a call wide
 the register width raises 5. A flat chain does not, because it holds two registers however long it
 runs.
 
-A slot that needs more registers than the width holds raises Error 5, with no subcode, where today
-it is `ChunkTooLarge` and a loud refusal. This is a resource limit set by the register width, as
+A slot that needs more registers than the width holds raises Error 5, with no subcode. This is a resource limit set by the register width, as
 the depth of routine calls is set by the interpreter's stack, and not a rule of the language, so it
 raises 5 and not 11.1. If generated code ever meets it, values past the width could be parked on
 the driver's argument stack and taken back before the op that consumes them, without widening
 `Op`.
 
-The same holds for every other width the compiler can fill. Each `ChunkTooLarge` refusal a
-program can reach raises Error 5, with no subcode. The one refusal that stays a loud error is
+The same holds for every other width the compiler can fill. Each width a program can reach
+raises Error 5, with no subcode. The one refusal that stays a loud error is
 `ValidOps`'s check for a register operand outside the chunk's register count: no program fills
 that, and it firing means the compiler is wrong.
 
@@ -811,7 +810,7 @@ under a named mistake of the new code.
   In step 7, `1 + (1 + (...))`, `a~m(a~m(...))` and `f(1, f(1, ...))`, which keep one value pending
   per level and so pass the width only past `MAX_EXPR_DEPTH`, raise Error 5 the same way rather
   than 11.1 from the parser.
-* **Every compiler width raises 5.** In step 2, each `ChunkTooLarge` reason a program can reach
+* **Every compiler width raises 5.** In step 2, each width a program can reach
   raises a `SYNTAX` condition with code 5, built from an oversized input where that is cheap and
   otherwise with the width lowered under `cfg(test)`; the `ValidOps` operand check stays loud.
 * **Where 5 is raised.** In step 2, with the widths lowered under `cfg(test)` where an oversized

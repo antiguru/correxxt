@@ -53,10 +53,9 @@ fn the_high_water_mark_is_the_deepest_the_stack_reached() {
     assert_eq!(registers.high_water(), 2);
 }
 
-/// A body needing more than `u16::MAX` registers live at once is refused
-/// rather than wrapped, which is the register half of the one error
-/// `compile` has (the plan's Decisions section: "the compiler has one
-/// error, and it is a machine width rather than a language construct").
+/// A clause needing more than `u16::MAX` registers live at once passes
+/// [`super::Width::Registers`] rather than wrapping: a width of one clause,
+/// which raises `SYNTAX 5` when that clause runs.
 #[test]
 fn a_register_file_wider_than_u16_is_refused() {
     let mut registers = Registers::new(super::Widths::REAL.registers);
