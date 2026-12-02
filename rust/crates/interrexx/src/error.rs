@@ -2325,18 +2325,22 @@ impl Raised {
     /// The lines a pause prints for a condition its own typed line raised:
     /// the debug prefix (101.4) and then the same major and sub text the
     /// report would carry, as the error of a `1/0` typed at a stop shows: the
-    /// prefix, `42:` and the text of 42, then the same with `42.3`.
+    /// prefix, `42:` and the text of 42, then the same with `42.3`. Nothing
+    /// takes a condition the line raised (`r[instr.catch.trace]`), so a thrown
+    /// one shows as the error it is reported as (`r[instr.throw.untrapped]`).
     pub(crate) fn debug_error_lines(&self) -> Vec<Vec<u8>> {
+        let this = self.uncaught();
+        let this = this.as_ref();
         let prefix = message_text(interrexx_inventory::errors::E101_4, []);
         let mut lines = Vec::new();
         let mut major = prefix.clone();
-        major.extend_from_slice(format!(" {}:   ", self.number).as_bytes());
-        major.extend_from_slice(&self.message(self.number, 0));
+        major.extend_from_slice(format!(" {}:   ", this.number).as_bytes());
+        major.extend_from_slice(&this.message(this.number, 0));
         lines.push(major);
-        if self.sub != 0 {
+        if this.sub != 0 {
             let mut sub = prefix;
-            sub.extend_from_slice(format!(" {}.{}:  ", self.number, self.sub).as_bytes());
-            sub.extend_from_slice(&self.message(self.number, self.sub));
+            sub.extend_from_slice(format!(" {}.{}:  ", this.number, this.sub).as_bytes());
+            sub.extend_from_slice(&this.message(this.number, this.sub));
             lines.push(sub);
         }
         lines
