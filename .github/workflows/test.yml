@@ -735,6 +735,30 @@ jobs:
         # The raw calls only Apple's arms of `host` make, tested on every pull request rather than
         # only by the nightly. The build above made the test binaries, so this links and runs them.
         run: cargo test --locked --workspace --lib -- 'host::tests::'
+      - name: Share the installed CLI's state with a linked extension
+        run: |
+          repo="$(cd .. && pwd)"
+          prefix="$RUNNER_TEMP/interrexx"
+          mkdir -p "$prefix/bin" "$prefix/lib"
+          cp target/debug/rexx target/debug/rxapi "$prefix/bin/"
+          cp target/debug/librexx.dylib "$prefix/lib/librexx.4.dylib"
+          cp target/debug/librexxapi.dylib "$prefix/lib/librexxapi.4.dylib"
+          clang++ -dynamiclib -I ../include -I ../include/platform/unix \
+            ../ci/cli-registration.cpp "$prefix/lib/librexxapi.4.dylib" \
+            -Wl,-rpath,@loader_path -o "$prefix/lib/libcli-registration.dylib"
+          cd "$prefix/lib"
+          ln -s "$prefix/bin/rexx" "$RUNNER_TEMP/rexx-link"
+          "$repo/scripts/rss-cap.sh" 8388608 "$RUNNER_TEMP/rexx-link" "$repo/ci/cli-registration.rex"
+      - name: Share the Cargo CLI's state with a linked extension
+        run: |
+          repo="$(cd .. && pwd)"
+          cd target/debug
+          ln -sf librexx.dylib librexx.4.dylib
+          ln -sf librexxapi.dylib librexxapi.4.dylib
+          clang++ -dynamiclib -I "$repo/include" -I "$repo/include/platform/unix" \
+            "$repo/ci/cli-registration.cpp" ./librexxapi.4.dylib \
+            -Wl,-rpath,@loader_path -o libcli-registration.dylib
+          "$repo/scripts/rss-cap.sh" 8388608 ./rexx "$repo/ci/cli-registration.rex"
 
   # The check branch protection requires; it passes when every job above did.
   test:
