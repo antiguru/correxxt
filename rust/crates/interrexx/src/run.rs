@@ -2827,6 +2827,8 @@ impl Interp {
         // extra thing `enter_fragment` needs and the only place it is
         // in hand. Nothing new is tracked for it.
         let saved_entry = self.enter_fragment(saved_line.is_some());
+        // The string's clauses are code of their own for settling a failed
+        // send, as an internal routine's are (`r[class.message.send.settled]`).
         let flow = pinned!(
             self,
             crate::pinning::PinKind::Interpret,
@@ -2866,7 +2868,7 @@ impl Interp {
         self.activity.clause_state.current_value_indent = base_indent;
         self.activity.activation_indent = saved_base;
         self.activity.clause_line_override = saved_line;
-        flow
+        self.settle_text_sends(flow)
     }
 
     /// `OPTIONS`'s work after its expression, from its value: the string

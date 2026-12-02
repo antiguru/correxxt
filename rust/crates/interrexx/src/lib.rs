@@ -2212,6 +2212,11 @@ pub(crate) struct FragmentLevel {
     pub(crate) outer_clause: usize,
     /// Its frame's `~invocation`, minted on the first ask.
     pub(crate) invocation: Option<u32>,
+    /// The length of [`Activity::frames`] as it started: the frames from
+    /// there up are its own blocks'.
+    pub(crate) frames_base: usize,
+    /// Whether it is a line typed at an interactive pause.
+    pub(crate) pause: bool,
 }
 
 /// One native activation: what an extension writes its object variables

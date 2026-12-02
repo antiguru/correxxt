@@ -429,6 +429,9 @@ impl Interp {
             self.activity.clause_state.current_value_indent,
         );
         self.enter_fragment_level(line, indent);
+        if let Some(level) = self.activity.fragments.last_mut() {
+            level.pause = true;
+        }
         let nested = self.activity.clause_line_override.is_some();
         let saved_entry = self.enter_fragment(nested);
         // The clauses of the line answer to the paused clause's line, as the
@@ -468,6 +471,18 @@ impl Interp {
             // clause as it would from the program.
             Ok(flow @ (Flow::Exit(_) | Flow::Return(_) | Flow::Signal(_))) => Ok(Some(flow)),
             Ok(_) => Ok(None),
+            // A `RAISE` in the line of a condition other than SYNTAX that the
+            // line does not take itself, and the report of an untrapped
+            // `HALT` or `NOMETHOD` it made, act where the program is stopped,
+            // as the paused clause would raise them. A thrown condition is
+            // an error of the line (`r[env.debugging.input.raise]`).
+            Err(Failure::Raised(raised))
+                if !raised.delivery.marks.thrown()
+                    && (raised.condition != "SYNTAX"
+                        || raised.delivery.marks.uncaught_report()) =>
+            {
+                Err(Failure::Raised(raised))
+            }
             Err(Failure::Raised(raised)) => 'failed: {
                 // The line is done with the condition: a send of the line that
                 // it ended is settled (`r[class.message.send.settled.pause]`),
@@ -505,6 +520,26 @@ impl Interp {
         ended
     }
 
+    /// The failed sends of an `INTERPRET` text settled as the text ends:
+    /// those its condition ended, after the text's own FINALLY clauses ran
+    /// and before anything around the `INTERPRET` runs, and those whose
+    /// condition another replaced, however the text ends
+    /// (`r[class.message.send.settled]`). A notifier's failure is answered in
+    /// place of the text's outcome.
+    pub(super) fn settle_text_sends(
+        &mut self,
+        outcome: Result<Flow, Failure>,
+    ) -> Result<Flow, Failure> {
+        match outcome {
+            Err(Failure::Raised(raised)) => match self.notify_slot_failure(&raised) {
+                Some(replaced) => Err(replaced),
+                None => Err(Failure::Raised(raised)),
+            },
+            Ok(flow) => self.settle_replaced_at_end().map(|()| flow),
+            other => other,
+        }
+    }
+
     /// The two lines a failing pause line prints: the major and the sub, each
     /// behind the debug prefix (101.4).
     fn report_debug_error(&mut self, raised: &crate::error::Raised) {
@@ -527,6 +562,8 @@ impl Interp {
             indent,
             outer_clause: self.activity.fragment_clause,
             invocation: None,
+            frames_base: self.activity.frames.len(),
+            pause: false,
         });
     }
 

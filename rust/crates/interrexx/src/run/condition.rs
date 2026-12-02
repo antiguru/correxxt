@@ -1208,7 +1208,13 @@ impl Interp {
     ) -> Option<Trap> {
         let frame = self.frame_at(depth)?;
         if ignored_in_debug_pause(frame, condition) {
-            return None;
+            // A `RAISE` in the line's own clauses raises for the stopped code,
+            // past the line's CATCH clauses; a `RAISE ... RETURN` in an
+            // `INTERPRET` or an internal routine of the line is the line's
+            // to take
+            // (`r[env.debugging.input.raise]`).
+            let own = depth == 0 && self.running_pause_line(frame);
+            return (!own && self.pause_line_catches(frame, condition, code)).then(Trap::caught);
         }
         if self.catch_at(frame, condition, code) {
             return Some(Trap::caught());

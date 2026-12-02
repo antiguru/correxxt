@@ -780,7 +780,9 @@ with the condition, and not before: then `completed` and `hasError` answer 1,
 named are sent `messageComplete`, all at the same moment. Until then the
 message reads as one that has not been run. The code that made the send is the
 program, routine, method or internal routine running the clause with the
-send. Where that code takes the condition itself, with a `SIGNAL ON` trap that
+send. The clauses of the string of an INTERPRET instruction are code of their
+own, as an internal routine's are, whose caller is the code running the
+INTERPRET, and a `SIGNAL ON` trap is that caller's, wherever it was set. Where that code takes the condition itself, with a `SIGNAL ON` trap that
 is on in it (`ANY` included, and a trap that an internal routine inherited) or
 with a CATCH clause of a block around the clause in the same code, the message
 is settled at once: before the FINALLY clauses of the blocks the condition

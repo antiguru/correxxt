@@ -521,10 +521,11 @@ instructions are traced one level deeper, and the END of the block follows.
 The search for a matching clause is not traced. Under `TRACE I` the
 assignment of a CATCH variable is traced as an assignment. In interactive
 tracing, the program pauses after the CATCH clause, before its first
-instruction, where the condition and `RC` and `SIGL` can be inspected. A
-condition raised by a line typed at a pause in the block is reported at the
-pause, as any error in such a line is, and the block's CATCH clauses do not
-see it.
+instruction, where the condition and `RC` and `SIGL` can be inspected. An
+error in a line typed at a pause in the block is reported at the pause, as any
+error in such a line is, and the block's CATCH clauses do not see it, nor any
+other condition that the line raises ([a line's
+conditions](r:env.debugging.input.raise)).
 
 ```rexx
 .traceoutput~destination(.output)

@@ -168,6 +168,8 @@ lang/message_send_settled_handled.rex
 lang/message_send_settled_pause.rex
 lang/message_send_settled_pause_waiting.rex
 lang/message_send_settled_propagated_required.rex
+lang/message_send_settled_interpret.rex
+lang/message_send_settled_interpret_finally.rex
 lang/message_send_settled_resent.rex
 lang/message_send_settled_resent_called.rex
 lang/message_send_settled_supplied.rex
@@ -729,6 +731,9 @@ lang/debug_pause_loops.rex
 lang/debug_pause_commands.rex
 lang/debug_pause_command_error.rex
 lang/debug_pause_before_trap.rex
+lang/debug_pause_raise.rex
+lang/debug_pause_raise_halt.rex
+lang/debug_pause_catch.rex
 lang/debug_call_pause_caller.rex
 lang/debug_reexecute.rex
 lang/debug_reexecute_command.rex

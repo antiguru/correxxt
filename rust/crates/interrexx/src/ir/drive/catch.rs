@@ -321,8 +321,21 @@ impl Interp {
     /// Whether an open guard of `activation` whose CATCH clauses are active
     /// takes `condition` with `code`.
     fn guards_take(&self, activation: &Activation, condition: &[u8], code: RaisedCode<'_>) -> bool {
+        self.guards_take_from(0, activation, condition, code)
+    }
+
+    /// [`Interp::guards_take`] for the guards from the frame `base` up.
+    fn guards_take_from(
+        &self,
+        base: usize,
+        activation: &Activation,
+        condition: &[u8],
+        code: RaisedCode<'_>,
+    ) -> bool {
         self.activity
             .frames
+            .get(base..)
+            .unwrap_or_default()
             .iter()
             .rev()
             .any(|frame| match &frame.kind {
@@ -367,6 +380,9 @@ impl Interp {
             return trap;
         };
         if frame.flags.debug_pause() && condition != b"SYNTAX" {
+            if self.pause_line_catches(frame, condition, code) {
+                return Some(Trap::caught());
+            }
             return trap;
         }
         if self.guards_take(frame, condition, code) {
@@ -556,15 +572,63 @@ impl Interp {
 
     /// Whether the running activation takes `raised` itself: with a CATCH
     /// clause of one of its open blocks, or a `SIGNAL ON` trap of its own or
-    /// inherited.
+    /// inherited. In an `INTERPRET` text or a pause line, which is code of its
+    /// own for settling a failed send, only a CATCH clause of a block of the
+    /// text takes it there: a trap is the code's around the text, wherever it
+    /// was set (`r[class.message.send.settled]`).
     fn handler_here(&self, raised: &Raised) -> bool {
         let condition = raised.condition.as_bytes();
         let code = RaisedCode::of(raised);
+        if let Some(base) = self.text_frames_base() {
+            return self
+                .running_activation()
+                .is_some_and(|running| self.guards_take_from(base, running, condition, code));
+        }
         self.running_activation()
             .is_some_and(|running| self.guards_take(running, condition, code))
             || self
                 .trap_or_catch_for(condition, code)
                 .is_some_and(|trap| !trap.call && !trap.catch)
+    }
+
+    /// Whether a CATCH clause of a line typed at a pause of `activation` takes
+    /// `condition` with `code`: while the line runs, the paused code's traps
+    /// and CATCH clauses take nothing but SYNTAX, and the line's own CATCH
+    /// clauses take a condition raised in it, but for a `RAISE` in the line's
+    /// own clauses, which its caller sees to; a `RAISE` with no `RETURN`
+    /// below the line is offered past it (`r[env.debugging.input.raise]`).
+    pub(crate) fn pause_line_catches(
+        &self,
+        activation: &Activation,
+        condition: &[u8],
+        code: RaisedCode<'_>,
+    ) -> bool {
+        self.guards_open()
+            && self
+                .activity
+                .fragments
+                .iter()
+                .rev()
+                .find(|level| level.pause && level.owner == activation.id)
+                .is_some_and(|level| {
+                    self.guards_take_from(level.frames_base, activation, condition, code)
+                })
+    }
+
+    /// Whether `activation` is running the clauses of a line typed at its
+    /// pause itself, not an `INTERPRET` in that line.
+    pub(crate) fn running_pause_line(&self, activation: &Activation) -> bool {
+        self.activity
+            .fragments
+            .last()
+            .is_some_and(|level| level.pause && level.owner == activation.id)
+    }
+
+    /// The first frame of the innermost `INTERPRET` text or pause line, where
+    /// the running activation is running one.
+    fn text_frames_base(&self) -> Option<usize> {
+        let level = self.activity.fragments.last()?;
+        (self.running_activation()?.id == level.owner).then_some(level.frames_base)
     }
 
     /// The running activation's code variable `name`, as text.
