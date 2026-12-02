@@ -491,6 +491,33 @@ say condition('c') condition('i')
 SYNTAX CATCH
 ```
 
+r[instr.catch.handlers]
+Where the clause that a CATCH clause takes a condition from also raised
+conditions that `CALL ON` traps took, their handlers run when the CATCH clause
+starts, before its first instruction, in the order the conditions were raised,
+as they would at the end of that clause. They are called from that clause, at
+the indentation of the instructions of the CATCH clause: the traceback of a
+condition one of them raises that nothing takes ends with that clause, as the
+handler's caller, at that indentation.
+
+```rexx
+call on notready
+do
+  x = linein('no-such-file.txt') || (1/0)
+catch syntax
+  say 'clause' condition('c') sigl
+end
+exit
+notready:
+  say 'handler' sigl condition('c')
+  return
+```
+
+```output
+handler 3 NOTREADY
+clause SYNTAX 3
+```
+
 r[instr.catch.variable]
 A CATCH whose condition list is preceded by a variable and `=` assigns that
 variable, when its clause starts, a copy of the condition object. The

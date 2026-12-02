@@ -2242,6 +2242,15 @@ impl FailureSite {
         self.line().is_some() || matches!(self, FailureSite::Packaged { .. })
     }
 
+    /// This site with its text echoed at `indent` spaces, where it has text
+    /// of its own.
+    pub(crate) fn at_indent(mut self, to: usize) -> FailureSite {
+        if let FailureSite::Clause { indent, .. } | FailureSite::Named { indent, .. } = &mut self {
+            *indent = to;
+        }
+        self
+    }
+
     /// What a [`FailureSite::Named`] reports in place of the program's path,
     /// or `None` for a site whose level reports that path.
     pub(crate) fn reported_name(&self) -> Option<&[u8]> {
