@@ -406,6 +406,23 @@ impl Activation<'_> {
         self.conversion().host.resolve(handle)
     }
 
+    /// Each handle resolved once, a null one as `None`, or the position of the
+    /// first handle that is not null and that this call does not hold: the
+    /// 93.911 that `RaiseCondition` and `Throw` report for it.
+    fn resolve_arguments<const N: usize>(
+        &self,
+        handles: [(RexxObjectPtr, &'static [u8; 1]); N],
+    ) -> Result<[Option<ObjRef>; N], &'static [u8; 1]> {
+        let mut objects = [None; N];
+        for (object, (handle, position)) in objects.iter_mut().zip(handles) {
+            if handle.is_null() {
+                continue;
+            }
+            *object = Some(self.resolve(handle).ok_or(position)?);
+        }
+        Ok(objects)
+    }
+
     /// `object` registered as a local reference.
     fn register(&self, object: ObjRef) -> RexxObjectPtr {
         self.conversion().host.register_local(object)
@@ -576,24 +593,14 @@ impl Activation<'_> {
         additional: RexxObjectPtr,
         result: RexxObjectPtr,
     ) {
-        let handles = [(description, b"2"), (additional, b"3"), (result, b"4")];
-        let unknown = handles
-            .iter()
-            .find(|(handle, _)| !handle.is_null() && self.resolve(*handle).is_none())
-            .map(|&(_, position)| position);
-        let (description, additional, result) = (
-            self.resolve(description),
-            self.resolve(additional),
-            self.resolve(result),
-        );
+        let resolved =
+            self.resolve_arguments([(description, b"2"), (additional, b"3"), (result, b"4")]);
         let name = name.to_ascii_uppercase();
         self.with_surface("RexxThreadInterface.RaiseCondition", (), |cx| {
-            if let Some(position) = unknown {
-                let substitutions = substitutions(cx, &[position]);
-                let surface = cx.host.surface().expect("checked by with_surface");
-                surface.raise_exception(93_911, Some(substitutions));
-                return;
-            }
+            let [description, additional, result] = match resolved {
+                Ok(objects) => objects,
+                Err(position) => return unknown_handle(cx, position),
+            };
             let surface = cx.host.surface().expect("checked by with_surface");
             surface.raise_condition(&name, description, additional, result);
         });
@@ -611,23 +618,13 @@ impl Activation<'_> {
         description: RexxObjectPtr,
         additional: RexxObjectPtr,
     ) {
-        let handles = [(rc, b"2"), (description, b"3"), (additional, b"4")];
-        let unknown = handles
-            .iter()
-            .find(|(handle, _)| !handle.is_null() && self.resolve(*handle).is_none())
-            .map(|&(_, position)| position);
-        let (rc, description, additional) = (
-            self.resolve(rc),
-            self.resolve(description),
-            self.resolve(additional),
-        );
+        let resolved =
+            self.resolve_arguments([(rc, b"2"), (description, b"3"), (additional, b"4")]);
         self.with_surface(slot, (), |cx| {
-            if let Some(position) = unknown {
-                let substitutions = substitutions(cx, &[position]);
-                let surface = cx.host.surface().expect("checked by with_surface");
-                surface.raise_exception(93_911, Some(substitutions));
-                return;
-            }
+            let [rc, description, additional] = match resolved {
+                Ok(objects) => objects,
+                Err(position) => return unknown_handle(cx, position),
+            };
             let surface = cx.host.surface().expect("checked by with_surface");
             surface.throw(name, rc, description, additional);
         });
@@ -2351,6 +2348,14 @@ fn in_caller<R>(
 
 /// An array of `texts` as strings, the substitutions of an error a member
 /// raises, each held by the running call while the array is made.
+/// Raises 93.911 naming the argument at `position`: a handle the call does
+/// not hold.
+fn unknown_handle(cx: &mut Conversion<'_>, position: &[u8]) {
+    let substitutions = substitutions(cx, &[position]);
+    let surface = cx.host.surface().expect("checked by with_surface");
+    surface.raise_exception(93_911, Some(substitutions));
+}
+
 fn substitutions(cx: &mut Conversion<'_>, texts: &[&[u8]]) -> ObjRef {
     let items: Vec<Option<ObjRef>> = texts
         .iter()
