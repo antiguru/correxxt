@@ -595,7 +595,8 @@ impl Interp {
     /// `condition` with `code`: while the line runs, the paused code's traps
     /// and CATCH clauses take nothing but SYNTAX, and the line's own CATCH
     /// clauses take a condition raised in it, but for a `RAISE` in the line's
-    /// own clauses, which its caller sees to (`r[env.debugging.input.raise]`).
+    /// own clauses, which its caller sees to; a `RAISE` with no `RETURN`
+    /// below the line is offered past it (`r[env.debugging.input.raise]`).
     pub(crate) fn pause_line_catches(
         &self,
         activation: &Activation,

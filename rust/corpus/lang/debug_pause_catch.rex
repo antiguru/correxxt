@@ -4,8 +4,9 @@
    too, a condition a routine the line calls raises, one that a RAISE
    ... RETURN in an internal routine the line calls raises in the line, and
    one that a RAISE ... RETURN in an INTERPRET in the line raises
-   (debug_pause_raise has a RAISE in the line's own clauses). The stop is after a command, so that the internal routine, which has no
-   command, does not stop. The trace output is dropped. */
+   (debug_pause_raise has a RAISE in the line's own clauses). The stop is
+   after a command, so that the internal routine, which has no command,
+   does not stop. The trace output is dropped. */
 .debuginput~destination(.in~new(.array~of( -
   'do; x = zz_q; catch novalue; say "caught" condition("C"); end', -
   'do; do; x = zz_q; finally; say "finally"; end; catch novalue; say "caught past finally"; end', -

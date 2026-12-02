@@ -4,7 +4,10 @@
    hands back its value and raises the condition nowhere; a condition that a
    routine the line calls raises ends with the line. A CATCH clause of the
    line does not take a RAISE in the line's own clauses, with RETURN or
-   without. The trace output, whose
+   without, nor a RAISE without RETURN in an INTERPRET in the line or in an
+   internal routine the line calls. The line that calls the internal routine
+   turns tracing off first, so that the routine does not stop (ooRexx stops
+   in it, interrexx does not). The trace output, whose
    wording is the interpreter's own, is dropped. */
 .traceoutput~destination(.quiet~new)
 call probe 'raise user boom'
@@ -13,6 +16,8 @@ call probe 'say "line"; raise user boom return 5'
 call probe 'call h'
 call probe 'do; raise user boom; catch user boom; say "the line took it"; end'
 call probe 'do; do; raise user boom return 5; end; catch user boom; say "the line took it"; end'
+call probe 'do; interpret "raise user boom"; catch user boom; say "the line took it"; end'
+call probe 'do; trace o; call gn; catch user boom; say "the line took it"; end'
 signal on user boom name method_trapped
 .debuginput~destination(.in~new(.array~of('raise user boom', '')))
 say .o~new~m
@@ -35,6 +40,7 @@ trapped: say 'trapped' condition('C')
   nop
   say 'after the stop'
   return 'normal'
+gn: raise user boom
 ::routine h
   raise user boom
 ::class o
