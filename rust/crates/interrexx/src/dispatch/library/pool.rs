@@ -76,12 +76,12 @@ impl Interp {
             let answered = thread.enter(&activation, |_| call());
             (answered, activation.pending())
         };
-        let popped = self.pop_native_frame();
+        let mut popped = self.pop_native_frame();
         pin_leave!(self);
         if let Some(number) = pending {
             return Err(condition_of(number));
         }
-        match (answered, popped.raised) {
+        match (answered, popped.raise(self)) {
             (Some(value), None) => Ok(value),
             (_, Some(raised)) => Err(raised),
             (None, None) => Err(Loud::scheduler_inconsistency(
@@ -124,7 +124,7 @@ impl Interp {
             });
             (answered, activation.pending())
         };
-        let popped = self.pop_native_frame();
+        let mut popped = self.pop_native_frame();
         pin_leave!(self);
         if let Some(number) = pending {
             return Err(condition_of(number));
@@ -133,7 +133,7 @@ impl Interp {
             Ok(outcome) => outcome,
             Err(interrexx_api::values::Failure::Raised) => {
                 return Err(popped
-                    .raised
+                    .raise(self)
                     .expect("a host answering Raised holds the condition it raised"));
             }
             Err(refused) => return Err(self.refusal(refused, true, false)),
@@ -143,8 +143,8 @@ impl Interp {
         {
             self.roots.activity_mut().push_temp(object);
         }
-        if let Some(raised) = popped.raised {
-            let held = (raised, popped.additional, popped.result);
+        if let Some(raised) = popped.raise(self) {
+            let held = (raised, popped.additional, popped.result, popped.rc.take());
             self.raise_held_condition(held, None, None)?;
         }
         Ok(outcome)

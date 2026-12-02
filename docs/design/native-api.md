@@ -147,11 +147,13 @@ Raising and throwing differ, as in ooRexx:
 
 * `RaiseException*` and `RaiseCondition` record the condition and return to the extension, which
   runs on; the condition is raised when the native call returns, and the call's result is still
-  delivered.
-* `ThrowException*` and `ThrowCondition` unwind out of the extension's frames (running its
-  destructors). These slots and the call into an extension are `extern "C-unwind"`, and the call
-  boundary catches only that unwind. An extension linked with a static `libgcc`, or one that
-  swallows the unwind in `catch (...)`, aborts where ooRexx's would continue (a Deviation).
+  delivered. `ThrowObject` records its condition and returns in the same way; the condition is
+  thrown when the call returns.
+* `ThrowException*`, `ThrowCondition` and `Throw` unwind out of the extension's frames (running
+  its destructors), as `LoadLibrary` and `RegisterLibrary` do when a package hook they run
+  throws. These slots, `ThrowObject` and the call into an extension are `extern "C-unwind"`, and
+  the call boundary catches only that unwind. An extension linked with a static `libgcc`, or one
+  that swallows the unwind in `catch (...)`, aborts where ooRexx's would continue (a Deviation).
 * Every other slot is `extern "C"`, so a Rust panic there aborts.
 
 ## Loading libraries

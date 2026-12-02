@@ -1435,7 +1435,9 @@ nothing takes is reported as `SYNTAX 4.901` with its description: interrexx does
 so for any instance of String that is not null, an instance of a subclass of
 String included, where ooRexx reports `SYNTAX 4.1` for a number an operator made,
 for some numbers written as literals, such as `1 + 2` and `12`, and for an
-instance of a subclass of String. Ruled by the
+instance of a subclass of String. So does whether the native API's `Throw` takes
+a number as its description: interrexx takes one, where ooRexx raises
+`SYNTAX 93.900` for a number such as `1 + 2`. Ruled by the
 owner on 2026-11-21 (#891), and for THROW on 2026-11-29.
 
 ## 174. An operand made by an operation takes part with the digits it shows
@@ -1523,13 +1525,9 @@ tracks doing the same.
 ## 179. Language level 6.06
 
 interrexx implements language level 6.06. `.RexxInfo~languageLevel`, and the
-level in `PARSE VERSION` and `.RexxInfo~name`, read 6.06, and the native
-interface's interface versions are those of level 6.06. Its function tables
-have the `Throw` and `ThrowObject` members, so that code written for level 6.07
-builds, but a call of one ends the process with a message naming the member.
-ooRexx is at level 6.07: native code throws a condition with those members, and
-the level reads 6.07. Ruled by the owner on 2026-11-17 (#796), and for THROW on
-2026-11-24 (#804).
+level in `PARSE VERSION` and `.RexxInfo~name`, read 6.06. ooRexx is at level
+6.07, and the level reads 6.07. Ruled by the owner on 2026-11-17 (#796), and for
+THROW on 2026-11-24 (#804).
 
 The same difference applies to the [required language level in compiled
 images](r:env.invocation.rexxc.required-level). ooRexx records 6.07 when a

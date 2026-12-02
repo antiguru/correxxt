@@ -392,7 +392,7 @@ impl Interp {
                 None
             }
         };
-        let popped = self.pop_native_frame();
+        let mut popped = self.pop_native_frame();
         pin_leave!(self);
         self.collect_under_stress();
         if popped.reserved {
@@ -401,7 +401,7 @@ impl Interp {
                 scope: resolution.scope,
             });
         }
-        match popped.raised {
+        match popped.raise(self) {
             Some(failure) => {
                 self.reraise_in_caller(&failure);
                 Err(failure)
@@ -453,10 +453,10 @@ impl Interp {
             }
         };
         let (ran, code) = (self.native_frame().executable, self.native_frame().code);
-        let popped = self.pop_native_frame();
+        let mut popped = self.pop_native_frame();
         pin_leave!(self);
         self.collect_under_stress();
-        match popped.raised {
+        match popped.raise(self) {
             None if self.activity.native_park.is_some() => Ok(Started::Entered),
             None => Ok(Started::Ran(answered)),
             Some(failure) => {
@@ -750,7 +750,7 @@ impl Interp {
             self.pop_native_frame()
         } else {
             let token = self.native_token();
-            let (popped, frame) = self.take_native_frame();
+            let (popped, frame) = self.take_native_frame(false);
             self.activities.keep_abandoned(token, frame);
             popped
         };
@@ -879,7 +879,7 @@ impl Interp {
             });
             (answered, activation.pending())
         };
-        let popped = self.pop_native_frame();
+        let mut popped = self.pop_native_frame();
         pin_leave!(self);
         if let Some(number) = pending {
             return Err(condition_of(number));
@@ -888,7 +888,7 @@ impl Interp {
             Ok(value) => value,
             Err(Refused::Raised) => {
                 return Err(popped
-                    .raised
+                    .raise(self)
                     .expect("a host answering Raised holds the condition it raised"));
             }
             Err(refused) => return Err(self.refusal(refused, true, false)),
@@ -898,7 +898,7 @@ impl Interp {
         }
         Ok(HandledCommand {
             value,
-            raised: popped.raised,
+            raised: popped.raise(self),
             additional: popped.additional,
             result: popped.result,
         })
@@ -1016,14 +1016,14 @@ impl Interp {
     fn settle_native_call(
         &mut self,
         answered: Result<Option<ObjRef>, Refused>,
-        popped: Popped,
+        mut popped: Popped,
         packaged: bool,
         trapped: Option<ObjRef>,
     ) -> Result<Option<ObjRef>, Failure> {
         match answered {
             Err(Refused::Raised) => {
                 let raised = popped
-                    .raised
+                    .raise(self)
                     .expect("a host answering Raised holds the condition it raised");
                 // A thrown condition's ADDITIONAL object goes with it, as
                 // [`Interp::raise_held_condition`] sends it.
@@ -1033,10 +1033,10 @@ impl Interp {
                 self.reraise_in_caller(&raised);
                 Err(raised)
             }
-            Ok(value) => match popped.raised {
+            Ok(value) => match popped.raise(self) {
                 None => Ok(value),
                 Some(raised) => {
-                    let held = (raised, popped.additional, popped.result);
+                    let held = (raised, popped.additional, popped.result, popped.rc.take());
                     self.raise_held_condition(held, value, trapped)
                 }
             },
@@ -1053,15 +1053,16 @@ impl Interp {
     /// call's failure (`r[instr.throw.propagation]`); any other is offered to the caller's trap, and the call answers the
     /// condition's `RESULT` where no `SIGNAL ON` takes it, or else `returned`,
     /// what the call itself returned. As with `RAISE`, an untrapped `HALT` or
-    /// `NOMETHOD` is an error. `held` is the condition with its `ADDITIONAL`
-    /// and `RESULT` objects.
+    /// `NOMETHOD` is an error. `held` is the condition with its `ADDITIONAL`,
+    /// `RESULT` and `RC` objects; the `RC` object goes on only to the condition
+    /// object a trap takes (`r[native.calls.condition-object]`).
     fn raise_held_condition(
         &mut self,
-        held: (Failure, Option<ObjRef>, Option<ObjRef>),
+        held: (Failure, Option<ObjRef>, Option<ObjRef>, Option<ObjRef>),
         returned: Option<ObjRef>,
         trapped: Option<ObjRef>,
     ) -> Result<Option<ObjRef>, Failure> {
-        let (raised, additional, result) = held;
+        let (raised, additional, result, rc) = held;
         let answer = result.or(returned);
         let condition = match &raised {
             Failure::Raised(held) if !held.travels() => held.condition.to_string(),
@@ -1083,12 +1084,14 @@ impl Interp {
                     None => {
                         self.activity.pending_additional = additional;
                         self.activity.pending_result = result;
+                        self.activity.pending_rc = rc;
                         self.build_condition_object(held, Some(true))?
                     }
                 };
+                // The handler's `RC` variable is the condition object's `RC`.
                 self.activity.pending_traps.push_back(PendingTrap {
                     condition: condition.as_bytes().into(),
-                    rc: None,
+                    rc: held.rc.clone(),
                     description: held.description.clone(),
                     object: Some(object),
                     activation: self.activation().id,
@@ -1102,6 +1105,7 @@ impl Interp {
             Some(_) => {
                 self.activity.pending_additional = additional;
                 self.activity.pending_result = result;
+                self.activity.pending_rc = rc;
                 Err(raised)
             }
             None if condition == "HALT" => {
@@ -1149,11 +1153,14 @@ impl Interp {
             return Ok(None);
         }
         let held = held.clone();
+        // The `RC` object goes to this condition object, and to no other.
+        let rc = self.native_frame_mut().rc.take();
         let frame = self.native_frame();
         (
             self.activity.pending_additional,
             self.activity.pending_result,
-        ) = (frame.additional, frame.result);
+            self.activity.pending_rc,
+        ) = (frame.additional, frame.result, rc);
         let object = self.build_trapped_native_condition_object(&held)?;
         self.roots.activity_mut().push_temp(object);
         Ok(Some(object))
@@ -1186,6 +1193,7 @@ impl Interp {
                 raised: None,
                 additional: None,
                 result: None,
+                rc: None,
                 condition: None,
                 callee: false,
                 levels: None,
@@ -1240,7 +1248,7 @@ impl Interp {
     /// whether it was a method's, and keeps its cleared buffers for the next
     /// call to refill. The held condition's objects stay rooted as temps.
     fn pop_native_frame(&mut self) -> Popped {
-        let (answer, mut frame) = self.take_native_frame();
+        let (answer, mut frame) = self.take_native_frame(true);
         self.end_native_frame(&mut frame);
         self.activity.native_spares.push(frame);
         // A request the call made of this interpreter -- `RexxSetHalt` naming the thread it
@@ -1279,8 +1287,10 @@ impl Interp {
     }
 
     /// Pops the innermost native frame and takes its held condition out of
-    /// it, leaving the rest held.
-    fn take_native_frame(&mut self) -> (Popped, Box<crate::NativeFrame>) {
+    /// it, leaving the rest held. `raising` is false for a call that drops its
+    /// condition unraised, whose levels and thrown objects then go to no
+    /// other condition.
+    fn take_native_frame(&mut self, raising: bool) -> (Popped, Box<crate::NativeFrame>) {
         self.sync_api_changes();
         let mut frame = self
             .activity
@@ -1288,10 +1298,11 @@ impl Interp {
             .pop()
             .expect("the frame pushed for this call is still the innermost");
         // A condition `RAISE`d with no Rexx caller stops here.
-        if std::mem::take(&mut frame.callee) {
+        if std::mem::take(&mut frame.callee) || !raising {
             frame.raised = None;
             frame.additional = None;
             frame.result = None;
+            frame.rc = None;
         }
         let answer = Popped {
             raised: frame.raised.take(),
@@ -1299,6 +1310,7 @@ impl Interp {
             reserved: std::mem::take(&mut frame.reserved),
             additional: frame.additional.take(),
             result: frame.result.take(),
+            rc: frame.rc.take(),
         };
         frame.condition = None;
         // The levels of a condition the call raises again go back on the
@@ -1308,7 +1320,10 @@ impl Interp {
         {
             self.restore_failure_levels(levels);
         }
-        for object in [answer.additional, answer.result].into_iter().flatten() {
+        for object in [answer.additional, answer.result, answer.rc]
+            .into_iter()
+            .flatten()
+        {
             self.roots.activity_mut().push_temp(object);
         }
         (answer, frame)
@@ -1459,6 +1474,30 @@ struct Popped {
     reserved: bool,
     additional: Option<ObjRef>,
     result: Option<ObjRef>,
+    /// The `RC` object the held condition was given, which goes on to a
+    /// condition object only where one is built for that condition
+    /// ([`Popped::raise`], [`Interp::raise_held_condition`]).
+    rc: Option<ObjRef>,
+}
+
+impl Popped {
+    /// The held condition, for the caller to raise. A `SYNTAX` or thrown
+    /// condition hands its `RC` object to the condition object built where
+    /// it is taken (`r[native.calls.throw.names]`); any other keeps it here,
+    /// for [`Interp::raise_held_condition`] to hand on only where a trap
+    /// takes the condition. A condition left untrapped, or dropped as an
+    /// abandoned call drops it, leaves its object to no other condition
+    /// (`r[native.calls.condition-object]`).
+    fn raise(&mut self, interp: &mut Interp) -> Option<Failure> {
+        let raised = self.raised.take();
+        if let Some(Failure::Raised(held)) = &raised
+            && held.travels()
+            && let Some(rc) = self.rc.take()
+        {
+            interp.activity.pending_rc = Some(rc);
+        }
+        raised
+    }
 }
 
 /// A native call that leaves its driver, on its activity's record from
@@ -2671,6 +2710,7 @@ impl Interp {
         frame.additional = additional;
         frame.result = None;
         frame.condition = None;
+        frame.rc = None;
         frame.callee = false;
         frame.levels = Some(levels);
         Condition

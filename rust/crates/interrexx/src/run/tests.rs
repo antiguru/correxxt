@@ -146,6 +146,7 @@ fn a_stale_native_frame_token_is_refused() {
             raised: None,
             additional: None,
             result: None,
+            rc: None,
             condition: None,
             callee: false,
             levels: None,

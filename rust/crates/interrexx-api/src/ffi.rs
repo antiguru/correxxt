@@ -224,6 +224,7 @@ pub static METHOD_CONTEXT: MethodContextInterface = {
     table.ThrowException2 = throw_exception2::<RexxMethodContext_>;
     table.ThrowException = throw_exception::<RexxMethodContext_>;
     table.ThrowCondition = throw_condition::<RexxMethodContext_>;
+    table.Throw = throw::<RexxMethodContext_>;
     table.SetObjectVariable = set_object_variable;
     table.DropObjectVariable = drop_object_variable;
     table.GetCSelf = get_cself;
@@ -258,6 +259,7 @@ pub static CALL_CONTEXT: CallContextInterface = {
     table.ThrowException2 = throw_exception2::<RexxCallContext_>;
     table.ThrowException = throw_exception::<RexxCallContext_>;
     table.ThrowCondition = throw_condition::<RexxCallContext_>;
+    table.Throw = throw::<RexxCallContext_>;
     table.GetContextDigits = get_context_digits;
     table.GetContextFuzz = get_context_fuzz;
     table.GetContextForm = get_context_form;
@@ -296,6 +298,7 @@ pub static EXIT_CONTEXT: ExitContextInterface = {
     table.ThrowException2 = throw_exception2::<RexxExitContext_>;
     table.ThrowException = throw_exception::<RexxExitContext_>;
     table.ThrowCondition = throw_condition::<RexxExitContext_>;
+    table.Throw = throw::<RexxExitContext_>;
     table
 };
 
@@ -482,6 +485,7 @@ pub const THREAD: RexxThreadInterface = {
     table.HaltThread = halt_thread;
     table.SetThreadTrace = set_thread_trace;
     table.RaiseConditionObject = raise_condition_object;
+    table.ThrowObject = throw_object;
     table
 };
 
@@ -1619,6 +1623,10 @@ trait CallLinked {
     /// table, as a refusal records them.
     const THROW: [&'static str; 3];
 
+    /// The `Throw` member's name in this context's table, as a refusal
+    /// records it.
+    const THROW_SLOT: &'static str;
+
     /// The thread context `context` links.
     ///
     /// # Safety
@@ -1632,6 +1640,7 @@ impl CallLinked for RexxMethodContext_ {
         "MethodContextInterface.ThrowException1",
         "MethodContextInterface.ThrowException2",
     ];
+    const THROW_SLOT: &'static str = "MethodContextInterface.Throw";
 
     unsafe fn thread_of(context: *mut Self) -> *mut RexxThreadContext_ {
         // SAFETY: the caller guarantees `context` is live.
@@ -1645,6 +1654,7 @@ impl CallLinked for RexxCallContext_ {
         "CallContextInterface.ThrowException1",
         "CallContextInterface.ThrowException2",
     ];
+    const THROW_SLOT: &'static str = "CallContextInterface.Throw";
 
     unsafe fn thread_of(context: *mut Self) -> *mut RexxThreadContext_ {
         // SAFETY: the caller guarantees `context` is live.
@@ -1658,6 +1668,7 @@ impl CallLinked for RexxExitContext_ {
         "ExitContextInterface.ThrowException1",
         "ExitContextInterface.ThrowException2",
     ];
+    const THROW_SLOT: &'static str = "ExitContextInterface.Throw";
 
     unsafe fn thread_of(context: *mut Self) -> *mut RexxThreadContext_ {
         // SAFETY: the caller guarantees `context` is live.
@@ -2573,6 +2584,30 @@ unsafe extern "C-unwind" fn throw_condition<C: CallLinked>(
         // SAFETY: the caller guarantees the terminator.
         let name = unsafe { name_of(name) }.unwrap_or_default();
         activation.raise_condition(name, description.cast(), additional, result);
+    })
+}
+
+/// `Throw`: the condition thrown where the native code was called, or the
+/// error its arguments are, then out of the extension
+/// (`r[native.calls.throw]`).
+///
+/// # Safety
+/// As [`activation_of`], and a non-null `name` is NUL-terminated.
+unsafe extern "C-unwind" fn throw<C: CallLinked>(
+    context: *mut C,
+    name: CSTRING,
+    rc: RexxObjectPtr,
+    description: RexxStringObject,
+    additional: RexxObjectPtr,
+) {
+    throw_after(|| {
+        // SAFETY: as `activation_of`.
+        let Some(activation) = (unsafe { activation_of(context) }) else {
+            return;
+        };
+        // SAFETY: the caller guarantees the terminator.
+        let name = unsafe { name_of(name) };
+        activation.throw(C::THROW_SLOT, name, rc, description.cast(), additional);
     })
 }
 
@@ -5830,7 +5865,21 @@ unsafe extern "C" fn raise_condition_object(
     let mut room = Room::new();
     // SAFETY: as `whole_number_to_object`.
     or_nothing!(unsafe { innermost_activation(&mut room, context, "RaiseConditionObject") })
-        .raise_condition_object(condition.cast());
+        .raise_condition_object(condition.cast(), false);
+}
+
+/// `ThrowObject`: the condition a condition object describes is thrown once
+/// the call returns (`r[native.calls.throw-object]`).
+/// # Safety
+/// As [`whole_number_to_object`].
+unsafe extern "C-unwind" fn throw_object(
+    context: *mut RexxThreadContext_,
+    condition: RexxDirectoryObject,
+) {
+    let mut room = Room::new();
+    // SAFETY: as `whole_number_to_object`.
+    or_nothing!(unsafe { innermost_activation(&mut room, context, "ThrowObject") })
+        .raise_condition_object(condition.cast(), true);
 }
 
 /// # Safety
@@ -7140,6 +7189,48 @@ mod tests {
             host.held,
             Some(Held::Named(b"USER THING".to_vec(), [None, sub, None]))
         );
+    }
+
+    /// **`Throw` reports a handle the call does not hold as 93.911 naming its
+    /// argument**, as `ThrowObject` does, rather than throwing as though the
+    /// argument were not given; a null handle is an argument not given.
+    #[test]
+    fn throw_reports_an_unknown_handle_by_its_argument() {
+        for position in 0..3 {
+            let mut host = FakeHost::new();
+            let gone = host.text(b"gone");
+            let stale = host.locals.register(gone);
+            host.locals.clear();
+            let live = host.text(b"live");
+            let live = host.locals.register(live);
+            assert_eq!(host.locals.resolve(stale), None, "the handle is stale");
+            let mut handles = [std::ptr::null_mut(), live, std::ptr::null_mut()];
+            handles[position] = stale;
+            let mut strings = CStringPool::new();
+            let activation = values::Activation::new(Conversion {
+                host: (&mut host).into(),
+                strings: &mut strings,
+            });
+            let [rc, description, additional] = handles;
+            activation.throw(
+                "CallContextInterface.Throw",
+                Some(b"ERROR"),
+                rc,
+                description,
+                additional,
+            );
+            drop(activation);
+            let Some(Held::Syntax(93_911, Some(array))) = host.held else {
+                panic!("argument {}: the host holds {:?}", position + 2, host.held);
+            };
+            let items: Vec<Option<Vec<u8>>> = host
+                .items(array)
+                .expect("an array")
+                .into_iter()
+                .map(|item| host.bytes(item?))
+                .collect();
+            assert_eq!(items, [Some((position + 2).to_string().into_bytes())]);
+        }
     }
 
     /// A raise's substitutions reach the host as one array, in order.

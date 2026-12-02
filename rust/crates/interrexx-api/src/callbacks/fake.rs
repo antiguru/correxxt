@@ -619,8 +619,17 @@ impl Surface for FakeHost {
 
     fn set_trace(&mut self, _all: bool, _on: bool) {}
 
-    fn raise_condition_object(&mut self, _condition: ObjRef) -> bool {
+    fn raise_condition_object(&mut self, _condition: ObjRef, _thrown: bool) -> bool {
         false
+    }
+
+    fn throw(
+        &mut self,
+        _name: Option<&[u8]>,
+        _rc: Option<ObjRef>,
+        _description: Option<ObjRef>,
+        _additional: Option<ObjRef>,
+    ) {
     }
 
     fn stack_command_handler(&mut self, name: &[u8], handler: crate::load::CommandHandler) {

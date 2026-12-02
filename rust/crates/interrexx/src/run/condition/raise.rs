@@ -367,6 +367,47 @@ impl Interp {
         Ok(())
     }
 
+    /// The `SYNTAX` condition a `Throw` call throws for the error code `code`,
+    /// with the object its `ADDITIONAL` entry holds, or the error `THROW
+    /// SYNTAX` gives for that code or that additional information
+    /// (`r[native.calls.throw]`).
+    pub(crate) fn api_thrown_syntax(
+        &mut self,
+        code: ObjRef,
+        description: Option<Vec<u8>>,
+        additional: Option<ObjRef>,
+    ) -> Result<(Raised, Option<ObjRef>), Failure> {
+        let code = self.required_string_value(code)?;
+        self.roots.activity_mut().push_temp(code);
+        let text = self.to_text(code).to_vec();
+        if names_no_error(&text) {
+            return Err(throw_syntax_condition(&text, Vec::new(), true).into());
+        }
+        let (carried, substitutions) = match additional {
+            Some(value) => {
+                let (carried, array) = self.syntax_additional_array(value)?;
+                self.roots.activity_mut().push_temp(carried);
+                let slots = self
+                    .array_slots(array)
+                    .map(<[_]>::to_vec)
+                    .unwrap_or_default();
+                let mut substitutions = Vec::with_capacity(slots.len());
+                for slot in slots {
+                    substitutions.push(match slot {
+                        Some(item) => self.string_value_text(item)?,
+                        None => Vec::new(),
+                    });
+                }
+                (Some(carried), substitutions)
+            }
+            None => (None, Vec::new()),
+        };
+        let mut raised = throw_syntax_condition(&text, substitutions, true);
+        raised.description = description;
+        raised.delivery.marks.set_thrown(true);
+        Ok((raised, carried))
+    }
+
     /// The value a `SYNTAX` condition carries and the array holding its
     /// message substitutions. An `Array` subclass holds its items separately.
     fn syntax_additional_array(&mut self, value: ObjRef) -> Result<(ObjRef, ObjRef), Failure> {

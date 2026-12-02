@@ -1103,18 +1103,15 @@ impl Interp {
     ) -> Result<CommandOutcome, Failure> {
         let condition = match handled.raised {
             None => None,
-            Some(Failure::Raised(held))
-                if !held.condition.eq_ignore_ascii_case("SYNTAX")
-                    && !held.delivery.marks.thrown() =>
-            {
-                Some(Box::new(HandlerCondition {
-                    name: held.condition.to_ascii_uppercase().into_bytes(),
-                    description: held.description,
-                    description_is_nil: false,
-                    additional: handled.additional,
-                    result: handled.result,
-                }))
-            }
+            // A `SYNTAX` or thrown condition leaves the command as it leaves a
+            // native call (`r[native.calls.throw]`).
+            Some(Failure::Raised(held)) if !held.travels() => Some(Box::new(HandlerCondition {
+                name: held.condition.to_ascii_uppercase().into_bytes(),
+                description: held.description,
+                description_is_nil: false,
+                additional: handled.additional,
+                result: handled.result,
+            })),
             Some(raised) => {
                 if handled.additional.is_some() {
                     self.activity.pending_additional = handled.additional;

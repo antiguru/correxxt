@@ -64,33 +64,11 @@ const RECORDED: &[(&str, bool)] = &[
     // Deviation 173: expects no description from `DecodeConditionInfo` for
     // `RAISE ... DESCRIPTION (2 + 3)`, a number an operator made.
     ("METHOD.TESTDECODECONDITION03", true),
-    // Level 6.07 THROW (Deviation 179, #804): these call a Throw or ThrowObject
-    // member, which refuses by ending the process, so they run on neither side.
-    ("METHOD.TESTTHROWOBJECTUSER", false),
-    ("METHOD.TESTTHROWOBJECTHANDMADE", false),
-    ("METHOD.TESTTHROWOBJECTSYNTAX", false),
-    ("METHOD.TESTTHROWOBJECTCALLON", false),
-    ("METHOD.TESTTHROWOBJECTOPTIONSSYNTAX", false),
-    ("METHOD.TESTTHROWOBJECTERRORS", false),
-    ("METHOD.TESTTHROW01", false),
-    ("METHOD.TESTTHROW02", false),
-    ("METHOD.TESTTHROW03", false),
-    ("METHOD.TESTTHROW04", false),
-    ("METHOD.TESTTHROW06", false),
-    ("FUNCTION.TEST_ADDCOMMANDENVIRONMENT_THROW", false),
-    (
-        "FUNCTION.TEST_ADDCOMMANDENVIRONMENT_THROW_REDIRECTING",
-        false,
-    ),
-    ("FUNCTION.TEST_ADDCOMMANDENVIRONMENT_THROW_ERROR", false),
-    ("FUNCTION.TEST_NATIVECOMMANDHANDLER_FORWARD_THROW", false),
-    ("FUNCTION.TESTTHROWROUTINE01", false),
-    ("FUNCTION.TESTTHROWROUTINE02", false),
-    ("FUNCTION.TESTTHROWROUTINE03", false),
-    ("METHOD.TESTTHROWOBJECTFROMCALLEE", false),
-    // Level 6.07 THROW (Deviation 179, #804): these call a Throw member in a
-    // child process, which ends that process.
-    ("METHOD.TESTTHROW05", true),
+    // The text of a 93.900 message is the program's, and its own here
+    // (`r[conv.error.text]`): Throw's argument errors.
+    ("METHOD.TESTTHROW06", true),
+    // The text of 4.901 differs (`r[conv.error.text]`): the uncaught report of
+    // a condition native code threw.
     ("METHOD.TESTTHROW07", true),
     ("FUNCTION.TEST_ADDCOMMANDENVIRONMENT_THROW_UNCAUGHT", true),
     // Level 6.07 (Deviation 179, #804): the oracle's build of the test library
