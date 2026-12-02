@@ -1268,6 +1268,7 @@ lang/while_retest_blame.rex
 lang/raise_propagate_traceback.rex
 lang/raise_propagate_return_line.rex
 lang/reply_propagate_traceback.rex
+lang/reply_throw_propagate_traceback.rex
 lang/stream_boundary_report.rex
 lang/stream_boundary_arity.rex
 lang/until_retest_blame.rex

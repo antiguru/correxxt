@@ -911,6 +911,16 @@ impl Interp {
         // line: the condition's report already has theirs.
         let trapper = self.trapping_depth(active);
         self.activity.propagate_absorb = trapper + self.fragments_within(trapper);
+        // A `REPLY` since the trap left the levels above the trapping one on
+        // the sender's activity, and the object's traceback still has them.
+        if !active.replied
+            && self
+                .frame_at(trapper)
+                .is_some_and(|frame| frame.reply != ReplyState::None)
+            && let Some(object) = object
+        {
+            self.propagate_after_reply(object)?;
+        }
         self.activity.reraised_object = object;
         Ok(passed)
     }
