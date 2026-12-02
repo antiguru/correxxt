@@ -1650,6 +1650,7 @@ impl Interp {
             activity.pending_result,
             activity.pending_description,
             activity.pending_rc,
+            activity.pending_entries,
         ];
         let frame = self.roots.activity_mut().push_frame();
         for &object in messages.iter().chain(supplied.iter().flatten()) {
@@ -1671,12 +1672,13 @@ impl Interp {
             }
         }
         if notified.is_ok() {
-            let [additional, result, description, rc] = supplied;
+            let [additional, result, description, rc, entries] = supplied;
             let activity = &mut self.activity;
             activity.pending_additional = additional;
             activity.pending_result = result;
             activity.pending_description = description;
             activity.pending_rc = rc;
+            activity.pending_entries = entries;
         }
         self.roots.activity_mut().pop_frame(frame);
         notified.err()

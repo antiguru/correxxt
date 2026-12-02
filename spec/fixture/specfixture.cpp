@@ -301,10 +301,11 @@ RexxRoutine1(CSTRING, FxThrowObjectRaise, RexxObjectPtr, condition)
 }
 
 // Raises the condition the condition object `condition` describes, or throws it where `how` is
-// `throw`, then sets the caller's variable `SEEN` to the `RC` entry of the condition the routine
-// holds, as `GetConditionInfo` answers it, and answers `returned`.
-// Serves r[native.calls.condition-object].
-RexxRoutine2(CSTRING, FxConditionRc, RexxObjectPtr, condition, CSTRING, how)
+// `throw`, then sets the caller's variable `SEEN` to the entry `name`, `RC` where it is omitted,
+// of the condition the routine holds, as `GetConditionInfo` answers it, and answers `returned`.
+// Serves r[native.calls.condition-object] and r[native.calls.condition-object.entries].
+RexxRoutine3(CSTRING, FxConditionRc, RexxObjectPtr, condition, CSTRING, how, OPTIONAL_CSTRING,
+             name)
 {
     if (strcmp(how, "throw") == 0)
     {
@@ -314,7 +315,8 @@ RexxRoutine2(CSTRING, FxConditionRc, RexxObjectPtr, condition, CSTRING, how)
     {
         context->RaiseConditionObject((RexxDirectoryObject)condition);
     }
-    RexxObjectPtr seen = context->DirectoryAt(context->GetConditionInfo(), "RC");
+    RexxObjectPtr seen =
+        context->DirectoryAt(context->GetConditionInfo(), name == NULL ? "RC" : name);
     context->SetContextVariable("SEEN", seen == NULLOBJECT ? context->String("none") : seen);
     return "returned";
 }

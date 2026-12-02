@@ -36,6 +36,7 @@ impl Surface for Interp {
         frame.result = None;
         frame.condition = None;
         frame.rc = None;
+        frame.entries = None;
         frame.callee = false;
         frame.levels = None;
     }
@@ -76,6 +77,7 @@ impl Surface for Interp {
         frame.result = None;
         frame.condition = None;
         frame.rc = None;
+        frame.entries = None;
         frame.callee = false;
         frame.levels = None;
     }
@@ -123,10 +125,11 @@ impl Surface for Interp {
         let levels = frame.levels.clone();
         // The frame keeps its `RC` object for the condition object the caller
         // builds once the call returns (`r[native.calls.condition-object]`).
-        let rc = frame.rc;
+        let (rc, entries) = (frame.rc, frame.entries);
         self.activity.pending_additional = additional;
         self.activity.pending_result = result;
         self.activity.pending_rc = rc;
+        self.activity.pending_entries = entries;
         let object = self
             .build_native_condition_object(&raised, levels.as_ref())
             .ok()?;
@@ -929,8 +932,17 @@ impl Surface for Interp {
         };
         let mut raised = raised;
         raised.delivery.marks.set_thrown(thrown);
+        let entries = match self.condition_entries_copy(condition) {
+            Ok(entries) => entries,
+            Err(failure) => {
+                self.hold_native_condition(failure);
+                return true;
+            }
+        };
         self.hold_raised(raised, additional, result, None);
-        self.native_frame_mut().rc = rc_object;
+        let frame = self.native_frame_mut();
+        frame.rc = rc_object;
+        frame.entries = Some(entries);
         true
     }
 
@@ -1071,6 +1083,7 @@ impl Interp {
         frame.additional = additional;
         frame.result = result;
         frame.rc = None;
+        frame.entries = None;
         frame.condition = condition;
         frame.callee = false;
         frame.levels = None;

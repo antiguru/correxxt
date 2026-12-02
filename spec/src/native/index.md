@@ -80,7 +80,7 @@ to the next.
 | `FxThrowObject` | a condition directory | throws the condition described by the directory, sets the caller's variable `AFTER` to `ran on`, and answers `returned` |
 | `FxThrowObjectRaise` | a condition directory | throws the condition the directory describes, then raises `SYNTAX 40.900` with the message `after`, and answers `returned` |
 | `FxSendKeep` | an object and a message name | sends the message, sets the caller's variable `SEEN` to the `THROWN` entry of the condition the message left pending, or to `none`, and answers `returned`, leaving the condition pending |
-| `FxConditionRc` | a condition directory, and `raise` or `throw` | raises the condition the directory describes, or throws it where the second argument is `throw`, sets the caller's variable `SEEN` to the `RC` entry of the condition `GetConditionInfo` then gives, or to `none`, and answers `returned` |
+| `FxConditionRc` | a condition directory, `raise` or `throw`, and optionally an entry name | raises the condition the directory describes, or throws it where the second argument is `throw`, sets the caller's variable `SEEN` to the entry the third argument names, `RC` where it is omitted, of the condition `GetConditionInfo` then gives, or to `none`, and answers `returned` |
 | `FxSetVar`, `FxGetVar`, `FxDropVar` | a variable name, and for `FxSetVar` a value | set, get (or `(unset)`) and drop a variable of the caller |
 | `FxNumeric` | none | the caller's `DIGITS`, `FUZZ` and `FORM` |
 | `FxOnThread` | an object and a message name | starts a thread that attaches to the interpreter, sends the message to the object and detaches; answers `1` at once |

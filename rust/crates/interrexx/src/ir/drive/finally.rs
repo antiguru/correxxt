@@ -57,7 +57,7 @@ pub(crate) struct HeldFailure {
     reraise_leaving: usize,
     /// `pending_additional`, `pending_result`, `pending_description`,
     /// `pending_rc`, `reraised_object` and `traceback_object`.
-    objects: [Option<ObjRef>; 6],
+    objects: [Option<ObjRef>; 7],
     /// The line `SIGL` is set to where a trap takes the failure.
     line: usize,
     /// The trap that took the failure before the clause ran, which takes it
@@ -147,6 +147,7 @@ impl Interp {
                 activity.pending_result.take(),
                 activity.pending_description.take(),
                 activity.pending_rc.take(),
+                activity.pending_entries.take(),
                 activity.reraised_object.take(),
                 activity.traceback_object.take(),
             ],
@@ -176,6 +177,7 @@ impl Interp {
                     result,
                     description,
                     rc,
+                    entries,
                     reraised_object,
                     traceback,
                 ],
@@ -198,6 +200,7 @@ impl Interp {
         activity.pending_result = result;
         activity.pending_description = description;
         activity.pending_rc = rc;
+        activity.pending_entries = entries;
         activity.reraised_object = reraised_object;
         activity.traceback_object = traceback;
         activity.clause_state.relocate(line);

@@ -1660,6 +1660,7 @@ impl Interp {
         match self.trap_or_catch_for(name, crate::ir::drive::RaisedCode::of(&raised)) {
             Some(trap) if trap.call => {
                 self.activity.pending_rc = rc;
+                self.activity.pending_entries = None;
                 self.activity.pending_additional = held.additional;
                 self.activity.pending_result = held.result;
                 self.activity.pending_description = description;
@@ -1679,6 +1680,7 @@ impl Interp {
             }
             Some(_) => {
                 self.activity.pending_rc = rc;
+                self.activity.pending_entries = None;
                 self.activity.pending_additional = held.additional;
                 self.activity.pending_result = held.result;
                 self.activity.pending_description = description;
@@ -1747,6 +1749,7 @@ impl Interp {
             Some(trap) if trap.call && self.call_trap_delayed(condition.as_bytes()) => Ok(()),
             Some(trap) if trap.call => {
                 self.activity.pending_rc = supplied_object;
+                self.activity.pending_entries = None;
                 // Built now, not at delivery: by then this clause has
                 // finished and `POSITION` and `STACKFRAMES` no longer exist
                 // to be read.
@@ -1766,6 +1769,7 @@ impl Interp {
             }
             Some(_) => {
                 self.activity.pending_rc = supplied_object;
+                self.activity.pending_entries = None;
                 Err(raised.into())
             }
             None if condition == "FAILURE" => {

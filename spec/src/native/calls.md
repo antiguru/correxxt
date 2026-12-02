@@ -414,6 +414,61 @@ returned
 42.3 String
 ```
 
+r[native.calls.condition-object.entries]
+The condition object of a condition raised from a condition object also keeps
+every other entry of that Directory, under the index it has there: an `EXTRA`
+entry, an entry whose index is in lowercase, or the `CODE` of a condition
+other than `SYNTAX`. An entry the condition sets itself is the condition's own,
+such as `POSITION`, `PROPAGATED` and `TRACEBACK`, and, for `SYNTAX`, `RC`,
+`ERRORTEXT` and `MESSAGE`. The `RESULT` entry is kept as well, for a `SYNTAX`
+condition and a thrown one too. This holds whether a CALL ON or SIGNAL ON trap
+or a CATCH clause takes the condition, and for the object `GetConditionInfo`
+gives. The condition object is a copy, not the Directory itself.
+
+```rexx
+d = .directory~new
+d~condition = 'SYNTAX'
+d~code = '40.1'
+d~extra = 'x'
+d['lower'] = 'lo'
+d~errortext = 'mine'
+d~position = 0
+d~result = 'res'
+signal on syntax
+call fxconditionobject d
+exit
+syntax: o = condition('o')
+say o~extra o['lower'] o~errortext~word(1) (o~position > 0) o~result (o == d)
+d = .directory~new
+d~condition = 'USER U'
+d~code = 'cd'
+d~result = 'res'
+d~propagated = 'pr'
+do
+  call fxthrowobject d
+catch c = user u
+  say c~code c~result c~propagated
+end
+say fxconditionrc(d, 'raise', 'CODE') seen
+call on user u name h
+call fxconditionobject d
+signal on user u name s
+call fxconditionobject d
+exit
+h: say 'handler' condition('o')~code condition('o')~instruction
+  return
+s: say 'signal' condition('o')~code condition('o')~instruction
+::requires 'specfixture' LIBRARY
+```
+
+```output
+x lo Incorrect 1 res 0
+cd res 1
+res cd
+handler cd CALL
+signal cd SIGNAL
+```
+
 r[native.calls.send]
 A routine may send a message to an object and receive its result. A condition
 that the message raises and does not trap ends the message and is held for the

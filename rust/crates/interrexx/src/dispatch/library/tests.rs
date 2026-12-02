@@ -584,6 +584,7 @@ fn a_signature_refusal_is_numbered_for_a_method_or_a_routine() {
             additional: None,
             result: None,
             rc: None,
+            entries: None,
         },
         true,
         None,
@@ -1064,7 +1065,7 @@ fn an_abandoned_calls_thrown_objects_reach_no_other_condition() {
             false => None,
             true => {
                 let mut held = interp.take_failure_levels();
-                held.hold_thrown_objects(Some(description), Some(rc));
+                held.hold_thrown_objects([Some(description), Some(rc), None]);
                 Some(held)
             }
         };

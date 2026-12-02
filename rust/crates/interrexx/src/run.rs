@@ -460,14 +460,30 @@ pub(crate) struct FailureLevels {
     reraise_leaving: usize,
     propagate_absorb: usize,
     failed_sends: Vec<ObjRef>,
-    /// The `DESCRIPTION` and `RC` objects of a thrown condition held by a
-    /// native call, which belong to that condition and not to the activity
+    /// The [`ThrownObjects`] of a thrown condition held by a native call,
+    /// which belong to that condition and not to the activity
     /// (`r[instr.throw.information]`): a call that clears the condition
     /// drops them with it.
-    thrown_objects: [Option<ObjRef>; 2],
+    thrown_objects: ThrownObjects,
 }
 
+/// The `DESCRIPTION`, `RC` and other entries
+/// ([`crate::activity::Activity::pending_entries`]) a thrown condition was
+/// thrown with, in that order.
+pub(crate) type ThrownObjects = [Option<ObjRef>; 3];
+
 impl FailureLevels {
+    /// Puts the condition's thrown objects back on `activity` for the
+    /// condition object built from them, where it was thrown with any.
+    pub(crate) fn thrown_objects_pending(&self, activity: &mut crate::activity::Activity) {
+        let [description, rc, entries] = self.thrown_objects;
+        if self.thrown_objects.iter().any(Option::is_some) {
+            activity.pending_description = description;
+            activity.pending_rc = rc;
+            activity.pending_entries = entries;
+        }
+    }
+
     /// The levels a condition object built from these lists: their sites
     /// and sealed frames, the innermost level with a package, and how the
     /// failure travelled.
@@ -487,15 +503,10 @@ impl FailureLevels {
         self.reraised_object
     }
 
-    /// Hands the condition's own `DESCRIPTION` and `RC` objects to these
-    /// levels, which keep them for as long as the condition is held.
-    pub(crate) fn hold_thrown_objects(&mut self, description: Option<ObjRef>, rc: Option<ObjRef>) {
-        self.thrown_objects = [description, rc];
-    }
-
-    /// The `DESCRIPTION` and `RC` objects the condition was thrown with.
-    pub(crate) fn thrown_objects(&self) -> [Option<ObjRef>; 2] {
-        self.thrown_objects
+    /// Hands the condition's own objects to these levels, which keep them
+    /// for as long as the condition is held.
+    pub(crate) fn hold_thrown_objects(&mut self, objects: ThrownObjects) {
+        self.thrown_objects = objects;
     }
 
     /// The objects these levels name, for a holder's roots.
@@ -3855,7 +3866,7 @@ impl Interp {
             reraise_leaving: std::mem::take(&mut activity.reraise_leaving),
             propagate_absorb: std::mem::take(&mut activity.propagate_absorb),
             failed_sends: std::mem::take(&mut activity.failed_sends),
-            thrown_objects: [None, None],
+            thrown_objects: [None; 3],
         };
         self.root_failure_levels(&kept);
         kept
@@ -3878,7 +3889,7 @@ impl Interp {
             reraise_leaving: activity.reraise_leaving,
             propagate_absorb: activity.propagate_absorb,
             failed_sends: activity.failed_sends.clone(),
-            thrown_objects: [None, None],
+            thrown_objects: [None; 3],
         };
         self.root_failure_levels(&kept);
         kept
@@ -3909,6 +3920,7 @@ impl Interp {
 
     pub(crate) fn restore_failure_levels(&mut self, kept: FailureLevels) {
         let activity = &mut self.activity;
+        kept.thrown_objects_pending(activity);
         activity.failure_site = kept.site;
         activity.failure_sites = kept.sites;
         activity.failure_frame = kept.frame;
@@ -3921,11 +3933,6 @@ impl Interp {
         activity.reraise_leaving = kept.reraise_leaving;
         activity.propagate_absorb = kept.propagate_absorb;
         activity.failed_sends = kept.failed_sends;
-        let [description, rc] = kept.thrown_objects;
-        if description.is_some() || rc.is_some() {
-            activity.pending_description = description;
-            activity.pending_rc = rc;
-        }
     }
 
     /// Forgets every level a failure has left, which a trap or a report has
@@ -4713,19 +4720,20 @@ impl Interp {
             Some((failure, condition)) => (Some(failure), Some(condition)),
             None => (None, previous),
         };
-        if let Some((levels, [additional, result, description, rc])) = condition {
+        if let Some((levels, [additional, result, description, rc, entries])) = condition {
             self.restore_failure_levels(levels);
             self.activity.pending_additional = additional;
             self.activity.pending_result = result;
             self.activity.pending_description = description;
             self.activity.pending_rc = rc;
+            self.activity.pending_entries = entries;
         }
         self.roots.activity_mut().pop_frame(frame);
         failure
     }
 
     /// Roots a condition while the remaining `CLOSE` sends run.
-    fn take_stream_close_condition(&mut self) -> (FailureLevels, [Option<ObjRef>; 4]) {
+    fn take_stream_close_condition(&mut self) -> (FailureLevels, [Option<ObjRef>; 5]) {
         let levels = self.take_failure_levels();
         self.hold_origin_package(levels.origin);
         let pending = [
@@ -4733,6 +4741,7 @@ impl Interp {
             self.activity.pending_result.take(),
             self.activity.pending_description.take(),
             self.activity.pending_rc.take(),
+            self.activity.pending_entries.take(),
         ];
         for object in pending.into_iter().flatten() {
             self.roots.activity_mut().push_temp(object);
