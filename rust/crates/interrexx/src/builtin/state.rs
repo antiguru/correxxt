@@ -137,14 +137,16 @@ pub(crate) fn gc(interp: &mut Interp, name: &[u8], args: Args<'_>) -> Result<Obj
     Ok(crate::eval::logical(true))
 }
 
-/// `ERRORTEXT(n)`: the message for the error number or error code `n`, or the
-/// null string when the catalogue has no entry (`r[bif.errortext.n]`).
+/// `ERRORTEXT(n)` and `ERRORTEXT(n, values)`: the message for the error
+/// number or error code `n`, or the null string when the catalogue has no
+/// entry (`r[bif.errortext.n]`).
 ///
 /// A whole number is an error number, 0-99. Anything else holding a period is
 /// an error code: the part before the first period is the error number and
 /// the part after it the subcode, 0-999, each a whole number as written, so
 /// `40.1` and `40.001` are both subcode 1 and `40.10` is subcode 10. A
-/// subcode's message keeps its `&n` places.
+/// subcode's message keeps its `&n` places unless `values` fills them
+/// (`r[bif.errortext.values]`).
 pub(crate) fn errortext(
     interp: &mut Interp,
     name: &[u8],
@@ -177,13 +179,60 @@ pub(crate) fn errortext(
         }
         Err(other) => return Err(other),
     };
+    // The values are checked whether or not the code has a message, after
+    // the code itself (`r[bif.errortext.values]`).
+    let values = match super::arg(args, 2) {
+        Some(value) => Some(errortext_values(interp, name, value)?),
+        None => None,
+    };
     let text = u16::try_from(major)
         .ok()
         .zip(u16::try_from(minor).ok())
         .and_then(|(major, minor)| interrexx_inventory::errors::lookup(major, minor))
         .map(|message| message.text)
         .unwrap_or_default();
-    Ok(interp.text(text.as_bytes()))
+    let filled = match values {
+        Some(Values::One(item)) => {
+            interrexx_inventory::errors::substitute_leading(text, 1, |index| {
+                Ok::<_, Failure>(if index == 0 { item.clone() } else { Vec::new() })
+            })?
+        }
+        // Each item is read from the array, and rendered, only as it fills its
+        // place, so a rendering that changes the array changes what the later
+        // places read (`r[bif.errortext.values.fill]`).
+        Some(Values::Array { array, size }) => {
+            interrexx_inventory::errors::substitute_leading(text, size, |index| {
+                match interp.single_dimensional_item(array, index) {
+                    Some(item) => interp.string_value_text(item),
+                    None => Ok(Vec::new()),
+                }
+            })?
+        }
+        None => return Ok(interp.text(text.as_bytes())),
+    };
+    Ok(interp.text_built(filled))
+}
+
+/// The values argument of `ERRORTEXT` (`r[bif.errortext.values]`).
+enum Values {
+    /// A string, which stands for an array of that one item.
+    One(Vec<u8>),
+    /// A single-dimensional array and its size when ERRORTEXT was called.
+    Array { array: ObjRef, size: usize },
+}
+
+/// The values argument of `ERRORTEXT`: a string is an array of that one item,
+/// an array holds its own, and anything else is refused. No `STRING` method is
+/// sent to it (`r[bif.errortext.values]`).
+fn errortext_values(interp: &mut Interp, name: &[u8], value: ObjRef) -> Result<Values, Failure> {
+    if interp.is_string_valued(value) {
+        return Ok(Values::One(interp.to_text(value).into_owned()));
+    }
+    let Some(size) = interp.single_dimensional_size(value) else {
+        let found = interp.string_value_text(value)?;
+        return Err(Raised::argument_not_an_array(name, 2, &found).into());
+    };
+    Ok(Values::Array { array: value, size })
 }
 
 /// `SOURCELINE()`: the program's line count, or `SOURCELINE(n)`: line `n`.

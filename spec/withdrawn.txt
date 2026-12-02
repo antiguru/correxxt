@@ -20,6 +20,7 @@ class.list.deviation.172
 instr.do.deviation.172
 conc.locks.deviation.160
 bif.errortext.deviation.180
+bif.errortext.deviation.179
 class.class.deviation.108
 class.class.deviation.114
 dir.class.deviation.114
