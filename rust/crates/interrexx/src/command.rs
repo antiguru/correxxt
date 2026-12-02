@@ -114,9 +114,12 @@ pub(crate) struct HandlerCondition {
     pub(crate) result: Option<ObjRef>,
     /// Whether the condition object carries `result` as a `RESULT` entry
     /// beside `RC`: a native handler's condition does, as the `result` it
-    /// raised it with, and a handler written in Rexx does not -- measured,
-    /// its condition has `RC` alone, whatever the condition
-    /// (`r[class.commandcontext.raise]`).
+    /// raised it with, and a handler written in Rexx does not: measured on
+    /// ooRexx, its condition has `RC` alone for ERROR, FAILURE, NOTREADY,
+    /// USER, LOSTDIGITS, NOMETHOD, NOSTRING and NOVALUE, and so does a native
+    /// handler's condition that a Rexx handler forwards with
+    /// `NativeCommandHandler~command` (`r[class.commandcontext.raise]`,
+    /// `r[class.nativecommandhandler.command]`).
     pub(crate) result_entry: bool,
 }
 
