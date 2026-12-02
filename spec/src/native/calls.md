@@ -68,6 +68,37 @@ fxstring(12) fxstring(.nil) => 88.909
 fxitems(.array~of(1, , 3)) fxitems('a' || '0a'x || 'b') => 2 2
 ```
 
+r[native.calls.conversion.raised]
+A condition that an argument's conversion raises and does not trap, such as
+one that the argument's `makestring` method raises, is raised in the caller in
+place of the call, which does not run, for a method as for a routine. A thrown
+condition keeps its entries, its description and additional information among
+them.
+
+```rexx
+do
+  say fxstring(.n5zqs~new)
+catch c = user x
+  say 'routine' c~description~class '/' c~additional~class
+end
+do
+  say .n6zqs~new~raise(.n5zqs~new)
+catch c = user x
+  say 'method' c~description~class '/' c~additional~class
+end
+::requires 'specfixture' LIBRARY
+::class n5zqs
+::method makestring
+  throw user x description (.array~of(1)) additional (.array~of('more'))
+::class n6zqs
+::method raise external 'LIBRARY specfixture FxMethodRaise'
+```
+
+```output
+routine The Array class / The Array class
+method The Array class / The Array class
+```
+
 r[native.calls.count]
 A required argument that is omitted raises `SYNTAX 88.901`, and more arguments
 than the routine declares raise `88.922`. An optional argument that is omitted

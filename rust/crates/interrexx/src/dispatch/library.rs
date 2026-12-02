@@ -1025,6 +1025,11 @@ impl Interp {
                 let raised = popped
                     .raised
                     .expect("a host answering Raised holds the condition it raised");
+                // A thrown condition's ADDITIONAL object goes with it, as
+                // [`Interp::raise_held_condition`] sends it.
+                if popped.additional.is_some() {
+                    self.activity.pending_additional = popped.additional;
+                }
                 self.reraise_in_caller(&raised);
                 Err(raised)
             }
