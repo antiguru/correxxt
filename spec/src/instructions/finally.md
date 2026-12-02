@@ -537,6 +537,72 @@ in the clause: unset []
 trapped: 42 4 SYNTAX
 ```
 
+r[instr.finally.frames]
+The condition object of a condition that goes on from the block once the
+clause has run describes the level that ran the block as it stood when the
+condition was raised: the `StackFrame` of that level in `STACKFRAMES`, and its
+line in `TRACEBACK`, name the clause the condition was raised in, or the clause
+whose call or message it left, not the END of the block or a clause of the
+FINALLY clause.
+
+```rexx
+signal on syntax
+call r
+exit
+r:
+do
+  x = 1/0
+finally
+  say 'cleanup'
+end
+return
+syntax:
+  c = condition('o')
+  do frame over c~stackframes
+    say frame~line frame~traceline
+  end
+  do line over c~traceback
+    say line
+  end
+  exit
+```
+
+```output
+cleanup
+6      6 *-*     x = 1/0
+2      2 *-* call r
+     6 *-*     x = 1/0
+     2 *-* call r
+```
+
+```rexx
+signal on syntax
+m = .message~new(.t~new, 'bad')
+do
+  m~send
+finally
+  say 'cleanup'
+end
+exit
+syntax:
+  c = condition('o')
+  do frame over c~stackframes
+    if frame~line \== .nil then say frame~traceline
+  end
+  say c~traceback~lastItem
+  exit
+::class t
+::method bad
+  x = 1/0
+```
+
+```output
+cleanup
+    18 *-* x = 1/0
+     4 *-*   m~send
+     4 *-*   m~send
+```
+
 ## What it may not do while it runs
 
 r[instr.finally.dynamic]
