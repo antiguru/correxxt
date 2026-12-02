@@ -531,6 +531,37 @@ impl Interp {
         self.attach_condition(object);
     }
 
+    /// `value`'s [`Interp::string_value_text`], rendered with the record of
+    /// any failure now unwinding set aside, or `None` where the rendering
+    /// raised a condition: that condition is dropped with the levels it
+    /// unwound, and the record set aside is put back as it was. Any other
+    /// failure keeps its own record, with the set-aside one below it.
+    #[cold]
+    pub(crate) fn string_value_text_aside(
+        &mut self,
+        value: ObjRef,
+    ) -> Result<Option<Vec<u8>>, Failure> {
+        let frame = self.roots.activity_mut().push_frame();
+        self.roots.activity_mut().push_temp(value);
+        let unwinding = self.set_aside_unwinding();
+        let answer = match self.string_value_text(value) {
+            Ok(text) => {
+                self.restore_unwinding(unwinding);
+                Ok(Some(text))
+            }
+            Err(Failure::Raised(_)) => {
+                self.restore_unwinding(unwinding);
+                Ok(None)
+            }
+            Err(failure) => {
+                self.restore_unwinding_below(unwinding);
+                Err(failure)
+            }
+        };
+        self.roots.activity_mut().pop_frame(frame);
+        answer
+    }
+
     /// The objects `message`'s `~notify` named sent `messageComplete` while the
     /// condition its send failed with unwinds, its record set aside meanwhile.
     /// A notifier's failure is answered with its own record in the activity's,

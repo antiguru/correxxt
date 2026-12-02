@@ -434,7 +434,7 @@ pub(super) fn positive_index(
     match whole_index(interp, value)? {
         Some(index) => Ok(index),
         None => {
-            let found = interp.string_value_text(value)?;
+            let found = interp.error_name_text(value)?;
             Err(Raised::method_argument_not_positive(position, &found).into())
         }
     }
@@ -454,7 +454,7 @@ fn position_index(
     match whole_subscript(interp, value)? {
         Some(index) => Ok(index),
         None => {
-            let found = interp.string_value_text(value)?;
+            let found = interp.error_name_text(value)?;
             Err(Raised::invalid_position(&found).into())
         }
     }
@@ -758,7 +758,7 @@ fn array_size_argument(
         Some(size) if size <= MAX_FIXED_ARRAY_SIZE => Ok(size),
         Some(_) => Err(Raised::array_too_big(MAX_FIXED_ARRAY_SIZE).into()),
         None => {
-            let found = interp.string_value_text(value)?;
+            let found = interp.error_name_text(value)?;
             Err(Raised::argument_not_non_negative(position, &found).into())
         }
     }

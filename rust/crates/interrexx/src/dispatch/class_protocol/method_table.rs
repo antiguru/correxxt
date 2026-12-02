@@ -61,7 +61,7 @@ pub(super) fn method_table_pairs(
     // other answer, `.nil` or none among them, is 98.994 naming the object
     // the methods were taken from (`r[class.class.methods-supplier]`).
     if !is_supplier(interp, supplier) {
-        let shown = interp.string_value_text(table)?;
+        let shown = interp.error_name_text(table)?;
         return Err(Raised::no_supplier(&shown).into());
     }
     let walked = crate::dispatch::collection::supplier::drain_supplier(interp, supplier)?;

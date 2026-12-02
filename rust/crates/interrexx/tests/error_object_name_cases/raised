@@ -1,0 +1,33 @@
+# spec: conv.string.answer.raised
+# An error whose message names an object whose OBJECTNAME raises is raised
+# with its own code, at the clause of the routine's INTERPRET, and the
+# OBJECTNAME's levels add no traceback line: the INTERPRET string's clause,
+# the routine's INTERPRET and the CALL are its three lines.
+
+# A message sent that the object has no method for: 97.1 names the receiver.
+program
+b = .badname~new
+call t 'b~foo', b
+call t 'x = b~bar(1, 2)', b
+----
+97.1 1 3
+97.1 1 3
+
+# ERRORTEXT's second argument: an item is put in as the default name, and an
+# argument that is neither a string nor an array raises 40.912 naming it.
+program
+b = .badname~new
+t = errortext('97.4', .array~of(b, 1))
+say (pos('a BADNAME', t) > 0) (pos('boom', t) > 0)
+call t "x = errortext('40.912', b)", b
+----
+1 0
+40.912 1 3
+
+# A RAISE SYNTAX whose ADDITIONAL names the object, with a RETURN so that the
+# routine's own trap takes it.
+program
+b = .badname~new
+call t 'raise syntax 98.900 array(b) return', b
+----
+98.900 1 3

@@ -298,6 +298,65 @@ a STEMMAKER | own | 3
 enhanced Object | The UNNAMED class
 ```
 
+r[conv.string.answer.raised]
+Where an error that the interpreter raises has a message that names an object,
+or ERRORTEXT puts an item in as [the item rule](r:bif.errortext.values.item)
+says, and the `OBJECTNAME` method of the object's own raises a condition, the
+object is named by its default name as [the default name
+rule](r:class.object.defaultname) gives it. The condition the `OBJECTNAME`
+raised is not raised: the error is raised with its own code at its own clause,
+and the levels the `OBJECTNAME` ran in add no line to its traceback. A
+`DEFAULTNAME` method of the object's own is not sent for that name. An object
+with no `OBJECTNAME` method of its own is named as [the answer
+rule](r:conv.string.answer) names it, and a condition that its `DEFAULTNAME`
+raises is raised in place of the error.
+
+```rexx
+signal on syntax name e
+x = .badname~new
+interpret 'x~foo'
+exit
+e: c = condition('o')
+say c~code c~position c~traceback~items
+t = errortext('97.4', .array~of(.badname~new, 1))
+say (pos('a BADNAME', t) > 0) (pos('boom', t) > 0)
+::class badname
+::method objectname
+  raise syntax 93.900 array('boom')
+```
+
+```output
+97.1 3 2
+1 0
+```
+
+```rexx
+do kind over .array~of(.own, .inherited)
+  .local~sent = ''
+  do
+    interpret 'kind~new~foo'
+  catch c = syntax
+    say kind~id c~code '['.sent']'
+  end
+end
+::class own
+::method objectname
+  .local~sent = .sent 'objectname'
+  raise syntax 93.900 array('boom')
+::method defaultname
+  .local~sent = .sent 'defaultname'
+  return 'named'
+::class inherited
+::method defaultname
+  .local~sent = .sent 'defaultname'
+  raise syntax 93.900 array('boom')
+```
+
+```output
+OWN 97.1 [ objectname]
+INHERITED 93.900 [ defaultname]
+```
+
 r[conv.string.whitespace]
 Whitespace is the blank, `'20'x`, and the horizontal tab, `'09'x`, and no
 other character. Line feed, carriage return, form feed and vertical tab are

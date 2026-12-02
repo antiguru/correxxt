@@ -29,7 +29,7 @@ fn queue_name(interp: &mut Interp, receiver: ObjRef, scope: ObjRef) -> Result<Ve
     match named {
         Some(named) => interp.string_value_text(named),
         None => {
-            let shown = interp.string_value_text(receiver)?;
+            let shown = interp.error_name_text(receiver)?;
             Err(Raised::syntax(98, 901, vec![shown]).into())
         }
     }
