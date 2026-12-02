@@ -1112,10 +1112,18 @@ impl Interp {
                 additional: handled.additional,
                 result: handled.result,
             })),
-            Some(raised) => {
+            Some(mut raised) => {
                 if handled.additional.is_some() {
                     self.activity.pending_additional = handled.additional;
                 }
+                // It is raised at the command's clause: that is its
+                // `POSITION` and the line the report names, and the levels
+                // the handler's callbacks left are only echoed
+                // (`r[native.calls.throw.handler]`).
+                if let Failure::Raised(held) = &mut raised {
+                    held.position = u32::try_from(self.activity.clause_state.line()).unwrap_or(0);
+                }
+                self.render_failure_sites();
                 return Err(raised);
             }
         };
