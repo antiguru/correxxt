@@ -670,6 +670,7 @@ fn compile_settled(
                 whens,
                 otherwise,
                 end,
+                handlers,
                 ..
             } => {
                 let select_end = otherwise_range(len, *end);
