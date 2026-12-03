@@ -1957,3 +1957,86 @@ loop 2; x = 1; finally; x = 2; end
 16: LoopNext index=0
 registers: 2
 consts:
+
+# a compound assignment shares its tail key only where its value calls nothing
+# The first two clauses read the compound in a value of literals, symbols and
+# operators, so the write shares the read's tail key. A `.zv` environment read
+# and a call in the value, a value that is itself a call or a send, a different
+# compound, and a plain variable target each leave it unshared.
+compile
+a.i = a.i + 1
+a.i = - a.i
+a.i = a.i + .zv
+a.i = a.i + f()
+a.i = f(a.i)
+a.i = a.i~x
+a.i = a.j + 1
+b = a.i + 1
+----
+0: Clause index=0 end=5
+1: Load read=CompoundShared at=- dst=0
+2: LoadConstant dst=1
+3: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
+4: Store index=0 at=- src=0 shared
+5: Clause index=1 end=9
+6: Load read=CompoundShared at=- dst=0
+7: Prefix op=- src=0 dst=0
+8: Store index=1 at=- src=0 shared
+9: Clause index=2 end=14
+10: Load read=Compound at=- dst=0
+11: Load read=Environment site=0 dst=1
+12: Arith op=+ hint=1 lhs=0 rhs=1 dst=0
+13: Store index=2 at=- src=0
+14: CallingClause index=3 end=19
+15: Load read=Compound at=- dst=0
+16: CallArgs node=13 site=0 argc=0 dst=1
+17: Arith op=+ hint=2 lhs=0 rhs=1 dst=0
+18: Store index=3 at=- src=0
+19: CallingClause index=4 end=24
+20: Load read=Compound at=- dst=0
+21: PushArg src=0
+22: CallArgs node=17 site=1 argc=1 dst=0
+23: Store index=4 at=- src=0
+24: CallingClause index=5 end=28
+25: Load read=Compound at=- dst=0
+26: Send site=0 recv=0 argc=0 dst=0 form=Value
+27: Store index=5 at=- src=0
+28: Clause index=6 end=33
+29: Load read=Compound at=- dst=0
+30: LoadConstant dst=1
+31: Arith op=+ hint=3 lhs=0 rhs=1 dst=0
+32: Store index=6 at=- src=0
+33: Clause index=7 end=38
+34: Load read=Compound at=- dst=0
+35: LoadConstant dst=1
+36: Arith op=+ hint=4 lhs=0 rhs=1 dst=0
+37: Store index=7 at=3 src=0
+registers: 2
+consts:
+
+# a comparison with a literal that is not a number compares as text
+# A comparison with a literal operand that can never be a number is marked at
+# compile time to compare as strings, whichever side the literal is on; a
+# literal that is a number leaves the choice to run time.
+compile
+x = y = 'ok'
+x = 'ok' = y
+x = y = '1'
+----
+0: Clause index=0 end=5
+1: Load read=Simple at=1 dst=0
+2: Const dst=1 konst=0
+3: Binary op== lhs=0 rhs=1 dst=0 text
+4: Store index=0 at=0 src=0
+5: Clause index=1 end=10
+6: Const dst=0 konst=0
+7: Load read=Simple at=1 dst=1
+8: Binary op== lhs=0 rhs=1 dst=0 text
+9: Store index=1 at=0 src=0
+10: Clause index=2 end=15
+11: Load read=Simple at=1 dst=0
+12: Const dst=1 konst=1
+13: Binary op== lhs=0 rhs=1 dst=0
+14: Store index=2 at=0 src=0
+registers: 2
+consts: 'ok' '1'

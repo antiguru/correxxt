@@ -1099,12 +1099,13 @@ fn compile_attempt(
                     )?;
                     let shared = share_tail_key(
                         &mut ops[usize::cast_from(at)..],
-                        body.expr(*target),
-                        body.expr(*value),
+                        &body.exprs,
+                        *target,
+                        *value,
                     );
                     ops.push(Op::Store {
                         index: instruction_index(index)?,
-                        at: write_slot(plan, body.expr(*target)),
+                        at: write_slot(plan, &body.exprs, *target),
                         src: dst,
                         shared,
                     });
@@ -2937,7 +2938,7 @@ fn compile_slot<'a>(
                     ops.push(Op::TracePrefix { op: *op, src: r });
                 }
             }
-            NodeKind::Binary { op, left, right } => {
+            NodeKind::Binary { op, left, .. } => {
                 let op = *op;
                 // **Only arithmetic takes a hint slot**, because only
                 // arithmetic has a second path for one to choose.
@@ -2959,11 +2960,7 @@ fn compile_slot<'a>(
                         lhs: r,
                         rhs: operand(1),
                         dst: r,
-                        text: crate::eval::compares_as_text(
-                            op,
-                            exprs.get(*left),
-                            exprs.get(*right),
-                        ),
+                        text: crate::eval::compares_as_text(exprs, id),
                         // The left operand, whose value is in `r`, ends in its
                         // own concatenation op, which is what `onto` claims.
                         onto: is_concatenation(op)
@@ -3102,13 +3099,13 @@ fn compile_slot<'a>(
 /// holds, as a switch to another activity does. Where the answer is yes,
 /// the reads of the compound among `ops`, the ops compiled for `value`, are
 /// marked [`SymbolRead::CompoundShared`].
-pub(crate) fn share_tail_key(ops: &mut [Op], target: ExprRef<'_>, value: ExprRef<'_>) -> bool {
-    let ExprView::Compound(id) = target.kind() else {
+pub(crate) fn share_tail_key(ops: &mut [Op], exprs: &Exprs, target: ExprId, value: ExprId) -> bool {
+    let NodeKind::Compound(id) = *exprs.node(target).kind() else {
         return false;
     };
     // The write takes the key of the last read before it, so every read of
     // the compound has to run before the write does, unconditionally.
-    if !calls_nothing(value)
+    if !calls_nothing(exprs, value)
         || ops.iter().any(|op| {
             matches!(
                 op,
@@ -3132,34 +3129,29 @@ pub(crate) fn share_tail_key(ops: &mut [Op], target: ExprRef<'_>, value: ExprRef
     shared
 }
 
-/// Whether `expr` is literals, symbols and operators only. Walked with a
-/// worklist rather than by recursion, so that an operator chain as deep as
-/// the parser accepts costs heap rather than stack.
-fn calls_nothing(expr: ExprRef<'_>) -> bool {
-    let mut pending = vec![expr];
-    while let Some(expr) = pending.pop() {
-        match expr.kind() {
-            ExprView::Literal(_)
-            | ExprView::Constant(_)
-            | ExprView::Variable(_)
-            | ExprView::Stem(_)
-            | ExprView::Compound(_) => {}
-            ExprView::Prefix { operand, .. } => pending.push(operand),
-            ExprView::Binary { left, right, .. } => {
-                pending.push(right);
-                pending.push(left);
-            }
-            _ => return false,
-        }
-    }
-    true
+/// Whether the slot rooted at `root` is literals, symbols and operators only:
+/// a scan of its range, so that an operator chain as deep as the parser
+/// accepts costs no stack.
+fn calls_nothing(exprs: &Exprs, root: ExprId) -> bool {
+    exprs.range(root).iter().all(|node| {
+        matches!(
+            node.kind(),
+            NodeKind::Literal(_)
+                | NodeKind::Constant(_)
+                | NodeKind::Variable(_)
+                | NodeKind::Stem(_)
+                | NodeKind::Compound(_)
+                | NodeKind::Prefix { .. }
+                | NodeKind::Binary { .. }
+        )
+    })
 }
 
 /// The slot one assignment *target* resolves to, or [`PlanSlot::UNRESOLVED`]
 /// for a target that does not write a slot by name.
-fn write_slot(plan: &Plan, target: ExprRef<'_>) -> PlanSlot {
-    match target.kind() {
-        ExprView::Variable(id) => plan
+fn write_slot(plan: &Plan, exprs: &Exprs, target: ExprId) -> PlanSlot {
+    match *exprs.node(target).kind() {
+        NodeKind::Variable(id) => plan
             .slot_for_symbol(id)
             .map_or(PlanSlot::UNRESOLVED, PlanSlot::of),
         _ => PlanSlot::UNRESOLVED,

@@ -473,10 +473,10 @@ fn chain(depth: usize, prefix: bool, leaf: &str) -> Vec<u8> {
     source.into_bytes()
 }
 
-/// `calls_nothing` walks a chain far deeper than a small stack holds frames
+/// `calls_nothing` scans a chain far deeper than a small stack holds frames
 /// for, binary and prefix, and still finds a call at its bottom.
 #[test]
-fn calls_nothing_walks_a_deep_chain_on_a_small_stack() {
+fn calls_nothing_scans_a_deep_chain_on_a_small_stack() {
     std::thread::Builder::new()
         .stack_size(256 * 1024)
         .spawn(|| {
@@ -491,7 +491,7 @@ fn calls_nothing_walks_a_deep_chain_on_a_small_stack() {
                         panic!("prefix {prefix}, leaf {leaf}: a SAY with an expression");
                     };
                     assert_eq!(
-                        calls_nothing(program.main.expr(*expression)),
+                        calls_nothing(&program.main.exprs, *expression),
                         !calls,
                         "prefix {prefix}, leaf {leaf}"
                     );

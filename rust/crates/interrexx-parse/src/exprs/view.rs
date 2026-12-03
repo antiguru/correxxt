@@ -96,6 +96,11 @@ impl<'a> ExprRef<'a> {
         self.id
     }
 
+    /// The arena the node lives in.
+    pub fn exprs(self) -> &'a Exprs {
+        self.exprs
+    }
+
     /// The node's kind, with its children as views. Always inlined, with
     /// `arena_view`, so a caller's match on one variant compiles to a match
     /// on the node rather than building the whole view.
