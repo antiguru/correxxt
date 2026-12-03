@@ -1138,9 +1138,9 @@ impl Interp {
     }
 
     /// The object a `CALL ON` trap takes for the condition other than `SYNTAX`
-    /// that the innermost native call holds, built while that call's frame
-    /// still leads the stack, as `Activity::createConditionObject` builds it
-    /// at the raise.
+    /// that the innermost native call holds. It is built while that call's
+    /// frame still leads the stack, so that its `STACKFRAMES` and `TRACEBACK`
+    /// start with the call's own frame (r[native.calls.condition.frames]).
     fn call_trapped_native_condition(&mut self) -> Result<Option<ObjRef>, Failure> {
         let Some(Failure::Raised(held)) = &self.native_frame().raised else {
             return Ok(None);

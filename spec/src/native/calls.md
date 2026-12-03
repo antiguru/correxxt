@@ -317,6 +317,41 @@ handler USER N2ZQFOO desc extra CALL
 after
 ```
 
+r[native.calls.condition.frames]
+The condition object that a `CALL ON` trap gets for such a condition is made
+while the routine's call is still under way: its `STACKFRAMES` start with the
+routine's own frame, of type `ROUTINE` and named as the routine was called,
+followed by the frames of the clauses that called it, and its `TRACEBACK` has
+a line for each of those frames.
+
+```rexx
+call on user n2zqfoo name h
+x = fxcondition('USER N2ZQFOO', 'desc', 'extra')
+call r
+exit
+h: o = condition('o')
+  say o~stackframes~items o~traceback~items
+  do f over o~stackframes
+    if f~type == 'ROUTINE' then say f~type f~name
+    else say f~type f~line
+  end
+  return
+r: call on user n2zqfoo name h
+  y = fxcondition('USER N2ZQFOO', 'd2', 'e2')
+  return
+::requires 'specfixture' LIBRARY
+```
+
+```output
+2 2
+ROUTINE FXCONDITION
+PROGRAM 2
+3 3
+ROUTINE FXCONDITION
+INTERNALCALL 13
+PROGRAM 3
+```
+
 r[native.calls.condition-object]
 A routine may also raise a condition from a condition object, a Directory
 whose `CONDITION` entry names it and whose other entries, such as
