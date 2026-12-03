@@ -677,10 +677,11 @@ r[instr.throw.deviation.173]
 [The rule for a condition that nothing takes](r:instr.throw.untrapped) reports
 `SYNTAX 4.901` for a description that is any instance of String that is not
 null. The native API's [`ThrowObject`](r:native.calls.throw-object) throws a
-condition object whose `DESCRIPTION` is a number, `1 + 2` or `12`, or an
-instance of a subclass of String, and nothing takes it: it reports `4.901` here,
-and ooRexx reports `SYNTAX 4.1`, because `ThrowObject` does not convert the
-description ([Deviation 173](../deviations.md)). `THROW` itself takes the string
+condition object whose `DESCRIPTION` is a number, `1 + 2` or `12`, and nothing
+takes it: it reports `4.901` here, and ooRexx reports `SYNTAX 4.1`, because
+`ThrowObject` does not convert the description
+([Deviation 173](../deviations.md)). An instance of a subclass of String, which
+`IsString` refuses, is `SYNTAX 4.1` on both. `THROW` itself takes the string
 value of its description, so `throw user x description (1 + 2)` reports `4.901`
 on both.
 
@@ -742,5 +743,5 @@ r: procedure
 ```
 
 ```output rc=252
-4.901:
+4.1:
 ```
