@@ -555,7 +555,9 @@ line raises ([a line's conditions](r:env.debugging.input.raise)). Where the
 clause that the condition came from also raised conditions that `CALL ON`
 traps took, the CATCH clause is traced, and in interactive tracing the program
 pauses after it, before [their handlers](r:instr.catch.handlers) run, and not
-again after them. A `=` typed at that pause goes on to the handlers.
+again after them. A `=` typed at that pause goes on to the handlers. Where a
+handler fails, the CATCH clause does not run, and the next condition it takes
+traces it, and pauses after it, as at any other time.
 
 ```rexx
 .traceoutput~destination(.output)
@@ -608,6 +610,58 @@ handler
 caught
      8 *-* end
      9 *-* exit
+```
+
+```rexx
+.traceoutput~destination(.output)
+call on notready
+n = 0
+signal on syntax name again
+again:
+n = n + 1
+if n = 2 then call off notready
+if n = 3 then exit
+trace r
+do
+  x = linein('no-such-file.txt') || (1/0)
+catch syntax
+  say 'caught' n
+end
+exit
+notready:
+  say 'handler' n
+  signal off syntax
+  say 1/0
+```
+
+```output
+    10 *-* do
+    11 *-*   x = linein('no-such-file.txt') || (1/0)
+    12 *-* catch syntax
+    16 *-*     notready:
+    17 *-*     say 'handler' n
+       >>>       "handler 1"
+handler 1
+    18 *-*     signal off syntax
+    19 *-*     say 1/0
+     5 *-* again:
+     6 *-* n = n + 1
+       >>>   "2"
+     7 *-* if n = 2 
+       >>>   "1"
+     7 *-*   then
+     7 *-*     call off notready
+     8 *-* if n = 3 
+       >>>   "0"
+     9 *-* trace r
+    10 *-* do
+    11 *-*   x = linein('no-such-file.txt') || (1/0)
+    12 *-* catch syntax
+    13 *-*   say 'caught' n
+       >>>     "caught 2"
+caught 2
+    14 *-* end
+    15 *-* exit
 ```
 
 ```rexx

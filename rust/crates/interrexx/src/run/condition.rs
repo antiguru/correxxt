@@ -903,14 +903,22 @@ impl Interp {
         // (`r[instr.catch.handlers]`). A CATCH clause starts before they
         // run: it is traced, and paused after in interactive tracing, ahead of
         // them (`r[instr.catch.trace]`).
+        let opens = opening.is_some() && self.owes_pending_handler();
         let opened = match opening {
-            Some(opening) if self.owes_pending_handler() => self.open_catch_clause(opening),
+            Some(opening) if opens => self.open_catch_clause(opening),
             _ => Ok(()),
         };
         match opened.and_then(|()| self.deliver_pending(false)) {
             Ok(Some(exit)) => Ok(Some(exit.value())),
             Ok(None) => Ok(None),
             Err(failure) => {
+                // A handler that failed leaves the CATCH clause unopened:
+                // what it was echoed and paused with is not owed to the next
+                // condition that clause takes.
+                if opens {
+                    self.activity.catch_echoed = None;
+                    self.activity.catch_paused = None;
+                }
                 if self.activity.failure_site.is_none() {
                     self.activity.failure_site = caller;
                 }
