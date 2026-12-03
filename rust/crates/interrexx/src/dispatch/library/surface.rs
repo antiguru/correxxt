@@ -867,9 +867,6 @@ impl Surface for Interp {
         };
         let name = self.unsent_string_value_text(name).to_ascii_uppercase();
         let description_object = entry(self, b"DESCRIPTION");
-        // A description that is not a string is kept as the object it is, and
-        // a thrown condition that nothing takes reports none
-        // (`r[native.calls.condition-object.description]`).
         let object_description = description_object.is_some_and(|value| !self.is_string(value));
         let description = description_object.map(|text| self.unsent_string_value_text(text));
         let additional = entry(self, b"ADDITIONAL");
@@ -928,18 +925,18 @@ impl Surface for Interp {
             // (`r[native.calls.condition-object]`).
             rc_object = entry(self, b"RC");
             let rc = rc_object.map(|rc| self.unsent_string_value_text(rc));
+            // The condition object keeps a description that is not a string
+            // as the object it is; the condition itself carries no text for
+            // it, so thrown and taken by nothing it is reported as having
+            // none (`r[native.calls.condition-object.description]`).
             Raised {
-                description,
+                description: description.filter(|_| !object_description),
                 rc,
                 ..Raised::condition(Cow::Owned(String::from_utf8_lossy(&name).into_owned()))
             }
         };
         let mut raised = raised;
         raised.delivery.marks.set_thrown(thrown);
-        raised
-            .delivery
-            .marks
-            .set_object_description(object_description);
         let entries = match self.condition_entries_copy(condition) {
             Ok(entries) => entries,
             Err(failure) => {
