@@ -136,6 +136,15 @@ fn lay_fixture(dir: &Path) {
         b"plib.rex",
         "say 'prolog ran'\n::routine pr public\nsay 'pr'\n",
     );
+    // A stored `ADDRESS ... WITH` configuration is the caller's: an external
+    // routine's command goes where its own environment sends it.
+    file(
+        b"extcfg.rex",
+        "address system with output stream (g())\ncall extcfgcallee\n'echo from main'\n\
+         say 'lines' lines('extcfg.tmp')\ncall stream 'extcfg.tmp', 'c', 'close'\nexit\n\
+         g: say 'g ran'; return 'extcfg.tmp'\n",
+    );
+    file(b"extcfgcallee.rex", "'echo from callee'\nsay 'callee rc' rc\n");
     file(b"err42.rex", "say 1/0\n");
     file(b"err35.rex", "say 'x' +\n");
     for (name, body) in [
