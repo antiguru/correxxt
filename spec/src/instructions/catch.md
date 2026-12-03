@@ -545,14 +545,17 @@ r[instr.catch.trace]
 A CATCH clause is traced only when it catches, as the whole clause, its
 condition list included, at the indentation of the block that owns it; its
 instructions are traced one level deeper, and the END of the block follows.
-The search for a matching clause is not traced. Under `TRACE I` the
-assignment of a CATCH variable is traced as an assignment. In interactive
-tracing, the program pauses after the CATCH clause, before its first
-instruction, where the condition and `RC` and `SIGL` can be inspected. An
-error in a line typed at a pause in the block is reported at the pause, as any
-error in such a line is, and the block's CATCH clauses do not see it, nor any
-other condition that the line raises ([a line's
-conditions](r:env.debugging.input.raise)).
+The search for a matching clause is not traced. Under `TRACE I` the assignment
+of a CATCH variable is traced as an assignment. In interactive tracing, the
+program pauses after the CATCH clause, before its first instruction, where the
+condition and `RC` and `SIGL` can be inspected. An error in a line typed at a
+pause in the block is reported at the pause, as any error in such a line is,
+and the block's CATCH clauses do not see it, nor any other condition that the
+line raises ([a line's conditions](r:env.debugging.input.raise)). Where the
+clause that the condition came from also raised conditions that `CALL ON`
+traps took, the CATCH clause is traced, and in interactive tracing the program
+pauses after it, before [their handlers](r:instr.catch.handlers) run, and not
+again after them. A `=` typed at that pause goes on to the handlers.
 
 ```rexx
 .traceoutput~destination(.output)
@@ -574,6 +577,94 @@ end
        >>>     "yes"
 yes
      9 *-* end
+```
+
+```rexx
+.traceoutput~destination(.output)
+call on notready
+trace r
+do
+  x = linein('no-such-file.txt') || (1/0)
+catch syntax
+  say 'caught'
+end
+exit
+notready:
+  say 'handler'
+  return
+```
+
+```output
+     4 *-* do
+     5 *-*   x = linein('no-such-file.txt') || (1/0)
+     6 *-* catch syntax
+    10 *-*     notready:
+    11 *-*     say 'handler'
+       >>>       "handler"
+handler
+    12 *-*     return
+     7 *-*   say 'caught'
+       >>>     "caught"
+caught
+     8 *-* end
+     9 *-* exit
+```
+
+```rexx
+.debuginput~destination(.in~new(.array~of('', 'say "at the pause"', '=', -
+  'say "after the label"', '', '', 'say "after caught"', '', '')))
+.traceoutput~destination(.show~new)
+call on notready
+trace ?r
+do
+  x = linein('no-such-file.txt') || (1/0)
+catch syntax
+  say 'caught'
+end
+exit
+notready:
+  say 'handler'
+  return
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then .stdout~lineout('<notice>')
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+```
+
+```output
+     6 *-* do
+<notice>
+     7 *-*   x = linein('no-such-file.txt') || (1/0)
+     8 *-* catch syntax
+at the pause
+    12 *-*     notready:
+after the label
+    13 *-*     say 'handler'
+       >>>       "handler"
+handler
+    14 *-*     return
+     9 *-*   say 'caught'
+       >>>     "caught"
+caught
+after caught
+    10 *-* end
+    11 *-* exit
 ```
 
 ## Deviations

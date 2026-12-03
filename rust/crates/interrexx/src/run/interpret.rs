@@ -264,6 +264,13 @@ impl Interp {
         flow: Option<&Flow>,
     ) -> Result<Pause, Failure> {
         let kind = &clause.kind;
+        // A CATCH clause paused as it took its condition, before the
+        // handlers ran.
+        if matches!(kind, InstructionKind::Catch(_))
+            && let Some(pause) = self.take_catch_pause(index)
+        {
+            return Ok(pause);
+        }
         if let Some(flow) = flow
             && (matches!(
                 flow,
