@@ -94,9 +94,9 @@ end
 ::method raise external 'LIBRARY specfixture FxMethodRaise'
 ```
 
-```output upstream=#1241
-routine The Array class / The Array class
-method The Array class / The Array class
+```output
+routine The String class / The Array class
+method The String class / The Array class
 ```
 
 r[native.calls.count]
@@ -177,13 +177,10 @@ say fxIsString('abc') fxIsString(1.1) fxIsString(.string~new('x')),
 
 r[native.calls.deviation.173]
 `IsString` answers true for every instance of String, so equal strings get
-the same answer however they were made, and `DecodeConditionInfo` reports a
-condition's description whenever it is an instance of String ([Deviation
-173](../deviations.md)). ooRexx answers false for a number that an operator
-made and for some numbers written as literals, whose internal form is a number
-object rather than a string: `12`, `'12'` and `10000000000` among them, but not
-`3.5` or `'0'`. Its `DecodeConditionInfo` reports no description where the
-description is such a number, as for `RAISE USER BOOM DESCRIPTION (2 + 3)`.
+the same answer however they were made ([Deviation 173](../deviations.md)).
+ooRexx answers false for a number that an operator made and for some numbers
+written as literals, whose internal form is a number object rather than a
+string: `12`, `'12'` and `10000000000` among them, but not `3.5` or `'0'`.
 
 ```rexx
 say fxIsString(80 + 1) fxIsString(1 + .1) fxIsString(1 / 3) fxIsString(-1.1),

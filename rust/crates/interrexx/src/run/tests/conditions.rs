@@ -362,16 +362,22 @@ fn an_untrapped_raise_reports_for_halt_and_is_silent_for_the_rest() {
 }
 
 /// A condition that THROW PROPAGATE throws again and nothing takes is
-/// reported as 4.901 where the description it was raised with is a string,
-/// and as 4.1 where it is not, though a `RAISE NOMETHOD` keeps that
-/// description's text (`r[instr.throw.untrapped]`). Each code is the oracle's.
+/// reported as 4.901 where the description it was raised with is not null,
+/// and as 4.1 where it is; an Array description is the string of its items
+/// (`r[instr.raise.description]`, `r[instr.throw.untrapped]`). Each code is
+/// the oracle's.
 #[test]
-fn a_rethrown_condition_reports_4_901_only_for_a_string_description() {
+fn a_rethrown_condition_reports_4_901_only_for_a_description_not_null() {
     for (source, code) in [
         (
             &b"do\n  call r\ncatch nomethod\n  throw propagate\nend\nexit\n\
-               ::routine r\n  raise nomethod description (.array~of(1))\n"[..],
+               ::routine r\n  raise nomethod description (.array~new)\n"[..],
             (4, 1),
+        ),
+        (
+            &b"do\n  call r\ncatch nomethod\n  throw propagate\nend\nexit\n\
+               ::routine r\n  raise nomethod description (.array~of(1))\n"[..],
+            (4, 901),
         ),
         (
             &b"do\n  call r\ncatch nomethod\n  throw propagate\nend\nexit\n\
@@ -382,20 +388,20 @@ fn a_rethrown_condition_reports_4_901_only_for_a_string_description() {
         // place of the first decides instead, either way.
         (
             &b"do\n  call r\ncatch nomethod\n  throw propagate description 'str'\n\
-               end\nexit\n::routine r\n  raise nomethod description (.array~of(1))\n"[..],
+               end\nexit\n::routine r\n  raise nomethod description (.array~new)\n"[..],
             (4, 901),
         ),
         (
             &b"do\n  call m\ncatch nomethod\n  throw propagate\nend\nexit\n\
                ::routine m\n  signal on nomethod\n  call r\n  exit\nnomethod:\n\
                raise propagate description 'str'\n\
-               ::routine r\n  raise nomethod description (.array~of(1))\n"[..],
+               ::routine r\n  raise nomethod description (.array~new)\n"[..],
             (4, 901),
         ),
         (
             &b"do\n  call m\ncatch nomethod\n  throw propagate\nend\nexit\n\
                ::routine m\n  signal on nomethod\n  call r\n  exit\nnomethod:\n\
-               raise propagate description (.array~of(1))\n\
+               raise propagate description (.array~new)\n\
                ::routine r\n  raise nomethod description 'gone'\n"[..],
             (4, 1),
         ),

@@ -1,14 +1,14 @@
 /* A thrown condition whose failed send a FINALLY clause holds keeps the
-   objects its THROW named (DESCRIPTION, ADDITIONAL, RC) in the trap that
-   takes it and in the send's errorCondition, as it does with no FINALLY;
-   so does a raised SYNTAX condition's DESCRIPTION. */
+   objects its THROW named (ADDITIONAL, RC, and the string of DESCRIPTION)
+   in the trap that takes it and in the send's errorCondition, as it does
+   with no FINALLY; so does a raised SYNTAX condition's DESCRIPTION. */
 m = .message~new(.t~new, 'boom')
 do
   call sender m
 catch c = user x
-  say 'catch:' c~description~class '['c~description~toString(, '+')']' c~additional~class
+  say 'catch:' c~description~class '['c~description~changestr('0a'x, '+')']' c~additional~class
   e = m~errorCondition
-  say 'errorCondition:' e~description~class '['e~description~toString(, '+')']' e~additional~class
+  say 'errorCondition:' e~description~class '['e~description~changestr('0a'x, '+')']' e~additional~class
 end
 m = .message~new(.t~new, 'boomerr')
 do
@@ -30,7 +30,7 @@ m = .message~new(.t~new, 'boom')
 do
   call nofinally m
 catch c = user x
-  say 'no finally:' c~description~class '['c~description~toString(, '+')']' c~additional~class
+  say 'no finally:' c~description~class '['c~description~changestr('0a'x, '+')']' c~additional~class
 end
 exit
 

@@ -316,16 +316,16 @@ r: procedure
 start
 ```
 
-> A description that THROW PROPAGATE gives counts the same way: here it is not
-> a string, so the report is `SYNTAX 4.1` although the condition was first
-> thrown with a string description.
+> A description that THROW PROPAGATE gives counts the same way: here it is the
+> null string, so the report is `SYNTAX 4.1` although the condition was first
+> thrown with a description that is not null.
 
 ```rexx
 .traceoutput~destination(.errorCodes~new)
 do
   throw user x description 'first'
 catch user x
-  throw propagate description (.object~new)
+  throw propagate description ''
 end
 ::class errorCodes
 ::method unknown
@@ -334,7 +334,7 @@ end
   if first == 'Error' & code \== '4' then .output~lineout(code)
 ```
 
-```output rc=252 upstream=#1241
+```output rc=252
 4.1:
 ```
 

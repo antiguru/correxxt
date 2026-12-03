@@ -1,6 +1,6 @@
-/* Untraced ADDITIONAL renders nothing for a trace line. DESCRIPTION is kept
-   as the object and converted when read. A SYNTAX code uses the RC value's
-   string value. */
+/* Untraced ADDITIONAL renders nothing for a trace line. DESCRIPTION is
+   converted at the clause, which raises what the conversion raises. A SYNTAX
+   code uses the RC value's string value. */
 o = .bad~new
 q = .noisy~new
 call on user zz name u
@@ -13,7 +13,9 @@ s2: say 's2' condition('o')~code condition('o')~message
 signal on syntax name s5
 raise syntax 93.900 description (o)
 s5: say 's5' condition('o')~code
+signal on syntax name s6
 call ru 'description', o
+s6: say 's6' condition('o')~code
 call ru 'additional', o
 say 'after o'
 signal on syntax name s3

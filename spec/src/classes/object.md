@@ -1140,8 +1140,8 @@ nothing is found, raises NOMETHOD (`SYNTAX 97.1` when untrapped) when there is
 no `UNKNOWN`, and is checked for access as if the code that called `send` had
 sent it, so `send('secret')` from outside the class raises `97.2` for a
 private method that no `UNKNOWN` takes. The name is taken in upper case, and a
-number literal such as `12` names the message `12`, as the same characters in
-quotes do ([Deviation 107](r:class.object.deviation.107)). The first argument
+number literal such as `12`, or a number that arithmetic made, names the
+message of its digits, as the same characters in quotes do. The first argument
 is a string, or an array of two items, the name and a class, which starts the
 search at that class as [the scoped send rule](r:class.methods.scoped.send)
 says. An object that is not a string is sent `request` with the argument
@@ -1171,6 +1171,7 @@ say o~send(.array~of('hello', .w), 'A', 'B')
 u = .watcher~new
 say u~send('nosuchzz', 1, 2)
 say o~send('inside', 'secret') o~send('pack')
+say o~send(12, 'a') o~send(3 + 9, 'b') o~send('12', 'c')
 call try 'o~send'
 call try 'o~send(.nil)'
 call try 'o~send("", "x")'
@@ -1205,6 +1206,8 @@ bad: say arg(1) '=>' condition('o')~code
 ::method inside
   return self~send(arg(1))
 ::method nothing
+::method 12
+  return 'ran 12' arg(1)
 ::class watcher
 ::method unknown
   return 'unknown' arg(1) arg(2)~items
@@ -1217,6 +1220,7 @@ Hello W, I am F
 Hello A, I am B
 unknown NOSUCHZZ 2
 secret ran pack ran
+ran 12 a ran 12 b ran 12 c
 o~send => 88.901
 o~send(.nil) => 93.972
 o~send("", "x") => a Wx
@@ -2187,32 +2191,20 @@ inner got 7
 
 r[class.object.deviation.107]
 A string that names a number is the same string to every message, however it
-was written or computed. A number literal such as `12` used as the message
-name of `send`, `sendWith`, `start` or `startWith` names the message `12`, and
-`request('ARRAY')` sent
-to it answers the array that `makeArray` answers, as it does for the string
-`'12'` and for the result of arithmetic. ooRexx raises `SYNTAX 93.946` for the
-first and answers `.nil` for the second when the number is stored as a whole
-number, as a whole-number literal or the result of arithmetic is; equal
-literals of a program share one stored value, so a quoted `'12'` behaves the
-same way when the literal `12` was used before it
+was written or computed. `request('ARRAY')` sent to a number literal such as
+`12` answers the array that `makeArray` answers, as it does for the string
+`'12'` and for the result of arithmetic. ooRexx answers `.nil` when the number
+is stored as a whole number, as a whole-number literal or the result of
+arithmetic is; equal literals of a program share one stored value, so a quoted
+`'12'` behaves the same way when the literal `12` was used before it
 ([Deviation 107](../deviations.md)).
 
 ```rexx
-o = .w~new
-say o~send(12, 'a') o~send('12', 'b')
-m = o~start(12, 'c')
-say m~result
 say 12~request('ARRAY')~class~id (3 + 4)~request('ARRAY')~class~id
 say '12'~request('ARRAY')~class~id 12~makeArray~class~id
-::class w
-::method 12
-  return 'ran 12' arg(1)
 ```
 
 ```output
-ran 12 a ran 12 b
-ran 12 c
 Array Array
 Array Array
 ```

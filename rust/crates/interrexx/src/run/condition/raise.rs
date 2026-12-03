@@ -102,7 +102,7 @@ fn raise_has_result(raise: &Raise) -> bool {
 struct RaiseHeld {
     /// The value, and the string whose text is the code.
     code: Option<[ObjRef; 2]>,
-    /// The value, and for `NOMETHOD` or `PROPAGATE` the string of its text.
+    /// The string value, and for `NOMETHOD` or `PROPAGATE` that string again.
     description: Option<[ObjRef; 2]>,
     /// The value before the condition converts it, if needed.
     additional: Option<ObjRef>,
@@ -275,8 +275,8 @@ impl Interp {
         Ok([value, code])
     }
 
-    /// The `DESCRIPTION` part: the value, and for `NOMETHOD` or `PROPAGATE`
-    /// the string of its text, or `.nil`.
+    /// The `DESCRIPTION` part: the value's string value, and for `NOMETHOD`
+    /// or `PROPAGATE` that string again, or `.nil`.
     fn raise_description(&mut self, raise: &Raise, value: ObjRef) -> Result<[ObjRef; 2], Failure> {
         let indent = self.activity.clause_state.current_value_indent;
         // Kept, not only traced: a trapping handler reads it back through
@@ -292,25 +292,26 @@ impl Interp {
             let traced = self.traced_string_value_text(value)?;
             self.trace_keyword(indent, "DESCRIPTION", &traced);
         }
-        // `PROPAGATE` replaces the passed-on condition's description with the
-        // value's string request.
-        if raise.propagate {
-            let text = self.required_string_value(value)?;
-            self.roots.activity_mut().push_temp(text);
-            return Ok([value, text]);
+        // The condition keeps the string value, taken here once, after the
+        // trace line and before the next option is evaluated; a condition
+        // the conversion raises is raised at this clause
+        // (`r[instr.raise.description]`). A String is its own string value,
+        // and any other answer, an instance of a subclass of String
+        // included, is kept as a String of its text.
+        let converted = self.required_string_value(value)?;
+        let string = if self.is_plain_string(converted) {
+            converted
+        } else {
+            let text = self.to_text(converted).to_vec();
+            self.text(&text)
+        };
+        self.roots.activity_mut().push_temp(string);
+        // `NOMETHOD` names the text where nothing takes it, and `PROPAGATE`
+        // replaces the passed-on condition's description with it.
+        if raise.propagate || raise.condition.as_ref() == b"NOMETHOD" {
+            return Ok([string, string]);
         }
-        // The text is needed only where an untrapped `NOMETHOD` report
-        // names it, and it is the object's rendering -- its default name
-        // for an instance, not what its `MAKESTRING` answers. Every other
-        // condition keeps the object, and each read of `CONDITION('D')`
-        // converts it anew.
-        if raise.condition.as_ref() == b"NOMETHOD" {
-            let text = self.error_name_text(value)?;
-            let text = self.text(&text);
-            self.roots.activity_mut().push_temp(text);
-            return Ok([value, text]);
-        }
-        Ok([value, ObjRef::NIL])
+        Ok([string, ObjRef::NIL])
     }
 
     /// Keep the `ADDITIONAL` value live and trace it before the next expression.
@@ -471,18 +472,13 @@ impl Interp {
         };
         let rc_text = held.code.map(|[_, code]| self.to_text(code).to_vec());
         let description_object = held.description.map(|[value, _]| value);
-        let object_description =
-            description_object.is_some_and(|value| !self.is_string_valued(value));
         let description = match held.description {
-            Some([_, text]) if raise.condition.as_ref() == b"NOMETHOD" => {
-                Some(self.to_text(text).to_vec())
-            }
             // Kept as raised, for the report of a later THROW PROPAGATE that
             // nothing takes (`r[instr.throw.propagate]`,
             // `r[instr.throw.untrapped]`); a change to the condition object's
             // entry does not reach it.
             Some([value, _]) if raise.condition.as_ref() != b"SYNTAX" => {
-                self.thrown_description(value)?
+                Some(self.to_text(value).to_vec())
             }
             _ => None,
         };
@@ -649,10 +645,6 @@ impl Interp {
                 let mut raised = Raised::condition(condition_name(&name));
                 raised.rc = rc;
                 raised.description = description;
-                raised
-                    .delivery
-                    .marks
-                    .set_object_description(object_description);
                 // Captured here, where the raising activation is still
                 // current: it is popped by the `Flow::Return` this branch
                 // does not take, and a `SIGNAL ON` handler sees the caller's
@@ -739,8 +731,8 @@ impl Interp {
     /// `THROW` of a condition other than `SYNTAX`: raised where the `THROW`
     /// runs, and offered there and at each level it then leaves to the CATCH
     /// clauses and `SIGNAL ON` traps alone (`r[instr.throw.propagation]`).
-    /// The description is kept as text where it is a string, which its
-    /// report names when nothing takes it (`r[instr.throw.untrapped]`).
+    /// The description's text is kept for the report that names it when
+    /// nothing takes it (`r[instr.throw.untrapped]`).
     fn throw_condition(
         &mut self,
         raise: &Raise,
@@ -753,10 +745,7 @@ impl Interp {
             b"ERROR" | b"FAILURE" => rc_text,
             _ => None,
         };
-        raised.description = match description_object {
-            Some(object) => self.thrown_description(object)?,
-            None => None,
-        };
+        raised.description = description_object.map(|object| self.to_text(object).to_vec());
         raised.position = u32::try_from(self.activity.clause_state.line()).unwrap_or(0);
         raised.delivery.search = Search::Here;
         raised.delivery.marks.set_thrown(true);
@@ -765,14 +754,6 @@ impl Interp {
         self.activity.pending_entries = None;
         self.activity.pending_result = None;
         Err(raised.into())
-    }
-
-    /// The text of a thrown condition's description, where it is a string.
-    fn thrown_description(&mut self, object: ObjRef) -> Result<Option<Vec<u8>>, Failure> {
-        if !self.is_string_valued(object) {
-            return Ok(None);
-        }
-        Ok(Some(self.string_value_text(object)?))
     }
 
     /// `RAISE PROPAGATE`: re-raise the condition whose handler is running,
@@ -803,21 +784,9 @@ impl Interp {
         if let Some(object) = self.activation().condition().and_then(|c| c.object) {
             if let Some((value, text)) = description {
                 self.condition_put(object, b"DESCRIPTION", value)?;
-                // A thrown condition keeps its description as text only where
-                // it is a string, as a fresh `THROW` does
-                // (`r[instr.throw.untrapped]`).
-                passed.description = match thrown {
-                    true => self.thrown_description(value)?,
-                    false => Some(text),
-                };
                 // The replacement decides how an uncaught `THROW PROPAGATE`
-                // reports it, as the first description did
-                // (`r[instr.throw.untrapped]`).
-                let object_description = !self.is_string_valued(value);
-                passed
-                    .delivery
-                    .marks
-                    .set_object_description(object_description);
+                // reports it (`r[instr.throw.untrapped]`).
+                passed.description = Some(text);
             }
             if let Some(value) = additional {
                 self.condition_put(object, b"ADDITIONAL", value)?;

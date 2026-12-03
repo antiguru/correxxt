@@ -271,8 +271,9 @@ call t 'address system "true" with output using (b)', .badname~new
 98.924 1 3
 98.996 1 3
 
-# Sites: run/condition/raise.rs `raise_description`, run/condition/raise.rs `raise_held`, run/condition/raise.rs `propagate_unreportable`
-# RAISE: NOMETHOD description, SYNTAX additional, untrapped NOMETHOD additional, propagated NOMETHOD (97.5, 93.922, 97.1)
+# Sites: run/condition/raise.rs `raise_held`, run/condition/raise.rs `propagate_unreportable`
+# RAISE: SYNTAX additional, untrapped NOMETHOD additional, propagated NOMETHOD (93.922, 97.1). A NOMETHOD
+# description is converted at the clause (r[instr.raise.description]), so the OBJECTNAME's 93.900 is raised there
 program
 b = .badname~new
 call t 'raise nomethod description (b)', b
@@ -287,7 +288,7 @@ call t 'call inner b', b
 nomethod:
   raise propagate
 ----
-97.5 1 3
+93.900 0 5
 93.922 1 3
 97.1 1 3
 97.1 0 4

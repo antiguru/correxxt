@@ -49,3 +49,4 @@ env.security.call.deviation.179
 class.rexxinfo.version.deviation.179
 instr.parse.version.deviation.179
 instr.catch.deviation.187
+class.message.deviation.107
