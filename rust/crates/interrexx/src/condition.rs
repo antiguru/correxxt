@@ -866,6 +866,11 @@ impl Interp {
 
         let syntax = raised.condition == "SYNTAX";
         let (frames, traceback, frame_line) = self.condition_frames(native, unwound)?;
+        // r[native.calls.condition-object.frames]: the Directory's own lists,
+        // and, for a condition neither `SYNTAX` nor thrown, its own place.
+        let kept_frames = supplied.and_then(|supplied| self.supplied_condition_frames(supplied));
+        let (frames, traceback) = kept_frames.unwrap_or((frames, traceback));
+        let placed = syntax || raised.delivery.marks.thrown() || kept_frames.is_none();
 
         // Each value is rooted as it is made: the allocations after it can
         // collect any that are not.
@@ -902,7 +907,7 @@ impl Interp {
         let frameless = unwound.is_some_and(|unwound| {
             unwound.origin.is_none() && unwound.sites.iter().all(|site| site.line().is_none())
         }) && self.running_program().is_none();
-        if !frameless {
+        if !frameless && placed {
             let package = self.package_object(origin)?;
             self.roots.activity_mut().push_temp(package);
             entries.push((key::PACKAGE, package));
@@ -919,7 +924,7 @@ impl Interp {
                 .native_handles
                 .last()
                 .is_some_and(|frame| frame.packaged);
-        let position = if packaged_native || frameless {
+        let position = if packaged_native || frameless || !placed {
             None
         } else if raised.position != 0 && !reraised {
             // Captured at the raise, which is the only correct source when
@@ -943,9 +948,11 @@ impl Interp {
             Package::Program(id) => self.program_display_name(id).to_vec(),
             Package::Rexx => crate::LIBRARY_PACKAGE_NAME.to_vec(),
         };
-        let program = self.text_built(program);
-        self.roots.activity_mut().push_temp(program);
-        entries.push((key::PROGRAM, program));
+        if placed {
+            let program = self.text_built(program);
+            self.roots.activity_mut().push_temp(program);
+            entries.push((key::PROGRAM, program));
+        }
         let propagated = match unwound.is_some_and(|unwound| unwound.propagated) {
             true => crate::eval::LOGICAL_TRUE,
             false => crate::eval::LOGICAL_FALSE,
@@ -1189,6 +1196,26 @@ impl Interp {
             .expect("List~new answers an instance");
         self.roots.activity_mut().push_temp(list);
         Ok(list)
+    }
+
+    /// The `STACKFRAMES` and `TRACEBACK` entries of `supplied`, the Directory
+    /// an extension raised a condition from, where both are instances of List
+    /// itself: the condition object keeps those lists in place of its own,
+    /// and an untrapped `SYNTAX` condition is reported with that `TRACEBACK`
+    /// (`r[native.calls.condition-object.frames]`).
+    pub(crate) fn supplied_condition_frames(
+        &mut self,
+        supplied: ObjRef,
+    ) -> Option<(ObjRef, ObjRef)> {
+        let list = self.classes().lookup("List")?;
+        let list_entry = |interp: &mut Interp, name: &[u8]| {
+            interp
+                .condition_entry_held(supplied, name)
+                .filter(|&entry| interp.class_of_value(entry) == Some(list))
+        };
+        let frames = list_entry(self, key::STACKFRAMES)?;
+        let traceback = list_entry(self, key::TRACEBACK)?;
+        Some((frames, traceback))
     }
 
     /// One entry of a condition object, or `None` where it has none.

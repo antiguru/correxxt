@@ -3463,8 +3463,13 @@ impl Interp {
             self.report_started_failure(&failed);
             return Ok(());
         };
+        // The kept `TRACEBACK` belongs to `failed`: a notifier failure that
+        // replaces it is reported with its own levels, unless the notifier's
+        // own native call kept one (`r[native.calls.condition-object.frames]`).
+        let kept = self.activity.traceback_object.take();
         let replaced = match self.notify_failed_send(message, false) {
             Ok(()) => {
+                self.activity.traceback_object = kept;
                 self.report_started_failure(&failed);
                 return Ok(());
             }
@@ -3596,9 +3601,11 @@ impl Interp {
     /// The traceback an untrapped condition writes on the started activity it
     /// ended, at once.
     fn report_started_failure(&mut self, raised: &crate::Raised) {
-        let raised = &*raised.uncaught();
         let mut sites = std::mem::take(&mut self.activity.failure_sites);
         sites.extend(self.activity.failure_site.take());
+        self.show_kept_traceback(&mut sites, raised);
+        self.activity.traceback_object = None;
+        let raised = &*raised.uncaught();
         let path = self.program_path.clone();
         let site = crate::ClauseSite {
             path: &path,

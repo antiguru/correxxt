@@ -211,8 +211,8 @@ fn a_value_returned_after_a_reply_reports_the_oracles_own_98_936() {
         "/abs/method_reply_exit_status.rex",
         corpus_source!("lang/method_reply_exit_status.rex"),
         concat!(
-            "    13 *-* return 'boom'\n",
-            "Error 98 running /abs/method_reply_exit_status.rex line 13:  ⟨98⟩\n",
+            "    17 *-* return 'boom'\n",
+            "Error 98 running /abs/method_reply_exit_status.rex line 17:  ⟨98⟩\n",
             "Error 98.936:  ⟨98.936⟩\n",
         ),
     );
