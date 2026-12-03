@@ -6,29 +6,18 @@ compiled engine, for #609 and #69. [Landing it](#landing-it) orders the steps th
 
 ## Problem
 
-An expression is a tree of boxed nodes, and every pass over it recurses once per level. The parser
-bounds real nesting (parentheses, argument lists) by `MAX_EXPR_DEPTH`, and its operator loop
-(`binary_rest`) is iterative, so it builds a left-deep chain of any length. Every pass after it then
-walks that chain one native frame per term:
+The problem this design answers is a representation: an expression held as a tree of boxed nodes,
+which every pass walks one native frame per level. The parser bounds real nesting (parentheses,
+argument lists) by `MAX_EXPR_DEPTH`, and its operator loop (`binary_rest`) is iterative, so it
+builds a left-deep chain of any length. A pass that recurses over that chain once per term
+(compiling it, planning its variables, writing and reading its image, the derived `Debug`,
+`PartialEq` and `Clone` of #69, and evaluating it) then needs as many native frames as the chain
+has terms.
 
-* `push_native`, `native_shape` and `value_only` in `interrexx/src/ir/compile.rs`, through
-  `push_arguments` and `push_scope` as well;
-* `note` and `note_args` in `interrexx/src/plan.rs`;
-* `guard_exposes` in `interrexx-parse/src/instruction.rs`, at parse time;
-* the tree-walking evaluator: `eval`, `eval_node`, `eval_prefix`, `eval_arithmetic`, `eval_list`,
-  `eval_call`, and `message_term` with `evaluate_message_arguments` in `dispatch.rs`;
-* the image writer and reader (`interrexx-parse/src/image.rs`), whose `Box<T>` impl recurses into
-  `Expr`;
-* the derived `Debug`, `PartialEq` and `Clone` on `Expr` (#69);
-* in tests, `Expr::shape`, `check_spans` and the differential test's own evaluator.
-
-`Drop` on `Expr` and `calls_nothing` are already iterative, each with a worklist of its own.
-
-The result is a defect against the language, not only a crash. `r[expr.index.nesting]` says that
-many terms side by side at one level are not nesting and have no limit. A compile that recurses
-once per node aborts the process on a long flat chain. An address that is a route from the slot's
-root has a width, and a call past it leaves its slot to `Op::EvalExpr`, where the evaluator's
-`MAX_EVAL_DEPTH` raises 11.1 for a program the rule says runs.
+That is a defect against the language, not only a crash. `r[expr.index.nesting]` says that many
+terms side by side at one level are not nesting and have no limit. A compile that recurses once per
+node aborts the process on a long flat chain, and an evaluator that bounds its own recursion
+raises 11.1 for a program the rule says runs.
 
 The owner has ruled out the patch that suggests itself: rewriting each recursive walker with an
 explicit stack or worklist. Each such rewrite fixes one walker, the next walker written is
@@ -480,13 +469,14 @@ setting in force and the trace echoes are ops, so traced code runs the same ops 
 with its echo ops among them. What an expression runs as depends on where it is evaluated:
 
 * **A clause's own expressions** compile into the clause's region: the slot's ops, then the op
-  that does the clause's work from the register they filled (`Store`, `Say`, `Return`, `Queue`,
-  `Signal`, `CallNamed`, `CallTarget` and `CallDynamic`, the send ops of a message instruction,
-  `CaseTest` for a `WHEN CASE` value, `UseArg`, `RaisePart`, `ForwardPart`, `ExecValue` and
-  `ExecWith`). The instructions that are still one `Op::Exec` (`DROP`, `PROCEDURE`, `USE LOCAL`,
-  `CALL ON` and `OFF`, `END`, `CATCH`, `FINALLY`, `GUARD`, and the bare or constant forms of
-  `REPLY`, `FORWARD`, `NUMERIC`, `RAISE`, `THROW`, `TRACE` and `ADDRESS`) evaluate no expression in
-  their step function.
+  that does the clause's work from the register they filled (for example `Store`, `Say`,
+  `Return`, `Queue`, `Signal`, `CallNamed`, `CallTarget` and `CallDynamic`, the send ops of a
+  message instruction, `CaseTest` for a `WHEN CASE` value, `UseArg`, `RaisePart`, `ForwardPart`,
+  `ExecValue` and `ExecWith`). Of the instructions that are still one `Op::Exec`, `DROP`,
+  `PROCEDURE`, `USE LOCAL`, `CALL ON` and `OFF`, `END`, `CATCH`, `FINALLY`, and the bare or
+  constant forms of `REPLY`, `FORWARD`, `NUMERIC`, `RAISE`, `THROW`, `TRACE` and `ADDRESS` evaluate
+  no expression in their step function; `GUARD`'s tests its `WHEN` condition from a value region
+  or the side table, as described below.
 * **A comma list** compiles each item followed by its test, `ConditionJump` in a clause's stream
   and `ListTest` in a value region. The test raises 34.6 for an item that is not `0` or `1`,
   whichever keyword built the list, and the list stops at its first false item.
