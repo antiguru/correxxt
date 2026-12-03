@@ -386,8 +386,8 @@
 <a href=#386 id=386 data-nosnippet>386</a>        }
 <a href=#387 id=387 data-nosnippet>387</a>    }
 <a href=#388 id=388 data-nosnippet>388</a>
-<a href=#389 id=389 data-nosnippet>389</a>    <span class="doccomment">/// The halt exit's clear, once a trap has taken a `HALT`, unless the trap is the instance
-<a href=#390 id=390 data-nosnippet>390</a>    /// root's own.
+<a href=#389 id=389 data-nosnippet>389</a>    <span class="doccomment">/// The halt exit's clear, once a trap or a CATCH clause has taken a halt request or a `HALT`
+<a href=#390 id=390 data-nosnippet>390</a>    /// a `RAISE` offered its caller, unless the trap is the instance root's own.
 <a href=#391 id=391 data-nosnippet>391</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>halt_clear_exit(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
 <a href=#392 id=392 data-nosnippet>392</a>        <span class="kw">let </span>root = <span class="self">self
 <a href=#393 id=393 data-nosnippet>393</a>            </span>.running_activation()
