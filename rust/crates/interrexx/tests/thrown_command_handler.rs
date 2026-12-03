@@ -94,3 +94,126 @@ fn a_condition_thrown_in_a_command_handlers_callback_travels() {
     );
     fs::remove_dir_all(&dir).expect("the run's directory is removable");
 }
+
+/// Runs `program` as `name` in `dir`, where `libprobe.so` was built.
+fn run_in(dir: &Path, name: &str, program: &str) -> Outcome {
+    let invocation = Invocation::none()
+        .with_directory(dir.to_path_buf())
+        .with_environment(vec![(
+            b"LD_LIBRARY_PATH".to_vec(),
+            dir.as_os_str().as_encoded_bytes().to_vec(),
+        )])
+        .with_deadline(Duration::from_secs(60));
+    let path = dir.join(name).to_string_lossy().into_owned();
+    run_program(&path, program.as_bytes().to_vec(), invocation)
+}
+
+/// **A `SYNTAX` or thrown condition the handler leaves in place is raised at
+/// the command's clause** (`r[native.calls.throw.handler]`): its `POSITION`
+/// is that clause's line, and so is the line the error report names, while
+/// the traceback still echoes the clauses the callback ran. Measured on the
+/// oracle with the same programs: each trapped run prints the command's line
+/// 7 as `POSITION` (and as `SIGL` under SIGNAL ON) and these three traceback
+/// lines, and each untrapped report names line 6.
+#[test]
+fn a_condition_left_by_a_command_handlers_callback_is_raised_at_the_command() {
+    let dir = fresh_dir("command-handler-position");
+    build_library(&dir);
+    let signal_on = |condition: &str, raise: &str| {
+        format!(
+            "call AddProbe\n\
+             .local~probe = .Probe~new\n\
+             call sub\n\
+             exit\n\
+             sub:\n\
+             \x20 signal on {condition} name trapped\n\
+             \x20 address probe 'go'\n\
+             \x20 return\n\
+             trapped:\n\
+             \x20 c = condition('o')\n\
+             \x20 say sigl c~position\n\
+             \x20 do l over c~traceback; say l; end\n\
+             \x20 return\n\
+             ::routine AddProbe external 'LIBRARY probe AddProbe'\n\
+             ::class Probe\n\
+             ::method run\n\
+             \x20 {raise}\n"
+        )
+    };
+    let caught = "call AddProbe\n\
+                  .local~probe = .Probe~new\n\
+                  call sub\n\
+                  exit\n\
+                  sub:\n\
+                  \x20 do\n\
+                  \x20   address probe 'go'\n\
+                  \x20   say 'not here'\n\
+                  \x20 catch c = user boom\n\
+                  \x20   say c~position\n\
+                  \x20   do l over c~traceback; say l; end\n\
+                  \x20 end\n\
+                  \x20 return\n\
+                  ::routine AddProbe external 'LIBRARY probe AddProbe'\n\
+                  ::class Probe\n\
+                  ::method run\n\
+                  \x20 throw user boom\n";
+    for (program, expected) in [
+        (
+            signal_on("syntax", "x = 1/0"),
+            "7 7\n    17 *-* x = 1/0\n     7 *-*   address probe 'go'\n     3 *-* call sub\n",
+        ),
+        (
+            signal_on("user boom", "throw user boom"),
+            "7 7\n    17 *-* throw user boom\n     7 *-*   address probe 'go'\n     3 *-* call sub\n",
+        ),
+        (
+            caught.to_owned(),
+            "7\n    17 *-* throw user boom\n     7 *-*     address probe 'go'\n     3 *-* call sub\n",
+        ),
+    ] {
+        let outcome = run_in(&dir, "trapped.rex", &program);
+        assert_eq!(
+            (
+                String::from_utf8_lossy(&outcome.stdout).into_owned(),
+                outcome.exit_code
+            ),
+            (expected.to_owned(), 0),
+            "{program}"
+        );
+    }
+    for (raise, report) in [
+        ("x = 1/0", "Arithmetic overflow/underflow."),
+        ("throw user boom", "Program interrupted."),
+    ] {
+        let untrapped = format!(
+            "call AddProbe\n\
+             .local~probe = .Probe~new\n\
+             call sub\n\
+             exit\n\
+             sub:\n\
+             \x20 address probe 'go'\n\
+             \x20 return\n\
+             ::routine AddProbe external 'LIBRARY probe AddProbe'\n\
+             ::class Probe\n\
+             ::method run\n\
+             \x20 {raise}\n"
+        );
+        let outcome = run_in(&dir, "untrapped.rex", &untrapped);
+        let stderr = String::from_utf8_lossy(&outcome.stderr).into_owned();
+        let lines: Vec<&str> = stderr.lines().collect();
+        assert_eq!(
+            lines.first().map(|line| line.trim_start()),
+            Some(format!("11 *-* {raise}").as_str()),
+            "{stderr}"
+        );
+        let major = lines
+            .iter()
+            .find(|line| line.starts_with("Error ") && line.contains(" running "))
+            .unwrap_or_else(|| panic!("no major line in {stderr}"));
+        assert!(
+            major.ends_with(&format!("untrapped.rex line 6:  {report}")),
+            "{stderr}"
+        );
+    }
+    fs::remove_dir_all(&dir).expect("the run's directory is removable");
+}

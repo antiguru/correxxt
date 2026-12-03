@@ -3766,6 +3766,13 @@ impl Interp {
         self.activity.failure_origin = None;
         self.activity.failure_propagated = crate::activity::Propagated::BOTH;
         self.activity.failure_reraised = true;
+        self.render_failure_sites();
+    }
+
+    /// Turns the levels recorded so far into echoed lines alone, so that
+    /// none of them is the line the report names: that is the line of the
+    /// next level to record a clause.
+    pub(crate) fn render_failure_sites(&mut self) {
         for site in self
             .activity
             .failure_sites
