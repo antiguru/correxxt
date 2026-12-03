@@ -1078,8 +1078,10 @@ string value, the description is the default string value of the object, as
 <a href="../conventions.html#r-conv.string.answer">the answer rule</a> says. <code>additional</code> is the <code>ADDITIONAL</code>
 entry of the condition object, the object as it was given, and when it is
 omitted or <code>.nil</code> the condition object has no such entry. The condition object
-has <code>RC</code>, holding the <code>rc</code> object. <code>condition</code> and <code>rc</code> are required: <code>SYNTAX 93.901</code> when they are fewer than two, <code>SYNTAX 93.903</code> when an omitted place
-stands for one of them, and <code>SYNTAX 93.902</code> for more than four arguments. A
+has <code>RC</code>, holding the <code>rc</code> object, and no <code>RESULT</code> entry. <code>condition</code> and <code>rc</code>
+are required: <code>SYNTAX 93.901</code> when they are fewer than two, <code>SYNTAX 93.903</code>
+when an omitted place stands for one of them, and <code>SYNTAX 93.902</code> for more than
+four arguments. A
 call with a wrong number of arguments and a bad <code>condition</code>, such as
 <code>raise('BOGUS')</code>, raises the error of one of them, as <a href="../conventions.html#r-conv.error.precedence">the precedence
 rule</a> says. A <code>condition</code> that is none of the forms
@@ -1096,13 +1098,19 @@ do word over 'ERROR FAILURE NOTREADY USER DEFAULTS NILS'~makearray(' ')
   address spec_cc_raise word
   say word 'returned, rc' '&lt;'rc'&gt;' .rs
 end
+do
+  address spec_cc_raise 'DEFAULTS'
+catch o = error
+  say 'caught rc' o~rc 'result' o~hasIndex('RESULT')
+end
 x = .commandhandler~deregister('spec_cc_raise')
 exit
 trap:
   o = condition('o')
   if o~hasIndex('ADDITIONAL') then add = o~additional~class~id
   else add = 'none'
-  say '  trap' condition('c') '&lt;'condition('d')'&gt;' 'rc' rc 'entry' o~rc add
+  say '  trap' condition('c') '&lt;'condition('d')'&gt;' 'rc' rc 'entry' o~rc add,
+    'result' o~hasIndex('RESULT')
   return
 ::class raiser inherit CommandHandler
 ::method command
@@ -1118,18 +1126,19 @@ trap:
     when command = 'NILS' then return caller~raise('ERROR', 10, .nil, .nil)
   end
 </code></pre>
-<pre><code class="language-output">  trap ERROR &lt;about error&gt; rc 5 entry 5 String
+<pre><code class="language-output">  trap ERROR &lt;about error&gt; rc 5 entry 5 String result 0
 ERROR returned, rc &lt;5&gt; 1
-  trap FAILURE &lt;FAILURE&gt; rc six entry six none
+  trap FAILURE &lt;FAILURE&gt; rc six entry six none result 0
 FAILURE returned, rc &lt;six&gt; -1
-  trap NOTREADY &lt;&gt; rc 7.5 entry 7.5 none
+  trap NOTREADY &lt;&gt; rc 7.5 entry 7.5 none result 0
 NOTREADY returned, rc &lt;7.5&gt; 0
-  trap USER SPEC &lt;user text&gt; rc 8 entry 8 Array
+  trap USER SPEC &lt;user text&gt; rc 8 entry 8 Array result 0
 USER returned, rc &lt;8&gt; 0
-  trap ERROR &lt;DEFAULTS&gt; rc 9 entry 9 none
+  trap ERROR &lt;DEFAULTS&gt; rc 9 entry 9 none result 0
 DEFAULTS returned, rc &lt;9&gt; 1
-  trap ERROR &lt;NILS&gt; rc 10 entry 10 none
+  trap ERROR &lt;NILS&gt; rc 10 entry 10 none result 0
 NILS returned, rc &lt;10&gt; 1
+caught rc 9 result 0
 </code></pre>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_no_text', .raiser~new)
 do mode over .array~of('error call', 'error signal', 'halt call',,

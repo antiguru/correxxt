@@ -10453,6 +10453,93 @@ say 'trapped:' rc sigl condition('C')
 <pre><code class="language-output">in the clause: unset []
 trapped: 42 4 SYNTAX
 </code></pre>
+<div class="rule" id="r-instr.finally.frames"><a href="instructions/finally.html#r-instr.finally.frames">[instr.finally.frames]</a></div>
+<p>The condition object of a condition that goes on from the block once the
+clause has run describes the level that ran the block as it stood when the
+condition was raised: the <code>StackFrame</code> of that level in <code>STACKFRAMES</code>, and its
+line in <code>TRACEBACK</code>, name the clause the condition was raised in, or the clause
+whose call or message it left, not the END of the block or a clause of the
+FINALLY clause.</p>
+<pre><code class="language-rexx">signal on syntax
+call r
+exit
+r:
+do
+  x = 1/0
+finally
+  say 'cleanup'
+end
+return
+syntax:
+  c = condition('o')
+  do frame over c~stackframes
+    say frame~line frame~traceline
+  end
+  do line over c~traceback
+    say line
+  end
+  exit
+</code></pre>
+<pre><code class="language-output">cleanup
+6      6 *-*     x = 1/0
+2      2 *-* call r
+     6 *-*     x = 1/0
+     2 *-* call r
+</code></pre>
+<pre><code class="language-rexx">signal on syntax
+m = .message~new(.t~new, 'bad')
+do
+  m~send
+finally
+  say 'cleanup'
+end
+exit
+syntax:
+  c = condition('o')
+  do frame over c~stackframes
+    if frame~line \== .nil then say frame~traceline
+  end
+  say c~traceback~lastItem
+  exit
+::class t
+::method bad
+  x = 1/0
+</code></pre>
+<pre><code class="language-output">cleanup
+    18 *-* x = 1/0
+     4 *-*   m~send
+     4 *-*   m~send
+</code></pre>
+<pre><code class="language-rexx">signal on syntax
+call r
+exit
+r:
+do
+  call sub
+finally
+  say 'cleanup'
+end
+return
+syntax:
+  c = condition('o')
+  do frame over c~stackframes
+    say frame~line frame~traceline
+  end
+  do line over c~traceback
+    say line
+  end
+  exit
+::routine sub
+  x = 1/0
+</code></pre>
+<pre><code class="language-output">cleanup
+21     21 *-* x = 1/0
+6      6 *-*     call sub
+2      2 *-* call r
+    21 *-* x = 1/0
+     6 *-*     call sub
+     2 *-* call r
+</code></pre>
 <h2 id="what-it-may-not-do-while-it-runs"><a class="header" href="#what-it-may-not-do-while-it-runs">What it may not do while it runs</a></h2>
 <div class="rule" id="r-instr.finally.dynamic"><a href="instructions/finally.html#r-instr.finally.dynamic">[instr.finally.dynamic]</a></div>
 <p>No instruction may leave a FINALLY clause that is running. The instructions
@@ -83649,7 +83736,9 @@ return code of the command. A condition that the environment raises, ERROR for a
 return code other than zero or FAILURE for a command that could not be run,
 becomes a condition of the command that <code>caller</code> stands for, which the code that
 sent it traps as it does for any command; the handler that called <code>command</code> does
-not see it. <code>caller</code> is the <a href="classes/commandcontext.html"><code>CommandContext</code></a> that a handler
+not see it. That condition is one a handler written in Rexx raised: its object
+has <code>RC</code> and no <code>RESULT</code> entry
+(<a href="classes/commandcontext.html#r-class.commandcontext.raise"><code>raise</code></a>). <code>caller</code> is the <a href="classes/commandcontext.html"><code>CommandContext</code></a> that a handler
 gets for the command it is running. Both arguments are required
 (<code>SYNTAX 93.901</code>) and a third raises <code>SYNTAX 93.902</code>, as the command
 <code>echo third</code> of the example shows. What the method does with another object as
@@ -83669,7 +83758,7 @@ say 'rc' rc 'o.0' o.0 o.1 'e.0' e.0 e.1
 signal on error name caught
 address system 'exit 3'
 say 'not reached'
-caught: say 'trapped' condition('c') rc condition('d')
+caught: say 'trapped' condition('c') rc condition('d') condition('o')~hasIndex('RESULT')
 call off error
 x = .commandhandler~deregister('system')
 say x~class~id (x == sys)
@@ -83700,7 +83789,7 @@ extra 93.902
 log: echo out; echo err &gt;&amp;2; exit 4
 rc 4 o.0 1 out e.0 1 err
 log: exit 3
-trapped ERROR 3 exit 3
+trapped ERROR 3 exit 3 0
 LOGGER 0
 93.901
 </code></pre>
@@ -84701,8 +84790,10 @@ string value, the description is the default string value of the object, as
 <a href="classes/../conventions.html#r-conv.string.answer">the answer rule</a> says. <code>additional</code> is the <code>ADDITIONAL</code>
 entry of the condition object, the object as it was given, and when it is
 omitted or <code>.nil</code> the condition object has no such entry. The condition object
-has <code>RC</code>, holding the <code>rc</code> object. <code>condition</code> and <code>rc</code> are required: <code>SYNTAX 93.901</code> when they are fewer than two, <code>SYNTAX 93.903</code> when an omitted place
-stands for one of them, and <code>SYNTAX 93.902</code> for more than four arguments. A
+has <code>RC</code>, holding the <code>rc</code> object, and no <code>RESULT</code> entry. <code>condition</code> and <code>rc</code>
+are required: <code>SYNTAX 93.901</code> when they are fewer than two, <code>SYNTAX 93.903</code>
+when an omitted place stands for one of them, and <code>SYNTAX 93.902</code> for more than
+four arguments. A
 call with a wrong number of arguments and a bad <code>condition</code>, such as
 <code>raise('BOGUS')</code>, raises the error of one of them, as <a href="classes/../conventions.html#r-conv.error.precedence">the precedence
 rule</a> says. A <code>condition</code> that is none of the forms
@@ -84719,13 +84810,19 @@ do word over 'ERROR FAILURE NOTREADY USER DEFAULTS NILS'~makearray(' ')
   address spec_cc_raise word
   say word 'returned, rc' '&lt;'rc'&gt;' .rs
 end
+do
+  address spec_cc_raise 'DEFAULTS'
+catch o = error
+  say 'caught rc' o~rc 'result' o~hasIndex('RESULT')
+end
 x = .commandhandler~deregister('spec_cc_raise')
 exit
 trap:
   o = condition('o')
   if o~hasIndex('ADDITIONAL') then add = o~additional~class~id
   else add = 'none'
-  say '  trap' condition('c') '&lt;'condition('d')'&gt;' 'rc' rc 'entry' o~rc add
+  say '  trap' condition('c') '&lt;'condition('d')'&gt;' 'rc' rc 'entry' o~rc add,
+    'result' o~hasIndex('RESULT')
   return
 ::class raiser inherit CommandHandler
 ::method command
@@ -84741,18 +84838,19 @@ trap:
     when command = 'NILS' then return caller~raise('ERROR', 10, .nil, .nil)
   end
 </code></pre>
-<pre><code class="language-output">  trap ERROR &lt;about error&gt; rc 5 entry 5 String
+<pre><code class="language-output">  trap ERROR &lt;about error&gt; rc 5 entry 5 String result 0
 ERROR returned, rc &lt;5&gt; 1
-  trap FAILURE &lt;FAILURE&gt; rc six entry six none
+  trap FAILURE &lt;FAILURE&gt; rc six entry six none result 0
 FAILURE returned, rc &lt;six&gt; -1
-  trap NOTREADY &lt;&gt; rc 7.5 entry 7.5 none
+  trap NOTREADY &lt;&gt; rc 7.5 entry 7.5 none result 0
 NOTREADY returned, rc &lt;7.5&gt; 0
-  trap USER SPEC &lt;user text&gt; rc 8 entry 8 Array
+  trap USER SPEC &lt;user text&gt; rc 8 entry 8 Array result 0
 USER returned, rc &lt;8&gt; 0
-  trap ERROR &lt;DEFAULTS&gt; rc 9 entry 9 none
+  trap ERROR &lt;DEFAULTS&gt; rc 9 entry 9 none result 0
 DEFAULTS returned, rc &lt;9&gt; 1
-  trap ERROR &lt;NILS&gt; rc 10 entry 10 none
+  trap ERROR &lt;NILS&gt; rc 10 entry 10 none result 0
 NILS returned, rc &lt;10&gt; 1
+caught rc 9 result 0
 </code></pre>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_no_text', .raiser~new)
 do mode over .array~of('error call', 'error signal', 'halt call',,
