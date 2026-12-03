@@ -233,5 +233,5 @@ corpus/lang/trace_guarded_destination_two_tracers.rex	program	9076	70	14	10	10	-
 corpus/lang/throw_started.rex	program	166	70	14	16	17	-	-
 corpus/lang/throw_message_state.rex	program	166	70	14	12	21	-	-
 corpus/lang/throw_after_reply.rex	program	1	70	14	21	14	-	-
-corpus/lang/throw_after_reply_caught.rex	program	0	70	0	18	10	-	-
+corpus/lang/throw_after_reply_caught.rex	program	1	70	14	18	16	-	-
 corpus/lang/reply_throw_propagate_traceback.rex	program	3	70	14	18	15	-	-
