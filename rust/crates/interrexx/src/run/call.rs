@@ -205,6 +205,22 @@ pub(super) fn entered_receiver(entered: Entered, caller: Option<ObjRef>) -> Opti
 ///                                  5 |                     5,616 |         -
 ///                                 25 |                     1,403 |         -
 /// ```
+///
+/// ooRexx sets no fixed depth: its 11.1 comes when the native stack runs
+/// low, so its depth follows the stack its thread has (`ulimit -s`, which
+/// also sizes the thread of an activity `START` makes). Measured on the
+/// pinned r13624 oracle, x86_64 Linux, a recursive internal routine:
+/// ```text
+/// ulimit -s (KiB)            |  1,024 |  2,048 |  8,192 |  65,536 |   524,288
+/// CALL, 0, 1 or 5 DO blocks  |  2,538 |  5,384 | 22,490 | 182,055 | 1,458,577
+/// function call              |        |        | 18,470 | 149,555 |
+/// method send                |        |        | 20,693 | 167,483 |
+/// CALL on a started activity |  2,544 |        | 22,490 | 182,045 |
+/// ```
+/// That is about 370 bytes of stack per CALL level, 450 per function call
+/// and 400 per method send; enclosing DO blocks move the depth by a few
+/// levels at most. With `ulimit -s unlimited` the main program ends in
+/// SIGSEGV, and a `START` fails with 48.1, "ERROR CREATING THREAD" (#1221).
 pub(crate) const MAX_ACTIVATION_DEPTH: usize = 10_000;
 
 impl Interp {
