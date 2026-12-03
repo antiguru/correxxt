@@ -254,7 +254,7 @@ not (
   | (binary_id(=interrexx) & test(=scheduler::tests::native::the_rust_rxsock_accept_waits_without_holding_up_main_in_the_simulation_mode))
   | (binary_id(=interrexx) & test(=scheduler::tests::pool::a_call_on_a_pool_thread_with_no_thread_free_runs_on_its_lend))
   | (binary_id(=interrexx) & test(=scheduler::tests::pool::bounded_callback_recursion_nests_under_one_lend))
-  | (binary_id(=interrexx) & test(=scheduler::tests::pool::callback_recursion_on_a_pool_thread_reaches_the_depth_cap))
+  | (binary_id(=interrexx) & test(=scheduler::tests::pool::callback_recursion_on_a_pool_thread_goes_as_deep_as_its_stack))
   | (binary_id(=interrexx) & test(=scheduler::tests::pool::deep_pinned_recursion_on_a_pool_thread_raises_11))
   | (binary_id(=interrexx) & test(=scheduler::tests::pool::the_translator_on_a_pool_thread_has_the_interpreter_threads_stack))
   | (binary_id(=interrexx) & test(=scheduler::tests::spawn_failure::guarded_native_spawn_failure_releases_receiver_for_progress))
