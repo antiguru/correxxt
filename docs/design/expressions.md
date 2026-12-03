@@ -441,9 +441,8 @@ clause it never reaches. So the widths split by what they bound, read from the r
   body-wide table. The one body refusal a collecting attempt can still meet is an op or
   instruction index past `u32`, which no program reaches; the compiler then compiles again rather
   than answer it. The widths of one clause are the registers, the arguments of one call and the
-  entries of one `PARSE` template. A `RAISE ... ARRAY` too wide for its layout runs through the
-  delegating `Op::Exec` on the evaluator, like a call with more arguments than `u16` holds, and
-  raises 5 once the evaluator goes.
+  entries of one `PARSE` template. A `RAISE` or `THROW` whose `ARRAY` is too wide for its layout
+  raises 5 at its clause, as a call with more arguments than `u16` holds does.
   Registers count what is pending in the clause and what an enclosing `DO`, `LOOP` or `SELECT CASE`
   holds across its body, so a clause nested in enough loops can pass the width with little of its
   own. A `DO`, `LOOP` or `SELECT CASE` whose own header registers do not fit raises at its header
@@ -494,10 +493,6 @@ to a chunk of its own. What reaches the evaluator today, read from the compiler 
   all native; once every node is addressable, this call is the only such one, so `Op::CallExpr`
   goes in step 2 and a call op always takes its arguments from the driver's argument stack.
   Once the evaluator is gone such a slot raises 5, as every width does.
-* **`Op::Message`**, a message instruction whose term does not compile: a `~~` cascade that is not
-  an assignment, or one with a part that falls back. `exec_message` evaluates the term. A cascade
-  instruction compiles as a send whose answer is dropped, and the op takes the receiver and
-  arguments from registers.
 * **The step functions of `Op::Exec`** that evaluate their own expressions: the `CALL` forms other
   than a named call, commands, `INTERPRET`, `GUARD`, `REPLY`, `FORWARD`, `RAISE`, `USE ARG`
   defaults, `NUMERIC`, `ADDRESS` with its redirections (`redirect.rs`), `TRACE` and `OPTIONS`,
@@ -543,7 +538,7 @@ it reads a node only for an assignment target's kind, which is a leaf its op nam
 compiler in three ways:
 
 * It reads expression nodes only through the ids its ops carry, never by walking a subtree.
-* Every op this design adds (the logical tests, the cascade send) gets an arm of its own in
+* Every op this design adds (the logical tests) gets an arm of its own in
   `jit_host.rs`'s step match: a native step, a `Step::Op` the driver runs from inside the compiled
   loop, or a refusal with the reason. The match's catch-all arm refuses the whole loop without
   saying so, so an op left to it costs speed silently; the pull request that adds an op names it
