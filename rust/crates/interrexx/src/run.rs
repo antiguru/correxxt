@@ -2853,24 +2853,22 @@ impl Interp {
             crate::pinning::PinKind::Interpret,
             self.run_fragment(text)
         );
-        // **A condition still queued at this depth dies with the
-        // fragment**, on the failing path as well as this one, because
-        // the activation whose queue it was in is what ends. With
-        // `interpret 'zq = raiser()'` and a handler that requeues, the
-        // first handler runs and the second never does, and the
-        // enclosing clause's own boundary does not pick it up. Dropping
-        // the entries also keeps a program that runs `INTERPRET` in a
-        // loop from accumulating undeliverable ones.
+        // A condition still queued at this depth when the fragment ends
+        // other than by raising a condition dies with it: the activation
+        // whose queue it was in has ended, and the enclosing clause's own
+        // boundary does not deliver it (with `interpret 'zq = raiser()'` and
+        // a handler that requeues, the second handler never runs). Dropping
+        // the entries also keeps an `INTERPRET` in a loop from accumulating
+        // undeliverable ones.
         //
-        // **Unless a SIGNAL trap takes the condition the fragment failed
-        // with.** The trap fires as though inside the fragment, so the
-        // `CALL ON` routines its failing clause queued run before control
-        // goes to the label, as where the clause is written directly
-        // (`r[cond.traps.signal.call]`). They become the `INTERPRET`
-        // clause's own, which the trap's delivery runs. A CATCH clause that
-        // takes the condition, or none, leaves them dropped, as ooRexx does.
+        // Where the fragment failed with a condition, the `CALL ON` routines
+        // its failing clause queued are owed by the `INTERPRET` clause
+        // instead, as by a clause written directly, and run where that
+        // condition is taken: before control goes to a SIGNAL trap's label
+        // (`r[cond.traps.signal.call]`), or where the CATCH or FINALLY clause
+        // that takes it starts (`r[instr.interpret.deviation.191]`).
         let depth = self.activity.fragment_depth;
-        if matches!(&flow, Err(Failure::Raised(raised)) if self.signal_trap_takes(raised)) {
+        if matches!(&flow, Err(Failure::Raised(_))) {
             for pending in &mut self.activity.pending_traps {
                 if pending.fragment_depth == depth {
                     pending.fragment_depth = depth - 1;

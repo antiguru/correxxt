@@ -606,23 +606,6 @@ impl Interp {
         offered
     }
 
-    /// Whether [`Interp::offer_to_trap`] would answer `raised` with a
-    /// SIGNAL trap of the running activation, rather than with a `CALL`
-    /// trap, a CATCH clause or nothing: asked as `raised` leaves an
-    /// `INTERPRET` fragment, whose queued `CALL ON` routines such a trap runs.
-    pub(crate) fn signal_trap_takes(&self, raised: &Raised) -> bool {
-        if !matches!(raised.delivery.search, Search::Here)
-            || self
-                .running_activation()
-                .is_some_and(|a| a.flags.forwarded())
-        {
-            return false;
-        }
-        let code = crate::ir::drive::RaisedCode::of(raised);
-        self.trap_or_catch_for(raised.condition.as_bytes(), code)
-            .is_some_and(|trap| !trap.call && !trap.catch)
-    }
-
     /// [`Interp::offer_to_trap`], with the trap the failure claimed, if it
     /// did, which it takes where a trap of this activation would.
     fn offer_to_trap_with(
