@@ -1689,41 +1689,15 @@ clause after a typed EXIT
 ([rule](r:instr.finally.deviation.188)). Ruled by the owner on 2026-11-27, and
 for EXIT and SIGNAL on 2026-11-28.
 
-## 189. A failed send that ooRexx never settles, settles twice, settles with another condition, or changes once settled
+## 189. A failed send's condition object that ooRexx changes once settled, or shares with the `start` message
 
-A message whose `send`, `sendWith`, `messageComplete` or `triggered` ended with
-an error is settled, as [the rule](r:class.message.send.settled) says, in two
-cases where ooRexx leaves it unsettled for good: `completed` and `hasError`
-stay 0, `errorCondition` stays `.nil`, its targets are sent nothing, and
-`result` waits for ever. The first is a condition that leaves the internal
-routine that made the send for an internal routine with a FINALLY clause, and
-that a CATCH clause further out takes. The second is a condition that the code
-that made the send does not take, where a FINALLY clause of that code sends
-another message before the condition leaves it. A failed send that waits to be
-settled and that anything but the code that made it sends again (a routine or
-method that code calls, another activity, or a line typed at an interactive
-pause) is settled by the new send alone, where ooRexx settles the earlier send
-as well: its targets are sent `messageComplete` twice and the message keeps
-the earlier error. A failed send whose condition another condition replaces,
-one that a FINALLY clause of the code that made the send raises, is settled
-with its own condition all the same: ooRexx settles it with the next `SYNTAX`
-condition, or condition THROW raises, that code deals with (a replacing `SYNTAX`
-or thrown condition, one the clause catches itself, or the 4.1 an untrapped
-`HALT` becomes), and never where neither comes, so that its `result` waits for
-ever. The condition
-object `errorCondition` answers is fixed once the send is settled, where ooRexx
-writes into it afterwards: the trap that takes the send's condition adds its
-`INSTRUCTION`, and each trap of the condition `result` raises again sets its own
-`INSTRUCTION` and `POSITION`. A send that fails untrapped in an activity that
-`start` began is given an object of its own, where ooRexx gives it the object
-of the `start` message, which a trap of that message's `result` writes into.
-Where Rexx code changed the object's `CODE` or `ADDITIONAL`, ooRexx's `result`
-writes the `RC`, `ERRORTEXT` and `MESSAGE` it makes from them back into it, and
-an empty `ADDITIONAL` where that entry was removed
-([rule](r:class.message.deviation.189)). Ruled by the owner on 2026-11-30, for
-a send made again on 2026-12-01, for a replaced condition on 2026-12-01, and
-for the fixed condition object on 2026-12-01, extended to `result`'s write-back
-on 2026-12-01.
+The condition object `errorCondition` answers for a failed send is fixed once
+the send is settled ([rule](r:class.message.errorcondition.fixed)), where
+ooRexx writes into it afterwards: the trap or CATCH clause that takes the
+send's condition adds its `INSTRUCTION`. A send that fails untrapped in an
+activity that `start` began is given an object of its own, where ooRexx gives
+it the object of the `start` message ([rule](r:class.message.deviation.189)).
+Ruled by the owner on 2026-12-01.
 
 ## 190. EXIT in a CALL trap's internal routine while a SIGNAL trap waits
 

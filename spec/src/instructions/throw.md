@@ -405,11 +405,11 @@ caught after the reply
 
 r[instr.throw.send]
 A message whose `send` ends with a thrown condition is settled as one that
-ends with an error is ([the settlement rule](r:class.message.send.settled)),
-and only ever with the condition of its own send. A THROW or THROW PROPAGATE
-that a FINALLY clause runs while the message waits, and that ends the code that
-made the send, replaces its condition and settles nothing; nor does a `SYNTAX`
-condition that replaces a thrown one ([the rule for a replaced
+ends with an error is ([the settlement rule](r:class.message.send.settled)):
+as the condition reaches the code that made the send. A THROW or THROW
+PROPAGATE that a FINALLY clause of that code then runs replaces the condition
+and leaves the message as it was settled, and so does a `SYNTAX` condition that
+replaces a thrown one ([the rule for a replaced
 condition](r:class.message.send.settled.replaced)). The condition object that
 `errorCondition` answers for a thrown condition has `THROWN` `1` and no
 `INSTRUCTION` entry, and what takes the condition does not change it
@@ -452,7 +452,7 @@ divider: procedure
   throw user late
 ```
 
-```output no-oracle
+```output
 caught USER LATE 1 42.3
 caught 42.3 USER LATE 1 0
 ```
