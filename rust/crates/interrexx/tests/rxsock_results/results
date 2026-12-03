@@ -742,6 +742,9 @@ e2: say condition('o')~code
 m~localhost = 'myhost'
 say m~localhost
 say m~connect('127.0.0.1:1')
+host = .Socket~gethostbyaddr('127.0.0.1')
+m~localhost = host
+say m~localhost~class~id (m~localhost == host~name)
 ::requires 'smtp.cls'
 ----
 rc 0
@@ -756,6 +759,7 @@ SMTPERRNO [][][] 0 0 a HOSTINFO
 93.948
 myhost
 -1
+String 1
 [stderr]
 
 # The interpreter's own descriptors (the timer's wake socket the signal
@@ -869,7 +873,7 @@ say 'close' stream~close
 say 'all' (counting~result + left = 4000000)
 exit
 failed:
-  say 'notready' condition('c')
+  say 'notready' condition('c') condition('o')~additional~toString('L', ',')
   return
 ::requires 'socket.cls'
 ::requires 'streamsocket.cls'
@@ -892,7 +896,7 @@ bind 0
 listen 0
 connect 0
 nonblocking 0
-notready NOTREADY
+notready NOTREADY Socket
 left 1 1 NOTREADY
 close READY:
 all 1
