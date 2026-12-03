@@ -671,6 +671,80 @@ error The NIL object String fres fres String
 rc fres
 signal x Array lo res cd
 </code></pre>
+<div class="rule" id="r-native.calls.condition-object.description"><a href="#r-native.calls.condition-object.description">[native.calls.condition-object.description]</a></div>
+<p>The description of a condition raised from a condition object is the object
+the <code>DESCRIPTION</code> entry of that Directory holds, whether it is a string or
+not: the condition object's <code>DESCRIPTION</code> is that object, and so is what
+<code>CONDITION('D')</code> answers. The entry is the Directory's own object, which nothing
+converts, whatever <a href="../instructions/raise.html#r-instr.raise.description">RAISE</a> makes of a description it
+is given. A condition that <code>ThrowObject</code> throws with a description that
+<code>IsString</code> does not <a href="#r-native.calls.isstring">count as a string</a> is reported as
+<code>SYNTAX 4.1</code> when nothing takes it, as <a href="../instructions/throw.html#r-instr.throw.untrapped">a thrown
+condition</a> with such a description is. A condition
+that <code>RaiseConditionObject</code> raises keeps the string value of such a
+description as its text, so a <code>NOMETHOD</code> condition that nothing takes is still
+<code>SYNTAX 97.1</code>, naming that value as the message.</p>
+<pre><code class="language-rexx">call on user n2zqobj name h
+d = .directory~new
+d~condition = 'USER N2ZQOBJ'
+d~description = .array~of(1, 2)
+call fxconditionobject d
+signal on user n2zqobj name s
+call fxconditionobject d
+exit
+h: say 'call' condition('o')~description~class~id condition('d')~class~id
+  return
+s: say 'signal' condition('o')~description~class~id condition('d')~class~id
+  do
+    call fxthrowobject d
+  catch c = user n2zqobj
+    say 'caught' c~description~class~id c~description[2]
+  end
+  d~condition = 'SYNTAX'
+  d~code = 41.1
+  do
+    call fxconditionobject d
+  catch c = syntax
+    say 'syntax' c~code c~description~class~id
+  end
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">call Array Array
+signal Array Array
+caught Array 2
+syntax 41.1 Array
+</code></pre>
+<pre><code class="language-rexx">.traceoutput~destination(.errorCodes~new)
+d = .directory~new
+d~condition = 'ERROR'
+d~description = .object~new
+call fxthrowobject d
+::requires 'specfixture' LIBRARY
+::class errorCodes
+::method unknown
+  use arg name, args
+  parse value args[1] with first code .
+  if first == 'Error' &amp; code \== '4' then .output~lineout(code)
+</code></pre>
+<pre><code class="language-output rc=252">4.1:
+</code></pre>
+<p class="example-status">Exit code 252.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.errorCodes~new)
+d = .directory~new
+d~condition = 'NOMETHOD'
+d~description = .array~of(1, 2)
+d~additional = .array~of('x')
+call fxconditionobject d
+::requires 'specfixture' LIBRARY
+::class errorCodes
+::method unknown
+  use arg name, args
+  parse value args[1] with first code .
+  if first == 'Error' &amp; code~pos('.') &gt; 0 then .output~lineout(code)
+</code></pre>
+<pre><code class="language-output rc=159">97.1:
+</code></pre>
+<p class="example-status">Exit code 159.</p>
 <div class="rule" id="r-native.calls.send"><a href="#r-native.calls.send">[native.calls.send]</a></div>
 <p>A routine may send a message to an object and receive its result. A condition
 that the message raises and does not trap ends the message and is held for the

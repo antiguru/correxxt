@@ -1246,10 +1246,12 @@ of a changed SYNTAX condition object: interrexx takes any instance of String
 that names an error number, where ooRexx raises <code>SYNTAX 93.900</code> for a number an
 operator made, such as <code>40.1 + 0</code>. So does whether a thrown condition that
 nothing takes is reported as <code>SYNTAX 4.901</code> with its description: interrexx does
-so for any instance of String that is not null, an instance of a subclass of
-String included, where ooRexx reports <code>SYNTAX 4.1</code> for a number an operator made,
-for some numbers written as literals, such as <code>1 + 2</code> and <code>12</code>, and for an
-instance of a subclass of String. So does whether the native API's <code>Throw</code> takes
+so for any instance of String that is not null, where ooRexx reports
+<code>SYNTAX 4.1</code> for a number an operator made and for some numbers written as
+literals, such as <code>1 + 2</code> and <code>12</code>. For the THROW instruction it does so for an
+instance of a subclass of String too, which ooRexx reports as <code>SYNTAX 4.1</code>;
+for the native API's <code>ThrowObject</code>, whose test is <code>IsString</code>, such an instance
+is <code>SYNTAX 4.1</code> on both. So does whether the native API's <code>Throw</code> takes
 a number as its description: interrexx takes one, where ooRexx raises
 <code>SYNTAX 93.900</code> for a number such as <code>1 + 2</code>. Ruled by the
 owner on 2026-11-21 (#891), and for THROW on 2026-11-29.</p>
