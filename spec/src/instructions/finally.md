@@ -711,6 +711,11 @@ the block is traced when the clause reaches it. A loop traces its END after
 each iteration and its header once more for the test that ends it, as without
 the clause, and then the FINALLY. In interactive tracing, the program does not
 pause after the FINALLY itself, only after the instructions of its clause.
+Where the clause the block is left from queued `CALL ON` handlers
+(`r[instr.finally.handlers]`), the FINALLY clause is traced before they run,
+unless a `SIGNAL ON` trap took the condition the block is left for: the
+handlers then run first, as at the end of any clause, and the FINALLY clause
+is traced after them, on the way to the trap's label.
 
 ```rexx
 .traceoutput~destination(.output)
@@ -740,6 +745,86 @@ end
        >>>     "f"
 f
      7 *-* end
+```
+
+> The handler runs after the inner FINALLY clause is traced, and the CATCH
+> clause of the outer block takes the condition afterwards.
+
+```rexx
+.traceoutput~destination(.output)
+call on notready
+trace r
+do
+  do
+    x = linein('no-such-file.txt') || (1/0)
+  finally
+    say 'fin'
+  end
+catch syntax
+  say 'caught'
+end
+exit
+notready: say 'h'; return
+```
+
+```output
+     4 *-* do
+     5 *-*   do
+     6 *-*     x = linein('no-such-file.txt') || (1/0)
+     7 *-*   finally
+    14 *-*       notready:
+    14 *-*       say 'h';
+       >>>         "h"
+h
+    14 *-*       return
+     8 *-*     say 'fin'
+       >>>       "fin"
+fin
+     9 *-*   end
+    10 *-* catch syntax
+    11 *-*   say 'caught'
+       >>>     "caught"
+caught
+    12 *-* end
+    13 *-* exit
+```
+
+> With a `SIGNAL ON SYNTAX` trap, the handler runs before the FINALLY clause
+> is traced.
+
+```rexx
+.traceoutput~destination(.output)
+call on notready
+signal on syntax
+trace r
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'fin'
+end
+exit
+syntax: say 'sig'; exit
+notready: say 'h'; return
+```
+
+```output
+     5 *-* do
+     6 *-*   x = linein('no-such-file.txt') || (1/0)
+    12 *-*     notready:
+    12 *-*     say 'h';
+       >>>       "h"
+h
+    12 *-*     return
+     7 *-* finally
+     8 *-*   say 'fin'
+       >>>     "fin"
+fin
+     9 *-* end
+    11 *-* syntax:
+    11 *-* say 'sig';
+       >>>   "sig"
+sig
+    11 *-* exit
 ```
 
 ## Deviations

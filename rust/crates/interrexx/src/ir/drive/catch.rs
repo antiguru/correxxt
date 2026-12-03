@@ -559,14 +559,20 @@ impl Interp {
             true => self.claim_in_flight(&failure),
         };
         self.unwind_frames(at + 1);
-        // The FINALLY clause's own indentation, which its handlers run at.
-        let indent = match &self.activity.frames[at].kind {
+        // The FINALLY clause, and its own indentation, which its handlers
+        // run at.
+        let finally = match &self.activity.frames[at].kind {
             FrameKind::Guard(guard) => guard.info.finally,
             _ => None,
-        }
-        .map(|finally| self.printed_indent(code, finally) + 2);
+        };
+        let indent = finally.map(|finally| self.printed_indent(code, finally) + 2);
         let site = self.activity.failure_site.clone();
         let sends = self.hold_failed_sends(&failure);
+        // Where a trap took the condition, its handlers run as at any clause
+        // boundary, before the FINALLY clause is reached; otherwise the
+        // FINALLY clause starts first, and is traced ahead of them
+        // (`r[instr.finally.trace]`).
+        let traced_first = finally.filter(|_| claim.is_none());
         let held = self.hold_failure(failure, claim, sends);
         let entry = self.open_finally(code, source, super::finally::Pending::Failure(held))?;
         // The `CALL ON` handlers the failing clause queued run at its
@@ -579,7 +585,7 @@ impl Interp {
         if let Some(indent) = indent {
             self.activity.clause_state.current_value_indent = indent;
         }
-        match self.deliver_failed_clause_traps() {
+        match self.deliver_failed_clause_traps_at_finally(code, source, traced_first) {
             Ok(Some(exit)) => Ok(Caught::Exit(exit.value())),
             Ok(None) => Ok(Caught::At(entry)),
             Err(failure) => {
