@@ -1,70 +1,73 @@
-# The oracle on ootest group samples/scclient, ootest revision 13178, four runs.
-# The group's TEST_04 drives the sample's socket server or client on fixed
-# ports; runs 1, 2 and 4 ran it beside the other socket sample groups.
-# A message text is cut from the record, as the comparisons cut it
-# (r[conv.error.text]), and a run's own directory is written <copy>.
-# These runs used the oracle build from before the r13624 bump: its banner reads
-# 6.06, where the pinned oracle's reads 6.07. They were not measured again.
+# The oracle on ootest group samples/scclient, ootest revision 13624, four runs,
+# with the oracle built from ooRexx r13624, the pinned revision. The group's
+# TEST_04 drives the sample's socket server or client on the fixed port 50010.
+# Run 1 ran the four socket sample groups at once; runs 2 and 4 are the suite
+# gate's, which runs those groups one at a time; run 3 ran the four alone, one
+# after another. Each manual run had an rxapi daemon of its own.
+# A run's own directory is written <copy>, the oracle's <oracle>, and the run's
+# runtime and temporary directories <runtime> and <tmp>.
 
-## Run 1: eight groups at once
-rc 124, 300.14 s; started TEST_01_SAMPLEEXISTS TEST_04_SCCLIENT.REX; failing -
+## Run 1: the four socket sample groups at once
+command: cd <copy> && ulimit -v 1048576 && LD_LIBRARY_PATH=<oracle>/lib PATH=<oracle>/bin:$PATH XDG_RUNTIME_DIR=<runtime> TMPDIR=<tmp> timeout -k 10 300 <oracle>/bin/rexx testOORexx.rex -f <copy>/ooRexx/samples/scclient.testGroup -U -V 2 < /dev/null
+rc 1, 0.07 s; started TEST_01_SAMPLEEXISTS TEST_04_SCCLIENT.REX; failing TEST_04_SCCLIENT.REX
 ### stdout
 Searching for test containers
 Executing automated test suite
 
 ooTest Framework - Automated Test of the ooRexx Interpreter
 
-Interpreter:        REXX-ooRexx_5.3.0(MT)_64-bit 6.06 30 Jul 2026
+Interpreter:        REXX-ooRexx_5.3.0(MT)_64-bit 6.07 30 Jul 2026
 OS Name:            LINUX
-SysVersion:         Linux 7.2.8+deb14-amd64
+SysVersion:         Linux 7.2.15+deb14-amd64
 
 Tests ran:          2
-Assertions:         16
-Failures:           0
+Assertions:         2
+Failures:           1
 Errors:             0
 
-File search:        00:00:00.000954
-Suite construction: 00:00:00.000115
-Test execution:     00:00:05.515919
-Total time:         00:00:05.517338
-### stderr
-started TEST_01_SAMPLEEXISTS
-started TEST_04_SCCLIENT.REX
-   362 *-* retc = SockRecv(s, 'xxx', len)
-   123 *-*   data = sock~recv(1024)
-Error 4 running <oracle>/bin/socket.cls line 362:
-Error 4.1:
-    87 *-*     address ""      "rexx" prefix || "server" with input using (inArrS) output stem myStemS.
-Error 4 running <copy>/ooRexx/samples/scclient.testGroup line 87:
-Error 4.1:
+[failure] 20261204 00:42:55.880285
+  Test:   TEST_04_SCCLIENT.REX
+  Class:  scclient.testGroup
+  File:   .../ooRexx/samples/scclient.testGroup
+  Line:   148
+  Failed: assertEquals
+    Expected: Connect failed: ECONNREFUSED
+    Actual:   type "X" to exit
 
-## Run 2: tests/suite.rs l3_core_suite, eight groups at once
-verdicts from its per-test record: TEST_01_SAMPLEEXISTS passed; TEST_04_SCCLIENT.REX passed
+File search:        00:00:00.001203
+Suite construction: 00:00:00.000150
+Test execution:     00:00:00.007081
+Total time:         00:00:00.009122
+### stderr
+(empty)
+
+## Run 2: tests/suite.rs l3_core_suite, REXX_SUITE_GROUPS=samples/scclient,samples/scserver,samples/sfclient,samples/sfserver
+verdicts from its per-test record: TEST_01_SAMPLEEXISTS passed; TEST_04_SCCLIENT.REX passed, on the oracle and on the crate
 
 ## Run 3: alone, the four groups one after another
-command: cd <copy> && ulimit -v 1048576 && LD_LIBRARY_PATH=<oracle>/lib PATH=<oracle>/bin:$PATH timeout -k 10 300 <oracle>/bin/rexx testOORexx.rex -f <copy>/ooRexx/samples/scclient.testGroup -U -V 2 < /dev/null
-rc 0, 5.534574377 s
+command: cd <copy> && ulimit -v 1048576 && LD_LIBRARY_PATH=<oracle>/lib PATH=<oracle>/bin:$PATH XDG_RUNTIME_DIR=<runtime> TMPDIR=<tmp> timeout -k 10 300 <oracle>/bin/rexx testOORexx.rex -f <copy>/ooRexx/samples/scclient.testGroup -U -V 2 < /dev/null
+rc 0, 5.58 s; started TEST_01_SAMPLEEXISTS TEST_04_SCCLIENT.REX; failing -
 ### stdout
 Searching for test containers
 Executing automated test suite
 
 ooTest Framework - Automated Test of the ooRexx Interpreter
 
-Interpreter:        REXX-ooRexx_5.3.0(MT)_64-bit 6.06 30 Jul 2026
+Interpreter:        REXX-ooRexx_5.3.0(MT)_64-bit 6.07 30 Jul 2026
 OS Name:            LINUX
-SysVersion:         Linux 7.2.8+deb14-amd64
+SysVersion:         Linux 7.2.15+deb14-amd64
 
 Tests ran:          2
 Assertions:         16
 Failures:           0
 Errors:             0
 
-File search:        00:00:00.000966
-Suite construction: 00:00:00.000119
-Test execution:     00:00:05.510337
-Total time:         00:00:05.511799
+File search:        00:00:00.001315
+Suite construction: 00:00:00.000247
+Test execution:     00:00:05.509405
+Total time:         00:00:05.511561
 ### stderr
+(empty)
 
-
-## Run 4: tests/suite.rs l3_core_suite, eight groups at once
-verdicts from its per-test record: TEST_01_SAMPLEEXISTS passed; TEST_04_SCCLIENT.REX passed
+## Run 4: tests/suite.rs l3_core_suite, REXX_SUITE_GROUPS=samples/scclient,samples/scserver,samples/sfclient,samples/sfserver
+verdicts from its per-test record: TEST_01_SAMPLEEXISTS passed; TEST_04_SCCLIENT.REX passed, on the oracle and on the crate
