@@ -89,7 +89,7 @@ to the next.
 | `FxInstance` | none | the interpreter instance the calling activity is given, written as an address |
 | `FxHaltAll` | none | asks the interpreter to halt every activity |
 | `FxHaltThis` | none | asks the interpreter to halt the calling activity |
-| `FxAddHandler` | a name | adds the fixture's command handler as the environment of that name: the command `rc N` answers `N`, `text S` answers `S`, `none` answers nothing, `error N` and `failure N` raise that condition with the return code `N`, `var S` sets the program's variable `CMDVAR` to `S` and answers `0`, `address` answers the environment's name, `throw NAME` throws the condition `NAME` with the description `from the handler`, and any other command raises FAILURE with `-1` |
+| `FxAddHandler` | a name | adds the fixture's command handler as the environment of that name: the command `rc N` answers `N`, `text S` answers `S`, `none` answers nothing, `error N` and `failure N` raise that condition with the return code `N`, `var S` sets the program's variable `CMDVAR` to `S` and answers `0`, `address` answers the environment's name, `throw NAME` throws the condition `NAME` with the description `from the handler`, `object NAME` raises a condition from the Directory that is the entry `NAME` of `.local`, and any other command raises FAILURE with `-1` |
 | `FxTwin`, `FXTWIN` | none | `first row` and `second row`: two rows whose names differ only in case |
 | `FxClassicJoin`, `FxClassicFail`, `FxClassicNone` | strings | the classic functions below, as rows of the package |
 

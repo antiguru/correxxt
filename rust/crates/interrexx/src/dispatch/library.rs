@@ -896,11 +896,19 @@ impl Interp {
         if let Some(value) = value {
             self.roots.activity_mut().push_temp(value);
         }
+        let raised = popped.raise(self);
+        // A condition that does not travel keeps its `RC` object and its
+        // entries for the condition object the command raises.
+        for object in [popped.rc, popped.entries].into_iter().flatten() {
+            self.roots.activity_mut().push_temp(object);
+        }
         Ok(HandledCommand {
             value,
-            raised: popped.raise(self),
+            raised,
             additional: popped.additional,
             result: popped.result,
+            rc: popped.rc.take(),
+            entries: popped.entries.take(),
         })
     }
 
@@ -1159,9 +1167,14 @@ impl Interp {
         let Some(Failure::Raised(held)) = &self.native_frame().raised else {
             return Ok(None);
         };
+        // The trap `raise_held_condition` hands the condition to, so a CATCH
+        // clause that comes first keeps the `RC` object and the entries.
         if held.travels()
             || !self
-                .trap_for(held.condition.as_bytes())
+                .trap_or_catch_for(
+                    held.condition.as_bytes(),
+                    crate::ir::drive::RaisedCode::of(held),
+                )
                 .is_some_and(|trap| trap.call)
         {
             return Ok(None);
@@ -1483,6 +1496,11 @@ pub(crate) struct HandledCommand {
     pub(crate) raised: Option<Failure>,
     pub(crate) additional: Option<ObjRef>,
     pub(crate) result: Option<ObjRef>,
+    /// The `RC` object of a condition the handler raised from a condition
+    /// object, held as [`Popped`] holds it.
+    pub(crate) rc: Option<ObjRef>,
+    /// That condition object's other entries, held as [`Popped`] holds them.
+    pub(crate) entries: Option<ObjRef>,
 }
 
 /// What [`Interp::pop_native_frame`] answers.
@@ -2724,13 +2742,19 @@ impl Interp {
         }
         let mut levels = self.take_failure_levels();
         // The thrown condition's own description and RC objects go with it,
-        // so a call that clears it leaves nothing for the next condition.
+        // so a call that clears it leaves nothing for the next condition. The
+        // entries a raised SYNTAX keeps from its condition object stay on the
+        // frame, where `GetConditionInfo` reads them, and go when the call
+        // clears the condition (`r[native.calls.condition-object.entries]`).
+        let mut entries = None;
         if thrown {
             levels.hold_thrown_objects([
                 self.activity.pending_description.take(),
                 self.activity.pending_rc.take(),
                 self.activity.pending_entries.take(),
             ]);
+        } else {
+            entries = self.activity.pending_entries.take();
         }
         let frame = self
             .activity
@@ -2742,7 +2766,7 @@ impl Interp {
         frame.result = None;
         frame.condition = None;
         frame.rc = None;
-        frame.entries = None;
+        frame.entries = entries;
         frame.callee = false;
         frame.levels = Some(levels);
         Condition

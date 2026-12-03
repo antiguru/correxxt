@@ -111,6 +111,12 @@ pub(crate) struct HandlerCondition {
     pub(crate) description_is_nil: bool,
     pub(crate) additional: Option<ObjRef>,
     pub(crate) result: Option<ObjRef>,
+    /// The `RC` object of the condition object a handler raised the
+    /// condition from, which is the condition's `RC` in place of `RESULT`.
+    pub(crate) rc: Option<ObjRef>,
+    /// The other entries of that condition object
+    /// (`r[native.calls.condition-object.entries]`).
+    pub(crate) entries: Option<ObjRef>,
 }
 
 /// The `RC` a security manager set, as both halves are needed: the object
@@ -1111,6 +1117,8 @@ impl Interp {
                 description_is_nil: false,
                 additional: handled.additional,
                 result: handled.result,
+                rc: handled.rc,
+                entries: handled.entries,
             })),
             Some(raised) => {
                 if handled.additional.is_some() {
@@ -1119,9 +1127,9 @@ impl Interp {
                 return Err(raised);
             }
         };
-        // The condition's `RESULT` stands in for its missing `RC`, and then
-        // for the handler's answer.
-        let object = match condition.as_ref().and_then(|held| held.result) {
+        // The condition's `RC` object, then its `RESULT`, stands in for the
+        // command's `RC`, and then the handler's answer.
+        let object = match condition.as_ref().and_then(|held| held.rc.or(held.result)) {
             Some(result) => result,
             None => match handled.value {
                 Some(value) => value,
@@ -1636,7 +1644,10 @@ impl Interp {
         if command_status && self.condition_raises_syntax(name) {
             return Err(self.handler_escalation(held, name));
         }
-        let rc = match held.result {
+        // The `RC` of the condition object the handler raised it from comes
+        // before its `RESULT` (`r[native.calls.condition-object.entries]`).
+        let code = held.rc.or(held.result);
+        let rc = match code {
             Some(result) => Some(result),
             None if command_status => Some(ObjRef::NIL),
             None => None,
@@ -1646,7 +1657,7 @@ impl Interp {
         // the clause this decision finds is the one that takes it
         // (`r[instr.catch.code]`); `pending_rc` still gives the condition
         // and `RC` the object itself.
-        let rc_text = match held.result {
+        let rc_text = match code {
             Some(result) if command_status => self.plain_code_text(result),
             _ => None,
         };
@@ -1660,7 +1671,7 @@ impl Interp {
         match self.trap_or_catch_for(name, crate::ir::drive::RaisedCode::of(&raised)) {
             Some(trap) if trap.call => {
                 self.activity.pending_rc = rc;
-                self.activity.pending_entries = None;
+                self.activity.pending_entries = held.entries;
                 self.activity.pending_additional = held.additional;
                 self.activity.pending_result = held.result;
                 self.activity.pending_description = description;
@@ -1680,7 +1691,7 @@ impl Interp {
             }
             Some(_) => {
                 self.activity.pending_rc = rc;
-                self.activity.pending_entries = None;
+                self.activity.pending_entries = held.entries;
                 self.activity.pending_additional = held.additional;
                 self.activity.pending_result = held.result;
                 self.activity.pending_description = description;

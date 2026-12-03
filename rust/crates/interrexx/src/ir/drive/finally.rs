@@ -56,7 +56,8 @@ pub(crate) struct HeldFailure {
     propagate_absorb: usize,
     reraise_leaving: usize,
     /// `pending_additional`, `pending_result`, `pending_description`,
-    /// `pending_rc`, `reraised_object` and `traceback_object`.
+    /// `pending_rc`, `pending_entries`, `reraised_object` and
+    /// `traceback_object`.
     objects: [Option<ObjRef>; 7],
     /// The line `SIGL` is set to where a trap takes the failure.
     line: usize,
