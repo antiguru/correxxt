@@ -216,17 +216,15 @@ Ruled by the owner on 2026-12-03 (#1164). `docs/user-guide.md` states the promis
   release's headers runs on a later one; a bump of the pinned ooRexx may raise the interface
   versions and keeps the members an earlier version has. The `.so.4` names change only if
   ooRexx's do.
-* **Every release that is not a fix raises the `0.x` version, and the crates go to crates.io.**
-  That keeps the Rust API within Cargo's semantic versioning without promising it stable before
-  1.0. Publishing may be automated with release-plz.
+* **Releases follow semantic versioning, and the crates go to crates.io.** The documents say what
+  the compatibility covers, not which change takes which increment; before 1.0 a minor increment
+  is a major one, as Cargo reads it. Publishing may be automated with release-plz.
 * **Only `-u`, `REXX_UNBUFFERED`, `REXX_HEAP_LIMIT` and `REXX_API_DIR` are stable among the
   options and variables the specification does not otherwise define.** The user guide lists the
   others users can set as unstable.
 * **Compiled images carry no promise across releases.** An image holds checked source, so
   reading an older format would be cheap; the ruling is not to promise it.
-* **Behaviour is the specification and `deviations.md` at the tag.** A `0.x` release may add a
-  Deviation where it removes a crash or behaviour the specification leaves undefined; a `0.x.y`
-  release adds none.
+* **Behaviour is the specification and `deviations.md` at the tag.**
 
 ## Code and pull requests
 

@@ -99,14 +99,12 @@ and compile it with the interpreter you will use to run it.
 
 ## What stays the same between releases
 
-Releases are numbered `0.x.y`. Every release that is not a fix raises `x`.
-A `0.x.y` release fixes defects and changes nothing else that this section
-names.
+Releases follow [semantic versioning](https://semver.org), and this section
+names what its compatibility covers. Before 1.0, a change to the minor number
+counts as a major one, as Cargo reads it.
 
 - **Behaviour** is what the specification and its deviation list say at the
-  release's tag. A `0.x` release may add a Deviation where it removes a crash
-  or behaviour the specification leaves undefined; a `0.x.y` release adds
-  none.
+  release's tag.
 - **The C API** keeps ooRexx's promise and adds none of its own. The headers
   in `include/` declare the names that the pinned ooRexx's headers declare.
   An extension built against the headers of an earlier release loads and
@@ -114,10 +112,8 @@ names.
   versions may rise, and the members that an earlier interface version has
   stay where they are. The libraries keep the names `librexx.so.4` and
   `librexxapi.so.4` until ooRexx changes them.
-- **The Rust crates** follow Cargo's semantic versioning for `0.x`
-  versions: any `0.x` release may change their public API, and a `0.x.y`
-  release does not. `interrexx` is the crate to embed; the other crates are
-  its parts.
+- **The Rust crates**: their public API. `interrexx` is the crate to embed;
+  the other crates are its parts.
 - **The command line and environment.** The `rexx` and `rexxc` forms that the
   specification describes, `-u` among them, and the environment variables it
   defines, `REXX_PATH` among them, are behaviour. The environment variables
