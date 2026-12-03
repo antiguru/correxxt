@@ -676,18 +676,23 @@ end
 r[instr.throw.deviation.173]
 [The rule for a condition that nothing takes](r:instr.throw.untrapped) reports
 `SYNTAX 4.901` for a description that is any instance of String that is not
-null, an instance of a subclass of String, a number an operator made and a
-number written as a literal included: `1 + 2` gives `4.901` here. ooRexx
-reports `SYNTAX 4.1` for a number an operator made and for some numbers written
-as literals, such as `12`, whose internal form is a number object rather than a
-string, and for an instance of a subclass of String
-([Deviation 173](../deviations.md)).
+null. The native API's [`ThrowObject`](r:native.calls.throw-object) throws a
+condition object whose `DESCRIPTION` is a number, `1 + 2` or `12`, or an
+instance of a subclass of String, and nothing takes it: it reports `4.901` here,
+and ooRexx reports `SYNTAX 4.1`, because `ThrowObject` does not convert the
+description ([Deviation 173](../deviations.md)). `THROW` itself takes the string
+value of its description, so `throw user x description (1 + 2)` reports `4.901`
+on both.
 
 ```rexx
 .traceoutput~destination(.errorCodes~new)
 call r
 r: procedure
-  throw user badCount description (1 + 2)
+  d = .directory~new
+  d~condition = 'USER BADCOUNT'
+  d~description = 1 + 2
+  call fxthrowobject d
+::requires 'specfixture' LIBRARY
 ::class errorCodes
 ::method unknown
   use arg name, args
@@ -703,7 +708,31 @@ r: procedure
 .traceoutput~destination(.errorCodes~new)
 call r
 r: procedure
-  throw user badCount description (.sub~new('three'))
+  d = .directory~new
+  d~condition = 'USER BADCOUNT'
+  d~description = 12
+  call fxthrowobject d
+::requires 'specfixture' LIBRARY
+::class errorCodes
+::method unknown
+  use arg name, args
+  parse value args[1] with first code .
+  if first == 'Error' & code \== '4' then .output~lineout(code)
+```
+
+```output rc=252
+4.901:
+```
+
+```rexx
+.traceoutput~destination(.errorCodes~new)
+call r
+r: procedure
+  d = .directory~new
+  d~condition = 'USER BADCOUNT'
+  d~description = .sub~new('three')
+  call fxthrowobject d
+::requires 'specfixture' LIBRARY
 ::class sub subclass string
 ::class errorCodes
 ::method unknown

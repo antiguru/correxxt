@@ -1433,17 +1433,19 @@ internal form is a number object rather than a string, and true for others,
 such as `3.5` and `'0'`. The same test decides whether `Message~result` takes
 the `CODE` of a changed SYNTAX condition object: interrexx takes any instance of String
 that names an error number, where ooRexx raises `SYNTAX 93.900` for a number an
-operator made, such as `40.1 + 0`. So does whether a thrown condition that
-nothing takes is reported as `SYNTAX 4.901` with its description: interrexx does
-so for any instance of String that is not null, where ooRexx reports
-`SYNTAX 4.1` for a number an operator made and for some numbers written as
-literals, such as `1 + 2` and `12`. For the THROW instruction it does so for an
-instance of a subclass of String too, which ooRexx reports as `SYNTAX 4.1`;
-for the native API's `ThrowObject`, whose test is `IsString`, such an instance
-is `SYNTAX 4.1` on both. So does whether the native API's `Throw` takes
+operator made, such as `40.1 + 0`. So does whether a condition object that the
+native API's `ThrowObject` throws, and that nothing takes, is reported as
+`SYNTAX 4.901` with its description: interrexx does so for a description that is
+an instance of String and not null, a number an operator made and a number
+written as a literal such as `12` included, where ooRexx reports `SYNTAX 4.1`
+for such a number, as `ThrowObject` does not convert the description. An
+instance of a subclass of String, which `IsString` refuses, is `SYNTAX 4.1` on
+both. `THROW` converts its description, and reports `4.901` on both. So does
+whether the native API's `Throw` takes
 a number as its description: interrexx takes one, where ooRexx raises
 `SYNTAX 93.900` for a number such as `1 + 2`. Ruled by the
-owner on 2026-11-21 (#891), and for THROW on 2026-11-29.
+owner on 2026-11-21 (#891), and for THROW on 2026-11-29, narrowed to `ThrowObject`
+on 2026-12-03 (#1241).
 
 ## 174. An operand made by an operation takes part with the digits it shows
 
