@@ -544,9 +544,11 @@ every other entry of that Directory, under the index it has there:
 <code>DESCRIPTION</code>, <code>ADDITIONAL</code>, <code>RESULT</code>, <code>EXTRA</code>, an entry whose index is in
 lowercase, and, for a condition other than <code>SYNTAX</code>, <code>CODE</code>, <code>RC</code>, <code>ERRORTEXT</code>
 and <code>MESSAGE</code>. The condition sets its other entries itself: <code>CONDITION</code>,
-<code>INSTRUCTION</code>, <code>PROPAGATED</code>, <code>POSITION</code>, <code>TRACEBACK</code>, <code>STACKFRAMES</code>, <code>PACKAGE</code>,
-<code>PROGRAM</code>, <code>THROWN</code> (<a href="../conditions/information.html#r-cond.information.object.thrown">the thrown rule</a>), and,
-for <code>SYNTAX</code>, <code>RC</code>, <code>ERRORTEXT</code> and <code>MESSAGE</code>. This holds whether a CALL ON or
+<code>INSTRUCTION</code>, <code>PROPAGATED</code>, <code>THROWN</code> (<a href="../conditions/information.html#r-cond.information.object.thrown">the thrown
+rule</a>), <code>POSITION</code>, <code>TRACEBACK</code>,
+<code>STACKFRAMES</code>, <code>PACKAGE</code> and <code>PROGRAM</code>, these last five except where <a href="#r-native.calls.condition-object.frames">the
+frames rule</a> keeps them, and, for
+<code>SYNTAX</code>, <code>RC</code>, <code>ERRORTEXT</code> and <code>MESSAGE</code>. This holds whether a CALL ON or
 SIGNAL ON trap or a CATCH clause takes the condition, a CATCH clause also when
 a CALL ON trap for the condition is on as well, and for the object
 <code>GetConditionInfo</code> gives, also to a routine whose message raised a <code>SYNTAX</code>
@@ -626,6 +628,114 @@ h: say 'handler'; return
 ::requires 'specfixture' LIBRARY
 </code></pre>
 <pre><code class="language-output">x Array
+</code></pre>
+<div class="rule" id="r-native.calls.condition-object.frames"><a href="#r-native.calls.condition-object.frames">[native.calls.condition-object.frames]</a></div>
+<p>Where the <code>TRACEBACK</code> and <code>STACKFRAMES</code> entries of that Directory are both
+instances of List itself, not of a subclass, the condition object keeps those
+two lists, the same objects, in place of the ones the condition would make. A
+condition <code>RaiseConditionObject</code> raises other than <code>SYNTAX</code> then also keeps the
+Directory's <code>PROGRAM</code>, <code>POSITION</code> and <code>PACKAGE</code> entries, and has none that the
+Directory does not have; a <code>SYNTAX</code> condition, and any condition <code>ThrowObject</code>
+throws, sets those three itself. A <code>SYNTAX</code> or thrown condition so raised that
+nothing takes is reported with the lines of that <code>TRACEBACK</code> as it stands then,
+in place of the native call's and the lines of its callers, and the error
+message names the line of the clause that made the native call, on an
+activity that a <code>REPLY</code> or <code>START</code> began as on the main one. A
+condition object that <code>CONDITION('O')</code> gave can so be raised again with the
+traceback of the clause where it first arose. Where either entry is missing or
+is not such a List, the condition makes all of these entries itself.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+call inner
+exit
+inner:
+  signal on syntax
+  x = 1/0
+syntax:
+  call fxconditionobject condition('o')
+::requires 'specfixture' LIBRARY
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+</code></pre>
+<pre><code class="language-output rc=214">     6 *-*   x = 1/0
+     2 *-* call inner
+</code></pre>
+<p class="example-status">Exit code 214.</p>
+<pre><code class="language-rexx">t = .list~of('made up'); s = .list~new
+d = .directory~new
+d~condition = 'USER BOOM'; d~program = 'pg'
+d~traceback = t; d~stackframes = s
+signal on user boom
+call fxconditionobject d
+exit
+boom:
+  o = condition('o')
+  say (o~traceback == t) (o~stackframes == s) o~program o~hasindex('POSITION') o~hasindex('PACKAGE')
+  e = d~copy; e~condition = 'SYNTAX'; e~code = 42.3
+  do
+    call fxconditionobject e
+  catch c = syntax
+    say (c~traceback == t) (c~stackframes == s) (c~program == 'pg') c~position
+  end
+  d~stackframes = .queue~new
+  signal on user boom name again
+  call fxconditionobject d
+again:
+  o = condition('o')
+  say (o~traceback == t) (o~program == 'pg') o~position
+  d~stackframes = s
+  do
+    call fxthrowobject d
+  catch c = user boom
+    say (c~traceback == t) (c~stackframes == s) (c~program == 'pg') c~position
+  end
+  d~stackframes = .mylist~new
+  do
+    call fxconditionobject d
+  catch c = user boom
+    say (c~traceback == t) (c~program == 'pg')
+  end
+::requires 'specfixture' LIBRARY
+::class mylist subclass list
+</code></pre>
+<pre><code class="language-output">1 1 pg 0 0
+1 1 0 13
+0 0 19
+1 1 0 25
+0 0
+</code></pre>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+t = .list~of('    12 *-* kept'); s = .list~new
+d = .directory~new; d~condition = 'USER X'
+d~traceback = t; d~stackframes = s
+call fxthrowobject d
+::requires 'specfixture' LIBRARY
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+</code></pre>
+<pre><code class="language-output rc=252">    12 *-* kept
+</code></pre>
+<p class="example-status">Exit code 252.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+t = .list~of('    12 *-* kept'); s = .list~new
+d = .directory~new; d~condition = 'SYNTAX'; d~code = 40.900
+d~additional = .array~of('x'); d~traceback = t; d~stackframes = s
+x = .o~new~m(d)
+::requires 'specfixture' LIBRARY
+::class o
+::method m
+  use arg d
+  reply 'replied'
+  call fxthrowobject d
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+</code></pre>
+<pre><code class="language-output">    12 *-* kept
 </code></pre>
 <div class="rule" id="r-native.calls.condition-object.entries.handler"><a href="#r-native.calls.condition-object.entries.handler">[native.calls.condition-object.entries.handler]</a></div>
 <p>A command handler that raises a condition from a condition object raises it

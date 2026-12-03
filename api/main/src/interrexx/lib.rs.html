@@ -5023,338 +5023,317 @@
 <a href=#5023 id=5023 data-nosnippet>5023</a>    // are separate fields, and `Raised::report` for what the order means.
 <a href=#5024 id=5024 data-nosnippet>5024</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>failure_sites = std::mem::take(<span class="kw-2">&amp;mut </span>interp.activity.failure_sites);
 <a href=#5025 id=5025 data-nosnippet>5025</a>    failure_sites.extend(interp.activity.failure_site.take());
-<a href=#5026 id=5026 data-nosnippet>5026</a>    <span class="comment">// A propagated SYNTAX condition shows its object's `TRACEBACK`, every line
-<a href=#5027 id=5027 data-nosnippet>5027</a>    // by its string value (`r[instr.raise.propagate.traceback]`).
-<a href=#5028 id=5028 data-nosnippet>5028</a>    // Read while the activity still holds the object, which roots it: the
-<a href=#5029 id=5029 data-nosnippet>5029</a>    // read allocates. The echo lines are replaced and the position is not:
-<a href=#5030 id=5030 data-nosnippet>5030</a>    // the major line still names the clause the condition was raised again
-<a href=#5031 id=5031 data-nosnippet>5031</a>    // in (`r[instr.raise.propagate]`).
-<a href=#5032 id=5032 data-nosnippet>5032</a>    </span><span class="kw">if let </span><span class="prelude-val">Some</span>(object) = interp.activity.traceback_object
-<a href=#5033 id=5033 data-nosnippet>5033</a>        &amp;&amp; <span class="macro">matches!</span>(<span class="kw-2">&amp;</span>result, <span class="prelude-val">Err</span>(Failure::Raised(raised)) <span class="kw">if </span>raised.condition == <span class="string">"SYNTAX"</span>)
-<a href=#5034 id=5034 data-nosnippet>5034</a>        &amp;&amp; <span class="kw">let </span><span class="prelude-val">Ok</span>(lines) = interp.traceback_lines(object)
-<a href=#5035 id=5035 data-nosnippet>5035</a>    {
-<a href=#5036 id=5036 data-nosnippet>5036</a>        <span class="kw">let </span>position = failure_sites
-<a href=#5037 id=5037 data-nosnippet>5037</a>            .iter()
-<a href=#5038 id=5038 data-nosnippet>5038</a>            .find(|site| site.positions())
-<a href=#5039 id=5039 data-nosnippet>5039</a>            .and_then(|site| {
-<a href=#5040 id=5040 data-nosnippet>5040</a>                <span class="kw">let </span>line = site.line()<span class="question-mark">?</span>;
-<a href=#5041 id=5041 data-nosnippet>5041</a>                <span class="kw">let </span>name = site.reported_name().map(&lt;[u8]&gt;::to_vec);
-<a href=#5042 id=5042 data-nosnippet>5042</a>                <span class="prelude-val">Some</span>(FailureSite::Reraised { line, name })
-<a href=#5043 id=5043 data-nosnippet>5043</a>            });
-<a href=#5044 id=5044 data-nosnippet>5044</a>        failure_sites = lines
-<a href=#5045 id=5045 data-nosnippet>5045</a>            .into_iter()
-<a href=#5046 id=5046 data-nosnippet>5046</a>            .map(|text| FailureSite::Rendered { text })
-<a href=#5047 id=5047 data-nosnippet>5047</a>            .chain(position)
-<a href=#5048 id=5048 data-nosnippet>5048</a>            .collect();
-<a href=#5049 id=5049 data-nosnippet>5049</a>    }
-<a href=#5050 id=5050 data-nosnippet>5050</a>    interp.activity.traceback_object = <span class="prelude-val">None</span>;
-<a href=#5051 id=5051 data-nosnippet>5051</a>    <span class="comment">// `exit_code_for` needs `&amp;mut interp` (`to_number` fills a lazy cache),
-<a href=#5052 id=5052 data-nosnippet>5052</a>    // so this has to run before `interp.trace`/`interp.out` move out of
-<a href=#5053 id=5053 data-nosnippet>5053</a>    // `interp` below -- a partial move of one field ends `interp`'s usability
-<a href=#5054 id=5054 data-nosnippet>5054</a>    // as a whole value, and every other call above this one only reads or
-<a href=#5055 id=5055 data-nosnippet>5055</a>    // takes a single field, never the whole struct.
-<a href=#5056 id=5056 data-nosnippet>5056</a>    </span><span class="kw">let </span>refused_main = <span class="macro">matches!</span>(result, <span class="prelude-val">Err</span>(Failure::Loud(<span class="kw">_</span>) | Failure::Slice));
-<a href=#5057 id=5057 data-nosnippet>5057</a>    <span class="kw">let </span>error = <span class="kw">match </span><span class="kw-2">&amp;</span>result {
-<a href=#5058 id=5058 data-nosnippet>5058</a>        <span class="prelude-val">Err</span>(Failure::Raised(raised)) =&gt; <span class="prelude-val">Some</span>(i32::from(raised.uncaught().number)),
-<a href=#5059 id=5059 data-nosnippet>5059</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#5060 id=5060 data-nosnippet>5060</a>    };
-<a href=#5061 id=5061 data-nosnippet>5061</a>    <span class="kw">let </span>returned = <span class="kw">match </span><span class="kw-2">&amp;</span>result {
-<a href=#5062 id=5062 data-nosnippet>5062</a>        <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(value)) | <span class="prelude-val">Err</span>(Failure::Exited(<span class="prelude-val">Some</span>(value))) =&gt; {
-<a href=#5063 id=5063 data-nosnippet>5063</a>            interp.string_value_text(<span class="kw-2">*</span>value).ok()
-<a href=#5064 id=5064 data-nosnippet>5064</a>        }
-<a href=#5065 id=5065 data-nosnippet>5065</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#5066 id=5066 data-nosnippet>5066</a>    };
-<a href=#5067 id=5067 data-nosnippet>5067</a>    <span class="kw">let </span><span class="kw-2">mut </span>exit_code = <span class="kw">match </span>result {
-<a href=#5068 id=5068 data-nosnippet>5068</a>        <span class="comment">// `Failure::Exited` is not a failure -- it is `EXIT` (or falling off
-<a href=#5069 id=5069 data-nosnippet>5069</a>        // the routine's own end) reached through `NodeKind::Call`'s
-<a href=#5070 id=5070 data-nosnippet>5070</a>        // expression form, tunnelled here through `Err`/`?` only because
-<a href=#5071 id=5071 data-nosnippet>5071</a>        // `eval`'s own return type has no `Flow` to carry it through instead
-<a href=#5072 id=5072 data-nosnippet>5072</a>        // (`Failure::Exited`'s own doc, `error.rs`, has the full argument).
-<a href=#5073 id=5073 data-nosnippet>5073</a>        // Treated exactly like an ordinary `Ok(value)`: same exit-code rule,
-<a href=#5074 id=5074 data-nosnippet>5074</a>        // no stderr report, because it is not one.
-<a href=#5075 id=5075 data-nosnippet>5075</a>        </span><span class="prelude-val">Ok</span>(value) | <span class="prelude-val">Err</span>(Failure::Exited(value)) =&gt; interp.exit_code_for(value),
-<a href=#5076 id=5076 data-nosnippet>5076</a>        <span class="prelude-val">Err</span>(Failure::Loud(loud)) =&gt; {
-<a href=#5077 id=5077 data-nosnippet>5077</a>            interp
-<a href=#5078 id=5078 data-nosnippet>5078</a>                .trace
-<a href=#5079 id=5079 data-nosnippet>5079</a>                .extend_from_slice(<span class="macro">format!</span>(<span class="string">"interrexx: {}\n"</span>, loud.message).as_bytes());
-<a href=#5080 id=5080 data-nosnippet>5080</a>            NOT_IMPLEMENTED_EXIT
-<a href=#5081 id=5081 data-nosnippet>5081</a>        }
-<a href=#5082 id=5082 data-nosnippet>5082</a>        <span class="prelude-val">Err</span>(Failure::Slice) =&gt; {
-<a href=#5083 id=5083 data-nosnippet>5083</a>            <span class="kw">let </span>loud = Loud::scheduler_inconsistency(<span class="string">"a slice outside a root driver"</span>);
-<a href=#5084 id=5084 data-nosnippet>5084</a>            interp
-<a href=#5085 id=5085 data-nosnippet>5085</a>                .trace
-<a href=#5086 id=5086 data-nosnippet>5086</a>                .extend_from_slice(<span class="macro">format!</span>(<span class="string">"interrexx: {}\n"</span>, loud.message).as_bytes());
-<a href=#5087 id=5087 data-nosnippet>5087</a>            NOT_IMPLEMENTED_EXIT
-<a href=#5088 id=5088 data-nosnippet>5088</a>        }
-<a href=#5089 id=5089 data-nosnippet>5089</a>        <span class="prelude-val">Err</span>(Failure::Raised(raised)) =&gt; {
-<a href=#5090 id=5090 data-nosnippet>5090</a>            <span class="comment">// `run_activation` records the site on the way out. An empty
-<a href=#5091 id=5091 data-nosnippet>5091</a>            // stack, as for a main program whose body is past a width of its
-<a href=#5092 id=5092 data-nosnippet>5092</a>            // compiled form (`docs/design/expressions.md`, "Where Error 5 is
-<a href=#5093 id=5093 data-nosnippet>5093</a>            // raised"), names the program with no line.
-<a href=#5094 id=5094 data-nosnippet>5094</a>            </span><span class="kw">let </span>site = ClauseSite {
-<a href=#5095 id=5095 data-nosnippet>5095</a>                path,
-<a href=#5096 id=5096 data-nosnippet>5096</a>                sites: <span class="kw-2">&amp;</span>failure_sites,
-<a href=#5097 id=5097 data-nosnippet>5097</a>            };
-<a href=#5098 id=5098 data-nosnippet>5098</a>            <span class="kw">let </span>raised = raised.uncaught();
-<a href=#5099 id=5099 data-nosnippet>5099</a>            interp.write_trace_report_lines(
-<a href=#5100 id=5100 data-nosnippet>5100</a>                <span class="kw-2">&amp;</span>raised.report_lines(<span class="kw-2">&amp;</span>site),
-<a href=#5101 id=5101 data-nosnippet>5101</a>                raised.delivery.stack_exhausted,
-<a href=#5102 id=5102 data-nosnippet>5102</a>            );
-<a href=#5103 id=5103 data-nosnippet>5103</a>            raised.exit_code()
-<a href=#5104 id=5104 data-nosnippet>5104</a>        }
-<a href=#5105 id=5105 data-nosnippet>5105</a>        <span class="comment">// No report and no status here: the run may still have activities
-<a href=#5106 id=5106 data-nosnippet>5106</a>        // and `UNINIT`s to abandon, and the one place that says a deadline
-<a href=#5107 id=5107 data-nosnippet>5107</a>        // fired is the guard below them.
-<a href=#5108 id=5108 data-nosnippet>5108</a>        </span><span class="prelude-val">Err</span>(Failure::Deadline) =&gt; <span class="number">0</span>,
-<a href=#5109 id=5109 data-nosnippet>5109</a>    };
-<a href=#5110 id=5110 data-nosnippet>5110</a>
-<a href=#5111 id=5111 data-nosnippet>5111</a>    <span class="comment">// Main's dispatch has ended.
-<a href=#5112 id=5112 data-nosnippet>5112</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>refused = interp.run_ready_uninits();
-<a href=#5113 id=5113 data-nosnippet>5113</a>
-<a href=#5114 id=5114 data-nosnippet>5114</a>    <span class="comment">// Termination waits for every activity; a refusal in main ends the run
-<a href=#5115 id=5115 data-nosnippet>5115</a>    // without the wait.
-<a href=#5116 id=5116 data-nosnippet>5116</a>    </span><span class="kw">let </span>started = <span class="kw">if </span>refused_main {
-<a href=#5117 id=5117 data-nosnippet>5117</a>        interp.take_late_failures()
-<a href=#5118 id=5118 data-nosnippet>5118</a>    } <span class="kw">else </span>{
-<a href=#5119 id=5119 data-nosnippet>5119</a>        interp.run_started_to_end()
-<a href=#5120 id=5120 data-nosnippet>5120</a>    };
-<a href=#5121 id=5121 data-nosnippet>5121</a>    report_late_failures(<span class="kw-2">&amp;mut </span>interp, started, path, <span class="kw-2">&amp;mut </span>exit_code);
-<a href=#5122 id=5122 data-nosnippet>5122</a>
-<a href=#5123 id=5123 data-nosnippet>5123</a>    <span class="comment">// The last-chance uninit pass, reached from interpreter termination --
-<a href=#5124 id=5124 data-nosnippet>5124</a>    // after everything the program and its activities do, and reached whatever
-<a href=#5125 id=5125 data-nosnippet>5125</a>    // the program's own outcome was. For example, a program whose main body
-<a href=#5126 id=5126 data-nosnippet>5126</a>    // raises 42.3 still prints its class `UNINIT` and exits 214, and one ending
-<a href=#5127 id=5127 data-nosnippet>5127</a>    // `exit 7` prints it and exits 7. An activity those `UNINIT`s start is not
-<a href=#5128 id=5128 data-nosnippet>5128</a>    // waited for.
-<a href=#5129 id=5129 data-nosnippet>5129</a>    </span>refused.extend(interp.terminate());
-<a href=#5130 id=5130 data-nosnippet>5130</a>    refused.extend(interp.sim_finish());
-<a href=#5131 id=5131 data-nosnippet>5131</a>    <span class="kw">for </span>loud <span class="kw">in </span>refused {
-<a href=#5132 id=5132 data-nosnippet>5132</a>        interp
-<a href=#5133 id=5133 data-nosnippet>5133</a>            .trace
-<a href=#5134 id=5134 data-nosnippet>5134</a>            .extend_from_slice(<span class="macro">format!</span>(<span class="string">"interrexx: {}\n"</span>, loud.message).as_bytes());
-<a href=#5135 id=5135 data-nosnippet>5135</a>        exit_code = NOT_IMPLEMENTED_EXIT;
-<a href=#5136 id=5136 data-nosnippet>5136</a>    }
-<a href=#5137 id=5137 data-nosnippet>5137</a>
-<a href=#5138 id=5138 data-nosnippet>5138</a>    <span class="comment">// **The one place a deadline becomes an answer**, below everything that
-<a href=#5139 id=5139 data-nosnippet>5139</a>    // runs clauses, so that a run abandoned part-way cannot report the status
-<a href=#5140 id=5140 data-nosnippet>5140</a>    // its main body happened to reach. It is here rather than in the three arms
-<a href=#5141 id=5141 data-nosnippet>5141</a>    // above because one of the paths between them discards failures on purpose:
-<a href=#5142 id=5142 data-nosnippet>5142</a>    // `Interp::run_one_uninit` throws away a raised condition and an `EXIT`
-<a href=#5143 id=5143 data-nosnippet>5143</a>    // because the dispatcher does, and a deadline reaching it would otherwise
-<a href=#5144 id=5144 data-nosnippet>5144</a>    // vanish. `Interp::deadline_expired` reads the flag the check itself set,
-<a href=#5145 id=5145 data-nosnippet>5145</a>    // not the clock, so a run that finished inside its bound is untouched
-<a href=#5146 id=5146 data-nosnippet>5146</a>    // however narrow the margin was.
-<a href=#5147 id=5147 data-nosnippet>5147</a>    </span><span class="kw">if </span>interp.deadline_expired() {
-<a href=#5148 id=5148 data-nosnippet>5148</a>        interp.trace.extend_from_slice(DEADLINE_REPORT);
-<a href=#5149 id=5149 data-nosnippet>5149</a>        exit_code = DEADLINE_EXIT;
-<a href=#5150 id=5150 data-nosnippet>5150</a>    }
-<a href=#5151 id=5151 data-nosnippet>5151</a>
-<a href=#5152 id=5152 data-nosnippet>5152</a>    <span class="comment">// Read after the activities above, so a collection or a refused chunk
-<a href=#5153 id=5153 data-nosnippet>5153</a>    // inside one is counted: `run_program_collect_every_alloc` decides that its
-<a href=#5154 id=5154 data-nosnippet>5154</a>    // mode ran from `collections`.
-<a href=#5155 id=5155 data-nosnippet>5155</a>    </span><span class="kw">let </span>stack = interp.stack_span();
-<a href=#5156 id=5156 data-nosnippet>5156</a>    <span class="kw">let </span>collections = interp.heap.collections_performed() - interp.collections_before_program;
-<a href=#5157 id=5157 data-nosnippet>5157</a>    <span class="kw">let </span>chunks_refused = interp.chunks_refused;
-<a href=#5158 id=5158 data-nosnippet>5158</a>    <span class="attr">#[cfg(test)]
-<a href=#5159 id=5159 data-nosnippet>5159</a>    </span><span class="kw">crate</span>::dispatch::library::note_callback_takes(interp.baton.takes());
-<a href=#5160 id=5160 data-nosnippet>5160</a>    <span class="attr">#[cfg(test)]
-<a href=#5161 id=5161 data-nosnippet>5161</a>    </span><span class="kw">crate</span>::scheduler::note_abandoned_held(<span class="kw-2">&amp;</span>interp.activities);
-<a href=#5162 id=5162 data-nosnippet>5162</a>
-<a href=#5163 id=5163 data-nosnippet>5163</a>    <span class="kw">let </span>outcome = Outcome {
-<a href=#5164 id=5164 data-nosnippet>5164</a>        exit_code,
-<a href=#5165 id=5165 data-nosnippet>5165</a>        result: returned,
-<a href=#5166 id=5166 data-nosnippet>5166</a>        error,
-<a href=#5167 id=5167 data-nosnippet>5167</a>        stdout: std::mem::take(<span class="kw-2">&amp;mut </span>interp.out),
-<a href=#5168 id=5168 data-nosnippet>5168</a>        stderr: std::mem::take(<span class="kw-2">&amp;mut </span>interp.trace),
-<a href=#5169 id=5169 data-nosnippet>5169</a>        stack,
-<a href=#5170 id=5170 data-nosnippet>5170</a>        collections,
-<a href=#5171 id=5171 data-nosnippet>5171</a>        <span class="attr">#[cfg(test)]
-<a href=#5172 id=5172 data-nosnippet>5172</a>        </span>peak_body_bytes: interp.heap.peak_body_bytes(),
-<a href=#5173 id=5173 data-nosnippet>5173</a>        <span class="attr">#[cfg(test)]
-<a href=#5174 id=5174 data-nosnippet>5174</a>        </span>failure_level_roots: interp.failure_level_roots,
-<a href=#5175 id=5175 data-nosnippet>5175</a>        chunks_refused,
-<a href=#5176 id=5176 data-nosnippet>5176</a>        sim: interp.sim_report(),
-<a href=#5177 id=5177 data-nosnippet>5177</a>        <span class="attr">#[cfg(feature = <span class="string">"pinning"</span>)]
-<a href=#5178 id=5178 data-nosnippet>5178</a>        </span>pinning: interp.pinning.take(<span class="kw-2">&amp;</span>interp.activity.pins),
-<a href=#5179 id=5179 data-nosnippet>5179</a>        <span class="attr">#[cfg(feature = <span class="string">"sharing"</span>)]
-<a href=#5180 id=5180 data-nosnippet>5180</a>        </span>sharing: {
-<a href=#5181 id=5181 data-nosnippet>5181</a>            <span class="kw">let </span>[bootstrap, program] = interp.heap.sharing_counts();
-<a href=#5182 id=5182 data-nosnippet>5182</a>            SharingReport { bootstrap, program }
-<a href=#5183 id=5183 data-nosnippet>5183</a>        },
-<a href=#5184 id=5184 data-nosnippet>5184</a>    };
-<a href=#5185 id=5185 data-nosnippet>5185</a>    <span class="kw">if </span>interp.activities.in_flight() {
-<a href=#5186 id=5186 data-nosnippet>5186</a>        <span class="kw">return </span>(outcome, <span class="prelude-val">Some</span>(interp));
-<a href=#5187 id=5187 data-nosnippet>5187</a>    }
-<a href=#5188 id=5188 data-nosnippet>5188</a>    <span class="kw">let </span>ballast = Ballast {
-<a href=#5189 id=5189 data-nosnippet>5189</a>        _object_model: interp.object_model.take(),
-<a href=#5190 id=5190 data-nosnippet>5190</a>        _programs: std::mem::take(<span class="kw-2">&amp;mut </span>interp.programs),
-<a href=#5191 id=5191 data-nosnippet>5191</a>    };
-<a href=#5192 id=5192 data-nosnippet>5192</a>    drop(interp);
-<a href=#5193 id=5193 data-nosnippet>5193</a>    ENDED.with(|ended| <span class="kw-2">*</span>ended.borrow_mut() = <span class="prelude-val">Some</span>(ballast));
-<a href=#5194 id=5194 data-nosnippet>5194</a>    (outcome, <span class="prelude-val">None</span>)
-<a href=#5195 id=5195 data-nosnippet>5195</a>}
-<a href=#5196 id=5196 data-nosnippet>5196</a>
-<a href=#5197 id=5197 data-nosnippet>5197</a><span class="doccomment">/// What only takes memory of an interpreter that has ended: its class model
-<a href=#5198 id=5198 data-nosnippet>5198</a>/// and its parsed programs, which are most of the time a short run takes to
-<a href=#5199 id=5199 data-nosnippet>5199</a>/// free. Everything else of the interpreter, which closes files and libraries,
-<a href=#5200 id=5200 data-nosnippet>5200</a>/// is dropped before its outcome is answered.
-<a href=#5201 id=5201 data-nosnippet>5201</a></span><span class="kw">struct </span>Ballast {
-<a href=#5202 id=5202 data-nosnippet>5202</a>    _object_model: <span class="prelude-ty">Option</span>&lt;dispatch::ObjectModel&gt;,
-<a href=#5203 id=5203 data-nosnippet>5203</a>    _programs: plan::Programs,
-<a href=#5204 id=5204 data-nosnippet>5204</a>}
-<a href=#5205 id=5205 data-nosnippet>5205</a>
-<a href=#5206 id=5206 data-nosnippet>5206</a><span class="macro">thread_local!</span> {
-<a href=#5207 id=5207 data-nosnippet>5207</a>    <span class="doccomment">/// The [`Ballast`] of the last interpreter to end on this thread with nothing
-<a href=#5208 id=5208 data-nosnippet>5208</a>    /// in flight, freed once its outcome has been delivered, or when the next one
-<a href=#5209 id=5209 data-nosnippet>5209</a>    /// ends here.
-<a href=#5210 id=5210 data-nosnippet>5210</a>    </span><span class="kw">static </span>ENDED: std::cell::RefCell&lt;<span class="prelude-ty">Option</span>&lt;Ballast&gt;&gt; = <span class="kw">const </span>{ std::cell::RefCell::new(<span class="prelude-val">None</span>) };
-<a href=#5211 id=5211 data-nosnippet>5211</a>}
-<a href=#5212 id=5212 data-nosnippet>5212</a>
-<a href=#5213 id=5213 data-nosnippet>5213</a><span class="doccomment">/// Frees the [`Ballast`] this thread holds, if any.
-<a href=#5214 id=5214 data-nosnippet>5214</a></span><span class="kw">fn </span>free_ended() {
-<a href=#5215 id=5215 data-nosnippet>5215</a>    <span class="kw">let </span>ballast = ENDED.with(|ended| ended.borrow_mut().take());
-<a href=#5216 id=5216 data-nosnippet>5216</a>    drop(ballast);
-<a href=#5217 id=5217 data-nosnippet>5217</a>}
-<a href=#5218 id=5218 data-nosnippet>5218</a>
-<a href=#5219 id=5219 data-nosnippet>5219</a><span class="doccomment">/// The program an embedding instance's root activity runs: the native call
-<a href=#5220 id=5220 data-nosnippet>5220</a>/// it waits in, which the thread that created the instance acts as until
-<a href=#5221 id=5221 data-nosnippet>5221</a>/// `Terminate`. A halt that finds it running is taken quietly.
-<a href=#5222 id=5222 data-nosnippet>5222</a></span><span class="kw">const </span>INSTANCE_ROOT: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"signal on halt name done\n\
-<a href=#5223 id=5223 data-nosnippet>5223</a>call WAIT\n\
-<a href=#5224 id=5224 data-nosnippet>5224</a>done:\n\
-<a href=#5225 id=5225 data-nosnippet>5225</a>exit\n\
-<a href=#5226 id=5226 data-nosnippet>5226</a>::routine WAIT external 'LIBRARY REXXEMBEDDING WAIT'\n"</span>;
-<a href=#5227 id=5227 data-nosnippet>5227</a>
-<a href=#5228 id=5228 data-nosnippet>5228</a><span class="doccomment">/// The name the root program's library is registered under.
-<a href=#5229 id=5229 data-nosnippet>5229</a></span><span class="kw">const </span>INSTANCE_LIBRARY: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"REXXEMBEDDING"</span>;
-<a href=#5230 id=5230 data-nosnippet>5230</a>
-<a href=#5231 id=5231 data-nosnippet>5231</a><span class="doccomment">/// Everything an embedding instance's interpreter thread does: the
-<a href=#5232 id=5232 data-nosnippet>5232</a>/// interpreter is built and bootstrapped, `options` applied, `started` told
-<a href=#5233 id=5233 data-nosnippet>5233</a>/// the root thread context, the instance and the inbox, and the root activity waits in a
-<a href=#5234 id=5234 data-nosnippet>5234</a>/// native call that leaves the driver free to serve the attached threads'
-<a href=#5235 id=5235 data-nosnippet>5235</a>/// callbacks; once it returns, the run ends as a program's does.
-<a href=#5236 id=5236 data-nosnippet>5236</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>run_instance(
-<a href=#5237 id=5237 data-nosnippet>5237</a>    options: embedding::InstanceOptions,
-<a href=#5238 id=5238 data-nosnippet>5238</a>    started: Box&lt;<span class="kw">dyn </span>FnOnce(usize, usize, <span class="kw">crate</span>::sync::Arc&lt;timer::Inbox&lt;timer::Posted&gt;&gt;) + Send&gt;,
-<a href=#5239 id=5239 data-nosnippet>5239</a>) -&gt; (Outcome, <span class="prelude-ty">Option</span>&lt;Interp&gt;) {
-<a href=#5240 id=5240 data-nosnippet>5240</a>    <span class="kw">use </span>interrexx_api::callbacks::Surface <span class="kw">as _</span>;
-<a href=#5241 id=5241 data-nosnippet>5241</a>    <span class="kw">let </span>probe = <span class="number">0u8</span>;
-<a href=#5242 id=5242 data-nosnippet>5242</a>    <span class="kw">let </span>base = (<span class="kw-2">&amp;</span><span class="kw">raw const </span>probe).addr();
-<a href=#5243 id=5243 data-nosnippet>5243</a>    <span class="kw">let </span>program = interrexx_parse::program_from(interrexx_parse::ProgramSource::new(
-<a href=#5244 id=5244 data-nosnippet>5244</a>        INSTANCE_ROOT.to_vec(),
-<a href=#5245 id=5245 data-nosnippet>5245</a>        interrexx_parse::SourceKind::Program,
-<a href=#5246 id=5246 data-nosnippet>5246</a>    ))
-<a href=#5247 id=5247 data-nosnippet>5247</a>    .unwrap_or_else(|<span class="kw">_</span>| <span class="macro">panic!</span>(<span class="string">"the instance's root program parses"</span>));
-<a href=#5248 id=5248 data-nosnippet>5248</a>    <span class="kw">let </span><span class="kw-2">mut </span>interp = Interp::new();
-<a href=#5249 id=5249 data-nosnippet>5249</a>    <span class="comment">// Only `RexxCreateInterpreter` creates an instance, for a host that holds
-<a href=#5250 id=5250 data-nosnippet>5250</a>    // it and may attach a thread at any time (Deviation 20).
-<a href=#5251 id=5251 data-nosnippet>5251</a>    </span>interp.note_outside_host();
-<a href=#5252 id=5252 data-nosnippet>5252</a>    interp.measure_stack(base, INTERPRETER_STACK_BYTES);
-<a href=#5253 id=5253 data-nosnippet>5253</a>    interp.program_path = <span class="string">b"RexxCreateInterpreter"</span>.to_vec();
-<a href=#5254 id=5254 data-nosnippet>5254</a>    interp.activity.call_context.name = Rc::from(<span class="kw-2">&amp;</span><span class="string">b"RexxCreateInterpreter"</span>[..]);
-<a href=#5255 id=5255 data-nosnippet>5255</a>    interp.input = Input::new(ProgramInput::Stdin);
-<a href=#5256 id=5256 data-nosnippet>5256</a>    <span class="kw">let </span>stdout_terminal = std::io::IsTerminal::is_terminal(<span class="kw-2">&amp;</span>std::io::stdout());
-<a href=#5257 id=5257 data-nosnippet>5257</a>    <span class="kw">let </span>unbuffered = unbuffered_requested();
-<a href=#5258 id=5258 data-nosnippet>5258</a>    interp.set_buffering(stdout_terminal, unbuffered);
-<a href=#5259 id=5259 data-nosnippet>5259</a>    <span class="comment">// After what the embedding C program wrote through stdio, in that order.
-<a href=#5260 id=5260 data-nosnippet>5260</a>    </span>interp.sinks = <span class="prelude-val">Some</span>(Sinks {
-<a href=#5261 id=5261 data-nosnippet>5261</a>        stdout: Box::new(|bytes| {
-<a href=#5262 id=5262 data-nosnippet>5262</a>            <span class="kw">use </span>std::io::Write;
-<a href=#5263 id=5263 data-nosnippet>5263</a>            signal::flush_c_streams();
-<a href=#5264 id=5264 data-nosnippet>5264</a>            <span class="kw">let </span><span class="kw-2">mut </span>stdout = std::io::stdout();
-<a href=#5265 id=5265 data-nosnippet>5265</a>            stdout.write_all(bytes).and_then(|()| stdout.flush())
-<a href=#5266 id=5266 data-nosnippet>5266</a>        }),
-<a href=#5267 id=5267 data-nosnippet>5267</a>        stderr: Box::new(|bytes| {
-<a href=#5268 id=5268 data-nosnippet>5268</a>            <span class="kw">use </span>std::io::Write;
-<a href=#5269 id=5269 data-nosnippet>5269</a>            signal::flush_c_streams();
-<a href=#5270 id=5270 data-nosnippet>5270</a>            std::io::stderr().write_all(bytes)
-<a href=#5271 id=5271 data-nosnippet>5271</a>        }),
-<a href=#5272 id=5272 data-nosnippet>5272</a>        stdout_terminal,
-<a href=#5273 id=5273 data-nosnippet>5273</a>        unbuffered,
-<a href=#5274 id=5274 data-nosnippet>5274</a>        own_descriptors: <span class="bool-val">true</span>,
-<a href=#5275 id=5275 data-nosnippet>5275</a>    });
-<a href=#5276 id=5276 data-nosnippet>5276</a>    interp.warn_of_refused_hash_seed();
-<a href=#5277 id=5277 data-nosnippet>5277</a>    interp.set_heap_limit(<span class="prelude-val">None</span>);
-<a href=#5278 id=5278 data-nosnippet>5278</a>    <span class="kw">let </span>result = interp.bootstrap_library().and_then(|()| {
-<a href=#5279 id=5279 data-nosnippet>5279</a>        interp.default_address = options.initial_address.as_deref().map(Rc::from);
-<a href=#5280 id=5280 data-nosnippet>5280</a>        interp.call_search = require::Instance {
-<a href=#5281 id=5281 data-nosnippet>5281</a>            path: options.external_call_path,
-<a href=#5282 id=5282 data-nosnippet>5282</a>            extensions: options.external_call_extensions,
-<a href=#5283 id=5283 data-nosnippet>5283</a>        };
-<a href=#5284 id=5284 data-nosnippet>5284</a>        <span class="kw">for </span>(name, handler) <span class="kw">in </span>options.command_handlers {
-<a href=#5285 id=5285 data-nosnippet>5285</a>            interp.add_command_handler(<span class="kw-2">&amp;</span>name, handler.into_inner());
-<a href=#5286 id=5286 data-nosnippet>5286</a>        }
-<a href=#5287 id=5287 data-nosnippet>5287</a>        <span class="kw">for </span>(name, registered) <span class="kw">in </span>options.registered_environments {
-<a href=#5288 id=5288 data-nosnippet>5288</a>            interp
-<a href=#5289 id=5289 data-nosnippet>5289</a>                .subcom_aliases
-<a href=#5290 id=5290 data-nosnippet>5290</a>                .insert(name.to_ascii_uppercase(), registered);
-<a href=#5291 id=5291 data-nosnippet>5291</a>        }
-<a href=#5292 id=5292 data-nosnippet>5292</a>        <span class="kw">for </span>(name, package) <span class="kw">in </span>options.registered_libraries {
-<a href=#5293 id=5293 data-nosnippet>5293</a>            <span class="kw">let </span>library = package.into_library(<span class="kw-2">&amp;</span>String::from_utf8_lossy(<span class="kw-2">&amp;</span>name));
-<a href=#5294 id=5294 data-nosnippet>5294</a>            interp.register_library(<span class="kw-2">&amp;</span>name, library);
-<a href=#5295 id=5295 data-nosnippet>5295</a>        }
-<a href=#5296 id=5296 data-nosnippet>5296</a>        <span class="kw">for </span>library <span class="kw">in </span><span class="kw-2">&amp;</span>options.load_libraries {
-<a href=#5297 id=5297 data-nosnippet>5297</a>            interp.load_library(library);
-<a href=#5298 id=5298 data-nosnippet>5298</a>        }
-<a href=#5299 id=5299 data-nosnippet>5299</a>        interp.install_exits(<span class="kw-2">&amp;</span>options.registered_exits, <span class="kw-2">&amp;</span>options.context_exits, <span class="bool-val">true</span>);
-<a href=#5300 id=5300 data-nosnippet>5300</a>        <span class="kw">let </span>library = interrexx_api::load::embedding_library(embedding::wait_in_root);
-<a href=#5301 id=5301 data-nosnippet>5301</a>        interp.register_library(INSTANCE_LIBRARY, <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(library)));
-<a href=#5302 id=5302 data-nosnippet>5302</a>        <span class="kw">let </span>thread = interp.thread_context();
-<a href=#5303 id=5303 data-nosnippet>5303</a>        thread.keep();
-<a href=#5304 id=5304 data-nosnippet>5304</a>        thread.set_application_data(options.application_data);
-<a href=#5305 id=5305 data-nosnippet>5305</a>        started(
-<a href=#5306 id=5306 data-nosnippet>5306</a>            thread.address(),
-<a href=#5307 id=5307 data-nosnippet>5307</a>            thread.instance_address(),
-<a href=#5308 id=5308 data-nosnippet>5308</a>            interp.timer.inbox(),
-<a href=#5309 id=5309 data-nosnippet>5309</a>        );
-<a href=#5310 id=5310 data-nosnippet>5310</a>        interp.leave_next_native = <span class="bool-val">true</span>;
-<a href=#5311 id=5311 data-nosnippet>5311</a>        <span class="kw">let </span>program = Rc::new(program);
-<a href=#5312 id=5312 data-nosnippet>5312</a>        <span class="kw">let </span>program_id = interp.load_program(Rc::clone(<span class="kw-2">&amp;</span>program));
-<a href=#5313 id=5313 data-nosnippet>5313</a>        interp.set_instance_root(program_id);
-<a href=#5314 id=5314 data-nosnippet>5314</a>        interp.run_loaded(program, program_id, CallType::Command, <span class="prelude-val">None</span>, <span class="prelude-val">None</span>)
-<a href=#5315 id=5315 data-nosnippet>5315</a>    });
-<a href=#5316 id=5316 data-nosnippet>5316</a>    <span class="kw">let </span><span class="kw-2">mut </span>stderr = Vec::new();
-<a href=#5317 id=5317 data-nosnippet>5317</a>    <span class="kw">if let </span><span class="prelude-val">Err</span>(Failure::Loud(loud)) = <span class="kw-2">&amp;</span>result {
-<a href=#5318 id=5318 data-nosnippet>5318</a>        stderr.extend_from_slice(<span class="macro">format!</span>(<span class="string">"interrexx: {}\n"</span>, loud.message).as_bytes());
-<a href=#5319 id=5319 data-nosnippet>5319</a>    }
-<a href=#5320 id=5320 data-nosnippet>5320</a>    <span class="kw">let </span><span class="kw-2">mut </span>refused = interp.run_ready_uninits();
-<a href=#5321 id=5321 data-nosnippet>5321</a>    <span class="kw">let </span>late = interp.run_started_to_end();
-<a href=#5322 id=5322 data-nosnippet>5322</a>    report_late_failures(<span class="kw-2">&amp;mut </span>interp, late, <span class="string">b"RexxCreateInterpreter"</span>, <span class="kw-2">&amp;mut </span><span class="number">0</span>);
-<a href=#5323 id=5323 data-nosnippet>5323</a>    refused.extend(interp.terminate());
-<a href=#5324 id=5324 data-nosnippet>5324</a>    <span class="kw">for </span>loud <span class="kw">in </span>refused {
-<a href=#5325 id=5325 data-nosnippet>5325</a>        stderr.extend_from_slice(<span class="macro">format!</span>(<span class="string">"interrexx: {}\n"</span>, loud.message).as_bytes());
-<a href=#5326 id=5326 data-nosnippet>5326</a>    }
-<a href=#5327 id=5327 data-nosnippet>5327</a>    <span class="kw">let </span><span class="kw-2">mut </span>trace = std::mem::take(<span class="kw-2">&amp;mut </span>interp.trace);
-<a href=#5328 id=5328 data-nosnippet>5328</a>    trace.extend(stderr);
-<a href=#5329 id=5329 data-nosnippet>5329</a>    <span class="kw">let </span>outcome = Outcome {
-<a href=#5330 id=5330 data-nosnippet>5330</a>        exit_code: <span class="number">0</span>,
-<a href=#5331 id=5331 data-nosnippet>5331</a>        result: <span class="prelude-val">None</span>,
-<a href=#5332 id=5332 data-nosnippet>5332</a>        error: <span class="prelude-val">None</span>,
-<a href=#5333 id=5333 data-nosnippet>5333</a>        stdout: std::mem::take(<span class="kw-2">&amp;mut </span>interp.out),
-<a href=#5334 id=5334 data-nosnippet>5334</a>        stderr: trace,
-<a href=#5335 id=5335 data-nosnippet>5335</a>        stack: interp.stack_span(),
-<a href=#5336 id=5336 data-nosnippet>5336</a>        collections: <span class="number">0</span>,
-<a href=#5337 id=5337 data-nosnippet>5337</a>        <span class="attr">#[cfg(test)]
-<a href=#5338 id=5338 data-nosnippet>5338</a>        </span>peak_body_bytes: <span class="number">0</span>,
-<a href=#5339 id=5339 data-nosnippet>5339</a>        <span class="attr">#[cfg(test)]
-<a href=#5340 id=5340 data-nosnippet>5340</a>        </span>failure_level_roots: <span class="number">0</span>,
-<a href=#5341 id=5341 data-nosnippet>5341</a>        chunks_refused: <span class="number">0</span>,
-<a href=#5342 id=5342 data-nosnippet>5342</a>        sim: <span class="prelude-val">None</span>,
-<a href=#5343 id=5343 data-nosnippet>5343</a>        <span class="attr">#[cfg(feature = <span class="string">"pinning"</span>)]
-<a href=#5344 id=5344 data-nosnippet>5344</a>        </span>pinning: PinReport::default(),
-<a href=#5345 id=5345 data-nosnippet>5345</a>        <span class="attr">#[cfg(feature = <span class="string">"sharing"</span>)]
-<a href=#5346 id=5346 data-nosnippet>5346</a>        </span>sharing: SharingReport::default(),
-<a href=#5347 id=5347 data-nosnippet>5347</a>    };
-<a href=#5348 id=5348 data-nosnippet>5348</a>    <span class="kw">let </span>kept = interp.activities.in_flight().then_some(interp);
-<a href=#5349 id=5349 data-nosnippet>5349</a>    (outcome, kept)
-<a href=#5350 id=5350 data-nosnippet>5350</a>}
-<a href=#5351 id=5351 data-nosnippet>5351</a>
-<a href=#5352 id=5352 data-nosnippet>5352</a><span class="attr">#[cfg(test)]
-<a href=#5353 id=5353 data-nosnippet>5353</a></span><span class="kw">mod </span>library_shape;
-<a href=#5354 id=5354 data-nosnippet>5354</a>
-<a href=#5355 id=5355 data-nosnippet>5355</a><span class="attr">#[cfg(test)]
-<a href=#5356 id=5356 data-nosnippet>5356</a></span><span class="kw">mod </span>tests;
-<a href=#5357 id=5357 data-nosnippet>5357</a>
-<a href=#5358 id=5358 data-nosnippet>5358</a><span class="attr">#[cfg(test)]
-<a href=#5359 id=5359 data-nosnippet>5359</a></span><span class="kw">mod </span>test_process;
+<a href=#5026 id=5026 data-nosnippet>5026</a>    <span class="kw">if let </span><span class="prelude-val">Err</span>(Failure::Raised(raised)) = <span class="kw-2">&amp;</span>result {
+<a href=#5027 id=5027 data-nosnippet>5027</a>        interp.show_kept_traceback(<span class="kw-2">&amp;mut </span>failure_sites, raised);
+<a href=#5028 id=5028 data-nosnippet>5028</a>    }
+<a href=#5029 id=5029 data-nosnippet>5029</a>    interp.activity.traceback_object = <span class="prelude-val">None</span>;
+<a href=#5030 id=5030 data-nosnippet>5030</a>    <span class="comment">// `exit_code_for` needs `&amp;mut interp` (`to_number` fills a lazy cache),
+<a href=#5031 id=5031 data-nosnippet>5031</a>    // so this has to run before `interp.trace`/`interp.out` move out of
+<a href=#5032 id=5032 data-nosnippet>5032</a>    // `interp` below -- a partial move of one field ends `interp`'s usability
+<a href=#5033 id=5033 data-nosnippet>5033</a>    // as a whole value, and every other call above this one only reads or
+<a href=#5034 id=5034 data-nosnippet>5034</a>    // takes a single field, never the whole struct.
+<a href=#5035 id=5035 data-nosnippet>5035</a>    </span><span class="kw">let </span>refused_main = <span class="macro">matches!</span>(result, <span class="prelude-val">Err</span>(Failure::Loud(<span class="kw">_</span>) | Failure::Slice));
+<a href=#5036 id=5036 data-nosnippet>5036</a>    <span class="kw">let </span>error = <span class="kw">match </span><span class="kw-2">&amp;</span>result {
+<a href=#5037 id=5037 data-nosnippet>5037</a>        <span class="prelude-val">Err</span>(Failure::Raised(raised)) =&gt; <span class="prelude-val">Some</span>(i32::from(raised.uncaught().number)),
+<a href=#5038 id=5038 data-nosnippet>5038</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#5039 id=5039 data-nosnippet>5039</a>    };
+<a href=#5040 id=5040 data-nosnippet>5040</a>    <span class="kw">let </span>returned = <span class="kw">match </span><span class="kw-2">&amp;</span>result {
+<a href=#5041 id=5041 data-nosnippet>5041</a>        <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(value)) | <span class="prelude-val">Err</span>(Failure::Exited(<span class="prelude-val">Some</span>(value))) =&gt; {
+<a href=#5042 id=5042 data-nosnippet>5042</a>            interp.string_value_text(<span class="kw-2">*</span>value).ok()
+<a href=#5043 id=5043 data-nosnippet>5043</a>        }
+<a href=#5044 id=5044 data-nosnippet>5044</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#5045 id=5045 data-nosnippet>5045</a>    };
+<a href=#5046 id=5046 data-nosnippet>5046</a>    <span class="kw">let </span><span class="kw-2">mut </span>exit_code = <span class="kw">match </span>result {
+<a href=#5047 id=5047 data-nosnippet>5047</a>        <span class="comment">// `Failure::Exited` is not a failure -- it is `EXIT` (or falling off
+<a href=#5048 id=5048 data-nosnippet>5048</a>        // the routine's own end) reached through `NodeKind::Call`'s
+<a href=#5049 id=5049 data-nosnippet>5049</a>        // expression form, tunnelled here through `Err`/`?` only because
+<a href=#5050 id=5050 data-nosnippet>5050</a>        // `eval`'s own return type has no `Flow` to carry it through instead
+<a href=#5051 id=5051 data-nosnippet>5051</a>        // (`Failure::Exited`'s own doc, `error.rs`, has the full argument).
+<a href=#5052 id=5052 data-nosnippet>5052</a>        // Treated exactly like an ordinary `Ok(value)`: same exit-code rule,
+<a href=#5053 id=5053 data-nosnippet>5053</a>        // no stderr report, because it is not one.
+<a href=#5054 id=5054 data-nosnippet>5054</a>        </span><span class="prelude-val">Ok</span>(value) | <span class="prelude-val">Err</span>(Failure::Exited(value)) =&gt; interp.exit_code_for(value),
+<a href=#5055 id=5055 data-nosnippet>5055</a>        <span class="prelude-val">Err</span>(Failure::Loud(loud)) =&gt; {
+<a href=#5056 id=5056 data-nosnippet>5056</a>            interp
+<a href=#5057 id=5057 data-nosnippet>5057</a>                .trace
+<a href=#5058 id=5058 data-nosnippet>5058</a>                .extend_from_slice(<span class="macro">format!</span>(<span class="string">"interrexx: {}\n"</span>, loud.message).as_bytes());
+<a href=#5059 id=5059 data-nosnippet>5059</a>            NOT_IMPLEMENTED_EXIT
+<a href=#5060 id=5060 data-nosnippet>5060</a>        }
+<a href=#5061 id=5061 data-nosnippet>5061</a>        <span class="prelude-val">Err</span>(Failure::Slice) =&gt; {
+<a href=#5062 id=5062 data-nosnippet>5062</a>            <span class="kw">let </span>loud = Loud::scheduler_inconsistency(<span class="string">"a slice outside a root driver"</span>);
+<a href=#5063 id=5063 data-nosnippet>5063</a>            interp
+<a href=#5064 id=5064 data-nosnippet>5064</a>                .trace
+<a href=#5065 id=5065 data-nosnippet>5065</a>                .extend_from_slice(<span class="macro">format!</span>(<span class="string">"interrexx: {}\n"</span>, loud.message).as_bytes());
+<a href=#5066 id=5066 data-nosnippet>5066</a>            NOT_IMPLEMENTED_EXIT
+<a href=#5067 id=5067 data-nosnippet>5067</a>        }
+<a href=#5068 id=5068 data-nosnippet>5068</a>        <span class="prelude-val">Err</span>(Failure::Raised(raised)) =&gt; {
+<a href=#5069 id=5069 data-nosnippet>5069</a>            <span class="comment">// `run_activation` records the site on the way out. An empty
+<a href=#5070 id=5070 data-nosnippet>5070</a>            // stack, as for a main program whose body is past a width of its
+<a href=#5071 id=5071 data-nosnippet>5071</a>            // compiled form (`docs/design/expressions.md`, "Where Error 5 is
+<a href=#5072 id=5072 data-nosnippet>5072</a>            // raised"), names the program with no line.
+<a href=#5073 id=5073 data-nosnippet>5073</a>            </span><span class="kw">let </span>site = ClauseSite {
+<a href=#5074 id=5074 data-nosnippet>5074</a>                path,
+<a href=#5075 id=5075 data-nosnippet>5075</a>                sites: <span class="kw-2">&amp;</span>failure_sites,
+<a href=#5076 id=5076 data-nosnippet>5076</a>            };
+<a href=#5077 id=5077 data-nosnippet>5077</a>            <span class="kw">let </span>raised = raised.uncaught();
+<a href=#5078 id=5078 data-nosnippet>5078</a>            interp.write_trace_report_lines(
+<a href=#5079 id=5079 data-nosnippet>5079</a>                <span class="kw-2">&amp;</span>raised.report_lines(<span class="kw-2">&amp;</span>site),
+<a href=#5080 id=5080 data-nosnippet>5080</a>                raised.delivery.stack_exhausted,
+<a href=#5081 id=5081 data-nosnippet>5081</a>            );
+<a href=#5082 id=5082 data-nosnippet>5082</a>            raised.exit_code()
+<a href=#5083 id=5083 data-nosnippet>5083</a>        }
+<a href=#5084 id=5084 data-nosnippet>5084</a>        <span class="comment">// No report and no status here: the run may still have activities
+<a href=#5085 id=5085 data-nosnippet>5085</a>        // and `UNINIT`s to abandon, and the one place that says a deadline
+<a href=#5086 id=5086 data-nosnippet>5086</a>        // fired is the guard below them.
+<a href=#5087 id=5087 data-nosnippet>5087</a>        </span><span class="prelude-val">Err</span>(Failure::Deadline) =&gt; <span class="number">0</span>,
+<a href=#5088 id=5088 data-nosnippet>5088</a>    };
+<a href=#5089 id=5089 data-nosnippet>5089</a>
+<a href=#5090 id=5090 data-nosnippet>5090</a>    <span class="comment">// Main's dispatch has ended.
+<a href=#5091 id=5091 data-nosnippet>5091</a>    </span><span class="kw">let </span><span class="kw-2">mut </span>refused = interp.run_ready_uninits();
+<a href=#5092 id=5092 data-nosnippet>5092</a>
+<a href=#5093 id=5093 data-nosnippet>5093</a>    <span class="comment">// Termination waits for every activity; a refusal in main ends the run
+<a href=#5094 id=5094 data-nosnippet>5094</a>    // without the wait.
+<a href=#5095 id=5095 data-nosnippet>5095</a>    </span><span class="kw">let </span>started = <span class="kw">if </span>refused_main {
+<a href=#5096 id=5096 data-nosnippet>5096</a>        interp.take_late_failures()
+<a href=#5097 id=5097 data-nosnippet>5097</a>    } <span class="kw">else </span>{
+<a href=#5098 id=5098 data-nosnippet>5098</a>        interp.run_started_to_end()
+<a href=#5099 id=5099 data-nosnippet>5099</a>    };
+<a href=#5100 id=5100 data-nosnippet>5100</a>    report_late_failures(<span class="kw-2">&amp;mut </span>interp, started, path, <span class="kw-2">&amp;mut </span>exit_code);
+<a href=#5101 id=5101 data-nosnippet>5101</a>
+<a href=#5102 id=5102 data-nosnippet>5102</a>    <span class="comment">// The last-chance uninit pass, reached from interpreter termination --
+<a href=#5103 id=5103 data-nosnippet>5103</a>    // after everything the program and its activities do, and reached whatever
+<a href=#5104 id=5104 data-nosnippet>5104</a>    // the program's own outcome was. For example, a program whose main body
+<a href=#5105 id=5105 data-nosnippet>5105</a>    // raises 42.3 still prints its class `UNINIT` and exits 214, and one ending
+<a href=#5106 id=5106 data-nosnippet>5106</a>    // `exit 7` prints it and exits 7. An activity those `UNINIT`s start is not
+<a href=#5107 id=5107 data-nosnippet>5107</a>    // waited for.
+<a href=#5108 id=5108 data-nosnippet>5108</a>    </span>refused.extend(interp.terminate());
+<a href=#5109 id=5109 data-nosnippet>5109</a>    refused.extend(interp.sim_finish());
+<a href=#5110 id=5110 data-nosnippet>5110</a>    <span class="kw">for </span>loud <span class="kw">in </span>refused {
+<a href=#5111 id=5111 data-nosnippet>5111</a>        interp
+<a href=#5112 id=5112 data-nosnippet>5112</a>            .trace
+<a href=#5113 id=5113 data-nosnippet>5113</a>            .extend_from_slice(<span class="macro">format!</span>(<span class="string">"interrexx: {}\n"</span>, loud.message).as_bytes());
+<a href=#5114 id=5114 data-nosnippet>5114</a>        exit_code = NOT_IMPLEMENTED_EXIT;
+<a href=#5115 id=5115 data-nosnippet>5115</a>    }
+<a href=#5116 id=5116 data-nosnippet>5116</a>
+<a href=#5117 id=5117 data-nosnippet>5117</a>    <span class="comment">// **The one place a deadline becomes an answer**, below everything that
+<a href=#5118 id=5118 data-nosnippet>5118</a>    // runs clauses, so that a run abandoned part-way cannot report the status
+<a href=#5119 id=5119 data-nosnippet>5119</a>    // its main body happened to reach. It is here rather than in the three arms
+<a href=#5120 id=5120 data-nosnippet>5120</a>    // above because one of the paths between them discards failures on purpose:
+<a href=#5121 id=5121 data-nosnippet>5121</a>    // `Interp::run_one_uninit` throws away a raised condition and an `EXIT`
+<a href=#5122 id=5122 data-nosnippet>5122</a>    // because the dispatcher does, and a deadline reaching it would otherwise
+<a href=#5123 id=5123 data-nosnippet>5123</a>    // vanish. `Interp::deadline_expired` reads the flag the check itself set,
+<a href=#5124 id=5124 data-nosnippet>5124</a>    // not the clock, so a run that finished inside its bound is untouched
+<a href=#5125 id=5125 data-nosnippet>5125</a>    // however narrow the margin was.
+<a href=#5126 id=5126 data-nosnippet>5126</a>    </span><span class="kw">if </span>interp.deadline_expired() {
+<a href=#5127 id=5127 data-nosnippet>5127</a>        interp.trace.extend_from_slice(DEADLINE_REPORT);
+<a href=#5128 id=5128 data-nosnippet>5128</a>        exit_code = DEADLINE_EXIT;
+<a href=#5129 id=5129 data-nosnippet>5129</a>    }
+<a href=#5130 id=5130 data-nosnippet>5130</a>
+<a href=#5131 id=5131 data-nosnippet>5131</a>    <span class="comment">// Read after the activities above, so a collection or a refused chunk
+<a href=#5132 id=5132 data-nosnippet>5132</a>    // inside one is counted: `run_program_collect_every_alloc` decides that its
+<a href=#5133 id=5133 data-nosnippet>5133</a>    // mode ran from `collections`.
+<a href=#5134 id=5134 data-nosnippet>5134</a>    </span><span class="kw">let </span>stack = interp.stack_span();
+<a href=#5135 id=5135 data-nosnippet>5135</a>    <span class="kw">let </span>collections = interp.heap.collections_performed() - interp.collections_before_program;
+<a href=#5136 id=5136 data-nosnippet>5136</a>    <span class="kw">let </span>chunks_refused = interp.chunks_refused;
+<a href=#5137 id=5137 data-nosnippet>5137</a>    <span class="attr">#[cfg(test)]
+<a href=#5138 id=5138 data-nosnippet>5138</a>    </span><span class="kw">crate</span>::dispatch::library::note_callback_takes(interp.baton.takes());
+<a href=#5139 id=5139 data-nosnippet>5139</a>    <span class="attr">#[cfg(test)]
+<a href=#5140 id=5140 data-nosnippet>5140</a>    </span><span class="kw">crate</span>::scheduler::note_abandoned_held(<span class="kw-2">&amp;</span>interp.activities);
+<a href=#5141 id=5141 data-nosnippet>5141</a>
+<a href=#5142 id=5142 data-nosnippet>5142</a>    <span class="kw">let </span>outcome = Outcome {
+<a href=#5143 id=5143 data-nosnippet>5143</a>        exit_code,
+<a href=#5144 id=5144 data-nosnippet>5144</a>        result: returned,
+<a href=#5145 id=5145 data-nosnippet>5145</a>        error,
+<a href=#5146 id=5146 data-nosnippet>5146</a>        stdout: std::mem::take(<span class="kw-2">&amp;mut </span>interp.out),
+<a href=#5147 id=5147 data-nosnippet>5147</a>        stderr: std::mem::take(<span class="kw-2">&amp;mut </span>interp.trace),
+<a href=#5148 id=5148 data-nosnippet>5148</a>        stack,
+<a href=#5149 id=5149 data-nosnippet>5149</a>        collections,
+<a href=#5150 id=5150 data-nosnippet>5150</a>        <span class="attr">#[cfg(test)]
+<a href=#5151 id=5151 data-nosnippet>5151</a>        </span>peak_body_bytes: interp.heap.peak_body_bytes(),
+<a href=#5152 id=5152 data-nosnippet>5152</a>        <span class="attr">#[cfg(test)]
+<a href=#5153 id=5153 data-nosnippet>5153</a>        </span>failure_level_roots: interp.failure_level_roots,
+<a href=#5154 id=5154 data-nosnippet>5154</a>        chunks_refused,
+<a href=#5155 id=5155 data-nosnippet>5155</a>        sim: interp.sim_report(),
+<a href=#5156 id=5156 data-nosnippet>5156</a>        <span class="attr">#[cfg(feature = <span class="string">"pinning"</span>)]
+<a href=#5157 id=5157 data-nosnippet>5157</a>        </span>pinning: interp.pinning.take(<span class="kw-2">&amp;</span>interp.activity.pins),
+<a href=#5158 id=5158 data-nosnippet>5158</a>        <span class="attr">#[cfg(feature = <span class="string">"sharing"</span>)]
+<a href=#5159 id=5159 data-nosnippet>5159</a>        </span>sharing: {
+<a href=#5160 id=5160 data-nosnippet>5160</a>            <span class="kw">let </span>[bootstrap, program] = interp.heap.sharing_counts();
+<a href=#5161 id=5161 data-nosnippet>5161</a>            SharingReport { bootstrap, program }
+<a href=#5162 id=5162 data-nosnippet>5162</a>        },
+<a href=#5163 id=5163 data-nosnippet>5163</a>    };
+<a href=#5164 id=5164 data-nosnippet>5164</a>    <span class="kw">if </span>interp.activities.in_flight() {
+<a href=#5165 id=5165 data-nosnippet>5165</a>        <span class="kw">return </span>(outcome, <span class="prelude-val">Some</span>(interp));
+<a href=#5166 id=5166 data-nosnippet>5166</a>    }
+<a href=#5167 id=5167 data-nosnippet>5167</a>    <span class="kw">let </span>ballast = Ballast {
+<a href=#5168 id=5168 data-nosnippet>5168</a>        _object_model: interp.object_model.take(),
+<a href=#5169 id=5169 data-nosnippet>5169</a>        _programs: std::mem::take(<span class="kw-2">&amp;mut </span>interp.programs),
+<a href=#5170 id=5170 data-nosnippet>5170</a>    };
+<a href=#5171 id=5171 data-nosnippet>5171</a>    drop(interp);
+<a href=#5172 id=5172 data-nosnippet>5172</a>    ENDED.with(|ended| <span class="kw-2">*</span>ended.borrow_mut() = <span class="prelude-val">Some</span>(ballast));
+<a href=#5173 id=5173 data-nosnippet>5173</a>    (outcome, <span class="prelude-val">None</span>)
+<a href=#5174 id=5174 data-nosnippet>5174</a>}
+<a href=#5175 id=5175 data-nosnippet>5175</a>
+<a href=#5176 id=5176 data-nosnippet>5176</a><span class="doccomment">/// What only takes memory of an interpreter that has ended: its class model
+<a href=#5177 id=5177 data-nosnippet>5177</a>/// and its parsed programs, which are most of the time a short run takes to
+<a href=#5178 id=5178 data-nosnippet>5178</a>/// free. Everything else of the interpreter, which closes files and libraries,
+<a href=#5179 id=5179 data-nosnippet>5179</a>/// is dropped before its outcome is answered.
+<a href=#5180 id=5180 data-nosnippet>5180</a></span><span class="kw">struct </span>Ballast {
+<a href=#5181 id=5181 data-nosnippet>5181</a>    _object_model: <span class="prelude-ty">Option</span>&lt;dispatch::ObjectModel&gt;,
+<a href=#5182 id=5182 data-nosnippet>5182</a>    _programs: plan::Programs,
+<a href=#5183 id=5183 data-nosnippet>5183</a>}
+<a href=#5184 id=5184 data-nosnippet>5184</a>
+<a href=#5185 id=5185 data-nosnippet>5185</a><span class="macro">thread_local!</span> {
+<a href=#5186 id=5186 data-nosnippet>5186</a>    <span class="doccomment">/// The [`Ballast`] of the last interpreter to end on this thread with nothing
+<a href=#5187 id=5187 data-nosnippet>5187</a>    /// in flight, freed once its outcome has been delivered, or when the next one
+<a href=#5188 id=5188 data-nosnippet>5188</a>    /// ends here.
+<a href=#5189 id=5189 data-nosnippet>5189</a>    </span><span class="kw">static </span>ENDED: std::cell::RefCell&lt;<span class="prelude-ty">Option</span>&lt;Ballast&gt;&gt; = <span class="kw">const </span>{ std::cell::RefCell::new(<span class="prelude-val">None</span>) };
+<a href=#5190 id=5190 data-nosnippet>5190</a>}
+<a href=#5191 id=5191 data-nosnippet>5191</a>
+<a href=#5192 id=5192 data-nosnippet>5192</a><span class="doccomment">/// Frees the [`Ballast`] this thread holds, if any.
+<a href=#5193 id=5193 data-nosnippet>5193</a></span><span class="kw">fn </span>free_ended() {
+<a href=#5194 id=5194 data-nosnippet>5194</a>    <span class="kw">let </span>ballast = ENDED.with(|ended| ended.borrow_mut().take());
+<a href=#5195 id=5195 data-nosnippet>5195</a>    drop(ballast);
+<a href=#5196 id=5196 data-nosnippet>5196</a>}
+<a href=#5197 id=5197 data-nosnippet>5197</a>
+<a href=#5198 id=5198 data-nosnippet>5198</a><span class="doccomment">/// The program an embedding instance's root activity runs: the native call
+<a href=#5199 id=5199 data-nosnippet>5199</a>/// it waits in, which the thread that created the instance acts as until
+<a href=#5200 id=5200 data-nosnippet>5200</a>/// `Terminate`. A halt that finds it running is taken quietly.
+<a href=#5201 id=5201 data-nosnippet>5201</a></span><span class="kw">const </span>INSTANCE_ROOT: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"signal on halt name done\n\
+<a href=#5202 id=5202 data-nosnippet>5202</a>call WAIT\n\
+<a href=#5203 id=5203 data-nosnippet>5203</a>done:\n\
+<a href=#5204 id=5204 data-nosnippet>5204</a>exit\n\
+<a href=#5205 id=5205 data-nosnippet>5205</a>::routine WAIT external 'LIBRARY REXXEMBEDDING WAIT'\n"</span>;
+<a href=#5206 id=5206 data-nosnippet>5206</a>
+<a href=#5207 id=5207 data-nosnippet>5207</a><span class="doccomment">/// The name the root program's library is registered under.
+<a href=#5208 id=5208 data-nosnippet>5208</a></span><span class="kw">const </span>INSTANCE_LIBRARY: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"REXXEMBEDDING"</span>;
+<a href=#5209 id=5209 data-nosnippet>5209</a>
+<a href=#5210 id=5210 data-nosnippet>5210</a><span class="doccomment">/// Everything an embedding instance's interpreter thread does: the
+<a href=#5211 id=5211 data-nosnippet>5211</a>/// interpreter is built and bootstrapped, `options` applied, `started` told
+<a href=#5212 id=5212 data-nosnippet>5212</a>/// the root thread context, the instance and the inbox, and the root activity waits in a
+<a href=#5213 id=5213 data-nosnippet>5213</a>/// native call that leaves the driver free to serve the attached threads'
+<a href=#5214 id=5214 data-nosnippet>5214</a>/// callbacks; once it returns, the run ends as a program's does.
+<a href=#5215 id=5215 data-nosnippet>5215</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>run_instance(
+<a href=#5216 id=5216 data-nosnippet>5216</a>    options: embedding::InstanceOptions,
+<a href=#5217 id=5217 data-nosnippet>5217</a>    started: Box&lt;<span class="kw">dyn </span>FnOnce(usize, usize, <span class="kw">crate</span>::sync::Arc&lt;timer::Inbox&lt;timer::Posted&gt;&gt;) + Send&gt;,
+<a href=#5218 id=5218 data-nosnippet>5218</a>) -&gt; (Outcome, <span class="prelude-ty">Option</span>&lt;Interp&gt;) {
+<a href=#5219 id=5219 data-nosnippet>5219</a>    <span class="kw">use </span>interrexx_api::callbacks::Surface <span class="kw">as _</span>;
+<a href=#5220 id=5220 data-nosnippet>5220</a>    <span class="kw">let </span>probe = <span class="number">0u8</span>;
+<a href=#5221 id=5221 data-nosnippet>5221</a>    <span class="kw">let </span>base = (<span class="kw-2">&amp;</span><span class="kw">raw const </span>probe).addr();
+<a href=#5222 id=5222 data-nosnippet>5222</a>    <span class="kw">let </span>program = interrexx_parse::program_from(interrexx_parse::ProgramSource::new(
+<a href=#5223 id=5223 data-nosnippet>5223</a>        INSTANCE_ROOT.to_vec(),
+<a href=#5224 id=5224 data-nosnippet>5224</a>        interrexx_parse::SourceKind::Program,
+<a href=#5225 id=5225 data-nosnippet>5225</a>    ))
+<a href=#5226 id=5226 data-nosnippet>5226</a>    .unwrap_or_else(|<span class="kw">_</span>| <span class="macro">panic!</span>(<span class="string">"the instance's root program parses"</span>));
+<a href=#5227 id=5227 data-nosnippet>5227</a>    <span class="kw">let </span><span class="kw-2">mut </span>interp = Interp::new();
+<a href=#5228 id=5228 data-nosnippet>5228</a>    <span class="comment">// Only `RexxCreateInterpreter` creates an instance, for a host that holds
+<a href=#5229 id=5229 data-nosnippet>5229</a>    // it and may attach a thread at any time (Deviation 20).
+<a href=#5230 id=5230 data-nosnippet>5230</a>    </span>interp.note_outside_host();
+<a href=#5231 id=5231 data-nosnippet>5231</a>    interp.measure_stack(base, INTERPRETER_STACK_BYTES);
+<a href=#5232 id=5232 data-nosnippet>5232</a>    interp.program_path = <span class="string">b"RexxCreateInterpreter"</span>.to_vec();
+<a href=#5233 id=5233 data-nosnippet>5233</a>    interp.activity.call_context.name = Rc::from(<span class="kw-2">&amp;</span><span class="string">b"RexxCreateInterpreter"</span>[..]);
+<a href=#5234 id=5234 data-nosnippet>5234</a>    interp.input = Input::new(ProgramInput::Stdin);
+<a href=#5235 id=5235 data-nosnippet>5235</a>    <span class="kw">let </span>stdout_terminal = std::io::IsTerminal::is_terminal(<span class="kw-2">&amp;</span>std::io::stdout());
+<a href=#5236 id=5236 data-nosnippet>5236</a>    <span class="kw">let </span>unbuffered = unbuffered_requested();
+<a href=#5237 id=5237 data-nosnippet>5237</a>    interp.set_buffering(stdout_terminal, unbuffered);
+<a href=#5238 id=5238 data-nosnippet>5238</a>    <span class="comment">// After what the embedding C program wrote through stdio, in that order.
+<a href=#5239 id=5239 data-nosnippet>5239</a>    </span>interp.sinks = <span class="prelude-val">Some</span>(Sinks {
+<a href=#5240 id=5240 data-nosnippet>5240</a>        stdout: Box::new(|bytes| {
+<a href=#5241 id=5241 data-nosnippet>5241</a>            <span class="kw">use </span>std::io::Write;
+<a href=#5242 id=5242 data-nosnippet>5242</a>            signal::flush_c_streams();
+<a href=#5243 id=5243 data-nosnippet>5243</a>            <span class="kw">let </span><span class="kw-2">mut </span>stdout = std::io::stdout();
+<a href=#5244 id=5244 data-nosnippet>5244</a>            stdout.write_all(bytes).and_then(|()| stdout.flush())
+<a href=#5245 id=5245 data-nosnippet>5245</a>        }),
+<a href=#5246 id=5246 data-nosnippet>5246</a>        stderr: Box::new(|bytes| {
+<a href=#5247 id=5247 data-nosnippet>5247</a>            <span class="kw">use </span>std::io::Write;
+<a href=#5248 id=5248 data-nosnippet>5248</a>            signal::flush_c_streams();
+<a href=#5249 id=5249 data-nosnippet>5249</a>            std::io::stderr().write_all(bytes)
+<a href=#5250 id=5250 data-nosnippet>5250</a>        }),
+<a href=#5251 id=5251 data-nosnippet>5251</a>        stdout_terminal,
+<a href=#5252 id=5252 data-nosnippet>5252</a>        unbuffered,
+<a href=#5253 id=5253 data-nosnippet>5253</a>        own_descriptors: <span class="bool-val">true</span>,
+<a href=#5254 id=5254 data-nosnippet>5254</a>    });
+<a href=#5255 id=5255 data-nosnippet>5255</a>    interp.warn_of_refused_hash_seed();
+<a href=#5256 id=5256 data-nosnippet>5256</a>    interp.set_heap_limit(<span class="prelude-val">None</span>);
+<a href=#5257 id=5257 data-nosnippet>5257</a>    <span class="kw">let </span>result = interp.bootstrap_library().and_then(|()| {
+<a href=#5258 id=5258 data-nosnippet>5258</a>        interp.default_address = options.initial_address.as_deref().map(Rc::from);
+<a href=#5259 id=5259 data-nosnippet>5259</a>        interp.call_search = require::Instance {
+<a href=#5260 id=5260 data-nosnippet>5260</a>            path: options.external_call_path,
+<a href=#5261 id=5261 data-nosnippet>5261</a>            extensions: options.external_call_extensions,
+<a href=#5262 id=5262 data-nosnippet>5262</a>        };
+<a href=#5263 id=5263 data-nosnippet>5263</a>        <span class="kw">for </span>(name, handler) <span class="kw">in </span>options.command_handlers {
+<a href=#5264 id=5264 data-nosnippet>5264</a>            interp.add_command_handler(<span class="kw-2">&amp;</span>name, handler.into_inner());
+<a href=#5265 id=5265 data-nosnippet>5265</a>        }
+<a href=#5266 id=5266 data-nosnippet>5266</a>        <span class="kw">for </span>(name, registered) <span class="kw">in </span>options.registered_environments {
+<a href=#5267 id=5267 data-nosnippet>5267</a>            interp
+<a href=#5268 id=5268 data-nosnippet>5268</a>                .subcom_aliases
+<a href=#5269 id=5269 data-nosnippet>5269</a>                .insert(name.to_ascii_uppercase(), registered);
+<a href=#5270 id=5270 data-nosnippet>5270</a>        }
+<a href=#5271 id=5271 data-nosnippet>5271</a>        <span class="kw">for </span>(name, package) <span class="kw">in </span>options.registered_libraries {
+<a href=#5272 id=5272 data-nosnippet>5272</a>            <span class="kw">let </span>library = package.into_library(<span class="kw-2">&amp;</span>String::from_utf8_lossy(<span class="kw-2">&amp;</span>name));
+<a href=#5273 id=5273 data-nosnippet>5273</a>            interp.register_library(<span class="kw-2">&amp;</span>name, library);
+<a href=#5274 id=5274 data-nosnippet>5274</a>        }
+<a href=#5275 id=5275 data-nosnippet>5275</a>        <span class="kw">for </span>library <span class="kw">in </span><span class="kw-2">&amp;</span>options.load_libraries {
+<a href=#5276 id=5276 data-nosnippet>5276</a>            interp.load_library(library);
+<a href=#5277 id=5277 data-nosnippet>5277</a>        }
+<a href=#5278 id=5278 data-nosnippet>5278</a>        interp.install_exits(<span class="kw-2">&amp;</span>options.registered_exits, <span class="kw-2">&amp;</span>options.context_exits, <span class="bool-val">true</span>);
+<a href=#5279 id=5279 data-nosnippet>5279</a>        <span class="kw">let </span>library = interrexx_api::load::embedding_library(embedding::wait_in_root);
+<a href=#5280 id=5280 data-nosnippet>5280</a>        interp.register_library(INSTANCE_LIBRARY, <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(library)));
+<a href=#5281 id=5281 data-nosnippet>5281</a>        <span class="kw">let </span>thread = interp.thread_context();
+<a href=#5282 id=5282 data-nosnippet>5282</a>        thread.keep();
+<a href=#5283 id=5283 data-nosnippet>5283</a>        thread.set_application_data(options.application_data);
+<a href=#5284 id=5284 data-nosnippet>5284</a>        started(
+<a href=#5285 id=5285 data-nosnippet>5285</a>            thread.address(),
+<a href=#5286 id=5286 data-nosnippet>5286</a>            thread.instance_address(),
+<a href=#5287 id=5287 data-nosnippet>5287</a>            interp.timer.inbox(),
+<a href=#5288 id=5288 data-nosnippet>5288</a>        );
+<a href=#5289 id=5289 data-nosnippet>5289</a>        interp.leave_next_native = <span class="bool-val">true</span>;
+<a href=#5290 id=5290 data-nosnippet>5290</a>        <span class="kw">let </span>program = Rc::new(program);
+<a href=#5291 id=5291 data-nosnippet>5291</a>        <span class="kw">let </span>program_id = interp.load_program(Rc::clone(<span class="kw-2">&amp;</span>program));
+<a href=#5292 id=5292 data-nosnippet>5292</a>        interp.set_instance_root(program_id);
+<a href=#5293 id=5293 data-nosnippet>5293</a>        interp.run_loaded(program, program_id, CallType::Command, <span class="prelude-val">None</span>, <span class="prelude-val">None</span>)
+<a href=#5294 id=5294 data-nosnippet>5294</a>    });
+<a href=#5295 id=5295 data-nosnippet>5295</a>    <span class="kw">let </span><span class="kw-2">mut </span>stderr = Vec::new();
+<a href=#5296 id=5296 data-nosnippet>5296</a>    <span class="kw">if let </span><span class="prelude-val">Err</span>(Failure::Loud(loud)) = <span class="kw-2">&amp;</span>result {
+<a href=#5297 id=5297 data-nosnippet>5297</a>        stderr.extend_from_slice(<span class="macro">format!</span>(<span class="string">"interrexx: {}\n"</span>, loud.message).as_bytes());
+<a href=#5298 id=5298 data-nosnippet>5298</a>    }
+<a href=#5299 id=5299 data-nosnippet>5299</a>    <span class="kw">let </span><span class="kw-2">mut </span>refused = interp.run_ready_uninits();
+<a href=#5300 id=5300 data-nosnippet>5300</a>    <span class="kw">let </span>late = interp.run_started_to_end();
+<a href=#5301 id=5301 data-nosnippet>5301</a>    report_late_failures(<span class="kw-2">&amp;mut </span>interp, late, <span class="string">b"RexxCreateInterpreter"</span>, <span class="kw-2">&amp;mut </span><span class="number">0</span>);
+<a href=#5302 id=5302 data-nosnippet>5302</a>    refused.extend(interp.terminate());
+<a href=#5303 id=5303 data-nosnippet>5303</a>    <span class="kw">for </span>loud <span class="kw">in </span>refused {
+<a href=#5304 id=5304 data-nosnippet>5304</a>        stderr.extend_from_slice(<span class="macro">format!</span>(<span class="string">"interrexx: {}\n"</span>, loud.message).as_bytes());
+<a href=#5305 id=5305 data-nosnippet>5305</a>    }
+<a href=#5306 id=5306 data-nosnippet>5306</a>    <span class="kw">let </span><span class="kw-2">mut </span>trace = std::mem::take(<span class="kw-2">&amp;mut </span>interp.trace);
+<a href=#5307 id=5307 data-nosnippet>5307</a>    trace.extend(stderr);
+<a href=#5308 id=5308 data-nosnippet>5308</a>    <span class="kw">let </span>outcome = Outcome {
+<a href=#5309 id=5309 data-nosnippet>5309</a>        exit_code: <span class="number">0</span>,
+<a href=#5310 id=5310 data-nosnippet>5310</a>        result: <span class="prelude-val">None</span>,
+<a href=#5311 id=5311 data-nosnippet>5311</a>        error: <span class="prelude-val">None</span>,
+<a href=#5312 id=5312 data-nosnippet>5312</a>        stdout: std::mem::take(<span class="kw-2">&amp;mut </span>interp.out),
+<a href=#5313 id=5313 data-nosnippet>5313</a>        stderr: trace,
+<a href=#5314 id=5314 data-nosnippet>5314</a>        stack: interp.stack_span(),
+<a href=#5315 id=5315 data-nosnippet>5315</a>        collections: <span class="number">0</span>,
+<a href=#5316 id=5316 data-nosnippet>5316</a>        <span class="attr">#[cfg(test)]
+<a href=#5317 id=5317 data-nosnippet>5317</a>        </span>peak_body_bytes: <span class="number">0</span>,
+<a href=#5318 id=5318 data-nosnippet>5318</a>        <span class="attr">#[cfg(test)]
+<a href=#5319 id=5319 data-nosnippet>5319</a>        </span>failure_level_roots: <span class="number">0</span>,
+<a href=#5320 id=5320 data-nosnippet>5320</a>        chunks_refused: <span class="number">0</span>,
+<a href=#5321 id=5321 data-nosnippet>5321</a>        sim: <span class="prelude-val">None</span>,
+<a href=#5322 id=5322 data-nosnippet>5322</a>        <span class="attr">#[cfg(feature = <span class="string">"pinning"</span>)]
+<a href=#5323 id=5323 data-nosnippet>5323</a>        </span>pinning: PinReport::default(),
+<a href=#5324 id=5324 data-nosnippet>5324</a>        <span class="attr">#[cfg(feature = <span class="string">"sharing"</span>)]
+<a href=#5325 id=5325 data-nosnippet>5325</a>        </span>sharing: SharingReport::default(),
+<a href=#5326 id=5326 data-nosnippet>5326</a>    };
+<a href=#5327 id=5327 data-nosnippet>5327</a>    <span class="kw">let </span>kept = interp.activities.in_flight().then_some(interp);
+<a href=#5328 id=5328 data-nosnippet>5328</a>    (outcome, kept)
+<a href=#5329 id=5329 data-nosnippet>5329</a>}
+<a href=#5330 id=5330 data-nosnippet>5330</a>
+<a href=#5331 id=5331 data-nosnippet>5331</a><span class="attr">#[cfg(test)]
+<a href=#5332 id=5332 data-nosnippet>5332</a></span><span class="kw">mod </span>library_shape;
+<a href=#5333 id=5333 data-nosnippet>5333</a>
+<a href=#5334 id=5334 data-nosnippet>5334</a><span class="attr">#[cfg(test)]
+<a href=#5335 id=5335 data-nosnippet>5335</a></span><span class="kw">mod </span>tests;
+<a href=#5336 id=5336 data-nosnippet>5336</a>
+<a href=#5337 id=5337 data-nosnippet>5337</a><span class="attr">#[cfg(test)]
+<a href=#5338 id=5338 data-nosnippet>5338</a></span><span class="kw">mod </span>test_process;
 </code></pre></div></section></main></body></html>
