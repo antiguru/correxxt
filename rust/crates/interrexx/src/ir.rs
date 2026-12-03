@@ -23,6 +23,8 @@ pub(crate) mod trace_flow;
 mod valid;
 mod widths;
 pub(crate) use compile::{compile, compile_unsettled};
+#[cfg(test)]
+pub(crate) use counters::count_tree_eval;
 pub(crate) use drive::{DriveStart, Driven, Level};
 pub(crate) use golden::render_annotated;
 pub(crate) use widths::{Width, Widths};
@@ -170,6 +172,16 @@ pub(crate) enum Op {
         src: u16,
         dst: u16,
     },
+    /// Ends the value region it closes, answering the value in register
+    /// `src` to the step function that ran the region
+    /// ([`Chunk::value_region`]). Only a value region holds one.
+    Answer { src: u16 },
+    /// Judges one item of a comma list in register `src`, in a value region:
+    /// emits its `>>>` line and raises 34.6 for a value that is not `0` or
+    /// `1`. A false item ends the region answering `0`; a true `last` item
+    /// ends it answering `1`; a true item that is not last falls through to
+    /// the next item's ops. Only a value region holds one.
+    ListTest { src: u16, last: bool },
     /// Closes the branch control has just run off the end of: the clause
     /// boundary a promoted construct owes where wrapper
     /// around the whole arm runs one.
@@ -840,6 +852,16 @@ pub(crate) struct ConditionOps {
     pub(crate) dst: u16,
 }
 
+/// Where a value region sits in [`Chunk`]'s ops: the expression slot rooted
+/// at `root` compiled to the ops of `[start, end)`, past the body's last op,
+/// whose last op is an [`Op::Answer`] or a last [`Op::ListTest`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ValueRegion {
+    pub(crate) root: ExprId,
+    pub(crate) start: u32,
+    pub(crate) end: u32,
+}
+
 pub(crate) struct Chunk {
     /// The trace setting this stream's ops were emitted for, which is half of
     /// the key it is cached under and the thing the driver compares the
@@ -914,7 +936,19 @@ pub(crate) struct Chunk {
     /// one. The slice is boxed again so that the field is one word, as the
     /// `jit` field is boxed: a boxed slice is two, a pointer and a length.
     guards: GuardTable,
+    /// **The value regions, sorted by root.** An expression a step function
+    /// evaluates in the middle of its work -- a `GUARD`'s `WHEN`, on every
+    /// test -- compiles to a region of its own after the body's last op,
+    /// where no op of the body jumps or falls through, and the step function
+    /// runs it by the slot's root ([`Chunk::value_region`]). Boxed twice, as
+    /// [`Chunk::guards`] is, so that the field is one word.
+    value_regions: ValueRegions,
 }
+
+/// [`Chunk::value_regions`]' type, one word wide.
+type ValueRegions = Option<Box<Box<[ValueRegion]>>>;
+
+const _: () = assert!(size_of::<ValueRegions>() == size_of::<usize>());
 
 /// [`Chunk::guards`]' type, one word wide.
 type GuardTable = Option<Box<Box<[std::rc::Rc<drive::GuardInfo>]>>>;
@@ -973,6 +1007,28 @@ impl Chunk {
     /// The guard [`Op::GuardEnter`] entry `guard` opens.
     pub(crate) fn guard(&self, guard: u32) -> Option<&std::rc::Rc<drive::GuardInfo>> {
         self.guards.as_deref()?.get(usize::cast_from(guard))
+    }
+
+    /// The ops `[start, end)` of the value region of the slot rooted at
+    /// `root`, or `None` where the compiler built none for it.
+    pub(crate) fn value_region(&self, root: ExprId) -> Option<(u32, u32)> {
+        #[cfg(test)]
+        if counters::value_regions_forgotten() {
+            return None;
+        }
+        let regions = self.value_regions.as_deref()?;
+        let at = regions
+            .binary_search_by_key(&root.index(), |region| region.root.index())
+            .ok()?;
+        let region = regions[at];
+        Some((region.start, region.end))
+    }
+
+    /// Every value region, in root order.
+    pub(crate) fn value_regions(&self) -> &[ValueRegion] {
+        self.value_regions
+            .as_deref()
+            .map_or(&[], |regions| &regions[..])
     }
 
     /// The compiled condition of the loop at instruction `index`, if it

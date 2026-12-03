@@ -3,8 +3,9 @@
 use super::super::{CALL_SITE_CACHE, QUICKENING};
 use super::{
     arith_hint_skips, call_site_hits, clause_op_entries, condition_runs, const_builds, exec_splits,
-    frame_floor_high_water, load_constant_builds, loop_tests, run_chunk_entries, stackless_entries,
-    trace_op_echoes,
+    forget_value_regions, frame_floor_high_water, load_constant_builds, loop_tests,
+    run_chunk_entries, stackless_entries, trace_op_echoes, tree_evals, value_region_ends,
+    value_region_runs,
 };
 use crate::scheduler::{Scripted, script, take_scripted};
 use crate::{Invocation, Outcome, execute, run_program};
@@ -1019,37 +1020,134 @@ fn loop_conditions_run_from_their_compiled_ops() {
 }
 
 /// A `GUARD ... WHEN` of reads and operators runs its condition from the side
-/// table, as a loop's `WHILE` does; one that calls a function, and any under
-/// `TRACE I`, is walked.
+/// table while `TRACE` shows no intermediates; one that calls a function, a
+/// comma list, and any under `TRACE I` run from its value region. None is
+/// walked.
 #[test]
 fn guard_conditions_run_from_their_compiled_ops() {
     let runs = |method: &str, expected_stdout: &str| {
         let program = format!(
             "say .g~new~m\n::class g\n::method init\n  expose n\n  n = 2\n::method m\n  expose n\n{method}\n  return n\n"
         );
-        let before = condition_runs();
+        let before = (condition_runs(), value_region_runs(), tree_evals());
         let outcome = execute(
             TEST_PATH,
             program.into_bytes(),
             false,
             Invocation::none().with_deadline(RUN_DEADLINE),
         );
-        let ran = condition_runs() - before;
+        let ran = (
+            condition_runs() - before.0,
+            value_region_runs() - before.1,
+            tree_evals() - before.2,
+        );
         assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
         assert_eq!(String::from_utf8_lossy(&outcome.stdout), expected_stdout);
         ran
     };
-    assert_eq!(runs("  guard on when n * 2 = 4", "2\n"), 1);
-    assert_eq!(runs("  guard off when n > 1", "2\n"), 1);
+    assert_eq!(runs("  guard on when n * 2 = 4", "2\n"), (1, 0, 0));
+    assert_eq!(runs("  guard off when n > 1", "2\n"), (1, 0, 0));
     assert_eq!(
         runs("  guard on when length(n) = 1", "2\n"),
-        0,
+        (0, 1, 0),
         "a condition that calls a function ran from the side table, which cannot park"
     );
+    assert_eq!(runs("  guard on when n = 2, n > 1", "2\n"), (0, 1, 0));
     assert_eq!(
         runs("  trace i\n  guard on when n = 2\n  trace o", "2\n"),
-        0,
-        "a condition run from ops under TRACE I would drop its intermediate lines"
+        (0, 1, 0),
+        "a condition run from the side table under TRACE I would drop its intermediate lines"
+    );
+}
+
+/// A `GUARD ... WHEN` re-tested after a pinned wait -- reached from a method a
+/// native method calls -- runs from its value region again, as its first test
+/// did, and walks nothing.
+#[test]
+fn a_guard_retested_after_a_pinned_wait_runs_its_value_region() {
+    let program = "o = .g~new\nm = o~start('waiter')\ncall SysSleep 0.05\no~set\nsay m~result\n\
+                   ::class g\n::method init\n  expose v\n  v = 0\n\
+                   ::method set unguarded\n  expose v\n  v = 1\n\
+                   ::method waiter unguarded\n  a = .array~of(2, 1)\n  a~sortWith(self)\n  \
+                   return a~makeString('l', ' ')\n\
+                   ::method compare unguarded\n  expose v\n  use arg l, r\n  \
+                   guard off when check(v)\n  return l - r\n\
+                   ::routine check\n  return arg(1) = 1\n";
+    let before = (value_region_runs(), tree_evals());
+    let outcome = execute(
+        TEST_PATH,
+        program.as_bytes().to_vec(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    assert_eq!(outcome.exit_code, 0, "{stderr}");
+    assert_eq!(outcome.stdout, b"1 2\n");
+    assert_eq!(
+        (value_region_runs() - before.0, tree_evals() - before.1),
+        (2, 0),
+        "the first test and the one after the pinned wait"
+    );
+}
+
+/// A value region's run leaves the construct frames and the temporaries as it
+/// found them, both where it answers and where it raises.
+#[test]
+fn a_value_region_leaves_the_frames_and_temporaries_as_it_found_them() {
+    let before = value_region_ends();
+    for (method, stdout) in [
+        (
+            "  guard on when n = 2, length(n) = 1, n > 1\n  return n",
+            "2\n",
+        ),
+        (
+            "  z = 0\n  do\n    guard on when n = 2, 1 / z > 0\n  catch c = syntax\n    \
+             return c~code\n  end",
+            "42.3\n",
+        ),
+    ] {
+        let program = format!(
+            "say .g~new~m\n::class g\n::method init\n  expose n\n  n = 2\n::method m\n  expose n\n{method}\n"
+        );
+        let outcome = execute(
+            TEST_PATH,
+            program.into_bytes(),
+            false,
+            Invocation::none().with_deadline(RUN_DEADLINE),
+        );
+        assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
+        assert_eq!(String::from_utf8_lossy(&outcome.stdout), stdout);
+    }
+    let after = value_region_ends();
+    assert_eq!(
+        [
+            after[0] - before[0],
+            after[1] - before[1],
+            after[2] - before[2]
+        ],
+        [1, 1, 0],
+        "one run answered, one raised, and every run left both as it found them"
+    );
+}
+
+/// A step function that finds no value region for its expression ends the
+/// run loudly: a compiler gap, not a program error.
+#[test]
+fn a_value_region_lookup_that_misses_is_loud() {
+    forget_value_regions(true);
+    let outcome = execute(
+        TEST_PATH,
+        b"say .g~new~m\n::class g\n::method m\n  expose n\n  guard on when length(n) = 3\n  return 'no'\n"
+            .to_vec(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    forget_value_regions(false);
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    assert!(outcome.stdout.is_empty(), "{stderr}");
+    assert!(
+        stderr.contains("no value region for an expression a step function evaluates"),
+        "{stderr}"
     );
 }
 

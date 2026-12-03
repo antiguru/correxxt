@@ -898,6 +898,17 @@ impl Loud {
         }
     }
 
+    /// A step function looked up the value region of an expression slot the
+    /// compiler built none for -- a gap in the compiler, never a program
+    /// error.
+    fn value_region_missing() -> Loud {
+        Loud {
+            message: "a compiled body has no value region for an expression a step function \
+                      evaluates"
+                .to_string(),
+        }
+    }
+
     /// The driver reached an op it has no arm for.
     fn op_not_driven(what: &'static str) -> Loud {
         Loud {

@@ -28,9 +28,10 @@ use super::counters::{
     arith_hint_skips, call_site_hits, clause_op_entries, condition_runs, const_builds,
     count_arith_hint_skip, count_call_site_hit, count_clause_op_entry, count_condition_run,
     count_const_build, count_exec_split, count_load_constant_build, count_loop_test,
-    count_run_chunk_entry, count_stackless_entry, count_trace_op_echo, exec_splits,
-    frame_floor_high_water, load_constant_builds, loop_tests, record_frame_floor,
-    run_chunk_entries, stackless_entries, trace_op_echoes,
+    count_run_chunk_entry, count_stackless_entry, count_trace_op_echo, count_value_region_run,
+    exec_splits, forget_value_regions, frame_floor_high_water, load_constant_builds, loop_tests,
+    record_frame_floor, record_value_region_end, run_chunk_entries, stackless_entries,
+    trace_op_echoes, tree_evals, value_region_ends, value_region_runs,
 };
 #[cfg(test)]
 pub(crate) use super::counters::{counting, resume_counters, suspend_counters};
@@ -409,6 +410,10 @@ enum RegionEnd {
     /// The construct this clause resolves inside itself answered this `Flow`,
     /// which the enclosing range settles.
     Flowed(Flow),
+    /// A value region ended at its [`Op::Answer`] or [`Op::ListTest`] with
+    /// this value, which only [`Interp::run_value`] takes: anywhere else it
+    /// is an op the driver has no arm for.
+    Answered(ObjRef),
 }
 
 impl ClauseValue for RegionEnd {
@@ -416,6 +421,7 @@ impl ClauseValue for RegionEnd {
         match self {
             RegionEnd::At(_) => None,
             RegionEnd::Flowed(flow) => flow.rooted(),
+            RegionEnd::Answered(value) => Some(*value),
         }
     }
 }
@@ -485,6 +491,8 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::Reference { .. } => "Reference",
         Op::ClassAt { .. } => "ClassAt",
         Op::List { .. } => "List",
+        Op::Answer { .. } => "Answer",
+        Op::ListTest { .. } => "ListTest",
     }
 }
 
@@ -1497,7 +1505,7 @@ macro_rules! region_ops {
                             break $cold Ok(RegionEnd::Flowed(flow));
                         }
                         Ok(outcome) => match $self.exec_suspends(
-                            outcome, $top, $code, $index, $clause, $source,
+                            outcome, $top, $code, $chunk, $registers, $index, $clause, $source,
                         ) {
                             Suspended::Region(region) => break $cold region,
                             Suspended::Parked => break 'entered Deliver::Exec,
@@ -1862,6 +1870,26 @@ macro_rules! region_ops {
                 Op::EndWhen => {
                     break $cold Err(Loud::op_not_driven("EndWhen").into());
                 }
+                // A value region's end, which only `Interp::run_value` runs:
+                // the value goes back to the step function that asked for it.
+                Op::Answer { src } => {
+                    debug_assert!(
+                        $chunk.holds_register(*src),
+                        "op reads register {src} outside the region the chunk reserved"
+                    );
+                    break $cold Ok(RegionEnd::Answered($registers.get(*src)));
+                }
+                Op::ListTest { src, last } => {
+                    debug_assert!(
+                        $chunk.holds_register(*src),
+                        "op reads register {src} outside the region the chunk reserved"
+                    );
+                    match $self.list_test_op($registers.get(*src), *last) {
+                        Ok(None) => {}
+                        Ok(Some(answer)) => break $cold Ok(RegionEnd::Answered(answer)),
+                        Err(failure) => break $cold Err(failure),
+                    }
+                }
             }
             continue 'region_loop;
             };
@@ -2139,6 +2167,9 @@ macro_rules! clause_region {
                         // continues -- the same position `pc + 1` is for an
                         // op that runs one clause and no more.
                         RegionEnd::Flowed(flow) => (flow, $end),
+                        RegionEnd::Answered(_) => {
+                            return Err(Loud::op_not_driven("Answer outside a value region").into());
+                        }
                     },
                     ClauseOutcome::Ended(exit) => (Flow::Exit(exit.value()), $clause_pc),
                 };
@@ -3013,7 +3044,7 @@ impl Interp {
         let flow = match &ran {
             Ok(RegionEnd::At(_)) => None,
             Ok(RegionEnd::Flowed(flow)) => Some(flow),
-            Err(_) => return ran,
+            Ok(RegionEnd::Answered(_)) | Err(_) => return ran,
         };
         match self.debug_pause_after_clause(code, index, clause, source, flow) {
             Ok(Pause::Again) => Ok(RegionEnd::At(clause_pc)),
@@ -3035,6 +3066,115 @@ impl Interp {
             Ok(Pause::Go) => ran,
             Err(failure) => Err(failure),
         }
+    }
+
+    /// The value region of the slot rooted at `root`, run for the step
+    /// function of the clause at `index`, answering the slot's value.
+    ///
+    /// **One run of the driver's own region loop**, over the region's ops,
+    /// with the step function's clause: not a second evaluator. A call or send
+    /// inside it runs its callee on this Rust stack (`top` is false), so the
+    /// run is pinned. It runs no CATCH clause: a failure goes back to the step
+    /// function as its `Err`, and the clause that ran the step function is
+    /// where a CATCH clause meets it, once. It leaves the construct frames
+    /// and the temporaries as it found them, on both paths.
+    pub(crate) fn run_value(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
+        index: usize,
+        root: ExprId,
+        source: Option<&ProgramSource>,
+    ) -> Result<ObjRef, Failure> {
+        let Some((start, end)) = chunk.value_region(root) else {
+            return Err(Loud::value_region_missing().into());
+        };
+        #[cfg(test)]
+        count_value_region_run();
+        let frames = self.activity.frames.len();
+        #[cfg(test)]
+        let temps_before = self.roots.activity_mut().temps_len();
+        let temps = self.roots.activity_mut().push_frame();
+        let ran = pinned!(
+            self,
+            crate::pinning::PinKind::ValueRegion,
+            self.value_region_ops(code, chunk, registers, index, start, end, source)
+        );
+        self.roots.activity_mut().pop_frame(temps);
+        if self.activity.frames.len() > frames {
+            self.unwind_frames(frames);
+        }
+        #[cfg(test)]
+        record_value_region_end(
+            ran.is_ok(),
+            self.activity.frames.len() == frames
+                && self.roots.activity_mut().temps_len() == temps_before,
+        );
+        ran
+    }
+
+    /// [`Interp::run_value`]'s region loop over the ops of `[from, end)`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the region's chunk and frame, its bounds, and the clause it runs for"
+    )]
+    #[inline(never)]
+    fn value_region_ops(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
+        index: usize,
+        from: u32,
+        end: u32,
+        source: Option<&ProgramSource>,
+    ) -> Result<ObjRef, Failure> {
+        let Some(clause) = code.body.instructions.get(index) else {
+            return Err(Loud::chunk_map_too_short().into());
+        };
+        let Some(ops) = chunk.ops_in(from, end) else {
+            return Err(Loud::chunk_map_too_short().into());
+        };
+        let stale = false;
+        let ran: Result<RegionEnd, Failure> = 'cold: {
+            let next: u32 = 'region: {
+                let mut header: Option<LoopHeaderValues> = None;
+                let _park: Park = 'park: {
+                    region_ops!(
+                        self, code, chunk, registers, source, clause, index, stale, header, end,
+                        ops, from, false, 'cold, 'region, 'park
+                    );
+                    break 'region end;
+                };
+                // A call op parks its region only on a root driver's level.
+                break 'cold Err(Loud::op_not_driven("a park inside a value region").into());
+            };
+            Ok(RegionEnd::At(next))
+        };
+        match ran {
+            Ok(RegionEnd::Answered(value)) => Ok(value),
+            // Run off its end or jumped: the region the compiler built ends in
+            // an op that answers, and holds no jump.
+            Ok(RegionEnd::At(_) | RegionEnd::Flowed(_)) => {
+                Err(Loud::op_not_driven("a value region that answers nothing").into())
+            }
+            Err(failure) => Err(failure),
+        }
+    }
+
+    /// One [`Op::ListTest`]: the item's `>>>` line and its test as a comma-list
+    /// element (34.6 for a value that is not `0` or `1`, whatever the
+    /// keyword), answering the region's value where the item decides the list
+    /// -- `0` at a false item, `1` at a true last one -- and `None` where the
+    /// next item's ops follow.
+    #[inline(never)]
+    fn list_test_op(&mut self, value: ObjRef, last: bool) -> Result<Option<ObjRef>, Failure> {
+        let indent = self.activity.clause_state.current_value_indent;
+        if !self.logical_list_item(value, indent)? {
+            return Ok(Some(crate::eval::logical(false)));
+        }
+        Ok(last.then(|| crate::eval::logical(true)))
     }
 
     /// Runs the compiled `WHILE`/`UNTIL` condition `condition` of
@@ -3292,9 +3432,15 @@ impl Interp {
     /// parked its activity at a level of a root driver (`top`) that nothing
     /// pins parks the region, and the op runs the instruction again once the
     /// activity wakes. Anywhere else a park is a pinned wait, after which the
-    /// instruction runs again. A split is recorded on the replying activation
+    /// instruction runs again: a `GUARD` from `chunk`'s ops for its
+    /// condition, as the op ran it, and anything else through
+    /// `exec_instruction`. A split is recorded on the replying activation
     /// and served at the next countdown visit, which this makes the next
     /// clause boundary. A `FORWARD` is sent by [`Interp::begin_forward`].
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the op's chunk, frame and clause, which the instruction runs again from"
+    )]
     #[cold]
     #[inline(never)]
     fn exec_suspends(
@@ -3302,6 +3448,8 @@ impl Interp {
         mut outcome: ExecOutcome,
         top: bool,
         code: &Code<'_>,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
         index: usize,
         clause: &Instruction,
         source: Option<&ProgramSource>,
@@ -3318,7 +3466,12 @@ impl Interp {
             outcome = match pinned!(
                 self,
                 crate::pinning::PinKind::OpExec,
-                self.exec_instruction(code, index, clause, source, false)
+                match &clause.kind {
+                    InstructionKind::Guard(guard) => {
+                        self.exec_guard(code, chunk, registers, index, guard, source)
+                    }
+                    _ => self.exec_instruction(code, index, clause, source, false),
+                }
             ) {
                 Ok(outcome) => outcome,
                 Err(failure) => return Suspended::Region(Err(failure)),
@@ -4351,6 +4504,9 @@ impl Interp {
                 ClauseOutcome::Ran(region) => match region? {
                     RegionEnd::At(next) => return Ok(Exit::At(next)),
                     RegionEnd::Flowed(flow) => (flow, end),
+                    RegionEnd::Answered(_) => {
+                        return Err(Loud::op_not_driven("Answer outside a value region").into());
+                    }
                 },
                 ClauseOutcome::Ended(exit) => (Flow::Exit(exit.value()), clause_pc),
             };

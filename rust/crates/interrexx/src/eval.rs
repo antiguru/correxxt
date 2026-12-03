@@ -91,6 +91,8 @@ impl Interp {
     }
 
     pub(crate) fn eval(&mut self, code: &Code<'_>, expr: ExprRef<'_>) -> Result<ObjRef, Failure> {
+        #[cfg(test)]
+        crate::ir::count_tree_eval();
         let probe = 0u8;
         self.enter_eval_node(&raw const probe)?;
         let value = self.eval_node(code, expr);

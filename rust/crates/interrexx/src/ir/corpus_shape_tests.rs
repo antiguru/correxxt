@@ -75,6 +75,8 @@ impl Root {
             | Op::CallingClause { .. }
             | Op::TraceClause { .. }
             | Op::CaseTest { .. }
+            | Op::Answer { .. }
+            | Op::ListTest { .. }
             | Op::TraceLiteral { .. }
             | Op::TraceRead { .. }
             | Op::TraceOperator { .. }

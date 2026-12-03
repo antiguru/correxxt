@@ -13,7 +13,8 @@ use interrexx_parse::{
 use super::drive::GuardInfo;
 use super::{
     Calls, Chunk, ClauseOpening, ClausePosition, ConditionKeyword, ConditionOps, Hints,
-    LoopTestOps, Op, ParseOpening, PlanSlot, Refused, SendForm, UseArgOp, Width, Widths,
+    LoopTestOps, Op, ParseOpening, PlanSlot, Refused, SendForm, UseArgOp, ValueRegion, Width,
+    Widths,
 };
 use crate::eval::{SymbolRead, is_arithmetic, is_concatenation, is_native_binary};
 use crate::plan::Plan;
@@ -30,6 +31,7 @@ use invariants::{
     assert_node_ops_lie_in_their_clause, assert_operator_echoes_follow_their_op,
     assert_prefix_echoes_follow_their_op, assert_read_echoes_follow_their_load,
     assert_region_ops_name_their_clause, assert_trace_ops_open_a_clause_region,
+    assert_value_regions_stand_apart,
 };
 
 /// The compile-time register stack (the plan's Decisions section: "register
@@ -499,6 +501,13 @@ fn compile_attempt(
     // `Op::LoopNext`, which the body's own end jumps to.
     let mut guards: Vec<GuardInfo> = Vec::new();
     let mut guarded: Vec<bool> = vec![false; len];
+
+    // The value regions ([`Chunk::value_region`]), built apart from the body's
+    // ops and appended after its last one once the body is done, each at
+    // offsets into `value_ops` until then. A region's ops carry no op index,
+    // so moving them changes nothing they say.
+    let mut value_ops: Vec<Op> = Vec::new();
+    let mut value_regions: Vec<ValueRegion> = Vec::new();
     let mut loop_next_at: Vec<Option<u32>> = vec![None; len];
 
     for (index, instruction) in body.instructions.iter().enumerate() {
@@ -2007,38 +2016,55 @@ fn compile_attempt(
                     }
                     close_region(&mut ops, at)?;
                 }
-                // A `GUARD ... WHEN` whose condition only reads and compares: the
-                // condition's ops go to the side table `Chunk::conditions`, where
-                // `exec_guard` runs them on every test (the first and each one
-                // after a wake), as a loop's `WHILE` runs there; the clause itself
-                // stays the delegating `Op::Exec` region below. The registers are
-                // the clause's own while it runs, which nothing else holds.
-                InstructionKind::Guard(guard)
-                    if let Some(condition) = guard.condition
-                        && value_only(&body.exprs, condition) =>
-                {
-                    let mark = registers.mark();
-                    let dst = registers.alloc()?;
-                    let start = op_index(&conditions)?;
-                    compile_slot(
-                        &mut conditions,
-                        false,
-                        &mut consts,
-                        &mut registers,
-                        &mut hints,
-                        &mut calls,
-                        &mut stack,
-                        plan,
-                        &body.exprs,
-                        condition,
-                        dst,
-                    )?;
-                    condition_of[index] = Some(ConditionOps {
-                        start,
-                        end: op_index(&conditions)?,
-                        dst,
-                    });
-                    registers.release(mark);
+                // A `GUARD ... WHEN`: the clause is the delegating `Op::Exec`
+                // region below, and `exec_guard` evaluates the condition on every
+                // test (the first and each one after a wake). The condition
+                // compiles to a value region, which runs it in every setting, and
+                // one that only reads and compares also to the side table
+                // `Chunk::conditions`, which runs it while `TRACE` shows no
+                // intermediates, as a loop's `WHILE` runs there. The registers of
+                // both are above the clause's own top, which nothing else holds
+                // while the clause runs.
+                InstructionKind::Guard(guard) => {
+                    if let Some(condition) = guard.condition {
+                        if value_only(&body.exprs, condition) {
+                            let mark = registers.mark();
+                            let dst = registers.alloc()?;
+                            let start = op_index(&conditions)?;
+                            compile_slot(
+                                &mut conditions,
+                                false,
+                                &mut consts,
+                                &mut registers,
+                                &mut hints,
+                                &mut calls,
+                                &mut stack,
+                                plan,
+                                &body.exprs,
+                                condition,
+                                dst,
+                            )?;
+                            condition_of[index] = Some(ConditionOps {
+                                start,
+                                end: op_index(&conditions)?,
+                                dst,
+                            });
+                            registers.release(mark);
+                        }
+                        compile_value_region(
+                            &mut value_ops,
+                            &mut value_regions,
+                            echoes_values,
+                            &mut consts,
+                            &mut registers,
+                            &mut hints,
+                            &mut calls,
+                            &mut stack,
+                            plan,
+                            &body.exprs,
+                            condition,
+                        )?;
+                    }
                     let at = op_index(&ops)?;
                     let echo = echoes(trace, instruction);
                     ops.push(Op::Clause {
@@ -2065,7 +2091,6 @@ fn compile_attempt(
                 | InstructionKind::Call(..)
                 | InstructionKind::Procedure { .. }
                 | InstructionKind::Interpret { .. }
-                | InstructionKind::Guard { .. }
                 | InstructionKind::Reply { .. }
                 | InstructionKind::Forward { .. }
                 | InstructionKind::Raise { .. }
@@ -2138,6 +2163,15 @@ fn compile_attempt(
     let end = op_index(&ops)?;
     op_of.push(end);
     first_op_of.push(end);
+    // The value regions go after the body's end, which `op_of` maps the end of
+    // the body to: the driver runs a range of instructions only as far as
+    // that op, so no fall-through reaches a region, and no jump names one.
+    for region in &mut value_regions {
+        region.start = region.start.checked_add(end).ok_or(Width::Ops)?;
+        region.end = region.end.checked_add(end).ok_or(Width::Ops)?;
+    }
+    ops.append(&mut value_ops);
+    value_regions.sort_by_key(|region| region.root.index());
     // Each CATCH clause is entered at its own first op, past the ops in
     // front of it that the instructions before it owe.
     for info in &mut guards {
@@ -2206,6 +2240,7 @@ fn compile_attempt(
         assert_node_ops_lie_in_their_clause(body, &ops);
     }
     assert_exec_regions_hold_nothing_else(&ops);
+    assert_value_regions_stand_apart(body, &ops, end, &value_regions);
 
     let consts = consts.values;
     // Sized from the ops rather than from the program's symbol table, which
@@ -2246,6 +2281,8 @@ fn compile_attempt(
         loop_test_of: loop_test_of.into_boxed_slice(),
         guards: (!guards.is_empty())
             .then(|| Box::new(guards.into_iter().map(std::rc::Rc::new).collect())),
+        value_regions: (!value_regions.is_empty())
+            .then(|| Box::new(value_regions.into_boxed_slice())),
     })
 }
 
@@ -2302,6 +2339,84 @@ fn check_body_widths(counts: [(usize, u32, Width); 5]) -> Result<(), Width> {
         Some((_, _, width)) => Err(width),
         None => Ok(()),
     }
+}
+
+/// The value region of the slot rooted at `root` ([`Chunk::value_region`]):
+/// its ops into `value_ops`, ending in [`Op::Answer`], or for a comma list
+/// each item's ops followed by its [`Op::ListTest`], whose last ends the
+/// region. Its registers are allocated from the top in force, above every
+/// register the clause holds while the region runs, and released after it.
+/// Its echo ops follow the clause's `echoes_values`, as the stream's do.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the expression emitter's state plus the region sinks"
+)]
+fn compile_value_region<'a>(
+    value_ops: &mut Vec<Op>,
+    value_regions: &mut Vec<ValueRegion>,
+    echoes_values: bool,
+    consts: &mut Constants<'a>,
+    registers: &mut Registers,
+    hints: &mut Hints,
+    calls: &mut Calls,
+    stack: &mut Vec<Pending>,
+    plan: &Plan,
+    exprs: &'a Exprs,
+    root: ExprId,
+) -> Result<(), Emit> {
+    let mark = registers.mark();
+    let dst = registers.alloc()?;
+    let start = op_index(value_ops)?;
+    let items: Option<Vec<ExprId>> = match exprs.get(root).kind() {
+        ExprView::Logical(items) => Some(items.iter().flatten().map(|item| item.id()).collect()),
+        _ => None,
+    };
+    match items {
+        Some(items) => {
+            for (item_at, &item) in items.iter().enumerate() {
+                compile_slot(
+                    value_ops,
+                    echoes_values,
+                    consts,
+                    registers,
+                    hints,
+                    calls,
+                    stack,
+                    plan,
+                    exprs,
+                    item,
+                    dst,
+                )?;
+                value_ops.push(Op::ListTest {
+                    src: dst,
+                    last: item_at + 1 == items.len(),
+                });
+            }
+        }
+        None => {
+            compile_slot(
+                value_ops,
+                echoes_values,
+                consts,
+                registers,
+                hints,
+                calls,
+                stack,
+                plan,
+                exprs,
+                root,
+                dst,
+            )?;
+            value_ops.push(Op::Answer { src: dst });
+        }
+    }
+    registers.release(mark);
+    value_regions.push(ValueRegion {
+        root,
+        start,
+        end: op_index(value_ops)?,
+    });
+    Ok(())
 }
 
 /// Whether the slot rooted at `root` is built from reads, literals and

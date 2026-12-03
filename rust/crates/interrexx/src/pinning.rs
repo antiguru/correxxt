@@ -204,6 +204,9 @@ mod counter {
         LoopHeader,
         Interpret,
         TreeEval,
+        /// A value region a step function runs on the Rust stack
+        /// (`Interp::run_value`).
+        ValueRegion,
         TreeSend,
         OpExec,
         Program,

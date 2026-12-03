@@ -1,6 +1,6 @@
 //! The op-stream invariants `compile` asserts over every chunk it builds.
 
-use super::super::Op;
+use super::super::{Op, ValueRegion};
 use interrexx_cast::CastFrom;
 use interrexx_parse::CodeBody;
 
@@ -316,6 +316,8 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 | Op::CallArgs { .. }
                 | Op::UseArg(..)
                 | Op::ParseStore { .. }
+                | Op::Answer { .. }
+                | Op::ListTest { .. }
                 | Op::JumpUnless { .. } => None,
             };
             assert!(
@@ -327,4 +329,98 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
             );
         }
     }
+}
+
+/// **A value region is entered only by `Interp::run_value`.** The regions
+/// tile the ops past the body's end (`body_end`, where the driver's range
+/// over the body stops), so no fall-through reaches one; no op of the body
+/// jumps or bounds a clause region past `body_end`; and [`Op::Answer`] and
+/// [`Op::ListTest`] stand only in a region, a region ending in an `Answer`
+/// or a last `ListTest` and holding nothing but an expression slot's ops
+/// otherwise. Every node a region's op names lies in the slot rooted at the
+/// region's root.
+pub(super) fn assert_value_regions_stand_apart(
+    body: &CodeBody,
+    ops: &[Op],
+    body_end: u32,
+    regions: &[ValueRegion],
+) {
+    let body_end = usize::cast_from(body_end);
+    for (at, op) in ops[..body_end].iter().enumerate() {
+        let past = match *op {
+            Op::Jump { target }
+            | Op::JumpUnless { target, .. }
+            | Op::ConditionJump { target, .. } => target,
+            Op::Clause { end, .. } | Op::CallingClause { end, .. } | Op::LoopTest { end, .. } => {
+                end
+            }
+            Op::Answer { .. } | Op::ListTest { .. } => {
+                panic!("the op at {at} ends a value region inside the body")
+            }
+            _ => continue,
+        };
+        assert!(
+            usize::cast_from(past) <= body_end,
+            "the op at {at} leads past the body's end into its value regions"
+        );
+    }
+    let mut ranges: Vec<_> = regions
+        .iter()
+        .map(|region| {
+            (
+                usize::cast_from(region.start),
+                usize::cast_from(region.end),
+                region.root,
+            )
+        })
+        .collect();
+    ranges.sort_unstable_by_key(|&(start, ..)| start);
+    let mut next = body_end;
+    for (start, end, root) in ranges {
+        assert!(
+            start == next && start < end,
+            "the value region at {start}..{end} does not follow the one before it"
+        );
+        next = end;
+        let slot = body.exprs.node(root).first().index()..=root.index();
+        let region = &ops[start..end];
+        for (offset, op) in region.iter().enumerate() {
+            let last = offset + 1 == region.len();
+            let fits = match *op {
+                Op::Answer { .. } | Op::ListTest { last: true, .. } => last,
+                Op::ListTest { last: false, .. } => !last,
+                Op::CallArgs { node, .. }
+                | Op::TraceFunction { node, .. }
+                | Op::Reference { node, .. }
+                | Op::ClassAt { node, .. } => !last && slot.contains(&node.index()),
+                Op::Const { .. }
+                | Op::LoadConstant { .. }
+                | Op::TraceLiteral { .. }
+                | Op::Load { .. }
+                | Op::TraceRead { .. }
+                | Op::Arith { .. }
+                | Op::Binary { .. }
+                | Op::TraceOperator { .. }
+                | Op::Prefix { .. }
+                | Op::TracePrefix { .. }
+                | Op::PushArg { .. }
+                | Op::TraceArgument { .. }
+                | Op::Send { .. }
+                | Op::SendWith { .. }
+                | Op::SendScope { .. }
+                | Op::List { .. } => !last,
+                _ => false,
+            };
+            assert!(
+                fits,
+                "the op at {} does not belong where it stands in the value region at {start}..{end}",
+                start + offset
+            );
+        }
+    }
+    assert_eq!(
+        next,
+        ops.len(),
+        "ops past the body's end lie in no value region"
+    );
 }

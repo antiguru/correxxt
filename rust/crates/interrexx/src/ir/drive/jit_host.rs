@@ -846,6 +846,10 @@ fn pass_of(
                 | Op::Signal { .. } => Step::Op { pc: at },
                 // A refused clause raises, so its loop stays with the driver.
                 Op::Exhausted { .. } => return None,
+                // A value region's own ends, which stand past the body's last
+                // op where no loop's ops reach: `Interp::run_value` runs them,
+                // inside the step function of the clause that owns them.
+                Op::Answer { .. } | Op::ListTest { .. } => return None,
                 _ => return None,
             };
             // Any other op the host runs might take pushed arguments the
@@ -1283,6 +1287,10 @@ impl Driven<'_, '_> {
             }
             Ok(ClauseOutcome::Ran(Ok(RegionEnd::Flowed(flow)))) => JitExit::Flow(flow, open.end),
             Ok(ClauseOutcome::Ran(Err(failure))) | Err(failure) => JitExit::Fail(failure),
+            // No loop holds a value region's ops, so none ends one here.
+            Ok(ClauseOutcome::Ran(Ok(RegionEnd::Answered(_)))) => {
+                JitExit::Fail(Loud::op_not_driven("Answer outside a value region").into())
+            }
             Ok(ClauseOutcome::Ended(exit)) => JitExit::Flow(Flow::Exit(exit.value()), open.pc),
         };
         self.stop(exit)

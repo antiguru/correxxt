@@ -765,7 +765,9 @@ impl Interp {
             return Ok(parked);
         }
         match &instruction.kind {
-            InstructionKind::Guard(guard) => self.exec_guard(code, index, guard, None),
+            // Run from its chunk's op, which `exec_op` hands the chunk the
+            // condition's ops are in.
+            InstructionKind::Guard(_) => Err(Loud::instruction(&instruction.kind).into()),
             InstructionKind::Reply { expression } => {
                 self.exec_reply(code, expression.as_ref().map(|e| code.body.expr(*e)))
             }
@@ -1719,12 +1721,14 @@ impl Interp {
     /// false, answer a park; the instruction's op runs it again once woken,
     /// and it goes on from the wait.
     #[inline(never)]
-    fn exec_guard(
+    pub(crate) fn exec_guard(
         &mut self,
         code: &Code<'_>,
+        chunk: &crate::ir::Chunk,
+        registers: RegFrame<'_>,
         index: usize,
         guard: &Guard,
-        compiled: Option<(&crate::ir::Chunk, RegFrame<'_>)>,
+        source: Option<&ProgramSource>,
     ) -> Result<ExecOutcome, Failure> {
         use crate::guards::{GuardExec, GuardExecWait};
         let Some(key) = crate::guards::GuardKey::of(self.activation()) else {
@@ -1804,24 +1808,10 @@ impl Interp {
                         "WHEN",
                     );
                     // The chunk's side-table ops where it compiled them and
-                    // `TRACE` shows no intermediates, as a loop condition's.
-                    let holds = match compiled {
-                        Some((chunk, registers)) => self.loop_condition(
-                            code,
-                            chunk,
-                            registers,
-                            index,
-                            code.body.expr(*condition),
-                            trace,
-                            raised_guard_not_logical,
-                        ),
-                        None => self.eval_condition(
-                            code,
-                            code.body.expr(*condition),
-                            trace,
-                            raised_guard_not_logical,
-                        ),
-                    };
+                    // `TRACE` shows no intermediates, as a loop condition's,
+                    // and its value region everywhere else.
+                    let holds = self
+                        .guard_condition(code, chunk, registers, index, *condition, source, trace);
                     self.roots.activity_mut().pop_frame(frame);
                     match holds {
                         Ok(true) => Step::Done,
@@ -2881,14 +2871,12 @@ impl Interp {
         src: Option<u16>,
     ) -> Result<ExecOutcome, Failure> {
         match src {
-            None if let InstructionKind::Guard(guard) = &instruction.kind
-                && chunk.condition_at(index).is_some() =>
-            {
+            None if let InstructionKind::Guard(guard) = &instruction.kind => {
                 #[cfg(test)]
                 if let Some(parked) = self.scripted_park() {
                     return Ok(parked);
                 }
-                self.exec_guard(code, index, guard, Some((chunk, registers)))
+                self.exec_guard(code, chunk, registers, index, guard, source)
             }
             None => self.exec_instruction(
                 code,
@@ -4001,6 +3989,35 @@ impl Interp {
             return self.condition_value(value, trace, false, raise);
         }
         self.eval_condition(code, condition, trace, raise)
+    }
+
+    /// Whether the `GUARD ... WHEN` condition rooted at `condition` holds:
+    /// run from [`crate::ir::Chunk::conditions`] where it compiled there and
+    /// `TRACE` shows no intermediates, and from its value region otherwise.
+    /// A comma list's value is the logical its items decided.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the condition's chunk and frame, its clause, and its trace line"
+    )]
+    fn guard_condition(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &crate::ir::Chunk,
+        registers: RegFrame<'_>,
+        index: usize,
+        condition: ExprId,
+        source: Option<&ProgramSource>,
+        trace: ConditionTrace<'_>,
+    ) -> Result<bool, Failure> {
+        if let Some(compiled) = chunk.condition_at(index)
+            && !self.tracing_intermediates()
+        {
+            let value = self.run_condition(code, chunk, registers, compiled)?;
+            return self.condition_value(value, trace, false, raised_guard_not_logical);
+        }
+        let value = self.run_value(code, chunk, registers, index, condition, source)?;
+        let checked = matches!(code.body.expr(condition).kind(), ExprView::Logical(_));
+        self.condition_value(value, trace, checked, raised_guard_not_logical)
     }
 
     /// Evaluates `condition` and answers whether it holds, for `IF`/`WHEN`.

@@ -2135,3 +2135,44 @@ x = y = '1'
 14: Store index=2 at=0 src=0
 registers: 2
 consts: 'ok' '1'
+
+# a GUARD WHEN that calls runs its condition from a value region
+# The clause stays one `Op::Exec`; the condition's ops follow the body's last
+# op as a value region keyed by the condition's root, ending in `Op::Answer`,
+# which `exec_guard` runs on every test.
+compile
+expose v
+guard on when f(v)
+----
+0: Clause index=0 end=2
+1: Expose index=0
+2: Clause index=1 end=4
+3: Exec index=1
+value node=1:
+4: Load read=Simple at=0 dst=0
+5: PushArg src=0
+6: CallArgs node=1 site=0 argc=1 dst=0
+7: Answer src=0
+registers: 1
+consts:
+
+# a GUARD WHEN comma list runs each item from its value region
+# Each item is followed by its `Op::ListTest`, which ends the region at a
+# false item and at the last one.
+compile
+expose v
+guard on when a, f(v)
+----
+0: Clause index=0 end=2
+1: Expose index=0
+2: Clause index=1 end=4
+3: Exec index=1
+value node=3:
+4: Load read=Simple at=1 dst=0
+5: ListTest src=0 last=false
+6: Load read=Simple at=0 dst=0
+7: PushArg src=0
+8: CallArgs node=2 site=0 argc=1 dst=0
+9: ListTest src=0 last=true
+registers: 1
+consts:

@@ -242,6 +242,79 @@ pub(super) fn condition_runs() -> usize {
     CONDITION_RUNS.with(std::cell::Cell::get)
 }
 
+// Test-only instrumentation: how many value regions this thread has run, and
+// how many expressions it has handed to the tree walker.
+#[cfg(test)]
+thread_local! {
+    static VALUE_REGION_RUNS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static TREE_EVALS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(super) fn count_value_region_run() {
+    if !counting() {
+        return;
+    }
+    VALUE_REGION_RUNS.with(|runs| runs.set(runs.get() + 1));
+}
+
+#[cfg(test)]
+pub(crate) fn value_region_runs() -> usize {
+    VALUE_REGION_RUNS.with(std::cell::Cell::get)
+}
+
+// Test-only instrumentation: how many value-region runs this thread has seen
+// answer `Ok` and `Err`, and how many left the construct frames or the
+// temporaries otherwise than they found them; and whether a lookup is to miss
+// as one the compiler built no region for would.
+#[cfg(test)]
+thread_local! {
+    static VALUE_REGION_ENDS: std::cell::Cell<[usize; 3]> = const { std::cell::Cell::new([0; 3]) };
+    static FORGET_VALUE_REGIONS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Records how a value-region run ended, and whether it left the frames and
+/// the temporaries as it found them.
+#[cfg(test)]
+pub(super) fn record_value_region_end(ok: bool, balanced: bool) {
+    VALUE_REGION_ENDS.with(|ends| {
+        let mut counts = ends.get();
+        counts[usize::from(!ok)] += 1;
+        counts[2] += usize::from(!balanced);
+        ends.set(counts);
+    });
+}
+
+/// The runs [`record_value_region_end`] saw: `[ok, err, unbalanced]`.
+#[cfg(test)]
+pub(super) fn value_region_ends() -> [usize; 3] {
+    VALUE_REGION_ENDS.with(std::cell::Cell::get)
+}
+
+/// Makes every value-region lookup on this thread miss, or answer again.
+#[cfg(test)]
+pub(super) fn forget_value_regions(forget: bool) {
+    FORGET_VALUE_REGIONS.with(|flag| flag.set(forget));
+}
+
+#[cfg(test)]
+pub(super) fn value_regions_forgotten() -> bool {
+    FORGET_VALUE_REGIONS.with(std::cell::Cell::get)
+}
+
+#[cfg(test)]
+pub(crate) fn count_tree_eval() {
+    if !counting() {
+        return;
+    }
+    TREE_EVALS.with(|evals| evals.set(evals.get() + 1));
+}
+
+#[cfg(test)]
+pub(crate) fn tree_evals() -> usize {
+    TREE_EVALS.with(std::cell::Cell::get)
+}
+
 // Test-only instrumentation: how many loop header tests this thread has run
 // from a loop's test region in the stream.
 #[cfg(test)]

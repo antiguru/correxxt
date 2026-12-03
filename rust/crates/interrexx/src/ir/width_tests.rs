@@ -368,6 +368,21 @@ fn a_when_case_value_past_the_argument_count_raises_5() {
     );
 }
 
+/// A `GUARD ... WHEN` condition holding a call wide by omitted positions
+/// raises 5 at the `GUARD`'s clause, in the method, before the lock is
+/// touched or the condition tested.
+#[test]
+fn a_guard_when_call_past_the_argument_count_raises_5() {
+    let args = omitted_then_one(past_argc());
+    let source = format!(
+        "signal on syntax\nsay .g~new~m\nexit\nsyntax: say 'caller' rc\nexit\n\
+         ::class g\n::method m\nexpose v\nsignal on syntax\nguard on when f(v{args})\nsay 'passed'\nreturn 1\n\
+         syntax: say rc condition('o')~code sigl\nreturn 0\n\
+         ::routine f\nreturn 1\n"
+    );
+    assert_eq!(stdout_of(source), "5 5.0 10\n0\n");
+}
+
 /// A `RAISE` or `THROW` whose `ARRAY` holds more items than its registers
 /// can be counted in raises 5 at its clause rather than the condition it
 /// names.

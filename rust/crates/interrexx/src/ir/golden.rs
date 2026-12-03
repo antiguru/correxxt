@@ -8,10 +8,17 @@ use interrexx_parse::Operator;
 use super::{Chunk, ConditionKeyword, Op, PlanSlot};
 use crate::run::{QueueKeyword, ReturnKeyword};
 
-/// Renders `chunk` as one line per op: `"{index}: {OpName}[ field=value]*"`.
+/// Renders `chunk` as one line per op: `"{index}: {OpName}[ field=value]*"`,
+/// each value region headed by a `value node=N:` line naming its slot's root.
 pub(crate) fn render(chunk: &Chunk) -> String {
     let mut out = String::new();
+    let mut regions: Vec<_> = chunk.value_regions().to_vec();
+    regions.sort_unstable_by_key(|region| region.start);
+    let mut regions = regions.into_iter().peekable();
     for (index, op) in chunk.ops.iter().enumerate() {
+        if let Some(region) = regions.next_if(|region| usize::cast_from(region.start) == index) {
+            out.push_str(&format!("{REGION_HEADER}{}:\n", region.root.index()));
+        }
         match op {
             Op::TraceKeyword { role, src } => {
                 out.push_str(&format!("{index}: TraceKeyword role={role:?} src={src}\n"));
@@ -199,6 +206,12 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             }
             Op::Const { dst, konst } => {
                 out.push_str(&format!("{index}: Const dst={dst} konst={konst}\n"));
+            }
+            Op::Answer { src } => {
+                out.push_str(&format!("{index}: Answer src={src}\n"));
+            }
+            Op::ListTest { src, last } => {
+                out.push_str(&format!("{index}: ListTest src={src} last={last}\n"));
             }
             // The `symbol` field is not rendered, for the reason [`Op::Load`]'s
             // is not: a `SymbolId`'s index is into a table pre-seeded with
@@ -421,6 +434,9 @@ pub(crate) fn render(chunk: &Chunk) -> String {
     out
 }
 
+/// What [`render`] heads each value region's lines with.
+const REGION_HEADER: &str = "value node=";
+
 /// [`render`], with each clause-opening op followed by the line number and
 /// source text of the clause it opens.
 pub(crate) fn render_annotated(
@@ -430,8 +446,22 @@ pub(crate) fn render_annotated(
 ) -> String {
     let mut out = String::new();
     // One rendered line per op, which is [`render`]'s own contract, so the two
-    // sequences are walked together rather than the line being re-derived.
-    for (line, op) in render(chunk).lines().zip(chunk.ops.iter()) {
+    // sequences are walked together rather than the line being re-derived; a
+    // value region's header line stands for no op.
+    let rendered = render(chunk);
+    let mut lines = rendered.lines();
+    for op in chunk.ops.iter() {
+        let Some(mut line) = lines.next() else {
+            break;
+        };
+        if line.starts_with(REGION_HEADER) {
+            out.push_str(line);
+            out.push('\n');
+            let Some(next) = lines.next() else {
+                break;
+            };
+            line = next;
+        }
         out.push_str(line);
         if let Op::Clause { index, .. }
         | Op::CallingClause { index, .. }

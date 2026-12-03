@@ -23,7 +23,9 @@ impl ValidOps {
                 | Op::TraceRead { src, .. }
                 | Op::TraceOperator { src, .. }
                 | Op::TracePrefix { src, .. }
-                | Op::Store { src, .. } => inside(src),
+                | Op::Store { src, .. }
+                | Op::Answer { src }
+                | Op::ListTest { src, .. } => inside(src),
                 Op::PushArg { src } | Op::TraceArgument { src } => arg(src),
                 Op::CallArgs { dst, .. }
                 | Op::Const { dst, .. }
