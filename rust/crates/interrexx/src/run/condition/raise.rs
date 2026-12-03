@@ -875,7 +875,7 @@ impl Interp {
         // report, and is still re-raised as a condition.
         let returns = raise.result.as_ref().is_some_and(|result| !result.exit);
         if active.raised.condition != "SYNTAX" {
-            return self.propagate_unreportable(&passed, returns);
+            return self.propagate_unreportable(&passed, returns, &active);
         }
         let mut raised = passed;
         raised.delivery.search = Search::Nobody;
@@ -943,6 +943,32 @@ impl Interp {
         passed.delivery.positionless = false;
         passed.delivery.held = false;
         let object = self.activation().condition().and_then(|c| c.object);
+        self.restore_taken_sites(active, object)?;
+        let trapper = self.trapping_depth(active);
+        // A `REPLY` since the trap left the levels above the trapping one on
+        // the sender's activity, and the object's traceback still has them.
+        if !active.replied
+            && self
+                .frame_at(trapper)
+                .is_some_and(|frame| frame.reply != ReplyState::None)
+            && let Some(object) = object
+        {
+            self.propagate_after_reply(object)?;
+        }
+        self.activity.reraised_object = object;
+        Ok(passed)
+    }
+
+    /// The report levels of the condition `active`, whose object is
+    /// `object`, put back as they stood when it was taken, for a `THROW
+    /// PROPAGATE` or a `RAISE PROPAGATE` that passes it on
+    /// (`r[instr.throw.propagate]`). The levels from this one out to the one
+    /// whose trap took it add no line: the report already has theirs.
+    fn restore_taken_sites(
+        &mut self,
+        active: &Rc<ActiveCondition>,
+        object: Option<ObjRef>,
+    ) -> Result<(), Failure> {
         let (site, sites) = (active.site.clone(), active.sites.clone());
         self.clear_failure_levels();
         self.activity.failure_site = site;
@@ -967,22 +993,9 @@ impl Interp {
                 name: None,
             });
         }
-        // The levels from this one out to the one whose trap took it add no
-        // line: the condition's report already has theirs.
         let trapper = self.trapping_depth(active);
         self.activity.propagate_absorb = trapper + self.fragments_within(trapper);
-        // A `REPLY` since the trap left the levels above the trapping one on
-        // the sender's activity, and the object's traceback still has them.
-        if !active.replied
-            && self
-                .frame_at(trapper)
-                .is_some_and(|frame| frame.reply != ReplyState::None)
-            && let Some(object) = object
-        {
-            self.propagate_after_reply(object)?;
-        }
-        self.activity.reraised_object = object;
-        Ok(passed)
+        Ok(())
     }
 
     /// The levels of a propagate whose trapping activation has replied since
@@ -1031,7 +1044,12 @@ impl Interp {
     /// its answer. Untrapped, `HALT` and `NOMETHOD` are reported as errors.
     /// Unless a `SIGNAL ON` trap takes it, the activation returns the
     /// object's `RESULT`, which after a `REPLY` is 98.936.
-    fn propagate_unreportable(&mut self, raised: &Raised, returns: bool) -> Result<Flow, Failure> {
+    fn propagate_unreportable(
+        &mut self,
+        raised: &Raised,
+        returns: bool,
+        active: &Rc<ActiveCondition>,
+    ) -> Result<Flow, Failure> {
         let object = self.activation().condition().and_then(|c| c.object);
         let result = object.and_then(|object| self.condition_entry(object, b"RESULT"));
         if let Some(result) = result {
@@ -1072,7 +1090,10 @@ impl Interp {
                 });
                 Ok(finish(result))
             }
+            // Taken again, its report, should a `THROW PROPAGATE` throw it
+            // on, starts where it was first raised (`r[instr.throw.propagate]`).
             Some(_) => {
+                self.restore_taken_sites(active, object)?;
                 let mut raised = raised.clone();
                 raised.delivery.search = sender.search();
                 self.activity.reraised_object = object;

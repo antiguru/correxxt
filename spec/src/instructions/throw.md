@@ -499,6 +499,108 @@ outer cannot read 1 0
 42.3 divided 1
 ```
 
+r[instr.throw.propagate.raised]
+A condition that RAISE PROPAGATE passed on to the level that takes it has the
+report of the clause that first raised it, as its `TRACEBACK` does, whether a
+CATCH clause or the handler of a CALL ON or SIGNAL ON trap passed it on. A
+THROW PROPAGATE there that nothing takes is reported from that clause, with the
+lines of the levels it left on its way and of those it leaves from there, not
+from the RAISE PROPAGATE.
+
+```rexx
+.traceoutput~destination(.report~new)
+do
+  call r
+catch user boom
+  throw propagate
+end
+::routine r
+  do
+    call t
+  catch user boom
+    raise propagate
+  end
+::routine t
+  call u
+  return
+u: procedure
+  raise user boom description 'first'
+::class report
+::method unknown
+  use arg name, args
+  parse value args[1] with text
+  parse var text first code . 'line ' line ':' .
+  if pos('*-*', text) > 0 then .output~lineout(text)
+  else if first == 'Error' & code == '4' then .output~lineout('line' line)
+```
+
+```output rc=252
+    17 *-*   raise user boom description 'first'
+    14 *-* call u
+     9 *-*   call t
+     3 *-*   call r
+line 17
+```
+
+```rexx
+.traceoutput~destination(.report~new)
+signal on user boom
+call r
+exit
+boom: throw propagate
+::routine r
+  call on user boom
+  call t
+  return
+boom: raise propagate
+::routine t
+  raise user boom description 'first'
+::class report
+::method unknown
+  use arg name, args
+  parse value args[1] with text
+  parse var text first code . 'line ' line ':' .
+  if pos('*-*', text) > 0 then .output~lineout(text)
+  else if first == 'Error' & code == '4' then .output~lineout('line' line)
+```
+
+```output rc=252
+    12 *-* raise user boom description 'first'
+     8 *-* call t
+     3 *-* call r
+line 12
+```
+
+```rexx
+.traceoutput~destination(.report~new)
+do
+  call r
+catch user boom
+  throw propagate
+end
+::routine r
+  signal on user boom
+  call t
+  return
+boom: raise propagate
+::routine t
+  raise user boom description 'first'
+::class report
+::method unknown
+  use arg name, args
+  parse value args[1] with text
+  parse var text first code . 'line ' line ':' .
+  if pos('*-*', text) > 0 then .output~lineout(text)
+  else if first == 'Error' & code == '4' then .output~lineout('line' line)
+```
+
+```output rc=252
+    13 *-* raise user boom description 'first'
+     9 *-* call t
+     3 *-*   call r
+line 13
+```
+
 r[instr.throw.finally]
 A THROW in a FINALLY clause ends the clause, and the condition replaces what
 was to happen when the clause ended, as any condition raised there does
