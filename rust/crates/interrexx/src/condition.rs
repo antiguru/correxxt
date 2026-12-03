@@ -873,7 +873,14 @@ impl Interp {
         let condition = self.text(raised.condition.as_bytes());
         self.roots.activity_mut().push_temp(condition);
         entries.push((key::CONDITION, condition));
-        let description = match self.activity.pending_description.take() {
+        // A condition raised from a condition object keeps that object's
+        // `DESCRIPTION` as it is, a string or not
+        // (`r[native.calls.condition-object.description]`).
+        let kept = supplied.and_then(|supplied| {
+            let index = self.text(key::DESCRIPTION);
+            crate::dispatch::hash::store_item(self, supplied, index)
+        });
+        let description = match self.activity.pending_description.take().or(kept) {
             Some(object) => object,
             None => self.text(raised.description.as_deref().unwrap_or(b"")),
         };
