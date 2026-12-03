@@ -7233,6 +7233,43 @@ mod tests {
         }
     }
 
+    /// **`RaiseCondition` reports a handle the call does not hold as 93.911
+    /// naming its argument**, as `Throw` does, rather than raising the
+    /// condition as though the argument were not given; a null handle is an
+    /// argument not given.
+    #[test]
+    fn raise_condition_reports_an_unknown_handle_by_its_argument() {
+        for position in 0..3 {
+            let mut host = FakeHost::new();
+            let gone = host.text(b"gone");
+            let stale = host.locals.register(gone);
+            host.locals.clear();
+            let live = host.text(b"live");
+            let live = host.locals.register(live);
+            assert_eq!(host.locals.resolve(stale), None, "the handle is stale");
+            let mut handles = [live, std::ptr::null_mut(), std::ptr::null_mut()];
+            handles[position] = stale;
+            let mut strings = CStringPool::new();
+            let activation = values::Activation::new(Conversion {
+                host: (&mut host).into(),
+                strings: &mut strings,
+            });
+            let [description, additional, result] = handles;
+            activation.raise_condition(b"user thing", description, additional, result);
+            drop(activation);
+            let Some(Held::Syntax(93_911, Some(array))) = host.held else {
+                panic!("argument {}: the host holds {:?}", position + 2, host.held);
+            };
+            let items: Vec<Option<Vec<u8>>> = host
+                .items(array)
+                .expect("an array")
+                .into_iter()
+                .map(|item| host.bytes(item?))
+                .collect();
+            assert_eq!(items, [Some((position + 2).to_string().into_bytes())]);
+        }
+    }
+
     /// A raise's substitutions reach the host as one array, in order.
     #[test]
     fn a_raise_hands_the_host_its_substitutions_as_an_array() {
