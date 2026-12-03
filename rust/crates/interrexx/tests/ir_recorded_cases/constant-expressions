@@ -65,3 +65,172 @@ say .k~e
 ----
 rc> 0
 out> 1
+
+# a `::constant` expression that calls a routine of its package and reads a
+# variable no clause of its own set: under `::OPTIONS NOVALUE SYNTAX` the
+# read raises 98.986 once the routine has run, on the constant's own level.
+# The main body names the variable too, and its slot is not the constant's
+
+program
+say .k~c
+unset = 'main'
+::options novalue syntax
+::class k
+::constant c (f() unset)
+::routine f
+  say 'f ran'
+  return 'x'
+----
+rc> 158
+out> f ran
+err>      5 *-* ::constant c (f() unset)
+err>      4 *-* ::class k
+err> Error 98 running /nonexistent/ir-dual-case.rex line 5:
+err> Error 98.986:
+
+# a `::constant` reading `self` and a variable no clause of its own set, sent
+# to the class and to an instance: `self` is the class the expression ran for
+# at install, and `v` reads as its own name, not as the main body's `v`
+
+program
+v = 'main'
+say .foo~c
+say .foo~new~c
+say v
+::class foo
+::constant c (self v)
+----
+rc> 0
+out> The FOO class V
+out> The FOO class V
+out> main
+
+# a `::constant` expression's method, defined under another name and sent with
+# arguments, runs the expression again under the package's `TRACE I`, and
+# reads the arguments of that send
+
+program
+.k~define('D', .k~m)
+.k~new~d('a', 'b')
+say 'instruction' var('result')
+::options trace i
+::class k
+::constant m (pick(.context~executable, arg(1), arg()))
+::routine pick
+  say 'pick' arg(2) arg(3)
+  return arg(1)
+----
+rc> 0
+out> pick  0
+out> pick a 2
+out> instruction 0
+err>        >I>
+err>      6 *-* ::constant m (pick(.context~executable, arg(1), arg()))
+err>        >E>   .CONTEXT => "a RexxContext"
+err>        >M>   "EXECUTABLE" => "a Method"
+err>        >A>   "a Method"
+err>        >L>   "1"
+err>        >A>   "1"
+err>        >F>   ARG => ""
+err>        >A>   ""
+err>        >F>   ARG => "0"
+err>        >A>   "0"
+err>        >I>
+err>      8 *-* say 'pick' arg(2) arg(3)
+err>        >L>   "pick"
+err>        >L>   "2"
+err>        >A>   "2"
+err>        >F>   ARG => ""
+err>        >O>   " " => "pick "
+err>        >L>   "3"
+err>        >A>   "3"
+err>        >F>   ARG => "0"
+err>        >O>   " " => "pick  0"
+err>        >>>   "pick  0"
+err>      9 *-* return arg(1)
+err>        >L>   "1"
+err>        >A>   "1"
+err>        >F>   ARG => "a Method"
+err>        >>>   "a Method"
+err>        <I<
+err>        >F>   PICK => "a Method"
+err>        >>>   "a Method"
+err>        <I<
+err>      1 *-* .k~define('D', .k~m)
+err>        >E>   .K => "The K class"
+err>        >L>   "D"
+err>        >A>   "D"
+err>        >E>   .K => "The K class"
+err>        >M>   "M" => "a Method"
+err>        >A>   "a Method"
+err>      2 *-* .k~new~d('a', 'b')
+err>        >E>   .K => "The K class"
+err>        >M>   "NEW" => "a K"
+err>        >L>   "a"
+err>        >A>   "a"
+err>        >L>   "b"
+err>        >A>   "b"
+err>        >I>
+err>      6 *-* ::constant m (pick(.context~executable, arg(1), arg()))
+err>        >E>   .CONTEXT => "a RexxContext"
+err>        >M>   "EXECUTABLE" => "a Method"
+err>        >A>   "a Method"
+err>        >L>   "1"
+err>        >A>   "1"
+err>        >F>   ARG => "a"
+err>        >A>   "a"
+err>        >F>   ARG => "2"
+err>        >A>   "2"
+err>        >I>
+err>      8 *-* say 'pick' arg(2) arg(3)
+err>        >L>   "pick"
+err>        >L>   "2"
+err>        >A>   "2"
+err>        >F>   ARG => "a"
+err>        >O>   " " => "pick a"
+err>        >L>   "3"
+err>        >A>   "3"
+err>        >F>   ARG => "2"
+err>        >O>   " " => "pick a 2"
+err>        >>>   "pick a 2"
+err>      9 *-* return arg(1)
+err>        >L>   "1"
+err>        >A>   "1"
+err>        >F>   ARG => "a Method"
+err>        >>>   "a Method"
+err>        <I<
+err>        >F>   PICK => "a Method"
+err>        >>>   "a Method"
+err>        <I<
+err>      3 *-* say 'instruction' var('result')
+err>        >L>   "instruction"
+err>        >L>   "result"
+err>        >A>   "result"
+err>        >F>   VAR => "0"
+err>        >O>   " " => "instruction 0"
+err>        >>>   "instruction 0"
+
+# `TRACE()` in a `::constant` expression turns `TRACE I` on part way through
+# it, and the rest of the expression echoes its values
+
+program
+say .k~c
+::options trace r
+::class k
+::constant c (trace('i') 'tail' || 1 + 2)
+----
+rc> 0
+out> R tail3
+err>        >I>
+err>      4 *-* ::constant c (trace('i') 'tail' || 1 + 2)
+err>        >F>   TRACE => "R"
+err>        >L>   "tail"
+err>        >O>   " " => "R tail"
+err>        >L>   "1"
+err>        >L>   "2"
+err>        >O>   "+" => "3"
+err>        >O>   "||" => "R tail3"
+err>        >>>   "R tail3"
+err>        <I<
+err>      1 *-* say .k~c
+err>        >>>   "R tail3"

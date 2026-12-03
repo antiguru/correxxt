@@ -1350,17 +1350,17 @@ mod measured {
         );
     }
 
-    /// A `::CONSTANT` expression is evaluated at install, outside any
-    /// compiled body, on the Rust stack, so a sleep inside it is a pinned
-    /// wait under `TreeEval`.
+    /// A `::CONSTANT` expression runs at install from a value chunk of its
+    /// own, outside any body's driver, on the Rust stack, so a sleep inside
+    /// it is a pinned wait under `ValueRegion`.
     #[test]
-    fn a_sleep_in_a_tree_evaluated_expression_is_a_pinned_wait() {
+    fn a_sleep_in_a_constant_expression_is_a_pinned_wait() {
         let report = report_of("say .k~c\n::class k\n::constant c (SysSleep(0) + 1)\n");
         let parks: Vec<_> = report.pinned_parks.keys().collect();
         assert!(
             parks.len() == 1
                 && parks[0].0 == ParkKind::SysSleep
-                && parks[0].1.contains(&PinKind::TreeEval),
+                && parks[0].1.contains(&PinKind::ValueRegion),
             "{report:?}"
         );
     }
@@ -1438,10 +1438,10 @@ mod measured {
             "Conversion",
             "do i over .c~new\nend\n::class c\n::method makearray\n  call SysSleep 0\n  return .array~new\n",
         ),
-        // A `::CONSTANT` expression is evaluated at install, outside any
-        // compiled body.
+        // A `::CONSTANT` expression runs at install from its value chunk,
+        // outside any body's driver.
         (
-            "TreeEval",
+            "ValueRegion",
             "say .k~c\n::class k\n::constant c (f())\n::routine f\n  call SysSleep 0\n  return 1\n",
         ),
         // A `GUARD ... WHEN` condition that calls runs from its value region,
@@ -1451,9 +1451,9 @@ mod measured {
             "say .k~new~m\n::class k\n::method m\n  expose v\n  guard off when f(v)\n  return 1\n\
              ::routine f\n  call SysSleep 0\n  return 1\n",
         ),
-        // A send inside a `::CONSTANT` expression, evaluated at install.
+        // A send inside a `::CONSTANT` expression, run at install.
         (
-            "TreeSend",
+            "ValueRegion",
             "say .k~c\n::class s\n::method m class\n  call SysSleep 0\n  return 1\n\
              ::class k\n::constant c (.s~m)\n",
         ),

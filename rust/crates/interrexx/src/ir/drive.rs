@@ -3103,8 +3103,35 @@ impl Interp {
     /// `clause` at `index` of the code that is running, which need not be
     /// `code`: a stored `ADDRESS ... WITH` redirection is read in the code it
     /// was stored from and evaluated for the command that issues it. It runs
-    /// as [`Interp::run_value`] runs a region, in a register frame of its own.
+    /// as [`Interp::run_kept_value_chunk`] runs it, and then gives back what
+    /// the chunk took, since nothing runs it again.
     pub(crate) fn run_value_chunk(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        clause: &Instruction,
+        index: usize,
+        source: Option<&ProgramSource>,
+    ) -> Result<ObjRef, Failure> {
+        // The literals this chunk interns are interned after this count.
+        let interned_from = self.heap.immortal_count();
+        let ran = self.run_kept_value_chunk(code, chunk, clause, index, source);
+        // Released on both paths, as `INTERPRET` releases its chunk's.
+        self.heap.release_immortal(interned_from, |handle| {
+            chunk.interned_values().any(|value| value == handle)
+        });
+        if !self.pinned_copies.is_empty() || self.site_hold_count != 0 {
+            self.unpin_chunk_copies(chunk);
+        }
+        ran
+    }
+
+    /// A value chunk run as [`Interp::run_value`] runs a region, in a
+    /// register frame of its own, **keeping what the chunk took**: the
+    /// literals it interned, the copies its call sites pin and their holds
+    /// stay with the chunk, for a caller that keeps the chunk to run again
+    /// and gives them back when it drops it.
+    pub(crate) fn run_kept_value_chunk(
         &mut self,
         code: &Code<'_>,
         chunk: &Chunk,
@@ -3115,19 +3142,10 @@ impl Interp {
         let Some(root) = chunk.value_regions().first().map(|region| region.root) else {
             return Err(Loud::value_region_missing().into());
         };
-        // The literals this chunk interns are interned after this count.
-        let interned_from = self.heap.immortal_count();
         let arena = self.roots.activity().frames();
         let registers = arena.reserve(chunk.registers);
         let ran = self.run_value_for(code, chunk, registers, clause, index, root, source);
-        // Released on both paths, as `INTERPRET` releases its chunk's.
         arena.release(registers);
-        self.heap.release_immortal(interned_from, |handle| {
-            chunk.interned_values().any(|value| value == handle)
-        });
-        if !self.pinned_copies.is_empty() || self.site_hold_count != 0 {
-            self.unpin_chunk_copies(chunk);
-        }
         ran
     }
 

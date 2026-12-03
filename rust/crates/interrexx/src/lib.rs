@@ -1393,6 +1393,13 @@ struct Interp {
     /// program is freed: a frame may still run one, and its interned literals, pinned copies
     /// and call-site holds are released with the program's rows, as a cached chunk's are.
     retired_chunks: Vec<(BodyKey, Rc<crate::ir::Chunk>)>,
+    /// Each `::CONSTANT` expression's code and value chunk, under the
+    /// `BodyKey` of its directive **paired with the trace setting** its
+    /// method level ran under, compiled when the expression first runs and
+    /// kept for every later run. Its interned literals, pinned copies and
+    /// call-site holds are released with its program's rows, as a cached
+    /// chunk's are.
+    constant_chunks: NameMap<(BodyKey, ChunkTrace), Rc<install::ConstantChunk>>,
     /// How many times `chunk_for` has refused a body as a compiler defect
     /// (`Refused::Operand`): a register operand outside its chunk's count, or
     /// a body shape the parser and the image decoder never build. A body or
@@ -2520,6 +2527,7 @@ impl Interp {
             slice_deferred: false,
             chunks: NameMap::default(),
             retired_chunks: Vec::new(),
+            constant_chunks: NameMap::default(),
             chunks_refused: 0,
             routines_written: false,
             routines_tables: false,
@@ -3611,6 +3619,7 @@ impl Interp {
             // released when the chunk is dropped.
             chunks: _,
             retired_chunks: _,
+            constant_chunks: _,
             chunks_refused: _,
             routines_written: _,
             routines_tables: _,
@@ -4091,6 +4100,13 @@ impl Interp {
             let keep = !dead(&key.program);
             if !keep {
                 release(chunk);
+            }
+            keep
+        });
+        self.constant_chunks.retain(|(key, _), constant| {
+            let keep = !dead(&key.program);
+            if !keep {
+                release(&constant.chunk);
             }
             keep
         });

@@ -2515,9 +2515,11 @@ fn check_body_widths(counts: [(usize, u32, Width); 5]) -> Result<(), Width> {
 /// A chunk of one value region, the slot of `exprs` rooted at `root`, for an
 /// expression no chunk compiled with its clause: a stored `ADDRESS ... WITH`
 /// redirection, evaluated at each command it applies to in the code it was
-/// stored from (`r[instr.address.with.set]`).
-/// [`crate::Interp::run_value_chunk`] runs it. The chunk has no clause of its
-/// own; its region is the whole stream.
+/// stored from (`r[instr.address.with.set]`), which
+/// [`crate::Interp::run_value_chunk`] runs, and a `::CONSTANT` expression,
+/// outside any code body (`r[dir.constant.expression]`), which
+/// [`crate::Interp::run_kept_value_chunk`] runs. The chunk has no clause of
+/// its own; its region is the whole stream.
 ///
 /// `settled` is [`compile`]'s: `false` keeps every echo op with its run-time
 /// gate, for a value whose setting is not the one `trace` names.
