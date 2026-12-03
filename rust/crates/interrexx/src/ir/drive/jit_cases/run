@@ -1688,3 +1688,24 @@ r:
 ----
 100000
 compiled: line 5
+
+# a USE ARG with a default skips the default's ops when its argument is there,
+# a jump inside the clause the host does not take, so its loop stays with the
+# driver and binds the supplied value
+run
+call r 5
+exit
+r:
+  s = 0
+  do i = 1 to 10000
+    x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+    x = x + 1; y = y + 2; z = z + 3; w = w + 4
+    x = x - 1; y = y - 2; z = z - 3; w = w - 4
+    use arg a = 7
+    s = s + a
+  end
+  say s
+  return
+----
+50000
+compiled: no
