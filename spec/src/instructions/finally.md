@@ -473,7 +473,10 @@ before the first instruction of the FINALLY clause
 (`r[instr.finally.replace]`). The second example's routine raises an error
 that the trap takes; in the third, the handler's own copy of the trap takes
 the handler's error, and the trap of the program the condition the block is
-left for, after the FINALLY clause has run.
+left for, after the FINALLY clause has run. The trap that waits goes off as
+well where another trap takes a routine's condition: in the fourth example,
+`SIGNAL ON HALT` takes the routine's `HALT`, and the error at its label is not
+trapped.
 
 ```rexx
 call on notready
@@ -538,6 +541,33 @@ handler 4
 syntax 14 41 41.1
 clause
 syntax 4 42 42.3
+```
+
+```rexx
+call on notready name r
+signal on syntax
+signal on halt
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc
+  exit
+halt:
+  say 'halt' sigl condition('c')
+  say 'next' 1/0
+  exit
+::routine r
+  say 'r'
+  raise halt
+```
+
+```output rc=214
+r
+halt 5 HALT
 ```
 
 r[instr.finally.replace]
