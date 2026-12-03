@@ -566,6 +566,67 @@ rc fres
 signal x Array lo res cd
 ```
 
+r[native.calls.condition-object.description]
+The description of a condition raised from a condition object is the object
+the `DESCRIPTION` entry of that Directory holds, whether it is a string or
+not: the condition object's `DESCRIPTION` is that object, and so is what
+`CONDITION('D')` answers. A condition that `ThrowObject` throws with a
+description that `IsString` does not [count as a string](r:native.calls.isstring)
+is reported as `SYNTAX 4.1` when nothing takes it, as
+[a thrown condition](r:instr.throw.untrapped) with such a description is.
+
+```rexx
+call on user n2zqobj name h
+d = .directory~new
+d~condition = 'USER N2ZQOBJ'
+d~description = .array~of(1, 2)
+call fxconditionobject d
+signal on user n2zqobj name s
+call fxconditionobject d
+exit
+h: say 'call' condition('o')~description~class~id condition('d')~class~id
+  return
+s: say 'signal' condition('o')~description~class~id condition('d')~class~id
+  do
+    call fxthrowobject d
+  catch c = user n2zqobj
+    say 'caught' c~description~class~id c~description[2]
+  end
+  d~condition = 'SYNTAX'
+  d~code = 41.1
+  do
+    call fxconditionobject d
+  catch c = syntax
+    say 'syntax' c~code c~description~class~id
+  end
+::requires 'specfixture' LIBRARY
+```
+
+```output
+call Array Array
+signal Array Array
+caught Array 2
+syntax 41.1 Array
+```
+
+```rexx
+.traceoutput~destination(.errorCodes~new)
+d = .directory~new
+d~condition = 'ERROR'
+d~description = .object~new
+call fxthrowobject d
+::requires 'specfixture' LIBRARY
+::class errorCodes
+::method unknown
+  use arg name, args
+  parse value args[1] with first code .
+  if first == 'Error' & code \== '4' then .output~lineout(code)
+```
+
+```output rc=252
+4.1:
+```
+
 r[native.calls.send]
 A routine may send a message to an object and receive its result. A condition
 that the message raises and does not trap ends the message and is held for the
