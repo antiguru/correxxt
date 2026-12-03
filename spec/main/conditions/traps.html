@@ -424,8 +424,19 @@ a SYNTAX OFF
 trap</a> answered, the routine of that trap is called before
 control goes to the label, from that clause: <code>SIGL</code> there is its line, and the
 traceback of a condition that the routine raises and that nothing takes ends
-with that clause, as the routine's caller, at its indentation. The example
-writes the traceback lines that the error report gives.</p>
+with that clause, as the routine's caller, at its indentation. The SIGNAL
+trap is still <code>ON</code> while the routine runs, so an internal routine starts with
+it <code>ON</code> as <a href="#r-cond.traps.scope">the scope rule</a> says, and a condition that the
+routine raises and does not take itself reaches the trap as one that the clause
+raised: the trap answers that condition in place of the first. The trap
+becomes <code>OFF</code>, and <code>SIGL</code> and <code>RC</code> are set, when control goes to the label
+after the routine has returned, so the routine sees the <code>RC</code> that was there
+before the clause, and the label sees the line of the clause and the <code>RC</code> of
+the condition, whatever the routine set. Where the clause leaves a block that
+has a FINALLY clause, the trap is turned off before the routine runs and the
+routine is called from that FINALLY clause instead, as <a href="../instructions/finally.html#r-instr.finally.handlers">the FINALLY
+page</a> says. The first example writes the traceback
+lines that the error report gives.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
 call on notready
 signal on novalue
@@ -448,6 +459,59 @@ notready:
 <pre><code class="language-output rc=214">handler 6
     14 *-*       y = 1/0
      6 *-*     x = linein('no-such-file.txt') || zz
+</code></pre>
+<pre><code class="language-rexx">call on notready
+signal on syntax
+x = linein('no-such-file.txt') || (1/0)
+say 'not reached'
+exit
+syntax:
+  say 'syntax' sigl rc condition('o')~position
+  return
+notready:
+  say 'handler' sigl
+  n = twice(2)
+  say 'sigl now' sigl
+  y = 1 + 'a'
+  say 'not reached either'
+  return
+twice: return arg(1) * 2
+</code></pre>
+<pre><code class="language-output">handler 3
+sigl now 11
+syntax 13 41 13
+syntax 3 42 3
+</code></pre>
+<pre><code class="language-rexx">call on notready name fromRoutine
+signal on syntax
+x = linein('no-such-file.txt') || (1/0)
+say 'not reached'
+exit
+syntax:
+  say 'syntax' sigl rc condition('o')~position
+  exit
+::routine fromRoutine
+  say 'routine'
+  y = 1 + 'a'
+  say 'not reached either'
+</code></pre>
+<pre><code class="language-output">routine
+syntax 3 41 11
+</code></pre>
+<pre><code class="language-rexx">call on notready
+signal on syntax
+rc = 'before'
+x = linein('no-such-file.txt') || (1/0)
+exit
+syntax:
+  say 'label' rc
+  exit
+notready:
+  say 'handler' rc
+  return
+</code></pre>
+<pre><code class="language-output">handler before
+label 42
 </code></pre>
 <div class="rule" id="r-cond.traps.signal.label"><a href="#r-cond.traps.signal.label">[cond.traps.signal.label]</a></div>
 <p>The label of a SIGNAL trap is looked for when the condition is raised, not
