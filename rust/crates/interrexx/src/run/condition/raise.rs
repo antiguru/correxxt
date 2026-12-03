@@ -610,6 +610,12 @@ impl Interp {
             None => crate::ir::drive::RaisedCode::None,
         };
         let trap = caller.and_then(|_| self.trap_at_depth(sender.depth, &name, code));
+        let refused = trap
+            .as_ref()
+            .is_some_and(|trap| trap.call && sender.reply_issued && result.is_some());
+        if trap.is_some() && !refused {
+            self.clear_taken_halt(&name)?;
+        }
         match trap {
             Some(trap) if trap.call && sender.reply_issued && result.is_some() => {
                 self.activity.pending_additional = None;
@@ -1054,6 +1060,12 @@ impl Interp {
             let code = crate::ir::drive::RaisedCode::of(raised);
             Some((caller, self.trap_at_depth(sender.depth, name, code)?))
         });
+        let refused = trap
+            .as_ref()
+            .is_some_and(|(_, trap)| trap.call && sender.reply_issued && result.is_some());
+        if trap.is_some() && !refused {
+            self.clear_taken_halt(name)?;
+        }
         match trap {
             Some((_, trap)) if trap.call && sender.reply_issued && result.is_some() => {
                 Err(Raised::return_after_reply().into())
@@ -1111,6 +1123,17 @@ impl Interp {
             }
             None => Ok(finish(result)),
         }
+    }
+
+    /// The halt exit's clear, where the condition a `RAISE` offers its caller
+    /// is `HALT` and a trap or a CATCH clause there takes it: at the raise,
+    /// before the rest of the caller's clause, whether or not a halt request
+    /// is pending, as for a halt request a trap or a CATCH clause takes.
+    fn clear_taken_halt(&mut self, condition: &[u8]) -> Result<(), Failure> {
+        if condition == b"HALT" && self.exits.is_some() {
+            self.halt_clear_exit()?;
+        }
+        Ok(())
     }
 
     /// Sends `raised`, the report of an untrapped `HALT` or `NOMETHOD`, on
