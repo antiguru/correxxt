@@ -477,11 +477,14 @@ impl Interp {
             // `HALT` or `NOMETHOD` it made, act where the program is stopped,
             // as the paused clause would raise them. A thrown condition is
             // an error of the line (`r[env.debugging.input.raise]`).
-            Err(Failure::Raised(raised))
+            Err(Failure::Raised(mut raised))
                 if !raised.delivery.marks.thrown()
                     && (raised.condition != "SYNTAX"
                         || raised.delivery.marks.uncaught_report()) =>
             {
+                if raised.delivery.marks.uncaught_report() {
+                    raised.delivery.marks.set_pause_line_report();
+                }
                 Err(Failure::Raised(raised))
             }
             Err(Failure::Raised(raised)) => 'failed: {
