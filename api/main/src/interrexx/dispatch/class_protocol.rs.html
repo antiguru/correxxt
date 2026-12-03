@@ -714,8 +714,8 @@
 <a href=#714 id=714 data-nosnippet>714</a>            native: <span class="prelude-val">None</span>,
 <a href=#715 id=715 data-nosnippet>715</a>        },
 <a href=#716 id=716 data-nosnippet>716</a>    );
-<a href=#717 id=717 data-nosnippet>717</a>    <span class="comment">// `ProtectedObject p(newObj)`: the `INIT` send allocates, and nothing else
-<a href=#718 id=718 data-nosnippet>718</a>    // holds the object until it returns.
+<a href=#717 id=717 data-nosnippet>717</a>    <span class="comment">// Rooted for the `INIT` send, which allocates while nothing else holds
+<a href=#718 id=718 data-nosnippet>718</a>    // the object until it returns.
 <a href=#719 id=719 data-nosnippet>719</a>    </span>interp.roots.activity_mut().push_temp(object);
 <a href=#720 id=720 data-nosnippet>720</a>    <span class="comment">// See `Interp::reqstr_armed` for why an instance arms the protocol
 <a href=#721 id=721 data-nosnippet>721</a>    // outright rather than by the name a directive installed.

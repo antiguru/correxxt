@@ -1160,9 +1160,9 @@
 <a href=#1160 id=1160 data-nosnippet>1160</a>    }
 <a href=#1161 id=1161 data-nosnippet>1161</a>
 <a href=#1162 id=1162 data-nosnippet>1162</a>    <span class="doccomment">/// The object a `CALL ON` trap takes for the condition other than `SYNTAX`
-<a href=#1163 id=1163 data-nosnippet>1163</a>    /// that the innermost native call holds, built while that call's frame
-<a href=#1164 id=1164 data-nosnippet>1164</a>    /// still leads the stack, as `Activity::createConditionObject` builds it
-<a href=#1165 id=1165 data-nosnippet>1165</a>    /// at the raise.
+<a href=#1163 id=1163 data-nosnippet>1163</a>    /// that the innermost native call holds. It is built while that call's
+<a href=#1164 id=1164 data-nosnippet>1164</a>    /// frame still leads the stack, so that its `STACKFRAMES` and `TRACEBACK`
+<a href=#1165 id=1165 data-nosnippet>1165</a>    /// start with the call's own frame (r[native.calls.condition.frames]).
 <a href=#1166 id=1166 data-nosnippet>1166</a>    </span><span class="kw">fn </span>call_trapped_native_condition(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
 <a href=#1167 id=1167 data-nosnippet>1167</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(Failure::Raised(held)) = <span class="kw-2">&amp;</span><span class="self">self</span>.native_frame().raised <span class="kw">else </span>{
 <a href=#1168 id=1168 data-nosnippet>1168</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);

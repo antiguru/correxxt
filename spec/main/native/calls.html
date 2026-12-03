@@ -423,6 +423,36 @@ h: say 'handler' condition('c') condition('d') condition('a') condition('i')
 handler USER N2ZQFOO desc extra CALL
 after
 </code></pre>
+<div class="rule" id="r-native.calls.condition.frames"><a href="#r-native.calls.condition.frames">[native.calls.condition.frames]</a></div>
+<p>The condition object that a <code>CALL ON</code> or <code>SIGNAL ON</code> trap gets for such a
+condition is made while the routine's call is still under way: its
+<code>STACKFRAMES</code> start with the routine's own frame, of type <code>ROUTINE</code> and named
+as the routine was called, followed by the frames of the clauses that called
+it, and its <code>TRACEBACK</code> has a line for each of those frames.</p>
+<pre><code class="language-rexx">call on user n2zqfoo name h
+x = fxcondition('USER N2ZQFOO', 'desc', 'extra')
+call r
+exit
+h: o = condition('o')
+  say o~stackframes~items o~traceback~items
+  do f over o~stackframes
+    if f~type == 'ROUTINE' then say f~type f~name
+    else say f~type f~line
+  end
+  return
+r: call on user n2zqfoo name h
+  y = fxcondition('USER N2ZQFOO', 'd2', 'e2')
+  return
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">2 2
+ROUTINE FXCONDITION
+PROGRAM 2
+3 3
+ROUTINE FXCONDITION
+INTERNALCALL 13
+PROGRAM 3
+</code></pre>
 <div class="rule" id="r-native.calls.condition-object"><a href="#r-native.calls.condition-object">[native.calls.condition-object]</a></div>
 <p>A routine may also raise a condition from a condition object, a Directory
 whose <code>CONDITION</code> entry names it and whose other entries, such as

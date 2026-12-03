@@ -3675,9 +3675,9 @@
 <a href=#3675 id=3675 data-nosnippet>3675</a>    }
 <a href=#3676 id=3676 data-nosnippet>3676</a>
 <a href=#3677 id=3677 data-nosnippet>3677</a>    <span class="doccomment">/// Builds the `StackFrame` of the running activation, which `failure` is
-<a href=#3678 id=3678 data-nosnippet>3678</a>    /// about to leave, for a trap further out: `Activity::
-<a href=#3679 id=3679 data-nosnippet>3679</a>    /// generateProgramInformation` takes every frame at the raise, so the
-<a href=#3680 id=3680 data-nosnippet>3680</a>    /// frames a trap unwinds are still in the condition object.
+<a href=#3678 id=3678 data-nosnippet>3678</a>    /// about to leave, for a trap further out: the condition object has every
+<a href=#3679 id=3679 data-nosnippet>3679</a>    /// frame there was at the raise, so the frames a trap unwinds are still
+<a href=#3680 id=3680 data-nosnippet>3680</a>    /// in it.
 <a href=#3681 id=3681 data-nosnippet>3681</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>capture_activation_frame(<span class="kw-2">&amp;mut </span><span class="self">self</span>, failure: <span class="kw-2">&amp;</span>Failure) {
 <a href=#3682 id=3682 data-nosnippet>3682</a>        <span class="kw">let </span>Failure::Raised(raised) = failure <span class="kw">else </span>{
 <a href=#3683 id=3683 data-nosnippet>3683</a>            <span class="kw">return</span>;
