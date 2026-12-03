@@ -119,9 +119,10 @@ names.
   release does not. `interrexx` is the crate to embed; the other crates are
   its parts.
 - **The command line and environment.** The `rexx` and `rexxc` forms that the
-  specification describes, `-u` among them, are behaviour. The environment
-  variables `REXX_UNBUFFERED`, `REXX_HEAP_LIMIT` and `REXX_API_DIR` keep
-  their meaning. The variables below are unstable: any release may change or
+  specification describes, `-u` among them, and the environment variables it
+  defines, `REXX_PATH` among them, are behaviour. The environment variables
+  `REXX_UNBUFFERED`, `REXX_HEAP_LIMIT` and `REXX_API_DIR` keep their
+  meaning. The variables below are unstable: any release may change or
   remove them.
   - `REXX_HASH_SEED`, decimal digits naming a number below 2**64, sets the
     seed of string hash codes, so that the `hashCode` values of one run can
@@ -129,9 +130,11 @@ names.
   - `REXX_SWITCH_MODE` selects a deterministic thread switching mode for
     tests.
   - `REXX_API_DAEMON`, on Windows, names the `rxapi` program to start.
+  - `REXX_API_IDLE_MS`, a number of milliseconds, replaces the time `rxapi`
+    waits for a first connection before it stops.
 
-  Other `REXX_` variables that interrexx sets or reads and this page does not
-  name are internal.
+  Other `REXX_` variables that interrexx sets or reads, and that neither the
+  specification nor this page names, are internal.
 - **Compiled images** are not promised to work across releases. Any release
   may refuse an image that another release wrote, with `SYNTAX 3.903`. Keep
   the source and compile it again after an upgrade.

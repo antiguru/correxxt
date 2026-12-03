@@ -225,7 +225,8 @@ Ruled by the owner on 2026-12-03 (#1164). `docs/user-guide.md` states the promis
 * **Compiled images carry no promise across releases.** An image holds checked source, so
   reading an older format would be cheap; the ruling is not to promise it.
 * **Behaviour is the specification and `deviations.md` at the tag.** A `0.x` release may add a
-  Deviation; a `0.x.y` release adds none.
+  Deviation where it removes a crash or behaviour the specification leaves undefined; a `0.x.y`
+  release adds none.
 
 ## Code and pull requests
 
