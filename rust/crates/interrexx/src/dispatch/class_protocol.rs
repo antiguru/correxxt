@@ -714,8 +714,8 @@ pub(super) fn new_instance(interp: &mut Interp, class: ObjRef) -> Result<ObjRef,
             native: None,
         },
     );
-    // `ProtectedObject p(newObj)`: the `INIT` send allocates, and nothing else
-    // holds the object until it returns.
+    // Rooted for the `INIT` send, which allocates while nothing else holds
+    // the object until it returns.
     interp.roots.activity_mut().push_temp(object);
     // See `Interp::reqstr_armed` for why an instance arms the protocol
     // outright rather than by the name a directive installed.

@@ -498,24 +498,26 @@ starts, before its first instruction, in the order the conditions were raised,
 as they would at the end of that clause. They are called from that clause, at
 the indentation of the instructions of the CATCH clause: the traceback of a
 condition one of them raises that nothing takes ends with that clause, as the
-handler's caller, at that indentation.
+handler's caller, at that indentation. Where the condition the CATCH clause
+takes sets `RC`, they see it set already.
 
 ```rexx
 call on notready
+rc = 'before'
 do
   x = linein('no-such-file.txt') || (1/0)
 catch syntax
-  say 'clause' condition('c') sigl
+  say 'clause' condition('c') sigl rc
 end
 exit
 notready:
-  say 'handler' sigl condition('c')
+  say 'handler' sigl condition('c') rc
   return
 ```
 
 ```output
-handler 3 NOTREADY
-clause SYNTAX 3
+handler 4 NOTREADY 42
+clause SYNTAX 4 42
 ```
 
 r[instr.catch.variable]

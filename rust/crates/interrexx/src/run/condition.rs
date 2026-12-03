@@ -724,14 +724,17 @@ impl Interp {
         // own entry when there is one (`trap_for` prefers it), else `ANY`.
         // Each trap keeps its own state, so a specific trap that fires leaves
         // `ANY` on to answer a later condition. A claimed trap is out
-        // already.
-        if !from_claim {
-            self.remove_fired_trap(raised.condition.as_bytes());
+        // already. It goes once the `CALL ON` routines the clause owes have
+        // run, which they do with the trap still `ON`, so that an error one
+        // of them leaves untrapped is offered to it as an error from the
+        // clause is (r[cond.traps.signal.call]).
+        let fired = (!from_claim).then(|| raised.condition.as_bytes().to_vec());
+        match self.take_trapped_condition(raised, false, fired.as_deref()) {
+            Ok(Some(exit)) => Ok(Flow::Exit(exit)),
+            Ok(None) => Ok(Flow::Signal(target)),
+            Err(failure) if fired.is_some() => self.offer_to_trap(failure),
+            Err(failure) => Err(failure),
         }
-        Ok(match self.take_trapped_condition(raised, false)? {
-            Some(exit) => Flow::Exit(exit),
-            None => Flow::Signal(target),
-        })
     }
 
     /// Removes the running activation's trap that `trap_for` finds for
@@ -767,15 +770,18 @@ impl Interp {
         &mut self,
         raised: Box<Raised>,
     ) -> Result<Option<Option<ObjRef>>, Failure> {
-        self.take_trapped_condition(raised, true)
+        self.take_trapped_condition(raised, true, None)
     }
 
     /// The condition information a trap that fired, or a CATCH clause, sets
-    /// from `raised`.
+    /// from `raised`. `fired` names the trap of the running activation that
+    /// answered, which is removed once the `CALL ON` routines the clause owes
+    /// have run and have not failed.
     fn take_trapped_condition(
         &mut self,
         mut raised: Box<Raised>,
         catch: bool,
+        fired: Option<&[u8]>,
     ) -> Result<Option<Option<ObjRef>>, Failure> {
         // **Inherited item I11, and the reason it is this task's.** Both
         // halves of the echo stack are dropped: a trapped condition prints
@@ -812,13 +818,21 @@ impl Interp {
         // later untrapped one must not show its `TRACEBACK`.
         self.activity.traceback_object = None;
         self.set_sigl(self.activity.clause_state.line());
-        if let Some(rc) = &raised.rc {
+        let rc = raised.rc.as_ref().map(|rc| {
             // A `RAISE` that named an object for `RC` holds it for the
             // condition object, and the variable has that object.
             let value = match self.activity.pending_rc {
                 Some(object) => object,
                 None => self.text(rc),
             };
+            self.roots.activity_mut().push_temp(value);
+            value
+        });
+        // A SIGNAL trap that fired sets `RC` when control goes to its label,
+        // after the routines the clause owes have run, so they see the `RC`
+        // it had before (r[cond.traps.signal.call]). A CATCH clause's
+        // handlers see the condition's.
+        if let Some(value) = rc.filter(|_| fired.is_none()) {
             self.assign_by_name(b"RC", value);
         }
         // What `CONDITION()` reports for the rest of this activation, kept
@@ -897,7 +911,22 @@ impl Interp {
         // them raises that nothing takes has that clause as the handler's
         // caller in its traceback, as on the FINALLY path
         // (`r[instr.catch.handlers]`).
-        match self.deliver_pending(false) {
+        let delivered = self.deliver_pending(false);
+        if delivered.is_ok() {
+            if let Some(condition) = fired {
+                self.remove_fired_trap(condition);
+            }
+            // A routine that the trap's clause owed may have set `SIGL` and
+            // `RC`: a SIGNAL trap's label sees the line of that clause and
+            // the condition's `RC` (r[cond.traps.signal.call]).
+            if !catch {
+                self.set_sigl(self.activity.clause_state.line());
+                if let Some(value) = rc {
+                    self.assign_by_name(b"RC", value);
+                }
+            }
+        }
+        match delivered {
             Ok(Some(exit)) => Ok(Some(exit.value())),
             Ok(None) => Ok(None),
             Err(failure) => {
