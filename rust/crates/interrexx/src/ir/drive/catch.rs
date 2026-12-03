@@ -553,6 +553,15 @@ impl Interp {
             false => None,
             true => self.claim_in_flight(&failure),
         };
+        // A trap taken here is still `ON` while the `CALL ON` routines the
+        // failing clause owes run, so that an error one of them raises and
+        // does not take itself reaches it, as it does where the block has no
+        // FINALLY clause (`r[instr.finally.handlers]`). It goes off when they
+        // have returned.
+        let kept = match &claim {
+            Some(claim) if !claimed => Some(self.keep_claimed_trap(claim)),
+            _ => None,
+        };
         self.unwind_frames(at + 1);
         // The FINALLY clause's own indentation, which its handlers run at.
         let indent = match &self.activity.frames[at].kind {
@@ -574,7 +583,23 @@ impl Interp {
         if let Some(indent) = indent {
             self.activity.clause_state.current_value_indent = indent;
         }
-        match self.deliver_failed_clause_traps() {
+        let delivered = self.deliver_failed_clause_traps();
+        // The trap is off again for the FINALLY clause's instructions
+        // (`r[instr.finally.replace]`), unless it takes a condition one of
+        // the routines raised, which ends the clause and replaces the held
+        // failure as one the clause raised would.
+        if let Some(name) = kept {
+            let taken = match &delivered {
+                Err(Failure::Raised(raised)) => {
+                    self.trap_entry_taking(raised) == Some(name.clone())
+                }
+                _ => false,
+            };
+            if !taken {
+                self.activation_mut().traps.remove(&name);
+            }
+        }
+        match delivered {
             Ok(Some(exit)) => Ok(Caught::Exit(exit.value())),
             Ok(None) => Ok(Caught::At(entry)),
             Err(failure) => {
