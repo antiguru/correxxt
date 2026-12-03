@@ -5023,31 +5023,8 @@ fn execute_kept(
     // are separate fields, and `Raised::report` for what the order means.
     let mut failure_sites = std::mem::take(&mut interp.activity.failure_sites);
     failure_sites.extend(interp.activity.failure_site.take());
-    // A propagated SYNTAX condition shows its object's `TRACEBACK`, every line
-    // by its string value (`r[instr.raise.propagate.traceback]`), and so does
-    // a SYNTAX or thrown condition a native call raised from a Directory that
-    // kept its lists (`r[native.calls.condition-object.frames]`).
-    // Read while the activity still holds the object, which roots it: the
-    // read allocates. The echo lines are replaced and the position is not:
-    // the major line still names the clause the condition was raised again
-    // in (`r[instr.raise.propagate]`).
-    if let Some(object) = interp.activity.traceback_object
-        && matches!(&result, Err(Failure::Raised(raised)) if raised.travels())
-        && let Ok(lines) = interp.traceback_lines(object)
-    {
-        let position = failure_sites
-            .iter()
-            .find(|site| site.positions())
-            .and_then(|site| {
-                let line = site.line()?;
-                let name = site.reported_name().map(<[u8]>::to_vec);
-                Some(FailureSite::Reraised { line, name })
-            });
-        failure_sites = lines
-            .into_iter()
-            .map(|text| FailureSite::Rendered { text })
-            .chain(position)
-            .collect();
+    if let Err(Failure::Raised(raised)) = &result {
+        interp.show_kept_traceback(&mut failure_sites, raised);
     }
     interp.activity.traceback_object = None;
     // `exit_code_for` needs `&mut interp` (`to_number` fills a lazy cache),

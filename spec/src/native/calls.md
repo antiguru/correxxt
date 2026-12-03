@@ -529,7 +529,8 @@ Directory does not have; a `SYNTAX` condition, and any condition `ThrowObject`
 throws, sets those three itself. A `SYNTAX` or thrown condition so raised that
 nothing takes is reported with the lines of that `TRACEBACK` as it stands then,
 in place of the native call's and the lines of its callers, and the error
-message names the line of the clause that made the native call. A
+message names the line of the clause that made the native call, on an
+activity that a `REPLY` or `START` began as on the main one. A
 condition object that `CONDITION('O')` gave can so be raised again with the
 traceback of the clause where it first arose. Where either entry is missing or
 is not such a List, the condition makes all of these entries itself.
@@ -616,6 +617,28 @@ call fxthrowobject d
 ```
 
 ```output rc=252
+    12 *-* kept
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+t = .list~of('    12 *-* kept'); s = .list~new
+d = .directory~new; d~condition = 'SYNTAX'; d~code = 40.900
+d~additional = .array~of('x'); d~traceback = t; d~stackframes = s
+x = .o~new~m(d)
+::requires 'specfixture' LIBRARY
+::class o
+::method m
+  use arg d
+  reply 'replied'
+  call fxthrowobject d
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+```
+
+```output
     12 *-* kept
 ```
 
