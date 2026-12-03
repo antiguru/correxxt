@@ -518,6 +518,7 @@ macro_rules! region_ops {
         $chunk:ident,
         $registers:ident,
         $source:ident,
+        $regions:ident,
         $clause:ident,
         $index:ident,
         $stale:ident,
@@ -1266,14 +1267,9 @@ macro_rules! region_ops {
                     debug_assert_names_the_clause(
                         $code, *$index, $clause, "ParseBegin",
                     );
-                    let regions = ClauseRegions {
-                        chunk: $chunk,
-                        registers: $registers,
-                        index: usize::cast_from(*$index),
-                        source: $source,
-                    };
+                    $regions.index = usize::cast_from(*$index);
                     match $self.parse_begin(
-                        $code, $clause, &regions, *src, *base, *to, *opening, *strings,
+                        $code, $clause, &$regions, *src, *base, *to, *opening, *strings,
                     ) {
                         Ok(true) => {}
                         Ok(false) => break $cold Ok(RegionEnd::Flowed(Flow::Next)),
@@ -1288,14 +1284,9 @@ macro_rules! region_ops {
                     debug_assert_names_the_clause(
                         $code, *$index, $clause, "ParseRun",
                     );
-                    let regions = ClauseRegions {
-                        chunk: $chunk,
-                        registers: $registers,
-                        index: usize::cast_from(*$index),
-                        source: $source,
-                    };
+                    $regions.index = usize::cast_from(*$index);
                     if let Err(failure) =
-                        $self.parse_run($code, $clause, &regions, *base, *from, *to, *operand)
+                        $self.parse_run($code, $clause, &$regions, *base, *from, *to, *operand)
                     {
                         break $cold Err(failure);
                     }
@@ -1784,13 +1775,8 @@ macro_rules! region_ops {
                     }
                 }
                 Op::UseArg(step) => {
-                    let regions = ClauseRegions {
-                        chunk: $chunk,
-                        registers: $registers,
-                        index: $index,
-                        source: $source,
-                    };
-                    match $self.use_arg_op($code, $clause, &regions, *step) {
+                    $regions.index = $index;
+                    match $self.use_arg_op($code, $clause, &$regions, *step) {
                         Ok(0) => {}
                         Ok(skip) => {
                             if remaining.nth(skip - 1).is_none() {
@@ -2088,6 +2074,7 @@ macro_rules! clause_region {
         $chunk:ident,
         $registers:ident,
         $source:ident,
+        $regions:ident,
         $pc:ident,
         $clause_pc:ident,
         $index:ident,
@@ -2131,8 +2118,8 @@ macro_rules! clause_region {
                             break 'cold Err(Loud::chunk_map_too_short().into());
                         };
                         region_ops!(
-                            $self, $code, $chunk, $registers, $source, $clause, $index, $stale,
-                            header, $end, ops, $from, $top, 'cold, 'region, 'park
+                            $self, $code, $chunk, $registers, $source, $regions, $clause, $index,
+                            $stale, header, $end, ops, $from, $top, 'cold, 'region, 'park
                         );
                         $end
                     };
@@ -3172,13 +3159,19 @@ impl Interp {
             return Err(Loud::chunk_map_too_short().into());
         };
         let stale = false;
+        let mut regions = ClauseRegions {
+            chunk,
+            registers,
+            index,
+            source,
+        };
         let ran: Result<RegionEnd, Failure> = 'cold: {
             let next: u32 = 'region: {
                 let mut header: Option<LoopHeaderValues> = None;
                 let _park: Park = 'park: {
                     region_ops!(
-                        self, code, chunk, registers, source, clause, index, stale, header, end,
-                        ops, from, false, 'cold, 'region, 'park
+                        self, code, chunk, registers, source, regions, clause, index, stale,
+                        header, end, ops, from, false, 'cold, 'region, 'park
                     );
                     break 'region end;
                 };
@@ -4797,6 +4790,15 @@ impl Interp {
         // A parked region to resume starts the counter past `stop`, so the
         // bound check every op already makes is what finds it.
         let mut pc = if resume.is_some() { u32::MAX } else { at };
+        // The value regions of the clauses this loop runs: every field but
+        // the clause's index is the loop's, so it is built once here and an
+        // op that hands it to a step function sets the index.
+        let mut regions = ClauseRegions {
+            chunk,
+            registers,
+            index: 0,
+            source,
+        };
         'ops: loop {
             let (flow, next) = 'step: {
                 // An `Op::CallingClause` region's state, opened here or resumed:
@@ -4899,8 +4901,8 @@ impl Interp {
                             );
                             let end = region_end;
                             break 'step clause_region!(
-                                self, code, chunk, registers, source, pc, clause_pc, index, clause,
-                                stale, debugging, entry, end, from, None, TOP, 'ops
+                                self, code, chunk, registers, source, regions, pc, clause_pc,
+                                index, clause, stale, debugging, entry, end, from, None, TOP, 'ops
                             );
                         }
                         Op::CallingClause {
@@ -5081,8 +5083,8 @@ impl Interp {
                 };
                 let end = region_end;
                 clause_region!(
-                    self, code, chunk, registers, source, pc, clause_pc, index, clause, stale,
-                    debugging, entry, end, from, header.map(|header| *header), TOP, 'ops
+                    self, code, chunk, registers, source, regions, pc, clause_pc, index, clause,
+                    stale, debugging, entry, end, from, header.map(|header| *header), TOP, 'ops
                 )
             };
             // **Per clause, not per escaping flow.** A clause that left the

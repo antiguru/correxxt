@@ -2176,6 +2176,12 @@ impl Driven<'_, '_> {
         let source = self.source;
         let top = self.top;
         let stale = false;
+        let mut regions = ClauseRegions {
+            chunk,
+            registers,
+            index,
+            source,
+        };
         let Some(clause) = code.body.instructions.get(index) else {
             return self.stop(JitExit::Fail(Loud::chunk_map_too_short().into()));
         };
@@ -2188,8 +2194,8 @@ impl Driven<'_, '_> {
                 let mut header: Option<LoopHeaderValues> = None;
                 let park: Park = 'park: {
                     region_ops!(
-                        interp, code, chunk, registers, source, clause, index, stale, header, end,
-                        ops, pc, top, 'cold, 'region, 'park
+                        interp, code, chunk, registers, source, regions, clause, index, stale,
+                        header, end, ops, pc, top, 'cold, 'region, 'park
                     );
                     return CONTINUE;
                 };
