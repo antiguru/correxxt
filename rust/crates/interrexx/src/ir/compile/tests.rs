@@ -476,7 +476,7 @@ fn chain(depth: usize, prefix: bool, leaf: &str) -> Vec<u8> {
 /// `calls_nothing` scans a chain far deeper than a small stack holds frames
 /// for, binary and prefix, and still finds a call at its bottom.
 #[test]
-fn calls_nothing_walks_a_deep_chain_on_a_small_stack() {
+fn calls_nothing_scans_a_deep_chain_on_a_small_stack() {
     std::thread::Builder::new()
         .stack_size(256 * 1024)
         .spawn(|| {

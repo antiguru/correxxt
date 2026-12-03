@@ -2048,9 +2048,12 @@ pub(crate) fn compares_as_text(exprs: &Exprs, binary: ExprId) -> bool {
         return false;
     };
     is_comparison(op)
-        && [left, right].iter().any(|side| {
-            matches!(exprs.node(*side).kind(), NodeKind::Literal(bytes) if never_a_number(exprs.bytes(*bytes)))
-        })
+        && [left, right]
+            .iter()
+            .any(|side| match exprs.node(*side).kind() {
+                NodeKind::Literal(bytes) => never_a_number(exprs.bytes(*bytes)),
+                _ => false,
+            })
 }
 
 /// Whether `bytes` cannot be a number however `NUMERIC` is set: it is blank or

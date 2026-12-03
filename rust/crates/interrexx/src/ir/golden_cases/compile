@@ -2004,9 +2004,9 @@ registers: 2
 consts:
 
 # a comparison with a literal that is not a number compares as text
-# A comparison with a literal operand that can never be a number is decided as
-# strings at compile time, whichever side the literal is on; a literal that is
-# a number leaves the numeric rule to the evaluator.
+# A comparison with a literal operand that can never be a number is marked at
+# compile time to compare as strings, whichever side the literal is on; a
+# literal that is a number leaves the choice to run time.
 compile
 x = y = 'ok'
 x = 'ok' = y
