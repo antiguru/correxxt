@@ -1,7 +1,7 @@
 count 48
 /* A reference's required string value that raises raises in its clause,
-   with one send. RAISE does not convert its
-   DESCRIPTION. */
+   with one send. RAISE converts its DESCRIPTION at the clause, and not its
+   RC. */
 b1 = .once~new
 q1 = >b1
 signal on syntax name s1
@@ -21,10 +21,10 @@ call on error name u
 signal on syntax name s3
 call ru 'user', >nz
 call ru 'error', >nz
-call ru 'user', >bd
-say 'after bd user'
 call ru 'error', >bd
 say 'after bd error'
+call ru 'user', >bd
+say 'after bd user'
 exit
 s3: say 's3' condition('o')~code condition('o')~message; exit
 u: say 'handler' condition('c'); return
