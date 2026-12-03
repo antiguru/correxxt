@@ -221,6 +221,14 @@ impl Interp {
         let Some(Some(target)) = targets.get(index) else {
             return Err(Loud::instruction(&clause.kind).into());
         };
+        // A target with a default never reaches its binder with no value: its
+        // `Bind` skips the default's ops and their `BindDefault`, so its
+        // `skip` is not 0 and an absent argument returned above, and a
+        // `BindDefault` always carries a value. Anything else is an op stream
+        // the compiler does not emit.
+        if argument.is_none() && target.default.is_some() {
+            return Err(Loud::instruction(&clause.kind).into());
+        }
         self.bind_use_target(code, regions, index, target, argument, *strict, in_method)?;
         Ok(usize::cast_from(skip))
     }
@@ -313,13 +321,7 @@ impl Interp {
 
         // Present: bind the value. Absent: drop the target -- measured, an
         // absent target does not keep whatever it held before. A target with
-        // a default is never absent here: its `Bind` leaves an absent argument
-        // to the ops that compute the default, and their `BindDefault` binds
-        // the value.
-        debug_assert!(
-            argument.is_some() || target.default.is_none(),
-            "a USE ARG target with a default reached its binder with no value"
-        );
+        // a default is never absent here (`Interp::use_arg_op` says why).
         let value = argument;
         // A message or bracket term assigns as a `PARSE` target does, its
         // parts evaluated after the value's `>>>` line; it has no `drop`, so
