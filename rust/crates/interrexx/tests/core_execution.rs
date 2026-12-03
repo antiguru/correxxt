@@ -258,13 +258,14 @@ fn unbounded_external_recursion_raises_11_1_rather_than_overflowing() {
     );
 
     // Each level runs a nested driver on the Rust stack, so the stack check
-    // ends this recursion, below the depth bound and past where a bound of
-    // 10,000 would have.
+    // ends this recursion: past 10,000 levels in the optimised test build, and
+    // well short of the 100,000 depth bound, which would stop it within a few
+    // levels of the bound.
     let stdout = String::from_utf8_lossy(&outcome.stdout);
     let depth = stdout
         .strip_prefix("11.1 ")
         .and_then(|rest| rest.trim_end().parse::<usize>().ok())
         .unwrap_or_else(|| panic!("{stdout}{}", String::from_utf8_lossy(&outcome.stderr)));
-    assert!(depth > 10_000, "{depth} levels");
+    assert!(depth > 10_000 && depth < 90_000, "{depth} levels");
     assert_eq!(outcome.exit_code, 0);
 }

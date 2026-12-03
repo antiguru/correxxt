@@ -425,7 +425,7 @@ command = '.config/scripts/method-bodies-api.sh'
 filter = 'binary(method_bodies)'
 setup = 'method-bodies-api'
 
-# The collect_stress `_heavy_` tests each reach the call-depth cap with a collection at every
+# The collect_stress `_heavy_` tests each run a deep recursion with a collection at every
 # allocation. They start first so that they overlap the rest of the run.
 [[profile.default.overrides]]
 filter = 'binary(collect_stress) & test(/_heavy_/)'

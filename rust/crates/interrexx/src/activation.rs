@@ -1901,6 +1901,29 @@ mod frame_tests {
             assert!(interp.frame_at(live).is_none());
             assert!(interp.frame_at_mut(live).is_none());
         }
+        // With no activation running, depth 0 is the newest suspended one.
+        let running = interp
+            .activity
+            .running
+            .take()
+            .expect("a running activation");
+        let ids: Vec<_> = interp.frames().map(|activation| activation.id).collect();
+        assert_eq!(ids.len(), 3);
+        for (depth, id) in ids.iter().enumerate() {
+            assert_eq!(
+                interp.frame_at(depth).map(|a| a.id),
+                Some(*id),
+                "depth {depth}"
+            );
+            assert_eq!(
+                interp.frame_at_mut(depth).map(|a| a.id),
+                Some(*id),
+                "depth {depth}"
+            );
+        }
+        assert!(interp.frame_at(3).is_none());
+        assert!(interp.frame_at_mut(3).is_none());
+        interp.activity.running = Some(running);
     }
 }
 

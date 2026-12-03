@@ -201,12 +201,9 @@ pub(super) fn entered_receiver(entered: Entered, caller: Option<ObjRef>) -> Opti
 ///
 /// A call within one driver keeps its caller's level on the heap, not on the
 /// Rust stack, so [`Interp::stack_exhausted`] does not see that recursion
-/// grow; without a count a runaway recursion runs until memory is gone. A
-/// level takes about 1 KiB, so this bound holds a runaway recursion near
-/// 100 MiB. It equals `eval`'s `MAX_EVAL_DEPTH`, which a recursive function
-/// call or method send also reaches, so the three stop at about one depth.
-/// ooRexx sets no fixed depth: it raises 11.1 where its native stack runs
-/// low, about 22,000 calls on an 8 MiB stack (#1221).
+/// grow, and only this count bounds it. It equals `eval`'s `MAX_EVAL_DEPTH`,
+/// which a recursive function call or method send also reaches, so the three
+/// stop at the same depth.
 pub(crate) const MAX_ACTIVATION_DEPTH: usize = 100_000;
 
 impl Interp {

@@ -781,6 +781,8 @@ lang/call_signal_out_of_callee.rex
 lang/call_trace_nested.rex
 lang/call_depth_cap_function.rex
 lang/call_depth_cap_call.rex
+lang/call_depth_deep_function.rex
+lang/call_depth_deep_call.rex
 lang/call_callee_allocates.rex
 lang/send_in_argument.rex
 lang/send_callee_allocates.rex
