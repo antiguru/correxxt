@@ -144,7 +144,10 @@ fn lay_fixture(dir: &Path) {
          say 'lines' lines('extcfg.tmp')\ncall stream 'extcfg.tmp', 'c', 'close'\nexit\n\
          g: say 'g ran'; return 'extcfg.tmp'\n",
     );
-    file(b"extcfgcallee.rex", "'echo from callee'\nsay 'callee rc' rc\n");
+    file(
+        b"extcfgcallee.rex",
+        "'echo from callee'\nsay 'callee rc' rc\n",
+    );
     file(b"err42.rex", "say 1/0\n");
     file(b"err35.rex", "say 'x' +\n");
     for (name, body) in [
