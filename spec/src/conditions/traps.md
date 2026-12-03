@@ -309,8 +309,13 @@ an internal routine, ends the program as any other EXIT does
 Where the clause leaves a block that
 has a FINALLY clause, the routine is called from that FINALLY clause instead,
 as [the FINALLY page](r:instr.finally.handlers) says, and the trap is `ON`
-there too until the routine has returned. The first example writes the
-traceback lines that the error report gives.
+there too until the routine has returned. The clause may be one of the text of
+an INTERPRET: the routine is then called from the INTERPRET clause, whose line
+`SIGL` has, before control goes to the label, as the last example shows. Where
+a CATCH or FINALLY clause takes the condition of such a clause instead, the
+routine runs where that clause starts, as for a clause written directly
+([Deviation 191](r:instr.interpret.deviation.191)). The first example writes
+the traceback lines that the error report gives.
 
 ```rexx
 .traceoutput~destination(.echoes~new)
@@ -402,6 +407,25 @@ notready:
 ```output
 handler before
 label 42
+```
+
+```rexx
+call on notready
+signal on syntax
+interpret "x = linein('no-such-file.txt') || (1/0)"
+say 'not reached'
+exit
+syntax:
+  say 'syntax' sigl rc
+  exit
+notready:
+  say 'handler' sigl
+  return
+```
+
+```output
+handler 3
+syntax 3 42
 ```
 
 r[cond.traps.signal.label]

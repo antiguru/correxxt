@@ -4,7 +4,7 @@ kind: instruction
 syntax: "INTERPRET expression"
 ansi: "6.3.2.62, 8.3.10"
 rexxref: "Keyword Instructions > INTERPRET"
-deviations: [51, 66, 76]
+deviations: [51, 66, 76, 191]
 ---
 
 # INTERPRET
@@ -544,4 +544,56 @@ say c~code c~stackFrames~items f~type (f~name == .context~package~name)
 
 ```output
 16.1 1 PROGRAM 1
+```
+
+r[instr.interpret.deviation.191]
+A clause of the text of an INTERPRET that raises a condition a CATCH or
+FINALLY clause takes, and conditions that `CALL ON` traps took, owes the
+handlers of those traps as a clause written directly does: they run where the
+CATCH clause starts ([`r[instr.catch.handlers]`](r:instr.catch.handlers)), or
+where the FINALLY clause starts that the block is left through
+([`r[instr.finally.handlers]`](r:instr.finally.handlers)), called from the
+INTERPRET clause, whose line `SIGL` has. ooRexx does not run them: in the
+first example it prints `caught` only, and in the second `fin` and `caught 42`
+([Deviation 191](../deviations.md)).
+
+```rexx
+call on notready
+do
+  interpret "x = linein('no-such-file.txt') || (1/0)"
+catch syntax
+  say 'caught'
+end
+exit
+notready:
+  say 'handler' sigl
+  return
+```
+
+```output
+handler 3
+caught
+```
+
+```rexx
+call on notready
+do
+  do
+    interpret "x = linein('no-such-file.txt') || (1/0)"
+  finally
+    say 'fin'
+  end
+catch syntax
+  say 'caught' rc
+end
+exit
+notready:
+  say 'handler' sigl
+  return
+```
+
+```output
+handler 4
+fin
+caught 42
 ```

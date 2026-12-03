@@ -1736,3 +1736,13 @@ control goes on to the label of the SIGNAL trap with the condition the clause
 raised, without running the FINALLY clause where there is one. An EXIT in a
 `::routine` or external routine ends only that routine on both
 ([rule](r:cond.traps.deviation.190)). Ruled by the owner on 2026-12-03.
+
+## 191. CALL trap handlers an INTERPRET clause owes to a CATCH or FINALLY clause
+
+A clause of the text of an INTERPRET that raises a condition a CATCH or
+FINALLY clause takes, and conditions that `CALL ON` traps took, owes their
+handlers as a clause written directly does: they run where the CATCH or
+FINALLY clause starts, called from the INTERPRET clause. ooRexx drops them,
+for a CATCH clause and for a FINALLY clause alike, though it runs them where a
+`SIGNAL ON` trap takes the condition
+([rule](r:instr.interpret.deviation.191)). Ruled by the owner on 2026-12-03.
