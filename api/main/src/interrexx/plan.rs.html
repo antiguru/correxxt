@@ -10,9 +10,9 @@
 <a href=#10 id=10 data-nosnippet>10</a><span class="kw">use </span>interrexx_cast::{CastFrom, CastTruncate};
 <a href=#11 id=11 data-nosnippet>11</a><span class="kw">use </span>interrexx_core::ObjRef;
 <a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span>interrexx_parse::{
-<a href=#13 id=13 data-nosnippet>13</a>    Args, Call, CodeBody, DirectiveKind, ExprRef, ExprView, Fragment, Instruction, InstructionKind,
-<a href=#14 id=14 data-nosnippet>14</a>    Loop, LoopKind, Parse, ParseSource, Program, ProgramSource, Redirection, Signal, SymbolId,
-<a href=#15 id=15 data-nosnippet>15</a>    SymbolTable, Tail, Target, Trace, Use, VariableRef, compound_parts,
+<a href=#13 id=13 data-nosnippet>13</a>    Args, Call, CallTarget, CodeBody, DirectiveKind, ExprId, Exprs, Fragment, Instruction,
+<a href=#14 id=14 data-nosnippet>14</a>    InstructionKind, Loop, LoopKind, NodeKind, Parse, ParseSource, Program, ProgramSource,
+<a href=#15 id=15 data-nosnippet>15</a>    Redirection, Signal, SymbolId, SymbolTable, Tail, Trace, Use, VariableRef, compound_parts,
 <a href=#16 id=16 data-nosnippet>16</a>};
 <a href=#17 id=17 data-nosnippet>17</a><span class="kw">use </span>std::rc::Rc;
 <a href=#18 id=18 data-nosnippet>18</a>
@@ -591,12 +591,12 @@
 <a href=#591 id=591 data-nosnippet>591</a>    </span><span class="kw">fn </span>note_instruction(<span class="kw-2">&amp;mut </span><span class="self">self</span>, body: <span class="kw-2">&amp;</span>CodeBody, kind: <span class="kw-2">&amp;</span>InstructionKind, symbols: <span class="kw-2">&amp;</span>SymbolTable) {
 <a href=#592 id=592 data-nosnippet>592</a>        <span class="kw">match </span>kind {
 <a href=#593 id=593 data-nosnippet>593</a>            InstructionKind::Assignment { target, value } =&gt; {
-<a href=#594 id=594 data-nosnippet>594</a>                <span class="self">self</span>.note(body.expr(<span class="kw-2">*</span>target), symbols);
-<a href=#595 id=595 data-nosnippet>595</a>                <span class="self">self</span>.note(body.expr(<span class="kw-2">*</span>value), symbols);
+<a href=#594 id=594 data-nosnippet>594</a>                <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, <span class="kw-2">*</span>target, symbols);
+<a href=#595 id=595 data-nosnippet>595</a>                <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, <span class="kw-2">*</span>value, symbols);
 <a href=#596 id=596 data-nosnippet>596</a>            }
 <a href=#597 id=597 data-nosnippet>597</a>            InstructionKind::Message { term, value } =&gt; {
-<a href=#598 id=598 data-nosnippet>598</a>                <span class="self">self</span>.note(body.expr(<span class="kw-2">*</span>term), symbols);
-<a href=#599 id=599 data-nosnippet>599</a>                <span class="self">self</span>.note_opt(value.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
+<a href=#598 id=598 data-nosnippet>598</a>                <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, <span class="kw-2">*</span>term, symbols);
+<a href=#599 id=599 data-nosnippet>599</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, value.as_ref().copied(), symbols);
 <a href=#600 id=600 data-nosnippet>600</a>            }
 <a href=#601 id=601 data-nosnippet>601</a>            InstructionKind::Command { expression }
 <a href=#602 id=602 data-nosnippet>602</a>            | InstructionKind::Push { expression }
@@ -606,28 +606,28 @@
 <a href=#606 id=606 data-nosnippet>606</a>            | InstructionKind::Exit { expression }
 <a href=#607 id=607 data-nosnippet>607</a>            | InstructionKind::Reply { expression }
 <a href=#608 id=608 data-nosnippet>608</a>            | InstructionKind::Numeric { expression, .. } =&gt; {
-<a href=#609 id=609 data-nosnippet>609</a>                <span class="self">self</span>.note_opt(expression.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols)
+<a href=#609 id=609 data-nosnippet>609</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, expression.as_ref().copied(), symbols)
 <a href=#610 id=610 data-nosnippet>610</a>            }
 <a href=#611 id=611 data-nosnippet>611</a>            InstructionKind::Interpret { expression } | InstructionKind::Options { expression } =&gt; {
 <a href=#612 id=612 data-nosnippet>612</a>                <span class="self">self</span>.keeps_the_trace_setting = <span class="bool-val">false</span>;
-<a href=#613 id=613 data-nosnippet>613</a>                <span class="self">self</span>.note(body.expr(<span class="kw-2">*</span>expression), symbols);
+<a href=#613 id=613 data-nosnippet>613</a>                <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, <span class="kw-2">*</span>expression, symbols);
 <a href=#614 id=614 data-nosnippet>614</a>            }
 <a href=#615 id=615 data-nosnippet>615</a>            InstructionKind::Do(loop_) | InstructionKind::Loop(loop_) =&gt; {
 <a href=#616 id=616 data-nosnippet>616</a>                <span class="self">self</span>.note_loop(body, loop_, symbols);
 <a href=#617 id=617 data-nosnippet>617</a>            }
 <a href=#618 id=618 data-nosnippet>618</a>            InstructionKind::If { condition, .. } | InstructionKind::When { condition, .. } =&gt; {
-<a href=#619 id=619 data-nosnippet>619</a>                <span class="self">self</span>.note(body.expr(<span class="kw-2">*</span>condition), symbols);
+<a href=#619 id=619 data-nosnippet>619</a>                <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, <span class="kw-2">*</span>condition, symbols);
 <a href=#620 id=620 data-nosnippet>620</a>            }
 <a href=#621 id=621 data-nosnippet>621</a>            InstructionKind::WhenCase { values, .. } =&gt; {
 <a href=#622 id=622 data-nosnippet>622</a>                <span class="kw">for </span>value <span class="kw">in </span>values {
-<a href=#623 id=623 data-nosnippet>623</a>                    <span class="self">self</span>.note(body.expr(<span class="kw-2">*</span>value), symbols);
+<a href=#623 id=623 data-nosnippet>623</a>                    <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, <span class="kw-2">*</span>value, symbols);
 <a href=#624 id=624 data-nosnippet>624</a>                }
 <a href=#625 id=625 data-nosnippet>625</a>            }
 <a href=#626 id=626 data-nosnippet>626</a>            InstructionKind::Select { case, .. } =&gt; {
-<a href=#627 id=627 data-nosnippet>627</a>                <span class="self">self</span>.note_opt(case.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols)
+<a href=#627 id=627 data-nosnippet>627</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, case.as_ref().copied(), symbols)
 <a href=#628 id=628 data-nosnippet>628</a>            }
 <a href=#629 id=629 data-nosnippet>629</a>            InstructionKind::Catch(handler) =&gt; {
-<a href=#630 id=630 data-nosnippet>630</a>                <span class="self">self</span>.note_opt(handler.variable.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
+<a href=#630 id=630 data-nosnippet>630</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, handler.variable.as_ref().copied(), symbols);
 <a href=#631 id=631 data-nosnippet>631</a>                <span class="kw">for </span>condition <span class="kw">in </span><span class="kw-2">&amp;</span>handler.conditions {
 <a href=#632 id=632 data-nosnippet>632</a>                    <span class="kw">if let </span><span class="prelude-val">Some</span>(interrexx_parse::CatchCode::Variable(name)) = condition.code {
 <a href=#633 id=633 data-nosnippet>633</a>                        <span class="self">self</span>.note_variable_ref(<span class="kw-2">&amp;</span>VariableRef::Direct(name), symbols);
@@ -661,39 +661,39 @@
 <a href=#661 id=661 data-nosnippet>661</a>            InstructionKind::Call(call) =&gt; <span class="self">self</span>.note_call(body, call, symbols),
 <a href=#662 id=662 data-nosnippet>662</a>            InstructionKind::Signal(signal) =&gt; {
 <a href=#663 id=663 data-nosnippet>663</a>                <span class="kw">if let </span>Signal::Value(expr) = <span class="kw-2">&amp;**</span>signal {
-<a href=#664 id=664 data-nosnippet>664</a>                    <span class="self">self</span>.note(body.expr(<span class="kw-2">*</span>expr), symbols);
+<a href=#664 id=664 data-nosnippet>664</a>                    <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, <span class="kw-2">*</span>expr, symbols);
 <a href=#665 id=665 data-nosnippet>665</a>                }
 <a href=#666 id=666 data-nosnippet>666</a>                <span class="comment">// `Label`/`Trap` name a label or a condition, neither a
 <a href=#667 id=667 data-nosnippet>667</a>                // data variable.
 <a href=#668 id=668 data-nosnippet>668</a>            </span>}
 <a href=#669 id=669 data-nosnippet>669</a>            InstructionKind::Guard(guard) =&gt; {
-<a href=#670 id=670 data-nosnippet>670</a>                <span class="self">self</span>.note_opt(guard.condition.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols)
+<a href=#670 id=670 data-nosnippet>670</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, guard.condition.as_ref().copied(), symbols)
 <a href=#671 id=671 data-nosnippet>671</a>            }
 <a href=#672 id=672 data-nosnippet>672</a>            InstructionKind::Forward(forward) =&gt; {
-<a href=#673 id=673 data-nosnippet>673</a>                <span class="self">self</span>.note_opt(forward.to.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
-<a href=#674 id=674 data-nosnippet>674</a>                <span class="self">self</span>.note_opt(forward.message.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
-<a href=#675 id=675 data-nosnippet>675</a>                <span class="self">self</span>.note_opt(forward.class.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
-<a href=#676 id=676 data-nosnippet>676</a>                <span class="self">self</span>.note_opt(forward.arguments.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
+<a href=#673 id=673 data-nosnippet>673</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, forward.to.as_ref().copied(), symbols);
+<a href=#674 id=674 data-nosnippet>674</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, forward.message.as_ref().copied(), symbols);
+<a href=#675 id=675 data-nosnippet>675</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, forward.class.as_ref().copied(), symbols);
+<a href=#676 id=676 data-nosnippet>676</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, forward.arguments.as_ref().copied(), symbols);
 <a href=#677 id=677 data-nosnippet>677</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(items) = <span class="kw-2">&amp;</span>forward.array {
-<a href=#678 id=678 data-nosnippet>678</a>                    <span class="self">self</span>.note_args(body.args(items), symbols);
+<a href=#678 id=678 data-nosnippet>678</a>                    <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, body.args(items), symbols);
 <a href=#679 id=679 data-nosnippet>679</a>                }
 <a href=#680 id=680 data-nosnippet>680</a>            }
 <a href=#681 id=681 data-nosnippet>681</a>            InstructionKind::Raise(raise) | InstructionKind::Throw(raise) =&gt; {
-<a href=#682 id=682 data-nosnippet>682</a>                <span class="self">self</span>.note_opt(raise.rc.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
-<a href=#683 id=683 data-nosnippet>683</a>                <span class="self">self</span>.note_opt(raise.description.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
-<a href=#684 id=684 data-nosnippet>684</a>                <span class="self">self</span>.note_opt(raise.additional.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
+<a href=#682 id=682 data-nosnippet>682</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, raise.rc.as_ref().copied(), symbols);
+<a href=#683 id=683 data-nosnippet>683</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, raise.description.as_ref().copied(), symbols);
+<a href=#684 id=684 data-nosnippet>684</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, raise.additional.as_ref().copied(), symbols);
 <a href=#685 id=685 data-nosnippet>685</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(items) = <span class="kw-2">&amp;</span>raise.array {
-<a href=#686 id=686 data-nosnippet>686</a>                    <span class="self">self</span>.note_args(body.args(items), symbols);
+<a href=#686 id=686 data-nosnippet>686</a>                    <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, body.args(items), symbols);
 <a href=#687 id=687 data-nosnippet>687</a>                }
 <a href=#688 id=688 data-nosnippet>688</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(result) = <span class="kw-2">&amp;</span>raise.result {
-<a href=#689 id=689 data-nosnippet>689</a>                    <span class="self">self</span>.note_opt(result.value.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
+<a href=#689 id=689 data-nosnippet>689</a>                    <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, result.value.as_ref().copied(), symbols);
 <a href=#690 id=690 data-nosnippet>690</a>                }
 <a href=#691 id=691 data-nosnippet>691</a>            }
 <a href=#692 id=692 data-nosnippet>692</a>            InstructionKind::Use(use_) =&gt; <span class="kw">match </span><span class="kw-2">&amp;**</span>use_ {
 <a href=#693 id=693 data-nosnippet>693</a>                Use::Arg { targets, .. } =&gt; {
 <a href=#694 id=694 data-nosnippet>694</a>                    <span class="kw">for </span>target <span class="kw">in </span>targets.iter().flatten() {
-<a href=#695 id=695 data-nosnippet>695</a>                        <span class="self">self</span>.note(body.expr(target.target), symbols);
-<a href=#696 id=696 data-nosnippet>696</a>                        <span class="self">self</span>.note_opt(target.default.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
+<a href=#695 id=695 data-nosnippet>695</a>                        <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, target.target, symbols);
+<a href=#696 id=696 data-nosnippet>696</a>                        <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, target.default.as_ref().copied(), symbols);
 <a href=#697 id=697 data-nosnippet>697</a>                    }
 <a href=#698 id=698 data-nosnippet>698</a>                }
 <a href=#699 id=699 data-nosnippet>699</a>                Use::Local { variables } =&gt; {
@@ -703,8 +703,8 @@
 <a href=#703 id=703 data-nosnippet>703</a>                }
 <a href=#704 id=704 data-nosnippet>704</a>            },
 <a href=#705 id=705 data-nosnippet>705</a>            InstructionKind::Address(address) =&gt; {
-<a href=#706 id=706 data-nosnippet>706</a>                <span class="self">self</span>.note_opt(address.dynamic.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
-<a href=#707 id=707 data-nosnippet>707</a>                <span class="self">self</span>.note_opt(address.command.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
+<a href=#706 id=706 data-nosnippet>706</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, address.dynamic.as_ref().copied(), symbols);
+<a href=#707 id=707 data-nosnippet>707</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, address.command.as_ref().copied(), symbols);
 <a href=#708 id=708 data-nosnippet>708</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(io) = <span class="kw-2">&amp;</span>address.io {
 <a href=#709 id=709 data-nosnippet>709</a>                    <span class="kw">for </span>redirection <span class="kw">in </span>[<span class="kw-2">&amp;</span>io.input, <span class="kw-2">&amp;</span>io.output, <span class="kw-2">&amp;</span>io.error] {
 <a href=#710 id=710 data-nosnippet>710</a>                        <span class="kw">match </span>redirection {
@@ -714,7 +714,7 @@
 <a href=#714 id=714 data-nosnippet>714</a>                            // gives one, id and all.
 <a href=#715 id=715 data-nosnippet>715</a>                            </span>Redirection::Stem(id) =&gt; <span class="self">self</span>.bind(<span class="kw-2">*</span>id, symbols.name(<span class="kw-2">*</span>id)),
 <a href=#716 id=716 data-nosnippet>716</a>                            Redirection::Stream(expr) | Redirection::Using(expr) =&gt; {
-<a href=#717 id=717 data-nosnippet>717</a>                                <span class="self">self</span>.note(body.expr(<span class="kw-2">*</span>expr), symbols);
+<a href=#717 id=717 data-nosnippet>717</a>                                <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, <span class="kw-2">*</span>expr, symbols);
 <a href=#718 id=718 data-nosnippet>718</a>                            }
 <a href=#719 id=719 data-nosnippet>719</a>                            Redirection::Default | Redirection::Normal =&gt; {}
 <a href=#720 id=720 data-nosnippet>720</a>                        }
@@ -724,7 +724,7 @@
 <a href=#724 id=724 data-nosnippet>724</a>            InstructionKind::Trace(trace) =&gt; {
 <a href=#725 id=725 data-nosnippet>725</a>                <span class="self">self</span>.keeps_the_trace_setting = <span class="bool-val">false</span>;
 <a href=#726 id=726 data-nosnippet>726</a>                <span class="kw">if let </span>Trace::Value(expr) = trace {
-<a href=#727 id=727 data-nosnippet>727</a>                    <span class="self">self</span>.note(body.expr(<span class="kw-2">*</span>expr), symbols);
+<a href=#727 id=727 data-nosnippet>727</a>                    <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, <span class="kw-2">*</span>expr, symbols);
 <a href=#728 id=728 data-nosnippet>728</a>                }
 <a href=#729 id=729 data-nosnippet>729</a>            }
 <a href=#730 id=730 data-nosnippet>730</a>        }
@@ -740,491 +740,482 @@
 <a href=#740 id=740 data-nosnippet>740</a>        }
 <a href=#741 id=741 data-nosnippet>741</a>        <span class="kw">match </span><span class="kw-2">&amp;</span>loop_.kind {
 <a href=#742 id=742 data-nosnippet>742</a>            LoopKind::Simple | LoopKind::Forever =&gt; {}
-<a href=#743 id=743 data-nosnippet>743</a>            LoopKind::Count(count) =&gt; <span class="self">self</span>.note_opt(count.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols),
+<a href=#743 id=743 data-nosnippet>743</a>            LoopKind::Count(count) =&gt; <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, count.as_ref().copied(), symbols),
 <a href=#744 id=744 data-nosnippet>744</a>            LoopKind::Controlled(controlled) =&gt; {
 <a href=#745 id=745 data-nosnippet>745</a>                <span class="self">self</span>.bind(controlled.control, symbols.name(controlled.control));
-<a href=#746 id=746 data-nosnippet>746</a>                <span class="self">self</span>.note(body.expr(controlled.initial), symbols);
-<a href=#747 id=747 data-nosnippet>747</a>                <span class="self">self</span>.note_opt(controlled.to.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
-<a href=#748 id=748 data-nosnippet>748</a>                <span class="self">self</span>.note_opt(controlled.by.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
-<a href=#749 id=749 data-nosnippet>749</a>                <span class="self">self</span>.note_opt(
-<a href=#750 id=750 data-nosnippet>750</a>                    controlled.for_count.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)),
-<a href=#751 id=751 data-nosnippet>751</a>                    symbols,
-<a href=#752 id=752 data-nosnippet>752</a>                );
-<a href=#753 id=753 data-nosnippet>753</a>            }
-<a href=#754 id=754 data-nosnippet>754</a>            LoopKind::Over {
-<a href=#755 id=755 data-nosnippet>755</a>                control,
-<a href=#756 id=756 data-nosnippet>756</a>                target,
-<a href=#757 id=757 data-nosnippet>757</a>                for_count,
-<a href=#758 id=758 data-nosnippet>758</a>            } =&gt; {
-<a href=#759 id=759 data-nosnippet>759</a>                <span class="self">self</span>.bind(<span class="kw-2">*</span>control, symbols.name(<span class="kw-2">*</span>control));
-<a href=#760 id=760 data-nosnippet>760</a>                <span class="self">self</span>.note(body.expr(<span class="kw-2">*</span>target), symbols);
-<a href=#761 id=761 data-nosnippet>761</a>                <span class="self">self</span>.note_opt(for_count.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
-<a href=#762 id=762 data-nosnippet>762</a>            }
-<a href=#763 id=763 data-nosnippet>763</a>            LoopKind::With {
-<a href=#764 id=764 data-nosnippet>764</a>                index,
-<a href=#765 id=765 data-nosnippet>765</a>                item,
-<a href=#766 id=766 data-nosnippet>766</a>                target,
-<a href=#767 id=767 data-nosnippet>767</a>                for_count,
-<a href=#768 id=768 data-nosnippet>768</a>            } =&gt; {
-<a href=#769 id=769 data-nosnippet>769</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(index) = index {
-<a href=#770 id=770 data-nosnippet>770</a>                    <span class="self">self</span>.bind(<span class="kw-2">*</span>index, symbols.name(<span class="kw-2">*</span>index));
+<a href=#746 id=746 data-nosnippet>746</a>                <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, controlled.initial, symbols);
+<a href=#747 id=747 data-nosnippet>747</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, controlled.to.as_ref().copied(), symbols);
+<a href=#748 id=748 data-nosnippet>748</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, controlled.by.as_ref().copied(), symbols);
+<a href=#749 id=749 data-nosnippet>749</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, controlled.for_count, symbols);
+<a href=#750 id=750 data-nosnippet>750</a>            }
+<a href=#751 id=751 data-nosnippet>751</a>            LoopKind::Over {
+<a href=#752 id=752 data-nosnippet>752</a>                control,
+<a href=#753 id=753 data-nosnippet>753</a>                target,
+<a href=#754 id=754 data-nosnippet>754</a>                for_count,
+<a href=#755 id=755 data-nosnippet>755</a>            } =&gt; {
+<a href=#756 id=756 data-nosnippet>756</a>                <span class="self">self</span>.bind(<span class="kw-2">*</span>control, symbols.name(<span class="kw-2">*</span>control));
+<a href=#757 id=757 data-nosnippet>757</a>                <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, <span class="kw-2">*</span>target, symbols);
+<a href=#758 id=758 data-nosnippet>758</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, for_count.as_ref().copied(), symbols);
+<a href=#759 id=759 data-nosnippet>759</a>            }
+<a href=#760 id=760 data-nosnippet>760</a>            LoopKind::With {
+<a href=#761 id=761 data-nosnippet>761</a>                index,
+<a href=#762 id=762 data-nosnippet>762</a>                item,
+<a href=#763 id=763 data-nosnippet>763</a>                target,
+<a href=#764 id=764 data-nosnippet>764</a>                for_count,
+<a href=#765 id=765 data-nosnippet>765</a>            } =&gt; {
+<a href=#766 id=766 data-nosnippet>766</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(index) = index {
+<a href=#767 id=767 data-nosnippet>767</a>                    <span class="self">self</span>.bind(<span class="kw-2">*</span>index, symbols.name(<span class="kw-2">*</span>index));
+<a href=#768 id=768 data-nosnippet>768</a>                }
+<a href=#769 id=769 data-nosnippet>769</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(item) = item {
+<a href=#770 id=770 data-nosnippet>770</a>                    <span class="self">self</span>.bind(<span class="kw-2">*</span>item, symbols.name(<span class="kw-2">*</span>item));
 <a href=#771 id=771 data-nosnippet>771</a>                }
-<a href=#772 id=772 data-nosnippet>772</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(item) = item {
-<a href=#773 id=773 data-nosnippet>773</a>                    <span class="self">self</span>.bind(<span class="kw-2">*</span>item, symbols.name(<span class="kw-2">*</span>item));
-<a href=#774 id=774 data-nosnippet>774</a>                }
-<a href=#775 id=775 data-nosnippet>775</a>                <span class="self">self</span>.note(body.expr(<span class="kw-2">*</span>target), symbols);
-<a href=#776 id=776 data-nosnippet>776</a>                <span class="self">self</span>.note_opt(for_count.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
-<a href=#777 id=777 data-nosnippet>777</a>            }
+<a href=#772 id=772 data-nosnippet>772</a>                <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, <span class="kw-2">*</span>target, symbols);
+<a href=#773 id=773 data-nosnippet>773</a>                <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, for_count.as_ref().copied(), symbols);
+<a href=#774 id=774 data-nosnippet>774</a>            }
+<a href=#775 id=775 data-nosnippet>775</a>        }
+<a href=#776 id=776 data-nosnippet>776</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(conditional) = <span class="kw-2">&amp;</span>loop_.conditional {
+<a href=#777 id=777 data-nosnippet>777</a>            <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, conditional.condition, symbols);
 <a href=#778 id=778 data-nosnippet>778</a>        }
-<a href=#779 id=779 data-nosnippet>779</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(conditional) = <span class="kw-2">&amp;</span>loop_.conditional {
-<a href=#780 id=780 data-nosnippet>780</a>            <span class="self">self</span>.note(body.expr(conditional.condition), symbols);
-<a href=#781 id=781 data-nosnippet>781</a>        }
-<a href=#782 id=782 data-nosnippet>782</a>    }
-<a href=#783 id=783 data-nosnippet>783</a>
-<a href=#784 id=784 data-nosnippet>784</a>    <span class="doccomment">/// A `PARSE`/`ARG`/`PULL` instruction's own names: `PARSE VAR name`'s
-<a href=#785 id=785 data-nosnippet>785</a>    /// source variable (read from, so bound the same way any read is), any
-<a href=#786 id=786 data-nosnippet>786</a>    /// expression a `VALUE` source or a trigger's pattern carries, and
-<a href=#787 id=787 data-nosnippet>787</a>    /// every template target -- already expressions (`ast.rs`'s own doc: a
-<a href=#788 id=788 data-nosnippet>788</a>    /// dropped `.` placeholder aside, a target is a `Variable`/`Stem`/
-<a href=#789 id=789 data-nosnippet>789</a>    /// `Compound` node), so `note` alone is enough for them.
-<a href=#790 id=790 data-nosnippet>790</a>    </span><span class="kw">fn </span>note_parse(<span class="kw-2">&amp;mut </span><span class="self">self</span>, body: <span class="kw-2">&amp;</span>CodeBody, parse: <span class="kw-2">&amp;</span>Parse, symbols: <span class="kw-2">&amp;</span>SymbolTable) {
-<a href=#791 id=791 data-nosnippet>791</a>        <span class="kw">match </span><span class="kw-2">&amp;</span>parse.source {
-<a href=#792 id=792 data-nosnippet>792</a>            ParseSource::Var(id) =&gt; <span class="self">self</span>.bind(<span class="kw-2">*</span>id, symbols.name(<span class="kw-2">*</span>id)),
-<a href=#793 id=793 data-nosnippet>793</a>            ParseSource::Value(expr) =&gt; {
-<a href=#794 id=794 data-nosnippet>794</a>                <span class="self">self</span>.note_opt(expr.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols)
-<a href=#795 id=795 data-nosnippet>795</a>            }
-<a href=#796 id=796 data-nosnippet>796</a>            ParseSource::Arg
-<a href=#797 id=797 data-nosnippet>797</a>            | ParseSource::LineIn
-<a href=#798 id=798 data-nosnippet>798</a>            | ParseSource::Pull
-<a href=#799 id=799 data-nosnippet>799</a>            | ParseSource::Source
-<a href=#800 id=800 data-nosnippet>800</a>            | ParseSource::Version =&gt; {}
-<a href=#801 id=801 data-nosnippet>801</a>        }
-<a href=#802 id=802 data-nosnippet>802</a>        <span class="kw">for </span>trigger <span class="kw">in </span>parse.template.iter().flatten() {
-<a href=#803 id=803 data-nosnippet>803</a>            <span class="self">self</span>.note_opt(trigger.value.as_ref().map(|e| body.expr(<span class="kw-2">*</span>e)), symbols);
-<a href=#804 id=804 data-nosnippet>804</a>            <span class="self">self</span>.note_args(body.args(<span class="kw-2">&amp;</span>trigger.targets), symbols);
-<a href=#805 id=805 data-nosnippet>805</a>        }
-<a href=#806 id=806 data-nosnippet>806</a>    }
-<a href=#807 id=807 data-nosnippet>807</a>
-<a href=#808 id=808 data-nosnippet>808</a>    <span class="doccomment">/// A `CALL`'s own names: a dynamic target and every argument. `Named`'s
-<a href=#809 id=809 data-nosnippet>809</a>    /// own `name`/`literal` and `Qualified`'s `namespace`/`name` are a
-<a href=#810 id=810 data-nosnippet>810</a>    /// routine name and a namespace, resolved by their own search, never
-<a href=#811 id=811 data-nosnippet>811</a>    /// through `slot_of`; `Trap` names a condition, not a variable.
-<a href=#812 id=812 data-nosnippet>812</a>    </span><span class="kw">fn </span>note_call(<span class="kw-2">&amp;mut </span><span class="self">self</span>, body: <span class="kw-2">&amp;</span>CodeBody, call: <span class="kw-2">&amp;</span>Call, symbols: <span class="kw-2">&amp;</span>SymbolTable) {
-<a href=#813 id=813 data-nosnippet>813</a>        <span class="kw">match </span>call {
-<a href=#814 id=814 data-nosnippet>814</a>            Call::Named { name, args, .. } =&gt; {
-<a href=#815 id=815 data-nosnippet>815</a>                <span class="kw">if </span>names_trace(name) {
-<a href=#816 id=816 data-nosnippet>816</a>                    <span class="self">self</span>.keeps_the_trace_setting = <span class="bool-val">false</span>;
-<a href=#817 id=817 data-nosnippet>817</a>                }
-<a href=#818 id=818 data-nosnippet>818</a>                <span class="self">self</span>.note_args(body.args(args), symbols);
-<a href=#819 id=819 data-nosnippet>819</a>            }
-<a href=#820 id=820 data-nosnippet>820</a>            Call::Qualified { name, args, .. } =&gt; {
-<a href=#821 id=821 data-nosnippet>821</a>                <span class="kw">if </span>names_trace(symbols.name(<span class="kw-2">*</span>name).as_bytes()) {
-<a href=#822 id=822 data-nosnippet>822</a>                    <span class="self">self</span>.keeps_the_trace_setting = <span class="bool-val">false</span>;
-<a href=#823 id=823 data-nosnippet>823</a>                }
-<a href=#824 id=824 data-nosnippet>824</a>                <span class="self">self</span>.note_args(body.args(args), symbols);
-<a href=#825 id=825 data-nosnippet>825</a>            }
-<a href=#826 id=826 data-nosnippet>826</a>            Call::Dynamic { target, args } =&gt; {
-<a href=#827 id=827 data-nosnippet>827</a>                <span class="comment">// The target is a run-time value, so this cannot be read here.
-<a href=#828 id=828 data-nosnippet>828</a>                </span><span class="self">self</span>.keeps_the_trace_setting = <span class="bool-val">false</span>;
-<a href=#829 id=829 data-nosnippet>829</a>                <span class="self">self</span>.note(body.expr(<span class="kw-2">*</span>target), symbols);
-<a href=#830 id=830 data-nosnippet>830</a>                <span class="self">self</span>.note_args(body.args(args), symbols);
-<a href=#831 id=831 data-nosnippet>831</a>            }
-<a href=#832 id=832 data-nosnippet>832</a>            Call::Trap(<span class="kw">_</span>) =&gt; {}
-<a href=#833 id=833 data-nosnippet>833</a>        }
-<a href=#834 id=834 data-nosnippet>834</a>    }
-<a href=#835 id=835 data-nosnippet>835</a>
-<a href=#836 id=836 data-nosnippet>836</a>    <span class="doccomment">/// One `Drop`/`Expose`/`Procedure`/`Use Local` target.
-<a href=#837 id=837 data-nosnippet>837</a>    </span><span class="kw">fn </span>note_variable_ref(<span class="kw-2">&amp;mut </span><span class="self">self</span>, var_ref: <span class="kw-2">&amp;</span>VariableRef, symbols: <span class="kw-2">&amp;</span>SymbolTable) {
-<a href=#838 id=838 data-nosnippet>838</a>        <span class="kw">let </span>(VariableRef::Direct(id) | VariableRef::Indirect(id)) = <span class="kw-2">*</span>var_ref;
-<a href=#839 id=839 data-nosnippet>839</a>        <span class="kw">let </span>name = symbols.name(id);
-<a href=#840 id=840 data-nosnippet>840</a>        <span class="kw">if </span>name.contains(<span class="string">'.'</span>) {
-<a href=#841 id=841 data-nosnippet>841</a>            <span class="self">self</span>.note_compound_name(id, name);
-<a href=#842 id=842 data-nosnippet>842</a>        } <span class="kw">else </span>{
-<a href=#843 id=843 data-nosnippet>843</a>            <span class="self">self</span>.bind(id, name);
-<a href=#844 id=844 data-nosnippet>844</a>        }
-<a href=#845 id=845 data-nosnippet>845</a>    }
-<a href=#846 id=846 data-nosnippet>846</a>
-<a href=#847 id=847 data-nosnippet>847</a>    <span class="doccomment">/// Registers every name a compound-shaped spelling's decomposition
-<a href=#848 id=848 data-nosnippet>848</a>    /// touches: the stem itself, and any tail piece that is a variable
-<a href=#849 id=849 data-nosnippet>849</a>    /// -- a constant piece (a bare digit run, or the empty piece a
-<a href=#850 id=850 data-nosnippet>850</a>    /// trailing period leaves) names nothing. `name` is either a `Compound`
-<a href=#851 id=851 data-nosnippet>851</a>    /// expression's own interned spelling, or a `Drop`/`Expose`/
-<a href=#852 id=852 data-nosnippet>852</a>    /// `Procedure`/`Use Local` target's, once `note_variable_ref` has
-<a href=#853 id=853 data-nosnippet>853</a>    /// already established it is compound- or stem-shaped.
-<a href=#854 id=854 data-nosnippet>854</a>    </span><span class="kw">fn </span>note_compound_name(<span class="kw-2">&amp;mut </span><span class="self">self</span>, id: SymbolId, name: <span class="kw-2">&amp;</span>str) {
-<a href=#855 id=855 data-nosnippet>855</a>        <span class="kw">let </span><span class="kw-2">mut </span>entry = CompoundName::split(name);
-<a href=#856 id=856 data-nosnippet>856</a>        <span class="comment">// The stem's slot, kept for the same reason each piece's is: a
-<a href=#857 id=857 data-nosnippet>857</a>        // compound reference reads or writes the stem object through it, so
-<a href=#858 id=858 data-nosnippet>858</a>        // finding it costs an index into the frame instead of hashing the
-<a href=#859 id=859 data-nosnippet>859</a>        // stem's bytes at every reference.
-<a href=#860 id=860 data-nosnippet>860</a>        </span>entry.stem_at = <span class="prelude-val">Some</span>(<span class="self">self</span>.slot_for(<span class="kw-2">&amp;</span>entry.stem));
-<a href=#861 id=861 data-nosnippet>861</a>        <span class="kw">for </span>piece <span class="kw">in </span><span class="kw-2">&amp;mut </span>entry.tails {
-<a href=#862 id=862 data-nosnippet>862</a>            <span class="kw">if let </span>TailPiece::Variable { name, at } = piece {
-<a href=#863 id=863 data-nosnippet>863</a>                <span class="comment">// The slot this pass was already computing and dropping. It
-<a href=#864 id=864 data-nosnippet>864</a>                // is kept on the piece so that resolving the piece at a
-<a href=#865 id=865 data-nosnippet>865</a>                // reference costs an index into the frame instead of hashing
-<a href=#866 id=866 data-nosnippet>866</a>                // the name: measured by `perf record` over
-<a href=#867 id=867 data-nosnippet>867</a>                // `samples/rexxcps.rex` at `5dc12a403`, before this work
-<a href=#868 id=868 data-nosnippet>868</a>                // (`REXX_ENGINE=ir`, `count=100`/`averaging=100`, 999 Hz),
-<a href=#869 id=869 data-nosnippet>869</a>                // hashing a `&amp;[u8]` was 4.43% of self time with SipHash's own
-<a href=#870 id=870 data-nosnippet>870</a>                // `write` at a further 3.29% and `Interp::slot_of` at 1.72%.
-<a href=#871 id=871 data-nosnippet>871</a>                // The commit belongs with the figures: this function is what
-<a href=#872 id=872 data-nosnippet>872</a>                // takes that work out, so re-profiling at head will not find
-<a href=#873 id=873 data-nosnippet>873</a>                // them.
-<a href=#874 id=874 data-nosnippet>874</a>                </span><span class="kw-2">*</span>at = <span class="prelude-val">Some</span>(<span class="self">self</span>.slot_for(name));
-<a href=#875 id=875 data-nosnippet>875</a>            }
-<a href=#876 id=876 data-nosnippet>876</a>        }
-<a href=#877 id=877 data-nosnippet>877</a>        <span class="kw-2">*</span><span class="self">self</span>.compounds.entry(id) = <span class="prelude-val">Some</span>(entry);
-<a href=#878 id=878 data-nosnippet>878</a>    }
-<a href=#879 id=879 data-nosnippet>879</a>
-<a href=#880 id=880 data-nosnippet>880</a>    <span class="doccomment">/// Assigns slots to every variable `expr` names, in source order.
-<a href=#881 id=881 data-nosnippet>881</a>    </span><span class="kw">fn </span>note(<span class="kw-2">&amp;mut </span><span class="self">self</span>, expr: ExprRef&lt;<span class="lifetime">'_</span>&gt;, symbols: <span class="kw-2">&amp;</span>SymbolTable) {
-<a href=#882 id=882 data-nosnippet>882</a>        <span class="kw">match </span>expr.kind() {
-<a href=#883 id=883 data-nosnippet>883</a>            ExprView::Variable(id) | ExprView::Stem(id) =&gt; {
-<a href=#884 id=884 data-nosnippet>884</a>                <span class="self">self</span>.bind(id, symbols.name(id));
-<a href=#885 id=885 data-nosnippet>885</a>            }
-<a href=#886 id=886 data-nosnippet>886</a>            ExprView::Compound(id) =&gt; <span class="self">self</span>.note_compound_name(id, symbols.name(id)),
-<a href=#887 id=887 data-nosnippet>887</a>            <span class="comment">// A literal, a constant (its value is its own spelling, never a
-<a href=#888 id=888 data-nosnippet>888</a>            // variable) and a `.name` environment symbol (resolved through
-<a href=#889 id=889 data-nosnippet>889</a>            // the class/environment lookup, never `slot_of`) name nothing.
-<a href=#890 id=890 data-nosnippet>890</a>            // A namespace:name class resolver names a class, not a
-<a href=#891 id=891 data-nosnippet>891</a>            // variable, either.
-<a href=#892 id=892 data-nosnippet>892</a>            </span>ExprView::Literal(<span class="kw">_</span>)
-<a href=#893 id=893 data-nosnippet>893</a>            | ExprView::Constant(<span class="kw">_</span>)
-<a href=#894 id=894 data-nosnippet>894</a>            | ExprView::DotVariable(<span class="kw">_</span>)
-<a href=#895 id=895 data-nosnippet>895</a>            | ExprView::ClassResolver { .. } =&gt; {}
-<a href=#896 id=896 data-nosnippet>896</a>            ExprView::Prefix { operand, .. } =&gt; <span class="self">self</span>.note(operand, symbols),
-<a href=#897 id=897 data-nosnippet>897</a>            ExprView::Binary { left, right, .. } =&gt; {
-<a href=#898 id=898 data-nosnippet>898</a>                <span class="self">self</span>.note(left, symbols);
-<a href=#899 id=899 data-nosnippet>899</a>                <span class="self">self</span>.note(right, symbols);
-<a href=#900 id=900 data-nosnippet>900</a>            }
-<a href=#901 id=901 data-nosnippet>901</a>            ExprView::Call { target, args } =&gt; {
-<a href=#902 id=902 data-nosnippet>902</a>                <span class="kw">let </span>named = <span class="kw">match </span>target {
-<a href=#903 id=903 data-nosnippet>903</a>                    Target::Symbol(id) =&gt; names_trace(symbols.name(id).as_bytes()),
-<a href=#904 id=904 data-nosnippet>904</a>                    Target::Literal(bytes) =&gt; names_trace(bytes),
-<a href=#905 id=905 data-nosnippet>905</a>                };
-<a href=#906 id=906 data-nosnippet>906</a>                <span class="kw">if </span>named {
-<a href=#907 id=907 data-nosnippet>907</a>                    <span class="self">self</span>.keeps_the_trace_setting = <span class="bool-val">false</span>;
-<a href=#908 id=908 data-nosnippet>908</a>                }
-<a href=#909 id=909 data-nosnippet>909</a>                <span class="self">self</span>.note_args(args, symbols);
-<a href=#910 id=910 data-nosnippet>910</a>            }
-<a href=#911 id=911 data-nosnippet>911</a>            ExprView::QualifiedCall { name, args, .. } =&gt; {
-<a href=#912 id=912 data-nosnippet>912</a>                <span class="kw">if </span>names_trace(symbols.name(name).as_bytes()) {
-<a href=#913 id=913 data-nosnippet>913</a>                    <span class="self">self</span>.keeps_the_trace_setting = <span class="bool-val">false</span>;
-<a href=#914 id=914 data-nosnippet>914</a>                }
-<a href=#915 id=915 data-nosnippet>915</a>                <span class="self">self</span>.note_args(args, symbols);
-<a href=#916 id=916 data-nosnippet>916</a>            }
-<a href=#917 id=917 data-nosnippet>917</a>            ExprView::Message {
-<a href=#918 id=918 data-nosnippet>918</a>                target,
-<a href=#919 id=919 data-nosnippet>919</a>                super_class,
-<a href=#920 id=920 data-nosnippet>920</a>                args,
-<a href=#921 id=921 data-nosnippet>921</a>                ..
-<a href=#922 id=922 data-nosnippet>922</a>            } =&gt; {
-<a href=#923 id=923 data-nosnippet>923</a>                <span class="self">self</span>.note(target, symbols);
-<a href=#924 id=924 data-nosnippet>924</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(super_class) = super_class {
-<a href=#925 id=925 data-nosnippet>925</a>                    <span class="self">self</span>.note(super_class, symbols);
-<a href=#926 id=926 data-nosnippet>926</a>                }
-<a href=#927 id=927 data-nosnippet>927</a>                <span class="self">self</span>.note_args(args, symbols);
-<a href=#928 id=928 data-nosnippet>928</a>            }
-<a href=#929 id=929 data-nosnippet>929</a>            ExprView::List(items) =&gt; <span class="self">self</span>.note_args(items, symbols),
-<a href=#930 id=930 data-nosnippet>930</a>            ExprView::Logical(items) =&gt; {
-<a href=#931 id=931 data-nosnippet>931</a>                <span class="kw">for </span>item <span class="kw">in </span>items.iter().flatten() {
-<a href=#932 id=932 data-nosnippet>932</a>                    <span class="self">self</span>.note(item, symbols);
-<a href=#933 id=933 data-nosnippet>933</a>                }
-<a href=#934 id=934 data-nosnippet>934</a>            }
-<a href=#935 id=935 data-nosnippet>935</a>            ExprView::VariableReference { symbol, .. } =&gt; <span class="self">self</span>.bind(symbol, symbols.name(symbol)),
-<a href=#936 id=936 data-nosnippet>936</a>        }
-<a href=#937 id=937 data-nosnippet>937</a>    }
-<a href=#938 id=938 data-nosnippet>938</a>
-<a href=#939 id=939 data-nosnippet>939</a>    <span class="doccomment">/// `note` for an optional expression: an omitted argument, a `Say` with
-<a href=#940 id=940 data-nosnippet>940</a>    /// nothing after it, and every other `Option&lt;ExprId&gt;` field this module
-<a href=#941 id=941 data-nosnippet>941</a>    /// walks share this one shape rather than each writing its own `if let`.
-<a href=#942 id=942 data-nosnippet>942</a>    </span><span class="kw">fn </span>note_opt(<span class="kw-2">&amp;mut </span><span class="self">self</span>, expr: <span class="prelude-ty">Option</span>&lt;ExprRef&lt;<span class="lifetime">'_</span>&gt;&gt;, symbols: <span class="kw-2">&amp;</span>SymbolTable) {
-<a href=#943 id=943 data-nosnippet>943</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(expr) = expr {
-<a href=#944 id=944 data-nosnippet>944</a>            <span class="self">self</span>.note(expr, symbols);
-<a href=#945 id=945 data-nosnippet>945</a>        }
-<a href=#946 id=946 data-nosnippet>946</a>    }
-<a href=#947 id=947 data-nosnippet>947</a>
-<a href=#948 id=948 data-nosnippet>948</a>    <span class="doccomment">/// `note` for an argument list, an omitted position skipped -- the
-<a href=#949 id=949 data-nosnippet>949</a>    /// `Args` shape a call's arguments, a list's elements and a
-<a href=#950 id=950 data-nosnippet>950</a>    /// `PARSE` template's targets all share.
-<a href=#951 id=951 data-nosnippet>951</a>    </span><span class="kw">fn </span>note_args(<span class="kw-2">&amp;mut </span><span class="self">self</span>, args: Args&lt;<span class="lifetime">'_</span>&gt;, symbols: <span class="kw-2">&amp;</span>SymbolTable) {
-<a href=#952 id=952 data-nosnippet>952</a>        <span class="kw">for </span>arg <span class="kw">in </span>args.iter().flatten() {
-<a href=#953 id=953 data-nosnippet>953</a>            <span class="self">self</span>.note(arg, symbols);
-<a href=#954 id=954 data-nosnippet>954</a>        }
-<a href=#955 id=955 data-nosnippet>955</a>    }
-<a href=#956 id=956 data-nosnippet>956</a>
-<a href=#957 id=957 data-nosnippet>957</a>    <span class="doccomment">/// Binds `name` to a slot, and `id` to the same one.
-<a href=#958 id=958 data-nosnippet>958</a>    </span><span class="kw">fn </span>bind(<span class="kw-2">&amp;mut </span><span class="self">self</span>, id: SymbolId, name: <span class="kw-2">&amp;</span>str) {
-<a href=#959 id=959 data-nosnippet>959</a>        <span class="kw">let </span>slot = <span class="self">self</span>.slot_for(name.as_bytes());
-<a href=#960 id=960 data-nosnippet>960</a>        <span class="kw-2">*</span><span class="self">self</span>.by_symbol.entry(id) = <span class="prelude-val">Some</span>(slot);
-<a href=#961 id=961 data-nosnippet>961</a>        <span class="kw">if </span>name.contains(<span class="string">'.'</span>) {
-<a href=#962 id=962 data-nosnippet>962</a>            <span class="self">self</span>.compounds.entry(id).get_or_insert_with(|| {
-<a href=#963 id=963 data-nosnippet>963</a>                <span class="kw">let </span><span class="kw-2">mut </span>entry = CompoundName::split(name);
-<a href=#964 id=964 data-nosnippet>964</a>                <span class="kw">if </span>shape_of(name.as_bytes()) == NameShape::Stem {
-<a href=#965 id=965 data-nosnippet>965</a>                    entry.stem_at = <span class="prelude-val">Some</span>(slot);
-<a href=#966 id=966 data-nosnippet>966</a>                }
-<a href=#967 id=967 data-nosnippet>967</a>                entry
-<a href=#968 id=968 data-nosnippet>968</a>            });
-<a href=#969 id=969 data-nosnippet>969</a>        }
-<a href=#970 id=970 data-nosnippet>970</a>    }
-<a href=#971 id=971 data-nosnippet>971</a>
-<a href=#972 id=972 data-nosnippet>972</a>    <span class="doccomment">/// Assigns `name` a slot, reusing one already assigned to the identical
-<a href=#973 id=973 data-nosnippet>973</a>    /// spelling. The name-only half of `bind`, factored out because a
-<a href=#974 id=974 data-nosnippet>974</a>    /// compound's stem prefix and tail-piece variables have no `SymbolId`
-<a href=#975 id=975 data-nosnippet>975</a>    /// to bind alongside them (`note_compound_name`'s own doc comment says
-<a href=#976 id=976 data-nosnippet>976</a>    /// why) and so go through this directly.
-<a href=#977 id=977 data-nosnippet>977</a>    /// The slot this pass bound `id` to, or `None` when it bound it none.
-<a href=#978 id=978 data-nosnippet>978</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>slot_for_symbol(<span class="kw-2">&amp;</span><span class="self">self</span>, id: SymbolId) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
-<a href=#979 id=979 data-nosnippet>979</a>        <span class="self">self</span>.by_symbol.get(id).copied().flatten()
-<a href=#980 id=980 data-nosnippet>980</a>    }
-<a href=#981 id=981 data-nosnippet>981</a>
-<a href=#982 id=982 data-nosnippet>982</a>    <span class="kw">fn </span>slot_for(<span class="kw-2">&amp;mut </span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>[u8]) -&gt; usize {
-<a href=#983 id=983 data-nosnippet>983</a>        <span class="kw">let </span>next = <span class="self">self</span>.names.len();
-<a href=#984 id=984 data-nosnippet>984</a>        <span class="kw-2">*</span><span class="self">self</span>.names.entry(name.into()).or_insert(next)
-<a href=#985 id=985 data-nosnippet>985</a>    }
-<a href=#986 id=986 data-nosnippet>986</a>
-<a href=#987 id=987 data-nosnippet>987</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>len(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; usize {
-<a href=#988 id=988 data-nosnippet>988</a>        <span class="self">self</span>.names.len()
-<a href=#989 id=989 data-nosnippet>989</a>    }
-<a href=#990 id=990 data-nosnippet>990</a>
-<a href=#991 id=991 data-nosnippet>991</a>    <span class="doccomment">/// Looks up `name` in this plan alone: the first of the two steps of the
-<a href=#992 id=992 data-nosnippet>992</a>    /// resolution order, `plan.slot_of(name).or_else(|| extra.get(name))`.
-<a href=#993 id=993 data-nosnippet>993</a>    /// Consults neither `extra` nor growth -- `Interp::slot_of` is the full
-<a href=#994 id=994 data-nosnippet>994</a>    /// three-source resolution this is one third of.
-<a href=#995 id=995 data-nosnippet>995</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>slot_of(<span class="kw-2">&amp;</span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
-<a href=#996 id=996 data-nosnippet>996</a>        <span class="self">self</span>.names.get(name).copied()
-<a href=#997 id=997 data-nosnippet>997</a>    }
-<a href=#998 id=998 data-nosnippet>998</a>}
-<a href=#999 id=999 data-nosnippet>999</a>
-<a href=#1000 id=1000 data-nosnippet>1000</a><span class="kw">impl </span>Interp {
-<a href=#1001 id=1001 data-nosnippet>1001</a>    <span class="doccomment">/// The plan for one body, from the cache or built and cached on
-<a href=#1002 id=1002 data-nosnippet>1002</a>    /// `Interp` rather than on the body, because an `Rc&lt;Program&gt;` gives
-<a href=#1003 id=1003 data-nosnippet>1003</a>    /// shared immutable access and nothing can be written into a `CodeBody`
-<a href=#1004 id=1004 data-nosnippet>1004</a>    /// reached through one).
-<a href=#1005 id=1005 data-nosnippet>1005</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>plan_for(
-<a href=#1006 id=1006 data-nosnippet>1006</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#1007 id=1007 data-nosnippet>1007</a>        key: BodyKey,
-<a href=#1008 id=1008 data-nosnippet>1008</a>        body: <span class="kw-2">&amp;</span>CodeBody,
-<a href=#1009 id=1009 data-nosnippet>1009</a>        symbols: <span class="kw-2">&amp;</span>SymbolTable,
-<a href=#1010 id=1010 data-nosnippet>1010</a>        source: <span class="kw-2">&amp;</span>ProgramSource,
-<a href=#1011 id=1011 data-nosnippet>1011</a>    ) -&gt; Rc&lt;Plan&gt; {
-<a href=#1012 id=1012 data-nosnippet>1012</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>((last, plan)) = <span class="kw-2">&amp;</span><span class="self">self</span>.last_plan
-<a href=#1013 id=1013 data-nosnippet>1013</a>            &amp;&amp; <span class="kw-2">*</span>last == key
-<a href=#1014 id=1014 data-nosnippet>1014</a>        {
-<a href=#1015 id=1015 data-nosnippet>1015</a>            <span class="kw">return </span>Rc::clone(plan);
-<a href=#1016 id=1016 data-nosnippet>1016</a>        }
-<a href=#1017 id=1017 data-nosnippet>1017</a>        <span class="kw">let </span>plan = <span class="kw">match </span><span class="self">self</span>.plans.get(<span class="kw-2">&amp;</span>key) {
-<a href=#1018 id=1018 data-nosnippet>1018</a>            <span class="prelude-val">Some</span>(plan) =&gt; Rc::clone(plan),
-<a href=#1019 id=1019 data-nosnippet>1019</a>            <span class="prelude-val">None </span>=&gt; {
-<a href=#1020 id=1020 data-nosnippet>1020</a>                <span class="kw">let </span>plan = Rc::new(Plan::build(
-<a href=#1021 id=1021 data-nosnippet>1021</a>                    body,
-<a href=#1022 id=1022 data-nosnippet>1022</a>                    symbols,
-<a href=#1023 id=1023 data-nosnippet>1023</a>                    <span class="prelude-val">Some</span>(source),
-<a href=#1024 id=1024 data-nosnippet>1024</a>                    <span class="self">self</span>.body_kind(key),
-<a href=#1025 id=1025 data-nosnippet>1025</a>                ));
-<a href=#1026 id=1026 data-nosnippet>1026</a>                <span class="self">self</span>.plans.insert(key, Rc::clone(<span class="kw-2">&amp;</span>plan));
-<a href=#1027 id=1027 data-nosnippet>1027</a>                plan
-<a href=#1028 id=1028 data-nosnippet>1028</a>            }
-<a href=#1029 id=1029 data-nosnippet>1029</a>        };
-<a href=#1030 id=1030 data-nosnippet>1030</a>        <span class="self">self</span>.last_plan = <span class="prelude-val">Some</span>((key, Rc::clone(<span class="kw-2">&amp;</span>plan)));
-<a href=#1031 id=1031 data-nosnippet>1031</a>        plan
+<a href=#779 id=779 data-nosnippet>779</a>    }
+<a href=#780 id=780 data-nosnippet>780</a>
+<a href=#781 id=781 data-nosnippet>781</a>    <span class="doccomment">/// A `PARSE`/`ARG`/`PULL` instruction's own names: `PARSE VAR name`'s
+<a href=#782 id=782 data-nosnippet>782</a>    /// source variable (read from, so bound the same way any read is), any
+<a href=#783 id=783 data-nosnippet>783</a>    /// expression a `VALUE` source or a trigger's pattern carries, and
+<a href=#784 id=784 data-nosnippet>784</a>    /// every template target -- already expressions (`ast.rs`'s own doc: a
+<a href=#785 id=785 data-nosnippet>785</a>    /// dropped `.` placeholder aside, a target is a `Variable`/`Stem`/
+<a href=#786 id=786 data-nosnippet>786</a>    /// `Compound` node), so `note` alone is enough for them.
+<a href=#787 id=787 data-nosnippet>787</a>    </span><span class="kw">fn </span>note_parse(<span class="kw-2">&amp;mut </span><span class="self">self</span>, body: <span class="kw-2">&amp;</span>CodeBody, parse: <span class="kw-2">&amp;</span>Parse, symbols: <span class="kw-2">&amp;</span>SymbolTable) {
+<a href=#788 id=788 data-nosnippet>788</a>        <span class="kw">match </span><span class="kw-2">&amp;</span>parse.source {
+<a href=#789 id=789 data-nosnippet>789</a>            ParseSource::Var(id) =&gt; <span class="self">self</span>.bind(<span class="kw-2">*</span>id, symbols.name(<span class="kw-2">*</span>id)),
+<a href=#790 id=790 data-nosnippet>790</a>            ParseSource::Value(expr) =&gt; <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, expr.as_ref().copied(), symbols),
+<a href=#791 id=791 data-nosnippet>791</a>            ParseSource::Arg
+<a href=#792 id=792 data-nosnippet>792</a>            | ParseSource::LineIn
+<a href=#793 id=793 data-nosnippet>793</a>            | ParseSource::Pull
+<a href=#794 id=794 data-nosnippet>794</a>            | ParseSource::Source
+<a href=#795 id=795 data-nosnippet>795</a>            | ParseSource::Version =&gt; {}
+<a href=#796 id=796 data-nosnippet>796</a>        }
+<a href=#797 id=797 data-nosnippet>797</a>        <span class="kw">for </span>trigger <span class="kw">in </span>parse.template.iter().flatten() {
+<a href=#798 id=798 data-nosnippet>798</a>            <span class="self">self</span>.note_opt(<span class="kw-2">&amp;</span>body.exprs, trigger.value.as_ref().copied(), symbols);
+<a href=#799 id=799 data-nosnippet>799</a>            <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, body.args(<span class="kw-2">&amp;</span>trigger.targets), symbols);
+<a href=#800 id=800 data-nosnippet>800</a>        }
+<a href=#801 id=801 data-nosnippet>801</a>    }
+<a href=#802 id=802 data-nosnippet>802</a>
+<a href=#803 id=803 data-nosnippet>803</a>    <span class="doccomment">/// A `CALL`'s own names: a dynamic target and every argument. `Named`'s
+<a href=#804 id=804 data-nosnippet>804</a>    /// own `name`/`literal` and `Qualified`'s `namespace`/`name` are a
+<a href=#805 id=805 data-nosnippet>805</a>    /// routine name and a namespace, resolved by their own search, never
+<a href=#806 id=806 data-nosnippet>806</a>    /// through `slot_of`; `Trap` names a condition, not a variable.
+<a href=#807 id=807 data-nosnippet>807</a>    </span><span class="kw">fn </span>note_call(<span class="kw-2">&amp;mut </span><span class="self">self</span>, body: <span class="kw-2">&amp;</span>CodeBody, call: <span class="kw-2">&amp;</span>Call, symbols: <span class="kw-2">&amp;</span>SymbolTable) {
+<a href=#808 id=808 data-nosnippet>808</a>        <span class="kw">match </span>call {
+<a href=#809 id=809 data-nosnippet>809</a>            Call::Named { name, args, .. } =&gt; {
+<a href=#810 id=810 data-nosnippet>810</a>                <span class="kw">if </span>names_trace(name) {
+<a href=#811 id=811 data-nosnippet>811</a>                    <span class="self">self</span>.keeps_the_trace_setting = <span class="bool-val">false</span>;
+<a href=#812 id=812 data-nosnippet>812</a>                }
+<a href=#813 id=813 data-nosnippet>813</a>                <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, body.args(args), symbols);
+<a href=#814 id=814 data-nosnippet>814</a>            }
+<a href=#815 id=815 data-nosnippet>815</a>            Call::Qualified { name, args, .. } =&gt; {
+<a href=#816 id=816 data-nosnippet>816</a>                <span class="kw">if </span>names_trace(symbols.name(<span class="kw-2">*</span>name).as_bytes()) {
+<a href=#817 id=817 data-nosnippet>817</a>                    <span class="self">self</span>.keeps_the_trace_setting = <span class="bool-val">false</span>;
+<a href=#818 id=818 data-nosnippet>818</a>                }
+<a href=#819 id=819 data-nosnippet>819</a>                <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, body.args(args), symbols);
+<a href=#820 id=820 data-nosnippet>820</a>            }
+<a href=#821 id=821 data-nosnippet>821</a>            Call::Dynamic { target, args } =&gt; {
+<a href=#822 id=822 data-nosnippet>822</a>                <span class="comment">// The target is a run-time value, so this cannot be read here.
+<a href=#823 id=823 data-nosnippet>823</a>                </span><span class="self">self</span>.keeps_the_trace_setting = <span class="bool-val">false</span>;
+<a href=#824 id=824 data-nosnippet>824</a>                <span class="self">self</span>.note(<span class="kw-2">&amp;</span>body.exprs, <span class="kw-2">*</span>target, symbols);
+<a href=#825 id=825 data-nosnippet>825</a>                <span class="self">self</span>.note_args(<span class="kw-2">&amp;</span>body.exprs, body.args(args), symbols);
+<a href=#826 id=826 data-nosnippet>826</a>            }
+<a href=#827 id=827 data-nosnippet>827</a>            Call::Trap(<span class="kw">_</span>) =&gt; {}
+<a href=#828 id=828 data-nosnippet>828</a>        }
+<a href=#829 id=829 data-nosnippet>829</a>    }
+<a href=#830 id=830 data-nosnippet>830</a>
+<a href=#831 id=831 data-nosnippet>831</a>    <span class="doccomment">/// One `Drop`/`Expose`/`Procedure`/`Use Local` target.
+<a href=#832 id=832 data-nosnippet>832</a>    </span><span class="kw">fn </span>note_variable_ref(<span class="kw-2">&amp;mut </span><span class="self">self</span>, var_ref: <span class="kw-2">&amp;</span>VariableRef, symbols: <span class="kw-2">&amp;</span>SymbolTable) {
+<a href=#833 id=833 data-nosnippet>833</a>        <span class="kw">let </span>(VariableRef::Direct(id) | VariableRef::Indirect(id)) = <span class="kw-2">*</span>var_ref;
+<a href=#834 id=834 data-nosnippet>834</a>        <span class="kw">let </span>name = symbols.name(id);
+<a href=#835 id=835 data-nosnippet>835</a>        <span class="kw">if </span>name.contains(<span class="string">'.'</span>) {
+<a href=#836 id=836 data-nosnippet>836</a>            <span class="self">self</span>.note_compound_name(id, name);
+<a href=#837 id=837 data-nosnippet>837</a>        } <span class="kw">else </span>{
+<a href=#838 id=838 data-nosnippet>838</a>            <span class="self">self</span>.bind(id, name);
+<a href=#839 id=839 data-nosnippet>839</a>        }
+<a href=#840 id=840 data-nosnippet>840</a>    }
+<a href=#841 id=841 data-nosnippet>841</a>
+<a href=#842 id=842 data-nosnippet>842</a>    <span class="doccomment">/// Registers every name a compound-shaped spelling's decomposition
+<a href=#843 id=843 data-nosnippet>843</a>    /// touches: the stem itself, and any tail piece that is a variable
+<a href=#844 id=844 data-nosnippet>844</a>    /// -- a constant piece (a bare digit run, or the empty piece a
+<a href=#845 id=845 data-nosnippet>845</a>    /// trailing period leaves) names nothing. `name` is either a `Compound`
+<a href=#846 id=846 data-nosnippet>846</a>    /// expression's own interned spelling, or a `Drop`/`Expose`/
+<a href=#847 id=847 data-nosnippet>847</a>    /// `Procedure`/`Use Local` target's, once `note_variable_ref` has
+<a href=#848 id=848 data-nosnippet>848</a>    /// already established it is compound- or stem-shaped.
+<a href=#849 id=849 data-nosnippet>849</a>    </span><span class="kw">fn </span>note_compound_name(<span class="kw-2">&amp;mut </span><span class="self">self</span>, id: SymbolId, name: <span class="kw-2">&amp;</span>str) {
+<a href=#850 id=850 data-nosnippet>850</a>        <span class="kw">let </span><span class="kw-2">mut </span>entry = CompoundName::split(name);
+<a href=#851 id=851 data-nosnippet>851</a>        <span class="comment">// The stem's slot, kept for the same reason each piece's is: a
+<a href=#852 id=852 data-nosnippet>852</a>        // compound reference reads or writes the stem object through it, so
+<a href=#853 id=853 data-nosnippet>853</a>        // finding it costs an index into the frame instead of hashing the
+<a href=#854 id=854 data-nosnippet>854</a>        // stem's bytes at every reference.
+<a href=#855 id=855 data-nosnippet>855</a>        </span>entry.stem_at = <span class="prelude-val">Some</span>(<span class="self">self</span>.slot_for(<span class="kw-2">&amp;</span>entry.stem));
+<a href=#856 id=856 data-nosnippet>856</a>        <span class="kw">for </span>piece <span class="kw">in </span><span class="kw-2">&amp;mut </span>entry.tails {
+<a href=#857 id=857 data-nosnippet>857</a>            <span class="kw">if let </span>TailPiece::Variable { name, at } = piece {
+<a href=#858 id=858 data-nosnippet>858</a>                <span class="comment">// The slot this pass was already computing and dropping. It
+<a href=#859 id=859 data-nosnippet>859</a>                // is kept on the piece so that resolving the piece at a
+<a href=#860 id=860 data-nosnippet>860</a>                // reference costs an index into the frame instead of hashing
+<a href=#861 id=861 data-nosnippet>861</a>                // the name: measured by `perf record` over
+<a href=#862 id=862 data-nosnippet>862</a>                // `samples/rexxcps.rex` at `5dc12a403`, before this work
+<a href=#863 id=863 data-nosnippet>863</a>                // (`REXX_ENGINE=ir`, `count=100`/`averaging=100`, 999 Hz),
+<a href=#864 id=864 data-nosnippet>864</a>                // hashing a `&amp;[u8]` was 4.43% of self time with SipHash's own
+<a href=#865 id=865 data-nosnippet>865</a>                // `write` at a further 3.29% and `Interp::slot_of` at 1.72%.
+<a href=#866 id=866 data-nosnippet>866</a>                // The commit belongs with the figures: this function is what
+<a href=#867 id=867 data-nosnippet>867</a>                // takes that work out, so re-profiling at head will not find
+<a href=#868 id=868 data-nosnippet>868</a>                // them.
+<a href=#869 id=869 data-nosnippet>869</a>                </span><span class="kw-2">*</span>at = <span class="prelude-val">Some</span>(<span class="self">self</span>.slot_for(name));
+<a href=#870 id=870 data-nosnippet>870</a>            }
+<a href=#871 id=871 data-nosnippet>871</a>        }
+<a href=#872 id=872 data-nosnippet>872</a>        <span class="kw-2">*</span><span class="self">self</span>.compounds.entry(id) = <span class="prelude-val">Some</span>(entry);
+<a href=#873 id=873 data-nosnippet>873</a>    }
+<a href=#874 id=874 data-nosnippet>874</a>
+<a href=#875 id=875 data-nosnippet>875</a>    <span class="doccomment">/// Assigns slots to every variable the slot rooted at `root` names, in
+<a href=#876 id=876 data-nosnippet>876</a>    /// source order. One pass over the slot's range: index order puts every
+<a href=#877 id=877 data-nosnippet>877</a>    /// node after its children and each child's range after its elder
+<a href=#878 id=878 data-nosnippet>878</a>    /// sibling's, so the names a node holds come in the order they are
+<a href=#879 id=879 data-nosnippet>879</a>    /// written, and only a leaf names one.
+<a href=#880 id=880 data-nosnippet>880</a>    </span><span class="kw">fn </span>note(<span class="kw-2">&amp;mut </span><span class="self">self</span>, exprs: <span class="kw-2">&amp;</span>Exprs, root: ExprId, symbols: <span class="kw-2">&amp;</span>SymbolTable) {
+<a href=#881 id=881 data-nosnippet>881</a>        <span class="kw">for </span>node <span class="kw">in </span>exprs.range(root) {
+<a href=#882 id=882 data-nosnippet>882</a>            <span class="kw">match </span>node.kind() {
+<a href=#883 id=883 data-nosnippet>883</a>                NodeKind::Variable(id)
+<a href=#884 id=884 data-nosnippet>884</a>                | NodeKind::Stem(id)
+<a href=#885 id=885 data-nosnippet>885</a>                | NodeKind::VariableReference { symbol: id, .. } =&gt; {
+<a href=#886 id=886 data-nosnippet>886</a>                    <span class="self">self</span>.bind(<span class="kw-2">*</span>id, symbols.name(<span class="kw-2">*</span>id));
+<a href=#887 id=887 data-nosnippet>887</a>                }
+<a href=#888 id=888 data-nosnippet>888</a>                NodeKind::Compound(id) =&gt; <span class="self">self</span>.note_compound_name(<span class="kw-2">*</span>id, symbols.name(<span class="kw-2">*</span>id)),
+<a href=#889 id=889 data-nosnippet>889</a>                NodeKind::Call { target, .. } =&gt; {
+<a href=#890 id=890 data-nosnippet>890</a>                    <span class="kw">let </span>named = <span class="kw">match </span>target {
+<a href=#891 id=891 data-nosnippet>891</a>                        CallTarget::Symbol(id) =&gt; names_trace(symbols.name(<span class="kw-2">*</span>id).as_bytes()),
+<a href=#892 id=892 data-nosnippet>892</a>                        CallTarget::Literal(bytes) =&gt; names_trace(exprs.bytes(<span class="kw-2">*</span>bytes)),
+<a href=#893 id=893 data-nosnippet>893</a>                    };
+<a href=#894 id=894 data-nosnippet>894</a>                    <span class="kw">if </span>named {
+<a href=#895 id=895 data-nosnippet>895</a>                        <span class="self">self</span>.keeps_the_trace_setting = <span class="bool-val">false</span>;
+<a href=#896 id=896 data-nosnippet>896</a>                    }
+<a href=#897 id=897 data-nosnippet>897</a>                }
+<a href=#898 id=898 data-nosnippet>898</a>                NodeKind::QualifiedCall { name, .. } =&gt; {
+<a href=#899 id=899 data-nosnippet>899</a>                    <span class="kw">if </span>names_trace(symbols.name(<span class="kw-2">*</span>name).as_bytes()) {
+<a href=#900 id=900 data-nosnippet>900</a>                        <span class="self">self</span>.keeps_the_trace_setting = <span class="bool-val">false</span>;
+<a href=#901 id=901 data-nosnippet>901</a>                    }
+<a href=#902 id=902 data-nosnippet>902</a>                }
+<a href=#903 id=903 data-nosnippet>903</a>                <span class="comment">// A literal, a constant (its value is its own spelling, never
+<a href=#904 id=904 data-nosnippet>904</a>                // a variable) and a `.name` environment symbol (resolved
+<a href=#905 id=905 data-nosnippet>905</a>                // through the class/environment lookup, never `slot_of`)
+<a href=#906 id=906 data-nosnippet>906</a>                // name nothing. A namespace:name class resolver names a
+<a href=#907 id=907 data-nosnippet>907</a>                // class, not a variable, either. An operator, a message, a
+<a href=#908 id=908 data-nosnippet>908</a>                // list and an omitted position hold no name of their own.
+<a href=#909 id=909 data-nosnippet>909</a>                </span>NodeKind::Literal(<span class="kw">_</span>)
+<a href=#910 id=910 data-nosnippet>910</a>                | NodeKind::Constant(<span class="kw">_</span>)
+<a href=#911 id=911 data-nosnippet>911</a>                | NodeKind::DotVariable(<span class="kw">_</span>)
+<a href=#912 id=912 data-nosnippet>912</a>                | NodeKind::ClassResolver { .. }
+<a href=#913 id=913 data-nosnippet>913</a>                | NodeKind::Omitted
+<a href=#914 id=914 data-nosnippet>914</a>                | NodeKind::Prefix { .. }
+<a href=#915 id=915 data-nosnippet>915</a>                | NodeKind::Binary { .. }
+<a href=#916 id=916 data-nosnippet>916</a>                | NodeKind::Message { .. }
+<a href=#917 id=917 data-nosnippet>917</a>                | NodeKind::List(<span class="kw">_</span>)
+<a href=#918 id=918 data-nosnippet>918</a>                | NodeKind::Logical(<span class="kw">_</span>) =&gt; {}
+<a href=#919 id=919 data-nosnippet>919</a>            }
+<a href=#920 id=920 data-nosnippet>920</a>        }
+<a href=#921 id=921 data-nosnippet>921</a>    }
+<a href=#922 id=922 data-nosnippet>922</a>
+<a href=#923 id=923 data-nosnippet>923</a>    <span class="doccomment">/// `note` for an optional expression: an omitted argument, a `Say` with
+<a href=#924 id=924 data-nosnippet>924</a>    /// nothing after it, and every other `Option&lt;ExprId&gt;` field this module
+<a href=#925 id=925 data-nosnippet>925</a>    /// walks share this one shape rather than each writing its own `if let`.
+<a href=#926 id=926 data-nosnippet>926</a>    </span><span class="kw">fn </span>note_opt(<span class="kw-2">&amp;mut </span><span class="self">self</span>, exprs: <span class="kw-2">&amp;</span>Exprs, expr: <span class="prelude-ty">Option</span>&lt;ExprId&gt;, symbols: <span class="kw-2">&amp;</span>SymbolTable) {
+<a href=#927 id=927 data-nosnippet>927</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(expr) = expr {
+<a href=#928 id=928 data-nosnippet>928</a>            <span class="self">self</span>.note(exprs, expr, symbols);
+<a href=#929 id=929 data-nosnippet>929</a>        }
+<a href=#930 id=930 data-nosnippet>930</a>    }
+<a href=#931 id=931 data-nosnippet>931</a>
+<a href=#932 id=932 data-nosnippet>932</a>    <span class="doccomment">/// `note` for an argument list, an omitted position skipped -- the
+<a href=#933 id=933 data-nosnippet>933</a>    /// `Args` shape a call's arguments, a list's elements and a
+<a href=#934 id=934 data-nosnippet>934</a>    /// `PARSE` template's targets all share.
+<a href=#935 id=935 data-nosnippet>935</a>    </span><span class="kw">fn </span>note_args(<span class="kw-2">&amp;mut </span><span class="self">self</span>, exprs: <span class="kw-2">&amp;</span>Exprs, args: Args&lt;<span class="lifetime">'_</span>&gt;, symbols: <span class="kw-2">&amp;</span>SymbolTable) {
+<a href=#936 id=936 data-nosnippet>936</a>        <span class="kw">for </span>arg <span class="kw">in </span>args.iter().flatten() {
+<a href=#937 id=937 data-nosnippet>937</a>            <span class="self">self</span>.note(exprs, arg.id(), symbols);
+<a href=#938 id=938 data-nosnippet>938</a>        }
+<a href=#939 id=939 data-nosnippet>939</a>    }
+<a href=#940 id=940 data-nosnippet>940</a>
+<a href=#941 id=941 data-nosnippet>941</a>    <span class="doccomment">/// Binds `name` to a slot, and `id` to the same one.
+<a href=#942 id=942 data-nosnippet>942</a>    </span><span class="kw">fn </span>bind(<span class="kw-2">&amp;mut </span><span class="self">self</span>, id: SymbolId, name: <span class="kw-2">&amp;</span>str) {
+<a href=#943 id=943 data-nosnippet>943</a>        <span class="kw">let </span>slot = <span class="self">self</span>.slot_for(name.as_bytes());
+<a href=#944 id=944 data-nosnippet>944</a>        <span class="kw-2">*</span><span class="self">self</span>.by_symbol.entry(id) = <span class="prelude-val">Some</span>(slot);
+<a href=#945 id=945 data-nosnippet>945</a>        <span class="kw">if </span>name.contains(<span class="string">'.'</span>) {
+<a href=#946 id=946 data-nosnippet>946</a>            <span class="self">self</span>.compounds.entry(id).get_or_insert_with(|| {
+<a href=#947 id=947 data-nosnippet>947</a>                <span class="kw">let </span><span class="kw-2">mut </span>entry = CompoundName::split(name);
+<a href=#948 id=948 data-nosnippet>948</a>                <span class="kw">if </span>shape_of(name.as_bytes()) == NameShape::Stem {
+<a href=#949 id=949 data-nosnippet>949</a>                    entry.stem_at = <span class="prelude-val">Some</span>(slot);
+<a href=#950 id=950 data-nosnippet>950</a>                }
+<a href=#951 id=951 data-nosnippet>951</a>                entry
+<a href=#952 id=952 data-nosnippet>952</a>            });
+<a href=#953 id=953 data-nosnippet>953</a>        }
+<a href=#954 id=954 data-nosnippet>954</a>    }
+<a href=#955 id=955 data-nosnippet>955</a>
+<a href=#956 id=956 data-nosnippet>956</a>    <span class="doccomment">/// Assigns `name` a slot, reusing one already assigned to the identical
+<a href=#957 id=957 data-nosnippet>957</a>    /// spelling. The name-only half of `bind`, factored out because a
+<a href=#958 id=958 data-nosnippet>958</a>    /// compound's stem prefix and tail-piece variables have no `SymbolId`
+<a href=#959 id=959 data-nosnippet>959</a>    /// to bind alongside them (`note_compound_name`'s own doc comment says
+<a href=#960 id=960 data-nosnippet>960</a>    /// why) and so go through this directly.
+<a href=#961 id=961 data-nosnippet>961</a>    /// The slot this pass bound `id` to, or `None` when it bound it none.
+<a href=#962 id=962 data-nosnippet>962</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>slot_for_symbol(<span class="kw-2">&amp;</span><span class="self">self</span>, id: SymbolId) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
+<a href=#963 id=963 data-nosnippet>963</a>        <span class="self">self</span>.by_symbol.get(id).copied().flatten()
+<a href=#964 id=964 data-nosnippet>964</a>    }
+<a href=#965 id=965 data-nosnippet>965</a>
+<a href=#966 id=966 data-nosnippet>966</a>    <span class="kw">fn </span>slot_for(<span class="kw-2">&amp;mut </span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>[u8]) -&gt; usize {
+<a href=#967 id=967 data-nosnippet>967</a>        <span class="kw">let </span>next = <span class="self">self</span>.names.len();
+<a href=#968 id=968 data-nosnippet>968</a>        <span class="kw-2">*</span><span class="self">self</span>.names.entry(name.into()).or_insert(next)
+<a href=#969 id=969 data-nosnippet>969</a>    }
+<a href=#970 id=970 data-nosnippet>970</a>
+<a href=#971 id=971 data-nosnippet>971</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>len(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; usize {
+<a href=#972 id=972 data-nosnippet>972</a>        <span class="self">self</span>.names.len()
+<a href=#973 id=973 data-nosnippet>973</a>    }
+<a href=#974 id=974 data-nosnippet>974</a>
+<a href=#975 id=975 data-nosnippet>975</a>    <span class="doccomment">/// Looks up `name` in this plan alone: the first of the two steps of the
+<a href=#976 id=976 data-nosnippet>976</a>    /// resolution order, `plan.slot_of(name).or_else(|| extra.get(name))`.
+<a href=#977 id=977 data-nosnippet>977</a>    /// Consults neither `extra` nor growth -- `Interp::slot_of` is the full
+<a href=#978 id=978 data-nosnippet>978</a>    /// three-source resolution this is one third of.
+<a href=#979 id=979 data-nosnippet>979</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>slot_of(<span class="kw-2">&amp;</span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
+<a href=#980 id=980 data-nosnippet>980</a>        <span class="self">self</span>.names.get(name).copied()
+<a href=#981 id=981 data-nosnippet>981</a>    }
+<a href=#982 id=982 data-nosnippet>982</a>}
+<a href=#983 id=983 data-nosnippet>983</a>
+<a href=#984 id=984 data-nosnippet>984</a><span class="kw">impl </span>Interp {
+<a href=#985 id=985 data-nosnippet>985</a>    <span class="doccomment">/// The plan for one body, from the cache or built and cached on
+<a href=#986 id=986 data-nosnippet>986</a>    /// `Interp` rather than on the body, because an `Rc&lt;Program&gt;` gives
+<a href=#987 id=987 data-nosnippet>987</a>    /// shared immutable access and nothing can be written into a `CodeBody`
+<a href=#988 id=988 data-nosnippet>988</a>    /// reached through one).
+<a href=#989 id=989 data-nosnippet>989</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>plan_for(
+<a href=#990 id=990 data-nosnippet>990</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#991 id=991 data-nosnippet>991</a>        key: BodyKey,
+<a href=#992 id=992 data-nosnippet>992</a>        body: <span class="kw-2">&amp;</span>CodeBody,
+<a href=#993 id=993 data-nosnippet>993</a>        symbols: <span class="kw-2">&amp;</span>SymbolTable,
+<a href=#994 id=994 data-nosnippet>994</a>        source: <span class="kw-2">&amp;</span>ProgramSource,
+<a href=#995 id=995 data-nosnippet>995</a>    ) -&gt; Rc&lt;Plan&gt; {
+<a href=#996 id=996 data-nosnippet>996</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>((last, plan)) = <span class="kw-2">&amp;</span><span class="self">self</span>.last_plan
+<a href=#997 id=997 data-nosnippet>997</a>            &amp;&amp; <span class="kw-2">*</span>last == key
+<a href=#998 id=998 data-nosnippet>998</a>        {
+<a href=#999 id=999 data-nosnippet>999</a>            <span class="kw">return </span>Rc::clone(plan);
+<a href=#1000 id=1000 data-nosnippet>1000</a>        }
+<a href=#1001 id=1001 data-nosnippet>1001</a>        <span class="kw">let </span>plan = <span class="kw">match </span><span class="self">self</span>.plans.get(<span class="kw-2">&amp;</span>key) {
+<a href=#1002 id=1002 data-nosnippet>1002</a>            <span class="prelude-val">Some</span>(plan) =&gt; Rc::clone(plan),
+<a href=#1003 id=1003 data-nosnippet>1003</a>            <span class="prelude-val">None </span>=&gt; {
+<a href=#1004 id=1004 data-nosnippet>1004</a>                <span class="kw">let </span>plan = Rc::new(Plan::build(
+<a href=#1005 id=1005 data-nosnippet>1005</a>                    body,
+<a href=#1006 id=1006 data-nosnippet>1006</a>                    symbols,
+<a href=#1007 id=1007 data-nosnippet>1007</a>                    <span class="prelude-val">Some</span>(source),
+<a href=#1008 id=1008 data-nosnippet>1008</a>                    <span class="self">self</span>.body_kind(key),
+<a href=#1009 id=1009 data-nosnippet>1009</a>                ));
+<a href=#1010 id=1010 data-nosnippet>1010</a>                <span class="self">self</span>.plans.insert(key, Rc::clone(<span class="kw-2">&amp;</span>plan));
+<a href=#1011 id=1011 data-nosnippet>1011</a>                plan
+<a href=#1012 id=1012 data-nosnippet>1012</a>            }
+<a href=#1013 id=1013 data-nosnippet>1013</a>        };
+<a href=#1014 id=1014 data-nosnippet>1014</a>        <span class="self">self</span>.last_plan = <span class="prelude-val">Some</span>((key, Rc::clone(<span class="kw-2">&amp;</span>plan)));
+<a href=#1015 id=1015 data-nosnippet>1015</a>        plan
+<a href=#1016 id=1016 data-nosnippet>1016</a>    }
+<a href=#1017 id=1017 data-nosnippet>1017</a>
+<a href=#1018 id=1018 data-nosnippet>1018</a>    <span class="doccomment">/// Whether the body `key` names is entered as a method.
+<a href=#1019 id=1019 data-nosnippet>1019</a>    </span><span class="kw">fn </span>body_kind(<span class="kw-2">&amp;</span><span class="self">self</span>, key: BodyKey) -&gt; BodyKind {
+<a href=#1020 id=1020 data-nosnippet>1020</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(index) = key.directive <span class="kw">else </span>{
+<a href=#1021 id=1021 data-nosnippet>1021</a>            <span class="kw">return </span>BodyKind::Plain;
+<a href=#1022 id=1022 data-nosnippet>1022</a>        };
+<a href=#1023 id=1023 data-nosnippet>1023</a>        <span class="kw">let </span>kind = <span class="self">self
+<a href=#1024 id=1024 data-nosnippet>1024</a>            </span>.programs
+<a href=#1025 id=1025 data-nosnippet>1025</a>            .get(key.program)
+<a href=#1026 id=1026 data-nosnippet>1026</a>            .and_then(|program| program.directives.get(index))
+<a href=#1027 id=1027 data-nosnippet>1027</a>            .map(|directive| <span class="kw-2">&amp;</span>directive.kind);
+<a href=#1028 id=1028 data-nosnippet>1028</a>        <span class="kw">match </span>kind {
+<a href=#1029 id=1029 data-nosnippet>1029</a>            <span class="prelude-val">Some</span>(DirectiveKind::Method(<span class="kw">_</span>) | DirectiveKind::Attribute(<span class="kw">_</span>)) =&gt; BodyKind::Method,
+<a href=#1030 id=1030 data-nosnippet>1030</a>            <span class="kw">_ </span>=&gt; BodyKind::Plain,
+<a href=#1031 id=1031 data-nosnippet>1031</a>        }
 <a href=#1032 id=1032 data-nosnippet>1032</a>    }
 <a href=#1033 id=1033 data-nosnippet>1033</a>
-<a href=#1034 id=1034 data-nosnippet>1034</a>    <span class="doccomment">/// Whether the body `key` names is entered as a method.
-<a href=#1035 id=1035 data-nosnippet>1035</a>    </span><span class="kw">fn </span>body_kind(<span class="kw-2">&amp;</span><span class="self">self</span>, key: BodyKey) -&gt; BodyKind {
-<a href=#1036 id=1036 data-nosnippet>1036</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(index) = key.directive <span class="kw">else </span>{
-<a href=#1037 id=1037 data-nosnippet>1037</a>            <span class="kw">return </span>BodyKind::Plain;
-<a href=#1038 id=1038 data-nosnippet>1038</a>        };
-<a href=#1039 id=1039 data-nosnippet>1039</a>        <span class="kw">let </span>kind = <span class="self">self
-<a href=#1040 id=1040 data-nosnippet>1040</a>            </span>.programs
-<a href=#1041 id=1041 data-nosnippet>1041</a>            .get(key.program)
-<a href=#1042 id=1042 data-nosnippet>1042</a>            .and_then(|program| program.directives.get(index))
-<a href=#1043 id=1043 data-nosnippet>1043</a>            .map(|directive| <span class="kw-2">&amp;</span>directive.kind);
-<a href=#1044 id=1044 data-nosnippet>1044</a>        <span class="kw">match </span>kind {
-<a href=#1045 id=1045 data-nosnippet>1045</a>            <span class="prelude-val">Some</span>(DirectiveKind::Method(<span class="kw">_</span>) | DirectiveKind::Attribute(<span class="kw">_</span>)) =&gt; BodyKind::Method,
-<a href=#1046 id=1046 data-nosnippet>1046</a>            <span class="kw">_ </span>=&gt; BodyKind::Plain,
-<a href=#1047 id=1047 data-nosnippet>1047</a>        }
-<a href=#1048 id=1048 data-nosnippet>1048</a>    }
-<a href=#1049 id=1049 data-nosnippet>1049</a>
-<a href=#1050 id=1050 data-nosnippet>1050</a>    <span class="doccomment">/// The chunk for one body **under one trace setting**, from the cache or
-<a href=#1051 id=1051 data-nosnippet>1051</a>    /// compiled and cached, keyed as plans are plus the trace setting.
-<a href=#1052 id=1052 data-nosnippet>1052</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>chunk_for(
-<a href=#1053 id=1053 data-nosnippet>1053</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#1054 id=1054 data-nosnippet>1054</a>        key: BodyKey,
-<a href=#1055 id=1055 data-nosnippet>1055</a>        trace: ChunkTrace,
-<a href=#1056 id=1056 data-nosnippet>1056</a>        body: <span class="kw-2">&amp;</span>CodeBody,
-<a href=#1057 id=1057 data-nosnippet>1057</a>        symbols: <span class="kw-2">&amp;</span>SymbolTable,
-<a href=#1058 id=1058 data-nosnippet>1058</a>        plan: <span class="kw-2">&amp;</span>Plan,
-<a href=#1059 id=1059 data-nosnippet>1059</a>    ) -&gt; <span class="prelude-ty">Option</span>&lt;Rc&lt;<span class="kw">crate</span>::ir::Chunk&gt;&gt; {
-<a href=#1060 id=1060 data-nosnippet>1060</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(chunk) = plan.last_chunk(key, trace) {
-<a href=#1061 id=1061 data-nosnippet>1061</a>            <span class="kw">return </span><span class="prelude-val">Some</span>(chunk);
-<a href=#1062 id=1062 data-nosnippet>1062</a>        }
-<a href=#1063 id=1063 data-nosnippet>1063</a>        <span class="kw">let </span>chunk = <span class="kw">match </span><span class="self">self</span>.chunks.get(<span class="kw-2">&amp;</span>(key, trace)) {
-<a href=#1064 id=1064 data-nosnippet>1064</a>            <span class="prelude-val">Some</span>(chunk) =&gt; Rc::clone(chunk),
-<a href=#1065 id=1065 data-nosnippet>1065</a>            <span class="prelude-val">None </span>=&gt; <span class="kw">match </span><span class="self">self</span>.compile_chunk(body, symbols, plan, trace) {
-<a href=#1066 id=1066 data-nosnippet>1066</a>                <span class="prelude-val">Ok</span>(chunk) =&gt; {
-<a href=#1067 id=1067 data-nosnippet>1067</a>                    <span class="kw">let </span>chunk = Rc::new(chunk);
-<a href=#1068 id=1068 data-nosnippet>1068</a>                    <span class="self">self</span>.chunks.insert((key, trace), Rc::clone(<span class="kw-2">&amp;</span>chunk));
-<a href=#1069 id=1069 data-nosnippet>1069</a>                    chunk
-<a href=#1070 id=1070 data-nosnippet>1070</a>                }
-<a href=#1071 id=1071 data-nosnippet>1071</a>                <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; {
-<a href=#1072 id=1072 data-nosnippet>1072</a>                    <span class="self">self</span>.chunks_refused += <span class="number">1</span>;
-<a href=#1073 id=1073 data-nosnippet>1073</a>                    <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#1074 id=1074 data-nosnippet>1074</a>                }
-<a href=#1075 id=1075 data-nosnippet>1075</a>            },
-<a href=#1076 id=1076 data-nosnippet>1076</a>        };
-<a href=#1077 id=1077 data-nosnippet>1077</a>        <span class="kw-2">*</span>plan.last_chunk.<span class="number">0</span>.borrow_mut() = <span class="prelude-val">Some</span>((key, trace, Rc::clone(<span class="kw-2">&amp;</span>chunk)));
-<a href=#1078 id=1078 data-nosnippet>1078</a>        <span class="prelude-val">Some</span>(chunk)
-<a href=#1079 id=1079 data-nosnippet>1079</a>    }
-<a href=#1080 id=1080 data-nosnippet>1080</a>
-<a href=#1081 id=1081 data-nosnippet>1081</a>    <span class="doccomment">/// `body` compiled under `trace`, settling each clause's trace setting at compile time
-<a href=#1082 id=1082 data-nosnippet>1082</a>    /// unless something outside the body can switch it between two of its clauses: a clause
-<a href=#1083 id=1083 data-nosnippet>1083</a>    /// exit, or another thread's `RexxSetTrace` or `SetTrace`.
-<a href=#1084 id=1084 data-nosnippet>1084</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>compile_chunk(
-<a href=#1085 id=1085 data-nosnippet>1085</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#1086 id=1086 data-nosnippet>1086</a>        body: <span class="kw-2">&amp;</span>CodeBody,
-<a href=#1087 id=1087 data-nosnippet>1087</a>        symbols: <span class="kw-2">&amp;</span>SymbolTable,
-<a href=#1088 id=1088 data-nosnippet>1088</a>        plan: <span class="kw-2">&amp;</span>Plan,
-<a href=#1089 id=1089 data-nosnippet>1089</a>        trace: ChunkTrace,
-<a href=#1090 id=1090 data-nosnippet>1090</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">crate</span>::ir::Chunk, <span class="kw">crate</span>::ir::ChunkTooLarge&gt; {
-<a href=#1091 id=1091 data-nosnippet>1091</a>        <span class="kw">if </span><span class="self">self</span>.clause_exits || <span class="self">self</span>.trace_switchable {
-<a href=#1092 id=1092 data-nosnippet>1092</a>            <span class="kw">crate</span>::ir::compile_unsettled(body, symbols, plan, trace)
-<a href=#1093 id=1093 data-nosnippet>1093</a>        } <span class="kw">else </span>{
-<a href=#1094 id=1094 data-nosnippet>1094</a>            <span class="kw">crate</span>::ir::compile(body, symbols, plan, trace)
-<a href=#1095 id=1095 data-nosnippet>1095</a>        }
-<a href=#1096 id=1096 data-nosnippet>1096</a>    }
-<a href=#1097 id=1097 data-nosnippet>1097</a>
-<a href=#1098 id=1098 data-nosnippet>1098</a>    <span class="doccomment">/// The first `SetTrace` served on the instance (`r[native.threads.trace]`), or the first
-<a href=#1099 id=1099 data-nosnippet>1099</a>    /// `SetThreadTrace`: from here on every body compiles unsettled, and each cached chunk is
-<a href=#1100 id=1100 data-nosnippet>1100</a>    /// retired, so a body compiles again the next time it is entered. A frame running a
-<a href=#1101 id=1101 data-nosnippet>1101</a>    /// retired chunk keeps it to the end of that run, which is what
-<a href=#1102 id=1102 data-nosnippet>1102</a>    /// `r[native.threads.trace.deviation.166]` declares.
-<a href=#1103 id=1103 data-nosnippet>1103</a>    </span><span class="attr">#[cold]
-<a href=#1104 id=1104 data-nosnippet>1104</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>make_trace_switchable(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#1105 id=1105 data-nosnippet>1105</a>        <span class="kw">if </span><span class="self">self</span>.trace_switchable {
-<a href=#1106 id=1106 data-nosnippet>1106</a>            <span class="kw">return</span>;
-<a href=#1107 id=1107 data-nosnippet>1107</a>        }
-<a href=#1108 id=1108 data-nosnippet>1108</a>        <span class="self">self</span>.trace_switchable = <span class="bool-val">true</span>;
-<a href=#1109 id=1109 data-nosnippet>1109</a>        <span class="comment">// Frames hold their chunk by `Rc`, so taking it out of the cache frees nothing a
-<a href=#1110 id=1110 data-nosnippet>1110</a>        // frame runs. The resources a chunk holds go when its program does.
-<a href=#1111 id=1111 data-nosnippet>1111</a>        </span><span class="self">self</span>.retired_chunks
-<a href=#1112 id=1112 data-nosnippet>1112</a>            .extend(<span class="self">self</span>.chunks.drain().map(|((key, <span class="kw">_</span>), chunk)| (key, chunk)));
-<a href=#1113 id=1113 data-nosnippet>1113</a>        <span class="kw">for </span>plan <span class="kw">in </span><span class="self">self</span>.plans.values() {
-<a href=#1114 id=1114 data-nosnippet>1114</a>            plan.forget_last_chunk();
-<a href=#1115 id=1115 data-nosnippet>1115</a>        }
-<a href=#1116 id=1116 data-nosnippet>1116</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>((<span class="kw">_</span>, plan)) = <span class="kw-2">&amp;</span><span class="self">self</span>.last_plan {
-<a href=#1117 id=1117 data-nosnippet>1117</a>            plan.forget_last_chunk();
-<a href=#1118 id=1118 data-nosnippet>1118</a>        }
-<a href=#1119 id=1119 data-nosnippet>1119</a>    }
-<a href=#1120 id=1120 data-nosnippet>1120</a>
-<a href=#1121 id=1121 data-nosnippet>1121</a>    <span class="doccomment">/// The slot `name` resolves to in the current frame, allocating one if it
-<a href=#1122 id=1122 data-nosnippet>1122</a>    /// resolves to none.
-<a href=#1123 id=1123 data-nosnippet>1123</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>bound_slot_of(<span class="kw-2">&amp;</span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
-<a href=#1124 id=1124 data-nosnippet>1124</a>        <span class="kw">let </span>activation = <span class="self">self</span>.activation();
-<a href=#1125 id=1125 data-nosnippet>1125</a>        activation
-<a href=#1126 id=1126 data-nosnippet>1126</a>            .plan
-<a href=#1127 id=1127 data-nosnippet>1127</a>            .slot_of(name)
-<a href=#1128 id=1128 data-nosnippet>1128</a>            .or_else(|| activation.extra.get(name))
-<a href=#1129 id=1129 data-nosnippet>1129</a>    }
-<a href=#1130 id=1130 data-nosnippet>1130</a>
-<a href=#1131 id=1131 data-nosnippet>1131</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>slot_of(<span class="kw-2">&amp;mut </span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>[u8]) -&gt; usize {
-<a href=#1132 id=1132 data-nosnippet>1132</a>        <span class="kw">let </span>activation = <span class="self">self</span>.activation();
-<a href=#1133 id=1133 data-nosnippet>1133</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(slot) = activation.plan.slot_of(name) {
-<a href=#1134 id=1134 data-nosnippet>1134</a>            <span class="kw">return </span>slot;
-<a href=#1135 id=1135 data-nosnippet>1135</a>        }
-<a href=#1136 id=1136 data-nosnippet>1136</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(slot) = activation.extra.get(name) {
-<a href=#1137 id=1137 data-nosnippet>1137</a>            <span class="kw">return </span>slot;
-<a href=#1138 id=1138 data-nosnippet>1138</a>        }
-<a href=#1139 id=1139 data-nosnippet>1139</a>        <span class="kw">let </span>frame = activation.frame;
-<a href=#1140 id=1140 data-nosnippet>1140</a>        <span class="kw">let </span>slot = <span class="self">self</span>.roots.activity_mut().grow_slots_of(frame, <span class="number">1</span>);
-<a href=#1141 id=1141 data-nosnippet>1141</a>        <span class="self">self</span>.activation_mut().extra.insert(name.into(), slot);
-<a href=#1142 id=1142 data-nosnippet>1142</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(auto) =
-<a href=#1143 id=1143 data-nosnippet>1143</a>            (<span class="self">self</span>.activation().cold.as_deref()).and_then(|cold| cold.auto_expose.clone())
-<a href=#1144 id=1144 data-nosnippet>1144</a>        {
-<a href=#1145 id=1145 data-nosnippet>1145</a>            <span class="self">self</span>.auto_expose_slot(<span class="kw-2">&amp;</span>auto, slot, name.into());
-<a href=#1146 id=1146 data-nosnippet>1146</a>        }
-<a href=#1147 id=1147 data-nosnippet>1147</a>        slot
-<a href=#1148 id=1148 data-nosnippet>1148</a>    }
-<a href=#1149 id=1149 data-nosnippet>1149</a>
-<a href=#1150 id=1150 data-nosnippet>1150</a>    <span class="doccomment">/// Resolves a fragment's own `SymbolId`s to slots in the **enclosing**
-<a href=#1151 id=1151 data-nosnippet>1151</a>    /// frame. Out of line: inlined into `Interp::run_fragment`, the register
-<a href=#1152 id=1152 data-nosnippet>1152</a>    /// allocation of its loops moves with unrelated changes to the interpreter.
-<a href=#1153 id=1153 data-nosnippet>1153</a>    </span><span class="attr">#[inline(never)]
-<a href=#1154 id=1154 data-nosnippet>1154</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>fragment_plan(<span class="kw-2">&amp;mut </span><span class="self">self</span>, fragment: <span class="kw-2">&amp;</span>Fragment) -&gt; Plan {
-<a href=#1155 id=1155 data-nosnippet>1155</a>        <span class="comment">// The same upfront pass, run against the fragment's own body, which
-<a href=#1156 id=1156 data-nosnippet>1156</a>        // numbers its names 0..n in walk order. Those numbers are local to the
-<a href=#1157 id=1157 data-nosnippet>1157</a>        // fragment and mean nothing to the enclosing frame; the loop below is
-<a href=#1158 id=1158 data-nosnippet>1158</a>        // what translates them.
-<a href=#1159 id=1159 data-nosnippet>1159</a>        // `BodyKind::Plain` whatever body the `INTERPRET` sits in: this plan
-<a href=#1160 id=1160 data-nosnippet>1160</a>        // is a numbering of the *fragment's* names, and every name in it is
-<a href=#1161 id=1161 data-nosnippet>1161</a>        // resolved against the enclosing frame below. `SELF` and `SUPER` are
-<a href=#1162 id=1162 data-nosnippet>1162</a>        // already bound there when that frame is a method's, so asking for
-<a href=#1163 id=1163 data-nosnippet>1163</a>        // them here would allocate nothing and change nothing -- and when it
-<a href=#1164 id=1164 data-nosnippet>1164</a>        // is not a method's, it would grow the enclosing frame by two slots
-<a href=#1165 id=1165 data-nosnippet>1165</a>        // that nothing writes.
-<a href=#1166 id=1166 data-nosnippet>1166</a>        </span><span class="kw">let </span>local = Plan::build(<span class="kw-2">&amp;</span>fragment.body, <span class="kw-2">&amp;</span>fragment.symbols, <span class="prelude-val">None</span>, BodyKind::Plain);
-<a href=#1167 id=1167 data-nosnippet>1167</a>
-<a href=#1168 id=1168 data-nosnippet>1168</a>        <span class="comment">// Walk order, recovered from the local numbering rather than from
-<a href=#1169 id=1169 data-nosnippet>1169</a>        // iterating the map, because a `HashMap`'s order varies run to run and
-<a href=#1170 id=1170 data-nosnippet>1170</a>        // the enclosing frame's slots would then be allocated in a different
-<a href=#1171 id=1171 data-nosnippet>1171</a>        // order each time. Nothing observable depends on that order today,
-<a href=#1172 id=1172 data-nosnippet>1172</a>        // which is the reason to fix it now rather than after something does.
-<a href=#1173 id=1173 data-nosnippet>1173</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>by_local: Vec&lt;<span class="kw-2">&amp;</span>[u8]&gt; = <span class="macro">vec!</span>[<span class="string">b""</span>; local.len()];
-<a href=#1174 id=1174 data-nosnippet>1174</a>        <span class="kw">for </span>(name, slot) <span class="kw">in </span><span class="kw-2">&amp;</span>local.names {
-<a href=#1175 id=1175 data-nosnippet>1175</a>            by_local[<span class="kw-2">*</span>slot] = name;
-<a href=#1176 id=1176 data-nosnippet>1176</a>        }
-<a href=#1177 id=1177 data-nosnippet>1177</a>        <span class="kw">let </span>enclosing: Vec&lt;usize&gt; = by_local.iter().map(|name| <span class="self">self</span>.slot_of(name)).collect();
-<a href=#1178 id=1178 data-nosnippet>1178</a>
-<a href=#1179 id=1179 data-nosnippet>1179</a>        <span class="comment">// **The same plan with every slot it names moved into the enclosing
-<a href=#1180 id=1180 data-nosnippet>1180</a>        // frame**, which is what lets a fragment compile at all: a chunk's
-<a href=#1181 id=1181 data-nosnippet>1181</a>        // `Op::Load` and `Op::Store` carry plan slots, and a fragment's own
-<a href=#1182 id=1182 data-nosnippet>1182</a>        // numbering means nothing in the frame those ops write.
-<a href=#1183 id=1183 data-nosnippet>1183</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>compiled = local;
-<a href=#1184 id=1184 data-nosnippet>1184</a>        compiled.names = compiled
-<a href=#1185 id=1185 data-nosnippet>1185</a>            .names
-<a href=#1186 id=1186 data-nosnippet>1186</a>            .iter()
-<a href=#1187 id=1187 data-nosnippet>1187</a>            .map(|(name, slot)| (name.clone(), enclosing[<span class="kw-2">*</span>slot]))
-<a href=#1188 id=1188 data-nosnippet>1188</a>            .collect();
-<a href=#1189 id=1189 data-nosnippet>1189</a>        <span class="kw">for </span>entry <span class="kw">in </span>compiled.by_symbol.iter_mut() {
-<a href=#1190 id=1190 data-nosnippet>1190</a>            <span class="kw-2">*</span>entry = entry.map(|local_slot| enclosing[local_slot]);
-<a href=#1191 id=1191 data-nosnippet>1191</a>        }
-<a href=#1192 id=1192 data-nosnippet>1192</a>        <span class="comment">// Prepared writes use the same local numbering and must move with
-<a href=#1193 id=1193 data-nosnippet>1193</a>        // the ordinary stores. Fall back to the template walk if a caller
-<a href=#1194 id=1194 data-nosnippet>1194</a>        // slot cannot fit in the prepared op's u32 operand.
-<a href=#1195 id=1195 data-nosnippet>1195</a>        </span>compiled.literal_parses.retain_mut(|(<span class="kw">_</span>, writes)| {
-<a href=#1196 id=1196 data-nosnippet>1196</a>            writes.iter_mut().all(|(slot, <span class="kw">_</span>)| {
-<a href=#1197 id=1197 data-nosnippet>1197</a>                <span class="kw">let </span>local_slot = usize::cast_from(<span class="kw-2">*</span>slot);
-<a href=#1198 id=1198 data-nosnippet>1198</a>                <span class="kw">let </span><span class="prelude-val">Ok</span>(enclosing_slot) = u32::try_from(enclosing[local_slot]) <span class="kw">else </span>{
-<a href=#1199 id=1199 data-nosnippet>1199</a>                    <span class="kw">return </span><span class="bool-val">false</span>;
-<a href=#1200 id=1200 data-nosnippet>1200</a>                };
-<a href=#1201 id=1201 data-nosnippet>1201</a>                <span class="kw-2">*</span>slot = enclosing_slot;
-<a href=#1202 id=1202 data-nosnippet>1202</a>                <span class="bool-val">true
-<a href=#1203 id=1203 data-nosnippet>1203</a>            </span>})
-<a href=#1204 id=1204 data-nosnippet>1204</a>        });
-<a href=#1205 id=1205 data-nosnippet>1205</a>        compiled.result_slot = compiled.result_slot.map(|slot| enclosing[slot]);
-<a href=#1206 id=1206 data-nosnippet>1206</a>        compiled.sigl_slot = compiled.sigl_slot.map(|slot| enclosing[slot]);
-<a href=#1207 id=1207 data-nosnippet>1207</a>        compiled.self_slot = compiled.self_slot.map(|slot| enclosing[slot]);
-<a href=#1208 id=1208 data-nosnippet>1208</a>        compiled.super_slot = compiled.super_slot.map(|slot| enclosing[slot]);
-<a href=#1209 id=1209 data-nosnippet>1209</a>        <span class="kw">for </span>entry <span class="kw">in </span>compiled.compounds.iter_mut().flatten() {
-<a href=#1210 id=1210 data-nosnippet>1210</a>            entry.stem_at = <span class="prelude-val">None</span>;
-<a href=#1211 id=1211 data-nosnippet>1211</a>            <span class="kw">for </span>tail <span class="kw">in </span>entry.tails.iter_mut() {
-<a href=#1212 id=1212 data-nosnippet>1212</a>                <span class="kw">if let </span>TailPiece::Variable { at, .. } = tail {
-<a href=#1213 id=1213 data-nosnippet>1213</a>                    <span class="kw-2">*</span>at = <span class="prelude-val">None</span>;
-<a href=#1214 id=1214 data-nosnippet>1214</a>                }
-<a href=#1215 id=1215 data-nosnippet>1215</a>            }
-<a href=#1216 id=1216 data-nosnippet>1216</a>        }
-<a href=#1217 id=1217 data-nosnippet>1217</a>
-<a href=#1218 id=1218 data-nosnippet>1218</a>        compiled
-<a href=#1219 id=1219 data-nosnippet>1219</a>    }
-<a href=#1220 id=1220 data-nosnippet>1220</a>}
-<a href=#1221 id=1221 data-nosnippet>1221</a>
-<a href=#1222 id=1222 data-nosnippet>1222</a><span class="doccomment">/// Whether a call names the `TRACE()` builtin, which sets the running
-<a href=#1223 id=1223 data-nosnippet>1223</a>/// activation's own `TRACE` setting where every other call cannot.
-<a href=#1224 id=1224 data-nosnippet>1224</a></span><span class="kw">fn </span>names_trace(name: <span class="kw-2">&amp;</span>[u8]) -&gt; bool {
-<a href=#1225 id=1225 data-nosnippet>1225</a>    name.eq_ignore_ascii_case(<span class="string">b"TRACE"</span>)
-<a href=#1226 id=1226 data-nosnippet>1226</a>}
-<a href=#1227 id=1227 data-nosnippet>1227</a>
-<a href=#1228 id=1228 data-nosnippet>1228</a><span class="attr">#[cfg(test)]
-<a href=#1229 id=1229 data-nosnippet>1229</a></span><span class="kw">mod </span>tests;
+<a href=#1034 id=1034 data-nosnippet>1034</a>    <span class="doccomment">/// The chunk for one body **under one trace setting**, from the cache or
+<a href=#1035 id=1035 data-nosnippet>1035</a>    /// compiled and cached, keyed as plans are plus the trace setting. A body
+<a href=#1036 id=1036 data-nosnippet>1036</a>    /// refused for a width is not cached: each entry compiles it again and
+<a href=#1037 id=1037 data-nosnippet>1037</a>    /// refuses it again. Only [`Refused::Operand`] counts in
+<a href=#1038 id=1038 data-nosnippet>1038</a>    /// `chunks_refused`.
+<a href=#1039 id=1039 data-nosnippet>1039</a>    ///
+<a href=#1040 id=1040 data-nosnippet>1040</a>    /// [`Refused::Operand`]: crate::ir::Refused::Operand
+<a href=#1041 id=1041 data-nosnippet>1041</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>chunk_for(
+<a href=#1042 id=1042 data-nosnippet>1042</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#1043 id=1043 data-nosnippet>1043</a>        key: BodyKey,
+<a href=#1044 id=1044 data-nosnippet>1044</a>        trace: ChunkTrace,
+<a href=#1045 id=1045 data-nosnippet>1045</a>        body: <span class="kw-2">&amp;</span>CodeBody,
+<a href=#1046 id=1046 data-nosnippet>1046</a>        symbols: <span class="kw-2">&amp;</span>SymbolTable,
+<a href=#1047 id=1047 data-nosnippet>1047</a>        plan: <span class="kw-2">&amp;</span>Plan,
+<a href=#1048 id=1048 data-nosnippet>1048</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;Rc&lt;<span class="kw">crate</span>::ir::Chunk&gt;, <span class="kw">crate</span>::ir::Refused&gt; {
+<a href=#1049 id=1049 data-nosnippet>1049</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(chunk) = plan.last_chunk(key, trace) {
+<a href=#1050 id=1050 data-nosnippet>1050</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(chunk);
+<a href=#1051 id=1051 data-nosnippet>1051</a>        }
+<a href=#1052 id=1052 data-nosnippet>1052</a>        <span class="kw">let </span>chunk = <span class="kw">match </span><span class="self">self</span>.chunks.get(<span class="kw-2">&amp;</span>(key, trace)) {
+<a href=#1053 id=1053 data-nosnippet>1053</a>            <span class="prelude-val">Some</span>(chunk) =&gt; Rc::clone(chunk),
+<a href=#1054 id=1054 data-nosnippet>1054</a>            <span class="prelude-val">None </span>=&gt; <span class="kw">match </span><span class="self">self</span>.compile_chunk(body, symbols, plan, trace) {
+<a href=#1055 id=1055 data-nosnippet>1055</a>                <span class="prelude-val">Ok</span>(chunk) =&gt; {
+<a href=#1056 id=1056 data-nosnippet>1056</a>                    <span class="kw">let </span>chunk = Rc::new(chunk);
+<a href=#1057 id=1057 data-nosnippet>1057</a>                    <span class="self">self</span>.chunks.insert((key, trace), Rc::clone(<span class="kw-2">&amp;</span>chunk));
+<a href=#1058 id=1058 data-nosnippet>1058</a>                    chunk
+<a href=#1059 id=1059 data-nosnippet>1059</a>                }
+<a href=#1060 id=1060 data-nosnippet>1060</a>                <span class="prelude-val">Err</span>(refused) =&gt; {
+<a href=#1061 id=1061 data-nosnippet>1061</a>                    <span class="kw">if </span><span class="macro">matches!</span>(refused, <span class="kw">crate</span>::ir::Refused::Operand) {
+<a href=#1062 id=1062 data-nosnippet>1062</a>                        <span class="self">self</span>.chunks_refused += <span class="number">1</span>;
+<a href=#1063 id=1063 data-nosnippet>1063</a>                    }
+<a href=#1064 id=1064 data-nosnippet>1064</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(refused);
+<a href=#1065 id=1065 data-nosnippet>1065</a>                }
+<a href=#1066 id=1066 data-nosnippet>1066</a>            },
+<a href=#1067 id=1067 data-nosnippet>1067</a>        };
+<a href=#1068 id=1068 data-nosnippet>1068</a>        <span class="kw-2">*</span>plan.last_chunk.<span class="number">0</span>.borrow_mut() = <span class="prelude-val">Some</span>((key, trace, Rc::clone(<span class="kw-2">&amp;</span>chunk)));
+<a href=#1069 id=1069 data-nosnippet>1069</a>        <span class="prelude-val">Ok</span>(chunk)
+<a href=#1070 id=1070 data-nosnippet>1070</a>    }
+<a href=#1071 id=1071 data-nosnippet>1071</a>
+<a href=#1072 id=1072 data-nosnippet>1072</a>    <span class="doccomment">/// `body` compiled under `trace`, settling each clause's trace setting at compile time
+<a href=#1073 id=1073 data-nosnippet>1073</a>    /// unless something outside the body can switch it between two of its clauses: a clause
+<a href=#1074 id=1074 data-nosnippet>1074</a>    /// exit, or another thread's `RexxSetTrace` or `SetTrace`.
+<a href=#1075 id=1075 data-nosnippet>1075</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>compile_chunk(
+<a href=#1076 id=1076 data-nosnippet>1076</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
+<a href=#1077 id=1077 data-nosnippet>1077</a>        body: <span class="kw-2">&amp;</span>CodeBody,
+<a href=#1078 id=1078 data-nosnippet>1078</a>        symbols: <span class="kw-2">&amp;</span>SymbolTable,
+<a href=#1079 id=1079 data-nosnippet>1079</a>        plan: <span class="kw-2">&amp;</span>Plan,
+<a href=#1080 id=1080 data-nosnippet>1080</a>        trace: ChunkTrace,
+<a href=#1081 id=1081 data-nosnippet>1081</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw">crate</span>::ir::Chunk, <span class="kw">crate</span>::ir::Refused&gt; {
+<a href=#1082 id=1082 data-nosnippet>1082</a>        <span class="kw">if </span><span class="self">self</span>.clause_exits || <span class="self">self</span>.trace_switchable {
+<a href=#1083 id=1083 data-nosnippet>1083</a>            <span class="kw">crate</span>::ir::compile_unsettled(body, symbols, plan, trace)
+<a href=#1084 id=1084 data-nosnippet>1084</a>        } <span class="kw">else </span>{
+<a href=#1085 id=1085 data-nosnippet>1085</a>            <span class="kw">crate</span>::ir::compile(body, symbols, plan, trace)
+<a href=#1086 id=1086 data-nosnippet>1086</a>        }
+<a href=#1087 id=1087 data-nosnippet>1087</a>    }
+<a href=#1088 id=1088 data-nosnippet>1088</a>
+<a href=#1089 id=1089 data-nosnippet>1089</a>    <span class="doccomment">/// The first `SetTrace` served on the instance (`r[native.threads.trace]`), or the first
+<a href=#1090 id=1090 data-nosnippet>1090</a>    /// `SetThreadTrace`: from here on every body compiles unsettled, and each cached chunk is
+<a href=#1091 id=1091 data-nosnippet>1091</a>    /// retired, so a body compiles again the next time it is entered. A frame running a
+<a href=#1092 id=1092 data-nosnippet>1092</a>    /// retired chunk keeps it to the end of that run, which is what
+<a href=#1093 id=1093 data-nosnippet>1093</a>    /// `r[native.threads.trace.deviation.166]` declares.
+<a href=#1094 id=1094 data-nosnippet>1094</a>    </span><span class="attr">#[cold]
+<a href=#1095 id=1095 data-nosnippet>1095</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>make_trace_switchable(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#1096 id=1096 data-nosnippet>1096</a>        <span class="kw">if </span><span class="self">self</span>.trace_switchable {
+<a href=#1097 id=1097 data-nosnippet>1097</a>            <span class="kw">return</span>;
+<a href=#1098 id=1098 data-nosnippet>1098</a>        }
+<a href=#1099 id=1099 data-nosnippet>1099</a>        <span class="self">self</span>.trace_switchable = <span class="bool-val">true</span>;
+<a href=#1100 id=1100 data-nosnippet>1100</a>        <span class="comment">// Frames hold their chunk by `Rc`, so taking it out of the cache frees nothing a
+<a href=#1101 id=1101 data-nosnippet>1101</a>        // frame runs. The resources a chunk holds go when its program does.
+<a href=#1102 id=1102 data-nosnippet>1102</a>        </span><span class="self">self</span>.retired_chunks
+<a href=#1103 id=1103 data-nosnippet>1103</a>            .extend(<span class="self">self</span>.chunks.drain().map(|((key, <span class="kw">_</span>), chunk)| (key, chunk)));
+<a href=#1104 id=1104 data-nosnippet>1104</a>        <span class="kw">for </span>plan <span class="kw">in </span><span class="self">self</span>.plans.values() {
+<a href=#1105 id=1105 data-nosnippet>1105</a>            plan.forget_last_chunk();
+<a href=#1106 id=1106 data-nosnippet>1106</a>        }
+<a href=#1107 id=1107 data-nosnippet>1107</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>((<span class="kw">_</span>, plan)) = <span class="kw-2">&amp;</span><span class="self">self</span>.last_plan {
+<a href=#1108 id=1108 data-nosnippet>1108</a>            plan.forget_last_chunk();
+<a href=#1109 id=1109 data-nosnippet>1109</a>        }
+<a href=#1110 id=1110 data-nosnippet>1110</a>    }
+<a href=#1111 id=1111 data-nosnippet>1111</a>
+<a href=#1112 id=1112 data-nosnippet>1112</a>    <span class="doccomment">/// The slot `name` resolves to in the current frame, allocating one if it
+<a href=#1113 id=1113 data-nosnippet>1113</a>    /// resolves to none.
+<a href=#1114 id=1114 data-nosnippet>1114</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>bound_slot_of(<span class="kw-2">&amp;</span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
+<a href=#1115 id=1115 data-nosnippet>1115</a>        <span class="kw">let </span>activation = <span class="self">self</span>.activation();
+<a href=#1116 id=1116 data-nosnippet>1116</a>        activation
+<a href=#1117 id=1117 data-nosnippet>1117</a>            .plan
+<a href=#1118 id=1118 data-nosnippet>1118</a>            .slot_of(name)
+<a href=#1119 id=1119 data-nosnippet>1119</a>            .or_else(|| activation.extra.get(name))
+<a href=#1120 id=1120 data-nosnippet>1120</a>    }
+<a href=#1121 id=1121 data-nosnippet>1121</a>
+<a href=#1122 id=1122 data-nosnippet>1122</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>slot_of(<span class="kw-2">&amp;mut </span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>[u8]) -&gt; usize {
+<a href=#1123 id=1123 data-nosnippet>1123</a>        <span class="kw">let </span>activation = <span class="self">self</span>.activation();
+<a href=#1124 id=1124 data-nosnippet>1124</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(slot) = activation.plan.slot_of(name) {
+<a href=#1125 id=1125 data-nosnippet>1125</a>            <span class="kw">return </span>slot;
+<a href=#1126 id=1126 data-nosnippet>1126</a>        }
+<a href=#1127 id=1127 data-nosnippet>1127</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(slot) = activation.extra.get(name) {
+<a href=#1128 id=1128 data-nosnippet>1128</a>            <span class="kw">return </span>slot;
+<a href=#1129 id=1129 data-nosnippet>1129</a>        }
+<a href=#1130 id=1130 data-nosnippet>1130</a>        <span class="kw">let </span>frame = activation.frame;
+<a href=#1131 id=1131 data-nosnippet>1131</a>        <span class="kw">let </span>slot = <span class="self">self</span>.roots.activity_mut().grow_slots_of(frame, <span class="number">1</span>);
+<a href=#1132 id=1132 data-nosnippet>1132</a>        <span class="self">self</span>.activation_mut().extra.insert(name.into(), slot);
+<a href=#1133 id=1133 data-nosnippet>1133</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(auto) =
+<a href=#1134 id=1134 data-nosnippet>1134</a>            (<span class="self">self</span>.activation().cold.as_deref()).and_then(|cold| cold.auto_expose.clone())
+<a href=#1135 id=1135 data-nosnippet>1135</a>        {
+<a href=#1136 id=1136 data-nosnippet>1136</a>            <span class="self">self</span>.auto_expose_slot(<span class="kw-2">&amp;</span>auto, slot, name.into());
+<a href=#1137 id=1137 data-nosnippet>1137</a>        }
+<a href=#1138 id=1138 data-nosnippet>1138</a>        slot
+<a href=#1139 id=1139 data-nosnippet>1139</a>    }
+<a href=#1140 id=1140 data-nosnippet>1140</a>
+<a href=#1141 id=1141 data-nosnippet>1141</a>    <span class="doccomment">/// Resolves a fragment's own `SymbolId`s to slots in the **enclosing**
+<a href=#1142 id=1142 data-nosnippet>1142</a>    /// frame. Out of line: inlined into `Interp::run_fragment`, the register
+<a href=#1143 id=1143 data-nosnippet>1143</a>    /// allocation of its loops moves with unrelated changes to the interpreter.
+<a href=#1144 id=1144 data-nosnippet>1144</a>    </span><span class="attr">#[inline(never)]
+<a href=#1145 id=1145 data-nosnippet>1145</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>fragment_plan(<span class="kw-2">&amp;mut </span><span class="self">self</span>, fragment: <span class="kw-2">&amp;</span>Fragment) -&gt; Plan {
+<a href=#1146 id=1146 data-nosnippet>1146</a>        <span class="comment">// The same upfront pass, run against the fragment's own body, which
+<a href=#1147 id=1147 data-nosnippet>1147</a>        // numbers its names 0..n in walk order. Those numbers are local to the
+<a href=#1148 id=1148 data-nosnippet>1148</a>        // fragment and mean nothing to the enclosing frame; the loop below is
+<a href=#1149 id=1149 data-nosnippet>1149</a>        // what translates them.
+<a href=#1150 id=1150 data-nosnippet>1150</a>        // `BodyKind::Plain` whatever body the `INTERPRET` sits in: this plan
+<a href=#1151 id=1151 data-nosnippet>1151</a>        // is a numbering of the *fragment's* names, and every name in it is
+<a href=#1152 id=1152 data-nosnippet>1152</a>        // resolved against the enclosing frame below. `SELF` and `SUPER` are
+<a href=#1153 id=1153 data-nosnippet>1153</a>        // already bound there when that frame is a method's, so asking for
+<a href=#1154 id=1154 data-nosnippet>1154</a>        // them here would allocate nothing and change nothing -- and when it
+<a href=#1155 id=1155 data-nosnippet>1155</a>        // is not a method's, it would grow the enclosing frame by two slots
+<a href=#1156 id=1156 data-nosnippet>1156</a>        // that nothing writes.
+<a href=#1157 id=1157 data-nosnippet>1157</a>        </span><span class="kw">let </span>local = Plan::build(<span class="kw-2">&amp;</span>fragment.body, <span class="kw-2">&amp;</span>fragment.symbols, <span class="prelude-val">None</span>, BodyKind::Plain);
+<a href=#1158 id=1158 data-nosnippet>1158</a>
+<a href=#1159 id=1159 data-nosnippet>1159</a>        <span class="comment">// Walk order, recovered from the local numbering rather than from
+<a href=#1160 id=1160 data-nosnippet>1160</a>        // iterating the map, because a `HashMap`'s order varies run to run and
+<a href=#1161 id=1161 data-nosnippet>1161</a>        // the enclosing frame's slots would then be allocated in a different
+<a href=#1162 id=1162 data-nosnippet>1162</a>        // order each time. Nothing observable depends on that order today,
+<a href=#1163 id=1163 data-nosnippet>1163</a>        // which is the reason to fix it now rather than after something does.
+<a href=#1164 id=1164 data-nosnippet>1164</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>by_local: Vec&lt;<span class="kw-2">&amp;</span>[u8]&gt; = <span class="macro">vec!</span>[<span class="string">b""</span>; local.len()];
+<a href=#1165 id=1165 data-nosnippet>1165</a>        <span class="kw">for </span>(name, slot) <span class="kw">in </span><span class="kw-2">&amp;</span>local.names {
+<a href=#1166 id=1166 data-nosnippet>1166</a>            by_local[<span class="kw-2">*</span>slot] = name;
+<a href=#1167 id=1167 data-nosnippet>1167</a>        }
+<a href=#1168 id=1168 data-nosnippet>1168</a>        <span class="kw">let </span>enclosing: Vec&lt;usize&gt; = by_local.iter().map(|name| <span class="self">self</span>.slot_of(name)).collect();
+<a href=#1169 id=1169 data-nosnippet>1169</a>
+<a href=#1170 id=1170 data-nosnippet>1170</a>        <span class="comment">// **The same plan with every slot it names moved into the enclosing
+<a href=#1171 id=1171 data-nosnippet>1171</a>        // frame**, which is what lets a fragment compile at all: a chunk's
+<a href=#1172 id=1172 data-nosnippet>1172</a>        // `Op::Load` and `Op::Store` carry plan slots, and a fragment's own
+<a href=#1173 id=1173 data-nosnippet>1173</a>        // numbering means nothing in the frame those ops write.
+<a href=#1174 id=1174 data-nosnippet>1174</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>compiled = local;
+<a href=#1175 id=1175 data-nosnippet>1175</a>        compiled.names = compiled
+<a href=#1176 id=1176 data-nosnippet>1176</a>            .names
+<a href=#1177 id=1177 data-nosnippet>1177</a>            .iter()
+<a href=#1178 id=1178 data-nosnippet>1178</a>            .map(|(name, slot)| (name.clone(), enclosing[<span class="kw-2">*</span>slot]))
+<a href=#1179 id=1179 data-nosnippet>1179</a>            .collect();
+<a href=#1180 id=1180 data-nosnippet>1180</a>        <span class="kw">for </span>entry <span class="kw">in </span>compiled.by_symbol.iter_mut() {
+<a href=#1181 id=1181 data-nosnippet>1181</a>            <span class="kw-2">*</span>entry = entry.map(|local_slot| enclosing[local_slot]);
+<a href=#1182 id=1182 data-nosnippet>1182</a>        }
+<a href=#1183 id=1183 data-nosnippet>1183</a>        <span class="comment">// Prepared writes use the same local numbering and must move with
+<a href=#1184 id=1184 data-nosnippet>1184</a>        // the ordinary stores. Fall back to the template walk if a caller
+<a href=#1185 id=1185 data-nosnippet>1185</a>        // slot cannot fit in the prepared op's u32 operand.
+<a href=#1186 id=1186 data-nosnippet>1186</a>        </span>compiled.literal_parses.retain_mut(|(<span class="kw">_</span>, writes)| {
+<a href=#1187 id=1187 data-nosnippet>1187</a>            writes.iter_mut().all(|(slot, <span class="kw">_</span>)| {
+<a href=#1188 id=1188 data-nosnippet>1188</a>                <span class="kw">let </span>local_slot = usize::cast_from(<span class="kw-2">*</span>slot);
+<a href=#1189 id=1189 data-nosnippet>1189</a>                <span class="kw">let </span><span class="prelude-val">Ok</span>(enclosing_slot) = u32::try_from(enclosing[local_slot]) <span class="kw">else </span>{
+<a href=#1190 id=1190 data-nosnippet>1190</a>                    <span class="kw">return </span><span class="bool-val">false</span>;
+<a href=#1191 id=1191 data-nosnippet>1191</a>                };
+<a href=#1192 id=1192 data-nosnippet>1192</a>                <span class="kw-2">*</span>slot = enclosing_slot;
+<a href=#1193 id=1193 data-nosnippet>1193</a>                <span class="bool-val">true
+<a href=#1194 id=1194 data-nosnippet>1194</a>            </span>})
+<a href=#1195 id=1195 data-nosnippet>1195</a>        });
+<a href=#1196 id=1196 data-nosnippet>1196</a>        compiled.result_slot = compiled.result_slot.map(|slot| enclosing[slot]);
+<a href=#1197 id=1197 data-nosnippet>1197</a>        compiled.sigl_slot = compiled.sigl_slot.map(|slot| enclosing[slot]);
+<a href=#1198 id=1198 data-nosnippet>1198</a>        compiled.self_slot = compiled.self_slot.map(|slot| enclosing[slot]);
+<a href=#1199 id=1199 data-nosnippet>1199</a>        compiled.super_slot = compiled.super_slot.map(|slot| enclosing[slot]);
+<a href=#1200 id=1200 data-nosnippet>1200</a>        <span class="kw">for </span>entry <span class="kw">in </span>compiled.compounds.iter_mut().flatten() {
+<a href=#1201 id=1201 data-nosnippet>1201</a>            entry.stem_at = <span class="prelude-val">None</span>;
+<a href=#1202 id=1202 data-nosnippet>1202</a>            <span class="kw">for </span>tail <span class="kw">in </span>entry.tails.iter_mut() {
+<a href=#1203 id=1203 data-nosnippet>1203</a>                <span class="kw">if let </span>TailPiece::Variable { at, .. } = tail {
+<a href=#1204 id=1204 data-nosnippet>1204</a>                    <span class="kw-2">*</span>at = <span class="prelude-val">None</span>;
+<a href=#1205 id=1205 data-nosnippet>1205</a>                }
+<a href=#1206 id=1206 data-nosnippet>1206</a>            }
+<a href=#1207 id=1207 data-nosnippet>1207</a>        }
+<a href=#1208 id=1208 data-nosnippet>1208</a>
+<a href=#1209 id=1209 data-nosnippet>1209</a>        compiled
+<a href=#1210 id=1210 data-nosnippet>1210</a>    }
+<a href=#1211 id=1211 data-nosnippet>1211</a>}
+<a href=#1212 id=1212 data-nosnippet>1212</a>
+<a href=#1213 id=1213 data-nosnippet>1213</a><span class="doccomment">/// Whether a call names the `TRACE()` builtin, which sets the running
+<a href=#1214 id=1214 data-nosnippet>1214</a>/// activation's own `TRACE` setting where every other call cannot.
+<a href=#1215 id=1215 data-nosnippet>1215</a></span><span class="kw">fn </span>names_trace(name: <span class="kw-2">&amp;</span>[u8]) -&gt; bool {
+<a href=#1216 id=1216 data-nosnippet>1216</a>    name.eq_ignore_ascii_case(<span class="string">b"TRACE"</span>)
+<a href=#1217 id=1217 data-nosnippet>1217</a>}
+<a href=#1218 id=1218 data-nosnippet>1218</a>
+<a href=#1219 id=1219 data-nosnippet>1219</a><span class="attr">#[cfg(test)]
+<a href=#1220 id=1220 data-nosnippet>1220</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>
