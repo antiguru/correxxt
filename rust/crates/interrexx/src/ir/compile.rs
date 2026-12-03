@@ -2272,17 +2272,6 @@ fn compile_attempt(
         }
     }
 
-    // **The body-wide tables are checked once, against the finished body.**
-    // Their entries never fail as they are taken, so every clause compiled in
-    // full and these lengths are the body's own.
-    check_body_widths([
-        (ops.len() + conditions.len(), widths.ops, Width::Ops),
-        (consts.values.len(), widths.constants, Width::Constants),
-        (hints.len(), widths.arithmetic_sites, Width::ArithmeticSites),
-        (calls.sends.len(), widths.send_sites, Width::SendSites),
-        (calls.len(), u32::from(widths.call_sites), Width::CallSites),
-    ])?;
-
     for patch in patches {
         // In range for every target: both tables have an entry per
         // instruction plus the end one, and `if_targets` clamps `None` to
@@ -2314,6 +2303,97 @@ fn compile_attempt(
         }
     }
 
+    let openings = clause_openings(body, plan, &register_tops);
+    Ok(finish_chunk(
+        Finished {
+            trace,
+            settled,
+            #[cfg(debug_assertions)]
+            settings: settings.into(),
+            ops,
+            op_of,
+            registers,
+            openings,
+            consts,
+            hints,
+            calls,
+            conditions,
+            condition_of,
+            loop_test_of,
+            guards,
+            value_regions,
+        },
+        widths,
+        &body.exprs,
+        Some(body),
+        end,
+    )?)
+}
+
+/// What one compile has emitted, which [`finish_chunk`] checks and turns into
+/// a [`Chunk`].
+struct Finished<'a> {
+    trace: ChunkTrace,
+    settled: bool,
+    #[cfg(debug_assertions)]
+    settings: Box<[super::trace_flow::Setting]>,
+    ops: Vec<Op>,
+    op_of: Vec<u32>,
+    registers: Registers,
+    openings: Box<[super::ClauseOpening]>,
+    consts: Constants<'a>,
+    hints: Hints,
+    calls: Calls,
+    conditions: Vec<Op>,
+    condition_of: Vec<Option<ConditionOps>>,
+    loop_test_of: Vec<Option<LoopTestOps>>,
+    guards: Vec<GuardInfo>,
+    value_regions: Vec<ValueRegion>,
+}
+
+/// The [`Chunk`] of `finished`, the ops of a body whose value regions start at
+/// `body_end`, once its body-wide tables are within `widths` and its op stream
+/// holds every invariant `compile` asserts.
+///
+/// `clauses` is the body whose clauses the ops compile; a value chunk
+/// ([`compile_value`]) has `None`, as it compiles no clause, so no node op of
+/// it lies in a clause region.
+fn finish_chunk(
+    finished: Finished<'_>,
+    widths: Widths,
+    exprs: &Exprs,
+    clauses: Option<&CodeBody>,
+    body_end: u32,
+) -> Result<Chunk, Refused> {
+    let Finished {
+        trace,
+        settled,
+        #[cfg(debug_assertions)]
+        settings,
+        ops,
+        op_of,
+        registers,
+        openings,
+        consts,
+        hints,
+        calls,
+        conditions,
+        condition_of,
+        loop_test_of,
+        guards,
+        value_regions,
+    } = finished;
+    // **The body-wide tables are checked once, against the finished body.**
+    // Their entries never fail as they are taken, so every clause compiled in
+    // full and these lengths are the body's own.
+    check_body_widths([
+        (ops.len() + conditions.len(), widths.ops, Width::Ops),
+        (consts.values.len(), widths.constants, Width::Constants),
+        (hints.len(), widths.arithmetic_sites, Width::ArithmeticSites),
+        (calls.sends.len(), widths.send_sites, Width::SendSites),
+        (calls.len(), u32::from(widths.call_sites), Width::CallSites),
+    ])?;
+
     assert_trace_ops_open_a_clause_region(&ops);
     assert_literal_echoes_follow_their_load(&ops);
     assert_read_echoes_follow_their_load(&ops);
@@ -2325,11 +2405,13 @@ fn compile_attempt(
     // Debug builds only: unlike the checks beside it, it walks and sorts
     // every region's slots, a cost every compile pays, `INTERPRET`'s
     // included. Its own tests call it directly, in every profile.
-    if cfg!(debug_assertions) {
+    if cfg!(debug_assertions)
+        && let Some(body) = clauses
+    {
         assert_node_ops_lie_in_their_clause(body, &ops);
     }
     assert_exec_regions_hold_nothing_else(&ops);
-    assert_value_regions_stand_apart(body, &ops, end, &value_regions);
+    assert_value_regions_stand_apart(exprs, &ops, body_end, &value_regions);
 
     let consts = consts.values;
     // Sized from the ops rather than from the program's symbol table, which
@@ -2350,13 +2432,13 @@ fn compile_attempt(
         trace,
         settled,
         #[cfg(debug_assertions)]
-        settings: settings.into(),
+        settings,
         ops: super::valid::ValidOps::new(ops, registers)?,
         #[cfg(feature = "jit")]
         jit: Box::new(super::drive::jit_host::Loops::new(op_of.len())),
         op_of,
         registers,
-        openings: clause_openings(body, plan, &register_tops),
+        openings,
         interned: vec![std::cell::Cell::new(interrexx_core::ObjRef::NIL); consts.len()],
         interned_symbols: vec![
             std::cell::Cell::new(interrexx_core::ObjRef::NIL);
@@ -2433,7 +2515,7 @@ fn check_body_widths(counts: [(usize, u32, Width); 5]) -> Result<(), Width> {
 /// A chunk of one value region, the slot of `exprs` rooted at `root`, for an
 /// expression no chunk compiled with its clause: a stored `ADDRESS ... WITH`
 /// redirection, evaluated at each command it applies to in the code it was
-/// stored from (`r[instr.address.with.using]`, `r[instr.address.with.stream]`).
+/// stored from (`r[instr.address.with.set]`).
 /// [`crate::Interp::run_value_chunk`] runs it. The chunk has no clause of its
 /// own; its region is the whole stream.
 ///
@@ -2472,54 +2554,32 @@ pub(crate) fn compile_value(
         Emit::Width(width) => Refused::Body(width),
         Emit::Operand => Refused::Operand,
     })?;
-    check_body_widths([
-        (ops.len(), widths.ops, Width::Ops),
-        (consts.values.len(), widths.constants, Width::Constants),
-        (hints.len(), widths.arithmetic_sites, Width::ArithmeticSites),
-        (calls.sends.len(), widths.send_sites, Width::SendSites),
-        (calls.len(), u32::from(widths.call_sites), Width::CallSites),
-    ])?;
-    assert_literal_echoes_follow_their_load(&ops);
-    assert_read_echoes_follow_their_load(&ops);
-    assert_operator_echoes_follow_their_op(&ops);
-    assert_prefix_echoes_follow_their_op(&ops);
-    assert_call_echoes_follow_their_op(&ops);
-    let consts = consts.values;
-    let widest_constant_symbol = ops
-        .iter()
-        .filter_map(|op| match op {
-            Op::LoadConstant { symbol, .. } => Some(symbol.index()),
-            _ => None,
-        })
-        .max();
-    let registers = registers.high_water();
-    Ok(Chunk {
-        trace,
-        settled,
-        #[cfg(debug_assertions)]
-        settings: Box::new([]),
-        ops: super::valid::ValidOps::new(ops, registers)?,
-        #[cfg(feature = "jit")]
-        jit: Box::new(super::drive::jit_host::Loops::new(1)),
-        // The body's end, which a region lies past: the stream holds no
-        // clause before it.
-        op_of: vec![0],
-        registers,
-        openings: Box::new([]),
-        interned: vec![std::cell::Cell::new(interrexx_core::ObjRef::NIL); consts.len()],
-        interned_symbols: vec![
-            std::cell::Cell::new(interrexx_core::ObjRef::NIL);
-            widest_constant_symbol.map_or(0, |widest| widest + 1)
-        ],
-        consts,
-        hints,
-        calls,
-        conditions: super::valid::ValidOps::new(Vec::new(), registers)?,
-        condition_of: Box::new([]),
-        loop_test_of: Box::new([]),
-        guards: None,
-        value_regions: Some(Box::new(value_regions.into_boxed_slice())),
-    })
+    finish_chunk(
+        Finished {
+            trace,
+            settled,
+            #[cfg(debug_assertions)]
+            settings: Box::new([]),
+            ops,
+            // The body's end, which a region lies past: the stream holds no
+            // clause before it.
+            op_of: vec![0],
+            registers,
+            openings: Box::new([]),
+            consts,
+            hints,
+            calls,
+            conditions: Vec::new(),
+            condition_of: Vec::new(),
+            loop_test_of: Vec::new(),
+            guards: Vec::new(),
+            value_regions,
+        },
+        widths,
+        exprs,
+        None,
+        0,
+    )
 }
 
 /// The value region of the slot rooted at `root` ([`Chunk::value_region`]):

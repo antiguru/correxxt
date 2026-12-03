@@ -2,7 +2,7 @@
 
 use super::super::{Op, ValueRegion};
 use interrexx_cast::CastFrom;
-use interrexx_parse::CodeBody;
+use interrexx_parse::{CodeBody, Exprs};
 
 /// **Every [`Op::TraceClause`] is the first op of a [`Op::Clause`] region**,
 /// which is both halves of that op's own contract at once.
@@ -340,7 +340,7 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
 /// otherwise. Every node a region's op names lies in the slot rooted at the
 /// region's root.
 pub(super) fn assert_value_regions_stand_apart(
-    body: &CodeBody,
+    exprs: &Exprs,
     ops: &[Op],
     body_end: u32,
     regions: &[ValueRegion],
@@ -382,7 +382,7 @@ pub(super) fn assert_value_regions_stand_apart(
             "the value region at {start}..{end} does not follow the one before it"
         );
         next = end;
-        let slot = body.exprs.node(root).first().index()..=root.index();
+        let slot = exprs.node(root).first().index()..=root.index();
         let region = &ops[start..end];
         for (offset, op) in region.iter().enumerate() {
             let last = offset + 1 == region.len();
