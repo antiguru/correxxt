@@ -793,7 +793,7 @@ impl Interp {
                 values.for_remaining = Some(match self.whole_nonneg(converted) {
                     Some(count) => count,
                     None => {
-                        let found = self.string_value_text(value)?;
+                        let found = self.error_name_text(value)?;
                         return Err(raised_for_count_not_whole(&found).into());
                     }
                 });
@@ -804,7 +804,7 @@ impl Interp {
                 values.count = Some(match self.whole_nonneg(converted) {
                     Some(count) => count,
                     None => {
-                        let found = self.string_value_text(value)?;
+                        let found = self.error_name_text(value)?;
                         return Err(raised_repetition_count_not_whole(&found).into());
                     }
                 });
@@ -838,7 +838,7 @@ impl Interp {
                 return Ok(supplier);
             }
         }
-        let found = self.string_value_text(value)?;
+        let found = self.error_name_text(value)?;
         Err(Raised::syntax(98, 994, vec![found]).into())
     }
 
@@ -904,7 +904,7 @@ impl Interp {
         {
             return Ok(converted);
         }
-        let found = self.string_value_text(value)?;
+        let found = self.error_name_text(value)?;
         Err(Raised::object_not_single_dimensional(&found).into())
     }
 

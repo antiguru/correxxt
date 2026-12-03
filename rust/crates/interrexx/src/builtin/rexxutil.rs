@@ -261,7 +261,7 @@ pub(crate) fn mk_dir(
             let bits = match stems::whole_value(interp, source, i64::from(i32::MIN))? {
                 Some(bits) if bits <= i64::from(i32::MAX) => bits,
                 _ => {
-                    let found = interp.string_value_text(value)?;
+                    let found = interp.error_name_text(value)?;
                     return Err(marshalled(Raised::native_argument_out_of_range(
                         "mode",
                         i64::from(i32::MIN),
@@ -592,7 +592,7 @@ fn handle_argument(
             .and_then(|number| number.unsigned_int64_value(DIGITS64)),
     };
     let handle = handle.ok_or_else(|| {
-        let found = match interp.string_value_text(value) {
+        let found = match interp.error_name_text(value) {
             Ok(found) => found,
             Err(failure) => return failure,
         };
@@ -656,7 +656,7 @@ fn int_argument(interp: &mut Interp, value: ObjRef, position: usize) -> Result<i
     number
         .filter(|number| (min..=max).contains(number))
         .ok_or_else(|| {
-            let found = match interp.string_value_text(value) {
+            let found = match interp.error_name_text(value) {
                 Ok(found) => found,
                 Err(failure) => return failure,
             };

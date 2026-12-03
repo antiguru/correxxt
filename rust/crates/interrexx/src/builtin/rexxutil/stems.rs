@@ -39,7 +39,7 @@ pub(super) fn stem_argument(
         interp.roots.activity_mut().push_temp(stem);
         return Ok(stem);
     }
-    let found = interp.string_value_text(value)?;
+    let found = interp.error_name_text(value)?;
     Err(marshalled(Raised::native_argument_not_a_stem(
         false, position, &found,
     )))
@@ -76,7 +76,7 @@ fn optional_positive(
     match whole_value(interp, value, 1)? {
         Some(number) => Ok(Some(number)),
         None => {
-            let found = interp.string_value_text(value)?;
+            let found = interp.error_name_text(value)?;
             Err(marshalled(Raised::native_argument_not_positive(
                 position, &found,
             )))
@@ -107,7 +107,7 @@ fn optional_nonnegative(
     match whole_value(interp, value, 0)? {
         Some(number) => Ok(Some(number)),
         None => {
-            let found = interp.string_value_text(value)?;
+            let found = interp.error_name_text(value)?;
             Err(marshalled(Raised::native_argument_not_nonnegative(
                 position, &found,
             )))
@@ -536,7 +536,7 @@ fn sort_target(interp: &mut Interp, argument: ObjRef) -> Result<(ObjRef, Vec<u8>
     // r[util.sysstemsort.name]: the object's `request('STRING')` is read, and
     // there is no `STRING` fallback.
     let Some(text) = request_string_answer(interp, argument)? else {
-        let found = interp.string_value_text(argument)?;
+        let found = interp.error_name_text(argument)?;
         return Err(Raised::stem_argument_unresolved(1, &found).into());
     };
     let name = interp.to_text(text).into_owned();
