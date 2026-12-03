@@ -888,9 +888,8 @@ impl Interp {
             .or_else(|| self.running_program().map(Package::Program))
             .map_or(Package::Rexx, |package| self.reported_package(package));
         // A failure that never had a Rexx level (no level left a line or a
-        // package, and none is running): `generateProgramInformation` finds no
-        // Rexx frame, so the object has no `PACKAGE` or `POSITION` and an
-        // empty `PROGRAM`.
+        // package, and none is running) has no Rexx frame to describe, so the
+        // object has no `PACKAGE` or `POSITION` and an empty `PROGRAM`.
         let frameless = unwound.is_some_and(|unwound| {
             unwound.origin.is_none() && unwound.sites.iter().all(|site| site.line().is_none())
         }) && self.running_program().is_none();
@@ -899,8 +898,8 @@ impl Interp {
             self.roots.activity_mut().push_temp(package);
             entries.push((key::PACKAGE, package));
         }
-        // `generateProgramInformation` puts no `POSITION` where the frame it
-        // takes the package from is native, which has no line.
+        // There is no `POSITION` where the frame the package comes from is
+        // native, which has no line.
         let reraised = unwound.is_some_and(|unwound| unwound.reraised);
         // A level the condition left with a package of its own was where it
         // was raised, and names the line.

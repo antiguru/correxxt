@@ -318,11 +318,11 @@ after
 ```
 
 r[native.calls.condition.frames]
-The condition object that a `CALL ON` trap gets for such a condition is made
-while the routine's call is still under way: its `STACKFRAMES` start with the
-routine's own frame, of type `ROUTINE` and named as the routine was called,
-followed by the frames of the clauses that called it, and its `TRACEBACK` has
-a line for each of those frames.
+The condition object that a `CALL ON` or `SIGNAL ON` trap gets for such a
+condition is made while the routine's call is still under way: its
+`STACKFRAMES` start with the routine's own frame, of type `ROUTINE` and named
+as the routine was called, followed by the frames of the clauses that called
+it, and its `TRACEBACK` has a line for each of those frames.
 
 ```rexx
 call on user n2zqfoo name h

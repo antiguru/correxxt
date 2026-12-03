@@ -3664,9 +3664,9 @@ impl Interp {
     }
 
     /// Builds the `StackFrame` of the running activation, which `failure` is
-    /// about to leave, for a trap further out: `Activity::
-    /// generateProgramInformation` takes every frame at the raise, so the
-    /// frames a trap unwinds are still in the condition object.
+    /// about to leave, for a trap further out: the condition object has every
+    /// frame there was at the raise, so the frames a trap unwinds are still
+    /// in it.
     pub(crate) fn capture_activation_frame(&mut self, failure: &Failure) {
         let Failure::Raised(raised) = failure else {
             return;
