@@ -941,8 +941,8 @@ impl Interp {
 
     /// `THROW PROPAGATE`: `passed` thrown from this level, where its handler
     /// runs, as the condition object it was taken with. Its report is the
-    /// one the condition had when it was taken, with the lines of the levels
-    /// it leaves from here (`r[instr.throw.propagate]`).
+    /// object's `TRACEBACK` as it stands when the condition reaches the top
+    /// untrapped (`r[instr.throw.propagate]`).
     fn throw_propagated(
         &mut self,
         mut passed: Raised,
@@ -965,6 +965,10 @@ impl Interp {
             self.propagate_after_reply(object)?;
         }
         self.activity.reraised_object = object;
+        // The report of the condition, should it reach the top untrapped, is
+        // the object's `TRACEBACK` as it stands then, lines the handler added
+        // included (`r[instr.throw.propagate]`).
+        self.activity.traceback_object = object;
         Ok(passed)
     }
 
