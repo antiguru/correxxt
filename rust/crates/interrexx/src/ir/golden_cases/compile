@@ -1961,13 +1961,15 @@ consts:
 # a compound assignment shares its tail key only where its value calls nothing
 # The first two clauses read the compound in a value of literals, symbols and
 # operators, so the write shares the read's tail key. A `.zv` environment read
-# and a call in the value, a different compound, and a plain variable target
-# each leave it unshared.
+# and a call in the value, a value that is itself a call or a send, a different
+# compound, and a plain variable target each leave it unshared.
 compile
 a.i = a.i + 1
 a.i = - a.i
 a.i = a.i + .zv
 a.i = a.i + f()
+a.i = f(a.i)
+a.i = a.i~x
 a.i = a.j + 1
 b = a.i + 1
 ----
@@ -1990,16 +1992,25 @@ b = a.i + 1
 16: CallArgs node=13 site=0 argc=0 dst=1
 17: Arith op=+ hint=2 lhs=0 rhs=1 dst=0
 18: Store index=3 at=- src=0
-19: Clause index=4 end=24
+19: CallingClause index=4 end=24
 20: Load read=Compound at=- dst=0
-21: LoadConstant dst=1
-22: Arith op=+ hint=3 lhs=0 rhs=1 dst=0
+21: PushArg src=0
+22: CallArgs node=17 site=1 argc=1 dst=0
 23: Store index=4 at=- src=0
-24: Clause index=5 end=29
+24: CallingClause index=5 end=28
 25: Load read=Compound at=- dst=0
-26: LoadConstant dst=1
-27: Arith op=+ hint=4 lhs=0 rhs=1 dst=0
-28: Store index=5 at=3 src=0
+26: Send site=0 recv=0 argc=0 dst=0 form=Value
+27: Store index=5 at=- src=0
+28: Clause index=6 end=33
+29: Load read=Compound at=- dst=0
+30: LoadConstant dst=1
+31: Arith op=+ hint=3 lhs=0 rhs=1 dst=0
+32: Store index=6 at=- src=0
+33: Clause index=7 end=38
+34: Load read=Compound at=- dst=0
+35: LoadConstant dst=1
+36: Arith op=+ hint=4 lhs=0 rhs=1 dst=0
+37: Store index=7 at=3 src=0
 registers: 2
 consts:
 

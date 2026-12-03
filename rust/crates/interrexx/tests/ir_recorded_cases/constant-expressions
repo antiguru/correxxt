@@ -54,7 +54,9 @@ err>        >M>   "D" => "2"
 err>        >>>   "2"
 
 # a `::constant` whose value is a comparison against a literal that is not a
-# number: the operator is read from the constant's own expression arena
+# number: the operator is read from the constant's own expression arena. The
+# case catches a wrong arena only because reading the empty body arena panics;
+# `'ok' = 'ok'` prints 1 whatever the flag.
 
 program
 say .k~e
