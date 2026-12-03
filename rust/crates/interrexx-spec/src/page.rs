@@ -30,6 +30,8 @@ pub struct Example {
     /// differently depending on its host on this program, so the oracle gate
     /// does not run it.
     pub no_oracle: bool,
+    /// The output block is written with escapes.
+    pub escaped: bool,
 }
 
 /// A `[text](r:ID)` link.
@@ -487,6 +489,7 @@ fn finish_block(
                     rc,
                     defect,
                     no_oracle,
+                    escaped,
                 }),
                 None => err(line, "example appears before any rule".into()),
             }

@@ -701,6 +701,15 @@ impl Interp {
         let target = match self.resolve_signal_target(&trap.label) {
             Ok(target) => target,
             Err(missing) => {
+                // A thrown `HALT` that meets the trap calls the halt exit's
+                // clear before the 16.1, as one a trap takes does
+                // (`take_trapped_condition`): on the oracle (r13624),
+                // `signal on halt name nolab; throw halt` prints the clear and
+                // then reports 16.1, in the same activation and from a
+                // `::routine`.
+                if raised.delivery.marks.thrown() {
+                    self.clear_taken_halt(raised.condition.as_bytes())?;
+                }
                 // The 16.1 is raised here, at the raising clause of the Rexx
                 // level holding the trap: nothing of the condition that found
                 // the trap, nor of the levels it left, belongs to it.
@@ -787,6 +796,16 @@ impl Interp {
         fired: Option<&[u8]>,
         opening: Option<CatchOpening<'_, '_>>,
     ) -> Result<Option<Option<ObjRef>>, Failure> {
+        // A thrown `HALT` calls the halt exit's clear at each level that
+        // takes it, before anything of the taking is done, as a `RAISE`d one
+        // its caller takes does at the raise. Measured on the oracle
+        // (r13624) with the `haltclear` driver: taken in the same activation,
+        // by an internal routine's caller, by a `::routine`'s caller and two
+        // levels up, by a trap or a CATCH clause, once each time and again
+        // where a `THROW PROPAGATE` has the next level take it.
+        if raised.delivery.marks.thrown() {
+            self.clear_taken_halt(raised.condition.as_bytes())?;
+        }
         // **Inherited item I11, and the reason it is this task's.** Both
         // halves of the echo stack are dropped: a trapped condition prints
         // no report at all, so the sites it accumulated must not survive to

@@ -1401,6 +1401,209 @@ fn a_halt_from_another_thread_reaches_a_native_calls_activity() {
     );
 }
 
+/// The `haltclear` driver, built as `out` (a name no other test builds, so that one test does
+/// not write it while another runs it), run once for each of `files`: what a program says can
+/// reach standard output after the driver's line for the next program. The runs' standard
+/// output, in order.
+fn halt_clear_runs(out: &str, files: &[(&str, &str)]) -> String {
+    let binary = driver_linked("haltclear", out, &["-lrexx", "-lrexxapi"]);
+    let mut stdout = String::new();
+    for file in files {
+        let output = run_binary(&binary, out, &[*file], &[file.0]);
+        assert!(output.status.success(), "{output:?}");
+        stdout.push_str(&String::from_utf8_lossy(&output.stdout));
+    }
+    stdout
+}
+
+/// A halt the RXHLT exit holds, set once the program assigns `ARM` and held until the exit's
+/// clear is called (`haltclear`): a CATCH HALT clause taking it calls the clear, as a trap
+/// taking it does, so the clause runs to its end and the program goes on. Standard output is the
+/// oracle's (r13624), measured with the same driver built against it.
+#[test]
+fn a_catch_taking_a_halt_calls_the_halt_exits_clear() {
+    let caught = "do\n  arm = 1\n  do i = 1 to 3; nop; end\n  say 'not halted'\n\
+                  catch halt\n  say 'caught' condition('c')\n  do i = 1 to 2; nop; end\nend\n\
+                  say 'after'\n";
+    let trapped =
+        format!("call on halt name trapped\n{caught}exit\ntrapped: say 'trapped'; return\n");
+    let stdout = halt_clear_runs(
+        "haltclear-catch",
+        &[("caught.rex", caught), ("trapped.rex", &trapped)],
+    );
+    assert_eq!(
+        stdout,
+        "-- caught.rex\nclear\ncaught HALT\nafter\n-- trapped.rex\nclear\ncaught HALT\nafter\n"
+    );
+}
+
+/// A `HALT` that a `RAISE` in a `::routine` or a method offers its caller, taken there by a
+/// trap or a CATCH clause, calls the halt exit's clear once, with no halt request pending
+/// (`haltclear`, whose flag these programs never arm but one). So does a `RAISE PROPAGATE` of a
+/// halt a routine's trap took, a `RAISE` in the routine it called or a halt request, after the
+/// clear that trap's taking called. A `HALT` that
+/// nothing in the caller takes, a `RAISE` in an internal routine, one two levels down and one the
+/// caller's CATCH SYNTAX meets only as error 4.1 call no clear. Standard output is the oracle's
+/// (r13624), measured with the same driver built against it.
+#[test]
+fn a_raised_halt_the_caller_takes_calls_the_halt_exits_clear() {
+    let files: &[(&str, &str)] = &[
+        (
+            "rcatch.rex",
+            "do\n  call r\n  say 'not caught'\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\nexit\n::routine r\n  raise halt\n  say 'not here'\n",
+        ),
+        (
+            "rsignal.rex",
+            "signal on halt\ncall r\nsay 'no'\nexit\nhalt: say 'signal trap' sigl; exit\n::routine r\n  raise halt\n",
+        ),
+        (
+            "rret.rex",
+            "call on halt\nsay r()\nsay 'after'\nexit\nhalt: say 'call trap'; return\n::routine r\n  raise halt return 'RV'\n",
+        ),
+        (
+            "rmethod.rex",
+            "do\n  .o~m\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\n::class o\n::method m class\n  raise halt\n",
+        ),
+        (
+            "rany.rex",
+            "do\n  call r\ncatch any\n  say 'caught' condition('c')\nend\nsay 'after'\nexit\n::routine r\n  raise halt\n",
+        ),
+        (
+            "rintcaller.rex",
+            "signal on halt\ncall i\nsay 'no'\nexit\ni: call r; say 'no2'; return\nhalt: say 'signal trap'; exit\n::routine r\n  raise halt\n",
+        ),
+        (
+            "rprop.rex",
+            "do\n  call r\ncatch halt\n  say 'caught' condition('c') .taken\nend\nsay 'after'\nexit\n::routine r\n  signal on halt\n  call s\n  exit\nhalt: .local~taken = 'by r'; raise propagate\n::routine s\n  raise halt\n",
+        ),
+        (
+            "rpropreq.rex",
+            "do\n  call r\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\nexit\n::routine r\n  signal on halt\n  arm = 1\n  do i = 1 to 3; nop; end\n  exit\nhalt: raise propagate\n",
+        ),
+        (
+            "rnone.rex",
+            "call r\nsay 'after'\nexit\n::routine r\n  raise halt\n",
+        ),
+        (
+            "rinternal.rex",
+            "do\n  call r\ncatch halt\n  say 'caught'\nend\nsay 'after'\nexit\nr: raise halt\n",
+        ),
+        (
+            "rnested.rex",
+            "do\n  call r\ncatch halt\n  say 'caught'\nend\nexit\n::routine r\n  call s\n::routine s\n  raise halt\n",
+        ),
+        (
+            "rsyn.rex",
+            "do\n  call r\ncatch syntax\n  say 'caught syntax'\nend\nsay 'after'\nexit\n::routine r\n  raise halt\n",
+        ),
+    ];
+    assert_eq!(
+        halt_clear_runs("haltclear-raise", files),
+        "-- rcatch.rex\nclear\ncaught HALT\nafter\n-- rsignal.rex\nclear\nsignal trap 2\n-- rret.rex\nclear\nRV\ncall trap\nafter\n-- rmethod.rex\nclear\ncaught HALT\nafter\n-- rany.rex\nclear\ncaught HALT\nafter\n-- rintcaller.rex\nclear\nsignal trap\n-- rprop.rex\nclear\nclear\ncaught HALT by r\nafter\n-- rpropreq.rex\nclear\nclear\ncaught HALT\nafter\n-- rnone.rex\ncondition 4.1\n-- rinternal.rex\ncondition 4.1\n-- rnested.rex\ncondition 4.1\n-- rsyn.rex\ncaught syntax\nafter\n"
+    );
+}
+
+/// A thrown `HALT` calls the halt exit's clear at each level that takes it, a trap or a CATCH
+/// clause: in the same activation, in the caller of an internal routine, a `::routine` or a
+/// method, two levels up, and again at the level a `THROW PROPAGATE` or a trap's
+/// `RAISE PROPAGATE` passes it to (`haltclear`, whose flag these programs never arm). One that
+/// only a `CALL ON HALT` trap or a CATCH SYNTAX clause meets, or that nothing takes, calls none,
+/// and the driver sees no condition. One that meets a `SIGNAL ON HALT NAME` trap whose label is
+/// missing calls it before the 16.1. Where a program sets `.TAKEN`, it says so after the last
+/// clear. Standard output is the oracle's (r13624), measured with the same driver built against
+/// it.
+#[test]
+fn a_thrown_halt_calls_the_halt_exits_clear_where_it_is_taken() {
+    let files: &[(&str, &str)] = &[
+        (
+            "tcatch.rex",
+            "do\n  call r\n  say 'not caught'\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\nexit\n::routine r\n  throw halt\n  say 'not here'\n",
+        ),
+        (
+            "tsignal.rex",
+            "signal on halt\ncall r\nsay 'no'\nexit\nhalt: say 'signal trap' sigl; exit\n::routine r\n  throw halt\n",
+        ),
+        (
+            "tsame.rex",
+            "do\n  throw halt\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\n",
+        ),
+        (
+            "tsamesig.rex",
+            "signal on halt\nthrow halt\nsay 'no'\nexit\nhalt: say 'signal trap' sigl; exit\n",
+        ),
+        (
+            "tinternal.rex",
+            "do\n  call i\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\nexit\ni: throw halt\n",
+        ),
+        (
+            "tnested.rex",
+            "do\n  call r\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\nexit\n::routine r\n  call s\n::routine s\n  throw halt\n",
+        ),
+        (
+            "tmethod.rex",
+            "do\n  .o~m\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\n::class o\n::method m class\n  throw halt\n",
+        ),
+        (
+            "tany.rex",
+            "do\n  call r\ncatch any\n  say 'caught' condition('c')\nend\nsay 'after'\nexit\n::routine r\n  throw halt\n",
+        ),
+        (
+            "tprop.rex",
+            "do\n  call r\ncatch halt\n  say 'caught' condition('c') .taken\nend\nsay 'after'\nexit\n::routine r\n  do\n    throw halt\n  catch halt\n    .local~taken = 'by r'\n    throw propagate\n  end\n",
+        ),
+        (
+            "tsameprop.rex",
+            "do\n  do\n    throw halt\n  catch halt\n    .local~taken = 'inner'\n    throw propagate\n  end\ncatch halt\n  say 'caught' condition('c') .taken\nend\nsay 'after'\n",
+        ),
+        (
+            "tsigprop.rex",
+            "do\n  call r\ncatch halt\n  say 'caught' condition('c') .taken\nend\nsay 'after'\nexit\n::routine r\n  signal on halt\n  throw halt\n  exit\nhalt: .local~taken = 'by r'; raise propagate\n",
+        ),
+        (
+            "tcallon.rex",
+            "call on halt\ncall r\nsay 'after'\nexit\nhalt: say 'call trap'; return\n::routine r\n  throw halt\n",
+        ),
+        (
+            "tsamecall.rex",
+            "call on halt\nthrow halt\nsay 'after'\nexit\nhalt: say 'call trap'; return\n",
+        ),
+        (
+            "tsyn.rex",
+            "do\n  throw halt\ncatch syntax\n  say 'caught syntax'\nend\nsay 'after'\n",
+        ),
+        (
+            "tnone.rex",
+            "call r\nsay 'after'\nexit\n::routine r\n  throw halt\n",
+        ),
+        (
+            "tnolab.rex",
+            "signal on halt name nolab\nthrow halt\nsay 'no'\n",
+        ),
+        (
+            "tnolabr.rex",
+            "signal on halt name nolab\ncall r\nsay 'no'\nexit\n::routine r\n  throw halt\n",
+        ),
+        (
+            "tnolabsyn.rex",
+            "signal on syntax\nsignal on halt name nolab\nthrow halt\nsay 'no'\nexit\nsyntax: say 'syntax trap' condition('c') rc; exit\n",
+        ),
+    ];
+    assert_eq!(
+        halt_clear_runs("haltclear-throw", files),
+        "-- tcatch.rex\nclear\ncaught HALT\nafter\n-- tsignal.rex\nclear\nsignal trap 2\n\
+         -- tsame.rex\nclear\ncaught HALT\nafter\n-- tsamesig.rex\nclear\nsignal trap 2\n\
+         -- tinternal.rex\nclear\ncaught HALT\nafter\n-- tnested.rex\nclear\ncaught HALT\nafter\n\
+         -- tmethod.rex\nclear\ncaught HALT\nafter\n-- tany.rex\nclear\ncaught HALT\nafter\n\
+         -- tprop.rex\nclear\nclear\ncaught HALT by r\nafter\n\
+         -- tsameprop.rex\nclear\nclear\ncaught HALT inner\nafter\n\
+         -- tsigprop.rex\nclear\nclear\ncaught HALT by r\nafter\n\
+         -- tcallon.rex\ncondition 0.0\n-- tsamecall.rex\ncondition 0.0\n\
+         -- tsyn.rex\ncondition 0.0\n-- tnone.rex\ncondition 0.0\n\
+         -- tnolab.rex\nclear\ncondition 16.1\n-- tnolabr.rex\nclear\ncondition 16.1\n\
+         -- tnolabsyn.rex\nclear\nsyntax trap SYNTAX 16\n"
+    );
+}
+
 /// `callrexx1`, the classic sample (`samples/api/classic/unix/callrexx`), built against our
 /// libraries and run from a copy of its directory with every prompt answered: each `RexxStart`
 /// answers as on the oracle -- results the program returns into a null, a large enough and a
