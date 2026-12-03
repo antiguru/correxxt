@@ -306,8 +306,12 @@ before the clause, and the label sees the line of the clause and the `RC` of
 the condition, whatever the routine set. Where the clause leaves a block that
 has a FINALLY clause, the trap is turned off before the routine runs and the
 routine is called from that FINALLY clause instead, as [the FINALLY
-page](r:instr.finally.handlers) says. The first example writes the traceback
-lines that the error report gives.
+page](r:instr.finally.handlers) says. The clause may be one of the text of an
+INTERPRET: the routine is then called from the INTERPRET clause, whose line
+`SIGL` has, before control goes to the label. Where a CATCH clause takes the
+condition of such a clause instead, the routine is not called, as the last
+example shows. The first example writes the traceback lines that the error
+report gives.
 
 ```rexx
 .traceoutput~destination(.echoes~new)
@@ -399,6 +403,31 @@ notready:
 ```output
 handler before
 label 42
+```
+
+```rexx
+call on notready
+signal on syntax
+do
+  interpret "x = linein('no-such-file.txt') || (1/0)"
+catch syntax
+  say 'caught'
+end
+interpret "x = linein('no-such-file.txt') || (1/0)"
+say 'not reached'
+exit
+syntax:
+  say 'syntax' sigl rc
+  exit
+notready:
+  say 'handler' sigl
+  return
+```
+
+```output
+caught
+handler 8
+syntax 8 42
 ```
 
 r[cond.traps.signal.label]

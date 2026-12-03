@@ -2861,10 +2861,26 @@ impl Interp {
         // enclosing clause's own boundary does not pick it up. Dropping
         // the entries also keeps a program that runs `INTERPRET` in a
         // loop from accumulating undeliverable ones.
+        //
+        // **Unless a SIGNAL trap takes the condition the fragment failed
+        // with.** The trap fires as though inside the fragment, so the
+        // `CALL ON` routines its failing clause queued run before control
+        // goes to the label, as where the clause is written directly
+        // (`r[cond.traps.signal.call]`). They become the `INTERPRET`
+        // clause's own, which the trap's delivery runs. A CATCH clause that
+        // takes the condition, or none, leaves them dropped, as ooRexx does.
         let depth = self.activity.fragment_depth;
-        self.activity
-            .pending_traps
-            .retain(|pending| pending.fragment_depth != depth);
+        if matches!(&flow, Err(Failure::Raised(raised)) if self.signal_trap_takes(raised)) {
+            for pending in &mut self.activity.pending_traps {
+                if pending.fragment_depth == depth {
+                    pending.fragment_depth = depth - 1;
+                }
+            }
+        } else {
+            self.activity
+                .pending_traps
+                .retain(|pending| pending.fragment_depth != depth);
+        }
         // **Nothing deeper than the fragment just left may survive
         // it**, which is the invariant that lets the delivery key be
         // an equality rather than a comparison: a deeper entry would
