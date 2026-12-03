@@ -67,13 +67,13 @@ mod settings;
 
 // Condition traps and their delivery, `RAISE`, and `SIGNAL`.
 mod condition;
-pub(crate) use condition::{CatchOpening, RaiseLayout, RaisePart, raise_slot};
+pub(crate) use condition::{CatchOpening, RaiseLayout, RaisePart};
 
 // `CALL` and function calls: resolving the name, running the arguments, entering the callee.
 mod call;
 pub(crate) use call::{
     Begun, CallResolution, CallTail, InternalName, MAX_ACTIVATION_DEPTH, SiteCall, SiteKeep,
-    Started, function_started, subroutine_started,
+    Started, function_started,
 };
 #[cfg(test)]
 use call::{Entered, entered_receiver};
@@ -138,19 +138,10 @@ pub(crate) fn forward_option_parts<'a>(
     ]
 }
 
+/// The option parts a compiled `FORWARD` takes registers for ahead of its
+/// `ARRAY` items: an `ARRAY` of more items than `u16::MAX` less these is a
+/// width of the clause.
 pub(crate) const FORWARD_ARRAY_SLOT: u32 = 4;
-
-fn forward_slot<'a>(body: &'a CodeBody, forward: &'a Forward, slot: u32) -> Option<ExprRef<'a>> {
-    if let Some(item) = slot.checked_sub(FORWARD_ARRAY_SLOT) {
-        return forward
-            .array
-            .as_ref()?
-            .get(usize::cast_from(item))?
-            .as_ref()
-            .map(|e| body.expr(*e));
-    }
-    forward_option_parts(body, forward)[usize::cast_from(slot)].1
-}
 
 /// Where control goes after one instruction (the design's "Control flow").
 pub(crate) enum Flow {
@@ -3035,7 +3026,7 @@ impl Interp {
             (Self::exec_value_expression(code.body, &instruction.kind).is_some()
                 && Self::exec_value_transfers(&instruction.kind))
                 || matches!(&instruction.kind, InstructionKind::Raise(raise)
-                    if RaiseLayout::of(raise).is_some())
+                    if matches!(RaiseLayout::of(raise), Ok(Some(_))))
                 || matches!(&instruction.kind, InstructionKind::Forward(_)),
             "Op::ExecWith on an instruction exec_value_transfers does not name"
         );
@@ -4074,140 +4065,6 @@ impl Interp {
     ) -> Result<Flow, Failure> {
         let BodyEngine::Chunk { chunk, registers } = engine;
         self.run_bounded_from_chunk(code, chunk, registers, start, end, source)
-    }
-
-    /// An `IF`'s own condition, evaluated as the whole of the `IF` clause's
-    /// work.
-    fn eval_if_condition(
-        &mut self,
-        code: &Code<'_>,
-        condition: ExprRef<'_>,
-    ) -> Result<bool, Failure> {
-        let indent = self.activity.clause_state.current_value_indent;
-        self.eval_condition(
-            code,
-            condition,
-            ConditionTrace::Result(indent),
-            raised_if_not_logical,
-        )
-    }
-
-    /// Expression `slot` of `instruction`, evaluated as the compiled stream's
-    /// [`crate::ir::Op::EvalExpr`] asks.
-    pub(crate) fn eval_chunk_expr(
-        &mut self,
-        code: &Code<'_>,
-        instruction: &Instruction,
-        slot: u32,
-    ) -> Result<ObjRef, Failure> {
-        match (&instruction.kind, slot) {
-            (kind, 0) if let Some(expression) = Self::exec_value_expression(code.body, kind) => {
-                self.eval(code, expression)
-            }
-            (InstructionKind::Use(use_), slot) => {
-                let Some(expr) = Self::use_arg_default(code.body, use_, usize::cast_from(slot))
-                else {
-                    return Err(Loud::instruction(&instruction.kind).into());
-                };
-                self.eval(code, expr)
-            }
-            // A `RAISE`'s expression `slot`, evaluated and nothing else: each
-            // part's work is its own `Op::RaisePart`.
-            (InstructionKind::Raise(raise), slot) => {
-                let Some(expr) = u16::try_from(slot)
-                    .ok()
-                    .and_then(|slot| raise_slot(code.body, raise, slot))
-                else {
-                    return Err(Loud::instruction(&instruction.kind).into());
-                };
-                self.eval(code, expr)
-            }
-            (InstructionKind::If { condition, .. }, 0) => {
-                let holds = self.eval_if_condition(code, code.body.expr(*condition))?;
-                // In range unconditionally: `SMALL_INT_MAX` is far above one.
-                Ok(ObjRef::small_int(i64::from(holds)).unwrap_or(ObjRef::NIL))
-            }
-            (
-                InstructionKind::Select {
-                    case: Some(case_expr),
-                    ..
-                },
-                0,
-            ) => self.select_case(code, code.body.expr(*case_expr)),
-            // A `DO`/`LOOP` header's `slot`th expression, in the order
-            // `loop_header_plan` puts them in -- the order they were written,
-            // which is the order they are evaluated. The expression is
-            // evaluated and nothing else: its `>K>` echo and its validation are
-            // ops of their own, because both have to happen before the next
-            // expression is evaluated at all.
-            (InstructionKind::Do(body) | InstructionKind::Loop(body), slot) => {
-                let Some(expr) = loop_header_slot(code.body, body, slot) else {
-                    return Err(Loud::instruction(&instruction.kind).into());
-                };
-                self.eval(code, expr)
-            }
-            // An `Assignment`'s value, and the one expression of a `SAY`, a
-            // `RETURN`, an `EXIT`, a `PUSH` or a `QUEUE`, slot `0`: whatever
-            // the expression came to, unvalidated and untagged. Each reaches
-            // this arm only for an expression `compile` did not emit a native
-            // op for -- a literal is `crate::ir::Op::Const` and a bare symbol
-            // is `crate::ir::Op::Load` instead -- and each is trace-identical
-            // to arm here because this is the same
-            // `eval` call it makes.
-            (InstructionKind::Forward(forward), slot) => {
-                let Some(expr) = forward_slot(code.body, forward, slot) else {
-                    return Err(Loud::instruction(&instruction.kind).into());
-                };
-                self.eval(code, expr)
-            }
-            // `SIGNAL VALUE`'s own expression, for the shapes `compile` emits
-            // no native op for. The `>K>` echo and the search are
-            // `Op::Signal`'s, not this arm's, exactly as a loop header's
-            // validation is its own op.
-            (InstructionKind::Signal(signal), 0) => {
-                let interrexx_parse::Signal::Value(expr) = &**signal else {
-                    return Err(Loud::instruction(&instruction.kind).into());
-                };
-                self.eval(code, code.body.expr(*expr))
-            }
-            // `PARSE VALUE expr WITH`'s own expression, on the same terms. The
-            // `>K>` echo belongs to `Op::ParseBegin`. This fallback is only for
-            // the source expression, since an unsupported trigger always runs
-            // in the template engine.
-            (
-                InstructionKind::Parse(parse)
-                | InstructionKind::Arg(parse)
-                | InstructionKind::Pull(parse),
-                0,
-            ) => {
-                let interrexx_parse::ParseSource::Value(Some(expr)) = &parse.source else {
-                    return Err(Loud::instruction(&instruction.kind).into());
-                };
-                self.eval(code, code.body.expr(*expr))
-            }
-            (InstructionKind::Assignment { value, .. }, 0) => {
-                self.eval(code, code.body.expr(*value))
-            }
-            (
-                InstructionKind::Say {
-                    expression: Some(expression),
-                }
-                | InstructionKind::Return {
-                    expression: Some(expression),
-                }
-                | InstructionKind::Exit {
-                    expression: Some(expression),
-                }
-                | InstructionKind::Push {
-                    expression: Some(expression),
-                }
-                | InstructionKind::Queue {
-                    expression: Some(expression),
-                },
-                0,
-            ) => self.eval(code, code.body.expr(*expression)),
-            (kind, _) => Err(Loud::instruction(kind).into()),
-        }
     }
 
     /// [`Interp::eval_condition`] for the `WHILE`/`UNTIL` of the loop at

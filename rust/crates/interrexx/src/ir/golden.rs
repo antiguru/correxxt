@@ -114,15 +114,6 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             Op::TraceClause { index: at } => {
                 out.push_str(&format!("{index}: TraceClause index={at}\n"));
             }
-            Op::EvalExpr {
-                index: at,
-                slot,
-                dst,
-            } => {
-                out.push_str(&format!(
-                    "{index}: EvalExpr index={at} slot={slot} dst={dst}\n"
-                ));
-            }
             Op::CallArgs {
                 node,
                 site,
@@ -357,9 +348,6 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             // program alone, so a golden reading `site=1` for the second call
             // op is what says the table is dense over these ops rather than
             // over the stream.
-            Op::Call { index: at, site } => {
-                out.push_str(&format!("{index}: Call index={at} site={site}\n"));
-            }
             Op::CallNamed {
                 index: at,
                 site,
@@ -369,7 +357,7 @@ pub(crate) fn render(chunk: &Chunk) -> String {
                     "{index}: CallNamed index={at} site={site} argc={argc}\n"
                 ));
             }
-            // No `site` to render, unlike `Op::Call` above: a send resolves
+            // No `site` to render, unlike `Op::CallNamed` above: a send resolves
             // afresh every time, so this op carries nothing but the
             // clause it runs.
             Op::Message { index: at } => {

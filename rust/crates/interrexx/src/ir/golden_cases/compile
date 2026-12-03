@@ -184,7 +184,7 @@ consts:
 # an assignment of a literal compiles to a constant load and a store
 # **A native expression op.** An assignment whose value is a
 # literal compiles to a constant load, the literal's own value line, and the
-# write -- with no `EvalExpr` in it at all, which is what makes it native.
+# write.
 compile
 n1 = 'abc'
 ----
@@ -356,9 +356,9 @@ consts:
 
 # a cascade and a reference compile beside the rest of the expression
 # A cascade and a reference compile to ops of their own, alone and beside
-# ordinary operators and calls. The node that leaves its whole slot to
-# `super::Op::EvalExpr` is a call, send or list of more arguments than an
-# op's `argc` holds, which `golden_tests.rs` builds.
+# ordinary operators and calls. A call, send or list of more argument
+# positions than an op's `argc` counts refuses its clause instead, which
+# `golden_tests.rs` builds.
 compile
 zw = za~~x
 ----
@@ -745,8 +745,8 @@ consts: 'a' 'b'
 
 # a cascade in a condition compiles to ops of its own
 # A cascade in an `IF` condition compiles to its own ops and a
-# `ConditionJump`, as the two streams above do. A condition that stays one
-# `super::Op::EvalExpr` is in `golden_tests.rs`.
+# `ConditionJump`, as the two streams above do. A condition whose call is too
+# wide for its op, which refuses the `IF`, is in `golden_tests.rs`.
 compile
 if za~~x then nop
 ----
@@ -1063,10 +1063,10 @@ call zsub 1, length('x')
 registers: 2
 consts: 'x'
 
-# an argument that is not a plain value keeps the whole call unpromoted
-# **The argument shape that keeps a `CALL` on `super::Op::Call`**, beside
-# the promoted forms above so that what separates them is the argument and
-# nothing else.
+# a reference argument compiles to an op of its own
+# **A `>name` argument of a `CALL`** takes its `Op::Reference` and is pushed
+# as the plain values above are, so that what separates them is the argument
+# and nothing else.
 compile
 zp = 1
 call zsub >zp

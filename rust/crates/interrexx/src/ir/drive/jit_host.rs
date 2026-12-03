@@ -828,7 +828,6 @@ fn pass_of(
                 | Op::Store { .. }
                 | Op::Exec { .. }
                 | Op::CallNamed { .. }
-                | Op::Call { .. }
                 | Op::SendScope { .. }
                 | Op::Reference { .. }
                 | Op::ClassAt { .. }
@@ -845,7 +844,6 @@ fn pass_of(
                 | Op::ParseBegin { .. }
                 | Op::ParseRun { .. }
                 | Op::Message { .. }
-                | Op::EvalExpr { .. }
                 | Op::Escape { .. }
                 | Op::Return { .. }
                 | Op::Signal { .. } => Step::Op { pc: at },

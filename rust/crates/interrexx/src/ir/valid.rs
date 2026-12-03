@@ -25,8 +25,7 @@ impl ValidOps {
                 | Op::TracePrefix { src, .. }
                 | Op::Store { src, .. } => inside(src),
                 Op::PushArg { src } | Op::TraceArgument { src } => arg(src),
-                Op::EvalExpr { dst, .. }
-                | Op::CallArgs { dst, .. }
+                Op::CallArgs { dst, .. }
                 | Op::Const { dst, .. }
                 | Op::LoadConstant { dst, .. }
                 | Op::Load { dst, .. } => inside(dst),
@@ -97,7 +96,6 @@ impl ValidOps {
                 | Op::EnterWhen { .. }
                 | Op::EnterOtherwise { .. }
                 | Op::GuardEnter { .. }
-                | Op::Call { .. }
                 | Op::CallNamed { .. }
                 | Op::Message { .. }
                 | Op::Expose { .. }

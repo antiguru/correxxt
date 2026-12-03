@@ -850,38 +850,16 @@ fn chain(terms: usize) -> Vec<u8> {
     program
 }
 
-/// A call of more arguments than an op's `argc` holds, to the routine
-/// [`WIDE_CALLEE`] defines: the one node that leaves its whole expression
-/// slot to `eval`. It answers the empty string.
-fn wide_call() -> String {
-    format!("z({})", vec!["1"; usize::from(u16::MAX) + 1].join(","))
-}
-
-/// The routine [`wide_call`] calls, behind an `EXIT`.
-const WIDE_CALLEE: &[u8] = b"exit\nz: return ''\n";
-
-/// [`chain`]'s expression with one [`wide_call`] in it, which is what makes
-/// the whole expression reach `eval` at all. The call answers the empty
-/// string, so the chain's value is unchanged and only its *shape* differs.
-fn eval_walked_expression(terms: usize) -> Vec<u8> {
-    let mut expression = b"'a'".to_vec();
-    for term in 1..terms {
-        if term == 5 {
-            expression.extend_from_slice(b"||");
-            expression.extend_from_slice(wide_call().as_bytes());
-        } else {
-            expression.extend_from_slice(b"||''");
-        }
-    }
-    expression
-}
-
-/// `SAY` of [`eval_walked_expression`], and the routine its call calls.
+/// [`chain`]'s expression, `terms` terms of the value `a`, as one
+/// parenthesized pattern of a `PARSE UPPER`, whose template the engine walks
+/// through `eval_in_parse`; then a `SAY` of the value, which runs only once
+/// the pattern finished evaluating.
 fn eval_walked_chain(terms: usize) -> Vec<u8> {
-    let mut program = b"say ".to_vec();
-    program.extend_from_slice(&eval_walked_expression(terms));
-    program.push(b'\n');
-    program.extend_from_slice(WIDE_CALLEE);
+    let mut program = b"parse upper value 'a' with ('a'".to_vec();
+    for _ in 1..terms {
+        program.extend_from_slice(b"||''");
+    }
+    program.extend_from_slice(b") v\nsay 'a'\n");
     program
 }
 
@@ -970,27 +948,29 @@ fn eval_raises_11_1_exactly_one_term_past_max_eval_depth() {
     );
 }
 
-/// [`eval_walked_expression`] of `pattern` terms as a PARSE pattern,
-/// `repeats` times, then `eval_walked_chain(terms)`.
-fn pattern_then_say_chain(pattern: usize, repeats: usize, terms: usize) -> Vec<u8> {
-    let expression = eval_walked_expression(pattern);
+/// [`eval_walked_chain`]'s pattern of `pattern` terms, `repeats` times, then
+/// [`eval_walked_chain`] of `terms`.
+fn patterns_then_chain(pattern: usize, repeats: usize, terms: usize) -> Vec<u8> {
     let mut program = Vec::new();
     for _ in 0..repeats {
-        program.extend_from_slice(b"parse value 'a' with (");
-        program.extend_from_slice(&expression);
-        program.extend_from_slice(b") v\n");
+        let walked = eval_walked_chain(pattern);
+        let parse = walked
+            .split_inclusive(|&byte| byte == b'\n')
+            .next()
+            .expect("the PARSE line");
+        program.extend_from_slice(parse);
     }
     program.extend_from_slice(&eval_walked_chain(terms));
     program
 }
 
-/// A PARSE pattern, evaluated through `eval_in_parse`, reaches the same
-/// depth limit as an ordinary expression and leaves the depth as it found it.
+/// A PARSE pattern, evaluated through `eval_in_parse`, reaches the depth limit
+/// and leaves the depth as it found it, so the next one reaches it again.
 #[test]
-fn a_parse_pattern_and_an_expression_share_the_eval_depth_limit() {
+fn a_parse_pattern_reaches_the_eval_depth_limit_and_leaves_the_depth_as_it_found_it() {
     let at = crate::run_program(
         "depth-pattern-at.rex",
-        pattern_then_say_chain(MAX_EVAL_DEPTH, 3, MAX_EVAL_DEPTH),
+        patterns_then_chain(MAX_EVAL_DEPTH, 3, MAX_EVAL_DEPTH),
         crate::Invocation::none(),
     );
     assert_eq!(
@@ -1004,7 +984,7 @@ fn a_parse_pattern_and_an_expression_share_the_eval_depth_limit() {
 
     let past = crate::run_program(
         "depth-pattern-past.rex",
-        pattern_then_say_chain(MAX_EVAL_DEPTH + 1, 1, 1),
+        patterns_then_chain(MAX_EVAL_DEPTH + 1, 1, 1),
         crate::Invocation::none(),
     );
     assert_eq!(
@@ -1020,13 +1000,13 @@ fn a_parse_pattern_and_an_expression_share_the_eval_depth_limit() {
 
 #[test]
 fn qualified_calls_resolve_after_arguments_in_the_driver_and_walker() {
-    // `{wide}` concatenates the empty string a wide call answers, which
-    // puts the qualified call beside it on the evaluator.
-    let wide = format!("|| {}", wide_call());
+    // An argument of `CALL (sayer)` is walked, so each qualified call in one
+    // resolves on the evaluator.
     let outcome = crate::run_program(
         "qualified-call-order.rex",
         r#"
 p = .context~package
+sayer = 'SAYER'
 first = .package~new('first', .array~of('::routine f public', "return 'first' arg(1) arg(2, 'o') arg(3)"))
 second = .package~new('second', .array~of('::routine f public', "return 'second' arg(1) arg(2, 'o') arg(3)"))
 p~addPackage(first, 'ns')
@@ -1035,14 +1015,12 @@ say ns:f(rebind(), , 'last')
 call sameSite
 trace i
 say ns:f('traced', , 'last')
-say ns:f('fallback', , 'last', reset()) {wide}
+call (sayer) ns:f('fallback', , 'last', reset())
 trace off
-say ns:f(rebind(), , 'last') {wide}
-call ns:f reset() {wide}, , 'last'
-say result
+call (sayer) ns:f(rebind(), , 'last')
+call (sayer) ns:f(reset(), , 'last')
 say later:f(define(), , 'last')
-numeric digits length('abcdefghijkl') {wide}
-say digits()
+call (sayer) length('abcdefghijkl')
 call attempt 1
 call attempt 2
 call attempt 3
@@ -1073,11 +1051,12 @@ caught:
 mark:
   say arg(1)
   return arg(1)
-z:
-  return ''
+sayer:
+  say arg(1)
+  return
 "#
-        .replace("{wide}", &wide)
-        .into_bytes(),
+        .as_bytes()
+        .to_vec(),
         crate::Invocation::none(),
     );
     let stderr = String::from_utf8_lossy(&outcome.stderr);

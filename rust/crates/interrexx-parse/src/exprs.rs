@@ -257,6 +257,11 @@ pub enum Inconsistent {
     /// A program that enabled an experimental feature, which an image cannot
     /// record.
     Features,
+    /// A node the parser never builds where it stands, and which nothing
+    /// evaluates: a dyadic `\` (`\` is a prefix operator,
+    /// `r[expr.logical.prefix]`), or a comma list below a root (a comma list
+    /// is a whole condition).
+    Unparsed { node: usize },
 }
 
 /// What an arena's nodes index outside the arena: the source text, by their
@@ -484,6 +489,17 @@ impl Exprs {
                 if let Some(times) = reached.get_mut(child.index()) {
                     *times = times.saturating_add(1);
                 }
+            }
+            let unparsed = match parent.kind {
+                NodeKind::Binary {
+                    op: Operator::Backslash,
+                    ..
+                } => true,
+                NodeKind::Logical(_) => parent.parent.is_some(),
+                _ => false,
+            };
+            if unparsed {
+                return Err(Inconsistent::Unparsed { node });
             }
         }
         for root in roots {

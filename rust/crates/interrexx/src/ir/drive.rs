@@ -10,16 +10,15 @@ use interrexx_parse::{
 };
 
 use super::{Chunk, ConditionKeyword, ConditionOps, Op, SendForm};
-use crate::activation::{CallType, body_of};
+use crate::activation::body_of;
 use crate::clause::{ClauseOutcome, ClauseValue};
 use crate::eval::{SymbolRead, view_target_name};
 use crate::plan::Plan;
 use crate::run::interpret::Pause;
 use crate::run::{
-    Absorbed, CallResolution, ConditionTrace, Ended, Flow, LoopHeaderValues, QueueKeyword,
-    Resolved, ReturnKeyword, SelectEscape, SelectResume, SiteCall, SiteKeep, Started,
-    SteppedClause, absorb, otherwise_range, otherwise_resume, select_escape, select_parts,
-    subroutine_started, when_resume, when_targets,
+    Absorbed, ConditionTrace, Ended, Flow, LoopHeaderValues, QueueKeyword, Resolved, ReturnKeyword,
+    SelectEscape, SelectResume, SiteCall, SiteKeep, Started, SteppedClause, absorb,
+    otherwise_range, otherwise_resume, select_escape, select_parts, when_resume, when_targets,
 };
 use crate::scheduler::{ExecOutcome, Scheduler};
 use crate::{Code, Failure, Interp, Loud, Raised};
@@ -436,7 +435,6 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::Clause { .. } => "Clause",
         Op::CallingClause { .. } => "CallingClause",
         Op::TraceClause { .. } => "TraceClause",
-        Op::EvalExpr { .. } => "EvalExpr",
         Op::PushArg { .. } => "PushArg",
         Op::TraceArgument { .. } => "TraceArgument",
         Op::CallArgs { .. } => "CallArgs",
@@ -466,7 +464,6 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::ParseRun { .. } => "ParseRun",
         Op::Return { .. } => "Return",
         Op::Queue { .. } => "Queue",
-        Op::Call { .. } => "Call",
         Op::CallNamed { .. } => "CallNamed",
         Op::Message { .. } => "Message",
         Op::Expose { .. } => "Expose",
@@ -714,25 +711,6 @@ macro_rules! region_ops {
                     if let Err(failure) = $self.build_list($registers, *argc, *dst) {
                         break $cold Err(failure);
                     }
-                }
-                Op::EvalExpr { $index, slot, dst } => {
-                    debug_assert!(
-                        $chunk.holds_register(*dst),
-                        "op writes register {dst} outside the region the chunk \
-                     reserved"
-                    );
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "EvalExpr",
-                    );
-                    let value = match pinned!(
-                        $self,
-                        crate::pinning::PinKind::TreeEval,
-                        $self.eval_chunk_expr($code, $clause, *slot)
-                    ) {
-                        Ok(value) => value,
-                        Err(failure) => break $cold Err(failure),
-                    };
-                    $registers.set(*dst, value);
                 }
                 // **A native expression op**:
                 // the literal's value, built from the chunk's
@@ -1435,32 +1413,6 @@ macro_rules! region_ops {
                         break $cold Err(failure);
                     }
                 }
-                // The call, through the same `begin_invoke_call`
-                // and `settle_call_result` that `step`'s own `Call`
-                // arm reaches. This op emits nothing itself and owes
-                // no echo op, because it took no line away from
-                // `eval.rs`: `Op::Call`'s own doc comment has
-                // the argument and the measurement behind it.
-                Op::Call { $index, site } => {
-                    debug_assert_names_the_clause($code, *$index, $clause, "Call");
-                    if $top {
-                        match $self.begin_call_tree($code, $chunk, $clause, *site) {
-                            Ok((Started::Ran(ended), base_indent)) => {
-                                break $cold $self
-                                    .settle_call_result(ended, base_indent)
-                                    .map(RegionEnd::Flowed);
-                            }
-                            Ok((Started::Entered, base_indent)) => {
-                            break 'entered Deliver::Flow(base_indent);
-                            }
-                            Err(failure) => break $cold Err(failure),
-                        }
-                    }
-                    match $self.run_call_tree($code, $chunk, $clause, *site) {
-                        Ok(flow) => break $cold Ok(RegionEnd::Flowed(flow)),
-                        Err(failure) => break $cold Err(failure),
-                    }
-                }
                 // The same clause with its arguments
                 // already computed by ops of this region.
                 // The body is behind a call for the reason
@@ -1646,9 +1598,8 @@ macro_rules! region_ops {
                      condition it is validating"
                     );
                     let value = $registers.get(*reg);
-                    // Read live rather than compiled in, for
-                    // the reason `eval_if_condition` reads it
-                    // live: a nested activation moves it.
+                    // Read live rather than compiled in: a
+                    // nested activation moves it.
                     let indent =
                         $self.activity.clause_state.current_value_indent;
                     // **A value that is already a logical
@@ -2524,11 +2475,9 @@ impl Interp {
             }
             _ => return Err(Loud::call_op_off_its_node().into()),
         };
-        // The site's own kept answer and the resolution when it has none --
-        // `Op::Call`'s arm has the whole argument, and this is the same site
-        // table read the same way. The name comes off the instruction here
-        // rather than off a node, which is why this op names no node where
-        // `Op::CallArgs` does.
+        // The site's own kept answer, and the resolution when it has none.
+        // The name comes off the instruction here rather than off a node,
+        // which is why this op names no node where `Op::CallArgs` does.
         let generation = self.routine_generation;
         let (resolved, keep) = match chunk.resolved_call(site, generation) {
             Some(resolved) => {
@@ -2571,72 +2520,6 @@ impl Interp {
         let started = self.begin_subroutine_over_pushed_args(resolved, name, mark);
         self.site_call(chunk.call_site_slot(site), keep, SiteCall::of(&started));
         started
-    }
-
-    /// One [`crate::ir::Op::Call`], its callee's body run on this Rust stack.
-    #[inline(never)]
-    fn run_call_tree(
-        &mut self,
-        code: &Code<'_>,
-        chunk: &Chunk,
-        clause: &Instruction,
-        site: u16,
-    ) -> Result<Flow, Failure> {
-        let (started, base_indent) = self.begin_call_tree(code, chunk, clause, site)?;
-        self.complete_site_subroutine(chunk, started, base_indent)
-    }
-
-    /// One [`crate::ir::Op::Call`] up to the point its callee's body would
-    /// run, and the indent its `RESULT` is settled at: the arguments run and
-    /// the resolution settled after them, as [`Interp::invoke_named_call`]
-    /// runs them.
-    #[inline(never)]
-    fn begin_call_tree(
-        &mut self,
-        code: &Code<'_>,
-        chunk: &Chunk,
-        clause: &Instruction,
-        site: u16,
-    ) -> Result<(Started<Ended>, usize), Failure> {
-        let InstructionKind::Call(call) = &clause.kind else {
-            return Err(Loud::call_op_off_its_node().into());
-        };
-        let (name, args, resolution) = match &**call {
-            Call::Named {
-                name,
-                literal,
-                args,
-            } => {
-                let resolution =
-                    self.site_resolution_before_arguments(chunk, site, name, !*literal);
-                (
-                    name.as_ref(),
-                    args,
-                    self.resolved_after_arguments(code, resolution, code.body.args(args))?,
-                )
-            }
-            Call::Qualified {
-                namespace,
-                name,
-                args,
-            } => (
-                code.symbols.name(*name).as_bytes(),
-                args,
-                CallResolution::Qualified {
-                    namespace: code.symbols.name(*namespace).as_bytes(),
-                },
-            ),
-            _ => return Err(Loud::call_op_off_its_node().into()),
-        };
-        let base_indent = self.activity.clause_state.current_value_indent;
-        let begun = self.begin_invoke_call(
-            code,
-            resolution,
-            name,
-            code.body.args(args),
-            CallType::Subroutine,
-        )?;
-        Ok((subroutine_started(begun), base_indent))
     }
 
     /// One [`Op::Send`] up to the point a Rexx body it enters would run, or
@@ -5280,46 +5163,6 @@ fn op_at(chunk: &Chunk, target: usize) -> Result<u32, Failure> {
 }
 
 impl Interp {
-    /// A call op's resolution before its arguments run, for an op that
-    /// evaluates them itself: the site's kept answer, or the part of the
-    /// resolution decided before the arguments, kept when it decides one.
-    ///
-    /// **A raise is deliberately not recorded**: `resolve_fixed_call` answers
-    /// `Err` for a name it refuses, and a site that raised asks again. An
-    /// answer of a kind searched for on every call is read again once the
-    /// arguments have run, since they can write a routine table or call through
-    /// this site before it is used.
-    fn site_resolution_before_arguments<'c>(
-        &mut self,
-        chunk: &'c Chunk,
-        site: u16,
-        name: &[u8],
-        search_labels: bool,
-    ) -> Result<CallResolution<'c>, Failure> {
-        let generation = self.routine_generation;
-        if let Some(resolved) = chunk.resolved_call(site, generation) {
-            #[cfg(test)]
-            count_call_site_hit();
-            if !resolved.kept_until_routines_change() {
-                return Ok(CallResolution::Settled(resolved));
-            }
-            return Ok(CallResolution::AfterArguments {
-                site: Some(chunk.call_site_slot(site)),
-            });
-        }
-        let resolution = match self.resolve_fixed_call(name, search_labels)? {
-            Some(resolved) => {
-                let repin = chunk.remember_call(site, resolved, generation, None);
-                self.repin(repin);
-                CallResolution::Settled(resolved)
-            }
-            None => CallResolution::AfterArguments {
-                site: Some(chunk.call_site_slot(site)),
-            },
-        };
-        Ok(resolution)
-    }
-
     /// What call site `site` does with `resolved`, which a call that found
     /// nothing kept there resolved under `generation`: a label or a builtin is
     /// kept at once, as both are fixed when the clause resolves, and anything

@@ -101,8 +101,8 @@ rc> 0
 out> INNER
 out> sh
 
-# an expression outside the native set: the clause evaluates it through
-# `Op::EvalExpr`, addressed as ADDRESS's own slot
+# a qualified call as ADDRESS's expression: its call op raises 43.902 before
+# the instruction runs
 program
 address value rexx:length('abc')
 ----

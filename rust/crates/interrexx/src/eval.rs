@@ -2083,9 +2083,9 @@ fn is_logical(op: Operator) -> bool {
     matches!(op, And | Or | Xor)
 }
 
-/// Whether `op` has a native op of its own, which is what licenses
-/// `crate::ir::compile` compiling it to registers rather than leaving its
-/// whole expression to `crate::ir::Op::EvalExpr`.
+/// Whether `op` has an op of its own in `crate::ir::compile`: every dyadic
+/// operator the parser builds. A dyadic `\` is not one, and
+/// `interrexx_parse::Exprs::check` refuses a node holding it.
 pub(crate) fn is_native_binary(op: Operator) -> bool {
     is_arithmetic(op) || is_concatenation(op) || is_comparison(op) || is_logical(op)
 }

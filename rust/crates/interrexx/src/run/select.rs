@@ -1,27 +1,12 @@
 //! `SELECT`'s own clauses, and where `IF`, `WHEN` and `SELECT` send control.
 
 use super::{
-    Code, ConditionTrace, ExprRef, Failure, Flow, Instruction, InstructionKind, Interp,
-    LeaveOrigin, Loop, ObjRef, SymbolId, raised_iterate_wrong_kind, raised_when_not_logical,
-    static_indent,
+    Code, ConditionTrace, Failure, Flow, Instruction, InstructionKind, Interp, LeaveOrigin, Loop,
+    ObjRef, SymbolId, raised_iterate_wrong_kind, raised_when_not_logical, static_indent,
 };
 use interrexx_parse::Handlers;
 
 impl Interp {
-    /// A `SELECT CASE`'s own `CASE` expression: the whole of what the
-    /// `SELECT` header clause does, and the value every `WHEN CASE` of that
-    /// `SELECT` is compared against.
-    pub(crate) fn select_case(
-        &mut self,
-        code: &Code<'_>,
-        case_expr: ExprRef<'_>,
-    ) -> Result<ObjRef, Failure> {
-        // The clause unit set this to the `SELECT`'s own printed indent on the
-        // way in.
-        let value = self.eval(code, case_expr)?;
-        self.select_case_value(value)
-    }
-
     /// What a `SELECT CASE` owes once its expression has answered `value`:
     /// the value rooted for the construct, its `>K>` line, and the block
     /// opened. [`crate::ir::Op::SelectCase`] runs this behind the

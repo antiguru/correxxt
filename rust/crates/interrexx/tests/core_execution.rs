@@ -117,20 +117,13 @@ fn a_loud_failure_message_does_not_grow_with_the_expression() {
 fn records_the_stack_cost_of_one_eval_frame() {
     const TERMS: usize = 100_000;
 
-    let mut program = b"say 'a'".to_vec();
-    for term in 1..TERMS {
-        // The empty string either way: only the expression's *shape* differs,
-        // and one call of more arguments than an op's `argc` holds is what
-        // puts the whole chain through `eval`.
-        if term == 5 {
-            program.extend_from_slice(b"||z(");
-            program.extend_from_slice(vec!["1"; usize::from(u16::MAX) + 1].join(",").as_bytes());
-            program.push(b')');
-        } else {
-            program.extend_from_slice(b"||''");
-        }
+    // A pattern of `PARSE UPPER`, whose template the engine walks through
+    // `eval`, so the chain recurses once per term.
+    let mut program = b"parse upper value 'a' with ('a'".to_vec();
+    for _ in 1..TERMS {
+        program.extend_from_slice(b"||''");
     }
-    program.extend_from_slice(b"\nexit\nz: return ''\n");
+    program.extend_from_slice(b") v\nsay 'a'\n");
 
     let outcome = run_program(PROGRAM_PATH, program, interrexx::Invocation::none());
     assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);

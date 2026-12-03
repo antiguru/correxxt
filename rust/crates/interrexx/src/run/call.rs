@@ -1847,7 +1847,7 @@ fn library_begun(started: Started<Option<ObjRef>>) -> Begun {
 }
 
 /// A begun `CALL` as a call op starts it.
-pub(crate) fn subroutine_started(begun: Begun) -> Started<Ended> {
+fn subroutine_started(begun: Begun) -> Started<Ended> {
     match begun {
         Begun::Done(ended) => Started::Ran(ended),
         Begun::Entered => Started::Entered,

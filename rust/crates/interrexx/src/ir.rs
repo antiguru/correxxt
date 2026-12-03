@@ -138,12 +138,6 @@ pub(crate) enum Op {
     },
     /// Echoes the `*-*` line of the clause of the instruction at `index`.
     TraceClause { index: u32 },
-    /// Evaluates expression `slot` of the instruction at `index` into
-    /// register `dst`, still dispatched through `eval.rs` rather than
-    /// reimplemented here (the plan's Decisions section: trace ops land
-    /// before the first *native* expression op, so this stays
-    /// trace-identical to the `eval.rs` call it wraps).
-    EvalExpr { index: u32, slot: u32, dst: u16 },
     /// Appends the value in `src` to the driver's argument stack, or an
     /// omitted position when `src` is [`Op::ARG_OMITTED`].
     PushArg { src: u16 },
@@ -328,11 +322,10 @@ pub(crate) enum Op {
         src: Option<u16>,
         keyword: QueueKeyword,
     },
-    /// Runs the named or qualified `CALL` at `index` and settles `RESULT` from
-    /// what came back. Only a call without a namespace can cache its target.
-    Call { index: u32, site: u16 },
-    /// [`Op::Call`] with its arguments already on the driver's argument
-    /// stack, which is what [`Op::PushArg`] put there.
+    /// Runs the named or qualified `CALL` at `index` with its `argc`
+    /// arguments on the driver's argument stack, which is what
+    /// [`Op::PushArg`] put there, and settles `RESULT` from what came back.
+    /// Only a call without a namespace can cache its target.
     CallNamed { index: u32, site: u16, argc: u16 },
     /// Runs the message-send clause at `index`: the receiver, the scope
     /// override, the arguments and their `>A>` lines, the send, the `>M>`
@@ -677,7 +670,7 @@ struct SendSite {
     memo: Cell<Option<crate::dispatch::SendMemo>>,
 }
 
-/// One chunk's resolution table: a slot per call op -- [`Op::Call`] and
+/// One chunk's resolution table: a slot per call op -- [`Op::CallNamed`] and
 /// [`Op::CallArgs`] alike -- indexed by that op's own `site` field, and the
 /// send site each [`Op::Send`]'s `site` names.
 struct Calls {
@@ -877,7 +870,7 @@ pub(crate) struct Chunk {
     settings: Box<[trace_flow::Setting]>,
     /// The quickening hints [`Op::Arith`] reads, one per such op.
     hints: Hints,
-    /// The resolutions [`Op::Call`] reads and writes, one per such op.
+    /// The resolutions the call ops read and write, one per such op.
     calls: Calls,
     /// **The `WHILE`/`UNTIL` conditions, outside the stream.** A loop's
     /// condition is evaluated inside its header's own clause, which the flat
