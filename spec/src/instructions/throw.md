@@ -681,9 +681,10 @@ condition object whose `DESCRIPTION` is a number, `1 + 2` or `12`, and nothing
 takes it: it reports `4.901` here, and ooRexx reports `SYNTAX 4.1`, because
 `ThrowObject` does not convert the description
 ([Deviation 173](../deviations.md)). An instance of a subclass of String, which
-`IsString` refuses, is `SYNTAX 4.1` on both. `THROW` itself takes the string
-value of its description, so `throw user x description (1 + 2)` reports `4.901`
-on both.
+`IsString` refuses, is
+[`SYNTAX 4.1` on both](r:native.calls.condition-object.description). `THROW`
+itself takes the string value of its description, so
+`throw user x description (1 + 2)` reports `4.901` on both.
 
 ```rexx
 .traceoutput~destination(.errorCodes~new)
@@ -723,25 +724,4 @@ r: procedure
 
 ```output rc=252
 4.901:
-```
-
-```rexx
-.traceoutput~destination(.errorCodes~new)
-call r
-r: procedure
-  d = .directory~new
-  d~condition = 'USER BADCOUNT'
-  d~description = .sub~new('three')
-  call fxthrowobject d
-::requires 'specfixture' LIBRARY
-::class sub subclass string
-::class errorCodes
-::method unknown
-  use arg name, args
-  parse value args[1] with first code .
-  if first == 'Error' & code \== '4' then .output~lineout(code)
-```
-
-```output rc=252
-4.1:
 ```

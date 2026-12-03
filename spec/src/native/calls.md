@@ -778,6 +778,27 @@ syntax 41.1 Array
 
 ```rexx
 .traceoutput~destination(.errorCodes~new)
+call r
+r: procedure
+  d = .directory~new
+  d~condition = 'USER BADCOUNT'
+  d~description = .sub~new('three')
+  call fxthrowobject d
+::requires 'specfixture' LIBRARY
+::class sub subclass string
+::class errorCodes
+::method unknown
+  use arg name, args
+  parse value args[1] with first code .
+  if first == 'Error' & code \== '4' then .output~lineout(code)
+```
+
+```output rc=252
+4.1:
+```
+
+```rexx
+.traceoutput~destination(.errorCodes~new)
 d = .directory~new
 d~condition = 'ERROR'
 d~description = .object~new
