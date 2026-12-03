@@ -162,8 +162,8 @@ impl Interp {
     }
 
     /// The code and value chunk of `program`'s `::CONSTANT` directive
-    /// `directive`, whose expression is `exprs`' slot `root`, for the trace
-    /// setting in force: from the cache, or compiled and cached.
+    /// `directive`, whose expression is `exprs`' slot `root`: from the cache,
+    /// or compiled and cached.
     ///
     /// Compiled against [`Plan::default()`], so every read resolves by name,
     /// as the level's frame of no static slots needs, and **unsettled**
@@ -178,17 +178,15 @@ impl Interp {
         exprs: &Exprs,
         root: ExprId,
     ) -> Result<Rc<ConstantChunk>, Failure> {
-        let trace = self.chunk_trace();
-        let key = (
-            plan::BodyKey {
-                program: id,
-                directive: Some(directive),
-            },
-            trace,
-        );
+        // The chunk is compiled unsettled, so its ops do not depend on the trace setting.
+        let key = plan::BodyKey {
+            program: id,
+            directive: Some(directive),
+        };
         if let Some(constant) = self.constant_chunks.get(&key) {
             return Ok(Rc::clone(constant));
         }
+        let trace = self.chunk_trace();
         let chunk = match crate::ir::compile_value(exprs, root, &Plan::default(), trace, false) {
             Ok(chunk) => chunk,
             Err(crate::ir::Refused::Body(_)) => return Err(Raised::system_resources().into()),
