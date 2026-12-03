@@ -78,7 +78,8 @@ shape the parser never builds and the image decoder refuses.
   clause, it takes each pattern operand that it does not read in place from that operand's
   value region: the operand's ops, compiled with the body and placed after its last op, which
   the step function runs. So does each part of a message-term target, in the walk as in the
-  engine, and in `USE ARG`.
+  engine, and in `USE ARG`. A call or send in a value region runs its callee nested on the
+  step function's Rust stack, with the activity pinned for as long as it runs.
 
 ## Values and the object model
 

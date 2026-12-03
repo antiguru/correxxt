@@ -121,7 +121,7 @@ The field names and widths are a sketch; the implementation fixes them with a si
   `ClassResolver` is a leaf already.
 * **Every node is addressable by its id.** An op names a node by its `ExprId`, which addresses any
   node of the body. An address that is a route from the slot's root would have a width, past
-  which a node has no address and its whole slot falls back to `Op::EvalExpr`; an id has none.
+  which a node has no address; an id has none.
 * **The AST stays plain owned Rust data** (D13). The arena is a few vectors.
 
 `Debug`, `PartialEq` and `Clone` are derived on `Exprs`, and over flat vectors they are loops. An
@@ -382,9 +382,8 @@ post-order the loop visits in.
 
 `native_shape` goes once every node kind has ops (see below); until then it is a scan over the
 slot's range, as `value_only` is. The first change keeps every compile decision as it is, so
-that the golden diff shows only addresses and call registers. With every node addressable, the
-width fallback to `Op::EvalExpr` disappears, so a slot that falls back today only because a call
-or a send sits too deep compiles natively.
+that the golden diff shows only addresses and call registers. With every node addressable, a slot
+compiles natively however deep its calls and sends sit.
 
 Ops that address a node carry its `ExprId` in place of `(index, slot, path)`: `CallArgs`,
 `TraceFunction`, `Reference` and `ClassAt`. `Op` stays 16 bytes, with room to spare.
@@ -475,58 +474,53 @@ node and `calls_nothing`'s answer for the value.
 
 ### Retiring the evaluator
 
-The tree-walking evaluator (`eval.rs`'s `eval` and `eval_node`, the expression paths of
-`dispatch.rs`) goes, and with it `Op::EvalExpr` and `MAX_EVAL_DEPTH`. Every
-expression runs on compiled ops. Traced code already does: a chunk is compiled under the trace
-setting in force, and the trace echoes are ops. `INTERPRET` already does: it compiles its fragment
-to a chunk of its own. What reaches the evaluator today, read from the compiler and the callers of
-`Interp::eval`, is:
+There is no tree-walking evaluator: every expression runs on compiled ops, traced or not, in a
+program, in an `INTERPRET` string or as a `::CONSTANT` value. A chunk is compiled under the trace
+setting in force and the trace echoes are ops, so traced code runs the same ops as untraced code
+with its echo ops among them. What an expression runs as depends on where it is evaluated:
 
-* **Slots that compile to `Op::EvalExpr`.** `native_shape` declines a slot holding a `Logical`
-  list, or a call, send or list of more arguments than an op's `argc` holds (the next item). It
-  also checks each binary operator for a native op, and every operator the parser puts in a `Binary`
-  node (all but the prefix-only `\`) has one. A `Logical`
-  list compiles each part followed by a test that jumps to the false exit, with the keyword the
-  test reports, which is the short circuit `ConditionJump` already gives a single condition.
-* **A call, send or list of more arguments than an op's `argc` holds** (`u16`). From step 2 its
-  whole slot falls back to `Op::EvalExpr`. `Op::CallExpr` ran a call whose arguments were not
-  all native; once every node is addressable, this call is the only such one, so `Op::CallExpr`
-  goes in step 2 and a call op always takes its arguments from the driver's argument stack.
-  Once the evaluator is gone such a slot raises 5, as every width does.
-* **The step functions of `Op::Exec`** that evaluate their own expressions: the `CALL` forms other
-  than a named call, commands, `INTERPRET`, `GUARD`, `REPLY`, `FORWARD`, `RAISE`, `USE ARG`
-  defaults, `NUMERIC`, `ADDRESS` with its redirections (`redirect.rs`), `TRACE` and `OPTIONS`,
-  and the forms of `SELECT` and `GUARD` that are not compiled already. Each takes its values from
-  registers the ops before it filled, as `Op::ExecValue`, `Op::ExecWith` and `Op::RaisePart` do
-  for the instructions already moved, and evaluates nothing itself.
-* **Message-term assignment** (`run/assignment.rs`): the receiver, scope and arguments of the
-  target come from registers.
-* **PARSE templates.** The template engine evaluates a parenthesised pattern itself
-  (`eval_in_parse`) when it takes a template whole. The engine stops at each such pattern, as the
-  compiled walk already stops at the first operand the stream computes, and the pattern's ops run
-  before the engine resumes, so the pattern is evaluated when the template reaches it.
-* **`::CONSTANT` values** (`install/constant_expression.rs`): the directive's arena compiles as a
-  one-slot chunk, and both paths that run the expression today run that chunk. One runs it at
-  install, below the level installing the package, for the constant's value. The other is
-  `install.rs::run_constant_expression`: the expression's `Method`, captured and defined on a
-  class with `.Class~define`, runs again when it is sent, with that send's receiver, scope and
-  arguments, answers no result (91.999 when a result is wanted), and has no install-only
-  `::CLASS` level below it. Each path keeps its own level, trace and failure site; only how the
-  value is computed changes. The corpus programs `constant_expression_method_runs`, `_scopes`,
-  `_trace` and `_fails` cover the second path and `class_constant_expression_*` and
-  `directive_constant_expression_*` the first; the step that moves `::CONSTANT` keeps every one
-  of them passing unchanged.
+* **A clause's own expressions** compile into the clause's region: the slot's ops, then the op
+  that does the clause's work from the register they filled (`Store`, `Say`, `Return`, `Queue`,
+  `Signal`, `CallNamed`, `CallTarget` and `CallDynamic`, the send ops of a message instruction,
+  `CaseTest` for a `WHEN CASE` value, `UseArg`, `RaisePart`, `ForwardPart`, `ExecValue` and
+  `ExecWith`). The instructions that are still one `Op::Exec` (`DROP`, `PROCEDURE`, `USE LOCAL`,
+  `CALL ON` and `OFF`, `END`, `CATCH`, `FINALLY`, `GUARD`, and the bare or constant forms of
+  `REPLY`, `FORWARD`, `NUMERIC`, `RAISE`, `THROW`, `TRACE` and `ADDRESS`) evaluate no expression in
+  their step function.
+* **A comma list** compiles each item followed by its test, `ConditionJump` in a clause's stream
+  and `ListTest` in a value region. The test raises 34.6 for an item that is not `0` or `1`,
+  whichever keyword built the list, and the list stops at its first false item.
+* **An expression a step function evaluates in the middle of its work** runs from a value region:
+  the slot's ops and `Op::Answer`, compiled with the body after its last op, where no fall-through
+  reaches, found by the slot's root and run by `Interp::run_value` on the step function's Rust
+  stack, pinned. A `GUARD ... WHEN` condition is one, tested on entry and after every wake (from the
+  side table instead while `TRACE` shows no intermediates and the condition only reads and
+  compares); a `WHILE` or `UNTIL` condition that neither the side table nor the loop's test region
+  takes (under `TRACE I`, under interactive debug, a comma list, or one whose clause can change
+  the trace setting); every pattern operand of every `PARSE`, which the template engine runs when it
+  takes the template, whether the compiler gave it the clause or the walk hands it over at run
+  time; each part of a message-term target of `PARSE` and `USE ARG` (the receiver, the scope and
+  each argument, in that order, when the target is assigned); and an `ADDRESS` command's own
+  `WITH` redirections. A lookup that finds no region is a compiler defect, which
+  `Loud::value_region_missing` reports.
+* **An expression outside any body's chunk** runs as a value chunk (`ir::compile_value`), a
+  chunk of one value region: a `::CONSTANT` value, compiled once per directive, unsettled and
+  against `Plan::default()`, on both its paths (at install, and when its method is sent again after
+  `.Class~define`); and a stored `ADDRESS ... WITH` redirection, compiled at each command against
+  the code that stored it.
+* **A width of the compiled form** that an expression passes (more arguments than `u16` counts,
+  more registers than `u16` holds, an `ARRAY` too wide for a `RAISE`, `THROW` or `FORWARD`
+  layout, more `USE ARG` targets than `u16` counts) raises 5 at its clause ([Where Error 5 is
+  raised](#ir-compilation)).
 
-The compiler finds the list: the step that removes `Interp::eval` and `Interp::eval_node` fails to
-build at every caller that is left. The work that today runs between children in the evaluator
-moves to the child-root events above: a call's `>A>` line after each argument, an omitted
-argument's empty one, a list item's line, a message's scope checks after its scope term and before
-its first argument. Trace output does not change, because the evaluator already emits each value
-event post-order with the value in hand (`eval`'s `trace_intermediate` hook), which is the order of
-the trace ops.
+The work between children happens at child-root events: a call's `>A>` line after each argument
+(`TraceArgument`), an omitted argument's empty one, a list item's line, and a message's scope
+checks after its scope term and before its first argument (`SendScope`). Each value line follows
+the op that computed its value, which is post-order.
 
-Once nothing is left for it, `native_shape` answers true for every slot and goes, and so does
-`push_value`'s fallback arm.
+The call and send levels in flight are counted for `StackSpan` by `Interp::enter_call_level`,
+which checks the stack and not the count: a level whose callee runs a body pushes an activation,
+which the activation limit bounds, and the stack check bounds the rest.
 
 The differential test keeps its own evaluator as a model of the language that checks the parser,
 not as an engine that runs programs.
@@ -538,11 +532,12 @@ it reads a node only for an assignment target's kind, which is a leaf its op nam
 compiler in three ways:
 
 * It reads expression nodes only through the ids its ops carry, never by walking a subtree.
-* Every op this design adds (the logical tests) gets an arm of its own in
-  `jit_host.rs`'s step match: a native step, a `Step::Op` the driver runs from inside the compiled
-  loop, or a refusal with the reason. The match's catch-all arm refuses the whole loop without
-  saying so, so an op left to it costs speed silently; the pull request that adds an op names it
-  there. The arms for `Op::EvalExpr` go with that op.
+* Every op this design adds gets an arm of its own in `jit_host.rs`'s step match: a native step,
+  a `Step::Op` the driver runs from inside the compiled loop (`CallTarget`, `CallDynamic`,
+  `CaseTest`, and `UseArg` but where it skips a default's ops), or a refusal with the reason
+  (`Answer` and `ListTest`, which only a value region holds, past the body's last op). The match's
+  catch-all arm refuses the whole loop without saying so, so an op left to it costs speed
+  silently; the pull request that adds an op names it there.
 * The `jit` CI job builds the feature, so a type change the host misses fails there.
 
 `INTERPRET`ed code is still never compiled by the JIT, as `decisions.md` records.
@@ -751,15 +746,16 @@ one stack.
 3. **The scans.** `calls_nothing` as a scan of the slot's range, which `share_tail_key` runs on the
    value, and `compares_as_text`, `share_tail_key` and `write_slot` reading their nodes by id;
    `guard_exposes`, `value_only` and the plan's `note` were scans from steps 1 and 2.
-4. **Retiring the evaluator.** Ops for `Logical` lists and cascade message instructions; the step
-   functions, message-term assignment, PARSE template patterns and `::CONSTANT` values, on both of
-   their paths, taking their values from registers; the call-resolution witnesses of Risks carried
-   to the compiled path; a slot holding a call, send or list of more arguments than `u16` holds,
-   and a `RAISE ... ARRAY` too wide for its layout, raise 5 without the evaluator; `Op::EvalExpr`,
-   `eval.rs`'s tree walker and `MAX_EVAL_DEPTH` removed;
-   the JIT host's arms. If it is too large to review as one, it splits where it stays green: first
-   the new ops, which leave `Op::EvalExpr` with no slot to compile, then the step functions, which
-   leave `eval` with no caller.
+4. **Retiring the evaluator.** Every width of the compiled form raises 5 at its clause;
+   `CALL (expr)`'s arguments, `THROW`'s operands, cascade message instructions and `WHEN CASE`
+   values compile; value regions run what a step function evaluates in the middle of its work
+   (`GUARD ... WHEN`, the `WHILE` and `UNTIL` conditions the side table and the test region do
+   not take, `PARSE` pattern operands, the parts of message-term targets of `PARSE` and `USE
+   ARG`, an `ADDRESS` command's redirections), and value chunks what no body's chunk holds
+   (`::CONSTANT` values on both paths, stored redirections); the call-resolution witnesses of
+   Risks run compiled in every shape; `Op::EvalExpr`, `Op::Call`, `Op::Message`, `Op::WhenTest`,
+   `native_shape`, `eval.rs`'s tree walker and `MAX_EVAL_DEPTH` are removed, and the JIT host has
+   an arm for each op added. It is one pull request.
 5. **Removing the view.** `ExprRef::kind()` and its child views go, so that the only way into the
    arena is the range and per-node operand ids. The end-to-end flat-chain test lands here, if it
    has not landed earlier as an expected failure.
@@ -791,7 +787,7 @@ under a named mistake of the new code.
 
 * **The flat chain runs.** A program assigning a chain long enough to abort in `push_native` on
   the interpreter's stack prints its value, with and without `TRACE I`, and under `GUARD WHEN`.
-* **A chain whose leftmost term is a call runs.** It raises 11.1 from `MAX_EVAL_DEPTH` today.
+* **A chain whose leftmost term is a call runs.**
 * **A long prefix chain runs.** A chain long enough to overflow the parser's own stack, which
   recurses once per prefix operator today, parses, compiles and prints its value.
 * **Deep nesting runs.** Parentheses around one term, `f(f(f(...)))`, and a mix of parentheses,
@@ -928,17 +924,14 @@ same way.
 
 ## Risks
 
-* **The order of a call's resolution.** The evaluator resolves a call's fixed target (a label or
-  a builtin) before its arguments and reports a failed resolution after them; the compiled path
-  (`Op::CallArgs`) resolves after its arguments, and once the evaluator is retired that is the
-  only order. The routine search that is not fixed runs after the arguments on both paths today,
-  so an argument that adds the routine to the package is seen. #994 moves a qualified call's
-  namespace lookup after its arguments on both paths. The corpus alone does not show that the
-  earlier lookup was unobservable, so the tests carry the witnesses explicitly, each in a slot
-  that compiles natively today and in one that runs on the evaluator (from step 2, a slot that
-  also holds a call of more arguments than `u16` holds), and step 4 keeps every one with
-  its expected output once both shapes compile:
-  * #994's `qualified_calls_resolve_after_arguments_in_the_driver_and_walker`: an argument that
+* **The order of a call's resolution.** A call resolves its target once its arguments have run
+  (`Op::CallArgs`, `Op::CallNamed`, `Op::CallDynamic`), so an argument that adds the routine to
+  the package is seen, and a failed resolution is reported only if no argument raised first. A
+  qualified call's namespace lookup comes after its arguments too (#994). The corpus alone does
+  not show that an earlier lookup is unobservable, so the tests carry the witnesses explicitly,
+  in each shape a call takes (a function call in a value, a `CALL` instruction, an argument of
+  `CALL (expr)`):
+  * #994's `qualified_calls_resolve_after_arguments_in_every_shape`: an argument that
     rebinds the namespace reaches the new package, an argument that creates the namespace is
     seen, and an argument that raises takes precedence over a namespace or a routine that does
     not resolve (42.3 rather than 98.987 or 43.902), with each argument's side effect seen before
@@ -947,8 +940,6 @@ same way.
     argument that raises takes precedence over a target that does not resolve (42.3 rather than
     43.1).
 
-  If #994 has not landed when step 4 does, the qualified call's op this design adds takes #994's
-  order, and its test lands with that step.
 * **Error codes for malformed expressions move.** A loop parser meets the faults of a malformed
   expression in another order than recursive descent, so for text with more than one fault it can
   report another of them. That is allowed; what must hold is that the reported fault is present,
