@@ -3,7 +3,7 @@ element: "Condition traps"
 kind: concept
 ansi: "8.2.4, 8.4.1"
 rexxref: "Conditions and Condition Traps > Action Taken when a Condition Is Trapped"
-deviations: [64, 75, 104]
+deviations: [64, 75, 104, 190]
 ---
 
 # Condition traps
@@ -303,7 +303,10 @@ raised: the trap answers that condition in place of the first. The trap
 becomes `OFF`, and `SIGL` and `RC` are set, when control goes to the label
 after the routine has returned, so the routine sees the `RC` that was there
 before the clause, and the label sees the line of the clause and the `RC` of
-the condition, whatever the routine set. Where the clause leaves a block that
+the condition, whatever the routine set. An EXIT in the routine, where it is
+an internal routine, ends the program as any other EXIT does
+([Deviation 190](r:cond.traps.deviation.190)).
+Where the clause leaves a block that
 has a FINALLY clause, the routine is called from that FINALLY clause instead,
 as [the FINALLY page](r:instr.finally.handlers) says, and the trap is `ON`
 there too until the routine has returned. The first example writes the
@@ -1025,4 +1028,88 @@ h: say 'handler' condition('c')
 ```output
 start
 handler NOTREADY
+```
+
+r[cond.traps.deviation.190]
+When a clause raised a condition that a `SIGNAL ON` trap takes and one that a
+`CALL ON` trap answered with an internal routine, an EXIT in that routine, in
+an internal routine it calls, or at a label that a trap of the routine moves
+control to, ends the program as an EXIT does anywhere else
+([`r[cond.traps.signal.call]`](r:cond.traps.signal.call)). Where the clause
+leaves no block with a FINALLY clause, control does not reach the label of the
+SIGNAL trap. Where it leaves a block that has a FINALLY clause, the routine is
+called from that clause, and the EXIT raises `SYNTAX 98.953` there
+([the FINALLY page](r:instr.finally.dynamic)), which a trap may take as any
+other error. ooRexx ignores the EXIT in both cases: the routine ends, and
+control goes on to the label of the SIGNAL trap with the condition the clause
+raised, without running the FINALLY clause where there is one. In the first
+example ooRexx prints `syntax 3 42`, and in the second `handler` and
+`syntax 4 42.3` only ([Deviation 190](../deviations.md)). Where the trap's
+routine is a `::routine` or an external routine, an EXIT in it ends only that
+routine, as an EXIT of an external routine does anywhere, and control goes on
+as if the routine had returned; the third example prints the same on both.
+
+```rexx
+call on notready
+signal on syntax
+x = linein('no-such-file.txt') || (1/0)
+say 'not reached'
+exit
+syntax:
+  say 'syntax' sigl rc
+  exit
+notready:
+  say 'handler'
+  exit 3
+```
+
+```output rc=3
+handler
+```
+
+```rexx
+call on notready
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl condition('o')~code
+  return
+notready:
+  say 'handler'
+  exit 3
+```
+
+```output
+handler
+syntax 14 98.953
+clause
+syntax 4 42.3
+```
+
+```rexx
+call on notready name r
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc
+  exit 7
+::routine r
+  say 'r'
+  exit 5
+```
+
+```output rc=7
+r
+clause
+syntax 4 42
 ```
