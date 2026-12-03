@@ -136,8 +136,10 @@ A HALT that neither its own trap nor the ANY trap answers is not ignored. As
 [the untrapped rule](r:cond.index.untrapped) says, it becomes the SYNTAX
 condition `4.1` at the same clause, which a SYNTAX trap sees under the name
 SYNTAX, and [the SYNTAX rule](r:cond.index.syntax) says what follows when none
-answers. That condition has `CODE` `4.1`, `RC` 4 and no description, whatever
-description the RAISE instruction gave.
+answers. That condition has `CODE` `4.1`, `RC` 4, no description and an
+`ADDITIONAL` Array whose one item is `HALT`, whatever description and
+additional information the RAISE instruction gave, and so has the one that a
+RAISE PROPAGATE of a HALT that nothing traps gives.
 
 ```rexx
 say 'before'
@@ -158,4 +160,40 @@ say condition('c') o~code o~rc '['condition('d')']'
 
 ```output
 SYNTAX 4.1 4 []
+```
+
+```rexx
+signal on syntax name s
+raise halt additional ('a') description 'd'
+s: call show condition('o')
+do
+  raise halt array (1, 2)
+catch c = syntax
+  call show c
+end
+do
+  do
+    raise halt additional ('a')
+  catch halt
+    raise propagate
+  end
+catch c = syntax
+  call show c
+end
+signal on syntax name t
+x = fxcondition('HALT', 'desc', .array~of('extra'))
+exit
+t: call show condition('o')
+exit
+show: use arg c
+  say c~code c~additional~class~id c~additional~items c~additional[1]
+  return
+::requires 'specfixture' LIBRARY
+```
+
+```output
+4.1 Array 1 HALT
+4.1 Array 1 HALT
+4.1 Array 1 HALT
+4.1 Array 1 HALT
 ```
