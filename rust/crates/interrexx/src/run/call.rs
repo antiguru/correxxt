@@ -1657,8 +1657,8 @@ impl Interp {
 
     /// A `CALL (expr)`'s computed target `value` as the string whose text is
     /// the name, traced as the clause's `>>>` line: both before any argument
-    /// runs. The verbatim text searches labels and then the regular routine
-    /// order (r[instr.call.expr], r[instr.call.search]).
+    /// runs (r[instr.call.expr]). It searches for nothing: the name is looked
+    /// up once the arguments have run (r[instr.call.search]).
     pub(crate) fn dynamic_call_target(&mut self, value: ObjRef) -> Result<ObjRef, Failure> {
         self.roots.activity_mut().push_temp(value);
         let value = self.required_string_value(value)?;
