@@ -5023,14 +5023,16 @@ fn execute_kept(
     // are separate fields, and `Raised::report` for what the order means.
     let mut failure_sites = std::mem::take(&mut interp.activity.failure_sites);
     failure_sites.extend(interp.activity.failure_site.take());
-    // A propagated SYNTAX condition shows its object's `TRACEBACK`, every line
-    // by its string value (`r[instr.raise.propagate.traceback]`).
+    // A propagated SYNTAX condition, and any condition `THROW PROPAGATE`
+    // threw again, shows its object's `TRACEBACK`, every line by its string
+    // value (`r[instr.raise.propagate.traceback]`, `r[instr.throw.propagate]`).
     // Read while the activity still holds the object, which roots it: the
     // read allocates. The echo lines are replaced and the position is not:
     // the major line still names the clause the condition was raised again
     // in (`r[instr.raise.propagate]`).
     if let Some(object) = interp.activity.traceback_object
-        && matches!(&result, Err(Failure::Raised(raised)) if raised.condition == "SYNTAX")
+        && matches!(&result, Err(Failure::Raised(raised))
+            if raised.condition == "SYNTAX" || raised.delivery.marks.thrown())
         && let Ok(lines) = interp.traceback_lines(object)
     {
         let position = failure_sites

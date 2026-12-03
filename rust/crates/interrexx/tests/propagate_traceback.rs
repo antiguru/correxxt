@@ -163,3 +163,47 @@ fn a_propagated_extension_condition_names_the_callers_line() {
     let major = format!("Error 4 running {} line 1:", program.display());
     assert!(lines[3].starts_with(&major), "{stderr}");
 }
+
+/// spec: instr.throw.propagate
+///
+/// A condition a CATCH clause took and `THROW PROPAGATE` threw again is
+/// reported with its object's `TRACEBACK` as it stands when it reaches the
+/// top: the line the clause added follows the line of the clause that threw
+/// it, and the line of each level it was raised through.
+#[test]
+fn a_condition_thrown_again_reports_the_traceback_as_rexx_code_left_it() {
+    let outcome = run_program(
+        "/propagate.rex",
+        b"call sub\n\
+          exit\n\
+          sub:\n\
+          do\n\
+          \x20 do\n\
+          \x20   throw user x\n\
+          \x20 catch user x\n\
+          \x20   condition('o')~traceback~append('    -- inner')\n\
+          \x20   throw propagate\n\
+          \x20 end\n\
+          catch o = user x\n\
+          \x20 o['TRACEBACK']~append('    -- outer')\n\
+          \x20 throw propagate\n\
+          end\n"
+            .to_vec(),
+        Invocation::none(),
+    );
+    assert_eq!(outcome.exit_code, 252);
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    let lines: Vec<&str> = stderr.lines().collect();
+    assert_eq!(
+        lines[..4],
+        [
+            "     6 *-*       throw user x",
+            "     1 *-* call sub",
+            "    -- inner",
+            "    -- outer",
+        ],
+        "{stderr}"
+    );
+    assert!(lines[4].starts_with("Error 4 running"), "{stderr}");
+    assert_eq!(lines.len(), 6, "{stderr}");
+}
