@@ -1532,3 +1532,23 @@ say a b c t
 ----
 49955040 28959 145015284 60000
 compiled: lines 2, 5
+
+# a CALL (expr) in a compiled body: the target converts and the call runs from
+# the host's ops, a label and a builtin by turns
+run
+n = 0; s = 0
+do i = 1 to 10000
+  n = n + 1; s = s + 2; o = n + s; p = o - n; q = p * 2; r = q - s
+  if i // 1000 = 0 then do
+    nm = word('ZSUB LENGTH', i // 2000 % 1000 + 1)
+    call (nm) i
+    s = s + result
+  end
+end
+say n s r
+exit
+zsub: return arg(1) // 7
+----
+10000 20039 20035
+compiled: line 2
+quiet builtin calls: yes

@@ -1411,6 +1411,58 @@ fn compile_attempt(
                     close_region(&mut ops, at)?;
                     registers.release(mark);
                 }
+                // `CALL (expr)`: the target's ops and `Op::CallTarget`, which
+                // converts and traces it before any argument runs
+                // (r[instr.call.expr]), then the arguments' ops, then the call,
+                // which searches for the name once they have run.
+                InstructionKind::Call(call) if let Call::Dynamic { target, args } = &**call => {
+                    let mark = registers.mark();
+                    let at = op_index(&ops)?;
+                    let echo = echoes(trace, instruction);
+                    ops.push(Op::Clause {
+                        index: instruction_index(index)?,
+                        end: 0,
+                    });
+                    push_echo(&mut ops, echo, instruction_index(index)?);
+                    let name = registers.alloc()?;
+                    compile_slot(
+                        &mut ops,
+                        echoes_values,
+                        &mut consts,
+                        &mut registers,
+                        &mut hints,
+                        &mut calls,
+                        &mut stack,
+                        plan,
+                        &body.exprs,
+                        *target,
+                        name,
+                    )?;
+                    ops.push(Op::CallTarget {
+                        index: instruction_index(index)?,
+                        src: name,
+                    });
+                    let argc = push_arguments(
+                        &mut ops,
+                        echoes_values,
+                        &mut consts,
+                        &mut registers,
+                        &mut hints,
+                        &mut calls,
+                        &mut stack,
+                        plan,
+                        &body.exprs,
+                        body.args(args),
+                        true,
+                    )?;
+                    ops.push(Op::CallDynamic {
+                        index: instruction_index(index)?,
+                        src: name,
+                        argc,
+                    });
+                    close_region(&mut ops, at)?;
+                    registers.release(mark);
+                }
                 // A message send as a whole clause whose term compiles: the
                 // receiver, the assigned value of the message-assignment form, the
                 // arguments, and the send. The term is slot 0 and the assigned

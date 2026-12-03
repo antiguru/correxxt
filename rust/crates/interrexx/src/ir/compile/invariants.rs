@@ -264,6 +264,8 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 | Op::Queue { index, .. }
                 | Op::WhenTest { index, .. }
                 | Op::CallNamed { index, .. }
+                | Op::CallTarget { index, .. }
+                | Op::CallDynamic { index, .. }
                 | Op::Message { index }
                 | Op::Expose { index }
                 | Op::Exec { index }

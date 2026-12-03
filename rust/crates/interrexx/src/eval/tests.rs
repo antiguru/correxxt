@@ -1000,9 +1000,9 @@ fn a_parse_pattern_reaches_the_eval_depth_limit_and_leaves_the_depth_as_it_found
 
 #[test]
 fn qualified_calls_resolve_after_arguments_in_the_driver_and_walker() {
-    // An argument of `CALL (sayer)` is walked, so each qualified call in one
-    // resolves on the evaluator; the `CALL ns:f` instruction and the `SAY`
-    // lines compile, and resolve on the driver.
+    // Each qualified call sits in a `SAY` value, a `CALL ns:f` instruction or
+    // an argument of `CALL (sayer)`, and resolves once its own arguments have
+    // run.
     let outcome = crate::run_program(
         "qualified-call-order.rex",
         r#"

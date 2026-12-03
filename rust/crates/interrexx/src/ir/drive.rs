@@ -465,6 +465,8 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::Return { .. } => "Return",
         Op::Queue { .. } => "Queue",
         Op::CallNamed { .. } => "CallNamed",
+        Op::CallTarget { .. } => "CallTarget",
+        Op::CallDynamic { .. } => "CallDynamic",
         Op::Message { .. } => "Message",
         Op::Expose { .. } => "Expose",
         Op::Exec { .. } => "Exec",
@@ -1413,19 +1415,32 @@ macro_rules! region_ops {
                         break $cold Err(failure);
                     }
                 }
+                // A `CALL (expr)`'s target, converted and traced
+                // before its arguments' ops run.
+                Op::CallTarget { $index: at, src } => {
+                    debug_assert_names_the_clause($code, *at, $clause, "CallTarget");
+                    debug_assert!(
+                        $chunk.holds_register(*src),
+                        "op reads register {src} outside the region the chunk reserved"
+                    );
+                    match $self.dynamic_call_target($registers.get(*src)) {
+                        Ok(name) => $registers.set(*src, name),
+                        Err(failure) => break $cold Err(failure),
+                    }
+                }
                 // The same clause with its arguments
                 // already computed by ops of this region.
                 // The body is behind a call for the reason
                 // `Op::CallArgs`'s arm gives.
-                Op::CallNamed { $index, site, argc } => {
+                Op::CallNamed { $index: at, .. } | Op::CallDynamic { $index: at, .. } => {
                     debug_assert_names_the_clause(
                         $code,
-                        *$index,
+                        *at,
                         $clause,
-                        "CallNamed",
+                        "CallNamed or CallDynamic",
                     );
                     if $top {
-                        match $self.begin_call_named($code, $clause, $chunk, *site, *argc) {
+                        match $self.begin_call_op($code, $clause, $chunk, $registers, region_op) {
                             Ok((Started::Ran(ended), base_indent)) => {
                                 break $cold $self
                                     .settle_call_result(ended, base_indent)
@@ -1437,7 +1452,7 @@ macro_rules! region_ops {
                             Err(failure) => break $cold Err(failure),
                         }
                     }
-                    match $self.run_call_named($code, $clause, $chunk, *site, *argc) {
+                    match $self.run_call_op($code, $clause, $chunk, $registers, region_op) {
                         Ok(flow) => break $cold Ok(RegionEnd::Flowed(flow)),
                         Err(failure) => break $cold Err(failure),
                     }
@@ -2423,25 +2438,71 @@ impl Interp {
         value
     }
 
-    /// One [`crate::ir::Op::CallNamed`]: resolve the callee off the site or
-    /// the instruction's own name, then run it over the `argc` arguments its
-    /// own ops left on the argument stack.
+    /// One [`crate::ir::Op::CallNamed`] or [`crate::ir::Op::CallDynamic`]:
+    /// resolve the callee, then run it over the arguments its own ops left on
+    /// the argument stack.
     #[inline(never)]
-    fn run_call_named(
+    fn run_call_op(
         &mut self,
         code: &Code<'_>,
         clause: &Instruction,
         chunk: &Chunk,
-        site: u16,
-        argc: u16,
+        registers: RegFrame<'_>,
+        op: &Op,
     ) -> Result<Flow, Failure> {
-        let (started, base_indent) = self.begin_call_named(code, clause, chunk, site, argc)?;
+        let (started, base_indent) = self.begin_call_op(code, clause, chunk, registers, op)?;
         self.complete_site_subroutine(chunk, started, base_indent)
     }
 
-    /// [`Interp::run_call_named`] up to the point its callee's body would
-    /// run, and the indent its `RESULT` is settled at.
+    /// [`Interp::run_call_op`] up to the point its callee's body would run,
+    /// and the indent its `RESULT` is settled at.
     #[inline(never)]
+    fn begin_call_op(
+        &mut self,
+        code: &Code<'_>,
+        clause: &Instruction,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
+        op: &Op,
+    ) -> Result<(Started<Ended>, usize), Failure> {
+        match *op {
+            Op::CallNamed { site, argc, .. } => {
+                self.begin_call_named(code, clause, chunk, site, argc)
+            }
+            Op::CallDynamic { src, argc, .. } => self.begin_call_dynamic(registers, src, argc),
+            _ => Err(Loud::call_op_off_its_node().into()),
+        }
+    }
+
+    /// [`Interp::begin_call_op`] for an [`crate::ir::Op::CallDynamic`]: the
+    /// name `Op::CallTarget` left in register `src`, searched for now that
+    /// the arguments have run, labels first (r[instr.call.expr],
+    /// r[instr.call.search]).
+    fn begin_call_dynamic(
+        &mut self,
+        registers: RegFrame<'_>,
+        src: u16,
+        argc: u16,
+    ) -> Result<(Started<Ended>, usize), Failure> {
+        let Some(mark) = self
+            .activity
+            .value_buffer
+            .len()
+            .checked_sub(usize::from(argc))
+        else {
+            return Err(Loud::call_op_off_its_node().into());
+        };
+        let name = self.to_text(registers.get(src)).to_vec();
+        let resolved = self.resolve_call(&name, true)?;
+        // Captured before the callee runs, which overwrites
+        // `current_value_indent` with its own clauses'.
+        let base_indent = self.activity.clause_state.current_value_indent;
+        let started = self.begin_subroutine_over_pushed_args(resolved, &name, mark)?;
+        Ok((started, base_indent))
+    }
+
+    /// [`Interp::begin_call_op`] for an [`crate::ir::Op::CallNamed`]: the
+    /// callee off the site or the instruction's own name.
     fn begin_call_named(
         &mut self,
         code: &Code<'_>,

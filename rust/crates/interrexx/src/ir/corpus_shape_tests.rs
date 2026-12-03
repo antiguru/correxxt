@@ -49,6 +49,8 @@ impl Root {
             Op::Reference { .. } => Some(Root::Reference),
             Op::ClassAt { .. } => Some(Root::ClassAt),
             Op::CallNamed { .. }
+            | Op::CallTarget { .. }
+            | Op::CallDynamic { .. }
             | Op::PushArg { .. }
             | Op::TraceArgument { .. }
             | Op::TraceKeyword { .. }

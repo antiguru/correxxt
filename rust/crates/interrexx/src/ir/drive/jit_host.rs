@@ -655,6 +655,7 @@ fn pass_of(
                 }
                 Op::CallArgs { argc, .. }
                 | Op::CallNamed { argc, .. }
+                | Op::CallDynamic { argc, .. }
                 | Op::Send { argc, .. }
                 | Op::SendWith { argc, .. }
                 | Op::List { argc, .. } => {
@@ -828,6 +829,8 @@ fn pass_of(
                 | Op::Store { .. }
                 | Op::Exec { .. }
                 | Op::CallNamed { .. }
+                | Op::CallTarget { .. }
+                | Op::CallDynamic { .. }
                 | Op::SendScope { .. }
                 | Op::Reference { .. }
                 | Op::ClassAt { .. }
@@ -858,6 +861,7 @@ fn pass_of(
                     op,
                     Op::CallArgs { .. }
                         | Op::CallNamed { .. }
+                        | Op::CallDynamic { .. }
                         | Op::Send { .. }
                         | Op::SendWith { .. }
                         | Op::List { .. }

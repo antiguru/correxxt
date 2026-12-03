@@ -357,6 +357,18 @@ pub(crate) fn render(chunk: &Chunk) -> String {
                     "{index}: CallNamed index={at} site={site} argc={argc}\n"
                 ));
             }
+            Op::CallTarget { index: at, src } => {
+                out.push_str(&format!("{index}: CallTarget index={at} src={src}\n"));
+            }
+            Op::CallDynamic {
+                index: at,
+                src,
+                argc,
+            } => {
+                out.push_str(&format!(
+                    "{index}: CallDynamic index={at} src={src} argc={argc}\n"
+                ));
+            }
             // No `site` to render, unlike `Op::CallNamed` above: a send resolves
             // afresh every time, so this op carries nothing but the
             // clause it runs.

@@ -50,6 +50,8 @@ impl ValidOps {
                 | Op::SelectCase { src, .. }
                 | Op::ExecValue { src, .. }
                 | Op::ExecWith { src, .. }
+                | Op::CallTarget { src, .. }
+                | Op::CallDynamic { src, .. }
                 | Op::UseArg(UseArgOp::BindDefault { src, .. }) => inside(src),
                 // An item's register, or an omitted position.
                 Op::RaisePart {

@@ -1655,20 +1655,16 @@ impl Interp {
         failure
     }
 
-    /// Converts and traces the computed target before evaluating arguments.
-    /// Its verbatim text searches labels and then the regular routine order
-    /// (r[instr.call.expr], r[instr.call.search]).
-    pub(super) fn exec_dynamic_call(
-        &mut self,
-        code: &Code<'_>,
-        value: ObjRef,
-        args: Args<'_>,
-    ) -> Result<Flow, Failure> {
+    /// A `CALL (expr)`'s computed target `value` as the string whose text is
+    /// the name, traced as the clause's `>>>` line: both before any argument
+    /// runs. The verbatim text searches labels and then the regular routine
+    /// order (r[instr.call.expr], r[instr.call.search]).
+    pub(crate) fn dynamic_call_target(&mut self, value: ObjRef) -> Result<ObjRef, Failure> {
         self.roots.activity_mut().push_temp(value);
         let value = self.required_string_value(value)?;
         let name = self.to_text(value).to_vec();
         self.trace_result(self.activity.clause_state.current_value_indent, &name);
-        self.exec_call(code, &name, true, args)
+        Ok(value)
     }
 
     /// Runs one named `CALL`: `resolve_fixed_call`, then

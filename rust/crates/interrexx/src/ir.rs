@@ -327,6 +327,18 @@ pub(crate) enum Op {
     /// [`Op::PushArg`] put there, and settles `RESULT` from what came back.
     /// Only a call without a namespace can cache its target.
     CallNamed { index: u32, site: u16, argc: u16 },
+    /// The computed target of the `CALL (expr)` at `index`, in register
+    /// `src`: converted to a string, which replaces it in `src`, and traced
+    /// as the clause's `>>>` line, before any argument runs
+    /// (r[instr.call.expr]).
+    CallTarget { index: u32, src: u16 },
+    /// Runs the `CALL (expr)` at `index` whose name [`Op::CallTarget`] left
+    /// in register `src`, with its `argc` arguments on the driver's argument
+    /// stack, and settles `RESULT` as [`Op::CallNamed`] does. The name is
+    /// searched for once the arguments have run, labels first
+    /// (r[instr.call.search]); it has no site, since the name can differ at
+    /// every run.
+    CallDynamic { index: u32, src: u16, argc: u16 },
     /// Runs the message-send clause at `index`: the receiver, the scope
     /// override, the arguments and their `>A>` lines, the send, the `>M>`
     /// line, and `RESULT`. All of it through `Interp::exec_message`, the

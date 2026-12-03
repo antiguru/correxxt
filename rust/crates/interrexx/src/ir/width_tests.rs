@@ -287,13 +287,22 @@ fn an_expression_call_past_the_argument_count_raises_5() {
     );
 }
 
-/// A `CALL` instruction wide by omitted positions raises 5 at its clause.
+/// A `CALL` instruction wide by omitted positions raises 5 at its clause,
+/// with a named target and with a computed one.
 #[test]
 fn a_call_instruction_past_the_argument_count_raises_5() {
     let args = omitted_then_one(past_argc());
     assert_eq!(
         stdout_of(trapped(
             &format!("call f {args}"),
+            "say 'result' result",
+            "f: return arg()\n"
+        )),
+        "5 5.0 2\n"
+    );
+    assert_eq!(
+        stdout_of(trapped(
+            &format!("nm = 'F'; call (nm) {args}"),
             "say 'result' result",
             "f: return arg()\n"
         )),
