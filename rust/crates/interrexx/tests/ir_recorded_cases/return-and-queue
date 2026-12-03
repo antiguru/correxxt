@@ -140,14 +140,8 @@ err>        >>>   "after bare: RESULT"
 err>      6 *-* exit
 
 # a call inside a RETURN's expression, under trace i
-# The call takes an `Op::CallExpr` addressed at slot `0`, which is the descent
-# `Interp::chunk_node_at`'s own arm for these instructions resolves; without
-# that arm the driver reaches `Loud::call_op_off_its_node` instead of calling
-# anything.
-# Measured to redden when that arm loses its `RETURN`/`EXIT`/`PUSH`/`QUEUE`
-# alternatives -- `got 5` against nothing at all -- and **not a unique
-# catch**: the extracted-program sweep, the clause-value boundary witness and
-# the exempt-set gate redden under it too.
+# The call takes an `Op::CallArgs` naming the call's node, the left operand of
+# the `RETURN`'s `+`, and its `>F>` names the same node.
 # The intermediate lines and their order are the rest of what is pinned: the
 # argument, the function's own `>F>`, the right operand, the operator, the
 # `RETURN`'s own `>>>`, and the caller's second `>>>` for the same value at

@@ -42,10 +42,12 @@ parser has its own nesting limit, past which it raises 11.1.
 
 There is one engine. A code body compiles lazily, on first entry, into a `Chunk`: an immutable
 stream of 16-byte `Op`s over a register file. Chunks are cached keyed by body and by the trace
-setting they were compiled under; a change of trace setting recompiles. Every instruction compiles;
-the only compile failure is `ChunkTooLarge`, when a body needs more registers, slots, call sites or
-call arguments than a `u16` indexes, or more ops or constants than a `u32` does. That body is
-refused loudly.
+setting they were compiled under; a change of trace setting recompiles. Every instruction compiles
+unless it passes an index width of the compiled form, which raises `SYNTAX 5`: a width of the body
+(its ops, instructions, constants, or arithmetic, send or call sites) when the body is entered, a
+width of one clause (the registers live at once, the arguments of one call, the entries of one
+`PARSE` template) when that clause runs (`expressions.md`, "Where Error 5 is raised"). The one
+loud refusal left is an op naming a register outside its chunk, which is a compiler defect.
 
 * **Variables.** A per-body plan maps each upcased name to a slot, built by one walk of the body
   and cached on the interpreter. Names a body acquires at run time (`INTERPRET`, `DROP (v)`,

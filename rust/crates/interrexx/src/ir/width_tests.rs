@@ -1,0 +1,226 @@
+//! Programs that pass a width of the compiled form: the cases in
+//! `src/ir/width_cases/`, run with lowered widths, and the ones that reach a
+//! real width.
+
+use super::golden::render;
+use super::{Chunk, Refused, Widths};
+
+/// Parses `source` and compiles its main body under the setting every
+/// activation starts at, with the widths in force on this thread.
+fn compile_for_test(source: &[u8]) -> Result<Chunk, Refused> {
+    let program = interrexx_parse::parse_program(source.to_vec()).expect("the program parses");
+    let plan = crate::plan::Plan::build(
+        &program.main,
+        &program.symbols,
+        Some(&program.source),
+        crate::plan::BodyKind::Plain,
+    );
+    super::compile(
+        &program.main,
+        &program.symbols,
+        &plan,
+        crate::trace::ChunkTrace::of(crate::trace::TraceMode::NORMAL),
+    )
+}
+
+/// The cases in `src/ir/width_cases/`: each `program` case runs its input with
+/// the `Widths` fields its arguments name lowered (`call_sites=1`) and answers
+/// the exit code, stdout and stderr as `rc>`, `out>` and `err>` lines, and
+/// checks that no body was counted in `Outcome::chunks_refused`.
+/// `REWRITE=1` re-records them.
+#[test]
+fn the_width_cases_run_as_recorded() {
+    let mut cases = 0;
+    datadriven::walk("src/ir/width_cases", |file| {
+        file.run(|case| {
+            cases += 1;
+            assert_eq!(case.directive, "program", "the one directive");
+            let mut widths = Widths::REAL;
+            for (key, values) in &case.args {
+                let [value] = values.as_slice() else {
+                    panic!("{key}={values:?} is not one value");
+                };
+                let width = value
+                    .parse()
+                    .unwrap_or_else(|_| panic!("{key}={value} is not a width"));
+                assert!(
+                    widths.set(key, width),
+                    "{key} is not an argument of program"
+                );
+            }
+            let outcome = crate::run_program_with_widths(
+                "/w/case.rex",
+                case.input.clone().into_bytes(),
+                widths,
+            );
+            // A body or clause past a width raises 5; only the operand check
+            // counts as a refusal.
+            assert_eq!(outcome.chunks_refused, 0, "a width refusal was counted");
+            let mut rendered = format!("rc> {}\n", outcome.exit_code);
+            for line in String::from_utf8_lossy(&outcome.stdout).lines() {
+                rendered.push_str(&format!("out> {line}\n"));
+            }
+            for line in String::from_utf8_lossy(&outcome.stderr).lines() {
+                rendered.push_str(&format!("err> {line}\n"));
+            }
+            rendered
+        });
+    });
+    assert!(cases > 0, "src/ir/width_cases ran no case");
+}
+
+/// A routine with one call site more than a `u16` indexes raises 5 at the
+/// `CALL` that enters it: the caller's trap sees it with `SIGL` at the `CALL`,
+/// and the routine's first clause never runs.
+#[test]
+fn a_routine_with_more_call_sites_than_u16_raises_5_at_the_call() {
+    let mut source = b"signal on syntax\ncall r\nsay 'not here'\nexit\n\
+                       syntax: say rc condition('o')~code sigl\nexit\n::routine r\nsay 'in r'\n"
+        .to_vec();
+    for _ in 0..=usize::from(u16::MAX) {
+        source.extend_from_slice(b"x = f()\n");
+    }
+    source.extend_from_slice(b"f: return 1\n");
+    let outcome = crate::run_program("/w/sites.rex", source, crate::Invocation::none());
+    assert_eq!(String::from_utf8_lossy(&outcome.stdout), "5 5.0 2\n");
+    assert_eq!(
+        outcome.exit_code,
+        0,
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+}
+
+/// The call site width is `u16::MAX` sites, so the last index handed out is
+/// one below the uncached-call sentinel, and one site more refuses the body.
+#[test]
+fn a_body_of_u16_max_call_sites_compiles_and_one_more_is_refused() {
+    let compile = |sites: usize| {
+        let program =
+            interrexx_parse::parse_program(b"x = f()\n".repeat(sites)).expect("the program parses");
+        let plan = crate::plan::Plan::build(
+            &program.main,
+            &program.symbols,
+            Some(&program.source),
+            crate::plan::BodyKind::Plain,
+        );
+        super::compile(
+            &program.main,
+            &program.symbols,
+            &plan,
+            crate::trace::ChunkTrace::of(crate::trace::TraceMode::NORMAL),
+        )
+    };
+    let widest = usize::from(u16::MAX);
+    let chunk = compile(widest).expect("a body at the width compiles");
+    assert_eq!(chunk.table_lengths()[3], widest);
+    let last_site = chunk.ops.iter().rev().find_map(|op| match *op {
+        super::Op::CallArgs { site, .. } => Some(site),
+        _ => None,
+    });
+    assert_eq!(last_site, Some(u16::MAX - 1));
+    assert!(matches!(
+        compile(widest + 1),
+        Err(super::Refused::Body(super::Width::CallSites))
+    ));
+}
+
+/// A clause past the register width is compiled again as the raising region
+/// alone, so nothing it took before it ran out stays in a body-wide table: the
+/// body's tables are those of the clauses before it.
+#[test]
+fn a_refused_clause_leaves_no_entry_in_any_table() {
+    // The refused clause interns a constant, takes an arithmetic hint, a send
+    // site, a call site and a `.NAME` memo, and then runs out of registers.
+    let before = b"zp = 'a' + 1; zq = zp~abs; zr = f(1)\n";
+    let refused = b"zs = 'b' + 2 + zp~sign + g(3) + .true + (1 + (1 + (1 + (1 + 1))))\n";
+    let narrow = Widths {
+        registers: 4,
+        ..Widths::REAL
+    };
+    let alone = narrow.lowered(|| compile_for_test(before)).expect("fits");
+    let both = narrow
+        .lowered(|| compile_for_test(&[&before[..], refused].concat()))
+        .expect("fits");
+    assert!(
+        render(&both).contains("Exhausted index=3"),
+        "{}",
+        render(&both)
+    );
+    assert_eq!(both.table_lengths(), alone.table_lengths());
+}
+
+/// Refusals after the first are found by the attempt that meets the first:
+/// clauses that refuse independently of each other, behind a nest of loops
+/// that holds most of the registers and one header that refuses, cost one
+/// attempt that marks them all and one that compiles the chunk.
+#[test]
+fn independent_refused_clauses_are_found_in_one_attempt() {
+    let refused = 6;
+    let mut source = b"do i = 1 to 1\ndo j = 1 to 1\ndo k = 1 to 1 + (1 + (1 + 1))\n".to_vec();
+    for _ in 0..refused {
+        source.extend_from_slice(b"x = 1 + (1 + (1 + 1))\nsay x\n");
+    }
+    source.extend_from_slice(b"end\nend\nend\n");
+    let narrow = Widths {
+        registers: 6,
+        ..Widths::REAL
+    };
+    let attempts = super::compile::compile_attempts();
+    let chunk = narrow.lowered(|| compile_for_test(&source)).expect("fits");
+    let attempts = super::compile::compile_attempts() - attempts;
+    let rendered = render(&chunk);
+    // The refused header, its `END`, and each assignment; every `SAY` compiles.
+    assert_eq!(
+        rendered.matches("Exhausted").count(),
+        refused + 2,
+        "{rendered}"
+    );
+    assert_eq!(rendered.matches("Say").count(), refused, "{rendered}");
+    assert!(attempts <= 2, "{attempts} attempts\n{rendered}");
+}
+
+/// The arguments of a message assignment are its positions and the assigned
+/// value, counted in a `u16`: one position too many raises 5 at that clause,
+/// which the body's own trap sees.
+#[test]
+fn a_message_assignment_past_the_argument_width_raises_5_at_its_clause() {
+    let mut source = b"a = .o~new\nsignal on syntax\na~m(".to_vec();
+    source.extend(b",".repeat(usize::from(u16::MAX) - 1));
+    source.extend_from_slice(b"1) = 2\nexit\nsyntax: say rc sigl\n::class o\n::method \"M=\"\n");
+    let outcome = crate::run_program("/w/args.rex", source, crate::Invocation::none());
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "5 3\n",
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    assert_eq!(outcome.exit_code, 0);
+}
+
+/// A call holds its arguments' registers until it runs, so a nest of calls
+/// each pending under an operator runs out of registers at the clause, which
+/// raises 5 there and is not handed to the evaluator.
+#[test]
+fn register_exhaustion_raises_5_where_the_evaluator_printed_a_value() {
+    let levels = 33_000; // two values pending per level: past u16 registers, under MAX_EXPR_DEPTH
+    let source = format!(
+        "signal on syntax; a = .o~new\nx = {}1{}\nsay x; exit\n\
+         syntax: say rc condition('o')~code sigl; exit\n::class o\n::method m; return arg(1)\n",
+        "1 + a~m(".repeat(levels),
+        ")".repeat(levels)
+    );
+    let outcome = crate::run_program(
+        "/w/regs.rex",
+        source.into_bytes(),
+        crate::Invocation::none(),
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "5 5.0 2\n",
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    assert_eq!(outcome.exit_code, 0);
+    assert_eq!(outcome.chunks_refused, 0, "a width refusal was counted");
+}

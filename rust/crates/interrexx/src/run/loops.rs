@@ -13,10 +13,6 @@ use crate::ir::Chunk;
 use interrexx_cast::CastFrom;
 use interrexx_num::Scaled;
 
-/// The expression slot a `DO`/`LOOP`'s `WHILE` or `UNTIL` condition is
-/// addressed by, past every header slot `loop_header_plan` hands out.
-pub(crate) const LOOP_CONDITION_SLOT: u32 = interrexx_cast::u32_from_u16(u16::MAX);
-
 /// [`FlatLoop::op_test`] for a loop whose condition is not in the stream.
 const NO_TEST: u32 = u32::MAX;
 

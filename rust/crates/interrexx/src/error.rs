@@ -2386,10 +2386,9 @@ impl Raised {
                 FailureSite::Reraised { .. } => {}
             }
         }
-        // The innermost *clause* entry's line, or `0` when nothing was recorded
-        // at all -- `execute`'s own guard already substitutes a visible
-        // placeholder entry for that case, so this fallback is unreachable from
-        // there and exists so this function has no panic on the error path. A
+        // The innermost *clause* entry's line. A report with no level at all,
+        // as for a main program that raised before its first clause, names the
+        // program with no line, as a `Packaged` level does. A
         // `Rendered` entry is skipped rather than counted: it has no line of
         // its own, and the sending clause's line is reported above it. **The
         // innermost line-bearing entry decides the name as well as the
@@ -2424,7 +2423,7 @@ impl Raised {
             out.extend_from_slice(&number);
             out.push(b':');
             out
-        } else if let Some(FailureSite::Packaged { .. }) = innermost {
+        } else if site.sites.is_empty() || matches!(innermost, Some(FailureSite::Packaged { .. })) {
             let mut out = message_text(interrexx_inventory::errors::E101_1, []);
             out.push(b' ');
             out.extend_from_slice(&number);

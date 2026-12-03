@@ -590,8 +590,7 @@ fn pass_of(
                 // A call its site has resolved to a quiet builtin, with few
                 // enough arguments to carry: its pushes are dropped, and the
                 // call reads their registers itself (`Host::quiet_builtin`),
-                // which nothing writes before the call, since the compiler
-                // releases them only after it.
+                // which nothing writes between the pushes and the call.
                 Op::CallArgs { site, argc, .. }
                     if let Some(Resolved::Builtin(target)) =
                         chunk.resolved_call(site, generation)
@@ -820,10 +819,9 @@ fn pass_of(
                 // Ops that neither jump nor trace, which `general` runs; one
                 // that parks the clause for a callee hands it to the driver.
                 Op::PushArg { src } => Step::PushArg { src },
-                Op::CallArgs { .. }
-                | Op::CallExpr { .. }
-                | Op::Send { .. }
-                | Op::SendWith { .. } => Step::Invoke { pc: at },
+                Op::CallArgs { .. } | Op::Send { .. } | Op::SendWith { .. } => {
+                    Step::Invoke { pc: at }
+                }
                 Op::Load { .. }
                 | Op::Binary { .. }
                 | Op::Prefix { .. }
@@ -851,6 +849,8 @@ fn pass_of(
                 | Op::Escape { .. }
                 | Op::Return { .. }
                 | Op::Signal { .. } => Step::Op { pc: at },
+                // A refused clause raises, so its loop stays with the driver.
+                Op::Exhausted { .. } => return None,
                 _ => return None,
             };
             // Any other op the host runs might take pushed arguments the
@@ -1496,8 +1496,7 @@ impl Host for Driven<'_, '_> {
             // completion: the driver's own `begin_call_args`, without the
             // region around it.
             Some(&Op::CallArgs {
-                slot,
-                path,
+                node,
                 site,
                 argc,
                 dst,
@@ -1508,17 +1507,9 @@ impl Host for Driven<'_, '_> {
                     Some(Resolved::Builtin(_))
                 ) =>
             {
-                let Some(open) = &self.open else {
-                    return self.stop(JitExit::Fail(
-                        Loud::op_not_driven("an op with no clause").into(),
-                    ));
-                };
-                let Some(clause) = self.code.body.instructions.get(open.index) else {
-                    return self.stop(JitExit::Fail(Loud::chunk_map_too_short().into()));
-                };
                 return match self
                     .interp
-                    .begin_call_args(self.code, self.chunk, clause, slot, path, site, argc)
+                    .begin_call_args(self.code, self.chunk, node, site, argc)
                 {
                     Ok(Started::Ran(value)) => {
                         self.registers.set(dst, value);
