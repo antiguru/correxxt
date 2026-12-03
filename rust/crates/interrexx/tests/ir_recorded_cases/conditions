@@ -54,11 +54,10 @@ err> Error 34 running /nonexistent/ir-dual-case.rex line 2:
 err> Error 34.1:
 
 # a declining condition under trace that does not refuse: a comma list prints
-# a `>>>` per element it evaluates, from `eval_logical_list`, and one more for
-# the list's own result, from the tail a condition's value enters. Measured,
-# this row catches a second validating op emitted behind the fallback -- the ir
-# arm prints a fourth `>>>` the oracle does not -- where the row above raises
-# before such an op could run at all.
+# a `>>>` per element it evaluates, from that element's `Op::ConditionJump`,
+# and the last element's prints one more for the list's own result. The count
+# catches a second validating op after the list, whose `>>>` the oracle does
+# not print, where the row above raises before such an op could run at all.
 program
 trace r
 if 1, 1 then say 'both'
