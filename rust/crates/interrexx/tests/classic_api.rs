@@ -1401,6 +1401,31 @@ fn a_halt_from_another_thread_reaches_a_native_calls_activity() {
     );
 }
 
+/// A halt the RXHLT exit holds, set once the program assigns `ARM` and held until the exit's
+/// clear is called (`haltclear`): a CATCH HALT clause taking it calls the clear, as a trap
+/// taking it does, so the clause runs to its end and the program goes on (#1181). Before, only a
+/// trap called the clear, so with no trap the flag still stood at the clause's next boundary
+/// and the program ended with 4.1. Standard output is the oracle's (r13624), measured with the
+/// same driver built against it.
+#[test]
+fn a_catch_taking_a_halt_calls_the_halt_exits_clear() {
+    let caught = "do\n  arm = 1\n  do i = 1 to 3; nop; end\n  say 'not halted'\n\
+                  catch halt\n  say 'caught' condition('c')\n  do i = 1 to 2; nop; end\nend\n\
+                  say 'after'\n";
+    let trapped =
+        format!("call on halt name trapped\n{caught}exit\ntrapped: say 'trapped'; return\n");
+    let output = run_driver(
+        "haltclear",
+        &[("caught.rex", caught), ("trapped.rex", &trapped)],
+        &["caught.rex", "trapped.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "-- caught.rex\nclear\ncaught HALT\nafter\n-- trapped.rex\nclear\ncaught HALT\nafter\n"
+    );
+}
+
 /// `callrexx1`, the classic sample (`samples/api/classic/unix/callrexx`), built against our
 /// libraries and run from a copy of its directory with every prompt answered: each `RexxStart`
 /// answers as on the oracle -- results the program returns into a null, a large enough and a

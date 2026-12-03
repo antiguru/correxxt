@@ -4010,14 +4010,16 @@ impl Interp {
             description: description.clone(),
             ..Raised::condition(std::borrow::Cow::Borrowed("HALT"))
         };
-        // A trap taking the halt calls the halt exit's clear.
-        if self.exits.is_some() && self.trap_for(b"HALT").is_some() {
+        // A CATCH clause naming HALT or ANY takes it before a trap
+        // (`r[instr.catch.precedence]`), as the guard it reaches decides.
+        let target = self.trap_or_catch_for(b"HALT", crate::ir::drive::RaisedCode::None);
+        // A trap or a CATCH clause taking the halt calls the halt exit's
+        // clear; an untrapped halt does not.
+        if self.exits.is_some() && target.is_some() {
             self.halt_clear_exit()?;
         }
         let description_object = description_is_nil.then_some(ObjRef::NIL);
-        // A CATCH clause naming HALT or ANY takes it before a trap
-        // (`r[instr.catch.precedence]`), as the guard it reaches decides.
-        match self.trap_or_catch_for(b"HALT", crate::ir::drive::RaisedCode::None) {
+        match target {
             Some(trap) if trap.call => {
                 self.activity.pending_description = description_object;
                 let object = self.build_condition_object(&raised, Some(true))?;
