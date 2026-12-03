@@ -1454,9 +1454,13 @@ end
 5: LoopTested index=0 src=0
 6: CallingClause index=1 end=10
 7: Load read=Simple at=0 dst=1
-8: Send site=1 recv=1 argc=0 dst=1 form=Value
+8: Send site=2 recv=1 argc=0 dst=1 form=Value
 9: Say index=1 src=1
 10: LoopNext index=0
+value node=1:
+11: Load read=Simple at=0 dst=1
+12: Send site=1 recv=1 argc=0 dst=1 form=Value
+13: Answer src=1
 registers: 2
 consts:
 
@@ -1481,6 +1485,13 @@ end
 12: Arith op=+ hint=0 lhs=1 rhs=2 dst=1
 13: Store index=1 at=0 src=1
 14: LoopNext index=0
+value node=3:
+15: Load read=Simple at=0 dst=1
+16: PushArg src=1
+17: CallArgs node=1 site=1 argc=1 dst=1
+18: LoadConstant dst=2
+19: Binary op=> lhs=1 rhs=2 dst=1
+20: Answer src=1
 registers: 3
 consts:
 
@@ -1498,10 +1509,16 @@ end
 5: Arith op=+ hint=0 lhs=1 rhs=2 dst=1
 6: Store index=1 at=0 src=1
 7: LoopNext index=0
+value node=2:
+8: Load read=Simple at=0 dst=1
+9: LoadConstant dst=2
+10: Binary op=< lhs=1 rhs=2 dst=1
+11: Answer src=1
 registers: 3
 consts:
 
-# The test region carries no echo under `TRACE I`, which walks the condition.
+# The test region carries no echo; under `TRACE I` the boundary runs the
+# condition's value region, which does.
 compile trace=i
 do while s~available
   nop
@@ -1517,6 +1534,33 @@ end
 7: Clause index=1 end=9
 8: TraceClause index=1
 9: LoopNext index=0
+value node=1:
+10: Load read=Simple at=0 dst=1
+11: TraceRead read=Simple src=1
+12: Send site=1 recv=1 argc=0 dst=1 form=Value
+13: Answer src=1
+registers: 2
+consts:
+
+# A `WHILE` comma list has no test region and no side-table entry: its value
+# region holds each item followed by its `ListTest`, which ends the region at
+# a false item and at the last one.
+compile
+do while f(1), 1
+  nop
+end
+----
+0: Clause index=0 end=2
+1: LoopRun index=0
+2: Clause index=1 end=3
+3: LoopNext index=0
+value node=3:
+4: LoadConstant dst=0
+5: PushArg src=0
+6: CallArgs node=1 site=0 argc=1 dst=0
+7: ListTest src=0 last=false
+8: LoadConstant dst=0
+9: ListTest src=0 last=true
 registers: 1
 consts:
 

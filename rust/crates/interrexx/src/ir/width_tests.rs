@@ -369,8 +369,7 @@ fn a_when_case_value_past_the_argument_count_raises_5() {
 }
 
 /// A `GUARD ... WHEN` condition holding a call wide by omitted positions
-/// raises 5 at the `GUARD`'s clause, in the method, before the lock is
-/// touched or the condition tested.
+/// raises 5 at the `GUARD`'s clause, where the method's own trap takes it.
 #[test]
 fn a_guard_when_call_past_the_argument_count_raises_5() {
     let args = omitted_then_one(past_argc());
@@ -381,6 +380,35 @@ fn a_guard_when_call_past_the_argument_count_raises_5() {
          ::routine f\nreturn 1\n"
     );
     assert_eq!(stdout_of(source), "5 5.0 10\n0\n");
+}
+
+/// A `WHILE` or `UNTIL` condition holding a call wide by omitted positions
+/// raises 5 at the `DO`'s clause, before the first pass, wherever its tests
+/// would run from: the loop's test region, or its value region (`TRACE R`, a
+/// comma list, a clause that can change the `TRACE` setting).
+#[test]
+fn a_loop_condition_call_past_the_argument_count_raises_5() {
+    let args = omitted_then_one(past_argc());
+    for condition in [
+        format!("while f({args})"),
+        format!("until f({args})"),
+        format!("while 1, f({args})"),
+        format!("until 1, f({args})"),
+        format!("while trace('o') \\== 'x' & f({args})"),
+    ] {
+        for trace in ["", "trace r; "] {
+            assert_eq!(
+                stdout_of(trapped(
+                    &format!("{trace}do {condition}; say 'pass'; end"),
+                    "say 'after'",
+                    "f: return 0\n"
+                )),
+                "5 5.0 2\n",
+                "{trace}do {}",
+                &condition[..condition.find('(').unwrap_or(condition.len())]
+            );
+        }
+    }
 }
 
 /// A `RAISE` or `THROW` whose `ARRAY` holds more items than its registers

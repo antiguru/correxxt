@@ -690,13 +690,13 @@ fn compile_attempt(
                     });
                     close_region(&mut ops, at)?;
                     // **The `WHILE`/`UNTIL` condition, compiled beside the stream
-                    // rather than in it**, for the header to run in place of
-                    // walking the expression each pass. Its registers are taken
+                    // rather than in it**, for the header to run each pass
+                    // without entering a value region. Its registers are taken
                     // after the header's and held as theirs are, to past the
                     // `END`: the body's clauses allocate above them, so a pass
                     // boundary finds them untouched. No echo op is emitted; the
-                    // header walks the expression instead whenever `TRACE` shows
-                    // intermediates.
+                    // header runs the condition's value region instead whenever
+                    // `TRACE` shows intermediates.
                     if let Some(conditional) = &body_node.conditional
                         && !value_only(&body.exprs, conditional.condition)
                         && !is_comma_list(&body.exprs, conditional.condition)
@@ -709,11 +709,12 @@ fn compile_attempt(
                         // `LoopTest`, which opens the header clause; `LoopTested`
                         // decides the pass. Its register is held to past the `END`
                         // as the header's are. No echo op is emitted; the boundary
-                        // walks the expression instead whenever `TRACE` shows
-                        // intermediates. A loop whose clause can change the
-                        // `TRACE` setting (a `TRACE()` call in the condition) keeps
-                        // walking it: the region decides once, on entry, and the
-                        // rest of a test after the change would go unechoed.
+                        // runs the condition's value region instead whenever
+                        // `TRACE` shows intermediates. A loop whose clause can
+                        // change the `TRACE` setting (a `TRACE()` call in the
+                        // condition) has no test region: it decides once, on
+                        // entry, and the rest of a test after the change would
+                        // go unechoed.
                         let dst = registers.alloc()?;
                         let test = op_index(&ops)?;
                         ops.push(Op::LoopTest {
@@ -779,6 +780,29 @@ fn compile_attempt(
                             end: op_index(&conditions)?,
                             dst,
                         });
+                    }
+                    // **Every condition has a value region too**, which the
+                    // pass boundary runs wherever neither of the above takes
+                    // the test: while `TRACE` shows intermediates, under
+                    // interactive debug, for a comma list, and for a loop
+                    // whose clause can change the setting. Its echo ops follow
+                    // this clause's setting as the stream's do; its registers
+                    // lie above the header's and the test's, and nothing holds
+                    // them past the test.
+                    if let Some(conditional) = &body_node.conditional {
+                        compile_value_region(
+                            &mut value_ops,
+                            &mut value_regions,
+                            echoes_values,
+                            &mut consts,
+                            &mut registers,
+                            &mut hints,
+                            &mut calls,
+                            &mut stack,
+                            plan,
+                            &body.exprs,
+                            conditional.condition,
+                        )?;
                     }
                     // A repeating loop's `END` carries the op that ends
                     // a pass. `Simple` has no pass to end, and its `END` stays the

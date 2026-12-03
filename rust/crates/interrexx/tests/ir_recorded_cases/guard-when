@@ -1,6 +1,6 @@
 # A `GUARD ... WHEN` runs its condition on every test, the first and each
 # one after a wake: one of reads and operators from the side table while
-# `TRACE` shows no intermediates, and every other from its value region.
+# `TRACE` shows no intermediates, and from its value region otherwise.
 
 # a condition true at once, under trace r
 program

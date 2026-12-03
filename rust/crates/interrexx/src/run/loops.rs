@@ -1503,7 +1503,7 @@ impl Interp {
         let mode = self.trace_mode();
         // `flat_loop_step` echoes the `END` and the header under this, and a
         // condition run from its ops echoes its result under `TRACE R` and
-        // walks under `TRACE I`.
+        // runs from its value region under `TRACE I`.
         if mode.all || (test != QuickTest::None && (mode.results || mode.intermediates)) {
             return None;
         }
@@ -1805,7 +1805,8 @@ impl Interp {
                     chunk,
                     registers,
                     flat.do_index,
-                    code.body.expr(cond.condition),
+                    cond.condition,
+                    source,
                     ConditionTrace::Keyword(loop_indent, "UNTIL"),
                     raised_until_not_logical,
                 )
@@ -2275,7 +2276,8 @@ impl Interp {
                         chunk,
                         registers,
                         do_index,
-                        code.body.expr(cond.condition),
+                        cond.condition,
+                        source,
                         ConditionTrace::Keyword(loop_indent, "WHILE"),
                         raised_while_not_logical,
                     )

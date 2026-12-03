@@ -373,9 +373,10 @@ pub(crate) struct LeaveOrigin {
     pub(crate) index: usize,
 }
 
-/// What `eval_condition` should do with the value it just computed, beyond
-/// answering the caller's `bool` -- a caller-chosen variant rather than a
-/// decision `eval_condition` makes on its own, because the same function serves
+/// What [`Interp::condition_value`] should do with the value a condition
+/// computed, beyond answering the caller's `bool` -- a caller-chosen variant
+/// rather than a decision `condition_value` makes on its own, because the
+/// same function serves
 /// `IF`/`WHEN` (their own `>>>`) and `WHILE`/`UNTIL` (their own `>K>` instead,
 /// never a bare `>>>` alongside it) and the two are genuinely different
 /// behaviours, not two spellings of one.
@@ -765,8 +766,9 @@ impl Interp {
             return Ok(parked);
         }
         match &instruction.kind {
-            // Run from its chunk's op, which `exec_op` hands the chunk the
-            // condition's ops are in.
+            // A GUARD runs from its op: `exec_op` and, after a pinned wait,
+            // `exec_suspends` call `exec_guard` with the chunk its condition's
+            // ops are in, so nothing reaches this arm with one.
             InstructionKind::Guard(_) => Err(Loud::instruction(&instruction.kind).into()),
             InstructionKind::Reply { expression } => {
                 self.exec_reply(code, expression.as_ref().map(|e| code.body.expr(*e)))
@@ -3958,18 +3960,17 @@ impl Interp {
         self.run_bounded_from_chunk(code, chunk, registers, start, end, source)
     }
 
-    /// [`Interp::eval_condition`] for the `WHILE`/`UNTIL` of the loop at
-    /// `do_index`, running the ops its condition compiled to
-    /// ([`crate::ir::Chunk::conditions`]) instead of walking it, where
-    /// `TRACE` shows no intermediates. A condition that calls or sends is
-    /// not here at all where the loop's test region takes it
-    /// ([`Interp::streams_loop_tests`]), and walks only where that region
-    /// is not entered.
+    /// Whether the `WHILE`/`UNTIL` condition rooted at `condition`, of the
+    /// loop at `do_index`, holds: run from [`crate::ir::Chunk::conditions`]
+    /// where it compiled there and `TRACE` shows no intermediates, and from
+    /// its value region otherwise. A condition that calls or sends is not
+    /// here at all where the loop's test region takes it
+    /// ([`Interp::streams_loop_tests`]). A comma list's value is the logical
+    /// its items decided.
     #[inline(always)]
     #[expect(
         clippy::too_many_arguments,
-        reason = "the chunk and register file the compiled condition runs against, beside \
-                  everything `eval_condition` takes"
+        reason = "the condition's chunk and frame, its loop, its source, and its trace line"
     )]
     pub(crate) fn loop_condition(
         &mut self,
@@ -3977,7 +3978,8 @@ impl Interp {
         chunk: &crate::ir::Chunk,
         registers: RegFrame<'_>,
         do_index: usize,
-        condition: ExprRef<'_>,
+        condition: ExprId,
+        source: Option<&ProgramSource>,
         trace: ConditionTrace<'_>,
         raise: fn(&[u8]) -> Raised,
     ) -> Result<bool, Failure> {
@@ -3988,7 +3990,9 @@ impl Interp {
             // Never a comma list, which `compile` does not compile.
             return self.condition_value(value, trace, false, raise);
         }
-        self.eval_condition(code, condition, trace, raise)
+        let value = self.run_value(code, chunk, registers, do_index, condition, source)?;
+        let checked = matches!(code.body.expr(condition).kind(), ExprView::Logical(_));
+        self.condition_value(value, trace, checked, raise)
     }
 
     /// Whether the `GUARD ... WHEN` condition rooted at `condition` holds:
@@ -4018,19 +4022,6 @@ impl Interp {
         let value = self.run_value(code, chunk, registers, index, condition, source)?;
         let checked = matches!(code.body.expr(condition).kind(), ExprView::Logical(_));
         self.condition_value(value, trace, checked, raised_guard_not_logical)
-    }
-
-    /// Evaluates `condition` and answers whether it holds, for `IF`/`WHEN`.
-    fn eval_condition(
-        &mut self,
-        code: &Code<'_>,
-        condition: ExprRef<'_>,
-        trace: ConditionTrace<'_>,
-        raise: fn(&[u8]) -> Raised,
-    ) -> Result<bool, Failure> {
-        let value = self.eval(code, condition)?;
-        let checked = matches!(condition.kind(), ExprView::Logical(_));
-        self.condition_value(value, trace, checked, raise)
     }
 
     /// A compiled comma-list element owns its result line, followed by the
@@ -4080,7 +4071,7 @@ impl Interp {
                 // task's report: `trace r` over a `DO WHILE` shows only `>K>
                 // "WHILE" => ...`, no bare `>>>` alongside it), which is why
                 // this is a variant a caller picks rather than something
-                // `eval_condition` decides on its own. `SELECT CASE`'s own
+                // `condition_value` decides on its own. `SELECT CASE`'s own
                 // `WHEN`/`WhenCase` comparison never reaches this function at
                 // all -- see `case_test`'s own trace calls instead.
                 ConditionTrace::Result(indent) => self.trace_result(indent, &text),

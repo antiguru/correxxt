@@ -958,7 +958,7 @@ fn a_raise_runs_its_expressions_from_its_compiled_ops() {
 
 /// A loop's `WHILE` and `UNTIL` run from the chunk's compiled condition ops on
 /// every test, the `DO`'s own first one included; a condition holding a call
-/// does not compile there, and `TRACE I` walks the expression instead.
+/// does not compile there, and `TRACE I` runs its value region instead.
 #[test]
 fn loop_conditions_run_from_their_compiled_ops() {
     let runs = |program: &[u8], expected_stdout: &str| {
@@ -1016,6 +1016,85 @@ fn loop_conditions_run_from_their_compiled_ops() {
         ),
         0,
         "a condition run from ops under TRACE I would drop its intermediate lines"
+    );
+}
+
+/// A loop's `WHILE` or `UNTIL` runs from its value region wherever neither
+/// the side table nor the loop's test region takes it: under `TRACE I`, as a
+/// comma list, where its clause can change the `TRACE` setting, and under
+/// interactive debug. None is walked.
+#[test]
+fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_region() {
+    let runs = |program: &str, expected_stdout: &str| {
+        let before = (
+            condition_runs(),
+            loop_tests(),
+            value_region_runs(),
+            tree_evals(),
+        );
+        let outcome = execute(
+            TEST_PATH,
+            program.as_bytes().to_vec(),
+            false,
+            Invocation::none().with_deadline(RUN_DEADLINE),
+        );
+        assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
+        assert_eq!(String::from_utf8_lossy(&outcome.stdout), expected_stdout);
+        (
+            condition_runs() - before.0,
+            loop_tests() - before.1,
+            value_region_runs() - before.2,
+            tree_evals() - before.3,
+        )
+    };
+    // Tested at k = 0, 1 and 2, under `TRACE I`: reads and operators, then a
+    // call.
+    assert_eq!(
+        runs(
+            "trace i\nk = 0\ndo while k < 2\n  k = k + 1\nend\ntrace o\nsay k\n",
+            "2\n"
+        ),
+        (0, 0, 3, 0)
+    );
+    assert_eq!(
+        runs(
+            "trace i\nk = 0\ndo while length(k) < 2 & k < 2\n  k = k + 1\nend\ntrace o\nsay k\n",
+            "2\n"
+        ),
+        (0, 0, 3, 0)
+    );
+    // An `UNTIL` comma list, tested after each of two passes.
+    assert_eq!(
+        runs(
+            "k = 0\ndo until k > 0, k > 1\n  k = k + 1\nend\nsay k\n",
+            "2\n"
+        ),
+        (0, 0, 2, 0)
+    );
+    // A `WHILE` comma list holding a call.
+    assert_eq!(
+        runs(
+            "k = 0\ndo while k < 2, length(k) = 1\n  k = k + 1\nend\nsay k\n",
+            "2\n"
+        ),
+        (0, 0, 3, 0)
+    );
+    // A `TRACE()` call in the condition.
+    assert_eq!(
+        runs(
+            "k = 0\ndo while trace('o') \\== 'x' & k < 2\n  k = k + 1\nend\nsay k\n",
+            "2\n"
+        ),
+        (0, 0, 3, 0)
+    );
+    // Interactive debug, its pauses reading the queued lines.
+    assert_eq!(
+        runs(
+            "do 50\n  queue ''\nend\ntrace ?r\nk = 0\ndo while length(k) = 1 & k < 2\n  \
+             k = k + 1\nend\nsay k\n",
+            "2\n"
+        ),
+        (0, 0, 3, 0)
     );
 }
 
@@ -1154,7 +1233,7 @@ fn a_value_region_lookup_that_misses_is_loud() {
 /// A loop's `WHILE` or `UNTIL` that calls or sends runs from the loop's test
 /// region on every test -- the `DO`'s, after a pass that fell through, and
 /// after an `ITERATE` -- and a Rexx method it sends to runs on the driver's
-/// own frame; `TRACE I` walks the condition instead.
+/// own frame; `TRACE I` runs the condition's value region instead.
 #[test]
 fn loop_conditions_that_send_run_from_their_test_region() {
     let run = |program: &[u8], expected_stdout: &str| {
@@ -1188,7 +1267,7 @@ fn loop_conditions_that_send_run_from_their_test_region() {
     let (tests, entered) = run(program.as_bytes(), "5\n");
     assert_eq!(tests, 5);
     assert_eq!(entered, 7, "INIT, more five times and n");
-    // `TRACE I` walks the condition.
+    // `TRACE I` runs the condition's value region.
     let program =
         format!("trace i\no = .c~new\ndo while o~more\nend\ntrace o\nsay o~n\nexit\n{COUNTER}");
     let (tests, _) = run(program.as_bytes(), "5\n");

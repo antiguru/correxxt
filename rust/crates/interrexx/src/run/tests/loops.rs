@@ -141,7 +141,7 @@ fn a_bare_repeat_count_traces_as_for_the_same_as_an_explicit_one() {
 /// for the list, and `eval_logical_list`'s own fix (`eval.rs`) is what
 /// this test defends. The mutation it kills: removing that function's
 /// `self.trace_result(indent, &text)` call drops the middle two lines,
-/// leaving only the third (`eval_condition`'s own, unaffected) --
+/// leaving only the third (the condition's own, unaffected) --
 /// caught by this test and by neither of the pre-existing comma-list
 /// tests (`if_condition_that_is_a_comma_list_raises_34_6_not_34_1`,
 /// the short-circuit test), since neither one traces anything.
@@ -752,8 +752,8 @@ fn an_until_condition_that_is_not_0_or_1_raises_34_4() {
     assert_eq!(raised.additional, vec![b"x".to_vec()]);
 }
 
-/// A comma-list `WHILE`/`UNTIL` condition is 34.6, never 34.3/34.4 --
-/// `eval_condition`'s own rule, reused unchanged from `IF`/`WHEN`.
+/// A comma-list `WHILE`/`UNTIL` condition is 34.6, never 34.3/34.4 -- each
+/// item is judged as a list item, as an `IF`/`WHEN` list's are.
 #[test]
 fn a_comma_list_while_condition_raises_34_6_not_34_3() {
     let mut interp = Interp::new();

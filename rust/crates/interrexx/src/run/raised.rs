@@ -38,7 +38,6 @@ pub(super) fn raised_guard_not_logical(found: &[u8]) -> Raised {
 /// `Error_Logical_value_when`, the same shape as `raised_if_not_logical`
 /// with `WHEN`'s own sub-number -- a plain `WHEN`'s comma list is the
 /// opposite case (`WhenCase`'s doc comment) and never reaches this raiser:
-/// [`crate::Interp::eval_condition`] hands a list over already `checked`, and
 /// a compiled list's `crate::ir::Op::ConditionJump`s test each element as a
 /// list item.
 pub(crate) fn raised_when_not_logical(found: &[u8]) -> Raised {

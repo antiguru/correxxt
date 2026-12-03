@@ -165,7 +165,7 @@ impl ClauseValue for () {
 
 impl ClauseValue for bool {
     /// An `IF`'s or a `WHEN`'s condition: the answer is a Rexx logical
-    /// value, already consumed into a `bool` by `eval_condition`, so no
+    /// value, already consumed into a `bool` by `condition_value`, so no
     /// `ObjRef` escapes this clause.
     fn rooted(&self) -> Option<ObjRef> {
         None
