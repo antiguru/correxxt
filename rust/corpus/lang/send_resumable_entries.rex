@@ -21,7 +21,7 @@ say r~call('routine call', 2)
 say r~callWith(.array~of('routine callwith', 3))
 say r['routine brackets', 1]
 say .k~new('second-object')~name
-say .r~new~m
+o = .r~new; say o~m; say o~done
 exit
 ::class k
 ::method init
@@ -42,7 +42,9 @@ exit
   return copies(s' ', n)
 ::class r
 ::method m
-  reply 'replied first'
-  say 'continuation' self~tag
+  expose late; reply 'replied first'
+  late = 'continuation' self~tag
 ::method tag
   return 'tagged'
+::method done
+  expose late; return late
