@@ -295,6 +295,29 @@ err>      5 *-*   'echo in f';
 err>        >>>     "echo in f"
 err>        >>>   "echo x"
 
+# TRACE C: a destination that refuses an ADDRESS command's opening line
+# stops the clause before its command is issued
+program
+.traceoutput~destination(.dst~new)
+signal on syntax
+trace c
+address system 'echo ran-address'
+trace off
+say 'after'
+exit
+syntax: trace off; say 'syntax' rc sigl condition('O')~code
+exit
+::class dst
+::method lineout
+  use arg line
+  .output~lineout('dst:' line)
+  return 1/0
+----
+rc> 0
+out> dst:      4 *-* address system 'echo ran-address'
+out>      4 *-* address system 'echo ran-address'
+out> syntax 42 4 42.3
+
 # a redirection's expression that raises: SIGNAL ON SYNTAX sees the
 # ADDRESS clause, a CATCH clause sees the condition once; a stored one
 # reading an unset variable raises NOVALUE at the command
