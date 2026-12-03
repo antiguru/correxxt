@@ -13,10 +13,6 @@ use crate::ir::Chunk;
 use interrexx_cast::CastFrom;
 use interrexx_num::Scaled;
 
-/// The expression slot a `DO`/`LOOP`'s `WHILE` or `UNTIL` condition is
-/// addressed by, past every header slot `loop_header_plan` hands out.
-pub(crate) const LOOP_CONDITION_SLOT: u32 = interrexx_cast::u32_from_u16(u16::MAX);
-
 /// [`FlatLoop::op_test`] for a loop whose condition is not in the stream.
 const NO_TEST: u32 = u32::MAX;
 
@@ -793,7 +789,7 @@ impl Interp {
                 values.for_remaining = Some(match self.whole_nonneg(converted) {
                     Some(count) => count,
                     None => {
-                        let found = self.string_value_text(value)?;
+                        let found = self.error_name_text(value)?;
                         return Err(raised_for_count_not_whole(&found).into());
                     }
                 });
@@ -804,7 +800,7 @@ impl Interp {
                 values.count = Some(match self.whole_nonneg(converted) {
                     Some(count) => count,
                     None => {
-                        let found = self.string_value_text(value)?;
+                        let found = self.error_name_text(value)?;
                         return Err(raised_repetition_count_not_whole(&found).into());
                     }
                 });
@@ -838,7 +834,7 @@ impl Interp {
                 return Ok(supplier);
             }
         }
-        let found = self.string_value_text(value)?;
+        let found = self.error_name_text(value)?;
         Err(Raised::syntax(98, 994, vec![found]).into())
     }
 
@@ -904,7 +900,7 @@ impl Interp {
         {
             return Ok(converted);
         }
-        let found = self.string_value_text(value)?;
+        let found = self.error_name_text(value)?;
         Err(Raised::object_not_single_dimensional(&found).into())
     }
 

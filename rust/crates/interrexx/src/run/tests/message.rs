@@ -5,56 +5,6 @@ use interrexx_inventory::errors::expand;
 /// waits for an activity nothing can wake.
 const RUN_DEADLINE: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// [`Interp::chunk_node_at`]'s steps land on the node the path names, and
-/// answer `None` for a step that has nowhere to go.
-#[test]
-fn a_paths_steps_land_on_the_node_it_names() {
-    let program = parse_program(b"zz = -za + zb * f(1)".to_vec()).expect("test program parses");
-    let instruction = &program.main.instructions[0];
-    let node = |path| Interp::chunk_node_at(&program.main, instruction, 0, path);
-    let variable_at = |path| match node(path).map(|node| node.kind()) {
-        Some(ExprView::Variable(id)) => program.symbols.name(id).to_string(),
-        found => panic!("expected a variable at this address, found {found:?}"),
-    };
-
-    let root = node(NodePath::ROOT).expect("slot 0 is the assignment's value");
-    assert!(matches!(root.kind(), ExprView::Binary { .. }));
-
-    let left = NodePath::ROOT.child(false).expect("one step fits");
-    let right = NodePath::ROOT.child(true).expect("one step fits");
-    assert!(matches!(
-        node(left).expect("the left operand is there").kind(),
-        ExprView::Prefix { .. }
-    ));
-    assert!(matches!(
-        node(right).expect("the right operand is there").kind(),
-        ExprView::Binary { .. }
-    ));
-
-    assert_eq!(variable_at(left.child(false).expect("two steps fit")), "ZA");
-    assert_eq!(
-        variable_at(right.child(false).expect("two steps fit")),
-        "ZB"
-    );
-    assert!(matches!(
-        node(right.child(true).expect("two steps fit"))
-            .expect("the call is the multiplication's right operand")
-            .kind(),
-        ExprView::Call { .. }
-    ));
-
-    // A prefix has one child and it is the `false` step, so the `true` one
-    // has nowhere to go; a call has no children at all; and slot 1 is not
-    // an address this names.
-    assert!(node(left.child(true).expect("two steps fit")).is_none());
-    let past_the_call = right
-        .child(true)
-        .and_then(|path| path.child(false))
-        .expect("three steps fit");
-    assert!(node(past_the_call).is_none());
-    assert!(Interp::chunk_node_at(&program.main, instruction, 1, NodePath::ROOT).is_none());
-}
-
 /// **The two message-send indents, pinned here because nothing else in the
 /// tree can pin them**, for the reason
 /// [`super::result::task_9s_two_new_indents_are_the_oracles_own_and_normalisation_cannot_see_them`]

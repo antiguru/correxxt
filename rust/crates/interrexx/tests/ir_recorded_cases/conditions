@@ -15,8 +15,8 @@ err> Error 34.6:
 # trace i over an IF whose condition is an operator above a call, for the
 # intermediate lines and their order: the argument, the function's own `>F>`,
 # the right operand, the operator, and the condition's `>>>` last.
-# The call takes an `Op::CallExpr` addressed at `root.L`, which is the descent
-# `Interp::chunk_node_at` resolves for an IF's slot.
+# The call takes an `Op::CallArgs` naming the call's node, the left operand of
+# the condition's `>`.
 program
 trace i
 zs = 'abcd'

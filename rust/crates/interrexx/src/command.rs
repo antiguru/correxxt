@@ -110,7 +110,17 @@ pub(crate) struct HandlerCondition {
     /// object rather than its rendering when a trap takes the condition.
     pub(crate) description_is_nil: bool,
     pub(crate) additional: Option<ObjRef>,
+    /// The condition's `RC`, and its `RESULT` where `result_entry` is set.
     pub(crate) result: Option<ObjRef>,
+    /// Whether the condition object carries `result` as a `RESULT` entry
+    /// beside `RC`: a native handler's condition does, as the `result` it
+    /// raised it with, and a handler written in Rexx does not: measured on
+    /// ooRexx, its condition has `RC` alone for ERROR, FAILURE, NOTREADY,
+    /// USER, LOSTDIGITS, NOMETHOD, NOSTRING and NOVALUE, and so does a native
+    /// handler's condition that a Rexx handler forwards with
+    /// `NativeCommandHandler~command` (`r[class.commandcontext.raise]`,
+    /// `r[class.nativecommandhandler.command]`).
+    pub(crate) result_entry: bool,
 }
 
 /// The `RC` a security manager set, as both halves are needed: the object
@@ -1111,6 +1121,7 @@ impl Interp {
                 description_is_nil: false,
                 additional: handled.additional,
                 result: handled.result,
+                result_entry: true,
             })),
             Some(mut raised) => {
                 if handled.additional.is_some() {
@@ -1627,9 +1638,10 @@ impl Interp {
 
     /// Offers a condition a registered handler raised to the traps in force:
     /// under its own name and with the handler's description, `ADDITIONAL` and
-    /// `RESULT`, its `RESULT` also its `RC`, which an `ERROR` or `FAILURE`
-    /// carries even with no `RESULT`. An untrapped `FAILURE` is re-raised as
-    /// `ERROR`; any other untrapped condition is silent.
+    /// `RESULT` (a native handler's alone), its `RESULT` also its `RC`, which
+    /// an `ERROR` or `FAILURE` carries even with no `RESULT`. An untrapped
+    /// `FAILURE` is re-raised as `ERROR`; any other untrapped condition is
+    /// silent.
     fn raise_handler_condition(
         &mut self,
         held: &HandlerCondition,
@@ -1669,7 +1681,7 @@ impl Interp {
             Some(trap) if trap.call => {
                 self.activity.pending_rc = rc;
                 self.activity.pending_additional = held.additional;
-                self.activity.pending_result = held.result;
+                self.activity.pending_result = held.result.filter(|_| held.result_entry);
                 self.activity.pending_description = description;
                 let object = self.build_condition_object(&raised, Some(true))?;
                 self.activity.pending_traps.push_back(crate::PendingTrap {
@@ -1688,7 +1700,7 @@ impl Interp {
             Some(_) => {
                 self.activity.pending_rc = rc;
                 self.activity.pending_additional = held.additional;
-                self.activity.pending_result = held.result;
+                self.activity.pending_result = held.result.filter(|_| held.result_entry);
                 self.activity.pending_description = description;
                 Err(raised.into())
             }

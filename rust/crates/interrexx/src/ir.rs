@@ -5,7 +5,7 @@ use interrexx_cast::CastFrom;
 use std::cell::Cell;
 
 use interrexx_core::{ObjRef, RegFrame};
-use interrexx_parse::{Operator, PrefixOp, SymbolId};
+use interrexx_parse::{ExprId, Operator, PrefixOp, SymbolId};
 
 use crate::error::Raised;
 use crate::eval::SymbolRead;
@@ -21,9 +21,11 @@ mod counters;
 pub(crate) mod drive;
 pub(crate) mod trace_flow;
 mod valid;
+mod widths;
 pub(crate) use compile::{compile, compile_unsettled};
 pub(crate) use drive::{DriveStart, Driven, Level};
 pub(crate) use golden::render_annotated;
+pub(crate) use widths::{Width, Widths};
 
 // `render` serialises an op stream back to text. Nothing the interpreter does
 // at run time reads a chunk that way; its callers are the golden tests and
@@ -32,6 +34,9 @@ mod golden;
 
 #[cfg(test)]
 mod golden_tests;
+
+#[cfg(test)]
+mod width_tests;
 
 // The corpus-wide statement of the same promotion set `golden_tests` pins per
 // construct: an invariant derived from each body's own instructions rather
@@ -69,7 +74,7 @@ pub(crate) enum Op {
     /// emitted and releases to it at `end`").
     Clause { index: u32, end: u32 },
     /// [`Op::Clause`] for a region holding an op a callee can resume after:
-    /// [`Op::CallExpr`], [`Op::CallArgs`] or [`Op::Send`].
+    /// [`Op::CallArgs`] or [`Op::Send`].
     CallingClause { index: u32, end: u32 },
     /// Echoes the `>K>` line of one `DO`/`LOOP` header value, from register
     /// `src`, under the tag [`HeaderRole`] gives it.
@@ -139,15 +144,6 @@ pub(crate) enum Op {
     /// before the first *native* expression op, so this stays
     /// trace-identical to the `eval.rs` call it wraps).
     EvalExpr { index: u32, slot: u32, dst: u16 },
-    /// Runs the call at `path` inside expression `slot` of the instruction at
-    /// `index`, into register `dst`, through the resolution site `site` keeps.
-    CallExpr {
-        index: u32,
-        slot: u16,
-        path: NodePath,
-        site: u16,
-        dst: u16,
-    },
     /// Appends the value in `src` to the driver's argument stack, or an
     /// omitted position when `src` is [`Op::ARG_OMITTED`].
     PushArg { src: u16 },
@@ -155,25 +151,19 @@ pub(crate) enum Op {
     /// **empty** value line an omitted position owes when `src` is
     /// [`Op::ARG_OMITTED`] -- which is not the absence of a line.
     TraceArgument { src: u16 },
-    /// A call over the `argc` arguments now on top of the driver's argument
-    /// stack.
+    /// The call at `node` over the `argc` arguments now on top of the
+    /// driver's argument stack, into register `dst`, through the resolution
+    /// site `site` keeps.
     CallArgs {
-        slot: u16,
-        path: NodePath,
+        node: ExprId,
         site: u16,
         argc: u16,
         dst: u16,
     },
-    /// The value line the node at `path` inside expression `slot` owes, for
-    /// the value now in `src`: `>F>` behind [`Op::CallExpr`] or
-    /// [`Op::CallArgs`], `>O>` behind [`Op::Reference`], `>N>` behind
-    /// [`Op::ClassAt`].
-    TraceFunction {
-        index: u32,
-        slot: u16,
-        path: NodePath,
-        src: u16,
-    },
+    /// The value line the node at `node` owes, for the value now in `src`:
+    /// `>F>` behind [`Op::CallArgs`], `>O>` behind [`Op::Reference`], `>N>`
+    /// behind [`Op::ClassAt`].
+    TraceFunction { node: ExprId, src: u16 },
     /// Tests the listed `WHEN`/`WHEN CASE` at `index` and stores whether it
     /// holds in register `dst`, as the Rexx logical value [`Op::JumpUnless`]
     /// reads back.
@@ -357,6 +347,11 @@ pub(crate) enum Op {
     /// `Interp::exec_instruction` that its kind names -- the shared
     /// implementation named, entered without `Op::Clause`'s region around it.
     Exec { index: u32 },
+    /// Raises `SYNTAX 5`, with no subcode, at the clause at `index`: the
+    /// clause passed a width of one clause, and compiled to its region and
+    /// this op alone (`docs/design/expressions.md`, "Where Error 5 is
+    /// raised").
+    Exhausted { index: u32 },
     /// Answers the `Flow` the `LEAVE`/`ITERATE` at `index` resolves to: the
     /// instruction's own name, if it has one, and the [`crate::run::
     /// LeaveOrigin`] captured here rather than reconstructed later.
@@ -400,12 +395,12 @@ pub(crate) enum Op {
         scope: u16,
         form: SendForm,
     },
-    /// The `>name`/`<name` reference at `path` inside expression `slot`,
-    /// into register `dst`: the variable itself rather than its value.
-    Reference { slot: u16, path: NodePath, dst: u16 },
-    /// The class the `namespace:Name` at `path` inside expression `slot`
-    /// resolves to, into register `dst`.
-    ClassAt { slot: u16, path: NodePath, dst: u16 },
+    /// The `>name`/`<name` reference at `node`, into register `dst`: the
+    /// variable itself rather than its value.
+    Reference { node: ExprId, dst: u16 },
+    /// The class the `namespace:Name` at `node` resolves to, into register
+    /// `dst`.
+    ClassAt { node: ExprId, dst: u16 },
     /// Checks the scope override in register `scope` of a send to the
     /// receiver in `recv`: a class, and one in the receiver's behaviour.
     /// Between the override's own ops and the arguments', which is the
@@ -495,39 +490,6 @@ pub(crate) enum UseArgOp {
     BindDefault { slot: u16, src: u16 },
 }
 
-/// The route from an expression slot's root down to the node one op names.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) struct NodePath(u32);
-
-impl NodePath {
-    /// The slot's own expression: the sentinel alone, with no steps below it.
-    pub(crate) const ROOT: NodePath = NodePath(1);
-
-    /// One step further down, into the right child when `right` and the left
-    /// or only child otherwise, or `None` when this width has no room for it.
-    pub(crate) fn child(self, right: bool) -> Option<NodePath> {
-        (self.0 >> (u32::BITS - 1) == 0).then(|| NodePath(self.0 << 1 | u32::from(right)))
-    }
-
-    /// One step further down, into child `index` of a node with a list of
-    /// children: `index` clear steps and a set one. `None` when this width
-    /// has no room for them.
-    pub(crate) fn nth(self, index: usize) -> Option<NodePath> {
-        let width = u32::try_from(index).ok()?.checked_add(1)?;
-        (self.0.leading_zeros() >= width).then(|| NodePath(self.0 << width | 1))
-    }
-
-    /// The steps below the sentinel, **outermost first**: the order a descent
-    /// from the slot's root walks them in.
-    pub(crate) fn steps(self) -> impl Iterator<Item = bool> {
-        // The sentinel is the highest set bit, so its position is how many
-        // steps sit below it -- zero for `ROOT`, whose value is the sentinel
-        // alone.
-        let depth = u32::BITS - 1 - self.0.leading_zeros();
-        (0..depth).rev().map(move |bit| self.0 >> bit & 1 == 1)
-    }
-}
-
 /// The frame slot a symbol resolves to, worked out when this chunk was
 /// compiled, or the absence of one.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -553,17 +515,23 @@ impl PlanSlot {
     }
 }
 
-/// The one way [`compile`] can fail: a body that does not fit the index
-/// widths this stream commits to, not a language construct it refuses (the
-/// plan's Decisions section: "the compiler has one error, and it is a
-/// machine width rather than a language construct"). Every instruction
-/// still compiles; this reports that the *stream* built from them does not
-/// fit some index's width.
+/// Why [`compile`] answered no chunk. Neither is a language construct the
+/// compiler refuses: every instruction compiles.
 #[derive(Debug)]
-pub(crate) struct ChunkTooLarge {
-    /// What overflowed: the `u32` op stream, or the `u16` register file.
-    #[allow(dead_code, reason = "no production caller renders a refusal's reason")]
-    pub(crate) what: &'static str,
+pub(crate) enum Refused {
+    /// The body passes a width of the compiled form, which raises `SYNTAX 5`
+    /// when the body is entered (`docs/design/expressions.md`, "Where Error 5
+    /// is raised").
+    Body(Width),
+    /// An op names a register outside the chunk's register count: the
+    /// compiler is wrong, and the run ends loudly.
+    Operand,
+}
+
+impl From<Width> for Refused {
+    fn from(width: Width) -> Refused {
+        Refused::Body(width)
+    }
 }
 
 /// Whether a compiled arithmetic site keeps a hint about which path to try
@@ -601,7 +569,7 @@ struct Hints {
     /// One slot per arithmetic op, or **empty** when [`QUICKENING`] is off.
     slots: Vec<PatchSlot>,
     /// How many arithmetic ops have taken a slot.
-    next: u32,
+    next: usize,
 }
 
 impl Hints {
@@ -613,16 +581,21 @@ impl Hints {
     }
 
     /// Reserves the slot for one arithmetic op, answering the index it
-    /// carries.
-    fn reserve(&mut self) -> Result<u32, ChunkTooLarge> {
+    /// carries. It never fails: `compile` compares the count with
+    /// [`Widths::arithmetic_sites`] once the body is compiled, and a site past
+    /// `u32` answers `u32::MAX`, in a chunk that check refuses.
+    fn reserve(&mut self) -> u32 {
         let at = self.next;
-        self.next = at.checked_add(1).ok_or(ChunkTooLarge {
-            what: "arithmetic sites past u32",
-        })?;
+        self.next += 1;
         if QUICKENING {
             self.slots.push(PatchSlot::new());
         }
-        Ok(at)
+        u32::try_from(at).unwrap_or(u32::MAX)
+    }
+
+    /// How many arithmetic ops have taken a slot.
+    fn len(&self) -> usize {
+        self.next
     }
 
     /// Whether site `at` is still worth trying the small-integer path for.
@@ -705,7 +678,7 @@ struct SendSite {
 }
 
 /// One chunk's resolution table: a slot per call op -- [`Op::Call`] and
-/// [`Op::CallExpr`] alike -- indexed by that op's own `site` field, and the
+/// [`Op::CallArgs`] alike -- indexed by that op's own `site` field, and the
 /// send site each [`Op::Send`]'s `site` names.
 struct Calls {
     /// One slot per call op, or **empty** when [`CALL_SITE_CACHE`] is off.
@@ -717,7 +690,7 @@ struct Calls {
     /// so that the indices the ops carry are the same whether or not the table
     /// exists -- [`Hints::next`]'s own reason, so that a golden op stream reads
     /// identically under either setting.
-    next: u16,
+    next: usize,
 }
 
 impl Calls {
@@ -730,16 +703,17 @@ impl Calls {
         }
     }
 
-    /// Files one send's message name, answering the site it has.
-    fn reserve_send(&mut self, name: Box<[u8]>) -> Result<u32, ChunkTooLarge> {
-        let at = u32::try_from(self.sends.len()).map_err(|_| ChunkTooLarge {
-            what: "send sites past u32",
-        })?;
+    /// Files one send's message name, answering the site it has. It never
+    /// fails: `compile` compares the count with [`Widths::send_sites`] once the
+    /// body is compiled, and a site past `u32` answers `u32::MAX`, in a chunk
+    /// that check refuses.
+    fn reserve_send(&mut self, name: Box<[u8]>) -> u32 {
+        let at = u32::try_from(self.sends.len()).unwrap_or(u32::MAX);
         self.sends.push(SendSite {
             name,
             memo: Cell::new(None),
         });
-        Ok(at)
+        at
     }
 
     /// Files one `.NAME` read's memo, answering the site its load carries.
@@ -751,16 +725,22 @@ impl Calls {
         at
     }
 
-    /// Reserves the slot for one call op, answering the index it carries.
-    fn reserve(&mut self) -> Result<u16, ChunkTooLarge> {
+    /// Reserves the slot for one call op, answering the index it carries. It
+    /// never fails: `compile` compares the count with [`Widths::call_sites`]
+    /// once the body is compiled, and a site past the `u16` indices answers
+    /// [`UNCACHED_CALL`], in a chunk that check refuses.
+    fn reserve(&mut self) -> u16 {
         let at = self.next;
-        self.next = at.checked_add(1).ok_or(ChunkTooLarge {
-            what: "call sites past u16",
-        })?;
+        self.next += 1;
         if CALL_SITE_CACHE {
             self.slots.push(CallSite::new());
         }
-        Ok(at)
+        u16::try_from(at).unwrap_or(UNCACHED_CALL)
+    }
+
+    /// How many call ops have taken a slot.
+    fn len(&self) -> usize {
+        self.next
     }
 
     /// What site `at` resolved to last time, or `None` for a site that has not
@@ -932,6 +912,19 @@ type GuardTable = Option<Box<Box<[std::rc::Rc<drive::GuardInfo>]>>>;
 const _: () = assert!(size_of::<GuardTable>() == size_of::<usize>());
 
 impl Chunk {
+    /// The length of each body-wide table: the constants, the arithmetic
+    /// hints, the send sites, the call sites and the `.NAME` memos.
+    #[cfg(test)]
+    pub(crate) fn table_lengths(&self) -> [usize; 5] {
+        [
+            self.consts.len(),
+            self.hints.len(),
+            self.calls.sends.len(),
+            self.calls.len(),
+            self.calls.environments.len(),
+        ]
+    }
+
     /// The op instruction `index` starts at, or `None` when the map is
     /// shorter than the body it belongs to.
     fn op_at(&self, index: usize) -> Option<u32> {
@@ -1177,53 +1170,5 @@ impl<'a> CallSiteSlot<'a> {
     /// The chunk the site is in.
     pub(crate) fn chunk(self) -> &'a Chunk {
         self.chunk
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::NodePath;
-
-    /// A path round-trips the steps it was built from, and refuses the step
-    /// past its width rather than silently dropping the sentinel.
-    #[test]
-    fn a_node_path_carries_thirty_one_steps_and_refuses_the_thirty_second() {
-        let mut path = NodePath::ROOT;
-        assert_eq!(path.steps().count(), 0);
-        for step in 0..31 {
-            path = path.child(step % 2 == 0).expect("thirty-one steps fit");
-        }
-        assert_eq!(path.steps().count(), 31);
-        assert!(path.child(false).is_none());
-    }
-
-    /// The steps come back outermost first, which is the order the descent
-    /// walks them in -- a path read innermost first would land on the wrong
-    /// node in every asymmetric expression.
-    #[test]
-    fn a_node_paths_steps_come_back_outermost_first() {
-        let path = NodePath::ROOT
-            .child(true)
-            .and_then(|path| path.child(false))
-            .expect("two steps fit");
-        assert_eq!(path.steps().collect::<Vec<_>>(), [true, false]);
-    }
-
-    /// A list step is its index in clear steps and then a set one, and it
-    /// fits exactly where that many steps do.
-    #[test]
-    fn a_list_step_is_its_index_in_clear_steps_then_a_set_one() {
-        let path = NodePath::ROOT
-            .nth(2)
-            .and_then(|path| path.child(true))
-            .and_then(|path| path.nth(0))
-            .expect("five steps fit");
-        assert_eq!(
-            path.steps().collect::<Vec<_>>(),
-            [false, false, true, true, true]
-        );
-        assert!(NodePath::ROOT.nth(30).is_some());
-        assert!(NodePath::ROOT.nth(31).is_none());
-        assert!(NodePath::ROOT.nth(usize::MAX).is_none());
     }
 }

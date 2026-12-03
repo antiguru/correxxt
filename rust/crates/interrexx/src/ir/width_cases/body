@@ -1,0 +1,91 @@
+# A body past a width of its compiled form raises SYNTAX 5 when it is entered,
+# in the activation that enters it and before any of its clauses runs. Each
+# case lowers the call sites to 100, so a body with 101 calls passes it. The
+# width is lowered for every body the run compiles, the built-in classes'
+# included, so it stays above what the condition and error paths use.
+
+# a routine past the width raises 5 at the CALL, where the caller traps it
+# Its first clause, a SAY, never runs, and the caller's handler does.
+program call_sites=100
+signal on syntax
+call r
+say 'not here'
+exit
+syntax: say rc condition('o')~code sigl
+exit
+::routine r
+say 'in r'
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f()
+----
+rc> 0
+out> 5 5.0 2
+
+# a method past the width raises 5 at the send, where the sender traps it
+program call_sites=100
+signal on syntax
+o = .c~new
+o~m
+say 'not here'
+exit
+syntax: say rc condition('o')~code sigl
+exit
+::class c
+::method m
+say 'in m'
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f()
+----
+rc> 0
+out> 5 5.0 3
+
+# an INTERPRET string past the width raises 5 at the INTERPRET
+# The running body's trap sees it, with SIGL at the INTERPRET, as it sees a
+# syntax error in the string.
+program call_sites=100
+signal on syntax
+interpret "say 'in string';" copies('x = f();', 101)
+say 'not here'
+exit
+syntax: say rc condition('o')~code sigl
+----
+rc> 0
+out> 5 5.0 2
+
+# a main program past the width ends with Error 5 before its first clause
+program call_sites=100
+say 'first'
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f()
+exit
+f: return 1
+----
+rc> 251
+err> Error 5 running /w/case.rex:  System resources exhausted.

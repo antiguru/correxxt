@@ -68,7 +68,7 @@ fn supplier_state(
         // is no supplier at all is a borrowed method.
         let supplier = interp.class_of_value(receiver);
         if supplier.is_some_and(|class| interp.classes().is_a(class, scope)) {
-            let shown = interp.string_value_text(receiver)?;
+            let shown = interp.error_name_text(receiver)?;
             return Err(crate::Raised::syntax(98, 901, vec![shown]).into());
         }
         return Err(crate::Raised::receiver_kind("a value that is not a supplier").into());
@@ -193,7 +193,7 @@ fn supplier_array(interp: &mut Interp, value: ObjRef) -> Result<ObjRef, Failure>
             return Ok(answer);
         }
     }
-    let found = interp.string_value_text(value)?;
+    let found = interp.error_name_text(value)?;
     Err(Raised::object_not_single_dimensional(&found).into())
 }
 

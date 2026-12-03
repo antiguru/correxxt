@@ -63,6 +63,7 @@ impl Marks {
     const UNCAUGHT_REPORT: u8 = 1;
     const CLAIMED: u8 = 2;
     const THROWN: u8 = 4;
+    const OBJECT_DESCRIPTION: u8 = 8;
 
     /// A `THROW` raised it, or `THROW PROPAGATE` passed it on: it travels
     /// from level to level until a CATCH clause or a `SIGNAL ON` trap takes
@@ -89,6 +90,22 @@ impl Marks {
 
     pub(crate) fn set_uncaught_report(&mut self) {
         self.0 |= Self::UNCAUGHT_REPORT;
+    }
+
+    /// The description it was raised with is an object that is not a string.
+    /// A `RAISE NOMETHOD` keeps that object's text as the description, but
+    /// thrown again the condition is reported as having none
+    /// (`r[instr.throw.untrapped]`).
+    pub(crate) fn object_description(self) -> bool {
+        self.0 & Self::OBJECT_DESCRIPTION != 0
+    }
+
+    pub(crate) fn set_object_description(&mut self, object: bool) {
+        if object {
+            self.0 |= Self::OBJECT_DESCRIPTION;
+        } else {
+            self.0 &= !Self::OBJECT_DESCRIPTION;
+        }
     }
 
     /// The raising activation's `SIGNAL ON` trap took it on its way out of
@@ -238,7 +255,9 @@ impl Raised {
         }
         let name = self.condition.as_bytes().to_vec();
         let mut report = match self.description.as_deref() {
-            Some(description) if !description.is_empty() => {
+            Some(description)
+                if !description.is_empty() && !self.delivery.marks.object_description() =>
+            {
                 Raised::syntax(4, 901, vec![name, description.to_vec()])
             }
             _ => Raised::syntax(4, 1, vec![name]),
@@ -2386,10 +2405,9 @@ impl Raised {
                 FailureSite::Reraised { .. } => {}
             }
         }
-        // The innermost *clause* entry's line, or `0` when nothing was recorded
-        // at all -- `execute`'s own guard already substitutes a visible
-        // placeholder entry for that case, so this fallback is unreachable from
-        // there and exists so this function has no panic on the error path. A
+        // The innermost *clause* entry's line. A report with no level at all,
+        // as for a main program that raised before its first clause, names the
+        // program with no line, as a `Packaged` level does. A
         // `Rendered` entry is skipped rather than counted: it has no line of
         // its own, and the sending clause's line is reported above it. **The
         // innermost line-bearing entry decides the name as well as the
@@ -2424,7 +2442,7 @@ impl Raised {
             out.extend_from_slice(&number);
             out.push(b':');
             out
-        } else if let Some(FailureSite::Packaged { .. }) = innermost {
+        } else if site.sites.is_empty() || matches!(innermost, Some(FailureSite::Packaged { .. })) {
             let mut out = message_text(interrexx_inventory::errors::E101_1, []);
             out.push(b' ');
             out.extend_from_slice(&number);

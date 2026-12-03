@@ -799,7 +799,7 @@ impl Interp {
             }
         };
         let Some(slots) = self.array_slots_of(array) else {
-            let shown = self.string_value_text(object)?;
+            let shown = self.error_name_text(object)?;
             return Err(Raised::address_input_source(&shown).into());
         };
         let mut lines = Vec::new();
@@ -904,7 +904,7 @@ impl Interp {
         if self.is_ordered_collection(object) {
             return Ok(Target::Collection { object, append });
         }
-        let shown = self.string_value_text(object)?;
+        let shown = self.error_name_text(object)?;
         Err(Raised::address_output_target(&shown).into())
     }
 

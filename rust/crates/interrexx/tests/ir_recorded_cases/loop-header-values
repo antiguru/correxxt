@@ -83,11 +83,9 @@ err>        >>>     "3"
 err>        >>>     "5"
 
 # trace i over a header whose bound is a call
-# The call takes an `Op::CallExpr` addressed at slot 1 of the DO, which resolves
-# only because `Interp::chunk_node_at` descends a header slot through
-# `loop_header_slot`. The argument's `>A>` and the call's own `>F>` sit in front
-# of the `>K>` the bound owes, so this row holds the address and the order at
-# once.
+# The call takes an `Op::CallArgs` naming the bound's node. The argument's `>A>`
+# and the call's own `>F>` sit in front of the `>K>` the bound owes, so this row
+# holds the node and the order at once.
 program
 trace i
 zs = 'ab'
