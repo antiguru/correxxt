@@ -1286,14 +1286,6 @@ pub enum ConstantValue {
 }
 
 impl ConstantValue {
-    /// The view of the `(expr)` value, if the value is one.
-    pub fn expression(&self) -> Option<ExprRef<'_>> {
-        match self {
-            ConstantValue::Expression { exprs, root } => Some(exprs.get(*root)),
-            ConstantValue::Name | ConstantValue::Text(_) => None,
-        }
-    }
-
     /// Checks the arena of an `(expr)` value's invariants, with `bounds`
     /// what the nodes index outside the arena; `Ok` for the other forms,
     /// which hold none.
