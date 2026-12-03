@@ -828,7 +828,11 @@ impl Interp {
             self.roots.activity_mut().push_temp(value);
             value
         });
-        if let Some(value) = rc {
+        // A SIGNAL trap that fired sets `RC` when control goes to its label,
+        // after the routines the clause owes have run, so they see the `RC`
+        // it had before (r[cond.traps.signal.call]). A CATCH clause's
+        // handlers see the condition's.
+        if let Some(value) = rc.filter(|_| fired.is_none()) {
             self.assign_by_name(b"RC", value);
         }
         // What `CONDITION()` reports for the rest of this activation, kept

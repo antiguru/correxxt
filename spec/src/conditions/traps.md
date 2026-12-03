@@ -301,9 +301,13 @@ it `ON` as [the scope rule](r:cond.traps.scope) says, and a condition that the
 routine raises and does not take itself reaches the trap as one that the clause
 raised: the trap answers that condition in place of the first. The trap
 becomes `OFF`, and `SIGL` and `RC` are set, when control goes to the label
-after the routine has returned, so the label sees the line of the clause and
-the `RC` of the condition, whatever the routine set. The first example writes
-the traceback lines that the error report gives.
+after the routine has returned, so the routine sees the `RC` that was there
+before the clause, and the label sees the line of the clause and the `RC` of
+the condition, whatever the routine set. Where the clause leaves a block that
+has a FINALLY clause, the trap is turned off before the routine runs and the
+routine is called from that FINALLY clause instead, as [the FINALLY
+page](r:instr.finally.handlers) says. The first example writes the traceback
+lines that the error report gives.
 
 ```rexx
 .traceoutput~destination(.echoes~new)
@@ -376,6 +380,25 @@ syntax:
 ```output
 routine
 syntax 3 41 11
+```
+
+```rexx
+call on notready
+signal on syntax
+rc = 'before'
+x = linein('no-such-file.txt') || (1/0)
+exit
+syntax:
+  say 'label' rc
+  exit
+notready:
+  say 'handler' rc
+  return
+```
+
+```output
+handler before
+label 42
 ```
 
 r[cond.traps.signal.label]
