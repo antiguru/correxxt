@@ -849,6 +849,55 @@ close 0
 received 4000000
 [stderr]
 
+# StreamSocket's charOut over a non-blocking socket whose peer reads only
+# later: it sends one part after another until a send fails, answers the
+# characters left, and raises NOTREADY.
+program
+server = .Socket~new
+say 'bind' server~bind(.InetAddress~new('127.0.0.1', 0))
+say 'listen' server~listen(1)
+client = .Socket~new
+say 'connect' client~connect(server~getSockName)
+accepted = server~accept
+say 'nonblocking' client~ioctl('FIONBIO', 1)
+stream = .StreamSocket~new(client)
+counting = .peer~new~start('count', accepted)
+call on notready name failed
+left = stream~charOut(copies('0123456789', 400000))
+say 'left' (left > 0) (left < 4000000) stream~state
+say 'close' stream~close
+say 'all' (counting~result + left = 4000000)
+exit
+failed:
+  say 'notready' condition('c')
+  return
+::requires 'socket.cls'
+::requires 'streamsocket.cls'
+::requires 'rxunixsys' LIBRARY
+::class peer
+::method count
+  use arg s
+  call SysSleep 0.5
+  n = 0
+  do forever
+    data = s~recv(65536)
+    if data == .nil | data == '' then leave
+    n = n + data~length
+  end
+  return n
+----
+rc 0
+[stdout]
+bind 0
+listen 0
+connect 0
+nonblocking 0
+notready NOTREADY
+left 1 1 NOTREADY
+close READY:
+all 1
+[stderr]
+
 # Two activities accepting on one listening socket: each connection reaches
 # one of them, and the other waits on (PR 4 review M3).
 program
