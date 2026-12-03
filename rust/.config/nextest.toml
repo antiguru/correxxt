@@ -201,6 +201,7 @@ not (
   | (binary_id(=interrexx::classic_api) & test(=the_rxunixsys_group_matches_the_oracle_but_for_the_refused_wordexp))
   | (binary_id(=interrexx::classic_api) & test(=call_routine_runs_without_a_rexx_caller))
   | (binary_id(=interrexx::classic_api) & test(=decode_condition_info_gives_what_the_structure_declares))
+  | (binary_id(=interrexx::classic_api) & test(=decode_condition_info_reports_a_number_description_the_oracle_leaves_out))
   | (binary_id(=interrexx::classic_api) & test(=raise_condition_and_raise_condition_object_raise_as_the_oracle_does))
   | (binary_id(=interrexx::classic_api) & test(=new_array_refuses_a_size_above_the_largest_array))
   | (binary_id(=interrexx::classic_api) & test(=load_package_from_data_is_found_by_requires))
