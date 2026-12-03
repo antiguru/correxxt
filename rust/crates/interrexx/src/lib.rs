@@ -5031,8 +5031,7 @@ fn execute_kept(
     // the major line still names the clause the condition was raised again
     // in (`r[instr.raise.propagate]`).
     if let Some(object) = interp.activity.traceback_object
-        && matches!(&result, Err(Failure::Raised(raised))
-            if raised.condition == "SYNTAX" || raised.delivery.marks.thrown())
+        && matches!(&result, Err(Failure::Raised(raised)) if raised.travels())
         && let Ok(lines) = interp.traceback_lines(object)
     {
         let position = failure_sites
