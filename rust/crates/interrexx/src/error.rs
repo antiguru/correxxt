@@ -63,6 +63,7 @@ impl Marks {
     const UNCAUGHT_REPORT: u8 = 1;
     const CLAIMED: u8 = 2;
     const THROWN: u8 = 4;
+    const OBJECT_DESCRIPTION: u8 = 8;
 
     /// A `THROW` raised it, or `THROW PROPAGATE` passed it on: it travels
     /// from level to level until a CATCH clause or a `SIGNAL ON` trap takes
@@ -89,6 +90,22 @@ impl Marks {
 
     pub(crate) fn set_uncaught_report(&mut self) {
         self.0 |= Self::UNCAUGHT_REPORT;
+    }
+
+    /// The description it was raised with is an object that is not a string.
+    /// A `RAISE NOMETHOD` keeps that object's text as the description, but
+    /// thrown again the condition is reported as having none
+    /// (`r[instr.throw.untrapped]`).
+    pub(crate) fn object_description(self) -> bool {
+        self.0 & Self::OBJECT_DESCRIPTION != 0
+    }
+
+    pub(crate) fn set_object_description(&mut self, object: bool) {
+        if object {
+            self.0 |= Self::OBJECT_DESCRIPTION;
+        } else {
+            self.0 &= !Self::OBJECT_DESCRIPTION;
+        }
     }
 
     /// The raising activation's `SIGNAL ON` trap took it on its way out of
@@ -238,7 +255,9 @@ impl Raised {
         }
         let name = self.condition.as_bytes().to_vec();
         let mut report = match self.description.as_deref() {
-            Some(description) if !description.is_empty() => {
+            Some(description)
+                if !description.is_empty() && !self.delivery.marks.object_description() =>
+            {
                 Raised::syntax(4, 901, vec![name, description.to_vec()])
             }
             _ => Raised::syntax(4, 1, vec![name]),

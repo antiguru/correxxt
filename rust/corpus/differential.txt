@@ -1560,6 +1560,7 @@ lang/throw_propagate_none.rex
 lang/throw_propagate_own_trap.rex
 lang/throw_propagate_raised_call_on.rex
 lang/throw_propagate_raised_description.rex
+lang/throw_propagate_raised_description_object.rex
 lang/throw_propagate_signal_handler.rex
 lang/throw_propagate_syntax_options.rex
 lang/throw_propagate_syntax_routine.rex
