@@ -1147,7 +1147,8 @@ impl Interp {
             }
         };
         // The condition's `RC` object, then its `RESULT`, stands in for the
-        // command's `RC`, and then the handler's answer.
+        // command's `RC`, and then the handler's answer
+        // (`r[native.calls.condition-object.entries.handler]`).
         let object = match condition.as_ref().and_then(|held| held.rc.or(held.result)) {
             Some(result) => result,
             None => match handled.value {
@@ -1646,10 +1647,10 @@ impl Interp {
 
     /// Offers a condition a registered handler raised to the traps in force:
     /// under its own name and with the handler's description, `ADDITIONAL` and
-    /// `RESULT` (a native handler's alone), its `RESULT` also its `RC`, which
-    /// an `ERROR` or `FAILURE` carries even with no `RESULT`. An untrapped
-    /// `FAILURE` is re-raised as `ERROR`; any other untrapped condition is
-    /// silent.
+    /// `RESULT` (a native handler's alone), its `RC` entry, else its `RESULT`,
+    /// also its `RC`, which an `ERROR` or `FAILURE` carries even with no
+    /// `RESULT`. An untrapped `FAILURE` is re-raised as `ERROR`; any other
+    /// untrapped condition is silent.
     fn raise_handler_condition(
         &mut self,
         held: &HandlerCondition,
@@ -1665,7 +1666,7 @@ impl Interp {
             return Err(self.handler_escalation(held, name));
         }
         // The `RC` of the condition object the handler raised it from comes
-        // before its `RESULT` (`r[native.calls.condition-object.entries]`).
+        // before its `RESULT` (`r[native.calls.condition-object.entries.handler]`).
         let code = held.rc.or(held.result);
         let rc = match code {
             Some(result) => Some(result),
