@@ -1508,7 +1508,8 @@ fn a_raised_halt_the_caller_takes_calls_the_halt_exits_clear() {
 /// method, two levels up, and again at the level a `THROW PROPAGATE` or a trap's
 /// `RAISE PROPAGATE` passes it to (`haltclear`, whose flag these programs never arm). One that
 /// only a `CALL ON HALT` trap or a CATCH SYNTAX clause meets, or that nothing takes, calls none,
-/// and the driver sees no condition. Where a program sets `.TAKEN`, it says so after the last
+/// and the driver sees no condition. One that meets a `SIGNAL ON HALT NAME` trap whose label is
+/// missing calls it before the 16.1. Where a program sets `.TAKEN`, it says so after the last
 /// clear. Standard output is the oracle's (r13624), measured with the same driver built against
 /// it.
 #[test]
@@ -1574,6 +1575,18 @@ fn a_thrown_halt_calls_the_halt_exits_clear_where_it_is_taken() {
             "tnone.rex",
             "call r\nsay 'after'\nexit\n::routine r\n  throw halt\n",
         ),
+        (
+            "tnolab.rex",
+            "signal on halt name nolab\nthrow halt\nsay 'no'\n",
+        ),
+        (
+            "tnolabr.rex",
+            "signal on halt name nolab\ncall r\nsay 'no'\nexit\n::routine r\n  throw halt\n",
+        ),
+        (
+            "tnolabsyn.rex",
+            "signal on syntax\nsignal on halt name nolab\nthrow halt\nsay 'no'\nexit\nsyntax: say 'syntax trap' condition('c') rc; exit\n",
+        ),
     ];
     assert_eq!(
         halt_clear_runs("haltclear-throw", files),
@@ -1585,7 +1598,9 @@ fn a_thrown_halt_calls_the_halt_exits_clear_where_it_is_taken() {
          -- tsameprop.rex\nclear\nclear\ncaught HALT inner\nafter\n\
          -- tsigprop.rex\nclear\nclear\ncaught HALT by r\nafter\n\
          -- tcallon.rex\ncondition 0.0\n-- tsamecall.rex\ncondition 0.0\n\
-         -- tsyn.rex\ncondition 0.0\n-- tnone.rex\ncondition 0.0\n"
+         -- tsyn.rex\ncondition 0.0\n-- tnone.rex\ncondition 0.0\n\
+         -- tnolab.rex\nclear\ncondition 16.1\n-- tnolabr.rex\nclear\ncondition 16.1\n\
+         -- tnolabsyn.rex\nclear\nsyntax trap SYNTAX 16\n"
     );
 }
 

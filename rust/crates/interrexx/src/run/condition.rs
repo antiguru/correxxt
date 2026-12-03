@@ -699,6 +699,15 @@ impl Interp {
         let target = match self.resolve_signal_target(&trap.label) {
             Ok(target) => target,
             Err(missing) => {
+                // A thrown `HALT` that meets the trap calls the halt exit's
+                // clear before the 16.1, as one a trap takes does
+                // (`take_trapped_condition`): on the oracle (r13624),
+                // `signal on halt name nolab; throw halt` prints the clear and
+                // then reports 16.1, in the same activation and from a
+                // `::routine`.
+                if raised.delivery.marks.thrown() {
+                    self.clear_taken_halt(raised.condition.as_bytes())?;
+                }
                 // The 16.1 is raised here, at the raising clause of the Rexx
                 // level holding the trap: nothing of the condition that found
                 // the trap, nor of the levels it left, belongs to it.
