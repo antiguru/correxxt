@@ -2,12 +2,11 @@ use super::*;
 use crate::Loud;
 use crate::ir::Width;
 use interrexx_core::RegFrame;
-use interrexx_parse::{CodeBody, ExprRef, Instruction, InstructionKind};
+use interrexx_parse::{Instruction, InstructionKind};
 
 /// One step of a compiled `RAISE` ([`crate::ir::Op::RaisePart`]): what the
 /// instruction does with one of its expressions once it is evaluated and
-/// before it evaluates the next, as the walked instruction does between its
-/// evaluations (`r[instr.raise.order]`).
+/// before it evaluates the next (`r[instr.raise.order]`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum RaisePart {
     /// The code of `ERROR` or `FAILURE`, or the number of `SYNTAX`, which is
@@ -96,14 +95,9 @@ fn raise_has_result(raise: &Raise) -> bool {
         .is_some_and(|result| result.value.is_some())
 }
 
-/// The `RETURN` or `EXIT` expression of `raise`, if it has one.
-fn raise_result_expr<'a>(body: &'a CodeBody, raise: &'a Raise) -> Option<ExprRef<'a>> {
-    raise.result.as_ref()?.value.as_ref().map(|e| body.expr(*e))
-}
-
-/// What a `RAISE` keeps of each expression once its part has run: the
-/// registers of [`RaiseLayout`] for a compiled one, this for a walked one.
-/// Each pair is the value and an object the part derived from it.
+/// What a `RAISE` keeps of each expression once its part has run, read from
+/// the registers of [`RaiseLayout`]. Each pair is the value and an object the
+/// part derived from it.
 #[derive(Clone, Copy, Default)]
 struct RaiseHeld {
     /// The value, and the string whose text is the code.
@@ -126,45 +120,26 @@ impl Interp {
     /// RAISE other ...              \  the nearest activation not an internal
     /// RAISE other ... EXIT [e]     /  call, then its CALLER, as RETURN does
     /// ```
-    /// Each expression is evaluated and its part run before the next is
-    /// evaluated, in the order of `r[instr.raise.order]`; a compiled `RAISE`
-    /// runs the same parts from its registers.
+    /// This is a `RAISE` or `THROW` with no expression ([`RaiseLayout::of`]
+    /// answers `None`), which evaluates nothing; one with an expression runs
+    /// its parts from their ops (`Op::RaisePart`) and raises from the
+    /// registers they left ([`Interp::raise_from_registers`]), so it is loud
+    /// here. An `ARRAY` of omitted items only still traces each item.
     pub(in crate::run) fn exec_raise(
         &mut self,
-        code: &Code<'_>,
+        instruction: &Instruction,
         raise: &Raise,
         thrown: bool,
     ) -> Result<Flow, Failure> {
+        if !matches!(RaiseLayout::of(raise), Ok(None)) {
+            return Err(Loud::instruction(&instruction.kind).into());
+        }
         let mut held = RaiseHeld::default();
-        if let Some(expr) = &raise.rc {
-            let value = self.eval(code, code.body.expr(*expr))?;
-            held.code = Some(self.raise_code(raise, value, thrown)?);
-        }
-        if let Some(expr) = &raise.description {
-            let value = self.eval(code, code.body.expr(*expr))?;
-            held.description = Some(self.raise_description(raise, value)?);
-        }
-        if let Some(expr) = &raise.additional {
-            let value = self.eval(code, code.body.expr(*expr))?;
-            self.raise_additional_operand(raise, value)?;
-            held.additional = Some(value);
-        }
         if let Some(items) = &raise.array {
-            let mut values = Vec::with_capacity(items.len());
-            for item in items {
-                let value = match item {
-                    Some(expr) => Some(self.eval(code, code.body.expr(*expr))?),
-                    None => None,
-                };
-                self.raise_item(value)?;
-                values.push(value);
+            for _ in items {
+                self.raise_item(None)?;
             }
-            held.array = Some(self.raise_array(raise, &values));
-        }
-        if let Some(expr) = raise_result_expr(code.body, raise) {
-            let value = self.eval(code, expr)?;
-            self.raise_result(value)?;
-            held.result = Some(value);
+            held.array = Some(self.raise_array(raise, &vec![None; items.len()]));
         }
         self.raise_held(raise, held, thrown)
     }

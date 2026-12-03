@@ -483,22 +483,24 @@ fn a_command_traced_for_its_error_prints_the_debug_banner() {
     assert!(banner < clause, "{stderr}");
 }
 
-/// The reported span comes from one call chain, so what else the program
-/// evaluated cannot change it.
+/// The reported span comes from the call chain that reached the deepest
+/// level, so a shallower call made later, from another point of the Rust
+/// stack, cannot change it. Each level's call is in a pattern of a `PARSE`
+/// the template engine runs, so its callee runs nested on the Rust stack
+/// and the chain spans some.
 #[test]
-fn the_stack_span_does_not_depend_on_what_else_the_program_evaluated() {
-    let mut alone = b"say 'a'".to_vec();
-    for _ in 1..1_000 {
-        alone.extend_from_slice(b"||''");
-    }
-    alone.push(b'\n');
+fn the_stack_span_comes_from_the_deepest_call_chain() {
+    let routine = "exit\nf: if arg(1) = 0 then return 0\n\
+                   parse upper value 'x' with a (f(arg(1) - 1)) b\nreturn 1\n";
+    let alone = format!("say f(20)\n{routine}");
+    let then_a_fragment = format!("say f(20)\ninterpret \"say length('b')\"\n{routine}");
 
-    let mut then_a_fragment = alone.clone();
-    then_a_fragment.extend_from_slice(b"interpret \"say 'b'\"\n");
-
-    let on_eval = || crate::Invocation::none();
-    let alone = run_program(TEST_PATH, alone, on_eval());
-    let then_a_fragment = run_program(TEST_PATH, then_a_fragment, on_eval());
+    let alone = run_program(TEST_PATH, alone.into_bytes(), crate::Invocation::none());
+    let then_a_fragment = run_program(
+        TEST_PATH,
+        then_a_fragment.into_bytes(),
+        crate::Invocation::none(),
+    );
 
     assert_eq!(alone.exit_code, 0, "stderr: {:?}", alone.stderr);
     assert_eq!(
@@ -506,14 +508,19 @@ fn the_stack_span_does_not_depend_on_what_else_the_program_evaluated() {
         "stderr: {:?}",
         then_a_fragment.stderr
     );
+    assert!(
+        alone.stack.max_depth > 20 && alone.stack.bytes > 0,
+        "the recursion did not count its call levels: {:?}",
+        alone.stack
+    );
     assert_eq!(
         alone.stack.max_depth, then_a_fragment.stack.max_depth,
-        "the fragment's own evaluation is shallow, so it must not move the maximum"
+        "the fragment's call is shallow, so it must not move the maximum"
     );
     assert_eq!(
         alone.stack.bytes, then_a_fragment.stack.bytes,
         "the span must come from the chain that reached the maximum, not from the last \
-         top-level evaluation to start"
+         call level to start"
     );
 }
 

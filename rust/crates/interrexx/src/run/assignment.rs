@@ -292,7 +292,7 @@ impl Interp {
                 }
             }
             // `a.b = expr`: resolve the tail key the same way reading
-            // `a.b` would (`eval_node`'s own `Compound` arm), then
+            // `a.b` would (`read_symbol`'s `Compound` read), then
             // mutate that one tail in place through `stem_set`.
             NameShape::Compound => {
                 // `read_symbol`'s own compound tripwire, on the writing

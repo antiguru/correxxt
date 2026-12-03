@@ -1614,7 +1614,7 @@ impl Host for Driven<'_, '_> {
         }
         let probe = 0u8;
         // A probe that trips is the full path's to raise.
-        if interp.enter_eval_node(&raw const probe).is_err() {
+        if interp.enter_call_level(&raw const probe).is_err() {
             return false;
         }
         // A failure is raised again by the full path, from a clause the

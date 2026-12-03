@@ -3,9 +3,9 @@
 use crate::activity::LevelName;
 
 use super::{
-    Activation, Args, BehaviourId, Body, BodyKey, CallContext, CallType, Code, Ended, ExprRef,
-    ExprView, Failure, Flow, Inherited, InstalledRoutine, Interp, Loud, ObjRef, Raised, Rc,
-    Resolved, SymbolId, VarRefHome, body_of, builtin,
+    Activation, BehaviourId, Body, BodyKey, CallContext, CallType, Code, Ended, Failure, Flow,
+    Inherited, InstalledRoutine, Interp, Loud, ObjRef, Raised, Rc, Resolved, SymbolId, VarRefHome,
+    body_of, builtin,
 };
 
 /// The name an internal routine's call passes it, which its frame and
@@ -47,22 +47,6 @@ fn add_internal_level(
 ) -> &mut crate::activity::InternalLevel {
     levels.push(crate::activity::InternalLevel::spare());
     levels.last_mut().expect("just pushed")
-}
-
-/// A call's target as it stands when its arguments are about to run.
-#[derive(Clone, Copy)]
-pub(crate) enum CallResolution<'a> {
-    /// Decided before the arguments: a label or a builtin, or a routine-search
-    /// answer a call site keeps.
-    Settled(Resolved),
-    /// Searched for once the arguments have run, as an external call's are: what
-    /// `site` keeps by then, or a search whose answer `site` keeps once the call
-    /// returns.
-    AfterArguments {
-        site: Option<crate::ir::CallSiteSlot<'a>>,
-    },
-    /// Look up the namespace and its routine after the arguments have run.
-    Qualified { namespace: &'a [u8] },
 }
 
 /// What a call site keeps once the call through it that found `resolved` under
@@ -361,110 +345,8 @@ impl Interp {
         self.activity.value_buffer = buffer;
     }
 
-    /// One builtin call: its arguments evaluated in the caller, then the row
-    /// run over them.
-    pub(crate) fn invoke_builtin_call(
-        &mut self,
-        code: &Code<'_>,
-        target: crate::builtin::BuiltinTarget,
-        name: &[u8],
-        args: Args<'_>,
-    ) -> Result<ObjRef, Failure> {
-        // **Pushed onto the shared stack one at a time**, rather than into a
-        // buffer lent for the whole loop: each argument's evaluation calls
-        // back into `&mut self`, so nothing may hold the `Vec` across it, and
-        // a run that is only ever appended to needs no borrow between pushes.
-        // The compiled path's `Op::PushArg` writes the same stack.
-        let mark = self.activity.value_buffer.len();
-        for arg in args.iter() {
-            let value = match arg {
-                None => {
-                    self.trace_argument(self.activity.clause_state.current_value_indent, b"");
-                    None
-                }
-                Some(expr) if self.leaf_argument(expr) => {
-                    Some(self.eval_leaf_argument(code, expr)?)
-                }
-                Some(expr) => Some(pinned!(
-                    self,
-                    crate::pinning::PinKind::TreeEval,
-                    self.eval_traced_argument(code, expr)
-                )?),
-            };
-            self.activity.value_buffer.push(value);
-        }
-        self.run_over_pushed_args(mark, |interp, values| {
-            builtin::run(interp, name, target, values)
-        })
-    }
-
-    /// Evaluates a call's arguments, settles `resolution` once they have run,
-    /// and runs the call, in its own nested activation where it has one.
-    pub(crate) fn invoke_call(
-        &mut self,
-        code: &Code<'_>,
-        resolution: CallResolution<'_>,
-        name: &[u8],
-        args: Args<'_>,
-        call_type: CallType,
-    ) -> Result<Ended, Failure> {
-        let begun = self.begin_invoke_call(code, resolution, name, args, call_type)?;
-        self.complete_call(begun)
-    }
-
-    /// [`Interp::invoke_call`] up to the point its callee's body would run.
-    pub(crate) fn begin_invoke_call(
-        &mut self,
-        code: &Code<'_>,
-        resolution: CallResolution<'_>,
-        name: &[u8],
-        args: Args<'_>,
-        call_type: CallType,
-    ) -> Result<Begun, Failure> {
-        // **Evaluated in the caller, before anything is pushed**, which is
-        // where the argument expressions' own variables live. Observable
-        // through failure, and the failure is real and measured: `call sub
-        // 1/0` is Error 42.3
-        // reported against the `CALL` clause, at rc 214, and a version that
-        // skipped evaluation would run the callee instead.
-        if let CallResolution::Settled(Resolved::Builtin(target)) = resolution {
-            let answer = self.invoke_builtin_call(code, target, name, args);
-            return Ok(Begun::Done(Ended::Returned(builtin::answered_nothing(
-                self, answer,
-            )?)));
-        }
-        // A fresh `Vec` and not a lent one: this path always hands the
-        // arguments to the callee, which keeps them, so there is nothing to
-        // give back and a pool would allocate on every call anyway.
-        let mut arguments: Vec<Option<ObjRef>> = Vec::with_capacity(args.len());
-        for arg in args.iter() {
-            match arg {
-                None => {
-                    // An omitted position traces an **empty** value line, not
-                    // no line, and measured above.
-                    self.trace_argument(self.activity.clause_state.current_value_indent, b"");
-                    arguments.push(None);
-                }
-                Some(expr) if self.leaf_argument(expr) => {
-                    arguments.push(Some(self.eval_leaf_argument(code, expr)?));
-                }
-                Some(expr) => arguments.push(Some(pinned!(
-                    self,
-                    crate::pinning::PinKind::TreeEval,
-                    self.eval_traced_argument(code, expr)
-                )?)),
-            }
-        }
-        let (resolved, keep) = self.settle_after_arguments(resolution, name)?;
-        let begun = self.begin_evaluated_call(resolved, name, arguments, call_type);
-        if let Some((slot, keep)) = keep {
-            self.site_call(slot, keep, SiteCall::of_begun(&begun));
-        }
-        begun
-    }
-
-    /// [`Interp::begin_invoke_call`] past its argument loop, over `arguments`
-    /// already evaluated, for any callee but a builtin.
+    /// A call over `arguments` already evaluated, up to the point its callee's
+    /// body would run, for any callee but a builtin.
     fn begin_evaluated_call(
         &mut self,
         resolved: Resolved,
@@ -496,35 +378,6 @@ impl Interp {
             self.lend_stack(true, values);
         }
         Ok(begun)
-    }
-
-    /// What a call runs, once its arguments have run, and what its site is
-    /// to keep once it returns.
-    fn settle_after_arguments<'c>(
-        &mut self,
-        resolution: CallResolution<'c>,
-        name: &[u8],
-    ) -> Result<(Resolved, Option<(crate::ir::CallSiteSlot<'c>, SiteKeep)>), Failure> {
-        let site = match resolution {
-            CallResolution::Settled(resolved) => return Ok((resolved, None)),
-            CallResolution::AfterArguments { site } => site,
-            CallResolution::Qualified { namespace } => {
-                return self
-                    .resolve_qualified_call(namespace, name)
-                    .map(|resolved| (resolved, None));
-            }
-        };
-        let generation = self.routine_generation;
-        if let Some(site) = site
-            && let Some(resolved) = site.resolved(generation)
-        {
-            return Ok((resolved, None));
-        }
-        let resolved = self.resolve_routine_call(name)?;
-        Ok((
-            resolved,
-            site.map(|site| (site, self.site_keep(site.site(), resolved, generation))),
-        ))
     }
 
     /// A [`SiteKeep`] for call site `site`, its copy pinned.
@@ -619,16 +472,6 @@ impl Interp {
         }
     }
 
-    /// The resolution a call without a site of its own starts from: what
-    /// [`Interp::resolve_fixed_call`] decided, or a search once the arguments
-    /// have run.
-    pub(crate) fn unkept_resolution(fixed: Option<Resolved>) -> CallResolution<'static> {
-        match fixed {
-            Some(resolved) => CallResolution::Settled(resolved),
-            None => CallResolution::AfterArguments { site: None },
-        }
-    }
-
     /// One compiled call over the arguments its own ops already evaluated, up
     /// to the point its callee's body would run. The run above `mark` is
     /// removed; an entered callee keeps the stack until
@@ -639,8 +482,7 @@ impl Interp {
         name: &[u8],
         mark: usize,
     ) -> Result<Started<ObjRef>, Failure> {
-        // The builtin path, which runs no activation -- the same shortcut
-        // `begin_eval_call` takes and for the same measured reason.
+        // The builtin path, which runs no activation.
         if let Resolved::Builtin(target) = resolved {
             return self
                 .run_over_pushed_args(mark, |interp, values| {
@@ -883,24 +725,6 @@ impl Interp {
         function_started(begun, name)
     }
 
-    /// Runs a started function call's callee body on this Rust stack, and
-    /// answers the call's value.
-    pub(crate) fn complete_function(
-        &mut self,
-        started: Started<ObjRef>,
-    ) -> Result<ObjRef, Failure> {
-        match started {
-            Started::Ran(value) => Ok(value),
-            Started::Entered if self.activity.native_park.is_some() => {
-                Err(self.refuse_unrooted_park())
-            }
-            Started::Entered => {
-                let ended = self.run_activation();
-                self.finish_function(ended)
-            }
-        }
-    }
-
     /// Whether `started` entered a body that pushed an activation, rather
     /// than answering or parking the activity.
     #[inline(always)]
@@ -953,8 +777,8 @@ impl Interp {
         }
     }
 
-    /// [`Interp::invoke_call`] past its argument evaluation: everything a
-    /// callee needs once its arguments are values.
+    /// A call over arguments that are already values: everything a callee
+    /// needs once its arguments have run.
     pub(crate) fn invoke_call_over(
         &mut self,
         resolved: Resolved,
@@ -1565,96 +1389,6 @@ impl Interp {
         ))
     }
 
-    /// One call argument, evaluated, rooted and traced -- the step both call
-    /// paths share.
-    #[inline(always)]
-    fn leaf_argument(&self, expr: ExprRef<'_>) -> bool {
-        !self.tracing_intermediates()
-            && matches!(
-                expr.kind(),
-                ExprView::Literal(_) | ExprView::Constant(_) | ExprView::Variable(_)
-            )
-    }
-
-    /// One argument's value, for a shape whose evaluation produces that
-    /// value and nothing else.
-    fn eval_leaf_argument(
-        &mut self,
-        code: &Code<'_>,
-        expr: ExprRef<'_>,
-    ) -> Result<ObjRef, Failure> {
-        let anchor = 0u8;
-        self.enter_eval_node(&raw const anchor)?;
-        let value = self.eval_node(code, expr);
-        self.activity.depth -= 1;
-        let value = value?;
-        self.roots.activity_mut().push_temp(value);
-        Ok(value)
-    }
-
-    pub(crate) fn eval_traced_argument(
-        &mut self,
-        code: &Code<'_>,
-        expr: ExprRef<'_>,
-    ) -> Result<ObjRef, Failure> {
-        let argument = self.eval(code, expr)?;
-        self.roots.activity_mut().push_temp(argument);
-        if let Some(rendered) = self.intermediate_text(argument)? {
-            self.trace_argument(self.activity.clause_state.current_value_indent, &rendered);
-        }
-        Ok(argument)
-    }
-
-    /// A call's resolution, held back until its arguments have run: a call's
-    /// arguments are evaluated before its external search.
-    #[inline(always)]
-    pub(crate) fn resolved_after_arguments<T>(
-        &mut self,
-        code: &Code<'_>,
-        resolution: Result<T, Failure>,
-        args: Args<'_>,
-    ) -> Result<T, Failure> {
-        match resolution {
-            Ok(resolved) => Ok(resolved),
-            Err(failure) => Err(self.arguments_before_failure(code, args, failure)),
-        }
-    }
-
-    /// [`Interp::resolved_after_arguments`]' failing half: run the arguments
-    /// for their trace lines and their own conditions, then report the
-    /// resolution failure if none of them raised first.
-    #[cold]
-    #[inline(never)]
-    fn arguments_before_failure(
-        &mut self,
-        code: &Code<'_>,
-        args: Args<'_>,
-        failure: Failure,
-    ) -> Failure {
-        // The same three shapes `invoke_call`'s own loop has, for their trace
-        // lines and their failures; the values themselves are dropped, since
-        // there is no callee to hand them to.
-        for arg in args.iter() {
-            let raised = match arg {
-                None => {
-                    self.trace_argument(self.activity.clause_state.current_value_indent, b"");
-                    continue;
-                }
-                Some(expr) if self.leaf_argument(expr) => self.eval_leaf_argument(code, expr).err(),
-                Some(expr) => pinned!(
-                    self,
-                    crate::pinning::PinKind::TreeEval,
-                    self.eval_traced_argument(code, expr)
-                )
-                .err(),
-            };
-            if let Some(raised) = raised {
-                return raised;
-            }
-        }
-        failure
-    }
-
     /// A `CALL (expr)`'s computed target `value` as the string whose text is
     /// the name, traced as the clause's `>>>` line: both before any argument
     /// runs (r[instr.call.expr]). It searches for nothing: the name is looked
@@ -1665,39 +1399,6 @@ impl Interp {
         let name = self.to_text(value).to_vec();
         self.trace_result(self.activity.clause_state.current_value_indent, &name);
         Ok(value)
-    }
-
-    /// Runs one named `CALL`: `resolve_fixed_call`, then
-    /// [`Interp::invoke_named_call`].
-    pub(super) fn exec_call(
-        &mut self,
-        code: &Code<'_>,
-        name: &[u8],
-        search_labels: bool,
-        args: Args<'_>,
-    ) -> Result<Flow, Failure> {
-        let fixed = self.resolve_fixed_call(name, search_labels);
-        let fixed = self.resolved_after_arguments(code, fixed, args)?;
-        self.invoke_named_call(code, Self::unkept_resolution(fixed), name, args)
-    }
-
-    /// The `CALL` instruction past its resolution: [`Interp::invoke_call`],
-    /// then settle `RESULT` and translate the outcome into this instruction's
-    /// own `Flow`.
-    pub(crate) fn invoke_named_call(
-        &mut self,
-        code: &Code<'_>,
-        resolution: CallResolution<'_>,
-        name: &[u8],
-        args: Args<'_>,
-    ) -> Result<Flow, Failure> {
-        // Captured before `invoke_call` runs the callee, which overwrites
-        // `current_value_indent` with its own clauses' -- this is the `CALL`
-        // clause's own printed indent, needed below for the caller-side
-        // `RESULT` trace.
-        let base_indent = self.activity.clause_state.current_value_indent;
-        let ended = self.invoke_call(code, resolution, name, args, CallType::Subroutine)?;
-        self.settle_call_result(ended, base_indent)
     }
 
     /// What a `CALL` does with the outcome its callee handed back: the
@@ -1856,10 +1557,9 @@ fn function_value(ended: Ended, name: &[u8]) -> Result<ObjRef, Failure> {
     match ended {
         // `EXIT` inside the routine, or the routine falling off its own
         // end, ends the whole program exactly as it does when the same
-        // routine is reached through `CALL` (`Interp::invoke_call`'s
-        // own doc, `run/call.rs`). Propagated as `Failure::Exited` because
-        // `eval`'s own return type is a plain `ObjRef` with no `Flow` to
-        // carry the event through instead -- see that variant's own doc
+        // routine is reached through `CALL`. Propagated as `Failure::Exited`
+        // because a function call's value is a plain `ObjRef` with no `Flow`
+        // to carry the event through instead -- see that variant's own doc
         // (`error.rs`) for why every intervening `?` needs no special
         // handling to still unwind every nested `CALL` correctly.
         Ended::Exited(value) => Err(Failure::Exited(value)),

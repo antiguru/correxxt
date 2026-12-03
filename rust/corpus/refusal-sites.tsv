@@ -50,8 +50,8 @@
 # their rows apart: transposing both the `answer` and the `witness` of any two
 # of argument_needs_a_string_value, named_argument_needs_a_string_value and
 # native_argument_needs_a_string_value (88.909), or of any two of
-# argument_not_a_class, argument_not_an_instance,
-# native_argument_not_an_instance and scope_override_not_a_class (88.914), or
+# argument_not_a_class, argument_not_an_instance and
+# native_argument_not_an_instance (88.914), or
 # of any two of missing_internal_argument, missing_named_argument and
 # missing_native_argument (88.901), or of missing_argument_named with
 # missing_method_argument (93.903), or of native_argument_not_logical with
@@ -260,7 +260,6 @@ Raised	procedure_out_of_place	body	crates/interrexx/src/error.rs	off-send-surfac
 Raised	queue_failure	body+send	crates/interrexx/src/dispatch/queue_methods.rs	agrees	yes	48.1	queue 'x' after the API service was killed under the program (rxapi.rs a_killed_daemon_gives_a_clean_error): 48.1 SYSTEM QUEUE (RXAPI_NORXAPI) on both
 Raised	queue_target_option	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	raise_syntax_condition	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-
-Raised	throw_syntax_condition	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-
 Raised	raised_available_not_logical	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-
 Raised	raised_digit_led	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-
 Raised	raised_dot_led	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-
@@ -306,7 +305,7 @@ Raised	routine_not_found	body	crates/interrexx/src/error.rs	off-send-surface	-	-
 Raised	routine_null_argument	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	routine_user_defined	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Loud	scheduler_inconsistency	body+ir+send	crates/interrexx/src/lib.rs	agrees	no	no route: a guard wait's send is kept until its resume takes it, and a guarded method whose body parks is unguarded in the library	t~v over ::attribute v while a REPLY continuation holds the lock (guarded_getter_waits_for_reply.rex)
-Raised	scope_override_not_a_class	body+ir+send	crates/interrexx/src/error.rs	agrees	yes	88.914	o~m:v with v holding 5
+Raised	scope_override_not_a_class	body+ir	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	scope_override_not_a_scope	send	crates/interrexx/src/error.rs	agrees	yes	93.957	o~m:.Array
 Loud	select_op_off_its_node	ir	crates/interrexx/src/lib.rs	off-send-surface	-	-	-
 Raised	separator_not_a_char	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
@@ -336,6 +335,7 @@ Raised	stream_target_option	body	crates/interrexx/src/error.rs	off-send-surface	
 Raised	syntax	body+ir+send	crates/interrexx/src/error.rs	agrees	yes	Stream not initialized	s = .Stream~new('t.txt'); s~uninit; s~flush -- flush is the guarded half of oracle-crashes.txt entry 12b, so both sides raise 48.1 at rc 208 rather than the segfault the unguarded half gives
 Raised	syntax_additional	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	system_resources	body+ir+send	crates/interrexx/src/error.rs	agrees	yes	5.0	.array~new(999999999999999)
+Raised	throw_syntax_condition	body	crates/interrexx/src/run/raised.rs	off-send-surface	-	-	-
 Raised	too_many_arguments	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-
 Raised	too_many_external_arguments	body+send	crates/interrexx/src/error.rs	agrees	yes	88.922	.K~sep(1) on a class method bound to file_separator
 Raised	too_many_internal_arguments	body	crates/interrexx/src/error.rs	off-send-surface	-	-	-

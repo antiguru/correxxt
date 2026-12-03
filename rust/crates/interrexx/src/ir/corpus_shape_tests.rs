@@ -184,8 +184,8 @@ fn root_of(expr: ExprRef<'_>) -> Root {
     }
 }
 
-/// The operators `Interp::eval_arithmetic` computes, as this file's own
-/// statement of the set.
+/// The arithmetic operators, which `Interp::arith_general` computes, as this
+/// file's own statement of the set.
 fn arithmetic(op: Operator) -> bool {
     matches!(
         op,
@@ -462,7 +462,7 @@ fn check_body(
 
         // **A `GUARD ... WHEN` condition** of reads and operators is in the
         // side table, and any other is not: one that calls or sends, or a
-        // comma list, is walked on every test.
+        // comma list, runs from its value region on every test.
         if let InstructionKind::Guard(guard) = &instruction.kind {
             let side = chunk.condition_at(index);
             match guard.condition.as_ref().map(|c| body.expr(*c)) {

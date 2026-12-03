@@ -311,20 +311,16 @@ impl Interp {
             return Ok(());
         }
 
-        // Present: bind the value. Absent: the default if there is one, and
-        // otherwise drop the target -- measured, an absent target does not
-        // keep whatever it held before.
-        let value = match argument {
-            Some(argument) => Some(argument),
-            None => match &target.default {
-                Some(default) => {
-                    let value = self.eval(code, code.body.expr(*default))?;
-                    self.roots.activity_mut().push_temp(value);
-                    Some(value)
-                }
-                None => None,
-            },
-        };
+        // Present: bind the value. Absent: drop the target -- measured, an
+        // absent target does not keep whatever it held before. A target with
+        // a default is never absent here: its `Bind` leaves an absent argument
+        // to the ops that compute the default, and their `BindDefault` binds
+        // the value.
+        debug_assert!(
+            argument.is_some() || target.default.is_none(),
+            "a USE ARG target with a default reached its binder with no value"
+        );
+        let value = argument;
         // A message or bracket term assigns as a `PARSE` target does, its
         // parts evaluated after the value's `>>>` line; it has no `drop`, so
         // an omitted argument without a default leaves it alone and

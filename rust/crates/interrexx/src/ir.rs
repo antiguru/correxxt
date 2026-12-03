@@ -23,8 +23,6 @@ pub(crate) mod trace_flow;
 mod valid;
 mod widths;
 pub(crate) use compile::{compile, compile_unsettled, compile_value};
-#[cfg(test)]
-pub(crate) use counters::count_tree_eval;
 pub(crate) use drive::{ClauseRegions, DriveStart, Driven, Level};
 pub(crate) use golden::render_annotated;
 pub(crate) use widths::{Width, Widths};
@@ -104,7 +102,7 @@ pub(crate) enum Op {
     LoopTested { index: u32, src: u16 },
     /// Files the `SELECT CASE` value of the instruction at `index`, which the
     /// ops before it left in register `src`: rooted, echoed as `>K>` and the
-    /// block opened, as the walked expression's caller does.
+    /// block opened.
     SelectCase { index: u32, src: u16 },
     /// Runs the instruction at `index` from the value its expression left in
     /// register `src`: everything the instruction does past evaluating it.
@@ -1219,16 +1217,6 @@ impl CallSiteSlot<'_> {
     ) -> Repin {
         self.chunk
             .remember_call(self.at, resolved, generation, hold)
-    }
-
-    /// What the site keeps under `generation` ([`Calls::resolved`]).
-    pub(crate) fn resolved(self, generation: u32) -> Option<Resolved> {
-        self.chunk.resolved_call(self.at, generation)
-    }
-
-    /// The site's index in its chunk.
-    pub(crate) fn site(self) -> u16 {
-        self.at
     }
 }
 

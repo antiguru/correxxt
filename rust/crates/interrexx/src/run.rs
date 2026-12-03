@@ -27,7 +27,7 @@ use interrexx_core::{
 };
 use interrexx_num::{ArithError, CompareOp, Form, Number, SettingsError, compare_decoded};
 use interrexx_parse::{
-    Args, CodeBody, ConditionTrap, ControlExpr, DirectiveKind, EndStyle, ExprId, ExprRef, ExprView,
+    CodeBody, ConditionTrap, ControlExpr, DirectiveKind, EndStyle, ExprId, ExprRef, ExprView,
     Forward, Fragment, Guard, Instruction, InstructionKind, Loop, LoopConditional, LoopKind,
     NumericSetting, ProgramSource, Raise, SymbolId, Trace, Use, UseTarget, VariableRef,
 };
@@ -72,8 +72,7 @@ pub(crate) use condition::{CatchOpening, RaiseLayout, RaisePart};
 // `CALL` and function calls: resolving the name, running the arguments, entering the callee.
 mod call;
 pub(crate) use call::{
-    Begun, CallResolution, CallTail, InternalName, MAX_ACTIVATION_DEPTH, SiteCall, SiteKeep,
-    Started, function_started,
+    Begun, CallTail, InternalName, MAX_ACTIVATION_DEPTH, SiteCall, SiteKeep, Started,
 };
 #[cfg(test)]
 use call::{Entered, entered_receiver};
@@ -770,11 +769,12 @@ impl Interp {
             // `exec_suspends` call `exec_guard` with the chunk its condition's
             // ops are in, so nothing reaches this arm with one.
             InstructionKind::Guard(_) => Err(Loud::instruction(&instruction.kind).into()),
-            InstructionKind::Reply { expression } => {
-                self.exec_reply(code, expression.as_ref().map(|e| code.body.expr(*e)))
-            }
-            // `FORWARD` and its options. See `exec_forward`.
-            InstructionKind::Forward(forward) => self.exec_forward(code, forward),
+            // A bare `REPLY`; one with an expression runs from its value
+            // (`Op::ExecWith`).
+            InstructionKind::Reply { expression: None } => self.exec_reply(),
+            // A bare `FORWARD`; one with an option runs from its parts. See
+            // `exec_forward`.
+            InstructionKind::Forward(forward) => self.exec_forward(code, instruction, forward),
             // A command that blocked with its activity pinned is resumed
             // here, whatever op its clause compiled to: a pinned wait re-enters
             // the clause through this function (`exec_suspends`). It ends the
@@ -803,11 +803,12 @@ impl Interp {
             InstructionKind::Address(address) if address.command.is_some() => {
                 Err(Loud::instruction(&instruction.kind).into())
             }
-            // `ADDRESS`: the forms that only name an environment -- the
-            // constant `ADDRESS env`, the computed `ADDRESS VALUE expr` and
-            // the bare toggle -- go to `exec_address`.
+            // `ADDRESS`: the forms that evaluate nothing -- the constant
+            // `ADDRESS env` and the bare toggle -- go to `exec_address`; the
+            // computed `ADDRESS VALUE expr` runs from its value
+            // (`Op::ExecValue`).
             InstructionKind::Address(address) => {
-                self.exec_address(code, address)?;
+                self.exec_address(code, instruction, address)?;
                 Ok(ExecOutcome::Done(Flow::Next))
             }
             _ => self
@@ -827,23 +828,6 @@ impl Interp {
         first_instruction: bool,
     ) -> Result<Flow, Failure> {
         match &instruction.kind {
-            InstructionKind::Say { expression } => {
-                let value = match expression {
-                    Some(expression) => Some(self.eval(code, code.body.expr(*expression))?),
-                    None => None,
-                };
-                self.say_evaluated(value)?;
-                Ok(Flow::Next)
-            }
-
-            InstructionKind::Assignment { target, value } => {
-                let value = self.eval(code, code.body.expr(*value))?;
-                // `None`: this engine resolves nothing ahead of time, so the
-                // write resolves its own slot the way it always has.
-                self.assign_evaluated(code, *target, value, None, false)?;
-                Ok(Flow::Next)
-            }
-
             // A simple variable back to unset (`Interp::clear_variable`, added
             // expressly for this and never `ObjRef::NIL`, which is a value
             // and not an absence -- `x = .nil; say x` and `y = .nil; drop y;
@@ -857,17 +841,13 @@ impl Interp {
                 Ok(Flow::Next)
             }
 
-            // `NUMERIC DIGITS`/`FUZZ`/`FORM`, every spelling `NumericSetting`
-            // has. See `exec_numeric`.
+            // A bare `NUMERIC DIGITS`/`FUZZ`/`FORM`, back to its default. One
+            // with an expression runs from its value (`Op::ExecValue`).
             InstructionKind::Numeric {
                 setting,
-                expression,
+                expression: None,
             } => {
-                self.exec_numeric(
-                    code,
-                    setting,
-                    expression.as_ref().map(|e| code.body.expr(*e)),
-                )?;
+                self.exec_numeric_value(setting, None)?;
                 Ok(Flow::Next)
             }
 
@@ -875,23 +855,8 @@ impl Interp {
             // raises 24.901 for
             // the interactive-only skip-count forms. See `exec_trace`.
             InstructionKind::Trace(setting) => {
-                self.exec_trace(code, setting)?;
+                self.exec_trace(code, instruction, setting)?;
                 Ok(Flow::Next)
-            }
-
-            // `EXIT`, bare or with a result. The value crosses out of the instruction loop
-            // as `Flow::Exit`, unconverted -- `Interp::exit_code_for` (`lib.rs`)
-            // is what turns it into a process exit code, and it runs once in
-            // `execute` rather than here, because a `Flow::Exit` can also
-            // come from inside a fragment (`run_fragment`'s own propagating
-            // arm), and the conversion needs nothing this loop knows
-            // that `execute` does not already have.
-            InstructionKind::Exit { expression } => {
-                let value = match expression {
-                    Some(expression) => Some(self.eval(code, code.body.expr(*expression))?),
-                    None => None,
-                };
-                self.returned_value(value, ReturnKeyword::Exit)
             }
 
             // A label is a traced no-op: executing a label instruction only
@@ -903,14 +868,6 @@ impl Interp {
             InstructionKind::Label { .. } => Ok(Flow::Next),
 
             InstructionKind::Nop => Ok(Flow::Next),
-
-            // `INTERPRET expr`: evaluate to a string, parse it as a fragment,
-            // run it against **this** activation, through `run_fragment`. The
-            // arm is thin because `run_fragment` is where the work is.
-            InstructionKind::Interpret { expression } => {
-                let value = self.eval(code, code.body.expr(*expression))?;
-                self.exec_interpret_value(index, instruction, source, value)
-            }
 
             // `IF`/`THEN`/`ELSE`. This arm resolves the whole construct
             // itself rather than leaving the outer loop to fall through the
@@ -1005,115 +962,15 @@ impl Interp {
                 }
             }
 
-            // `CALL name`, `CALL "name"`, `CALL (expr)` and `CALL ON`/`CALL
-            // OFF`.
-            InstructionKind::Call(call) => match &**call {
-                // `name` arrives already upcased for the symbol form and
-                // verbatim for the quoted one (`interrexx-parse`'s own `Call`
-                // doc). `literal` inverts into "may this search the label
-                // table": measured, `call "SUB"` with `sub:` present is
-                // Error 43.1 and not a call, so the quoted form bypasses the
-                // search entirely rather than merely matching case-sensitively.
-                interrexx_parse::Call::Named {
-                    name,
-                    literal,
-                    args,
-                } => self.exec_call(code, name, !*literal, code.body.args(args)),
-                // `CALL (expr)`: the target is evaluated in the caller, its
-                // value is traced, and the **verbatim** text is what the
-                // label search sees. Both halves are measured and they pull
-                // in opposite directions from the quoted form: `nm = 'SUB';
-                // call (nm)` runs `sub:`, so this form *does* search labels,
-                // while `nm = 'sub'; call (nm)` is Error 43.1 naming `sub`,
-                // so the value is not upcased on the way in.
-                interrexx_parse::Call::Dynamic { target, args } => {
-                    let value = self.eval(code, code.body.expr(*target))?;
-                    let target = self.dynamic_call_target(value)?;
-                    let name = self.to_text(target).to_vec();
-                    self.exec_call(code, &name, true, code.body.args(args))
-                }
-                // `CALL ON cond NAME label` / `CALL OFF cond`. Shares every
-                // line of its implementation with `SIGNAL ON`/`OFF` except
-                // the one `bool` that decides how the handler runs -- see
-                // `exec_condition_trap`, and `Trap`'s own doc comment
-                // (`activation.rs`) for the two measured behaviours that
-                // `bool` selects between.
-                interrexx_parse::Call::Trap(trap) => self.exec_condition_trap(trap, true),
-                // `CALL ns:name`, whose target is a public routine of that
-                // namespace and nothing else.
-                // It settles
-                // `RESULT` exactly as `Named` does, which is why it joins the
-                // same second half; what it does not do is search labels or
-                // builtins, so it has no `search_labels` to pass.
-                interrexx_parse::Call::Qualified {
-                    namespace,
-                    name,
-                    args,
-                } => {
-                    let namespace = code.symbols.name(*namespace).as_bytes();
-                    let name = code.symbols.name(*name).as_bytes();
-                    self.invoke_named_call(
-                        code,
-                        CallResolution::Qualified { namespace },
-                        name,
-                        code.body.args(args),
-                    )
-                }
-            },
-
-            // `RETURN`, bare or with a value. Unwinds to the activation
-            // boundary; `Flow::Return`'s own doc comment has why none of the
-            // other variants expresses that, and why the main body's own
-            // `RETURN` ends the program.
-            InstructionKind::Return { expression } => {
-                let value = match expression {
-                    Some(expression) => Some(self.eval(code, code.body.expr(*expression))?),
-                    None => None,
-                };
-                self.returned_value(value, ReturnKeyword::Return)
+            // `CALL ON cond NAME label` / `CALL OFF cond`. Shares every line of
+            // its implementation with `SIGNAL ON`/`OFF` except the one `bool`
+            // that decides how the handler runs -- see `exec_condition_trap`,
+            // and `Trap`'s own doc comment (`activation.rs`) for the two
+            // measured behaviours that `bool` selects between. The other `CALL`
+            // forms run from their ops (`Op::CallNamed`, `Op::CallDynamic`).
+            InstructionKind::Call(call) if let interrexx_parse::Call::Trap(trap) = &**call => {
+                self.exec_condition_trap(trap, true)
             }
-
-            // `SIGNAL label` and `SIGNAL VALUE`.
-            InstructionKind::Signal(signal) => match &**signal {
-                // `name` is already upcased for a bare symbol and verbatim
-                // for a quoted one (`interrexx-parse`'s own `Signal` doc), and
-                // **both forms search the label table** -- unlike `CALL
-                // "name"`, which never does, because `SIGNAL` has no
-                // builtin/external fallback for a literal spelling to
-                // deliberately bypass into. Measured: `signal "sub"` with
-                // `sub:` present still raises 16.1 (case-sensitive against
-                // the label's own upcased spelling, so the lowercase quoted
-                // form does not match), while `signal Sub` (bare, mixed
-                // case) and `signal "SUB"` both run it.
-                interrexx_parse::Signal::Label(name) => self.signal_to_label(name),
-                // `SIGNAL VALUE expr`. Its own `>K>` -- `"VALUE" => text`, at
-                // this clause's own indent with no `+2` the way `WHILE`/
-                // `UNTIL` carry (measured one `DO` deep: `signal value
-                // target` traces `>K>     "VALUE" => "THERE"` at the same
-                // indent as its own clause echo, unlike those two, which are
-                // evaluated as part of the *enclosing* `DO`/`LOOP`'s own
-                // step). The rendered text is then searched exactly like
-                // `Label`'s own bytes, with **no shape check on the value at
-                // all** -- measured, a number, an empty string and an
-                // ordinary non-label string all raise 16.1 naming that exact
-                // text, none of them a different error.
-                interrexx_parse::Signal::Value(expr) => {
-                    let value = self.eval(code, code.body.expr(*expr))?;
-                    // Rooted here rather than inside `signal_to_value`, which
-                    // the compiled stream reaches with the value already in a
-                    // register: the temp is what roots it across the render
-                    // there, and a second one would be a frame this clause
-                    // does not own.
-                    self.roots.activity_mut().push_temp(value);
-                    self.signal_to_value(value)
-                }
-                // `SIGNAL ON cond NAME label` / `SIGNAL OFF cond`. Unlike the
-                // two arms above it transfers no control of its own: it edits
-                // this activation's trap table and falls through to the next
-                // clause, and the transfer happens later, if the condition is
-                // ever raised.
-                interrexx_parse::Signal::Trap(trap) => self.exec_condition_trap(trap, false),
-            },
 
             // `PROCEDURE`, bare or with an `EXPOSE` list (D9r). Isolates the
             // callee's variable pool and aliases the exposed names back into
@@ -1146,30 +1003,10 @@ impl Interp {
             // `RAISE`, in all of its forms. See `exec_raise`, whose doc
             // comment carries the delivery table -- which is the whole of
             // this instruction and is not derivable from the grammar.
-            InstructionKind::Raise(raise) => self.exec_raise(code, raise, false),
+            InstructionKind::Raise(raise) => self.exec_raise(instruction, raise, false),
             // `THROW`, RAISE's operands raised to travel level to level
             // (`r[instr.throw.propagation]`).
-            InstructionKind::Throw(raise) => self.exec_raise(code, raise, true),
-
-            // `PUSH`/`QUEUE line`. One arm, not two copies that can
-            // drift: the two spellings differ only in
-            // which end of the queue the value lands on, decided below by
-            // which variant matched. The rendering, the `>>>` line and the
-            // write are `Interp::queue_evaluated`'s, shared with
-            // `crate::ir::Op::Queue`.
-            InstructionKind::Push { expression } | InstructionKind::Queue { expression } => {
-                let value = match expression {
-                    Some(expression) => Some(self.eval(code, code.body.expr(*expression))?),
-                    None => None,
-                };
-                let keyword = if matches!(instruction.kind, InstructionKind::Push { .. }) {
-                    QueueKeyword::Push
-                } else {
-                    QueueKeyword::Queue
-                };
-                self.queue_evaluated(value, keyword)?;
-                Ok(Flow::Next)
-            }
+            InstructionKind::Throw(raise) => self.exec_raise(instruction, raise, true),
 
             // `PARSE`, `ARG` and `PULL` run from their ops (`Op::ParseBegin`),
             // which hand the template engine the chunk their value regions are
@@ -1178,14 +1015,11 @@ impl Interp {
                 Err(Loud::instruction(&instruction.kind).into())
             }
 
-            // `OPTIONS`: the expression is evaluated, converted and traced, and
-            // nothing else.
-            InstructionKind::Options { expression } => {
-                let value = self.eval(code, code.body.expr(*expression))?;
-                self.exec_options_value(value)?;
-                Ok(Flow::Next)
-            }
-
+            // An instruction that evaluates an expression runs from the ops its
+            // expression compiled to (`SAY`, an assignment, `EXIT`, `RETURN`,
+            // `SIGNAL`, `PUSH`/`QUEUE`, `INTERPRET`, `OPTIONS`, `NUMERIC`
+            // with a value, the `CALL` forms but `ON`/`OFF`), so none reaches
+            // here.
             other => Err(Loud::instruction(other).into()),
         }
     }
@@ -1816,19 +1650,11 @@ impl Interp {
         Ok(ExecOutcome::Done(Flow::Next))
     }
 
-    /// `REPLY`, bare or with a value.
-    fn exec_reply(
-        &mut self,
-        code: &Code<'_>,
-        expression: Option<ExprRef<'_>>,
-    ) -> Result<ExecOutcome, Failure> {
+    /// A bare `REPLY`.
+    fn exec_reply(&mut self) -> Result<ExecOutcome, Failure> {
         self.reply_permitted()?;
         park_point!(self, crate::pinning::ParkKind::Reply);
-        let value = match expression {
-            Some(expression) => Some(self.eval(code, expression)?),
-            None => None,
-        };
-        self.exec_reply_value(value)
+        self.exec_reply_value(None)
     }
 
     /// `REPLY`'s check before its expression: 99.919 outside a method, which
@@ -1851,8 +1677,8 @@ impl Interp {
 
     /// `REPLY`'s work after its expression, from its value: the `>>>` line,
     /// then the checks made after the evaluation (98.935 for a second
-    /// `REPLY`), then the split. The walked instruction and `Op::ExecWith`
-    /// both run it.
+    /// `REPLY`), then the split. `Op::ExecWith` runs it, and a bare `REPLY`
+    /// with no value.
     fn exec_reply_value(&mut self, value: Option<ObjRef>) -> Result<ExecOutcome, Failure> {
         // The rooting and the `>>>` line are `RETURN`'s, for the same reason
         // and at the same indent: the expression evaluation is shared.
@@ -1877,59 +1703,45 @@ impl Interp {
         Ok(ExecOutcome::Split(value))
     }
 
-    /// `FORWARD`, with any of `TO`, `MESSAGE`, `CLASS`, `ARGUMENTS`, `ARRAY`
-    /// and `CONTINUE`, up to its send. Kept out of line so that
+    /// A bare `FORWARD`, with `CONTINUE` or without, up to its send: this
+    /// method's message, to its receiver, with the arguments it received. One
+    /// with an option runs from its parts (`Op::ForwardPart`, `Op::ExecWith`),
+    /// so it is loud here. Kept out of line so that
     /// [`Interp::exec_instruction`], which every [`crate::ir::Op::Exec`]
     /// instruction enters, does not carry its frame.
     #[inline(never)]
-    fn exec_forward(&mut self, code: &Code<'_>, forward: &Forward) -> Result<ExecOutcome, Failure> {
+    fn exec_forward(
+        &mut self,
+        code: &Code<'_>,
+        instruction: &Instruction,
+        forward: &Forward,
+    ) -> Result<ExecOutcome, Failure> {
+        if forward.array.is_some()
+            || forward_option_parts(code.body, forward)
+                .iter()
+                .any(|(_, expr)| expr.is_some())
+        {
+            return Err(Loud::instruction(&instruction.kind).into());
+        }
         let Some(identity) = self.activation().method_identity.as_ref() else {
             return Err(Raised::forward_outside_method().into());
         };
-        let receiver = identity.receiver;
-        let own_name = Rc::clone(&identity.name);
+        let target = identity.receiver;
+        let message = Rc::clone(&identity.name);
         let indent = self.activity.clause_state.current_value_indent;
-
-        // The option order is observable in the trace: `TO`, `MESSAGE`,
-        // `CLASS`, then whichever of `ARGUMENTS` and `ARRAY` is present. Under
-        // `trace i`, `forward to (t) message('OTHER') array(1,2)` emits `>K>
-        // "TO"`, `>K> "MESSAGE"` and `>K> "ARRAY"` in that order, with the
-        // `ARRAY` items' own `>A>` lines ahead of its keyword line.
-        let target = match &forward.to {
-            None => receiver,
-            Some(expr) => self.forward_keyword(code, code.body.expr(*expr), "TO")?,
-        };
-        let message = match &forward.message {
-            None => own_name,
-            Some(expr) => {
-                let value = self.forward_keyword(code, code.body.expr(*expr), "MESSAGE")?;
-                let text = self.required_string_value(value)?;
-                Rc::from(self.to_text(text).to_ascii_uppercase())
-            }
-        };
-        let start_scope = match &forward.class {
-            None => None,
-            Some(expr) => {
-                let value = self.eval(code, code.body.expr(*expr))?;
-                self.roots.activity_mut().push_temp(value);
-                self.forward_class(value)?;
-                Some(value)
-            }
-        };
-
         let (mut values, mark) = self.take_value_buffer();
-        let evaluated = self.forward_arguments(code, forward, &mut values, mark);
+        self.forward_original_arguments(&mut values);
         self.prepare_forward(
             ForwardSend {
                 target,
                 message,
-                start_scope,
+                start_scope: None,
                 mark,
                 continue_: forward.continue_,
                 indent,
             },
             values,
-            evaluated,
+            Ok(()),
         )
     }
 
@@ -2117,22 +1929,7 @@ impl Interp {
         self.trace_forward_keyword("CLASS", value)
     }
 
-    /// One `FORWARD` option that is a single expression: its value, rooted,
-    /// with its `>K>` line.
-    fn forward_keyword(
-        &mut self,
-        code: &Code<'_>,
-        expr: ExprRef<'_>,
-        keyword: &str,
-    ) -> Result<ObjRef, Failure> {
-        let value = self.eval(code, expr)?;
-        self.roots.activity_mut().push_temp(value);
-        self.trace_forward_keyword(keyword, value)?;
-        Ok(value)
-    }
-
-    /// One `FORWARD` option's `>K>` line, for a caller that has to evaluate
-    /// and trace at separate points.
+    /// One `FORWARD` option's `>K>` line, from the value its part's ops left.
     fn trace_forward_keyword(&mut self, keyword: &str, value: ObjRef) -> Result<(), Failure> {
         let traced = self.traced_string_value_text(value)?;
         self.trace_keyword(
@@ -2140,40 +1937,6 @@ impl Interp {
             keyword,
             &traced,
         );
-        Ok(())
-    }
-
-    /// The argument list a `FORWARD` sends, into a borrowed buffer so that
-    /// [`Interp::exec_forward`] returns it on the failure path too.
-    fn forward_arguments(
-        &mut self,
-        code: &Code<'_>,
-        forward: &Forward,
-        values: &mut Vec<Option<ObjRef>>,
-        mark: usize,
-    ) -> Result<(), Failure> {
-        if let Some(expr) = &forward.arguments {
-            let value = self.forward_keyword(code, code.body.expr(*expr), "ARGUMENTS")?;
-            return self.convert_forward_arguments(value, values, mark);
-        }
-        if let Some(items) = &forward.array {
-            for item in items {
-                match item {
-                    None => {
-                        self.trace_argument(self.activity.clause_state.current_value_indent, b"");
-                        values.push(None);
-                    }
-                    Some(expr) => {
-                        values.push(Some(
-                            self.eval_traced_argument(code, code.body.expr(*expr))?,
-                        ));
-                    }
-                }
-            }
-            self.trace_forward_array();
-            return Ok(());
-        }
-        self.forward_original_arguments(values);
         Ok(())
     }
 
@@ -2459,9 +2222,9 @@ impl Interp {
         }
     }
 
-    /// `SIGL`, set at the point of every control transfer -- `SIGNAL`'s own
-    /// two `step` arms and `Interp::invoke_call` (`CALL`, and `NodeKind::
-    /// Call` through `eval_call`, `eval.rs`) -- to `line`, always `self.
+    /// `SIGL`, set at the point of every control transfer -- `SIGNAL` and
+    /// `Interp::begin_call` (`CALL`, and `NodeKind::Call`'s expression form)
+    /// -- to `line`, always `self.
     /// current_clause_line` at the call site (`lib.rs`'s own doc comment on
     /// that field has why it is a field and not a parameter here).
     fn set_sigl(&mut self, line: usize) {
@@ -2550,8 +2313,7 @@ impl Interp {
             activation.trace_entry = activation.trace_entry.stepped();
         }
         // `TRACE`'s own `*-*` clause echo, and the single insertion point for
-        // it -- exactly the analogue of `eval`'s own split from `eval_node`,
-        // since this is the one place `run_bounded`'s loop (this function's
+        // it, since this is the one place `run_bounded`'s loop (this function's
         // only non-test caller) visits every flat instruction position it
         // steps, markers (`Then`/`Else`/ `Otherwise`/`When`/`WhenCase`/`Label`)
         // included, so every one of those is traced from its own execution.
@@ -2629,8 +2391,8 @@ impl Interp {
     }
 
     /// `INTERPRET`'s work after its expression, from its value: the string
-    /// request, the `>>>` line, the debug pause and the fragment's run. The
-    /// walked instruction and `Op::ExecWith` both run it.
+    /// request, the `>>>` line, the debug pause and the fragment's run, which
+    /// `Op::ExecWith` runs.
     pub(crate) fn exec_interpret_value(
         &mut self,
         index: usize,
@@ -2765,8 +2527,8 @@ impl Interp {
     }
 
     /// `OPTIONS`'s work after its expression, from its value: the string
-    /// request and the `>>>` line, and nothing else. The walked instruction
-    /// and `Op::ExecValue` both run it.
+    /// request and the `>>>` line, and nothing else, which `Op::ExecValue`
+    /// runs.
     pub(crate) fn exec_options_value(&mut self, value: ObjRef) -> Result<(), Failure> {
         self.roots.activity_mut().push_temp(value);
         let value = self.required_string_value(value)?;
@@ -2980,11 +2742,8 @@ impl Interp {
                     self.activation().method_identity.is_some(),
                     "Op::ExecWith replied outside a method, past an Op::ReplyCheck that refuses it"
                 );
-                // Recorded after the expression's ops, where the walked
-                // `exec_reply` records it before evaluating. Once the ops have
-                // finished the pins in force are the same at both points, but
-                // a pinning report for a `REPLY` whose expression parks, which
-                // only the walked path can do, differs between the two.
+                // Recorded after the expression's ops, which have finished,
+                // so the pins in force are the clause's own.
                 park_point!(self, crate::pinning::ParkKind::Reply);
                 self.exec_reply_value(Some(value))
             }

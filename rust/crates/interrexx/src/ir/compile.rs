@@ -3001,7 +3001,7 @@ fn push_arguments<'a>(
         };
         ops.push(Op::PushArg { src });
         // Behind the argument's own ops, so its `>L>`/`>V>` lines print
-        // first -- the order `invoke_call`'s own loop produces.
+        // first (`r[instr.call.args]`).
         if echoes_values && (trace_omitted || src != Op::ARG_OMITTED) {
             ops.push(Op::TraceArgument { src });
         }
@@ -3296,8 +3296,7 @@ fn compile_slot<'a>(
             }
             // **The arguments are ops of their own**, pushed as each one ran,
             // and the call op takes their values off the driver's argument
-            // stack instead of walking back to the node for expressions and
-            // evaluating each through `eval`.
+            // stack.
             NodeKind::Call { .. } | NodeKind::QualifiedCall { .. } => {
                 let site = if matches!(kind, NodeKind::QualifiedCall { .. }) {
                     super::UNCACHED_CALL
@@ -3386,7 +3385,7 @@ fn compile_slot<'a>(
                 ops.push(Op::SendScope { recv, scope: r });
             }
             // An omitted item owes no `>A>` line, where an omitted argument
-            // owes an empty one (`eval_list`).
+            // owes an empty one.
             parent @ (NodeKind::Call { .. }
             | NodeKind::QualifiedCall { .. }
             | NodeKind::Message { .. }
@@ -3394,7 +3393,7 @@ fn compile_slot<'a>(
                 let src = if omitted { Op::ARG_OMITTED } else { r };
                 ops.push(Op::PushArg { src });
                 // Behind the argument's own ops, so its `>L>`/`>V>` lines
-                // print first -- the order `invoke_call`'s own loop produces.
+                // print first.
                 if echoes_values && !(omitted && matches!(parent, NodeKind::List(_))) {
                     ops.push(Op::TraceArgument { src });
                 }

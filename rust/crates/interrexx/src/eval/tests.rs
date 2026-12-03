@@ -22,10 +22,10 @@ use interrexx_parse::{InstructionKind, Program, parse_program};
 use std::rc::Rc;
 
 /// Pushes a fresh top-level activation for `program`, the same setup
-/// `Interp::run` does, so a test can drive `eval` through a live
+/// `Interp::run` does, so a test can run one expression through a live
 /// activation without running the instruction loop: this module's tests
-/// are about `eval` itself, isolated from `step`'s surrounding dispatch, the same
-/// reason `run.rs`'s own test module keeps its own copy of the same
+/// are about the operators and reads, isolated from the clauses around them,
+/// the same reason `run.rs`'s own test module keeps its own copy of the same
 /// helper rather than sharing one through `run`.
 fn activate(interp: &mut Interp, program: Program) -> Rc<Program> {
     let program = Rc::new(program);
@@ -51,24 +51,44 @@ fn activate(interp: &mut Interp, program: Program) -> Rc<Program> {
     program
 }
 
-/// Parses `source` (one `SAY` of an expression), activates it, and
-/// evaluates that expression -- the one piece of machinery almost
-/// every test below needs.
-fn eval_source(interp: &mut Interp, source: &[u8]) -> Result<ObjRef, Failure> {
-    let program = parse_program(source.to_vec()).expect("test program parses");
-    let program = activate(interp, program);
-    let expr = match &program.main.instructions[0].kind {
-        InstructionKind::Say {
-            expression: Some(expr),
-        } => expr,
-        other => panic!("expected a SAY with an expression, got {other:?}"),
-    };
+/// Compiles the expression rooted at `root` in `program`'s main body as a
+/// value chunk and runs it on the activation on top of the stack, as a
+/// `::CONSTANT` value runs: unsettled, so its echo ops follow the trace
+/// setting in force, and against `Plan::default()`, so every read resolves by
+/// name. The step function's clause is the body's first.
+fn run_root(interp: &mut Interp, program: &Program, root: ExprId) -> Result<ObjRef, Failure> {
     let code = Code {
         body: &program.main,
         symbols: &program.symbols,
         plan: None,
     };
-    interp.eval(&code, code.body.expr(*expr))
+    let trace = interp.chunk_trace();
+    let plan = crate::plan::Plan::default();
+    let chunk = match crate::ir::compile_value(&program.main.exprs, root, &plan, trace, false) {
+        Ok(chunk) => chunk,
+        Err(crate::ir::Refused::Body(_)) => return Err(Raised::system_resources().into()),
+        Err(refused) => panic!("the expression did not compile: {refused:?}"),
+    };
+    interp.run_value_chunk(&code, &chunk, &program.main.instructions[0], 0, None)
+}
+
+/// The expression of `program`'s first clause, a `SAY`.
+fn say_expression(program: &Program) -> ExprId {
+    match &program.main.instructions[0].kind {
+        InstructionKind::Say {
+            expression: Some(expr),
+        } => *expr,
+        other => panic!("expected a SAY with an expression, got {other:?}"),
+    }
+}
+
+/// Parses `source` (one `SAY` of an expression), activates it, and runs
+/// that expression -- the one piece of machinery almost every test below
+/// needs.
+fn eval_source(interp: &mut Interp, source: &[u8]) -> Result<ObjRef, Failure> {
+    let program = parse_program(source.to_vec()).expect("test program parses");
+    let program = activate(interp, program);
+    run_root(interp, &program, say_expression(&program))
 }
 
 fn eval_text(interp: &mut Interp, source: &[u8]) -> Vec<u8> {
@@ -81,18 +101,7 @@ fn eval_text(interp: &mut Interp, source: &[u8]) -> Vec<u8> {
 /// rather than pushing a fresh one.
 fn eval_in_place(interp: &mut Interp, source: &[u8]) -> Result<ObjRef, Failure> {
     let program = parse_program(source.to_vec()).expect("test program parses");
-    let expr = match &program.main.instructions[0].kind {
-        InstructionKind::Say {
-            expression: Some(expr),
-        } => expr,
-        other => panic!("expected a SAY with an expression, got {other:?}"),
-    };
-    let code = Code {
-        body: &program.main,
-        symbols: &program.symbols,
-        plan: None,
-    };
-    interp.eval(&code, code.body.expr(*expr))
+    run_root(interp, &program, say_expression(&program))
 }
 
 fn eval_in_place_text(interp: &mut Interp, source: &[u8]) -> Vec<u8> {
@@ -140,8 +149,8 @@ fn the_small_int_fast_path_answers_what_the_general_path_answers() {
     let forms = [Form::Scientific, Form::Engineering];
 
     // Pinned to `is_arithmetic` in the direction that is a correctness
-    // claim: nothing listed here is outside the set `eval_arithmetic`
-    // dispatches. The other direction is not asserted and does not need
+    // claim: nothing listed here is outside the set `is_arithmetic`
+    // admits. The other direction is not asserted and does not need
     // to be -- an arithmetic operator missing from this list is one
     // `small_int_arith`'s own `_` arm declines, which costs speed and
     // cannot cost an answer.
@@ -334,18 +343,7 @@ fn a_variable_reads_through_the_plan() {
     let slot = interp.slot_of(b"X");
     let frame = interp.activation().frame;
     interp.roots.set_frame_slot(frame, slot, five);
-    let expr = match &program.main.instructions[0].kind {
-        InstructionKind::Say {
-            expression: Some(expr),
-        } => expr,
-        other => panic!("expected a SAY with an expression, got {other:?}"),
-    };
-    let code = Code {
-        body: &program.main,
-        symbols: &program.symbols,
-        plan: None,
-    };
-    let value = interp.eval(&code, code.body.expr(*expr)).unwrap();
+    let value = run_root(&mut interp, &program, say_expression(&program)).unwrap();
     assert_eq!(&*interp.to_text(value), b"5");
 }
 
@@ -572,18 +570,7 @@ fn the_three_concatenation_forms() {
     let slot = interp.slot_of(b"X");
     let frame = interp.activation().frame;
     interp.roots.set_frame_slot(frame, slot, a);
-    let expr = match &program.main.instructions[0].kind {
-        InstructionKind::Say {
-            expression: Some(expr),
-        } => expr,
-        other => panic!("expected a SAY with an expression, got {other:?}"),
-    };
-    let code = Code {
-        body: &program.main,
-        symbols: &program.symbols,
-        plan: None,
-    };
-    let value = interp.eval(&code, code.body.expr(*expr)).unwrap();
+    let value = run_root(&mut interp, &program, say_expression(&program)).unwrap();
     assert_eq!(&*interp.to_text(value), b"ab");
 }
 
@@ -739,31 +726,22 @@ fn a_logical_operator_reports_a_bad_left_operand() {
 
 // ---- NodeKind::Logical (the comma list) ----
 
-/// Parses `if <cond> then nop`, extracts the `IF`'s own `condition`
-/// (a `NodeKind::Logical` for a comma list, any other expression
-/// otherwise) and evaluates it directly, bypassing `run`. The only way
-/// to build one: comma-list syntax is gated to `IF`/`WHEN`/`GUARD`/
-/// `WHILE`/`UNTIL` in the parser (`exprs.rs`'s own doc comment on
-/// `NodeKind::Logical`). `IF`/`WHEN`/`WHILE`/`UNTIL` all run since
-/// Tasks 10/11, so a real program can reach one through `run` too --
-/// this helper stays because it isolates `eval`'s own handling of the
-/// condition from `step`'s surrounding dispatch, not because `run`
-/// cannot reach one at all.
+/// Parses `if <cond> then nop`, extracts the `IF`'s own `condition` (a
+/// `NodeKind::Logical` for a comma list, any other expression otherwise) and
+/// runs it as a value chunk, whose comma list ends in `Op::ListTest`s. The
+/// parser builds a comma list only as the condition of `IF`/`WHEN`/`GUARD`/
+/// `WHILE`/`UNTIL` (`exprs.rs`'s own doc comment on `NodeKind::Logical`); this
+/// isolates the list's own handling from the clause around it.
 fn eval_condition(interp: &mut Interp, source: &[u8]) -> Result<ObjRef, Failure> {
     let program = parse_program(source.to_vec()).expect("test program parses");
-    // Activated like `eval_source`'s own programs: `eval`'s own intermediate-value
-    // gate reads the *running activation's* `TRACE`, so there has to be one.
+    // Activated like `eval_source`'s own programs: the chunk's echo ops read
+    // the *running activation's* `TRACE`, so there has to be one.
     let program = activate(interp, program);
-    let code = Code {
-        body: &program.main,
-        symbols: &program.symbols,
-        plan: None,
-    };
     let condition = match &program.main.instructions[0].kind {
-        InstructionKind::If { condition, .. } => condition,
+        InstructionKind::If { condition, .. } => *condition,
         other => panic!("expected an IF, got {other:?}"),
     };
-    interp.eval(&code, code.body.expr(*condition))
+    run_root(interp, &program, condition)
 }
 
 fn eval_condition_text(interp: &mut Interp, source: &[u8]) -> Vec<u8> {
@@ -835,7 +813,7 @@ fn a_comma_list_short_circuits_on_the_first_false_element() {
     assert_eq!((raised.number, raised.sub), (42, 3));
 }
 
-// ---- the evaluation-depth limit ----
+// ---- a long chain ----
 
 /// A left-deep chain of `terms` `SAY`-able terms, joined by `||''`.
 fn chain(terms: usize) -> Vec<u8> {
@@ -847,13 +825,14 @@ fn chain(terms: usize) -> Vec<u8> {
     program
 }
 
-/// **A native chain past the limit runs, and that is the point of the
-/// limit rather than a hole in it.**
+/// A chain of operators runs on its ops however long it is: it enters no
+/// call level, so a long one reaches the depth a single term does.
 #[test]
-fn a_native_chain_past_the_eval_limit_runs() {
+fn a_long_native_chain_runs_at_the_depth_of_one_term() {
+    let one = crate::run_program("depth-one.rex", chain(1), crate::Invocation::none());
     let outcome = crate::run_program(
         "depth-native.rex",
-        chain(MAX_EVAL_DEPTH + 1),
+        chain(100_001),
         crate::Invocation::none(),
     );
     assert_eq!(
@@ -863,18 +842,16 @@ fn a_native_chain_past_the_eval_limit_runs() {
         String::from_utf8_lossy(&outcome.stderr)
     );
     assert_eq!(outcome.stdout, b"a\n");
-    assert!(
-        outcome.stack.max_depth < MAX_EVAL_DEPTH,
-        "a native chain recursed {} levels into eval, so this test no longer \
-         says that a compiled chain does not recurse",
-        outcome.stack.max_depth
+    assert_eq!(
+        outcome.stack.max_depth, one.stack.max_depth,
+        "a chain of operators entered a call level per term"
     );
 }
 
 // ---- NodeKind::Call: the internal-function expression form ----
 
 #[test]
-fn qualified_calls_resolve_after_arguments_in_the_driver_and_walker() {
+fn qualified_calls_resolve_after_arguments_in_every_shape() {
     // Each qualified call sits in a `SAY` value, a `CALL ns:f` instruction or
     // an argument of `CALL (sayer)`, and resolves once its own arguments have
     // run.
@@ -1042,7 +1019,7 @@ fn a_routine_returning_no_value_in_expression_form_raises_44_1() {
 /// exactly as it does through `CALL`, at rc 5, with no stdout (`SAY`
 /// never completes) and no stderr (an `EXIT` is not a condition, so
 /// nothing is reported). This exercises `Failure::Exited`'s whole reason
-/// for existing (`error.rs`): `eval`'s own return type has no `Flow` to
+/// for existing (`error.rs`): a function call's value has no `Flow` to
 /// carry the event through the way `CALL`'s instruction form does, so it
 /// travels as this `Failure` variant instead, unwound by every
 /// enclosing `?` with no special handling needed, until `execute`
@@ -1063,7 +1040,7 @@ fn an_exit_inside_a_routine_reached_by_expression_call_ends_the_whole_program() 
 /// producers -- an `EXIT` instruction (the test above) and a routine
 /// falling off its own end (`run_activation`'s own `Ok(Ended::Exited(
 /// None))` when its instruction loop runs out). The two are distinct events reaching the same
-/// `Ended::Exited` arm in `eval_call`, and the risk this test closes is
+/// `Ended::Exited` arm of `function_value` (`run/call.rs`), and the risk this test closes is
 /// specific: a version that only checked for an explicit `Exit` value
 /// while treating "no more instructions" as `Ended::Returned(None)`
 /// would misroute this case into `Raised::no_data_returned` (Error
@@ -1088,7 +1065,7 @@ fn a_routine_falling_off_its_own_end_in_expression_form_also_ends_the_whole_prog
 
 /// **Measured**: a caller's `RESULT` is unaffected by `f(1)` appearing in
 /// an expression, unlike `CALL`, which settles it on every return
-/// (`Interp::invoke_named_call`'s own doc, `run/call.rs`). `result = 'before'`
+/// (`Interp::settle_call_result`, `run/call.rs`). `result = 'before'`
 /// survives `zz = f(1)` untouched.
 #[test]
 fn an_internal_functions_expression_form_does_not_touch_result() {

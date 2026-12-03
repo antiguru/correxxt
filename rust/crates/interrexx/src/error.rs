@@ -315,8 +315,9 @@ impl Raised {
         Raised::syntax(34, 903, vec![found.to_vec()])
     }
 
-    /// 11.1: "Insufficient control stack space" -- the evaluation-depth limit
-    /// (`eval.rs`'s own `MAX_EVAL_DEPTH`). No substitution: the parse-side 11.1
+    /// 11.1: "Insufficient control stack space" -- the activation limit
+    /// (`MAX_ACTIVATION_DEPTH`) or a stack with too little left
+    /// (`Interp::stack_exhausted`). No substitution: the parse-side 11.1
     /// (nested parens/calls, Deviation 2) carries none either.
     pub(crate) fn insufficient_stack() -> Raised {
         let mut raised = Raised::syntax(11, 1, Vec::new());
@@ -341,7 +342,7 @@ impl Raised {
     }
 
     /// 44.1: an internal routine reached through `NodeKind::Call`'s expression
-    /// form (`f(...)`, `eval.rs`'s `eval_call`) ran to completion without a
+    /// form (`f(...)`, `Op::CallArgs`) ran to completion without a
     /// value to hand back -- a bare `RETURN`: `say f(1)` into `f: return` gives
     /// rc 212 and
     /// ```text
@@ -2158,11 +2159,12 @@ pub(crate) enum Failure {
     /// this through `Flow::Exit`/`Ended::Exited` instead, entirely through
     /// `Ok` returns, because `step` and `run_activation` both return a
     /// `Flow`/`Ended` that has room for "the program is exiting" as a
-    /// successful outcome. `eval`'s own return type is a plain `ObjRef`, with
+    /// successful outcome. A function call's value is a plain `ObjRef`, with
     /// no such room, so this variant is what lets the same event travel
-    /// through an expression instead: constructed once, in `eval_call`
-    /// (`eval.rs`), and then propagated by every intervening `?` completely
-    /// unremarked -- `Op::Clause`'s region's and `Interp::invoke_call`'s own
+    /// through an expression instead: constructed once, where a function
+    /// call's callee ended (`function_value`, `run/call.rs`), and then
+    /// propagated by every intervening `?` completely unremarked --
+    /// `Op::Clause`'s region's and the call paths' own
     /// generic "an `Err` escaped, record a site and re-throw" paths do not
     /// need to know this variant exists, because sealing a site nothing
     /// prints is harmless (`execute`, `lib.rs`, never calls `Raised::report`

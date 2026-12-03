@@ -1,9 +1,9 @@
 //! `ADDRESS`, `NUMERIC` and `TRACE`, and the `>I>`/`<I<` invocation lines.
 
 use super::{
-    Announced, Code, DirectiveKind, ExprRef, Failure, Form, Interp, Loud, NumericSetting, ObjRef,
-    Raised, Trace, TraceEntry, is_whole_number, raised_from_settings, raised_invalid_trace_letter,
-    raised_naming_the_operand, raised_numeric_trace_interactive_only,
+    Announced, Code, DirectiveKind, Failure, Form, Instruction, Interp, Loud, NumericSetting,
+    ObjRef, Raised, Trace, TraceEntry, is_whole_number, raised_from_settings,
+    raised_invalid_trace_letter, raised_naming_the_operand, raised_numeric_trace_interactive_only,
 };
 
 /// The longest `ADDRESS` environment name accepted, beyond which the
@@ -72,9 +72,13 @@ impl Interp {
         self.trace_mode().debug && !self.debug_pause()
     }
 
-    /// `NUMERIC DIGITS`/`FUZZ`/`FORM`, in every spelling the parser produces
-    /// (`NumericSetting`, `interrexx-parse`'s own `instruction.rs::numeric`).
-    pub(super) fn exec_trace(&mut self, code: &Code<'_>, setting: &Trace) -> Result<(), Failure> {
+    /// `TRACE`, every form but `TRACE VALUE`.
+    pub(super) fn exec_trace(
+        &mut self,
+        code: &Code<'_>,
+        instruction: &Instruction,
+        setting: &Trace,
+    ) -> Result<(), Failure> {
         match setting {
             Trace::Default => {
                 // The normal setting, which is silent here and is *not*
@@ -100,27 +104,21 @@ impl Interp {
             Trace::Skip(count) => {
                 self.set_debug_skip(*count)?;
             }
-            // `TRACE VALUE expr`: computed at run time, then classified
-            // exactly like a literal `TRACE` setting would have been --
-            // measured, `trace value 5` raises 24.901 like `trace 5`, and
-            // `trace value 'R'` behaves exactly like `trace r` (this
-            // task's report has both transcripts). A whole number is a
-            // skip count checked *before* trying it as a letter, matching
-            // `interrexx-parse`'s own `trace` parser's order (`instruction.rs`'s
-            // `whole_number` attempt precedes its `check_trace_setting`
-            // fallback).
-            Trace::Value(expression) => {
-                let value = self.eval(code, code.body.expr(*expression))?;
-                return self.exec_trace_value(code, value);
-            }
+            // `TRACE VALUE expr` runs from its value (`Op::ExecValue`,
+            // `exec_trace_value`).
+            Trace::Value(_) => return Err(Loud::instruction(&instruction.kind).into()),
         }
         self.announce_entry_after_trace(code);
         Ok(())
     }
 
-    /// `TRACE VALUE`'s work after its expression, from its value: what the
-    /// walked instruction does once it has evaluated it, and what
-    /// `Op::ExecValue` does for a compiled one.
+    /// `TRACE VALUE`'s work from the value its expression's ops left
+    /// (`Op::ExecValue`): classified exactly like a literal `TRACE` setting
+    /// -- measured, `trace value 5` raises 24.901 like `trace 5`, and `trace
+    /// value 'R'` behaves exactly like `trace r`. A whole number is a skip
+    /// count checked *before* trying it as a letter, matching
+    /// `interrexx-parse`'s own `trace` parser's order (`instruction.rs`'s
+    /// `whole_number` attempt precedes its `check_trace_setting` fallback).
     pub(crate) fn exec_trace_value(
         &mut self,
         code: &Code<'_>,
@@ -304,17 +302,18 @@ impl Interp {
         }
     }
 
-    /// `ADDRESS`'s three environment-naming forms. The caller has already
-    /// turned the command and `WITH` forms away.
+    /// `ADDRESS`'s environment-naming forms that evaluate nothing: the
+    /// constant `ADDRESS env` and the bare toggle. The caller has already
+    /// turned the command form away, and `ADDRESS VALUE` runs from its value
+    /// ([`Interp::exec_address_value`]).
     /// ```text
     /// address envC                    ->  ENVC
     /// address 'LiTeRaL'               ->  LiTeRaL
-    /// nm = 'mIxEd'; address value nm  ->  mIxEd
-    /// nm = 'mIxEd'; address (nm)      ->  mIxEd
     /// ```
     pub(super) fn exec_address(
         &mut self,
         code: &Code<'_>,
+        instruction: &Instruction,
         address: &interrexx_parse::Address,
     ) -> Result<(), Failure> {
         // `environment` before `dynamic`, because the environment is tested
@@ -336,17 +335,18 @@ impl Interp {
                 self.activation_mut().address.set_bytes(environment);
                 self.store_io_config(code, environment, address);
             }
-            (None, Some(expression)) => {
-                let value = self.eval(code, code.body.expr(*expression))?;
-                return self.exec_address_value(code, address, value);
-            }
+            // `ADDRESS VALUE expr` runs from its value (`Op::ExecValue`).
+            (None, Some(_)) => return Err(Loud::instruction(&instruction.kind).into()),
         }
         Ok(())
     }
 
-    /// `ADDRESS VALUE expr`'s work after its expression, from its value: what
-    /// the walked instruction does once it has evaluated it, and what
-    /// `Op::ExecValue` does for a compiled one.
+    /// `ADDRESS VALUE expr`'s work from the value its expression's ops left
+    /// (`Op::ExecValue`). The value is the name verbatim:
+    /// ```text
+    /// nm = 'mIxEd'; address value nm  ->  mIxEd
+    /// nm = 'mIxEd'; address (nm)      ->  mIxEd
+    /// ```
     pub(crate) fn exec_address_value(
         &mut self,
         code: &Code<'_>,
@@ -376,19 +376,6 @@ impl Interp {
         self.store_io_config(code, &text, address);
         self.give_result_buffer(text);
         Ok(())
-    }
-
-    pub(super) fn exec_numeric(
-        &mut self,
-        code: &Code<'_>,
-        setting: &NumericSetting,
-        expression: Option<ExprRef<'_>>,
-    ) -> Result<(), Failure> {
-        let value = match expression {
-            Some(expression) => Some(self.eval(code, expression)?),
-            None => None,
-        };
-        self.exec_numeric_value(setting, value)
     }
 
     /// `NUMERIC` once its expression, if it has one, has answered `value`:

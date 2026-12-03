@@ -242,12 +242,10 @@ pub(super) fn condition_runs() -> usize {
     CONDITION_RUNS.with(std::cell::Cell::get)
 }
 
-// Test-only instrumentation: how many value regions this thread has run, and
-// how many expressions it has handed to the tree walker.
+// Test-only instrumentation: how many value regions this thread has run.
 #[cfg(test)]
 thread_local! {
     static VALUE_REGION_RUNS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    static TREE_EVALS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]
@@ -300,19 +298,6 @@ pub(super) fn forget_value_regions(forget: bool) {
 #[cfg(test)]
 pub(super) fn value_regions_forgotten() -> bool {
     FORGET_VALUE_REGIONS.with(std::cell::Cell::get)
-}
-
-#[cfg(test)]
-pub(crate) fn count_tree_eval() {
-    if !counting() {
-        return;
-    }
-    TREE_EVALS.with(|evals| evals.set(evals.get() + 1));
-}
-
-#[cfg(test)]
-pub(crate) fn tree_evals() -> usize {
-    TREE_EVALS.with(std::cell::Cell::get)
 }
 
 // Test-only instrumentation: how many loop header tests this thread has run

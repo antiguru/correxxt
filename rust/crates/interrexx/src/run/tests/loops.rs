@@ -138,8 +138,9 @@ fn a_bare_repeat_count_traces_as_for_the_same_as_an_explicit_one() {
 /// own elements at all, only the list's overall result, under
 /// `TRACE R` (not merely `TRACE I`) -- measured, the oracle shows
 /// *three* `>>>` lines for `if 1, 1 then`, one per element plus one
-/// for the list, and `eval_logical_list`'s own fix (`eval.rs`) is what
-/// this test defends. The mutation it kills: removing that function's
+/// for the list, and `Interp::logical_list_item` (`eval.rs`), which the
+/// compiled list tests share, is what this test defends. The mutation it
+/// kills: removing that function's
 /// `self.trace_result(indent, &text)` call drops the middle two lines,
 /// leaving only the third (the condition's own, unaffected) --
 /// caught by this test and by neither of the pre-existing comma-list
@@ -443,7 +444,7 @@ fn leave_and_iterate_by_name_still_reach_a_compound_controlled_loop() {
 
 /// A compound control variable traces its own `>C>` before the setup's
 /// `>=>` and again before the re-tested pass's `>V>`, exactly the order
-/// `eval_node`'s own `Compound` arm uses for an ordinary read -- the
+/// an ordinary compound read uses -- the
 /// same order this fix's `bind_control` and its read-back both reuse
 /// rather than reimplement.
 #[test]

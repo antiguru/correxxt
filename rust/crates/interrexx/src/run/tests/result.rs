@@ -403,7 +403,7 @@ fn a_callees_clauses_echo_at_the_calling_clauses_indent_plus_two() {
 }
 
 /// `current_value_indent` is
-/// a fourth piece of level state `Interp::invoke_call` must restore on
+/// a fourth piece of level state `Interp::finish_call` must restore on
 /// the way out, alongside `activation_indent`/
 /// `clause_line_override` (that function's own doc comment) -- and this
 /// is the shape that tells a version missing the restore apart from a
@@ -438,7 +438,7 @@ fn current_value_indent_is_restored_after_a_nested_expression_call() {
 
 /// `current_value_indent`'s sibling field: `current_clause_line` (bundled
 /// with it into `ClauseState`) is a piece of level
-/// state `Interp::invoke_call` must restore on the way out.
+/// state `Interp::finish_call` must restore on the way out.
 #[test]
 fn current_clause_line_is_restored_after_a_nested_expression_call() {
     let mut interp = Interp::new();

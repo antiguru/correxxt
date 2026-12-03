@@ -1,5 +1,5 @@
 //! Core execution, one test per claim: output, variable slots, loud failure,
-//! evaluation depth and recursion limits.
+//! recursion limits.
 
 use interrexx::{NOT_IMPLEMENTED_EXIT, run_program};
 use interrexx_inventory::errors::expand;

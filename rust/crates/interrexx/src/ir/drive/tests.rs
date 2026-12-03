@@ -4,8 +4,7 @@ use super::super::{CALL_SITE_CACHE, QUICKENING};
 use super::{
     arith_hint_skips, call_site_hits, clause_op_entries, condition_runs, const_builds, exec_splits,
     forget_value_regions, frame_floor_high_water, load_constant_builds, loop_tests,
-    run_chunk_entries, stackless_entries, trace_op_echoes, tree_evals, value_region_ends,
-    value_region_runs,
+    run_chunk_entries, stackless_entries, trace_op_echoes, value_region_ends, value_region_runs,
 };
 use crate::scheduler::{Scripted, script, take_scripted};
 use crate::{Invocation, Outcome, execute, run_program};
@@ -664,7 +663,7 @@ fn a_call_inside_a_fragment_runs_on_the_rust_stack() {
     assert_eq!(entered, 0);
 }
 
-/// Recursion by function call adds evaluation depth per level and no native
+/// Recursion by function call adds one call level per call and no native
 /// stack: every level's call op is entered from the same driver frame.
 #[test]
 fn recursion_by_function_call_keeps_the_native_stack_flat() {
@@ -861,7 +860,7 @@ fn parse_trigger_calls_see_earlier_targets() {
 
 /// A `REPLY`'s expression runs as the method chunk's own ops: a call in it
 /// resolves at its call site once and answers from the site on every later
-/// invocation, which the walked expression never does. Outside a method the
+/// invocation. Outside a method the
 /// refusal comes before the expression, so a call in it does not run.
 #[test]
 fn a_reply_value_runs_from_its_compiled_ops() {
@@ -898,7 +897,7 @@ fn a_reply_value_runs_from_its_compiled_ops() {
 
 /// A `RAISE`'s expressions run as the chunk's own ops: a call in one resolves
 /// at its call site once and answers from the site on every later
-/// invocation, which the walked expression never does. A bad `SYNTAX`
+/// invocation. A bad `SYNTAX`
 /// number is refused before `DESCRIPTION` runs. An `ADDITIONAL` array
 /// request waits for `RETURN`'s expression.
 #[test]
@@ -1022,16 +1021,11 @@ fn loop_conditions_run_from_their_compiled_ops() {
 /// A loop's `WHILE` or `UNTIL` runs from its value region wherever neither
 /// the side table nor the loop's test region takes it: under `TRACE I`, as a
 /// comma list, where its clause can change the `TRACE` setting, and under
-/// interactive debug. None is walked.
+/// interactive debug.
 #[test]
 fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_region() {
     let runs = |program: &str, expected_stdout: &str| {
-        let before = (
-            condition_runs(),
-            loop_tests(),
-            value_region_runs(),
-            tree_evals(),
-        );
+        let before = (condition_runs(), loop_tests(), value_region_runs());
         let outcome = execute(
             TEST_PATH,
             program.as_bytes().to_vec(),
@@ -1044,7 +1038,6 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
             condition_runs() - before.0,
             loop_tests() - before.1,
             value_region_runs() - before.2,
-            tree_evals() - before.3,
         )
     };
     // Tested at k = 0, 1 and 2, under `TRACE I`: reads and operators, then a
@@ -1054,14 +1047,14 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
             "trace i\nk = 0\ndo while k < 2\n  k = k + 1\nend\ntrace o\nsay k\n",
             "2\n"
         ),
-        (0, 0, 3, 0)
+        (0, 0, 3)
     );
     assert_eq!(
         runs(
             "trace i\nk = 0\ndo while length(k) < 2 & k < 2\n  k = k + 1\nend\ntrace o\nsay k\n",
             "2\n"
         ),
-        (0, 0, 3, 0)
+        (0, 0, 3)
     );
     // An `UNTIL` comma list, tested after each of two passes.
     assert_eq!(
@@ -1069,7 +1062,7 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
             "k = 0\ndo until k > 0, k > 1\n  k = k + 1\nend\nsay k\n",
             "2\n"
         ),
-        (0, 0, 2, 0)
+        (0, 0, 2)
     );
     // A `WHILE` comma list holding a call.
     assert_eq!(
@@ -1077,7 +1070,7 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
             "k = 0\ndo while k < 2, length(k) = 1\n  k = k + 1\nend\nsay k\n",
             "2\n"
         ),
-        (0, 0, 3, 0)
+        (0, 0, 3)
     );
     // A `TRACE()` call in the condition.
     assert_eq!(
@@ -1085,7 +1078,7 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
             "k = 0\ndo while trace('o') \\== 'x' & k < 2\n  k = k + 1\nend\nsay k\n",
             "2\n"
         ),
-        (0, 0, 3, 0)
+        (0, 0, 3)
     );
     // Interactive debug, its pauses reading the queued lines.
     assert_eq!(
@@ -1094,54 +1087,49 @@ fn loop_conditions_the_side_table_and_test_region_leave_run_from_their_value_reg
              k = k + 1\nend\nsay k\n",
             "2\n"
         ),
-        (0, 0, 3, 0)
+        (0, 0, 3)
     );
 }
 
 /// A `GUARD ... WHEN` of reads and operators runs its condition from the side
 /// table while `TRACE` shows no intermediates; one that calls a function, a
-/// comma list, and any under `TRACE I` run from its value region. None is
-/// walked.
+/// comma list, and any under `TRACE I` run from its value region.
 #[test]
 fn guard_conditions_run_from_their_compiled_ops() {
     let runs = |method: &str, expected_stdout: &str| {
         let program = format!(
             "say .g~new~m\n::class g\n::method init\n  expose n\n  n = 2\n::method m\n  expose n\n{method}\n  return n\n"
         );
-        let before = (condition_runs(), value_region_runs(), tree_evals());
+        let before = (condition_runs(), value_region_runs());
         let outcome = execute(
             TEST_PATH,
             program.into_bytes(),
             false,
             Invocation::none().with_deadline(RUN_DEADLINE),
         );
-        let ran = (
-            condition_runs() - before.0,
-            value_region_runs() - before.1,
-            tree_evals() - before.2,
-        );
+        let ran = (condition_runs() - before.0, value_region_runs() - before.1);
         assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
         assert_eq!(String::from_utf8_lossy(&outcome.stdout), expected_stdout);
         ran
     };
-    assert_eq!(runs("  guard on when n * 2 = 4", "2\n"), (1, 0, 0));
-    assert_eq!(runs("  guard off when n > 1", "2\n"), (1, 0, 0));
+    assert_eq!(runs("  guard on when n * 2 = 4", "2\n"), (1, 0));
+    assert_eq!(runs("  guard off when n > 1", "2\n"), (1, 0));
     assert_eq!(
         runs("  guard on when length(n) = 1", "2\n"),
-        (0, 1, 0),
+        (0, 1),
         "a condition that calls a function ran from the side table, which cannot park"
     );
-    assert_eq!(runs("  guard on when n = 2, n > 1", "2\n"), (0, 1, 0));
+    assert_eq!(runs("  guard on when n = 2, n > 1", "2\n"), (0, 1));
     assert_eq!(
         runs("  trace i\n  guard on when n = 2\n  trace o", "2\n"),
-        (0, 1, 0),
+        (0, 1),
         "a condition run from the side table under TRACE I would drop its intermediate lines"
     );
 }
 
 /// A `GUARD ... WHEN` re-tested after a pinned wait -- reached from a method a
 /// native method calls -- runs from its value region again, as its first test
-/// did, and walks nothing.
+/// did.
 #[test]
 fn a_guard_retested_after_a_pinned_wait_runs_its_value_region() {
     let program = "o = .g~new\nm = o~start('waiter')\ncall SysSleep 0.05\no~set\nsay m~result\n\
@@ -1152,7 +1140,7 @@ fn a_guard_retested_after_a_pinned_wait_runs_its_value_region() {
                    ::method compare unguarded\n  expose v\n  use arg l, r\n  \
                    guard off when check(v)\n  return l - r\n\
                    ::routine check\n  return arg(1) = 1\n";
-    let before = (value_region_runs(), tree_evals());
+    let before = value_region_runs();
     let outcome = execute(
         TEST_PATH,
         program.as_bytes().to_vec(),
@@ -1163,8 +1151,8 @@ fn a_guard_retested_after_a_pinned_wait_runs_its_value_region() {
     assert_eq!(outcome.exit_code, 0, "{stderr}");
     assert_eq!(outcome.stdout, b"1 2\n");
     assert_eq!(
-        (value_region_runs() - before.0, tree_evals() - before.1),
-        (2, 0),
+        value_region_runs() - before,
+        2,
         "the first test and the one after the pinned wait"
     );
 }
@@ -1234,11 +1222,11 @@ fn a_value_region_lookup_that_misses_is_loud() {
 /// `PARSE` and `USE ARG`, runs from its value region wherever it is
 /// evaluated -- in a clause the compiler hands the template engine, in a
 /// walked clause the engine takes at run time, under `TRACE I` and in the
-/// compiled walk -- and walks nothing.
+/// compiled walk.
 #[test]
 fn parse_operands_and_message_targets_run_from_their_value_regions() {
     let runs = |program: &str, expected_stdout: &str| {
-        let before = (value_region_runs(), tree_evals());
+        let before = value_region_runs();
         let outcome = execute(
             TEST_PATH,
             program.as_bytes().to_vec(),
@@ -1247,7 +1235,7 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
         );
         assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
         assert_eq!(String::from_utf8_lossy(&outcome.stdout), expected_stdout);
-        (value_region_runs() - before.0, tree_evals() - before.1)
+        value_region_runs() - before
     };
     let f = "exit\nf: return '-'\n";
     assert_eq!(
@@ -1255,7 +1243,7 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
             &format!("parse upper value 'a-b' with x (f()) y\nsay x y\n{f}"),
             "A B\n"
         ),
-        (1, 0),
+        1,
         "the template engine's pattern"
     );
     assert_eq!(
@@ -1263,7 +1251,7 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
             &format!("parse value .object~new with x (f()) y\nsay x '|' y\n{f}"),
             "an Object | \n"
         ),
-        (1, 0),
+        1,
         "a walked clause the engine takes at run time"
     );
     assert_eq!(
@@ -1271,7 +1259,7 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
             &format!("trace i\nparse value 'a-b c' with x (f()) y ' ' z\ntrace o\nsay x y z\n{f}"),
             "a b c\n"
         ),
-        (2, 0),
+        2,
         "under TRACE I, a literal pattern runs from its region too"
     );
     assert_eq!(
@@ -1280,7 +1268,7 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
              k: return 'K'\n",
             "a b\n"
         ),
-        (3, 0),
+        3,
         "the compiled walk's message-term targets: two receivers and an argument"
     );
     assert_eq!(
@@ -1289,7 +1277,7 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
              r: use arg d~a, d[k()] = 'z'\nreturn\nk: return 'K'\n",
             "1 z\n"
         ),
-        (5, 0),
+        5,
         "USE ARG's message-term targets, bound and defaulted, and none for an omitted one"
     );
 }

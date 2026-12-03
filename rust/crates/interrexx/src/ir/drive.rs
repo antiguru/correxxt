@@ -31,7 +31,7 @@ use super::counters::{
     count_run_chunk_entry, count_stackless_entry, count_trace_op_echo, count_value_region_run,
     exec_splits, forget_value_regions, frame_floor_high_water, load_constant_builds, loop_tests,
     record_frame_floor, record_value_region_end, run_chunk_entries, stackless_entries,
-    trace_op_echoes, tree_evals, value_region_ends, value_region_runs,
+    trace_op_echoes, value_region_ends, value_region_runs,
 };
 #[cfg(test)]
 pub(crate) use super::counters::{counting, resume_counters, suspend_counters};
@@ -636,8 +636,7 @@ macro_rules! region_ops {
                     }
                 }
                 // The `>F>` line the op above owes, emitted
-                // behind it because `eval`'s own hook is
-                // post-order and this is the same line.
+                // behind it: a value line follows the value.
                 Op::TraceFunction { node, src } => {
                     // **The gate in front of the lookup, not
                     // only inside `trace_intermediate`.** That
@@ -724,9 +723,7 @@ macro_rules! region_ops {
                 }
                 // **A native expression op**:
                 // the literal's value, built from the chunk's
-                // own interned bytes through the same
-                // `Interp::literal` that `eval_node`'s `Literal`
-                // arm calls, with `eval.rs` not entered at all.
+                // own interned bytes through `Interp::literal`.
                 // It emits nothing -- `Op::TraceLiteral` below
                 // is the line that loading a literal owes.
                 Op::Const { dst, konst } => {
@@ -769,9 +766,8 @@ macro_rules! region_ops {
                 // A constant symbol's own value: its upcased
                 // spelling, built through the same
                 // `Interp::literal` `Op::Const` above uses and
-                // read out of the symbol table `code` carries,
-                // which is what `eval_node`'s own `Constant`
-                // arm does. It emits nothing -- the
+                // read out of the symbol table `code` carries.
+                // It emits nothing -- the
                 // `Op::TraceLiteral` below is the line it owes
                 // too, because both print `>L>`.
                 Op::LoadConstant { symbol, dst } => {
@@ -836,10 +832,8 @@ macro_rules! region_ops {
                     $self.echo_literal(value);
                 }
                 // **The second native expression op**: one bare
-                // symbol's own value, through the same
-                // `Interp::read_symbol` that `eval_node`'s
-                // `Variable`/`Stem`/`Compound` arms enter, with
-                // `eval.rs` itself not entered at all. It emits
+                // symbol's own value, through
+                // `Interp::read_symbol`. It emits
                 // nothing -- `Op::TraceRead` below is what
                 // reading a symbol owes.
                 Op::Load {
@@ -936,12 +930,10 @@ macro_rules! region_ops {
                 }
                 // **A native expression op**: one arithmetic
                 // operator applied to two registers, through
-                // the same `Interp::arith_small_int` and
-                // `Interp::arith_general` that
-                // `eval_arithmetic` enters, with `eval.rs`
-                // itself not entered at all -- for the operands
-                // either, which is what the ops in front of
-                // this one are. It emits nothing --
+                // `Interp::arith_small_int` and
+                // `Interp::arith_general`; the operands are
+                // what the ops in front of this one left.
+                // It emits nothing --
                 // `Op::TraceOperator` below is what applying an
                 // operator owes.
                 Op::Arith {
@@ -970,12 +962,7 @@ macro_rules! region_ops {
                     // The operands are rooted by the registers
                     // they came from, which is what
                     // `arith_general` requires of a caller and
-                    // is why no frame is pushed here where
-                    // `eval_arithmetic` pushes one: it has to
-                    // root values held in Rust locals across
-                    // the evaluation of the operand after them,
-                    // and this op's operands were rooted before
-                    // it ran.
+                    // is why no frame is pushed here.
                     let mut quick = None;
                     if $chunk.tries_small_int(*hint) {
                         quick = $self.arith_small_int(*op, left, right);
@@ -1004,11 +991,9 @@ macro_rules! region_ops {
                 // **Every other binary operator**: one
                 // concatenation, comparison or logical
                 // operator applied to two registers, through
-                // the same `Interp::apply_binary` that
-                // `eval_node`'s own binary arm enters, with
-                // `eval.rs` itself not entered at all -- for
-                // the operands either, which is what the ops in
-                // front of this one are. It emits nothing --
+                // `Interp::apply_binary`; the operands are what
+                // the ops in front of this one left. It emits
+                // nothing --
                 // `Op::TraceOperator` below is what applying an
                 // operator owes.
                 Op::Binary {
@@ -1038,12 +1023,7 @@ macro_rules! region_ops {
                     // The operands are rooted by the registers
                     // they came from, which is what
                     // `apply_binary` requires of a caller and
-                    // is why no frame is pushed here where
-                    // `eval_node`'s own arm pushes one: it has
-                    // to root values held in Rust locals across
-                    // the evaluation of the operand after them,
-                    // and this op's operands were rooted before
-                    // it ran.
+                    // is why no frame is pushed here.
                     // **A chain appends to the string it is building**
                     // where the op before it built one: `onto` says the
                     // left operand came from that op, and the comparison
@@ -1081,12 +1061,10 @@ macro_rules! region_ops {
                     $self.echo_operator(*op, value);
                 }
                 // **A prefix operator**: `+`, `-` or `\`
-                // applied to one register, through the same
-                // `Interp::apply_prefix` that
-                // `Interp::eval_prefix` enters, with `eval.rs`
-                // itself not entered at all -- for the operand
-                // either, which is what the ops in front of
-                // this one are. It emits nothing --
+                // applied to one register, through
+                // `Interp::apply_prefix`; the operand is what
+                // the ops in front of this one left. It emits
+                // nothing --
                 // `Op::TracePrefix` below is what applying an
                 // operator owes.
                 Op::Prefix { op, src, dst } => {
@@ -1108,11 +1086,7 @@ macro_rules! region_ops {
                     // The operand is rooted by the register it
                     // came from, which is what `apply_prefix`
                     // requires of a caller and is why no frame
-                    // is pushed here where `eval_prefix` pushes
-                    // one: it has to root a value held in a
-                    // Rust local across the operator's own
-                    // allocation, and this op's operand was
-                    // rooted before it ran.
+                    // is pushed here.
                     let value = match $self.apply_prefix(*op, value) {
                         Ok(value) => value,
                         Err(failure) => break $cold Err(failure),
@@ -2327,7 +2301,7 @@ impl Interp {
     }
 
     /// [`Interp::run_call_args`] up to the point its callee's body would run.
-    /// An entered callee keeps the evaluation depth it counted until
+    /// An entered callee keeps the call level it counted until
     /// [`Interp::finish_function_op`].
     #[inline(never)]
     fn begin_call_args(
@@ -2389,7 +2363,7 @@ impl Interp {
             return self.begin_kept_call_args(chunk, site, resolved, spelling, mark, keep);
         }
         let probe = 0u8;
-        self.enter_eval_node(&raw const probe)?;
+        self.enter_call_level(&raw const probe)?;
         let started = self.begin_call_over_pushed_args(resolved, spelling, mark);
         if !matches!(started, Ok(Started::Entered)) {
             self.activity.depth -= 1;
@@ -2411,7 +2385,7 @@ impl Interp {
         keep: SiteKeep,
     ) -> Result<Started<ObjRef>, Failure> {
         let probe = 0u8;
-        if let Err(failure) = self.enter_eval_node(&raw const probe) {
+        if let Err(failure) = self.enter_call_level(&raw const probe) {
             self.end_site_keep(chunk, keep, false);
             return Err(failure);
         }
@@ -2429,7 +2403,7 @@ impl Interp {
     }
 
     /// A function call op's value once its callee's body has ended `ended`,
-    /// with the evaluation depth its start counted given back.
+    /// with the call level its start counted given back.
     fn finish_function_op(&mut self, ended: Result<Ended, Failure>) -> Result<ObjRef, Failure> {
         let value = self.finish_function(ended);
         self.activity.depth -= 1;
@@ -2583,7 +2557,7 @@ impl Interp {
 
     /// One [`Op::Send`] up to the point a Rexx body it enters would run, or
     /// the value its `dst` takes where it answered without entering one. An
-    /// entered body keeps the evaluation depth this counted until
+    /// entered body keeps the call level this counted until
     /// [`Interp::finish_send_op`].
     #[inline(never)]
     fn begin_send_op(
@@ -2609,7 +2583,7 @@ impl Interp {
         };
         let receiver = registers.get(recv);
         let probe = 0u8;
-        self.enter_eval_node(&raw const probe)?;
+        self.enter_call_level(&raw const probe)?;
         let caller = self.caller();
         let mut values = std::mem::take(&mut self.activity.value_buffer);
         let started = self.begin_send_at(receiver, name, memo, &values[mark..], caller);
@@ -2899,7 +2873,7 @@ impl Interp {
         };
         let receiver = registers.get(recv);
         let probe = 0u8;
-        self.enter_eval_node(&raw const probe)?;
+        self.enter_call_level(&raw const probe)?;
         let caller = self.caller();
         let mut values = std::mem::take(&mut self.activity.value_buffer);
         // Without the site's memo, which keeps `begin_send_at` to the one
@@ -2956,8 +2930,8 @@ impl Interp {
     }
 
     /// [`Op::SendScope`]: the scope override `scope` of a send to `receiver`
-    /// is a class, and one in the receiver's behaviour, checked in that order
-    /// as `Interp::message_term` checks it.
+    /// is a class, and one in the receiver's behaviour, checked in that order,
+    /// both before the arguments run.
     #[inline(never)]
     fn check_send_scope(&mut self, receiver: ObjRef, scope: ObjRef) -> Result<(), Failure> {
         if !self.heap.is_class(scope) {
@@ -2967,8 +2941,7 @@ impl Interp {
     }
 
     /// A `~~` send's delivery: it answers its receiver `receiver` in place
-    /// of what the send answered, and the `>M>` line shows the receiver
-    /// (`Interp::message_term`).
+    /// of what the send answered, and the `>M>` line shows the receiver.
     #[cold]
     #[inline(never)]
     fn deliver_cascade(

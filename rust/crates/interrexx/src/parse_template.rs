@@ -912,8 +912,8 @@ impl Interp {
                 }
                 Ok(value)
             }
-            // A bare stem read raises no `NOVALUE` (`eval_node`'s own arm has
-            // the measured pair) and announces no resolved name.
+            // A bare stem read raises no `NOVALUE` (`Interp::read_stem`) and
+            // announces no resolved name.
             crate::run::NameShape::Stem => {
                 let value = self.read_stem(name);
                 if self.tracing_intermediates() {

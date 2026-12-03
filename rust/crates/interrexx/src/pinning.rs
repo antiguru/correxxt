@@ -203,11 +203,9 @@ mod counter {
         SecurityManager,
         LoopHeader,
         Interpret,
-        TreeEval,
         /// A value region a step function runs on the Rust stack
         /// (`Interp::run_value`).
         ValueRegion,
-        TreeSend,
         /// The setter of a message-term `PARSE` or `USE ARG` target, sent
         /// from the clause's step function (`Interp::assign_message_target`).
         TargetSend,

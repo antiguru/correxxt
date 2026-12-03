@@ -1802,17 +1802,13 @@ mod measured {
             .join(" > ")
     }
 
-    /// Whether `frames` holds a kind other than the tree-evaluated,
-    /// value-region, target-setter and `Op::Exec` frames.
-    fn pinned_beyond_tree(frames: &[PinKind]) -> bool {
+    /// Whether `frames` holds a kind other than the value-region,
+    /// target-setter and `Op::Exec` frames.
+    fn pinned_beyond_clause(frames: &[PinKind]) -> bool {
         frames.iter().any(|frame| {
             !matches!(
                 frame,
-                PinKind::TreeEval
-                    | PinKind::ValueRegion
-                    | PinKind::TreeSend
-                    | PinKind::TargetSend
-                    | PinKind::OpExec
+                PinKind::ValueRegion | PinKind::TargetSend | PinKind::OpExec
             )
         })
     }
@@ -1886,7 +1882,7 @@ mod measured {
         let beyond: u64 = rows
             .iter()
             .flat_map(|(_, _, report)| &report.parks)
-            .filter(|((_, frames), _)| pinned_beyond_tree(frames))
+            .filter(|((_, frames), _)| pinned_beyond_clause(frames))
             .map(|(_, count)| count)
             .sum();
         let all: u64 = rows
@@ -1925,7 +1921,7 @@ mod measured {
             by_kind.push_str(&format!("| {what} | {park} | {frames} | {count} |\n"));
         }
         let text = format!(
-            "{summary}\narrivals {all}, with a frame other than TreeEval, TreeSend or OpExec {beyond}\n\n{by_kind}\n{per_test}"
+            "{summary}\narrivals {all}, with a frame other than ValueRegion, TargetSend or OpExec {beyond}\n\n{by_kind}\n{per_test}"
         );
         let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(file);
         fs::write(&out, &text).expect("cannot write the table");
