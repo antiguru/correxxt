@@ -104341,7 +104341,11 @@ SYNTAX 1 The String class [text]
 </code></pre>
 <div class="rule" id="r-native.calls.throw.handler"><a href="native/calls.html#r-native.calls.throw.handler">[native.calls.throw.handler]</a></div>
 <p>A command handler that throws a condition throws it at the clause that issued
-the command, from where it goes on as above, and <code>RC</code> is not set.</p>
+the command, from where it goes on as above, and <code>RC</code> is not set. A <code>SYNTAX</code>
+or thrown condition that Rexx code the handler called raised, and that the
+handler leaves in place, is raised at that clause the same way: its
+<code>POSITION</code> is that clause's line, and so is the line an error report for it
+names, while its traceback still has the clauses the handler's calls ran.</p>
 <pre><code class="language-rexx">call fxaddhandler 'N2ZQT'
 call on user late name never
 do
