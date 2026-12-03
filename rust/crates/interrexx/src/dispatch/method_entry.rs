@@ -83,10 +83,8 @@ impl Interp {
             resolution.method,
             crate::guards::directive_guarded(&directive.kind),
         );
-        // The same guard `Interp::invoke_call` takes and for the same
-        // reason: a method that sends itself a message is an unbounded
-        // recursion, and it must become a reportable condition rather than a
-        // native abort.
+        // A method entered is an activation as a call's callee is, so it
+        // takes the same check (`Interp::begin_call`).
         let probe = 0u8;
         if self.nesting_depth() >= MAX_ACTIVATION_DEPTH || self.stack_exhausted(&raw const probe) {
             return Err(Raised::insufficient_stack().into());

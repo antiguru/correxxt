@@ -355,15 +355,17 @@ fn deep_pinned_recursion_on_a_pool_thread_raises_11() {
     );
 }
 
-/// The same recursion on a pool thread of the shipped size reaches the
-/// activation depth cap, as it does on the interpreter's thread.
+/// The same recursion on a pool thread of the shipped size runs each level's
+/// callback on that thread's stack, so the stack check ends it, past 10,000
+/// levels and short of the depth bound.
 #[test]
-fn callback_recursion_on_a_pool_thread_reaches_the_depth_cap() {
+fn callback_recursion_on_a_pool_thread_goes_as_deep_as_its_stack() {
     let ran = run(DEEP, None);
     assert_eq!(ran.outcome.exit_code, 245, "{}", ran.stderr());
+    assert!(ran.stderr().contains("Error 11.1:"), "{}", ran.stderr());
     let levels = ran.stderr().matches("SEND0").count();
     assert!(
-        levels + 2 >= crate::run::MAX_ACTIVATION_DEPTH,
+        levels > 10_000 && levels < crate::run::MAX_ACTIVATION_DEPTH,
         "{levels} levels"
     );
 }

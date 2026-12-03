@@ -221,9 +221,8 @@ fn unbounded_call_recursion_raises_11_1_rather_than_overflowing() {
     let stderr = String::from_utf8(outcome.stderr).expect("the report is ASCII");
     // The report's own two lines, verbatim from the oracle. Everything above
     // them is the echo stack, one `call sub` per activation the recursion
-    // reached -- the same shape the oracle prints, at a different depth: it
-    // echoes as many lines as its native stack allows (see
-    // `MAX_ACTIVATION_DEPTH`) where this echoes `MAX_ACTIVATION_DEPTH` of them.
+    // reached, the shape the oracle prints. Their count is the depth bound
+    // (`MAX_ACTIVATION_DEPTH`); the oracle's follows its native stack.
     assert!(
         stderr.ends_with(&expand(&format!(
             "     2 *-* call sub\n\
@@ -235,14 +234,14 @@ fn unbounded_call_recursion_raises_11_1_rather_than_overflowing() {
     );
     assert_eq!(
         stderr.lines().filter(|l| l.ends_with("call sub")).count(),
-        10_000,
+        100_000,
         "one echo per activation, and every one of them popped again on the \
          way out rather than the stack unwinding through a native abort"
     );
 }
 
-/// The same bound for an external routine recursing on itself, whose levels
-/// each run a nested driver.
+/// The same for an external routine recursing on itself, whose levels each
+/// run a nested driver.
 #[test]
 fn unbounded_external_recursion_raises_11_1_rather_than_overflowing() {
     let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("external-recursion");
@@ -258,11 +257,14 @@ fn unbounded_external_recursion_raises_11_1_rather_than_overflowing() {
         interrexx::Invocation::none().with_directory(dir),
     );
 
-    assert_eq!(
-        String::from_utf8_lossy(&outcome.stdout),
-        "11.1 9998\n",
-        "{}",
-        String::from_utf8_lossy(&outcome.stderr)
-    );
+    // Each level runs a nested driver on the Rust stack, so the stack check
+    // ends this recursion, below the depth bound and past where a bound of
+    // 10,000 would have.
+    let stdout = String::from_utf8_lossy(&outcome.stdout);
+    let depth = stdout
+        .strip_prefix("11.1 ")
+        .and_then(|rest| rest.trim_end().parse::<usize>().ok())
+        .unwrap_or_else(|| panic!("{stdout}{}", String::from_utf8_lossy(&outcome.stderr)));
+    assert!(depth > 10_000, "{depth} levels");
     assert_eq!(outcome.exit_code, 0);
 }

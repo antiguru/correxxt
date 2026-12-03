@@ -1428,12 +1428,25 @@ impl Interp {
     /// The activation at `depth`, counted as [`Activity::frames`] counts: `0`
     /// is the running one.
     pub(crate) fn frame_at(&self, depth: usize) -> Option<&Activation> {
+        match self.frame_slot(depth)? {
+            FrameSlot::Running => self.activity.running.as_deref(),
+            FrameSlot::Suspended(index) => self.activity.suspended.get(index).map(Box::as_ref),
+        }
+    }
+
+    /// Where the activation at `depth` is kept, or `None` past the deepest.
+    /// [`Interp::frame_at`] and [`Interp::frame_at_mut`] both index through
+    /// this, so they cannot disagree; `frames` counts the same way
+    /// (`frame_slot_counts_as_frames_does`).
+    fn frame_slot(&self, depth: usize) -> Option<FrameSlot> {
         match depth.checked_sub(usize::from(self.activity.running.is_some())) {
-            None => self.activity.running.as_deref(),
-            Some(below) => {
-                let index = self.activity.suspended.len().checked_sub(below + 1)?;
-                self.activity.suspended.get(index).map(Box::as_ref)
-            }
+            None => Some(FrameSlot::Running),
+            Some(below) => self
+                .activity
+                .suspended
+                .len()
+                .checked_sub(below + 1)
+                .map(FrameSlot::Suspended),
         }
     }
 
@@ -1497,26 +1510,10 @@ impl Interp {
 
     /// [`Interp::frame_at`] for a caller that has to write.
     pub(crate) fn frame_at_mut(&mut self, depth: usize) -> Option<&mut Activation> {
-        // **The two indexings are separate code and this is what holds them
-        // equal.** `frames` counts forwards from the running activation and
-        // this counts backwards into a vector that is oldest first, so an
-        // off-by-one here would write one activation's `~invocation` id onto
-        // its caller -- a wrong answer with nothing to notice it, since both
-        // are plausible numbers.
-        let expected = self.frames().nth(depth).map(|activation| activation.id);
-        let found = match depth.checked_sub(usize::from(self.activity.running.is_some())) {
-            None => self.activity.running.as_deref_mut(),
-            Some(below) => match self.activity.suspended.len().checked_sub(below + 1) {
-                None => None,
-                Some(index) => self.activity.suspended.get_mut(index).map(Box::as_mut),
-            },
-        };
-        debug_assert_eq!(
-            found.as_ref().map(|activation| activation.id),
-            expected,
-            "frame_at and frame_at_mut disagree about the activation at depth {depth}"
-        );
-        found
+        match self.frame_slot(depth)? {
+            FrameSlot::Running => self.activity.running.as_deref_mut(),
+            FrameSlot::Suspended(index) => self.activity.suspended.get_mut(index).map(Box::as_mut),
+        }
     }
 
     pub(crate) fn activation(&self) -> &Activation {
@@ -1840,6 +1837,70 @@ impl TrapMap {
     #[cfg(test)]
     pub(crate) fn contains_key(&self, name: &[u8]) -> bool {
         self.get(name).is_some()
+    }
+}
+
+/// Where [`Interp::frame_slot`] finds an activation: the running one, or
+/// an index into the suspended ones, oldest first.
+#[derive(Clone, Copy)]
+enum FrameSlot {
+    Running,
+    Suspended(usize),
+}
+
+#[cfg(test)]
+mod frame_tests {
+    use std::rc::Rc;
+
+    use crate::Interp;
+    use crate::plan::BodyKey;
+
+    /// [`Interp::frame_at`] and [`Interp::frame_at_mut`] answer, at every
+    /// depth, the activation `frames` reaches at that depth, and nothing past
+    /// the deepest: `frames` counts forwards from the running activation, and
+    /// the indexing counts backwards into a vector kept oldest first.
+    #[test]
+    fn frame_slot_counts_as_frames_does() {
+        let mut interp = Interp::new();
+        let program =
+            Rc::new(interrexx_parse::parse_program(b"nop".to_vec()).expect("a NOP program parses"));
+        let program_id = interp.programs.insert(Rc::clone(&program));
+        for live in 1..=4 {
+            let plan = interp.plan_for(
+                BodyKey {
+                    program: program_id,
+                    directive: None,
+                },
+                &program.main,
+                &program.symbols,
+                &program.source,
+            );
+            let frame = interp.roots.push_slots(plan.len());
+            let id = interp.next_activation_id();
+            interp.push_activation(crate::Activation::new(
+                id,
+                Rc::clone(&program),
+                program_id,
+                plan,
+                frame,
+            ));
+            let ids: Vec<_> = interp.frames().map(|activation| activation.id).collect();
+            assert_eq!(ids.len(), live);
+            for (depth, id) in ids.iter().enumerate() {
+                assert_eq!(
+                    interp.frame_at(depth).map(|a| a.id),
+                    Some(*id),
+                    "depth {depth}"
+                );
+                assert_eq!(
+                    interp.frame_at_mut(depth).map(|a| a.id),
+                    Some(*id),
+                    "depth {depth}"
+                );
+            }
+            assert!(interp.frame_at(live).is_none());
+            assert!(interp.frame_at_mut(live).is_none());
+        }
     }
 }
 
