@@ -281,8 +281,10 @@ handler second DELAY
 <a href="index.html#r-cond.index.untrapped">the untrapped rule</a> says, it becomes the SYNTAX
 condition <code>4.1</code> at the same clause, which a SYNTAX trap sees under the name
 SYNTAX, and <a href="index.html#r-cond.index.syntax">the SYNTAX rule</a> says what follows when none
-answers. That condition has <code>CODE</code> <code>4.1</code>, <code>RC</code> 4 and no description, whatever
-description the RAISE instruction gave.</p>
+answers. That condition has <code>CODE</code> <code>4.1</code>, <code>RC</code> 4, no description and an
+<code>ADDITIONAL</code> Array whose one item is <code>HALT</code>, whatever description and
+additional information the RAISE instruction gave, and so has the one that a
+RAISE PROPAGATE of a HALT that nothing traps gives.</p>
 <pre><code class="language-rexx">say 'before'
 raise halt
 say 'not reached'
@@ -295,6 +297,38 @@ s: o = condition('o')
 say condition('c') o~code o~rc '['condition('d')']'
 </code></pre>
 <pre><code class="language-output">SYNTAX 4.1 4 []
+</code></pre>
+<pre><code class="language-rexx">signal on syntax name s
+raise halt additional ('a') description 'd'
+s: call show condition('o')
+do
+  raise halt array (1, 2)
+catch c = syntax
+  call show c
+end
+do
+  do
+    raise halt additional ('a')
+  catch halt
+    raise propagate
+  end
+catch c = syntax
+  call show c
+end
+signal on syntax name t
+x = fxcondition('HALT', 'desc', .array~of('extra'))
+exit
+t: call show condition('o')
+exit
+show: use arg c
+  say c~code c~additional~class~id c~additional~items c~additional[1]
+  return
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">4.1 Array 1 HALT
+4.1 Array 1 HALT
+4.1 Array 1 HALT
+4.1 Array 1 HALT
 </code></pre>
 
                     </main>
