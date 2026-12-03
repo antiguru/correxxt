@@ -211,7 +211,10 @@ err>        >O>   " " => "instruction 0"
 err>        >>>   "instruction 0"
 
 # `TRACE()` in a `::constant` expression turns `TRACE I` on part way through
-# it, and the rest of the expression echoes its values
+# it, and the rest of the expression echoes its values. The package enters
+# under `TRACE R`: with tracing off at entry the oracle runs a class's
+# constants in one activation and echoes `>I>`/`<I<` lines interrexx does not
+# (#1180)
 
 program
 say .k~c
