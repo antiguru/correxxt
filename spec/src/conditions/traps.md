@@ -295,8 +295,19 @@ When the clause that a SIGNAL trap ends also raised a condition that a [CALL
 trap](r:cond.traps.call) answered, the routine of that trap is called before
 control goes to the label, from that clause: `SIGL` there is its line, and the
 traceback of a condition that the routine raises and that nothing takes ends
-with that clause, as the routine's caller, at its indentation. The example
-writes the traceback lines that the error report gives.
+with that clause, as the routine's caller, at its indentation. The SIGNAL
+trap is still `ON` while the routine runs, so an internal routine starts with
+it `ON` as [the scope rule](r:cond.traps.scope) says, and a condition that the
+routine raises and does not take itself reaches the trap as one that the clause
+raised: the trap answers that condition in place of the first. The trap
+becomes `OFF`, and `SIGL` and `RC` are set, when control goes to the label
+after the routine has returned, so the routine sees the `RC` that was there
+before the clause, and the label sees the line of the clause and the `RC` of
+the condition, whatever the routine set. Where the clause leaves a block that
+has a FINALLY clause, the trap is turned off before the routine runs and the
+routine is called from that FINALLY clause instead, as [the FINALLY
+page](r:instr.finally.handlers) says. The first example writes the traceback
+lines that the error report gives.
 
 ```rexx
 .traceoutput~destination(.echoes~new)
@@ -323,6 +334,71 @@ notready:
 handler 6
     14 *-*       y = 1/0
      6 *-*     x = linein('no-such-file.txt') || zz
+```
+
+```rexx
+call on notready
+signal on syntax
+x = linein('no-such-file.txt') || (1/0)
+say 'not reached'
+exit
+syntax:
+  say 'syntax' sigl rc condition('o')~position
+  return
+notready:
+  say 'handler' sigl
+  n = twice(2)
+  say 'sigl now' sigl
+  y = 1 + 'a'
+  say 'not reached either'
+  return
+twice: return arg(1) * 2
+```
+
+```output
+handler 3
+sigl now 11
+syntax 13 41 13
+syntax 3 42 3
+```
+
+```rexx
+call on notready name fromRoutine
+signal on syntax
+x = linein('no-such-file.txt') || (1/0)
+say 'not reached'
+exit
+syntax:
+  say 'syntax' sigl rc condition('o')~position
+  exit
+::routine fromRoutine
+  say 'routine'
+  y = 1 + 'a'
+  say 'not reached either'
+```
+
+```output
+routine
+syntax 3 41 11
+```
+
+```rexx
+call on notready
+signal on syntax
+rc = 'before'
+x = linein('no-such-file.txt') || (1/0)
+exit
+syntax:
+  say 'label' rc
+  exit
+notready:
+  say 'handler' rc
+  return
+```
+
+```output
+handler before
+label 42
 ```
 
 r[cond.traps.signal.label]
