@@ -496,22 +496,3 @@ out> notified sent again: USER X 0 1
 out> notified sent again: no error
 out> sent again: good
 out> caught USER X 0 good
-
-# Not a ruling: the oracle crashes on this program (corpus/oracle-crashes.txt
-# entry 72), so this crate's answer is pinned here instead.
-run
-lang/throw_interactive_untrapped.rex
-----
-rc> 0
-out> body
-out> after
-err>        +++ "LINUX COMMAND <dir>/throw_interactive_untrapped.rex"
-err>      9 *-*   a = 1
-err>        >>>     "1"
-err> +++ Interactive tracing is on; TRACE OFF ends it and an empty line continues.
-err> +++ Interactive trace error 4:   Program interrupted.
-err> +++ Interactive trace error 4.1:  Program interrupted with USER BOOM condition.
-err> +++ Interactive trace error 4:   Program interrupted.
-err> +++ Interactive trace error 4.901:  Program interrupted with USER BOOM condition; no port.
-err> +++ Interactive trace error 40:   Incorrect call to routine.
-err> +++ Interactive trace error 40.1:  External routine "&1" failed.

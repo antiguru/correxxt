@@ -1536,6 +1536,7 @@ lang/throw_in_finally.rex
 lang/throw_inherited_signal_on.rex
 lang/throw_in_init.rex
 lang/throw_in_string_method.rex
+lang/throw_interactive_untrapped.rex
 lang/throw_interpret.rex
 lang/throw_interpret_uncaught.rex
 lang/throw_in_uninit_described.rex
