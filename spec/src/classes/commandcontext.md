@@ -996,9 +996,10 @@ string value, the description is the default string value of the object, as
 [the answer rule](r:conv.string.answer) says. `additional` is the `ADDITIONAL`
 entry of the condition object, the object as it was given, and when it is
 omitted or `.nil` the condition object has no such entry. The condition object
-has `RC`, holding the `rc` object. `condition` and `rc` are required: `SYNTAX
-93.901` when they are fewer than two, `SYNTAX 93.903` when an omitted place
-stands for one of them, and `SYNTAX 93.902` for more than four arguments. A
+has `RC`, holding the `rc` object, and no `RESULT` entry. `condition` and `rc`
+are required: `SYNTAX 93.901` when they are fewer than two, `SYNTAX 93.903`
+when an omitted place stands for one of them, and `SYNTAX 93.902` for more than
+four arguments. A
 call with a wrong number of arguments and a bad `condition`, such as
 `raise('BOGUS')`, raises the error of one of them, as [the precedence
 rule](r:conv.error.precedence) says. A `condition` that is none of the forms
@@ -1017,13 +1018,19 @@ do word over 'ERROR FAILURE NOTREADY USER DEFAULTS NILS'~makearray(' ')
   address spec_cc_raise word
   say word 'returned, rc' '<'rc'>' .rs
 end
+do
+  address spec_cc_raise 'DEFAULTS'
+catch o = error
+  say 'caught rc' o~rc 'result' o~hasIndex('RESULT')
+end
 x = .commandhandler~deregister('spec_cc_raise')
 exit
 trap:
   o = condition('o')
   if o~hasIndex('ADDITIONAL') then add = o~additional~class~id
   else add = 'none'
-  say '  trap' condition('c') '<'condition('d')'>' 'rc' rc 'entry' o~rc add
+  say '  trap' condition('c') '<'condition('d')'>' 'rc' rc 'entry' o~rc add,
+    'result' o~hasIndex('RESULT')
   return
 ::class raiser inherit CommandHandler
 ::method command
@@ -1041,18 +1048,19 @@ trap:
 ```
 
 ```output
-  trap ERROR <about error> rc 5 entry 5 String
+  trap ERROR <about error> rc 5 entry 5 String result 0
 ERROR returned, rc <5> 1
-  trap FAILURE <FAILURE> rc six entry six none
+  trap FAILURE <FAILURE> rc six entry six none result 0
 FAILURE returned, rc <six> -1
-  trap NOTREADY <> rc 7.5 entry 7.5 none
+  trap NOTREADY <> rc 7.5 entry 7.5 none result 0
 NOTREADY returned, rc <7.5> 0
-  trap USER SPEC <user text> rc 8 entry 8 Array
+  trap USER SPEC <user text> rc 8 entry 8 Array result 0
 USER returned, rc <8> 0
-  trap ERROR <DEFAULTS> rc 9 entry 9 none
+  trap ERROR <DEFAULTS> rc 9 entry 9 none result 0
 DEFAULTS returned, rc <9> 1
-  trap ERROR <NILS> rc 10 entry 10 none
+  trap ERROR <NILS> rc 10 entry 10 none result 0
 NILS returned, rc <10> 1
+caught rc 9 result 0
 ```
 
 ```rexx

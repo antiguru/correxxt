@@ -61,6 +61,11 @@ pub(crate) struct HeldFailure {
     objects: [Option<ObjRef>; 7],
     /// The line `SIGL` is set to where a trap takes the failure.
     line: usize,
+    /// The failing clause and the indentation it is echoed at, which this
+    /// level's `StackFrame` names where the failure goes on from the block
+    /// (`r[instr.finally.frames]`).
+    clause: usize,
+    indent: usize,
     /// The trap that took the failure before the clause ran, which takes it
     /// once the clause has run; lost with the failure where the clause
     /// replaces it.
@@ -153,6 +158,8 @@ impl Interp {
                 activity.traceback_object.take(),
             ],
             line: activity.clause_state.line(),
+            clause: activity.clause_state.clause_index(),
+            indent: activity.clause_state.current_value_indent,
             claim,
             sends,
         })
@@ -183,6 +190,8 @@ impl Interp {
                     traceback,
                 ],
             line,
+            clause,
+            indent,
             claim,
             sends,
         } = *held;
@@ -205,6 +214,8 @@ impl Interp {
         activity.reraised_object = reraised_object;
         activity.traceback_object = traceback;
         activity.clause_state.relocate(line);
+        activity.clause_state.current_clause_index = clause;
+        activity.clause_state.current_value_indent = indent;
         if let Some(claim) = claim {
             activity.finally_claim = Some(Box::new(claim));
         }

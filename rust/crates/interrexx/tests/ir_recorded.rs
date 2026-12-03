@@ -644,7 +644,13 @@ fn every_case_file_answers_as_recorded() {
 /// files record.
 fn render_engine(program: &str) -> String {
     let outcome = run(program.as_bytes().to_vec());
-    assert_eq!(outcome.chunks_refused, 0, "the compiler refused this body");
+    // `chunks_refused` counts only an op naming a register outside its
+    // chunk, a compiler defect; a body or clause past a width raises
+    // `SYNTAX 5`, which the recorded answer shows.
+    assert_eq!(
+        outcome.chunks_refused, 0,
+        "the compiler emitted an op naming a register outside its chunk"
+    );
 
     // The message text of an error report is not specified, so a recorded
     // answer holds the code and subcode of each report on stderr and not its
@@ -685,7 +691,7 @@ fn compare_inline_cases(cases: &[InlineCase]) {
         );
         assert_eq!(
             outcome.chunks_refused, 0,
-            "[{}] the compiler refused this body",
+            "[{}] the compiler emitted an op naming a register outside its chunk",
             case.name
         );
     }
@@ -943,14 +949,13 @@ fn compare_outcome(case: &Case, outcome: &Outcome) -> Option<String> {
                 .to_string(),
         );
     }
-    // **The assertion this sweep exists for now.** A body the compiler refuses
-    // used to run on the tree-walker, which made a refusal invisible: both
-    // arms agreed because both tree-walked. There is no fallback now, so a
-    // refusal is a failure -- and this population is the widest evidence in
-    // the tree that none happens.
+    // `chunks_refused` counts only an op naming a register outside its
+    // chunk, which ends the run loudly: a compiler defect. A body or clause
+    // past a width raises `SYNTAX 5` instead and is not counted; the output
+    // comparison below is what shows one.
     if outcome.chunks_refused != 0 {
         return Some(format!(
-            "the compiler refused a body {} times",
+            "the compiler emitted an op naming a register outside its chunk {} times",
             outcome.chunks_refused
         ));
     }

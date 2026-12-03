@@ -120,14 +120,17 @@ fn records_the_stack_cost_of_one_eval_frame() {
     let mut program = b"say 'a'".to_vec();
     for term in 1..TERMS {
         // The empty string either way: only the expression's *shape* differs,
-        // and one call is what puts the whole chain through `eval`.
+        // and one call of more arguments than an op's `argc` holds is what
+        // puts the whole chain through `eval`.
         if term == 5 {
-            program.extend_from_slice(b"||substr('x',1,0)");
+            program.extend_from_slice(b"||z(");
+            program.extend_from_slice(vec!["1"; usize::from(u16::MAX) + 1].join(",").as_bytes());
+            program.push(b')');
         } else {
             program.extend_from_slice(b"||''");
         }
     }
-    program.push(b'\n');
+    program.extend_from_slice(b"\nexit\nz: return ''\n");
 
     let outcome = run_program(PROGRAM_PATH, program, interrexx::Invocation::none());
     assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);

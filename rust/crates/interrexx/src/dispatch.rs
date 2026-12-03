@@ -2774,8 +2774,8 @@ impl Interp {
         if self.receiver_has_scope(target, scope) {
             return Ok(());
         }
-        let named_target = self.string_value_text(target)?;
-        let named_scope = self.string_value_text(scope)?;
+        let named_target = self.error_name_text(target)?;
+        let named_scope = self.error_name_text(scope)?;
         Err(Raised::scope_override_not_a_scope(&named_target, &named_scope).into())
     }
 
@@ -4804,7 +4804,7 @@ impl Interp {
     /// The receiver as 97.1 names it: the string value, which is **not** the
     /// string value [`Interp::to_text`] answers for every receiver.
     fn message_target_text(&mut self, receiver: ObjRef) -> Result<Vec<u8>, Failure> {
-        self.string_value_text(receiver)
+        self.error_name_text(receiver)
     }
 
     /// One whole `target~name(...)` term: the receiver, the scope override,

@@ -785,6 +785,14 @@ impl Interp {
         // handler reports line 8, alone, and a version that kept the first
         // site reports line 3.
         let site = self.activity.failure_site.take();
+        // A CATCH clause echoes the failed clause at the indentation of the
+        // clauses inside its block, which is the one it runs at.
+        let caller = match catch {
+            true => site
+                .clone()
+                .map(|site| site.at_indent(self.activity.clause_state.current_value_indent)),
+            false => site.clone(),
+        };
         let sites = std::mem::take(&mut self.activity.failure_sites);
         let frames = std::mem::take(&mut self.activity.failure_frames);
         for &frame in &frames {
@@ -885,10 +893,20 @@ impl Interp {
         if self.heap_over_limit && self.running_user_program() {
             self.heap_limit_raised();
         }
-        if let Some(exit) = self.deliver_pending(false)? {
-            return Ok(Some(exit.value()));
+        // The handlers run as called from the failed clause: an error one of
+        // them raises that nothing takes has that clause as the handler's
+        // caller in its traceback, as on the FINALLY path
+        // (`r[instr.catch.handlers]`).
+        match self.deliver_pending(false) {
+            Ok(Some(exit)) => Ok(Some(exit.value())),
+            Ok(None) => Ok(None),
+            Err(failure) => {
+                if self.activity.failure_site.is_none() {
+                    self.activity.failure_site = caller;
+                }
+                Err(failure)
+            }
         }
-        Ok(None)
     }
 
     /// Runs every handler this clause boundary owes, in the order the

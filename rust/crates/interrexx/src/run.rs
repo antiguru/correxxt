@@ -10,7 +10,7 @@ use crate::activation::{
 use crate::builtin;
 use crate::clause::{ClauseEntry, ClauseOutcome, ClauseValue, HandlerExit};
 use crate::error::{FailureSite, Raised, Search};
-use crate::ir::{BodyEngine, NodePath};
+use crate::ir::BodyEngine;
 use crate::plan::{BodyKey, CompoundName, Package, TailPiece};
 use crate::scheduler::ExecOutcome;
 use crate::trace::{
@@ -27,9 +27,9 @@ use interrexx_core::{
 };
 use interrexx_num::{ArithError, CompareOp, Form, Number, SettingsError, compare_decoded};
 use interrexx_parse::{
-    Args, Branches, CodeBody, ConditionTrap, ControlExpr, DirectiveKind, EndStyle, ExprId, ExprRef,
-    ExprView, Forward, Fragment, Guard, Instruction, InstructionKind, Loop, LoopConditional,
-    LoopKind, NumericSetting, ProgramSource, Raise, SymbolId, Trace, Use, UseTarget, VariableRef,
+    Args, CodeBody, ConditionTrap, ControlExpr, DirectiveKind, EndStyle, ExprId, ExprRef, ExprView,
+    Forward, Fragment, Guard, Instruction, InstructionKind, Loop, LoopConditional, LoopKind,
+    NumericSetting, ProgramSource, Raise, SymbolId, Trace, Use, UseTarget, VariableRef,
 };
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -87,8 +87,8 @@ pub(crate) use loops::QuickTest;
 #[cfg(test)]
 use loops::numeric_less;
 pub(crate) use loops::{
-    FlatLoop, FlatStart, FlatStep, HeaderRole, LOOP_CONDITION_SLOT, LoopHeaderValues, TestOpen,
-    loop_header_plan, loop_header_slot,
+    FlatLoop, FlatStart, FlatStep, HeaderRole, LoopHeaderValues, TestOpen, loop_header_plan,
+    loop_header_slot,
 };
 
 /// A `FORWARD` with its options evaluated and checked, whose send the driver
@@ -648,10 +648,18 @@ impl Interp {
                 let Some(body) = body_of(&program, selector) else {
                     return Err(Loud::missing_body().into());
                 };
-                let Some(chunk) = self.chunk_for(key, trace, body, &program.symbols, &plan) else {
-                    return Err(Loud::chunk_refused().into());
-                };
-                chunk
+                // A body past a width of its compiled form raises 5 in the
+                // activation that enters it, before any of its clauses runs
+                // (`docs/design/expressions.md`, "Where Error 5 is raised").
+                match self.chunk_for(key, trace, body, &program.symbols, &plan) {
+                    Ok(chunk) => chunk,
+                    Err(crate::ir::Refused::Body(_)) => {
+                        return Err(Raised::system_resources().into());
+                    }
+                    Err(crate::ir::Refused::Operand) => {
+                        return Err(Loud::chunk_refused().into());
+                    }
+                }
             }
         };
         Ok(crate::ir::Level {
@@ -3769,6 +3777,13 @@ impl Interp {
         self.activity.failure_origin = None;
         self.activity.failure_propagated = crate::activity::Propagated::BOTH;
         self.activity.failure_reraised = true;
+        self.render_failure_sites();
+    }
+
+    /// Turns the levels recorded so far into echoed lines alone, so that
+    /// none of them is the line the report names: that is the line of the
+    /// next level to record a clause.
+    pub(crate) fn render_failure_sites(&mut self) {
         for site in self
             .activity
             .failure_sites
@@ -3998,147 +4013,6 @@ impl Interp {
             ConditionTrace::Result(indent),
             raised_if_not_logical,
         )
-    }
-
-    /// The expression an op's address names: expression `slot` of
-    /// `instruction`, then `path`'s steps down from that slot's root.
-    pub(crate) fn chunk_node_at<'a>(
-        body: &'a CodeBody,
-        instruction: &'a Instruction,
-        slot: u16,
-        path: NodePath,
-    ) -> Option<ExprRef<'a>> {
-        let mut node = match (&instruction.kind, slot) {
-            (InstructionKind::Assignment { value, .. }, 0) => body.expr(*value),
-            // The one expression of an instruction that computes a value and
-            // does something with it, slot `0`. A bare form holds no
-            // expression at all, so it names no node and matches no arm here.
-            (
-                InstructionKind::Say {
-                    expression: Some(expression),
-                }
-                | InstructionKind::Return {
-                    expression: Some(expression),
-                }
-                | InstructionKind::Exit {
-                    expression: Some(expression),
-                }
-                | InstructionKind::Push {
-                    expression: Some(expression),
-                }
-                | InstructionKind::Queue {
-                    expression: Some(expression),
-                },
-                0,
-            ) => body.expr(*expression),
-            (InstructionKind::Forward(forward), slot) => {
-                forward_slot(body, forward, u32::from(slot))?
-            }
-            // The two instructions whose slot `0` exists only in one of their
-            // forms. Both are reachable: the expression is compiled through
-            // `push_value` like any other, so a call inside it emits an
-            // `Op::CallExpr` that addresses the node from here.
-            (InstructionKind::Signal(signal), 0) => match &**signal {
-                interrexx_parse::Signal::Value(expression) => body.expr(*expression),
-                interrexx_parse::Signal::Label(_) | interrexx_parse::Signal::Trap(_) => {
-                    return None;
-                }
-            },
-            (
-                InstructionKind::Parse(parse)
-                | InstructionKind::Arg(parse)
-                | InstructionKind::Pull(parse),
-                0,
-            ) => match &parse.source {
-                interrexx_parse::ParseSource::Value(Some(expression)) => body.expr(*expression),
-                _ => return None,
-            },
-            (
-                InstructionKind::Parse(parse)
-                | InstructionKind::Arg(parse)
-                | InstructionKind::Pull(parse),
-                slot,
-            ) => body.expr(parse.template.get(usize::from(slot) - 1)?.as_ref()?.value?),
-            (InstructionKind::If { condition, .. }, 0) => body.expr(*condition),
-            // An instruction run by `Op::ExecValue`, whose expression is
-            // slot `0`.
-            (kind, 0) if let Some(expression) = Self::exec_value_expression(body, kind) => {
-                expression
-            }
-            // A `SELECT CASE`'s expression.
-            (
-                InstructionKind::Select {
-                    case: Some(case), ..
-                },
-                0,
-            ) => body.expr(*case),
-            (InstructionKind::When { condition, .. }, 0) => body.expr(*condition),
-            (
-                InstructionKind::If { condition, .. } | InstructionKind::When { condition, .. },
-                slot,
-            ) => match body.expr(*condition).kind() {
-                ExprView::Logical(items) => items.get(usize::from(slot - 1))??,
-                _ => return None,
-            },
-            // A `DO`/`LOOP` header's `slot`th expression, resolved through the
-            // same `loop_header_slot` the compiler emitted the slot's ops from
-            // and the same one `eval_chunk_expr` evaluates a declining slot
-            // with. Every slot of a header is addressable, not just one, which
-            // is why this arm binds `slot` rather than matching a number.
-            // Its `WHILE`/`UNTIL` condition, compiled into the loop's test
-            // region, at the one slot no header expression takes.
-            (InstructionKind::Do(loop_body) | InstructionKind::Loop(loop_body), slot)
-                if u32::from(slot) == LOOP_CONDITION_SLOT =>
-            {
-                body.expr(loop_body.conditional.as_ref()?.condition)
-            }
-            (InstructionKind::Do(loop_body) | InstructionKind::Loop(loop_body), slot) => {
-                loop_header_slot(body, loop_body, u32::from(slot))?
-            }
-            // A `CALL`'s argument `slot`.
-            (InstructionKind::Call(call), slot) => match &**call {
-                interrexx_parse::Call::Named { args, .. }
-                | interrexx_parse::Call::Qualified { args, .. } => {
-                    body.args(args).get(usize::from(slot))??
-                }
-                _ => return None,
-            },
-            // A message instruction's term, and the assignment form's value.
-            (InstructionKind::Message { term, .. }, 0) => body.expr(*term),
-            (
-                InstructionKind::Message {
-                    value: Some(value), ..
-                },
-                1,
-            ) => body.expr(*value),
-            // A `RAISE`'s expression `slot`, as `raise_slot` numbers them.
-            (InstructionKind::Raise(raise), slot) => raise_slot(body, raise, slot)?,
-            (InstructionKind::Use(use_), slot) => {
-                Self::use_arg_default(body, use_, usize::from(slot))?
-            }
-            _ => return None,
-        };
-        let mut steps = path.steps();
-        while let Some(step) = steps.next() {
-            node = match (node.branches(), step) {
-                (Branches::Binary(left, _), false) => left,
-                (Branches::Binary(_, right), true) => right,
-                (Branches::Prefix(operand), false) => operand,
-                // A list step: its index in clear steps, then a set one.
-                (Branches::Items(args), _) => {
-                    let index = list_step(step, &mut steps)?;
-                    args.get(index)??
-                }
-                (Branches::Message { target, args }, _) => {
-                    match list_step(step, &mut steps)?.checked_sub(1) {
-                        None => target,
-                        Some(index) => args.get(index)??,
-                    }
-                }
-                _ => return None,
-            };
-        }
-        Some(node)
     }
 
     /// Expression `slot` of `instruction`, evaluated as the compiled stream's
@@ -4495,18 +4369,6 @@ pub(crate) enum NameShape {
     Simple,
     Stem,
     Compound,
-}
-
-/// The index a list step names, `first` its first step and `rest` the ones
-/// after it: how many clear steps come before a set one.
-fn list_step(first: bool, rest: &mut impl Iterator<Item = bool>) -> Option<usize> {
-    let mut index = 0;
-    let mut step = first;
-    while !step {
-        index += 1;
-        step = rest.next()?;
-    }
-    Some(index)
 }
 
 pub(crate) fn shape_of(name: &[u8]) -> NameShape {

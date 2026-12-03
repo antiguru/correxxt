@@ -677,7 +677,7 @@ fn copy_object(interp: &mut Interp, receiver: ObjRef) -> Result<ObjRef, Failure>
         // 93.970 for a plain send, and a scope override reaches the generic
         // copy, which copies.
         Ok(Primitive::Class(_) | Primitive::Context | Primitive::RexxInfo) => {
-            let target = interp.string_value_text(receiver)?;
+            let target = interp.error_name_text(receiver)?;
             return Err(Raised::copy_not_supported(&target).into());
         }
         Err(kind) => return Err(Loud::unknown_receiver(kind).into()),
@@ -1864,7 +1864,7 @@ impl Interp {
         let mut substitutions = Vec::with_capacity(items.len());
         for item in items {
             substitutions.push(match item {
-                Some(item) => self.string_value_text(item)?,
+                Some(item) => self.error_name_text(item)?,
                 None => Vec::new(),
             });
         }
@@ -2079,7 +2079,7 @@ pub(super) fn decode_message_name(
         if !is_array && let Some(text) = interp.blamed_string_conversion(message)? {
             return Ok((interp.to_text(text).to_ascii_uppercase(), None));
         }
-        let rendered = interp.string_value_text(message)?;
+        let rendered = interp.error_name_text(message)?;
         return Err(Raised::message_name_shape(&rendered).into());
     };
     // `messageArgCount() != 2`, which is `lastItem` and not the slot count: a
@@ -2209,7 +2209,7 @@ fn converted_array_argument(
     Err(match overload {
         ArrayArgument::Named(argument) => Raised::argument_not_single_dimensional(argument).into(),
         ArrayArgument::Positional => {
-            let found = interp.string_value_text(value)?;
+            let found = interp.error_name_text(value)?;
             Raised::object_not_single_dimensional(&found).into()
         }
     })

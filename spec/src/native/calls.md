@@ -864,7 +864,11 @@ SYNTAX 1 The String class [text]
 
 r[native.calls.throw.handler]
 A command handler that throws a condition throws it at the clause that issued
-the command, from where it goes on as above, and `RC` is not set.
+the command, from where it goes on as above, and `RC` is not set. A `SYNTAX`
+or thrown condition that Rexx code the handler called raised, and that the
+handler leaves in place, is raised at that clause the same way: its
+`POSITION` is that clause's line, and so is the line an error report for it
+names, while its traceback still has the clauses the handler's calls ran.
 
 ```rexx
 call fxaddhandler 'N2ZQT'

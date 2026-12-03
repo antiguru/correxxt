@@ -459,7 +459,10 @@ that `CALL ON` traps took, their handlers run when the FINALLY clause starts,
 before its first instruction, in the order the conditions were raised, as they
 would at the end of that clause. They are called from the FINALLY clause: an
 EXIT in one raises `SYNTAX 98.953` (`r[instr.finally.dynamic]`), and a
-condition one raises replaces the one the block is left for.
+condition one raises replaces the one the block is left for. The traceback of
+such a condition that nothing takes ends with the clause the block is left
+from, as the handler's caller, at the indentation of the instructions of the
+FINALLY clause.
 
 ```rexx
 call on notready
@@ -535,6 +538,106 @@ say 'trapped:' rc sigl condition('C')
 ```output
 in the clause: unset []
 trapped: 42 4 SYNTAX
+```
+
+r[instr.finally.frames]
+The condition object of a condition that goes on from the block once the
+clause has run describes the level that ran the block as it stood when the
+condition was raised: the `StackFrame` of that level in `STACKFRAMES`, and its
+line in `TRACEBACK`, name the clause the condition was raised in, or the clause
+whose call or message it left, not the END of the block or a clause of the
+FINALLY clause.
+
+```rexx
+signal on syntax
+call r
+exit
+r:
+do
+  x = 1/0
+finally
+  say 'cleanup'
+end
+return
+syntax:
+  c = condition('o')
+  do frame over c~stackframes
+    say frame~line frame~traceline
+  end
+  do line over c~traceback
+    say line
+  end
+  exit
+```
+
+```output
+cleanup
+6      6 *-*     x = 1/0
+2      2 *-* call r
+     6 *-*     x = 1/0
+     2 *-* call r
+```
+
+```rexx
+signal on syntax
+m = .message~new(.t~new, 'bad')
+do
+  m~send
+finally
+  say 'cleanup'
+end
+exit
+syntax:
+  c = condition('o')
+  do frame over c~stackframes
+    if frame~line \== .nil then say frame~traceline
+  end
+  say c~traceback~lastItem
+  exit
+::class t
+::method bad
+  x = 1/0
+```
+
+```output
+cleanup
+    18 *-* x = 1/0
+     4 *-*   m~send
+     4 *-*   m~send
+```
+
+```rexx
+signal on syntax
+call r
+exit
+r:
+do
+  call sub
+finally
+  say 'cleanup'
+end
+return
+syntax:
+  c = condition('o')
+  do frame over c~stackframes
+    say frame~line frame~traceline
+  end
+  do line over c~traceback
+    say line
+  end
+  exit
+::routine sub
+  x = 1/0
+```
+
+```output
+cleanup
+21     21 *-* x = 1/0
+6      6 *-*     call sub
+2      2 *-* call r
+    21 *-* x = 1/0
+     6 *-*     call sub
+     2 *-* call r
 ```
 
 ## What it may not do while it runs

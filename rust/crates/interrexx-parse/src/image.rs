@@ -90,6 +90,7 @@ fn read_program(image: &[u8], whole: Option<&'static [u8]>, text: &[u8]) -> Opti
         whole,
         selectors: SelectorTable::new(),
         text: None,
+        symbols: None,
     };
     let built_in = whole.is_some() && !cfg!(debug_assertions);
     if input.take(MAGIC.len())? != MAGIC
@@ -102,9 +103,12 @@ fn read_program(image: &[u8], whole: Option<&'static [u8]>, text: &[u8]) -> Opti
         return None;
     }
     input.text = Some(text.to_vec());
+    let source = Image::get(&mut input)?;
+    let symbols: SymbolTable = Image::get(&mut input)?;
+    input.symbols = Some(symbols.len());
     let program = Program {
-        source: Image::get(&mut input)?,
-        symbols: Image::get(&mut input)?,
+        source,
+        symbols,
         main: Image::get(&mut input)?,
         directives: Image::get(&mut input)?,
         features: Features::default(),
@@ -115,13 +119,15 @@ fn read_program(image: &[u8], whole: Option<&'static [u8]>, text: &[u8]) -> Opti
     Some(program)
 }
 
-/// The code body a [`Body`] left encoded holds.
-pub(crate) fn decode_body(encoded: &[u8]) -> Option<CodeBody> {
+/// The code body a [`Body`] left encoded holds, with `symbols` the size of
+/// the symbol table its ids must be below where that is checked.
+pub(crate) fn decode_body(encoded: &[u8], symbols: Option<usize>) -> Option<CodeBody> {
     let mut input = Reader {
         bytes: encoded,
         whole: None,
         selectors: SelectorTable::new(),
         text: None,
+        symbols,
     };
     let body = CodeBody::get(&mut input)?;
     input.bytes.is_empty().then_some(body)
@@ -170,6 +176,9 @@ struct Reader<'a> {
     selectors: SelectorTable,
     /// The source text, until the program's source takes it.
     text: Option<Vec<u8>>,
+    /// How many symbols the program's table holds, once it is read: every
+    /// symbol id read after it is below that, or the image is refused.
+    symbols: Option<usize>,
 }
 
 impl<'a> Reader<'a> {
@@ -391,7 +400,11 @@ impl Image for SymbolId {
     }
 
     fn get(input: &mut Reader<'_>) -> Option<Self> {
-        SymbolId::from_index(input.usize()?)
+        let id = SymbolId::from_index(input.usize()?)?;
+        match input.symbols {
+            Some(count) if id.index() >= count => None,
+            _ => Some(id),
+        }
     }
 }
 
@@ -421,7 +434,7 @@ impl Image for Body {
                 let end = whole.len() - input.bytes.len();
                 Some(Body::encoded(&whole[end - encoded.len()..end]))
             }
-            None => Some(Body::new(decode_body(encoded)?)),
+            None => Some(Body::new(decode_body(encoded, input.symbols)?)),
         }
     }
 }
@@ -470,9 +483,15 @@ impl Image for ProgramSource {
         if count > input.bytes.len() {
             return None;
         }
+        let length = input.text.as_ref()?.len();
         let mut lines = Vec::with_capacity(count);
         for _ in 0..count {
-            lines.push((input.usize()?, input.usize()?));
+            let (start, end) = (input.usize()?, input.usize()?);
+            // A line is a range of the text, which reading it slices.
+            if start > end || end > length {
+                return None;
+            }
+            lines.push((start, end));
         }
         let kind = Image::get(input)?;
         let interpret_line = input.usize()?;

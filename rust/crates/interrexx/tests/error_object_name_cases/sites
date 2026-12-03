@@ -1,0 +1,337 @@
+# spec: conv.string.answer.raised
+# One case for each place a message names an object, among those a program
+# can reach with an object whose OBJECTNAME raises. Each `# Sites:` line names
+# the functions, under crates/interrexx/src, whose error the case raises. The
+# trapped error has its own code at the INTERPRET's clause, as in `raised`,
+# except the propagated NOMETHOD, reported at the RAISE PROPAGATE.
+# Each code was checked on the oracle with an object whose OBJECTNAME does not
+# raise, except supplier_state's 98.901 (ooRexx crashes there; see
+# Deviation 135, r[class.supplier.deviation.135]).
+#
+# `strname` objects give a STRING, so that the conversion before the message
+# succeeds and the message itself has to name the object.
+
+# Sites: eval.rs `arith_general_body`
+# Arithmetic operands rendered in the error (41.1, 26.8, 42.1)
+program
+call t 'x = 2 ** b', .strname~new('xx')
+call t 'x = 2 ** b', .strname~new('2.5')
+call t 'x = 100 ** b', .strname~new('999999999')
+call t 'x = 2 + b', .strname~new('xx')
+::class strname subclass badname
+::method init
+  expose v
+  use arg v
+::method string
+  expose v
+  return v
+----
+26.8 1 3
+26.8 1 3
+42.1 1 3
+41.1 1 3
+
+# Sites: builtin.rs `whole_number_converted`, builtin/numeric.rs `max_min_over`, builtin/stream.rs `whole_positions`
+# Builtin whole-number and number arguments (40.12, 40.11)
+program
+b = .strname~new('xx')
+call t 'x = substr("abc", b)', b
+call t 'x = max(1, b)', b
+call t 'x = charin("nofile", b)', b
+::class strname subclass badname
+::method init
+  expose v
+  use arg v
+::method string
+  expose v
+  return v
+----
+40.12 1 3
+40.11 1 3
+40.12 1 3
+
+# Sites: builtin/state.rs `errortext_values`, builtin/state.rs `errortext`
+# ERRORTEXT values argument: not an array, and an array item (40.912)
+program
+b = .badname~new
+call t 'x = errortext(41.1, b)', b
+call t 'x = errortext(41.1, .array~of(b)) == ""', b
+----
+40.912 1 3
+ok
+
+# Sites: builtin/platform.rs `check_beep_argument`
+# REXX package BEEP routine: argument not whole, and out of range (88.903, 88.907)
+program
+call t 'r = .routine~loadExternalRoutine("bp", "LIBRARY REXX Beep"); x = r~call(b, 1)', .strname~new('xx')
+call t 'r = .routine~loadExternalRoutine("bp", "LIBRARY REXX Beep"); x = r~call(b, 1)', .strname~new('1')
+::class strname subclass badname
+::method init
+  expose v
+  use arg v
+::method string
+  expose v
+  return v
+----
+88.903 1 5
+88.907 1 5
+
+# Sites: builtin/rexxutil/stems.rs `stem_argument`, builtin/rexxutil/stems.rs `optional_positive`, builtin/rexxutil/stems.rs `optional_nonnegative`, builtin/rexxutil/stems.rs `sort_target`, builtin/rexxutil.rs `mk_dir`, builtin/rexxutil.rs `handle_argument`, builtin/rexxutil.rs `int_argument`, builtin/rexxutil/messages.rs `substitution_array`
+# RexxUtil stem, number and array arguments (40.919, 88.904, 88.905, 88.907, 98.913)
+program
+b = .strname~new('xx')
+call t 'x = SysStemDelete(b, 1)', .strname~new('1x')
+call t 's. = 1; s.0 = 2; x = SysStemDelete("s.", 1, b)', b
+call t 'a. = 1; a.0 = 2; c.0 = 0; x = SysStemCopy("a.", "c.", 1, 1, b)', b
+call t 'x = SysStemSort(b)', .badname~new
+call t 'x = SysMkDir("d", b)', b
+call t 'x = SysCloseEventSem(b)', b
+call t 'x = SysGetErrorText(b)', b
+call t 'x = SysFormatMessage("x", b)', .badname~new
+::class strname subclass badname
+::method init
+  expose v
+  use arg v
+::method string
+  expose v
+  return v
+----
+40.919 1 4
+88.905 1 4
+88.904 1 4
+40.919 1 4
+88.907 1 4
+88.907 1 4
+88.907 1 4
+98.913 1 4
+
+# Sites: dispatch/method_arguments.rs `pad_method_argument`, dispatch/method_arguments.rs `option_method_argument`, dispatch/method_arguments.rs `named_pad_argument`, dispatch/method_arguments.rs `refuse_method_argument`, dispatch/array.rs `positive_index`, dispatch/array.rs `position_index`, dispatch/array.rs `array_size_argument`, dispatch/string.rs `native_string_modulo`
+# Method arguments: pad, option, named pad, length, position, index, size, modulo divisor (93.922, 93.915, 88.910, 93.923, 93.924, 93.907, 93.906)
+program
+b = .mkname~new('xx')
+call t 'x = "abc"~overlay("x", 1, 1, b)', b
+call t 'x = "abc"~strip(b)', b
+call t 'x = .mutablebuffer~new("abc")~replaceAt("x", 1, 1, b)', b
+call t 'x = .array~of(1, 2)~section(1, b)', b
+call t 'x = .array~of(1, 2)[b]', b
+call t 'x = .array~new(2, 2)[1, b]', b
+call t 'x = .array~new(b)', b
+call t 'x = "7"~modulo(b)', b
+::class strname subclass badname
+::method init
+  expose v
+  use arg v
+::method string
+  expose v
+  return v
+::class mkname subclass strname
+::method makestring
+  return self~string
+----
+93.922 1 4
+93.915 1 4
+88.910 1 4
+93.923 1 4
+93.907 1 4
+93.924 1 4
+93.906 1 4
+93.907 1 4
+
+# Sites: dispatch/collection/supplier.rs `supplier_state`, dispatch/collection/supplier.rs `supplier_array`, dispatch/array/sort.rs `order_of`, dispatch/object_protocol.rs `decode_message_name`, dispatch/object_protocol.rs `converted_array_argument`
+# Collections: supplier state and arrays, sort comparator, message name and arguments (98.901, 98.913, 26.903, 26.902, 93.972)
+program
+b = .badname~new
+call t 'x = b~item', .badsup~new
+call t 'x = .supplier~new(b, .array~new)', b
+call t 'x = .array~of(2, 1)~sortWith(.cmp~new(b))', .strname~new('xx')
+call t 'x = .array~of(.cmpto~new(b), .cmpto~new(b))~sort', .strname~new('xx')
+call t 'x = "a"~send(b)', b
+call t 'x = "a"~startWith("LEFT", b)', b
+::class badsup subclass supplier
+::method init
+  nop
+::method objectname
+  raise syntax 93.900 array('boom')
+::class cmp
+::method init
+  expose r
+  use arg r
+::method compare
+  expose r
+  return r
+::class cmpto
+::method init
+  expose r
+  use arg r
+::method compareTo
+  expose r
+  return r
+::class strname subclass badname
+::method init
+  expose v
+  use arg v
+::method string
+  expose v
+  return v
+----
+98.901 1 4
+98.913 1 5
+26.903 1 4
+26.902 1 4
+93.972 1 4
+98.913 1 4
+
+# Sites: dispatch/class_protocol.rs `new_subclass`, dispatch/class_protocol.rs `factory_metaclass`, dispatch/class_protocol.rs `mixin_class_argument`, dispatch/class_protocol.rs `inherit_refusal`, dispatch/class_protocol.rs `native_class_copy`, dispatch/class_protocol/method_table.rs `method_table_pairs`, dispatch/rexx_info.rs `copy`, dispatch/queue_methods.rs `queue_name`
+# Class protocol: metaclass, mixin, inherit refusals, method table, copy, queue init (99.927, 98.942, 98.943, 98.945, 98.994, 93.970, 98.901)
+program
+call t 'x = .object~subclass("x", b)', .badmeta
+call t 'x = .object~subclass("x", b)', .badclass
+call t '.object~subclass("c")~inherit(b)', .badname~new
+call t 'b~inherit(.badclass)', .badc2
+call t '.object~subclass("c")~inherit(b)', .mixb
+call t 'b~uninherit(.badmix)', .badc2
+call t 'x = b~copy', .badclass
+call t 'x = .object~enhanced(b)', .badsupp~new
+call t 'c = .badname~subclass("x"); c~define("COPY", .rexxinfo~instanceMethod("COPY")); x = c~new~copy', .nil
+call t 'x = b~queued', .badq~new
+::class badmeta subclass class
+::method new class
+  return 'notaclass'
+::method objectname class
+  raise syntax 93.900 array('boom')
+::class badc2
+::method objectname class
+  raise syntax 93.900 array('boom')
+::class mixb mixinclass badclass
+::class badmix mixinclass object
+::method objectname class
+  raise syntax 93.900 array('boom')
+::class badsupp subclass badname
+::method supplier
+  return 1
+::class badq subclass rexxqueue
+::method init
+  nop
+::method objectname
+  raise syntax 93.900 array('boom')
+::class badclass
+::method objectname class
+  raise syntax 93.900 array('boom')
+----
+99.927 1 4
+99.927 1 4
+98.942 1 4
+98.942 1 4
+98.943 1 4
+98.945 1 4
+93.970 1 4
+98.994 1 4
+93.970 1 4
+98.901 1 4
+
+# Sites: dispatch.rs `validate_scope_override`
+# Scope override not in the target's hierarchy: target and scope (93.957)
+program
+call t 'x = b~copy:.badclass', .badname~new
+::class badclass
+::method objectname class
+  raise syntax 93.900 array('boom')
+----
+93.957 1 3
+
+# Sites: run/loops.rs `accept_header_value`, run/loops.rs `over_target_array`, run/loops.rs `with_supplier`
+# Loop headers: FOR and repetitor counts, OVER array, WITH supplier (26.3, 26.2, 98.913, 98.994)
+program
+call t 'do i = 1 for b; end', .strname~new('xx')
+call t 'do b; end', .strname~new('xx')
+call t 'do x over b; end', .badname~new
+call t 'do with index i item x over b; end', .badsupp~new
+::class badsupp subclass badname
+::method supplier
+  return 1
+::class strname subclass badname
+::method init
+  expose v
+  use arg v
+::method string
+  expose v
+  return v
+----
+26.3 1 3
+26.2 1 3
+98.913 1 3
+98.994 1 3
+
+# Sites: redirect.rs `using_input_lines`, redirect.rs `using_output_target`
+# ADDRESS WITH INPUT USING and OUTPUT USING objects (98.924, 98.996)
+program
+call t 'address system "true" with input using (b)', .badname~new
+call t 'address system "true" with output using (b)', .badname~new
+----
+98.924 1 3
+98.996 1 3
+
+# Sites: run/condition/raise.rs `raise_description`, run/condition/raise.rs `raise_held`, run/condition/raise.rs `propagate_unreportable`
+# RAISE: NOMETHOD description, SYNTAX additional, untrapped NOMETHOD additional, propagated NOMETHOD (97.5, 93.922, 97.1)
+program
+b = .badname~new
+call t 'raise nomethod description (b)', b
+call t 'raise syntax 93.922 array(b)', b
+call t 'raise nomethod additional (b) description "FOO"', b
+call t 'call inner b', b
+::routine inner
+  use arg b
+  signal on nomethod
+  b~foo
+  return
+nomethod:
+  raise propagate
+----
+97.5 1 3
+93.922 1 3
+97.1 1 3
+97.1 0 4
+
+# Sites: dispatch/time_support.rs `whole_number_argument`, dispatch/stream.rs `handle_set`, dispatch/stream.rs `optional_position`, dispatch/stream.rs `whole_number`
+# External LIBRARY REXX methods: timer and handle whole numbers, stream positions (88.907)
+program
+b = .badname~new
+call t 'x = .ext~new~alarmStart(b, 1)', b
+call t 'x = .ext~new~hset(b)', b
+call t 'x = .stream~new("nofile")~charin(b)', .strname~new('xx')
+call t 'x = .stream~new("nofile")~charin(1, b)', .strname~new('xx')
+::class ext
+::method alarmStart unguarded external 'LIBRARY REXX alarm_startTimer'
+::method hset external 'LIBRARY REXX handle_set'
+::class strname subclass badname
+::method init
+  expose v
+  use arg v
+::method string
+  expose v
+  return v
+----
+88.907 1 4
+88.907 1 4
+88.907 1 4
+88.907 1 4
+
+# Sites: dispatch/object_protocol.rs `rebuilt_kept_syntax`
+# Message~result rebuilding a kept SYNTAX condition whose ADDITIONAL was changed (93.923)
+program
+call t 'm = sent(.message~new("abc", "LEFT", "I", "x")); m~errorCondition~additional = .array~of(b); x = m~result', .badname~new
+::routine sent
+  use arg m
+  signal on syntax name failed
+  m~send
+failed:
+  return m
+----
+93.923 1 6
+
+# Sites: dispatch.rs `message_target_text`
+# Message dispatch: method not found names the receiver (97.1)
+program
+call t 'x = b~left(5)', .badname~new
+----
+97.1 1 3

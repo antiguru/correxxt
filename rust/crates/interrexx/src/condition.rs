@@ -533,6 +533,62 @@ impl Interp {
         self.attach_condition(object);
     }
 
+    /// `value`'s [`Interp::string_value_text`], rendered with the record of
+    /// any failure now unwinding set aside, or `None` where the rendering
+    /// raised a condition: that condition is dropped with the levels it
+    /// unwound, and the record set aside is put back as it was. Any other
+    /// failure keeps its own record, with the set-aside one below it.
+    #[cold]
+    pub(crate) fn string_value_text_aside(
+        &mut self,
+        value: ObjRef,
+    ) -> Result<Option<Vec<u8>>, Failure> {
+        let frame = self.roots.activity_mut().push_frame();
+        self.roots.activity_mut().push_temp(value);
+        // What a raise supplied for the condition object still to be built:
+        // a condition the rendering raised and that is dropped must not leave
+        // its own in their place.
+        let activity = &self.activity;
+        let supplied = [
+            activity.pending_additional,
+            activity.pending_result,
+            activity.pending_description,
+            activity.pending_rc,
+        ];
+        for object in supplied.into_iter().flatten() {
+            self.roots.activity_mut().push_temp(object);
+        }
+        let unwinding = self.set_aside_unwinding();
+        let answer = match self.string_value_text(value) {
+            Ok(text) => {
+                self.restore_unwinding(unwinding);
+                self.restore_supplied(supplied);
+                Ok(Some(text))
+            }
+            Err(Failure::Raised(_)) => {
+                self.restore_unwinding(unwinding);
+                self.restore_supplied(supplied);
+                Ok(None)
+            }
+            Err(failure) => {
+                self.restore_unwinding_below(unwinding);
+                Err(failure)
+            }
+        };
+        self.roots.activity_mut().pop_frame(frame);
+        answer
+    }
+
+    /// Puts back the `ADDITIONAL`, `RESULT`, `DESCRIPTION` and `RC` a raise
+    /// supplied, as [`Interp::string_value_text_aside`] took them.
+    fn restore_supplied(&mut self, [additional, result, description, rc]: [Option<ObjRef>; 4]) {
+        let activity = &mut self.activity;
+        activity.pending_additional = additional;
+        activity.pending_result = result;
+        activity.pending_description = description;
+        activity.pending_rc = rc;
+    }
+
     /// The objects `message`'s `~notify` named sent `messageComplete` while the
     /// condition its send failed with unwinds, its record set aside meanwhile.
     /// A notifier's failure is answered with its own record in the activity's,

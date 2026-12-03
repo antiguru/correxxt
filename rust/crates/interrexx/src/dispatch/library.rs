@@ -1146,7 +1146,7 @@ impl Interp {
                             &[Some(receiver), Some(name)],
                         );
                         self.roots.activity_mut().push_temp(array);
-                        let receiver = self.string_value_text(receiver)?;
+                        let receiver = self.error_name_text(receiver)?;
                         self.activity.pending_additional = Some(array);
                         Raised::no_method(&receiver, description)
                     }
