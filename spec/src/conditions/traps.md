@@ -304,10 +304,10 @@ becomes `OFF`, and `SIGL` and `RC` are set, when control goes to the label
 after the routine has returned, so the routine sees the `RC` that was there
 before the clause, and the label sees the line of the clause and the `RC` of
 the condition, whatever the routine set. Where the clause leaves a block that
-has a FINALLY clause, the trap is turned off before the routine runs and the
-routine is called from that FINALLY clause instead, as [the FINALLY
-page](r:instr.finally.handlers) says. The first example writes the traceback
-lines that the error report gives.
+has a FINALLY clause, the routine is called from that FINALLY clause instead,
+as [the FINALLY page](r:instr.finally.handlers) says, and the trap is `ON`
+there too until the routine has returned. The first example writes the
+traceback lines that the error report gives.
 
 ```rexx
 .traceoutput~destination(.echoes~new)

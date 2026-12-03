@@ -462,7 +462,21 @@ EXIT in one raises `SYNTAX 98.953` (`r[instr.finally.dynamic]`), and a
 condition one raises replaces the one the block is left for. The traceback of
 such a condition that nothing takes ends with the clause the block is left
 from, as the handler's caller, at the indentation of the instructions of the
-FINALLY clause.
+FINALLY clause. A `SIGNAL ON` trap that takes the condition the block is left
+for is still `ON` while they run, as it is where the clause leaves no FINALLY
+clause (`r[cond.traps.signal.call]`): an internal routine starts with it `ON`,
+and a condition that one of them raises and does not take itself reaches it as
+one the FINALLY clause raised. The trap answers that condition, which ends the
+FINALLY clause before its first instruction, with `SIGL` the line of the
+clause the block is left from. The trap goes off once they have all returned,
+before the first instruction of the FINALLY clause
+(`r[instr.finally.replace]`). The second example's routine raises an error
+that the trap takes; in the third, the handler's own copy of the trap takes
+the handler's error, and the trap of the program the condition the block is
+left for, after the FINALLY clause has run. The trap that waits goes off as
+well where another trap takes a routine's condition: in the fourth example,
+`SIGNAL ON HALT` takes the routine's `HALT`, and the error at its label is not
+trapped.
 
 ```rexx
 call on notready
@@ -482,13 +496,88 @@ handler 3
 clause
 ```
 
+```rexx
+call on notready name fromRoutine
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc condition('o')~code
+  exit
+::routine fromRoutine
+  say 'routine'
+  y = 1 + 'a'
+```
+
+```output
+routine
+syntax 4 41 41.1
+```
+
+```rexx
+call on notready
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc condition('o')~code
+  return
+notready:
+  say 'handler' sigl
+  y = 1 + 'a'
+  return
+```
+
+```output
+handler 4
+syntax 14 41 41.1
+clause
+syntax 4 42 42.3
+```
+
+```rexx
+call on notready name r
+signal on syntax
+signal on halt
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc
+  exit
+halt:
+  say 'halt' sigl condition('c')
+  say 'next' 1/0
+  exit
+::routine r
+  say 'r'
+  raise halt
+```
+
+```output rc=214
+r
+halt 5 HALT
+```
+
 r[instr.finally.replace]
 A condition raised in the clause, and not caught inside it, ends the clause:
 what was waiting is discarded, and the new condition goes on from the block
-in its place. A `SIGNAL ON` trap that took the waiting condition was turned
-off when it took it, before the clause ran, so the same kind of condition in
-the clause is not trapped by it; a trap that the clause sets may take a
-condition the clause raises. A RAISE without RETURN or EXIT in the clause
+in its place. A `SIGNAL ON` trap that took the waiting condition is off while
+the instructions of the clause run, from when the `CALL ON` routines that run
+as it starts have returned (`r[instr.finally.handlers]`), so the same kind of
+condition in the clause is not trapped by it; a trap that the clause sets may
+take a condition the clause raises. A RAISE without RETURN or EXIT in the clause
 ends it as well, as RAISE does, and what was waiting is lost.
 
 ```rexx
