@@ -264,378 +264,385 @@
 <a href=#264 id=264 data-nosnippet>264</a>        flow: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Flow&gt;,
 <a href=#265 id=265 data-nosnippet>265</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;Pause, Failure&gt; {
 <a href=#266 id=266 data-nosnippet>266</a>        <span class="kw">let </span>kind = <span class="kw-2">&amp;</span>clause.kind;
-<a href=#267 id=267 data-nosnippet>267</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(flow) = flow
-<a href=#268 id=268 data-nosnippet>268</a>            &amp;&amp; (<span class="macro">matches!</span>(
-<a href=#269 id=269 data-nosnippet>269</a>                flow,
-<a href=#270 id=270 data-nosnippet>270</a>                Flow::Exit(<span class="kw">_</span>)
-<a href=#271 id=271 data-nosnippet>271</a>                    | Flow::Return(<span class="kw">_</span>)
-<a href=#272 id=272 data-nosnippet>272</a>                    | Flow::Signal(<span class="kw">_</span>)
-<a href=#273 id=273 data-nosnippet>273</a>                    | Flow::Leave(..)
-<a href=#274 id=274 data-nosnippet>274</a>                    | Flow::Iterate(..)
-<a href=#275 id=275 data-nosnippet>275</a>            ) || <span class="macro">matches!</span>(
-<a href=#276 id=276 data-nosnippet>276</a>                kind,
-<a href=#277 id=277 data-nosnippet>277</a>                InstructionKind::If { .. } | InstructionKind::Select { .. }
-<a href=#278 id=278 data-nosnippet>278</a>            ) || <span class="macro">matches!</span>(
-<a href=#279 id=279 data-nosnippet>279</a>                kind,
-<a href=#280 id=280 data-nosnippet>280</a>                InstructionKind::Do(body) | InstructionKind::Loop(body)
-<a href=#281 id=281 data-nosnippet>281</a>                    <span class="kw">if </span><span class="macro">matches!</span>(body.kind, interrexx_parse::LoopKind::Simple)
-<a href=#282 id=282 data-nosnippet>282</a>            ))
-<a href=#283 id=283 data-nosnippet>283</a>        {
-<a href=#284 id=284 data-nosnippet>284</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
-<a href=#285 id=285 data-nosnippet>285</a>        }
-<a href=#286 id=286 data-nosnippet>286</a>        <span class="kw">let </span>mode = <span class="self">self</span>.pausing_mode();
-<a href=#287 id=287 data-nosnippet>287</a>        <span class="kw">let </span>pausing = <span class="kw">match </span>kind {
-<a href=#288 id=288 data-nosnippet>288</a>            InstructionKind::Label { .. } =&gt; mode.labels,
-<a href=#289 id=289 data-nosnippet>289</a>            InstructionKind::Command { .. } =&gt; <span class="bool-val">false</span>,
-<a href=#290 id=290 data-nosnippet>290</a>            InstructionKind::Address(address) <span class="kw">if </span>address.command.is_some() =&gt; <span class="bool-val">false</span>,
-<a href=#291 id=291 data-nosnippet>291</a>            <span class="kw">_ </span>=&gt; mode.all &amp;&amp; pauses_after(kind),
-<a href=#292 id=292 data-nosnippet>292</a>        };
-<a href=#293 id=293 data-nosnippet>293</a>        <span class="kw">if </span>!pausing {
-<a href=#294 id=294 data-nosnippet>294</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
-<a href=#295 id=295 data-nosnippet>295</a>        }
-<a href=#296 id=296 data-nosnippet>296</a>        <span class="self">self</span>.debug_pause_now()
-<a href=#297 id=297 data-nosnippet>297</a>            .inspect_err(|<span class="kw">_</span>| <span class="self">self</span>.record_failure_site(code, index, source, clause))
-<a href=#298 id=298 data-nosnippet>298</a>    }
-<a href=#299 id=299 data-nosnippet>299</a>
-<a href=#300 id=300 data-nosnippet>300</a>    <span class="doccomment">/// The pause an instruction takes from
-<a href=#301 id=301 data-nosnippet>301</a>    /// inside its own work: `INTERPRET`'s before its fragment, and `LEAVE`'s
-<a href=#302 id=302 data-nosnippet>302</a>    /// and `ITERATE`'s once their loop has taken them. Answers whether the
-<a href=#303 id=303 data-nosnippet>303</a>    /// instruction is to run again.
-<a href=#304 id=304 data-nosnippet>304</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>debug_pause_instruction(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;Pause, Failure&gt; {
-<a href=#305 id=305 data-nosnippet>305</a>        <span class="kw">let </span>mode = <span class="self">self</span>.pausing_mode();
-<a href=#306 id=306 data-nosnippet>306</a>        <span class="kw">if </span>!(mode.debug &amp;&amp; mode.all) {
-<a href=#307 id=307 data-nosnippet>307</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
-<a href=#308 id=308 data-nosnippet>308</a>        }
-<a href=#309 id=309 data-nosnippet>309</a>        <span class="self">self</span>.debug_pause_now()
-<a href=#310 id=310 data-nosnippet>310</a>    }
-<a href=#311 id=311 data-nosnippet>311</a>
-<a href=#312 id=312 data-nosnippet>312</a>    <span class="doccomment">/// The pause taken once a command it traced
-<a href=#313 id=313 data-nosnippet>313</a>    /// has settled `RC` and raised its condition. Answers whether the command
-<a href=#314 id=314 data-nosnippet>314</a>    /// is to run again.
-<a href=#315 id=315 data-nosnippet>315</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>debug_pause_after_command(
-<a href=#316 id=316 data-nosnippet>316</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#317 id=317 data-nosnippet>317</a>        status: <span class="kw">crate</span>::command::ReturnStatus,
-<a href=#318 id=318 data-nosnippet>318</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;Pause, Failure&gt; {
-<a href=#319 id=319 data-nosnippet>319</a>        <span class="kw">let </span>mode = <span class="self">self</span>.pausing_mode();
-<a href=#320 id=320 data-nosnippet>320</a>        <span class="kw">let </span>traced = mode.all
-<a href=#321 id=321 data-nosnippet>321</a>            || mode.commands
-<a href=#322 id=322 data-nosnippet>322</a>            || <span class="kw">match </span>status {
-<a href=#323 id=323 data-nosnippet>323</a>                <span class="kw">crate</span>::command::ReturnStatus::Error =&gt; mode.errors,
-<a href=#324 id=324 data-nosnippet>324</a>                <span class="kw">crate</span>::command::ReturnStatus::Failure =&gt; mode.failures,
-<a href=#325 id=325 data-nosnippet>325</a>                <span class="kw">crate</span>::command::ReturnStatus::Normal =&gt; <span class="bool-val">false</span>,
-<a href=#326 id=326 data-nosnippet>326</a>            };
-<a href=#327 id=327 data-nosnippet>327</a>        <span class="kw">if </span>!(mode.debug &amp;&amp; traced) {
-<a href=#328 id=328 data-nosnippet>328</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
-<a href=#329 id=329 data-nosnippet>329</a>        }
-<a href=#330 id=330 data-nosnippet>330</a>        <span class="self">self</span>.debug_pause_now()
-<a href=#331 id=331 data-nosnippet>331</a>    }
-<a href=#332 id=332 data-nosnippet>332</a>
-<a href=#333 id=333 data-nosnippet>333</a>    <span class="doccomment">/// The setting whose flags decide which clauses pause.
-<a href=#334 id=334 data-nosnippet>334</a>    </span><span class="kw">fn </span>pausing_mode(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw">crate</span>::trace::TraceMode {
-<a href=#335 id=335 data-nosnippet>335</a>        <span class="kw">match </span><span class="self">self</span>.activation().debug.saved {
-<a href=#336 id=336 data-nosnippet>336</a>            <span class="prelude-val">Some</span>(saved) =&gt; saved,
-<a href=#337 id=337 data-nosnippet>337</a>            <span class="prelude-val">None </span>=&gt; <span class="self">self</span>.trace_mode(),
-<a href=#338 id=338 data-nosnippet>338</a>        }
-<a href=#339 id=339 data-nosnippet>339</a>    }
-<a href=#340 id=340 data-nosnippet>340</a>
-<a href=#341 id=341 data-nosnippet>341</a>    <span class="doccomment">/// Answers whether the
-<a href=#342 id=342 data-nosnippet>342</a>    /// clause is to run again.
-<a href=#343 id=343 data-nosnippet>343</a>    ///
-<a href=#344 id=344 data-nosnippet>344</a>    /// The prompt is printed once per activation, and a line that is neither
-<a href=#345 id=345 data-nosnippet>345</a>    /// empty nor `=` runs as an `INTERPRET` fragment; the pause ends when the
-<a href=#346 id=346 data-nosnippet>346</a>    /// fragment ended debug or changed a setting from inside it.
-<a href=#347 id=347 data-nosnippet>347</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>debug_pause_now(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;Pause, Failure&gt; {
-<a href=#348 id=348 data-nosnippet>348</a>        <span class="kw">if </span><span class="self">self</span>.activity.reading_debug_input || <span class="self">self</span>.silenced() {
-<a href=#349 id=349 data-nosnippet>349</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
-<a href=#350 id=350 data-nosnippet>350</a>        }
-<a href=#351 id=351 data-nosnippet>351</a>        <span class="kw">if </span><span class="self">self</span>.activation().debug.bypass {
-<a href=#352 id=352 data-nosnippet>352</a>            <span class="self">self</span>.activation_mut().debug.bypass = <span class="bool-val">false</span>;
-<a href=#353 id=353 data-nosnippet>353</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
-<a href=#354 id=354 data-nosnippet>354</a>        }
-<a href=#355 id=355 data-nosnippet>355</a>        <span class="kw">let </span>skip = <span class="self">self</span>.activation().debug.skip;
-<a href=#356 id=356 data-nosnippet>356</a>        <span class="kw">if </span>skip &gt; <span class="number">0 </span>{
-<a href=#357 id=357 data-nosnippet>357</a>            <span class="kw">let </span>left = skip - <span class="number">1</span>;
-<a href=#358 id=358 data-nosnippet>358</a>            <span class="self">self</span>.activation_mut().debug.skip = left;
-<a href=#359 id=359 data-nosnippet>359</a>            <span class="kw">if </span>left == <span class="number">0
-<a href=#360 id=360 data-nosnippet>360</a>                </span>&amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(saved) = <span class="self">self</span>.activation_mut().debug.saved.take()
-<a href=#361 id=361 data-nosnippet>361</a>            {
-<a href=#362 id=362 data-nosnippet>362</a>                <span class="self">self</span>.set_trace_mode(saved);
-<a href=#363 id=363 data-nosnippet>363</a>            }
-<a href=#364 id=364 data-nosnippet>364</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
-<a href=#365 id=365 data-nosnippet>365</a>        }
-<a href=#366 id=366 data-nosnippet>366</a>        <span class="kw">if </span><span class="self">self</span>.untraceable_code() {
-<a href=#367 id=367 data-nosnippet>367</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
-<a href=#368 id=368 data-nosnippet>368</a>        }
-<a href=#369 id=369 data-nosnippet>369</a>        <span class="kw">if </span>!<span class="self">self</span>.activation().debug.prompt_issued {
-<a href=#370 id=370 data-nosnippet>370</a>            <span class="self">self</span>.activation_mut().debug.prompt_issued = <span class="bool-val">true</span>;
-<a href=#371 id=371 data-nosnippet>371</a>            <span class="kw">let </span>line = <span class="kw">crate</span>::error::Raised::debug_prompt_line();
-<a href=#372 id=372 data-nosnippet>372</a>            <span class="kw">let </span>start = <span class="self">self</span>.trace.len();
-<a href=#373 id=373 data-nosnippet>373</a>            <span class="self">self</span>.trace.extend_from_slice(<span class="kw-2">&amp;</span>line);
-<a href=#374 id=374 data-nosnippet>374</a>            <span class="self">self</span>.trace.push(<span class="string">b'\n'</span>);
-<a href=#375 id=375 data-nosnippet>375</a>            <span class="self">self</span>.route_trace_line(start);
-<a href=#376 id=376 data-nosnippet>376</a>        }
-<a href=#377 id=377 data-nosnippet>377</a>        <span class="kw">loop </span>{
-<a href=#378 id=378 data-nosnippet>378</a>            <span class="self">self</span>.activity.reading_debug_input = <span class="bool-val">true</span>;
-<a href=#379 id=379 data-nosnippet>379</a>            <span class="kw">let </span>line = <span class="self">self</span>.debug_input_line();
-<a href=#380 id=380 data-nosnippet>380</a>            <span class="self">self</span>.activity.reading_debug_input = <span class="bool-val">false</span>;
-<a href=#381 id=381 data-nosnippet>381</a>            <span class="kw">let </span>line = line<span class="question-mark">?</span>;
-<a href=#382 id=382 data-nosnippet>382</a>            <span class="kw">if </span>line.is_empty() {
-<a href=#383 id=383 data-nosnippet>383</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
-<a href=#384 id=384 data-nosnippet>384</a>            }
-<a href=#385 id=385 data-nosnippet>385</a>            <span class="kw">if </span>line == <span class="string">b"=" </span>{
-<a href=#386 id=386 data-nosnippet>386</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Again);
-<a href=#387 id=387 data-nosnippet>387</a>            }
-<a href=#388 id=388 data-nosnippet>388</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(flow) = <span class="self">self</span>.run_debug_fragment(line)<span class="question-mark">? </span>{
-<a href=#389 id=389 data-nosnippet>389</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Transfer(flow));
-<a href=#390 id=390 data-nosnippet>390</a>            }
-<a href=#391 id=391 data-nosnippet>391</a>            <span class="kw">if </span><span class="self">self</span>.activation().debug.bypass {
-<a href=#392 id=392 data-nosnippet>392</a>                <span class="self">self</span>.activation_mut().debug.bypass = <span class="bool-val">false</span>;
-<a href=#393 id=393 data-nosnippet>393</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
+<a href=#267 id=267 data-nosnippet>267</a>        <span class="comment">// A CATCH clause paused as it took its condition, before the
+<a href=#268 id=268 data-nosnippet>268</a>        // handlers ran.
+<a href=#269 id=269 data-nosnippet>269</a>        </span><span class="kw">if </span><span class="macro">matches!</span>(kind, InstructionKind::Catch(<span class="kw">_</span>))
+<a href=#270 id=270 data-nosnippet>270</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(pause) = <span class="self">self</span>.take_catch_pause(index)
+<a href=#271 id=271 data-nosnippet>271</a>        {
+<a href=#272 id=272 data-nosnippet>272</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(pause);
+<a href=#273 id=273 data-nosnippet>273</a>        }
+<a href=#274 id=274 data-nosnippet>274</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(flow) = flow
+<a href=#275 id=275 data-nosnippet>275</a>            &amp;&amp; (<span class="macro">matches!</span>(
+<a href=#276 id=276 data-nosnippet>276</a>                flow,
+<a href=#277 id=277 data-nosnippet>277</a>                Flow::Exit(<span class="kw">_</span>)
+<a href=#278 id=278 data-nosnippet>278</a>                    | Flow::Return(<span class="kw">_</span>)
+<a href=#279 id=279 data-nosnippet>279</a>                    | Flow::Signal(<span class="kw">_</span>)
+<a href=#280 id=280 data-nosnippet>280</a>                    | Flow::Leave(..)
+<a href=#281 id=281 data-nosnippet>281</a>                    | Flow::Iterate(..)
+<a href=#282 id=282 data-nosnippet>282</a>            ) || <span class="macro">matches!</span>(
+<a href=#283 id=283 data-nosnippet>283</a>                kind,
+<a href=#284 id=284 data-nosnippet>284</a>                InstructionKind::If { .. } | InstructionKind::Select { .. }
+<a href=#285 id=285 data-nosnippet>285</a>            ) || <span class="macro">matches!</span>(
+<a href=#286 id=286 data-nosnippet>286</a>                kind,
+<a href=#287 id=287 data-nosnippet>287</a>                InstructionKind::Do(body) | InstructionKind::Loop(body)
+<a href=#288 id=288 data-nosnippet>288</a>                    <span class="kw">if </span><span class="macro">matches!</span>(body.kind, interrexx_parse::LoopKind::Simple)
+<a href=#289 id=289 data-nosnippet>289</a>            ))
+<a href=#290 id=290 data-nosnippet>290</a>        {
+<a href=#291 id=291 data-nosnippet>291</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
+<a href=#292 id=292 data-nosnippet>292</a>        }
+<a href=#293 id=293 data-nosnippet>293</a>        <span class="kw">let </span>mode = <span class="self">self</span>.pausing_mode();
+<a href=#294 id=294 data-nosnippet>294</a>        <span class="kw">let </span>pausing = <span class="kw">match </span>kind {
+<a href=#295 id=295 data-nosnippet>295</a>            InstructionKind::Label { .. } =&gt; mode.labels,
+<a href=#296 id=296 data-nosnippet>296</a>            InstructionKind::Command { .. } =&gt; <span class="bool-val">false</span>,
+<a href=#297 id=297 data-nosnippet>297</a>            InstructionKind::Address(address) <span class="kw">if </span>address.command.is_some() =&gt; <span class="bool-val">false</span>,
+<a href=#298 id=298 data-nosnippet>298</a>            <span class="kw">_ </span>=&gt; mode.all &amp;&amp; pauses_after(kind),
+<a href=#299 id=299 data-nosnippet>299</a>        };
+<a href=#300 id=300 data-nosnippet>300</a>        <span class="kw">if </span>!pausing {
+<a href=#301 id=301 data-nosnippet>301</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
+<a href=#302 id=302 data-nosnippet>302</a>        }
+<a href=#303 id=303 data-nosnippet>303</a>        <span class="self">self</span>.debug_pause_now()
+<a href=#304 id=304 data-nosnippet>304</a>            .inspect_err(|<span class="kw">_</span>| <span class="self">self</span>.record_failure_site(code, index, source, clause))
+<a href=#305 id=305 data-nosnippet>305</a>    }
+<a href=#306 id=306 data-nosnippet>306</a>
+<a href=#307 id=307 data-nosnippet>307</a>    <span class="doccomment">/// The pause an instruction takes from
+<a href=#308 id=308 data-nosnippet>308</a>    /// inside its own work: `INTERPRET`'s before its fragment, and `LEAVE`'s
+<a href=#309 id=309 data-nosnippet>309</a>    /// and `ITERATE`'s once their loop has taken them. Answers whether the
+<a href=#310 id=310 data-nosnippet>310</a>    /// instruction is to run again.
+<a href=#311 id=311 data-nosnippet>311</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>debug_pause_instruction(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;Pause, Failure&gt; {
+<a href=#312 id=312 data-nosnippet>312</a>        <span class="kw">let </span>mode = <span class="self">self</span>.pausing_mode();
+<a href=#313 id=313 data-nosnippet>313</a>        <span class="kw">if </span>!(mode.debug &amp;&amp; mode.all) {
+<a href=#314 id=314 data-nosnippet>314</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
+<a href=#315 id=315 data-nosnippet>315</a>        }
+<a href=#316 id=316 data-nosnippet>316</a>        <span class="self">self</span>.debug_pause_now()
+<a href=#317 id=317 data-nosnippet>317</a>    }
+<a href=#318 id=318 data-nosnippet>318</a>
+<a href=#319 id=319 data-nosnippet>319</a>    <span class="doccomment">/// The pause taken once a command it traced
+<a href=#320 id=320 data-nosnippet>320</a>    /// has settled `RC` and raised its condition. Answers whether the command
+<a href=#321 id=321 data-nosnippet>321</a>    /// is to run again.
+<a href=#322 id=322 data-nosnippet>322</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>debug_pause_after_command(
+<a href=#323 id=323 data-nosnippet>323</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#324 id=324 data-nosnippet>324</a>        status: <span class="kw">crate</span>::command::ReturnStatus,
+<a href=#325 id=325 data-nosnippet>325</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;Pause, Failure&gt; {
+<a href=#326 id=326 data-nosnippet>326</a>        <span class="kw">let </span>mode = <span class="self">self</span>.pausing_mode();
+<a href=#327 id=327 data-nosnippet>327</a>        <span class="kw">let </span>traced = mode.all
+<a href=#328 id=328 data-nosnippet>328</a>            || mode.commands
+<a href=#329 id=329 data-nosnippet>329</a>            || <span class="kw">match </span>status {
+<a href=#330 id=330 data-nosnippet>330</a>                <span class="kw">crate</span>::command::ReturnStatus::Error =&gt; mode.errors,
+<a href=#331 id=331 data-nosnippet>331</a>                <span class="kw">crate</span>::command::ReturnStatus::Failure =&gt; mode.failures,
+<a href=#332 id=332 data-nosnippet>332</a>                <span class="kw">crate</span>::command::ReturnStatus::Normal =&gt; <span class="bool-val">false</span>,
+<a href=#333 id=333 data-nosnippet>333</a>            };
+<a href=#334 id=334 data-nosnippet>334</a>        <span class="kw">if </span>!(mode.debug &amp;&amp; traced) {
+<a href=#335 id=335 data-nosnippet>335</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
+<a href=#336 id=336 data-nosnippet>336</a>        }
+<a href=#337 id=337 data-nosnippet>337</a>        <span class="self">self</span>.debug_pause_now()
+<a href=#338 id=338 data-nosnippet>338</a>    }
+<a href=#339 id=339 data-nosnippet>339</a>
+<a href=#340 id=340 data-nosnippet>340</a>    <span class="doccomment">/// The setting whose flags decide which clauses pause.
+<a href=#341 id=341 data-nosnippet>341</a>    </span><span class="kw">fn </span>pausing_mode(<span class="kw-2">&amp;</span><span class="self">self</span>) -&gt; <span class="kw">crate</span>::trace::TraceMode {
+<a href=#342 id=342 data-nosnippet>342</a>        <span class="kw">match </span><span class="self">self</span>.activation().debug.saved {
+<a href=#343 id=343 data-nosnippet>343</a>            <span class="prelude-val">Some</span>(saved) =&gt; saved,
+<a href=#344 id=344 data-nosnippet>344</a>            <span class="prelude-val">None </span>=&gt; <span class="self">self</span>.trace_mode(),
+<a href=#345 id=345 data-nosnippet>345</a>        }
+<a href=#346 id=346 data-nosnippet>346</a>    }
+<a href=#347 id=347 data-nosnippet>347</a>
+<a href=#348 id=348 data-nosnippet>348</a>    <span class="doccomment">/// Answers whether the
+<a href=#349 id=349 data-nosnippet>349</a>    /// clause is to run again.
+<a href=#350 id=350 data-nosnippet>350</a>    ///
+<a href=#351 id=351 data-nosnippet>351</a>    /// The prompt is printed once per activation, and a line that is neither
+<a href=#352 id=352 data-nosnippet>352</a>    /// empty nor `=` runs as an `INTERPRET` fragment; the pause ends when the
+<a href=#353 id=353 data-nosnippet>353</a>    /// fragment ended debug or changed a setting from inside it.
+<a href=#354 id=354 data-nosnippet>354</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>debug_pause_now(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;Pause, Failure&gt; {
+<a href=#355 id=355 data-nosnippet>355</a>        <span class="kw">if </span><span class="self">self</span>.activity.reading_debug_input || <span class="self">self</span>.silenced() {
+<a href=#356 id=356 data-nosnippet>356</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
+<a href=#357 id=357 data-nosnippet>357</a>        }
+<a href=#358 id=358 data-nosnippet>358</a>        <span class="kw">if </span><span class="self">self</span>.activation().debug.bypass {
+<a href=#359 id=359 data-nosnippet>359</a>            <span class="self">self</span>.activation_mut().debug.bypass = <span class="bool-val">false</span>;
+<a href=#360 id=360 data-nosnippet>360</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
+<a href=#361 id=361 data-nosnippet>361</a>        }
+<a href=#362 id=362 data-nosnippet>362</a>        <span class="kw">let </span>skip = <span class="self">self</span>.activation().debug.skip;
+<a href=#363 id=363 data-nosnippet>363</a>        <span class="kw">if </span>skip &gt; <span class="number">0 </span>{
+<a href=#364 id=364 data-nosnippet>364</a>            <span class="kw">let </span>left = skip - <span class="number">1</span>;
+<a href=#365 id=365 data-nosnippet>365</a>            <span class="self">self</span>.activation_mut().debug.skip = left;
+<a href=#366 id=366 data-nosnippet>366</a>            <span class="kw">if </span>left == <span class="number">0
+<a href=#367 id=367 data-nosnippet>367</a>                </span>&amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(saved) = <span class="self">self</span>.activation_mut().debug.saved.take()
+<a href=#368 id=368 data-nosnippet>368</a>            {
+<a href=#369 id=369 data-nosnippet>369</a>                <span class="self">self</span>.set_trace_mode(saved);
+<a href=#370 id=370 data-nosnippet>370</a>            }
+<a href=#371 id=371 data-nosnippet>371</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
+<a href=#372 id=372 data-nosnippet>372</a>        }
+<a href=#373 id=373 data-nosnippet>373</a>        <span class="kw">if </span><span class="self">self</span>.untraceable_code() {
+<a href=#374 id=374 data-nosnippet>374</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
+<a href=#375 id=375 data-nosnippet>375</a>        }
+<a href=#376 id=376 data-nosnippet>376</a>        <span class="kw">if </span>!<span class="self">self</span>.activation().debug.prompt_issued {
+<a href=#377 id=377 data-nosnippet>377</a>            <span class="self">self</span>.activation_mut().debug.prompt_issued = <span class="bool-val">true</span>;
+<a href=#378 id=378 data-nosnippet>378</a>            <span class="kw">let </span>line = <span class="kw">crate</span>::error::Raised::debug_prompt_line();
+<a href=#379 id=379 data-nosnippet>379</a>            <span class="kw">let </span>start = <span class="self">self</span>.trace.len();
+<a href=#380 id=380 data-nosnippet>380</a>            <span class="self">self</span>.trace.extend_from_slice(<span class="kw-2">&amp;</span>line);
+<a href=#381 id=381 data-nosnippet>381</a>            <span class="self">self</span>.trace.push(<span class="string">b'\n'</span>);
+<a href=#382 id=382 data-nosnippet>382</a>            <span class="self">self</span>.route_trace_line(start);
+<a href=#383 id=383 data-nosnippet>383</a>        }
+<a href=#384 id=384 data-nosnippet>384</a>        <span class="kw">loop </span>{
+<a href=#385 id=385 data-nosnippet>385</a>            <span class="self">self</span>.activity.reading_debug_input = <span class="bool-val">true</span>;
+<a href=#386 id=386 data-nosnippet>386</a>            <span class="kw">let </span>line = <span class="self">self</span>.debug_input_line();
+<a href=#387 id=387 data-nosnippet>387</a>            <span class="self">self</span>.activity.reading_debug_input = <span class="bool-val">false</span>;
+<a href=#388 id=388 data-nosnippet>388</a>            <span class="kw">let </span>line = line<span class="question-mark">?</span>;
+<a href=#389 id=389 data-nosnippet>389</a>            <span class="kw">if </span>line.is_empty() {
+<a href=#390 id=390 data-nosnippet>390</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
+<a href=#391 id=391 data-nosnippet>391</a>            }
+<a href=#392 id=392 data-nosnippet>392</a>            <span class="kw">if </span>line == <span class="string">b"=" </span>{
+<a href=#393 id=393 data-nosnippet>393</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Again);
 <a href=#394 id=394 data-nosnippet>394</a>            }
-<a href=#395 id=395 data-nosnippet>395</a>            <span class="kw">if </span>!<span class="self">self</span>.trace_mode().debug {
-<a href=#396 id=396 data-nosnippet>396</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
+<a href=#395 id=395 data-nosnippet>395</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(flow) = <span class="self">self</span>.run_debug_fragment(line)<span class="question-mark">? </span>{
+<a href=#396 id=396 data-nosnippet>396</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Transfer(flow));
 <a href=#397 id=397 data-nosnippet>397</a>            }
-<a href=#398 id=398 data-nosnippet>398</a>        }
-<a href=#399 id=399 data-nosnippet>399</a>    }
-<a href=#400 id=400 data-nosnippet>400</a>
-<a href=#401 id=401 data-nosnippet>401</a>    <span class="doccomment">/// The debug input line: `LINEIN` sent to
-<a href=#402 id=402 data-nosnippet>402</a>    /// `.local~DEBUGINPUT`, an absent entry or a `.nil` answer read as the
-<a href=#403 id=403 data-nosnippet>403</a>    /// null string. A condition the send raises is the pause's failure.
-<a href=#404 id=404 data-nosnippet>404</a>    </span><span class="kw">fn </span>debug_input_line(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, Failure&gt; {
-<a href=#405 id=405 data-nosnippet>405</a>        <span class="comment">// The I/O exit's first pass.
-<a href=#406 id=406 data-nosnippet>406</a>        </span><span class="kw">if </span><span class="self">self</span>.exits.is_some()
-<a href=#407 id=407 data-nosnippet>407</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(line) = <span class="self">self</span>.debug_read_exit()<span class="question-mark">?
-<a href=#408 id=408 data-nosnippet>408</a>        </span>{
-<a href=#409 id=409 data-nosnippet>409</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(line);
-<a href=#410 id=410 data-nosnippet>410</a>        }
-<a href=#411 id=411 data-nosnippet>411</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(route) = <span class="self">self</span>.local_route(<span class="string">b"DEBUGINPUT"</span>)<span class="question-mark">? </span><span class="kw">else </span>{
-<a href=#412 id=412 data-nosnippet>412</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Vec::new());
-<a href=#413 id=413 data-nosnippet>413</a>        };
-<a href=#414 id=414 data-nosnippet>414</a>        <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#415 id=415 data-nosnippet>415</a>        <span class="kw">let </span>answer = <span class="macro">pinned!</span>(
-<a href=#416 id=416 data-nosnippet>416</a>            <span class="self">self</span>,
-<a href=#417 id=417 data-nosnippet>417</a>            <span class="kw">crate</span>::pinning::PinKind::TraceWrapper,
-<a href=#418 id=418 data-nosnippet>418</a>            <span class="self">self</span>.send_message(route, <span class="kw">crate</span>::dispatch::LINEIN, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)
-<a href=#419 id=419 data-nosnippet>419</a>        )<span class="question-mark">?</span>;
-<a href=#420 id=420 data-nosnippet>420</a>        <span class="self">self</span>.input_answer_text(answer)
-<a href=#421 id=421 data-nosnippet>421</a>    }
-<a href=#422 id=422 data-nosnippet>422</a>
-<a href=#423 id=423 data-nosnippet>423</a>    <span class="doccomment">/// One line typed at a pause, run as an `INTERPRET` fragment that traces
-<a href=#424 id=424 data-nosnippet>424</a>    /// nothing. A SYNTAX condition inside it is reported under the two
-<a href=#425 id=425 data-nosnippet>425</a>    /// `+++` error lines and swallowed, and the pause goes on --
-<a href=#426 id=426 data-nosnippet>426</a>    /// measured, `zz = 1/0` at a pause reports 42.3 and the next line still
-<a href=#427 id=427 data-nosnippet>427</a>    /// runs.
-<a href=#428 id=428 data-nosnippet>428</a>    </span><span class="kw">fn </span>run_debug_fragment(<span class="kw-2">&amp;mut </span><span class="self">self</span>, text: Vec&lt;u8&gt;) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;Flow&gt;, Failure&gt; {
-<a href=#429 id=429 data-nosnippet>429</a>        <span class="kw">let </span>saved_pause = <span class="self">self</span>.replace_debug_pause(<span class="bool-val">true</span>);
-<a href=#430 id=430 data-nosnippet>430</a>        <span class="comment">// The paused clause's line and indent, which a condition it queued
-<a href=#431 id=431 data-nosnippet>431</a>        // reads at its boundary after the pause.
-<a href=#432 id=432 data-nosnippet>432</a>        </span><span class="kw">let </span>saved_clause = <span class="self">self</span>.save_clause_state();
-<a href=#433 id=433 data-nosnippet>433</a>        <span class="self">self</span>.activity.fragment_depth += <span class="number">1</span>;
-<a href=#434 id=434 data-nosnippet>434</a>        <span class="kw">let </span>(line, indent) = (
-<a href=#435 id=435 data-nosnippet>435</a>            <span class="self">self</span>.activity.clause_state.line(),
-<a href=#436 id=436 data-nosnippet>436</a>            <span class="self">self</span>.activity.clause_state.current_value_indent,
-<a href=#437 id=437 data-nosnippet>437</a>        );
-<a href=#438 id=438 data-nosnippet>438</a>        <span class="self">self</span>.enter_fragment_level(line, indent);
-<a href=#439 id=439 data-nosnippet>439</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(level) = <span class="self">self</span>.activity.fragments.last_mut() {
-<a href=#440 id=440 data-nosnippet>440</a>            level.pause = <span class="bool-val">true</span>;
-<a href=#441 id=441 data-nosnippet>441</a>        }
-<a href=#442 id=442 data-nosnippet>442</a>        <span class="kw">let </span>nested = <span class="self">self</span>.activity.clause_line_override.is_some();
-<a href=#443 id=443 data-nosnippet>443</a>        <span class="kw">let </span>saved_entry = <span class="self">self</span>.enter_fragment(nested);
-<a href=#444 id=444 data-nosnippet>444</a>        <span class="comment">// The clauses of the line answer to the paused clause's line, as the
-<a href=#445 id=445 data-nosnippet>445</a>        // clauses of an `INTERPRET` do: a `CALL` of a label in the line sets
-<a href=#446 id=446 data-nosnippet>446</a>        // `SIGL` to it.
-<a href=#447 id=447 data-nosnippet>447</a>        </span><span class="kw">let </span>saved_override = <span class="self">self</span>.activity.clause_line_override.replace(line);
-<a href=#448 id=448 data-nosnippet>448</a>        <span class="comment">// The paused code's failed sends that still wait are not the line's:
-<a href=#449 id=449 data-nosnippet>449</a>        // the line settles only the sends it made, and leaves those to the
-<a href=#450 id=450 data-nosnippet>450</a>        // paused code (`r[class.message.send.settled.pause]`).
-<a href=#451 id=451 data-nosnippet>451</a>        </span><span class="kw">let </span>waiting_frame = <span class="self">self</span>.roots.activity_mut().push_frame();
-<a href=#452 id=452 data-nosnippet>452</a>        <span class="kw">let </span>waiting = std::mem::take(<span class="kw-2">&amp;mut </span><span class="self">self</span>.activity.failed_sends);
-<a href=#453 id=453 data-nosnippet>453</a>        <span class="kw">for </span><span class="kw-2">&amp;</span>message <span class="kw">in </span><span class="kw-2">&amp;</span>waiting {
-<a href=#454 id=454 data-nosnippet>454</a>            <span class="self">self</span>.roots.activity_mut().push_temp(message);
-<a href=#455 id=455 data-nosnippet>455</a>        }
-<a href=#456 id=456 data-nosnippet>456</a>        <span class="kw">let </span>unsettled: Vec&lt;<span class="kw">_</span>&gt; = waiting
-<a href=#457 id=457 data-nosnippet>457</a>            .iter()
-<a href=#458 id=458 data-nosnippet>458</a>            .copied()
-<a href=#459 id=459 data-nosnippet>459</a>            .filter(|message| <span class="self">self</span>.unsettled_sends.contains_key(message))
-<a href=#460 id=460 data-nosnippet>460</a>            .collect();
-<a href=#461 id=461 data-nosnippet>461</a>        <span class="kw">let </span>outcome = <span class="macro">pinned!</span>(
-<a href=#462 id=462 data-nosnippet>462</a>            <span class="self">self</span>,
-<a href=#463 id=463 data-nosnippet>463</a>            <span class="kw">crate</span>::pinning::PinKind::Interpret,
-<a href=#464 id=464 data-nosnippet>464</a>            <span class="self">self</span>.run_fragment(text)
-<a href=#465 id=465 data-nosnippet>465</a>        );
-<a href=#466 id=466 data-nosnippet>466</a>        <span class="self">self</span>.activity.clause_line_override = saved_override;
-<a href=#467 id=467 data-nosnippet>467</a>        <span class="kw">let </span>depth = <span class="self">self</span>.activity.fragment_depth;
-<a href=#468 id=468 data-nosnippet>468</a>        <span class="self">self</span>.activity
-<a href=#469 id=469 data-nosnippet>469</a>            .pending_traps
-<a href=#470 id=470 data-nosnippet>470</a>            .retain(|pending| pending.fragment_depth != depth);
-<a href=#471 id=471 data-nosnippet>471</a>        <span class="self">self</span>.activity.fragment_depth -= <span class="number">1</span>;
-<a href=#472 id=472 data-nosnippet>472</a>        <span class="self">self</span>.leave_fragment_level();
-<a href=#473 id=473 data-nosnippet>473</a>        <span class="self">self</span>.leave_fragment(saved_entry);
-<a href=#474 id=474 data-nosnippet>474</a>        <span class="self">self</span>.replace_debug_pause(saved_pause);
-<a href=#475 id=475 data-nosnippet>475</a>        <span class="self">self</span>.restore_clause_state(saved_clause);
-<a href=#476 id=476 data-nosnippet>476</a>        <span class="kw">let </span>ended = <span class="kw">match </span>outcome {
-<a href=#477 id=477 data-nosnippet>477</a>            <span class="comment">// An `EXIT`, `RETURN` or `SIGNAL` the line ran leaves the paused
-<a href=#478 id=478 data-nosnippet>478</a>            // clause as it would from the program.
-<a href=#479 id=479 data-nosnippet>479</a>            </span><span class="prelude-val">Ok</span>(flow @ (Flow::Exit(<span class="kw">_</span>) | Flow::Return(<span class="kw">_</span>) | Flow::Signal(<span class="kw">_</span>))) =&gt; <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(flow)),
-<a href=#480 id=480 data-nosnippet>480</a>            <span class="prelude-val">Ok</span>(<span class="kw">_</span>) =&gt; <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>),
-<a href=#481 id=481 data-nosnippet>481</a>            <span class="comment">// A `RAISE` in the line of a condition other than SYNTAX that the
-<a href=#482 id=482 data-nosnippet>482</a>            // line does not take itself, and the report of an untrapped
-<a href=#483 id=483 data-nosnippet>483</a>            // `HALT` or `NOMETHOD` it made, act where the program is stopped,
-<a href=#484 id=484 data-nosnippet>484</a>            // as the paused clause would raise them. A thrown condition is
-<a href=#485 id=485 data-nosnippet>485</a>            // an error of the line (`r[env.debugging.input.raise]`).
-<a href=#486 id=486 data-nosnippet>486</a>            </span><span class="prelude-val">Err</span>(Failure::Raised(raised))
-<a href=#487 id=487 data-nosnippet>487</a>                <span class="kw">if </span>!raised.delivery.marks.thrown()
-<a href=#488 id=488 data-nosnippet>488</a>                    &amp;&amp; (raised.condition != <span class="string">"SYNTAX"
-<a href=#489 id=489 data-nosnippet>489</a>                        </span>|| raised.delivery.marks.uncaught_report()) =&gt;
-<a href=#490 id=490 data-nosnippet>490</a>            {
-<a href=#491 id=491 data-nosnippet>491</a>                <span class="prelude-val">Err</span>(Failure::Raised(raised))
-<a href=#492 id=492 data-nosnippet>492</a>            }
-<a href=#493 id=493 data-nosnippet>493</a>            <span class="prelude-val">Err</span>(Failure::Raised(raised)) =&gt; <span class="lifetime">'failed</span>: {
-<a href=#494 id=494 data-nosnippet>494</a>                <span class="comment">// The line is done with the condition: a send of the line that
-<a href=#495 id=495 data-nosnippet>495</a>                // it ended is settled (`r[class.message.send.settled.pause]`),
-<a href=#496 id=496 data-nosnippet>496</a>                // and a notifier's error is reported in its place.
-<a href=#497 id=497 data-nosnippet>497</a>                </span><span class="kw">let </span>raised = <span class="kw">match </span><span class="self">self</span>.notify_slot_failure(<span class="kw-2">&amp;</span>raised) {
-<a href=#498 id=498 data-nosnippet>498</a>                    <span class="prelude-val">Some</span>(Failure::Raised(replaced)) =&gt; replaced,
-<a href=#499 id=499 data-nosnippet>499</a>                    <span class="prelude-val">Some</span>(other) =&gt; <span class="kw">break </span><span class="lifetime">'failed </span><span class="prelude-val">Err</span>(other),
-<a href=#500 id=500 data-nosnippet>500</a>                    <span class="prelude-val">None </span>=&gt; raised,
-<a href=#501 id=501 data-nosnippet>501</a>                };
-<a href=#502 id=502 data-nosnippet>502</a>                <span class="self">self</span>.report_debug_error(<span class="kw-2">&amp;</span>raised);
-<a href=#503 id=503 data-nosnippet>503</a>                <span class="self">self</span>.clear_failure_levels();
-<a href=#504 id=504 data-nosnippet>504</a>                <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)
-<a href=#505 id=505 data-nosnippet>505</a>            }
-<a href=#506 id=506 data-nosnippet>506</a>            <span class="prelude-val">Err</span>(other) =&gt; <span class="prelude-val">Err</span>(other),
-<a href=#507 id=507 data-nosnippet>507</a>        };
-<a href=#508 id=508 data-nosnippet>508</a>        <span class="comment">// A waiting send the line sent again is the line's from then on.
-<a href=#509 id=509 data-nosnippet>509</a>        </span><span class="kw">let </span>line_sends = std::mem::replace(<span class="kw-2">&amp;mut </span><span class="self">self</span>.activity.failed_sends, waiting);
-<a href=#510 id=510 data-nosnippet>510</a>        <span class="attr">#[cfg(test)]
-<a href=#511 id=511 data-nosnippet>511</a>        </span><span class="kw">let </span>paused = <span class="self">self</span>.activity.failed_sends.clone();
-<a href=#512 id=512 data-nosnippet>512</a>        <span class="kw">let </span>unsettled_sends = <span class="kw-2">&amp;</span><span class="self">self</span>.unsettled_sends;
-<a href=#513 id=513 data-nosnippet>513</a>        <span class="self">self</span>.activity.failed_sends.retain(|message| {
-<a href=#514 id=514 data-nosnippet>514</a>            !line_sends.contains(message)
-<a href=#515 id=515 data-nosnippet>515</a>                &amp;&amp; (!unsettled.contains(message) || unsettled_sends.contains_key(message))
-<a href=#516 id=516 data-nosnippet>516</a>        });
+<a href=#398 id=398 data-nosnippet>398</a>            <span class="kw">if </span><span class="self">self</span>.activation().debug.bypass {
+<a href=#399 id=399 data-nosnippet>399</a>                <span class="self">self</span>.activation_mut().debug.bypass = <span class="bool-val">false</span>;
+<a href=#400 id=400 data-nosnippet>400</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
+<a href=#401 id=401 data-nosnippet>401</a>            }
+<a href=#402 id=402 data-nosnippet>402</a>            <span class="kw">if </span>!<span class="self">self</span>.trace_mode().debug {
+<a href=#403 id=403 data-nosnippet>403</a>                <span class="kw">return </span><span class="prelude-val">Ok</span>(Pause::Go);
+<a href=#404 id=404 data-nosnippet>404</a>            }
+<a href=#405 id=405 data-nosnippet>405</a>        }
+<a href=#406 id=406 data-nosnippet>406</a>    }
+<a href=#407 id=407 data-nosnippet>407</a>
+<a href=#408 id=408 data-nosnippet>408</a>    <span class="doccomment">/// The debug input line: `LINEIN` sent to
+<a href=#409 id=409 data-nosnippet>409</a>    /// `.local~DEBUGINPUT`, an absent entry or a `.nil` answer read as the
+<a href=#410 id=410 data-nosnippet>410</a>    /// null string. A condition the send raises is the pause's failure.
+<a href=#411 id=411 data-nosnippet>411</a>    </span><span class="kw">fn </span>debug_input_line(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, Failure&gt; {
+<a href=#412 id=412 data-nosnippet>412</a>        <span class="comment">// The I/O exit's first pass.
+<a href=#413 id=413 data-nosnippet>413</a>        </span><span class="kw">if </span><span class="self">self</span>.exits.is_some()
+<a href=#414 id=414 data-nosnippet>414</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(line) = <span class="self">self</span>.debug_read_exit()<span class="question-mark">?
+<a href=#415 id=415 data-nosnippet>415</a>        </span>{
+<a href=#416 id=416 data-nosnippet>416</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(line);
+<a href=#417 id=417 data-nosnippet>417</a>        }
+<a href=#418 id=418 data-nosnippet>418</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(route) = <span class="self">self</span>.local_route(<span class="string">b"DEBUGINPUT"</span>)<span class="question-mark">? </span><span class="kw">else </span>{
+<a href=#419 id=419 data-nosnippet>419</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Vec::new());
+<a href=#420 id=420 data-nosnippet>420</a>        };
+<a href=#421 id=421 data-nosnippet>421</a>        <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#422 id=422 data-nosnippet>422</a>        <span class="kw">let </span>answer = <span class="macro">pinned!</span>(
+<a href=#423 id=423 data-nosnippet>423</a>            <span class="self">self</span>,
+<a href=#424 id=424 data-nosnippet>424</a>            <span class="kw">crate</span>::pinning::PinKind::TraceWrapper,
+<a href=#425 id=425 data-nosnippet>425</a>            <span class="self">self</span>.send_message(route, <span class="kw">crate</span>::dispatch::LINEIN, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)
+<a href=#426 id=426 data-nosnippet>426</a>        )<span class="question-mark">?</span>;
+<a href=#427 id=427 data-nosnippet>427</a>        <span class="self">self</span>.input_answer_text(answer)
+<a href=#428 id=428 data-nosnippet>428</a>    }
+<a href=#429 id=429 data-nosnippet>429</a>
+<a href=#430 id=430 data-nosnippet>430</a>    <span class="doccomment">/// One line typed at a pause, run as an `INTERPRET` fragment that traces
+<a href=#431 id=431 data-nosnippet>431</a>    /// nothing. A SYNTAX condition inside it is reported under the two
+<a href=#432 id=432 data-nosnippet>432</a>    /// `+++` error lines and swallowed, and the pause goes on --
+<a href=#433 id=433 data-nosnippet>433</a>    /// measured, `zz = 1/0` at a pause reports 42.3 and the next line still
+<a href=#434 id=434 data-nosnippet>434</a>    /// runs.
+<a href=#435 id=435 data-nosnippet>435</a>    </span><span class="kw">fn </span>run_debug_fragment(<span class="kw-2">&amp;mut </span><span class="self">self</span>, text: Vec&lt;u8&gt;) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;Flow&gt;, Failure&gt; {
+<a href=#436 id=436 data-nosnippet>436</a>        <span class="kw">let </span>saved_pause = <span class="self">self</span>.replace_debug_pause(<span class="bool-val">true</span>);
+<a href=#437 id=437 data-nosnippet>437</a>        <span class="comment">// The paused clause's line and indent, which a condition it queued
+<a href=#438 id=438 data-nosnippet>438</a>        // reads at its boundary after the pause.
+<a href=#439 id=439 data-nosnippet>439</a>        </span><span class="kw">let </span>saved_clause = <span class="self">self</span>.save_clause_state();
+<a href=#440 id=440 data-nosnippet>440</a>        <span class="self">self</span>.activity.fragment_depth += <span class="number">1</span>;
+<a href=#441 id=441 data-nosnippet>441</a>        <span class="kw">let </span>(line, indent) = (
+<a href=#442 id=442 data-nosnippet>442</a>            <span class="self">self</span>.activity.clause_state.line(),
+<a href=#443 id=443 data-nosnippet>443</a>            <span class="self">self</span>.activity.clause_state.current_value_indent,
+<a href=#444 id=444 data-nosnippet>444</a>        );
+<a href=#445 id=445 data-nosnippet>445</a>        <span class="self">self</span>.enter_fragment_level(line, indent);
+<a href=#446 id=446 data-nosnippet>446</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(level) = <span class="self">self</span>.activity.fragments.last_mut() {
+<a href=#447 id=447 data-nosnippet>447</a>            level.pause = <span class="bool-val">true</span>;
+<a href=#448 id=448 data-nosnippet>448</a>        }
+<a href=#449 id=449 data-nosnippet>449</a>        <span class="kw">let </span>nested = <span class="self">self</span>.activity.clause_line_override.is_some();
+<a href=#450 id=450 data-nosnippet>450</a>        <span class="kw">let </span>saved_entry = <span class="self">self</span>.enter_fragment(nested);
+<a href=#451 id=451 data-nosnippet>451</a>        <span class="comment">// The clauses of the line answer to the paused clause's line, as the
+<a href=#452 id=452 data-nosnippet>452</a>        // clauses of an `INTERPRET` do: a `CALL` of a label in the line sets
+<a href=#453 id=453 data-nosnippet>453</a>        // `SIGL` to it.
+<a href=#454 id=454 data-nosnippet>454</a>        </span><span class="kw">let </span>saved_override = <span class="self">self</span>.activity.clause_line_override.replace(line);
+<a href=#455 id=455 data-nosnippet>455</a>        <span class="comment">// The paused code's failed sends that still wait are not the line's:
+<a href=#456 id=456 data-nosnippet>456</a>        // the line settles only the sends it made, and leaves those to the
+<a href=#457 id=457 data-nosnippet>457</a>        // paused code (`r[class.message.send.settled.pause]`).
+<a href=#458 id=458 data-nosnippet>458</a>        </span><span class="kw">let </span>waiting_frame = <span class="self">self</span>.roots.activity_mut().push_frame();
+<a href=#459 id=459 data-nosnippet>459</a>        <span class="kw">let </span>waiting = std::mem::take(<span class="kw-2">&amp;mut </span><span class="self">self</span>.activity.failed_sends);
+<a href=#460 id=460 data-nosnippet>460</a>        <span class="kw">for </span><span class="kw-2">&amp;</span>message <span class="kw">in </span><span class="kw-2">&amp;</span>waiting {
+<a href=#461 id=461 data-nosnippet>461</a>            <span class="self">self</span>.roots.activity_mut().push_temp(message);
+<a href=#462 id=462 data-nosnippet>462</a>        }
+<a href=#463 id=463 data-nosnippet>463</a>        <span class="kw">let </span>unsettled: Vec&lt;<span class="kw">_</span>&gt; = waiting
+<a href=#464 id=464 data-nosnippet>464</a>            .iter()
+<a href=#465 id=465 data-nosnippet>465</a>            .copied()
+<a href=#466 id=466 data-nosnippet>466</a>            .filter(|message| <span class="self">self</span>.unsettled_sends.contains_key(message))
+<a href=#467 id=467 data-nosnippet>467</a>            .collect();
+<a href=#468 id=468 data-nosnippet>468</a>        <span class="kw">let </span>outcome = <span class="macro">pinned!</span>(
+<a href=#469 id=469 data-nosnippet>469</a>            <span class="self">self</span>,
+<a href=#470 id=470 data-nosnippet>470</a>            <span class="kw">crate</span>::pinning::PinKind::Interpret,
+<a href=#471 id=471 data-nosnippet>471</a>            <span class="self">self</span>.run_fragment(text)
+<a href=#472 id=472 data-nosnippet>472</a>        );
+<a href=#473 id=473 data-nosnippet>473</a>        <span class="self">self</span>.activity.clause_line_override = saved_override;
+<a href=#474 id=474 data-nosnippet>474</a>        <span class="kw">let </span>depth = <span class="self">self</span>.activity.fragment_depth;
+<a href=#475 id=475 data-nosnippet>475</a>        <span class="self">self</span>.activity
+<a href=#476 id=476 data-nosnippet>476</a>            .pending_traps
+<a href=#477 id=477 data-nosnippet>477</a>            .retain(|pending| pending.fragment_depth != depth);
+<a href=#478 id=478 data-nosnippet>478</a>        <span class="self">self</span>.activity.fragment_depth -= <span class="number">1</span>;
+<a href=#479 id=479 data-nosnippet>479</a>        <span class="self">self</span>.leave_fragment_level();
+<a href=#480 id=480 data-nosnippet>480</a>        <span class="self">self</span>.leave_fragment(saved_entry);
+<a href=#481 id=481 data-nosnippet>481</a>        <span class="self">self</span>.replace_debug_pause(saved_pause);
+<a href=#482 id=482 data-nosnippet>482</a>        <span class="self">self</span>.restore_clause_state(saved_clause);
+<a href=#483 id=483 data-nosnippet>483</a>        <span class="kw">let </span>ended = <span class="kw">match </span>outcome {
+<a href=#484 id=484 data-nosnippet>484</a>            <span class="comment">// An `EXIT`, `RETURN` or `SIGNAL` the line ran leaves the paused
+<a href=#485 id=485 data-nosnippet>485</a>            // clause as it would from the program.
+<a href=#486 id=486 data-nosnippet>486</a>            </span><span class="prelude-val">Ok</span>(flow @ (Flow::Exit(<span class="kw">_</span>) | Flow::Return(<span class="kw">_</span>) | Flow::Signal(<span class="kw">_</span>))) =&gt; <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(flow)),
+<a href=#487 id=487 data-nosnippet>487</a>            <span class="prelude-val">Ok</span>(<span class="kw">_</span>) =&gt; <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>),
+<a href=#488 id=488 data-nosnippet>488</a>            <span class="comment">// A `RAISE` in the line of a condition other than SYNTAX that the
+<a href=#489 id=489 data-nosnippet>489</a>            // line does not take itself, and the report of an untrapped
+<a href=#490 id=490 data-nosnippet>490</a>            // `HALT` or `NOMETHOD` it made, act where the program is stopped,
+<a href=#491 id=491 data-nosnippet>491</a>            // as the paused clause would raise them. A thrown condition is
+<a href=#492 id=492 data-nosnippet>492</a>            // an error of the line (`r[env.debugging.input.raise]`).
+<a href=#493 id=493 data-nosnippet>493</a>            </span><span class="prelude-val">Err</span>(Failure::Raised(raised))
+<a href=#494 id=494 data-nosnippet>494</a>                <span class="kw">if </span>!raised.delivery.marks.thrown()
+<a href=#495 id=495 data-nosnippet>495</a>                    &amp;&amp; (raised.condition != <span class="string">"SYNTAX"
+<a href=#496 id=496 data-nosnippet>496</a>                        </span>|| raised.delivery.marks.uncaught_report()) =&gt;
+<a href=#497 id=497 data-nosnippet>497</a>            {
+<a href=#498 id=498 data-nosnippet>498</a>                <span class="prelude-val">Err</span>(Failure::Raised(raised))
+<a href=#499 id=499 data-nosnippet>499</a>            }
+<a href=#500 id=500 data-nosnippet>500</a>            <span class="prelude-val">Err</span>(Failure::Raised(raised)) =&gt; <span class="lifetime">'failed</span>: {
+<a href=#501 id=501 data-nosnippet>501</a>                <span class="comment">// The line is done with the condition: a send of the line that
+<a href=#502 id=502 data-nosnippet>502</a>                // it ended is settled (`r[class.message.send.settled.pause]`),
+<a href=#503 id=503 data-nosnippet>503</a>                // and a notifier's error is reported in its place.
+<a href=#504 id=504 data-nosnippet>504</a>                </span><span class="kw">let </span>raised = <span class="kw">match </span><span class="self">self</span>.notify_slot_failure(<span class="kw-2">&amp;</span>raised) {
+<a href=#505 id=505 data-nosnippet>505</a>                    <span class="prelude-val">Some</span>(Failure::Raised(replaced)) =&gt; replaced,
+<a href=#506 id=506 data-nosnippet>506</a>                    <span class="prelude-val">Some</span>(other) =&gt; <span class="kw">break </span><span class="lifetime">'failed </span><span class="prelude-val">Err</span>(other),
+<a href=#507 id=507 data-nosnippet>507</a>                    <span class="prelude-val">None </span>=&gt; raised,
+<a href=#508 id=508 data-nosnippet>508</a>                };
+<a href=#509 id=509 data-nosnippet>509</a>                <span class="self">self</span>.report_debug_error(<span class="kw-2">&amp;</span>raised);
+<a href=#510 id=510 data-nosnippet>510</a>                <span class="self">self</span>.clear_failure_levels();
+<a href=#511 id=511 data-nosnippet>511</a>                <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)
+<a href=#512 id=512 data-nosnippet>512</a>            }
+<a href=#513 id=513 data-nosnippet>513</a>            <span class="prelude-val">Err</span>(other) =&gt; <span class="prelude-val">Err</span>(other),
+<a href=#514 id=514 data-nosnippet>514</a>        };
+<a href=#515 id=515 data-nosnippet>515</a>        <span class="comment">// A waiting send the line sent again is the line's from then on.
+<a href=#516 id=516 data-nosnippet>516</a>        </span><span class="kw">let </span>line_sends = std::mem::replace(<span class="kw-2">&amp;mut </span><span class="self">self</span>.activity.failed_sends, waiting);
 <a href=#517 id=517 data-nosnippet>517</a>        <span class="attr">#[cfg(test)]
-<a href=#518 id=518 data-nosnippet>518</a>        </span><span class="kw">let </span>line = line_sends.clone();
-<a href=#519 id=519 data-nosnippet>519</a>        <span class="self">self</span>.activity.failed_sends.extend(line_sends);
-<a href=#520 id=520 data-nosnippet>520</a>        <span class="attr">#[cfg(test)]
-<a href=#521 id=521 data-nosnippet>521</a>        </span><span class="kw">crate</span>::condition::send_lists_observer::pause_line_merged(
-<a href=#522 id=522 data-nosnippet>522</a>            <span class="kw-2">&amp;</span>line,
-<a href=#523 id=523 data-nosnippet>523</a>            <span class="kw-2">&amp;</span>paused,
-<a href=#524 id=524 data-nosnippet>524</a>            <span class="kw-2">&amp;</span><span class="self">self</span>.activity.failed_sends,
-<a href=#525 id=525 data-nosnippet>525</a>        );
-<a href=#526 id=526 data-nosnippet>526</a>        <span class="self">self</span>.roots.activity_mut().pop_frame(waiting_frame);
-<a href=#527 id=527 data-nosnippet>527</a>        ended
-<a href=#528 id=528 data-nosnippet>528</a>    }
-<a href=#529 id=529 data-nosnippet>529</a>
-<a href=#530 id=530 data-nosnippet>530</a>    <span class="doccomment">/// The failed sends of an `INTERPRET` text settled as the text ends:
-<a href=#531 id=531 data-nosnippet>531</a>    /// those its condition ended, after the text's own FINALLY clauses ran
-<a href=#532 id=532 data-nosnippet>532</a>    /// and before anything around the `INTERPRET` runs, and those whose
-<a href=#533 id=533 data-nosnippet>533</a>    /// condition another replaced, however the text ends
-<a href=#534 id=534 data-nosnippet>534</a>    /// (`r[class.message.send.settled]`). A notifier's failure is answered in
-<a href=#535 id=535 data-nosnippet>535</a>    /// place of the text's outcome.
-<a href=#536 id=536 data-nosnippet>536</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>settle_text_sends(
-<a href=#537 id=537 data-nosnippet>537</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#538 id=538 data-nosnippet>538</a>        outcome: <span class="prelude-ty">Result</span>&lt;Flow, Failure&gt;,
-<a href=#539 id=539 data-nosnippet>539</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;Flow, Failure&gt; {
-<a href=#540 id=540 data-nosnippet>540</a>        <span class="kw">match </span>outcome {
-<a href=#541 id=541 data-nosnippet>541</a>            <span class="prelude-val">Err</span>(Failure::Raised(raised)) =&gt; <span class="kw">match </span><span class="self">self</span>.notify_slot_failure(<span class="kw-2">&amp;</span>raised) {
-<a href=#542 id=542 data-nosnippet>542</a>                <span class="prelude-val">Some</span>(replaced) =&gt; <span class="prelude-val">Err</span>(replaced),
-<a href=#543 id=543 data-nosnippet>543</a>                <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Err</span>(Failure::Raised(raised)),
-<a href=#544 id=544 data-nosnippet>544</a>            },
-<a href=#545 id=545 data-nosnippet>545</a>            <span class="prelude-val">Ok</span>(flow) =&gt; <span class="self">self</span>.settle_replaced_at_end().map(|()| flow),
-<a href=#546 id=546 data-nosnippet>546</a>            other =&gt; other,
-<a href=#547 id=547 data-nosnippet>547</a>        }
-<a href=#548 id=548 data-nosnippet>548</a>    }
-<a href=#549 id=549 data-nosnippet>549</a>
-<a href=#550 id=550 data-nosnippet>550</a>    <span class="doccomment">/// The two lines a failing pause line prints: the major and the sub, each
-<a href=#551 id=551 data-nosnippet>551</a>    /// behind the debug prefix (101.4).
-<a href=#552 id=552 data-nosnippet>552</a>    </span><span class="kw">fn </span>report_debug_error(<span class="kw-2">&amp;mut </span><span class="self">self</span>, raised: <span class="kw-2">&amp;</span><span class="kw">crate</span>::error::Raised) {
-<a href=#553 id=553 data-nosnippet>553</a>        <span class="kw">for </span>line <span class="kw">in </span>raised.debug_error_lines() {
-<a href=#554 id=554 data-nosnippet>554</a>            <span class="kw">let </span>start = <span class="self">self</span>.trace.len();
-<a href=#555 id=555 data-nosnippet>555</a>            <span class="self">self</span>.trace.extend_from_slice(<span class="kw-2">&amp;</span>line);
-<a href=#556 id=556 data-nosnippet>556</a>            <span class="self">self</span>.trace.push(<span class="string">b'\n'</span>);
-<a href=#557 id=557 data-nosnippet>557</a>            <span class="self">self</span>.route_trace_line(start);
-<a href=#558 id=558 data-nosnippet>558</a>        }
-<a href=#559 id=559 data-nosnippet>559</a>    }
-<a href=#560 id=560 data-nosnippet>560</a>
-<a href=#561 id=561 data-nosnippet>561</a>    <span class="doccomment">/// Records a fragment entered from the running activation's clause at
-<a href=#562 id=562 data-nosnippet>562</a>    /// `line` and `indent`.
-<a href=#563 id=563 data-nosnippet>563</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>enter_fragment_level(<span class="kw-2">&amp;mut </span><span class="self">self</span>, line: usize, indent: usize) {
-<a href=#564 id=564 data-nosnippet>564</a>        <span class="kw">let </span>owner = <span class="self">self</span>.activation().id;
-<a href=#565 id=565 data-nosnippet>565</a>        <span class="self">self</span>.activity.fragments.push(<span class="kw">crate</span>::FragmentLevel {
-<a href=#566 id=566 data-nosnippet>566</a>            owner,
-<a href=#567 id=567 data-nosnippet>567</a>            fragment: <span class="prelude-val">None</span>,
-<a href=#568 id=568 data-nosnippet>568</a>            line,
-<a href=#569 id=569 data-nosnippet>569</a>            indent,
-<a href=#570 id=570 data-nosnippet>570</a>            outer_clause: <span class="self">self</span>.activity.fragment_clause,
-<a href=#571 id=571 data-nosnippet>571</a>            invocation: <span class="prelude-val">None</span>,
-<a href=#572 id=572 data-nosnippet>572</a>            frames_base: <span class="self">self</span>.activity.frames.len(),
-<a href=#573 id=573 data-nosnippet>573</a>            pause: <span class="bool-val">false</span>,
-<a href=#574 id=574 data-nosnippet>574</a>        });
-<a href=#575 id=575 data-nosnippet>575</a>    }
-<a href=#576 id=576 data-nosnippet>576</a>
-<a href=#577 id=577 data-nosnippet>577</a>    <span class="doccomment">/// Forgets the innermost fragment, whose enclosing one's clause is
-<a href=#578 id=578 data-nosnippet>578</a>    /// current again.
-<a href=#579 id=579 data-nosnippet>579</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>leave_fragment_level(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
-<a href=#580 id=580 data-nosnippet>580</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(level) = <span class="self">self</span>.activity.fragments.pop() {
-<a href=#581 id=581 data-nosnippet>581</a>            <span class="self">self</span>.activity.fragment_clause = level.outer_clause;
-<a href=#582 id=582 data-nosnippet>582</a>        }
-<a href=#583 id=583 data-nosnippet>583</a>    }
-<a href=#584 id=584 data-nosnippet>584</a>
-<a href=#585 id=585 data-nosnippet>585</a>    <span class="doccomment">/// Gives a fragment its own `&gt;I&gt;` count, and answers with the enclosing
-<a href=#586 id=586 data-nosnippet>586</a>    /// state for [`Interp::leave_fragment`] to put back.
-<a href=#587 id=587 data-nosnippet>587</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>enter_fragment(<span class="kw-2">&amp;mut </span><span class="self">self</span>, nested: bool) -&gt; TraceEntry {
-<a href=#588 id=588 data-nosnippet>588</a>        <span class="kw">let </span>enclosing = <span class="self">self</span>.activation().trace_entry;
-<a href=#589 id=589 data-nosnippet>589</a>        <span class="kw">let </span>entry = <span class="kw">if </span>enclosing.may_announce() &amp;&amp; !nested {
-<a href=#590 id=590 data-nosnippet>590</a>            TraceEntry::Pending
-<a href=#591 id=591 data-nosnippet>591</a>        } <span class="kw">else </span>{
-<a href=#592 id=592 data-nosnippet>592</a>            TraceEntry::Spent
-<a href=#593 id=593 data-nosnippet>593</a>        };
-<a href=#594 id=594 data-nosnippet>594</a>        <span class="self">self</span>.activation_mut().trace_entry = entry;
-<a href=#595 id=595 data-nosnippet>595</a>        enclosing
-<a href=#596 id=596 data-nosnippet>596</a>    }
-<a href=#597 id=597 data-nosnippet>597</a>
-<a href=#598 id=598 data-nosnippet>598</a>    <span class="doccomment">/// Puts the enclosing state back after a fragment, **except** that a
-<a href=#599 id=599 data-nosnippet>599</a>    /// fragment which announced leaves the activation `Done`.
-<a href=#600 id=600 data-nosnippet>600</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>leave_fragment(<span class="kw-2">&amp;mut </span><span class="self">self</span>, enclosing: TraceEntry) {
-<a href=#601 id=601 data-nosnippet>601</a>        <span class="kw">if </span><span class="self">self</span>.activation().trace_entry != TraceEntry::Done {
-<a href=#602 id=602 data-nosnippet>602</a>            <span class="self">self</span>.activation_mut().trace_entry = enclosing;
-<a href=#603 id=603 data-nosnippet>603</a>        }
-<a href=#604 id=604 data-nosnippet>604</a>    }
-<a href=#605 id=605 data-nosnippet>605</a>}
-<a href=#606 id=606 data-nosnippet>606</a>
-<a href=#607 id=607 data-nosnippet>607</a><span class="doccomment">/// How a debug pause ended.
-<a href=#608 id=608 data-nosnippet>608</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">enum </span>Pause {
-<a href=#609 id=609 data-nosnippet>609</a>    <span class="doccomment">/// The program goes on with its next clause.
-<a href=#610 id=610 data-nosnippet>610</a>    </span>Go,
-<a href=#611 id=611 data-nosnippet>611</a>    <span class="doccomment">/// `=`: the paused clause runs again.
-<a href=#612 id=612 data-nosnippet>612</a>    </span>Again,
-<a href=#613 id=613 data-nosnippet>613</a>    <span class="doccomment">/// A line typed at the pause ran `EXIT`, `RETURN` or `SIGNAL`: the paused
-<a href=#614 id=614 data-nosnippet>614</a>    /// clause is left with this flow.
-<a href=#615 id=615 data-nosnippet>615</a>    </span>Transfer(Flow),
-<a href=#616 id=616 data-nosnippet>616</a>}
-<a href=#617 id=617 data-nosnippet>617</a>
-<a href=#618 id=618 data-nosnippet>618</a><span class="doccomment">/// Whether a debug pause follows an instruction of `kind` once its own work is
-<a href=#619 id=619 data-nosnippet>619</a>/// done, as instructions end in a pause, or a block header's in a conditional
-<a href=#620 id=620 data-nosnippet>620</a>/// one. `INTERPRET` pauses before its fragment instead. `CALL ON` and `CALL
-<a href=#621 id=621 data-nosnippet>621</a>/// OFF` do not pause, nor does FINALLY (`r[instr.finally.trace]`). `REPLY` pauses once the activation is marked as having
-<a href=#622 id=622 data-nosnippet>622</a>/// replied and before the caller goes on, so its banner comes there and the
-<a href=#623 id=623 data-nosnippet>623</a>/// continuation, which shares the activation's debug state, does not print it
-<a href=#624 id=624 data-nosnippet>624</a>/// again.
-<a href=#625 id=625 data-nosnippet>625</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>pauses_after(kind: <span class="kw-2">&amp;</span>InstructionKind) -&gt; bool {
-<a href=#626 id=626 data-nosnippet>626</a>    !<span class="macro">matches!</span>(
-<a href=#627 id=627 data-nosnippet>627</a>        kind,
-<a href=#628 id=628 data-nosnippet>628</a>        InstructionKind::Then
-<a href=#629 id=629 data-nosnippet>629</a>            | InstructionKind::Else { .. }
-<a href=#630 id=630 data-nosnippet>630</a>            | InstructionKind::Otherwise
-<a href=#631 id=631 data-nosnippet>631</a>            | InstructionKind::Finally { .. }
-<a href=#632 id=632 data-nosnippet>632</a>            | InstructionKind::End { .. }
-<a href=#633 id=633 data-nosnippet>633</a>            | InstructionKind::Return { .. }
-<a href=#634 id=634 data-nosnippet>634</a>            | InstructionKind::Exit { .. }
-<a href=#635 id=635 data-nosnippet>635</a>            | InstructionKind::Signal(<span class="kw">_</span>)
-<a href=#636 id=636 data-nosnippet>636</a>            | InstructionKind::Raise(<span class="kw">_</span>)
-<a href=#637 id=637 data-nosnippet>637</a>            | InstructionKind::Guard(<span class="kw">_</span>)
-<a href=#638 id=638 data-nosnippet>638</a>            | InstructionKind::Interpret { .. }
-<a href=#639 id=639 data-nosnippet>639</a>    ) &amp;&amp; !<span class="macro">matches!</span>(kind, InstructionKind::Call(call) <span class="kw">if </span><span class="macro">matches!</span>(<span class="kw-2">**</span>call, interrexx_parse::Call::Trap(<span class="kw">_</span>)))
-<a href=#640 id=640 data-nosnippet>640</a>}
+<a href=#518 id=518 data-nosnippet>518</a>        </span><span class="kw">let </span>paused = <span class="self">self</span>.activity.failed_sends.clone();
+<a href=#519 id=519 data-nosnippet>519</a>        <span class="kw">let </span>unsettled_sends = <span class="kw-2">&amp;</span><span class="self">self</span>.unsettled_sends;
+<a href=#520 id=520 data-nosnippet>520</a>        <span class="self">self</span>.activity.failed_sends.retain(|message| {
+<a href=#521 id=521 data-nosnippet>521</a>            !line_sends.contains(message)
+<a href=#522 id=522 data-nosnippet>522</a>                &amp;&amp; (!unsettled.contains(message) || unsettled_sends.contains_key(message))
+<a href=#523 id=523 data-nosnippet>523</a>        });
+<a href=#524 id=524 data-nosnippet>524</a>        <span class="attr">#[cfg(test)]
+<a href=#525 id=525 data-nosnippet>525</a>        </span><span class="kw">let </span>line = line_sends.clone();
+<a href=#526 id=526 data-nosnippet>526</a>        <span class="self">self</span>.activity.failed_sends.extend(line_sends);
+<a href=#527 id=527 data-nosnippet>527</a>        <span class="attr">#[cfg(test)]
+<a href=#528 id=528 data-nosnippet>528</a>        </span><span class="kw">crate</span>::condition::send_lists_observer::pause_line_merged(
+<a href=#529 id=529 data-nosnippet>529</a>            <span class="kw-2">&amp;</span>line,
+<a href=#530 id=530 data-nosnippet>530</a>            <span class="kw-2">&amp;</span>paused,
+<a href=#531 id=531 data-nosnippet>531</a>            <span class="kw-2">&amp;</span><span class="self">self</span>.activity.failed_sends,
+<a href=#532 id=532 data-nosnippet>532</a>        );
+<a href=#533 id=533 data-nosnippet>533</a>        <span class="self">self</span>.roots.activity_mut().pop_frame(waiting_frame);
+<a href=#534 id=534 data-nosnippet>534</a>        ended
+<a href=#535 id=535 data-nosnippet>535</a>    }
+<a href=#536 id=536 data-nosnippet>536</a>
+<a href=#537 id=537 data-nosnippet>537</a>    <span class="doccomment">/// The failed sends of an `INTERPRET` text settled as the text ends:
+<a href=#538 id=538 data-nosnippet>538</a>    /// those its condition ended, after the text's own FINALLY clauses ran
+<a href=#539 id=539 data-nosnippet>539</a>    /// and before anything around the `INTERPRET` runs, and those whose
+<a href=#540 id=540 data-nosnippet>540</a>    /// condition another replaced, however the text ends
+<a href=#541 id=541 data-nosnippet>541</a>    /// (`r[class.message.send.settled]`). A notifier's failure is answered in
+<a href=#542 id=542 data-nosnippet>542</a>    /// place of the text's outcome.
+<a href=#543 id=543 data-nosnippet>543</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>settle_text_sends(
+<a href=#544 id=544 data-nosnippet>544</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#545 id=545 data-nosnippet>545</a>        outcome: <span class="prelude-ty">Result</span>&lt;Flow, Failure&gt;,
+<a href=#546 id=546 data-nosnippet>546</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;Flow, Failure&gt; {
+<a href=#547 id=547 data-nosnippet>547</a>        <span class="kw">match </span>outcome {
+<a href=#548 id=548 data-nosnippet>548</a>            <span class="prelude-val">Err</span>(Failure::Raised(raised)) =&gt; <span class="kw">match </span><span class="self">self</span>.notify_slot_failure(<span class="kw-2">&amp;</span>raised) {
+<a href=#549 id=549 data-nosnippet>549</a>                <span class="prelude-val">Some</span>(replaced) =&gt; <span class="prelude-val">Err</span>(replaced),
+<a href=#550 id=550 data-nosnippet>550</a>                <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Err</span>(Failure::Raised(raised)),
+<a href=#551 id=551 data-nosnippet>551</a>            },
+<a href=#552 id=552 data-nosnippet>552</a>            <span class="prelude-val">Ok</span>(flow) =&gt; <span class="self">self</span>.settle_replaced_at_end().map(|()| flow),
+<a href=#553 id=553 data-nosnippet>553</a>            other =&gt; other,
+<a href=#554 id=554 data-nosnippet>554</a>        }
+<a href=#555 id=555 data-nosnippet>555</a>    }
+<a href=#556 id=556 data-nosnippet>556</a>
+<a href=#557 id=557 data-nosnippet>557</a>    <span class="doccomment">/// The two lines a failing pause line prints: the major and the sub, each
+<a href=#558 id=558 data-nosnippet>558</a>    /// behind the debug prefix (101.4).
+<a href=#559 id=559 data-nosnippet>559</a>    </span><span class="kw">fn </span>report_debug_error(<span class="kw-2">&amp;mut </span><span class="self">self</span>, raised: <span class="kw-2">&amp;</span><span class="kw">crate</span>::error::Raised) {
+<a href=#560 id=560 data-nosnippet>560</a>        <span class="kw">for </span>line <span class="kw">in </span>raised.debug_error_lines() {
+<a href=#561 id=561 data-nosnippet>561</a>            <span class="kw">let </span>start = <span class="self">self</span>.trace.len();
+<a href=#562 id=562 data-nosnippet>562</a>            <span class="self">self</span>.trace.extend_from_slice(<span class="kw-2">&amp;</span>line);
+<a href=#563 id=563 data-nosnippet>563</a>            <span class="self">self</span>.trace.push(<span class="string">b'\n'</span>);
+<a href=#564 id=564 data-nosnippet>564</a>            <span class="self">self</span>.route_trace_line(start);
+<a href=#565 id=565 data-nosnippet>565</a>        }
+<a href=#566 id=566 data-nosnippet>566</a>    }
+<a href=#567 id=567 data-nosnippet>567</a>
+<a href=#568 id=568 data-nosnippet>568</a>    <span class="doccomment">/// Records a fragment entered from the running activation's clause at
+<a href=#569 id=569 data-nosnippet>569</a>    /// `line` and `indent`.
+<a href=#570 id=570 data-nosnippet>570</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>enter_fragment_level(<span class="kw-2">&amp;mut </span><span class="self">self</span>, line: usize, indent: usize) {
+<a href=#571 id=571 data-nosnippet>571</a>        <span class="kw">let </span>owner = <span class="self">self</span>.activation().id;
+<a href=#572 id=572 data-nosnippet>572</a>        <span class="self">self</span>.activity.fragments.push(<span class="kw">crate</span>::FragmentLevel {
+<a href=#573 id=573 data-nosnippet>573</a>            owner,
+<a href=#574 id=574 data-nosnippet>574</a>            fragment: <span class="prelude-val">None</span>,
+<a href=#575 id=575 data-nosnippet>575</a>            line,
+<a href=#576 id=576 data-nosnippet>576</a>            indent,
+<a href=#577 id=577 data-nosnippet>577</a>            outer_clause: <span class="self">self</span>.activity.fragment_clause,
+<a href=#578 id=578 data-nosnippet>578</a>            invocation: <span class="prelude-val">None</span>,
+<a href=#579 id=579 data-nosnippet>579</a>            frames_base: <span class="self">self</span>.activity.frames.len(),
+<a href=#580 id=580 data-nosnippet>580</a>            pause: <span class="bool-val">false</span>,
+<a href=#581 id=581 data-nosnippet>581</a>        });
+<a href=#582 id=582 data-nosnippet>582</a>    }
+<a href=#583 id=583 data-nosnippet>583</a>
+<a href=#584 id=584 data-nosnippet>584</a>    <span class="doccomment">/// Forgets the innermost fragment, whose enclosing one's clause is
+<a href=#585 id=585 data-nosnippet>585</a>    /// current again.
+<a href=#586 id=586 data-nosnippet>586</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>leave_fragment_level(<span class="kw-2">&amp;mut </span><span class="self">self</span>) {
+<a href=#587 id=587 data-nosnippet>587</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(level) = <span class="self">self</span>.activity.fragments.pop() {
+<a href=#588 id=588 data-nosnippet>588</a>            <span class="self">self</span>.activity.fragment_clause = level.outer_clause;
+<a href=#589 id=589 data-nosnippet>589</a>        }
+<a href=#590 id=590 data-nosnippet>590</a>    }
+<a href=#591 id=591 data-nosnippet>591</a>
+<a href=#592 id=592 data-nosnippet>592</a>    <span class="doccomment">/// Gives a fragment its own `&gt;I&gt;` count, and answers with the enclosing
+<a href=#593 id=593 data-nosnippet>593</a>    /// state for [`Interp::leave_fragment`] to put back.
+<a href=#594 id=594 data-nosnippet>594</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>enter_fragment(<span class="kw-2">&amp;mut </span><span class="self">self</span>, nested: bool) -&gt; TraceEntry {
+<a href=#595 id=595 data-nosnippet>595</a>        <span class="kw">let </span>enclosing = <span class="self">self</span>.activation().trace_entry;
+<a href=#596 id=596 data-nosnippet>596</a>        <span class="kw">let </span>entry = <span class="kw">if </span>enclosing.may_announce() &amp;&amp; !nested {
+<a href=#597 id=597 data-nosnippet>597</a>            TraceEntry::Pending
+<a href=#598 id=598 data-nosnippet>598</a>        } <span class="kw">else </span>{
+<a href=#599 id=599 data-nosnippet>599</a>            TraceEntry::Spent
+<a href=#600 id=600 data-nosnippet>600</a>        };
+<a href=#601 id=601 data-nosnippet>601</a>        <span class="self">self</span>.activation_mut().trace_entry = entry;
+<a href=#602 id=602 data-nosnippet>602</a>        enclosing
+<a href=#603 id=603 data-nosnippet>603</a>    }
+<a href=#604 id=604 data-nosnippet>604</a>
+<a href=#605 id=605 data-nosnippet>605</a>    <span class="doccomment">/// Puts the enclosing state back after a fragment, **except** that a
+<a href=#606 id=606 data-nosnippet>606</a>    /// fragment which announced leaves the activation `Done`.
+<a href=#607 id=607 data-nosnippet>607</a>    </span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>leave_fragment(<span class="kw-2">&amp;mut </span><span class="self">self</span>, enclosing: TraceEntry) {
+<a href=#608 id=608 data-nosnippet>608</a>        <span class="kw">if </span><span class="self">self</span>.activation().trace_entry != TraceEntry::Done {
+<a href=#609 id=609 data-nosnippet>609</a>            <span class="self">self</span>.activation_mut().trace_entry = enclosing;
+<a href=#610 id=610 data-nosnippet>610</a>        }
+<a href=#611 id=611 data-nosnippet>611</a>    }
+<a href=#612 id=612 data-nosnippet>612</a>}
+<a href=#613 id=613 data-nosnippet>613</a>
+<a href=#614 id=614 data-nosnippet>614</a><span class="doccomment">/// How a debug pause ended.
+<a href=#615 id=615 data-nosnippet>615</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">enum </span>Pause {
+<a href=#616 id=616 data-nosnippet>616</a>    <span class="doccomment">/// The program goes on with its next clause.
+<a href=#617 id=617 data-nosnippet>617</a>    </span>Go,
+<a href=#618 id=618 data-nosnippet>618</a>    <span class="doccomment">/// `=`: the paused clause runs again.
+<a href=#619 id=619 data-nosnippet>619</a>    </span>Again,
+<a href=#620 id=620 data-nosnippet>620</a>    <span class="doccomment">/// A line typed at the pause ran `EXIT`, `RETURN` or `SIGNAL`: the paused
+<a href=#621 id=621 data-nosnippet>621</a>    /// clause is left with this flow.
+<a href=#622 id=622 data-nosnippet>622</a>    </span>Transfer(Flow),
+<a href=#623 id=623 data-nosnippet>623</a>}
+<a href=#624 id=624 data-nosnippet>624</a>
+<a href=#625 id=625 data-nosnippet>625</a><span class="doccomment">/// Whether a debug pause follows an instruction of `kind` once its own work is
+<a href=#626 id=626 data-nosnippet>626</a>/// done, as instructions end in a pause, or a block header's in a conditional
+<a href=#627 id=627 data-nosnippet>627</a>/// one. `INTERPRET` pauses before its fragment instead. `CALL ON` and `CALL
+<a href=#628 id=628 data-nosnippet>628</a>/// OFF` do not pause, nor does FINALLY (`r[instr.finally.trace]`). `REPLY` pauses once the activation is marked as having
+<a href=#629 id=629 data-nosnippet>629</a>/// replied and before the caller goes on, so its banner comes there and the
+<a href=#630 id=630 data-nosnippet>630</a>/// continuation, which shares the activation's debug state, does not print it
+<a href=#631 id=631 data-nosnippet>631</a>/// again.
+<a href=#632 id=632 data-nosnippet>632</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>pauses_after(kind: <span class="kw-2">&amp;</span>InstructionKind) -&gt; bool {
+<a href=#633 id=633 data-nosnippet>633</a>    !<span class="macro">matches!</span>(
+<a href=#634 id=634 data-nosnippet>634</a>        kind,
+<a href=#635 id=635 data-nosnippet>635</a>        InstructionKind::Then
+<a href=#636 id=636 data-nosnippet>636</a>            | InstructionKind::Else { .. }
+<a href=#637 id=637 data-nosnippet>637</a>            | InstructionKind::Otherwise
+<a href=#638 id=638 data-nosnippet>638</a>            | InstructionKind::Finally { .. }
+<a href=#639 id=639 data-nosnippet>639</a>            | InstructionKind::End { .. }
+<a href=#640 id=640 data-nosnippet>640</a>            | InstructionKind::Return { .. }
+<a href=#641 id=641 data-nosnippet>641</a>            | InstructionKind::Exit { .. }
+<a href=#642 id=642 data-nosnippet>642</a>            | InstructionKind::Signal(<span class="kw">_</span>)
+<a href=#643 id=643 data-nosnippet>643</a>            | InstructionKind::Raise(<span class="kw">_</span>)
+<a href=#644 id=644 data-nosnippet>644</a>            | InstructionKind::Guard(<span class="kw">_</span>)
+<a href=#645 id=645 data-nosnippet>645</a>            | InstructionKind::Interpret { .. }
+<a href=#646 id=646 data-nosnippet>646</a>    ) &amp;&amp; !<span class="macro">matches!</span>(kind, InstructionKind::Call(call) <span class="kw">if </span><span class="macro">matches!</span>(<span class="kw-2">**</span>call, interrexx_parse::Call::Trap(<span class="kw">_</span>)))
+<a href=#647 id=647 data-nosnippet>647</a>}
 </code></pre></div></section></main></body></html>
