@@ -1133,12 +1133,14 @@ mod measured {
     /// the slice main deferred is not carried over to it. The one-clause
     /// comparator gives it an odd count of pinned visits, which per-key
     /// totals need to see a carried slice: with an even count, the shift by
-    /// one visit leaves both totals unchanged.
+    /// one visit leaves both totals unchanged. Main sorts inside `INTERPRET`,
+    /// so its comparator runs under frames the other activity's does not and
+    /// the two activities' slices fall under different keys.
     #[test]
     fn a_slice_deferred_before_a_pinned_park_stays_with_its_activity() {
         let source = ".local['ARR'] = .array~of(2, 1)\n\
-                      .local~~put(.array~of(3, 1, 2)~start('sortWith', .cmpb~new), 'M')\
-                      ~~put(.t~new~start('run'), 'C')~at('ARR')~~sortWith(.cmpa~new)\n\
+                      interpret \".local~~put(.array~of(3, 1, 2)~start('sortWith', .cmpb~new), 'M')\
+                      ~~put(.t~new~start('run'), 'C')~at('ARR')~~sortWith(.cmpa~new)\"\n\
                       say 'done'\n\
                       ::class cmpa\n::method compare\n  \
                       return .m~result~items * 0 + arg(1) - arg(2)\n\
@@ -1160,7 +1162,7 @@ mod measured {
             (0, "c ran 1\ndone\nc ran 2\nc ran 3\n", "")
         );
         let sorting = vec![PinKind::Native("SORTWITH".into()), PinKind::SortComparator];
-        let parking = [vec![PinKind::TreeSend], sorting.clone()].concat();
+        let parking = [vec![PinKind::OpExec, PinKind::Interpret], sorting.clone()].concat();
         let deferred = &outcome.pinning.deferred_slices;
         assert_eq!(deferred.get(&parking), Some(&1), "{deferred:?}");
         assert_eq!(deferred.get(&sorting), Some(&2), "{deferred:?}");
@@ -1435,13 +1437,17 @@ mod measured {
             "Conversion",
             "do i over .c~new\nend\n::class c\n::method makearray\n  call SysSleep 0\n  return .array~new\n",
         ),
+        // A `::CONSTANT` expression is evaluated at install, outside any
+        // compiled body.
         (
             "TreeEval",
-            "select case 1\n  when SysSleep(0) + 1 then nop\nend\n",
+            "say .k~c\n::class k\n::constant c (f())\n::routine f\n  call SysSleep 0\n  return 1\n",
         ),
+        // A message-term `PARSE` target's setter is sent from the clause's
+        // step function.
         (
             "TreeSend",
-            ".c~new~~m\n::class c\n::method m\n  call SysSleep 0\n",
+            "o = .c~new\nparse value 1 with o~m\n::class c\n::method 'M='\n  call SysSleep 0\n",
         ),
         (
             "Program",
