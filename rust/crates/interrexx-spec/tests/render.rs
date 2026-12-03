@@ -176,3 +176,44 @@ fn non_id_brackets_are_left_alone() {
     let page = "---\nelement: X\nkind: concept\n---\n# X\n\nr[1] + r[2]\n\nr[conv.y]\nBody.\n";
     assert_eq!(render(page, &pages(), Path::new("builtins/x.md")), page);
 }
+
+// The options of an `output` fence reach the page only as a class name, so the
+// line under the block is what a reader sees of them.
+#[test]
+fn an_output_block_is_followed_by_its_status() {
+    let page = "---\nelement: X\nkind: concept\n---\n# X\n\nr[conv.y]\nBody.\n\n\
+                ```rexx\nexit 3\n```\n\n```output rc=3\n```\n\n\
+                ```rexx\nsay 1\n```\n\n```output\n1\n```\n\n\
+                ```rexx\nsay 2\n```\n\n```output defect=#12 rc=1 no-oracle escaped\n\\a\n```\n";
+    let out = render(page, &pages(), Path::new("conventions.md"));
+    assert!(
+        out.contains(
+            "```output rc=3\n```\n\n<p class=\"example-status\">No output. Exit code 3.</p>\n\n"
+        ),
+        "{out}"
+    );
+    assert!(out.contains("```output\n1\n```\n\n```rexx"), "{out}");
+    assert!(
+        out.contains(
+            "\\a\n```\n\n<p class=\"example-status\">Exit code 1. Written with escapes. \
+             interrexx fails this example today: \
+             <a href=\"https://github.com/antiguru/interrexx/issues/12\">#12</a>. \
+             Not run on the oracle.</p>\n\n"
+        ),
+        "{out}"
+    );
+    assert_eq!(out.matches("example-status").count(), 2, "{out}");
+}
+
+// A `rexx` block, or any other, gets no status line.
+#[test]
+fn only_output_blocks_get_a_status() {
+    let page = "---\nelement: X\nkind: concept\n---\n# X\n\nr[conv.y]\nBody.\n\n\
+                ```\nsyntax\n```\n\n```rexx\nexit 3\n```\n\n```output rc=3\n2\n```";
+    let out = render(page, &pages(), Path::new("conventions.md"));
+    assert!(
+        out.ends_with("```output rc=3\n2\n```\n\n<p class=\"example-status\">Exit code 3.</p>\n\n"),
+        "{out}"
+    );
+    assert_eq!(out.matches("example-status").count(), 1, "{out}");
+}

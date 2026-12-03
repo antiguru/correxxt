@@ -91,8 +91,9 @@ a cited test nor an example.
 ## Reading an example
 
 An example is a short program followed by the exact text it writes to
-standard output. When the program ends with a non-zero exit code, the output
-is marked with that code. The checker runs every example with an empty
+standard output. A line under the output says what the block itself cannot
+show: that the program writes nothing, the exit code when it is not zero, and
+the markers below. The checker runs every example with an empty
 standard input and compares the output byte for byte, so an example is
 evidence, not decoration. An example belongs to the rule above it.
 

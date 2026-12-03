@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
 
 use crate::page::{FenceLine, closes, fence_line};
-use crate::{FrontMatter, is_rule_id, parse_page};
+use crate::{Example, FrontMatter, is_rule_id, parse_page};
 
 /// Render `text`, the page at `here`, as Markdown for mdBook.
 ///
@@ -21,19 +21,32 @@ pub fn render(text: &str, pages: &BTreeMap<String, PathBuf>, here: &Path) -> Str
     let mut out = String::new();
     let mut header = Some(header(&page.front));
     let mut fence: Option<usize> = None;
+    // Whether the open fence is an `output` block.
+    let mut in_output = false;
+    // Every `output` block of a page that parses is an example, in page order.
+    let mut examples = page.examples.iter();
     let mut seen_content = false;
     for raw in body.split_inclusive('\n') {
         let line = raw.trim_end_matches(['\n', '\r']);
         let trimmed = line.trim_end();
         if let Some(open) = fence {
+            out.push_str(raw);
             if closes(trimmed, open) {
                 fence = None;
+                if std::mem::take(&mut in_output)
+                    && let Some(status) = examples.next().and_then(status)
+                {
+                    if !raw.ends_with('\n') {
+                        out.push('\n');
+                    }
+                    let _ = write!(out, "\n<p class=\"example-status\">{status}</p>\n\n");
+                }
             }
-            out.push_str(raw);
             continue;
         }
-        if let FenceLine::Fence { ticks, .. } = fence_line(trimmed) {
+        if let FenceLine::Fence { ticks, info } = fence_line(trimmed) {
             fence = Some(ticks);
+            in_output = info.split_whitespace().next() == Some("output");
             seen_content = true;
             out.push_str(raw);
             continue;
@@ -72,6 +85,32 @@ pub fn render(text: &str, pages: &BTreeMap<String, PathBuf>, here: &Path) -> Str
         out.insert_str(0, &h);
     }
     out
+}
+
+/// The line shown under an example's output: what a reader cannot see in the
+/// block itself, as "Reading an example" in `introduction.md` describes. `None`
+/// when there is nothing to say.
+fn status(example: &Example) -> Option<String> {
+    let mut parts = Vec::new();
+    if example.output.is_empty() {
+        parts.push("No output.".to_string());
+    }
+    if example.rc != 0 {
+        parts.push(format!("Exit code {}.", example.rc));
+    }
+    if example.escaped {
+        parts.push("Written with escapes.".to_string());
+    }
+    if let Some(n) = example.defect {
+        parts.push(format!(
+            "interrexx fails this example today: <a href=\"{}/issues/{n}\">#{n}</a>.",
+            env!("CARGO_PKG_REPOSITORY")
+        ));
+    }
+    if example.no_oracle {
+        parts.push("Not run on the oracle.".to_string());
+    }
+    (!parts.is_empty()).then(|| parts.join(" "))
 }
 
 fn strip_front_matter(text: &str) -> &str {
