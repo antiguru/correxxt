@@ -1063,12 +1063,12 @@ impl Interp {
     /// The issuing clause's own (`local`) runs from the value region its
     /// chunk compiled for it. A stored one's code is the code the
     /// configuration was stored from, which can be a fragment whose chunk is
-    /// gone, and its variables are the ones in force now, so no chunk compiled
-    /// it: it is compiled here, at each command, against that code's plan
-    /// (reads by name where it has none), and run for the issuing clause. It
-    /// is compiled unsettled: the expression can change the setting as it runs
-    /// (a `TRACE()` call in it), and what it echoes after that follows the new
-    /// setting, so every echo keeps its run-time gate.
+    /// gone, and its variables are the ones in force now
+    /// (`r[instr.address.with.set]`), so no chunk compiled it: it is compiled
+    /// here, at each command, against that code's plan, and run for the
+    /// issuing clause. It is compiled unsettled: the expression can change the
+    /// setting as it runs (a `TRACE()` call in it), and what it echoes after
+    /// that follows the new setting, so every echo keeps its run-time gate.
     fn redirect_value(
         &mut self,
         code: &Code<'_>,
@@ -1079,14 +1079,12 @@ impl Interp {
         if local {
             return self.run_region(code, issuing.regions, expression);
         }
-        let unplanned;
-        let plan = match code.plan {
-            Some(plan) => plan,
-            None => {
-                unplanned = crate::plan::Plan::default();
-                &unplanned
-            }
-        };
+        // Only a `::CONSTANT` expression's code has no plan, and an expression
+        // issues no command: every code that runs a command clause, and every
+        // one `io_context` builds, carries its plan.
+        let plan = code
+            .plan
+            .expect("a code that stored an ADDRESS configuration has a plan");
         let chunk = match crate::ir::compile_value(
             &code.body.exprs,
             expression,
