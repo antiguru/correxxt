@@ -1210,11 +1210,6 @@ impl Interp {
                 Ok(Flow::Next)
             }
 
-            // A message send as a whole clause: `q~append(1)`, `q~~append(1)`
-            // and the message-assignment form `q[1] = 2`. See
-            // `exec_message`.
-            InstructionKind::Message { term, value } => self.exec_message(code, *term, *value),
-
             // `OPTIONS`: the expression is evaluated, converted and traced, and
             // nothing else.
             InstructionKind::Options { expression } => {
@@ -1225,90 +1220,6 @@ impl Interp {
 
             other => Err(Loud::instruction(other).into()),
         }
-    }
-
-    /// A message send that is a clause of its own: `term` and the
-    /// assignment form's `value`, as nodes of `code`'s body.
-    pub(crate) fn exec_message(
-        &mut self,
-        code: &Code<'_>,
-        term: ExprId,
-        value: Option<ExprId>,
-    ) -> Result<Flow, Failure> {
-        let term = code.body.expr(term);
-        let value = value.map(|value| code.body.expr(value));
-        let ExprView::Message {
-            target,
-            name,
-            super_class,
-            args,
-            cascade,
-        } = term.kind()
-        else {
-            // `interrexx-parse` builds this variant only from a message term
-            // (`instruction.rs`'s `message`), so nothing else can arrive;
-            // loud rather than a panic, on the standing rule that a parser
-            // guarantee the type system does not carry must not abort.
-            return Err(Loud::expression(term.kind()).into());
-        };
-        // **`message_term` directly rather than through `Interp::eval`**,
-        // even for the form that is an ordinary expression: `eval`'s own
-        // `NodeKind::Message` arm turns a valueless send into 91.999, which
-        // is the expression position's error and not this one's -- measured,
-        // a whole-clause `.K~m` on a method ending in a bare `return` is
-        // rc 0.
-        let mut assigned_name;
-        let result = match value {
-            None => {
-                let probe = 0u8;
-                self.enter_eval_node(&raw const probe)?;
-                let sent = self.message_term(
-                    code,
-                    &crate::dispatch::MessageTerm {
-                        target,
-                        name,
-                        super_class,
-                        args,
-                        cascade,
-                        assigned: None,
-                    },
-                );
-                self.activity.depth -= 1;
-                sent?
-            }
-            Some(value) => {
-                assigned_name = name.to_vec();
-                assigned_name.push(b'=');
-                self.message_term(
-                    code,
-                    &crate::dispatch::MessageTerm {
-                        target,
-                        name: &assigned_name,
-                        super_class,
-                        args,
-                        // This form is built as `KEYWORD_MESSAGE` whatever the
-                        // term's own tilde count, so a `~~` written here is not
-                        // a cascade.
-                        cascade: false,
-                        assigned: Some(value),
-                    },
-                )?
-            }
-        };
-        let slot = self.reserved_result_slot();
-        let frame = self.activation().frame;
-        // **A send that produced no value drops `RESULT`** rather than
-        // leaving the previous one in place -- the same rule a bare `return`
-        // from a `CALL` follows. Measured: `result = 'unset'` then `.K~m`
-        // then `symbol('RESULT')` is `LIT`.
-        match result {
-            Some(result) => {
-                self.roots.activity_mut().push_temp(result);
-                self.set_variable(frame, slot, result);
-            }
-            None => self.clear_variable(frame, slot),
-        }
-        Ok(Flow::Next)
     }
 
     /// `PROCEDURE`, with or without an `EXPOSE` list (D9r). Out of line:
@@ -3007,8 +2918,8 @@ impl Interp {
 
     /// [`crate::ir::Op::ExecWith`]: the instruction `instruction` from the
     /// value its expression left in register `src`, with what `Op::Exec`
-    /// hands `exec_instruction`. A `RAISE` runs from the registers its parts
-    /// filled from `src` on.
+    /// hands `exec_instruction`. A `RAISE` or a `THROW` runs from the
+    /// registers its parts filled from `src` on.
     #[inline(never)]
     pub(crate) fn exec_with(
         &mut self,
@@ -3022,7 +2933,8 @@ impl Interp {
         debug_assert!(
             (Self::exec_value_expression(code.body, &instruction.kind).is_some()
                 && Self::exec_value_transfers(&instruction.kind))
-                || matches!(&instruction.kind, InstructionKind::Raise(raise)
+                || matches!(&instruction.kind,
+                    InstructionKind::Raise(raise) | InstructionKind::Throw(raise)
                     if matches!(RaiseLayout::of(raise), Ok(Some(_))))
                 || matches!(&instruction.kind, InstructionKind::Forward(_)),
             "Op::ExecWith on an instruction exec_value_transfers does not name"
@@ -3031,7 +2943,7 @@ impl Interp {
         if let Some(parked) = self.scripted_park() {
             return Ok(parked);
         }
-        if let InstructionKind::Raise(_) = &instruction.kind {
+        if let InstructionKind::Raise(_) | InstructionKind::Throw(_) = &instruction.kind {
             return self
                 .raise_from_registers(instruction, registers, src)
                 .map(ExecOutcome::Done);

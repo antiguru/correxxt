@@ -1552,3 +1552,24 @@ zsub: return arg(1) // 7
 10000 20039 20035
 compiled: line 2
 quiet builtin calls: yes
+
+# a ~~ message instruction in a compiled body: the send runs from the host's
+# ops, a native method and a Rexx one by turns, and RESULT is the receiver
+run
+q = .array~new; k = .k~new; n = 0
+do i = 1 to 10000
+  n = n + 1; s = n + 2; o = n + s; p = o - n; r = p * 2; u = r - s
+  if i // 2 = 0 then q~~append(i)
+  else k~~bump
+end
+say q~items (result == q) k~count n u
+exit
+::class k
+::method count attribute
+::method init
+  expose count; count = 0
+::method bump
+  expose count; count += 1
+----
+5000 1 5000 10000 10002
+compiled: line 2

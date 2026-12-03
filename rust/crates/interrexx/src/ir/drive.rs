@@ -467,7 +467,6 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::CallNamed { .. } => "CallNamed",
         Op::CallTarget { .. } => "CallTarget",
         Op::CallDynamic { .. } => "CallDynamic",
-        Op::Message { .. } => "Message",
         Op::Expose { .. } => "Expose",
         Op::Exec { .. } => "Exec",
         Op::Escape { .. } => "Escape",
@@ -1456,30 +1455,6 @@ macro_rules! region_ops {
                         Ok(flow) => break $cold Ok(RegionEnd::Flowed(flow)),
                         Err(failure) => break $cold Err(failure),
                     }
-                }
-                // A message send that is a whole clause,
-                // whichever form it was written in.
-                // `exec_message` is arm,
-                // entered here with the fields it reads: the
-                // term, and the message-assignment form's
-                // value.
-                Op::Message { $index } => {
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "Message",
-                    );
-                    let InstructionKind::Message { term, value } = &$clause.kind
-                    else {
-                        break $cold Err(Loud::instruction(&$clause.kind).into());
-                    };
-                    let flow = match pinned!(
-                        $self,
-                        crate::pinning::PinKind::TreeSend,
-                        $self.exec_message($code, *term, *value)
-                    ) {
-                        Ok(flow) => flow,
-                        Err(failure) => break $cold Err(failure),
-                    };
-                    break $cold Ok(RegionEnd::Flowed(flow));
                 }
                 // `EXPOSE`, through `exec_expose` with the one
                 // field it reads.
@@ -2723,8 +2698,7 @@ impl Interp {
     /// [`Op::Send`] `op`'s answer `sent` settled, and the `>M>` line it
     /// owes, and what its `dst` takes: the answer for a send in an
     /// expression, and `.nil` for the other forms, whose answer goes to
-    /// `RESULT`. The line comes before `RESULT` is settled, as
-    /// `Interp::message_term` emits it for `Interp::exec_message`.
+    /// `RESULT`. The line comes before `RESULT` is settled.
     fn deliver_sent(
         &mut self,
         chunk: &Chunk,
@@ -2759,10 +2733,17 @@ impl Interp {
         if form == SendForm::Value {
             return Ok(sent.unwrap_or(ObjRef::NIL));
         }
+        self.settle_result(sent);
+        Ok(ObjRef::NIL)
+    }
+
+    /// `RESULT` set to what a message instruction answered, `sent`.
+    #[inline(always)]
+    fn settle_result(&mut self, sent: Option<ObjRef>) {
         let slot = self.reserved_result_slot();
         let frame = self.activation().frame;
         // **A send that produced no value drops `RESULT`** rather than
-        // leaving the previous one in place, as `Interp::exec_message` does.
+        // leaving the previous one in place (r[instr.message.result]).
         match sent {
             Some(value) => {
                 self.roots.activity_mut().push_temp(value);
@@ -2770,7 +2751,6 @@ impl Interp {
             }
             None => self.clear_variable(frame, slot),
         }
-        Ok(ObjRef::NIL)
     }
 
     /// A loop's header test region at op `pc`, which a pass boundary jumped
@@ -2938,10 +2918,18 @@ impl Interp {
         else {
             return Err(Loud::call_op_off_its_node().into());
         };
-        if form == SendForm::Cascade {
-            return self.deliver_cascade(chunk, registers.get(recv), site);
+        match form {
+            SendForm::Cascade => self.deliver_cascade(chunk, registers.get(recv), site),
+            // The receiver is the answer the instruction settles `RESULT`
+            // to, the `>M>` line showing it as for a `~~` term
+            // (r[instr.message.result]).
+            SendForm::CascadeClause => {
+                let receiver = self.deliver_cascade(chunk, registers.get(recv), site)?;
+                self.settle_result(Some(receiver));
+                Ok(ObjRef::NIL)
+            }
+            _ => self.deliver_answer(chunk, site, form, sent),
         }
-        self.deliver_answer(chunk, site, form, sent)
     }
 
     /// [`Op::SendScope`]: the scope override `scope` of a send to `receiver`

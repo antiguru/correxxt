@@ -1933,21 +1933,17 @@ enum Behaviour {
     ClassSide(ObjRef),
 }
 
-/// One message term's own parts, as the two call sites already hold them.
+/// One message term's own parts, as the evaluator holds them.
 #[derive(Copy, Clone)]
 pub(crate) struct MessageTerm<'a> {
     pub(crate) target: ExprRef<'a>,
-    /// Already upcased by the parser, and already carrying the trailing `=`
-    /// for the message-assignment form.
+    /// Already upcased by the parser.
     pub(crate) name: &'a [u8],
     /// The `:scope` override's own expression.
     pub(crate) super_class: Option<ExprRef<'a>>,
     pub(crate) args: Args<'a>,
     /// `~~`, which yields the target rather than the method's result.
     pub(crate) cascade: bool,
-    /// The message-assignment form's value expression, which is inserted as the
-    /// **first** argument ahead of the term's own.
-    pub(crate) assigned: Option<ExprRef<'a>>,
 }
 
 /// The sending side of a send, which the receiver does not carry.
@@ -4821,7 +4817,6 @@ impl Interp {
             super_class,
             args,
             cascade,
-            assigned,
         } = *term;
         let receiver = self.eval(code, target)?;
         self.roots.activity_mut().push_temp(receiver);
@@ -4845,7 +4840,7 @@ impl Interp {
         };
 
         let (mut values, mark) = self.take_value_buffer();
-        let evaluated = self.evaluate_message_arguments(code, args, assigned, &mut values);
+        let evaluated = self.evaluate_message_arguments(code, args, &mut values);
         let caller = self.caller();
         let result = evaluated
             .and_then(|()| self.send_message(receiver, name, start_scope, &values[mark..], caller));
@@ -4859,14 +4854,8 @@ impl Interp {
         // where the send itself had none, measured: `.K~~m` on a method
         // ending in a bare `return` yields the target at rc 0.
         let value = if cascade { Some(receiver) } else { sent };
-        // **The tree path's `>M>` site.** Emitted here rather than from `eval`'s own
-        // post-order `trace_intermediate` hook, where every other value
-        // prefix lives, because the message-assignment form
-        // (`Interp::exec_message`) never evaluates its term as an expression
-        // and so never reaches that hook. Emitting from the one function
-        // both forms do pass through is what keeps them from disagreeing.
-        // The position is the same either way: this is the last thing the
-        // term does before returning its value.
+        // **The tree path's `>M>` site**, the last thing the term does before
+        // returning its value.
         if let Some(value) = value
             && self.trace_mode().intermediates
         {
@@ -4881,12 +4870,8 @@ impl Interp {
         &mut self,
         code: &crate::Code<'_>,
         args: Args<'_>,
-        assigned: Option<ExprRef<'_>>,
         values: &mut Vec<Option<ObjRef>>,
     ) -> Result<(), Failure> {
-        if let Some(expr) = assigned {
-            values.push(Some(self.eval_traced_argument(code, expr)?));
-        }
         for arg in args.iter() {
             match arg {
                 // An omitted position traces an empty value line, not no

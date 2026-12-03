@@ -546,9 +546,7 @@ impl Interp {
             // `target~name(...)`, `target~~name(...)` and `target[...]`
             // -- see `Interp::message_term` (`dispatch.rs`) for
             // the evaluation order and `Interp::resolve_in`/`Interp::invoke`
-            // for the send itself. The **expression** form only: the
-            // message-assignment form is an instruction and never an
-            // expression, so `assigned` is `None` here.
+            // for the send itself.
             ExprView::Message {
                 target,
                 name,
@@ -566,7 +564,6 @@ impl Interp {
                         super_class,
                         args,
                         cascade,
-                        assigned: None,
                     },
                 )
             )?

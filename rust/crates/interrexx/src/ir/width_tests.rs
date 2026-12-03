@@ -311,7 +311,8 @@ fn a_call_instruction_past_the_argument_count_raises_5() {
 }
 
 /// A message send wide by omitted positions raises 5 at its clause, as a
-/// message instruction and as an assignment's value.
+/// message instruction, as a `~~` message instruction and as an
+/// assignment's value.
 #[test]
 fn a_send_past_the_argument_count_raises_5() {
     let args = omitted_then_one(past_argc());
@@ -319,6 +320,14 @@ fn a_send_past_the_argument_count_raises_5() {
     assert_eq!(
         stdout_of(trapped(
             &format!("a = .o~new; a~m({args})"),
+            "say 'result' result",
+            class
+        )),
+        "5 5.0 2\n"
+    );
+    assert_eq!(
+        stdout_of(trapped(
+            &format!("a = .o~new; a~~m({args})"),
             "say 'result' result",
             class
         )),
@@ -344,19 +353,23 @@ fn a_list_past_the_argument_count_raises_5() {
     );
 }
 
-/// A `RAISE` whose `ARRAY` holds more items than its registers can be
-/// counted in raises 5 at its clause rather than the condition it names.
+/// A `RAISE` or `THROW` whose `ARRAY` holds more items than its registers
+/// can be counted in raises 5 at its clause rather than the condition it
+/// names.
 #[test]
 fn a_raise_array_past_the_argument_count_raises_5() {
     let items = omitted_then_one(past_argc() + 64);
-    assert_eq!(
-        stdout_of(trapped(
-            &format!("raise syntax 40.1 array({items})"),
-            "",
-            ""
-        )),
-        "5 5.0 2\n"
-    );
+    for keyword in ["raise", "throw"] {
+        assert_eq!(
+            stdout_of(trapped(
+                &format!("{keyword} syntax 40.1 array({items})"),
+                "",
+                ""
+            )),
+            "5 5.0 2\n",
+            "{keyword}"
+        );
+    }
 }
 
 /// A `FORWARD` whose `ARRAY` holds more items than its registers can be

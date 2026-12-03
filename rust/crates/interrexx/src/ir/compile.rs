@@ -1463,22 +1463,21 @@ fn compile_attempt(
                     close_region(&mut ops, at)?;
                     registers.release(mark);
                 }
-                // A message send as a whole clause whose term compiles: the
-                // receiver, the assigned value of the message-assignment form, the
-                // arguments, and the send. The term is slot 0 and the assigned
-                // value slot 1.
-                InstructionKind::Message { term, value }
-                    if compiled_message_instruction(&body.exprs, *term, *value) =>
-                {
+                // A message send as a whole clause: the receiver, the assigned
+                // value of the message-assignment form, the arguments, and the
+                // send. The term is slot 0 and the assigned value slot 1.
+                InstructionKind::Message { term, value } => {
+                    // `interrexx-parse` builds this instruction only from a message
+                    // term.
                     let ExprView::Message {
                         target,
                         name,
                         super_class,
                         args,
-                        ..
+                        cascade,
                     } = body.expr(*term).kind()
                     else {
-                        unreachable!("the guard above admits only a message term")
+                        return Err(Emit::Operand);
                     };
                     let mark = registers.mark();
                     let at = op_index(&ops)?;
@@ -1555,13 +1554,18 @@ fn compile_attempt(
                     .checked_add(assigned)
                     .ok_or(Width::CallArguments)?;
                     // The message-assignment form sends the term's name with `=`
-                    // appended.
+                    // appended; it is built as one send whatever the term's own
+                    // tilde count, so a `~~` written there is not a cascade. A
+                    // `~~` instruction leaves its receiver in `RESULT`
+                    // (r[instr.message.result]).
                     let (name, form) = match value {
                         Some(_) => ([&name[..], b"="].concat(), SendForm::Assign),
+                        None if cascade => (name.to_vec(), SendForm::CascadeClause),
                         None => (name.to_vec(), SendForm::Clause),
                     };
                     let site = calls.reserve_send(name.into_boxed_slice());
-                    ops.push(if scope == Op::NO_SCOPE {
+                    let plain = scope == Op::NO_SCOPE && form != SendForm::CascadeClause;
+                    ops.push(if plain {
                         Op::Send {
                             site,
                             recv,
@@ -1581,23 +1585,6 @@ fn compile_attempt(
                     });
                     close_region(&mut ops, at)?;
                     registers.release(mark);
-                }
-                // A message send as a whole clause whose term does not compile.
-                // No register and no expression slot -- `Interp::exec_message`
-                // evaluates the term itself, so what this promotion decides is the
-                // clause region around it and nothing about the send.
-                InstructionKind::Message { .. } => {
-                    let at = op_index(&ops)?;
-                    let echo = echoes(trace, instruction);
-                    ops.push(Op::Clause {
-                        index: instruction_index(index)?,
-                        end: 0,
-                    });
-                    push_echo(&mut ops, echo, instruction_index(index)?);
-                    ops.push(Op::Message {
-                        index: instruction_index(index)?,
-                    });
-                    close_region(&mut ops, at)?;
                 }
                 // `EXPOSE`. No register and no expression slot: the names come
                 // out of the instruction, and a `VariableRef::Indirect` reads its
@@ -1814,15 +1801,16 @@ fn compile_attempt(
                     close_region(&mut ops, at)?;
                     registers.release(mark);
                 }
-                // A `RAISE` with an expression: each expression's ops into its
-                // part's registers, each followed by the `Op::RaisePart` that does
-                // what the instruction does with that value before it evaluates
-                // the next (its trace line, its conversion, its checks), then
-                // `Op::ExecWith`, which raises from what the parts left. A `RAISE`
-                // with none stays the delegating `Op::Exec` region below; one
-                // whose parts take more registers than a `u16` counts is a
-                // width of the clause.
-                InstructionKind::Raise(raise)
+                // A `RAISE` or `THROW` with an expression: each expression's ops
+                // into its part's registers, each followed by the `Op::RaisePart`
+                // that does what the instruction does with that value before it
+                // evaluates the next (its trace line, its conversion, its checks),
+                // then `Op::ExecWith`, which raises or throws from what the parts
+                // left (r[instr.raise.order], r[instr.throw.trace]). One with none
+                // stays the delegating `Op::Exec` region below; one whose parts
+                // take more registers than a `u16` counts is a width of the
+                // clause.
+                InstructionKind::Raise(raise) | InstructionKind::Throw(raise)
                     if let Some(layout) =
                         crate::run::RaiseLayout::of(raise).map_err(Emit::Width)? =>
                 {
@@ -2530,16 +2518,6 @@ fn is_comma_list(exprs: &Exprs, root: ExprId) -> bool {
 /// but its receiver and, where `scoped`, its scope.
 fn message_argc(children: usize, scoped: bool) -> usize {
     children - 1 - usize::from(scoped)
-}
-
-/// Whether a message instruction compiles to a send op. A cascade answers its
-/// receiver, which only the assignment form, whose answer is never the
-/// term's, can ignore.
-fn compiled_message_instruction(exprs: &Exprs, term: ExprId, value: Option<ExprId>) -> bool {
-    let ExprView::Message { cascade, .. } = exprs.get(term).kind() else {
-        return false;
-    };
-    value.is_some() || !cascade
 }
 
 /// The ops that push each of `args`, an instruction's own list or a message

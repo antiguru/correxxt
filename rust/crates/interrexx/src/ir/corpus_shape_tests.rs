@@ -83,7 +83,6 @@ impl Root {
             | Op::Say { .. }
             | Op::Return { .. }
             | Op::Queue { .. }
-            | Op::Message { .. }
             | Op::Expose { .. }
             | Op::Exec { .. }
             | Op::Exhausted { .. }
@@ -148,6 +147,7 @@ fn promoted_as(kind: &InstructionKind, index: usize, listed: &[usize]) -> Option
         InstructionKind::Guard(guard) if guard.condition.is_some() => Some("GUARD WHEN"),
         InstructionKind::Reply { .. } => Some("REPLY"),
         InstructionKind::Raise(_) => Some("RAISE"),
+        InstructionKind::Throw(_) => Some("THROW"),
         _ => None,
     }
 }
@@ -512,12 +512,12 @@ fn check_body(
             }
         }
 
-        // **A `RAISE` with an expression** is, for each expression in the
-        // order `r[instr.raise.order]` gives, its ops into the register its
-        // part's layout names and the `Op::RaisePart` behind them, and then
+        // **A `RAISE` or `THROW` with an expression** is, for each expression
+        // in the order `r[instr.raise.order]` gives, its ops into the register
+        // its part's layout names and the `Op::RaisePart` behind them, and then
         // `Op::ExecWith` from the first of those registers; nothing else, and
         // no `Op::Exec`. One with none is the one `Op::Exec`.
-        if let InstructionKind::Raise(raise) = &instruction.kind {
+        if let InstructionKind::Raise(raise) | InstructionKind::Throw(raise) = &instruction.kind {
             let ops: Vec<&Op> = region
                 .iter()
                 .filter(|op| !matches!(op, Op::TraceClause { .. }))
@@ -749,15 +749,9 @@ fn check_body(
             // it, and a plain `SELECT`'s region, which ends in no `Root`.
             InstructionKind::Select { case, .. } => case.as_ref().map(|e| root_of(body.expr(*e))),
             InstructionKind::When { condition, .. } => Some(condition_root(body.expr(*condition))),
-            // A message instruction ends in its send, but for a cascade that
-            // is not the assignment form, which ends in no `Root` at all.
-            InstructionKind::Message { term, value } => {
-                let sends = match body.expr(*term).kind() {
-                    ExprView::Message { cascade, .. } => value.is_some() || !cascade,
-                    _ => false,
-                };
-                sends.then_some(Root::Send)
-            }
+            // A message instruction ends in its send, whichever form it was
+            // written in.
+            InstructionKind::Message { .. } => Some(Root::Send),
             _ => continue,
         };
         let actual = region.iter().filter_map(Root::of).next_back();
@@ -921,6 +915,7 @@ fn every_corpus_body_compiles_the_minimum_promotion_set_to_its_own_ops() {
         "GUARD WHEN",
         "REPLY",
         "RAISE",
+        "THROW",
     ] {
         assert!(
             seen.constructs.contains_key(construct),

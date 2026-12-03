@@ -99,7 +99,6 @@ impl ValidOps {
                 | Op::EnterOtherwise { .. }
                 | Op::GuardEnter { .. }
                 | Op::CallNamed { .. }
-                | Op::Message { .. }
                 | Op::Expose { .. }
                 | Op::Exec { .. }
                 | Op::Exhausted { .. }

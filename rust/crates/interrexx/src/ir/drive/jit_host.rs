@@ -846,7 +846,6 @@ fn pass_of(
                 | Op::Queue { .. }
                 | Op::ParseBegin { .. }
                 | Op::ParseRun { .. }
-                | Op::Message { .. }
                 | Op::Escape { .. }
                 | Op::Return { .. }
                 | Op::Signal { .. } => Step::Op { pc: at },

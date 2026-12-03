@@ -339,11 +339,6 @@ pub(crate) enum Op {
     /// (r[instr.call.search]); it has no site, since the name can differ at
     /// every run.
     CallDynamic { index: u32, src: u16, argc: u16 },
-    /// Runs the message-send clause at `index`: the receiver, the scope
-    /// override, the arguments and their `>A>` lines, the send, the `>M>`
-    /// line, and `RESULT`. All of it through `Interp::exec_message`, the
-    /// same function `step` arm calls.
-    Message { index: u32 },
     /// Binds the `EXPOSE` at `index` -- its names to the receiving object's
     /// pool for the running method's scope, through `Interp::exec_expose`,
     /// which is arm.
@@ -389,7 +384,8 @@ pub(crate) enum Op {
     /// [`Op::Send`] for a send with a `:scope` override or a `~~` cascade:
     /// the method is looked up from the class in register `scope`, which
     /// [`Op::SendScope`] has checked, or from the receiver's own where it is
-    /// [`Op::NO_SCOPE`], and a [`SendForm::Cascade`] answers the receiver.
+    /// [`Op::NO_SCOPE`], and a [`SendForm::Cascade`] or
+    /// [`SendForm::CascadeClause`] answers the receiver.
     /// An op of its own, so that an ordinary send's path makes neither
     /// test.
     SendWith {
@@ -427,6 +423,9 @@ pub(crate) enum SendForm {
     Cascade,
     /// Into `RESULT`, as the message instruction does.
     Clause,
+    /// The receiver into `RESULT`, for a `~~` message instruction, whatever
+    /// the send answered, nothing included ([`Op::SendWith`] only).
+    CascadeClause,
     /// Into `RESULT`, for the message-assignment form, whose message name is
     /// the term's own with `=` appended.
     Assign,

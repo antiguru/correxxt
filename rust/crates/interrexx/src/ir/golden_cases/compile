@@ -1,14 +1,15 @@
-# a message send clause compiles to a region ending in one message op
-# A message send as a whole clause whose term does not compile -- a cascade,
-# or a scope override -- compiles to a `Clause` region ending in an
-# `Op::Message`.
+# a message send clause with a cascade or a scope override ends in one send op
+# A `~~` message instruction ends in one `Op::SendWith` whose form settles
+# `RESULT` to the receiver, whatever the send answered; a scope override ends
+# in one `Op::SendWith` that settles `RESULT` to the answer.
 compile
 'abc'~~length
 ----
-0: Clause index=0 end=2
-1: Message index=0
-registers: 0
-consts:
+0: CallingClause index=0 end=3
+1: Const dst=0 konst=0
+2: SendWith site=0 recv=0 argc=0 dst=0 scope=- form=CascadeClause
+registers: 1
+consts: 'abc'
 
 compile
 zz = 'abc'; zz~length:.object
@@ -1737,6 +1738,20 @@ raise error 5
 2: RaisePart index=0 part=Code src=0
 3: ExecWith index=0 src=0
 registers: 2
+consts:
+
+# A `THROW` compiles as a `RAISE` does: each expression's ops and its
+# `RaisePart`, then `ExecWith`, which throws.
+compile
+throw syntax 40.1 array(1)
+----
+0: Clause index=0 end=6
+1: LoadConstant dst=0
+2: RaisePart index=0 part=Code src=0
+3: LoadConstant dst=3
+4: RaisePart index=0 part=Array src=2
+5: ExecWith index=0 src=0
+registers: 4
 consts:
 
 # A `RAISE PROPAGATE` with an `ADDITIONAL` value and an empty `RETURN`.

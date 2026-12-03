@@ -369,12 +369,6 @@ pub(crate) fn render(chunk: &Chunk) -> String {
                     "{index}: CallDynamic index={at} src={src} argc={argc}\n"
                 ));
             }
-            // No `site` to render, unlike `Op::CallNamed` above: a send resolves
-            // afresh every time, so this op carries nothing but the
-            // clause it runs.
-            Op::Message { index: at } => {
-                out.push_str(&format!("{index}: Message index={at}\n"));
-            }
             Op::Expose { index: at } => {
                 out.push_str(&format!("{index}: Expose index={at}\n"));
             }

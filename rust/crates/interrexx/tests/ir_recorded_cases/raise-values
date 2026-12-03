@@ -369,3 +369,139 @@ out> h d1
 out> h d2
 out> h d3
 out> 12
+
+# THROW evaluates its expressions as RAISE does, each traced under its keyword
+# as it is evaluated: the code, DESCRIPTION, then ADDITIONAL or ARRAY,
+# whatever the order written
+program
+trace i
+do
+  throw user u additional (f('A')) description (f('D'))
+catch c = user u
+  say 'caught' c~description c~additional
+end
+do
+  throw syntax (f(40.1)) array ((f(1)), , 'x') description 'dd'
+catch c = syntax
+  say 'caught' c~code c~additional~items c~description
+end
+exit
+f: return arg(1)
+----
+rc> 0
+out> caught D A
+out> caught 40.1 2 dd
+err>      2 *-* do
+err>      3 *-*   throw user u additional (f('A')) description (f('D'))
+err>        >L>     "D"
+err>        >A>     "D"
+err>     13 *-*     f:
+err>     13 *-*     return arg(1)
+err>        >L>       "1"
+err>        >A>       "1"
+err>        >F>       ARG => "D"
+err>        >>>       "D"
+err>        >F>     F => "D"
+err>        >K>     "DESCRIPTION" => "D"
+err>        >L>     "A"
+err>        >A>     "A"
+err>     13 *-*     f:
+err>     13 *-*     return arg(1)
+err>        >L>       "1"
+err>        >A>       "1"
+err>        >F>       ARG => "A"
+err>        >>>       "A"
+err>        >F>     F => "A"
+err>        >K>     "ADDITIONAL" => "A"
+err>      4 *-* catch c = user u
+err>        >=>     C <= "a Directory"
+err>      5 *-*   say 'caught' c~description c~additional
+err>        >L>     "caught"
+err>        >V>     C => "a Directory"
+err>        >M>     "DESCRIPTION" => "D"
+err>        >O>     " " => "caught D"
+err>        >V>     C => "a Directory"
+err>        >M>     "ADDITIONAL" => "A"
+err>        >O>     " " => "caught D A"
+err>        >>>     "caught D A"
+err>      6 *-* end
+err>      7 *-* do
+err>      8 *-*   throw syntax (f(40.1)) array ((f(1)), , 'x') description 'dd'
+err>        >L>     "40.1"
+err>        >A>     "40.1"
+err>     13 *-*     f:
+err>     13 *-*     return arg(1)
+err>        >L>       "1"
+err>        >A>       "1"
+err>        >F>       ARG => "40.1"
+err>        >>>       "40.1"
+err>        >F>     F => "40.1"
+err>        >K>     "SYNTAX" => "40.1"
+err>        >L>     "dd"
+err>        >K>     "DESCRIPTION" => "dd"
+err>        >L>     "1"
+err>        >A>     "1"
+err>     13 *-*     f:
+err>     13 *-*     return arg(1)
+err>        >L>       "1"
+err>        >A>       "1"
+err>        >F>       ARG => "1"
+err>        >>>       "1"
+err>        >F>     F => "1"
+err>        >A>     "1"
+err>        >A>     "1"
+err>        >A>     ""
+err>        >L>     "x"
+err>        >A>     "x"
+err>        >A>     "x"
+err>        >K>     "ARRAY" => "an Array"
+err>      9 *-* catch c = syntax
+err>        >=>     C <= "a Directory"
+err>     10 *-*   say 'caught' c~code c~additional~items c~description
+err>        >L>     "caught"
+err>        >V>     C => "a Directory"
+err>        >M>     "CODE" => "40.1"
+err>        >O>     " " => "caught 40.1"
+err>        >V>     C => "a Directory"
+err>        >M>     "ADDITIONAL" => "an Array"
+err>        >M>     "ITEMS" => "2"
+err>        >O>     " " => "caught 40.1 2"
+err>        >V>     C => "a Directory"
+err>        >M>     "DESCRIPTION" => "dd"
+err>        >O>     " " => "caught 40.1 2 dd"
+err>        >>>     "caught 40.1 2 dd"
+err>     11 *-* end
+err>     12 *-* exit
+
+# THROW's code is checked as soon as it is evaluated, nothing after it is
+# evaluated, and the error is raised in the code that holds the clause; a code
+# that names an error with a message is thrown as that error
+program
+do
+  throw error (f(7)) additional (f('A')) description (f('D'))
+catch c = error
+  say 'caught' c~rc c~description c~additional
+end
+call try '42.3.1'
+call try '42.999'
+call try '98.941'
+exit
+try:
+  signal on syntax name e
+  throw syntax (f(arg(1))) description (f('d'))
+e: say arg(1) '=>' condition('o')~code sigl
+  return
+f: say 'f' arg(1); return arg(1)
+----
+rc> 0
+out> f 7
+out> f D
+out> f A
+out> caught 7 D A
+out> f 42.3.1
+out> 42.3.1 => 33.905 12
+out> f 42.999
+out> 42.999 => 98.940 12
+out> f 98.941
+out> f d
+out> 98.941 => 98.941 12
