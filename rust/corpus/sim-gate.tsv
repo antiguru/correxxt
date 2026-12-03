@@ -220,7 +220,7 @@ crates/interrexx/tests/sim_gate/n1_halt_ready_once.rex	program	90394	70	14	30	35
 crates/interrexx/tests/sim_gate/timer_post_wakes_every_waiter.rex	program	4	70	14	25	30	-	-
 # A REPLY continuation's trace entry and exit lines, the empty rest
 # after a forwarded REPLY included.
-corpus/lang/trace_reply_continuation.rex	program	65	70	0	60	30	-	-
+corpus/lang/trace_reply_continuation.rex	program	288	70	0	60	15	-	-
 # A trace destination's own clauses yield, and two
 # deliveries into one guarded counter both finish.
 corpus/lang/trace_destination_waits_on_thread.rex	program	827789	70	0	110	637	-	-

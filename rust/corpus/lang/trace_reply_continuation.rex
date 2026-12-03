@@ -2,7 +2,9 @@
    thread under ::OPTIONS TRACE LABELS, an empty rest after a forwarded
    REPLY included. The wording of an announcement is not specified, so a >I>
    or <I< line is printed as its flag. Each send waits for the replied threads
-   before the next. */
+   before the next. The reply of THREE is shown once its continuation has
+   ended: COUNT is a guarded attribute, which the continuation's thread holds
+   until then. */
 .traceOutput~destination(.shown~new)
 src = .array~of( -
   'return .test', -
@@ -25,7 +27,9 @@ src = .array~of( -
 t = .package~new('replies', src)~findClass('TEST')~new
 t~one
 call syssleep 0.1
-say 'three' t~three
+r = t~three
+x = t~count
+say 'three' r
 call syssleep 0.1
 t~count = 1
 t~m_reply
