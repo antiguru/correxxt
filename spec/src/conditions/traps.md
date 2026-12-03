@@ -290,6 +290,41 @@ s SYNTAX OFF
 a SYNTAX OFF
 ```
 
+r[cond.traps.signal.call]
+When the clause that a SIGNAL trap ends also raised a condition that a [CALL
+trap](r:cond.traps.call) answered, the routine of that trap is called before
+control goes to the label, from that clause: `SIGL` there is its line, and the
+traceback of a condition that the routine raises and that nothing takes ends
+with that clause, as the routine's caller, at its indentation. The example
+writes the traceback lines that the error report gives.
+
+```rexx
+.traceoutput~destination(.echoes~new)
+call on notready
+signal on novalue
+do
+  do
+    x = linein('no-such-file.txt') || zz
+  end
+end
+exit
+novalue:
+  say 'not reached'
+notready:
+  say 'handler' sigl
+  y = 1/0
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+```
+
+```output rc=214
+handler 6
+    14 *-*       y = 1/0
+     6 *-*     x = linein('no-such-file.txt') || zz
+```
+
 r[cond.traps.signal.label]
 The label of a SIGNAL trap is looked for when the condition is raised, not
 when the trap is switched on. When there is no such label among the labels of

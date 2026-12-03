@@ -72,3 +72,57 @@ fn an_untrapped_raise_keeps_its_block_indentation_under_a_finally() {
         assert_eq!(guarded, plain, "{condition}");
     }
 }
+
+/// spec: instr.catch.handlers, instr.finally.handlers, cond.traps.signal.call
+///
+/// An error that nothing takes, raised by a `CALL ON` handler that a failing
+/// clause queued and that runs as a CATCH or FINALLY clause of its block
+/// starts, has the failing clause as the handler's caller at the end of its
+/// traceback, echoed at the indentation of the clause's instructions, which is
+/// the one the handler runs at. The same clause, failing to a `SIGNAL ON`
+/// trap, is echoed where it stands. The lines are ooRexx's.
+#[test]
+fn a_handler_run_as_a_clause_takes_a_failure_has_the_failed_clause_as_its_caller() {
+    let flat = "call on notready\ndo\n  x = linein('/nonexistent/zz') || (1/0)\n{guard}\n  \
+                say 'clause'\nend\nexit\nnotready: y = 1/0\n";
+    let nested = "call on notready\ndo\n  do\n    x = linein('/nonexistent/zz') ||,\n      \
+                  (1/0)\n  end\n{guard}\n  say 'clause'\nend\nexit\nnotready: call sub\nsub: \
+                  y = 1/0\n";
+    for guard in ["catch syntax", "finally"] {
+        let traceback = stderr_of(&flat.replace("{guard}", guard));
+        let lines: Vec<&str> = traceback.lines().take(2).collect();
+        assert_eq!(
+            lines,
+            [
+                "     8 *-*     y = 1/0",
+                "     3 *-*   x = linein('/nonexistent/zz') || (1/0)",
+            ],
+            "{guard}\n{traceback}"
+        );
+        let traceback = stderr_of(&nested.replace("{guard}", guard));
+        let lines: Vec<&str> = traceback.lines().take(3).collect();
+        assert_eq!(
+            lines,
+            [
+                "    12 *-*       y = 1/0",
+                "    11 *-*     call sub",
+                "     4 *-*   x = linein('/nonexistent/zz') ||,      (1/0)",
+            ],
+            "{guard}\n{traceback}"
+        );
+    }
+    let traceback = stderr_of(
+        "call on notready\nsignal on novalue\ndo\n  do\n    x = linein('/nonexistent/zz') || \
+         zz\n  end\nend\nexit\nnovalue: say 'nv'; exit\nnotready: y = 1/0\n",
+    );
+    let lines: Vec<&str> = traceback.lines().take(3).collect();
+    assert_eq!(
+        lines,
+        [
+            "    10 *-*       y = 1/0",
+            "     5 *-*     x = linein('/nonexistent/zz') || zz",
+            "Error 42 running /catch.rex line 10:  Arithmetic overflow/underflow.",
+        ],
+        "{traceback}"
+    );
+}

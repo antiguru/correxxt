@@ -517,6 +517,12 @@ impl Interp {
                 *start = guard.info.handlers;
                 *end = guard.info.end;
             }
+            // The clauses inside the block are what is running now, and the
+            // `CALL ON` handlers the failing clause queued run at their
+            // indentation, called from the failing clause echoed at it
+            // (`r[instr.catch.handlers]`).
+            self.activity.clause_state.current_value_indent =
+                self.printed_indent(code, info.catches[clause].index) + 2;
             return match self.take_caught_condition(raised)? {
                 Some(exit) => Ok(Caught::Exit(exit)),
                 None => Ok(Caught::At(info.catches[clause].entry)),
@@ -548,6 +554,12 @@ impl Interp {
             true => self.claim_in_flight(&failure),
         };
         self.unwind_frames(at + 1);
+        // The FINALLY clause's own indentation, which its handlers run at.
+        let indent = match &self.activity.frames[at].kind {
+            FrameKind::Guard(guard) => guard.info.finally,
+            _ => None,
+        }
+        .map(|finally| self.printed_indent(code, finally) + 2);
         let site = self.activity.failure_site.clone();
         let sends = self.hold_failed_sends(&failure);
         let held = self.hold_failure(failure, claim, sends);
@@ -557,13 +569,20 @@ impl Interp {
         // its first instruction, called from inside it
         // (`r[instr.finally.handlers]`). A condition one of them raises
         // replaces the held failure, as one the clause raises does, and its
-        // traceback names the failing clause as the handler's caller.
+        // traceback names the failing clause as the handler's caller, at the
+        // FINALLY clause's indentation.
+        if let Some(indent) = indent {
+            self.activity.clause_state.current_value_indent = indent;
+        }
         match self.deliver_failed_clause_traps() {
             Ok(Some(exit)) => Ok(Caught::Exit(exit.value())),
             Ok(None) => Ok(Caught::At(entry)),
             Err(failure) => {
                 if self.activity.failure_site.is_none() {
-                    self.activity.failure_site = site;
+                    self.activity.failure_site = match indent {
+                        Some(indent) => site.map(|site| site.at_indent(indent)),
+                        None => site,
+                    };
                 }
                 self.catch_failure(code, source, base, failure)
             }

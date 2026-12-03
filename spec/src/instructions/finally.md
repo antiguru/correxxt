@@ -459,7 +459,10 @@ that `CALL ON` traps took, their handlers run when the FINALLY clause starts,
 before its first instruction, in the order the conditions were raised, as they
 would at the end of that clause. They are called from the FINALLY clause: an
 EXIT in one raises `SYNTAX 98.953` (`r[instr.finally.dynamic]`), and a
-condition one raises replaces the one the block is left for.
+condition one raises replaces the one the block is left for. The traceback of
+such a condition that nothing takes ends with the clause the block is left
+from, as the handler's caller, at the indentation of the instructions of the
+FINALLY clause.
 
 ```rexx
 call on notready
