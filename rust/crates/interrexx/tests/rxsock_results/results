@@ -902,6 +902,44 @@ close READY:
 all 1
 [stderr]
 
+# StreamSocket's reads at the end of what the peer sends: a CR before the end
+# is dropped from the last line, then lineIn raises NOTREADY; a write that
+# succeeds afterwards makes the stream READY again.
+program
+server = .Socket~new
+server~bind(.InetAddress~new('127.0.0.1', 0))
+server~listen(1)
+client = .Socket~new
+client~connect(server~getSockName)
+stream = .StreamSocket~new(server~accept)
+call on notready name ended
+say 'send' client~send('one' || '0d0a'x || 'ab' || '0d'x)
+say 'shutdown' SockShutDown(client~string, 1)
+do 3
+  say '['stream~lineIn~c2x']' stream~state '['stream~description']'
+end
+say 'lineOut' stream~lineOut('x') stream~state '['stream~description']'
+say 'peer' client~recv(100)~c2x
+exit
+ended:
+  say 'notready'
+  return
+::requires 'socket.cls'
+::requires 'streamsocket.cls'
+::requires 'rxsock' LIBRARY
+----
+rc 0
+[stdout]
+send 8
+shutdown 0
+[6F6E65] READY [READY:]
+[6162] READY [READY:]
+[] NOTREADY [NOTREADY: 0]
+notready
+lineOut 0 READY [READY:]
+peer 780D0A
+[stderr]
+
 # Two activities accepting on one listening socket: each connection reaches
 # one of them, and the other waits on (PR 4 review M3).
 program
