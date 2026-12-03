@@ -2154,16 +2154,18 @@ pub(crate) enum Failure {
     /// **Not a failure at all** -- `EXIT` inside a routine reached through
     /// `NodeKind::Call`'s expression form, or that routine falling
     /// off its own end, either of which ends the whole program exactly as
-    /// the same event does when reached through `CALL` (`resolve_and_run_
-    /// call`'s own doc, `run/call.rs`). `CALL`'s own instruction form carries
+    /// the same event does when reached through `CALL` (`function_value`,
+    /// `run/call.rs`). `CALL`'s own instruction form carries
     /// this through `Flow::Exit`/`Ended::Exited` instead, entirely through
     /// `Ok` returns, because `step` and `run_activation` both return a
     /// `Flow`/`Ended` that has room for "the program is exiting" as a
     /// successful outcome. A function call's value is a plain `ObjRef`, with
     /// no such room, so this variant is what lets the same event travel
-    /// through an expression instead: constructed once, where a function
-    /// call's callee ended (`function_value`, `run/call.rs`), and then
-    /// propagated by every intervening `?` completely unremarked --
+    /// through an expression instead. It is constructed where a callee's
+    /// exit has to cross a call that answers a value: a function call's
+    /// (`function_value`, `run/call.rs`), and a native method's that runs a
+    /// `::ROUTINE` (`Interp::begin_installed_routine`, `install.rs`). It is
+    /// then propagated by every intervening `?` completely unremarked --
     /// `Op::Clause`'s region's and the call paths' own
     /// generic "an `Err` escaped, record a site and re-throw" paths do not
     /// need to know this variant exists, because sealing a site nothing
