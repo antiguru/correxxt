@@ -419,6 +419,36 @@ a: say 'a' condition('c') condition('s')
 <pre><code class="language-output">s SYNTAX OFF
 a SYNTAX OFF
 </code></pre>
+<div class="rule" id="r-cond.traps.signal.call"><a href="#r-cond.traps.signal.call">[cond.traps.signal.call]</a></div>
+<p>When the clause that a SIGNAL trap ends also raised a condition that a <a href="#r-cond.traps.call">CALL
+trap</a> answered, the routine of that trap is called before
+control goes to the label, from that clause: <code>SIGL</code> there is its line, and the
+traceback of a condition that the routine raises and that nothing takes ends
+with that clause, as the routine's caller, at its indentation. The example
+writes the traceback lines that the error report gives.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+call on notready
+signal on novalue
+do
+  do
+    x = linein('no-such-file.txt') || zz
+  end
+end
+exit
+novalue:
+  say 'not reached'
+notready:
+  say 'handler' sigl
+  y = 1/0
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+</code></pre>
+<pre><code class="language-output rc=214">handler 6
+    14 *-*       y = 1/0
+     6 *-*     x = linein('no-such-file.txt') || zz
+</code></pre>
 <div class="rule" id="r-cond.traps.signal.label"><a href="#r-cond.traps.signal.label">[cond.traps.signal.label]</a></div>
 <p>The label of a SIGNAL trap is looked for when the condition is raised, not
 when the trap is switched on. When there is no such label among the labels of

@@ -7513,6 +7513,28 @@ say condition('c') condition('i')
 <pre><code class="language-output">42 4 SYNTAX CATCH OFF
 SYNTAX CATCH
 </code></pre>
+<div class="rule" id="r-instr.catch.handlers"><a href="instructions/catch.html#r-instr.catch.handlers">[instr.catch.handlers]</a></div>
+<p>Where the clause that a CATCH clause takes a condition from also raised
+conditions that <code>CALL ON</code> traps took, their handlers run when the CATCH clause
+starts, before its first instruction, in the order the conditions were raised,
+as they would at the end of that clause. They are called from that clause, at
+the indentation of the instructions of the CATCH clause: the traceback of a
+condition one of them raises that nothing takes ends with that clause, as the
+handler's caller, at that indentation.</p>
+<pre><code class="language-rexx">call on notready
+do
+  x = linein('no-such-file.txt') || (1/0)
+catch syntax
+  say 'clause' condition('c') sigl
+end
+exit
+notready:
+  say 'handler' sigl condition('c')
+  return
+</code></pre>
+<pre><code class="language-output">handler 3 NOTREADY
+clause SYNTAX 3
+</code></pre>
 <div class="rule" id="r-instr.catch.variable"><a href="instructions/catch.html#r-instr.catch.variable">[instr.catch.variable]</a></div>
 <p>A CATCH whose condition list is preceded by a variable and <code>=</code> assigns that
 variable, when its clause starts, a copy of the condition object. The
@@ -10390,7 +10412,10 @@ that <code>CALL ON</code> traps took, their handlers run when the FINALLY clause
 before its first instruction, in the order the conditions were raised, as they
 would at the end of that clause. They are called from the FINALLY clause: an
 EXIT in one raises <code>SYNTAX 98.953</code> (<code>r[instr.finally.dynamic]</code>), and a
-condition one raises replaces the one the block is left for.</p>
+condition one raises replaces the one the block is left for. The traceback of
+such a condition that nothing takes ends with the clause the block is left
+from, as the handler's caller, at the indentation of the instructions of the
+FINALLY clause.</p>
 <pre><code class="language-rexx">call on notready
 do
   x = linein('no-such-file.txt') || (1/0)
@@ -26059,6 +26084,36 @@ a: say 'a' condition('c') condition('s')
 </code></pre>
 <pre><code class="language-output">s SYNTAX OFF
 a SYNTAX OFF
+</code></pre>
+<div class="rule" id="r-cond.traps.signal.call"><a href="conditions/traps.html#r-cond.traps.signal.call">[cond.traps.signal.call]</a></div>
+<p>When the clause that a SIGNAL trap ends also raised a condition that a <a href="conditions/traps.html#r-cond.traps.call">CALL
+trap</a> answered, the routine of that trap is called before
+control goes to the label, from that clause: <code>SIGL</code> there is its line, and the
+traceback of a condition that the routine raises and that nothing takes ends
+with that clause, as the routine's caller, at its indentation. The example
+writes the traceback lines that the error report gives.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+call on notready
+signal on novalue
+do
+  do
+    x = linein('no-such-file.txt') || zz
+  end
+end
+exit
+novalue:
+  say 'not reached'
+notready:
+  say 'handler' sigl
+  y = 1/0
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+</code></pre>
+<pre><code class="language-output rc=214">handler 6
+    14 *-*       y = 1/0
+     6 *-*     x = linein('no-such-file.txt') || zz
 </code></pre>
 <div class="rule" id="r-cond.traps.signal.label"><a href="conditions/traps.html#r-cond.traps.signal.label">[cond.traps.signal.label]</a></div>
 <p>The label of a SIGNAL trap is looked for when the condition is raised, not
