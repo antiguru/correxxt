@@ -1,3 +1,3 @@
 # The oracle's outcomes of base/keyword/CALL.testGroup derived, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-5	0	d7e875ec9532cbba	pass, assertions 22, rc 0, last started TEST_STACKSIZE_START_THREAD, failing []
+5	0	e3fb453ae7c475ff	pass, assertions 22, rc 0, last started TEST_STACKSIZE_START_THREAD, failing []

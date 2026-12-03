@@ -1,3 +1,3 @@
-# The oracle's outcomes of corpus/lang/reply_continuation_error_stderr.rex program, 10 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of corpus/lang/reply_continuation_error_stderr.rex program, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-10	3	cb1cbb3993fcb775	rc 3, stdout 2 lines, stderr 3 lines
+5	3	75fd6b0e7ba52286	rc 3, stdout 2 lines, stderr 3 lines

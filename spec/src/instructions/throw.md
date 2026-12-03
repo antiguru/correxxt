@@ -25,7 +25,8 @@ chapter](../conditions/index.md)'s.
 r[instr.throw.form]
 THROW is followed by a condition word: ERROR, FAILURE, HALT, LOSTDIGITS,
 NOMETHOD, NOSTRING, NOTREADY, NOVALUE, PROPAGATE, SYNTAX or USER, in any case.
-ERROR and FAILURE are followed by the return code, SYNTAX by the error number,
+ERROR and FAILURE are followed by the return code, which may be written with a
+sign ([the signed code rule](r:instr.raise.signed)), SYNTAX by the error number,
 and USER by the name of the condition, as for RAISE ([the form rule of
 RAISE](r:instr.raise.form)). The options are those of RAISE except RETURN and
 EXIT, in any order: DESCRIPTION, and one of ADDITIONAL and ARRAY. Each value

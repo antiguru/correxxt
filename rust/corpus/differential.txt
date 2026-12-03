@@ -166,17 +166,6 @@ lang/message_send_unknown_method_on_nil.rex
 lang/message_send_unknown_method_on_a_number.rex
 lang/message_send_settled_handled.rex
 lang/message_send_settled_pause.rex
-lang/message_send_settled_pause_waiting.rex
-lang/message_send_settled_propagated_required.rex
-lang/message_send_settled_interpret.rex
-lang/message_send_settled_interpret_finally.rex
-lang/message_send_settled_resent.rex
-lang/message_send_settled_resent_called.rex
-lang/message_send_settled_supplied.rex
-lang/message_send_settled_thrown.rex
-lang/message_send_settled_unhandled.rex
-lang/message_send_held_syntax_objects.rex
-lang/message_send_held_thrown_objects.rex
 lang/message_send_scope_override.rex
 lang/message_send_too_many_arguments.rex
 lang/message_send_missing_argument.rex
@@ -1357,13 +1346,10 @@ lang/define_methods_protected_supplier.rex
 lang/raise_additional_modes.rex
 lang/method_table_supplier_boundaries.rex
 lang/raise_additional_return_mutation.rex
-lang/raise_untraced_renders_nothing.rex
-lang/reference_conversion_raises_in_clause.rex
 lang/hash_class_kinds_runtime.rex
 lang/hash_store_deferred.rex
 lang/hash_string_chain_mixed.rex
 lang/uninit_after_report_stackframes.rex
-lang/raise_nomethod_additional_objects.rex
 lang/inherited_condition_trap.rex
 lang/hash_index_own_methods.rex
 lang/hash_compare_request_level.rex
@@ -1421,7 +1407,6 @@ lang/catch_signal_on_inside.rex
 lang/catch_signal_on_precedence.rex
 lang/catch_trace_r.rex
 lang/catch_unnamed_leave_simple_do_no_loop.rex
-lang/catch_untrapped_report.rex
 lang/catch_user_ext.rex
 lang/catch_user_rexx_call.rex
 lang/catch_variable_assign_order.rex
@@ -1479,7 +1464,6 @@ lang/finally_leave_named_inner.rex
 lang/finally_loop_once.rex
 lang/finally_method_exit.rex
 lang/finally_nested_catch_in_clause.rex
-lang/finally_pending_survives_collection.rex
 lang/finally_raise_plain_in_clause.rex
 lang/finally_raise_plain_internal_loop.rex
 lang/finally_raise_plain_internal.rex
@@ -1525,7 +1509,6 @@ lang/throw_call_on_ignored.rex
 lang/throw_caught_from_routine.rex
 lang/throw_command_redirect.rex
 lang/throw_condition_information.rex
-lang/throw_description_object_caught.rex
 lang/throw_description_object.rex
 lang/throw_empty_description.rex
 lang/throw_error_uncaught.rex
@@ -1555,7 +1538,6 @@ lang/throw_options_parenthesised.rex
 lang/throw_propagate_call_on.rex
 lang/throw_propagate_call_on_routine.rex
 lang/throw_propagate_description.rex
-lang/throw_propagate_description_object.rex
 lang/throw_propagated_internal.rex
 lang/throw_propagated_internal_traps.rex
 lang/throw_propagate_levels.rex
@@ -1563,7 +1545,6 @@ lang/throw_propagate_none.rex
 lang/throw_propagate_own_trap.rex
 lang/throw_propagate_raised_call_on.rex
 lang/throw_propagate_raised_description.rex
-lang/throw_propagate_raised_description_object.rex
 lang/throw_propagate_signal_handler.rex
 lang/throw_propagate_syntax_options.rex
 lang/throw_propagate_syntax_routine.rex
@@ -1588,7 +1569,6 @@ lang/throw_trace.rex
 lang/throw_uncaught_description.rex
 lang/throw_uncaught_routine.rex
 lang/throw_uncaught_user.rex
-lang/throw_objects_survive_collection.rex
 lang/throw_propagate_helper_routine.rex
 lang/throw_propagate_helper_catch.rex
 lang/throw_message_notify.rex

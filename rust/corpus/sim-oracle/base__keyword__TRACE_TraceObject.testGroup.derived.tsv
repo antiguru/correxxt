@@ -1,3 +1,3 @@
 # The oracle's outcomes of base/keyword/TRACE_TraceObject.testGroup derived, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-5	0	9c39a5f5acc61ed7	pass, assertions 545, rc 0, last started TEST_TRACEOBJECT_COLLECTOR, failing []
+5	0	c567e8c640bd6314	pass, assertions 545, rc 0, last started TEST_TRACEOBJECT_COLLECTOR, failing []

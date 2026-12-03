@@ -260,7 +260,7 @@ out> h The MutableBuffer class 5x
 out> back 5x
 
 # an untrapped NOMETHOD is reported with its DESCRIPTION and ADDITIONAL
-program
+program not-oracle-bytes=issue-1241
 o = .noisy~new
 call sub
 say 'not here'

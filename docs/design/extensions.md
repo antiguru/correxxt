@@ -132,9 +132,11 @@ IPv4 only; a socket is its descriptor number.
 ## Rexx packages
 
 * **`socket.cls`**: `Socket`, `InetAddress`, `HostInfo` over rxsock. Argument checks raise 93.914
-  with the allowed values listed in a fixed order. `accept` is unguarded, so `close` from another
-  activity can end it. Failed lookups leave `HostInfo~address` as the literal `HOSTINFO.!ADDR`, as
-  ooRexx does.
+  with the allowed values listed in a fixed order. `accept`, `recv`, `recvFrom` and `select` are
+  unguarded, so a `send` or `close` from another activity runs while one waits; a `close` ends a
+  waiting receive as the end of the stream. `select` leaves in each Array its own instances that
+  are ready, in their order. `ioctl` answers FIONREAD's count, and 0 for any other command. A
+  failed lookup leaves `HostInfo~address` null and the name as given.
 * **`streamsocket.cls`**: `StreamSocket`, an `InputOutputStream` over a socket; lines end at CRLF
   only; operations on a closed stream open it first. A failed send raises 97.1 for `ERRNO` and
   leaves the state unchanged, as ooRexx does.

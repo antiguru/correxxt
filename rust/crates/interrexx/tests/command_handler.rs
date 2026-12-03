@@ -125,7 +125,7 @@ fn the_command_handler_group_passes_with_the_oracles_counts() {
     ];
     assert_eq!(
         counts,
-        [68, 150, 0, 0],
+        [69, 154, 0, 0],
         "tests, assertions, failures, errors:\n{stdout}\n{}",
         String::from_utf8_lossy(&output.stderr)
     );

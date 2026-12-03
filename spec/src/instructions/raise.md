@@ -76,6 +76,34 @@ h NOTREADY [late] 1
 h USER ALPHA [rv] 0
 ```
 
+r[instr.raise.signed]
+The code of ERROR or FAILURE may also be written with a sign: a plus or minus
+sign, then a constant symbol that is a number, as [the code
+rule](r:instr.catch.code) of CATCH writes it. The code is the value of the
+symbol, with a minus sign kept before it and a plus sign dropped, so a code is
+written the same way where it is raised and where it is caught. A sign that is
+not followed by such a symbol is `35.1`: a sign before a literal string, a
+variable symbol or an expression in parentheses is not a code. SYNTAX takes no
+sign.
+
+```rexx
+do
+  call r
+catch c = error -3
+  say 'caught' c~rc
+end
+signal on syntax name s
+interpret 'raise error -x'
+exit
+r: raise error -3 return
+s: say 'syntax' condition('o')~code
+```
+
+```output
+caught -3
+syntax 35.1
+```
+
 r[instr.raise.errors]
 A RAISE clause that breaks the form is an error found while the program is
 read. Nothing is raised: the clause is not part of a program that runs, as

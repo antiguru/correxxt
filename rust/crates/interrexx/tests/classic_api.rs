@@ -419,7 +419,7 @@ fn the_classic_function_and_subcommand_tests_pass(classic: &Outcome) {
 /// and `RXSHV_NEXTV`), and from a method answers `RXSHV_NOAVL`.
 fn the_whole_classic_group_passes(outcome: &Outcome) {
     assert!(
-        outcome.failed.is_empty() && outcome.ran == 75,
+        outcome.failed.is_empty() && outcome.ran == 77,
         "{:?} failed of {} run:\n{}",
         outcome.failed,
         outcome.ran,
@@ -1984,7 +1984,7 @@ Error 3.901:  ⟨3.901¦nothere.rex⟩
 fn the_rust_extension_library_groups_match_the_oracles_counts() {
     for (dir, group, ran, assertions) in [
         ("extensions/rxmath", "RxMath", 289, 478),
-        ("extensions/rxregexp", "rxregexp", 36, 16511),
+        ("extensions/rxregexp", "rxregexp", 37, 16520),
     ] {
         let outcome = run_group(dir, group, library_path(false));
         assert_eq!(
@@ -2004,7 +2004,7 @@ fn the_rxsock_group_matches_the_oracles_counts() {
     let outcome = run_group("extensions/rxsock", "socketClass", library_path(false));
     assert_eq!(
         (outcome.ran, outcome.assertions, outcome.failed.len()),
-        (23, 114, 0),
+        (30, 172, 0),
         "{}",
         outcome.stdout
     );

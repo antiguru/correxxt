@@ -170,6 +170,18 @@ throw propagate
 ----
 60700
 
+# A RAISE code with a sign is not a 6.07 form.
+
+level
+raise error -3 return
+----
+60500
+
+level
+raise failure +3 return
+----
+60500
+
 level
 ::method m
 do; catch syntax; end
