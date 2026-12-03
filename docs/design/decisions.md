@@ -208,6 +208,24 @@ page records why they are the way they are.
   `rust-version`, which the default build keeps (2026-11-20). `INTERPRET`ed code is never compiled: each execution would
   compile afresh, and it is not expected to be fast.
 
+## Releases and stability
+
+Ruled by the owner on 2026-12-03 (#1164). `docs/user-guide.md` states the promise to users.
+
+* **The C API keeps ooRexx's promise and no other.** An extension built against an earlier
+  release's headers runs on a later one; a bump of the pinned ooRexx may raise the interface
+  versions and keeps the members an earlier version has. The `.so.4` names change only if
+  ooRexx's do.
+* **Releases follow semantic versioning, and the crates go to crates.io.** The documents say what
+  the compatibility covers, not which change takes which increment; before 1.0 a minor increment
+  is a major one, as Cargo reads it. Publishing may be automated with release-plz.
+* **Only `-u`, `REXX_UNBUFFERED`, `REXX_HEAP_LIMIT` and `REXX_API_DIR` are stable among the
+  options and variables the specification does not otherwise define.** The user guide lists the
+  others users can set as unstable.
+* **Compiled images carry no promise across releases.** An image holds checked source, so
+  reading an older format would be cheap; the ruling is not to promise it.
+* **Behaviour is the specification and `deviations.md` at the tag.**
+
 ## Code and pull requests
 
 * **Comments cite the specification** (#389, lint #415). A comment states what the code does and

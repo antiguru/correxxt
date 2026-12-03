@@ -97,6 +97,44 @@ and compile it with the interpreter you will use to run it.
   ooRexx-style format and reports language level 6.07.
   [Deviation 96](../spec/src/deviations.md#96-version-and-library-banners)
 
+## What stays the same between releases
+
+Releases follow [semantic versioning](https://semver.org), and this section
+names what its compatibility covers. Before 1.0, a change to the minor number
+counts as a major one, as Cargo reads it.
+
+- **Behaviour** is what the specification and its deviation list say at the
+  release's tag.
+- **The C API** keeps ooRexx's promise and adds none of its own. The headers
+  in `include/` declare the names that the pinned ooRexx's headers declare.
+  An extension built against the headers of an earlier release loads and
+  runs on a later one. When interrexx follows a newer ooRexx, the interface
+  versions may rise, and the members that an earlier interface version has
+  stay where they are. The libraries keep the names `librexx.so.4` and
+  `librexxapi.so.4` until ooRexx changes them.
+- **The Rust crates**: their public API. `interrexx` is the crate to embed;
+  the other crates are its parts.
+- **The command line and environment.** The `rexx` and `rexxc` forms that the
+  specification describes, `-u` among them, and the environment variables it
+  defines, `REXX_PATH` among them, are behaviour. The environment variables
+  `REXX_UNBUFFERED`, `REXX_HEAP_LIMIT` and `REXX_API_DIR` keep their
+  meaning. The variables below are unstable: any release may change or
+  remove them.
+  - `REXX_HASH_SEED`, decimal digits naming a number below 2**64, sets the
+    seed of string hash codes, so that the `hashCode` values of one run can
+    be had again.
+  - `REXX_SWITCH_MODE` selects a deterministic thread switching mode for
+    tests.
+  - `REXX_API_DAEMON`, on Windows, names the `rxapi` program to start.
+  - `REXX_API_IDLE_MS`, a number of milliseconds, replaces the time `rxapi`
+    waits for a first connection before it stops.
+
+  Other `REXX_` variables that interrexx sets or reads, and that neither the
+  specification nor this page names, are internal.
+- **Compiled images** are not promised to work across releases. Any release
+  may refuse an image that another release wrote, with `SYNTAX 3.903`. Keep
+  the source and compile it again after an upgrade.
+
 ## Known limits
 
 - Deeply nested calls raise `SYNTAX 11.1`. The implementation caps live call
