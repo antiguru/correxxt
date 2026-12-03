@@ -336,6 +336,14 @@ pub(crate) fn set_panic_at_call_end(path: std::path::PathBuf) {
 
 #[cfg(test)]
 thread_local! {
+    /// What [`run_program_inspected`] reads from the interpreter once its
+    /// program has ended, before the interpreter is dropped.
+    static AT_RUN_END: std::cell::RefCell<Option<Box<dyn FnOnce(&mut Interp)>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+thread_local! {
     /// [`Interp::fail_native_wait`] for the interpreters this thread makes.
     static FAIL_NATIVE_WAIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -4494,6 +4502,33 @@ pub(crate) fn run_program_on_stack(
     })
 }
 
+/// [`run_program`], answering with its outcome what `inspect` reads from the
+/// interpreter once the program has ended, before the interpreter is dropped.
+#[cfg(test)]
+pub(crate) fn run_program_inspected<R: Send + 'static>(
+    text: Vec<u8>,
+    inspect: impl FnOnce(&mut Interp) -> R + Send + 'static,
+) -> (Outcome, Option<R>) {
+    on_interpreter_thread(move || {
+        let answer = Rc::new(std::cell::Cell::new(None));
+        let answered = Rc::clone(&answer);
+        AT_RUN_END.with(|hook| {
+            *hook.borrow_mut() = Some(Box::new(move |interp: &mut Interp| {
+                answered.set(Some(inspect(interp)));
+            }));
+        });
+        let (outcome, kept) = execute_kept(
+            b"inspected.rex",
+            text,
+            Entry::Run,
+            Invocation::none(),
+            Some(INTERPRETER_STACK_BYTES),
+        );
+        AT_RUN_END.with(|hook| hook.borrow_mut().take());
+        ((outcome, answer.take()), kept)
+    })
+}
+
 /// [`run_program`] with `widths` in force on the interpreter thread, so a test
 /// reaches a width of the compiled form with a small program.
 #[cfg(test)]
@@ -5177,6 +5212,10 @@ fn execute_kept(
             SharingReport { bootstrap, program }
         },
     };
+    #[cfg(test)]
+    if let Some(inspect) = AT_RUN_END.with(|hook| hook.borrow_mut().take()) {
+        inspect(&mut interp);
+    }
     if interp.activities.in_flight() {
         return (outcome, Some(interp));
     }

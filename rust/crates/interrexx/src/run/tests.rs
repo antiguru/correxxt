@@ -482,6 +482,53 @@ fn an_interpreted_literal_is_released_with_its_chunk() {
     assert_eq!(passes(3), passes(1));
 }
 
+/// What a program that issues `n` commands under a stored `ADDRESS ... WITH`
+/// configuration leaves held once it ended: the copies call sites pin, the
+/// site holds, and (after a collection) the immortal objects. The stored
+/// expression is compiled into a chunk of its own at each command
+/// (`r[instr.address.with.set]`), so whatever that chunk takes is the
+/// command's to give back.
+fn held_after_commands(n: u32) -> (usize, u32, usize) {
+    let source = format!(
+        ".routines['Q'] = .routine~new('q', 'return .array~new')\n\
+         .routines['V'] = .context~package~findRoutine('SYSVERSION')~copy\n\
+         address system with error using (q(v(), '{}'))\n\
+         do i = 1 to {n}\n  'true'\nend\nsay 'ran' rc\nexit\n\
+         ::routine dummy\n::requires 'rexxutil' LIBRARY\n",
+        "a".repeat(50)
+    );
+    let (outcome, held) = crate::run_program_inspected(source.into_bytes(), |interp| {
+        let pinned = interp.pinned_copies.len();
+        let holds = interp.site_hold_count;
+        interp.collect_now();
+        (pinned, holds, interp.heap.immortal_count())
+    });
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "ran 0\n",
+        "{:?} {:?}",
+        String::from_utf8_lossy(&outcome.stderr),
+        outcome.error
+    );
+    held.expect("the program ended")
+}
+
+/// The literals a stored redirection's chunk interned are released after
+/// each command: three commands leave no more immortal than one does.
+#[test]
+fn a_stored_redirections_literal_is_released_after_each_command() {
+    assert_eq!(held_after_commands(3).2, held_after_commands(1).2);
+}
+
+/// The `Routine` copy (`V`) a stored redirection's call site pins, and the
+/// hold its other site takes on the program of the routine `Q` names, end with
+/// the command's chunk.
+#[test]
+fn a_stored_redirections_call_site_unpins_after_each_command() {
+    let (pinned, holds, _) = held_after_commands(2);
+    assert_eq!((pinned, holds), (0, 0));
+}
+
 /// The literals a freed program's chunks interned are released with the
 /// program, and a literal `::CONSTANT` is held by its package alone.
 #[test]
