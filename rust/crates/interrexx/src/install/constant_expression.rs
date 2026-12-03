@@ -36,6 +36,16 @@ impl Interp {
             executable,
             arguments,
         } = run;
+        // The guard `Interp::begin_method` takes before it pushes a method's
+        // level: a constant's method that sends itself the message that runs
+        // it again (through `.Class~define`) is an unbounded recursion, and it
+        // raises 11.1 at the activation limit, as a recursive method does.
+        let probe = 0u8;
+        if self.nesting_depth() >= crate::run::MAX_ACTIVATION_DEPTH
+            || self.stack_exhausted(&raw const probe)
+        {
+            return Err(Raised::insufficient_stack().into());
+        }
         // Taken before the frame is pushed, as every activation's is.
         let caller = self.install_caller.clone().flatten();
         let start = self.package_start(id, caller.as_ref());

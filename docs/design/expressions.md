@@ -519,8 +519,9 @@ checks after its scope term and before its first argument (`SendScope`). Each va
 the op that computed its value, which is post-order.
 
 The call and send levels in flight are counted for `StackSpan` by `Interp::enter_call_level`,
-which checks the stack and not the count: a level whose callee runs a body pushes an activation,
-which the activation limit bounds, and the stack check bounds the rest.
+which checks the stack and not the count: a level whose callee runs Rexx code (a body, or a
+`::CONSTANT` expression) pushes an activation, and the activation limit is checked before that
+push, so it bounds those levels; the stack check bounds the rest.
 
 The differential test keeps its own evaluator as a model of the language that checks the parser,
 not as an engine that runs programs.

@@ -57,8 +57,10 @@ impl Interp {
     /// [`StackSpan`], and raises 11.1 when the thread's stack has too little
     /// left for the level to run. The caller leaves the level by decrementing
     /// `activity.depth` once the callee has answered. The count itself is not
-    /// limited here: a level whose callee runs a body pushes an activation,
-    /// which the activation limit bounds, and the stack check bounds the rest.
+    /// limited here: a level whose callee runs Rexx code (a body, or a
+    /// `::CONSTANT` expression) pushes an activation, and the activation limit
+    /// (`MAX_ACTIVATION_DEPTH`) is checked before that push, so it bounds
+    /// those levels; the stack check bounds the rest.
     pub(crate) fn enter_call_level<T>(&mut self, anchor: *const T) -> Result<(), Failure> {
         let here = anchor.addr();
 

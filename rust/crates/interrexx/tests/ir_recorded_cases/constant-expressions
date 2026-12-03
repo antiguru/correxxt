@@ -237,3 +237,24 @@ err>        >>>   "R tail3"
 err>        <I<
 err>      1 *-* say .k~c
 err>        >>>   "R tail3"
+
+# a `::constant` expression whose method, defined under another name, sends
+# itself again recurses until the activation limit raises 11.1, as a method
+# that sends itself does. The oracle raises 11.1 at a depth of its own stack,
+# so the count differs
+
+program not-oracle-bytes=activation-limit-depth
+signal on syntax
+.k~define('D', .local~exe)
+say .k~new~d
+exit
+syntax: say condition('o')~code .k~counter~items; exit
+::class k
+::method d class
+  .local~exe = arg(1)
+  return 0
+::constant counter (.array~new)
+::constant m (self~d(.context~executable, .k~counter~append(1)))
+----
+rc> 0
+out> 11.1 10000
