@@ -7,8 +7,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use interrexx_parse::{
-    Args, Call, CodeBody, DirectiveKind, ExprRef, ExprView, InstructionKind, Operator,
-    parse_program,
+    Args, Call, CodeBody, DirectiveKind, ExprId, ExprRef, ExprView, Exprs, InstructionKind,
+    NodeKind, Operator, parse_program,
 };
 
 use super::golden::render;
@@ -154,20 +154,24 @@ fn promoted_as(kind: &InstructionKind, index: usize, listed: &[usize]) -> Option
 }
 
 /// The op the expression [`check_body`] hands this must end in.
-fn root_of(expr: ExprRef<'_>) -> Root {
+fn root_of(exprs: &Exprs, expr: ExprRef<'_>) -> Root {
     match expr.kind() {
-        ExprView::Call { .. } | ExprView::QualifiedCall { .. } if native(expr) => Root::Call,
+        ExprView::Call { .. } | ExprView::QualifiedCall { .. } if native(exprs, expr.id()) => {
+            Root::Call
+        }
         ExprView::Literal(_) => Root::Const,
         ExprView::Constant(_) => Root::LoadConstant,
         ExprView::Variable(_)
         | ExprView::Stem(_)
         | ExprView::Compound(_)
         | ExprView::DotVariable(_) => Root::Load,
-        ExprView::Message { .. } if native(expr) => Root::Send,
-        ExprView::List(_) if native(expr) => Root::List,
+        ExprView::Message { .. } if native(exprs, expr.id()) => Root::Send,
+        ExprView::List(_) if native(exprs, expr.id()) => Root::List,
         ExprView::VariableReference { .. } => Root::Reference,
         ExprView::ClassResolver { .. } => Root::ClassAt,
-        ExprView::Binary { op, left, right } if native(left) && native(right) => {
+        ExprView::Binary { op, left, right }
+            if native(exprs, left.id()) && native(exprs, right.id()) =>
+        {
             if arithmetic(op) {
                 Root::Arith
             } else if other_family(op) {
@@ -181,42 +185,45 @@ fn root_of(expr: ExprRef<'_>) -> Root {
         // its operator, and one that did not would leave an `Op::EvalExpr`
         // where this arm calls for `Root::Prefix` -- which reddens rather than
         // passes, so the arm is the claim and not an assumption behind it.
-        ExprView::Prefix { operand, .. } if native(operand) => Root::Prefix,
+        ExprView::Prefix { operand, .. } if native(exprs, operand.id()) => Root::Prefix,
         _ => Root::EvalExpr,
     }
 }
 
-/// Whether every part of `expr` has a native op, which is what licenses the
-/// whole tree compiling without `eval.rs` being entered.
-fn native(expr: ExprRef<'_>) -> bool {
-    match expr.kind() {
-        ExprView::Literal(_)
-        | ExprView::Constant(_)
-        | ExprView::Variable(_)
-        | ExprView::Stem(_)
-        | ExprView::Compound(_)
-        | ExprView::DotVariable(_)
-        | ExprView::VariableReference { .. }
-        | ExprView::ClassResolver { .. } => true,
-        ExprView::Call { args, .. } | ExprView::QualifiedCall { args, .. } => arguments(args),
-        ExprView::Message {
-            target,
-            super_class,
-            args,
-            ..
-        } => native(target) && super_class.is_none_or(native) && arguments(args),
-        ExprView::List(items) => arguments(items),
-        ExprView::Binary { op, left, right } => {
-            (arithmetic(op) || other_family(op)) && native(left) && native(right)
-        }
-        ExprView::Prefix { operand, .. } => native(operand),
-        _ => false,
-    }
+/// Whether every part of the slot rooted at `root` has a native op, which is
+/// what licenses the whole tree compiling without `eval.rs` being entered: a
+/// scan of its range, every node of which is native. A message's receiver and
+/// scope and a call's arguments are nodes of the range, so they need no arm of
+/// their own; an omitted argument has no op to lack.
+fn native(exprs: &Exprs, root: ExprId) -> bool {
+    exprs.range(root).iter().all(|node| match node.kind() {
+        NodeKind::Literal(_)
+        | NodeKind::Constant(_)
+        | NodeKind::Variable(_)
+        | NodeKind::Stem(_)
+        | NodeKind::Compound(_)
+        | NodeKind::DotVariable(_)
+        | NodeKind::VariableReference { .. }
+        | NodeKind::ClassResolver { .. }
+        | NodeKind::Omitted
+        | NodeKind::Prefix { .. } => true,
+        NodeKind::Call { args, .. }
+        | NodeKind::QualifiedCall { args, .. }
+        | NodeKind::List(args) => u16::try_from(exprs.edges(*args).len()).is_ok(),
+        NodeKind::Message {
+            scoped, children, ..
+        } => u16::try_from(exprs.edges(*children).len() - 1 - usize::from(*scoped)).is_ok(),
+        NodeKind::Binary { op, .. } => arithmetic(*op) || other_family(*op),
+        NodeKind::Logical(_) => false,
+    })
 }
 
 /// Whether `args` fit an op's `argc` and every written one is [`native`].
-fn arguments(args: Args<'_>) -> bool {
-    u16::try_from(args.len()).is_ok() && args.iter().all(|arg| arg.is_none_or(native))
+fn arguments(exprs: &Exprs, args: Args<'_>) -> bool {
+    u16::try_from(args.len()).is_ok()
+        && args
+            .iter()
+            .all(|arg| arg.is_none_or(|arg| native(exprs, arg.id())))
 }
 
 /// The operators `Interp::eval_arithmetic` computes, as this file's own
@@ -267,21 +274,18 @@ fn other_family(op: Operator) -> bool {
     )
 }
 
-/// Whether `expr` holds a function call, a message send or a comma list
-/// anywhere, which the side table of loop conditions cannot run.
-fn outside_side_table(expr: ExprRef<'_>) -> bool {
-    match expr.kind() {
-        ExprView::Call { .. }
-        | ExprView::QualifiedCall { .. }
-        | ExprView::Message { .. }
-        | ExprView::Logical(_) => true,
-        ExprView::Binary { left, right, .. } => {
-            outside_side_table(left) || outside_side_table(right)
-        }
-        ExprView::Prefix { operand, .. } => outside_side_table(operand),
-        ExprView::List(items) => items.iter().flatten().any(outside_side_table),
-        _ => false,
-    }
+/// Whether the slot rooted at `root` holds a function call, a message send or
+/// a comma list anywhere, which the side table of loop conditions cannot run.
+fn outside_side_table(exprs: &Exprs, root: ExprId) -> bool {
+    exprs.range(root).iter().any(|node| {
+        matches!(
+            node.kind(),
+            NodeKind::Call { .. }
+                | NodeKind::QualifiedCall { .. }
+                | NodeKind::Message { .. }
+                | NodeKind::Logical(_)
+        )
+    })
 }
 
 fn at_u32(index: usize) -> u32 {
@@ -428,7 +432,8 @@ fn check_body(
                 let expected = if *role == crate::run::HeaderRole::Counter {
                     Root::Const
                 } else {
-                    crate::run::loop_header_slot(body, loop_, slot).map_or(Root::EvalExpr, root_of)
+                    crate::run::loop_header_slot(body, loop_, slot)
+                        .map_or(Root::EvalExpr, |expr| root_of(&body.exprs, expr))
                 };
                 let actual = region[group..op_at].iter().filter_map(Root::of).next_back();
                 assert_eq!(
@@ -450,7 +455,7 @@ fn check_body(
             // `LoopTested`, and one that does neither is in the side table.
             // Neither walks.
             if let Some(conditional) = &loop_.conditional {
-                let expected = root_of(body.expr(conditional.condition));
+                let expected = root_of(&body.exprs, body.expr(conditional.condition));
                 let test = chunk.loop_test_at(index);
                 let side = chunk.condition_at(index);
                 if expected == Root::EvalExpr {
@@ -460,7 +465,7 @@ fn check_body(
                          that is not native\n{}",
                         render(&chunk)
                     );
-                } else if outside_side_table(body.expr(conditional.condition)) {
+                } else if outside_side_table(&body.exprs, conditional.condition) {
                     let test = test.unwrap_or_else(|| {
                         panic!(
                             "{where_}: instruction {index} ({construct}) has a condition that \
@@ -506,7 +511,8 @@ fn check_body(
             let side = chunk.condition_at(index);
             match guard.condition.as_ref().map(|c| body.expr(*c)) {
                 Some(condition)
-                    if root_of(condition) != Root::EvalExpr && !outside_side_table(condition) =>
+                    if root_of(&body.exprs, condition) != Root::EvalExpr
+                        && !outside_side_table(&body.exprs, condition.id()) =>
                 {
                     assert!(
                         side.is_some(),
@@ -683,7 +689,7 @@ fn check_body(
                                 );
                             }
                             Some(expr) => {
-                                let root = root_of(*expr);
+                                let root = root_of(&body.exprs, *expr);
                                 let actual = ops[group..op_at]
                                     .iter()
                                     .copied()
@@ -756,7 +762,9 @@ fn check_body(
         // `Op::WhenTest`, which is not a slot this file has anything to state
         // about that the op's presence in the stream has not already said.
         let expected = match &instruction.kind {
-            InstructionKind::Assignment { value, .. } => Some(root_of(body.expr(*value))),
+            InstructionKind::Assignment { value, .. } => {
+                Some(root_of(&body.exprs, body.expr(*value)))
+            }
             // A `SAY`, a `RETURN`, an `EXIT`, a `PUSH` and a `QUEUE` are one
             // row: each offers its whole expression to `compile_slot` and each
             // bare form holds none, so `None` here is a clause whose region
@@ -765,34 +773,43 @@ fn check_body(
             | InstructionKind::Return { expression }
             | InstructionKind::Exit { expression }
             | InstructionKind::Push { expression }
-            | InstructionKind::Queue { expression } => {
-                expression.as_ref().map(|e| root_of(body.expr(*e)))
+            | InstructionKind::Queue { expression } => expression
+                .as_ref()
+                .map(|e| root_of(&body.exprs, body.expr(*e))),
+            InstructionKind::If { condition, .. } => {
+                Some(condition_root(&body.exprs, body.expr(*condition)))
             }
-            InstructionKind::If { condition, .. } => Some(condition_root(body.expr(*condition))),
             // An instruction `Op::ExecValue` runs from its expression's value.
             InstructionKind::Numeric {
                 expression: Some(expression),
                 ..
             }
             | InstructionKind::Trace(interrexx_parse::Trace::Value(expression)) => {
-                Some(root_of(body.expr(*expression)))
+                Some(root_of(&body.exprs, body.expr(*expression)))
             }
             InstructionKind::Address(address)
                 if address.command.is_none() && address.environment.is_none() =>
             {
-                address.dynamic.as_ref().map(|e| root_of(body.expr(*e)))
+                address
+                    .dynamic
+                    .as_ref()
+                    .map(|e| root_of(&body.exprs, body.expr(*e)))
             }
             InstructionKind::Options { expression } | InstructionKind::Interpret { expression } => {
-                Some(root_of(body.expr(*expression)))
+                Some(root_of(&body.exprs, body.expr(*expression)))
             }
             InstructionKind::Command { expression } | InstructionKind::Reply { expression } => {
-                expression.as_ref().map(|e| root_of(body.expr(*e)))
+                expression
+                    .as_ref()
+                    .map(|e| root_of(&body.exprs, body.expr(*e)))
             }
             // A `SELECT CASE`'s expression, filed by `Op::SelectCase` behind
             // it, and a plain `SELECT`'s region, which ends in no `Root`.
-            InstructionKind::Select { case, .. } => case.as_ref().map(|e| root_of(body.expr(*e))),
+            InstructionKind::Select { case, .. } => {
+                case.as_ref().map(|e| root_of(&body.exprs, body.expr(*e)))
+            }
             InstructionKind::When { condition, .. } => {
-                match condition_root(body.expr(*condition)) {
+                match condition_root(&body.exprs, body.expr(*condition)) {
                     Root::EvalExpr => None,
                     root => Some(root),
                 }
@@ -809,10 +826,12 @@ fn check_body(
                         ..
                     } => {
                         (value.is_some() || !cascade)
-                            && native(target)
-                            && super_class.is_none_or(native)
-                            && arguments(args)
-                            && value.as_ref().is_none_or(|value| native(body.expr(*value)))
+                            && native(&body.exprs, target.id())
+                            && super_class.is_none_or(|scope| native(&body.exprs, scope.id()))
+                            && arguments(&body.exprs, args)
+                            && value
+                                .as_ref()
+                                .is_none_or(|value| native(&body.exprs, *value))
                     }
                     _ => false,
                 };
@@ -834,15 +853,15 @@ fn check_body(
     }
 }
 
-fn condition_root(condition: ExprRef<'_>) -> Root {
+fn condition_root(exprs: &Exprs, condition: ExprRef<'_>) -> Root {
     if let ExprView::Logical(items) = condition.kind()
         && u16::try_from(items.len()).is_ok()
-        && items.iter().flatten().all(native)
+        && items.iter().flatten().all(|item| native(exprs, item.id()))
         && let Some(last) = items.iter().flatten().last()
     {
-        return root_of(last);
+        return root_of(exprs, last);
     }
-    root_of(condition)
+    root_of(exprs, condition)
 }
 
 /// Every body of `program`: the main one and each directive's.
@@ -897,25 +916,7 @@ fn corpus_programs() -> Vec<String> {
 /// expression ends in the op its shape calls for.
 #[test]
 fn every_corpus_body_compiles_the_minimum_promotion_set_to_its_own_ops() {
-    // **On the stack the interpreter compiles bodies on, and that is not a
-    // precaution.** `compile`'s expression walk takes a frame per operator,
-    // and `corpus/lang/deep_nested_expr.rex` is one assignment nesting three
-    // thousand of them. Calling `compile` from a libtest thread is ordinary --
-    // `golden_tests` does it throughout -- and what is not ordinary is doing
-    // it on a body this deep, which is why this sweep is the one that
-    // overflowed and why it is this sweep that asks for a stack rather than
-    // the callers around it. `INTERPRETER_STACK_BYTES` is the size because
-    // that is what `on_interpreter_thread` gives the same walk in production.
-    // Measured with the sweep called inline instead: it aborts the
-    // whole test binary at `RUST_MIN_STACK=2621440` and passes at `2883584`,
-    // against a libtest thread's own 2 MiB.
-    let sweep = std::thread::Builder::new()
-        .stack_size(crate::INTERPRETER_STACK_BYTES)
-        .spawn(sweep_every_corpus_body)
-        .expect("spawning the sweep thread");
-    if let Err(panic) = sweep.join() {
-        std::panic::resume_unwind(panic);
-    }
+    sweep_every_corpus_body();
 }
 
 /// The translation errors that the directives declared so far decide.

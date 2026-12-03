@@ -324,8 +324,8 @@ things.
 
 A worklist walker of a tree keeps **control state**: which children of which node are still to be
 visited, and what to do with each result when it returns. That state is the shape of the
-recursion, rebuilt by hand, and each walker rebuilds it differently: `calls_nothing` pushes right
-before left so the left is popped first; `Drop` swaps children out for leaves.
+recursion, rebuilt by hand, and each walker rebuilds it differently: one pushes the right child
+before the left so the left is popped first, another swaps children out for leaves.
 
 The loop here keeps **no control state**. Where it is in the walk is the index `i` and nothing
 else, because the order of the walk is the order of the slice; invariant 2 has already done the
@@ -752,8 +752,9 @@ one stack.
    refusal of the compiler, so that no step leaves a loud refusal a program can reach. A width of
    one clause raises when that clause runs and a width of the body when the body is entered (see
    [IR compilation](#ir-compilation)).
-3. **The scans.** `guard_exposes`, `calls_nothing`, and the remaining shallow matches;
-   `guard_exposes` reads a variable reference's symbol from its payload.
+3. **The scans.** `calls_nothing` as a scan of the slot's range, and `compares_as_text` and
+   `share_tail_key` reading a node and its direct children by id; `guard_exposes`, `value_only` and
+   the plan's `note` were scans from steps 1 and 2.
 4. **Retiring the evaluator.** Ops for `Logical` lists and cascade message instructions; the step
    functions, message-term assignment, PARSE template patterns and `::CONSTANT` values, on both of
    their paths, taking their values from registers; the call-resolution witnesses of Risks carried
