@@ -1230,6 +1230,96 @@ fn a_value_region_lookup_that_misses_is_loud() {
     );
 }
 
+/// A `PARSE` pattern operand, and each part of a message-term target of
+/// `PARSE` and `USE ARG`, runs from its value region wherever it is
+/// evaluated -- in a clause the compiler hands the template engine, in a
+/// walked clause the engine takes at run time, under `TRACE I` and in the
+/// compiled walk -- and walks nothing.
+#[test]
+fn parse_operands_and_message_targets_run_from_their_value_regions() {
+    let runs = |program: &str, expected_stdout: &str| {
+        let before = (value_region_runs(), tree_evals());
+        let outcome = execute(
+            TEST_PATH,
+            program.as_bytes().to_vec(),
+            false,
+            Invocation::none().with_deadline(RUN_DEADLINE),
+        );
+        assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
+        assert_eq!(String::from_utf8_lossy(&outcome.stdout), expected_stdout);
+        (value_region_runs() - before.0, tree_evals() - before.1)
+    };
+    let f = "exit\nf: return '-'\n";
+    assert_eq!(
+        runs(
+            &format!("parse upper value 'a-b' with x (f()) y\nsay x y\n{f}"),
+            "A B\n"
+        ),
+        (1, 0),
+        "the template engine's pattern"
+    );
+    assert_eq!(
+        runs(
+            &format!("parse value .object~new with x (f()) y\nsay x '|' y\n{f}"),
+            "an Object | \n"
+        ),
+        (1, 0),
+        "a walked clause the engine takes at run time"
+    );
+    assert_eq!(
+        runs(
+            &format!("trace i\nparse value 'a-b c' with x (f()) y ' ' z\ntrace o\nsay x y z\n{f}"),
+            "a b c\n"
+        ),
+        (2, 0),
+        "under TRACE I, a literal pattern runs from its region too"
+    );
+    assert_eq!(
+        runs(
+            "d = .directory~new\nparse value 'a b' with d~x d[k()]\nsay d~x d['K']\nexit\n\
+             k: return 'K'\n",
+            "a b\n"
+        ),
+        (3, 0),
+        "the compiled walk's message-term targets: two receivers and an argument"
+    );
+    assert_eq!(
+        runs(
+            "d = .directory~new\ncall r 1\ncall r\nsay d~a d['K']\nexit\n\
+             r: use arg d~a, d[k()] = 'z'\nreturn\nk: return 'K'\n",
+            "1 z\n"
+        ),
+        (5, 0),
+        "USE ARG's message-term targets, bound and defaulted, and none for an omitted one"
+    );
+}
+
+/// A value region's registers lie above the ones the `PARSE` step function
+/// holds while it runs: the register the parse string was evaluated into is
+/// all that roots it while the walk reads it in place, so a region that
+/// reused it would leave the string to a collection inside the target's
+/// setter, and the pieces after the target would read a dead string.
+#[test]
+fn a_parse_target_region_leaves_the_parse_string_rooted() {
+    let outcome = crate::run_program_collect_every_alloc(
+        TEST_PATH,
+        b"d = .directory~new\ns = copies('ab', 20)\n\
+          parse value s 'tail end' with x d~y z\nsay x '|' d~y '|' z\n"
+            .to_vec(),
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    assert_eq!(
+        outcome.exit_code,
+        0,
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "abababababababababababababababababababab | tail | end\n"
+    );
+}
+
 /// A loop's `WHILE` or `UNTIL` that calls or sends runs from the loop's test
 /// region on every test -- the `DO`'s, after a pass that fell through, and
 /// after an `ITERATE` -- and a Rexx method it sends to runs on the driver's

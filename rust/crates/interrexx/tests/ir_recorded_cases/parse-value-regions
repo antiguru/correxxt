@@ -1,0 +1,383 @@
+# A `PARSE` pattern operand, and each part of a message-term target of
+# `PARSE` and `USE ARG`, is evaluated where the template engine or the binder
+# reaches it: after the pieces before it are assigned, once, with its own
+# trace lines. Whichever of the compiled walk and the template engine runs a
+# clause -- the engine takes a fold, a line read, a compound source, a traced
+# clause, and a parse string that is not its own string value -- the value
+# comes from the same compiled ops.
+
+# UPPER: the pattern's call sees the piece assigned before it
+program
+parse upper value 'a.b c' with x (f(x)) y
+say x '|' y
+exit
+f: say 'f sees' arg(1); return '.'
+----
+rc> 0
+out> f sees X
+out> A | B C
+
+# PULL from the queue
+program
+queue 'p-q r'
+parse pull x (f()) y
+say x '|' y
+exit
+f: say 'f ran'; return '-'
+----
+rc> 0
+out> f ran
+out> p | q r
+
+# PARSE VAR of a compound
+program
+s.1 = 'k-l m'
+i = 1
+parse var s.i x (f()) y
+say x '|' y
+exit
+f: say 'f ran'; return '-'
+----
+rc> 0
+out> f ran
+out> k | l m
+
+# PARSE VAR into words, through message-term targets
+program
+d = .directory~new
+s = 'u v w'
+parse var s d~a d~b
+say d~a '|' d~b
+----
+rc> 0
+out> u | v w
+
+# trace i: a pattern with a call, then a literal one
+program
+trace i
+parse value 'a-b c' with x (f()) y ' ' z
+exit
+f: return '-'
+----
+rc> 0
+err>      2 *-* parse value 'a-b c' with x (f()) y ' ' z
+err>        >L>   "a-b c"
+err>        >K>   "VALUE" => "a-b c"
+err>        >>>   "a-b c"
+err>      4 *-*   f:
+err>      4 *-*   return '-'
+err>        >L>     "-"
+err>        >>>     "-"
+err>        >F>   F => "-"
+err>        >>>   "-"
+err>        >=>   X <= "a"
+err>        >L>   " "
+err>        >>>   " "
+err>        >=>   Y <= "b"
+err>        >=>   Z <= "c"
+err>      3 *-* exit
+
+# trace r: the same clause
+program
+trace r
+parse value 'a-b c' with x (f()) y ' ' z
+exit
+f: return '-'
+----
+rc> 0
+err>      2 *-* parse value 'a-b c' with x (f()) y ' ' z
+err>        >K>   "VALUE" => "a-b c"
+err>        >>>   "a-b c"
+err>      4 *-*   f:
+err>      4 *-*   return '-'
+err>        >>>     "-"
+err>        >>>   "-"
+err>        >>>   "a"
+err>        >>>   " "
+err>        >>>   "b"
+err>        >>>   "c"
+err>      3 *-* exit
+
+# a parse string that is an object: the walk hands the clause to the engine
+# at run time, and the pattern runs once
+program
+parse value .object~new with a (f()) b
+say a '|' b
+v = .object~new
+parse var v c (f()) d
+say c '|' d
+exit
+f: say 'f ran'; return 'n'
+----
+rc> 0
+out> f ran
+out> a |  Object
+out> f ran
+out> a |  Object
+
+# the same, under trace i
+program
+trace i
+parse value .object~new with a (f()) b
+v = .object~new
+parse var v c (f()) d
+exit
+f: return 'n'
+----
+rc> 0
+err>      2 *-* parse value .object~new with a (f()) b
+err>        >E>   .OBJECT => "The Object class"
+err>        >M>   "NEW" => "an Object"
+err>        >K>   "VALUE" => "an Object"
+err>        >>>   "an Object"
+err>      6 *-*   f:
+err>      6 *-*   return 'n'
+err>        >L>     "n"
+err>        >>>     "n"
+err>        >F>   F => "n"
+err>        >>>   "n"
+err>        >=>   A <= "a"
+err>        >=>   B <= " Object"
+err>      3 *-* v = .object~new
+err>        >E>   .OBJECT => "The Object class"
+err>        >M>   "NEW" => "an Object"
+err>        >>>   "an Object"
+err>        >=>   V <= "an Object"
+err>      4 *-* parse var v c (f()) d
+err>        >V>   V => "an Object"
+err>        >K>   "VAR" => "an Object"
+err>        >>>   "an Object"
+err>      6 *-*   f:
+err>      6 *-*   return 'n'
+err>        >L>     "n"
+err>        >>>     "n"
+err>        >F>   F => "n"
+err>        >>>   "n"
+err>        >=>   C <= "a"
+err>        >=>   D <= " Object"
+err>      5 *-* exit
+
+# a clause whose trace is set at run time, untraced and then traced
+program
+call r 'n'
+call r 'r'
+exit
+r:
+trace value arg(1)
+parse value 'a-b' with x (f()) y
+say x '|' y
+return
+f: return '-'
+----
+rc> 0
+out> a | b
+out> a | b
+err>      6 *-*   parse value 'a-b' with x (f()) y
+err>        >K>     "VALUE" => "a-b"
+err>        >>>     "a-b"
+err>      9 *-*     f:
+err>      9 *-*     return '-'
+err>        >>>       "-"
+err>        >>>     "-"
+err>        >>>     "a"
+err>        >>>     "b"
+err>      7 *-*   say x '|' y
+err>        >>>     "a | b"
+err>      8 *-*   return
+
+# message-term targets under trace i: the receiver runs after the pieces
+# before it are assigned, then the scope and the arguments
+program
+d = .directory~new
+o = .p~new
+trace i
+parse value 'a b c' with x o~pick(x, d)~y d[k()]
+trace o
+say x '|' d~y '|' d['K']
+exit
+k: return 'K'
+::class p
+::method pick
+  say 'pick sees' arg(1)
+  return arg(2)
+----
+rc> 0
+out> pick sees a
+out> a | b | c
+err>      4 *-* parse value 'a b c' with x o~pick(x, d)~y d[k()]
+err>        >L>   "a b c"
+err>        >K>   "VALUE" => "a b c"
+err>        >>>   "a b c"
+err>        >=>   X <= "a"
+err>        >V>   O => "a P"
+err>        >V>   X => "a"
+err>        >A>   "a"
+err>        >V>   D => "a Directory"
+err>        >A>   "a Directory"
+err>        >M>   "PICK" => "a Directory"
+err>        >V>   D => "a Directory"
+err>      8 *-*   k:
+err>      8 *-*   return 'K'
+err>        >L>     "K"
+err>        >>>     "K"
+err>        >F>   K => "K"
+err>        >>>   "K"
+err>      5 *-* trace o
+
+# message-term targets in a walked clause, around a pattern with a call
+program
+d = .directory~new
+o = .p~new
+parse value 'a b-c' with x o~pick(x, d)~y (f()) d[k()]
+say x '|' d~y '|' d['K']
+exit
+f: say 'f ran'; return '-'
+k: say 'k ran'; return 'K'
+::class p
+::method pick
+  say 'pick sees' arg(1)
+  return arg(2)
+----
+rc> 0
+out> f ran
+out> pick sees a
+out> k ran
+out> a | b | c
+
+# USE ARG message-term targets, with no defaults, under trace i
+program
+d = .directory~new
+o = .p~new
+call r 'one', 'two'
+say d~a d~b
+exit
+r:
+trace i
+use arg d~a, o~pick(d~a, d)~b
+return
+::class p
+::method pick
+  say 'pick sees' arg(1)
+  return arg(2)
+----
+rc> 0
+out> pick sees one
+out> one two
+err>      8 *-*   use arg d~a, o~pick(d~a, d)~b
+err>        >>>     "one"
+err>        >V>     D => "a Directory"
+err>        >>>     "two"
+err>        >V>     O => "a P"
+err>        >V>     D => "a Directory"
+err>        >M>     "A" => "one"
+err>        >A>     "one"
+err>        >V>     D => "a Directory"
+err>        >A>     "a Directory"
+err>        >M>     "PICK" => "a Directory"
+err>      9 *-*   return
+
+# USE ARG message-term targets with defaults, under trace i
+program
+d = .directory~new
+call r , 'two'
+call r 'one'
+say d~a d['K']
+exit
+r:
+trace i
+use arg d~a = 'dflt', d[k()] = 'kd'
+return
+k: return 'K'
+----
+rc> 0
+out> one kd
+err>      8 *-*   use arg d~a = 'dflt', d[k()] = 'kd'
+err>        >L>     "dflt"
+err>        >>>     "dflt"
+err>        >V>     D => "a Directory"
+err>        >>>     "two"
+err>        >V>     D => "a Directory"
+err>     10 *-*     k:
+err>     10 *-*     return 'K'
+err>        >L>       "K"
+err>        >>>       "K"
+err>        >F>     K => "K"
+err>        >>>     "K"
+err>      9 *-*   return
+err>      8 *-*   use arg d~a = 'dflt', d[k()] = 'kd'
+err>        >>>     "one"
+err>        >V>     D => "a Directory"
+err>        >L>     "kd"
+err>        >>>     "kd"
+err>        >V>     D => "a Directory"
+err>     10 *-*     k:
+err>     10 *-*     return 'K'
+err>        >L>       "K"
+err>        >>>       "K"
+err>        >F>     K => "K"
+err>        >>>     "K"
+err>      9 *-*   return
+
+# USE STRICT ARG with an omitted argument evaluates none of the target
+program
+d = .directory~new
+signal on syntax
+call s , 2
+exit
+syntax: say 'syntax' rc condition('o')~code
+exit
+s: use strict arg d[k()], b
+say 'not reached'
+return
+k: say 'k ran'; return 'K'
+----
+rc> 0
+out> syntax 40 40.5
+
+# scoped message-term targets, under trace i
+program
+.c~new~m('p q')
+::class b
+::method 'V='
+  say 'b sets' arg(1)
+::class c subclass b
+::method 'V='
+  say 'c sets' arg(1)
+::method m
+  trace i
+  parse arg self~v:super rest
+  use arg self~v:super
+  say rest
+----
+rc> 0
+out> b sets p
+out> b sets p q
+out> q
+err>        >I>
+err>     10 *-* parse arg self~v:super rest
+err>        >>>   "p q"
+err>        >V>   SELF => "a C"
+err>        >V>   SUPER => "The B class"
+err>        >=>   REST <= "q"
+err>     11 *-* use arg self~v:super
+err>        >>>   "p q"
+err>        >V>   SELF => "a C"
+err>        >V>   SUPER => "The B class"
+err>     12 *-* say rest
+err>        >V>   REST => "q"
+err>        >>>   "q"
+err>        <I<
+
+# a message-term target's argument that turns TRACE R on: the trigger's
+# later targets keep the setting it started with, the next trigger's show it
+program
+d = .directory~new
+parse value 'a b c d' with p d[left(trace('r'), 0) || 'k'] q ' ' r
+trace o
+say p '|' d['k'] '|' q '|' r
+----
+rc> 0
+out> a |  |  | b c d
+err>        >>>   "k"
+err>        >>>   "b c d"
+err>      3 *-* trace o

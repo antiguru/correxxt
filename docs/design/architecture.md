@@ -74,7 +74,11 @@ shape the parser never builds and the image decoder refuses.
   walks on to the next. Literals and simple variables are read where the walk reaches them.
   Between two ops the parse string and cursor live in the clause's registers. At run time
   `ParseBegin` still hands the clause to the engine when a line will be traced or a parse
-  string is not its own string value, before anything is sent.
+  string is not its own string value, before anything is sent. Wherever the engine has the
+  clause, it takes each pattern operand that it does not read in place from that operand's
+  value region: the operand's ops, compiled with the body and placed after its last op, which
+  the step function runs. So does each part of a message-term target, in the walk as in the
+  engine, and in `USE ARG`.
 
 ## Values and the object model
 

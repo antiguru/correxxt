@@ -1266,8 +1266,14 @@ macro_rules! region_ops {
                     debug_assert_names_the_clause(
                         $code, *$index, $clause, "ParseBegin",
                     );
+                    let regions = ClauseRegions {
+                        chunk: $chunk,
+                        registers: $registers,
+                        index: usize::cast_from(*$index),
+                        source: $source,
+                    };
                     match $self.parse_begin(
-                        $code, $clause, *src, *base, *to, *opening, *strings, $registers,
+                        $code, $clause, &regions, *src, *base, *to, *opening, *strings,
                     ) {
                         Ok(true) => {}
                         Ok(false) => break $cold Ok(RegionEnd::Flowed(Flow::Next)),
@@ -1282,8 +1288,14 @@ macro_rules! region_ops {
                     debug_assert_names_the_clause(
                         $code, *$index, $clause, "ParseRun",
                     );
+                    let regions = ClauseRegions {
+                        chunk: $chunk,
+                        registers: $registers,
+                        index: usize::cast_from(*$index),
+                        source: $source,
+                    };
                     if let Err(failure) =
-                        $self.parse_run($code, $clause, *base, *from, *to, *operand, $registers)
+                        $self.parse_run($code, $clause, &regions, *base, *from, *to, *operand)
                     {
                         break $cold Err(failure);
                     }
@@ -1772,7 +1784,13 @@ macro_rules! region_ops {
                     }
                 }
                 Op::UseArg(step) => {
-                    match $self.use_arg_op($code, $clause, $registers, *step) {
+                    let regions = ClauseRegions {
+                        chunk: $chunk,
+                        registers: $registers,
+                        index: $index,
+                        source: $source,
+                    };
+                    match $self.use_arg_op($code, $clause, &regions, *step) {
                         Ok(0) => {}
                         Ok(skip) => {
                             if remaining.nth(skip - 1).is_none() {
@@ -3112,6 +3130,23 @@ impl Interp {
                 && self.roots.activity_mut().temps_len() == temps_before,
         );
         ran
+    }
+
+    /// [`Interp::run_value`] for the clause `regions` names.
+    pub(crate) fn run_region(
+        &mut self,
+        code: &Code<'_>,
+        regions: &ClauseRegions<'_>,
+        root: ExprId,
+    ) -> Result<ObjRef, Failure> {
+        self.run_value(
+            code,
+            regions.chunk,
+            regions.registers,
+            regions.index,
+            root,
+            regions.source,
+        )
     }
 
     /// [`Interp::run_value`]'s region loop over the ops of `[from, end)`.
@@ -5430,6 +5465,19 @@ impl Interp {
 pub(crate) mod jit_host;
 
 mod catch;
+/// What a step function needs to run the value regions of its clause
+/// ([`Interp::run_value`]): the chunk they are in, the clause's register
+/// frame and index, and the program source its callees' clauses are traced
+/// from. Its registers lie below every region's, which the compiler allocates
+/// above the ones the clause holds.
+#[derive(Clone, Copy)]
+pub(crate) struct ClauseRegions<'a> {
+    pub(crate) chunk: &'a Chunk,
+    pub(crate) registers: RegFrame<'a>,
+    pub(crate) index: usize,
+    pub(crate) source: Option<&'a ProgramSource>,
+}
+
 pub(crate) use catch::{Caught, GuardInfo, RaisedCode};
 mod finally;
 pub(crate) use finally::ClaimedTrap;

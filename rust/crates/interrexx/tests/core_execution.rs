@@ -2,7 +2,6 @@
 //! evaluation depth and recursion limits.
 
 use interrexx::{NOT_IMPLEMENTED_EXIT, run_program};
-use interrexx_cast::CastLossy;
 use interrexx_inventory::errors::expand;
 
 /// The path these tests report programs under.
@@ -107,67 +106,6 @@ fn a_loud_failure_message_does_not_grow_with_the_expression() {
     assert!(
         stderr.contains("\"ZZZ\""),
         "the message should name the form it could not evaluate, and was {stderr:?}"
-    );
-}
-
-/// The stack cost of one `eval` frame, which the evaluation-depth limit is
-/// set from, so it has to be re-runnable rather than a figure someone
-/// recorded once.
-#[test]
-fn records_the_stack_cost_of_one_eval_frame() {
-    const TERMS: usize = 100_000;
-
-    // A pattern of `PARSE UPPER`, whose template the engine walks through
-    // `eval`, so the chain recurses once per term.
-    let mut program = b"parse upper value 'a' with ('a'".to_vec();
-    for _ in 1..TERMS {
-        program.extend_from_slice(b"||''");
-    }
-    program.extend_from_slice(b") v\nsay 'a'\n");
-
-    let outcome = run_program(PROGRAM_PATH, program, interrexx::Invocation::none());
-    assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
-    assert_eq!(
-        outcome.stdout, b"a\n",
-        "the oracle prints a for this program"
-    );
-
-    assert_eq!(
-        outcome.stack.max_depth, TERMS,
-        "a left-deep chain of {TERMS} terms should recurse once per term"
-    );
-    let bytes_per_frame = outcome
-        .stack
-        .bytes_per_frame()
-        .expect("the run recursed, so there is a per-frame cost");
-
-    // Printed rather than only asserted: `cargo test -p interrexx -- --nocapture`
-    // is how the two numbers are read.
-    println!(
-        "interpreter stack: {} bytes, eval depth reached: {}, span: {} bytes, \
-         per frame: {bytes_per_frame:.1} bytes",
-        interrexx::INTERPRETER_STACK_BYTES,
-        outcome.stack.max_depth,
-        outcome.stack.bytes,
-    );
-
-    // A loose sanity bound rather than a tight one, because the exact frame
-    // size is a property of the compiler and the profile and will move. What
-    // must not move is that the number is real: a zero would mean the probe
-    // measured nothing.
-    assert!(
-        (16.0..=4096.0).contains(&bytes_per_frame),
-        "measured {bytes_per_frame} bytes per eval frame, which is outside the range \
-         INTERPRETER_STACK_BYTES was sized against"
-    );
-
-    // The two-sided bound on the evaluation depth, checked against the size
-    // actually configured: the limit has to fit between 100,000 and this.
-    let survivable = f64::cast_lossy(interrexx::INTERPRETER_STACK_BYTES) / bytes_per_frame;
-    assert!(
-        survivable > 100_000.0,
-        "the stack survives only {survivable:.0} eval frames, and the depth \
-         limit must be at least 100,000"
     );
 }
 

@@ -411,6 +411,39 @@ fn a_loop_condition_call_past_the_argument_count_raises_5() {
     }
 }
 
+/// A `PARSE` pattern operand or a part of a message-term target holding a
+/// call wide by omitted positions raises 5 at the `PARSE`'s clause, whether
+/// the compiled walk or the template engine would evaluate it and whatever
+/// the `TRACE` setting; so does a `USE ARG` message-term target's part.
+#[test]
+fn a_parse_or_use_arg_operand_past_the_argument_count_raises_5() {
+    let args = omitted_then_one(past_argc());
+    for clause in [
+        format!("parse value 'a b' with x (f({args})) y"),
+        format!("parse upper value 'a b' with x (f({args})) y"),
+        format!("parse value 'a b' with x d[f({args})]"),
+    ] {
+        for trace in ["", "trace r; ", "trace i; "] {
+            assert_eq!(
+                stdout_of(trapped(
+                    &format!("d = .directory~new; {trace}{clause}"),
+                    "say 'after'",
+                    "f: return ' '\n"
+                )),
+                "5 5.0 2\n",
+                "{trace}{}",
+                &clause[..clause.find('(').unwrap_or(clause.len())]
+            );
+        }
+    }
+    let source = format!(
+        "signal on syntax\nd = .directory~new\ncall r 1\nexit\n\
+         syntax: say rc condition('o')~code sigl\nexit\n\
+         r: use arg d[f({args})]\nsay 'bound'\nreturn\nf: return 'k'\n"
+    );
+    assert_eq!(stdout_of(source), "5 5.0 7\n");
+}
+
 /// A `RAISE` or `THROW` whose `ARRAY` holds more items than its registers
 /// can be counted in raises 5 at its clause rather than the condition it
 /// names.

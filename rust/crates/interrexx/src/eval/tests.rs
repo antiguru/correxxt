@@ -837,29 +837,13 @@ fn a_comma_list_short_circuits_on_the_first_false_element() {
 
 // ---- the evaluation-depth limit ----
 
-/// A left-deep chain of `terms` `SAY`-able terms, joined by `||''` --
-/// the concatenation analogue `records_the_stack_cost_of_one_eval_frame`
-/// (`tests/core_execution.rs`) recurses exactly once per
-/// term (`outcome.stack.max_depth == TERMS`, asserted there).
+/// A left-deep chain of `terms` `SAY`-able terms, joined by `||''`.
 fn chain(terms: usize) -> Vec<u8> {
     let mut program = b"say 'a'".to_vec();
     for _ in 1..terms {
         program.extend_from_slice(b"||''");
     }
     program.push(b'\n');
-    program
-}
-
-/// [`chain`]'s expression, `terms` terms of the value `a`, as one
-/// parenthesized pattern of a `PARSE UPPER`, whose template the engine walks
-/// through `eval_in_parse`; then a `SAY` of the value, which runs only once
-/// the pattern finished evaluating.
-fn eval_walked_chain(terms: usize) -> Vec<u8> {
-    let mut program = b"parse upper value 'a' with ('a'".to_vec();
-    for _ in 1..terms {
-        program.extend_from_slice(b"||''");
-    }
-    program.extend_from_slice(b") v\nsay 'a'\n");
     program
 }
 
@@ -885,115 +869,6 @@ fn a_native_chain_past_the_eval_limit_runs() {
          says that a compiled chain does not recurse",
         outcome.stack.max_depth
     );
-}
-
-/// **Why this goes through `run_program` and not a direct `eval` call.**
-/// The only sized stack in the workspace is inside `run_program`
-/// (`lib.rs`'s own `INTERPRETER_STACK_BYTES`); a `cargo test` thread's
-/// default 2 MiB is far smaller than what this depth needs, and `eval`
-/// would die natively, as an unreported guard-page abort, long before
-/// reaching either boundary this pair tests -- precisely the silent
-/// failure the limit exists to prevent, so a plain `#[cfg(test)]`
-/// unit test calling `eval` directly cannot exercise this at all. This
-/// is a unit test file, not `tests/`, but the subject it is testing
-/// (`run_program`'s own observable behaviour at the limit) is public
-/// cross-crate surface, so an integration-shaped test of it is not the
-/// thing the crate's own testing rule forbids (that rule is about
-/// integration-testing a *private* subject, and there is not one
-/// here) -- it simply lives beside the counter it defends rather than
-/// in a separate file, since nothing about reaching `run_program`
-/// requires a different module.
-#[test]
-fn eval_survives_exactly_max_eval_depth_terms_and_prints_the_oracles_own_answer() {
-    let outcome = crate::run_program(
-        "depth-boundary-at.rex",
-        eval_walked_chain(MAX_EVAL_DEPTH),
-        crate::Invocation::none(),
-    );
-    assert_eq!(
-        outcome.exit_code,
-        0,
-        "stderr: {:?}",
-        String::from_utf8_lossy(&outcome.stderr)
-    );
-    assert_eq!(
-        outcome.stdout, b"a\n",
-        "the oracle's own answer for this exact depth (Deviation 2)"
-    );
-    assert_eq!(outcome.stack.max_depth, MAX_EVAL_DEPTH);
-}
-
-/// **The off-by-one this task's own brief calls out by name**: one term
-/// past the boundary the previous test pins must raise, not merely
-/// "eventually" refuse something deeper. Kills a `>=` in place of `eval`'s
-/// own `>` check, which would refuse the boundary case above instead of
-/// this one.
-#[test]
-fn eval_raises_11_1_exactly_one_term_past_max_eval_depth() {
-    let outcome = crate::run_program(
-        "depth-boundary-past.rex",
-        eval_walked_chain(MAX_EVAL_DEPTH + 1),
-        crate::Invocation::none(),
-    );
-    assert_eq!(
-        outcome.exit_code,
-        245,
-        "256 - 11, stderr: {:?}",
-        String::from_utf8_lossy(&outcome.stderr)
-    );
-    assert_eq!(
-        outcome.stdout, b"",
-        "SAY never runs: the whole expression must finish evaluating first, \
-         and this one cannot"
-    );
-}
-
-/// [`eval_walked_chain`]'s pattern of `pattern` terms, `repeats` times, then
-/// [`eval_walked_chain`] of `terms`.
-fn patterns_then_chain(pattern: usize, repeats: usize, terms: usize) -> Vec<u8> {
-    let mut program = Vec::new();
-    for _ in 0..repeats {
-        let walked = eval_walked_chain(pattern);
-        let parse = walked
-            .split_inclusive(|&byte| byte == b'\n')
-            .next()
-            .expect("the PARSE line");
-        program.extend_from_slice(parse);
-    }
-    program.extend_from_slice(&eval_walked_chain(terms));
-    program
-}
-
-/// A PARSE pattern, evaluated through `eval_in_parse`, reaches the depth limit
-/// and leaves the depth as it found it, so the next one reaches it again.
-#[test]
-fn a_parse_pattern_reaches_the_eval_depth_limit_and_leaves_the_depth_as_it_found_it() {
-    let at = crate::run_program(
-        "depth-pattern-at.rex",
-        patterns_then_chain(MAX_EVAL_DEPTH, 3, MAX_EVAL_DEPTH),
-        crate::Invocation::none(),
-    );
-    assert_eq!(
-        at.exit_code,
-        0,
-        "stderr: {:?}",
-        String::from_utf8_lossy(&at.stderr)
-    );
-    assert_eq!(at.stdout, b"a\n");
-    assert_eq!(at.stack.max_depth, MAX_EVAL_DEPTH);
-
-    let past = crate::run_program(
-        "depth-pattern-past.rex",
-        patterns_then_chain(MAX_EVAL_DEPTH + 1, 1, 1),
-        crate::Invocation::none(),
-    );
-    assert_eq!(
-        past.exit_code,
-        245,
-        "256 - 11, stderr: {:?}",
-        String::from_utf8_lossy(&past.stderr)
-    );
-    assert_eq!(past.stdout, b"");
 }
 
 // ---- NodeKind::Call: the internal-function expression form ----

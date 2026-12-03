@@ -712,9 +712,9 @@ fn compile_attempt(
                         // runs the condition's value region instead whenever
                         // `TRACE` shows intermediates. A loop whose clause can
                         // change the `TRACE` setting (a `TRACE()` call in the
-                        // condition) has no test region: it decides once, on
-                        // entry, and the rest of a test after the change would
-                        // go unechoed.
+                        // condition) has no test region, since a region decides
+                        // once, on entry, and the rest of a test after the
+                        // change would go unechoed.
                         let dst = registers.alloc()?;
                         let test = op_index(&ops)?;
                         ops.push(Op::LoopTest {
@@ -1346,6 +1346,28 @@ fn compile_attempt(
                             src,
                             opening,
                             runs,
+                        )?;
+                    }
+                    // Every pattern operand and every part of a message-term
+                    // target gets a value region, above the source's register
+                    // and the walk's, which the step functions hold while one
+                    // runs: the template engine evaluates them wherever it has
+                    // the clause, and the walk hands it the clause at run time
+                    // where its parse string is not plain text or a line will
+                    // be traced, whatever was compiled here.
+                    for root in parse_region_roots(&body.exprs, parse) {
+                        compile_value_region(
+                            &mut value_ops,
+                            &mut value_regions,
+                            echoes_values,
+                            &mut consts,
+                            &mut registers,
+                            &mut hints,
+                            &mut calls,
+                            &mut stack,
+                            plan,
+                            &body.exprs,
+                            root,
                         )?;
                     }
                     close_region(&mut ops, at)?;
@@ -2016,6 +2038,21 @@ fn compile_attempt(
                         let bind = op_index(&ops)?;
                         ops.push(Op::UseArg(UseArgOp::Bind { slot, skip: 0 }));
                         let Some(default) = &target.default else {
+                            for root in message_target_parts(&body.exprs, target.target) {
+                                compile_value_region(
+                                    &mut value_ops,
+                                    &mut value_regions,
+                                    echoes_values,
+                                    &mut consts,
+                                    &mut registers,
+                                    &mut hints,
+                                    &mut calls,
+                                    &mut stack,
+                                    plan,
+                                    &body.exprs,
+                                    root,
+                                )?;
+                            }
                             continue;
                         };
                         let mark = registers.mark();
@@ -2036,6 +2073,23 @@ fn compile_attempt(
                         ops.push(Op::UseArg(UseArgOp::BindDefault { slot, src }));
                         let skip = op_index(&ops)? - bind - 1;
                         ops[usize::cast_from(bind)] = Op::UseArg(UseArgOp::Bind { slot, skip });
+                        // Above the default's register, which the binder
+                        // reads before the target's parts run.
+                        for root in message_target_parts(&body.exprs, target.target) {
+                            compile_value_region(
+                                &mut value_ops,
+                                &mut value_regions,
+                                echoes_values,
+                                &mut consts,
+                                &mut registers,
+                                &mut hints,
+                                &mut calls,
+                                &mut stack,
+                                plan,
+                                &body.exprs,
+                                root,
+                            )?;
+                        }
                         registers.release(mark);
                     }
                     close_region(&mut ops, at)?;
@@ -2124,6 +2178,29 @@ fn compile_attempt(
                 | InstructionKind::Address { .. }
                 | InstructionKind::Trace { .. }
                 | InstructionKind::Options { .. } => {
+                    // A `USE ARG` with no defaults binds from `Op::Exec`, and
+                    // runs its message-term targets' parts from value regions.
+                    if let InstructionKind::Use(use_) = &instruction.kind
+                        && let Use::Arg { targets, .. } = &**use_
+                    {
+                        for target in targets.iter().flatten() {
+                            for root in message_target_parts(&body.exprs, target.target) {
+                                compile_value_region(
+                                    &mut value_ops,
+                                    &mut value_regions,
+                                    echoes_values,
+                                    &mut consts,
+                                    &mut registers,
+                                    &mut hints,
+                                    &mut calls,
+                                    &mut stack,
+                                    plan,
+                                    &body.exprs,
+                                    root,
+                                )?;
+                            }
+                        }
+                    }
                     let at = op_index(&ops)?;
                     let echo = echoes(trace, instruction);
                     ops.push(Op::Clause {
@@ -2441,6 +2518,39 @@ fn compile_value_region<'a>(
         end: op_index(value_ops)?,
     });
     Ok(())
+}
+
+/// The roots of the value regions a `PARSE` clause's step functions run:
+/// every pattern operand, a literal or a simple variable included, and the
+/// parts of every message-term target.
+fn parse_region_roots(exprs: &Exprs, parse: &interrexx_parse::Parse) -> Vec<ExprId> {
+    let mut roots = Vec::new();
+    for trigger in parse.template.iter().flatten() {
+        roots.extend(trigger.value);
+        for &target in trigger.targets.iter().flatten() {
+            roots.extend(message_target_parts(exprs, target));
+        }
+    }
+    roots
+}
+
+/// The receiver, the scope and each present argument of the target `target`
+/// where it is a message term, in the order they are evaluated; none for a
+/// name.
+fn message_target_parts(exprs: &Exprs, target: ExprId) -> Vec<ExprId> {
+    let ExprView::Message {
+        target: receiver,
+        super_class,
+        args,
+        ..
+    } = exprs.get(target).kind()
+    else {
+        return Vec::new();
+    };
+    std::iter::once(receiver.id())
+        .chain(super_class.map(|scope| scope.id()))
+        .chain(args.iter().flatten().map(|arg| arg.id()))
+        .collect()
 }
 
 /// Whether the slot rooted at `root` is built from reads, literals and

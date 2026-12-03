@@ -1,47 +1,37 @@
-use crate::ir::UseArgOp;
+use crate::ir::{ClauseRegions, UseArgOp};
 use crate::plan::UseLocalPlan;
 use interrexx_cast::CastFrom;
 
 use super::*;
 
 impl Interp {
-    /// `USE ARG`, `USE STRICT ARG` and `USE LOCAL`.
+    /// `USE LOCAL`.
     /// ```text
     /// as the program's own first instruction    98.993, rc 158
     /// as a ::ROUTINE's own first instruction    98.993, rc 158
     /// anywhere else                             99.910, rc 157
     /// ```
-    pub(super) fn exec_use(
+    pub(super) fn exec_use_local(
         &mut self,
         code: &Code<'_>,
-        use_: &Use,
+        variables: &[VariableRef],
         first_instruction: bool,
     ) -> Result<(), Failure> {
-        match use_ {
-            Use::Local { variables } => {
-                // 98.993 is "this is not a method invocation" and 99.910 is "it
-                // is one, but this is not its first instruction", so what
-                // decides between them is the entry kind rather than whether
-                // there was a call. For example, `use local` first in a
-                // `::ROUTINE` is 98.993 at rc 158, the same answer the
-                // top-level shape gets.
-                let method_invocation = match self.activation().entry {
-                    Entry::TopLevel | Entry::InternalCall | Entry::Routine => false,
-                    Entry::Method => true,
-                };
-                if first_instruction && method_invocation {
-                    self.use_local(code, variables)
-                } else if first_instruction {
-                    Err(Raised::use_local_outside_method().into())
-                } else {
-                    Err(Raised::use_local_not_first().into())
-                }
-            }
-            Use::Arg {
-                strict,
-                allow_optionals,
-                targets,
-            } => self.exec_use_arg(code, *strict, *allow_optionals, targets),
+        // 98.993 is "this is not a method invocation" and 99.910 is "it is
+        // one, but this is not its first instruction", so what decides
+        // between them is the entry kind rather than whether there was a
+        // call. For example, `use local` first in a `::ROUTINE` is 98.993 at
+        // rc 158, the same answer the top-level shape gets.
+        let method_invocation = match self.activation().entry {
+            Entry::TopLevel | Entry::InternalCall | Entry::Routine => false,
+            Entry::Method => true,
+        };
+        if first_instruction && method_invocation {
+            self.use_local(code, variables)
+        } else if first_instruction {
+            Err(Raised::use_local_outside_method().into())
+        } else {
+            Err(Raised::use_local_not_first().into())
         }
     }
 
@@ -141,15 +131,26 @@ impl Interp {
         );
     }
 
-    /// `USE ARG`/`USE STRICT ARG`: bind the call's arguments to this
-    /// instruction's targets, positionally.
-    fn exec_use_arg(
+    /// `USE ARG`/`USE STRICT ARG` with no defaults: bind the call's arguments
+    /// to this instruction's targets, positionally, a message-term target's
+    /// parts from the clause's value `regions`. Out of line, so that the
+    /// `Op::Exec` arm every other delegated instruction takes stays small.
+    #[inline(never)]
+    pub(crate) fn exec_use_arg(
         &mut self,
         code: &Code<'_>,
-        strict: bool,
-        allow_optionals: bool,
-        targets: &[Option<UseTarget>],
+        regions: &ClauseRegions<'_>,
+        use_: &Use,
     ) -> Result<(), Failure> {
+        let Use::Arg {
+            strict,
+            allow_optionals,
+            targets,
+        } = use_
+        else {
+            return Err(Loud::op_not_driven("a USE LOCAL bound as a USE ARG").into());
+        };
+        let (strict, allow_optionals) = (*strict, *allow_optionals);
         let in_method = self.activation().entry == Entry::Method;
         if strict {
             self.check_use_argument_count(allow_optionals, targets, in_method)?;
@@ -158,7 +159,7 @@ impl Interp {
         for (index, target) in targets.iter().enumerate() {
             let Some(target) = target else { continue };
             let argument = self.use_argument_at(index);
-            self.bind_use_target(code, index, target, argument, strict, in_method)?;
+            self.bind_use_target(code, regions, index, target, argument, strict, in_method)?;
         }
         Ok(())
     }
@@ -220,7 +221,7 @@ impl Interp {
         &mut self,
         code: &Code<'_>,
         clause: &Instruction,
-        registers: RegFrame<'_>,
+        regions: &ClauseRegions<'_>,
         op: UseArgOp,
     ) -> Result<usize, Failure> {
         let InstructionKind::Use(use_) = &clause.kind else {
@@ -247,21 +248,26 @@ impl Interp {
                 }
                 (slot, argument, skip)
             }
-            UseArgOp::BindDefault { slot, src } => (slot, Some(registers.get(src)), 0),
+            UseArgOp::BindDefault { slot, src } => (slot, Some(regions.registers.get(src)), 0),
         };
         let index = usize::from(slot);
         let Some(Some(target)) = targets.get(index) else {
             return Err(Loud::instruction(&clause.kind).into());
         };
-        self.bind_use_target(code, index, target, argument, *strict, in_method)?;
+        self.bind_use_target(code, regions, index, target, argument, *strict, in_method)?;
         Ok(usize::cast_from(skip))
     }
 
     /// Binds one `USE ARG` target to one argument, or to its default, or to
     /// nothing.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the clause's regions, the target and its argument, and how the clause binds"
+    )]
     fn bind_use_target(
         &mut self,
         code: &Code<'_>,
+        regions: &ClauseRegions<'_>,
         index: usize,
         target: &UseTarget,
         argument: Option<ObjRef>,
@@ -352,9 +358,10 @@ impl Interp {
                 None => None,
             },
         };
-        // A message or bracket term assigns through PARSE's arm; its `drop` is
-        // a no-op, so an omitted argument
-        // without a default leaves it alone.
+        // A message or bracket term assigns as a `PARSE` target does, its
+        // parts evaluated after the value's `>>>` line; it has no `drop`, so
+        // an omitted argument without a default leaves it alone and
+        // evaluates none of it.
         if matches!(
             code.body.expr(target.target).kind(),
             ExprView::Message { .. }
@@ -366,13 +373,7 @@ impl Interp {
                     if let Some(rendered) = &rendered {
                         self.trace_result(indent, rendered);
                     }
-                    self.assign_expr_target(
-                        code,
-                        code.body.expr(target.target),
-                        value,
-                        indent,
-                        None,
-                    )
+                    self.assign_target(code, regions, target.target, value, indent)
                 }
                 None if strict => Err(if in_method {
                     Raised::missing_method_argument(position).into()

@@ -25,7 +25,7 @@ mod widths;
 pub(crate) use compile::{compile, compile_unsettled};
 #[cfg(test)]
 pub(crate) use counters::count_tree_eval;
-pub(crate) use drive::{DriveStart, Driven, Level};
+pub(crate) use drive::{ClauseRegions, DriveStart, Driven, Level};
 pub(crate) use golden::render_annotated;
 pub(crate) use widths::{Width, Widths};
 

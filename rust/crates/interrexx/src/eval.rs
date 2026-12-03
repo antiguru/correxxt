@@ -97,8 +97,7 @@ impl Interp {
         self.enter_eval_node(&raw const probe)?;
         let value = self.eval_node(code, expr);
         self.activity.depth -= 1;
-        // `TRACE I`'s own value events, inserted here and in
-        // [`Interp::eval_in_parse`], which repeats this depth bookkeeping, so a
+        // `TRACE I`'s own value events, inserted here, so a
         // post-order event with the value already in hand needs no threading
         // through `eval_node`'s own arms at all. Only `Ok` gets one: a raise
         // has no value to show, and a trace never shows one for a failing
@@ -109,25 +108,6 @@ impl Interp {
             && self.trace_intermediate_held(code, expr, *v)
         {
             return Err(self.take_held_trace_failure());
-        }
-        value
-    }
-
-    /// [`Interp::eval`] for PARSE's source and patterns, taking its trace
-    /// hook's `Result` in place: measured by callgrind, `eval`'s own shape
-    /// there costs `parse` +0.32%, and this shape in `eval` costs
-    /// `pingguard` +0.07%.
-    pub(crate) fn eval_in_parse(
-        &mut self,
-        code: &Code<'_>,
-        expr: ExprRef<'_>,
-    ) -> Result<ObjRef, Failure> {
-        let probe = 0u8;
-        self.enter_eval_node(&raw const probe)?;
-        let value = self.eval_node(code, expr);
-        self.activity.depth -= 1;
-        if let Ok(v) = &value {
-            self.trace_intermediate(code, expr, *v)?;
         }
         value
     }

@@ -1165,11 +1165,17 @@ impl Interp {
                 Ok(Flow::Next)
             }
 
-            // `USE ARG`/`USE STRICT ARG`/`USE LOCAL`. See `exec_use`.
-            InstructionKind::Use(use_) => {
-                self.exec_use(code, use_, first_instruction)?;
-                Ok(Flow::Next)
-            }
+            // `USE LOCAL`. See `exec_use_local`.
+            InstructionKind::Use(use_) => match &**use_ {
+                Use::Local { variables } => {
+                    self.exec_use_local(code, variables, first_instruction)?;
+                    Ok(Flow::Next)
+                }
+                // A `USE ARG` runs from its op: `exec_op` binds it with the
+                // chunk its targets' value regions are in, so nothing reaches
+                // this arm with one.
+                Use::Arg { .. } => Err(Loud::instruction(&instruction.kind).into()),
+            },
 
             // `RAISE`, in all of its forms. See `exec_raise`, whose doc
             // comment carries the delivery table -- which is the whole of
@@ -1199,19 +1205,11 @@ impl Interp {
                 Ok(Flow::Next)
             }
 
-            // `PARSE`, in every source spelling, plus the two short forms that
-            // are the same instruction with `UPPER` already set: `ARG
-            // template` is `PARSE UPPER ARG template` and `PULL template` is
-            // `PARSE UPPER PULL template`. One arm, because `interrexx-parse`
-            // builds the identical `Parse` body for all three (its
-            // `parse_instruction_body` takes the implied source and sets
-            // `upper` from it), so a second arm here would be a second copy of
-            // the dispatch and nothing else.
-            InstructionKind::Parse(parse)
-            | InstructionKind::Arg(parse)
-            | InstructionKind::Pull(parse) => {
-                self.exec_parse(code, parse, None)?;
-                Ok(Flow::Next)
+            // `PARSE`, `ARG` and `PULL` run from their ops (`Op::ParseBegin`),
+            // which hand the template engine the chunk their value regions are
+            // in, so nothing reaches this arm with one.
+            InstructionKind::Parse(_) | InstructionKind::Arg(_) | InstructionKind::Pull(_) => {
+                Err(Loud::instruction(&instruction.kind).into())
             }
 
             // `OPTIONS`: the expression is evaluated, converted and traced, and
@@ -2879,6 +2877,22 @@ impl Interp {
                     return Ok(parked);
                 }
                 self.exec_guard(code, chunk, registers, index, guard, source)
+            }
+            None if let InstructionKind::Use(use_) = &instruction.kind
+                && matches!(**use_, Use::Arg { .. }) =>
+            {
+                #[cfg(test)]
+                if let Some(parked) = self.scripted_park() {
+                    return Ok(parked);
+                }
+                let regions = crate::ir::ClauseRegions {
+                    chunk,
+                    registers,
+                    index,
+                    source,
+                };
+                self.exec_use_arg(code, &regions, use_)?;
+                Ok(ExecOutcome::Done(Flow::Next))
             }
             None => self.exec_instruction(
                 code,

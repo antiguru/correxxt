@@ -1451,11 +1451,23 @@ mod measured {
             "say .k~new~m\n::class k\n::method m\n  expose v\n  guard off when f(v)\n  return 1\n\
              ::routine f\n  call SysSleep 0\n  return 1\n",
         ),
-        // A message-term `PARSE` target's setter is sent from the clause's
-        // step function.
+        // A send inside a `::CONSTANT` expression, evaluated at install.
         (
             "TreeSend",
+            "say .k~c\n::class s\n::method m class\n  call SysSleep 0\n  return 1\n\
+             ::class k\n::constant c (.s~m)\n",
+        ),
+        // A message-term `PARSE` target's setter is sent from the clause's
+        // step function, once its parts ran from their value regions.
+        (
+            "TargetSend",
             "o = .c~new\nparse value 1 with o~m\n::class c\n::method 'M='\n  call SysSleep 0\n",
+        ),
+        // The same for a message-term `USE ARG` target.
+        (
+            "TargetSend",
+            "o = .c~new\ncall r 1\nexit\nr: use arg o~m\nreturn\n\
+             ::class c\n::method 'M='\n  call SysSleep 0\n",
         ),
         (
             "Program",
@@ -1791,12 +1803,16 @@ mod measured {
     }
 
     /// Whether `frames` holds a kind other than the tree-evaluated,
-    /// value-region and `Op::Exec` frames.
+    /// value-region, target-setter and `Op::Exec` frames.
     fn pinned_beyond_tree(frames: &[PinKind]) -> bool {
         frames.iter().any(|frame| {
             !matches!(
                 frame,
-                PinKind::TreeEval | PinKind::ValueRegion | PinKind::TreeSend | PinKind::OpExec
+                PinKind::TreeEval
+                    | PinKind::ValueRegion
+                    | PinKind::TreeSend
+                    | PinKind::TargetSend
+                    | PinKind::OpExec
             )
         })
     }

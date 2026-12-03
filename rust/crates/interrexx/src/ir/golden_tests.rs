@@ -690,7 +690,9 @@ fn the_recorded_chunks_render_as_committed() {
 /// the entries before the first operand the stream evaluates, then per such
 /// operand its ops and the run from its entry to the next, with the walk's
 /// registers below the operand's. A simple variable, like a literal, is read
-/// where the walk reaches it.
+/// where the walk reaches it. Every operand also has a value region, above
+/// the walk's registers, which the template engine runs when it has the
+/// clause.
 #[test]
 fn a_parse_template_compiles_to_its_walk() {
     let chunk =
@@ -702,11 +704,24 @@ fn a_parse_template_compiles_to_its_walk() {
          2: Load read=Simple at=4 dst=5\n\
          3: LoadConstant dst=6\n\
          4: Arith op=+ hint=0 lhs=5 rhs=6 dst=5\n\
-         5: ParseRun index=0 base=0 from=2 to=4 operand=5\n"
+         5: ParseRun index=0 base=0 from=2 to=4 operand=5\n\
+         value node=1:\n\
+         6: Load read=Simple at=1 dst=5\n\
+         7: Answer src=5\n\
+         value node=3:\n\
+         8: Const dst=5 konst=0\n\
+         9: Answer src=5\n\
+         value node=7:\n\
+         10: Load read=Simple at=4 dst=5\n\
+         11: LoadConstant dst=6\n\
+         12: Arith op=+ hint=1 lhs=5 rhs=6 dst=5\n\
+         13: Answer src=5\n"
     );
 }
 
-/// A template with no operand to evaluate is walked whole by its opening.
+/// A template with no operand to evaluate is walked whole by its opening;
+/// its literal operands still have value regions, above the source's
+/// register, for the template engine.
 #[test]
 fn a_template_of_literals_is_one_parse_begin() {
     let chunk = compile_for_test(b"parse value v with a +5 b ',' c, d\n").expect("the chunk fits");
@@ -714,7 +729,13 @@ fn a_template_of_literals_is_one_parse_begin() {
         render(&chunk),
         "0: Clause index=0 end=3\n\
          1: Load read=Simple at=0 dst=0\n\
-         2: ParseBegin index=0 src=0 base=omitted to=5 opening=Value strings=0\n"
+         2: ParseBegin index=0 src=0 base=omitted to=5 opening=Value strings=0\n\
+         value node=2:\n\
+         3: LoadConstant dst=1\n\
+         4: Answer src=1\n\
+         value node=4:\n\
+         5: Const dst=1 konst=0\n\
+         6: Answer src=1\n"
     );
 }
 

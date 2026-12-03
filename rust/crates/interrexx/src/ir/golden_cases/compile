@@ -2220,3 +2220,104 @@ value node=3:
 9: ListTest src=0 last=true
 registers: 1
 consts:
+
+# a PARSE the compiler hands the template engine runs its operands from value regions
+# `UPPER` folds the parse string, so the clause is the engine's: the
+# opening alone in the stream, and a region per pattern operand, the
+# literal one included.
+compile
+parse upper value 'a b' with x (f()) y ' ' z
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: ParseBegin index=0 src=0 base=omitted to=3 opening=Engine strings=0
+value node=2:
+3: CallArgs node=2 site=0 argc=0 dst=1
+4: Answer src=1
+value node=4:
+5: Const dst=1 konst=1
+6: Answer src=1
+registers: 2
+consts: 'a b' ' '
+
+# a PARSE compiled to the walk keeps its inline operand ops and has value regions too
+# The walk hands the clause to the engine at run time where the parse
+# string is not plain text or a line will be traced, so every operand has a
+# region after the body, above the walk's registers.
+compile
+parse value 'a b' with x (f()) y
+----
+0: CallingClause index=0 end=5
+1: Const dst=0 konst=0
+2: ParseBegin index=0 src=0 base=1 to=0 opening=Value strings=0
+3: CallArgs node=2 site=0 argc=0 dst=6
+4: ParseRun index=0 base=1 from=0 to=2 operand=6
+value node=2:
+5: CallArgs node=2 site=1 argc=0 dst=6
+6: Answer src=6
+registers: 7
+consts: 'a b'
+
+# a PARSE's message-term targets run their parts from value regions
+# Each target's receiver, scope and arguments, in that order.
+compile
+parse value 'a b' with d~x d[k(), 2] self~y:super
+----
+0: Clause index=0 end=3
+1: Const dst=0 konst=0
+2: ParseBegin index=0 src=0 base=omitted to=1 opening=Value strings=0
+value node=1:
+3: Load read=Simple at=0 dst=1
+4: Answer src=1
+value node=3:
+5: Load read=Simple at=0 dst=1
+6: Answer src=1
+value node=4:
+7: CallArgs node=4 site=0 argc=0 dst=1
+8: Answer src=1
+value node=5:
+9: LoadConstant dst=1
+10: Answer src=1
+value node=7:
+11: Load read=Simple at=1 dst=1
+12: Answer src=1
+value node=8:
+13: Load read=Simple at=2 dst=1
+14: Answer src=1
+registers: 2
+consts: 'a b'
+
+# a USE ARG's message-term targets run their parts from value regions
+# With no defaults the clause binds from `Exec`; with one, from its
+# `UseArg` ops, the default's register below the target's regions.
+compile
+use arg d~x, e[k()]
+use arg d~x, e[k()] = 'z'
+----
+0: Clause index=0 end=2
+1: Exec index=0
+2: Clause index=1 end=7
+3: UseArg Bind { slot: 0, skip: 0 }
+4: UseArg Bind { slot: 1, skip: 2 }
+5: Const dst=0 konst=0
+6: UseArg BindDefault { slot: 1, src: 0 }
+value node=0:
+7: Load read=Simple at=0 dst=0
+8: Answer src=0
+value node=2:
+9: Load read=Simple at=1 dst=0
+10: Answer src=0
+value node=3:
+11: CallArgs node=3 site=0 argc=0 dst=0
+12: Answer src=0
+value node=5:
+13: Load read=Simple at=0 dst=0
+14: Answer src=0
+value node=7:
+15: Load read=Simple at=1 dst=1
+16: Answer src=1
+value node=8:
+17: CallArgs node=8 site=1 argc=0 dst=1
+18: Answer src=1
+registers: 2
+consts: 'z'

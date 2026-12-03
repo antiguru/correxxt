@@ -13,6 +13,7 @@ pub(crate) use literal::literal_writes;
 pub(crate) use walk::WALK_REGISTERS;
 
 use crate::error::{Failure, Raised};
+use crate::ir::ClauseRegions;
 use crate::version::{PLATFORM, VERSION};
 use crate::{Code, Interp, Loud};
 use interrexx_core::{Bytes, Decoded, InlineText, ObjRef};
@@ -574,10 +575,13 @@ impl Interp {
     /// `evaluated` is the source already in hand: `PARSE VALUE`'s expression
     /// as the stream evaluated it, or a simple `PARSE VAR` name as the
     /// compiled walk read it before handing the clause over, so that neither
-    /// is evaluated or read, nor a `NOVALUE` hook sent, a second time.
+    /// is evaluated or read, nor a `NOVALUE` hook sent, a second time. A
+    /// pattern operand and a message-term target's parts run from the
+    /// clause's value `regions`.
     pub(crate) fn exec_parse(
         &mut self,
         code: &Code<'_>,
+        regions: &ClauseRegions<'_>,
         parse: &Parse,
         evaluated: Option<ObjRef>,
     ) -> Result<(), Failure> {
@@ -590,10 +594,10 @@ impl Interp {
         {
             let traced = self.traced_mode();
             if !(traced.results || traced.intermediates) {
-                return self.parse_var_words(code, parse, id, trigger);
+                return self.parse_var_words(code, regions, parse, id, trigger);
             }
         }
-        self.exec_parse_general(code, parse, evaluated)
+        self.exec_parse_general(code, regions, parse, evaluated)
     }
 
     /// [`Interp::exec_parse`] for every shape [`Interp::parse_var_words`]
@@ -602,6 +606,7 @@ impl Interp {
     fn exec_parse_general(
         &mut self,
         code: &Code<'_>,
+        regions: &ClauseRegions<'_>,
         parse: &Parse,
         evaluated: Option<ObjRef>,
     ) -> Result<(), Failure> {
@@ -621,8 +626,8 @@ impl Interp {
                 self.give_source(spent);
                 continue;
             };
-            self.apply_trigger(code, trigger, &source, &mut cursor, indent)?;
-            self.assign_targets(code, trigger, &source, &mut cursor, indent)?;
+            self.apply_trigger(code, regions, trigger, &source, &mut cursor, indent)?;
+            self.assign_targets(code, regions, trigger, &source, &mut cursor, indent)?;
         }
         // Only on the way out through the bottom: a template that leaves
         // through `?` above drops its buffers instead, which is the same
@@ -648,13 +653,14 @@ impl Interp {
     fn parse_var_words(
         &mut self,
         code: &Code<'_>,
+        regions: &ClauseRegions<'_>,
         parse: &Parse,
         id: interrexx_parse::SymbolId,
         trigger: &ParseTrigger,
     ) -> Result<(), Failure> {
         let name = code.symbols.name(id).as_bytes();
         if !matches!(crate::run::shape_of(name), crate::run::NameShape::Simple) {
-            return self.exec_parse_general(code, parse, None);
+            return self.exec_parse_general(code, regions, parse, None);
         }
         let indent = self.activity.clause_state.current_value_indent;
         let (value, novalue) = self.read(code, id);
@@ -693,9 +699,7 @@ impl Interp {
                 .and_then(|id| code.slot_for(id).map(|slot| (id, slot)));
             match bound {
                 Some((id, slot)) => self.assign_bound_variable(code, id, slot, value, None, indent),
-                None => {
-                    self.assign_expr_target(code, code.body.expr(*target), value, indent, None)?
-                }
+                None => self.assign_target(code, regions, *target, value, indent)?,
             }
         }
         self.give_source(source);
@@ -780,22 +784,14 @@ impl Interp {
                 self.trace_literal(indent, b"");
                 ("VALUE", Subject::Bytes(Vec::new()))
             }
-            // **Rooted by whichever side produced it.** A value handed in is
-            // already held by the register the compiled stream evaluated it
-            // into, so a second temp here would root it against a frame this
-            // clause does not own; a value evaluated here has nothing else
-            // holding it across the `&mut self` calls the template walk makes.
-            ParseSource::Value(Some(expression)) => {
-                let value = match evaluated {
-                    Some(value) => value,
-                    None => {
-                        let value = self.eval_in_parse(code, code.body.expr(*expression))?;
-                        self.roots.activity_mut().push_temp(value);
-                        value
-                    }
-                };
-                ("VALUE", Subject::Value(value))
-            }
+            // Held by the register the compiled stream evaluated it into, for
+            // the whole clause: every value region the template runs is
+            // allocated above it. The stream evaluates every `PARSE VALUE`'s
+            // expression before the clause reaches this engine.
+            ParseSource::Value(Some(_)) => match evaluated {
+                Some(value) => ("VALUE", Subject::Value(value)),
+                None => return Err(Loud::op_not_driven("a PARSE VALUE with no value").into()),
+            },
             // An ordinary variable read, with everything that implies: `>C>`
             // and `>V>` for a compound, and `NOVALUE` for an unset name --
             // measured, `signal on novalue` traps on `parse var zzunset t`.
@@ -956,24 +952,19 @@ impl Interp {
     fn assign_targets(
         &mut self,
         code: &Code<'_>,
+        regions: &ClauseRegions<'_>,
         trigger: &ParseTrigger,
         source: &SourceText,
         cursor: &mut Cursor,
         indent: usize,
     ) -> Result<(), Failure> {
         let last = trigger.targets.len().saturating_sub(1);
-        // **Decided once for the whole trigger**, which is where it is decided,
-        // between two copies of this loop, on whether results are traced.
-        // Nothing the loop below reaches runs Rexx code, so the setting cannot
-        // move while it runs, and the assertion inside is what says so rather
-        // than leaving it argued.
+        // **Decided once for the whole trigger.** A message-term target's
+        // parts and its setter run Rexx code, which can change the setting
+        // (`trace('r')` in an argument); the trigger's later targets keep the
+        // decision taken here, and the change shows from the next trigger on.
         let traced = self.traced_mode();
         for (index, target) in trigger.targets.iter().enumerate() {
-            debug_assert_eq!(
-                traced,
-                self.traced_mode(),
-                "the TRACE setting moved while one trigger's targets were assigned"
-            );
             match target {
                 Some(target) => {
                     // **The value is built inside this arm because the other
@@ -1011,13 +1002,7 @@ impl Interp {
                     if let Some((id, slot)) = bound {
                         self.assign_bound_variable(code, id, slot, value, rendered, indent);
                     } else {
-                        self.assign_expr_target(
-                            code,
-                            code.body.expr(*target),
-                            value,
-                            indent,
-                            None,
-                        )?;
+                        self.assign_target(code, regions, *target, value, indent)?;
                     }
                     // The `TRACE R` half of the pair -- see this module's own
                     // `exec_parse` doc for why it is a choice of prefix and

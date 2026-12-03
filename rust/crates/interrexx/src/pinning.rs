@@ -208,6 +208,9 @@ mod counter {
         /// (`Interp::run_value`).
         ValueRegion,
         TreeSend,
+        /// The setter of a message-term `PARSE` or `USE ARG` target, sent
+        /// from the clause's step function (`Interp::assign_message_target`).
+        TargetSend,
         OpExec,
         Program,
         /// An `UNINIT` method run by the collector's sweep or at termination.
