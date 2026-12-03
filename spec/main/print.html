@@ -103223,7 +103223,7 @@ to the next.</p>
 <tr><td><code>FxThrowObject</code></td><td>a condition directory</td><td>throws the condition described by the directory, sets the caller's variable <code>AFTER</code> to <code>ran on</code>, and answers <code>returned</code></td></tr>
 <tr><td><code>FxThrowObjectRaise</code></td><td>a condition directory</td><td>throws the condition the directory describes, then raises <code>SYNTAX 40.900</code> with the message <code>after</code>, and answers <code>returned</code></td></tr>
 <tr><td><code>FxSendKeep</code></td><td>an object and a message name</td><td>sends the message, sets the caller's variable <code>SEEN</code> to the <code>THROWN</code> entry of the condition the message left pending, or to <code>none</code>, and answers <code>returned</code>, leaving the condition pending</td></tr>
-<tr><td><code>FxConditionRc</code></td><td>a condition directory, and <code>raise</code> or <code>throw</code></td><td>raises the condition the directory describes, or throws it where the second argument is <code>throw</code>, sets the caller's variable <code>SEEN</code> to the <code>RC</code> entry of the condition <code>GetConditionInfo</code> then gives, or to <code>none</code>, and answers <code>returned</code></td></tr>
+<tr><td><code>FxConditionRc</code></td><td>a condition directory, <code>raise</code> or <code>throw</code>, and optionally an entry name</td><td>raises the condition the directory describes, or throws it where the second argument is <code>throw</code>, sets the caller's variable <code>SEEN</code> to the entry the third argument names, <code>RC</code> where it is omitted, of the condition <code>GetConditionInfo</code> then gives, or to <code>none</code>, and answers <code>returned</code></td></tr>
 <tr><td><code>FxSetVar</code>, <code>FxGetVar</code>, <code>FxDropVar</code></td><td>a variable name, and for <code>FxSetVar</code> a value</td><td>set, get (or <code>(unset)</code>) and drop a variable of the caller</td></tr>
 <tr><td><code>FxNumeric</code></td><td>none</td><td>the caller's <code>DIGITS</code>, <code>FUZZ</code> and <code>FORM</code></td></tr>
 <tr><td><code>FxOnThread</code></td><td>an object and a message name</td><td>starts a thread that attaches to the interpreter, sends the message to the object and detaches; answers <code>1</code> at once</td></tr>
@@ -103232,7 +103232,7 @@ to the next.</p>
 <tr><td><code>FxInstance</code></td><td>none</td><td>the interpreter instance the calling activity is given, written as an address</td></tr>
 <tr><td><code>FxHaltAll</code></td><td>none</td><td>asks the interpreter to halt every activity</td></tr>
 <tr><td><code>FxHaltThis</code></td><td>none</td><td>asks the interpreter to halt the calling activity</td></tr>
-<tr><td><code>FxAddHandler</code></td><td>a name</td><td>adds the fixture's command handler as the environment of that name: the command <code>rc N</code> answers <code>N</code>, <code>text S</code> answers <code>S</code>, <code>none</code> answers nothing, <code>error N</code> and <code>failure N</code> raise that condition with the return code <code>N</code>, <code>var S</code> sets the program's variable <code>CMDVAR</code> to <code>S</code> and answers <code>0</code>, <code>address</code> answers the environment's name, <code>throw NAME</code> throws the condition <code>NAME</code> with the description <code>from the handler</code>, and any other command raises FAILURE with <code>-1</code></td></tr>
+<tr><td><code>FxAddHandler</code></td><td>a name</td><td>adds the fixture's command handler as the environment of that name: the command <code>rc N</code> answers <code>N</code>, <code>text S</code> answers <code>S</code>, <code>none</code> answers nothing, <code>error N</code> and <code>failure N</code> raise that condition with the return code <code>N</code>, <code>var S</code> sets the program's variable <code>CMDVAR</code> to <code>S</code> and answers <code>0</code>, <code>address</code> answers the environment's name, <code>throw NAME</code> throws the condition <code>NAME</code> with the description <code>from the handler</code>, <code>object NAME</code> raises a condition from the Directory that is the entry <code>NAME</code> of <code>.local</code>, and any other command raises FAILURE with <code>-1</code></td></tr>
 <tr><td><code>FxTwin</code>, <code>FXTWIN</code></td><td>none</td><td><code>first row</code> and <code>second row</code>: two rows whose names differ only in case</td></tr>
 <tr><td><code>FxClassicJoin</code>, <code>FxClassicFail</code>, <code>FxClassicNone</code></td><td>strings</td><td>the classic functions below, as rows of the package</td></tr>
 </tbody></table>
@@ -104085,6 +104085,139 @@ s: say condition('o')~code condition('o')~rc~class~id
 caught Array Array
 returned
 42.3 String
+</code></pre>
+<div class="rule" id="r-native.calls.condition-object.entries"><a href="native/calls.html#r-native.calls.condition-object.entries">[native.calls.condition-object.entries]</a></div>
+<p>The condition object of a condition raised from a condition object also keeps
+every other entry of that Directory, under the index it has there:
+<code>DESCRIPTION</code>, <code>ADDITIONAL</code>, <code>RESULT</code>, <code>EXTRA</code>, an entry whose index is in
+lowercase, and, for a condition other than <code>SYNTAX</code>, <code>CODE</code>, <code>RC</code>, <code>ERRORTEXT</code>
+and <code>MESSAGE</code>. The condition sets its other entries itself: <code>CONDITION</code>,
+<code>INSTRUCTION</code>, <code>PROPAGATED</code>, <code>POSITION</code>, <code>TRACEBACK</code>, <code>STACKFRAMES</code>, <code>PACKAGE</code>,
+<code>PROGRAM</code>, <code>THROWN</code> (<a href="native/../conditions/information.html#r-cond.information.object.thrown">the thrown rule</a>), and,
+for <code>SYNTAX</code>, <code>RC</code>, <code>ERRORTEXT</code> and <code>MESSAGE</code>. This holds whether a CALL ON or
+SIGNAL ON trap or a CATCH clause takes the condition, a CATCH clause also when
+a CALL ON trap for the condition is on as well, and for the object
+<code>GetConditionInfo</code> gives, also to a routine whose message raised a <code>SYNTAX</code>
+condition. A routine that clears such a condition leaves none of its entries
+to a later condition. The condition object is a copy, not the Directory itself.</p>
+<pre><code class="language-rexx">d = .directory~new
+d~condition = 'SYNTAX'
+d~code = '40.1'
+d~extra = 'x'
+d['lower'] = 'lo'
+d~errortext = 'mine'
+d~position = 0
+d~result = 'res'
+signal on syntax
+call fxconditionobject d
+exit
+syntax: o = condition('o')
+say o~extra o['lower'] o~errortext~word(1) (o~position &gt; 0) o~result (o == d)
+d = .directory~new
+d~condition = 'USER U'
+d~code = 'cd'
+d~result = 'res'
+d~propagated = 'pr'
+do
+  call fxthrowobject d
+catch c = user u
+  say c~code c~result c~propagated
+end
+say fxconditionrc(d, 'raise', 'CODE') seen
+call on user u name h
+call fxconditionobject d
+signal on user u name s
+call fxconditionobject d
+exit
+h: say 'handler' condition('o')~code condition('o')~instruction
+  return
+s: say 'signal' condition('o')~code condition('o')~instruction
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">x lo Incorrect 1 res 0
+cd res 1
+res cd
+handler cd CALL
+signal cd SIGNAL
+</code></pre>
+<pre><code class="language-rexx">t = .t~new
+say fxsendentry(t, 'syn', 'EXTRA') fxsendentry(t, 'syn', 'lower') fxsendentry(t, 'syn', 'RESULT')
+say fxdiscard(t, 'syn')
+signal on syntax
+x = 1 + 'a'
+exit
+syntax: o = condition('o'); say o~code o~extra o['lower'] o~result
+::requires 'specfixture' LIBRARY
+::class t
+::method syn
+  d = .directory~new
+  d~condition = 'SYNTAX'
+  d~code = '40.1'
+  d~extra = 'kept'
+  d['lower'] = 'lo'
+  d~result = 'res'
+  call fxconditionobject d
+</code></pre>
+<pre><code class="language-output">kept lo res
+cleared
+41.1 The NIL object The NIL object The NIL object
+</code></pre>
+<pre><code class="language-rexx">d = .directory~new; d~condition = 'USER U'; d~extra = 'x'; d~rc = .array~of(7)
+call on user u name h
+do
+  call fxconditionobject d
+catch c = user u
+  say c~extra c~rc~class~id
+end
+exit
+h: say 'handler'; return
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">x Array
+</code></pre>
+<div class="rule" id="r-native.calls.condition-object.entries.handler"><a href="native/calls.html#r-native.calls.condition-object.entries.handler">[native.calls.condition-object.entries.handler]</a></div>
+<p>A command handler that raises a condition from a condition object raises it
+with those entries too, and the <code>RC</code> entry of that Directory, when it has one,
+is the condition's <code>RC</code> and the command's <code>RC</code> in place of its <code>RESULT</code>
+(<a href="native/handlers.html#r-native.handlers.condition">the handler condition rule</a>).</p>
+<pre><code class="language-rexx">call fxaddhandler 'N3ZQE'
+d = .directory~new; d~condition = 'USER U'; d~extra = 'x'; d~rc = .array~of(7)
+d['lower'] = 'lo'; d~result = 'res'; d~code = 'cd'
+.local['N3ZQE.D'] = d
+e = .directory~new; e~condition = 'ERROR'; e~description = 'cmd'; e~extra = 'y'
+e~rc = .array~of(5); e~result = 'eres'
+.local['N3ZQE.E'] = e
+f = .directory~new; f~condition = 'ERROR'; f~description = 'cmd'; f~result = 'fres'
+.local['N3ZQE.F'] = f
+do
+  address N3ZQE 'object N3ZQE.D'
+catch c = user u
+  say 'catch' c~extra c~rc~class~id c['lower'] c~result c~code
+end
+call on user u name h
+address N3ZQE 'object N3ZQE.D'
+call on error name he
+address N3ZQE 'object N3ZQE.E'
+say 'rc' rc~class~id
+address N3ZQE 'object N3ZQE.F'
+say 'rc' rc
+signal on user u name s
+address N3ZQE 'object N3ZQE.D'
+exit
+h: o = condition('o'); say 'call' o~extra o~rc~class~id o['lower'] o~result o~code
+  return
+he: o = condition('o'); say 'error' o~extra o~rc~class~id o~rc~string o~result rc~class~id
+  return
+s: o = condition('o'); say 'signal' o~extra o~rc~class~id o['lower'] o~result o~code
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">catch x Array lo res cd
+call x Array lo res cd
+error y Array an Array eres Array
+rc Array
+error The NIL object String fres fres String
+rc fres
+signal x Array lo res cd
 </code></pre>
 <div class="rule" id="r-native.calls.send"><a href="native/calls.html#r-native.calls.send">[native.calls.send]</a></div>
 <p>A routine may send a message to an object and receive its result. A condition
