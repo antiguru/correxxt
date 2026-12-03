@@ -177,7 +177,7 @@
 <pre><code>INTERPRET expression
 </code></pre>
 <p class="references">ANSI: 6.3.2.62, 8.3.10; rexxref: Keyword Instructions &gt; INTERPRET</p>
-<p class="deviations">Deviations: D51, D66, D76</p>
+<p class="deviations">Deviations: D51, D66, D76, D191</p>
 <p>INTERPRET evaluates an expression and runs the string that results as
 instructions, at the place where the INTERPRET stands. The instructions of the
 text are those of the clause's own routine, method or program: they read and
@@ -628,6 +628,49 @@ f = c~stackFrames~firstItem
 say c~code c~stackFrames~items f~type (f~name == .context~package~name)
 </code></pre>
 <pre><code class="language-output">16.1 1 PROGRAM 1
+</code></pre>
+<div class="rule" id="r-instr.interpret.deviation.191"><a href="#r-instr.interpret.deviation.191">[instr.interpret.deviation.191]</a></div>
+<p>A clause of the text of an INTERPRET that raises a condition a CATCH or
+FINALLY clause takes, and conditions that <code>CALL ON</code> traps took, owes the
+handlers of those traps as a clause written directly does: they run where the
+CATCH clause starts (<a href="catch.html#r-instr.catch.handlers"><code>r[instr.catch.handlers]</code></a>), or
+where the FINALLY clause starts that the block is left through
+(<a href="finally.html#r-instr.finally.handlers"><code>r[instr.finally.handlers]</code></a>), called from the
+INTERPRET clause, whose line <code>SIGL</code> has. ooRexx does not run them: in the
+first example it prints <code>caught</code> only, and in the second <code>fin</code> and <code>caught 42</code>
+(<a href="../deviations.html">Deviation 191</a>).</p>
+<pre><code class="language-rexx">call on notready
+do
+  interpret "x = linein('no-such-file.txt') || (1/0)"
+catch syntax
+  say 'caught'
+end
+exit
+notready:
+  say 'handler' sigl
+  return
+</code></pre>
+<pre><code class="language-output">handler 3
+caught
+</code></pre>
+<pre><code class="language-rexx">call on notready
+do
+  do
+    interpret "x = linein('no-such-file.txt') || (1/0)"
+  finally
+    say 'fin'
+  end
+catch syntax
+  say 'caught' rc
+end
+exit
+notready:
+  say 'handler' sigl
+  return
+</code></pre>
+<pre><code class="language-output">handler 4
+fin
+caught 42
 </code></pre>
 
                     </main>

@@ -439,8 +439,13 @@ an internal routine, ends the program as any other EXIT does
 Where the clause leaves a block that
 has a FINALLY clause, the routine is called from that FINALLY clause instead,
 as <a href="../instructions/finally.html#r-instr.finally.handlers">the FINALLY page</a> says, and the trap is <code>ON</code>
-there too until the routine has returned. The first example writes the
-traceback lines that the error report gives.</p>
+there too until the routine has returned. The clause may be one of the text of
+an INTERPRET: the routine is then called from the INTERPRET clause, whose line
+<code>SIGL</code> has, before control goes to the label, as the last example shows. Where
+a CATCH or FINALLY clause takes the condition of such a clause instead, the
+routine runs where that clause starts, as for a clause written directly
+(<a href="../instructions/interpret.html#r-instr.interpret.deviation.191">Deviation 191</a>). The first example writes
+the traceback lines that the error report gives.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
 call on notready
 signal on novalue
@@ -517,6 +522,21 @@ notready:
 </code></pre>
 <pre><code class="language-output">handler before
 label 42
+</code></pre>
+<pre><code class="language-rexx">call on notready
+signal on syntax
+interpret "x = linein('no-such-file.txt') || (1/0)"
+say 'not reached'
+exit
+syntax:
+  say 'syntax' sigl rc
+  exit
+notready:
+  say 'handler' sigl
+  return
+</code></pre>
+<pre><code class="language-output">handler 3
+syntax 3 42
 </code></pre>
 <div class="rule" id="r-cond.traps.signal.label"><a href="#r-cond.traps.signal.label">[cond.traps.signal.label]</a></div>
 <p>The label of a SIGNAL trap is looked for when the condition is raised, not
