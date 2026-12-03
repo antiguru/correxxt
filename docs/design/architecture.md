@@ -47,7 +47,8 @@ unless it passes an index width of the compiled form, which raises `SYNTAX 5`: a
 (its ops, instructions, constants, or arithmetic, send or call sites) when the body is entered, a
 width of one clause (the registers live at once, the arguments of one call, the entries of one
 `PARSE` template) when that clause runs (`expressions.md`, "Where Error 5 is raised"). The one
-loud refusal left is an op naming a register outside its chunk, which is a compiler defect.
+loud refusal left is a compiler defect: an op naming a register outside its chunk, or a body
+shape the parser never builds and the image decoder refuses.
 
 * **Variables.** A per-body plan maps each upcased name to a slot, built by one walk of the body
   and cached on the interpreter. Names a body acquires at run time (`INTERPRET`, `DROP (v)`,

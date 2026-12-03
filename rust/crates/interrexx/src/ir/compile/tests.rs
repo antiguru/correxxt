@@ -537,3 +537,31 @@ fn a_wide_call_passes_the_argument_count_or_the_registers() {
         Err(super::Emit::Width(super::Width::Registers))
     );
 }
+
+/// The layout of the `RAISE` that is `source`'s one instruction.
+fn raise_layout(source: Vec<u8>) -> Result<Option<crate::run::RaiseLayout>, super::Width> {
+    let program = parse_program(source).expect("test program parses");
+    let InstructionKind::Raise(raise) = &program.main.instructions[0].kind else {
+        panic!("a RAISE");
+    };
+    crate::run::RaiseLayout::of(raise)
+}
+
+/// A `RAISE` with nothing to evaluate has no layout and runs as one
+/// instruction; one whose parts take more registers than a `u16` counts
+/// passes the argument count, which raises `SYNTAX 5` at the clause rather
+/// than running it with a layout cut short.
+#[test]
+fn a_raise_layout_tells_nothing_to_evaluate_from_too_wide() {
+    assert_eq!(raise_layout(b"raise halt".to_vec()), Ok(None));
+    let one = raise_layout(b"raise syntax 40.1 array(1)".to_vec())
+        .expect("one item fits")
+        .expect("a code and an item to evaluate");
+    assert_eq!((one.code, one.array, one.len), (Some(0), Some(2), 4));
+    let items = 65_600;
+    let wide = format!("raise syntax 40.1 array({}1)", ",".repeat(items - 1));
+    assert_eq!(
+        raise_layout(wide.into_bytes()),
+        Err(super::Width::CallArguments)
+    );
+}

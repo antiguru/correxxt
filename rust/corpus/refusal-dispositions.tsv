@@ -19,7 +19,7 @@
 binary_operator	GUARD	internal inconsistency: every Operator belongs to a family of Interp::apply_binary (census class d-guard)
 call_op_off_its_node	GUARD	compiler invariant. Reached once, by a concatenation in a non-first call argument; that repro answers `ok` now
 chunk_map_too_short	GUARD	compiler invariant: a chunk maps every instruction of its body (census d-guard)
-chunk_refused	GUARD	compiler invariant: ValidOps checks every register operand against the chunk's register count, and a body or clause past an index width raises SYNTAX 5 instead (docs/design/expressions.md, "Where Error 5 is raised"); no second engine since the tree-walker's removal
+chunk_refused	GUARD	compiler invariant: ValidOps checks every register operand against the chunk's register count, the parser builds no node or DO header the compiler has no op for and the image decoder refuses one (Exprs::check, CodeBody::check), and a body or clause past an index width raises SYNTAX 5 instead (docs/design/expressions.md, "Where Error 5 is raised"); no second engine since the tree-walker's removal
 classic_style_routine	GUARD	no routine table this crate loads on Linux has a ROUTINE_CLASSIC_STYLE row: the only routine table that uses REXX_CLASSIC_ROUTINE is the Windows rxwinsys extension's; the oracle passes such a routine the .STDQUE queue name, which belongs to the API daemon (docs/design/rxapi.md)
 constant_out_of_range	GUARD	compiler invariant: a Const op names a constant of its own chunk (census d-guard)
 conversion_raised	GUARD	c_native_raised raises the callee's condition on both engines (rc 163); both callers of Interp::refusal answer Refused::Raised before reaching it

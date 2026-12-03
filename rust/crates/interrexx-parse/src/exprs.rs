@@ -229,8 +229,8 @@ pub(crate) struct Mark {
     bytes: u32,
 }
 
-/// The invariant an arena breaks, at the index of the first node found to
-/// break it.
+/// The invariant an arena or a body's instructions break, at the index of
+/// the first node or instruction found to break it.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum Inconsistent {
     /// A child id, edge range, byte range or root lies outside the arena.
@@ -262,6 +262,11 @@ pub enum Inconsistent {
     /// `r[expr.logical.prefix]`), or a comma list below a root (a comma list
     /// is a whole condition).
     Unparsed { node: usize },
+    /// An instruction the parser never builds and the compiler has no op
+    /// for: a controlled `DO`/`LOOP` header whose evaluation order names a
+    /// `TO`, `BY` or `FOR` it does not hold, names one twice, or leaves out
+    /// one it holds. `instruction` is its index in the body, not a node's.
+    UnparsedInstruction { instruction: usize },
 }
 
 /// What an arena's nodes index outside the arena: the source text, by their

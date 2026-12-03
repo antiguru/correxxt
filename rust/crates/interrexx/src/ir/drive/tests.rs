@@ -322,9 +322,10 @@ end
     );
 }
 
-/// The compiler emits no op naming a register outside its chunk for an
-/// ordinary program, so the counter `Interp::chunk_for` bumps on that loud
-/// refusal stays at zero.
+/// The compiler finds no defect of its own (an op naming a register outside
+/// its chunk, or a body shape the parser never builds) in an ordinary
+/// program, so the counter `Interp::chunk_for` bumps on that loud refusal
+/// stays at zero.
 #[test]
 fn no_body_is_refused() {
     let outcome = run_program(
@@ -334,8 +335,7 @@ fn no_body_is_refused() {
     );
     assert_eq!(
         outcome.chunks_refused, 0,
-        "the compiler emitted an op naming a register outside its chunk {} times in a \
-         three-body program",
+        "the compiler refused a body as its own defect {} times in a three-body program",
         outcome.chunks_refused
     );
 }

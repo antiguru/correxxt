@@ -107,10 +107,15 @@ impl CodeBody {
     ///
     /// # Errors
     ///
-    /// The first invariant found broken, as [`Exprs::check`] reports it.
+    /// The first instruction the parser never builds
+    /// ([`Inconsistent::UnparsedInstruction`]), else the first invariant
+    /// found broken, as [`Exprs::check`] reports it.
     pub fn check(&self, bounds: Bounds) -> Result<(), Inconsistent> {
         let mut roots = Vec::new();
-        for instruction in &self.instructions {
+        for (index, instruction) in self.instructions.iter().enumerate() {
+            if !instruction.kind.is_parsed_shape() {
+                return Err(Inconsistent::UnparsedInstruction { instruction: index });
+            }
             instruction.kind.for_each_root(&mut |root| roots.push(root));
         }
         self.exprs.check(bounds, roots)
@@ -448,6 +453,17 @@ impl InstructionKind {
 }
 
 impl InstructionKind {
+    /// Whether the instruction's parts agree as the parser builds them,
+    /// where the compiler relies on more than the arena check: a controlled
+    /// `DO`/`LOOP` header's evaluation order. Every other instruction
+    /// answers true.
+    fn is_parsed_shape(&self) -> bool {
+        match self {
+            InstructionKind::Do(header) | InstructionKind::Loop(header) => header.is_parsed_shape(),
+            _ => true,
+        }
+    }
+
     /// Calls `f` on the root of each expression slot the instruction holds,
     /// skipping the slots left empty and the omitted positions of a list.
     /// The slots come in the order the fields are declared.
@@ -638,6 +654,36 @@ pub struct Loop {
 }
 
 impl Loop {
+    /// Whether a controlled header's evaluation order names each of its
+    /// `TO`, `BY` and `FOR` expressions once and nothing else, as the parser
+    /// records it (`r[instr.do.control]`). The header's compiled slots are its
+    /// order's entries, so an order naming a part the header lacks would give
+    /// a slot no expression, and one leaving a part out would never evaluate
+    /// it.
+    fn is_parsed_shape(&self) -> bool {
+        let LoopKind::Controlled(controlled) = &self.kind else {
+            return true;
+        };
+        let mut named = [false; 3];
+        for entry in &controlled.order {
+            let seen = &mut named[match entry {
+                ControlExpr::To => 0,
+                ControlExpr::By => 1,
+                ControlExpr::For => 2,
+            }];
+            if *seen {
+                return false;
+            }
+            *seen = true;
+        }
+        named
+            == [
+                controlled.to.is_some(),
+                controlled.by.is_some(),
+                controlled.for_count.is_some(),
+            ]
+    }
+
     /// [`InstructionKind::for_each_root`] for a `DO` or `LOOP` header.
     fn for_each_root(&self, f: &mut impl FnMut(ExprId)) {
         match &self.kind {

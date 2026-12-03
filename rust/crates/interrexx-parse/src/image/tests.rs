@@ -5,8 +5,8 @@ use super::{
 use crate::exprs::{ExprId, Inconsistent, NodeKind};
 use crate::token::SymbolId;
 use crate::{
-    CodeBody, ConstantValue, DirectiveKind, InstructionKind, Program, parse_known_program,
-    parse_program,
+    CodeBody, ConstantValue, ControlExpr, Controlled, DirectiveKind, InstructionKind, LoopKind,
+    Program, parse_known_program, parse_program,
 };
 
 /// An image of `FORMAT_3_TEXT`, written by the layout before
@@ -425,6 +425,72 @@ fn a_built_in_image_is_not_validated() {
     let image: &'static [u8] = Box::leak(image.into_boxed_slice());
     let read = program_from_static_image(image, ARENA_TEXT).expect("a built-in image is read");
     assert!(read.check().is_err());
+}
+
+const CONTROLLED_TEXT: &[u8] =
+    b"do i = 1 to 3 by 1\n  say i\nend\n::routine r\ndo j = 1 for 2; end\n";
+
+/// The index of the first controlled `DO` in `body`, and its header.
+fn controlled(body: &mut CodeBody) -> (usize, &mut Controlled) {
+    body.instructions
+        .iter_mut()
+        .enumerate()
+        .find_map(|(index, instruction)| match &mut instruction.kind {
+            InstructionKind::Do(header) => match &mut header.kind {
+                LoopKind::Controlled(controlled) => Some((index, &mut **controlled)),
+                _ => None,
+            },
+            _ => None,
+        })
+        .expect("a controlled DO")
+}
+
+/// A controlled header whose evaluation order is not the one the parser
+/// records, each of its `TO`, `BY` and `FOR` once and nothing else, is
+/// refused: the compiler reads a header slot for each entry of the order.
+/// The unedited image of the same text is read.
+#[test]
+fn an_image_whose_controlled_order_disagrees_with_its_parts_is_refused() {
+    let parsed = parse_program(CONTROLLED_TEXT.to_vec()).expect("parses");
+    assert!(program_from_image(&program_image(&parsed), CONTROLLED_TEXT).is_some());
+    let cases = [
+        ("leaves out a BY it holds", false, vec![ControlExpr::To]),
+        (
+            "names a FOR it does not hold",
+            false,
+            vec![ControlExpr::To, ControlExpr::By, ControlExpr::For],
+        ),
+        (
+            "names a TO twice",
+            false,
+            vec![ControlExpr::To, ControlExpr::To, ControlExpr::By],
+        ),
+        ("in a routine, leaves out its FOR", true, vec![]),
+        (
+            "in a routine, names a TO in place of its FOR",
+            true,
+            vec![ControlExpr::To],
+        ),
+    ];
+    for (what, in_routine, order) in cases {
+        let mut program = parse_program(CONTROLLED_TEXT.to_vec()).expect("parses");
+        let body = if in_routine {
+            routine_body(&mut program)
+        } else {
+            &mut program.main
+        };
+        let (index, header) = controlled(body);
+        header.order = order;
+        assert_eq!(
+            checked_program_image(&program).err(),
+            Some(Inconsistent::UnparsedInstruction { instruction: index }),
+            "{what}"
+        );
+        assert!(
+            program_from_image(&program_image(&program), CONTROLLED_TEXT).is_none(),
+            "{what}: the image is read"
+        );
+    }
 }
 
 const LEAVE_TEXT: &[u8] =

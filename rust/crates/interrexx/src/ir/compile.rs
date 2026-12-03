@@ -349,8 +349,9 @@ enum Emit {
     /// The clause or the body passes a width.
     Width(Width),
     /// The clause holds a node or a slot the compiler has no op for, which
-    /// neither the parser nor the image decoder builds: the compiler is
-    /// wrong, and the run ends loudly ([`Refused::Operand`]).
+    /// the parser never builds and the image decoder refuses (`Exprs::check`
+    /// and `CodeBody::check` in `interrexx-parse`): the compiler is wrong,
+    /// and the run ends loudly ([`Refused::Operand`]).
     Operand,
 }
 

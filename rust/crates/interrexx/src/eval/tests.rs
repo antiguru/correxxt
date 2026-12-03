@@ -1001,7 +1001,8 @@ fn a_parse_pattern_reaches_the_eval_depth_limit_and_leaves_the_depth_as_it_found
 #[test]
 fn qualified_calls_resolve_after_arguments_in_the_driver_and_walker() {
     // An argument of `CALL (sayer)` is walked, so each qualified call in one
-    // resolves on the evaluator.
+    // resolves on the evaluator; the `CALL ns:f` instruction and the `SAY`
+    // lines compile, and resolve on the driver.
     let outcome = crate::run_program(
         "qualified-call-order.rex",
         r#"
@@ -1019,6 +1020,8 @@ call (sayer) ns:f('fallback', , 'last', reset())
 trace off
 call (sayer) ns:f(rebind(), , 'last')
 call (sayer) ns:f(reset(), , 'last')
+call ns:f rebind(), , 'last'
+say result
 say later:f(define(), , 'last')
 call (sayer) length('abcdefghijkl')
 call attempt 1
@@ -1065,7 +1068,7 @@ sayer:
         outcome.stdout,
         b"first same 1 last\nsecond changed 1 last\nsecond same 1 last\n\
           second traced 1 last\nfirst fallback 1 last\nsecond changed 1 last\n\
-          first ignored 1 last\n\
+          first ignored 1 last\nsecond changed 1 last\n\
           first defined 1 last\n12\nnamespace\n98.987\nroutine\n43.902\n42.3\n"
     );
     assert!(stderr.contains("F => \"second traced 1 last\""), "{stderr}");

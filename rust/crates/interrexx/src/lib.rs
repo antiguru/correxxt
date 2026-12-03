@@ -420,11 +420,12 @@ pub struct Outcome {
     /// the run, for this crate's tests.
     #[cfg(test)]
     pub failure_level_roots: usize,
-    /// How many times the compiler emitted an op naming a register outside
-    /// its chunk's register count, which ends the run with a loud refusal
-    /// (`Loud::chunk_refused`): the compiler is wrong. A body or clause past
-    /// a width of its compiled form raises `SYNTAX 5` instead and is not
-    /// counted.
+    /// How many times the compiler refused a body as its own defect, which
+    /// ends the run with a loud refusal (`Loud::chunk_refused`): it emitted
+    /// an op naming a register outside its chunk's register count, or met a
+    /// body shape the parser and the image decoder never build. A body or
+    /// clause past a width of its compiled form raises `SYNTAX 5` instead and
+    /// is not counted.
     pub chunks_refused: usize,
     /// The simulation mode's report, for a run in it.
     pub sim: Option<SimReport>,
@@ -886,11 +887,14 @@ impl Loud {
         }
     }
 
-    /// A chunk whose ops name a register outside its register count
-    /// (`Refused::Operand`): the operand check found the compiler wrong.
+    /// A body the compiler refused as its own defect (`Refused::Operand`):
+    /// an op names a register outside its register count, or the body holds
+    /// a shape the parser and the image decoder never build.
     fn chunk_refused() -> Loud {
         Loud {
-            message: "a compiled body names a register outside its register count".to_string(),
+            message: "a compiled body names a register outside its register count or holds a \
+                      shape the parser never builds"
+                .to_string(),
         }
     }
 
@@ -1370,10 +1374,11 @@ struct Interp {
     /// program is freed: a frame may still run one, and its interned literals, pinned copies
     /// and call-site holds are released with the program's rows, as a cached chunk's are.
     retired_chunks: Vec<(BodyKey, Rc<crate::ir::Chunk>)>,
-    /// How many times `chunk_for` has refused a body for a register operand
-    /// outside its chunk's count (`Refused::Operand`). A body or clause past a
-    /// width raises `SYNTAX 5` and is not counted, and no body is refused for
-    /// a construct the compiler does not know: every instruction compiles.
+    /// How many times `chunk_for` has refused a body as a compiler defect
+    /// (`Refused::Operand`): a register operand outside its chunk's count, or
+    /// a body shape the parser and the image decoder never build. A body or
+    /// clause past a width raises `SYNTAX 5` and is not counted, and no body
+    /// the parser builds is refused: every instruction compiles.
     chunks_refused: usize,
     /// Whether a program has written any package's `.ROUTINES` table, which
     /// is the one test a routine lookup makes while none has.

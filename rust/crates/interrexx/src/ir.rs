@@ -516,8 +516,10 @@ pub(crate) enum Refused {
     /// when the body is entered (`docs/design/expressions.md`, "Where Error 5
     /// is raised").
     Body(Width),
-    /// An op names a register outside the chunk's register count: the
-    /// compiler is wrong, and the run ends loudly.
+    /// The compiler is wrong, and the run ends loudly: an op names a
+    /// register outside the chunk's register count, or the body holds a
+    /// shape the parser and the image decoder never build (a node or a
+    /// header slot the compiler has no op for).
     Operand,
 }
 
