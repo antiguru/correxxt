@@ -455,9 +455,11 @@ every other entry of that Directory, under the index it has there:
 `DESCRIPTION`, `ADDITIONAL`, `RESULT`, `EXTRA`, an entry whose index is in
 lowercase, and, for a condition other than `SYNTAX`, `CODE`, `RC`, `ERRORTEXT`
 and `MESSAGE`. The condition sets its other entries itself: `CONDITION`,
-`INSTRUCTION`, `PROPAGATED`, `POSITION`, `TRACEBACK`, `STACKFRAMES`, `PACKAGE`,
-`PROGRAM`, `THROWN` ([the thrown rule](r:cond.information.object.thrown)), and,
-for `SYNTAX`, `RC`, `ERRORTEXT` and `MESSAGE`. This holds whether a CALL ON or
+`INSTRUCTION`, `PROPAGATED`, `THROWN` ([the thrown
+rule](r:cond.information.object.thrown)), `POSITION`, `TRACEBACK`,
+`STACKFRAMES`, `PACKAGE` and `PROGRAM`, these last five except where [the
+frames rule](r:native.calls.condition-object.frames) keeps them, and, for
+`SYNTAX`, `RC`, `ERRORTEXT` and `MESSAGE`. This holds whether a CALL ON or
 SIGNAL ON trap or a CATCH clause takes the condition, a CATCH clause also when
 a CALL ON trap for the condition is on as well, and for the object
 `GetConditionInfo` gives, also to a routine whose message raised a `SYNTAX`
@@ -552,6 +554,129 @@ h: say 'handler'; return
 x Array
 ```
 
+r[native.calls.condition-object.frames]
+Where the `TRACEBACK` and `STACKFRAMES` entries of that Directory are both
+instances of List itself, not of a subclass, the condition object keeps those
+two lists, the same objects, in place of the ones the condition would make. A
+condition `RaiseConditionObject` raises other than `SYNTAX` then also keeps the
+Directory's `PROGRAM`, `POSITION` and `PACKAGE` entries, and has none that the
+Directory does not have; a `SYNTAX` condition, and any condition `ThrowObject`
+throws, sets those three itself. A `SYNTAX` or thrown condition so raised that
+nothing takes is reported with the lines of that `TRACEBACK` as it stands then,
+in place of the native call's and the lines of its callers, and the error
+message names the line of the clause that made the native call, on an
+activity that a `REPLY` or `START` began as on the main one. A
+condition object that `CONDITION('O')` gave can so be raised again with the
+traceback of the clause where it first arose. Where either entry is missing or
+is not such a List, the condition makes all of these entries itself.
+
+```rexx
+.traceoutput~destination(.echoes~new)
+call inner
+exit
+inner:
+  signal on syntax
+  x = 1/0
+syntax:
+  call fxconditionobject condition('o')
+::requires 'specfixture' LIBRARY
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+```
+
+```output rc=214
+     6 *-*   x = 1/0
+     2 *-* call inner
+```
+
+```rexx
+t = .list~of('made up'); s = .list~new
+d = .directory~new
+d~condition = 'USER BOOM'; d~program = 'pg'
+d~traceback = t; d~stackframes = s
+signal on user boom
+call fxconditionobject d
+exit
+boom:
+  o = condition('o')
+  say (o~traceback == t) (o~stackframes == s) o~program o~hasindex('POSITION') o~hasindex('PACKAGE')
+  e = d~copy; e~condition = 'SYNTAX'; e~code = 42.3
+  do
+    call fxconditionobject e
+  catch c = syntax
+    say (c~traceback == t) (c~stackframes == s) (c~program == 'pg') c~position
+  end
+  d~stackframes = .queue~new
+  signal on user boom name again
+  call fxconditionobject d
+again:
+  o = condition('o')
+  say (o~traceback == t) (o~program == 'pg') o~position
+  d~stackframes = s
+  do
+    call fxthrowobject d
+  catch c = user boom
+    say (c~traceback == t) (c~stackframes == s) (c~program == 'pg') c~position
+  end
+  d~stackframes = .mylist~new
+  do
+    call fxconditionobject d
+  catch c = user boom
+    say (c~traceback == t) (c~program == 'pg')
+  end
+::requires 'specfixture' LIBRARY
+::class mylist subclass list
+```
+
+```output
+1 1 pg 0 0
+1 1 0 13
+0 0 19
+1 1 0 25
+0 0
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+t = .list~of('    12 *-* kept'); s = .list~new
+d = .directory~new; d~condition = 'USER X'
+d~traceback = t; d~stackframes = s
+call fxthrowobject d
+::requires 'specfixture' LIBRARY
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+```
+
+```output rc=252
+    12 *-* kept
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+t = .list~of('    12 *-* kept'); s = .list~new
+d = .directory~new; d~condition = 'SYNTAX'; d~code = 40.900
+d~additional = .array~of('x'); d~traceback = t; d~stackframes = s
+x = .o~new~m(d)
+::requires 'specfixture' LIBRARY
+::class o
+::method m
+  use arg d
+  reply 'replied'
+  call fxthrowobject d
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+```
+
+```output
+    12 *-* kept
+```
+
 r[native.calls.condition-object.entries.handler]
 A command handler that raises a condition from a condition object raises it
 with those entries too, and the `RC` entry of that Directory, when it has one,
@@ -599,6 +724,91 @@ rc Array
 error The NIL object String fres fres String
 rc fres
 signal x Array lo res cd
+```
+
+r[native.calls.condition-object.description]
+The description of a condition raised from a condition object is the object
+the `DESCRIPTION` entry of that Directory holds, whether it is a string or
+not: the condition object's `DESCRIPTION` is that object, and so is what
+`CONDITION('D')` answers. The entry is the Directory's own object, which nothing
+converts, whatever [RAISE](r:instr.raise.description) makes of a description it
+is given. A condition that `ThrowObject` throws with a description that
+`IsString` does not [count as a string](r:native.calls.isstring) is reported as
+`SYNTAX 4.1` when nothing takes it, as [a thrown
+condition](r:instr.throw.untrapped) with such a description is. A condition
+that `RaiseConditionObject` raises keeps the string value of such a
+description as its text, so a `NOMETHOD` condition that nothing takes is still
+`SYNTAX 97.1`, naming that value as the message.
+
+```rexx
+call on user n2zqobj name h
+d = .directory~new
+d~condition = 'USER N2ZQOBJ'
+d~description = .array~of(1, 2)
+call fxconditionobject d
+signal on user n2zqobj name s
+call fxconditionobject d
+exit
+h: say 'call' condition('o')~description~class~id condition('d')~class~id
+  return
+s: say 'signal' condition('o')~description~class~id condition('d')~class~id
+  do
+    call fxthrowobject d
+  catch c = user n2zqobj
+    say 'caught' c~description~class~id c~description[2]
+  end
+  d~condition = 'SYNTAX'
+  d~code = 41.1
+  do
+    call fxconditionobject d
+  catch c = syntax
+    say 'syntax' c~code c~description~class~id
+  end
+::requires 'specfixture' LIBRARY
+```
+
+```output
+call Array Array
+signal Array Array
+caught Array 2
+syntax 41.1 Array
+```
+
+```rexx
+.traceoutput~destination(.errorCodes~new)
+d = .directory~new
+d~condition = 'ERROR'
+d~description = .object~new
+call fxthrowobject d
+::requires 'specfixture' LIBRARY
+::class errorCodes
+::method unknown
+  use arg name, args
+  parse value args[1] with first code .
+  if first == 'Error' & code \== '4' then .output~lineout(code)
+```
+
+```output rc=252
+4.1:
+```
+
+```rexx
+.traceoutput~destination(.errorCodes~new)
+d = .directory~new
+d~condition = 'NOMETHOD'
+d~description = .array~of(1, 2)
+d~additional = .array~of('x')
+call fxconditionobject d
+::requires 'specfixture' LIBRARY
+::class errorCodes
+::method unknown
+  use arg name, args
+  parse value args[1] with first code .
+  if first == 'Error' & code~pos('.') > 0 then .output~lineout(code)
+```
+
+```output rc=159
+97.1:
 ```
 
 r[native.calls.send]

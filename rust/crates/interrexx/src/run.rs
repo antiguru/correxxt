@@ -3831,6 +3831,40 @@ impl Interp {
         }
     }
 
+    /// The levels an untrapped `raised` is reported with, `sites`, replaced
+    /// by the lines of the `TRACEBACK` the activity kept, where it kept one:
+    /// a propagated SYNTAX condition shows its object's `TRACEBACK`, every
+    /// line by its string value (`r[instr.raise.propagate.traceback]`), and
+    /// so does a SYNTAX or thrown condition a native call raised from a
+    /// Directory that kept its lists
+    /// (`r[native.calls.condition-object.frames]`), on main and on an
+    /// activity a `REPLY` or `START` began alike. Read while the activity
+    /// still holds the object, which roots it: the read allocates. The echo
+    /// lines are replaced and the position is not: the major line still
+    /// names the clause the condition was raised again in
+    /// (`r[instr.raise.propagate]`).
+    pub(crate) fn show_kept_traceback(&mut self, sites: &mut Vec<FailureSite>, raised: &Raised) {
+        let Some(object) = self.activity.traceback_object else {
+            return;
+        };
+        if !raised.travels() {
+            return;
+        }
+        let Ok(lines) = self.traceback_lines(object) else {
+            return;
+        };
+        let position = sites.iter().find(|site| site.positions()).and_then(|site| {
+            let line = site.line()?;
+            let name = site.reported_name().map(<[u8]>::to_vec);
+            Some(FailureSite::Reraised { line, name })
+        });
+        *sites = lines
+            .into_iter()
+            .map(|text| FailureSite::Rendered { text })
+            .chain(position)
+            .collect();
+    }
+
     /// A message's `RESULT` raising the condition its send failed with
     /// again, `object` being that condition's object and `traceback` its
     /// `TRACEBACK` lines: the report echoes those lines and

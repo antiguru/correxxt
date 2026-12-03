@@ -126,3 +126,73 @@ fn a_handler_run_as_a_clause_takes_a_failure_has_the_failed_clause_as_its_caller
         "{traceback}"
     );
 }
+
+/// spec: instr.finally.trace
+///
+/// A FINALLY clause traced ahead of a `CALL ON` handler that then fails is
+/// traced again the next time control reaches it, as the oracle traces it:
+/// once in each pass of the loop.
+#[test]
+fn a_finally_clause_traced_ahead_of_a_failing_handler_is_traced_when_next_reached() {
+    let program = "call on notready\ntrace r\ndo i = 1 to 2\n  do\n    do\n      \
+                   if i = 1 then x = linein('/nonexistent/zz') || (1/0)\n      \
+                   else x = 1\n    finally\n      say 'fin' i\n    end\n  catch syntax\n    \
+                   say 'c' i\n  end\nend\nexit\nnotready: y = 1/0; return\n";
+    let trace = stderr_of(program);
+    let finally = trace
+        .lines()
+        .filter(|line| *line == "     8 *-*     finally")
+        .count();
+    assert_eq!(finally, 2, "{trace}");
+}
+
+/// spec: instr.finally.trace, instr.finally.handlers
+///
+/// A `CALL ON` routine whose error ends the FINALLY clause it runs in leaves
+/// that clause traced: before the routine where no trap took the block's
+/// condition, and after it, on the way to the label, where a `SIGNAL ON`
+/// trap took it and also takes the routine's error. The lines are ooRexx's.
+#[test]
+fn a_finally_clause_a_handler_ends_is_still_traced() {
+    let untrapped = stderr_of(
+        "trace r\ncall on notready name r\ndo\n  x = linein('no-such-file.txt') || (1/0)\n\
+         finally\n  say 'clause'\nend\nexit\n::routine r\n  say 'r'\n  y = 1 + 'a'\n",
+    );
+    let lines: Vec<&str> = untrapped.lines().take(5).collect();
+    assert_eq!(
+        lines,
+        [
+            "     2 *-* call on notready name r",
+            "     3 *-* do",
+            "     4 *-*   x = linein('no-such-file.txt') || (1/0)",
+            "     5 *-* finally",
+            "    11 *-* y = 1 + 'a'",
+        ],
+        "{untrapped}"
+    );
+    let trapped = stderr_of(
+        "trace r\ncall on notready name r\nsignal on syntax\ndo\n  \
+         x = linein('no-such-file.txt') || (1/0)\nfinally\n  say 'clause'\nend\nexit\n\
+         syntax: say 'syntax' sigl rc; exit\n::routine r\n  say 'r'\n  y = 1 + 'a'\n",
+    );
+    assert_eq!(
+        trapped,
+        "     2 *-* call on notready name r\n     3 *-* signal on syntax\n     4 *-* do\n     \
+         5 *-*   x = linein('no-such-file.txt') || (1/0)\n     6 *-* finally\n    \
+         10 *-* syntax:\n    10 *-* say 'syntax' sigl rc;\n       >>>   \"syntax 5 41\"\n    \
+         10 *-* exit\n"
+    );
+    // The FINALLY clause traced on the way to the label is traced again when
+    // the label's SIGNAL brings control back to it.
+    let again = stderr_of(
+        "trace r\ncall on notready name r\nsignal on syntax\nn = 0\nagain:\ndo\n  \
+         if n = 0 then x = linein('no-such-file.txt') || (1/0)\nfinally\n  say 'clause'\nend\n\
+         exit\nsyntax: n = 1; signal on syntax; signal again\n::routine r\n  say 'r'\n  \
+         y = 1 + 'a'\n",
+    );
+    let finally = again
+        .lines()
+        .filter(|line| *line == "     8 *-* finally")
+        .count();
+    assert_eq!(finally, 2, "{again}");
+}

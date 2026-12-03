@@ -386,8 +386,8 @@ impl Interp {
         }
     }
 
-    /// The halt exit's clear, once a trap has taken a `HALT`, unless the trap is the instance
-    /// root's own.
+    /// The halt exit's clear, once a trap or a CATCH clause has taken a halt request or a `HALT`
+    /// a `RAISE` offered its caller, unless the trap is the instance root's own.
     pub(crate) fn halt_clear_exit(&mut self) -> Result<(), Failure> {
         let root = self
             .running_activation()

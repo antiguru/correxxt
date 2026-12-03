@@ -1432,10 +1432,12 @@ of a changed SYNTAX condition object: interrexx takes any instance of String
 that names an error number, where ooRexx raises `SYNTAX 93.900` for a number an
 operator made, such as `40.1 + 0`. So does whether a thrown condition that
 nothing takes is reported as `SYNTAX 4.901` with its description: interrexx does
-so for any instance of String that is not null, an instance of a subclass of
-String included, where ooRexx reports `SYNTAX 4.1` for a number an operator made,
-for some numbers written as literals, such as `1 + 2` and `12`, and for an
-instance of a subclass of String. So does whether the native API's `Throw` takes
+so for any instance of String that is not null, where ooRexx reports
+`SYNTAX 4.1` for a number an operator made and for some numbers written as
+literals, such as `1 + 2` and `12`. For the THROW instruction it does so for an
+instance of a subclass of String too, which ooRexx reports as `SYNTAX 4.1`;
+for the native API's `ThrowObject`, whose test is `IsString`, such an instance
+is `SYNTAX 4.1` on both. So does whether the native API's `Throw` takes
 a number as its description: interrexx takes one, where ooRexx raises
 `SYNTAX 93.900` for a number such as `1 + 2`. Ruled by the
 owner on 2026-11-21 (#891), and for THROW on 2026-11-29.
@@ -1719,3 +1721,18 @@ an empty `ADDITIONAL` where that entry was removed
 a send made again on 2026-12-01, for a replaced condition on 2026-12-01, and
 for the fixed condition object on 2026-12-01, extended to `result`'s write-back
 on 2026-12-01.
+
+## 190. EXIT in a CALL trap's internal routine while a SIGNAL trap waits
+
+When a clause raised a condition that a `SIGNAL ON` trap takes and one that a
+`CALL ON` trap answered, the routine of the CALL trap runs before control goes
+to the label of the SIGNAL trap. Where that routine is an internal routine, an
+EXIT in it, in an internal routine it calls, or at a label that a trap of the
+routine moves control to, ends the program as an EXIT does anywhere else;
+where the clause leaves a block with a FINALLY clause, the routine runs in
+that clause and the EXIT raises `SYNTAX 98.953`, as any EXIT that would leave
+a running FINALLY clause does. ooRexx ignores the EXIT: the routine ends, and
+control goes on to the label of the SIGNAL trap with the condition the clause
+raised, without running the FINALLY clause where there is one. An EXIT in a
+`::routine` or external routine ends only that routine on both
+([rule](r:cond.traps.deviation.190)). Ruled by the owner on 2026-12-03.

@@ -451,6 +451,37 @@ impl Interp {
         })
     }
 
+    /// Puts the trap `claim` took back in the running activation's trap
+    /// table, where it is `ON` while the `CALL ON` routines the failing
+    /// clause owes run (`r[instr.finally.handlers]`), and answers the entry
+    /// it is under.
+    pub(super) fn keep_claimed_trap(&mut self, claim: &ClaimedTrap) -> Box<[u8]> {
+        self.activation_mut()
+            .traps
+            .insert(claim.name.clone(), claim.trap.clone());
+        claim.name.clone()
+    }
+
+    /// The entry of the running activation's trap table that holds the
+    /// `SIGNAL ON` trap that takes `raised`, if one does: the condition's own
+    /// entry, or else `ANY`, as [`Interp::claim_trap`] takes it.
+    pub(super) fn trap_entry_taking(&self, raised: &Raised) -> Option<Box<[u8]>> {
+        let trap =
+            self.trap_or_catch_for(raised.condition.as_bytes(), super::RaisedCode::of(raised))?;
+        if trap.call || trap.catch {
+            return None;
+        }
+        let condition = raised.condition.as_bytes();
+        let traps = &self.activation().traps;
+        if traps.get(condition).is_some() {
+            Some(condition.into())
+        } else if traps.get(b"ANY").is_some() {
+            Some(b"ANY".as_slice().into())
+        } else {
+            None
+        }
+    }
+
     /// The trap that took `failure`, a failure of the running activation a
     /// FINALLY clause held, on its way to the next clause or to the trap.
     pub(super) fn claim_in_flight(&mut self, failure: &Failure) -> Option<ClaimedTrap> {

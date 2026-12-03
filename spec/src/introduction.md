@@ -91,27 +91,30 @@ a cited test nor an example.
 ## Reading an example
 
 An example is a short program followed by the exact text it writes to
-standard output. When the program ends with a non-zero exit code, the output
-is marked with that code. The checker runs every example with an empty
+standard output. A line under the output says what the block itself cannot
+show: "No output." when the program writes nothing, "Exit code N." when the
+exit code N is not zero, and a sentence for each of the markers below. The checker runs every example with an empty
 standard input and compares the output byte for byte, so an example is
 evidence, not decoration. An example belongs to the rule above it.
 
 An output marked `defect=#N` (combinable with the exit code, as in
 `output defect=#12 rc=1`) is an example interrexx fails today because of open
-issue N. The output shown is still the specified one, and the checker accepts
+issue N; the line under it reads "interrexx fails this example today: #N."
+The output shown is still the specified one, and the checker accepts
 the mismatch on interrexx; when the example starts to pass, it reports that
 the marker is to be removed.
 
 An output marked `no-oracle` (combinable with the other markers) is an example
 the oracle crashes on, answers with an accident of memory, or answers
 differently depending on the host it runs on; the oracle gate does not run
-it.
+it. The line under it reads "Not run on the oracle."
 
 An output marked `escaped` (combinable with the other markers) writes a
 character that cannot be shown as itself with an escape: `\a` or `\x07` is the
 bell character, `\xNN` is the ASCII character of code `NN` in hexadecimal,
 and `\\` is a backslash. The checker decodes the escapes before it compares,
-and any other backslash in such a block is an error.
+and any other backslash in such a block is an error. The line under it reads
+"Written with escapes."
 
 ## Sources
 
