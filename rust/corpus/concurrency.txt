@@ -140,3 +140,8 @@ lang/trace_destinations_two_threads.rex
 lang/trace_destination_waits_calling_a_method.rex
 lang/trace_destination_waits_calling_a_label.rex
 lang/trace_guarded_destination_two_tracers.rex
+lang/throw_started.rex
+lang/throw_message_state.rex
+lang/throw_after_reply.rex
+lang/throw_after_reply_caught.rex
+lang/reply_throw_propagate_traceback.rex
