@@ -1320,6 +1320,12 @@ raised is not answered as an ERROR when its own trap is off, unlike the
 FAILURE of a command, which [falls back to the ERROR
 trap](r:cond.error.fallback). A SYNTAX condition with no answering trap ends
 the program, as [the SYNTAX rule](r:cond.index.syntax) says.
+With no RETURN, the SYNTAX that an untrapped HALT or NOMETHOD becomes is
+raised in the unit that holds the RAISE ([the EXIT rule](r:instr.raise.exit))
+while the blocks of the unit's code that are open at that clause are still
+open, as for a RAISE SYNTAX: [their CATCH clauses](r:instr.catch.covers) catch
+it, and the FINALLY clauses of the blocks it leaves run before the clause that
+takes it.
 
 ```rexx
 do w over 'R1 R2 R3 R4 R5 R6 R7'~makearray(' ')
@@ -1355,6 +1361,31 @@ R5 SYNTAX 97.1
 R6 SYNTAX 97.1
 r7 itself 4.1 20
 R7 ignored
+```
+
+```rexx
+do
+  call r
+catch syntax
+  say 'caught' condition('o')~code sigl
+finally
+  say 'outer finally'
+end
+exit
+r:
+  do
+    raise halt
+  catch syntax
+    say 'not in the internal routine'
+  finally
+    say 'inner finally'
+  end
+```
+
+```output
+inner finally
+caught 4.1 2
+outer finally
 ```
 
 r[instr.raise.untrapped.description]

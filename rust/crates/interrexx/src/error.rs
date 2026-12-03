@@ -82,8 +82,9 @@ impl Marks {
 
     /// The report of an untrapped `HALT` or `NOMETHOD` that a `RAISE` with no
     /// `RETURN` raised in an internal routine or an `INTERPRET`: while its
-    /// search is [`Search::Top`], no CATCH clause takes it; the traps of the
-    /// activation that raises it do (`r[instr.catch.covers]`).
+    /// search is [`Search::Top`], the CATCH clauses of the `INTERPRET` text it
+    /// leaves do not take it; those of the activation's own code and its
+    /// traps do (`r[instr.catch.covers]`).
     pub(crate) fn uncaught_report(self) -> bool {
         self.0 & Self::UNCAUGHT_REPORT != 0
     }

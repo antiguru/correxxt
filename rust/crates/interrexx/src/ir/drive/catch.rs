@@ -434,12 +434,15 @@ impl Interp {
         // A condition is offered to CATCH clauses where a trap of this level
         // could take it; an `EXIT` reached through a function call only runs
         // the FINALLY clauses it leaves.
-        // The report of an untrapped HALT or NOMETHOD that a RAISE below this
-        // level raised passes its CATCH clauses (`r[instr.catch.covers]`).
+        // The report of an untrapped HALT or NOMETHOD that a RAISE below
+        // this level raised passes the CATCH clauses of the INTERPRET text it
+        // leaves; those of the level's own code take it
+        // (`r[instr.catch.covers]`).
         let offered = match &failure {
             Failure::Raised(raised) => {
                 let passes = raised.delivery.marks.uncaught_report()
-                    && raised.delivery.search == Search::Top;
+                    && raised.delivery.search == Search::Top
+                    && self.fragments_within(0) > 0;
                 !passes && self.offered_here(raised)
             }
             Failure::Exited(_) => false,
