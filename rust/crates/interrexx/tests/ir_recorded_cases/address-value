@@ -110,3 +110,294 @@ rc> 213
 err>      1 *-* address value rexx:length('abc')
 err> Error 43 running /nonexistent/ir-dual-case.rex line 1:
 err> Error 43.902:
+
+# ADDRESS env command WITH: the command's ops, then the expression of each
+# redirection it carries itself, from its value region after the command's
+# `>>>` line, under trace i
+program
+trace i
+s.0 = 0
+address system 'echo one' with output using (s.)
+say s.0 s.1
+address system 'echo two' with output stream (f())
+say 'done'
+exit
+f: say 'f ran'; return '/dev/null'
+----
+rc> 0
+out> 1 one
+out> f ran
+out> done
+err>      2 *-* s.0 = 0
+err>        >L>   "0"
+err>        >>>   "0"
+err>        >C>   S.0 => "S.0"
+err>        >=>   S.0 <= "0"
+err>      3 *-* address system 'echo one' with output using (s.)
+err>        >L>   "echo one"
+err>        >>>   "echo one"
+err>        >V>   S. => "S."
+err>        >K>   "OUTPUT" => "S."
+err>      4 *-* say s.0 s.1
+err>        >C>   S.0 => "S.0"
+err>        >V>   S.0 => "1"
+err>        >C>   S.1 => "S.1"
+err>        >V>   S.1 => "one"
+err>        >O>   " " => "1 one"
+err>        >>>   "1 one"
+err>      5 *-* address system 'echo two' with output stream (f())
+err>        >L>   "echo two"
+err>        >>>   "echo two"
+err>      8 *-*   f:
+err>      8 *-*   say 'f ran';
+err>        >L>     "f ran"
+err>        >>>     "f ran"
+err>      8 *-*   return '/dev/null'
+err>        >L>     "/dev/null"
+err>        >>>     "/dev/null"
+err>        >F>   F => "/dev/null"
+err>        >K>   "OUTPUT" => "/dev/null"
+err>      6 *-* say 'done'
+err>        >L>   "done"
+err>        >>>   "done"
+err>      7 *-* exit
+
+# a stored INPUT beside an OUTPUT and an ERROR of the command's own: the
+# stored one is evaluated first, then the command's own in order, under
+# trace i
+program
+trace i
+a = .array~of('in1')
+address system with input using (g('in', a))
+o = .array~new
+e = .array~new
+address system 'cat; echo err 1>&2' with output using (g('out', o)) error using (g('err', e))
+say o~items o[1] e~items e[1]
+exit
+g: say 'g' arg(1); return arg(2)
+----
+rc> 0
+out> g in
+out> g out
+out> g err
+out> 1 in1 1 err
+err>      2 *-* a = .array~of('in1')
+err>        >E>   .ARRAY => "The Array class"
+err>        >L>   "in1"
+err>        >A>   "in1"
+err>        >M>   "OF" => "an Array"
+err>        >>>   "an Array"
+err>        >=>   A <= "an Array"
+err>      3 *-* address system with input using (g('in', a))
+err>      4 *-* o = .array~new
+err>        >E>   .ARRAY => "The Array class"
+err>        >M>   "NEW" => "an Array"
+err>        >>>   "an Array"
+err>        >=>   O <= "an Array"
+err>      5 *-* e = .array~new
+err>        >E>   .ARRAY => "The Array class"
+err>        >M>   "NEW" => "an Array"
+err>        >>>   "an Array"
+err>        >=>   E <= "an Array"
+err>      6 *-* address system 'cat; echo err 1>&2' with output using (g('out', o)) error using (g('err', e))
+err>        >L>   "cat; echo err 1>&2"
+err>        >>>   "cat; echo err 1>&2"
+err>        >L>   "in"
+err>        >A>   "in"
+err>        >V>   A => "an Array"
+err>        >A>   "an Array"
+err>      9 *-*   g:
+err>      9 *-*   say 'g' arg(1);
+err>        >L>     "g"
+err>        >L>     "1"
+err>        >A>     "1"
+err>        >F>     ARG => "in"
+err>        >O>     " " => "g in"
+err>        >>>     "g in"
+err>      9 *-*   return arg(2)
+err>        >L>     "2"
+err>        >A>     "2"
+err>        >F>     ARG => "an Array"
+err>        >>>     "an Array"
+err>        >F>   G => "an Array"
+err>        >K>   "INPUT" => "an Array"
+err>        >L>   "out"
+err>        >A>   "out"
+err>        >V>   O => "an Array"
+err>        >A>   "an Array"
+err>      9 *-*   g:
+err>      9 *-*   say 'g' arg(1);
+err>        >L>     "g"
+err>        >L>     "1"
+err>        >A>     "1"
+err>        >F>     ARG => "out"
+err>        >O>     " " => "g out"
+err>        >>>     "g out"
+err>      9 *-*   return arg(2)
+err>        >L>     "2"
+err>        >A>     "2"
+err>        >F>     ARG => "an Array"
+err>        >>>     "an Array"
+err>        >F>   G => "an Array"
+err>        >K>   "OUTPUT" => "an Array"
+err>        >L>   "err"
+err>        >A>   "err"
+err>        >V>   E => "an Array"
+err>        >A>   "an Array"
+err>      9 *-*   g:
+err>      9 *-*   say 'g' arg(1);
+err>        >L>     "g"
+err>        >L>     "1"
+err>        >A>     "1"
+err>        >F>     ARG => "err"
+err>        >O>     " " => "g err"
+err>        >>>     "g err"
+err>      9 *-*   return arg(2)
+err>        >L>     "2"
+err>        >A>     "2"
+err>        >F>     ARG => "an Array"
+err>        >>>     "an Array"
+err>        >F>   G => "an Array"
+err>        >K>   "ERROR" => "an Array"
+err>      7 *-* say o~items o[1] e~items e[1]
+err>        >V>   O => "an Array"
+err>        >M>   "ITEMS" => "1"
+err>        >V>   O => "an Array"
+err>        >L>   "1"
+err>        >A>   "1"
+err>        >M>   "[]" => "in1"
+err>        >O>   " " => "1 in1"
+err>        >V>   E => "an Array"
+err>        >M>   "ITEMS" => "1"
+err>        >O>   " " => "1 in1 1"
+err>        >V>   E => "an Array"
+err>        >L>   "1"
+err>        >A>   "1"
+err>        >M>   "[]" => "err"
+err>        >O>   " " => "1 in1 1 err"
+err>        >>>   "1 in1 1 err"
+err>      8 *-* exit
+
+# TRACE C echoes an ADDRESS that issues a command before the command's
+# expression runs: a command its call issues is echoed after it
+program
+trace c
+address system 'echo' f() with output stem o.
+say o.0 o.1
+exit
+f: 'echo in f'; return 'x'
+----
+rc> 0
+out> in f
+out> 1 x
+err>      2 *-* address system 'echo' f() with output stem o.
+err>      5 *-*   'echo in f';
+err>        >>>     "echo in f"
+err>        >>>   "echo x"
+
+# a redirection's expression that raises: SIGNAL ON SYNTAX sees the
+# ADDRESS clause, a CATCH clause sees the condition once; a stored one
+# reading an unset variable raises NOVALUE at the command
+program
+signal on syntax name mid
+address system 'echo x' with output using (h())
+exit
+h: raise syntax 40.1 array('H')
+mid: say 'mid' rc sigl
+do
+  address system 'echo y' with output using (h())
+catch syntax
+  say 'caught' condition('o')~code
+end
+signal on novalue
+address system with output using (zz)
+'echo z'
+exit
+novalue: say 'novalue' sigl condition('D')
+----
+rc> 0
+out> mid 40 2
+out> caught 40.1
+out> novalue 13 ZZ
+
+# an ADDRESS command that leaves the baton while another activity waits,
+# woken to finish: its expression's lines show once, under trace i
+program
+t = .t~new~start('run')
+trace i
+address system 'sleep 0.2; exit' 4
+trace o
+say 'rc' rc
+exit
+::class t
+::method run
+  call syssleep 0.4
+----
+rc> 0
+out> rc 4
+err>      3 *-* address system 'sleep 0.2; exit' 4
+err>        >L>   "sleep 0.2; exit"
+err>        >L>   "4"
+err>        >O>   " " => "sleep 0.2; exit 4"
+err>        >>>   "sleep 0.2; exit 4"
+err>        +++   "RC(4)"
+err>      4 *-* trace o
+
+# the same from a comparator a native method calls, where the wait pins
+# the activity: its expression's lines show once, under trace i
+program
+t = .t~new~start('run')
+a = .array~of(2, 1)
+a~sortWith(.c~new)
+say 'sorted' a[1] a[2]
+exit
+::class c
+::method compare
+  if \ .local~hasEntry('DONE') then do
+    .local~done = 1
+    trace i
+    address system 'sleep 0.2; exit' 4
+    trace o
+    say 'rc' rc
+  end
+  return arg(1) - arg(2)
+::class t
+::method run
+  call syssleep 0.4
+----
+rc> 0
+out> rc 4
+out> sorted 1 2
+err>     11 *-*       address system 'sleep 0.2; exit' 4
+err>        >L>         "sleep 0.2; exit"
+err>        >L>         "4"
+err>        >O>         " " => "sleep 0.2; exit 4"
+err>        >>>         "sleep 0.2; exit 4"
+err>        +++         "RC(4)"
+err>     12 *-*       trace o
+
+# a redirection of the command's own that turns tracing on: the rest of
+# the expression is traced
+program
+a = .array~new
+address system 'echo one' with output using (pick(trace('i'), a))
+trace o
+say a~items a[1]
+exit
+pick: return arg(2)
+----
+rc> 0
+out> 1 one
+err>        >F>   TRACE => "N"
+err>        >A>   "N"
+err>        >V>   A => "an Array"
+err>        >A>   "an Array"
+err>      6 *-*   pick:
+err>      6 *-*   return arg(2)
+err>        >L>     "2"
+err>        >A>     "2"
+err>        >F>     ARG => "an Array"
+err>        >>>     "an Array"
+err>        >F>   PICK => "an Array"
+err>        >K>   "OUTPUT" => "an Array"
+err>      3 *-* trace o

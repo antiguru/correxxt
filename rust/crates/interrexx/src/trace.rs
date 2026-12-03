@@ -44,6 +44,18 @@ impl TracedVariable {
     }
 }
 
+/// Whether a clause of this kind is echoed as a command is, under a setting
+/// that echoes commands and not every clause (`TRACE C`): a command clause,
+/// and an `ADDRESS` that issues a command. An `ADDRESS` that only names an
+/// environment is not.
+pub(crate) fn echoes_as_command(kind: &interrexx_parse::InstructionKind) -> bool {
+    match kind {
+        interrexx_parse::InstructionKind::Command { .. } => true,
+        interrexx_parse::InstructionKind::Address(address) => address.command.is_some(),
+        _ => false,
+    }
+}
+
 impl Interp {
     /// Whether a `*-*` line would print for a clause of this kind -- the
     /// **one** decision behind both formatters below, and behind the
@@ -278,14 +290,6 @@ impl Interp {
         push_clause(&mut self.trace, line, indent, text);
         self.route_trace_line(start);
         self.trace_result_line(indent, value);
-    }
-
-    /// The `*-*` line of a clause issuing a command, ungated.
-    pub(crate) fn trace_issued_clause(&mut self, line: usize, indent: usize, text: &[u8]) {
-        self.trace_debug_source();
-        let start = self.trace.len();
-        push_clause(&mut self.trace, line, indent, text);
-        self.route_trace_line(start);
     }
 
     /// `+++ "RC(n)"`, the return code of a command that was traced by either

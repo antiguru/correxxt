@@ -1739,6 +1739,63 @@ address value za || 'X'
 registers: 2
 consts: 'X'
 
+# `ADDRESS env command`: the command's ops, then `ExecWith`, as for a command
+# clause; the step function sends it to the named environment.
+compile
+address system 'echo' zc
+----
+0: Clause index=0 end=5
+1: Const dst=0 konst=0
+2: Load read=Simple at=0 dst=1
+3: Binary op=blank lhs=0 rhs=1 dst=0
+4: ExecWith index=0 src=0
+registers: 2
+consts: 'echo'
+
+# The expressions of an `ADDRESS env command`'s own `WITH` redirections run
+# from value regions, above the command's register, after its `>>>` line.
+compile
+address system 'echo' zc with input using (zi) output stream (f()) error using (ze)
+----
+0: Clause index=0 end=5
+1: Const dst=0 konst=0
+2: Load read=Simple at=0 dst=1
+3: Binary op=blank lhs=0 rhs=1 dst=0
+4: ExecWith index=0 src=0
+value node=3:
+5: Load read=Simple at=1 dst=1
+6: Answer src=1
+value node=4:
+7: CallArgs node=4 site=0 argc=0 dst=1
+8: Answer src=1
+value node=5:
+9: Load read=Simple at=2 dst=1
+10: Answer src=1
+registers: 2
+consts: 'echo'
+
+# Under `TRACE C` an `ADDRESS` that issues a command is echoed as a command
+# clause is, by its region's first op, before the command's ops; one that only
+# names an environment is not echoed, nor is any other clause.
+compile trace=c
+address system 'echo' f()
+address system
+say 1
+----
+0: CallingClause index=0 end=6
+1: TraceClause index=0
+2: Const dst=0 konst=0
+3: CallArgs node=1 site=0 argc=0 dst=1
+4: Binary op=blank lhs=0 rhs=1 dst=0
+5: ExecWith index=0 src=0
+6: Clause index=1 end=8
+7: Exec index=1
+8: Clause index=2 end=11
+9: LoadConstant dst=0
+10: Say index=2 src=0
+registers: 2
+consts: 'echo'
+
 # `TRACE VALUE`: the expression's ops, then `ExecValue`, as for `NUMERIC`.
 compile
 trace value zt || 'r'

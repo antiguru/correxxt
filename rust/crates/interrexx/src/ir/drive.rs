@@ -3092,6 +3092,60 @@ impl Interp {
         root: ExprId,
         source: Option<&ProgramSource>,
     ) -> Result<ObjRef, Failure> {
+        let Some(clause) = code.body.instructions.get(index) else {
+            return Err(Loud::chunk_map_too_short().into());
+        };
+        self.run_value_for(code, chunk, registers, clause, index, root, source)
+    }
+
+    /// The value chunk `chunk` ([`crate::ir::compile_value`]) of an
+    /// expression of `code`, run for the step function of the clause
+    /// `clause` at `index` of the code that is running, which need not be
+    /// `code`: a stored `ADDRESS ... WITH` redirection is read in the code it
+    /// was stored from and evaluated for the command that issues it. It runs
+    /// as [`Interp::run_value`] runs a region, in a register frame of its own.
+    pub(crate) fn run_value_chunk(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        clause: &Instruction,
+        index: usize,
+        source: Option<&ProgramSource>,
+    ) -> Result<ObjRef, Failure> {
+        let Some(root) = chunk.value_regions().first().map(|region| region.root) else {
+            return Err(Loud::value_region_missing().into());
+        };
+        // The literals this chunk interns are interned after this count.
+        let interned_from = self.heap.immortal_count();
+        let arena = self.roots.activity().frames();
+        let registers = arena.reserve(chunk.registers);
+        let ran = self.run_value_for(code, chunk, registers, clause, index, root, source);
+        // Released on both paths, as `INTERPRET` releases its chunk's.
+        arena.release(registers);
+        self.heap.release_immortal(interned_from, |handle| {
+            chunk.interned_values().any(|value| value == handle)
+        });
+        if !self.pinned_copies.is_empty() || self.site_hold_count != 0 {
+            self.unpin_chunk_copies(chunk);
+        }
+        ran
+    }
+
+    /// [`Interp::run_value`] for the clause `clause` at `index`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "run_value's own, plus the clause it has looked up"
+    )]
+    fn run_value_for(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
+        clause: &Instruction,
+        index: usize,
+        root: ExprId,
+        source: Option<&ProgramSource>,
+    ) -> Result<ObjRef, Failure> {
         let Some((start, end)) = chunk.value_region(root) else {
             return Err(Loud::value_region_missing().into());
         };
@@ -3104,7 +3158,7 @@ impl Interp {
         let ran = pinned!(
             self,
             crate::pinning::PinKind::ValueRegion,
-            self.value_region_ops(code, chunk, registers, index, start, end, source)
+            self.value_region_ops(code, chunk, registers, clause, index, start, end, source)
         );
         self.roots.activity_mut().pop_frame(temps);
         if self.activity.frames.len() > frames {
@@ -3147,14 +3201,12 @@ impl Interp {
         code: &Code<'_>,
         chunk: &Chunk,
         registers: RegFrame<'_>,
+        clause: &Instruction,
         index: usize,
         from: u32,
         end: u32,
         source: Option<&ProgramSource>,
     ) -> Result<ObjRef, Failure> {
-        let Some(clause) = code.body.instructions.get(index) else {
-            return Err(Loud::chunk_map_too_short().into());
-        };
         let Some(ops) = chunk.ops_in(from, end) else {
             return Err(Loud::chunk_map_too_short().into());
         };

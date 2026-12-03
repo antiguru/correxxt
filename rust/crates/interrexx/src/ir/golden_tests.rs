@@ -637,7 +637,7 @@ fn a_return_expression_with_a_wide_call_refuses_its_clause() {
 
 /// The cases in `src/ir/golden_cases/`: each `compile` case compiles its input
 /// under the setting `trace=` names (`r` for `TRACE R`, `i` for `TRACE I`,
-/// none for the setting every activation starts at) and answers the op stream
+/// `c` for `TRACE C`, none for the setting every activation starts at) and answers the op stream
 /// [`render`] writes, the registers the chunk reserves and its constant table.
 /// A `Widths` field given as an argument (`constants=2`) lowers that width for
 /// the compile, and a body past it answers `refused:` and the width.
@@ -658,6 +658,10 @@ fn the_recorded_chunks_render_as_committed() {
                     trace = match value {
                         "r" => traced(),
                         "i" => intermediates(),
+                        "c" => ChunkTrace::of(
+                            crate::trace::mode_from_setting(b"c")
+                                .expect("C is a valid TRACE setting"),
+                        ),
                         other => panic!("trace={other:?} is not a setting"),
                     };
                     continue;

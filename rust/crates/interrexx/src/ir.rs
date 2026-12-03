@@ -22,7 +22,7 @@ pub(crate) mod drive;
 pub(crate) mod trace_flow;
 mod valid;
 mod widths;
-pub(crate) use compile::{compile, compile_unsettled};
+pub(crate) use compile::{compile, compile_unsettled, compile_value};
 #[cfg(test)]
 pub(crate) use counters::count_tree_eval;
 pub(crate) use drive::{ClauseRegions, DriveStart, Driven, Level};

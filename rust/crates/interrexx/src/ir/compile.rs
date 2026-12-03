@@ -1795,6 +1795,36 @@ fn compile_attempt(
                         expression.id(),
                         dst,
                     )?;
+                    // An `ADDRESS` that issues a command evaluates the
+                    // expressions of its own `WITH` redirections after the
+                    // command's `>>>` line, in the step function, so each is a
+                    // value region, above the command's register
+                    // (`r[instr.address.with.using]`,
+                    // `r[instr.address.with.stream]`).
+                    if let InstructionKind::Address(address) = kind
+                        && address.command.is_some()
+                        && let Some(io) = &address.io
+                    {
+                        for redirection in [&io.input, &io.output, &io.error] {
+                            if let interrexx_parse::Redirection::Stream(root)
+                            | interrexx_parse::Redirection::Using(root) = redirection
+                            {
+                                compile_value_region(
+                                    &mut value_ops,
+                                    &mut value_regions,
+                                    echoes_values,
+                                    &mut consts,
+                                    &mut registers,
+                                    &mut hints,
+                                    &mut calls,
+                                    &mut stack,
+                                    plan,
+                                    &body.exprs,
+                                    *root,
+                                )?;
+                            }
+                        }
+                    }
                     // An instruction whose rest can transfer control or run Rexx
                     // code of its own runs as `Op::Exec` does, from the value.
                     ops.push(if crate::Interp::exec_value_transfers(&instruction.kind) {
@@ -2398,6 +2428,98 @@ fn check_body_widths(counts: [(usize, u32, Width); 5]) -> Result<(), Width> {
         Some((_, _, width)) => Err(width),
         None => Ok(()),
     }
+}
+
+/// A chunk of one value region, the slot of `exprs` rooted at `root`, for an
+/// expression no chunk compiled with its clause: a stored `ADDRESS ... WITH`
+/// redirection, evaluated at each command it applies to in the code it was
+/// stored from (`r[instr.address.with.using]`, `r[instr.address.with.stream]`).
+/// [`crate::Interp::run_value_chunk`] runs it. The chunk has no clause of its
+/// own; its region is the whole stream.
+///
+/// `settled` is [`compile`]'s: `false` keeps every echo op with its run-time
+/// gate, for a value whose setting is not the one `trace` names.
+pub(crate) fn compile_value(
+    exprs: &Exprs,
+    root: ExprId,
+    plan: &Plan,
+    trace: ChunkTrace,
+    settled: bool,
+) -> Result<Chunk, Refused> {
+    let widths = Widths::current();
+    let mut ops = Vec::new();
+    let mut value_regions = Vec::new();
+    let mut consts = Constants::new();
+    let mut registers = Registers::new(widths.registers);
+    let mut hints = Hints::new();
+    let mut calls = Calls::new();
+    let mut stack = Vec::new();
+    let echoes_values = !settled || trace.intermediates();
+    compile_value_region(
+        &mut ops,
+        &mut value_regions,
+        echoes_values,
+        &mut consts,
+        &mut registers,
+        &mut hints,
+        &mut calls,
+        &mut stack,
+        plan,
+        exprs,
+        root,
+    )
+    .map_err(|emit| match emit {
+        Emit::Width(width) => Refused::Body(width),
+        Emit::Operand => Refused::Operand,
+    })?;
+    check_body_widths([
+        (ops.len(), widths.ops, Width::Ops),
+        (consts.values.len(), widths.constants, Width::Constants),
+        (hints.len(), widths.arithmetic_sites, Width::ArithmeticSites),
+        (calls.sends.len(), widths.send_sites, Width::SendSites),
+        (calls.len(), u32::from(widths.call_sites), Width::CallSites),
+    ])?;
+    assert_literal_echoes_follow_their_load(&ops);
+    assert_read_echoes_follow_their_load(&ops);
+    assert_operator_echoes_follow_their_op(&ops);
+    assert_prefix_echoes_follow_their_op(&ops);
+    assert_call_echoes_follow_their_op(&ops);
+    let consts = consts.values;
+    let widest_constant_symbol = ops
+        .iter()
+        .filter_map(|op| match op {
+            Op::LoadConstant { symbol, .. } => Some(symbol.index()),
+            _ => None,
+        })
+        .max();
+    let registers = registers.high_water();
+    Ok(Chunk {
+        trace,
+        settled,
+        #[cfg(debug_assertions)]
+        settings: Box::new([]),
+        ops: super::valid::ValidOps::new(ops, registers)?,
+        #[cfg(feature = "jit")]
+        jit: Box::new(super::drive::jit_host::Loops::new(1)),
+        // The body's end, which a region lies past: the stream holds no
+        // clause before it.
+        op_of: vec![0],
+        registers,
+        openings: Box::new([]),
+        interned: vec![std::cell::Cell::new(interrexx_core::ObjRef::NIL); consts.len()],
+        interned_symbols: vec![
+            std::cell::Cell::new(interrexx_core::ObjRef::NIL);
+            widest_constant_symbol.map_or(0, |widest| widest + 1)
+        ],
+        consts,
+        hints,
+        calls,
+        conditions: super::valid::ValidOps::new(Vec::new(), registers)?,
+        condition_of: Box::new([]),
+        loop_test_of: Box::new([]),
+        guards: None,
+        value_regions: Some(Box::new(value_regions.into_boxed_slice())),
+    })
 }
 
 /// The value region of the slot rooted at `root` ([`Chunk::value_region`]):
@@ -3331,7 +3453,7 @@ fn push_read(
 fn echoes(trace: ChunkTrace, instruction: &Instruction) -> bool {
     trace.echoes(
         matches!(instruction.kind, InstructionKind::Label { .. }),
-        matches!(instruction.kind, InstructionKind::Command { .. }),
+        crate::trace::echoes_as_command(&instruction.kind),
     )
 }
 

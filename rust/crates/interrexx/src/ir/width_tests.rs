@@ -444,6 +444,35 @@ fn a_parse_or_use_arg_operand_past_the_argument_count_raises_5() {
     assert_eq!(stdout_of(source), "5 5.0 7\n");
 }
 
+/// A redirection's expression past the argument count raises 5: one the
+/// `ADDRESS` command carries itself at that clause, before the command is
+/// issued, and a stored one at each command it applies to, where it is
+/// compiled.
+#[test]
+fn an_address_redirection_past_the_argument_count_raises_5() {
+    let args = omitted_then_one(past_argc());
+    for trace in ["", "trace i; "] {
+        assert_eq!(
+            stdout_of(trapped(
+                &format!("{trace}address system 'exit 0' with output using (f({args}))"),
+                "say 'after'",
+                "f: return .array~new\n"
+            )),
+            "5 5.0 2\n",
+            "{trace}a command's own"
+        );
+        assert_eq!(
+            stdout_of(trapped(
+                &format!("{trace}address system with output using (f({args}))"),
+                "'exit 0'",
+                "f: return .array~new\n"
+            )),
+            "5 5.0 3\n",
+            "{trace}a stored one"
+        );
+    }
+}
+
 /// A `RAISE` or `THROW` whose `ARRAY` holds more items than its registers
 /// can be counted in raises 5 at its clause rather than the condition it
 /// names.

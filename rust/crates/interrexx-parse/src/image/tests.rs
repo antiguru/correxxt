@@ -673,6 +673,113 @@ fn an_image_whose_select_lists_a_foreign_when_is_refused() {
     }
 }
 
+const WHEN_CASE_TEXT: &[u8] =
+    b"select case 1\nwhen 1 then nop\nend\n::routine r\nselect case 2\nwhen 2 then nop\nend\n";
+
+/// A `WHEN CASE` with no value is refused: the compiler compares the `CASE`
+/// value with each of its values, and a `WHEN CASE` holds at least one
+/// (`r[instr.select.case.syntax]`). Each case moves the value to the `NOP`
+/// after its `THEN`, made a `SAY`, which keeps the arena consistent. The
+/// unedited image of the same text is read.
+#[test]
+fn an_image_whose_when_case_holds_no_value_is_refused() {
+    let parsed = parse_program(WHEN_CASE_TEXT.to_vec()).expect("parses");
+    assert!(program_from_image(&program_image(&parsed), WHEN_CASE_TEXT).is_some());
+    for (what, in_routine) in [("in the main body", false), ("in a routine", true)] {
+        let mut program = parse_program(WHEN_CASE_TEXT.to_vec()).expect("parses");
+        let body = if in_routine {
+            routine_body(&mut program)
+        } else {
+            &mut program.main
+        };
+        let when = body
+            .instructions
+            .iter()
+            .position(|instruction| matches!(instruction.kind, InstructionKind::WhenCase { .. }))
+            .expect("the WHEN CASE");
+        let InstructionKind::WhenCase { values, .. } = &mut body.instructions[when].kind else {
+            unreachable!("found as a WHEN CASE");
+        };
+        let value = values.pop().expect("one value");
+        let nop = body
+            .instructions
+            .iter()
+            .position(|instruction| matches!(instruction.kind, InstructionKind::Nop))
+            .expect("the NOP");
+        body.instructions[nop].kind = InstructionKind::Say {
+            expression: Some(value),
+        };
+        assert_eq!(
+            checked_program_image(&program).err(),
+            Some(Inconsistent::UnparsedInstruction { instruction: when }),
+            "{what}"
+        );
+        assert!(
+            program_from_image(&program_image(&program), WHEN_CASE_TEXT).is_none(),
+            "{what}: the image is read"
+        );
+    }
+}
+
+const ADDRESS_TEXT: &[u8] =
+    b"address system 'echo a'\nsay 'b'\n::routine r\naddress system 'echo c'\nsay 'd'\n";
+
+/// An `ADDRESS` holding both a computed environment and a command is
+/// refused: the parser sets a command only after an environment name
+/// (`r[instr.address.command]`), and the compiler compiles the command alone.
+/// Each case moves the `SAY`'s expression into the `ADDRESS` as its computed
+/// environment and makes the `SAY` a `NOP`, which keeps the arena
+/// consistent. The unedited image of the same text is read.
+#[test]
+fn an_image_whose_address_computes_the_environment_of_a_command_is_refused() {
+    let parsed = parse_program(ADDRESS_TEXT.to_vec()).expect("parses");
+    assert!(program_from_image(&program_image(&parsed), ADDRESS_TEXT).is_some());
+    for (what, in_routine) in [("in the main body", false), ("in a routine", true)] {
+        let mut program = parse_program(ADDRESS_TEXT.to_vec()).expect("parses");
+        let body = if in_routine {
+            routine_body(&mut program)
+        } else {
+            &mut program.main
+        };
+        let say = body
+            .instructions
+            .iter()
+            .position(|instruction| matches!(instruction.kind, InstructionKind::Say { .. }))
+            .expect("the SAY");
+        let InstructionKind::Say {
+            expression: Some(environment),
+        } = body.instructions[say].kind
+        else {
+            unreachable!("found as a SAY with an expression");
+        };
+        body.instructions[say].kind = InstructionKind::Nop;
+        let address = body
+            .instructions
+            .iter()
+            .position(|instruction| matches!(instruction.kind, InstructionKind::Address(_)))
+            .expect("the ADDRESS");
+        let InstructionKind::Address(parts) = &mut body.instructions[address].kind else {
+            unreachable!("found as an ADDRESS");
+        };
+        assert!(
+            parts.command.is_some(),
+            "{what}: the ADDRESS issues a command"
+        );
+        parts.dynamic = Some(environment);
+        assert_eq!(
+            checked_program_image(&program).err(),
+            Some(Inconsistent::UnparsedInstruction {
+                instruction: address
+            }),
+            "{what}"
+        );
+        assert!(
+            program_from_image(&program_image(&program), ADDRESS_TEXT).is_none(),
+            "{what}: the image is read"
+        );
+    }
+}
+
 const LEAVE_TEXT: &[u8] =
     b"do label lab forever; leave lab; end\nsay 2\n::routine r\ndo label m forever; leave m; end\n";
 

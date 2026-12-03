@@ -482,9 +482,12 @@ impl InstructionKind {
 impl InstructionKind {
     /// Whether the instruction's parts agree as the parser builds them,
     /// where the compiler relies on more than the arena check: a controlled
-    /// `DO`/`LOOP` header's evaluation order, and a message instruction's
-    /// term, which is a message node (`r[instr.message.clause]`). Every
-    /// other instruction answers true.
+    /// `DO`/`LOOP` header's evaluation order, a message instruction's term,
+    /// which is a message node (`r[instr.message.clause]`), a `WHEN CASE`'s
+    /// values, of which there is at least one (`r[instr.select.case.syntax]`),
+    /// and an `ADDRESS` that issues a command, whose environment is a name
+    /// and never a computed one (`r[instr.address.command]`). Every other
+    /// instruction answers true.
     fn is_parsed_shape(&self, exprs: &Exprs) -> bool {
         match self {
             InstructionKind::Do(header) | InstructionKind::Loop(header) => header.is_parsed_shape(),
@@ -492,6 +495,10 @@ impl InstructionKind {
             InstructionKind::Message { term, .. } => {
                 term.index() >= exprs.len()
                     || matches!(exprs.node(*term).kind(), NodeKind::Message { .. })
+            }
+            InstructionKind::WhenCase { values, .. } => !values.is_empty(),
+            InstructionKind::Address(address) => {
+                address.dynamic.is_none() || address.command.is_none()
             }
             _ => true,
         }

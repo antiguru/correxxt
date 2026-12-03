@@ -775,72 +775,38 @@ impl Interp {
             }
             // `FORWARD` and its options. See `exec_forward`.
             InstructionKind::Forward(forward) => self.exec_forward(code, forward),
+            // A command that blocked with its activity pinned is resumed
+            // here, whatever op its clause compiled to: a pinned wait re-enters
+            // the clause through this function (`exec_suspends`). It ends the
+            // command and evaluates nothing again.
             InstructionKind::Command { .. } | InstructionKind::Address(_)
                 if self.blocked_command_woken(index) =>
             {
                 self.end_blocked_command(index, instruction, source)
             }
-            // A command clause: the string is evaluated, handed to the
-            // `ADDRESS` environment in force, and its return code settles
-            // `RC`, `.RS` and any condition. See `command.rs`.
-            //
-            // The expression is `Option` because `opt_expr` builds it, but a
-            // clause reaching the command fallback has a term in it -- an empty
-            // one is a null clause and is dropped before this. For example,
-            // `;`, a blank line and `;;` each run nothing at all, and the null
-            // it would need would fault. The assertion is the tripwire rather
-            // than a sentence claiming it cannot happen.
+            // A command clause, and an `ADDRESS` that issues a command, run
+            // from their expression's ops (`Op::ExecWith`), so neither reaches
+            // here with an expression, and that is loud. A command clause with
+            // none is a null clause, which the parser drops before this: `;`,
+            // a blank line and `;;` each run nothing at all. The assertion is
+            // the tripwire rather than a sentence claiming it cannot happen.
             InstructionKind::Command { expression } => {
                 debug_assert!(
                     expression.is_some(),
                     "a command clause reached execution with no expression"
                 );
                 match expression {
-                    Some(expression) => self.exec_command(
-                        code,
-                        index,
-                        instruction,
-                        source,
-                        code.body.expr(*expression),
-                        None,
-                        None,
-                    ),
+                    Some(_) => Err(Loud::instruction(&instruction.kind).into()),
                     None => Ok(ExecOutcome::Done(Flow::Next)),
                 }
             }
+            InstructionKind::Address(address) if address.command.is_some() => {
+                Err(Loud::instruction(&instruction.kind).into())
+            }
             // `ADDRESS`: the forms that only name an environment -- the
             // constant `ADDRESS env`, the computed `ADDRESS VALUE expr` and
-            // the bare toggle -- go to `exec_address`. `ADDRESS env command`
-            // runs one command against that name and writes neither half of
-            // the activation's pair, measured. `WITH`'s redirection is what
-            // is still owed.
+            // the bare toggle -- go to `exec_address`.
             InstructionKind::Address(address) => {
-                if let Some(command) = &address.command {
-                    let environment = match (&address.environment, &address.dynamic) {
-                        (Some(name), _) => name.to_vec(),
-                        (None, Some(expression)) => {
-                            let value = self.eval(code, code.body.expr(*expression))?;
-                            self.roots.activity_mut().push_temp(value);
-                            let value = self.required_string_value(value)?;
-                            self.to_text(value).into_owned()
-                        }
-                        (None, None) => Vec::new(),
-                    };
-                    // **The configuration is this command's alone.** The
-                    // arm that carries a command never sets the address,
-                    // so it stores nothing under the name -- measured, a
-                    // later command in the same program is not redirected
-                    // and the stem it filled keeps its one line.
-                    return self.exec_command(
-                        code,
-                        index,
-                        instruction,
-                        source,
-                        code.body.expr(*command),
-                        Some(&environment),
-                        address.io.as_deref(),
-                    );
-                }
                 self.exec_address(code, address)?;
                 Ok(ExecOutcome::Done(Flow::Next))
             }
@@ -2812,8 +2778,8 @@ impl Interp {
     /// The expression an instruction [`crate::ir::Op::ExecValue`] runs is
     /// evaluated from, at slot `0`: `NUMERIC`'s operand, `TRACE VALUE`'s, the
     /// environment-naming `ADDRESS VALUE`'s, `OPTIONS`'s, `INTERPRET`'s, a
-    /// command clause's and `REPLY`'s. `None` for every other
-    /// instruction, which compiles as before.
+    /// command clause's, the command of `ADDRESS env command` and `REPLY`'s.
+    /// `None` for every other instruction, which compiles as before.
     pub(crate) fn exec_value_expression<'a>(
         body: &'a CodeBody,
         kind: &'a InstructionKind,
@@ -2828,6 +2794,11 @@ impl Interp {
                 if address.command.is_none() && address.environment.is_none() =>
             {
                 address.dynamic.as_ref()?
+            }
+            // The command alone: its environment is a name, never computed
+            // (`r[instr.address.command]`), which the image decoder checks.
+            InstructionKind::Address(address) if address.command.is_some() => {
+                address.command.as_ref()?
             }
             InstructionKind::Options { expression } | InstructionKind::Interpret { expression } => {
                 expression
@@ -2849,7 +2820,7 @@ impl Interp {
             InstructionKind::Interpret { .. }
                 | InstructionKind::Command { .. }
                 | InstructionKind::Reply { .. }
-        )
+        ) || matches!(kind, InstructionKind::Address(address) if address.command.is_some())
     }
 
     /// [`crate::ir::Op::Exec`]'s work, or [`crate::ir::Op::ExecWith`]'s from
@@ -2885,7 +2856,7 @@ impl Interp {
                 source,
                 self.activity.region_procedure_permitted,
             ),
-            Some(src) => self.exec_with(code, registers, index, instruction, source, src),
+            Some(src) => self.exec_with(code, chunk, registers, index, instruction, source, src),
         }
     }
 
@@ -2909,9 +2880,14 @@ impl Interp {
     /// hands `exec_instruction`. A `RAISE` or a `THROW` runs from the
     /// registers its parts filled from `src` on.
     #[inline(never)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "what Op::Exec hands exec_instruction, plus the chunk and frame the value regions are in"
+    )]
     pub(crate) fn exec_with(
         &mut self,
         code: &Code<'_>,
+        chunk: &crate::ir::Chunk,
         registers: RegFrame<'_>,
         index: usize,
         instruction: &Instruction,
@@ -2945,18 +2921,57 @@ impl Interp {
                 .exec_interpret_value(index, instruction, source, value)
                 .map(ExecOutcome::Done),
             // A command that blocked re-runs this op when it is woken, as a
-            // blocked `Op::Exec` re-runs its instruction, and ends there.
-            InstructionKind::Command { .. } if self.blocked_command_woken(index) => {
+            // blocked `Op::Exec` re-runs its instruction, and ends there: the
+            // command is neither evaluated nor issued again.
+            InstructionKind::Command { .. } | InstructionKind::Address(_)
+                if self.blocked_command_woken(index) =>
+            {
                 self.end_blocked_command(index, instruction, source)
             }
-            InstructionKind::Command { .. } => {
-                // The walked clause reads this before evaluating, and the
-                // expression's ops ran before this op. The two agree: a call
-                // in the expression that returns has put the indent back, and
-                // one that does not (a `SIGNAL` out of the callee, a raise)
-                // leaves the clause before this op runs.
+            InstructionKind::Command { .. } | InstructionKind::Address(_) => {
+                let (environment, io) = match &instruction.kind {
+                    // A computed environment is never written with a command
+                    // (`r[instr.address.command]`), and the image decoder
+                    // refuses one.
+                    InstructionKind::Address(address) if address.dynamic.is_some() => {
+                        return Err(Loud::instruction(&instruction.kind).into());
+                    }
+                    InstructionKind::Address(address) => (
+                        Some(address.environment.as_deref().unwrap_or_default()),
+                        address.io.as_deref(),
+                    ),
+                    _ => (None, None),
+                };
+                // Before the expression's ops, the clause read this indent,
+                // and they put it back: a call in the expression that returns
+                // has restored it, and one that does not (a `SIGNAL` out of
+                // the callee, a raise) leaves the clause before this op runs.
                 let indent = self.activity.clause_state.current_value_indent;
-                self.exec_command_value(code, index, instruction, source, value, indent, None, None)
+                let regions = crate::ir::ClauseRegions {
+                    chunk,
+                    registers,
+                    index,
+                    source,
+                };
+                let issuing = crate::redirect::Issuing {
+                    regions: &regions,
+                    clause: instruction,
+                };
+                // **The configuration is this command's alone.** An `ADDRESS`
+                // that carries a command never sets the address, so it stores
+                // nothing under the name -- measured, a later command in the
+                // same program is not redirected and the stem it filled keeps
+                // its one line.
+                self.exec_command_value(
+                    code,
+                    issuing,
+                    index,
+                    source,
+                    value,
+                    indent,
+                    environment,
+                    io,
+                )
             }
             // `Op::ReplyCheck` made the check that comes before the
             // expression.
@@ -3161,7 +3176,7 @@ impl Interp {
     ) -> bool {
         let indent = self.activity.clause_state.current_value_indent;
         let is_label = matches!(instruction.kind, InstructionKind::Label { .. });
-        let is_command = matches!(instruction.kind, InstructionKind::Command { .. });
+        let is_command = crate::trace::echoes_as_command(&instruction.kind);
         if self.tracing_clause(is_label, is_command)
             && let Some((line, text)) = self.clause_site(source, instruction)
         {

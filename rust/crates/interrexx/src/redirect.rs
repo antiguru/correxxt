@@ -11,11 +11,23 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use interrexx_core::{Body, Decoded, ObjRef};
-use interrexx_parse::{AddressIo, ExprRef, Fragment, OutputOption, Redirection, SymbolId};
+use interrexx_parse::{
+    AddressIo, ExprId, Fragment, Instruction, OutputOption, Redirection, SymbolId,
+};
 
 use crate::activation::{ActivationId, IoConfigs};
 use crate::error::{Failure, Raised};
+use crate::ir::ClauseRegions;
 use crate::{Code, Interp, Loud};
+
+/// The command clause a context is built for: its value regions, which hold
+/// the expressions of the redirections it carries itself, and the clause the
+/// expressions of a stored configuration are run for.
+#[derive(Clone, Copy)]
+pub(crate) struct Issuing<'a> {
+    pub(crate) regions: &'a ClauseRegions<'a>,
+    pub(crate) clause: &'a Instruction,
+}
 
 /// One stored `ADDRESS ... WITH` configuration and the code its names were
 /// parsed in. Its stems and expressions name symbols of that code's own table,
@@ -601,9 +613,15 @@ impl Interp {
     /// variable context in force -- so a permanent configuration inherited by
     /// a callee fills the **callee's** own stem, measured. The order is
     /// `INPUT`, `OUTPUT`, `ERROR`, which their `>K>` lines show.
+    ///
+    /// An expression of `local`, the issuing clause's own configuration, runs
+    /// from its value region in `issuing`; one of the stored configuration is
+    /// compiled here, against the code it was stored from, and run for the
+    /// issuing clause ([`Interp::redirect_value`]).
     pub(crate) fn io_context(
         &mut self,
         code: &Code<'_>,
+        issuing: Issuing<'_>,
         environment: &[u8],
         local: Option<&AddressIo>,
     ) -> Result<Option<IoContext>, Failure> {
@@ -654,7 +672,8 @@ impl Interp {
         );
         let (input, origin) = match input {
             Some((source, _, local)) => {
-                let (pending, origin) = self.resolve_input(code_for(local), source)?;
+                let (pending, origin) =
+                    self.resolve_input(code_for(local), issuing, local, source)?;
                 (Input::Pending(pending), origin)
             }
             None => (Input::None, Origin::Other),
@@ -666,6 +685,8 @@ impl Interp {
         let output = match output {
             Some((target, option, local)) => Some(self.output_target(
                 code_for(local),
+                issuing,
+                local,
                 target,
                 option,
                 Stream::Output,
@@ -676,6 +697,8 @@ impl Interp {
         let error = match error {
             Some((target, option, local)) => Some(self.output_target(
                 code_for(local),
+                issuing,
+                local,
                 target,
                 option,
                 Stream::Error,
@@ -711,6 +734,8 @@ impl Interp {
     fn resolve_input(
         &mut self,
         code: &Code<'_>,
+        issuing: Issuing<'_>,
+        local: bool,
         source: &Redirection,
     ) -> Result<(Pending, Origin), Failure> {
         Ok(match source {
@@ -721,7 +746,7 @@ impl Interp {
                 (Pending::Stem(object), Origin::Stem(object))
             }
             Redirection::Using(expression) => {
-                let object = self.eval(code, code.body.expr(*expression))?;
+                let object = self.redirect_value(code, issuing, local, *expression)?;
                 self.roots.activity_mut().push_temp(object);
                 self.trace_redirect_target(Stream::Input, object)?;
                 let origin = if self.is_stem_object(object) {
@@ -735,7 +760,7 @@ impl Interp {
             }
             Redirection::Stream(expression) => {
                 let name =
-                    self.redirect_stream_name(code, code.body.expr(*expression), Stream::Input)?;
+                    self.redirect_stream_name(code, issuing, local, *expression, Stream::Input)?;
                 (Pending::Stream(name.clone()), Origin::Name(name))
             }
         })
@@ -813,9 +838,15 @@ impl Interp {
     }
 
     /// `WITH OUTPUT`/`ERROR`, whose target is resolved but not yet written.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "where the target's expression runs from, beside the target and its stream"
+    )]
     fn output_target(
         &mut self,
         code: &Code<'_>,
+        issuing: Issuing<'_>,
+        local: bool,
         target: &Redirection,
         option: OutputOption,
         stream: Stream,
@@ -832,13 +863,13 @@ impl Interp {
                 Ok(Target::Stem { object, append })
             }
             Redirection::Using(expression) => {
-                let object = self.eval(code, code.body.expr(*expression))?;
+                let object = self.redirect_value(code, issuing, local, *expression)?;
                 self.roots.activity_mut().push_temp(object);
                 self.trace_redirect_target(stream, object)?;
                 self.using_output_target(object, option, input_name)
             }
             Redirection::Stream(expression) => {
-                let name = self.redirect_stream_name(code, code.body.expr(*expression), stream)?;
+                let name = self.redirect_stream_name(code, issuing, local, *expression, stream)?;
                 self.named_output_target(name, append, input_name)
             }
         }
@@ -1027,15 +1058,68 @@ impl Interp {
         Ok(next)
     }
 
+    /// The value of a redirection's expression `expression`, of `code`.
+    ///
+    /// The issuing clause's own (`local`) runs from the value region its
+    /// chunk compiled for it. A stored one's code is the code the
+    /// configuration was stored from, which can be a fragment whose chunk is
+    /// gone, and its variables are the ones in force now, so no chunk compiled
+    /// it: it is compiled here, at each command, against that code's plan
+    /// (reads by name where it has none), and run for the issuing clause. It
+    /// is compiled unsettled: the expression can change the setting as it runs
+    /// (a `TRACE()` call in it), and what it echoes after that follows the new
+    /// setting, so every echo keeps its run-time gate.
+    fn redirect_value(
+        &mut self,
+        code: &Code<'_>,
+        issuing: Issuing<'_>,
+        local: bool,
+        expression: ExprId,
+    ) -> Result<ObjRef, Failure> {
+        if local {
+            return self.run_region(code, issuing.regions, expression);
+        }
+        let unplanned;
+        let plan = match code.plan {
+            Some(plan) => plan,
+            None => {
+                unplanned = crate::plan::Plan::default();
+                &unplanned
+            }
+        };
+        let chunk = match crate::ir::compile_value(
+            &code.body.exprs,
+            expression,
+            plan,
+            self.chunk_trace(),
+            false,
+        ) {
+            Ok(chunk) => chunk,
+            Err(crate::ir::Refused::Body(_)) => {
+                return Err(Raised::system_resources().into());
+            }
+            Err(crate::ir::Refused::Operand) => return Err(Loud::chunk_refused().into()),
+        };
+        self.run_value_chunk(
+            code,
+            &chunk,
+            issuing.clause,
+            issuing.regions.index,
+            issuing.regions.source,
+        )
+    }
+
     /// The qualified name a `STREAM expr` redirection resolves to, echoed as
     /// the keyword result every other target is.
     fn redirect_stream_name(
         &mut self,
         code: &Code<'_>,
-        expression: ExprRef<'_>,
+        issuing: Issuing<'_>,
+        local: bool,
+        expression: ExprId,
         stream: Stream,
     ) -> Result<Vec<u8>, Failure> {
-        let value = self.eval(code, expression)?;
+        let value = self.redirect_value(code, issuing, local, expression)?;
         self.roots.activity_mut().push_temp(value);
         self.trace_redirect_target(stream, value)?;
         let value = self.required_string_value(value)?;
