@@ -319,7 +319,7 @@ end
 r: raise halt
 ```
 
-```output
+```output upstream=#1242
 own code 4
 caller 4
 ```

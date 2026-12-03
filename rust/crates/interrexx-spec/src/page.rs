@@ -26,6 +26,9 @@ pub struct Example {
     pub rc: i32,
     /// The open issue that tracks an interrexx failure of this example.
     pub defect: Option<u32>,
+    /// The open issue that follows an upstream change the oracle answers this
+    /// example with: the oracle gate expects the oracle to differ.
+    pub upstream: Option<u32>,
     /// The oracle crashes, answers an accident of memory, or answers
     /// differently depending on its host on this program, so the oracle gate
     /// does not run it.
@@ -420,6 +423,7 @@ fn finish_block(
             let mut rc = 0;
             let mut rc_seen = false;
             let mut defect = None;
+            let mut upstream = None;
             let mut escaped = false;
             let mut no_oracle = false;
             for w in words {
@@ -437,19 +441,27 @@ fn finish_block(
                     escaped = true;
                     continue;
                 }
-                if let Some(d) = w.strip_prefix("defect=") {
+                let issue_option = w
+                    .split_once('=')
+                    .filter(|(name, _)| matches!(*name, "defect" | "upstream"));
+                if let Some((name, d)) = issue_option {
                     let number = d
                         .strip_prefix('#')
                         .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
                         .and_then(|n| n.parse::<u32>().ok());
+                    let slot = if name == "defect" {
+                        &mut defect
+                    } else {
+                        &mut upstream
+                    };
                     match number {
-                        Some(_) if defect.is_some() => {
-                            err(f.line, "duplicate `defect=` option".into())
+                        Some(_) if slot.is_some() => {
+                            err(f.line, format!("duplicate `{name}=` option"))
                         }
-                        Some(n) => defect = Some(n),
+                        Some(n) => *slot = Some(n),
                         None => err(
                             f.line,
-                            format!("malformed output block option `{w}`: expected `defect=#N`"),
+                            format!("malformed output block option `{w}`: expected `{name}=#N`"),
                         ),
                     }
                     continue;
@@ -488,6 +500,7 @@ fn finish_block(
                     output: content,
                     rc,
                     defect,
+                    upstream,
                     no_oracle,
                     escaped,
                 }),

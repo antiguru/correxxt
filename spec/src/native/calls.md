@@ -94,7 +94,7 @@ end
 ::method raise external 'LIBRARY specfixture FxMethodRaise'
 ```
 
-```output
+```output upstream=#1241
 routine The Array class / The Array class
 method The Array class / The Array class
 ```

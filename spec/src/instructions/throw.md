@@ -334,7 +334,7 @@ end
   if first == 'Error' & code \== '4' then .output~lineout(code)
 ```
 
-```output rc=252
+```output rc=252 upstream=#1241
 4.1:
 ```
 

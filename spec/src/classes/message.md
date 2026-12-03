@@ -843,7 +843,7 @@ sender:
   say 'notified'
 ```
 
-```output
+```output upstream=#1240
 notified
 trap here, finally: 1 1 Directory
 trapped: 1 1
@@ -991,7 +991,7 @@ sender:
   say 'notified'
 ```
 
-```output
+```output upstream=#1240
 notified
 sent again: good
 caught 40.1
@@ -1050,7 +1050,7 @@ sender:
   return 0
 ```
 
-```output
+```output upstream=#1240
 line: 0
 notified
 caught 40.1

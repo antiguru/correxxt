@@ -572,7 +572,7 @@ h: o = condition('o')
 ::routine r2; raise user foo description (.object~new) return
 ```
 
-```output
+```output upstream=#1241
 entry The String class / string [text]
 entry The Object class / string [an Object]
 ```
@@ -1373,7 +1373,7 @@ s: say condition('o')~code (condition('o')~message \== '')
   return 'description'
 ```
 
-```output
+```output upstream=#1241
 97.1 1
 ```
 
@@ -1402,7 +1402,7 @@ say '['found']'
   return 'description'
 ```
 
-```output
+```output upstream=#1241
 97.1 1
 found KEY
 makestring ran
