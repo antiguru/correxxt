@@ -3463,8 +3463,13 @@ impl Interp {
             self.report_started_failure(&failed);
             return Ok(());
         };
+        // The kept `TRACEBACK` belongs to `failed`: a notifier failure that
+        // replaces it is reported with its own levels, unless the notifier's
+        // own native call kept one (`r[native.calls.condition-object.frames]`).
+        let kept = self.activity.traceback_object.take();
         let replaced = match self.notify_failed_send(message, false) {
             Ok(()) => {
+                self.activity.traceback_object = kept;
                 self.report_started_failure(&failed);
                 return Ok(());
             }
