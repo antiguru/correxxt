@@ -867,10 +867,10 @@ impl Interp {
         let syntax = raised.condition == "SYNTAX";
         let (frames, traceback, frame_line) = self.condition_frames(native, unwound)?;
         // r[native.calls.condition-object.frames]: the Directory's own lists,
-        // and, for a condition other than `SYNTAX`, its own place.
-        let kept = supplied.and_then(|supplied| self.supplied_condition_frames(supplied));
-        let (frames, traceback) = kept.unwrap_or((frames, traceback));
-        let placed = syntax || kept.is_none();
+        // and, for a condition neither `SYNTAX` nor thrown, its own place.
+        let kept_frames = supplied.and_then(|supplied| self.supplied_condition_frames(supplied));
+        let (frames, traceback) = kept_frames.unwrap_or((frames, traceback));
+        let placed = syntax || raised.delivery.marks.thrown() || kept_frames.is_none();
 
         // Each value is rooted as it is made: the allocations after it can
         // collect any that are not.

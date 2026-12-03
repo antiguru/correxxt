@@ -5024,13 +5024,15 @@ fn execute_kept(
     let mut failure_sites = std::mem::take(&mut interp.activity.failure_sites);
     failure_sites.extend(interp.activity.failure_site.take());
     // A propagated SYNTAX condition shows its object's `TRACEBACK`, every line
-    // by its string value (`r[instr.raise.propagate.traceback]`).
+    // by its string value (`r[instr.raise.propagate.traceback]`), and so does
+    // a SYNTAX or thrown condition a native call raised from a Directory that
+    // kept its lists (`r[native.calls.condition-object.frames]`).
     // Read while the activity still holds the object, which roots it: the
     // read allocates. The echo lines are replaced and the position is not:
     // the major line still names the clause the condition was raised again
     // in (`r[instr.raise.propagate]`).
     if let Some(object) = interp.activity.traceback_object
-        && matches!(&result, Err(Failure::Raised(raised)) if raised.condition == "SYNTAX")
+        && matches!(&result, Err(Failure::Raised(raised)) if raised.travels())
         && let Ok(lines) = interp.traceback_lines(object)
     {
         let position = failure_sites
