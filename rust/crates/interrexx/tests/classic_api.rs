@@ -1279,6 +1279,48 @@ fn an_attached_threads_context_and_instance_outlive_terminate() {
     );
 }
 
+// spec: instr.trace.setting.labels
+/// A program `CallProgram` runs is not announced under `TRACE R`, as a program the `rexx` command
+/// runs is not: no `>I>` line before its first clause and no `<I<` line after its `EXIT`. A
+/// `::ROUTINE` it calls still is. Measured on the oracle with the same driver and programs.
+#[test]
+fn a_program_callprogram_runs_announces_no_entry() {
+    let output = run_driver(
+        "callprogram_trace",
+        &[
+            ("p.rex", "trace r\nsay 'x'\nexit 3\n"),
+            (
+                "q.rex",
+                "trace r\ncall r\nexit\n::routine r\ntrace r\nsay 'in r'\n",
+            ),
+        ],
+        &["p.rex", "q.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "x\nin r\n");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let lines: Vec<&str> = stderr.lines().map(str::trim_start).collect();
+    assert_eq!(
+        lines[..4],
+        [
+            "2 *-* say 'x'",
+            ">>>   \"x\"",
+            "3 *-* exit 3",
+            ">>>   \"3\""
+        ],
+        "{stderr}"
+    );
+    assert_eq!(lines[4], "2 *-* call r", "{stderr}");
+    assert!(lines[5].starts_with(">I> Routine \"R\""), "{stderr}");
+    assert_eq!(
+        lines[6..8],
+        ["6 *-* say 'in r'", ">>>   \"in r\""],
+        "{stderr}"
+    );
+    assert!(lines[8].starts_with("<I< Routine \"R\""), "{stderr}");
+    assert_eq!(lines[9..], ["3 *-* exit"], "{stderr}");
+}
+
 /// Review Focus 5: two instances in one process. `.local` is each instance's own, and so is
 /// `.environment` (Deviation 85; the oracle's second instance sees the first's entry), and a
 /// SIGINT to the process halts a program running in each.

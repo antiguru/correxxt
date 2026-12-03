@@ -275,6 +275,11 @@ impl Interp {
                 scope: self.class_id_text(identity.scope).as_bytes().to_vec(),
             });
         }
+        // A program run as a command announces nothing, whether the `rexx`
+        // command or an embedding's `CallProgram` started it.
+        if self.activation().call_type == crate::activation::CallType::Command {
+            return None;
+        }
         // A program called as a routine is announced under its package name, and
         // so is a prologue, which runs as an external call.
         if self.activation().entry == crate::activation::Entry::TopLevel
