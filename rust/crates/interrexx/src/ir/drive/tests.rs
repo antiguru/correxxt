@@ -1320,6 +1320,31 @@ fn a_parse_target_region_leaves_the_parse_string_rooted() {
     );
 }
 
+/// A `USE ARG` message-term target's regions may reuse the register its
+/// default was evaluated into, so the binder roots the default itself across
+/// the regions and the setter: a call in the target's argument collects, and
+/// the setter must still be sent the default.
+#[test]
+fn a_use_arg_target_region_leaves_the_default_rooted() {
+    let outcome = crate::run_program_collect_every_alloc(
+        TEST_PATH,
+        b"d = .directory~new\ncall r\nsay d['K']\nexit\n\
+          r: use arg d[k()] = (copies('ab', 20))\nreturn\nk: return 'K'\n"
+            .to_vec(),
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    assert_eq!(
+        outcome.exit_code,
+        0,
+        "{}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "abababababababababababababababababababab\n"
+    );
+}
+
 /// A loop's `WHILE` or `UNTIL` that calls or sends runs from the loop's test
 /// region on every test -- the `DO`'s, after a pass that fell through, and
 /// after an `ITERATE` -- and a Rexx method it sends to runs on the driver's

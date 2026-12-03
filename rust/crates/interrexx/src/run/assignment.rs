@@ -157,10 +157,10 @@ impl Interp {
 
     /// Writes `value` through the `PARSE` or `USE ARG` target `target`, and
     /// traces the write. A message term's parts -- the receiver, the scope
-    /// and each argument, in that order -- are evaluated here, after the
-    /// pieces before this target are assigned (`r[parse.patterns.variable]`),
-    /// each from its value region in `regions`, and each argument traced as
-    /// a result; then its setter is sent.
+    /// and each argument, in that order -- are evaluated here, when the
+    /// target is assigned (`r[parse.templates.targets]`,
+    /// `r[instr.use.message]`), each from its value region in `regions`, and
+    /// each argument traced as a result; then its setter is sent.
     pub(crate) fn assign_target(
         &mut self,
         code: &Code<'_>,
@@ -180,8 +180,9 @@ impl Interp {
         else {
             return self.assign_expr_target(code, target, value, indent, None);
         };
-        // Rooted across the regions, which run Rexx code: the register a
-        // default was evaluated into is not this function's to keep.
+        // Rooted here across the regions and the setter, which run Rexx code
+        // and so can collect: a `USE ARG` default's register is the clause's,
+        // and a target's regions may reuse it.
         self.roots.activity_mut().push_temp(value);
         let receiver = self.run_region(code, regions, receiver.id())?;
         self.roots.activity_mut().push_temp(receiver);
