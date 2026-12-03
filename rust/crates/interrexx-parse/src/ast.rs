@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use crate::exprs::{Args, Bounds, ExprId, ExprRef, Exprs, Inconsistent};
+use crate::exprs::{Args, Bounds, ExprId, ExprRef, Exprs, Inconsistent, NodeKind};
 use crate::token::SymbolId;
 
 /// The prefix operators.
@@ -113,7 +113,7 @@ impl CodeBody {
     pub fn check(&self, bounds: Bounds) -> Result<(), Inconsistent> {
         let mut roots = Vec::new();
         for (index, instruction) in self.instructions.iter().enumerate() {
-            if !instruction.kind.is_parsed_shape() {
+            if !instruction.kind.is_parsed_shape(&self.exprs) {
                 return Err(Inconsistent::UnparsedInstruction { instruction: index });
             }
             instruction.kind.for_each_root(&mut |root| roots.push(root));
@@ -455,11 +455,17 @@ impl InstructionKind {
 impl InstructionKind {
     /// Whether the instruction's parts agree as the parser builds them,
     /// where the compiler relies on more than the arena check: a controlled
-    /// `DO`/`LOOP` header's evaluation order. Every other instruction
-    /// answers true.
-    fn is_parsed_shape(&self) -> bool {
+    /// `DO`/`LOOP` header's evaluation order, and a message instruction's
+    /// term, which is a message node (`r[instr.message.clause]`). Every
+    /// other instruction answers true.
+    fn is_parsed_shape(&self, exprs: &Exprs) -> bool {
         match self {
             InstructionKind::Do(header) | InstructionKind::Loop(header) => header.is_parsed_shape(),
+            // A term outside the arena is the arena check's to report.
+            InstructionKind::Message { term, .. } => {
+                term.index() >= exprs.len()
+                    || matches!(exprs.node(*term).kind(), NodeKind::Message { .. })
+            }
             _ => true,
         }
     }

@@ -493,6 +493,63 @@ fn an_image_whose_controlled_order_disagrees_with_its_parts_is_refused() {
     }
 }
 
+const MESSAGE_TEXT: &[u8] =
+    b"q = .array~new\nq~~append(1)\nsay q\nsay q~items + 1\n::routine r\nsay 2 * 3\n";
+
+/// A message instruction whose term is not a message node is refused: the
+/// compiler sends the message the term names. Each case turns the `SAY`
+/// whose expression `say` names into a message instruction with that
+/// expression as its term, which keeps the arena consistent. The unedited
+/// image of the same text is read.
+#[test]
+fn an_image_whose_message_instruction_holds_no_message_is_refused() {
+    let parsed = parse_program(MESSAGE_TEXT.to_vec()).expect("parses");
+    assert!(program_from_image(&program_image(&parsed), MESSAGE_TEXT).is_some());
+    let cases = [
+        ("a variable", false, "q"),
+        ("an operator over a message", false, "q~items + 1"),
+        ("in a routine, an operator", true, "2 * 3"),
+    ];
+    for (what, in_routine, say) in cases {
+        let mut program = parse_program(MESSAGE_TEXT.to_vec()).expect("parses");
+        let body = if in_routine {
+            routine_body(&mut program)
+        } else {
+            &mut program.main
+        };
+        let text = MESSAGE_TEXT;
+        let index = body
+            .instructions
+            .iter()
+            .position(|instruction| match instruction.kind {
+                InstructionKind::Say {
+                    expression: Some(root),
+                } => {
+                    let span = body.exprs.get(root).span();
+                    &text[span] == say.as_bytes()
+                }
+                _ => false,
+            })
+            .expect("the SAY");
+        let InstructionKind::Say {
+            expression: Some(term),
+        } = body.instructions[index].kind
+        else {
+            unreachable!("found as a SAY with an expression");
+        };
+        body.instructions[index].kind = InstructionKind::Message { term, value: None };
+        assert_eq!(
+            checked_program_image(&program).err(),
+            Some(Inconsistent::UnparsedInstruction { instruction: index }),
+            "{what}"
+        );
+        assert!(
+            program_from_image(&program_image(&program), MESSAGE_TEXT).is_none(),
+            "{what}: the image is read"
+        );
+    }
+}
+
 const LEAVE_TEXT: &[u8] =
     b"do label lab forever; leave lab; end\nsay 2\n::routine r\ndo label m forever; leave m; end\n";
 

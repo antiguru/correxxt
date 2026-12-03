@@ -1468,7 +1468,7 @@ fn compile_attempt(
                 // send. The term is slot 0 and the assigned value slot 1.
                 InstructionKind::Message { term, value } => {
                     // `interrexx-parse` builds this instruction only from a message
-                    // term.
+                    // term, and its image check refuses any other.
                     let ExprView::Message {
                         target,
                         name,
