@@ -463,9 +463,12 @@ and DESCRIPTION, ADDITIONAL or ARRAY on the clause replace those entries, as
 for RAISE PROPAGATE ([the replacement rule](r:instr.raise.propagate.replace));
 the message of a SYNTAX does not change. `THROWN` is `1`, and `PROPAGATED`
 says whether it has left a level since it was thrown again. Reported when
-nothing takes it, its traceback is the one it had when it was taken, with the
-lines of the levels it leaves from there. With no condition being handled the
-clause raises `SYNTAX 98.918`.
+nothing takes it, its traceback is the `TRACEBACK` list of its condition object
+as that list stands then, as for RAISE PROPAGATE
+([the traceback rule](r:instr.raise.propagate.traceback)): the list holds the
+lines of the levels the condition was raised through, and a line the code
+handling it added is shown too. With no condition being handled the clause
+raises `SYNTAX 98.918`.
 
 ```rexx
 do
