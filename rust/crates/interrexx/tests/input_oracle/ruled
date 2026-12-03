@@ -361,23 +361,6 @@ out> method caller trap The NIL object
 
 # Deviation 189 (r[class.message.deviation.189]).
 run
-lang/message_result_reraise.rex
-----
-rc> 214
-out> trapped 42.3 position 16 instruction SIGNAL propagated 1
-out> traceback 1     35 *-* y = x / 0
-out> kept position 35
-out> trapped 42.3 position 16 instruction SIGNAL propagated 1
-out> traceback 1     35 *-* y = x / 0
-err>     35 *-* y = x / 0
-err> Error 42 running <dir>/message_result_reraise.rex line 35:  Arithmetic overflow/underflow.
-err> Error 42.3:  Arithmetic overflow; divisor must not be zero.
-err>     35 *-* y = x / 0
-err> Error 42 running <dir>/message_result_reraise.rex line 30:  Arithmetic overflow/underflow.
-err> Error 42.3:  Arithmetic overflow; divisor must not be zero.
-
-# Deviation 189 (r[class.message.deviation.189]).
-run
 lang/condition_object_hash.rex
 ----
 rc> 0

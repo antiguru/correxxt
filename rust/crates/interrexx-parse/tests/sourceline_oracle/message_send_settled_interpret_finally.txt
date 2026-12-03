@@ -1,9 +1,9 @@
 count 24
 /* r[class.message.send.settled]: an INTERPRET in a FINALLY clause that a
-   failed send's condition passes through runs while that send is waiting.
-   The string settles nothing of it: the send completes, its notification
-   comes as the condition leaves the routine, and the caller's CATCH clause
-   takes the condition, as with a plain SAY in the FINALLY clause. */
+   failed send's condition passes through runs after that send was settled.
+   The send's notification has come before the clause starts, the string sees
+   the message complete, and the caller's CATCH clause takes the condition, as
+   with a plain SAY in the FINALLY clause. */
 do
   call unhandled .message~new(.t~new, 'boom')
 catch syntax

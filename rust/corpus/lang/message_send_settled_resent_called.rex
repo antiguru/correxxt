@@ -1,7 +1,7 @@
 /* A routine or method that the code that made a failed send calls sends the
    message again, on the same activity, and the code then sends it again and
-   fails: that last send waits in the code's own list and is settled when its
-   condition leaves the code, so the targets are sent messageComplete for it. */
+   fails: each send is settled as its own condition reaches the code that made
+   it, so the targets are sent messageComplete for every one. */
 o = .t~new
 m = .message~new(o, 'foo'); m~notify(.note~new)
 do
