@@ -181,6 +181,11 @@ the same answer however they were made ([Deviation 173](../deviations.md)).
 ooRexx answers false for a number that an operator made and for some numbers
 written as literals, whose internal form is a number object rather than a
 string: `12`, `'12'` and `10000000000` among them, but not `3.5` or `'0'`.
+The same holds for the description that `DecodeConditionInfo` reports from a
+condition directory whose `DESCRIPTION` entry holds such a number: ooRexx
+reports none for `2 + 3` or `12`. A `RAISE` or `THROW` converts its
+description to a string first, so only a directory built by a program has
+such an entry.
 
 ```rexx
 say fxIsString(80 + 1) fxIsString(1 + .1) fxIsString(1 / 3) fxIsString(-1.1),

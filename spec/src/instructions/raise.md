@@ -3,7 +3,7 @@ element: RAISE
 kind: instruction
 syntax: "RAISE condition [DESCRIPTION expr] [ADDITIONAL expr | ARRAY (expr, ...)] [RETURN [expr] | EXIT [expr]]"
 rexxref: "Keyword Instructions > RAISE"
-deviations: [65]
+deviations: [65, 109]
 ---
 
 # RAISE
@@ -531,12 +531,13 @@ caught 40.1 detail
 r[instr.raise.description]
 DESCRIPTION gives the description of the condition, for every condition,
 SYNTAX included. The `DESCRIPTION` entry of the condition object holds the
-string value of the expression, as [the answer rule](r:conv.string.answer)
+string value of the expression, as [the conversion rule](r:conv.string.object)
 gives it, and [`CONDITION('D')`](r:bif.condition.description) answers that
 string. The value is converted once, after the expression is evaluated and
 before the next option is: an array gives its items joined by a newline, the
 null object `.nil` gives `The NIL object`, an instance of a subclass of String
-gives a String of its characters, and a String is kept as it is. A condition
+is read by its characters ([the deviation rule](r:instr.raise.deviation.109)),
+and a String is kept as it is. A condition
 that the conversion raises, NOSTRING included, is raised at this clause, which
 then raises nothing else. Without DESCRIPTION the description is the null
 string. ADDITIONAL is not converted ([the next rule](r:instr.raise.additional)).
@@ -1761,4 +1762,33 @@ ERROR RESULT three
 USER FOO no RESULT entry
 USER FOO RESULT kept
 SYNTAX 40.3 RESULT five
+```
+
+r[instr.raise.deviation.109]
+A DESCRIPTION that is an instance of a subclass of `String` is read by its own
+characters, and `request`, `makeString` and `string` are not sent to it
+([Deviation 109](r:class.string.deviation.109)). ooRexx sends such an instance
+`request` with `STRING` and keeps the answer, so an override can change the
+description. In the example the override would change it; it counts its sends,
+and the description is the instance's characters without one.
+
+```rexx
+call on user foo name h
+.environment~sent = 0
+call r
+say 'sent' .environment~sent
+exit
+h: say '[' || condition('d') || ']' condition('d')~class~id
+  return
+::routine r
+  raise user foo description (.word~new('def')) return
+::class word subclass string
+::method makestring
+  .environment~sent += 1
+  return 'mk'
+```
+
+```output
+[def] String
+sent 0
 ```

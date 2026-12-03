@@ -836,11 +836,6 @@ storage shows where a string is read as text: an item of an `Array` whose
 `objectName` answers such a number is written by `makeString` and `toString`
 as the digits; ooRexx writes bytes of its stored form.
 
-A number as the message name of `send`, `sendWith`, `start`, `startWith` or
-`Message~new` names the message of its digits on both, since ooRexx r13762
-raises no `SYNTAX 93.946` for it: that part was withdrawn by the owner on
-2026-12-03 (#1241, upstream bug 2199).
-
 ## 108. Withdrawn
 
 A supplier that is not a Supplier: interrexx raises `SYNTAX 98.994` as ooRexx
@@ -1430,7 +1425,11 @@ that an operator made included, so equal strings get the same answer however
 they were made. ooRexx answers false for a number that an operator made and for
 some numbers written as literals, such as `12`, `'12'` and `10000000000`, whose
 internal form is a number object rather than a string, and true for others,
-such as `3.5` and `'0'`. The same test decides whether `Message~result` takes
+such as `3.5` and `'0'`. The same test decides whether the native API's
+`DecodeConditionInfo` reports the description of a condition object whose
+`DESCRIPTION` entry was set to a number, as a program may set it in a condition
+directory: interrexx reports it for any instance of String, where ooRexx
+reports none for a number such as `2 + 3` or `12`. So does whether `Message~result` takes
 the `CODE` of a changed SYNTAX condition object: interrexx takes any instance of String
 that names an error number, where ooRexx raises `SYNTAX 93.900` for a number an
 operator made, such as `40.1 + 0`. So does whether a condition object that the

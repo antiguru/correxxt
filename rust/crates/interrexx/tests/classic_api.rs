@@ -2222,6 +2222,27 @@ fn decode_condition_info_gives_what_the_structure_declares() {
     );
 }
 
+/// `DecodeConditionInfo` over a directory whose DESCRIPTION is a number (Deviation 173,
+/// r[native.calls.deviation.173]): a number an operator made and the literal `12` are reported
+/// here and not by the oracle, which reports none (`The NIL object`) for those two. The other
+/// rows are the oracle's.
+#[test]
+fn decode_condition_info_reports_a_number_description_the_oracle_leaves_out() {
+    let stdout = run_program(
+        "decode-number-description",
+        include_str!("classic_api/decode_number_description.rex"),
+        &[("METHODPackage.cls", &method_package())],
+    );
+    assert_eq!(
+        stdout,
+        "1 | USER | 5 | 0\n\
+         2 | USER | 12 | 0\n\
+         3 | USER | abc | 0\n\
+         4 | USER | 3.5 | 0\n\
+         5 | USER | The NIL object | 0\n"
+    );
+}
+
 /// `RaiseCondition` and `RaiseConditionObject` as the oracle raises them: an untrapped `HALT`
 /// or `NOMETHOD` is an error, `SYNTAX` cannot be raised by name, the call answers the
 /// condition's `RESULT` or else its own return value, the object raised is a copy of the one

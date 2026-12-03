@@ -1860,18 +1860,18 @@ raise syntax (zn) return (zr) description ('d' zd) array (zf(1), , 'x')
 1: Load read=Simple at=0 dst=0
 2: RaisePart index=0 part=Code src=0
 3: Const dst=2 konst=0
-4: Load read=Simple at=1 dst=9
-5: Binary op=blank lhs=2 rhs=9 dst=2
+4: Load read=Simple at=1 dst=8
+5: Binary op=blank lhs=2 rhs=8 dst=2
 6: RaisePart index=0 part=Description src=2
-7: LoadConstant dst=5
-8: PushArg src=5
-9: CallArgs node=6 site=0 argc=1 dst=5
-10: Const dst=7 konst=1
-11: RaisePart index=0 part=Array src=4
-12: Load read=Simple at=2 dst=8
-13: RaisePart index=0 part=Result src=8
+7: LoadConstant dst=4
+8: PushArg src=4
+9: CallArgs node=6 site=0 argc=1 dst=4
+10: Const dst=6 konst=1
+11: RaisePart index=0 part=Array src=3
+12: Load read=Simple at=2 dst=7
+13: RaisePart index=0 part=Result src=7
 14: ExecWith index=0 src=0
-registers: 10
+registers: 9
 consts: 'd' 'x'
 
 # A `RAISE` whose one expression is its code.

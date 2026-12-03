@@ -1,7 +1,8 @@
-count 96
+count 97
 /* A raised SYNTAX condition whose failed send a FINALLY clause holds keeps
-   the DESCRIPTION and ADDITIONAL objects its RAISE named, in the trap that
-   takes it and in the send's errorCondition, as it does with no FINALLY.
+   the DESCRIPTION string and the ADDITIONAL objects its RAISE named, in the
+   trap that takes it and in the send's errorCondition, as it does with no
+   FINALLY.
    The SIGNAL ON trap is taken both in a caller of a ::routine, which does
    not inherit it, so the FINALLY clause holds the send, and in an internal
    routine, which inherits it, so the trap takes the send directly. */
