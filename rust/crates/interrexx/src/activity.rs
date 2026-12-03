@@ -153,6 +153,14 @@ pub(crate) struct Activity {
     pub(crate) flat_spares: Vec<Box<crate::run::FlatLoop>>,
     /// A condition raised by `RAISE` whose `CALL ON` handler has not run yet.
     pub(crate) pending_traps: VecDeque<PendingTrap>,
+    /// The CATCH clause, by its activation and instruction, that a caught
+    /// condition echoed before the `CALL ON` handlers the failing clause
+    /// queued ran (`r[instr.catch.handlers]`), so that the clause does not
+    /// echo it again when it starts.
+    pub(crate) catch_echoed: Option<(ActivationId, usize)>,
+    /// What the pause after that CATCH clause answered, which the clause
+    /// answers in place of a pause of its own.
+    pub(crate) catch_paused: Option<(ActivationId, usize, crate::run::interpret::Pause)>,
     /// The object a `RAISE ... ADDITIONAL` named, held from the raise until
     /// the condition object is built. **The raise's own value and not a
     /// rebuild of it**: measured, `additional 'JUSTONE'` puts a `String` in
@@ -621,6 +629,10 @@ impl Activity {
             // A quiet method raises nothing, so no trap a FINALLY clause
             // claimed is released in it.
             finally_claim: _,
+            // Set only between a CATCH clause taking a condition and the
+            // clause's opening, which no quiet method runs between.
+            catch_echoed: _,
+            catch_paused: _,
             builtin_answered_nothing: _,
             value_buffer: _,
             running: _,
@@ -814,6 +826,8 @@ impl Activity {
             replied_level: None,
             native_tails: Vec::new(),
             pending_traps: VecDeque::new(),
+            catch_echoed: None,
+            catch_paused: None,
             pending_additional: None,
             native_frames_owed: Vec::new(),
             reraised_object: None,
@@ -968,6 +982,10 @@ impl Activity {
         let Activity {
             // Every push site roots the value as a temp before it lands here.
             value_buffer: _,
+            // An activation and an instruction, which hold no object.
+            catch_echoed: _,
+            // A value it holds was pushed as a temp when it was set.
+            catch_paused: _,
             builtin_answered_nothing: _,
             running,
             trace_cache: _,

@@ -540,7 +540,7 @@ macro_rules! region_ops {
                         $clause,
                         "TraceClause",
                     );
-                    if !$stale {
+                    if !$stale && !$self.take_catch_echo(*$index as usize) {
                         #[cfg(test)]
                         count_trace_op_echo();
                         // The indent this clause's own entry
@@ -2077,7 +2077,10 @@ macro_rules! open_clause {
             (opening.tabled, opening.position),
             counted,
         );
-        $from = if $stale && $self.open_with_runtime_trace($source, $clause) {
+        $from = if $stale
+            && !$self.take_catch_echo($index as usize)
+            && $self.open_with_runtime_trace($source, $clause)
+        {
             // Route the refusal through the region's existing cold exit.
             u32::MAX
         } else {

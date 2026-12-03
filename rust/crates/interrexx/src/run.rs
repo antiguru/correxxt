@@ -67,7 +67,7 @@ mod settings;
 
 // Condition traps and their delivery, `RAISE`, and `SIGNAL`.
 mod condition;
-pub(crate) use condition::{RaiseLayout, RaisePart, raise_slot};
+pub(crate) use condition::{CatchOpening, RaiseLayout, RaisePart, raise_slot};
 
 // `CALL` and function calls: resolving the name, running the arguments, entering the callee.
 mod call;
@@ -3272,6 +3272,35 @@ impl Interp {
             self.trace_stepped_clause(is_label, is_command, line, indent, &text);
         }
         !self.activity.pending_traps.is_empty() && self.trace_failure_queued()
+    }
+
+    /// Whether the clause at `index` of the running activation is a CATCH
+    /// clause that was echoed as it took its condition, which its opening
+    /// does not echo again. Answered once.
+    pub(crate) fn take_catch_echo(&mut self, index: usize) -> bool {
+        if self.activity.catch_echoed.is_none() {
+            return false;
+        }
+        let here = (self.activation().id, index);
+        self.activity
+            .catch_echoed
+            .take_if(|echoed| *echoed == here)
+            .is_some()
+    }
+
+    /// What the pause taken as the CATCH clause at `index` of the running
+    /// activation took its condition answered, which the clause answers in
+    /// place of a pause of its own. Answered once.
+    pub(crate) fn take_catch_pause(
+        &mut self,
+        index: usize,
+    ) -> Option<crate::run::interpret::Pause> {
+        self.activity.catch_paused.as_ref()?;
+        let here = self.activation().id;
+        self.activity
+            .catch_paused
+            .take_if(|(activation, at, _)| *activation == here && *at == index)
+            .map(|(_, _, pause)| pause)
     }
 
     /// The same echo with **no gate at all**, for a caller that has already

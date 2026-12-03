@@ -9,6 +9,8 @@ use super::{
     Trap, TrappedCondition, body_of, names_no_error, throw_syntax_condition,
 };
 use crate::error::FailureSite;
+use crate::run::interpret::Pause;
+use interrexx_parse::ProgramSource;
 
 impl Interp {
     /// `SIGNAL ON`/`OFF` and `CALL ON`/`OFF`, which are one instruction with
@@ -738,7 +740,7 @@ impl Interp {
         // of them leaves untrapped is offered to it as an error from the
         // clause is (r[cond.traps.signal.call]).
         let fired = (!from_claim).then(|| raised.condition.as_bytes().to_vec());
-        match self.take_trapped_condition(raised, false, fired.as_deref()) {
+        match self.take_trapped_condition(raised, false, fired.as_deref(), None) {
             Ok(Some(exit)) => Ok(Flow::Exit(exit)),
             Ok(None) => Ok(Flow::Signal(target)),
             Err(failure) if fired.is_some() => self.offer_to_trap(failure),
@@ -778,8 +780,9 @@ impl Interp {
     pub(crate) fn take_caught_condition(
         &mut self,
         raised: Box<Raised>,
+        clause: CatchOpening<'_, '_>,
     ) -> Result<Option<Option<ObjRef>>, Failure> {
-        self.take_trapped_condition(raised, true, None)
+        self.take_trapped_condition(raised, true, None, Some(clause))
     }
 
     /// The condition information a trap that fired, or a CATCH clause, sets
@@ -791,6 +794,7 @@ impl Interp {
         mut raised: Box<Raised>,
         catch: bool,
         fired: Option<&[u8]>,
+        opening: Option<CatchOpening<'_, '_>>,
     ) -> Result<Option<Option<ObjRef>>, Failure> {
         // A thrown `HALT` calls the halt exit's clear at each level that
         // takes it, before anything of the taking is done, as a `RAISE`d one
@@ -929,9 +933,31 @@ impl Interp {
         // The handlers run as called from the failed clause: an error one of
         // them raises that nothing takes has that clause as the handler's
         // caller in its traceback, as on the FINALLY path
-        // (`r[instr.catch.handlers]`).
-        let delivered = self.deliver_pending(false);
+        // (`r[instr.catch.handlers]`). A CATCH clause starts before they
+        // run: it is traced, and paused after in interactive tracing, ahead of
+        // them (`r[instr.catch.trace]`).
+        let opens = opening.is_some() && self.owes_pending_handler();
+        let opened = match opening {
+            Some(opening) if opens => self.open_catch_clause(opening),
+            _ => Ok(()),
+        };
+        // What the clause was echoed and paused with is held aside while the
+        // handlers run, as a CATCH clause of a handler's own opens the same
+        // way and must not take it. A handler that fails leaves the clause
+        // unopened, and what it held is not owed to the next condition that
+        // clause takes.
+        let held = opens.then(|| {
+            (
+                self.activity.catch_echoed.take(),
+                self.activity.catch_paused.take(),
+            )
+        });
+        let delivered = opened.and_then(|()| self.deliver_pending(false));
         if delivered.is_ok() {
+            if let Some((echoed, paused)) = held {
+                self.activity.catch_echoed = echoed;
+                self.activity.catch_paused = paused;
+            }
             if let Some(condition) = fired {
                 self.remove_fired_trap(condition);
             }
@@ -955,6 +981,55 @@ impl Interp {
                 Err(failure)
             }
         }
+    }
+
+    /// Whether a `CALL ON` handler is owed to the running activation at this
+    /// boundary: a condition [`Interp::deliver_pending`] would deliver here.
+    fn owes_pending_handler(&self) -> bool {
+        let here = self.activation().id;
+        let depth = self.activity.fragment_depth;
+        self.activity.pending_traps.iter().any(|pending| {
+            pending.activation == here && pending.fragment_depth == depth && !pending.request
+        })
+    }
+
+    /// Echoes the CATCH clause that took a condition, and takes the pause
+    /// interactive tracing owes after it, where the clause starts, which is
+    /// before the `CALL ON` handlers the failing clause queued run. The
+    /// clause's own opening then echoes nothing and answers what the pause
+    /// answered ([`Interp::take_catch_echo`], [`Interp::take_catch_pause`]).
+    fn open_catch_clause(&mut self, opening: CatchOpening<'_, '_>) -> Result<(), Failure> {
+        let CatchOpening {
+            code,
+            source,
+            index,
+        } = opening;
+        let Some(instruction) = code.body.instructions.get(index) else {
+            return Ok(());
+        };
+        let here = self.activation().id;
+        if self.tracing_clause(false, false)
+            && let Some((line, text)) = self.clause_site(source, instruction)
+        {
+            let indent = self.printed_indent(code, index);
+            self.trace_stepped_clause(false, false, line, indent, &text);
+            self.activity.catch_echoed = Some((here, index));
+        }
+        if self.traced_mode().debug {
+            // `=` there runs nothing again: the handlers are what follows.
+            let pause =
+                match self.debug_pause_after_clause(code, index, instruction, source, None)? {
+                    Pause::Again => Pause::Go,
+                    pause => pause,
+                };
+            // A value a line typed at the pause left the clause with lives
+            // while the handlers run.
+            if let Pause::Transfer(Flow::Exit(Some(value)) | Flow::Return(Some(value))) = &pause {
+                self.roots.activity_mut().push_temp(*value);
+            }
+            self.activity.catch_paused = Some((here, index, pause));
+        }
+        Ok(())
     }
 
     /// Runs every handler this clause boundary owes, in the order the
@@ -1413,4 +1488,14 @@ fn call_on_any_takes(condition: &[u8]) -> bool {
 /// condition but `SYNTAX` goes untrapped.
 fn ignored_in_debug_pause(frame: &crate::activation::Activation, condition: &[u8]) -> bool {
     frame.flags.debug_pause() && condition != b"SYNTAX"
+}
+
+/// The CATCH clause that takes a condition, which starts before the `CALL ON`
+/// handlers the failing clause queued run ([`Interp::take_caught_condition`]).
+#[derive(Clone, Copy)]
+pub(crate) struct CatchOpening<'a, 'c> {
+    pub(crate) code: &'a Code<'c>,
+    pub(crate) source: Option<&'a ProgramSource>,
+    /// The CATCH instruction.
+    pub(crate) index: usize,
 }
