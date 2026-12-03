@@ -285,7 +285,7 @@ pub(crate) enum Op {
     /// The `SIGNAL` at `index`, in whichever of its three forms that
     /// instruction carries.
     Signal { index: u32, src: Option<u16> },
-    /// One step of a `USE ARG` clause that has a default expression.
+    /// One step of a `USE ARG` clause.
     UseArg(UseArgOp),
     /// The `PARSE`, `ARG` or `PULL` at `index`: takes its first parse
     /// string, from register `src` for `PARSE VALUE`, and walks the

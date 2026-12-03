@@ -2009,15 +2009,14 @@ fn compile_attempt(
                     close_region(&mut ops, at_op)?;
                     registers.release(mark);
                 }
-                // Only clauses with defaults need a conditional region. The
-                // default-free binder still runs as a single Op::Exec. A
-                // target past the slots a `u16` numbers is a width of the
-                // clause.
+                // A `USE ARG` binds one target per op, and a target with a
+                // default skips the ops that compute it when its argument is
+                // there. A target past the slots a `u16` numbers is a width
+                // of the clause.
                 InstructionKind::Use(use_)
                     if let Use::Arg {
                         strict, targets, ..
-                    } = &**use_
-                        && targets.iter().flatten().any(|t| t.default.is_some()) =>
+                    } = &**use_ =>
                 {
                     if u16::try_from(targets.len()).is_err() {
                         return Err(Width::CallArguments.into());
@@ -2037,44 +2036,27 @@ fn compile_attempt(
                         let slot = u16::try_from(slot).expect("the targets fit u16");
                         let bind = op_index(&ops)?;
                         ops.push(Op::UseArg(UseArgOp::Bind { slot, skip: 0 }));
-                        let Some(default) = &target.default else {
-                            for root in message_target_parts(&body.exprs, target.target) {
-                                compile_value_region(
-                                    &mut value_ops,
-                                    &mut value_regions,
-                                    echoes_values,
-                                    &mut consts,
-                                    &mut registers,
-                                    &mut hints,
-                                    &mut calls,
-                                    &mut stack,
-                                    plan,
-                                    &body.exprs,
-                                    root,
-                                )?;
-                            }
-                            continue;
-                        };
-                        let mark = registers.mark();
-                        let src = registers.alloc()?;
-                        compile_slot(
-                            &mut ops,
-                            echoes_values,
-                            &mut consts,
-                            &mut registers,
-                            &mut hints,
-                            &mut calls,
-                            &mut stack,
-                            plan,
-                            &body.exprs,
-                            *default,
-                            src,
-                        )?;
-                        ops.push(Op::UseArg(UseArgOp::BindDefault { slot, src }));
-                        let skip = op_index(&ops)? - bind - 1;
-                        ops[usize::cast_from(bind)] = Op::UseArg(UseArgOp::Bind { slot, skip });
-                        // Above the default's register, which the binder
-                        // reads before the target's parts run.
+                        if let Some(default) = &target.default {
+                            let mark = registers.mark();
+                            let src = registers.alloc()?;
+                            compile_slot(
+                                &mut ops,
+                                echoes_values,
+                                &mut consts,
+                                &mut registers,
+                                &mut hints,
+                                &mut calls,
+                                &mut stack,
+                                plan,
+                                &body.exprs,
+                                *default,
+                                src,
+                            )?;
+                            ops.push(Op::UseArg(UseArgOp::BindDefault { slot, src }));
+                            let skip = op_index(&ops)? - bind - 1;
+                            ops[usize::cast_from(bind)] = Op::UseArg(UseArgOp::Bind { slot, skip });
+                            registers.release(mark);
+                        }
                         for root in message_target_parts(&body.exprs, target.target) {
                             compile_value_region(
                                 &mut value_ops,
@@ -2090,7 +2072,6 @@ fn compile_attempt(
                                 root,
                             )?;
                         }
-                        registers.release(mark);
                     }
                     close_region(&mut ops, at)?;
                 }
@@ -2178,29 +2159,6 @@ fn compile_attempt(
                 | InstructionKind::Address { .. }
                 | InstructionKind::Trace { .. }
                 | InstructionKind::Options { .. } => {
-                    // A `USE ARG` with no defaults binds from `Op::Exec`, and
-                    // runs its message-term targets' parts from value regions.
-                    if let InstructionKind::Use(use_) = &instruction.kind
-                        && let Use::Arg { targets, .. } = &**use_
-                    {
-                        for target in targets.iter().flatten() {
-                            for root in message_target_parts(&body.exprs, target.target) {
-                                compile_value_region(
-                                    &mut value_ops,
-                                    &mut value_regions,
-                                    echoes_values,
-                                    &mut consts,
-                                    &mut registers,
-                                    &mut hints,
-                                    &mut calls,
-                                    &mut stack,
-                                    plan,
-                                    &body.exprs,
-                                    root,
-                                )?;
-                            }
-                        }
-                    }
                     let at = op_index(&ops)?;
                     let echo = echoes(trace, instruction);
                     ops.push(Op::Clause {

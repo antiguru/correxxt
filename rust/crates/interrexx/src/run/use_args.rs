@@ -131,39 +131,6 @@ impl Interp {
         );
     }
 
-    /// `USE ARG`/`USE STRICT ARG` with no defaults: bind the call's arguments
-    /// to this instruction's targets, positionally, a message-term target's
-    /// parts from the clause's value `regions`. Out of line, so that the
-    /// `Op::Exec` arm every other delegated instruction takes stays small.
-    #[inline(never)]
-    pub(crate) fn exec_use_arg(
-        &mut self,
-        code: &Code<'_>,
-        regions: &ClauseRegions<'_>,
-        use_: &Use,
-    ) -> Result<(), Failure> {
-        let Use::Arg {
-            strict,
-            allow_optionals,
-            targets,
-        } = use_
-        else {
-            return Err(Loud::op_not_driven("a USE LOCAL bound as a USE ARG").into());
-        };
-        let (strict, allow_optionals) = (*strict, *allow_optionals);
-        let in_method = self.activation().entry == Entry::Method;
-        if strict {
-            self.check_use_argument_count(allow_optionals, targets, in_method)?;
-        }
-
-        for (index, target) in targets.iter().enumerate() {
-            let Some(target) = target else { continue };
-            let argument = self.use_argument_at(index);
-            self.bind_use_target(code, regions, index, target, argument, strict, in_method)?;
-        }
-        Ok(())
-    }
-
     #[inline(always)]
     fn check_use_argument_count(
         &self,

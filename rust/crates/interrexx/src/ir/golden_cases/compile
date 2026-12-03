@@ -2288,36 +2288,38 @@ registers: 2
 consts: 'a b'
 
 # a USE ARG's message-term targets run their parts from value regions
-# With no defaults the clause binds from `Exec`; with one, from its
-# `UseArg` ops, the default's register below the target's regions.
+# The clause binds from its `UseArg` ops, one per target, defaults or
+# none; a target's regions may reuse its default's register, which the
+# binder has read before they run.
 compile
 use arg d~x, e[k()]
 use arg d~x, e[k()] = 'z'
 ----
-0: Clause index=0 end=2
-1: Exec index=0
-2: Clause index=1 end=7
-3: UseArg Bind { slot: 0, skip: 0 }
-4: UseArg Bind { slot: 1, skip: 2 }
-5: Const dst=0 konst=0
-6: UseArg BindDefault { slot: 1, src: 0 }
+0: Clause index=0 end=3
+1: UseArg Bind { slot: 0, skip: 0 }
+2: UseArg Bind { slot: 1, skip: 0 }
+3: Clause index=1 end=8
+4: UseArg Bind { slot: 0, skip: 0 }
+5: UseArg Bind { slot: 1, skip: 2 }
+6: Const dst=0 konst=0
+7: UseArg BindDefault { slot: 1, src: 0 }
 value node=0:
-7: Load read=Simple at=0 dst=0
-8: Answer src=0
+8: Load read=Simple at=0 dst=0
+9: Answer src=0
 value node=2:
-9: Load read=Simple at=1 dst=0
-10: Answer src=0
+10: Load read=Simple at=1 dst=0
+11: Answer src=0
 value node=3:
-11: CallArgs node=3 site=0 argc=0 dst=0
-12: Answer src=0
+12: CallArgs node=3 site=0 argc=0 dst=0
+13: Answer src=0
 value node=5:
-13: Load read=Simple at=0 dst=0
-14: Answer src=0
+14: Load read=Simple at=0 dst=0
+15: Answer src=0
 value node=7:
-15: Load read=Simple at=1 dst=1
-16: Answer src=1
+16: Load read=Simple at=1 dst=0
+17: Answer src=0
 value node=8:
-17: CallArgs node=8 site=1 argc=0 dst=1
-18: Answer src=1
-registers: 2
+18: CallArgs node=8 site=1 argc=0 dst=0
+19: Answer src=0
+registers: 1
 consts: 'z'

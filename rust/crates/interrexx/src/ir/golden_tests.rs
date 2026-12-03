@@ -42,7 +42,7 @@ fn intermediates() -> ChunkTrace {
 }
 
 #[test]
-fn use_arg_compiles_defaults_without_splitting_the_default_free_binder() {
+fn use_arg_compiles_one_bind_op_per_target() {
     let source = b"use strict arg >a, b = (a + 1), , d = (f())\n";
     let chunk = compile_for_test(source).expect("compiled defaults");
     let ops = render(&chunk);
@@ -59,7 +59,11 @@ fn use_arg_compiles_defaults_without_splitting_the_default_free_binder() {
     assert!(!ops.contains("Exec"), "{ops}");
 
     let chunk = compile_for_test(b"use strict arg >a, b\n").expect("compiled USE ARG");
-    assert_eq!(render(&chunk), "0: Clause index=0 end=2\n1: Exec index=0\n");
+    assert_eq!(
+        render(&chunk),
+        "0: Clause index=0 end=4\n1: UseArg CheckCount\n\
+         2: UseArg Bind { slot: 0, skip: 0 }\n3: UseArg Bind { slot: 1, skip: 0 }\n"
+    );
 }
 
 /// The setting `TRACE R` puts in force, as far as compilation can see it.

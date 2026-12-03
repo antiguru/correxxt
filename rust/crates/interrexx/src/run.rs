@@ -1171,9 +1171,9 @@ impl Interp {
                     self.exec_use_local(code, variables, first_instruction)?;
                     Ok(Flow::Next)
                 }
-                // A `USE ARG` runs from its op: `exec_op` binds it with the
-                // chunk its targets' value regions are in, so nothing reaches
-                // this arm with one.
+                // A `USE ARG` runs from its ops (`Op::UseArg`), which hand the
+                // binder the chunk its targets' value regions are in, so
+                // nothing reaches this arm with one.
                 Use::Arg { .. } => Err(Loud::instruction(&instruction.kind).into()),
             },
 
@@ -2877,22 +2877,6 @@ impl Interp {
                     return Ok(parked);
                 }
                 self.exec_guard(code, chunk, registers, index, guard, source)
-            }
-            None if let InstructionKind::Use(use_) = &instruction.kind
-                && matches!(**use_, Use::Arg { .. }) =>
-            {
-                #[cfg(test)]
-                if let Some(parked) = self.scripted_park() {
-                    return Ok(parked);
-                }
-                let regions = crate::ir::ClauseRegions {
-                    chunk,
-                    registers,
-                    index,
-                    source,
-                };
-                self.exec_use_arg(code, &regions, use_)?;
-                Ok(ExecOutcome::Done(Flow::Next))
             }
             None => self.exec_instruction(
                 code,
