@@ -988,7 +988,7 @@ handler 1
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('', 'say "P1"', '', 'say "P2"', '', 'say "P3"', '', -
-  'say "P4"', '', 'say "P5"', '', 'say "P6"', '', 'say "P7"', '', 'say "P8"', '', 'say "P9"', '')))
+  'say "P4"', '', 'say "P5"', '', 'say "P6"', '', 'say "P7"', '', 'say "P8"', '', 'say "P9"', '', 'say "P10"', '', 'say "P11"', '')))
 .traceoutput~destination(.show~new)
 call on notready
 n = 0
@@ -1063,9 +1063,11 @@ P8
 P9
     13 *-*   x = linein('no-such-file.txt') || (1/0)
     14 *-* catch syntax
+P10
     15 *-*   say 'caught' n
        >>>     "caught 2"
 caught 2
+P11
     16 *-* end
     17 *-* exit
 ```
