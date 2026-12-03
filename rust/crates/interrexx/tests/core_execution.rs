@@ -222,9 +222,8 @@ fn unbounded_call_recursion_raises_11_1_rather_than_overflowing() {
     // The report's own two lines, verbatim from the oracle. Everything above
     // them is the echo stack, one `call sub` per activation the recursion
     // reached -- the same shape the oracle prints, at a different depth: it
-    // echoes as many lines as its native stack allows (27,318 when this was
-    // recorded, 22,490 under an 8 MiB `ulimit -s`; see `MAX_ACTIVATION_DEPTH`)
-    // where this echoes `MAX_ACTIVATION_DEPTH` of them.
+    // echoes as many lines as its native stack allows (see
+    // `MAX_ACTIVATION_DEPTH`) where this echoes `MAX_ACTIVATION_DEPTH` of them.
     assert!(
         stderr.ends_with(&expand(&format!(
             "     2 *-* call sub\n\
