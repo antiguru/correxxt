@@ -491,18 +491,21 @@ After REPLY, the rest of the method runs on another activity, where a CATCH
 clause or a trap of the method can still take the condition; one that nothing
 takes there is reported and ends that activity alone. A thrown condition that
 nothing takes in an <code>UNINIT</code> method is dropped.</p>
-<pre><code class="language-rexx">m = .worker~new~start('run')
+<pre><code class="language-rexx">.local~shown = .EventSemaphore~new
+m = .worker~new~start('run')
 do
   x = m~result
 catch c = user stop
   say 'result threw' c~thrown c~propagated m~hasError
 end
 say .worker~new~early
+.shown~post
 ::class worker
 ::method run
   throw user stop
 ::method early
   reply 'answered first'
+  .shown~wait
   do
     throw user later
   catch user later

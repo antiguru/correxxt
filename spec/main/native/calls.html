@@ -1150,6 +1150,15 @@ called for: the SAY clause for an <code>RXSIO</code> exit, the clause of an <cod
 <code>RXFNC</code>, <code>RXCMD</code>, <code>RXNOVAL</code> or <code>RXVALUE</code> exit, and for <code>RXHLT</code> and <code>RXTRC</code>,
 which are called after a clause, the clause that has just run. A CATCH clause
 around that clause takes it.</p>
+<div class="rule" id="r-native.calls.halt.clear"><a href="#r-native.calls.halt.clear">[native.calls.halt.clear]</a></div>
+<p>A registered <code>RXHLT</code> exit is called with <code>RXHLTCLR</code>, to clear the halt it
+reports, where a trap or a CATCH clause takes a HALT condition, whether a halt
+request, a <code>RAISE</code> or a <code>THROW</code> started it: once at each level that takes it,
+so again where a <code>RAISE PROPAGATE</code> or <code>THROW PROPAGATE</code> passes it to a level
+that takes it too. A <code>SIGNAL ON HALT</code> trap whose label is missing calls the
+clear before it raises error 16.1. A HALT that nothing takes calls no clear,
+nor does one that reaches its caller only as the error 4.1 it becomes, whatever
+clause then meets that error.</p>
 <div class="rule" id="r-native.calls.throw-object"><a href="#r-native.calls.throw-object">[native.calls.throw-object]</a></div>
 <p><code>ThrowObject</code>, in the thread table from <code>THREAD_INTERFACE_VERSION_5_3_0</code> on,
 throws the condition a condition object describes. It checks and reads the
