@@ -197,8 +197,8 @@ of a loop's header and of SELECT CASE, an INTERPRET in the block, and the
 internal routines it calls, with or without PROCEDURE. A condition raised in
 an external routine or a method is caught only if it leaves that routine or
 method, as a SYNTAX error does. The block does not catch a condition that
-a RAISE in its own instructions, or in an internal routine it calls, raises
-([RAISE](raise.md) raises it for the caller), except that of RAISE SYNTAX,
+a RAISE in its own instructions, or in an internal routine it calls, raises,
+as that condition ([RAISE](raise.md) raises it for the caller), except that of RAISE SYNTAX,
 which is raised where it runs. The CATCH clauses do not cover each other: a condition raised in one of
 them goes past the block.
 A HALT or NOMETHOD that a RAISE with no RETURN raises is offered in its
