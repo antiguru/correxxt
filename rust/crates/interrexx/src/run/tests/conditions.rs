@@ -421,6 +421,29 @@ fn a_rethrown_condition_reports_4_901_only_for_a_description_not_null() {
     }
 }
 
+/// The condition object a THROW or a RAISE makes holds, as its description,
+/// the String that is the DESCRIPTION value's string value, not the value:
+/// an Array of two items is held as the String of its items, one per line
+/// (`r[instr.raise.description]`). The output is the oracle's.
+#[test]
+fn a_raised_or_thrown_description_is_held_as_its_string_value() {
+    let source = b"do\n  throw user x description (.array~of(1, 2))\n\
+                   catch c = user x\n\
+                   say c~description~class '['c~description~changestr('0a'x, '+')']'\n\
+                   end\n\
+                   signal on user y\ncall u\nsay 'not reached'\nexit\n\
+                   y:\n\
+                   say condition('o')~description~class \
+                   '['condition('d')~changestr('0a'x, '+')']'\n\
+                   exit\n\
+                   u:\n  raise user y description (.array~of(5, 6)) return\n";
+    let mut interp = Interp::new();
+    assert_eq!(
+        String::from_utf8_lossy(&say_output(&mut interp, source)),
+        "The String class [1+2]\nThe String class [5+6]\n"
+    );
+}
+
 /// `RC` is the major for a trapped `SYNTAX` however it arose, the raise's
 /// own argument for `ERROR`, and untouched for `NOVALUE` -- three rows
 /// that no two of which share a rule.

@@ -1,10 +1,10 @@
-/* A raised SYNTAX condition whose failed send a FINALLY clause holds keeps
-   the DESCRIPTION string and the ADDITIONAL objects its RAISE named, in the
-   trap that takes it and in the send's errorCondition, as it does with no
-   FINALLY.
+/* A raised SYNTAX condition from a failed send inside a DO with a FINALLY
+   clause keeps the DESCRIPTION string and the ADDITIONAL objects its RAISE
+   named, in the trap that takes it and in the send's errorCondition, as it
+   does with no FINALLY; the FINALLY clause runs before the trap is taken.
    The SIGNAL ON trap is taken both in a caller of a ::routine, which does
-   not inherit it, so the FINALLY clause holds the send, and in an internal
-   routine, which inherits it, so the trap takes the send directly. */
+   not inherit it, so the condition leaves the routine after its FINALLY
+   clause, and in an internal routine, which inherits it. */
 m = .message~new(.t~new, 'plain')
 do
   call held m

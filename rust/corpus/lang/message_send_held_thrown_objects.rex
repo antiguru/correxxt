@@ -1,7 +1,8 @@
-/* A thrown condition whose failed send a FINALLY clause holds keeps the
-   objects its THROW named (ADDITIONAL, RC, and the string of DESCRIPTION)
-   in the trap that takes it and in the send's errorCondition, as it does
-   with no FINALLY; so does a raised SYNTAX condition's DESCRIPTION. */
+/* A thrown condition from a failed send inside a DO with a FINALLY clause
+   keeps the objects its THROW named (ADDITIONAL, RC, and the string of
+   DESCRIPTION) in the CATCH clause that takes it and in the send's
+   errorCondition, as it does with no FINALLY; so does a raised SYNTAX
+   condition's DESCRIPTION. */
 m = .message~new(.t~new, 'boom')
 do
   call sender m
