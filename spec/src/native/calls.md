@@ -570,10 +570,15 @@ r[native.calls.condition-object.description]
 The description of a condition raised from a condition object is the object
 the `DESCRIPTION` entry of that Directory holds, whether it is a string or
 not: the condition object's `DESCRIPTION` is that object, and so is what
-`CONDITION('D')` answers. A condition that `ThrowObject` throws with a
-description that `IsString` does not [count as a string](r:native.calls.isstring)
-is reported as `SYNTAX 4.1` when nothing takes it, as
-[a thrown condition](r:instr.throw.untrapped) with such a description is.
+`CONDITION('D')` answers. The entry is the Directory's own object, which nothing
+converts, whatever [RAISE](r:instr.raise.description) makes of a description it
+is given. A condition that `ThrowObject` throws with a description that
+`IsString` does not [count as a string](r:native.calls.isstring) is reported as
+`SYNTAX 4.1` when nothing takes it, as [a thrown
+condition](r:instr.throw.untrapped) with such a description is. A condition
+that `RaiseConditionObject` raises keeps the string value of such a
+description as its text, so a `NOMETHOD` condition that nothing takes is still
+`SYNTAX 97.1`, naming that value as the message.
 
 ```rexx
 call on user n2zqobj name h
@@ -625,6 +630,25 @@ call fxthrowobject d
 
 ```output rc=252
 4.1:
+```
+
+```rexx
+.traceoutput~destination(.errorCodes~new)
+d = .directory~new
+d~condition = 'NOMETHOD'
+d~description = .array~of(1, 2)
+d~additional = .array~of('x')
+call fxconditionobject d
+::requires 'specfixture' LIBRARY
+::class errorCodes
+::method unknown
+  use arg name, args
+  parse value args[1] with first code .
+  if first == 'Error' & code~pos('.') > 0 then .output~lineout(code)
+```
+
+```output rc=159
+97.1:
 ```
 
 r[native.calls.send]

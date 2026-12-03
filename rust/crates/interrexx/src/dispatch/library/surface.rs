@@ -926,11 +926,12 @@ impl Surface for Interp {
             rc_object = entry(self, b"RC");
             let rc = rc_object.map(|rc| self.unsent_string_value_text(rc));
             // The condition object keeps a description that is not a string
-            // as the object it is; the condition itself carries no text for
-            // it, so thrown and taken by nothing it is reported as having
-            // none (`r[native.calls.condition-object.description]`).
+            // as the object it is; a thrown condition carries no text for
+            // it, so taken by nothing it is reported as having none
+            // (`r[native.calls.condition-object.description]`). A raised one
+            // keeps the text, which an untrapped NOMETHOD names its message by.
             Raised {
-                description: description.filter(|_| !object_description),
+                description: description.filter(|_| !(thrown && object_description)),
                 rc,
                 ..Raised::condition(Cow::Owned(String::from_utf8_lossy(&name).into_owned()))
             }
