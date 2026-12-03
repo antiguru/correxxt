@@ -394,6 +394,7 @@ say 'not reached either'
 loop 2
 trapped 2 LIT 4 41 OFF
 </code></pre>
+<p class="example-status">Exit code 215.</p>
 <pre><code class="language-rexx">address system
 signal on error name e
 'echo sent; exit 3'
@@ -460,6 +461,7 @@ notready:
     14 *-*       y = 1/0
      6 *-*     x = linein('no-such-file.txt') || zz
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <pre><code class="language-rexx">call on notready
 signal on syntax
 x = linein('no-such-file.txt') || (1/0)
@@ -544,6 +546,7 @@ x = 1 + 'a'
 </code></pre>
 <pre><code class="language-output rc=240">before
 </code></pre>
+<p class="example-status">Exit code 240.</p>
 <h2 id="call-traps"><a class="header" href="#call-traps">CALL traps</a></h2>
 <div class="rule" id="r-cond.traps.call"><a href="#r-cond.traps.call">[cond.traps.call]</a></div>
 <p>When a CALL trap answers a condition, the clause that raised it finishes
@@ -704,6 +707,7 @@ raised the condition has finished.</p>
 address system 'exit 3'
 </code></pre>
 <pre><code class="language-output rc=213"></code></pre>
+<p class="example-status">No output. Exit code 213.</p>
 <h2 id="the-delayed-state"><a class="header" href="#the-delayed-state">The delayed state</a></h2>
 <div class="rule" id="r-cond.traps.delay"><a href="#r-cond.traps.delay">[cond.traps.delay]</a></div>
 <p>While the state of a CALL trap is <code>DELAY</code>, a condition that is raised for it

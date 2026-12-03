@@ -416,16 +416,19 @@ leave
 <pre><code class="language-output rc=228">before
 unreached leave is no error
 </code></pre>
+<p class="example-status">Exit code 228.</p>
 <pre><code class="language-rexx">say 'before'
 if 0 then leave x y
 say 'unreached'
 </code></pre>
 <pre><code class="language-output rc=235"></code></pre>
+<p class="example-status">No output. Exit code 235.</p>
 <pre><code class="language-rexx">say 'before'
 if 0 then leave 'x'
 say 'unreached'
 </code></pre>
 <pre><code class="language-output rc=236"></code></pre>
+<p class="example-status">No output. Exit code 236.</p>
 
                     </main>
 

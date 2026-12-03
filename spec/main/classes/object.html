@@ -1997,6 +1997,7 @@ bad: say 'SYNTAX' condition('o')~code
 </code></pre>
 <pre><code class="language-output no-oracle">SYNTAX 93.900
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <pre><code class="language-rexx">say 'before'
 m = .array~method('ITEMS')
 o = .w~new
@@ -2014,6 +2015,7 @@ bad: say 'SYNTAX' condition('o')~code
 after
 SYNTAX 93.900
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <blockquote>
 <p><strong>Note.</strong> A <code>String</code> method is one of these: run on an object that is no
 string, it raises <code>SYNTAX 93.900</code> too, and does not work on the object's
@@ -2033,6 +2035,7 @@ bad: say 'SYNTAX' condition('o')~code
 </code></pre>
 <pre><code class="language-output no-oracle">SYNTAX 93.900
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.object.deviation.28"><a href="#r-class.object.deviation.28">[class.object.deviation.28]</a></div>
 <p>A <code>.ROUTINES</code> entry that is not a routine is refused when it is called: the
 program ends with exit code 120. ooRexx casts the entry unchecked and crashes.
@@ -2048,6 +2051,7 @@ say 'after'
 </code></pre>
 <pre><code class="language-output no-oracle rc=120">set
 </code></pre>
+<p class="example-status">Exit code 120. Not run on the oracle.</p>
 <div class="rule" id="r-class.object.deviation.32"><a href="#r-class.object.deviation.32">[class.object.deviation.32]</a></div>
 <p>When the class method <code>new</code> of a class answers an object that it did not
 build, <code>enhanced</code> leaves that object as it is, as <a href="index.html#r-class.index.deviation.32">the chapter
@@ -2101,6 +2105,7 @@ say 'after'
 <pre><code class="language-output rc=120">named
 before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-class.object.deviation.105"><a href="#r-class.object.deviation.105">[class.object.deviation.105]</a></div>
 <p>A message that <code>start</code> or <code>startWith</code> sends is checked for <code>PRIVATE</code> and
 <code>PACKAGE</code> access as the same message sent directly by the code that started

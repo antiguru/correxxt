@@ -388,11 +388,13 @@ quit: exit 5
 </code></pre>
 <pre><code class="language-output rc=5">before exit
 </code></pre>
+<p class="example-status">Exit code 5.</p>
 <pre><code class="language-rexx">say 'before error'
 say 1 / 0
 </code></pre>
 <pre><code class="language-output rc=214">before error
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <div class="rule" id="r-env.invocation.uninit"><a href="#r-env.invocation.uninit">[env.invocation.uninit]</a></div>
 <p>The interpreter sends the message <code>UNINIT</code> to an object that has a method of
 that name when it finds that the program cannot reach the object any more;
@@ -487,6 +489,7 @@ return 3
 <pre><code class="language-output rc=3">after 1
 after2
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <pre><code class="language-rexx">.error~destination(.stdout)
 bad = .bad~new
 say 'main'
@@ -497,6 +500,7 @@ return 3
 </code></pre>
 <pre><code class="language-output rc=3">main
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <blockquote>
 <p><strong>Note.</strong> What happens to an activity that is still running when the main
 program ends, and to the activities that an <code>UNINIT</code> method starts, is the

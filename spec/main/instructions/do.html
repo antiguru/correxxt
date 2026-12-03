@@ -1032,6 +1032,7 @@ are found when the program is read, so no clause of the program runs.</p>
 do i = 1 to 2; say i; end j
 </code></pre>
 <pre><code class="language-output rc=246"></code></pre>
+<p class="example-status">No output. Exit code 246.</p>
 <pre><code class="language-rexx">call try 'do Abc = 1 to 2; end aBC'
 call try 'do s.k = 1 to 2; end S.K'
 call try 'do s.k = 1 to 2; end s.j'
@@ -1099,10 +1100,12 @@ when the clause runs.</p>
 do i = 1 to 3 by 1 to 5; end
 </code></pre>
 <pre><code class="language-output rc=229"></code></pre>
+<p class="example-status">No output. Exit code 229.</p>
 <pre><code class="language-rexx">say 'before'
 do while 1 until 1; end
 </code></pre>
 <pre><code class="language-output rc=229"></code></pre>
+<p class="example-status">No output. Exit code 229.</p>
 <pre><code class="language-rexx">call try 'do i = 1 to by; end'
 call try 'do i = 1 to 2 by; end'
 call try 'do i = 1 for; end'

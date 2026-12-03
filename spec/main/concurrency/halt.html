@@ -780,6 +780,7 @@ a ticker went off 1
 a ticker went off 2
 a ticker went off 3
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <pre><code class="language-rexx">f = SysTempFileName('conc-halt-????.rex')
 do line over .resources~child
   call lineout f, line
@@ -912,6 +913,7 @@ say 1 / 0
 a message ran EXIT 7
 a message ran a division by zero
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <blockquote>
 <p><strong>Note.</strong> The status 214 is <code>256</code> minus the major number 42 of the division
 (<a href="../environment/invocation.html#r-env.invocation.status">the status rule</a>). What the program writes of the
@@ -1313,6 +1315,7 @@ say .local~sendWith('ZZZ=', .array~new(1))
 </code></pre>
 <pre><code class="language-output rc=120">main: before the refusal
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-conc.halt.deviation.162"><a href="#r-conc.halt.deviation.162">[conc.halt.deviation.162]</a></div>
 <p>An <code>init</code> that is sent to an <code>Alarm</code> or a <code>Ticker</code> after the one that <code>new</code>
 sent (<a href="../classes/alarm.html#r-class.alarm.init"><code>Alarm</code>'s <code>init</code></a>, <a href="../classes/ticker.html#r-class.ticker.init"><code>Ticker</code>'s

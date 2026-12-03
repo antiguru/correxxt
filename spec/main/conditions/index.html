@@ -361,6 +361,7 @@ say 'not reached'
 </code></pre>
 <pre><code class="language-output rc=159">before
 </code></pre>
+<p class="example-status">Exit code 159.</p>
 <pre><code class="language-rexx">say 'before'
 call mid
 say 'not reached'
@@ -373,6 +374,7 @@ mid:
 <pre><code class="language-output rc=214">before
 in mid
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <div class="rule" id="r-cond.index.thrown"><a href="#r-cond.index.thrown">[cond.index.thrown]</a></div>
 <p>A condition that <a href="../instructions/throw.html">THROW</a> raises is thrown, and it
 goes where a SYNTAX condition goes rather than where a raised one does: it is
@@ -392,6 +394,7 @@ r: procedure
   throw user late
 </code></pre>
 <pre><code class="language-output rc=252"></code></pre>
+<p class="example-status">No output. Exit code 252.</p>
 <div class="rule" id="r-cond.index.read"><a href="#r-cond.index.read">[cond.index.read]</a></div>
 <p>An error that is found while a program is read, before any of its clauses
 runs, is not a condition that a trap can see, except in the text of an

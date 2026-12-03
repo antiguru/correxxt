@@ -211,6 +211,7 @@ outer 1
 outer 2
 inner
 </code></pre>
+<p class="example-status">Exit code 9.</p>
 <pre><code class="language-rexx">say 'start'
 x = quit()
 say 'not reached'
@@ -243,6 +244,7 @@ helper:
 main goes on from method
 and on from routine
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <div class="rule" id="r-instr.exit.end"><a href="#r-instr.exit.end">[instr.exit.end]</a></div>
 <p>When the program runs past its last clause, it ends as if there were an EXIT
 without an expression, so the program has no value and the exit code is 0.
@@ -337,11 +339,13 @@ and <code>'-1073741823'</code> give 1.</p>
   return 7
 </code></pre>
 <pre><code class="language-output rc=5"></code></pre>
+<p class="example-status">No output. Exit code 5.</p>
 <pre><code class="language-rexx">say 'done'
 exit 5
 </code></pre>
 <pre><code class="language-output rc=5">done
 </code></pre>
+<p class="example-status">Exit code 5.</p>
 <pre><code class="language-rexx">exit .hidden~new
 ::class hidden
 ::method makestring private
@@ -350,36 +354,47 @@ exit 5
   return '24'
 </code></pre>
 <pre><code class="language-output rc=0"></code></pre>
+<p class="example-status">No output.</p>
 <pre><code class="language-rexx">exit 255
 </code></pre>
 <pre><code class="language-output rc=255"></code></pre>
+<p class="example-status">No output. Exit code 255.</p>
 <pre><code class="language-rexx">exit '  + 7  '
 </code></pre>
 <pre><code class="language-output rc=7"></code></pre>
+<p class="example-status">No output. Exit code 7.</p>
 <pre><code class="language-rexx">exit 1.5e1
 </code></pre>
 <pre><code class="language-output rc=15"></code></pre>
+<p class="example-status">No output. Exit code 15.</p>
 <pre><code class="language-rexx">exit 7.000
 </code></pre>
 <pre><code class="language-output rc=7"></code></pre>
+<p class="example-status">No output. Exit code 7.</p>
 <pre><code class="language-rexx">exit 7.5
 </code></pre>
 <pre><code class="language-output"></code></pre>
+<p class="example-status">No output.</p>
 <pre><code class="language-rexx">exit 'seven'
 </code></pre>
 <pre><code class="language-output"></code></pre>
+<p class="example-status">No output.</p>
 <pre><code class="language-rexx">exit 2147483649
 </code></pre>
 <pre><code class="language-output"></code></pre>
+<p class="example-status">No output.</p>
 <pre><code class="language-rexx">exit .mutablebuffer~new('13')
 </code></pre>
 <pre><code class="language-output rc=13"></code></pre>
+<p class="example-status">No output. Exit code 13.</p>
 <pre><code class="language-rexx">exit 4294967297
 </code></pre>
 <pre><code class="language-output"></code></pre>
+<p class="example-status">No output.</p>
 <pre><code class="language-rexx">exit
 </code></pre>
 <pre><code class="language-output"></code></pre>
+<p class="example-status">No output.</p>
 <h2 id="errors"><a class="header" href="#errors">Errors</a></h2>
 <div class="rule" id="r-instr.exit.syntax"><a href="#r-instr.exit.syntax">[instr.exit.syntax]</a></div>
 <p>A malformed expression in an EXIT raises the <code>SYNTAX</code> error of the
@@ -390,6 +405,7 @@ raises it when the INTERPRET runs.</p>
 exit 1 +
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">signal on syntax name e
 interpret 'say "first"; exit 1 +'
 e: say condition('o')~code

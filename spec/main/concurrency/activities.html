@@ -719,6 +719,7 @@ replied
 continuation error: 1 0
 the program goes on
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <blockquote>
 <p><strong>Note.</strong> The example ends with the exit status 3 that it gives itself,
 after a message failed, one raised a <code>USER</code> condition, and a continuation
@@ -979,6 +980,7 @@ say 'not reached'
 waiting for the copy: an Object
 waiting for the original:
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">o = .o~new
 m = o~start('stuck')
 say 'main ends'
@@ -991,6 +993,7 @@ say 'main ends'
 <pre><code class="language-output rc=120">main ends
 stuck: waiting
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">src = .array~of( -
   "sem = .eventsemaphore~new", -
   "call fxonthread sem, 'POST'", -

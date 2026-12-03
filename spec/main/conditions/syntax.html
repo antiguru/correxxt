@@ -314,6 +314,7 @@ say 'not reached'
 h: say 'not called'
 </code></pre>
 <pre><code class="language-output rc=215"></code></pre>
+<p class="example-status">No output. Exit code 215.</p>
 <pre><code class="language-rexx">signal on any name a
 x = 1 + 'a'
 a: say 'ANY' condition('c') condition('o')~code
@@ -324,6 +325,7 @@ a: say 'ANY' condition('c') condition('o')~code
 h: say 'not reached'
 </code></pre>
 <pre><code class="language-output rc=231"></code></pre>
+<p class="example-status">No output. Exit code 231.</p>
 <h2 id="after-the-error"><a class="header" href="#after-the-error">After the error</a></h2>
 <div class="rule" id="r-cond.syntax.handler"><a href="#r-cond.syntax.handler">[cond.syntax.handler]</a></div>
 <p>The SIGNAL trap that answers a SYNTAX condition is <code>OFF</code> in the code that it
@@ -342,6 +344,7 @@ say 'not reached'
 <pre><code class="language-output rc=214">one
 caught 41.1 OFF
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <pre><code class="language-rexx">signal on syntax name s
 say 'one'
 x = 1 + 'a'

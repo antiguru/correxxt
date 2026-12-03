@@ -242,6 +242,7 @@ e: say src~makestring('l', ' / ') '=&gt;' condition('o')~code
 ::options bogus
 </code></pre>
 <pre><code class="language-output rc=231"></code></pre>
+<p class="example-status">No output. Exit code 231.</p>
 <div class="rule" id="r-dir.options.scope"><a href="#r-dir.options.scope">[dir.options.scope]</a></div>
 <p>The options of a package are the starting values of all its code. They reach
 the prolog, every <code>::ROUTINE</code> and every method of the package, wherever the
@@ -644,6 +645,7 @@ say 'not reached'
 ::options error syntax
 </code></pre>
 <pre><code class="language-output rc=158"></code></pre>
+<p class="example-status">No output. Exit code 158.</p>
 <pre><code class="language-rexx">call try '::options error'
 call try '::options error "syntax"'
 call try '::options error bogus'

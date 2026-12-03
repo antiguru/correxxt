@@ -1044,6 +1044,7 @@ say s~result
 </code></pre>
 <pre><code class="language-output rc=120">start
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">say 'start'
 .local~inside = .false; .local~flag = .false
 o = .k~new
@@ -1063,6 +1064,7 @@ say h~result
 </code></pre>
 <pre><code class="language-output rc=120">start
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-conc.locks.trace.deviation.14"><a href="#r-conc.locks.trace.deviation.14">[conc.locks.trace.deviation.14]</a></div>
 <p>The same holds for the destination of a trace line (an object set with
 <code>.traceoutput~destination</code>) whose guarded <code>LINEOUT</code> method waits inside a
@@ -1105,6 +1107,7 @@ say 'done'
 </code></pre>
 <pre><code class="language-output rc=120">start
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-conc.locks.deviation.20"><a href="#r-conc.locks.deviation.20">[conc.locks.deviation.20]</a></div>
 <p>A wait that no activity, timer or call can end is refused, and the program
 ends with exit code 120, while no native code from outside the interpreter
@@ -1145,6 +1148,7 @@ say s~result
 </code></pre>
 <pre><code class="language-output rc=120">start
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">say 'start'
 e = .eventsemaphore~new
 o = .k~new
@@ -1162,6 +1166,7 @@ say o~outer(e)
 </code></pre>
 <pre><code class="language-output rc=120">start
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-conc.locks.when.stem"><a href="#r-conc.locks.when.stem">[conc.locks.when.stem]</a></div>
 <p>A condition of <code>GUARD ON WHEN</code> or <code>GUARD OFF WHEN</code> that names a compound
 variable or a stem names the whole stem. The condition is evaluated again when

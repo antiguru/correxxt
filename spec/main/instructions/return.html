@@ -257,6 +257,7 @@ say 'not reached'
 <pre><code class="language-output rc=7">main
 at helper
 </code></pre>
+<p class="example-status">Exit code 7.</p>
 <div class="rule" id="r-instr.return.unit"><a href="#r-instr.return.unit">[instr.return.unit]</a></div>
 <p>RETURN in a method or in a routine that a <a href="../directives/routine.html#r-dir.routine.create"><code>::ROUTINE</code></a>
 directive defines ends that method or routine and hands the value to whoever
@@ -288,6 +289,7 @@ B LIT
 C 8
 D 10
 </code></pre>
+<p class="example-status">Exit code 2.</p>
 <div class="rule" id="r-instr.return.interpret"><a href="#r-instr.return.interpret">[instr.return.interpret]</a></div>
 <p>A RETURN in the text of an INTERPRET returns from the routine, method or
 program that holds the INTERPRET, as <a href="interpret.html#r-instr.interpret.transfer">the rule on leaving the
@@ -332,6 +334,7 @@ runs.</p>
 return 1 +
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">signal on syntax name e
 interpret 'say "first"; return 1 +'
 e: say condition('o')~code

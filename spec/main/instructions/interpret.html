@@ -244,6 +244,7 @@ e2: say condition('o')~code '&lt;=' arg(1)
 interpret
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <h2 id="scope"><a class="header" href="#scope">Scope</a></h2>
 <div class="rule" id="r-instr.interpret.scope"><a href="#r-instr.interpret.scope">[instr.interpret.scope]</a></div>
 <p>The text runs in the scope of the code that holds the INTERPRET. A variable
@@ -475,6 +476,7 @@ at lab 4
 method from method
 routine from routine
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <div class="rule" id="r-instr.interpret.result"><a href="#r-instr.interpret.result">[instr.interpret.result]</a></div>
 <p>INTERPRET does not set <code>RESULT</code> and does not drop it, and an instruction of
 the text that sets or drops <code>RESULT</code>, such as a CALL, does it for the code
@@ -586,6 +588,7 @@ interpret 'x = 1 / 0'
 </code></pre>
 <pre><code class="language-output rc=214">before
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-instr.interpret.deviation.76"><a href="#r-instr.interpret.deviation.76">[instr.interpret.deviation.76]</a></div>
 <p>The condition object of a <code>SYNTAX</code> error that arises while the text is

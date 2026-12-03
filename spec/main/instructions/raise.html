@@ -257,6 +257,7 @@ Any other word after the options is <code>25.907</code>.</p>
 raise user quux return description
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">clause.1 = 'raise'
 clause.2 = 'raise nosuchkeyword'
 clause.3 = 'raise any'
@@ -1185,6 +1186,7 @@ h: say 'h' condition('c') sigl; return
 <pre><code class="language-output rc=4">text
 h USER FOO 2
 </code></pre>
+<p class="example-status">Exit code 4.</p>
 <div class="rule" id="r-instr.raise.main"><a href="#r-instr.raise.main">[instr.raise.main]</a></div>
 <p>The main program has no caller. A RAISE in it ends the program, as RETURN or
 EXIT would, with the value of the option as the exit code, as
@@ -1220,6 +1222,7 @@ say 'not reached'
 </code></pre>
 <pre><code class="language-output rc=7">start
 </code></pre>
+<p class="example-status">Exit code 7.</p>
 <pre><code class="language-rexx">signal on syntax name s
 say 'start'
 raise halt description 'now'
@@ -1267,6 +1270,7 @@ ie: raise user foo exit 3
 </code></pre>
 <pre><code class="language-output rc=3">start
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <h2 id="when-no-trap-answers"><a class="header" href="#when-no-trap-answers">When no trap answers</a></h2>
 <div class="rule" id="r-instr.raise.untrapped"><a href="#r-instr.raise.untrapped">[instr.raise.untrapped]</a></div>
 <p>A condition that RAISE raises and that no trap answers is handled as <a href="../conditions/index.html#r-cond.index.untrapped">the
@@ -1370,6 +1374,7 @@ r: raise syntax 40.3 array ('a', 'b') return
 </code></pre>
 <pre><code class="language-output rc=216">before
 </code></pre>
+<p class="example-status">Exit code 216.</p>
 <h2 id="raising-a-condition-again"><a class="header" href="#raising-a-condition-again">Raising a condition again</a></h2>
 <div class="rule" id="r-instr.raise.propagate"><a href="#r-instr.raise.propagate">[instr.raise.propagate]</a></div>
 <p>RAISE PROPAGATE raises again the condition that the code holding the clause
@@ -1448,6 +1453,7 @@ raise propagate
 <pre><code class="language-output rc=215">start
 h SYNTAX
 </code></pre>
+<p class="example-status">Exit code 215.</p>
 <div class="rule" id="r-instr.raise.propagate.traceback"><a href="#r-instr.raise.propagate.traceback">[instr.raise.propagate.traceback]</a></div>
 <p>The <code>TRACEBACK</code> of a condition object is one list, which every object
 CONDITION('O') answers for the condition shares, and a SYNTAX condition that

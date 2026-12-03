@@ -251,6 +251,7 @@ ok2:
 </code></pre>
 <pre><code class="language-output rc=239">accepted
 </code></pre>
+<p class="example-status">Exit code 239.</p>
 <pre><code class="language-rexx">signal on syntax name e
 call late
 exit
@@ -524,10 +525,12 @@ when the INTERPRET runs, before the PROCEDURE can be found misplaced.</p>
 procedure expose
 </code></pre>
 <pre><code class="language-output rc=236"></code></pre>
+<p class="example-status">No output. Exit code 236.</p>
 <pre><code class="language-rexx">say 'before'
 procedure foo
 </code></pre>
 <pre><code class="language-output rc=231"></code></pre>
+<p class="example-status">No output. Exit code 231.</p>
 <pre><code class="language-rexx">call try 'procedure expose'
 call try 'procedure expose "a"'
 call try 'procedure expose a, b'

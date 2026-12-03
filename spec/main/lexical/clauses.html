@@ -307,10 +307,12 @@ second: /* c */
 "third":
 </code></pre>
 <pre><code class="language-output"></code></pre>
+<p class="example-status">No output.</p>
 <pre><code class="language-rexx">say 'before'
 x: = 3
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">f = 'spec-lex-label.tmp'
 call sysfiledelete f
 call charout f, "say 'before'" || '0a'x || "x: = 3" || '0a'x
@@ -326,15 +328,18 @@ call sysfiledelete f
 do 1; inner: say 1; end
 </code></pre>
 <pre><code class="language-output rc=209"></code></pre>
+<p class="example-status">No output. Exit code 209.</p>
 <pre><code class="language-rexx">say 'before'
 if 1 then
 lab: say 1
 </code></pre>
 <pre><code class="language-output rc=209"></code></pre>
+<p class="example-status">No output. Exit code 209.</p>
 <pre><code class="language-rexx">say 'before'
 select; when 1 then nop; lab: otherwise nop; end
 </code></pre>
 <pre><code class="language-output rc=209"></code></pre>
+<p class="example-status">No output. Exit code 209.</p>
 <pre><code class="language-rexx">signal on syntax name e
 interpret 'lab: say 1'
 e: say condition('o')~code
@@ -455,6 +460,7 @@ e: say condition('o')~code
 x == 1
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <div class="rule" id="r-lex.clauses.assignment"><a href="#r-lex.clauses.assignment">[lex.clauses.assignment]</a></div>
 <p>A clause is an assignment when its first token is a symbol and its second is
 <code>=</code>, whatever the symbol is, so the names of instructions and the keywords

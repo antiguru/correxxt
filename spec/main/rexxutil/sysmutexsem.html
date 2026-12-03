@@ -486,6 +486,7 @@ say 'after'
 <pre><code class="language-output rc=120">before
 0
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-util.sysmutexsem.deviation.43"><a href="#r-util.sysmutexsem.deviation.43">[util.sysmutexsem.deviation.43]</a></div>
 <p>A call of SysCreateMutexSem with a name that
 is a string other than the null string, or an object whose string value is
@@ -502,12 +503,14 @@ say 'after'
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">say 'before'
 h = SysOpenMutexSem('c5zqmutex')
 say 'after'
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-util.sysmutexsem.deviation.158"><a href="#r-util.sysmutexsem.deviation.158">[util.sysmutexsem.deviation.158]</a></div>
 <p>A whole number that is not the handle of an open semaphore makes
 SysRequestMutexSem, SysReleaseMutexSem and SysCloseMutexSem answer <code>6</code>, and

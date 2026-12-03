@@ -617,6 +617,7 @@ base hello meta hello k6 hello
 </code></pre>
 <pre><code class="language-output rc=157">init k
 </code></pre>
+<p class="example-status">Exit code 157.</p>
 <div class="rule" id="r-dir.class.abstract"><a href="#r-dir.class.abstract">[dir.class.abstract]</a></div>
 <p>ABSTRACT marks the class as one that has no instances of its own: the <a href="../classes/index.html#r-class.index.new">NEW
 method</a> that <code>Class</code> supplies raises <code>SYNTAX 98.989</code> for
@@ -733,6 +734,7 @@ exit
   say 'init z'
 </code></pre>
 <pre><code class="language-output rc=158"></code></pre>
+<p class="example-status">No output. Exit code 158.</p>
 <div class="rule" id="r-dir.class.metaclass-new"><a href="#r-dir.class.metaclass-new">[dir.class.metaclass-new]</a></div>
 <p>When the <code>new</code> of the METACLASS answers an object that is not a class, the
 package is not installed: <code>SYNTAX 99.927</code> is raised while the directive is
@@ -746,6 +748,7 @@ read, so the program writes nothing, as
 ::class k metaclass meta
 </code></pre>
 <pre><code class="language-output rc=157"></code></pre>
+<p class="example-status">No output. Exit code 157.</p>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-dir.class.deviation.32"><a href="#r-dir.class.deviation.32">[dir.class.deviation.32]</a></div>
 <p>When the <code>new</code> of the METACLASS answers a class that <code>Class</code> did not build,
@@ -761,6 +764,7 @@ runs the program. See <a href="../deviations.html">Deviation 32</a>.</p>
 ::class k metaclass meta
 </code></pre>
 <pre><code class="language-output rc=120"></code></pre>
+<p class="example-status">No output. Exit code 120.</p>
 
                     </main>
 

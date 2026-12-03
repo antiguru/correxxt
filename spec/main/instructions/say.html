@@ -236,6 +236,7 @@ say 'x' || '0A'x || 'y'
 x
 y
 </code></pre>
+<p class="example-status">Written with escapes.</p>
 <div class="rule" id="r-instr.say.object"><a href="#r-instr.say.object">[instr.say.object]</a></div>
 <p>A result that is an object and not a string is turned into a string first,
 as <a href="../conventions.html#r-conv.string.object">the conversion rule</a> says. The conversion happens
@@ -359,6 +360,7 @@ done
 say 1 +
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-instr.say.deviation.40"><a href="#r-instr.say.deviation.40">[instr.say.deviation.40]</a></div>
 <p>SAY and the builtins that write to the standard output share one stream, and

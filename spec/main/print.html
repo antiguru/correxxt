@@ -244,24 +244,27 @@ exercises a rule cites it, and the checker reports any rule that has neither
 a cited test nor an example.</p>
 <h2 id="reading-an-example"><a class="header" href="#reading-an-example">Reading an example</a></h2>
 <p>An example is a short program followed by the exact text it writes to
-standard output. When the program ends with a non-zero exit code, the output
-is marked with that code. The checker runs every example with an empty
+standard output. A line under the output says what the block itself cannot
+show: "No output." when the program writes nothing, "Exit code N." when the
+exit code N is not zero, and a sentence for each of the markers below. The checker runs every example with an empty
 standard input and compares the output byte for byte, so an example is
 evidence, not decoration. An example belongs to the rule above it.</p>
 <p>An output marked <code>defect=#N</code> (combinable with the exit code, as in
 <code>output defect=#12 rc=1</code>) is an example interrexx fails today because of open
-issue N. The output shown is still the specified one, and the checker accepts
+issue N; the line under it reads "interrexx fails this example today: #N."
+The output shown is still the specified one, and the checker accepts
 the mismatch on interrexx; when the example starts to pass, it reports that
 the marker is to be removed.</p>
 <p>An output marked <code>no-oracle</code> (combinable with the other markers) is an example
 the oracle crashes on, answers with an accident of memory, or answers
 differently depending on the host it runs on; the oracle gate does not run
-it.</p>
+it. The line under it reads "Not run on the oracle."</p>
 <p>An output marked <code>escaped</code> (combinable with the other markers) writes a
 character that cannot be shown as itself with an escape: <code>\a</code> or <code>\x07</code> is the
 bell character, <code>\xNN</code> is the ASCII character of code <code>NN</code> in hexadecimal,
 and <code>\\</code> is a backslash. The checker decodes the escapes before it compares,
-and any other backslash in such a block is an error.</p>
+and any other backslash in such a block is an error. The line under it reads
+"Written with escapes."</p>
 <h2 id="sources"><a class="header" href="#sources">Sources</a></h2>
 <p>Two documents are cited by section and are not copied: the ooRexx reference
 manual and the ANSI Rexx standard (X3.274-1996, cited from its final public
@@ -1052,6 +1055,7 @@ the instructions before it in the string never run.</p>
 say 1 #
 </code></pre>
 <pre><code class="language-output rc=243"></code></pre>
+<p class="example-status">No output. Exit code 243.</p>
 <pre><code class="language-rexx">signal on syntax name e
 say 'before'
 interpret "say 'x'; say 1 #"
@@ -1263,6 +1267,7 @@ call (f)
 call sysfiledelete f
 </code></pre>
 <pre><code class="language-output rc=250"></code></pre>
+<p class="example-status">No output. Exit code 250.</p>
 <pre><code class="language-rexx">f = 'spec-lex-eof3.tmp'
 call sysfiledelete f
 call charout f, "say 'a'" || '1a'x || "say 'b'" || '0a'x
@@ -1345,6 +1350,7 @@ say 'x' /* open /* nested */ still open
 say 'after'
 </code></pre>
 <pre><code class="language-output rc=250"></code></pre>
+<p class="example-status">No output. Exit code 250.</p>
 <pre><code class="language-rexx">signal on syntax name e
 interpret "say 1 /* open"
 e: say condition('o')~code
@@ -1469,6 +1475,7 @@ say 'abc
 say 'after'
 </code></pre>
 <pre><code class="language-output rc=250"></code></pre>
+<p class="example-status">No output. Exit code 250.</p>
 <pre><code class="language-rexx">signal on syntax name a
 interpret "say 'abc"
 a: say condition('o')~code
@@ -2155,10 +2162,12 @@ second: /* c */
 "third":
 </code></pre>
 <pre><code class="language-output"></code></pre>
+<p class="example-status">No output.</p>
 <pre><code class="language-rexx">say 'before'
 x: = 3
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">f = 'spec-lex-label.tmp'
 call sysfiledelete f
 call charout f, "say 'before'" || '0a'x || "x: = 3" || '0a'x
@@ -2174,15 +2183,18 @@ call sysfiledelete f
 do 1; inner: say 1; end
 </code></pre>
 <pre><code class="language-output rc=209"></code></pre>
+<p class="example-status">No output. Exit code 209.</p>
 <pre><code class="language-rexx">say 'before'
 if 1 then
 lab: say 1
 </code></pre>
 <pre><code class="language-output rc=209"></code></pre>
+<p class="example-status">No output. Exit code 209.</p>
 <pre><code class="language-rexx">say 'before'
 select; when 1 then nop; lab: otherwise nop; end
 </code></pre>
 <pre><code class="language-output rc=209"></code></pre>
+<p class="example-status">No output. Exit code 209.</p>
 <pre><code class="language-rexx">signal on syntax name e
 interpret 'lab: say 1'
 e: say condition('o')~code
@@ -2303,6 +2315,7 @@ e: say condition('o')~code
 x == 1
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <div class="rule" id="r-lex.clauses.assignment"><a href="lexical/clauses.html#r-lex.clauses.assignment">[lex.clauses.assignment]</a></div>
 <p>A clause is an assignment when its first token is a symbol and its second is
 <code>=</code>, whatever the symbol is, so the names of instructions and the keywords
@@ -3953,14 +3966,17 @@ errors are ordinary conditions that a trap can handle.</p>
 say (1 + 2
 </code></pre>
 <pre><code class="language-output rc=220"></code></pre>
+<p class="example-status">No output. Exit code 220.</p>
 <pre><code class="language-rexx">say 'not reached'
 say 1 + 2)
 </code></pre>
 <pre><code class="language-output rc=219"></code></pre>
+<p class="example-status">No output. Exit code 219.</p>
 <pre><code class="language-rexx">say 'not reached'
 say 1 +
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">call try 'say (1 + 2'
 call try 'say 1 + 2)'
 call try 'say 1 +'
@@ -4520,6 +4536,7 @@ ab
 say 'a' ||
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">signal on syntax name e
 interpret "say 'a' ||"
 e: say condition('o')~code
@@ -4827,14 +4844,17 @@ number</a>.</p>
 say 3 +
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">say 'not reached'
 say 3 * (2 +)
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">say 'not reached'
 say +
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">call try 'say 3 +'
 call try 'say 3 * (2 +)'
 call try 'say * 3'
@@ -4913,6 +4933,7 @@ interpret 'say (1' n'= 2) (1' n'== 1)'
 say (= 1)
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">signal on syntax name e
 interpret 'say (= 1)'
 e: say condition('o')~code
@@ -5218,10 +5239,12 @@ say 1 \ 1 =&gt; 35.1
 say \
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">say 'not reached'
 say 1 \ 1
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <div class="rule" id="r-expr.logical.object"><a href="expressions/logical.html#r-expr.logical.object">[expr.logical.object]</a></div>
 <p>A logical operator is a message to its left operand, as <a href="expressions/messages.html#r-expr.messages.operator">the operator
 rule</a> says, so an object on the left that does not
@@ -6215,10 +6238,12 @@ after either.</p>
 address system with output foo
 </code></pre>
 <pre><code class="language-output rc=231"></code></pre>
+<p class="example-status">No output. Exit code 231.</p>
 <pre><code class="language-rexx">say 'not run'
 address value
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">call try 'address value'
 call try 'address system with'
 call try 'address system with output foo'
@@ -6529,10 +6554,12 @@ exit
 2b = 4
 </code></pre>
 <pre><code class="language-output rc=225"></code></pre>
+<p class="example-status">No output. Exit code 225.</p>
 <pre><code class="language-rexx">say 'before'
 .widget = 4
 </code></pre>
 <pre><code class="language-output rc=225"></code></pre>
+<p class="example-status">No output. Exit code 225.</p>
 <pre><code class="language-rexx">call try '2b = 4'
 call try '.widget = 4'
 call try '1.5 = 4'
@@ -6559,6 +6586,7 @@ rules</a> give, such as <code>35.1</code>, in the same way.</p>
 x =
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">call try 'x ='
 call try 'x +='
 call try 'x = 1 +'
@@ -6974,6 +7002,7 @@ name that is not closed raises <code>36.901</code>.</p>
 call
 </code></pre>
 <pre><code class="language-output rc=237"></code></pre>
+<p class="example-status">No output. Exit code 237.</p>
 <pre><code class="language-rexx">call try 'call'
 call try 'call hello:'
 call try 'call abs'
@@ -7672,6 +7701,7 @@ say 'before'
 </code></pre>
 <pre><code class="language-output rc=215">before
 </code></pre>
+<p class="example-status">Exit code 215.</p>
 <h2 id="the-return-code"><a class="header" href="#the-return-code">The return code</a></h2>
 <div class="rule" id="r-instr.command.rc"><a href="instructions/command.html#r-instr.command.rc">[instr.command.rc]</a></div>
 <p>When the environment has run a command, the variable <code>RC</code> is assigned the
@@ -8712,6 +8742,7 @@ are found when the program is read, so no clause of the program runs.</p>
 do i = 1 to 2; say i; end j
 </code></pre>
 <pre><code class="language-output rc=246"></code></pre>
+<p class="example-status">No output. Exit code 246.</p>
 <pre><code class="language-rexx">call try 'do Abc = 1 to 2; end aBC'
 call try 'do s.k = 1 to 2; end S.K'
 call try 'do s.k = 1 to 2; end s.j'
@@ -8779,10 +8810,12 @@ when the clause runs.</p>
 do i = 1 to 3 by 1 to 5; end
 </code></pre>
 <pre><code class="language-output rc=229"></code></pre>
+<p class="example-status">No output. Exit code 229.</p>
 <pre><code class="language-rexx">say 'before'
 do while 1 until 1; end
 </code></pre>
 <pre><code class="language-output rc=229"></code></pre>
+<p class="example-status">No output. Exit code 229.</p>
 <pre><code class="language-rexx">call try 'do i = 1 to by; end'
 call try 'do i = 1 to 2 by; end'
 call try 'do i = 1 for; end'
@@ -9312,14 +9345,17 @@ reading</a>, which the last example shows.</p>
 drop
 </code></pre>
 <pre><code class="language-output rc=236"></code></pre>
+<p class="example-status">No output. Exit code 236.</p>
 <pre><code class="language-rexx">say 'before'
 drop 3
 </code></pre>
 <pre><code class="language-output rc=225"></code></pre>
+<p class="example-status">No output. Exit code 225.</p>
 <pre><code class="language-rexx">say 'before'
 drop (a b)
 </code></pre>
 <pre><code class="language-output rc=210"></code></pre>
+<p class="example-status">No output. Exit code 210.</p>
 <pre><code class="language-rexx">call try 'say "first"; drop'
 call try 'say "first"; drop "a"'
 call try 'say "first"; drop a,b'
@@ -9412,6 +9448,7 @@ outer 1
 outer 2
 inner
 </code></pre>
+<p class="example-status">Exit code 9.</p>
 <pre><code class="language-rexx">say 'start'
 x = quit()
 say 'not reached'
@@ -9444,6 +9481,7 @@ helper:
 main goes on from method
 and on from routine
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <div class="rule" id="r-instr.exit.end"><a href="instructions/exit.html#r-instr.exit.end">[instr.exit.end]</a></div>
 <p>When the program runs past its last clause, it ends as if there were an EXIT
 without an expression, so the program has no value and the exit code is 0.
@@ -9538,11 +9576,13 @@ and <code>'-1073741823'</code> give 1.</p>
   return 7
 </code></pre>
 <pre><code class="language-output rc=5"></code></pre>
+<p class="example-status">No output. Exit code 5.</p>
 <pre><code class="language-rexx">say 'done'
 exit 5
 </code></pre>
 <pre><code class="language-output rc=5">done
 </code></pre>
+<p class="example-status">Exit code 5.</p>
 <pre><code class="language-rexx">exit .hidden~new
 ::class hidden
 ::method makestring private
@@ -9551,36 +9591,47 @@ exit 5
   return '24'
 </code></pre>
 <pre><code class="language-output rc=0"></code></pre>
+<p class="example-status">No output.</p>
 <pre><code class="language-rexx">exit 255
 </code></pre>
 <pre><code class="language-output rc=255"></code></pre>
+<p class="example-status">No output. Exit code 255.</p>
 <pre><code class="language-rexx">exit '  + 7  '
 </code></pre>
 <pre><code class="language-output rc=7"></code></pre>
+<p class="example-status">No output. Exit code 7.</p>
 <pre><code class="language-rexx">exit 1.5e1
 </code></pre>
 <pre><code class="language-output rc=15"></code></pre>
+<p class="example-status">No output. Exit code 15.</p>
 <pre><code class="language-rexx">exit 7.000
 </code></pre>
 <pre><code class="language-output rc=7"></code></pre>
+<p class="example-status">No output. Exit code 7.</p>
 <pre><code class="language-rexx">exit 7.5
 </code></pre>
 <pre><code class="language-output"></code></pre>
+<p class="example-status">No output.</p>
 <pre><code class="language-rexx">exit 'seven'
 </code></pre>
 <pre><code class="language-output"></code></pre>
+<p class="example-status">No output.</p>
 <pre><code class="language-rexx">exit 2147483649
 </code></pre>
 <pre><code class="language-output"></code></pre>
+<p class="example-status">No output.</p>
 <pre><code class="language-rexx">exit .mutablebuffer~new('13')
 </code></pre>
 <pre><code class="language-output rc=13"></code></pre>
+<p class="example-status">No output. Exit code 13.</p>
 <pre><code class="language-rexx">exit 4294967297
 </code></pre>
 <pre><code class="language-output"></code></pre>
+<p class="example-status">No output.</p>
 <pre><code class="language-rexx">exit
 </code></pre>
 <pre><code class="language-output"></code></pre>
+<p class="example-status">No output.</p>
 <h2 id="errors-3"><a class="header" href="#errors-3">Errors</a></h2>
 <div class="rule" id="r-instr.exit.syntax"><a href="instructions/exit.html#r-instr.exit.syntax">[instr.exit.syntax]</a></div>
 <p>A malformed expression in an EXIT raises the <code>SYNTAX</code> error of the
@@ -9591,6 +9642,7 @@ raises it when the INTERPRET runs.</p>
 exit 1 +
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">signal on syntax name e
 interpret 'say "first"; exit 1 +'
 e: say condition('o')~code
@@ -9876,6 +9928,7 @@ shows the code, because the error is raised at that call.</p>
   expose a
 </code></pre>
 <pre><code class="language-output rc=157"></code></pre>
+<p class="example-status">No output. Exit code 157.</p>
 <pre><code class="language-rexx">call try 'expose a'
 call try '/* c */ ; expose a'
 call try 'nop; expose a'
@@ -9930,9 +9983,11 @@ nop
 expose a
 </code></pre>
 <pre><code class="language-output rc=157"></code></pre>
+<p class="example-status">No output. Exit code 157.</p>
 <pre><code class="language-rexx">expose a
 </code></pre>
 <pre><code class="language-output rc=158"></code></pre>
+<p class="example-status">No output. Exit code 158.</p>
 <pre><code class="language-rexx">say 'not run'
 exit
 r:
@@ -9940,6 +9995,7 @@ r:
   return
 </code></pre>
 <pre><code class="language-output rc=157"></code></pre>
+<p class="example-status">No output. Exit code 157.</p>
 <pre><code class="language-rexx">signal on syntax name e
 r = .routine~new('r', 'expose a')
 r~call
@@ -10212,6 +10268,7 @@ finally
 end
 </code></pre>
 <pre><code class="language-output rc=157"></code></pre>
+<p class="example-status">No output. Exit code 157.</p>
 <h2 id="when-it-runs"><a class="header" href="#when-it-runs">When it runs</a></h2>
 <div class="rule" id="r-instr.finally.runs"><a href="instructions/finally.html#r-instr.finally.runs">[instr.finally.runs]</a></div>
 <p>The FINALLY clause runs once each time control leaves its block, whatever the
@@ -10263,6 +10320,7 @@ leaving f
 the value
 before the error report
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <div class="rule" id="r-instr.finally.resume"><a href="instructions/finally.html#r-instr.finally.resume">[instr.finally.resume]</a></div>
 <p>While the clause runs, what was leaving the block waits, and when the clause
 reaches its END that goes on as it would have without the clause: execution
@@ -10369,6 +10427,7 @@ outer
 s
 r
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <div class="rule" id="r-instr.finally.not-leaving"><a href="instructions/finally.html#r-instr.finally.not-leaving">[instr.finally.not-leaving]</a></div>
 <p>Some transfers do not leave the block, and its clause does not run for them: a
 CALL ON trap's handler, which returns into the block; a FORWARD with
@@ -10432,6 +10491,7 @@ notready:
 <pre><code class="language-output rc=214">handler 3
 clause
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <div class="rule" id="r-instr.finally.replace"><a href="instructions/finally.html#r-instr.finally.replace">[instr.finally.replace]</a></div>
 <p>A condition raised in the clause, and not caught inside it, ends the clause:
 what was waiting is discarded, and the new condition goes on from the block
@@ -10462,6 +10522,7 @@ syntax:
 <pre><code class="language-output rc=215">error 42 instead of the result
 cleanup
 </code></pre>
+<p class="example-status">Exit code 215.</p>
 <div class="rule" id="r-instr.finally.information"><a href="instructions/finally.html#r-instr.finally.information">[instr.finally.information]</a></div>
 <p>The condition that the block is left for is not yet trapped while the clause
 runs: <code>RC</code>, <code>SIGL</code> and <code>CONDITION()</code> are what they were before it was raised,
@@ -11837,6 +11898,7 @@ when a branch is not taken, its expression is not evaluated.</p>
 if 1 say 'no then'
 </code></pre>
 <pre><code class="language-output rc=238"></code></pre>
+<p class="example-status">No output. Exit code 238.</p>
 <pre><code class="language-rexx">call try 'if 1'
 call try 'if 1 then'
 call try 'if 0 then nop; else'
@@ -11959,6 +12021,7 @@ e2: say condition('o')~code '&lt;=' arg(1)
 interpret
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <h2 id="scope-1"><a class="header" href="#scope-1">Scope</a></h2>
 <div class="rule" id="r-instr.interpret.scope"><a href="instructions/interpret.html#r-instr.interpret.scope">[instr.interpret.scope]</a></div>
 <p>The text runs in the scope of the code that holds the INTERPRET. A variable
@@ -12190,6 +12253,7 @@ at lab 4
 method from method
 routine from routine
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <div class="rule" id="r-instr.interpret.result"><a href="instructions/interpret.html#r-instr.interpret.result">[instr.interpret.result]</a></div>
 <p>INTERPRET does not set <code>RESULT</code> and does not drop it, and an instruction of
 the text that sets or drops <code>RESULT</code>, such as a CALL, does it for the code
@@ -12301,6 +12365,7 @@ interpret 'x = 1 / 0'
 </code></pre>
 <pre><code class="language-output rc=214">before
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <h2 id="deviations-12"><a class="header" href="#deviations-12">Deviations</a></h2>
 <div class="rule" id="r-instr.interpret.deviation.76"><a href="instructions/interpret.html#r-instr.interpret.deviation.76">[instr.interpret.deviation.76]</a></div>
 <p>The condition object of a <code>SYNTAX</code> error that arises while the text is
@@ -12527,11 +12592,13 @@ if 0 then iterate x y
 say 'unreached'
 </code></pre>
 <pre><code class="language-output rc=235"></code></pre>
+<p class="example-status">No output. Exit code 235.</p>
 <pre><code class="language-rexx">say 'before'
 if 0 then iterate 'x'
 say 'unreached'
 </code></pre>
 <pre><code class="language-output rc=236"></code></pre>
+<p class="example-status">No output. Exit code 236.</p>
 <h2 id="where-it-runs-and-its-errors"><a class="header" href="#where-it-runs-and-its-errors">Where it runs and its errors</a></h2>
 <div class="rule" id="r-instr.iterate.active"><a href="instructions/iterate.html#r-instr.iterate.active">[instr.iterate.active]</a></div>
 <p>An ITERATE can only select a loop that is running in the same part of the
@@ -12813,16 +12880,19 @@ leave
 <pre><code class="language-output rc=228">before
 unreached leave is no error
 </code></pre>
+<p class="example-status">Exit code 228.</p>
 <pre><code class="language-rexx">say 'before'
 if 0 then leave x y
 say 'unreached'
 </code></pre>
 <pre><code class="language-output rc=235"></code></pre>
+<p class="example-status">No output. Exit code 235.</p>
 <pre><code class="language-rexx">say 'before'
 if 0 then leave 'x'
 say 'unreached'
 </code></pre>
 <pre><code class="language-output rc=236"></code></pre>
+<p class="example-status">No output. Exit code 236.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="loop"><a class="header" href="#loop">LOOP</a></h1>
 <pre><code>LOOP [LABEL name] [COUNTER name] [repetitor] [conditional]; instructions; END [name]
 </code></pre>
@@ -13208,6 +13278,7 @@ o~x =
 ::class rec
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <h2 id="deviations-13"><a class="header" href="#deviations-13">Deviations</a></h2>
 <div class="rule" id="r-instr.message.deviation.36"><a href="instructions/message.html#r-instr.message.deviation.36">[instr.message.deviation.36]</a></div>
 <p>A message assignment of <code>objectName=</code> to a string is refused and ends the
@@ -13220,6 +13291,7 @@ say 'after'
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="nop"><a class="header" href="#nop">NOP</a></h1>
 <pre><code>NOP
 </code></pre>
@@ -13283,6 +13355,7 @@ reading</a>.</p>
 nop 1
 </code></pre>
 <pre><code class="language-output rc=235"></code></pre>
+<p class="example-status">No output. Exit code 235.</p>
 <pre><code class="language-rexx">call try 'nop 1'
 call try 'nop x'
 call try 'nop "s"'
@@ -13488,6 +13561,7 @@ say 'before'
 numeric form nosuch
 </code></pre>
 <pre><code class="language-output rc=231"></code></pre>
+<p class="example-status">No output. Exit code 231.</p>
 <h2 id="errors-9"><a class="header" href="#errors-9">Errors</a></h2>
 <div class="rule" id="r-instr.numeric.syntax"><a href="instructions/numeric.html#r-instr.numeric.syntax">[instr.numeric.syntax]</a></div>
 <p>A fault in the form of the clause is raised when the program is read, so no
@@ -13503,6 +13577,7 @@ INTERPRET raises the same errors when it runs.</p>
 numeric
 </code></pre>
 <pre><code class="language-output rc=236"></code></pre>
+<p class="example-status">No output. Exit code 236.</p>
 <pre><code class="language-rexx">call try 'numeric'
 call try "numeric 'digits' 5"
 call try 'numeric foo'
@@ -13607,6 +13682,7 @@ LIT
 options
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="parse"><a class="header" href="#parse">PARSE</a></h1>
 <pre><code>PARSE [UPPER | LOWER] [CASELESS] source [template_list]
 </code></pre>
@@ -13888,10 +13964,12 @@ fault in the VALUE expression is the error of the expression.</p>
 parse upper caseless
 </code></pre>
 <pre><code class="language-output rc=236"></code></pre>
+<p class="example-status">No output. Exit code 236.</p>
 <pre><code class="language-rexx">say 'never shown'
 parse value 'a' 'b'
 </code></pre>
 <pre><code class="language-output rc=218"></code></pre>
+<p class="example-status">No output. Exit code 218.</p>
 <pre><code class="language-rexx">call try 'parse'
 call try 'parse x'
 call try 'parse upper'
@@ -14028,6 +14106,7 @@ ok2:
 </code></pre>
 <pre><code class="language-output rc=239">accepted
 </code></pre>
+<p class="example-status">Exit code 239.</p>
 <pre><code class="language-rexx">signal on syntax name e
 call late
 exit
@@ -14301,10 +14380,12 @@ when the INTERPRET runs, before the PROCEDURE can be found misplaced.</p>
 procedure expose
 </code></pre>
 <pre><code class="language-output rc=236"></code></pre>
+<p class="example-status">No output. Exit code 236.</p>
 <pre><code class="language-rexx">say 'before'
 procedure foo
 </code></pre>
 <pre><code class="language-output rc=231"></code></pre>
+<p class="example-status">No output. Exit code 231.</p>
 <pre><code class="language-rexx">call try 'procedure expose'
 call try 'procedure expose "a"'
 call try 'procedure expose a, b'
@@ -14785,6 +14866,7 @@ Any other word after the options is <code>25.907</code>.</p>
 raise user quux return description
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">clause.1 = 'raise'
 clause.2 = 'raise nosuchkeyword'
 clause.3 = 'raise any'
@@ -15713,6 +15795,7 @@ h: say 'h' condition('c') sigl; return
 <pre><code class="language-output rc=4">text
 h USER FOO 2
 </code></pre>
+<p class="example-status">Exit code 4.</p>
 <div class="rule" id="r-instr.raise.main"><a href="instructions/raise.html#r-instr.raise.main">[instr.raise.main]</a></div>
 <p>The main program has no caller. A RAISE in it ends the program, as RETURN or
 EXIT would, with the value of the option as the exit code, as
@@ -15748,6 +15831,7 @@ say 'not reached'
 </code></pre>
 <pre><code class="language-output rc=7">start
 </code></pre>
+<p class="example-status">Exit code 7.</p>
 <pre><code class="language-rexx">signal on syntax name s
 say 'start'
 raise halt description 'now'
@@ -15795,6 +15879,7 @@ ie: raise user foo exit 3
 </code></pre>
 <pre><code class="language-output rc=3">start
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <h2 id="when-no-trap-answers"><a class="header" href="#when-no-trap-answers">When no trap answers</a></h2>
 <div class="rule" id="r-instr.raise.untrapped"><a href="instructions/raise.html#r-instr.raise.untrapped">[instr.raise.untrapped]</a></div>
 <p>A condition that RAISE raises and that no trap answers is handled as <a href="instructions/../conditions/index.html#r-cond.index.untrapped">the
@@ -15898,6 +15983,7 @@ r: raise syntax 40.3 array ('a', 'b') return
 </code></pre>
 <pre><code class="language-output rc=216">before
 </code></pre>
+<p class="example-status">Exit code 216.</p>
 <h2 id="raising-a-condition-again"><a class="header" href="#raising-a-condition-again">Raising a condition again</a></h2>
 <div class="rule" id="r-instr.raise.propagate"><a href="instructions/raise.html#r-instr.raise.propagate">[instr.raise.propagate]</a></div>
 <p>RAISE PROPAGATE raises again the condition that the code holding the clause
@@ -15976,6 +16062,7 @@ raise propagate
 <pre><code class="language-output rc=215">start
 h SYNTAX
 </code></pre>
+<p class="example-status">Exit code 215.</p>
 <div class="rule" id="r-instr.raise.propagate.traceback"><a href="instructions/raise.html#r-instr.raise.propagate.traceback">[instr.raise.propagate.traceback]</a></div>
 <p>The <code>TRACEBACK</code> of a condition object is one list, which every object
 CONDITION('O') answers for the condition shares, and a SYNTAX condition that
@@ -16563,6 +16650,7 @@ say 'not reached'
 <pre><code class="language-output rc=7">main
 at helper
 </code></pre>
+<p class="example-status">Exit code 7.</p>
 <div class="rule" id="r-instr.return.unit"><a href="instructions/return.html#r-instr.return.unit">[instr.return.unit]</a></div>
 <p>RETURN in a method or in a routine that a <a href="instructions/../directives/routine.html#r-dir.routine.create"><code>::ROUTINE</code></a>
 directive defines ends that method or routine and hands the value to whoever
@@ -16594,6 +16682,7 @@ B LIT
 C 8
 D 10
 </code></pre>
+<p class="example-status">Exit code 2.</p>
 <div class="rule" id="r-instr.return.interpret"><a href="instructions/return.html#r-instr.return.interpret">[instr.return.interpret]</a></div>
 <p>A RETURN in the text of an INTERPRET returns from the routine, method or
 program that holds the INTERPRET, as <a href="instructions/interpret.html#r-instr.interpret.transfer">the rule on leaving the
@@ -16638,6 +16727,7 @@ runs.</p>
 return 1 +
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">signal on syntax name e
 interpret 'say "first"; return 1 +'
 e: say condition('o')~code
@@ -16707,6 +16797,7 @@ say 'x' || '0A'x || 'y'
 x
 y
 </code></pre>
+<p class="example-status">Written with escapes.</p>
 <div class="rule" id="r-instr.say.object"><a href="instructions/say.html#r-instr.say.object">[instr.say.object]</a></div>
 <p>A result that is an object and not a string is turned into a string first,
 as <a href="instructions/../conventions.html#r-conv.string.object">the conversion rule</a> says. The conversion happens
@@ -16830,6 +16921,7 @@ done
 say 1 +
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <h2 id="deviations-17"><a class="header" href="#deviations-17">Deviations</a></h2>
 <div class="rule" id="r-instr.say.deviation.40"><a href="instructions/say.html#r-instr.say.deviation.40">[instr.say.deviation.40]</a></div>
 <p>SAY and the builtins that write to the standard output share one stream, and
@@ -17208,6 +17300,7 @@ select
 end
 </code></pre>
 <pre><code class="language-output rc=249"></code></pre>
+<p class="example-status">No output. Exit code 249.</p>
 <pre><code class="language-rexx">call try 'select; end'
 call try 'select; otherwise say 1; end'
 call try 'select; say 1; end'
@@ -17395,6 +17488,7 @@ is read, so none of its clauses run.</p>
 signal a b
 </code></pre>
 <pre><code class="language-output rc=235"></code></pre>
+<p class="example-status">No output. Exit code 235.</p>
 <pre><code class="language-rexx">call try 'signal a b'
 call try 'signal "a" || "b"'
 call try 'signal'
@@ -17841,6 +17935,7 @@ throw syntax 40.1 array ('NOWHERE') description 'not in the report'
 </code></pre>
 <pre><code class="language-output rc=216">start
 </code></pre>
+<p class="example-status">Exit code 216.</p>
 <h2 id="when-nothing-takes-it"><a class="header" href="#when-nothing-takes-it">When nothing takes it</a></h2>
 <div class="rule" id="r-instr.throw.untrapped"><a href="instructions/throw.html#r-instr.throw.untrapped">[instr.throw.untrapped]</a></div>
 <p>A thrown condition other than SYNTAX that leaves the main program, or the code
@@ -17859,6 +17954,7 @@ r: procedure
 </code></pre>
 <pre><code class="language-output rc=252">start
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <blockquote>
 <p>A description that THROW PROPAGATE gives counts the same way: here it is not
 a string, so the report is <code>SYNTAX 4.1</code> although the condition was first
@@ -17878,6 +17974,7 @@ end
 </code></pre>
 <pre><code class="language-output rc=252">4.1:
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <blockquote>
 <p>With no DESCRIPTION on the clause, the description that counts is the one the
 condition was raised with, by RAISE as by THROW, whether a CATCH clause or the
@@ -17902,6 +17999,7 @@ end
 </code></pre>
 <pre><code class="language-output rc=252">4.901:
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <div class="rule" id="r-instr.throw.threads"><a href="instructions/throw.html#r-instr.throw.threads">[instr.throw.threads]</a></div>
 <p>A thrown condition that nothing takes in the code a started message runs ends
 that code, and the message has an error whose condition object is the thrown
@@ -17981,6 +18079,7 @@ divider: procedure
 <pre><code class="language-output no-oracle">caught USER LATE 1 42.3
 caught 42.3 USER LATE 1 0
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <h2 id="throw-propagate"><a class="header" href="#throw-propagate">THROW PROPAGATE</a></h2>
 <div class="rule" id="r-instr.throw.propagate"><a href="instructions/throw.html#r-instr.throw.propagate">[instr.throw.propagate]</a></div>
 <p>THROW PROPAGATE throws again the condition that the code holding the clause is
@@ -18021,6 +18120,7 @@ r: procedure
 <pre><code class="language-output rc=158">outer cannot read 1 0
 42.3 divided 1
 </code></pre>
+<p class="example-status">Exit code 158.</p>
 <div class="rule" id="r-instr.throw.propagate.raised"><a href="instructions/throw.html#r-instr.throw.propagate.raised">[instr.throw.propagate.raised]</a></div>
 <p>A condition that RAISE PROPAGATE passed on to the level that takes it has the
 report of the clause that first raised it, as its <code>TRACEBACK</code> does, whether a
@@ -18059,6 +18159,7 @@ u: procedure
      3 *-*   call r
 line 17
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.report~new)
 signal on user boom
 call r
@@ -18084,6 +18185,7 @@ boom: raise propagate
      3 *-* call r
 line 12
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.report~new)
 do
   call r
@@ -18110,6 +18212,7 @@ boom: raise propagate
      3 *-*   call r
 line 13
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <div class="rule" id="r-instr.throw.finally"><a href="instructions/throw.html#r-instr.throw.finally">[instr.throw.finally]</a></div>
 <p>A THROW in a FINALLY clause ends the clause, and the condition replaces what
 was to happen when the clause ended, as any condition raised there does
@@ -18173,6 +18276,7 @@ r: procedure
 </code></pre>
 <pre><code class="language-output rc=252">4.901:
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.errorCodes~new)
 call r
 r: procedure
@@ -18186,6 +18290,7 @@ r: procedure
 </code></pre>
 <pre><code class="language-output rc=252">4.901:
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="trace"><a class="header" href="#trace">TRACE</a></h1>
 <pre><code>TRACE [setting | VALUE expression | (expression)]
 </code></pre>
@@ -18422,10 +18527,12 @@ INTERPRET text.</p>
 trace results extra
 </code></pre>
 <pre><code class="language-output rc=235"></code></pre>
+<p class="example-status">No output. Exit code 235.</p>
 <pre><code class="language-rexx">say 'not run'
 trace value
 </code></pre>
 <pre><code class="language-output rc=221"></code></pre>
+<p class="example-status">No output. Exit code 221.</p>
 <pre><code class="language-rexx">call try 'trace results extra'
 call try 'trace value'
 call try 'trace'
@@ -19876,6 +19983,7 @@ changed
 <pre><code class="language-rexx">use arg &lt;x = 1
 </code></pre>
 <pre><code class="language-output rc=157"></code></pre>
+<p class="example-status">No output. Exit code 157.</p>
 <div class="rule" id="r-instr.use.default"><a href="instructions/use.html#r-instr.use.default">[instr.use.default]</a></div>
 <p>A target can be followed by <code>=</code> and a default. When the argument for that
 position was not passed, the target takes the value of the default, which is
@@ -20127,6 +20235,7 @@ e: say condition('o')~code
 <pre><code class="language-rexx">use local x
 </code></pre>
 <pre><code class="language-output rc=158"></code></pre>
+<p class="example-status">No output. Exit code 158.</p>
 <pre><code class="language-rexx">o = .box~new
 signal on syntax name e
 o~run
@@ -20852,14 +20961,17 @@ read</a>.</p>
 parse value 'abc' with u =n v
 </code></pre>
 <pre><code class="language-output rc=218"></code></pre>
+<p class="example-status">No output. Exit code 218.</p>
 <pre><code class="language-rexx">say 'never shown'
 parse value 'abc' with u * v
 </code></pre>
 <pre><code class="language-output rc=218"></code></pre>
+<p class="example-status">No output. Exit code 218.</p>
 <pre><code class="language-rexx">say 'never shown'
 parse value 'abc' with u &gt;
 </code></pre>
 <pre><code class="language-output rc=218"></code></pre>
+<p class="example-status">No output. Exit code 218.</p>
 <pre><code class="language-rexx">call try 'u * v'
 call try 'u || v'
 call try 'u &gt;&gt; v'
@@ -21122,6 +21234,7 @@ lab: ::class k6 =&gt; 35.1
 ::frob k
 </code></pre>
 <pre><code class="language-output rc=157"></code></pre>
+<p class="example-status">No output. Exit code 157.</p>
 <div class="rule" id="r-dir.index.end"><a href="directives/index.html#r-dir.index.end">[dir.index.end]</a></div>
 <p>A directive ends where a clause ends: at the end of the line or at a
 semicolon, and a comma at the end of a line continues it on the next line, as
@@ -21386,6 +21499,7 @@ caught 43.901
 </code></pre>
 <pre><code class="language-output rc=158">init k
 </code></pre>
+<p class="example-status">Exit code 158.</p>
 <h2 id="names"><a class="header" href="#names">Names</a></h2>
 <div class="rule" id="r-dir.index.names"><a href="directives/index.html#r-dir.index.names">[dir.index.names]</a></div>
 <p>A name that a directive takes is a symbol or a string. A symbol names the
@@ -21845,6 +21959,7 @@ base hello meta hello k6 hello
 </code></pre>
 <pre><code class="language-output rc=157">init k
 </code></pre>
+<p class="example-status">Exit code 157.</p>
 <div class="rule" id="r-dir.class.abstract"><a href="directives/class.html#r-dir.class.abstract">[dir.class.abstract]</a></div>
 <p>ABSTRACT marks the class as one that has no instances of its own: the <a href="directives/../classes/index.html#r-class.index.new">NEW
 method</a> that <code>Class</code> supplies raises <code>SYNTAX 98.989</code> for
@@ -21961,6 +22076,7 @@ exit
   say 'init z'
 </code></pre>
 <pre><code class="language-output rc=158"></code></pre>
+<p class="example-status">No output. Exit code 158.</p>
 <div class="rule" id="r-dir.class.metaclass-new"><a href="directives/class.html#r-dir.class.metaclass-new">[dir.class.metaclass-new]</a></div>
 <p>When the <code>new</code> of the METACLASS answers an object that is not a class, the
 package is not installed: <code>SYNTAX 99.927</code> is raised while the directive is
@@ -21974,6 +22090,7 @@ read, so the program writes nothing, as
 ::class k metaclass meta
 </code></pre>
 <pre><code class="language-output rc=157"></code></pre>
+<p class="example-status">No output. Exit code 157.</p>
 <h2 id="deviations-22"><a class="header" href="#deviations-22">Deviations</a></h2>
 <div class="rule" id="r-dir.class.deviation.32"><a href="directives/class.html#r-dir.class.deviation.32">[dir.class.deviation.32]</a></div>
 <p>When the <code>new</code> of the METACLASS answers a class that <code>Class</code> did not build,
@@ -21989,6 +22106,7 @@ runs the program. See <a href="directives/../deviations.html">Deviation 32</a>.<
 ::class k metaclass meta
 </code></pre>
 <pre><code class="language-output rc=120"></code></pre>
+<p class="example-status">No output. Exit code 120.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="method"><a class="header" href="#method">::METHOD</a></h1>
 <pre><code>::METHOD name [CLASS] [PUBLIC | PRIVATE | PACKAGE] [GUARDED | UNGUARDED] [PROTECTED | UNPROTECTED] [ATTRIBUTE | ABSTRACT | EXTERNAL spec | DELEGATE var]
 </code></pre>
@@ -24396,6 +24514,7 @@ e: say src~makestring('l', ' / ') '=&gt;' condition('o')~code
 ::options bogus
 </code></pre>
 <pre><code class="language-output rc=231"></code></pre>
+<p class="example-status">No output. Exit code 231.</p>
 <div class="rule" id="r-dir.options.scope"><a href="directives/options.html#r-dir.options.scope">[dir.options.scope]</a></div>
 <p>The options of a package are the starting values of all its code. They reach
 the prolog, every <code>::ROUTINE</code> and every method of the package, wherever the
@@ -24798,6 +24917,7 @@ say 'not reached'
 ::options error syntax
 </code></pre>
 <pre><code class="language-output rc=158"></code></pre>
+<p class="example-status">No output. Exit code 158.</p>
 <pre><code class="language-rexx">call try '::options error'
 call try '::options error "syntax"'
 call try '::options error bogus'
@@ -25442,6 +25562,7 @@ e: say src~makestring('l', ' / ') '=&gt;' condition('o')~code
 ::annotate
 </code></pre>
 <pre><code class="language-output rc=236"></code></pre>
+<p class="example-status">No output. Exit code 236.</p>
 <div class="rule" id="r-dir.annotate.value"><a href="directives/annotate.html#r-dir.annotate.value">[dir.annotate.value]</a></div>
 <p>Each annotation is a name followed by a value. The name is a symbol, which is
 taken in upper case and never looked up as a variable. A name that is not a
@@ -25885,6 +26006,7 @@ say 'not reached'
 </code></pre>
 <pre><code class="language-output rc=159">before
 </code></pre>
+<p class="example-status">Exit code 159.</p>
 <pre><code class="language-rexx">say 'before'
 call mid
 say 'not reached'
@@ -25897,6 +26019,7 @@ mid:
 <pre><code class="language-output rc=214">before
 in mid
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <div class="rule" id="r-cond.index.thrown"><a href="conditions/index.html#r-cond.index.thrown">[cond.index.thrown]</a></div>
 <p>A condition that <a href="conditions/../instructions/throw.html">THROW</a> raises is thrown, and it
 goes where a SYNTAX condition goes rather than where a raised one does: it is
@@ -25916,6 +26039,7 @@ r: procedure
   throw user late
 </code></pre>
 <pre><code class="language-output rc=252"></code></pre>
+<p class="example-status">No output. Exit code 252.</p>
 <div class="rule" id="r-cond.index.read"><a href="conditions/index.html#r-cond.index.read">[cond.index.read]</a></div>
 <p>An error that is found while a program is read, before any of its clauses
 runs, is not a condition that a trap can see, except in the text of an
@@ -26151,6 +26275,7 @@ say 'not reached either'
 loop 2
 trapped 2 LIT 4 41 OFF
 </code></pre>
+<p class="example-status">Exit code 215.</p>
 <pre><code class="language-rexx">address system
 signal on error name e
 'echo sent; exit 3'
@@ -26217,6 +26342,7 @@ notready:
     14 *-*       y = 1/0
      6 *-*     x = linein('no-such-file.txt') || zz
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <pre><code class="language-rexx">call on notready
 signal on syntax
 x = linein('no-such-file.txt') || (1/0)
@@ -26301,6 +26427,7 @@ x = 1 + 'a'
 </code></pre>
 <pre><code class="language-output rc=240">before
 </code></pre>
+<p class="example-status">Exit code 240.</p>
 <h2 id="call-traps"><a class="header" href="#call-traps">CALL traps</a></h2>
 <div class="rule" id="r-cond.traps.call"><a href="conditions/traps.html#r-cond.traps.call">[cond.traps.call]</a></div>
 <p>When a CALL trap answers a condition, the clause that raised it finishes
@@ -26461,6 +26588,7 @@ raised the condition has finished.</p>
 address system 'exit 3'
 </code></pre>
 <pre><code class="language-output rc=213"></code></pre>
+<p class="example-status">No output. Exit code 213.</p>
 <h2 id="the-delayed-state"><a class="header" href="#the-delayed-state">The delayed state</a></h2>
 <div class="rule" id="r-cond.traps.delay"><a href="conditions/traps.html#r-cond.traps.delay">[cond.traps.delay]</a></div>
 <p>While the state of a CALL trap is <code>DELAY</code>, a condition that is raised for it
@@ -27569,6 +27697,7 @@ say 'not reached'
 h: say 'not called'
 </code></pre>
 <pre><code class="language-output rc=215"></code></pre>
+<p class="example-status">No output. Exit code 215.</p>
 <pre><code class="language-rexx">signal on any name a
 x = 1 + 'a'
 a: say 'ANY' condition('c') condition('o')~code
@@ -27579,6 +27708,7 @@ a: say 'ANY' condition('c') condition('o')~code
 h: say 'not reached'
 </code></pre>
 <pre><code class="language-output rc=231"></code></pre>
+<p class="example-status">No output. Exit code 231.</p>
 <h2 id="after-the-error"><a class="header" href="#after-the-error">After the error</a></h2>
 <div class="rule" id="r-cond.syntax.handler"><a href="conditions/syntax.html#r-cond.syntax.handler">[cond.syntax.handler]</a></div>
 <p>The SIGNAL trap that answers a SYNTAX condition is <code>OFF</code> in the code that it
@@ -27597,6 +27727,7 @@ say 'not reached'
 <pre><code class="language-output rc=214">one
 caught 41.1 OFF
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <pre><code class="language-rexx">signal on syntax name s
 say 'one'
 x = 1 + 'a'
@@ -27899,6 +28030,7 @@ say 'not reached either'
 <pre><code class="language-output rc=252">halt 1
 halt 2
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <div class="rule" id="r-cond.halt.call"><a href="conditions/halt.html#r-cond.halt.call">[cond.halt.call]</a></div>
 <p>A CALL trap for HALT lets the clause that was running finish, calls its
 routine, and goes on with the next clause when the routine returns. The state
@@ -27939,6 +28071,7 @@ say 'not reached'
 </code></pre>
 <pre><code class="language-output rc=252">before
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <pre><code class="language-rexx">signal on syntax name s
 raise halt description 'ignored text'
 s: o = condition('o')
@@ -28088,6 +28221,7 @@ keep: procedure expose (names)
   return 'filled'
 </code></pre>
 <pre><code class="language-output rc=158"></code></pre>
+<p class="example-status">No output. Exit code 158.</p>
 <div class="rule" id="r-cond.novalue.description"><a href="conditions/novalue.html#r-cond.novalue.description">[cond.novalue.description]</a></div>
 <p>The description of a NOVALUE condition is the name of the variable that was
 read, in upper case. For a compound symbol it is the derived name, in which a
@@ -28183,6 +28317,7 @@ back again
 <pre><code class="language-rexx">call on novalue name h
 </code></pre>
 <pre><code class="language-output rc=231"></code></pre>
+<p class="example-status">No output. Exit code 231.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="nostring"><a class="header" href="#nostring">NOSTRING</a></h1>
 <p class="references">rexxref: Conditions and Condition Traps; Conditions and Condition Traps &gt; Condition Information &gt; Descriptive Strings; Conditions and Condition Traps &gt; Condition Information &gt; Additional Object Information; Conditions and Condition Traps &gt; Action Taken when a Condition Is Trapped</p>
 <p class="deviations">Deviations: D77</p>
@@ -28664,12 +28799,14 @@ say 'not reached'
 <pre><code class="language-output rc=159">SYNTAX 97.2
 before
 </code></pre>
+<p class="example-status">Exit code 159.</p>
 <pre><code class="language-rexx">say 'before'
 x = 'abc'~nothere
 say 'not reached'
 </code></pre>
 <pre><code class="language-output rc=159">before
 </code></pre>
+<p class="example-status">Exit code 159.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="notready"><a class="header" href="#notready">NOTREADY</a></h1>
 <p class="references">ANSI: 8.4.1; rexxref: Conditions and Condition Traps; Conditions and Condition Traps &gt; Condition Information &gt; Descriptive Strings; Conditions and Condition Traps &gt; Condition Information &gt; Additional Object Information; Conditions and Condition Traps &gt; Action Taken when a Condition Is Trapped</p>
 <p>NOTREADY is the condition of a stream operation that could not do what it was
@@ -30588,6 +30725,7 @@ say 'after' y~id
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">say 'before'
 y = .k~mixinclass('Y')
 say 'after' y~id
@@ -30599,6 +30737,7 @@ say 'after' y~id
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">say 'before'
 ::class meta subclass class
 ::method new class
@@ -30606,6 +30745,7 @@ say 'after' y~id
 ::class k metaclass meta
 </code></pre>
 <pre><code class="language-output rc=120"></code></pre>
+<p class="example-status">No output. Exit code 120.</p>
 <pre><code class="language-rexx">m = .table~new; m['HI'] = 'return "hi"'
 q = .odd~enhanced(m)
 say q~class~id q~hasMethod('HI')
@@ -30631,6 +30771,7 @@ say 'after'
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-class.index.deviation.109"><a href="classes/index.html#r-class.index.deviation.109">[class.index.deviation.109]</a></div>
 <p>The string value of an instance of a subclass of <code>String</code> is its own
 characters, and the methods that read it as a string, a number or a logical
@@ -31821,6 +31962,7 @@ say o~hello:"MID"
   return 'mid hello'
 </code></pre>
 <pre><code class="language-output rc=236"></code></pre>
+<p class="example-status">No output. Exit code 236.</p>
 <div class="rule" id="r-class.methods.scoped.send"><a href="classes/methods.html#r-class.methods.scoped.send">[class.methods.scoped.send]</a></div>
 <p>The message name that <code>send</code> and <code>sendWith</code> receive may be an array of two
 items instead of a string: the name, and a class that starts the search the
@@ -34333,6 +34475,7 @@ bad: say 'SYNTAX' condition('o')~code
 </code></pre>
 <pre><code class="language-output no-oracle">SYNTAX 93.900
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <pre><code class="language-rexx">say 'before'
 m = .array~method('ITEMS')
 o = .w~new
@@ -34350,6 +34493,7 @@ bad: say 'SYNTAX' condition('o')~code
 after
 SYNTAX 93.900
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <blockquote>
 <p><strong>Note.</strong> A <code>String</code> method is one of these: run on an object that is no
 string, it raises <code>SYNTAX 93.900</code> too, and does not work on the object's
@@ -34369,6 +34513,7 @@ bad: say 'SYNTAX' condition('o')~code
 </code></pre>
 <pre><code class="language-output no-oracle">SYNTAX 93.900
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.object.deviation.28"><a href="classes/object.html#r-class.object.deviation.28">[class.object.deviation.28]</a></div>
 <p>A <code>.ROUTINES</code> entry that is not a routine is refused when it is called: the
 program ends with exit code 120. ooRexx casts the entry unchecked and crashes.
@@ -34384,6 +34529,7 @@ say 'after'
 </code></pre>
 <pre><code class="language-output no-oracle rc=120">set
 </code></pre>
+<p class="example-status">Exit code 120. Not run on the oracle.</p>
 <div class="rule" id="r-class.object.deviation.32"><a href="classes/object.html#r-class.object.deviation.32">[class.object.deviation.32]</a></div>
 <p>When the class method <code>new</code> of a class answers an object that it did not
 build, <code>enhanced</code> leaves that object as it is, as <a href="classes/index.html#r-class.index.deviation.32">the chapter
@@ -34437,6 +34583,7 @@ say 'after'
 <pre><code class="language-output rc=120">named
 before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-class.object.deviation.105"><a href="classes/object.html#r-class.object.deviation.105">[class.object.deviation.105]</a></div>
 <p>A message that <code>start</code> or <code>startWith</code> sends is checked for <code>PRIVATE</code> and
 <code>PACKAGE</code> access as the same message sent directly by the code that started
@@ -36510,6 +36657,7 @@ say 'after' y~id
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">say 'before'
 y = .k~mixinclass('Y')
 say 'after' y~id
@@ -36521,6 +36669,7 @@ say 'after' y~id
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">say 'before'
 y = .object~subclass('Y', .meta)
 say 'after' y~id
@@ -36530,6 +36679,7 @@ say 'after' y~id
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-class.class.deviation.33"><a href="classes/class.html#r-class.class.deviation.33">[class.class.deviation.33]</a></div>
 <p>The order of the entries that <code>methods</code> yields is not specified and may differ
 from ooRexx's (<a href="classes/../deviations.html#33-hash-iteration-order">Deviation 33</a>); which
@@ -38232,6 +38382,7 @@ say 'after'
 <pre><code class="language-output rc=120">named abc
 before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-class.string.deviation.109"><a href="classes/string.html#r-class.string.deviation.109">[class.string.deviation.109]</a></div>
 <p>An instance of a subclass of <code>String</code> is read by its own characters wherever a
 string, a number, a logical value or a whole number is needed, as the receiver
@@ -44501,6 +44652,7 @@ finally caught 42.3 0
 notified 40.1
 caught 40.1 40.1
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.message.send.settled.again"><a href="classes/message.html#r-class.message.send.settled.again">[class.message.send.settled.again]</a></div>
 <p>Where a message is sent again while a failed send of it waits to be settled,
 the new send replaces that send, as a new run of a message replaces what the
@@ -44983,6 +45135,7 @@ result 42.3 CATCH 0 0 1
 result 42.3 CATCH 0 0 1
 started 0 0
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <h3 id="waiting-for-the-message"><a class="header" href="#waiting-for-the-message">Waiting for the message</a></h3>
 <div class="rule" id="r-class.message.result"><a href="classes/message.html#r-class.message.result">[class.message.result]</a></div>
 <p><code>result</code> answers what the message answered, and waits first when the message
@@ -45464,6 +45617,7 @@ exit
 error 93.900
 result raised 93.900
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.message.notify.sends"><a href="classes/message.html#r-class.message.notify.sends">[class.message.notify.sends]</a></div>
 <p><code>notify</code> sends the target no message: whether the target is a
 <code>MessageNotification</code> is decided from its class, so an override of <code>isA</code> or
@@ -57403,6 +57557,7 @@ say 'after'
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">say 'before'
 d = .directory~new
 d~unknown('A=', .array~new(3))
@@ -57410,6 +57565,7 @@ say 'after'
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-class.directory.deviation.33"><a href="classes/directory.html#r-class.directory.deviation.33">[class.directory.deviation.33]</a></div>
 <p><code>allIndexes</code>, <code>allItems</code>, <code>makeArray</code> and <code>supplier</code> list the entries in the
 order they were first put, and <code>hasItem</code>, <code>index</code> and <code>removeItem</code> compare the
@@ -58329,6 +58485,7 @@ say 'after'
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">say 'before'
 t = .stringtable~new
 t~unknown('A=', .array~new(3))
@@ -58336,6 +58493,7 @@ say 'after'
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-class.stringtable.deviation.33"><a href="classes/stringtable.html#r-class.stringtable.deviation.33">[class.stringtable.deviation.33]</a></div>
 <p><code>allIndexes</code>, <code>allItems</code>, <code>makeArray</code> and <code>supplier</code> list the entries in the
 order they were first put, and <code>hasItem</code>, <code>index</code> and <code>removeItem</code> compare the
@@ -59539,6 +59697,7 @@ say 'after'
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-class.properties.deviation.33"><a href="classes/properties.html#r-class.properties.deviation.33">[class.properties.deviation.33]</a></div>
 <p><code>save</code> writes the lines in the order the entries were first put, and the lists
 and searches that <code>Properties</code> inherits from <code>Directory</code> follow <a href="classes/directory.html#r-class.directory.deviation.33">the Directory
@@ -74007,6 +74166,7 @@ Object
 <pre><code class="language-rexx">x = &gt;a.b
 </code></pre>
 <pre><code class="language-output rc=236"></code></pre>
+<p class="example-status">No output. Exit code 236.</p>
 <div class="rule" id="r-class.variablereference.new"><a href="classes/variablereference.html#r-class.variablereference.new">[class.variablereference.new]</a></div>
 <p><code>new</code> raises <code>SYNTAX 93.967</code> whatever the arguments are, and makes no object:
 a reference exists only where a variable reference term, or the passing of a
@@ -93744,6 +93904,7 @@ spy LINEOUT 1 TraceObject
 spy LINEOUT 1 TraceObject
 spy LINEOUT 1 TraceObject
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <div class="rule" id="r-env.objects.input"><a href="environment/objects.html#r-env.objects.input">[env.objects.input]</a></div>
 <p>The stream builtins that name the standard input send their messages to the
 <code>INPUT</code> entry of <code>.local</code> (<a href="environment/objects.html#r-env.objects.streams">the rule on stream
@@ -94256,11 +94417,13 @@ quit: exit 5
 </code></pre>
 <pre><code class="language-output rc=5">before exit
 </code></pre>
+<p class="example-status">Exit code 5.</p>
 <pre><code class="language-rexx">say 'before error'
 say 1 / 0
 </code></pre>
 <pre><code class="language-output rc=214">before error
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <div class="rule" id="r-env.invocation.uninit"><a href="environment/invocation.html#r-env.invocation.uninit">[env.invocation.uninit]</a></div>
 <p>The interpreter sends the message <code>UNINIT</code> to an object that has a method of
 that name when it finds that the program cannot reach the object any more;
@@ -94355,6 +94518,7 @@ return 3
 <pre><code class="language-output rc=3">after 1
 after2
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <pre><code class="language-rexx">.error~destination(.stdout)
 bad = .bad~new
 say 'main'
@@ -94365,6 +94529,7 @@ return 3
 </code></pre>
 <pre><code class="language-output rc=3">main
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <blockquote>
 <p><strong>Note.</strong> What happens to an activity that is still running when the main
 program ends, and to the activities that an <code>UNINIT</code> method starts, is the
@@ -98794,6 +98959,7 @@ say 'two'
 </code></pre>
 <pre><code class="language-output rc=159">one
 </code></pre>
+<p class="example-status">Exit code 159.</p>
 <h2 id="what-a-line-does"><a class="header" href="#what-a-line-does">What a line does</a></h2>
 <div class="rule" id="r-env.debugging.input.clause"><a href="environment/debugging.html#r-env.debugging.input.clause">[env.debugging.input.clause]</a></div>
 <p>A line that is not empty and not <code>=</code> is run as the clauses it holds, in the
@@ -99099,6 +99265,7 @@ probe signal lab result from lab
 1
 probe say 1; return 8 result 8
 </code></pre>
+<p class="example-status">Exit code 4.</p>
 <div class="rule" id="r-env.debugging.input.sigl"><a href="environment/debugging.html#r-env.debugging.input.sigl">[env.debugging.input.sigl]</a></div>
 <p>A line is run at the line of the clause that the stop follows, so a routine
 that a <code>CALL</code> in it enters reads that line in <code>SIGL</code>. In the example <code>SIGL</code>
@@ -99399,6 +99566,7 @@ exit
 Error 28
 Error 28.1:
 </code></pre>
+<p class="example-status">Exit code 228.</p>
 <div class="rule" id="r-env.debugging.input.trace"><a href="environment/debugging.html#r-env.debugging.input.trace">[env.debugging.input.trace]</a></div>
 <p>A TRACE instruction that a line runs takes effect, unlike one in the
 program, and so does a call of the TRACE function with an argument; either
@@ -100706,6 +100874,7 @@ replied
 continuation error: 1 0
 the program goes on
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <blockquote>
 <p><strong>Note.</strong> The example ends with the exit status 3 that it gives itself,
 after a message failed, one raised a <code>USER</code> condition, and a continuation
@@ -100966,6 +101135,7 @@ say 'not reached'
 waiting for the copy: an Object
 waiting for the original:
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">o = .o~new
 m = o~start('stuck')
 say 'main ends'
@@ -100978,6 +101148,7 @@ say 'main ends'
 <pre><code class="language-output rc=120">main ends
 stuck: waiting
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">src = .array~of( -
   "sem = .eventsemaphore~new", -
   "call fxonthread sem, 'POST'", -
@@ -101895,6 +102066,7 @@ say s~result
 </code></pre>
 <pre><code class="language-output rc=120">start
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">say 'start'
 .local~inside = .false; .local~flag = .false
 o = .k~new
@@ -101914,6 +102086,7 @@ say h~result
 </code></pre>
 <pre><code class="language-output rc=120">start
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-conc.locks.trace.deviation.14"><a href="concurrency/locks.html#r-conc.locks.trace.deviation.14">[conc.locks.trace.deviation.14]</a></div>
 <p>The same holds for the destination of a trace line (an object set with
 <code>.traceoutput~destination</code>) whose guarded <code>LINEOUT</code> method waits inside a
@@ -101956,6 +102129,7 @@ say 'done'
 </code></pre>
 <pre><code class="language-output rc=120">start
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-conc.locks.deviation.20"><a href="concurrency/locks.html#r-conc.locks.deviation.20">[conc.locks.deviation.20]</a></div>
 <p>A wait that no activity, timer or call can end is refused, and the program
 ends with exit code 120, while no native code from outside the interpreter
@@ -101996,6 +102170,7 @@ say s~result
 </code></pre>
 <pre><code class="language-output rc=120">start
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">say 'start'
 e = .eventsemaphore~new
 o = .k~new
@@ -102013,6 +102188,7 @@ say o~outer(e)
 </code></pre>
 <pre><code class="language-output rc=120">start
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-conc.locks.when.stem"><a href="concurrency/locks.html#r-conc.locks.when.stem">[conc.locks.when.stem]</a></div>
 <p>A condition of <code>GUARD ON WHEN</code> or <code>GUARD OFF WHEN</code> that names a compound
 variable or a stem names the whole stem. The condition is evaluated again when
@@ -102722,6 +102898,7 @@ a ticker went off 1
 a ticker went off 2
 a ticker went off 3
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <pre><code class="language-rexx">f = SysTempFileName('conc-halt-????.rex')
 do line over .resources~child
   call lineout f, line
@@ -102854,6 +103031,7 @@ say 1 / 0
 a message ran EXIT 7
 a message ran a division by zero
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <blockquote>
 <p><strong>Note.</strong> The status 214 is <code>256</code> minus the major number 42 of the division
 (<a href="concurrency/../environment/invocation.html#r-env.invocation.status">the status rule</a>). What the program writes of the
@@ -103255,6 +103433,7 @@ say .local~sendWith('ZZZ=', .array~new(1))
 </code></pre>
 <pre><code class="language-output rc=120">main: before the refusal
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-conc.halt.deviation.162"><a href="concurrency/halt.html#r-conc.halt.deviation.162">[conc.halt.deviation.162]</a></div>
 <p>An <code>init</code> that is sent to an <code>Alarm</code> or a <code>Ticker</code> after the one that <code>new</code>
 sent (<a href="concurrency/../classes/alarm.html#r-class.alarm.init"><code>Alarm</code>'s <code>init</code></a>, <a href="concurrency/../classes/ticker.html#r-class.ticker.init"><code>Ticker</code>'s
@@ -103541,6 +103720,7 @@ unspecified, and the loader never runs.</p>
 ::requires 'specnewer' LIBRARY
 </code></pre>
 <pre><code class="language-output rc=158"></code></pre>
+<p class="example-status">No output. Exit code 158.</p>
 <pre><code class="language-rexx">call try '::routine r external "LIBRARY specnewer FxNewer"'
 call try '::requires "specnewer" LIBRARY'
 say rxfuncadd('FxNewer', 'specnewer') rxfuncquery('FxNewer')
@@ -104156,6 +104336,7 @@ m: say condition('o')~code '['condition('o')~additional[1]']'
 ::requires 'specfixture' LIBRARY
 </code></pre>
 <pre><code class="language-output rc=216"></code></pre>
+<p class="example-status">No output. Exit code 216.</p>
 <pre><code class="language-rexx">do number over .array~of(40999, 93009, 2001, 41001)
   say number '=&gt;' raised(number)
 end
@@ -104606,6 +104787,7 @@ r: procedure
 </code></pre>
 <pre><code class="language-output rc=252">start
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <pre><code class="language-rexx">o = .n2zqm~new
 do
   say o~boom('user m')
@@ -112906,6 +113088,7 @@ say 'after' pid
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="sysqueryprocess"><a class="header" href="#sysqueryprocess">SysQueryProcess</a></h1>
 <pre><code>SysQueryProcess([info])
 </code></pre>
@@ -113902,6 +114085,7 @@ say 'after'
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-util.syseventsem.deviation.43"><a href="rexxutil/syseventsem.html#r-util.syseventsem.deviation.43">[util.syseventsem.deviation.43]</a></div>
 <p>A call of SysCreateEventSem with a first
 argument that is a string other than the null string, or an object whose
@@ -113918,12 +114102,14 @@ say 'after'
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">say 'before'
 h = SysOpenEventSem('c5zqevent')
 say 'after'
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-util.syseventsem.deviation.158"><a href="rexxutil/syseventsem.html#r-util.syseventsem.deviation.158">[util.syseventsem.deviation.158]</a></div>
 <p>A whole number that is not the handle of an open semaphore makes every
 function of this page and of <a href="rexxutil/sysmutexsem.html">the mutex semaphore functions</a>
@@ -114291,6 +114477,7 @@ say 'after'
 <pre><code class="language-output rc=120">before
 0
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-util.sysmutexsem.deviation.43"><a href="rexxutil/sysmutexsem.html#r-util.sysmutexsem.deviation.43">[util.sysmutexsem.deviation.43]</a></div>
 <p>A call of SysCreateMutexSem with a name that
 is a string other than the null string, or an object whose string value is
@@ -114307,12 +114494,14 @@ say 'after'
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">say 'before'
 h = SysOpenMutexSem('c5zqmutex')
 say 'after'
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-util.sysmutexsem.deviation.158"><a href="rexxutil/sysmutexsem.html#r-util.sysmutexsem.deviation.158">[util.sysmutexsem.deviation.158]</a></div>
 <p>A whole number that is not the handle of an open semaphore makes
 SysRequestMutexSem, SysReleaseMutexSem and SysCloseMutexSem answer <code>6</code>, and
@@ -120384,6 +120573,7 @@ e: say condition('o')~code
 \aaccepted
 \aaccepted
 </code></pre>
+<p class="example-status">Written with escapes. Not run on the oracle.</p>
 <div class="rule" id="r-bif.beep.order"><a href="builtins/beep.html#r-bif.beep.order">[bif.beep.order]</a></div>
 <p>A call with more than one fault, such as a frequency that is out of range
 together with a duration that is not a number, raises the error of one of them,
@@ -120453,6 +120643,7 @@ say symbol('RESULT') length(result)
 <pre><code class="language-output escaped no-oracle">\a\a[] 0
 \aVAR 0
 </code></pre>
+<p class="example-status">Written with escapes. Not run on the oracle.</p>
 <div class="rule" id="r-bif.beep.bell"><a href="builtins/beep.html#r-bif.beep.bell">[bif.beep.bell]</a></div>
 <p>When no tone can be sounded, as when the output of the program is not a
 console, an accepted call writes one bell character, code 7, to standard
@@ -120489,6 +120680,7 @@ exit
 </code></pre>
 <pre><code class="language-output escaped no-oracle">\ashown 1
 </code></pre>
+<p class="example-status">Written with escapes. Not run on the oracle.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="bitand"><a class="header" href="#bitand">BITAND</a></h1>
 <pre><code>BITAND(string1 [, string2] [, pad])
 </code></pre>
@@ -135000,6 +135192,7 @@ e: say arg(1) '=&gt;' condition('o')~code condition('o')~additional[1]
 ::options experimental bogus
 </code></pre>
 <pre><code class="language-output rc=231"></code></pre>
+<p class="example-status">No output. Exit code 231.</p>
 <div class="rule" id="r-exp.index.stable"><a href="experimental/index.html#r-exp.index.stable">[exp.index.stable]</a></div>
 <p>A stable build, which is what a release ships, does not accept the option: on
 it <code>EXPERIMENTAL</code> is a word that is no option, whatever follows it, and

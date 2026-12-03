@@ -251,6 +251,7 @@ say 'not reached either'
 <pre><code class="language-output rc=252">halt 1
 halt 2
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <div class="rule" id="r-cond.halt.call"><a href="#r-cond.halt.call">[cond.halt.call]</a></div>
 <p>A CALL trap for HALT lets the clause that was running finish, calls its
 routine, and goes on with the next clause when the routine returns. The state
@@ -291,6 +292,7 @@ say 'not reached'
 </code></pre>
 <pre><code class="language-output rc=252">before
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <pre><code class="language-rexx">signal on syntax name s
 raise halt description 'ignored text'
 s: o = condition('o')

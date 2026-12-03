@@ -452,6 +452,7 @@ shows the code, because the error is raised at that call.</p>
   expose a
 </code></pre>
 <pre><code class="language-output rc=157"></code></pre>
+<p class="example-status">No output. Exit code 157.</p>
 <pre><code class="language-rexx">call try 'expose a'
 call try '/* c */ ; expose a'
 call try 'nop; expose a'
@@ -506,9 +507,11 @@ nop
 expose a
 </code></pre>
 <pre><code class="language-output rc=157"></code></pre>
+<p class="example-status">No output. Exit code 157.</p>
 <pre><code class="language-rexx">expose a
 </code></pre>
 <pre><code class="language-output rc=158"></code></pre>
+<p class="example-status">No output. Exit code 158.</p>
 <pre><code class="language-rexx">say 'not run'
 exit
 r:
@@ -516,6 +519,7 @@ r:
   return
 </code></pre>
 <pre><code class="language-output rc=157"></code></pre>
+<p class="example-status">No output. Exit code 157.</p>
 <pre><code class="language-rexx">signal on syntax name e
 r = .routine~new('r', 'expose a')
 r~call

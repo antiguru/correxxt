@@ -1025,6 +1025,7 @@ finally caught 42.3 0
 notified 40.1
 caught 40.1 40.1
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.message.send.settled.again"><a href="#r-class.message.send.settled.again">[class.message.send.settled.again]</a></div>
 <p>Where a message is sent again while a failed send of it waits to be settled,
 the new send replaces that send, as a new run of a message replaces what the
@@ -1507,6 +1508,7 @@ result 42.3 CATCH 0 0 1
 result 42.3 CATCH 0 0 1
 started 0 0
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <h3 id="waiting-for-the-message"><a class="header" href="#waiting-for-the-message">Waiting for the message</a></h3>
 <div class="rule" id="r-class.message.result"><a href="#r-class.message.result">[class.message.result]</a></div>
 <p><code>result</code> answers what the message answered, and waits first when the message
@@ -1988,6 +1990,7 @@ exit
 error 93.900
 result raised 93.900
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.message.notify.sends"><a href="#r-class.message.notify.sends">[class.message.notify.sends]</a></div>
 <p><code>notify</code> sends the target no message: whether the target is a
 <code>MessageNotification</code> is decided from its class, so an override of <code>isA</code> or

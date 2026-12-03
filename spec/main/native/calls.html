@@ -388,6 +388,7 @@ m: say condition('o')~code '['condition('o')~additional[1]']'
 ::requires 'specfixture' LIBRARY
 </code></pre>
 <pre><code class="language-output rc=216"></code></pre>
+<p class="example-status">No output. Exit code 216.</p>
 <pre><code class="language-rexx">do number over .array~of(40999, 93009, 2001, 41001)
   say number '=&gt;' raised(number)
 end
@@ -838,6 +839,7 @@ r: procedure
 </code></pre>
 <pre><code class="language-output rc=252">start
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <pre><code class="language-rexx">o = .n2zqm~new
 do
   say o~boom('user m')

@@ -1200,6 +1200,7 @@ say 'two'
 </code></pre>
 <pre><code class="language-output rc=159">one
 </code></pre>
+<p class="example-status">Exit code 159.</p>
 <h2 id="what-a-line-does"><a class="header" href="#what-a-line-does">What a line does</a></h2>
 <div class="rule" id="r-env.debugging.input.clause"><a href="#r-env.debugging.input.clause">[env.debugging.input.clause]</a></div>
 <p>A line that is not empty and not <code>=</code> is run as the clauses it holds, in the
@@ -1505,6 +1506,7 @@ probe signal lab result from lab
 1
 probe say 1; return 8 result 8
 </code></pre>
+<p class="example-status">Exit code 4.</p>
 <div class="rule" id="r-env.debugging.input.sigl"><a href="#r-env.debugging.input.sigl">[env.debugging.input.sigl]</a></div>
 <p>A line is run at the line of the clause that the stop follows, so a routine
 that a <code>CALL</code> in it enters reads that line in <code>SIGL</code>. In the example <code>SIGL</code>
@@ -1805,6 +1807,7 @@ exit
 Error 28
 Error 28.1:
 </code></pre>
+<p class="example-status">Exit code 228.</p>
 <div class="rule" id="r-env.debugging.input.trace"><a href="#r-env.debugging.input.trace">[env.debugging.input.trace]</a></div>
 <p>A TRACE instruction that a line runs takes effect, unlike one in the
 program, and so does a call of the TRACE function with an argument; either

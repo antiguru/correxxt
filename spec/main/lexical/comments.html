@@ -215,6 +215,7 @@ say 'x' /* open /* nested */ still open
 say 'after'
 </code></pre>
 <pre><code class="language-output rc=250"></code></pre>
+<p class="example-status">No output. Exit code 250.</p>
 <pre><code class="language-rexx">signal on syntax name e
 interpret "say 1 /* open"
 e: say condition('o')~code

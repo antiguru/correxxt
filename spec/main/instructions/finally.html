@@ -374,6 +374,7 @@ finally
 end
 </code></pre>
 <pre><code class="language-output rc=157"></code></pre>
+<p class="example-status">No output. Exit code 157.</p>
 <h2 id="when-it-runs"><a class="header" href="#when-it-runs">When it runs</a></h2>
 <div class="rule" id="r-instr.finally.runs"><a href="#r-instr.finally.runs">[instr.finally.runs]</a></div>
 <p>The FINALLY clause runs once each time control leaves its block, whatever the
@@ -425,6 +426,7 @@ leaving f
 the value
 before the error report
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <div class="rule" id="r-instr.finally.resume"><a href="#r-instr.finally.resume">[instr.finally.resume]</a></div>
 <p>While the clause runs, what was leaving the block waits, and when the clause
 reaches its END that goes on as it would have without the clause: execution
@@ -531,6 +533,7 @@ outer
 s
 r
 </code></pre>
+<p class="example-status">Exit code 3.</p>
 <div class="rule" id="r-instr.finally.not-leaving"><a href="#r-instr.finally.not-leaving">[instr.finally.not-leaving]</a></div>
 <p>Some transfers do not leave the block, and its clause does not run for them: a
 CALL ON trap's handler, which returns into the block; a FORWARD with
@@ -594,6 +597,7 @@ notready:
 <pre><code class="language-output rc=214">handler 3
 clause
 </code></pre>
+<p class="example-status">Exit code 214.</p>
 <div class="rule" id="r-instr.finally.replace"><a href="#r-instr.finally.replace">[instr.finally.replace]</a></div>
 <p>A condition raised in the clause, and not caught inside it, ends the clause:
 what was waiting is discarded, and the new condition goes on from the block
@@ -624,6 +628,7 @@ syntax:
 <pre><code class="language-output rc=215">error 42 instead of the result
 cleanup
 </code></pre>
+<p class="example-status">Exit code 215.</p>
 <div class="rule" id="r-instr.finally.information"><a href="#r-instr.finally.information">[instr.finally.information]</a></div>
 <p>The condition that the block is left for is not yet trapped while the clause
 runs: <code>RC</code>, <code>SIGL</code> and <code>CONDITION()</code> are what they were before it was raised,

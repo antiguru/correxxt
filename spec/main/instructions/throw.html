@@ -418,6 +418,7 @@ throw syntax 40.1 array ('NOWHERE') description 'not in the report'
 </code></pre>
 <pre><code class="language-output rc=216">start
 </code></pre>
+<p class="example-status">Exit code 216.</p>
 <h2 id="when-nothing-takes-it"><a class="header" href="#when-nothing-takes-it">When nothing takes it</a></h2>
 <div class="rule" id="r-instr.throw.untrapped"><a href="#r-instr.throw.untrapped">[instr.throw.untrapped]</a></div>
 <p>A thrown condition other than SYNTAX that leaves the main program, or the code
@@ -436,6 +437,7 @@ r: procedure
 </code></pre>
 <pre><code class="language-output rc=252">start
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <blockquote>
 <p>A description that THROW PROPAGATE gives counts the same way: here it is not
 a string, so the report is <code>SYNTAX 4.1</code> although the condition was first
@@ -455,6 +457,7 @@ end
 </code></pre>
 <pre><code class="language-output rc=252">4.1:
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <blockquote>
 <p>With no DESCRIPTION on the clause, the description that counts is the one the
 condition was raised with, by RAISE as by THROW, whether a CATCH clause or the
@@ -479,6 +482,7 @@ end
 </code></pre>
 <pre><code class="language-output rc=252">4.901:
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <div class="rule" id="r-instr.throw.threads"><a href="#r-instr.throw.threads">[instr.throw.threads]</a></div>
 <p>A thrown condition that nothing takes in the code a started message runs ends
 that code, and the message has an error whose condition object is the thrown
@@ -558,6 +562,7 @@ divider: procedure
 <pre><code class="language-output no-oracle">caught USER LATE 1 42.3
 caught 42.3 USER LATE 1 0
 </code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <h2 id="throw-propagate"><a class="header" href="#throw-propagate">THROW PROPAGATE</a></h2>
 <div class="rule" id="r-instr.throw.propagate"><a href="#r-instr.throw.propagate">[instr.throw.propagate]</a></div>
 <p>THROW PROPAGATE throws again the condition that the code holding the clause is
@@ -598,6 +603,7 @@ r: procedure
 <pre><code class="language-output rc=158">outer cannot read 1 0
 42.3 divided 1
 </code></pre>
+<p class="example-status">Exit code 158.</p>
 <div class="rule" id="r-instr.throw.propagate.raised"><a href="#r-instr.throw.propagate.raised">[instr.throw.propagate.raised]</a></div>
 <p>A condition that RAISE PROPAGATE passed on to the level that takes it has the
 report of the clause that first raised it, as its <code>TRACEBACK</code> does, whether a
@@ -636,6 +642,7 @@ u: procedure
      3 *-*   call r
 line 17
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.report~new)
 signal on user boom
 call r
@@ -661,6 +668,7 @@ boom: raise propagate
      3 *-* call r
 line 12
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.report~new)
 do
   call r
@@ -687,6 +695,7 @@ boom: raise propagate
      3 *-*   call r
 line 13
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <div class="rule" id="r-instr.throw.finally"><a href="#r-instr.throw.finally">[instr.throw.finally]</a></div>
 <p>A THROW in a FINALLY clause ends the clause, and the condition replaces what
 was to happen when the clause ended, as any condition raised there does
@@ -750,6 +759,7 @@ r: procedure
 </code></pre>
 <pre><code class="language-output rc=252">4.901:
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.errorCodes~new)
 call r
 r: procedure
@@ -763,6 +773,7 @@ r: procedure
 </code></pre>
 <pre><code class="language-output rc=252">4.901:
 </code></pre>
+<p class="example-status">Exit code 252.</p>
 
                     </main>
 

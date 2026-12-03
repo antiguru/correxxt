@@ -243,24 +243,27 @@ exercises a rule cites it, and the checker reports any rule that has neither
 a cited test nor an example.</p>
 <h2 id="reading-an-example"><a class="header" href="#reading-an-example">Reading an example</a></h2>
 <p>An example is a short program followed by the exact text it writes to
-standard output. When the program ends with a non-zero exit code, the output
-is marked with that code. The checker runs every example with an empty
+standard output. A line under the output says what the block itself cannot
+show: "No output." when the program writes nothing, "Exit code N." when the
+exit code N is not zero, and a sentence for each of the markers below. The checker runs every example with an empty
 standard input and compares the output byte for byte, so an example is
 evidence, not decoration. An example belongs to the rule above it.</p>
 <p>An output marked <code>defect=#N</code> (combinable with the exit code, as in
 <code>output defect=#12 rc=1</code>) is an example interrexx fails today because of open
-issue N. The output shown is still the specified one, and the checker accepts
+issue N; the line under it reads "interrexx fails this example today: #N."
+The output shown is still the specified one, and the checker accepts
 the mismatch on interrexx; when the example starts to pass, it reports that
 the marker is to be removed.</p>
 <p>An output marked <code>no-oracle</code> (combinable with the other markers) is an example
 the oracle crashes on, answers with an accident of memory, or answers
 differently depending on the host it runs on; the oracle gate does not run
-it.</p>
+it. The line under it reads "Not run on the oracle."</p>
 <p>An output marked <code>escaped</code> (combinable with the other markers) writes a
 character that cannot be shown as itself with an escape: <code>\a</code> or <code>\x07</code> is the
 bell character, <code>\xNN</code> is the ASCII character of code <code>NN</code> in hexadecimal,
 and <code>\\</code> is a backslash. The checker decodes the escapes before it compares,
-and any other backslash in such a block is an error.</p>
+and any other backslash in such a block is an error. The line under it reads
+"Written with escapes."</p>
 <h2 id="sources"><a class="header" href="#sources">Sources</a></h2>
 <p>Two documents are cited by section and are not copied: the ooRexx reference
 manual and the ANSI Rexx standard (X3.274-1996, cited from its final public

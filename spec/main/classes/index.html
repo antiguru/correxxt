@@ -1157,6 +1157,7 @@ say 'after' y~id
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">say 'before'
 y = .k~mixinclass('Y')
 say 'after' y~id
@@ -1168,6 +1169,7 @@ say 'after' y~id
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <pre><code class="language-rexx">say 'before'
 ::class meta subclass class
 ::method new class
@@ -1175,6 +1177,7 @@ say 'after' y~id
 ::class k metaclass meta
 </code></pre>
 <pre><code class="language-output rc=120"></code></pre>
+<p class="example-status">No output. Exit code 120.</p>
 <pre><code class="language-rexx">m = .table~new; m['HI'] = 'return "hi"'
 q = .odd~enhanced(m)
 say q~class~id q~hasMethod('HI')
@@ -1200,6 +1203,7 @@ say 'after'
 </code></pre>
 <pre><code class="language-output rc=120">before
 </code></pre>
+<p class="example-status">Exit code 120.</p>
 <div class="rule" id="r-class.index.deviation.109"><a href="#r-class.index.deviation.109">[class.index.deviation.109]</a></div>
 <p>The string value of an instance of a subclass of <code>String</code> is its own
 characters, and the methods that read it as a string, a number or a logical
