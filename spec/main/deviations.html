@@ -1490,6 +1490,19 @@ an empty <code>ADDITIONAL</code> where that entry was removed
 a send made again on 2026-12-01, for a replaced condition on 2026-12-01, and
 for the fixed condition object on 2026-12-01, extended to <code>result</code>'s write-back
 on 2026-12-01.</p>
+<h2 id="190-exit-in-a-call-traps-internal-routine-while-a-signal-trap-waits"><a class="header" href="#190-exit-in-a-call-traps-internal-routine-while-a-signal-trap-waits">190. EXIT in a CALL trap's internal routine while a SIGNAL trap waits</a></h2>
+<p>When a clause raised a condition that a <code>SIGNAL ON</code> trap takes and one that a
+<code>CALL ON</code> trap answered, the routine of the CALL trap runs before control goes
+to the label of the SIGNAL trap. Where that routine is an internal routine, an
+EXIT in it, in an internal routine it calls, or at a label that a trap of the
+routine moves control to, ends the program as an EXIT does anywhere else;
+where the clause leaves a block with a FINALLY clause, the routine runs in
+that clause and the EXIT raises <code>SYNTAX 98.953</code>, as any EXIT that would leave
+a running FINALLY clause does. ooRexx ignores the EXIT: the routine ends, and
+control goes on to the label of the SIGNAL trap with the condition the clause
+raised, without running the FINALLY clause where there is one. An EXIT in a
+<code>::routine</code> or external routine ends only that routine on both
+(<a href="conditions/traps.html#r-cond.traps.deviation.190">rule</a>). Ruled by the owner on 2026-12-03.</p>
 
                     </main>
 

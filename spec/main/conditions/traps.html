@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="condition-traps"><a class="header" href="#condition-traps">Condition traps</a></h1>
 <p class="references">ANSI: 8.2.4, 8.4.1; rexxref: Conditions and Condition Traps &gt; Action Taken when a Condition Is Trapped</p>
-<p class="deviations">Deviations: D64, D75, D104</p>
+<p class="deviations">Deviations: D64, D75, D104, D190</p>
 <p>A trap is the setting that tells the interpreter what to do when a condition
 is raised, and there is one for each condition. A SIGNAL trap moves control
 to a label as SIGNAL does and abandons the clause that raised the condition.
@@ -433,11 +433,14 @@ raised: the trap answers that condition in place of the first. The trap
 becomes <code>OFF</code>, and <code>SIGL</code> and <code>RC</code> are set, when control goes to the label
 after the routine has returned, so the routine sees the <code>RC</code> that was there
 before the clause, and the label sees the line of the clause and the <code>RC</code> of
-the condition, whatever the routine set. Where the clause leaves a block that
-has a FINALLY clause, the trap is turned off before the routine runs and the
-routine is called from that FINALLY clause instead, as <a href="../instructions/finally.html#r-instr.finally.handlers">the FINALLY
-page</a> says. The first example writes the traceback
-lines that the error report gives.</p>
+the condition, whatever the routine set. An EXIT in the routine, where it is
+an internal routine, ends the program as any other EXIT does
+(<a href="#r-cond.traps.deviation.190">Deviation 190</a>).
+Where the clause leaves a block that
+has a FINALLY clause, the routine is called from that FINALLY clause instead,
+as <a href="../instructions/finally.html#r-instr.finally.handlers">the FINALLY page</a> says, and the trap is <code>ON</code>
+there too until the routine has returned. The first example writes the
+traceback lines that the error report gives.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
 call on notready
 signal on novalue
@@ -1028,6 +1031,79 @@ h: say 'handler' condition('c')
 <pre><code class="language-output">start
 handler NOTREADY
 </code></pre>
+<div class="rule" id="r-cond.traps.deviation.190"><a href="#r-cond.traps.deviation.190">[cond.traps.deviation.190]</a></div>
+<p>When a clause raised a condition that a <code>SIGNAL ON</code> trap takes and one that a
+<code>CALL ON</code> trap answered with an internal routine, an EXIT in that routine, in
+an internal routine it calls, or at a label that a trap of the routine moves
+control to, ends the program as an EXIT does anywhere else
+(<a href="#r-cond.traps.signal.call"><code>r[cond.traps.signal.call]</code></a>). Where the clause
+leaves no block with a FINALLY clause, control does not reach the label of the
+SIGNAL trap. Where it leaves a block that has a FINALLY clause, the routine is
+called from that clause, and the EXIT raises <code>SYNTAX 98.953</code> there
+(<a href="../instructions/finally.html#r-instr.finally.dynamic">the FINALLY page</a>), which a trap may take as any
+other error. ooRexx ignores the EXIT in both cases: the routine ends, and
+control goes on to the label of the SIGNAL trap with the condition the clause
+raised, without running the FINALLY clause where there is one. In the first
+example ooRexx prints <code>syntax 3 42</code>, and in the second <code>handler</code> and
+<code>syntax 4 42.3</code> only (<a href="../deviations.html">Deviation 190</a>). Where the trap's
+routine is a <code>::routine</code> or an external routine, an EXIT in it ends only that
+routine, as an EXIT of an external routine does anywhere, and control goes on
+as if the routine had returned; the third example prints the same on both.</p>
+<pre><code class="language-rexx">call on notready
+signal on syntax
+x = linein('no-such-file.txt') || (1/0)
+say 'not reached'
+exit
+syntax:
+  say 'syntax' sigl rc
+  exit
+notready:
+  say 'handler'
+  exit 3
+</code></pre>
+<pre><code class="language-output rc=3">handler
+</code></pre>
+<p class="example-status">Exit code 3.</p>
+<pre><code class="language-rexx">call on notready
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl condition('o')~code
+  return
+notready:
+  say 'handler'
+  exit 3
+</code></pre>
+<pre><code class="language-output">handler
+syntax 14 98.953
+clause
+syntax 4 42.3
+</code></pre>
+<pre><code class="language-rexx">call on notready name r
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc
+  exit 7
+::routine r
+  say 'r'
+  exit 5
+</code></pre>
+<pre><code class="language-output rc=7">r
+clause
+syntax 4 42
+</code></pre>
+<p class="example-status">Exit code 7.</p>
 
                     </main>
 

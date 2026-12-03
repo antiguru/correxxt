@@ -578,11 +578,26 @@ done
 that <code>CALL ON</code> traps took, their handlers run when the FINALLY clause starts,
 before its first instruction, in the order the conditions were raised, as they
 would at the end of that clause. They are called from the FINALLY clause: an
-EXIT in one raises <code>SYNTAX 98.953</code> (<code>r[instr.finally.dynamic]</code>), and a
+EXIT in one raises <code>SYNTAX 98.953</code> (<code>r[instr.finally.dynamic]</code>, <a href="../conditions/traps.html#r-cond.traps.deviation.190">Deviation
+190</a>), and a
 condition one raises replaces the one the block is left for. The traceback of
 such a condition that nothing takes ends with the clause the block is left
 from, as the handler's caller, at the indentation of the instructions of the
-FINALLY clause.</p>
+FINALLY clause. A <code>SIGNAL ON</code> trap that takes the condition the block is left
+for is still <code>ON</code> while they run, as it is where the clause leaves no FINALLY
+clause (<code>r[cond.traps.signal.call]</code>): an internal routine starts with it <code>ON</code>,
+and a condition that one of them raises and does not take itself reaches it as
+one the FINALLY clause raised. The trap answers that condition, which ends the
+FINALLY clause before its first instruction, with <code>SIGL</code> the line of the
+clause the block is left from. The trap goes off once they have all returned,
+before the first instruction of the FINALLY clause
+(<code>r[instr.finally.replace]</code>). The second example's routine raises an error
+that the trap takes; in the third, the handler's own copy of the trap takes
+the handler's error, and the trap of the program the condition the block is
+left for, after the FINALLY clause has run. The trap that waits goes off as
+well where another trap takes a routine's condition: in the fourth example,
+<code>SIGNAL ON HALT</code> takes the routine's <code>HALT</code>, and the error at its label is not
+trapped.</p>
 <pre><code class="language-rexx">call on notready
 do
   x = linein('no-such-file.txt') || (1/0)
@@ -598,13 +613,77 @@ notready:
 clause
 </code></pre>
 <p class="example-status">Exit code 214.</p>
+<pre><code class="language-rexx">call on notready name fromRoutine
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc condition('o')~code
+  exit
+::routine fromRoutine
+  say 'routine'
+  y = 1 + 'a'
+</code></pre>
+<pre><code class="language-output">routine
+syntax 4 41 41.1
+</code></pre>
+<pre><code class="language-rexx">call on notready
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc condition('o')~code
+  return
+notready:
+  say 'handler' sigl
+  y = 1 + 'a'
+  return
+</code></pre>
+<pre><code class="language-output">handler 4
+syntax 14 41 41.1
+clause
+syntax 4 42 42.3
+</code></pre>
+<pre><code class="language-rexx">call on notready name r
+signal on syntax
+signal on halt
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc
+  exit
+halt:
+  say 'halt' sigl condition('c')
+  say 'next' 1/0
+  exit
+::routine r
+  say 'r'
+  raise halt
+</code></pre>
+<pre><code class="language-output rc=214">r
+halt 5 HALT
+</code></pre>
+<p class="example-status">Exit code 214.</p>
 <div class="rule" id="r-instr.finally.replace"><a href="#r-instr.finally.replace">[instr.finally.replace]</a></div>
 <p>A condition raised in the clause, and not caught inside it, ends the clause:
 what was waiting is discarded, and the new condition goes on from the block
-in its place. A <code>SIGNAL ON</code> trap that took the waiting condition was turned
-off when it took it, before the clause ran, so the same kind of condition in
-the clause is not trapped by it; a trap that the clause sets may take a
-condition the clause raises. A RAISE without RETURN or EXIT in the clause
+in its place. A <code>SIGNAL ON</code> trap that took the waiting condition is off while
+the instructions of the clause run, from when the <code>CALL ON</code> routines that run
+as it starts have returned (<code>r[instr.finally.handlers]</code>), so the same kind of
+condition in the clause is not trapped by it; a trap that the clause sets may
+take a condition the clause raises. A RAISE without RETURN or EXIT in the clause
 ends it as well, as RAISE does, and what was waiting is lost.</p>
 <pre><code class="language-rexx">say f()
 signal on syntax
