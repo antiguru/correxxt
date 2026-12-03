@@ -203,7 +203,7 @@ pub(crate) fn errortext(
         Some(Values::Array { array, size }) => {
             interrexx_inventory::errors::substitute_leading(text, size, |index| {
                 match interp.single_dimensional_item(array, index) {
-                    Some(item) => interp.string_value_text(item),
+                    Some(item) => interp.error_name_text(item),
                     None => Ok(Vec::new()),
                 }
             })?
@@ -229,7 +229,7 @@ fn errortext_values(interp: &mut Interp, name: &[u8], value: ObjRef) -> Result<V
         return Ok(Values::One(interp.to_text(value).into_owned()));
     }
     let Some(size) = interp.single_dimensional_size(value) else {
-        let found = interp.string_value_text(value)?;
+        let found = interp.error_name_text(value)?;
         return Err(Raised::argument_not_an_array(name, 2, &found).into());
     };
     Ok(Values::Array { array: value, size })

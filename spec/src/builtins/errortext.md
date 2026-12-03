@@ -335,7 +335,9 @@ these same rules, when it is a `Stem`; a `Stem` that has no default value is put
 in as its name. Any other item is put in as the name that an error message
 gives an object, which is its `OBJECTNAME` ([the name
 rule](r:class.object.objectname)): `an Array` or `The NIL object`, unless its
-class has an `OBJECTNAME` of its own. No `STRING` method is sent to it. An item
+class has an `OBJECTNAME` of its own; where that `OBJECTNAME` raises a
+condition, the item is put in as its default name ([the raising name
+rule](r:conv.string.answer.raised)). No `STRING` method is sent to it. An item
 is rendered only when it fills a place: one past the first `k` places, one whose
 index no filled place names, and every item for a code with no places or no
 message is sent nothing.

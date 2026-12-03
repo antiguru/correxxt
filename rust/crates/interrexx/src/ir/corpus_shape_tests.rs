@@ -25,7 +25,7 @@ enum Root {
     Arith,
     Binary,
     Prefix,
-    CallExpr,
+    Call,
     Send,
     List,
     Reference,
@@ -45,7 +45,7 @@ impl Root {
             Op::Binary { .. } => Some(Root::Binary),
             Op::Prefix { .. } => Some(Root::Prefix),
             Op::EvalExpr { .. } => Some(Root::EvalExpr),
-            Op::CallExpr { .. } | Op::CallArgs { .. } => Some(Root::CallExpr),
+            Op::CallArgs { .. } => Some(Root::Call),
             Op::Send { .. } | Op::SendWith { .. } => Some(Root::Send),
             Op::List { .. } => Some(Root::List),
             Op::Reference { .. } => Some(Root::Reference),
@@ -87,6 +87,7 @@ impl Root {
             | Op::Message { .. }
             | Op::Expose { .. }
             | Op::Exec { .. }
+            | Op::Exhausted { .. }
             | Op::Escape { .. }
             | Op::TraceFunction { .. }
             | Op::EndBranch
@@ -155,24 +156,18 @@ fn promoted_as(kind: &InstructionKind, index: usize, listed: &[usize]) -> Option
 /// The op the expression [`check_body`] hands this must end in.
 fn root_of(expr: ExprRef<'_>) -> Root {
     match expr.kind() {
-        // A call at the root is the whole slot's expression, so the route down
-        // to it has no steps and every address reaches it. A call *below* the
-        // root is an operand and never the last op, so it is [`native`]'s
-        // business rather than this function's.
-        ExprView::Call { .. } | ExprView::QualifiedCall { .. } => Root::CallExpr,
+        ExprView::Call { .. } | ExprView::QualifiedCall { .. } if native(expr) => Root::Call,
         ExprView::Literal(_) => Root::Const,
         ExprView::Constant(_) => Root::LoadConstant,
         ExprView::Variable(_)
         | ExprView::Stem(_)
         | ExprView::Compound(_)
         | ExprView::DotVariable(_) => Root::Load,
-        ExprView::Message { .. } if native(expr, Some(0)) => Root::Send,
-        ExprView::List(_) if native(expr, Some(0)) => Root::List,
+        ExprView::Message { .. } if native(expr) => Root::Send,
+        ExprView::List(_) if native(expr) => Root::List,
         ExprView::VariableReference { .. } => Root::Reference,
         ExprView::ClassResolver { .. } => Root::ClassAt,
-        ExprView::Binary { op, left, right }
-            if native(left, step(Some(0), 1)) && native(right, step(Some(0), 1)) =>
-        {
+        ExprView::Binary { op, left, right } if native(left) && native(right) => {
             if arithmetic(op) {
                 Root::Arith
             } else if other_family(op) {
@@ -186,69 +181,42 @@ fn root_of(expr: ExprRef<'_>) -> Root {
         // its operator, and one that did not would leave an `Op::EvalExpr`
         // where this arm calls for `Root::Prefix` -- which reddens rather than
         // passes, so the arm is the claim and not an assumption behind it.
-        ExprView::Prefix { operand, .. } if native(operand, step(Some(0), 1)) => Root::Prefix,
+        ExprView::Prefix { operand, .. } if native(operand) => Root::Prefix,
         _ => Root::EvalExpr,
     }
 }
 
-/// How many steps a route can take below its slot's root: one per bit a
-/// `u32` holds below the sentinel bit that marks where the route starts.
-const WIDEST_ROUTE: usize = 31;
-
-/// The steps a route has taken once it takes `width` more, or `None` past
-/// [`WIDEST_ROUTE`] or once it had none: a node there has no address.
-fn step(taken: Option<usize>, width: usize) -> Option<usize> {
-    taken
-        .map(|taken| taken + width)
-        .filter(|taken| *taken <= WIDEST_ROUTE)
-}
-
 /// Whether every part of `expr` has a native op, which is what licenses the
-/// whole tree compiling without `eval.rs` being entered. `taken` is how many
-/// route steps stand between `expr` and its slot's own root: one below an
-/// operator, `k + 1` for the `k`th child of a list of them, and `None` once
-/// no address reaches it.
-fn native(expr: ExprRef<'_>, taken: Option<usize>) -> bool {
+/// whole tree compiling without `eval.rs` being entered.
+fn native(expr: ExprRef<'_>) -> bool {
     match expr.kind() {
         ExprView::Literal(_)
         | ExprView::Constant(_)
         | ExprView::Variable(_)
         | ExprView::Stem(_)
         | ExprView::Compound(_)
-        | ExprView::DotVariable(_) => true,
-        ExprView::Call { .. }
-        | ExprView::QualifiedCall { .. }
+        | ExprView::DotVariable(_)
         | ExprView::VariableReference { .. }
-        | ExprView::ClassResolver { .. } => taken.is_some(),
-        // A `:scope` override has no route of its own.
+        | ExprView::ClassResolver { .. } => true,
+        ExprView::Call { args, .. } | ExprView::QualifiedCall { args, .. } => arguments(args),
         ExprView::Message {
             target,
             super_class,
             args,
             ..
-        } => {
-            taken.is_some()
-                && native(target, step(taken, 1))
-                && super_class.is_none_or(|scope| native(scope, None))
-                && arguments(args, taken, 1)
-        }
-        ExprView::List(items) => arguments(items, taken, 0),
+        } => native(target) && super_class.is_none_or(native) && arguments(args),
+        ExprView::List(items) => arguments(items),
         ExprView::Binary { op, left, right } => {
-            (arithmetic(op) || other_family(op))
-                && native(left, step(taken, 1))
-                && native(right, step(taken, 1))
+            (arithmetic(op) || other_family(op)) && native(left) && native(right)
         }
-        ExprView::Prefix { operand, .. } => native(operand, step(taken, 1)),
+        ExprView::Prefix { operand, .. } => native(operand),
         _ => false,
     }
 }
 
-/// Whether every written one of `args` is [`native`], the `k`th being child
-/// `first + k` of a node `taken` steps down.
-fn arguments(args: Args<'_>, taken: Option<usize>, first: usize) -> bool {
-    args.iter()
-        .enumerate()
-        .all(|(k, arg)| arg.is_none_or(|expr| native(expr, step(taken, first + k + 1))))
+/// Whether `args` fit an op's `argc` and every written one is [`native`].
+fn arguments(args: Args<'_>) -> bool {
+    u16::try_from(args.len()).is_ok() && args.iter().all(|arg| arg.is_none_or(native))
 }
 
 /// The operators `Interp::eval_arithmetic` computes, as this file's own
@@ -394,10 +362,10 @@ fn check_body(
     let plan = Plan::build(body, symbols, Some(source), BodyKind::Plain);
     let chunk = match super::compile(body, symbols, &plan, ChunkTrace::of(TraceMode::NORMAL)) {
         Ok(chunk) => chunk,
-        // The one error `compile` has is a machine width, and no corpus
-        // program is four billion instructions long. Loud rather than
-        // skipped, because a refusal here would make every assertion below
-        // vacuous for that body.
+        // `compile` refuses a body past a width of its compiled form, which
+        // no corpus body reaches, or one whose ops name an unallocated
+        // register. Loud rather than skipped, because a refusal here would
+        // make every assertion below vacuous for that body.
         Err(error) => panic!("{where_}: compile refused this body: {error:?}"),
     };
     let regions = regions(&chunk);
@@ -783,14 +751,14 @@ fn check_body(
         }
 
         // The expression a promoted clause's region must end in, for the
-        // constructs whose expression `compile` offers to `push_native` as a
+        // constructs whose expression `compile` offers to `compile_slot` as a
         // whole slot. A `WHEN CASE`'s values are compared inside
         // `Op::WhenTest`, which is not a slot this file has anything to state
         // about that the op's presence in the stream has not already said.
         let expected = match &instruction.kind {
             InstructionKind::Assignment { value, .. } => Some(root_of(body.expr(*value))),
             // A `SAY`, a `RETURN`, an `EXIT`, a `PUSH` and a `QUEUE` are one
-            // row: each offers its whole expression to `push_native` and each
+            // row: each offers its whole expression to `compile_slot` and each
             // bare form holds none, so `None` here is a clause whose region
             // ends in no `Root` at all.
             InstructionKind::Say { expression }
@@ -841,12 +809,10 @@ fn check_body(
                         ..
                     } => {
                         (value.is_some() || !cascade)
-                            && native(target, Some(1))
-                            && super_class.is_none_or(|scope| native(scope, None))
-                            && arguments(args, Some(0), 1)
-                            && value
-                                .as_ref()
-                                .is_none_or(|value| native(body.expr(*value), Some(0)))
+                            && native(target)
+                            && super_class.is_none_or(native)
+                            && arguments(args)
+                            && value.as_ref().is_none_or(|value| native(body.expr(*value)))
                     }
                     _ => false,
                 };
@@ -871,7 +837,7 @@ fn check_body(
 fn condition_root(condition: ExprRef<'_>) -> Root {
     if let ExprView::Logical(items) = condition.kind()
         && u16::try_from(items.len()).is_ok()
-        && items.iter().flatten().all(|item| native(item, Some(0)))
+        && items.iter().flatten().all(native)
         && let Some(last) = items.iter().flatten().last()
     {
         return root_of(last);
@@ -1095,7 +1061,7 @@ fn sweep_every_corpus_body() {
          only because every header expression declined"
     );
     for root in [
-        Root::CallExpr,
+        Root::Call,
         Root::Send,
         Root::List,
         Root::Reference,

@@ -2,16 +2,15 @@
 //! count, checked once when the chunk is built. The only way to a `Chunk`'s
 //! ops is through this type.
 
-use super::{ChunkTooLarge, Op, UseArgOp};
+use super::{Op, Refused, UseArgOp};
 
 pub(crate) struct ValidOps(Vec<Op>);
 
 impl ValidOps {
-    /// Accepts `ops` only if every register it names is below `registers`.
-    pub(crate) fn new(ops: Vec<Op>, registers: u16) -> Result<ValidOps, ChunkTooLarge> {
-        let refused = ChunkTooLarge {
-            what: "a register operand outside the chunk's register count",
-        };
+    /// Accepts `ops` only if every register it names is below `registers`,
+    /// and answers [`Refused::Operand`] otherwise: the compiler emitted an
+    /// operand it never allocated.
+    pub(crate) fn new(ops: Vec<Op>, registers: u16) -> Result<ValidOps, Refused> {
         let inside = |reg: u16| reg < registers;
         let arg = |reg: u16| reg == Op::ARG_OMITTED || reg < registers;
         let optional = |reg: Option<u16>| reg.is_none_or(inside);
@@ -27,7 +26,6 @@ impl ValidOps {
                 | Op::Store { src, .. } => inside(src),
                 Op::PushArg { src } | Op::TraceArgument { src } => arg(src),
                 Op::EvalExpr { dst, .. }
-                | Op::CallExpr { dst, .. }
                 | Op::CallArgs { dst, .. }
                 | Op::Const { dst, .. }
                 | Op::LoadConstant { dst, .. }
@@ -104,13 +102,14 @@ impl ValidOps {
                 | Op::Message { .. }
                 | Op::Expose { .. }
                 | Op::Exec { .. }
+                | Op::Exhausted { .. }
                 | Op::ReplyCheck { .. }
                 | Op::UseArg(UseArgOp::CheckCount | UseArgOp::Bind { .. })
                 | Op::Escape { .. }
                 | Op::Jump { .. } => true,
             };
             if !ok {
-                return Err(refused);
+                return Err(Refused::Operand);
             }
         }
         Ok(ValidOps(ops))

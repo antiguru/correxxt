@@ -495,8 +495,39 @@ impl Interp {
         self.string_value_text(value)
     }
 
-    /// `raise` with `value`'s [`Interp::string_value_text`] as its insert, or
-    /// the condition that rendering raises.
+    /// The name an error message gives `value`: its
+    /// [`Interp::string_value_text`], or, where an `OBJECTNAME` method of
+    /// its own raises a condition, the default name its class gives it. The
+    /// condition that method raised is not raised, and the levels it unwound
+    /// leave no traceback line, so the error the message belongs to is raised
+    /// with its own code and its own clause (`r[conv.string.answer.raised]`).
+    /// A condition the `DEFAULTNAME` an object with no `OBJECTNAME` of its
+    /// own is sent raises is raised, in place of the error.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn error_name_text(&mut self, value: ObjRef) -> Result<Vec<u8>, Failure> {
+        if !self.names_itself(value) {
+            return self.string_value_text(value);
+        }
+        match self.string_value_text_aside(value)? {
+            Some(text) => Ok(text),
+            None => Ok(self.class_default_name_text(value)),
+        }
+    }
+
+    /// Whether `value` renders through an `OBJECTNAME` method of its own, as
+    /// [`Interp::sent_string_value`] sends it.
+    fn names_itself(&mut self, value: ObjRef) -> bool {
+        let object = matches!(
+            self.heap.get(value).map(|object| &object.body),
+            Some(Body::Instance { native: None, .. } | Body::Class { .. })
+        );
+        object
+            && self.stem_subclass_store(value).is_none()
+            && self.answers_by_method(value, crate::dispatch::OBJECTNAME)
+    }
+
+    /// `raise` with `value`'s [`Interp::error_name_text`] as its insert.
     #[cold]
     #[inline(never)]
     pub(crate) fn rendered_failure(
@@ -504,7 +535,7 @@ impl Interp {
         value: ObjRef,
         raise: fn(&[u8]) -> crate::error::Raised,
     ) -> Failure {
-        match self.string_value_text(value) {
+        match self.error_name_text(value) {
             Ok(text) => raise(&text).into(),
             Err(failure) => failure,
         }

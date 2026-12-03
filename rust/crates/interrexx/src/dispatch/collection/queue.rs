@@ -106,7 +106,7 @@ fn native_queue_put(
     };
     let store = store_of(interp, receiver)?;
     let refuse = |interp: &mut Interp| {
-        let written = match interp.string_value_text(index) {
+        let written = match interp.error_name_text(index) {
             Ok(written) => written,
             Err(failure) => return failure,
         };

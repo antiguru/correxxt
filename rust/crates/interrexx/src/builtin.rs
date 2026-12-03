@@ -1040,7 +1040,7 @@ fn whole_number_converted(
     // `substr(.A, .B)` where `.B`'s class-side `makeString` answers `'x'` is
     // 40.12 `found "The B class"` and not `found "x"`.
     let named = args.object(position).unwrap_or(value);
-    let found = interp.string_value_text(named)?;
+    let found = interp.error_name_text(named)?;
     Err(Raised::argument_not_whole(name, position, &found).into())
 }
 

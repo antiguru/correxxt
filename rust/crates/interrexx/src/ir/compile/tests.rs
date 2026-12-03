@@ -1,17 +1,18 @@
 use interrexx_cast::CastFrom;
-use interrexx_parse::{InstructionKind, SymbolId, SymbolTable, parse_program};
+use interrexx_parse::{ExprView, InstructionKind, SymbolId, SymbolTable, parse_program};
 
 use super::{
     Op, PlanSlot, Registers, SymbolRead, assert_exec_regions_hold_nothing_else,
-    assert_literal_echoes_follow_their_load, assert_read_echoes_follow_their_load,
-    assert_region_ops_name_their_clause, assert_trace_ops_open_a_clause_region, calls_nothing,
+    assert_literal_echoes_follow_their_load, assert_node_ops_lie_in_their_clause,
+    assert_read_echoes_follow_their_load, assert_region_ops_name_their_clause,
+    assert_trace_ops_open_a_clause_region, calls_nothing,
 };
 
 /// Two sibling clauses reuse the same registers, and a clause nested
 /// inside another's mark does not.
 #[test]
 fn a_released_register_is_handed_out_again_and_a_nested_one_is_not() {
-    let mut registers = Registers::new();
+    let mut registers = Registers::new(super::Widths::REAL.registers);
 
     let outer = registers.mark();
     assert_eq!(registers.alloc().expect("in range"), 0);
@@ -39,7 +40,7 @@ fn a_released_register_is_handed_out_again_and_a_nested_one_is_not() {
 /// number of registers handed out and not what is live at the end.
 #[test]
 fn the_high_water_mark_is_the_deepest_the_stack_reached() {
-    let mut registers = Registers::new();
+    let mut registers = Registers::new(super::Widths::REAL.registers);
     assert_eq!(registers.high_water(), 0, "an empty body reserves nothing");
 
     for _ in 0..2 {
@@ -52,20 +53,19 @@ fn the_high_water_mark_is_the_deepest_the_stack_reached() {
     assert_eq!(registers.high_water(), 2);
 }
 
-/// A body needing more than `u16::MAX` registers live at once is refused
-/// rather than wrapped, which is the register half of the one error
-/// `compile` has (the plan's Decisions section: "the compiler has one
-/// error, and it is a machine width rather than a language construct").
+/// A clause needing more than `u16::MAX` registers live at once passes
+/// [`super::Width::Registers`] rather than wrapping: a width of one clause,
+/// which raises `SYNTAX 5` when that clause runs.
 #[test]
 fn a_register_file_wider_than_u16_is_refused() {
-    let mut registers = Registers::new();
+    let mut registers = Registers::new(super::Widths::REAL.registers);
     for expected in 0..u16::MAX {
         assert_eq!(registers.alloc().expect("in range"), expected);
     }
     assert_eq!(registers.high_water(), u16::MAX);
     assert_eq!(
-        registers.alloc().expect_err("one past the last index").what,
-        "registers"
+        registers.alloc().expect_err("one past the last index"),
+        super::Width::Registers
     );
 }
 
@@ -414,6 +414,49 @@ fn ops_naming_their_own_region_clause_are_accepted() {
             src: Some(0),
         },
     ]);
+}
+
+/// A call op inside the region of one clause that names the call of the
+/// next clause, which the driver would run as this clause's own; and the
+/// same op in the next clause's region, which is accepted.
+#[test]
+fn a_call_op_naming_a_node_outside_its_clause_is_refused() {
+    let program = parse_program(b"zz = f(1)\nzz = g(2)\n".to_vec()).expect("test program parses");
+    let call = |index: usize| {
+        let InstructionKind::Assignment { value, .. } = &program.main.instructions[index].kind
+        else {
+            panic!("instruction {index} is an assignment");
+        };
+        let call = program.main.expr(*value);
+        assert!(matches!(call.kind(), ExprView::Call { .. }));
+        call.id()
+    };
+    let region = |index: u32, node| {
+        [
+            Op::CallingClause { index, end: 2 },
+            Op::CallArgs {
+                node,
+                site: 0,
+                argc: 0,
+                dst: 0,
+            },
+        ]
+    };
+    assert_node_ops_lie_in_their_clause(&program.main, &region(1, call(1)));
+    let refused = std::panic::catch_unwind(|| {
+        assert_node_ops_lie_in_their_clause(&program.main, &region(0, call(1)));
+    })
+    .expect_err("a call op naming the next clause's call is refused");
+    let message = refused
+        .downcast_ref::<String>()
+        .expect("a formatted panic message");
+    assert!(
+        message.contains(&format!(
+            "names node {}, which lies in no expression of clause 0",
+            call(1).index()
+        )),
+        "{message}"
+    );
 }
 
 /// The source of a `SAY` of an operator chain of `depth` levels over `leaf`,

@@ -793,7 +793,7 @@ pub(crate) fn new_subclass(
         // An answer that is not a class is 99.927 naming the metaclass, as a
         // metaclass that is not one is (`r[class.class.metaclass-new]`).
         let Some(id) = answer.filter(|answer| interp.heap.is_class(*answer)) else {
-            let shown = interp.string_value_text(metaclass)?;
+            let shown = interp.error_name_text(metaclass)?;
             return Err(Raised::bad_metaclass(&shown).into());
         };
         // A class `Class~new` did not build, or one a subclass already took, is
@@ -858,7 +858,7 @@ fn factory_metaclass(
     };
     let is_class = matches!(interp.receiver_kind(metaclass), Ok(Primitive::Class(_)));
     if !is_class || !interp.classes().is_metaclass(metaclass) {
-        let shown = interp.string_value_text(metaclass)?;
+        let shown = interp.error_name_text(metaclass)?;
         return Err(Raised::bad_metaclass(&shown).into());
     }
     Ok(metaclass)
@@ -1054,7 +1054,7 @@ fn mixin_class_argument(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<
         return Err(Raised::missing_named_argument("mixin class").into());
     };
     class_receiver(interp, argument).map_err(|_| {
-        let shown = match interp.string_value_text(argument) {
+        let shown = match interp.error_name_text(argument) {
             Ok(shown) => shown,
             Err(failure) => return failure,
         };
@@ -1071,11 +1071,11 @@ fn inherit_refusal(
     mixin: ObjRef,
     refusal: InheritRefusal,
 ) -> Failure {
-    let class_name = match interp.string_value_text(class) {
+    let class_name = match interp.error_name_text(class) {
         Ok(class_name) => class_name,
         Err(failure) => return failure,
     };
-    let mixin_name = match interp.string_value_text(mixin) {
+    let mixin_name = match interp.error_name_text(mixin) {
         Ok(mixin_name) => mixin_name,
         Err(failure) => return failure,
     };
@@ -1083,14 +1083,14 @@ fn inherit_refusal(
         InheritRefusal::NotAMixin => Raised::inherit_needs_a_mixinclass(&mixin_name).into(),
         InheritRefusal::Recursive => Raised::recursive_inherit(&class_name, &mixin_name).into(),
         InheritRefusal::BaseClass(base) => {
-            let base_name = match interp.string_value_text(base) {
+            let base_name = match interp.error_name_text(base) {
                 Ok(base_name) => base_name,
                 Err(failure) => return failure,
             };
             Raised::inherit_base_class(&class_name, &mixin_name, &base_name).into()
         }
         InheritRefusal::NotInherited(other) => {
-            let other_name = match interp.string_value_text(other) {
+            let other_name = match interp.error_name_text(other) {
                 Ok(other_name) => other_name,
                 Err(failure) => return failure,
             };
@@ -1169,7 +1169,7 @@ pub(super) fn native_class_copy(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let target = interp.string_value_text(receiver)?;
+    let target = interp.error_name_text(receiver)?;
     Err(Raised::copy_not_supported(&target).into())
 }
 

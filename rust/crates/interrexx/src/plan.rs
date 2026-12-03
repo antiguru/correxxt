@@ -10,9 +10,9 @@ use crate::trace::{ChunkTrace, TraceEvent};
 use interrexx_cast::{CastFrom, CastTruncate};
 use interrexx_core::ObjRef;
 use interrexx_parse::{
-    Args, Call, CodeBody, DirectiveKind, ExprRef, ExprView, Fragment, Instruction, InstructionKind,
-    Loop, LoopKind, Parse, ParseSource, Program, ProgramSource, Redirection, Signal, SymbolId,
-    SymbolTable, Tail, Target, Trace, Use, VariableRef, compound_parts,
+    Args, Call, CallTarget, CodeBody, DirectiveKind, ExprId, Exprs, Fragment, Instruction,
+    InstructionKind, Loop, LoopKind, NodeKind, Parse, ParseSource, Program, ProgramSource,
+    Redirection, Signal, SymbolId, SymbolTable, Tail, Trace, Use, VariableRef, compound_parts,
 };
 use std::rc::Rc;
 
@@ -591,12 +591,12 @@ impl Plan {
     fn note_instruction(&mut self, body: &CodeBody, kind: &InstructionKind, symbols: &SymbolTable) {
         match kind {
             InstructionKind::Assignment { target, value } => {
-                self.note(body.expr(*target), symbols);
-                self.note(body.expr(*value), symbols);
+                self.note(&body.exprs, *target, symbols);
+                self.note(&body.exprs, *value, symbols);
             }
             InstructionKind::Message { term, value } => {
-                self.note(body.expr(*term), symbols);
-                self.note_opt(value.as_ref().map(|e| body.expr(*e)), symbols);
+                self.note(&body.exprs, *term, symbols);
+                self.note_opt(&body.exprs, value.as_ref().copied(), symbols);
             }
             InstructionKind::Command { expression }
             | InstructionKind::Push { expression }
@@ -606,28 +606,28 @@ impl Plan {
             | InstructionKind::Exit { expression }
             | InstructionKind::Reply { expression }
             | InstructionKind::Numeric { expression, .. } => {
-                self.note_opt(expression.as_ref().map(|e| body.expr(*e)), symbols)
+                self.note_opt(&body.exprs, expression.as_ref().copied(), symbols)
             }
             InstructionKind::Interpret { expression } | InstructionKind::Options { expression } => {
                 self.keeps_the_trace_setting = false;
-                self.note(body.expr(*expression), symbols);
+                self.note(&body.exprs, *expression, symbols);
             }
             InstructionKind::Do(loop_) | InstructionKind::Loop(loop_) => {
                 self.note_loop(body, loop_, symbols);
             }
             InstructionKind::If { condition, .. } | InstructionKind::When { condition, .. } => {
-                self.note(body.expr(*condition), symbols);
+                self.note(&body.exprs, *condition, symbols);
             }
             InstructionKind::WhenCase { values, .. } => {
                 for value in values {
-                    self.note(body.expr(*value), symbols);
+                    self.note(&body.exprs, *value, symbols);
                 }
             }
             InstructionKind::Select { case, .. } => {
-                self.note_opt(case.as_ref().map(|e| body.expr(*e)), symbols)
+                self.note_opt(&body.exprs, case.as_ref().copied(), symbols)
             }
             InstructionKind::Catch(handler) => {
-                self.note_opt(handler.variable.as_ref().map(|e| body.expr(*e)), symbols);
+                self.note_opt(&body.exprs, handler.variable.as_ref().copied(), symbols);
                 for condition in &handler.conditions {
                     if let Some(interrexx_parse::CatchCode::Variable(name)) = condition.code {
                         self.note_variable_ref(&VariableRef::Direct(name), symbols);
@@ -661,39 +661,39 @@ impl Plan {
             InstructionKind::Call(call) => self.note_call(body, call, symbols),
             InstructionKind::Signal(signal) => {
                 if let Signal::Value(expr) = &**signal {
-                    self.note(body.expr(*expr), symbols);
+                    self.note(&body.exprs, *expr, symbols);
                 }
                 // `Label`/`Trap` name a label or a condition, neither a
                 // data variable.
             }
             InstructionKind::Guard(guard) => {
-                self.note_opt(guard.condition.as_ref().map(|e| body.expr(*e)), symbols)
+                self.note_opt(&body.exprs, guard.condition.as_ref().copied(), symbols)
             }
             InstructionKind::Forward(forward) => {
-                self.note_opt(forward.to.as_ref().map(|e| body.expr(*e)), symbols);
-                self.note_opt(forward.message.as_ref().map(|e| body.expr(*e)), symbols);
-                self.note_opt(forward.class.as_ref().map(|e| body.expr(*e)), symbols);
-                self.note_opt(forward.arguments.as_ref().map(|e| body.expr(*e)), symbols);
+                self.note_opt(&body.exprs, forward.to.as_ref().copied(), symbols);
+                self.note_opt(&body.exprs, forward.message.as_ref().copied(), symbols);
+                self.note_opt(&body.exprs, forward.class.as_ref().copied(), symbols);
+                self.note_opt(&body.exprs, forward.arguments.as_ref().copied(), symbols);
                 if let Some(items) = &forward.array {
-                    self.note_args(body.args(items), symbols);
+                    self.note_args(&body.exprs, body.args(items), symbols);
                 }
             }
             InstructionKind::Raise(raise) | InstructionKind::Throw(raise) => {
-                self.note_opt(raise.rc.as_ref().map(|e| body.expr(*e)), symbols);
-                self.note_opt(raise.description.as_ref().map(|e| body.expr(*e)), symbols);
-                self.note_opt(raise.additional.as_ref().map(|e| body.expr(*e)), symbols);
+                self.note_opt(&body.exprs, raise.rc.as_ref().copied(), symbols);
+                self.note_opt(&body.exprs, raise.description.as_ref().copied(), symbols);
+                self.note_opt(&body.exprs, raise.additional.as_ref().copied(), symbols);
                 if let Some(items) = &raise.array {
-                    self.note_args(body.args(items), symbols);
+                    self.note_args(&body.exprs, body.args(items), symbols);
                 }
                 if let Some(result) = &raise.result {
-                    self.note_opt(result.value.as_ref().map(|e| body.expr(*e)), symbols);
+                    self.note_opt(&body.exprs, result.value.as_ref().copied(), symbols);
                 }
             }
             InstructionKind::Use(use_) => match &**use_ {
                 Use::Arg { targets, .. } => {
                     for target in targets.iter().flatten() {
-                        self.note(body.expr(target.target), symbols);
-                        self.note_opt(target.default.as_ref().map(|e| body.expr(*e)), symbols);
+                        self.note(&body.exprs, target.target, symbols);
+                        self.note_opt(&body.exprs, target.default.as_ref().copied(), symbols);
                     }
                 }
                 Use::Local { variables } => {
@@ -703,8 +703,8 @@ impl Plan {
                 }
             },
             InstructionKind::Address(address) => {
-                self.note_opt(address.dynamic.as_ref().map(|e| body.expr(*e)), symbols);
-                self.note_opt(address.command.as_ref().map(|e| body.expr(*e)), symbols);
+                self.note_opt(&body.exprs, address.dynamic.as_ref().copied(), symbols);
+                self.note_opt(&body.exprs, address.command.as_ref().copied(), symbols);
                 if let Some(io) = &address.io {
                     for redirection in [&io.input, &io.output, &io.error] {
                         match redirection {
@@ -714,7 +714,7 @@ impl Plan {
                             // gives one, id and all.
                             Redirection::Stem(id) => self.bind(*id, symbols.name(*id)),
                             Redirection::Stream(expr) | Redirection::Using(expr) => {
-                                self.note(body.expr(*expr), symbols);
+                                self.note(&body.exprs, *expr, symbols);
                             }
                             Redirection::Default | Redirection::Normal => {}
                         }
@@ -724,7 +724,7 @@ impl Plan {
             InstructionKind::Trace(trace) => {
                 self.keeps_the_trace_setting = false;
                 if let Trace::Value(expr) = trace {
-                    self.note(body.expr(*expr), symbols);
+                    self.note(&body.exprs, *expr, symbols);
                 }
             }
         }
@@ -740,16 +740,13 @@ impl Plan {
         }
         match &loop_.kind {
             LoopKind::Simple | LoopKind::Forever => {}
-            LoopKind::Count(count) => self.note_opt(count.as_ref().map(|e| body.expr(*e)), symbols),
+            LoopKind::Count(count) => self.note_opt(&body.exprs, count.as_ref().copied(), symbols),
             LoopKind::Controlled(controlled) => {
                 self.bind(controlled.control, symbols.name(controlled.control));
-                self.note(body.expr(controlled.initial), symbols);
-                self.note_opt(controlled.to.as_ref().map(|e| body.expr(*e)), symbols);
-                self.note_opt(controlled.by.as_ref().map(|e| body.expr(*e)), symbols);
-                self.note_opt(
-                    controlled.for_count.as_ref().map(|e| body.expr(*e)),
-                    symbols,
-                );
+                self.note(&body.exprs, controlled.initial, symbols);
+                self.note_opt(&body.exprs, controlled.to.as_ref().copied(), symbols);
+                self.note_opt(&body.exprs, controlled.by.as_ref().copied(), symbols);
+                self.note_opt(&body.exprs, controlled.for_count, symbols);
             }
             LoopKind::Over {
                 control,
@@ -757,8 +754,8 @@ impl Plan {
                 for_count,
             } => {
                 self.bind(*control, symbols.name(*control));
-                self.note(body.expr(*target), symbols);
-                self.note_opt(for_count.as_ref().map(|e| body.expr(*e)), symbols);
+                self.note(&body.exprs, *target, symbols);
+                self.note_opt(&body.exprs, for_count.as_ref().copied(), symbols);
             }
             LoopKind::With {
                 index,
@@ -772,12 +769,12 @@ impl Plan {
                 if let Some(item) = item {
                     self.bind(*item, symbols.name(*item));
                 }
-                self.note(body.expr(*target), symbols);
-                self.note_opt(for_count.as_ref().map(|e| body.expr(*e)), symbols);
+                self.note(&body.exprs, *target, symbols);
+                self.note_opt(&body.exprs, for_count.as_ref().copied(), symbols);
             }
         }
         if let Some(conditional) = &loop_.conditional {
-            self.note(body.expr(conditional.condition), symbols);
+            self.note(&body.exprs, conditional.condition, symbols);
         }
     }
 
@@ -790,9 +787,7 @@ impl Plan {
     fn note_parse(&mut self, body: &CodeBody, parse: &Parse, symbols: &SymbolTable) {
         match &parse.source {
             ParseSource::Var(id) => self.bind(*id, symbols.name(*id)),
-            ParseSource::Value(expr) => {
-                self.note_opt(expr.as_ref().map(|e| body.expr(*e)), symbols)
-            }
+            ParseSource::Value(expr) => self.note_opt(&body.exprs, expr.as_ref().copied(), symbols),
             ParseSource::Arg
             | ParseSource::LineIn
             | ParseSource::Pull
@@ -800,8 +795,8 @@ impl Plan {
             | ParseSource::Version => {}
         }
         for trigger in parse.template.iter().flatten() {
-            self.note_opt(trigger.value.as_ref().map(|e| body.expr(*e)), symbols);
-            self.note_args(body.args(&trigger.targets), symbols);
+            self.note_opt(&body.exprs, trigger.value.as_ref().copied(), symbols);
+            self.note_args(&body.exprs, body.args(&trigger.targets), symbols);
         }
     }
 
@@ -815,19 +810,19 @@ impl Plan {
                 if names_trace(name) {
                     self.keeps_the_trace_setting = false;
                 }
-                self.note_args(body.args(args), symbols);
+                self.note_args(&body.exprs, body.args(args), symbols);
             }
             Call::Qualified { name, args, .. } => {
                 if names_trace(symbols.name(*name).as_bytes()) {
                     self.keeps_the_trace_setting = false;
                 }
-                self.note_args(body.args(args), symbols);
+                self.note_args(&body.exprs, body.args(args), symbols);
             }
             Call::Dynamic { target, args } => {
                 // The target is a run-time value, so this cannot be read here.
                 self.keeps_the_trace_setting = false;
-                self.note(body.expr(*target), symbols);
-                self.note_args(body.args(args), symbols);
+                self.note(&body.exprs, *target, symbols);
+                self.note_args(&body.exprs, body.args(args), symbols);
             }
             Call::Trap(_) => {}
         }
@@ -877,80 +872,69 @@ impl Plan {
         *self.compounds.entry(id) = Some(entry);
     }
 
-    /// Assigns slots to every variable `expr` names, in source order.
-    fn note(&mut self, expr: ExprRef<'_>, symbols: &SymbolTable) {
-        match expr.kind() {
-            ExprView::Variable(id) | ExprView::Stem(id) => {
-                self.bind(id, symbols.name(id));
-            }
-            ExprView::Compound(id) => self.note_compound_name(id, symbols.name(id)),
-            // A literal, a constant (its value is its own spelling, never a
-            // variable) and a `.name` environment symbol (resolved through
-            // the class/environment lookup, never `slot_of`) name nothing.
-            // A namespace:name class resolver names a class, not a
-            // variable, either.
-            ExprView::Literal(_)
-            | ExprView::Constant(_)
-            | ExprView::DotVariable(_)
-            | ExprView::ClassResolver { .. } => {}
-            ExprView::Prefix { operand, .. } => self.note(operand, symbols),
-            ExprView::Binary { left, right, .. } => {
-                self.note(left, symbols);
-                self.note(right, symbols);
-            }
-            ExprView::Call { target, args } => {
-                let named = match target {
-                    Target::Symbol(id) => names_trace(symbols.name(id).as_bytes()),
-                    Target::Literal(bytes) => names_trace(bytes),
-                };
-                if named {
-                    self.keeps_the_trace_setting = false;
+    /// Assigns slots to every variable the slot rooted at `root` names, in
+    /// source order. One pass over the slot's range: index order puts every
+    /// node after its children and each child's range after its elder
+    /// sibling's, so the names a node holds come in the order they are
+    /// written, and only a leaf names one.
+    fn note(&mut self, exprs: &Exprs, root: ExprId, symbols: &SymbolTable) {
+        for node in exprs.range(root) {
+            match node.kind() {
+                NodeKind::Variable(id)
+                | NodeKind::Stem(id)
+                | NodeKind::VariableReference { symbol: id, .. } => {
+                    self.bind(*id, symbols.name(*id));
                 }
-                self.note_args(args, symbols);
-            }
-            ExprView::QualifiedCall { name, args, .. } => {
-                if names_trace(symbols.name(name).as_bytes()) {
-                    self.keeps_the_trace_setting = false;
+                NodeKind::Compound(id) => self.note_compound_name(*id, symbols.name(*id)),
+                NodeKind::Call { target, .. } => {
+                    let named = match target {
+                        CallTarget::Symbol(id) => names_trace(symbols.name(*id).as_bytes()),
+                        CallTarget::Literal(bytes) => names_trace(exprs.bytes(*bytes)),
+                    };
+                    if named {
+                        self.keeps_the_trace_setting = false;
+                    }
                 }
-                self.note_args(args, symbols);
-            }
-            ExprView::Message {
-                target,
-                super_class,
-                args,
-                ..
-            } => {
-                self.note(target, symbols);
-                if let Some(super_class) = super_class {
-                    self.note(super_class, symbols);
+                NodeKind::QualifiedCall { name, .. } => {
+                    if names_trace(symbols.name(*name).as_bytes()) {
+                        self.keeps_the_trace_setting = false;
+                    }
                 }
-                self.note_args(args, symbols);
+                // A literal, a constant (its value is its own spelling, never
+                // a variable) and a `.name` environment symbol (resolved
+                // through the class/environment lookup, never `slot_of`)
+                // name nothing. A namespace:name class resolver names a
+                // class, not a variable, either. An operator, a message, a
+                // list and an omitted position hold no name of their own.
+                NodeKind::Literal(_)
+                | NodeKind::Constant(_)
+                | NodeKind::DotVariable(_)
+                | NodeKind::ClassResolver { .. }
+                | NodeKind::Omitted
+                | NodeKind::Prefix { .. }
+                | NodeKind::Binary { .. }
+                | NodeKind::Message { .. }
+                | NodeKind::List(_)
+                | NodeKind::Logical(_) => {}
             }
-            ExprView::List(items) => self.note_args(items, symbols),
-            ExprView::Logical(items) => {
-                for item in items.iter().flatten() {
-                    self.note(item, symbols);
-                }
-            }
-            ExprView::VariableReference { symbol, .. } => self.bind(symbol, symbols.name(symbol)),
         }
     }
 
     /// `note` for an optional expression: an omitted argument, a `Say` with
     /// nothing after it, and every other `Option<ExprId>` field this module
     /// walks share this one shape rather than each writing its own `if let`.
-    fn note_opt(&mut self, expr: Option<ExprRef<'_>>, symbols: &SymbolTable) {
+    fn note_opt(&mut self, exprs: &Exprs, expr: Option<ExprId>, symbols: &SymbolTable) {
         if let Some(expr) = expr {
-            self.note(expr, symbols);
+            self.note(exprs, expr, symbols);
         }
     }
 
     /// `note` for an argument list, an omitted position skipped -- the
     /// `Args` shape a call's arguments, a list's elements and a
     /// `PARSE` template's targets all share.
-    fn note_args(&mut self, args: Args<'_>, symbols: &SymbolTable) {
+    fn note_args(&mut self, exprs: &Exprs, args: Args<'_>, symbols: &SymbolTable) {
         for arg in args.iter().flatten() {
-            self.note(arg, symbols);
+            self.note(exprs, arg.id(), symbols);
         }
     }
 
@@ -1048,7 +1032,12 @@ impl Interp {
     }
 
     /// The chunk for one body **under one trace setting**, from the cache or
-    /// compiled and cached, keyed as plans are plus the trace setting.
+    /// compiled and cached, keyed as plans are plus the trace setting. A body
+    /// refused for a width is not cached: each entry compiles it again and
+    /// refuses it again. Only [`Refused::Operand`] counts in
+    /// `chunks_refused`.
+    ///
+    /// [`Refused::Operand`]: crate::ir::Refused::Operand
     pub(crate) fn chunk_for(
         &mut self,
         key: BodyKey,
@@ -1056,9 +1045,9 @@ impl Interp {
         body: &CodeBody,
         symbols: &SymbolTable,
         plan: &Plan,
-    ) -> Option<Rc<crate::ir::Chunk>> {
+    ) -> Result<Rc<crate::ir::Chunk>, crate::ir::Refused> {
         if let Some(chunk) = plan.last_chunk(key, trace) {
-            return Some(chunk);
+            return Ok(chunk);
         }
         let chunk = match self.chunks.get(&(key, trace)) {
             Some(chunk) => Rc::clone(chunk),
@@ -1068,14 +1057,16 @@ impl Interp {
                     self.chunks.insert((key, trace), Rc::clone(&chunk));
                     chunk
                 }
-                Err(_) => {
-                    self.chunks_refused += 1;
-                    return None;
+                Err(refused) => {
+                    if matches!(refused, crate::ir::Refused::Operand) {
+                        self.chunks_refused += 1;
+                    }
+                    return Err(refused);
                 }
             },
         };
         *plan.last_chunk.0.borrow_mut() = Some((key, trace, Rc::clone(&chunk)));
-        Some(chunk)
+        Ok(chunk)
     }
 
     /// `body` compiled under `trace`, settling each clause's trace setting at compile time
@@ -1087,7 +1078,7 @@ impl Interp {
         symbols: &SymbolTable,
         plan: &Plan,
         trace: ChunkTrace,
-    ) -> Result<crate::ir::Chunk, crate::ir::ChunkTooLarge> {
+    ) -> Result<crate::ir::Chunk, crate::ir::Refused> {
         if self.clause_exits || self.trace_switchable {
             crate::ir::compile_unsettled(body, symbols, plan, trace)
         } else {

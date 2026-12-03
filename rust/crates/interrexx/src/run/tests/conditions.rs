@@ -361,6 +361,60 @@ fn an_untrapped_raise_reports_for_halt_and_is_silent_for_the_rest() {
     }
 }
 
+/// A condition that THROW PROPAGATE throws again and nothing takes is
+/// reported as 4.901 where the description it was raised with is a string,
+/// and as 4.1 where it is not, though a `RAISE NOMETHOD` keeps that
+/// description's text (`r[instr.throw.untrapped]`). Each code is the oracle's.
+#[test]
+fn a_rethrown_condition_reports_4_901_only_for_a_string_description() {
+    for (source, code) in [
+        (
+            &b"do\n  call r\ncatch nomethod\n  throw propagate\nend\nexit\n\
+               ::routine r\n  raise nomethod description (.array~of(1))\n"[..],
+            (4, 1),
+        ),
+        (
+            &b"do\n  call r\ncatch nomethod\n  throw propagate\nend\nexit\n\
+               ::routine r\n  raise nomethod description 'gone'\n"[..],
+            (4, 901),
+        ),
+        // A DESCRIPTION that THROW PROPAGATE or RAISE PROPAGATE gives in
+        // place of the first decides instead, either way.
+        (
+            &b"do\n  call r\ncatch nomethod\n  throw propagate description 'str'\n\
+               end\nexit\n::routine r\n  raise nomethod description (.array~of(1))\n"[..],
+            (4, 901),
+        ),
+        (
+            &b"do\n  call m\ncatch nomethod\n  throw propagate\nend\nexit\n\
+               ::routine m\n  signal on nomethod\n  call r\n  exit\nnomethod:\n\
+               raise propagate description 'str'\n\
+               ::routine r\n  raise nomethod description (.array~of(1))\n"[..],
+            (4, 901),
+        ),
+        (
+            &b"do\n  call m\ncatch nomethod\n  throw propagate\nend\nexit\n\
+               ::routine m\n  signal on nomethod\n  call r\n  exit\nnomethod:\n\
+               raise propagate description (.array~of(1))\n\
+               ::routine r\n  raise nomethod description 'gone'\n"[..],
+            (4, 1),
+        ),
+    ] {
+        let mut interp = Interp::new();
+        let failure = run_source_with_directives(&mut interp, source).unwrap_err();
+        let Failure::Raised(raised) = failure else {
+            panic!("expected Raised, got {failure:?}");
+        };
+        let report = raised.uncaught();
+        assert_eq!(
+            (report.number, report.sub),
+            code,
+            "{}",
+            String::from_utf8_lossy(source)
+        );
+    }
+}
+
 /// `RC` is the major for a trapped `SYNTAX` however it arose, the raise's
 /// own argument for `ERROR`, and untouched for `NOVALUE` -- three rows
 /// that no two of which share a rule.

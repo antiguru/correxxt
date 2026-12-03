@@ -344,7 +344,7 @@ impl Interp {
         // condition keeps the object, and each read of `CONDITION('D')`
         // converts it anew.
         if raise.condition.as_ref() == b"NOMETHOD" {
-            let text = self.string_value_text(value)?;
+            let text = self.error_name_text(value)?;
             let text = self.text(&text);
             self.roots.activity_mut().push_temp(text);
             return Ok([value, text]);
@@ -394,7 +394,7 @@ impl Interp {
                 let mut substitutions = Vec::with_capacity(slots.len());
                 for slot in slots {
                     substitutions.push(match slot {
-                        Some(item) => self.string_value_text(item)?,
+                        Some(item) => self.error_name_text(item)?,
                         None => Vec::new(),
                     });
                 }
@@ -510,6 +510,8 @@ impl Interp {
         };
         let rc_text = held.code.map(|[_, code]| self.to_text(code).to_vec());
         let description_object = held.description.map(|[value, _]| value);
+        let object_description =
+            description_object.is_some_and(|value| !self.is_string_valued(value));
         let description = match held.description {
             Some([_, text]) if raise.condition.as_ref() == b"NOMETHOD" => {
                 Some(self.to_text(text).to_vec())
@@ -549,7 +551,7 @@ impl Interp {
                         .copied()
                         .flatten();
                     additional.push(match slot {
-                        Some(item) => self.string_value_text(item)?,
+                        Some(item) => self.error_name_text(item)?,
                         None => Vec::new(),
                     });
                 }
@@ -679,6 +681,10 @@ impl Interp {
                 let mut raised = Raised::condition(condition_name(&name));
                 raised.rc = rc;
                 raised.description = description;
+                raised
+                    .delivery
+                    .marks
+                    .set_object_description(object_description);
                 // Captured here, where the raising activation is still
                 // current: it is popped by the `Flow::Return` this branch
                 // does not take, and a `SIGNAL ON` handler sees the caller's
@@ -705,7 +711,7 @@ impl Interp {
             None if name.as_ref() == b"NOMETHOD" => {
                 let mut raised = match (self.activity.pending_additional.take(), description) {
                     (Some(receiver), description) => {
-                        let target = self.string_value_text(receiver)?;
+                        let target = self.error_name_text(receiver)?;
                         let raised = Raised::no_method(&target, &description.unwrap_or_default());
                         // r[instr.raise.untrapped.additional]: the objects the
                         // clause supplied reach the condition's `ADDITIONAL`
@@ -830,6 +836,14 @@ impl Interp {
                     true => self.thrown_description(value)?,
                     false => Some(text),
                 };
+                // The replacement decides how an uncaught `THROW PROPAGATE`
+                // reports it, as the first description did
+                // (`r[instr.throw.untrapped]`).
+                let object_description = !self.is_string_valued(value);
+                passed
+                    .delivery
+                    .marks
+                    .set_object_description(object_description);
             }
             if let Some(value) = additional {
                 self.condition_put(object, b"ADDITIONAL", value)?;
@@ -1070,7 +1084,7 @@ impl Interp {
                     object.and_then(|object| self.condition_entry_held(object, b"ADDITIONAL"));
                 let mut raised = match (receiver, raised.description.clone()) {
                     (Some(receiver), Some(description)) => {
-                        let receiver = self.string_value_text(receiver)?;
+                        let receiver = self.error_name_text(receiver)?;
                         Raised::no_method(&receiver, &description)
                     }
                     _ => Raised::syntax(97, 5, Vec::new()),

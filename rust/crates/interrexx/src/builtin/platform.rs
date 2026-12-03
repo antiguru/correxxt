@@ -377,11 +377,11 @@ fn check_beep_argument(
     match rexxutil::stems::whole_value(interp, value, -MAX_WHOLENUMBER)? {
         Some(number) if (minimum..=maximum).contains(&number) => Ok(()),
         Some(_) => {
-            let found = interp.string_value_text(value)?;
+            let found = interp.error_name_text(value)?;
             Err(Raised::native_argument_out_of_range(name, minimum, maximum, &found).into())
         }
         None => {
-            let found = interp.string_value_text(value)?;
+            let found = interp.error_name_text(value)?;
             Err(rexxutil::marshalled(Raised::syntax(
                 88,
                 903,
