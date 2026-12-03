@@ -324,8 +324,8 @@ things.
 
 A worklist walker of a tree keeps **control state**: which children of which node are still to be
 visited, and what to do with each result when it returns. That state is the shape of the
-recursion, rebuilt by hand, and each walker rebuilds it differently: one pushes the right child
-before the left so the left is popped first, another swaps children out for leaves.
+recursion, rebuilt by hand: the pending children and the work owed to each result live on the
+stack, and the order of the walk depends on what was pushed in what order.
 
 The loop here keeps **no control state**. Where it is in the walk is the index `i` and nothing
 else, because the order of the walk is the order of the slice; invariant 2 has already done the

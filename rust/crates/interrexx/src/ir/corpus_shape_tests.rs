@@ -911,14 +911,6 @@ fn corpus_programs() -> Vec<String> {
     names
 }
 
-/// **Every instruction of every corpus body that the minimum promotion set
-/// covers compiles to that construct's own ops**, and every promoted value
-/// expression ends in the op its shape calls for.
-#[test]
-fn every_corpus_body_compiles_the_minimum_promotion_set_to_its_own_ops() {
-    sweep_every_corpus_body();
-}
-
 /// The translation errors that the directives declared so far decide.
 const DECLARATION_ERRORS: &[(u16, u16)] = &[
     (33, 1),
@@ -932,9 +924,11 @@ const DECLARATION_ERRORS: &[(u16, u16)] = &[
     (99, 945),
 ];
 
-/// The sweep itself, split out so that the test above is the thread it runs
-/// on and nothing else.
-fn sweep_every_corpus_body() {
+/// **Every instruction of every corpus body that the minimum promotion set
+/// covers compiles to that construct's own ops**, and every promoted value
+/// expression ends in the op its shape calls for.
+#[test]
+fn every_corpus_body_compiles_the_minimum_promotion_set_to_its_own_ops() {
     let dir = corpus_dir();
     let programs = corpus_programs();
     let mut seen = Seen::default();
