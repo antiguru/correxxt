@@ -318,6 +318,36 @@ err>        >F>     K => "K"
 err>        >>>     "K"
 err>      9 *-*   return
 
+# USE ARG: a message-term target with no default beside a target with one,
+# under trace i
+program
+d = .directory~new
+call r 'one'
+say d['K'] d~b
+exit
+r:
+trace i
+use arg d[k()], d~b = 'dflt'
+trace o
+return
+k: return 'K'
+----
+rc> 0
+out> one dflt
+err>      7 *-*   use arg d[k()], d~b = 'dflt'
+err>        >>>     "one"
+err>        >V>     D => "a Directory"
+err>     10 *-*     k:
+err>     10 *-*     return 'K'
+err>        >L>       "K"
+err>        >>>       "K"
+err>        >F>     K => "K"
+err>        >>>     "K"
+err>        >L>     "dflt"
+err>        >>>     "dflt"
+err>        >V>     D => "a Directory"
+err>      8 *-*   trace o
+
 # USE STRICT ARG with an omitted argument evaluates none of the target
 program
 d = .directory~new
