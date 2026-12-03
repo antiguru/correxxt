@@ -1,12 +1,16 @@
-/* f43: r[instr.finally.not-leaving]. */
-s = .t~new~m
+/* f43: r[instr.finally.not-leaving]. The rest of the block waits until the
+   caller has shown the reply. */
+shown = .EventSemaphore~new
+s = .t~new~m(shown)
 say "got" s
+shown~post
 call syssleep 0.3
 ::class t
 ::method m
+ use arg shown
  do
   reply "early"
-  call syssleep 0.1
+  shown~wait
   say "after reply"
  finally
   say "fin"

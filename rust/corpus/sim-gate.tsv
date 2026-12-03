@@ -203,7 +203,7 @@ corpus/lang/mutex_semaphore_nesting.rex	program	0	70	0	25	30	-	-
 corpus/lang/mutex_semaphore_released_when_its_activity_ends.rex	program	1	70	14	25	30	-	-
 corpus/lang/mutex_semaphore_end_hands_over_to_a_waiter.rex	program	2	70	14	25	25	-	-
 corpus/lang/mutex_semaphore_reacquired_before_its_activity_ends.rex	program	6	70	14	5	10	-	-
-corpus/lang/mutex_semaphore_stays_with_the_replier.rex	program	1	70	14	25	30	-	-
+corpus/lang/mutex_semaphore_stays_with_the_replier.rex	program	2	70	14	25	16	-	-
 corpus/lang/mutex_semaphore_timed_acquire.rex	program	2	70	14	25	30	-	-
 corpus/lang/sys_semaphores_unnamed.rex	program	0	70	0	25	30	-	-
 corpus/lang/sys_semaphores_across_activities.rex	program	5	70	14	25	25	-	-
@@ -220,7 +220,7 @@ crates/interrexx/tests/sim_gate/n1_halt_ready_once.rex	program	90394	70	14	30	35
 crates/interrexx/tests/sim_gate/timer_post_wakes_every_waiter.rex	program	4	70	14	25	30	-	-
 # A REPLY continuation's trace entry and exit lines, the empty rest
 # after a forwarded REPLY included.
-corpus/lang/trace_reply_continuation.rex	program	65	70	0	60	30	-	-
+corpus/lang/trace_reply_continuation.rex	program	303	70	0	60	15	-	-
 # A trace destination's own clauses yield, and two
 # deliveries into one guarded counter both finish.
 corpus/lang/trace_destination_waits_on_thread.rex	program	827789	70	0	110	637	-	-

@@ -199,8 +199,8 @@ fn a_value_returned_after_a_reply_reports_the_oracles_own_98_936() {
         "/abs/method_reply.rex",
         corpus_source!("lang/method_reply.rex"),
         concat!(
-            "    15 *-* return 'returned'\n",
-            "Error 98 running /abs/method_reply.rex line 15:  ⟨98⟩\n",
+            "    20 *-* return 'returned'\n",
+            "Error 98 running /abs/method_reply.rex line 20:  ⟨98⟩\n",
             "Error 98.936:  ⟨98.936⟩\n",
         ),
     );

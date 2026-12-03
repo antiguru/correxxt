@@ -374,6 +374,7 @@ takes there is reported and ends that activity alone. A thrown condition that
 nothing takes in an `UNINIT` method is dropped.
 
 ```rexx
+.local~shown = .EventSemaphore~new
 m = .worker~new~start('run')
 do
   x = m~result
@@ -381,11 +382,13 @@ catch c = user stop
   say 'result threw' c~thrown c~propagated m~hasError
 end
 say .worker~new~early
+.shown~post
 ::class worker
 ::method run
   throw user stop
 ::method early
   reply 'answered first'
+  .shown~wait
   do
     throw user later
   catch user later
