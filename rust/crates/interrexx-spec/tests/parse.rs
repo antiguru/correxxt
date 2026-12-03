@@ -72,7 +72,13 @@ fn output_upstream_is_read_apart_from_defect() {
 fn a_malformed_upstream_is_a_problem() {
     for bad in ["upstream=7", "upstream=#", "upstream=#x", "upstream="] {
         let text = page_text().replace("```output\n", &format!("```output {bad}\n"));
-        assert!(parse(&text).is_err(), "{bad}");
+        let problems = parse(&text).unwrap_err();
+        assert!(
+            problems
+                .iter()
+                .any(|p| p.message.contains("expected `upstream=#N`")),
+            "{bad}: {problems:?}"
+        );
     }
 }
 
@@ -92,11 +98,22 @@ fn a_malformed_defect_is_a_problem() {
 }
 
 #[test]
+fn a_duplicate_upstream_is_a_problem() {
+    let text = page_text().replace("```output\n", "```output upstream=#1 upstream=#2\n");
+    let problems = parse(&text).unwrap_err();
+    assert!(
+        problems
+            .iter()
+            .any(|p| p.message == "duplicate `upstream=` option"),
+        "{problems:?}"
+    );
+}
+
+#[test]
 fn a_duplicate_output_option_is_a_problem() {
     for dup in [
         "defect=#1 defect=#2",
         "defect=#1 defect=#1",
-        "upstream=#1 upstream=#2",
         "rc=1 rc=2",
         "rc=0 rc=0",
     ] {
