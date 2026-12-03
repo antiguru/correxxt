@@ -723,6 +723,353 @@ after caught
     11 *-* exit
 ```
 
+r[instr.catch.trace.nested]
+A handler whose own block has a CATCH clause that takes a condition with a
+handler owed opens that clause in the same way, and leaves the first clause's
+trace line and pause as they were: the first clause is traced and pauses once,
+before its handlers run, and not again when they return. An `EXIT` typed at
+that pause ends the program once the handlers have run. A handler that
+fails leaves the clause unopened, and the next condition the clause takes traces
+it and pauses after it, as at any other time.
+
+```rexx
+.traceoutput~destination(.output)
+call on notready
+trace r
+do n = 1 to 2
+  do
+    x = linein('no-such-file.txt') || (1/0)
+  catch syntax
+    say 'caught' n
+  end
+end
+exit
+notready:
+  if n = 1 then do
+    call on notready name nr2
+    do
+      y = linein('no-such-file2.txt') || (2/0)
+    catch syntax
+      say 'handler caught'
+    end
+  end
+  say 'handler' n
+  return
+nr2:
+  say 'nr2'
+  return
+```
+
+```output
+     4 *-* do n = 1 to 2
+       >K>   "TO" => "2"
+     5 *-*   do
+     6 *-*     x = linein('no-such-file.txt') || (1/0)
+     7 *-*   catch syntax
+    12 *-*       notready:
+    13 *-*       if n = 1 
+       >>>         "1"
+    13 *-*         then
+    13 *-*           do
+    14 *-*             call on notready name nr2
+    15 *-*             do
+    16 *-*               y = linein('no-such-file2.txt') || (2/0)
+    17 *-*             catch syntax
+    23 *-*                 nr2:
+    24 *-*                 say 'nr2'
+       >>>                   "nr2"
+nr2
+    25 *-*                 return
+    18 *-*               say 'handler caught'
+       >>>                 "handler caught"
+handler caught
+    19 *-*             end
+    20 *-*           end
+    21 *-*       say 'handler' n
+       >>>         "handler 1"
+handler 1
+    22 *-*       return
+     8 *-*     say 'caught' n
+       >>>       "caught 1"
+caught 1
+     9 *-*   end
+    10 *-* end
+     4 *-* do n = 1 to 2
+       >>>     "1"
+       >>>     "2"
+     5 *-*   do
+     6 *-*     x = linein('no-such-file.txt') || (1/0)
+     7 *-*   catch syntax
+    12 *-*       notready:
+    13 *-*       if n = 1 
+       >>>         "0"
+    21 *-*       say 'handler' n
+       >>>         "handler 2"
+handler 2
+    22 *-*       return
+     8 *-*     say 'caught' n
+       >>>       "caught 2"
+caught 2
+     9 *-*   end
+    10 *-* end
+     4 *-* do n = 1 to 2
+       >>>     "2"
+       >>>     "3"
+    11 *-* exit
+```
+
+```rexx
+.debuginput~destination(.in~new(.array~of('say "P1"', '', 'say "P2"', '', 'say "X"', '', 'say "Y"', '', 'say "Z"', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '')))
+.traceoutput~destination(.show~new)
+call on notready
+trace ?r
+do n = 1 to 2
+  do
+    x = linein('no-such-file.txt') || (1/0)
+  catch syntax
+    say 'caught' n
+  end
+end
+exit
+notready:
+  if n = 1 then do
+    call on notready name nr2
+    do
+      y = linein('no-such-file2.txt') || (2/0)
+    catch syntax
+      say 'handler caught'
+    end
+  end
+  say 'handler' n
+  return
+nr2:
+  say 'nr2'
+  return
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then .stdout~lineout('<notice>')
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+```
+
+```output
+     5 *-* do n = 1 to 2
+       >K>   "TO" => "2"
+<notice>
+P1
+     6 *-*   do
+P2
+     7 *-*     x = linein('no-such-file.txt') || (1/0)
+     8 *-*   catch syntax
+X
+    13 *-*       notready:
+Y
+    14 *-*       if n = 1 
+       >>>         "1"
+Z
+    14 *-*         then
+    14 *-*           do
+    15 *-*             call on notready name nr2
+    16 *-*             do
+    17 *-*               y = linein('no-such-file2.txt') || (2/0)
+    18 *-*             catch syntax
+    24 *-*                 nr2:
+    25 *-*                 say 'nr2'
+       >>>                   "nr2"
+nr2
+    26 *-*                 return
+    19 *-*               say 'handler caught'
+       >>>                 "handler caught"
+handler caught
+    20 *-*             end
+    21 *-*           end
+    22 *-*       say 'handler' n
+       >>>         "handler 1"
+handler 1
+    23 *-*       return
+     9 *-*     say 'caught' n
+       >>>       "caught 1"
+caught 1
+    10 *-*   end
+    11 *-* end
+     5 *-* do n = 1 to 2
+       >>>     "1"
+       >>>     "2"
+     6 *-*   do
+     7 *-*     x = linein('no-such-file.txt') || (1/0)
+     8 *-*   catch syntax
+    13 *-*       notready:
+    14 *-*       if n = 1 
+       >>>         "0"
+    22 *-*       say 'handler' n
+       >>>         "handler 2"
+handler 2
+    23 *-*       return
+     9 *-*     say 'caught' n
+       >>>       "caught 2"
+caught 2
+    10 *-*   end
+    11 *-* end
+     5 *-* do n = 1 to 2
+       >>>     "2"
+       >>>     "3"
+    12 *-* exit
+```
+
+```rexx
+.debuginput~destination(.in~new(.array~of('say "P1"', '', 'say "P2"', '', 'exit 3')))
+.traceoutput~destination(.show~new)
+call on notready
+trace ?r
+do n = 1 to 2
+  do
+    x = linein('no-such-file.txt') || (1/0)
+  catch syntax
+    say 'caught' n
+  end
+end
+exit
+notready:
+  if n = 1 then do
+    call on notready name nr2
+    do
+      y = linein('no-such-file2.txt') || (2/0)
+    catch syntax
+      say 'handler caught'
+    end
+  end
+  say 'handler' n
+  return
+nr2:
+  say 'nr2'
+  return
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l -- the trace lines themselves are left out
+  if l~strip~left(3) = '+++', l~strip~left(5) \= '+++ "' then
+    .stdout~lineout('<notice>')
+  return 0
+```
+
+```output rc=3
+<notice>
+P1
+P2
+nr2
+handler caught
+handler 1
+```
+
+```rexx
+.debuginput~destination(.in~new(.array~of('', 'say "P1"', '', 'say "P2"', '', 'say "P3"', '', -
+  'say "P4"', '', 'say "P5"', '', 'say "P6"', '', 'say "P7"', '', 'say "P8"', '', 'say "P9"', '')))
+.traceoutput~destination(.show~new)
+call on notready
+n = 0
+signal on syntax name again
+again:
+n = n + 1
+if n = 2 then call off notready
+if n = 3 then exit
+trace ?r
+do
+  x = linein('no-such-file.txt') || (1/0)
+catch syntax
+  say 'caught' n
+end
+exit
+notready:
+  say 'handler' n
+  signal off syntax
+  say 1/0
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then .stdout~lineout('<notice>')
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+```
+
+```output
+    12 *-* do
+<notice>
+    13 *-*   x = linein('no-such-file.txt') || (1/0)
+    14 *-* catch syntax
+P1
+    18 *-*     notready:
+P2
+    19 *-*     say 'handler' n
+       >>>       "handler 1"
+handler 1
+P3
+    20 *-*     signal off syntax
+    21 *-*     say 1/0
+     7 *-* again:
+P4
+     8 *-* n = n + 1
+       >>>   "2"
+P5
+     9 *-* if n = 2 
+       >>>   "1"
+P6
+     9 *-*   then
+     9 *-*     call off notready
+    10 *-* if n = 3 
+       >>>   "0"
+P7
+    11 *-* trace ?r
+P8
+    12 *-* do
+P9
+    13 *-*   x = linein('no-such-file.txt') || (1/0)
+    14 *-* catch syntax
+    15 *-*   say 'caught' n
+       >>>     "caught 2"
+caught 2
+    16 *-* end
+    17 *-* exit
+```
+
 ## Deviations
 
 r[instr.catch.deviation.187]

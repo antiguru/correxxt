@@ -922,8 +922,23 @@ impl Interp {
             Some(opening) if opens => self.open_catch_clause(opening),
             _ => Ok(()),
         };
+        // What the clause was echoed and paused with is held aside while the
+        // handlers run, as a CATCH clause of a handler's own opens the same
+        // way and must not take it. A handler that fails leaves the clause
+        // unopened, and what it held is not owed to the next condition that
+        // clause takes.
+        let held = opens.then(|| {
+            (
+                self.activity.catch_echoed.take(),
+                self.activity.catch_paused.take(),
+            )
+        });
         let delivered = opened.and_then(|()| self.deliver_pending(false));
         if delivered.is_ok() {
+            if let Some((echoed, paused)) = held {
+                self.activity.catch_echoed = echoed;
+                self.activity.catch_paused = paused;
+            }
             if let Some(condition) = fired {
                 self.remove_fired_trap(condition);
             }
@@ -941,13 +956,6 @@ impl Interp {
             Ok(Some(exit)) => Ok(Some(exit.value())),
             Ok(None) => Ok(None),
             Err(failure) => {
-                // A handler that failed leaves the CATCH clause unopened:
-                // what it was echoed and paused with is not owed to the next
-                // condition that clause takes.
-                if opens {
-                    self.activity.catch_echoed = None;
-                    self.activity.catch_paused = None;
-                }
                 if self.activity.failure_site.is_none() {
                     self.activity.failure_site = caller;
                 }
