@@ -890,8 +890,15 @@ fn pass_of(
     let mut hosted = 0;
     let mut native = 0;
     let mut inner = 0usize;
+    // Whether the clause being weighed has had a `WHEN CASE` value test
+    // counted. Its later values are tested only after the ones before missed,
+    // so a clause's value tests weigh one hosted op together.
+    let mut case_counted = false;
     for (at, step) in steps.iter().enumerate() {
         let weighed = !idle.iter().any(|steps| steps.contains(&at));
+        if matches!(step, Step::Open { .. } | Step::Test { .. }) {
+            case_counted = false;
+        }
         match step {
             Step::Dropped => {}
             Step::Region { .. } => {
@@ -907,6 +914,14 @@ fn pass_of(
             // `Step::Region`'s weight.
             Step::Test { .. } | Step::Tested { .. } if inner == 0 => hosted += 1,
             Step::Test { .. } | Step::Tested { .. } => {}
+            Step::Op { pc }
+                if matches!(chunk.ops_in(*pc, *pc + 1), Some([Op::CaseTest { .. }])) =>
+            {
+                if !case_counted {
+                    hosted += 1;
+                    case_counted = true;
+                }
+            }
             Step::Op { .. } | Step::Invoke { .. } | Step::Between { .. } => hosted += 1,
             Step::Builtin { .. }
             | Step::Compound { .. }

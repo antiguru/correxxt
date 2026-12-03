@@ -99,6 +99,27 @@ say a b c wrong
 5000 2500 2500 0
 compiled: line 2
 
+# a WHEN CASE of several values weighs one host test, as a WHEN does
+run
+a = 0; b = 0; c = 0; o = 0
+do i = 1 to 10000
+  x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  x = x - 1; y = y - 2; z = z - 3; w = w - 4
+  q = x + y; r = q - z; s = r + w; t = s - x
+  q = q + 1; r = r + 2; s = s + 3; t = t + 4
+  select case i // 7
+    when 1, 2, 3 then a = a + 1
+    when 4 then b = b + 1
+    when 5, 6 then c = c + 1
+    otherwise o = o + 1
+  end
+end
+say a b c o
+----
+4287 1429 2856 1428
+compiled: line 2
+
 # SELECT CASE does not evaluate later values after a match
 run
 a = 0
