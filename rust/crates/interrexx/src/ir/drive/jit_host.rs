@@ -844,6 +844,14 @@ fn pass_of(
                 | Op::Escape { .. }
                 | Op::Return { .. }
                 | Op::Signal { .. } => Step::Op { pc: at },
+                // A `USE ARG` target with no default binds and goes on, as an
+                // `Op::Exec` runs its instruction. One with a default skips the
+                // ops that compute it when its argument is there, a jump inside
+                // the clause the host does not take, so its loop stays with the
+                // driver.
+                Op::UseArg(
+                    crate::ir::UseArgOp::CheckCount | crate::ir::UseArgOp::Bind { skip: 0, .. },
+                ) => Step::Op { pc: at },
                 // A refused clause raises, so its loop stays with the driver.
                 Op::Exhausted { .. } => return None,
                 // A value region's own ends, which stand past the body's last

@@ -1667,3 +1667,24 @@ say n m k i
        >K>     "WHILE" => "0"
      7 *-* trace o
 compiled: line 2
+
+# a USE ARG with no default, plain and strict, in a loop's body runs on the
+# host, as any other clause the host runs from its op
+run
+call r 5
+exit
+r:
+  s = 0
+  do i = 1 to 10000
+    x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+    x = x + 1; y = y + 2; z = z + 3; w = w + 4
+    x = x - 1; y = y - 2; z = z - 3; w = w - 4
+    use arg a
+    use strict arg b
+    s = s + a + b
+  end
+  say s
+  return
+----
+100000
+compiled: line 5
