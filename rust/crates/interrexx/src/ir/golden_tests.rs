@@ -291,8 +291,8 @@ fn an_if_with_an_else_compiles_to_a_clause_region_and_two_jumps() {
 }
 
 /// The compiled `SELECT` with an `OTHERWISE`: one clause region for the header
-/// and one per listed `WHEN`, chained by the `JumpUnless` each `WHEN` ends
-/// with, and a frame opened over whichever branch wins.
+/// and one per listed `WHEN`, chained by the `ConditionJump` each `WHEN`
+/// ends with, and a frame opened over whichever branch wins.
 #[test]
 fn a_select_with_an_otherwise_compiles_to_a_scan_chain_and_two_frames() {
     let chunk = compile_for_test(

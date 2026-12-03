@@ -2198,9 +2198,10 @@ impl Driven<'_, '_> {
             };
             Ok(RegionEnd::At(next))
         };
-        // A condition that did not hold: the region left for the branch's
-        // target, which the driver's hot exit closes plainly when nothing is
-        // queued at the boundary.
+        // A jump taken, for a condition that did not hold or a `WHEN CASE`
+        // value that matched: the region left for the jump's target, which the
+        // driver's hot exit closes plainly when nothing is queued at the
+        // boundary.
         if let Ok(RegionEnd::At(next)) = ran
             && let Some(&(Op::ConditionJump { target, .. } | Op::JumpUnless { target, .. })) =
                 ops.first()
