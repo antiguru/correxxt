@@ -2938,7 +2938,7 @@ fn compile_slot<'a>(
                     ops.push(Op::TracePrefix { op: *op, src: r });
                 }
             }
-            NodeKind::Binary { op, left, right } => {
+            NodeKind::Binary { op, left, .. } => {
                 let op = *op;
                 // **Only arithmetic takes a hint slot**, because only
                 // arithmetic has a second path for one to choose.
@@ -2960,11 +2960,7 @@ fn compile_slot<'a>(
                         lhs: r,
                         rhs: operand(1),
                         dst: r,
-                        text: crate::eval::compares_as_text(
-                            op,
-                            exprs.get(*left),
-                            exprs.get(*right),
-                        ),
+                        text: crate::eval::compares_as_text(exprs, id),
                         // The left operand, whose value is in `r`, ends in its
                         // own concatenation op, which is what `onto` claims.
                         onto: is_concatenation(op)

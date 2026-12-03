@@ -11,7 +11,9 @@ use crate::value::{
 use crate::{Code, Failure, Interp, Loud, StackSpan};
 use interrexx_core::{Body, Bytes, Decoded, INLINE_BYTES, INLINE_TEXT, NotNumeric, ObjRef};
 use interrexx_num::{ArithError, CompareOp, DivOp, Number, Scaled};
-use interrexx_parse::{Args, ExprRef, ExprView, Operator, PrefixOp, SymbolId, Target};
+use interrexx_parse::{
+    Args, ExprId, ExprRef, ExprView, Exprs, NodeKind, Operator, PrefixOp, SymbolId, Target,
+};
 
 /// The evaluation-depth limit: `eval`'s own recursion, one level per
 /// left-deep term, refuses anything past this depth with 11.1 ("Insufficient
@@ -519,7 +521,7 @@ impl Interp {
                 // discards its operands here, where the `?` on an operand's
                 // evaluation above leaves them for `Op::Clause`'s region to
                 // truncate. The module doc has why both are safe.
-                let text = compares_as_text(op, left, right);
+                let text = compares_as_text(expr.exprs(), expr.id());
                 let result = self.apply_binary_op(op, text, left_value, right_value);
                 self.roots.activity_mut().pop_frame(frame);
                 result
@@ -2036,18 +2038,19 @@ fn is_comparison(op: Operator) -> bool {
     )
 }
 
-/// Whether `op` asks whether two values are the same, as against how they
-/// order.
-/// Whether the comparison `left op right` compares as strings whatever the
-/// other operand is: `op` is a comparison operator and one operand is a
+/// Whether the binary node `binary` compares as strings whatever its other
+/// operand is: its operator is a comparison and one of its two children is a
 /// literal that is not a number, so the numeric rule, which needs both, never
 /// applies -- and a strict operator never applies it at all. Decided from the
-/// syntax alone.
-pub(crate) fn compares_as_text(op: Operator, left: ExprRef<'_>, right: ExprRef<'_>) -> bool {
+/// syntax alone. False for any node that is not a binary one.
+pub(crate) fn compares_as_text(exprs: &Exprs, binary: ExprId) -> bool {
+    let NodeKind::Binary { op, left, right } = *exprs.node(binary).kind() else {
+        return false;
+    };
     is_comparison(op)
-        && [left, right]
-            .iter()
-            .any(|side| matches!(side.kind(), ExprView::Literal(bytes) if never_a_number(bytes)))
+        && [left, right].iter().any(|side| {
+            matches!(exprs.node(*side).kind(), NodeKind::Literal(bytes) if never_a_number(exprs.bytes(*bytes)))
+        })
 }
 
 /// Whether `bytes` cannot be a number however `NUMERIC` is set: it is blank or

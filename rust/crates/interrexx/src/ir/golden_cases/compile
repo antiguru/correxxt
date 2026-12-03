@@ -2002,3 +2002,30 @@ b = a.i + 1
 28: Store index=5 at=3 src=0
 registers: 2
 consts:
+
+# a comparison with a literal that is not a number compares as text
+# A comparison with a literal operand that can never be a number is decided as
+# strings at compile time, whichever side the literal is on; a literal that is
+# a number leaves the numeric rule to the evaluator.
+compile
+x = y = 'ok'
+x = 'ok' = y
+x = y = '1'
+----
+0: Clause index=0 end=5
+1: Load read=Simple at=1 dst=0
+2: Const dst=1 konst=0
+3: Binary op== lhs=0 rhs=1 dst=0 text
+4: Store index=0 at=0 src=0
+5: Clause index=1 end=10
+6: Const dst=0 konst=0
+7: Load read=Simple at=1 dst=1
+8: Binary op== lhs=0 rhs=1 dst=0 text
+9: Store index=1 at=0 src=0
+10: Clause index=2 end=15
+11: Load read=Simple at=1 dst=0
+12: Const dst=1 konst=1
+13: Binary op== lhs=0 rhs=1 dst=0
+14: Store index=2 at=0 src=0
+registers: 2
+consts: 'ok' '1'
