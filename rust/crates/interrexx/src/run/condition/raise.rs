@@ -962,7 +962,7 @@ impl Interp {
     /// The report levels of the condition `active`, whose object is
     /// `object`, put back as they stood when it was taken, for a `THROW
     /// PROPAGATE` or a `RAISE PROPAGATE` that passes it on
-    /// (`r[instr.throw.propagate]`). The levels from this one out to the one
+    /// (`r[instr.throw.propagate.raised]`). The levels from this one out to the one
     /// whose trap took it add no line: the report already has theirs.
     fn restore_taken_sites(
         &mut self,
@@ -1091,7 +1091,7 @@ impl Interp {
                 Ok(finish(result))
             }
             // Taken again, its report, should a `THROW PROPAGATE` throw it
-            // on, starts where it was first raised (`r[instr.throw.propagate]`).
+            // on, starts where it was first raised (`r[instr.throw.propagate.raised]`).
             Some(_) => {
                 self.restore_taken_sites(active, object)?;
                 let mut raised = raised.clone();
