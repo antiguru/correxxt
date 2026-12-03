@@ -1542,6 +1542,13 @@ impl Popped {
             }
             if let Some(entries) = self.entries.take() {
                 activity.pending_entries = Some(entries);
+                // An untrapped `SYNTAX` condition is reported with the
+                // Directory's `TRACEBACK` where it kept its lists
+                // (`r[native.calls.condition-object.frames]`).
+                if held.condition == "SYNTAX" && interp.supplied_condition_frames(entries).is_some()
+                {
+                    interp.activity.traceback_object = Some(entries);
+                }
             }
         }
         raised

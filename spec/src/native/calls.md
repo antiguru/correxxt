@@ -422,7 +422,8 @@ lowercase, and, for a condition other than `SYNTAX`, `CODE`, `RC`, `ERRORTEXT`
 and `MESSAGE`. The condition sets its other entries itself: `CONDITION`,
 `INSTRUCTION`, `PROPAGATED`, `POSITION`, `TRACEBACK`, `STACKFRAMES`, `PACKAGE`,
 `PROGRAM`, `THROWN` ([the thrown rule](r:cond.information.object.thrown)), and,
-for `SYNTAX`, `RC`, `ERRORTEXT` and `MESSAGE`. This holds whether a CALL ON or
+for `SYNTAX`, `RC`, `ERRORTEXT` and `MESSAGE`, except where [the frames
+rule](r:native.calls.condition-object.frames) keeps them. This holds whether a CALL ON or
 SIGNAL ON trap or a CATCH clause takes the condition, a CATCH clause also when
 a CALL ON trap for the condition is on as well, and for the object
 `GetConditionInfo` gives, also to a routine whose message raised a `SYNTAX`
@@ -515,6 +516,73 @@ h: say 'handler'; return
 
 ```output
 x Array
+```
+
+r[native.calls.condition-object.frames]
+Where the `TRACEBACK` and `STACKFRAMES` entries of that Directory are both
+instances of List itself, not of a subclass, the condition object keeps those
+two lists, the same objects, in place of the ones the condition would make. A
+condition other than `SYNTAX` then also keeps the Directory's `PROGRAM`,
+`POSITION` and `PACKAGE` entries, and has none that the Directory does not
+have; a `SYNTAX` condition sets those three itself. A `SYNTAX` condition so
+raised that nothing takes is reported with the lines of that `TRACEBACK` as it
+stands then, in place of the native call's and the lines of its callers, and
+the error message names the line of the clause that made the native call. A
+condition object that `CONDITION('O')` gave can so be raised again with the
+traceback of the clause where it first arose. Where either entry is missing or
+is not such a List, the condition makes all of these entries itself.
+
+```rexx
+.traceoutput~destination(.echoes~new)
+call inner
+exit
+inner:
+  signal on syntax
+  x = 1/0
+syntax:
+  call fxconditionobject condition('o')
+::requires 'specfixture' LIBRARY
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+```
+
+```output rc=214
+     6 *-*   x = 1/0
+     2 *-* call inner
+```
+
+```rexx
+t = .list~of('made up'); s = .list~new
+d = .directory~new
+d~condition = 'USER BOOM'; d~program = 'pg'
+d~traceback = t; d~stackframes = s
+signal on user boom
+call fxconditionobject d
+exit
+boom:
+  o = condition('o')
+  say (o~traceback == t) (o~stackframes == s) o~program o~hasindex('POSITION') o~hasindex('PACKAGE')
+  e = d~copy; e~condition = 'SYNTAX'; e~code = 42.3
+  do
+    call fxconditionobject e
+  catch c = syntax
+    say (c~traceback == t) (c~stackframes == s) (c~program == 'pg') c~position
+  end
+  d~stackframes = .queue~new
+  signal on user boom name again
+  call fxconditionobject d
+again:
+  o = condition('o')
+  say (o~traceback == t) (o~program == 'pg') o~position
+::requires 'specfixture' LIBRARY
+```
+
+```output
+1 1 pg 0 0
+1 1 0 13
+0 0 19
 ```
 
 r[native.calls.condition-object.entries.handler]
