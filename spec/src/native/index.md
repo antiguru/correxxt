@@ -80,7 +80,7 @@ to the next.
 | `FxThrowObject` | a condition directory | throws the condition described by the directory, sets the caller's variable `AFTER` to `ran on`, and answers `returned` |
 | `FxThrowObjectRaise` | a condition directory | throws the condition the directory describes, then raises `SYNTAX 40.900` with the message `after`, and answers `returned` |
 | `FxSendKeep` | an object and a message name | sends the message, sets the caller's variable `SEEN` to the `THROWN` entry of the condition the message left pending, or to `none`, and answers `returned`, leaving the condition pending |
-| `FxConditionRc` | a condition directory, and `raise` or `throw` | raises the condition the directory describes, or throws it where the second argument is `throw`, sets the caller's variable `SEEN` to the `RC` entry of the condition `GetConditionInfo` then gives, or to `none`, and answers `returned` |
+| `FxConditionRc` | a condition directory, `raise` or `throw`, and optionally an entry name | raises the condition the directory describes, or throws it where the second argument is `throw`, sets the caller's variable `SEEN` to the entry the third argument names, `RC` where it is omitted, of the condition `GetConditionInfo` then gives, or to `none`, and answers `returned` |
 | `FxSetVar`, `FxGetVar`, `FxDropVar` | a variable name, and for `FxSetVar` a value | set, get (or `(unset)`) and drop a variable of the caller |
 | `FxNumeric` | none | the caller's `DIGITS`, `FUZZ` and `FORM` |
 | `FxOnThread` | an object and a message name | starts a thread that attaches to the interpreter, sends the message to the object and detaches; answers `1` at once |
@@ -89,7 +89,7 @@ to the next.
 | `FxInstance` | none | the interpreter instance the calling activity is given, written as an address |
 | `FxHaltAll` | none | asks the interpreter to halt every activity |
 | `FxHaltThis` | none | asks the interpreter to halt the calling activity |
-| `FxAddHandler` | a name | adds the fixture's command handler as the environment of that name: the command `rc N` answers `N`, `text S` answers `S`, `none` answers nothing, `error N` and `failure N` raise that condition with the return code `N`, `var S` sets the program's variable `CMDVAR` to `S` and answers `0`, `address` answers the environment's name, `throw NAME` throws the condition `NAME` with the description `from the handler`, and any other command raises FAILURE with `-1` |
+| `FxAddHandler` | a name | adds the fixture's command handler as the environment of that name: the command `rc N` answers `N`, `text S` answers `S`, `none` answers nothing, `error N` and `failure N` raise that condition with the return code `N`, `var S` sets the program's variable `CMDVAR` to `S` and answers `0`, `address` answers the environment's name, `throw NAME` throws the condition `NAME` with the description `from the handler`, `object NAME` raises a condition from the Directory that is the entry `NAME` of `.local`, and any other command raises FAILURE with `-1` |
 | `FxTwin`, `FXTWIN` | none | `first row` and `second row`: two rows whose names differ only in case |
 | `FxClassicJoin`, `FxClassicFail`, `FxClassicNone` | strings | the classic functions below, as rows of the package |
 

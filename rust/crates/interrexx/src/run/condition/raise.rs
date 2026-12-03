@@ -644,6 +644,7 @@ impl Interp {
                 self.activity.pending_result = result;
                 self.activity.pending_description = description_object;
                 self.activity.pending_rc = rc_object;
+                self.activity.pending_entries = None;
                 let object = self.build_condition_object(&queued, Some(true))?;
                 self.activity.pending_traps.push_back(PendingTrap {
                     condition: name,
@@ -695,6 +696,7 @@ impl Interp {
                 self.activity.pending_result = result;
                 self.activity.pending_description = description_object;
                 self.activity.pending_rc = rc_object;
+                self.activity.pending_entries = None;
                 Err(raised.into())
             }
             // Nothing traps it. `HALT` and `NOMETHOD` report; everything else
@@ -750,6 +752,7 @@ impl Interp {
                 self.activity.pending_result = result;
                 self.activity.pending_description = description_object;
                 self.activity.pending_rc = rc_object;
+                self.activity.pending_entries = None;
                 let object = self.build_condition_object(&held, None)?;
                 self.hold_callee_condition(held, object);
                 Ok(finish(result))
@@ -789,6 +792,7 @@ impl Interp {
         raised.delivery.marks.set_thrown(true);
         self.activity.pending_description = description_object;
         self.activity.pending_rc = rc_object;
+        self.activity.pending_entries = None;
         self.activity.pending_result = None;
         Err(raised.into())
     }

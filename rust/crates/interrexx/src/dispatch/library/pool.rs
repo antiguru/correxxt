@@ -144,7 +144,13 @@ impl Interp {
             self.roots.activity_mut().push_temp(object);
         }
         if let Some(raised) = popped.raise(self) {
-            let held = (raised, popped.additional, popped.result, popped.rc.take());
+            let held = (
+                raised,
+                popped.additional,
+                popped.result,
+                popped.rc.take(),
+                popped.entries.take(),
+            );
             self.raise_held_condition(held, None, None)?;
         }
         Ok(outcome)

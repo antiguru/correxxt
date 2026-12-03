@@ -301,10 +301,11 @@ RexxRoutine1(CSTRING, FxThrowObjectRaise, RexxObjectPtr, condition)
 }
 
 // Raises the condition the condition object `condition` describes, or throws it where `how` is
-// `throw`, then sets the caller's variable `SEEN` to the `RC` entry of the condition the routine
-// holds, as `GetConditionInfo` answers it, and answers `returned`.
-// Serves r[native.calls.condition-object].
-RexxRoutine2(CSTRING, FxConditionRc, RexxObjectPtr, condition, CSTRING, how)
+// `throw`, then sets the caller's variable `SEEN` to the entry `name`, `RC` where it is omitted,
+// of the condition the routine holds, as `GetConditionInfo` answers it, and answers `returned`.
+// Serves r[native.calls.condition-object] and r[native.calls.condition-object.entries].
+RexxRoutine3(CSTRING, FxConditionRc, RexxObjectPtr, condition, CSTRING, how, OPTIONAL_CSTRING,
+             name)
 {
     if (strcmp(how, "throw") == 0)
     {
@@ -314,7 +315,8 @@ RexxRoutine2(CSTRING, FxConditionRc, RexxObjectPtr, condition, CSTRING, how)
     {
         context->RaiseConditionObject((RexxDirectoryObject)condition);
     }
-    RexxObjectPtr seen = context->DirectoryAt(context->GetConditionInfo(), "RC");
+    RexxObjectPtr seen =
+        context->DirectoryAt(context->GetConditionInfo(), name == NULL ? "RC" : name);
     context->SetContextVariable("SEEN", seen == NULLOBJECT ? context->String("none") : seen);
     return "returned";
 }
@@ -498,12 +500,13 @@ RexxRoutine0(RexxObjectPtr, FxHaltThis)
 // A command handler.
 
 // Serves r[native.handlers.answer], r[native.handlers.condition], r[native.handlers.context],
-// r[native.calls.throw.handler].
+// r[native.calls.throw.handler], r[native.calls.condition-object.entries.handler].
 // Runs the command `WORD [VALUE]`: `rc N` answers N, `text S` answers the string S, `none`
 // answers nothing, `error N` and `failure N` raise that condition with the return code N, `var S`
 // sets the issuing program's variable `CMDVAR` to S and answers 0, `address` answers the
-// environment's name, and `throw NAME` throws the condition NAME with the description `from the
-// handler`. Any other command raises FAILURE with the return code -1.
+// environment's name, `throw NAME` throws the condition NAME with the description `from the
+// handler`, and `object NAME` raises a condition from the Directory that is the entry NAME of
+// `.local`. Any other command raises FAILURE with the return code -1.
 static RexxObjectPtr RexxEntry fixtureCommand(RexxExitContext *context, RexxStringObject address,
                                               RexxStringObject command)
 {
@@ -544,6 +547,12 @@ static RexxObjectPtr RexxEntry fixtureCommand(RexxExitContext *context, RexxStri
     if (strcmp(word, "throw") == 0)
     {
         context->Throw(value, NULLOBJECT, context->String("from the handler"), NULLOBJECT);
+        return NULLOBJECT;
+    }
+    if (strcmp(word, "object") == 0)
+    {
+        RexxObjectPtr condition = context->DirectoryAt(context->GetLocalEnvironment(), value);
+        context->RaiseConditionObject((RexxDirectoryObject)condition);
         return NULLOBJECT;
     }
     context->RaiseCondition("FAILURE", command, NULLOBJECT, context->WholeNumber(-1));

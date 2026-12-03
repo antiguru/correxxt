@@ -112,6 +112,12 @@ pub(crate) struct HandlerCondition {
     pub(crate) additional: Option<ObjRef>,
     /// The condition's `RC`, and its `RESULT` where `result_entry` is set.
     pub(crate) result: Option<ObjRef>,
+    /// The `RC` object of the condition object a handler raised the
+    /// condition from, which is the condition's `RC` in place of `RESULT`.
+    pub(crate) rc: Option<ObjRef>,
+    /// The other entries of that condition object
+    /// (`r[native.calls.condition-object.entries]`).
+    pub(crate) entries: Option<ObjRef>,
     /// Whether the condition object carries `result` as a `RESULT` entry
     /// beside `RC`: a native handler's condition does, as the `result` it
     /// raised it with, and a handler written in Rexx does not: measured on
@@ -1121,6 +1127,8 @@ impl Interp {
                 description_is_nil: false,
                 additional: handled.additional,
                 result: handled.result,
+                rc: handled.rc,
+                entries: handled.entries,
                 result_entry: true,
             })),
             Some(mut raised) => {
@@ -1138,9 +1146,10 @@ impl Interp {
                 return Err(raised);
             }
         };
-        // The condition's `RESULT` stands in for its missing `RC`, and then
-        // for the handler's answer.
-        let object = match condition.as_ref().and_then(|held| held.result) {
+        // The condition's `RC` object, then its `RESULT`, stands in for the
+        // command's `RC`, and then the handler's answer
+        // (`r[native.calls.condition-object.entries.handler]`).
+        let object = match condition.as_ref().and_then(|held| held.rc.or(held.result)) {
             Some(result) => result,
             None => match handled.value {
                 Some(value) => value,
@@ -1638,10 +1647,10 @@ impl Interp {
 
     /// Offers a condition a registered handler raised to the traps in force:
     /// under its own name and with the handler's description, `ADDITIONAL` and
-    /// `RESULT` (a native handler's alone), its `RESULT` also its `RC`, which
-    /// an `ERROR` or `FAILURE` carries even with no `RESULT`. An untrapped
-    /// `FAILURE` is re-raised as `ERROR`; any other untrapped condition is
-    /// silent.
+    /// `RESULT` (a native handler's alone), its `RC` entry, else its `RESULT`,
+    /// also its `RC`, which an `ERROR` or `FAILURE` carries even with no
+    /// `RESULT`. An untrapped `FAILURE` is re-raised as `ERROR`; any other
+    /// untrapped condition is silent.
     fn raise_handler_condition(
         &mut self,
         held: &HandlerCondition,
@@ -1656,7 +1665,10 @@ impl Interp {
         if command_status && self.condition_raises_syntax(name) {
             return Err(self.handler_escalation(held, name));
         }
-        let rc = match held.result {
+        // The `RC` of the condition object the handler raised it from comes
+        // before its `RESULT` (`r[native.calls.condition-object.entries.handler]`).
+        let code = held.rc.or(held.result);
+        let rc = match code {
             Some(result) => Some(result),
             None if command_status => Some(ObjRef::NIL),
             None => None,
@@ -1666,7 +1678,7 @@ impl Interp {
         // the clause this decision finds is the one that takes it
         // (`r[instr.catch.code]`); `pending_rc` still gives the condition
         // and `RC` the object itself.
-        let rc_text = match held.result {
+        let rc_text = match code {
             Some(result) if command_status => self.plain_code_text(result),
             _ => None,
         };
@@ -1680,6 +1692,7 @@ impl Interp {
         match self.trap_or_catch_for(name, crate::ir::drive::RaisedCode::of(&raised)) {
             Some(trap) if trap.call => {
                 self.activity.pending_rc = rc;
+                self.activity.pending_entries = held.entries;
                 self.activity.pending_additional = held.additional;
                 self.activity.pending_result = held.result.filter(|_| held.result_entry);
                 self.activity.pending_description = description;
@@ -1699,6 +1712,7 @@ impl Interp {
             }
             Some(_) => {
                 self.activity.pending_rc = rc;
+                self.activity.pending_entries = held.entries;
                 self.activity.pending_additional = held.additional;
                 self.activity.pending_result = held.result.filter(|_| held.result_entry);
                 self.activity.pending_description = description;
@@ -1767,6 +1781,7 @@ impl Interp {
             Some(trap) if trap.call && self.call_trap_delayed(condition.as_bytes()) => Ok(()),
             Some(trap) if trap.call => {
                 self.activity.pending_rc = supplied_object;
+                self.activity.pending_entries = None;
                 // Built now, not at delivery: by then this clause has
                 // finished and `POSITION` and `STACKFRAMES` no longer exist
                 // to be read.
@@ -1786,6 +1801,7 @@ impl Interp {
             }
             Some(_) => {
                 self.activity.pending_rc = supplied_object;
+                self.activity.pending_entries = None;
                 Err(raised.into())
             }
             None if condition == "FAILURE" => {

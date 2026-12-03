@@ -414,6 +414,158 @@ returned
 42.3 String
 ```
 
+r[native.calls.condition-object.entries]
+The condition object of a condition raised from a condition object also keeps
+every other entry of that Directory, under the index it has there:
+`DESCRIPTION`, `ADDITIONAL`, `RESULT`, `EXTRA`, an entry whose index is in
+lowercase, and, for a condition other than `SYNTAX`, `CODE`, `RC`, `ERRORTEXT`
+and `MESSAGE`. The condition sets its other entries itself: `CONDITION`,
+`INSTRUCTION`, `PROPAGATED`, `POSITION`, `TRACEBACK`, `STACKFRAMES`, `PACKAGE`,
+`PROGRAM`, `THROWN` ([the thrown rule](r:cond.information.object.thrown)), and,
+for `SYNTAX`, `RC`, `ERRORTEXT` and `MESSAGE`. This holds whether a CALL ON or
+SIGNAL ON trap or a CATCH clause takes the condition, a CATCH clause also when
+a CALL ON trap for the condition is on as well, and for the object
+`GetConditionInfo` gives, also to a routine whose message raised a `SYNTAX`
+condition. A routine that clears such a condition leaves none of its entries
+to a later condition. The condition object is a copy, not the Directory itself.
+
+```rexx
+d = .directory~new
+d~condition = 'SYNTAX'
+d~code = '40.1'
+d~extra = 'x'
+d['lower'] = 'lo'
+d~errortext = 'mine'
+d~position = 0
+d~result = 'res'
+signal on syntax
+call fxconditionobject d
+exit
+syntax: o = condition('o')
+say o~extra o['lower'] o~errortext~word(1) (o~position > 0) o~result (o == d)
+d = .directory~new
+d~condition = 'USER U'
+d~code = 'cd'
+d~result = 'res'
+d~propagated = 'pr'
+do
+  call fxthrowobject d
+catch c = user u
+  say c~code c~result c~propagated
+end
+say fxconditionrc(d, 'raise', 'CODE') seen
+call on user u name h
+call fxconditionobject d
+signal on user u name s
+call fxconditionobject d
+exit
+h: say 'handler' condition('o')~code condition('o')~instruction
+  return
+s: say 'signal' condition('o')~code condition('o')~instruction
+::requires 'specfixture' LIBRARY
+```
+
+```output
+x lo Incorrect 1 res 0
+cd res 1
+res cd
+handler cd CALL
+signal cd SIGNAL
+```
+
+
+```rexx
+t = .t~new
+say fxsendentry(t, 'syn', 'EXTRA') fxsendentry(t, 'syn', 'lower') fxsendentry(t, 'syn', 'RESULT')
+say fxdiscard(t, 'syn')
+signal on syntax
+x = 1 + 'a'
+exit
+syntax: o = condition('o'); say o~code o~extra o['lower'] o~result
+::requires 'specfixture' LIBRARY
+::class t
+::method syn
+  d = .directory~new
+  d~condition = 'SYNTAX'
+  d~code = '40.1'
+  d~extra = 'kept'
+  d['lower'] = 'lo'
+  d~result = 'res'
+  call fxconditionobject d
+```
+
+```output
+kept lo res
+cleared
+41.1 The NIL object The NIL object The NIL object
+```
+
+```rexx
+d = .directory~new; d~condition = 'USER U'; d~extra = 'x'; d~rc = .array~of(7)
+call on user u name h
+do
+  call fxconditionobject d
+catch c = user u
+  say c~extra c~rc~class~id
+end
+exit
+h: say 'handler'; return
+::requires 'specfixture' LIBRARY
+```
+
+```output
+x Array
+```
+
+r[native.calls.condition-object.entries.handler]
+A command handler that raises a condition from a condition object raises it
+with those entries too, and the `RC` entry of that Directory, when it has one,
+is the condition's `RC` and the command's `RC` in place of its `RESULT`
+([the handler condition rule](r:native.handlers.condition)).
+
+```rexx
+call fxaddhandler 'N3ZQE'
+d = .directory~new; d~condition = 'USER U'; d~extra = 'x'; d~rc = .array~of(7)
+d['lower'] = 'lo'; d~result = 'res'; d~code = 'cd'
+.local['N3ZQE.D'] = d
+e = .directory~new; e~condition = 'ERROR'; e~description = 'cmd'; e~extra = 'y'
+e~rc = .array~of(5); e~result = 'eres'
+.local['N3ZQE.E'] = e
+f = .directory~new; f~condition = 'ERROR'; f~description = 'cmd'; f~result = 'fres'
+.local['N3ZQE.F'] = f
+do
+  address N3ZQE 'object N3ZQE.D'
+catch c = user u
+  say 'catch' c~extra c~rc~class~id c['lower'] c~result c~code
+end
+call on user u name h
+address N3ZQE 'object N3ZQE.D'
+call on error name he
+address N3ZQE 'object N3ZQE.E'
+say 'rc' rc~class~id
+address N3ZQE 'object N3ZQE.F'
+say 'rc' rc
+signal on user u name s
+address N3ZQE 'object N3ZQE.D'
+exit
+h: o = condition('o'); say 'call' o~extra o~rc~class~id o['lower'] o~result o~code
+  return
+he: o = condition('o'); say 'error' o~extra o~rc~class~id o~rc~string o~result rc~class~id
+  return
+s: o = condition('o'); say 'signal' o~extra o~rc~class~id o['lower'] o~result o~code
+::requires 'specfixture' LIBRARY
+```
+
+```output
+catch x Array lo res cd
+call x Array lo res cd
+error y Array an Array eres Array
+rc Array
+error The NIL object String fres fres String
+rc fres
+signal x Array lo res cd
+```
+
 r[native.calls.send]
 A routine may send a message to an object and receive its result. A condition
 that the message raises and does not trap ends the message and is held for the

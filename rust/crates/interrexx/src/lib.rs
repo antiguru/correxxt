@@ -2252,6 +2252,10 @@ struct NativeFrame {
     /// The held condition's `RC` object, where `Throw`, `ThrowObject` or
     /// `RaiseConditionObject` was given one.
     rc: Option<ObjRef>,
+    /// A copy of the condition object `RaiseConditionObject` or `ThrowObject`
+    /// raised the held condition from, whose other entries go on to the
+    /// condition's object ([`crate::activity::Activity::pending_entries`]).
+    entries: Option<ObjRef>,
     /// The held condition's object, once a callback asked for it.
     condition: Option<ObjRef>,
     /// Whether the held condition is one Rexx code a `CallRoutine` or
@@ -2315,9 +2319,15 @@ impl NativeFrame {
         }
         out.extend(self.lent.iter().copied());
         out.extend(
-            [self.additional, self.result, self.rc, self.condition]
-                .into_iter()
-                .flatten(),
+            [
+                self.additional,
+                self.result,
+                self.rc,
+                self.entries,
+                self.condition,
+            ]
+            .into_iter()
+            .flatten(),
         );
         if let Some(levels) = &self.levels {
             levels.object_roots(out);

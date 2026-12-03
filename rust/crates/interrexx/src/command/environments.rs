@@ -651,6 +651,8 @@ impl Interp {
             description_is_nil,
             additional,
             result: Some(rc),
+            rc: None,
+            entries: None,
             result_entry: false,
         };
         self.supplied_outcome(rc, Some(Box::new(condition)))

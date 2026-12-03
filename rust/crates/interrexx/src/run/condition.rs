@@ -709,6 +709,7 @@ impl Interp {
                 self.activity.pending_result = None;
                 self.activity.pending_description = None;
                 self.activity.pending_rc = None;
+                self.activity.pending_entries = None;
                 if !from_claim {
                     self.remove_fired_trap(raised.condition.as_bytes());
                 }

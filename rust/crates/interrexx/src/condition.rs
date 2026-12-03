@@ -301,6 +301,7 @@ impl Interp {
                         self.activity.pending_rc,
                         self.activity.pending_additional,
                         self.activity.pending_result,
+                        self.activity.pending_entries,
                     );
                     let frame = self.roots.activity_mut().push_frame();
                     let object = self.settlement_object(raised);
@@ -309,6 +310,7 @@ impl Interp {
                         self.activity.pending_rc,
                         self.activity.pending_additional,
                         self.activity.pending_result,
+                        self.activity.pending_entries,
                     ) = kept;
                     self.roots.activity_mut().pop_frame(frame);
                     // A send whose object cannot be built is settled as the
@@ -826,11 +828,7 @@ impl Interp {
             self.roots.activity_mut().push_temp(object);
         }
         let unwound = levels.unwound();
-        let [description, rc] = levels.thrown_objects();
-        if description.is_some() || rc.is_some() {
-            self.activity.pending_description = description;
-            self.activity.pending_rc = rc;
-        }
+        levels.thrown_objects_pending(&mut self.activity);
         let object = match levels.reraised_object() {
             // One that `THROW PROPAGATE` passed on keeps the entries it was
             // taken with, as a trap takes it (`r[instr.throw.propagate]`).
@@ -861,6 +859,10 @@ impl Interp {
         unwound: Option<&Unwound<'_>>,
     ) -> Result<ObjRef, Failure> {
         let frame = self.roots.activity_mut().push_frame();
+        let supplied = self.activity.pending_entries.take();
+        if let Some(supplied) = supplied {
+            self.roots.activity_mut().push_temp(supplied);
+        }
 
         let syntax = raised.condition == "SYNTAX";
         let (frames, traceback, frame_line) = self.condition_frames(native, unwound)?;
@@ -1023,9 +1025,39 @@ impl Interp {
         let order = key::order(syntax);
         entries.sort_by_key(|(name, _)| order.iter().position(|k| k == name));
         let object = self.store_directory(&entries)?;
+        // The condition object an extension raised the condition from keeps
+        // every entry the condition does not set
+        // (`r[native.calls.condition-object.entries]`).
+        if let Some(supplied) = supplied {
+            for index in crate::dispatch::hash::store_indexes(self, supplied) {
+                let name = self.unsent_string_value_text(index);
+                if entries.iter().any(|&(built, _)| built == name.as_slice()) {
+                    continue;
+                }
+                if let Some(item) = crate::dispatch::hash::store_item(self, supplied, index) {
+                    crate::dispatch::hash::store_insert(self, object, index, item)?;
+                }
+            }
+        }
         self.roots.activity_mut().pop_frame(frame);
         self.roots.activity_mut().push_temp(object);
         Ok(object)
+    }
+
+    /// A copy of the entries `directory` holds, for the condition object of
+    /// a condition an extension raises from it
+    /// (`r[native.calls.condition-object.entries]`): taken at the raise, as
+    /// the condition object is not the directory itself.
+    pub(crate) fn condition_entries_copy(&mut self, directory: ObjRef) -> Result<ObjRef, Failure> {
+        let indexes = crate::dispatch::hash::store_indexes(self, directory);
+        let copy = crate::dispatch::hash::new_directory(self, indexes.len())?;
+        self.roots.activity_mut().push_temp(copy);
+        for index in indexes {
+            if let Some(item) = crate::dispatch::hash::store_item(self, directory, index) {
+                crate::dispatch::hash::store_insert(self, copy, index, item)?;
+            }
+        }
+        Ok(copy)
     }
 
     /// `conditionobj->copy()`, what `CONDITION('O')` answers.
