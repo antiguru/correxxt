@@ -461,7 +461,9 @@ these same rules, when it is a <code>Stem</code>; a <code>Stem</code> that has n
 in as its name. Any other item is put in as the name that an error message
 gives an object, which is its <code>OBJECTNAME</code> (<a href="../classes/object.html#r-class.object.objectname">the name
 rule</a>): <code>an Array</code> or <code>The NIL object</code>, unless its
-class has an <code>OBJECTNAME</code> of its own. No <code>STRING</code> method is sent to it. An item
+class has an <code>OBJECTNAME</code> of its own; where that <code>OBJECTNAME</code> raises a
+condition, the item is put in as its default name (<a href="../conventions.html#r-conv.string.answer.raised">the raising name
+rule</a>). No <code>STRING</code> method is sent to it. An item
 is rendered only when it fills a place: one past the first <code>k</code> places, one whose
 index no filled place names, and every item for a code with no places or no
 message is sent nothing.</p>

@@ -203,7 +203,7 @@
 <a href=#203 id=203 data-nosnippet>203</a>        </span><span class="prelude-val">Some</span>(Values::Array { array, size }) =&gt; {
 <a href=#204 id=204 data-nosnippet>204</a>            interrexx_inventory::errors::substitute_leading(text, size, |index| {
 <a href=#205 id=205 data-nosnippet>205</a>                <span class="kw">match </span>interp.single_dimensional_item(array, index) {
-<a href=#206 id=206 data-nosnippet>206</a>                    <span class="prelude-val">Some</span>(item) =&gt; interp.string_value_text(item),
+<a href=#206 id=206 data-nosnippet>206</a>                    <span class="prelude-val">Some</span>(item) =&gt; interp.error_name_text(item),
 <a href=#207 id=207 data-nosnippet>207</a>                    <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Ok</span>(Vec::new()),
 <a href=#208 id=208 data-nosnippet>208</a>                }
 <a href=#209 id=209 data-nosnippet>209</a>            })<span class="question-mark">?
@@ -229,7 +229,7 @@
 <a href=#229 id=229 data-nosnippet>229</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(Values::One(interp.to_text(value).into_owned()));
 <a href=#230 id=230 data-nosnippet>230</a>    }
 <a href=#231 id=231 data-nosnippet>231</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(size) = interp.single_dimensional_size(value) <span class="kw">else </span>{
-<a href=#232 id=232 data-nosnippet>232</a>        <span class="kw">let </span>found = interp.string_value_text(value)<span class="question-mark">?</span>;
+<a href=#232 id=232 data-nosnippet>232</a>        <span class="kw">let </span>found = interp.error_name_text(value)<span class="question-mark">?</span>;
 <a href=#233 id=233 data-nosnippet>233</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::argument_not_an_array(name, <span class="number">2</span>, <span class="kw-2">&amp;</span>found).into());
 <a href=#234 id=234 data-nosnippet>234</a>    };
 <a href=#235 id=235 data-nosnippet>235</a>    <span class="prelude-val">Ok</span>(Values::Array { array: value, size })

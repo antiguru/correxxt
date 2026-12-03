@@ -1599,7 +1599,7 @@
 <a href=#1599 id=1599 data-nosnippet>1599</a>    <span class="kw">match </span>interp.to_number(receiver) {
 <a href=#1600 id=1600 data-nosnippet>1600</a>        <span class="prelude-val">Ok</span>(number) =&gt; <span class="prelude-val">Ok</span>(number),
 <a href=#1601 id=1601 data-nosnippet>1601</a>        <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; {
-<a href=#1602 id=1602 data-nosnippet>1602</a>            <span class="kw">let </span>found = interp.string_value_text(receiver)<span class="question-mark">?</span>;
+<a href=#1602 id=1602 data-nosnippet>1602</a>            <span class="kw">let </span>found = interp.error_name_text(receiver)<span class="question-mark">?</span>;
 <a href=#1603 id=1603 data-nosnippet>1603</a>            <span class="prelude-val">Err</span>(Raised::method_target_not_a_number(method, <span class="kw-2">&amp;</span>found).into())
 <a href=#1604 id=1604 data-nosnippet>1604</a>        }
 <a href=#1605 id=1605 data-nosnippet>1605</a>    }
@@ -1710,7 +1710,7 @@
 <a href=#1710 id=1710 data-nosnippet>1710</a>    <span class="kw">let </span>value = numeric_receiver(interp, receiver, <span class="string">b"MODULO"</span>)<span class="question-mark">?</span>;
 <a href=#1711 id=1711 data-nosnippet>1711</a>    <span class="kw">let </span>digits = numeric::digits_setting(interp);
 <a href=#1712 id=1712 data-nosnippet>1712</a>    <span class="kw">if </span>!value.is_integer(digits) {
-<a href=#1713 id=1713 data-nosnippet>1713</a>        <span class="kw">let </span>found = interp.string_value_text(receiver)<span class="question-mark">?</span>;
+<a href=#1713 id=1713 data-nosnippet>1713</a>        <span class="kw">let </span>found = interp.error_name_text(receiver)<span class="question-mark">?</span>;
 <a href=#1714 id=1714 data-nosnippet>1714</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::method_target_not_whole(<span class="string">b"MODULO"</span>, <span class="kw-2">&amp;</span>found).into());
 <a href=#1715 id=1715 data-nosnippet>1715</a>    }
 <a href=#1716 id=1716 data-nosnippet>1716</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(object) = args.first().copied().flatten() <span class="kw">else </span>{
@@ -1719,7 +1719,7 @@
 <a href=#1719 id=1719 data-nosnippet>1719</a>    <span class="kw">let </span>divisor = <span class="kw">match </span>interp.requested_argument_number(object)<span class="question-mark">? </span>{
 <a href=#1720 id=1720 data-nosnippet>1720</a>        <span class="prelude-val">Some</span>(number) <span class="kw">if </span>number.is_integer(digits) &amp;&amp; number.signum() == <span class="number">1 </span>=&gt; number,
 <a href=#1721 id=1721 data-nosnippet>1721</a>        <span class="kw">_ </span>=&gt; {
-<a href=#1722 id=1722 data-nosnippet>1722</a>            <span class="kw">let </span>found = interp.string_value_text(object)<span class="question-mark">?</span>;
+<a href=#1722 id=1722 data-nosnippet>1722</a>            <span class="kw">let </span>found = interp.error_name_text(object)<span class="question-mark">?</span>;
 <a href=#1723 id=1723 data-nosnippet>1723</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::method_argument_not_positive(<span class="number">1</span>, <span class="kw-2">&amp;</span>found).into());
 <a href=#1724 id=1724 data-nosnippet>1724</a>        }
 <a href=#1725 id=1725 data-nosnippet>1725</a>    };
@@ -1901,7 +1901,7 @@
 <a href=#1901 id=1901 data-nosnippet>1901</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
 <a href=#1902 id=1902 data-nosnippet>1902</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
 <a href=#1903 id=1903 data-nosnippet>1903</a>    <span class="kw">let </span><span class="prelude-val">Ok</span>(value) = interp.to_number(receiver) <span class="kw">else </span>{
-<a href=#1904 id=1904 data-nosnippet>1904</a>        <span class="kw">let </span>found = interp.string_value_text(receiver)<span class="question-mark">?</span>;
+<a href=#1904 id=1904 data-nosnippet>1904</a>        <span class="kw">let </span>found = interp.error_name_text(receiver)<span class="question-mark">?</span>;
 <a href=#1905 id=1905 data-nosnippet>1905</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::method_target_not_a_number(<span class="string">b"SIGN"</span>, <span class="kw-2">&amp;</span>found).into());
 <a href=#1906 id=1906 data-nosnippet>1906</a>    };
 <a href=#1907 id=1907 data-nosnippet>1907</a>    <span class="kw">crate</span>::builtin::numeric::sign_of(interp, <span class="kw-2">&amp;</span>value).map(<span class="prelude-val">Some</span>)

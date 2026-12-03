@@ -344,7 +344,7 @@
 <a href=#344 id=344 data-nosnippet>344</a>        // condition keeps the object, and each read of `CONDITION('D')`
 <a href=#345 id=345 data-nosnippet>345</a>        // converts it anew.
 <a href=#346 id=346 data-nosnippet>346</a>        </span><span class="kw">if </span>raise.condition.as_ref() == <span class="string">b"NOMETHOD" </span>{
-<a href=#347 id=347 data-nosnippet>347</a>            <span class="kw">let </span>text = <span class="self">self</span>.string_value_text(value)<span class="question-mark">?</span>;
+<a href=#347 id=347 data-nosnippet>347</a>            <span class="kw">let </span>text = <span class="self">self</span>.error_name_text(value)<span class="question-mark">?</span>;
 <a href=#348 id=348 data-nosnippet>348</a>            <span class="kw">let </span>text = <span class="self">self</span>.text(<span class="kw-2">&amp;</span>text);
 <a href=#349 id=349 data-nosnippet>349</a>            <span class="self">self</span>.roots.activity_mut().push_temp(text);
 <a href=#350 id=350 data-nosnippet>350</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>([value, text]);
@@ -394,7 +394,7 @@
 <a href=#394 id=394 data-nosnippet>394</a>                <span class="kw">let </span><span class="kw-2">mut </span>substitutions = Vec::with_capacity(slots.len());
 <a href=#395 id=395 data-nosnippet>395</a>                <span class="kw">for </span>slot <span class="kw">in </span>slots {
 <a href=#396 id=396 data-nosnippet>396</a>                    substitutions.push(<span class="kw">match </span>slot {
-<a href=#397 id=397 data-nosnippet>397</a>                        <span class="prelude-val">Some</span>(item) =&gt; <span class="self">self</span>.string_value_text(item)<span class="question-mark">?</span>,
+<a href=#397 id=397 data-nosnippet>397</a>                        <span class="prelude-val">Some</span>(item) =&gt; <span class="self">self</span>.error_name_text(item)<span class="question-mark">?</span>,
 <a href=#398 id=398 data-nosnippet>398</a>                        <span class="prelude-val">None </span>=&gt; Vec::new(),
 <a href=#399 id=399 data-nosnippet>399</a>                    });
 <a href=#400 id=400 data-nosnippet>400</a>                }
@@ -549,7 +549,7 @@
 <a href=#549 id=549 data-nosnippet>549</a>                        .copied()
 <a href=#550 id=550 data-nosnippet>550</a>                        .flatten();
 <a href=#551 id=551 data-nosnippet>551</a>                    additional.push(<span class="kw">match </span>slot {
-<a href=#552 id=552 data-nosnippet>552</a>                        <span class="prelude-val">Some</span>(item) =&gt; <span class="self">self</span>.string_value_text(item)<span class="question-mark">?</span>,
+<a href=#552 id=552 data-nosnippet>552</a>                        <span class="prelude-val">Some</span>(item) =&gt; <span class="self">self</span>.error_name_text(item)<span class="question-mark">?</span>,
 <a href=#553 id=553 data-nosnippet>553</a>                        <span class="prelude-val">None </span>=&gt; Vec::new(),
 <a href=#554 id=554 data-nosnippet>554</a>                    });
 <a href=#555 id=555 data-nosnippet>555</a>                }
@@ -705,7 +705,7 @@
 <a href=#705 id=705 data-nosnippet>705</a>            <span class="prelude-val">None </span><span class="kw">if </span>name.as_ref() == <span class="string">b"NOMETHOD" </span>=&gt; {
 <a href=#706 id=706 data-nosnippet>706</a>                <span class="kw">let </span><span class="kw-2">mut </span>raised = <span class="kw">match </span>(<span class="self">self</span>.activity.pending_additional.take(), description) {
 <a href=#707 id=707 data-nosnippet>707</a>                    (<span class="prelude-val">Some</span>(receiver), description) =&gt; {
-<a href=#708 id=708 data-nosnippet>708</a>                        <span class="kw">let </span>target = <span class="self">self</span>.string_value_text(receiver)<span class="question-mark">?</span>;
+<a href=#708 id=708 data-nosnippet>708</a>                        <span class="kw">let </span>target = <span class="self">self</span>.error_name_text(receiver)<span class="question-mark">?</span>;
 <a href=#709 id=709 data-nosnippet>709</a>                        <span class="kw">let </span>raised = Raised::no_method(<span class="kw-2">&amp;</span>target, <span class="kw-2">&amp;</span>description.unwrap_or_default());
 <a href=#710 id=710 data-nosnippet>710</a>                        <span class="comment">// r[instr.raise.untrapped.additional]: the objects the
 <a href=#711 id=711 data-nosnippet>711</a>                        // clause supplied reach the condition's `ADDITIONAL`
@@ -1070,7 +1070,7 @@
 <a href=#1070 id=1070 data-nosnippet>1070</a>                    object.and_then(|object| <span class="self">self</span>.condition_entry_held(object, <span class="string">b"ADDITIONAL"</span>));
 <a href=#1071 id=1071 data-nosnippet>1071</a>                <span class="kw">let </span><span class="kw-2">mut </span>raised = <span class="kw">match </span>(receiver, raised.description.clone()) {
 <a href=#1072 id=1072 data-nosnippet>1072</a>                    (<span class="prelude-val">Some</span>(receiver), <span class="prelude-val">Some</span>(description)) =&gt; {
-<a href=#1073 id=1073 data-nosnippet>1073</a>                        <span class="kw">let </span>receiver = <span class="self">self</span>.string_value_text(receiver)<span class="question-mark">?</span>;
+<a href=#1073 id=1073 data-nosnippet>1073</a>                        <span class="kw">let </span>receiver = <span class="self">self</span>.error_name_text(receiver)<span class="question-mark">?</span>;
 <a href=#1074 id=1074 data-nosnippet>1074</a>                        Raised::no_method(<span class="kw-2">&amp;</span>receiver, <span class="kw-2">&amp;</span>description)
 <a href=#1075 id=1075 data-nosnippet>1075</a>                    }
 <a href=#1076 id=1076 data-nosnippet>1076</a>                    <span class="kw">_ </span>=&gt; Raised::syntax(<span class="number">97</span>, <span class="number">5</span>, Vec::new()),

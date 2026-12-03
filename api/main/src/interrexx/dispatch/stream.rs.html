@@ -245,7 +245,7 @@
 <a href=#245 id=245 data-nosnippet>245</a>    <span class="kw">let </span>(min, max) = (i64::from(i32::MIN), i64::from(i32::MAX));
 <a href=#246 id=246 data-nosnippet>246</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(descriptor) = number.filter(|number| (min..=max).contains(number)) <span class="kw">else </span>{
 <a href=#247 id=247 data-nosnippet>247</a>        <span class="comment">// A marshalling raise, reported at the sending clause.
-<a href=#248 id=248 data-nosnippet>248</a>        </span><span class="kw">let </span>found = interp.string_value_text(value)<span class="question-mark">?</span>;
+<a href=#248 id=248 data-nosnippet>248</a>        </span><span class="kw">let </span>found = interp.error_name_text(value)<span class="question-mark">?</span>;
 <a href=#249 id=249 data-nosnippet>249</a>        <span class="kw">let </span><span class="kw-2">mut </span>raised =
 <a href=#250 id=250 data-nosnippet>250</a>            Raised::native_argument_outside_range(<span class="number">1</span>, i128::from(min), i128::from(max), <span class="kw-2">&amp;</span>found);
 <a href=#251 id=251 data-nosnippet>251</a>        raised.delivery.lineless = <span class="bool-val">true</span>;
@@ -1999,7 +1999,7 @@
 <a href=#1999 id=1999 data-nosnippet>1999</a>    <span class="kw">match </span>number {
 <a href=#2000 id=2000 data-nosnippet>2000</a>        <span class="prelude-val">Some</span>(number) =&gt; <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(number)),
 <a href=#2001 id=2001 data-nosnippet>2001</a>        <span class="prelude-val">None </span>=&gt; {
-<a href=#2002 id=2002 data-nosnippet>2002</a>            <span class="kw">let </span>found = interp.string_value_text(value)<span class="question-mark">?</span>;
+<a href=#2002 id=2002 data-nosnippet>2002</a>            <span class="kw">let </span>found = interp.error_name_text(value)<span class="question-mark">?</span>;
 <a href=#2003 id=2003 data-nosnippet>2003</a>            <span class="kw">let </span><span class="kw-2">mut </span>raised = Raised::native_argument_out_of_range(
 <a href=#2004 id=2004 data-nosnippet>2004</a>                <span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{which}"</span>),
 <a href=#2005 id=2005 data-nosnippet>2005</a>                i64::MIN,
@@ -2052,7 +2052,7 @@
 <a href=#2052 id=2052 data-nosnippet>2052</a>    <span class="kw">match </span>number {
 <a href=#2053 id=2053 data-nosnippet>2053</a>        <span class="prelude-val">Some</span>(number) =&gt; <span class="prelude-val">Ok</span>(number),
 <a href=#2054 id=2054 data-nosnippet>2054</a>        <span class="prelude-val">None </span>=&gt; {
-<a href=#2055 id=2055 data-nosnippet>2055</a>            <span class="kw">let </span>found = interp.string_value_text(value)<span class="question-mark">?</span>;
+<a href=#2055 id=2055 data-nosnippet>2055</a>            <span class="kw">let </span>found = interp.error_name_text(value)<span class="question-mark">?</span>;
 <a href=#2056 id=2056 data-nosnippet>2056</a>            <span class="kw">let </span><span class="kw-2">mut </span>raised = Raised::native_argument_out_of_range_unsigned(
 <a href=#2057 id=2057 data-nosnippet>2057</a>                <span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{which}"</span>),
 <a href=#2058 id=2058 data-nosnippet>2058</a>                <span class="number">0</span>,

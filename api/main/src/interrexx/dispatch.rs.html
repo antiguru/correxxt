@@ -2774,8 +2774,8 @@
 <a href=#2774 id=2774 data-nosnippet>2774</a>        <span class="kw">if </span><span class="self">self</span>.receiver_has_scope(target, scope) {
 <a href=#2775 id=2775 data-nosnippet>2775</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(());
 <a href=#2776 id=2776 data-nosnippet>2776</a>        }
-<a href=#2777 id=2777 data-nosnippet>2777</a>        <span class="kw">let </span>named_target = <span class="self">self</span>.string_value_text(target)<span class="question-mark">?</span>;
-<a href=#2778 id=2778 data-nosnippet>2778</a>        <span class="kw">let </span>named_scope = <span class="self">self</span>.string_value_text(scope)<span class="question-mark">?</span>;
+<a href=#2777 id=2777 data-nosnippet>2777</a>        <span class="kw">let </span>named_target = <span class="self">self</span>.error_name_text(target)<span class="question-mark">?</span>;
+<a href=#2778 id=2778 data-nosnippet>2778</a>        <span class="kw">let </span>named_scope = <span class="self">self</span>.error_name_text(scope)<span class="question-mark">?</span>;
 <a href=#2779 id=2779 data-nosnippet>2779</a>        <span class="prelude-val">Err</span>(Raised::scope_override_not_a_scope(<span class="kw-2">&amp;</span>named_target, <span class="kw-2">&amp;</span>named_scope).into())
 <a href=#2780 id=2780 data-nosnippet>2780</a>    }
 <a href=#2781 id=2781 data-nosnippet>2781</a>
@@ -4804,7 +4804,7 @@
 <a href=#4804 id=4804 data-nosnippet>4804</a>    <span class="doccomment">/// The receiver as 97.1 names it: the string value, which is **not** the
 <a href=#4805 id=4805 data-nosnippet>4805</a>    /// string value [`Interp::to_text`] answers for every receiver.
 <a href=#4806 id=4806 data-nosnippet>4806</a>    </span><span class="kw">fn </span>message_target_text(<span class="kw-2">&amp;mut </span><span class="self">self</span>, receiver: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;u8&gt;, Failure&gt; {
-<a href=#4807 id=4807 data-nosnippet>4807</a>        <span class="self">self</span>.string_value_text(receiver)
+<a href=#4807 id=4807 data-nosnippet>4807</a>        <span class="self">self</span>.error_name_text(receiver)
 <a href=#4808 id=4808 data-nosnippet>4808</a>    }
 <a href=#4809 id=4809 data-nosnippet>4809</a>
 <a href=#4810 id=4810 data-nosnippet>4810</a>    <span class="doccomment">/// One whole `target~name(...)` term: the receiver, the scope override,

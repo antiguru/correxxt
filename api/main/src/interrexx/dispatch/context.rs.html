@@ -408,7 +408,7 @@
 <a href=#408 id=408 data-nosnippet>408</a>    receiver: ObjRef,
 <a href=#409 id=409 data-nosnippet>409</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
 <a href=#410 id=410 data-nosnippet>410</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#411 id=411 data-nosnippet>411</a>    <span class="kw">let </span>target = interp.string_value_text(receiver)<span class="question-mark">?</span>;
+<a href=#411 id=411 data-nosnippet>411</a>    <span class="kw">let </span>target = interp.error_name_text(receiver)<span class="question-mark">?</span>;
 <a href=#412 id=412 data-nosnippet>412</a>    <span class="prelude-val">Err</span>(Raised::copy_not_supported(<span class="kw-2">&amp;</span>target).into())
 <a href=#413 id=413 data-nosnippet>413</a>}
 <a href=#414 id=414 data-nosnippet>414</a>

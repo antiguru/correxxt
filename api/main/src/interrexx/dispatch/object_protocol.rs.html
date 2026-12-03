@@ -677,7 +677,7 @@
 <a href=#677 id=677 data-nosnippet>677</a>        // 93.970 for a plain send, and a scope override reaches the generic
 <a href=#678 id=678 data-nosnippet>678</a>        // copy, which copies.
 <a href=#679 id=679 data-nosnippet>679</a>        </span><span class="prelude-val">Ok</span>(Primitive::Class(<span class="kw">_</span>) | Primitive::Context | Primitive::RexxInfo) =&gt; {
-<a href=#680 id=680 data-nosnippet>680</a>            <span class="kw">let </span>target = interp.string_value_text(receiver)<span class="question-mark">?</span>;
+<a href=#680 id=680 data-nosnippet>680</a>            <span class="kw">let </span>target = interp.error_name_text(receiver)<span class="question-mark">?</span>;
 <a href=#681 id=681 data-nosnippet>681</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::copy_not_supported(<span class="kw-2">&amp;</span>target).into());
 <a href=#682 id=682 data-nosnippet>682</a>        }
 <a href=#683 id=683 data-nosnippet>683</a>        <span class="prelude-val">Err</span>(kind) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Loud::unknown_receiver(kind).into()),
@@ -1862,7 +1862,7 @@
 <a href=#1862 id=1862 data-nosnippet>1862</a>        <span class="kw">let </span><span class="kw-2">mut </span>substitutions = Vec::with_capacity(items.len());
 <a href=#1863 id=1863 data-nosnippet>1863</a>        <span class="kw">for </span>item <span class="kw">in </span>items {
 <a href=#1864 id=1864 data-nosnippet>1864</a>            substitutions.push(<span class="kw">match </span>item {
-<a href=#1865 id=1865 data-nosnippet>1865</a>                <span class="prelude-val">Some</span>(item) =&gt; <span class="self">self</span>.string_value_text(item)<span class="question-mark">?</span>,
+<a href=#1865 id=1865 data-nosnippet>1865</a>                <span class="prelude-val">Some</span>(item) =&gt; <span class="self">self</span>.error_name_text(item)<span class="question-mark">?</span>,
 <a href=#1866 id=1866 data-nosnippet>1866</a>                <span class="prelude-val">None </span>=&gt; Vec::new(),
 <a href=#1867 id=1867 data-nosnippet>1867</a>            });
 <a href=#1868 id=1868 data-nosnippet>1868</a>        }
@@ -2077,7 +2077,7 @@
 <a href=#2077 id=2077 data-nosnippet>2077</a>        <span class="kw">if </span>!is_array &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(text) = interp.blamed_string_conversion(message)<span class="question-mark">? </span>{
 <a href=#2078 id=2078 data-nosnippet>2078</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>((interp.to_text(text).to_ascii_uppercase(), <span class="prelude-val">None</span>));
 <a href=#2079 id=2079 data-nosnippet>2079</a>        }
-<a href=#2080 id=2080 data-nosnippet>2080</a>        <span class="kw">let </span>rendered = interp.string_value_text(message)<span class="question-mark">?</span>;
+<a href=#2080 id=2080 data-nosnippet>2080</a>        <span class="kw">let </span>rendered = interp.error_name_text(message)<span class="question-mark">?</span>;
 <a href=#2081 id=2081 data-nosnippet>2081</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::message_name_shape(<span class="kw-2">&amp;</span>rendered).into());
 <a href=#2082 id=2082 data-nosnippet>2082</a>    };
 <a href=#2083 id=2083 data-nosnippet>2083</a>    <span class="comment">// `messageArgCount() != 2`, which is `lastItem` and not the slot count: a
@@ -2207,7 +2207,7 @@
 <a href=#2207 id=2207 data-nosnippet>2207</a>    <span class="prelude-val">Err</span>(<span class="kw">match </span>overload {
 <a href=#2208 id=2208 data-nosnippet>2208</a>        ArrayArgument::Named(argument) =&gt; Raised::argument_not_single_dimensional(argument).into(),
 <a href=#2209 id=2209 data-nosnippet>2209</a>        ArrayArgument::Positional =&gt; {
-<a href=#2210 id=2210 data-nosnippet>2210</a>            <span class="kw">let </span>found = interp.string_value_text(value)<span class="question-mark">?</span>;
+<a href=#2210 id=2210 data-nosnippet>2210</a>            <span class="kw">let </span>found = interp.error_name_text(value)<span class="question-mark">?</span>;
 <a href=#2211 id=2211 data-nosnippet>2211</a>            Raised::object_not_single_dimensional(<span class="kw-2">&amp;</span>found).into()
 <a href=#2212 id=2212 data-nosnippet>2212</a>        }
 <a href=#2213 id=2213 data-nosnippet>2213</a>    })

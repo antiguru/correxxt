@@ -947,8 +947,8 @@
 <a href=#947 id=947 data-nosnippet>947</a>                <span class="comment">// Both operands as the program wrote them, not the numbers
 <a href=#948 id=948 data-nosnippet>948</a>                // parsed from them.
 <a href=#949 id=949 data-nosnippet>949</a>                </span><span class="prelude-val">Err</span>(ArithError::PowerOverflow { .. }) =&gt; {
-<a href=#950 id=950 data-nosnippet>950</a>                    <span class="kw">let </span>base = <span class="self">self</span>.string_value_text(left_value)<span class="question-mark">?</span>;
-<a href=#951 id=951 data-nosnippet>951</a>                    <span class="kw">let </span>exponent = <span class="self">self</span>.string_value_text(right_value)<span class="question-mark">?</span>;
+<a href=#950 id=950 data-nosnippet>950</a>                    <span class="kw">let </span>base = <span class="self">self</span>.error_name_text(left_value)<span class="question-mark">?</span>;
+<a href=#951 id=951 data-nosnippet>951</a>                    <span class="kw">let </span>exponent = <span class="self">self</span>.error_name_text(right_value)<span class="question-mark">?</span>;
 <a href=#952 id=952 data-nosnippet>952</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::power_overflow(<span class="kw-2">&amp;</span>base, <span class="kw-2">&amp;</span>exponent).into());
 <a href=#953 id=953 data-nosnippet>953</a>                }
 <a href=#954 id=954 data-nosnippet>954</a>                other =&gt; other,

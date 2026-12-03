@@ -68,7 +68,7 @@
 <a href=#68 id=68 data-nosnippet>68</a>        // is no supplier at all is a borrowed method.
 <a href=#69 id=69 data-nosnippet>69</a>        </span><span class="kw">let </span>supplier = interp.class_of_value(receiver);
 <a href=#70 id=70 data-nosnippet>70</a>        <span class="kw">if </span>supplier.is_some_and(|class| interp.classes().is_a(class, scope)) {
-<a href=#71 id=71 data-nosnippet>71</a>            <span class="kw">let </span>shown = interp.string_value_text(receiver)<span class="question-mark">?</span>;
+<a href=#71 id=71 data-nosnippet>71</a>            <span class="kw">let </span>shown = interp.error_name_text(receiver)<span class="question-mark">?</span>;
 <a href=#72 id=72 data-nosnippet>72</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::syntax(<span class="number">98</span>, <span class="number">901</span>, <span class="macro">vec!</span>[shown]).into());
 <a href=#73 id=73 data-nosnippet>73</a>        }
 <a href=#74 id=74 data-nosnippet>74</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not a supplier"</span>).into());
@@ -193,7 +193,7 @@
 <a href=#193 id=193 data-nosnippet>193</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(answer);
 <a href=#194 id=194 data-nosnippet>194</a>        }
 <a href=#195 id=195 data-nosnippet>195</a>    }
-<a href=#196 id=196 data-nosnippet>196</a>    <span class="kw">let </span>found = interp.string_value_text(value)<span class="question-mark">?</span>;
+<a href=#196 id=196 data-nosnippet>196</a>    <span class="kw">let </span>found = interp.error_name_text(value)<span class="question-mark">?</span>;
 <a href=#197 id=197 data-nosnippet>197</a>    <span class="prelude-val">Err</span>(Raised::object_not_single_dimensional(<span class="kw-2">&amp;</span>found).into())
 <a href=#198 id=198 data-nosnippet>198</a>}
 <a href=#199 id=199 data-nosnippet>199</a>

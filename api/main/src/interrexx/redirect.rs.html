@@ -799,7 +799,7 @@
 <a href=#799 id=799 data-nosnippet>799</a>            }
 <a href=#800 id=800 data-nosnippet>800</a>        };
 <a href=#801 id=801 data-nosnippet>801</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(slots) = <span class="self">self</span>.array_slots_of(array) <span class="kw">else </span>{
-<a href=#802 id=802 data-nosnippet>802</a>            <span class="kw">let </span>shown = <span class="self">self</span>.string_value_text(object)<span class="question-mark">?</span>;
+<a href=#802 id=802 data-nosnippet>802</a>            <span class="kw">let </span>shown = <span class="self">self</span>.error_name_text(object)<span class="question-mark">?</span>;
 <a href=#803 id=803 data-nosnippet>803</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::address_input_source(<span class="kw-2">&amp;</span>shown).into());
 <a href=#804 id=804 data-nosnippet>804</a>        };
 <a href=#805 id=805 data-nosnippet>805</a>        <span class="kw">let </span><span class="kw-2">mut </span>lines = Vec::new();
@@ -904,7 +904,7 @@
 <a href=#904 id=904 data-nosnippet>904</a>        <span class="kw">if </span><span class="self">self</span>.is_ordered_collection(object) {
 <a href=#905 id=905 data-nosnippet>905</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(Target::Collection { object, append });
 <a href=#906 id=906 data-nosnippet>906</a>        }
-<a href=#907 id=907 data-nosnippet>907</a>        <span class="kw">let </span>shown = <span class="self">self</span>.string_value_text(object)<span class="question-mark">?</span>;
+<a href=#907 id=907 data-nosnippet>907</a>        <span class="kw">let </span>shown = <span class="self">self</span>.error_name_text(object)<span class="question-mark">?</span>;
 <a href=#908 id=908 data-nosnippet>908</a>        <span class="prelude-val">Err</span>(Raised::address_output_target(<span class="kw-2">&amp;</span>shown).into())
 <a href=#909 id=909 data-nosnippet>909</a>    }
 <a href=#910 id=910 data-nosnippet>910</a>

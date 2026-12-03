@@ -1124,7 +1124,7 @@
 <a href=#1124 id=1124 data-nosnippet>1124</a>                            <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(receiver), <span class="prelude-val">Some</span>(name)],
 <a href=#1125 id=1125 data-nosnippet>1125</a>                        );
 <a href=#1126 id=1126 data-nosnippet>1126</a>                        <span class="self">self</span>.roots.activity_mut().push_temp(array);
-<a href=#1127 id=1127 data-nosnippet>1127</a>                        <span class="kw">let </span>receiver = <span class="self">self</span>.string_value_text(receiver)<span class="question-mark">?</span>;
+<a href=#1127 id=1127 data-nosnippet>1127</a>                        <span class="kw">let </span>receiver = <span class="self">self</span>.error_name_text(receiver)<span class="question-mark">?</span>;
 <a href=#1128 id=1128 data-nosnippet>1128</a>                        <span class="self">self</span>.activity.pending_additional = <span class="prelude-val">Some</span>(array);
 <a href=#1129 id=1129 data-nosnippet>1129</a>                        Raised::no_method(<span class="kw-2">&amp;</span>receiver, description)
 <a href=#1130 id=1130 data-nosnippet>1130</a>                    }

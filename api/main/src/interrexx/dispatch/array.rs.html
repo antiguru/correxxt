@@ -434,7 +434,7 @@
 <a href=#434 id=434 data-nosnippet>434</a>    <span class="kw">match </span>whole_index(interp, value)<span class="question-mark">? </span>{
 <a href=#435 id=435 data-nosnippet>435</a>        <span class="prelude-val">Some</span>(index) =&gt; <span class="prelude-val">Ok</span>(index),
 <a href=#436 id=436 data-nosnippet>436</a>        <span class="prelude-val">None </span>=&gt; {
-<a href=#437 id=437 data-nosnippet>437</a>            <span class="kw">let </span>found = interp.string_value_text(value)<span class="question-mark">?</span>;
+<a href=#437 id=437 data-nosnippet>437</a>            <span class="kw">let </span>found = interp.error_name_text(value)<span class="question-mark">?</span>;
 <a href=#438 id=438 data-nosnippet>438</a>            <span class="prelude-val">Err</span>(Raised::method_argument_not_positive(position, <span class="kw-2">&amp;</span>found).into())
 <a href=#439 id=439 data-nosnippet>439</a>        }
 <a href=#440 id=440 data-nosnippet>440</a>    }
@@ -454,7 +454,7 @@
 <a href=#454 id=454 data-nosnippet>454</a>    <span class="kw">match </span>whole_subscript(interp, value)<span class="question-mark">? </span>{
 <a href=#455 id=455 data-nosnippet>455</a>        <span class="prelude-val">Some</span>(index) =&gt; <span class="prelude-val">Ok</span>(index),
 <a href=#456 id=456 data-nosnippet>456</a>        <span class="prelude-val">None </span>=&gt; {
-<a href=#457 id=457 data-nosnippet>457</a>            <span class="kw">let </span>found = interp.string_value_text(value)<span class="question-mark">?</span>;
+<a href=#457 id=457 data-nosnippet>457</a>            <span class="kw">let </span>found = interp.error_name_text(value)<span class="question-mark">?</span>;
 <a href=#458 id=458 data-nosnippet>458</a>            <span class="prelude-val">Err</span>(Raised::invalid_position(<span class="kw-2">&amp;</span>found).into())
 <a href=#459 id=459 data-nosnippet>459</a>        }
 <a href=#460 id=460 data-nosnippet>460</a>    }
@@ -758,7 +758,7 @@
 <a href=#758 id=758 data-nosnippet>758</a>        <span class="prelude-val">Some</span>(size) <span class="kw">if </span>size &lt;= MAX_FIXED_ARRAY_SIZE =&gt; <span class="prelude-val">Ok</span>(size),
 <a href=#759 id=759 data-nosnippet>759</a>        <span class="prelude-val">Some</span>(<span class="kw">_</span>) =&gt; <span class="prelude-val">Err</span>(Raised::array_too_big(MAX_FIXED_ARRAY_SIZE).into()),
 <a href=#760 id=760 data-nosnippet>760</a>        <span class="prelude-val">None </span>=&gt; {
-<a href=#761 id=761 data-nosnippet>761</a>            <span class="kw">let </span>found = interp.string_value_text(value)<span class="question-mark">?</span>;
+<a href=#761 id=761 data-nosnippet>761</a>            <span class="kw">let </span>found = interp.error_name_text(value)<span class="question-mark">?</span>;
 <a href=#762 id=762 data-nosnippet>762</a>            <span class="prelude-val">Err</span>(Raised::argument_not_non_negative(position, <span class="kw-2">&amp;</span>found).into())
 <a href=#763 id=763 data-nosnippet>763</a>        }
 <a href=#764 id=764 data-nosnippet>764</a>    }

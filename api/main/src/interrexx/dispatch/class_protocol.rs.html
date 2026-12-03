@@ -793,7 +793,7 @@
 <a href=#793 id=793 data-nosnippet>793</a>        <span class="comment">// An answer that is not a class is 99.927 naming the metaclass, as a
 <a href=#794 id=794 data-nosnippet>794</a>        // metaclass that is not one is (`r[class.class.metaclass-new]`).
 <a href=#795 id=795 data-nosnippet>795</a>        </span><span class="kw">let </span><span class="prelude-val">Some</span>(id) = answer.filter(|answer| interp.heap.is_class(<span class="kw-2">*</span>answer)) <span class="kw">else </span>{
-<a href=#796 id=796 data-nosnippet>796</a>            <span class="kw">let </span>shown = interp.string_value_text(metaclass)<span class="question-mark">?</span>;
+<a href=#796 id=796 data-nosnippet>796</a>            <span class="kw">let </span>shown = interp.error_name_text(metaclass)<span class="question-mark">?</span>;
 <a href=#797 id=797 data-nosnippet>797</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::bad_metaclass(<span class="kw-2">&amp;</span>shown).into());
 <a href=#798 id=798 data-nosnippet>798</a>        };
 <a href=#799 id=799 data-nosnippet>799</a>        <span class="comment">// A class `Class~new` did not build, or one a subclass already took, is
@@ -858,7 +858,7 @@
 <a href=#858 id=858 data-nosnippet>858</a>    };
 <a href=#859 id=859 data-nosnippet>859</a>    <span class="kw">let </span>is_class = <span class="macro">matches!</span>(interp.receiver_kind(metaclass), <span class="prelude-val">Ok</span>(Primitive::Class(<span class="kw">_</span>)));
 <a href=#860 id=860 data-nosnippet>860</a>    <span class="kw">if </span>!is_class || !interp.classes().is_metaclass(metaclass) {
-<a href=#861 id=861 data-nosnippet>861</a>        <span class="kw">let </span>shown = interp.string_value_text(metaclass)<span class="question-mark">?</span>;
+<a href=#861 id=861 data-nosnippet>861</a>        <span class="kw">let </span>shown = interp.error_name_text(metaclass)<span class="question-mark">?</span>;
 <a href=#862 id=862 data-nosnippet>862</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::bad_metaclass(<span class="kw-2">&amp;</span>shown).into());
 <a href=#863 id=863 data-nosnippet>863</a>    }
 <a href=#864 id=864 data-nosnippet>864</a>    <span class="prelude-val">Ok</span>(metaclass)
@@ -1054,7 +1054,7 @@
 <a href=#1054 id=1054 data-nosnippet>1054</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_named_argument(<span class="string">"mixin class"</span>).into());
 <a href=#1055 id=1055 data-nosnippet>1055</a>    };
 <a href=#1056 id=1056 data-nosnippet>1056</a>    class_receiver(interp, argument).map_err(|<span class="kw">_</span>| {
-<a href=#1057 id=1057 data-nosnippet>1057</a>        <span class="kw">let </span>shown = <span class="kw">match </span>interp.string_value_text(argument) {
+<a href=#1057 id=1057 data-nosnippet>1057</a>        <span class="kw">let </span>shown = <span class="kw">match </span>interp.error_name_text(argument) {
 <a href=#1058 id=1058 data-nosnippet>1058</a>            <span class="prelude-val">Ok</span>(shown) =&gt; shown,
 <a href=#1059 id=1059 data-nosnippet>1059</a>            <span class="prelude-val">Err</span>(failure) =&gt; <span class="kw">return </span>failure,
 <a href=#1060 id=1060 data-nosnippet>1060</a>        };
@@ -1071,11 +1071,11 @@
 <a href=#1071 id=1071 data-nosnippet>1071</a>    mixin: ObjRef,
 <a href=#1072 id=1072 data-nosnippet>1072</a>    refusal: InheritRefusal,
 <a href=#1073 id=1073 data-nosnippet>1073</a>) -&gt; Failure {
-<a href=#1074 id=1074 data-nosnippet>1074</a>    <span class="kw">let </span>class_name = <span class="kw">match </span>interp.string_value_text(class) {
+<a href=#1074 id=1074 data-nosnippet>1074</a>    <span class="kw">let </span>class_name = <span class="kw">match </span>interp.error_name_text(class) {
 <a href=#1075 id=1075 data-nosnippet>1075</a>        <span class="prelude-val">Ok</span>(class_name) =&gt; class_name,
 <a href=#1076 id=1076 data-nosnippet>1076</a>        <span class="prelude-val">Err</span>(failure) =&gt; <span class="kw">return </span>failure,
 <a href=#1077 id=1077 data-nosnippet>1077</a>    };
-<a href=#1078 id=1078 data-nosnippet>1078</a>    <span class="kw">let </span>mixin_name = <span class="kw">match </span>interp.string_value_text(mixin) {
+<a href=#1078 id=1078 data-nosnippet>1078</a>    <span class="kw">let </span>mixin_name = <span class="kw">match </span>interp.error_name_text(mixin) {
 <a href=#1079 id=1079 data-nosnippet>1079</a>        <span class="prelude-val">Ok</span>(mixin_name) =&gt; mixin_name,
 <a href=#1080 id=1080 data-nosnippet>1080</a>        <span class="prelude-val">Err</span>(failure) =&gt; <span class="kw">return </span>failure,
 <a href=#1081 id=1081 data-nosnippet>1081</a>    };
@@ -1083,14 +1083,14 @@
 <a href=#1083 id=1083 data-nosnippet>1083</a>        InheritRefusal::NotAMixin =&gt; Raised::inherit_needs_a_mixinclass(<span class="kw-2">&amp;</span>mixin_name).into(),
 <a href=#1084 id=1084 data-nosnippet>1084</a>        InheritRefusal::Recursive =&gt; Raised::recursive_inherit(<span class="kw-2">&amp;</span>class_name, <span class="kw-2">&amp;</span>mixin_name).into(),
 <a href=#1085 id=1085 data-nosnippet>1085</a>        InheritRefusal::BaseClass(base) =&gt; {
-<a href=#1086 id=1086 data-nosnippet>1086</a>            <span class="kw">let </span>base_name = <span class="kw">match </span>interp.string_value_text(base) {
+<a href=#1086 id=1086 data-nosnippet>1086</a>            <span class="kw">let </span>base_name = <span class="kw">match </span>interp.error_name_text(base) {
 <a href=#1087 id=1087 data-nosnippet>1087</a>                <span class="prelude-val">Ok</span>(base_name) =&gt; base_name,
 <a href=#1088 id=1088 data-nosnippet>1088</a>                <span class="prelude-val">Err</span>(failure) =&gt; <span class="kw">return </span>failure,
 <a href=#1089 id=1089 data-nosnippet>1089</a>            };
 <a href=#1090 id=1090 data-nosnippet>1090</a>            Raised::inherit_base_class(<span class="kw-2">&amp;</span>class_name, <span class="kw-2">&amp;</span>mixin_name, <span class="kw-2">&amp;</span>base_name).into()
 <a href=#1091 id=1091 data-nosnippet>1091</a>        }
 <a href=#1092 id=1092 data-nosnippet>1092</a>        InheritRefusal::NotInherited(other) =&gt; {
-<a href=#1093 id=1093 data-nosnippet>1093</a>            <span class="kw">let </span>other_name = <span class="kw">match </span>interp.string_value_text(other) {
+<a href=#1093 id=1093 data-nosnippet>1093</a>            <span class="kw">let </span>other_name = <span class="kw">match </span>interp.error_name_text(other) {
 <a href=#1094 id=1094 data-nosnippet>1094</a>                <span class="prelude-val">Ok</span>(other_name) =&gt; other_name,
 <a href=#1095 id=1095 data-nosnippet>1095</a>                <span class="prelude-val">Err</span>(failure) =&gt; <span class="kw">return </span>failure,
 <a href=#1096 id=1096 data-nosnippet>1096</a>            };
@@ -1169,7 +1169,7 @@
 <a href=#1169 id=1169 data-nosnippet>1169</a>    receiver: ObjRef,
 <a href=#1170 id=1170 data-nosnippet>1170</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
 <a href=#1171 id=1171 data-nosnippet>1171</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#1172 id=1172 data-nosnippet>1172</a>    <span class="kw">let </span>target = interp.string_value_text(receiver)<span class="question-mark">?</span>;
+<a href=#1172 id=1172 data-nosnippet>1172</a>    <span class="kw">let </span>target = interp.error_name_text(receiver)<span class="question-mark">?</span>;
 <a href=#1173 id=1173 data-nosnippet>1173</a>    <span class="prelude-val">Err</span>(Raised::copy_not_supported(<span class="kw-2">&amp;</span>target).into())
 <a href=#1174 id=1174 data-nosnippet>1174</a>}
 <a href=#1175 id=1175 data-nosnippet>1175</a>

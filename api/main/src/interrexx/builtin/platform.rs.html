@@ -377,11 +377,11 @@
 <a href=#377 id=377 data-nosnippet>377</a>    <span class="kw">match </span>rexxutil::stems::whole_value(interp, value, -MAX_WHOLENUMBER)<span class="question-mark">? </span>{
 <a href=#378 id=378 data-nosnippet>378</a>        <span class="prelude-val">Some</span>(number) <span class="kw">if </span>(minimum..=maximum).contains(<span class="kw-2">&amp;</span>number) =&gt; <span class="prelude-val">Ok</span>(()),
 <a href=#379 id=379 data-nosnippet>379</a>        <span class="prelude-val">Some</span>(<span class="kw">_</span>) =&gt; {
-<a href=#380 id=380 data-nosnippet>380</a>            <span class="kw">let </span>found = interp.string_value_text(value)<span class="question-mark">?</span>;
+<a href=#380 id=380 data-nosnippet>380</a>            <span class="kw">let </span>found = interp.error_name_text(value)<span class="question-mark">?</span>;
 <a href=#381 id=381 data-nosnippet>381</a>            <span class="prelude-val">Err</span>(Raised::native_argument_out_of_range(name, minimum, maximum, <span class="kw-2">&amp;</span>found).into())
 <a href=#382 id=382 data-nosnippet>382</a>        }
 <a href=#383 id=383 data-nosnippet>383</a>        <span class="prelude-val">None </span>=&gt; {
-<a href=#384 id=384 data-nosnippet>384</a>            <span class="kw">let </span>found = interp.string_value_text(value)<span class="question-mark">?</span>;
+<a href=#384 id=384 data-nosnippet>384</a>            <span class="kw">let </span>found = interp.error_name_text(value)<span class="question-mark">?</span>;
 <a href=#385 id=385 data-nosnippet>385</a>            <span class="prelude-val">Err</span>(rexxutil::marshalled(Raised::syntax(
 <a href=#386 id=386 data-nosnippet>386</a>                <span class="number">88</span>,
 <a href=#387 id=387 data-nosnippet>387</a>                <span class="number">903</span>,

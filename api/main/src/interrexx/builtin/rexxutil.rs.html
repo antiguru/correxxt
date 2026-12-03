@@ -261,7 +261,7 @@
 <a href=#261 id=261 data-nosnippet>261</a>            <span class="kw">let </span>bits = <span class="kw">match </span>stems::whole_value(interp, source, i64::from(i32::MIN))<span class="question-mark">? </span>{
 <a href=#262 id=262 data-nosnippet>262</a>                <span class="prelude-val">Some</span>(bits) <span class="kw">if </span>bits &lt;= i64::from(i32::MAX) =&gt; bits,
 <a href=#263 id=263 data-nosnippet>263</a>                <span class="kw">_ </span>=&gt; {
-<a href=#264 id=264 data-nosnippet>264</a>                    <span class="kw">let </span>found = interp.string_value_text(value)<span class="question-mark">?</span>;
+<a href=#264 id=264 data-nosnippet>264</a>                    <span class="kw">let </span>found = interp.error_name_text(value)<span class="question-mark">?</span>;
 <a href=#265 id=265 data-nosnippet>265</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(marshalled(Raised::native_argument_out_of_range(
 <a href=#266 id=266 data-nosnippet>266</a>                        <span class="string">"mode"</span>,
 <a href=#267 id=267 data-nosnippet>267</a>                        i64::from(i32::MIN),
@@ -592,7 +592,7 @@
 <a href=#592 id=592 data-nosnippet>592</a>            .and_then(|number| number.unsigned_int64_value(DIGITS64)),
 <a href=#593 id=593 data-nosnippet>593</a>    };
 <a href=#594 id=594 data-nosnippet>594</a>    <span class="kw">let </span>handle = handle.ok_or_else(|| {
-<a href=#595 id=595 data-nosnippet>595</a>        <span class="kw">let </span>found = <span class="kw">match </span>interp.string_value_text(value) {
+<a href=#595 id=595 data-nosnippet>595</a>        <span class="kw">let </span>found = <span class="kw">match </span>interp.error_name_text(value) {
 <a href=#596 id=596 data-nosnippet>596</a>            <span class="prelude-val">Ok</span>(found) =&gt; found,
 <a href=#597 id=597 data-nosnippet>597</a>            <span class="prelude-val">Err</span>(failure) =&gt; <span class="kw">return </span>failure,
 <a href=#598 id=598 data-nosnippet>598</a>        };
@@ -656,7 +656,7 @@
 <a href=#656 id=656 data-nosnippet>656</a>    number
 <a href=#657 id=657 data-nosnippet>657</a>        .filter(|number| (min..=max).contains(number))
 <a href=#658 id=658 data-nosnippet>658</a>        .ok_or_else(|| {
-<a href=#659 id=659 data-nosnippet>659</a>            <span class="kw">let </span>found = <span class="kw">match </span>interp.string_value_text(value) {
+<a href=#659 id=659 data-nosnippet>659</a>            <span class="kw">let </span>found = <span class="kw">match </span>interp.error_name_text(value) {
 <a href=#660 id=660 data-nosnippet>660</a>                <span class="prelude-val">Ok</span>(found) =&gt; found,
 <a href=#661 id=661 data-nosnippet>661</a>                <span class="prelude-val">Err</span>(failure) =&gt; <span class="kw">return </span>failure,
 <a href=#662 id=662 data-nosnippet>662</a>            };

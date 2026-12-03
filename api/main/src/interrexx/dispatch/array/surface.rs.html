@@ -561,7 +561,7 @@
 <a href=#561 id=561 data-nosnippet>561</a>            <span class="kw">match </span><span class="kw">super</span>::<span class="kw">super</span>::optional_length_argument(interp, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(lines)], <span class="number">0</span>) {
 <a href=#562 id=562 data-nosnippet>562</a>                <span class="prelude-val">Ok</span>(count) =&gt; count,
 <a href=#563 id=563 data-nosnippet>563</a>                <span class="prelude-val">Err</span>(<span class="kw">_</span>) =&gt; {
-<a href=#564 id=564 data-nosnippet>564</a>                    <span class="kw">let </span>found = interp.string_value_text(count)<span class="question-mark">?</span>;
+<a href=#564 id=564 data-nosnippet>564</a>                    <span class="kw">let </span>found = interp.error_name_text(count)<span class="question-mark">?</span>;
 <a href=#565 id=565 data-nosnippet>565</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::invalid_length(<span class="kw-2">&amp;</span>found).into());
 <a href=#566 id=566 data-nosnippet>566</a>                }
 <a href=#567 id=567 data-nosnippet>567</a>            }

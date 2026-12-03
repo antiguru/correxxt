@@ -118,7 +118,7 @@
 <a href=#118 id=118 data-nosnippet>118</a>    receiver: ObjRef,
 <a href=#119 id=119 data-nosnippet>119</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
 <a href=#120 id=120 data-nosnippet>120</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#121 id=121 data-nosnippet>121</a>    <span class="kw">let </span>target = interp.string_value_text(receiver)<span class="question-mark">?</span>;
+<a href=#121 id=121 data-nosnippet>121</a>    <span class="kw">let </span>target = interp.error_name_text(receiver)<span class="question-mark">?</span>;
 <a href=#122 id=122 data-nosnippet>122</a>    <span class="prelude-val">Err</span>(Raised::copy_not_supported(<span class="kw-2">&amp;</span>target).into())
 <a href=#123 id=123 data-nosnippet>123</a>}
 <a href=#124 id=124 data-nosnippet>124</a>
