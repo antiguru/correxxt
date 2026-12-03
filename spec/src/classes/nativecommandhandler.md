@@ -132,7 +132,9 @@ return code of the command. A condition that the environment raises, ERROR for a
 return code other than zero or FAILURE for a command that could not be run,
 becomes a condition of the command that `caller` stands for, which the code that
 sent it traps as it does for any command; the handler that called `command` does
-not see it. `caller` is the [`CommandContext`](commandcontext.md) that a handler
+not see it. That condition is one a handler written in Rexx raised: its object
+has `RC` and no `RESULT` entry
+([`raise`](r:class.commandcontext.raise)). `caller` is the [`CommandContext`](commandcontext.md) that a handler
 gets for the command it is running. Both arguments are required
 (`SYNTAX 93.901`) and a third raises `SYNTAX 93.902`, as the command
 `echo third` of the example shows. What the method does with another object as
@@ -154,7 +156,7 @@ say 'rc' rc 'o.0' o.0 o.1 'e.0' e.0 e.1
 signal on error name caught
 address system 'exit 3'
 say 'not reached'
-caught: say 'trapped' condition('c') rc condition('d')
+caught: say 'trapped' condition('c') rc condition('d') condition('o')~hasIndex('RESULT')
 call off error
 x = .commandhandler~deregister('system')
 say x~class~id (x == sys)
@@ -187,7 +189,7 @@ extra 93.902
 log: echo out; echo err >&2; exit 4
 rc 4 o.0 1 out e.0 1 err
 log: exit 3
-trapped ERROR 3 exit 3
+trapped ERROR 3 exit 3 0
 LOGGER 0
 93.901
 ```
