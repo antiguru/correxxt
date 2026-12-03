@@ -27,6 +27,8 @@ pub(crate) fn posting_panics(
     job: impl FnOnce(),
 ) {
     if let Err(payload) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job)) {
+        #[cfg(test)]
+        mark_unwinding(payload.as_ref());
         // Widens the window a lend given back while the panic unwinds would
         // open, for a test to see.
         #[cfg(test)]
@@ -39,6 +41,35 @@ pub(crate) fn posting_panics(
         if baton.lent().is_some() {
             baton.give_back();
         }
+    }
+}
+
+/// For a test: the file [`posting_panics`] appends `unwinding` to when it
+/// catches a panic whose payload is [`MARKED_PANIC`], before it waits out the
+/// widened window. A lend that holds while the panic unwinds keeps every
+/// other activity from writing after that line.
+#[cfg(test)]
+pub(crate) static UNWIND_MARK: std::sync::Mutex<Option<std::path::PathBuf>> =
+    std::sync::Mutex::new(None);
+
+/// The payload [`UNWIND_MARK`] marks.
+#[cfg(test)]
+pub(crate) const MARKED_PANIC: &str = "a marked native panicked";
+
+#[cfg(test)]
+fn mark_unwinding(payload: &(dyn std::any::Any + Send)) {
+    use std::io::Write;
+    if payload.downcast_ref::<&str>() != Some(&MARKED_PANIC) {
+        return;
+    }
+    let mark = UNWIND_MARK.lock().expect("unpoisoned");
+    if let Some(path) = mark.as_ref() {
+        let mut file = std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(path)
+            .expect("the test's file");
+        writeln!(file, "unwinding").expect("a line written");
     }
 }
 

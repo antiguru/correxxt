@@ -126,13 +126,8 @@ fn library() -> interrexx_api::load::Library {
     ])
 }
 
-/// The file [`boom_marked`] reads, and how many lines it had then.
-static BOOM_MARK: Mutex<(Option<std::path::PathBuf>, usize)> = Mutex::new((None, 0));
-
-/// Counts the lines of [`BOOM_MARK`]'s file, then unwinds as a panic does.
-/// It unwinds with `resume_unwind`, which calls no panic hook: the hook, which
-/// with `RUST_BACKTRACE` set captures and symbolises a backtrace, would run
-/// between the count and the recall the test bounds, and is not part of it.
+/// Panics with the payload [`crate::scheduler::pool::MARKED_PANIC`], whose
+/// unwinding the pool thread marks in the file a test names.
 extern "C-unwind" fn boom_marked(
     _context: *mut RexxCallContext_,
     arguments: *mut ValueDescriptor,
@@ -140,11 +135,7 @@ extern "C-unwind" fn boom_marked(
     if arguments.is_null() {
         return SIGNATURE.as_ptr().cast_mut();
     }
-    let mut mark = BOOM_MARK.lock().expect("unpoisoned");
-    let path = mark.0.clone().expect("a file");
-    mark.1 = std::fs::read_to_string(path).map_or(0, |read| read.lines().count());
-    drop(mark);
-    std::panic::resume_unwind(Box::new("a native panicked"));
+    std::panic::panic_any(crate::scheduler::pool::MARKED_PANIC);
 }
 
 extern "C-unwind" fn boom(
@@ -581,13 +572,16 @@ fn a_panic_under_a_lend_reaches_the_lender_before_it_runs_on() {
 }
 
 /// A native that panics on a pool thread recalls the baton before it
-/// unwinds: the other activity stops within a cold visit of the panic, not
-/// for the length of the unwinding.
+/// unwinds: the pool thread unwinds under the lend, so nothing the other
+/// activity writes follows the line the pool thread writes as it catches the
+/// panic, though it then waits out a widened window before it posts the panic.
 #[test]
 fn a_native_panic_on_a_pool_thread_unwinds_under_a_lend() {
     let path = std::env::temp_dir().join(format!("rexx-native-panic-{}", std::process::id()));
     let _ = std::fs::remove_file(&path);
-    *BOOM_MARK.lock().expect("unpoisoned") = (Some(path.clone()), 0);
+    *crate::scheduler::pool::UNWIND_MARK
+        .lock()
+        .expect("unpoisoned") = Some(path.clone());
     let ran = run_shaped(
         &format!(
             "m = .t~new~start('ticks')\ncall SysSleep 0.05\ncall BOOMMARKED\nsay 'after'\n\
@@ -601,15 +595,28 @@ fn a_native_panic_on_a_pool_thread_unwinds_under_a_lend() {
             ..SHAPE
         },
     );
+    *crate::scheduler::pool::UNWIND_MARK
+        .lock()
+        .expect("unpoisoned") = None;
     let written = std::fs::read_to_string(&path).expect("the file");
     let _ = std::fs::remove_file(&path);
     let Err(payload) = ran else {
         panic!("the run ended without the native's panic");
     };
-    assert_eq!(payload.downcast_ref::<&str>(), Some(&"a native panicked"));
-    let before = BOOM_MARK.lock().expect("unpoisoned").1;
-    let after = written.lines().count() - before;
-    assert!(before > 0 && after < 1024, "{before} then {after}");
+    assert_eq!(
+        payload.downcast_ref::<&str>(),
+        Some(&crate::scheduler::pool::MARKED_PANIC)
+    );
+    assert!(
+        written.starts_with("tick\n"),
+        "{:?}",
+        &written[..written.len().min(40)]
+    );
+    assert!(
+        written.ends_with("tick\nunwinding\n"),
+        "{:?}",
+        &written[written.len().saturating_sub(200)..]
+    );
 }
 
 /// A pinned waiter whose wait an activity's native call satisfies: the call
