@@ -1150,8 +1150,13 @@ impl Interp {
     /// The halt exit's clear, where the condition a `RAISE` offers its caller
     /// is `HALT` and a trap or a CATCH clause there takes it: at the raise,
     /// before the rest of the caller's clause, whether or not a halt request
-    /// is pending, as for a halt request a trap or a CATCH clause takes.
-    fn clear_taken_halt(&mut self, condition: &[u8]) -> Result<(), Failure> {
+    /// is pending, as for a halt request a trap or a CATCH clause takes. A
+    /// thrown `HALT` calls it where it is taken
+    /// ([`Interp::take_trapped_condition`]).
+    pub(in crate::run::condition) fn clear_taken_halt(
+        &mut self,
+        condition: &[u8],
+    ) -> Result<(), Failure> {
         if condition == b"HALT" && self.exits.is_some() {
             self.halt_clear_exit()?;
         }

@@ -783,6 +783,16 @@ impl Interp {
         catch: bool,
         fired: Option<&[u8]>,
     ) -> Result<Option<Option<ObjRef>>, Failure> {
+        // A thrown `HALT` calls the halt exit's clear at each level that
+        // takes it, before anything of the taking is done, as a `RAISE`d one
+        // its caller takes does at the raise. Measured on the oracle
+        // (r13624) with the `haltclear` driver: taken in the same activation,
+        // by an internal routine's caller, by a `::routine`'s caller and two
+        // levels up, by a trap or a CATCH clause, once each time and again
+        // where a `THROW PROPAGATE` has the next level take it.
+        if raised.delivery.marks.thrown() {
+            self.clear_taken_halt(raised.condition.as_bytes())?;
+        }
         // **Inherited item I11, and the reason it is this task's.** Both
         // halves of the echo stack are dropped: a trapped condition prints
         // no report at all, so the sites it accumulated must not survive to
