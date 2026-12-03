@@ -5,7 +5,7 @@
 use interrexx_cast::CastFrom;
 use interrexx_parse::Operator;
 
-use super::{Chunk, ConditionKeyword, NodePath, Op, PlanSlot};
+use super::{Chunk, ConditionKeyword, Op, PlanSlot};
 use crate::run::{QueueKeyword, ReturnKeyword};
 
 /// Renders `chunk` as one line per op: `"{index}: {OpName}[ field=value]*"`.
@@ -123,28 +123,15 @@ pub(crate) fn render(chunk: &Chunk) -> String {
                     "{index}: EvalExpr index={at} slot={slot} dst={dst}\n"
                 ));
             }
-            Op::CallExpr {
-                index: at,
-                slot,
-                path,
-                site,
-                dst,
-            } => {
-                out.push_str(&format!(
-                    "{index}: CallExpr index={at} slot={slot} path={} site={site} dst={dst}\n",
-                    render_path(*path)
-                ));
-            }
             Op::CallArgs {
-                slot,
-                path,
+                node,
                 site,
                 argc,
                 dst,
             } => {
                 out.push_str(&format!(
-                    "{index}: CallArgs slot={slot} path={} site={site} argc={argc} dst={dst}\n",
-                    render_path(*path)
+                    "{index}: CallArgs node={} site={site} argc={argc} dst={dst}\n",
+                    node.index()
                 ));
             }
             Op::Send {
@@ -176,16 +163,16 @@ pub(crate) fn render(chunk: &Chunk) -> String {
                      form={form:?}\n"
                 ));
             }
-            Op::Reference { slot, path, dst } => {
+            Op::Reference { node, dst } => {
                 out.push_str(&format!(
-                    "{index}: Reference slot={slot} path={} dst={dst}\n",
-                    render_path(*path)
+                    "{index}: Reference node={} dst={dst}\n",
+                    node.index()
                 ));
             }
-            Op::ClassAt { slot, path, dst } => {
+            Op::ClassAt { node, dst } => {
                 out.push_str(&format!(
-                    "{index}: ClassAt slot={slot} path={} dst={dst}\n",
-                    render_path(*path)
+                    "{index}: ClassAt node={} dst={dst}\n",
+                    node.index()
                 ));
             }
             Op::SendScope { recv, scope } => {
@@ -203,15 +190,10 @@ pub(crate) fn render(chunk: &Chunk) -> String {
                     render_arg(*src)
                 ));
             }
-            Op::TraceFunction {
-                index: at,
-                slot,
-                path,
-                src,
-            } => {
+            Op::TraceFunction { node, src } => {
                 out.push_str(&format!(
-                    "{index}: TraceFunction index={at} slot={slot} path={} src={src}\n",
-                    render_path(*path)
+                    "{index}: TraceFunction node={} src={src}\n",
+                    node.index()
                 ));
             }
             Op::WhenTest {
@@ -405,6 +387,9 @@ pub(crate) fn render(chunk: &Chunk) -> String {
             Op::Escape { index: at } => {
                 out.push_str(&format!("{index}: Escape index={at}\n"));
             }
+            Op::Exhausted { index: at } => {
+                out.push_str(&format!("{index}: Exhausted index={at}\n"));
+            }
             Op::EndWhen => {
                 out.push_str(&format!("{index}: EndWhen\n"));
             }
@@ -534,25 +519,13 @@ fn render_queue_keyword(keyword: QueueKeyword) -> &'static str {
     }
 }
 
-/// The route an op's address takes down from its slot's root: `root` for the
-/// slot's own expression, and a step per child below it, `L` into a binary
-/// operator's left or a prefix operator's operand and `R` into a binary
-/// operator's right.
+/// An argument's register, or `omitted` for an omitted position.
 fn render_arg(src: u16) -> String {
     if src == Op::ARG_OMITTED {
         "omitted".to_string()
     } else {
         src.to_string()
     }
-}
-
-fn render_path(path: NodePath) -> String {
-    let mut out = "root".to_string();
-    for right in path.steps() {
-        out.push('.');
-        out.push(if right { 'R' } else { 'L' });
-    }
-    out
 }
 
 /// A compiled read's or write's own slot, or `-` for one that resolves its

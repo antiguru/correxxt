@@ -24,13 +24,8 @@ err> Error 34 running /nonexistent/ir-dual-case.rex line 3:
 err> Error 34.2:
 
 # trace i over a call inside a WHEN's condition, in a scan that runs one WHEN
-# out before matching the next. The call takes an `Op::CallExpr` addressed at
-# `root.L`, which is the descent `Interp::chunk_node_at`'s own `When` arm
-# resolves; without that arm the driver reaches `Loud::call_op_off_its_node`
-# instead of calling anything. Measured to redden when that arm is removed --
-# on stdout, `medium` against nothing at all -- and **not a unique catch**: the
-# extracted-program sweep, the branch-shape table and the exempt-set gate all
-# redden under it too.
+# out before matching the next. The call takes an `Op::CallArgs` naming the
+# call's node, the left operand of the condition's `>`.
 # The intermediate lines and their order are the rest of what is pinned: the
 # argument, the function's own `>F>`, the right operand, the operator, and the
 # condition's `>>>` last, once per WHEN tested.

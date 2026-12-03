@@ -97,7 +97,7 @@ pub(super) fn queue_index(
     match super::array::whole_index(interp, lines)? {
         Some(whole) => Ok(interp.counted(whole)),
         None => {
-            let found = interp.string_value_text(index)?;
+            let found = interp.error_name_text(index)?;
             Err(Raised::method_argument_not_positive(position, &found).into())
         }
     }

@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use interrexx_core::{FrameId, ObjRef, ParkedFrame, RegFrame};
 use interrexx_parse::{
-    Call, ExprView, Instruction, InstructionKind, Program, ProgramSource, SymbolId,
+    Call, ExprId, ExprView, Instruction, InstructionKind, Program, ProgramSource, SymbolId,
 };
 
 use super::{Chunk, ConditionKeyword, ConditionOps, Op, SendForm};
@@ -437,7 +437,6 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::CallingClause { .. } => "CallingClause",
         Op::TraceClause { .. } => "TraceClause",
         Op::EvalExpr { .. } => "EvalExpr",
-        Op::CallExpr { .. } => "CallExpr",
         Op::PushArg { .. } => "PushArg",
         Op::TraceArgument { .. } => "TraceArgument",
         Op::CallArgs { .. } => "CallArgs",
@@ -473,6 +472,7 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::Expose { .. } => "Expose",
         Op::Exec { .. } => "Exec",
         Op::Escape { .. } => "Escape",
+        Op::Exhausted { .. } => "Exhausted",
         Op::Jump { .. } => "Jump",
         Op::JumpUnless { .. } => "JumpUnless",
         Op::ConditionJump { .. } => "ConditionJump",
@@ -563,45 +563,6 @@ macro_rules! region_ops {
                         }
                     }
                 }
-                // **The one thing this does that `EvalExpr`
-                // does not is start from the site's kept
-                // resolution.** The argument loop, the `>A>`
-                // lines, the activation bookkeeping and the
-                // three `Ended` arms are the same functions
-                // `eval.rs` calls on the same node.
-                Op::CallExpr {
-                    $index,
-                    slot,
-                    path,
-                    site,
-                    dst,
-                } => {
-                    debug_assert!(
-                        $chunk.holds_register(*dst),
-                        "op writes register {dst} outside the region the chunk \
-                     reserved"
-                    );
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "CallExpr",
-                    );
-                    if $top {
-                        match $self.begin_call_expr($code, $chunk, $clause, *slot, *path, *site)
-                        {
-                            Ok(Started::Ran(value)) => $registers.set(*dst, value),
-                            Ok(Started::Entered) => {
-                            break 'entered Deliver::Register(*dst);
-                            }
-                            Err(failure) => break $cold Err(failure),
-                        }
-                        continue 'region_loop;
-                    }
-                    match $self.run_call_expr($code, $chunk, $clause, *slot, *path, *site) {
-                        Ok(value) => {
-                            $registers.set(*dst, value);
-                        }
-                        Err(failure) => break $cold Err(failure),
-                    }
-                }
                 // **Every one of these bodies is behind
                 // a call.** What they do is small, but
                 // what they *contain* is not -- a `Vec`
@@ -625,8 +586,7 @@ macro_rules! region_ops {
                     }
                 }
                 Op::CallArgs {
-                    slot,
-                    path,
+                    node,
                     site,
                     argc,
                     dst,
@@ -649,7 +609,7 @@ macro_rules! region_ops {
                     // more instructions.
                     if $top {
                         match $self.begin_call_args(
-                            $code, $chunk, $clause, *slot, *path, *site, *argc,
+                            $code, $chunk, *node, *site, *argc,
                         ) {
                             Ok(Started::Ran(value)) => $registers.set(*dst, value),
                             Ok(Started::Entered) => {
@@ -660,7 +620,7 @@ macro_rules! region_ops {
                         continue 'region_loop;
                     }
                     match $self.run_call_args(
-                        $code, $chunk, $clause, *slot, *path, *site, *argc,
+                        $code, $chunk, *node, *site, *argc,
                     ) {
                         Ok(value) => {
                             $registers.set(*dst, value);
@@ -671,31 +631,20 @@ macro_rules! region_ops {
                 // The `>F>` line the op above owes, emitted
                 // behind it because `eval`'s own hook is
                 // post-order and this is the same line.
-                Op::TraceFunction {
-                    $index,
-                    slot,
-                    path,
-                    src,
-                } => {
-                    debug_assert_names_the_clause(
-                        $code,
-                        *$index,
-                        $clause,
-                        "TraceFunction",
-                    );
-                    // **The gate in front of the descent, not
+                Op::TraceFunction { node, src } => {
+                    // **The gate in front of the lookup, not
                     // only inside `trace_intermediate`.** That
                     // function returns immediately under the
                     // same condition, so this changes no
                     // output; what it changes is that an
-                    // untraced run walks no path to reach a
-                    // node it is not going to print.
+                    // untraced run reads no node it is not
+                    // going to print.
                     if !$self.tracing_intermediates() {
                         continue 'region_loop;
                     }
                     let value = $registers.get(*src);
                     if let Err(failure) =
-                        $self.trace_intermediate_op($code, $clause, *slot, *path, value)
+                        $self.trace_intermediate_op($code, *node, value)
                     {
                         break $cold Err(failure);
                     }
@@ -725,22 +674,22 @@ macro_rules! region_ops {
                         break $cold Err(failure);
                     }
                 }
-                Op::Reference { slot, path, dst } => {
+                Op::Reference { node, dst } => {
                     debug_assert!(
                         $chunk.holds_register(*dst),
                         "op writes register {dst} outside the region the chunk reserved"
                     );
-                    match $self.reference_op($code, $clause, *slot, *path) {
+                    match $self.reference_op($code, *node) {
                         Ok(value) => $registers.set(*dst, value),
                         Err(failure) => break $cold Err(failure),
                     }
                 }
-                Op::ClassAt { slot, path, dst } => {
+                Op::ClassAt { node, dst } => {
                     debug_assert!(
                         $chunk.holds_register(*dst),
                         "op writes register {dst} outside the region the chunk reserved"
                     );
-                    match $self.class_at_op($code, $clause, *slot, *path) {
+                    match $self.class_at_op($code, *node) {
                         Ok(value) => $registers.set(*dst, value),
                         Err(failure) => break $cold Err(failure),
                     }
@@ -1620,6 +1569,12 @@ macro_rules! region_ops {
                         Err(failure) => break $cold Err(failure),
                     }
                 }
+                // A clause past a width of one clause raises `SYNTAX 5` as it
+                // runs, so the failing clause is this region's.
+                Op::Exhausted { $index: at } => {
+                    debug_assert_names_the_clause($code, *at, $clause, "Exhausted");
+                    break $cold Err(Raised::system_resources().into());
+                }
                 // `LEAVE`/`ITERATE`, through `leave_origin`
                 // with the clause this region has open; which `Flow`
                 // carries it is the only thing the two keywords
@@ -2307,25 +2262,21 @@ impl Interp {
     }
 
     // The rare ops below (an intermediate trace line, a `>name` reference,
-    // a `ns:name` class) find the node they address here, cold and out of
-    // line, rather than in their `region_ops` arm, so that the lookup's code
-    // stays out of the op loop that every clause runs through.
+    // a `ns:name` class) read the node they name here, cold and out of line,
+    // rather than in their `region_ops` arm, so that the lookup's code stays
+    // out of the op loop that every clause runs through. A node id is the
+    // compiler's, from this chunk's own body, so it is in range.
 
-    /// [`Interp::trace_intermediate`] for its op, on the node the op
-    /// addresses.
+    /// [`Interp::trace_intermediate`] for its op, on the node the op names.
     #[cold]
     #[inline(never)]
     fn trace_intermediate_op(
         &mut self,
         code: &Code<'_>,
-        clause: &Instruction,
-        slot: u16,
-        path: super::NodePath,
+        node: ExprId,
         value: ObjRef,
     ) -> Result<(), Failure> {
-        let Some(expr) = Interp::chunk_node_at(code.body, clause, slot, path) else {
-            return Err(Loud::call_op_off_its_node().into());
-        };
+        let expr = code.body.expr(node);
         let traced = self.trace_intermediate(code, expr, value);
         if self.hold_trace_failure(traced) {
             return Err(self.take_held_trace_failure());
@@ -2333,19 +2284,11 @@ impl Interp {
         Ok(())
     }
 
-    /// `Op::Reference`: the variable reference the op addresses.
+    /// `Op::Reference`: the variable reference the op names.
     #[cold]
     #[inline(never)]
-    fn reference_op(
-        &mut self,
-        code: &Code<'_>,
-        clause: &Instruction,
-        slot: u16,
-        path: super::NodePath,
-    ) -> Result<ObjRef, Failure> {
-        let Some(ExprView::VariableReference { symbol, stem }) =
-            Interp::chunk_node_at(code.body, clause, slot, path).map(|node| node.kind())
-        else {
+    fn reference_op(&mut self, code: &Code<'_>, node: ExprId) -> Result<ObjRef, Failure> {
+        let ExprView::VariableReference { symbol, stem } = code.body.expr(node).kind() else {
             return Err(Loud::call_op_off_its_node().into());
         };
         self.variable_reference(code, symbol, stem)
@@ -2354,16 +2297,8 @@ impl Interp {
     /// `Op::ClassAt`: the class the op's `namespace:name` node names.
     #[cold]
     #[inline(never)]
-    fn class_at_op(
-        &mut self,
-        code: &Code<'_>,
-        clause: &Instruction,
-        slot: u16,
-        path: super::NodePath,
-    ) -> Result<ObjRef, Failure> {
-        let Some(ExprView::ClassResolver { namespace, name }) =
-            Interp::chunk_node_at(code.body, clause, slot, path).map(|node| node.kind())
-        else {
+    fn class_at_op(&mut self, code: &Code<'_>, node: ExprId) -> Result<ObjRef, Failure> {
+        let ExprView::ClassResolver { namespace, name } = code.body.expr(node).kind() else {
             return Err(Loud::call_op_off_its_node().into());
         };
         self.resolve_class_at(code, namespace, name)
@@ -2402,21 +2337,15 @@ impl Interp {
     /// One [`crate::ir::Op::CallArgs`]: resolve the callee, then run it over
     /// the `argc` arguments its own ops left on the argument stack.
     #[inline(never)]
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "every parameter is one field of the op or the stream it stands in, and folding them into a struct would put the wide fields back in the driver's frame"
-    )]
     fn run_call_args(
         &mut self,
         code: &Code<'_>,
         chunk: &Chunk,
-        clause: &Instruction,
-        slot: u16,
-        path: super::NodePath,
+        node: ExprId,
         site: u16,
         argc: u16,
     ) -> Result<ObjRef, Failure> {
-        match self.begin_call_args(code, chunk, clause, slot, path, site, argc)? {
+        match self.begin_call_args(code, chunk, node, site, argc)? {
             Started::Ran(value) => Ok(value),
             Started::Entered if self.activity.native_park.is_some() => {
                 self.activity.depth -= 1;
@@ -2434,17 +2363,11 @@ impl Interp {
     /// An entered callee keeps the evaluation depth it counted until
     /// [`Interp::finish_function_op`].
     #[inline(never)]
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "every parameter is one field of the op or the stream it stands in, and folding them into a struct would put the wide fields back in the driver's frame"
-    )]
     fn begin_call_args(
         &mut self,
         code: &Code<'_>,
         chunk: &Chunk,
-        clause: &Instruction,
-        slot: u16,
-        path: super::NodePath,
+        node: ExprId,
         site: u16,
         argc: u16,
     ) -> Result<Started<ObjRef>, Failure> {
@@ -2457,27 +2380,24 @@ impl Interp {
             return Err(Loud::call_op_off_its_node().into());
         };
         // **A kept builtin is the one resolution that runs without the
-        // spelling**, which is what makes this op cheaper than `Op::CallExpr`:
-        // it dispatches through the row the site holds. Every other resolution
-        // passes the name on, to a traceback line or the security manager.
-        let node = || {
-            Interp::chunk_node_at(code.body, clause, slot, path)
-                .ok_or_else(|| Failure::from(Loud::call_op_off_its_node()))
-        };
+        // spelling**: it dispatches through the row the site holds. Every
+        // other resolution passes the name on, to a traceback line or the
+        // security manager.
+        let node = code.body.expr(node);
         let mut spelling: &[u8] = b"";
         let (resolved, keep) = match chunk.resolved_call(site, self.routine_generation) {
             Some(resolved) => {
                 #[cfg(test)]
                 count_call_site_hit();
                 if !matches!(resolved, Resolved::Builtin(_)) {
-                    let Some(target) = node()?.call_target() else {
+                    let Some(target) = node.call_target() else {
                         return Err(Loud::call_op_off_its_node().into());
                     };
                     spelling = view_target_name(code, target).0;
                 }
                 (resolved, None)
             }
-            None => match node()?.kind() {
+            None => match node.kind() {
                 ExprView::Call { target, .. } => {
                     let (name, search_labels) = view_target_name(code, target);
                     spelling = name;
@@ -2535,74 +2455,6 @@ impl Interp {
             chunk.call_site_slot(site),
             keep,
         );
-        if !matches!(started, Ok(Started::Entered)) {
-            self.activity.depth -= 1;
-        }
-        started
-    }
-
-    /// One [`crate::ir::Op::CallExpr`], its callee's body run on this Rust
-    /// stack.
-    #[inline(never)]
-    fn run_call_expr(
-        &mut self,
-        code: &Code<'_>,
-        chunk: &Chunk,
-        clause: &Instruction,
-        slot: u16,
-        path: super::NodePath,
-        site: u16,
-    ) -> Result<ObjRef, Failure> {
-        match self.begin_call_expr(code, chunk, clause, slot, path, site)? {
-            Started::Ran(value) => Ok(value),
-            Started::Entered if self.activity.native_park.is_some() => {
-                self.activity.depth -= 1;
-                self.end_entered_keep(chunk, false);
-                Err(self.refuse_unrooted_park())
-            }
-            Started::Entered => {
-                let ended = self.run_entered(chunk);
-                self.finish_function_op(ended)
-            }
-        }
-    }
-
-    /// One [`crate::ir::Op::CallExpr`] up to the point its callee's body would
-    /// run, as [`Interp::begin_call_args`] is for its op.
-    #[inline(never)]
-    fn begin_call_expr(
-        &mut self,
-        code: &Code<'_>,
-        chunk: &Chunk,
-        clause: &Instruction,
-        slot: u16,
-        path: super::NodePath,
-        site: u16,
-    ) -> Result<Started<ObjRef>, Failure> {
-        let Some(node) = Interp::chunk_node_at(code.body, clause, slot, path) else {
-            return Err(Loud::call_op_off_its_node().into());
-        };
-        let (name, args, resolution) = match node.kind() {
-            ExprView::Call { target, args } => {
-                let (name, search_labels) = view_target_name(code, target);
-                let resolution =
-                    self.site_resolution_before_arguments(chunk, site, name, search_labels)?;
-                (name, args, resolution)
-            }
-            ExprView::QualifiedCall {
-                namespace,
-                name,
-                args,
-            } => {
-                let namespace = code.symbols.name(namespace).as_bytes();
-                let name = code.symbols.name(name).as_bytes();
-                (name, args, CallResolution::Qualified { namespace })
-            }
-            _ => return Err(Loud::call_op_off_its_node().into()),
-        };
-        let probe = 0u8;
-        self.enter_eval_node(&raw const probe)?;
-        let started = self.begin_eval_call(code, resolution, name, args);
         if !matches!(started, Ok(Started::Entered)) {
             self.activity.depth -= 1;
         }
@@ -2672,7 +2524,7 @@ impl Interp {
         // The site's own kept answer and the resolution when it has none --
         // `Op::Call`'s arm has the whole argument, and this is the same site
         // table read the same way. The name comes off the instruction here
-        // rather than off a node, which is why this op needs no address where
+        // rather than off a node, which is why this op names no node where
         // `Op::CallArgs` does.
         let generation = self.routine_generation;
         let (resolved, keep) = match chunk.resolved_call(site, generation) {
@@ -4408,17 +4260,14 @@ impl Interp {
             .checked_sub(1)
             .and_then(|call| chunk.ops_in(call, parked.at))
             .and_then(<[Op]>::first);
-        let clause = code.body.instructions.get(parked.index);
-        let Some((Op::CallArgs { slot, path, .. } | Op::CallExpr { slot, path, .. }, clause)) =
-            op.zip(clause)
-        else {
+        let Some(Op::CallArgs { node, .. }) = op else {
             return Loud::call_op_off_its_node().into();
         };
-        match Interp::chunk_node_at(code.body, clause, *slot, *path).map(|node| node.kind()) {
-            Some(ExprView::Call { target, .. }) => {
+        match code.body.expr(*node).kind() {
+            ExprView::Call { target, .. } => {
                 Raised::no_data_returned(view_target_name(code, target).0).into()
             }
-            Some(ExprView::QualifiedCall { name, .. }) => {
+            ExprView::QualifiedCall { name, .. } => {
                 Raised::no_data_returned(code.symbols.name(name).as_bytes()).into()
             }
             _ => Loud::call_op_off_its_node().into(),

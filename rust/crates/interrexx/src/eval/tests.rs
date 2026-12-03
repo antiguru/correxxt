@@ -850,20 +850,38 @@ fn chain(terms: usize) -> Vec<u8> {
     program
 }
 
-/// The same chain with one **call** in it, which is what makes the whole
-/// expression reach `eval` at all.
-fn eval_walked_chain(terms: usize) -> Vec<u8> {
-    let mut program = b"say 'a'".to_vec();
+/// A call of more arguments than an op's `argc` holds, to the routine
+/// [`WIDE_CALLEE`] defines: the one node that leaves its whole expression
+/// slot to `eval`. It answers the empty string.
+fn wide_call() -> String {
+    format!("z({})", vec!["1"; usize::from(u16::MAX) + 1].join(","))
+}
+
+/// The routine [`wide_call`] calls, behind an `EXIT`.
+const WIDE_CALLEE: &[u8] = b"exit\nz: return ''\n";
+
+/// [`chain`]'s expression with one [`wide_call`] in it, which is what makes
+/// the whole expression reach `eval` at all. The call answers the empty
+/// string, so the chain's value is unchanged and only its *shape* differs.
+fn eval_walked_expression(terms: usize) -> Vec<u8> {
+    let mut expression = b"'a'".to_vec();
     for term in 1..terms {
-        // `substr('x', 1, 0)` is the empty string, so the chain's value is
-        // unchanged and only its *shape* differs from `chain`'s.
         if term == 5 {
-            program.extend_from_slice(b"||substr('x',1,0)");
+            expression.extend_from_slice(b"||");
+            expression.extend_from_slice(wide_call().as_bytes());
         } else {
-            program.extend_from_slice(b"||''");
+            expression.extend_from_slice(b"||''");
         }
     }
+    expression
+}
+
+/// `SAY` of [`eval_walked_expression`], and the routine its call calls.
+fn eval_walked_chain(terms: usize) -> Vec<u8> {
+    let mut program = b"say ".to_vec();
+    program.extend_from_slice(&eval_walked_expression(terms));
     program.push(b'\n');
+    program.extend_from_slice(WIDE_CALLEE);
     program
 }
 
@@ -952,15 +970,14 @@ fn eval_raises_11_1_exactly_one_term_past_max_eval_depth() {
     );
 }
 
-/// `eval_walked_chain`'s expression of `pattern` terms as a PARSE pattern,
+/// [`eval_walked_expression`] of `pattern` terms as a PARSE pattern,
 /// `repeats` times, then `eval_walked_chain(terms)`.
 fn pattern_then_say_chain(pattern: usize, repeats: usize, terms: usize) -> Vec<u8> {
-    let walked = eval_walked_chain(pattern);
-    let expression = &walked[b"say ".len()..walked.len() - 1];
+    let expression = eval_walked_expression(pattern);
     let mut program = Vec::new();
     for _ in 0..repeats {
         program.extend_from_slice(b"parse value 'a' with (");
-        program.extend_from_slice(expression);
+        program.extend_from_slice(&expression);
         program.extend_from_slice(b") v\n");
     }
     program.extend_from_slice(&eval_walked_chain(terms));
@@ -1003,9 +1020,9 @@ fn a_parse_pattern_and_an_expression_share_the_eval_depth_limit() {
 
 #[test]
 fn qualified_calls_resolve_after_arguments_in_the_driver_and_walker() {
-    let padding = ", ".repeat(31);
-    let walk_open = "'' || (".repeat(32);
-    let walk_close = ")".repeat(32);
+    // `{wide}` concatenates the empty string a wide call answers, which
+    // puts the qualified call beside it on the evaluator.
+    let wide = format!("|| {}", wide_call());
     let outcome = crate::run_program(
         "qualified-call-order.rex",
         r#"
@@ -1018,13 +1035,13 @@ say ns:f(rebind(), , 'last')
 call sameSite
 trace i
 say ns:f('traced', , 'last')
-say ns:f('fallback', , 'last', {padding}reset())
+say ns:f('fallback', , 'last', reset()) {wide}
 trace off
-say {walk_open}ns:f(rebind(), , 'last'){walk_close}
-call ns:f {walk_open}reset(){walk_close}, , 'last'
+say ns:f(rebind(), , 'last') {wide}
+call ns:f reset() {wide}, , 'last'
 say result
 say later:f(define(), , 'last')
-numeric digits {walk_open}length('abcdefghijkl'){walk_close}
+numeric digits length('abcdefghijkl') {wide}
 say digits()
 call attempt 1
 call attempt 2
@@ -1056,10 +1073,10 @@ caught:
 mark:
   say arg(1)
   return arg(1)
+z:
+  return ''
 "#
-        .replace("{padding}", &padding)
-        .replace("{walk_open}", &walk_open)
-        .replace("{walk_close}", &walk_close)
+        .replace("{wide}", &wide)
         .into_bytes(),
         crate::Invocation::none(),
     );

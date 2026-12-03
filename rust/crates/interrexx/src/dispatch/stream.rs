@@ -245,7 +245,7 @@ pub(super) fn handle_set(
     let (min, max) = (i64::from(i32::MIN), i64::from(i32::MAX));
     let Some(descriptor) = number.filter(|number| (min..=max).contains(number)) else {
         // A marshalling raise, reported at the sending clause.
-        let found = interp.string_value_text(value)?;
+        let found = interp.error_name_text(value)?;
         let mut raised =
             Raised::native_argument_outside_range(1, i128::from(min), i128::from(max), &found);
         raised.delivery.lineless = true;
@@ -1999,7 +1999,7 @@ fn optional_position(
     match number {
         Some(number) => Ok(Some(number)),
         None => {
-            let found = interp.string_value_text(value)?;
+            let found = interp.error_name_text(value)?;
             let mut raised = Raised::native_argument_out_of_range(
                 &format!("{which}"),
                 i64::MIN,
@@ -2052,7 +2052,7 @@ fn whole_number(interp: &mut Interp, value: ObjRef, which: usize) -> Result<u64,
     match number {
         Some(number) => Ok(number),
         None => {
-            let found = interp.string_value_text(value)?;
+            let found = interp.error_name_text(value)?;
             let mut raised = Raised::native_argument_out_of_range_unsigned(
                 &format!("{which}"),
                 0,
