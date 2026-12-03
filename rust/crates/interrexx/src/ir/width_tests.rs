@@ -353,6 +353,21 @@ fn a_list_past_the_argument_count_raises_5() {
     );
 }
 
+/// A `WHEN CASE` value holding a call wide by omitted positions raises 5 at
+/// the `WHEN`'s clause, before any branch is chosen.
+#[test]
+fn a_when_case_value_past_the_argument_count_raises_5() {
+    let args = omitted_then_one(past_argc());
+    assert_eq!(
+        stdout_of(trapped(
+            &format!("select case 1\nwhen f({args}) then say 'match'\notherwise say 'other'\nend"),
+            "",
+            "f: return arg()\n"
+        )),
+        "5 5.0 3\n"
+    );
+}
+
 /// A `RAISE` or `THROW` whose `ARRAY` holds more items than its registers
 /// can be counted in raises 5 at its clause rather than the condition it
 /// names.

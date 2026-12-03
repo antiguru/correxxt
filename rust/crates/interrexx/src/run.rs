@@ -4065,7 +4065,7 @@ impl Interp {
                 // this is a variant a caller picks rather than something
                 // `eval_condition` decides on its own. `SELECT CASE`'s own
                 // `WHEN`/`WhenCase` comparison never reaches this function at
-                // all -- see `test_case_when`'s own trace calls instead.
+                // all -- see `case_test`'s own trace calls instead.
                 ConditionTrace::Result(indent) => self.trace_result(indent, &text),
                 // `WHILE`/`UNTIL`'s own `>K>` -- re-fires every pass because the
                 // condition is re-evaluated every pass, which the flat loop's
@@ -4086,33 +4086,9 @@ impl Interp {
         decided
     }
 
-    /// Whether the `SELECT CASE` value `case` answers true to `==` with any
-    /// of a `WHEN CASE`'s `values`, matching on the first that does
-    /// (the case value is the receiver, and a non-logical answer is 34.905).
-    fn test_case_when(
-        &mut self,
-        code: &Code<'_>,
-        values: Args<'_>,
-        case: ObjRef,
-        indent: usize,
-    ) -> Result<bool, Failure> {
-        for value in values.iter().flatten() {
-            let value = self.eval(code, value)?;
-            self.roots.activity_mut().push_temp(value);
-            self.trace_value_result(indent, value);
-            let answer = self.apply_binary(interrexx_parse::Operator::StrictEqual, case, value)?;
-            self.roots.activity_mut().push_temp(answer);
-            self.trace_value_result(indent, answer);
-            if self.truth(answer, raised_when_case_not_logical)? {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
     /// [`Interp::trace_result`] for `value`'s rendering, copied only when the
     /// line prints.
-    fn trace_value_result(&mut self, indent: usize, value: ObjRef) {
+    pub(crate) fn trace_value_result(&mut self, indent: usize, value: ObjRef) {
         if self.traced_mode().results {
             let text = self.to_text(value).to_vec();
             self.trace_result(indent, &text);

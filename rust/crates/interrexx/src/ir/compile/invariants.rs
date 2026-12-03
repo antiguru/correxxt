@@ -262,7 +262,7 @@ pub(super) fn assert_region_ops_name_their_clause(ops: &[Op]) {
                 | Op::Say { index, .. }
                 | Op::Return { index, .. }
                 | Op::Queue { index, .. }
-                | Op::WhenTest { index, .. }
+                | Op::CaseTest { index, .. }
                 | Op::CallNamed { index, .. }
                 | Op::CallTarget { index, .. }
                 | Op::CallDynamic { index, .. }

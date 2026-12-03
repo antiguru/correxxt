@@ -439,7 +439,7 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::TraceArgument { .. } => "TraceArgument",
         Op::CallArgs { .. } => "CallArgs",
         Op::TraceFunction { .. } => "TraceFunction",
-        Op::WhenTest { .. } => "WhenTest",
+        Op::CaseTest { .. } => "CaseTest",
         Op::EndBranch => "EndBranch",
         Op::EndWhen => "EndWhen",
         Op::EnterWhen { .. } => "EnterWhen",
@@ -1640,41 +1640,28 @@ macro_rules! region_ops {
                         Err(failure) => break $cold Err(failure),
                     }
                 }
-                Op::WhenTest { $index, case, dst } => {
+                Op::CaseTest { $index, case, src, dst } => {
                     debug_assert!(
-                        $chunk.holds_register(*dst),
-                        "op writes register {dst} outside the region the chunk \
-                     reserved"
+                        $chunk.holds_register(*case)
+                            && $chunk.holds_register(*src)
+                            && $chunk.holds_register(*dst),
+                        "op uses a register outside the region the chunk reserved"
                     );
-                    let case = match case {
-                        Some(register) => {
-                            debug_assert!(
-                                $chunk.holds_register(*register),
-                                "op reads register {register} outside the region \
-                             the chunk reserved"
-                            );
-                            Some($registers.get(*register))
-                        }
-                        None => None,
-                    };
                     debug_assert_names_the_clause(
-                        $code, *$index, $clause, "WhenTest",
+                        $code, *$index, $clause, "CaseTest",
                     );
-                    let holds = match $self.scan_when(
-                        $code,
-                        $clause,
-                        case,
+                    let holds = match $self.case_test(
+                        $registers.get(*case),
+                        $registers.get(*src),
                     ) {
                         Ok(holds) => holds,
                         Err(failure) => break $cold Err(failure),
                     };
-                    // In range unconditionally: `SMALL_INT_MAX`
-                    // is far above one. Stored as the logical
-                    // value `Op::JumpUnless` reads back, exactly
-                    // as an `IF`'s condition is.
-                    let value = ObjRef::small_int(i64::from(holds))
-                        .unwrap_or(ObjRef::NIL);
-                    $registers.set(*dst, value);
+                    // In range unconditionally: `SMALL_INT_MAX` is far above
+                    // one. Stored as the logical value `Op::JumpUnless` reads
+                    // back.
+                    let missed = ObjRef::small_int(i64::from(!holds)).unwrap_or(ObjRef::NIL);
+                    $registers.set(*dst, missed);
                 }
                 // The `>K>` line of one header value. **The emission is its own
                 // op**, which is what lets the stream reproduce the order a
@@ -5173,7 +5160,7 @@ impl Interp {
     /// Whether register `reg` holds the Rexx logical value `1`.
     fn register_holds(&self, registers: RegFrame<'_>, reg: u16) -> Result<bool, Failure> {
         // A register this reads was written with a logical constant or the
-        // small int `Op::WhenTest` stores, so no conversion is owed.
+        // small int `Op::CaseTest` stores, so no conversion is owed.
         crate::eval::truth_without_conversion(registers.get(reg))
             .ok_or_else(|| Loud::register_not_logical().into())
     }

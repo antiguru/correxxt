@@ -1000,12 +1000,6 @@ fn compile_attempt(
                         end: 0,
                     });
                     push_echo(&mut ops, echo, instruction_index(index)?);
-                    // **Only a plain `WHEN`'s condition promotes.** A `WhenCase`
-                    // holds a list of values the enclosing `SELECT CASE`'s value
-                    // is sent `==` with through `Interp::test_case_when`, which is
-                    // not a condition at all: it traces two `>>>` lines per value.
-                    // So it stays on `Op::WhenTest`, which is the op that does
-                    // that whole job.
                     let mut patch = |op| {
                         patches.push(Patch {
                             op,
@@ -1013,38 +1007,88 @@ fn compile_attempt(
                             kind: info.false_kind,
                         })
                     };
-                    if let InstructionKind::When { condition, .. } = &instruction.kind {
-                        push_condition(
-                            &mut ops,
-                            echoes_values,
-                            &mut consts,
-                            &mut registers,
-                            &mut hints,
-                            &mut calls,
-                            &mut stack,
-                            plan,
-                            &body.exprs,
-                            *condition,
-                            instruction_index(index)?,
-                            dst,
-                            ConditionKeyword::When,
-                            &mut patch,
-                        )?;
-                    } else {
-                        ops.push(Op::WhenTest {
-                            index: instruction_index(index)?,
-                            case: info.case,
-                            dst,
-                        });
-                        patch(op_index(&ops)?);
-                        ops.push(Op::JumpUnless {
-                            reg: dst,
-                            target: 0,
-                        });
+                    match &instruction.kind {
+                        InstructionKind::When { condition, .. } => {
+                            push_condition(
+                                &mut ops,
+                                echoes_values,
+                                &mut consts,
+                                &mut registers,
+                                &mut hints,
+                                &mut calls,
+                                &mut stack,
+                                plan,
+                                &body.exprs,
+                                *condition,
+                                instruction_index(index)?,
+                                dst,
+                                ConditionKeyword::When,
+                                &mut patch,
+                            )?;
+                            // Closed before `EnterWhen`, which opens the branch's
+                            // frame and is the branch's business rather than the
+                            // clause's.
+                            close_region(&mut ops, at)?;
+                        }
+                        InstructionKind::WhenCase { values, .. } => {
+                            // **Each value is tested as soon as it has its value**, so
+                            // a value after the first that matches never runs
+                            // (`r[instr.select.case]`). A value's `Op::CaseTest`
+                            // stores whether it missed; a match leaves the region
+                            // for the branch through the `JumpUnless` behind it, a
+                            // miss falls through to the next value, and a miss at
+                            // the last falls off the region onto the `Jump` past
+                            // the `WHEN`. The jumps leave the region rather than
+                            // cross it, because the driver enters a region only at
+                            // its `Op::Clause`.
+                            let src = registers.alloc()?;
+                            let mut matched = Vec::new();
+                            for value in body.items(values).iter().flatten() {
+                                let scratch = registers.mark();
+                                compile_slot(
+                                    &mut ops,
+                                    echoes_values,
+                                    &mut consts,
+                                    &mut registers,
+                                    &mut hints,
+                                    &mut calls,
+                                    &mut stack,
+                                    plan,
+                                    &body.exprs,
+                                    value.id(),
+                                    src,
+                                )?;
+                                registers.release(scratch);
+                                // A `WHEN CASE` outside a `SELECT CASE` is one only a
+                                // decoded image builds: its values run, and it never
+                                // matches.
+                                if let Some(case) = info.case {
+                                    ops.push(Op::CaseTest {
+                                        index: instruction_index(index)?,
+                                        case,
+                                        src,
+                                        dst,
+                                    });
+                                    matched.push(op_index(&ops)?);
+                                    ops.push(Op::JumpUnless {
+                                        reg: dst,
+                                        target: 0,
+                                    });
+                                }
+                            }
+                            close_region(&mut ops, at)?;
+                            patch(op_index(&ops)?);
+                            ops.push(Op::Jump { target: 0 });
+                            let branch = op_index(&ops)?;
+                            for op in matched {
+                                ops[usize::cast_from(op)] = Op::JumpUnless {
+                                    reg: dst,
+                                    target: branch,
+                                };
+                            }
+                        }
+                        _ => unreachable!("the guard admits a WHEN or a WHEN CASE only"),
                     }
-                    // Closed before `EnterWhen`, which opens the branch's frame and
-                    // is the branch's business rather than the clause's.
-                    close_region(&mut ops, at)?;
                     registers.release(mark);
                     ops.push(Op::EnterWhen {
                         select: info.select,

@@ -74,7 +74,7 @@ impl Root {
             | Op::Clause { .. }
             | Op::CallingClause { .. }
             | Op::TraceClause { .. }
-            | Op::WhenTest { .. }
+            | Op::CaseTest { .. }
             | Op::TraceLiteral { .. }
             | Op::TraceRead { .. }
             | Op::TraceOperator { .. }
@@ -709,9 +709,7 @@ fn check_body(
 
         // The expression a promoted clause's region must end in, for the
         // constructs whose expression `compile` offers to `compile_slot` as a
-        // whole slot. A `WHEN CASE`'s values are compared inside
-        // `Op::WhenTest`, which is not a slot this file has anything to state
-        // about that the op's presence in the stream has not already said.
+        // whole slot.
         let expected = match &instruction.kind {
             InstructionKind::Assignment { value, .. } => Some(root_of(body.expr(*value))),
             // A `SAY`, a `RETURN`, an `EXIT`, a `PUSH` and a `QUEUE` are one
@@ -749,6 +747,12 @@ fn check_body(
             // it, and a plain `SELECT`'s region, which ends in no `Root`.
             InstructionKind::Select { case, .. } => case.as_ref().map(|e| root_of(body.expr(*e))),
             InstructionKind::When { condition, .. } => Some(condition_root(body.expr(*condition))),
+            // A `WHEN CASE`'s values are slots one after the other, each
+            // tested by the `Op::CaseTest` behind it, so the region's last
+            // root is its last value's.
+            InstructionKind::WhenCase { values, .. } => {
+                body.items(values).iter().flatten().last().map(root_of)
+            }
             // A message instruction ends in its send, whichever form it was
             // written in.
             InstructionKind::Message { .. } => Some(Root::Send),

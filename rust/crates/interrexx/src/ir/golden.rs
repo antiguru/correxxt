@@ -187,14 +187,14 @@ pub(crate) fn render(chunk: &Chunk) -> String {
                     node.index()
                 ));
             }
-            Op::WhenTest {
+            Op::CaseTest {
                 index: at,
                 case,
+                src,
                 dst,
             } => {
                 out.push_str(&format!(
-                    "{index}: WhenTest index={at} case={} dst={dst}\n",
-                    render_register(*case)
+                    "{index}: CaseTest index={at} case={case} src={src} dst={dst}\n"
                 ));
             }
             Op::Const { dst, konst } => {

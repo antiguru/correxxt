@@ -750,21 +750,16 @@ fn pass_of(
                 | Op::TraceOperator { .. }
                 | Op::TracePrefix { .. } => Step::Trace { pc: at },
                 // A false condition leaves the clause. A true comma-list
-                // item can fall through to the next item in the same clause.
-                Op::ConditionJump { reg, target, .. } if inside(land(chunk, target)) => {
+                // item, or a `WHEN CASE` value that missed, can fall through
+                // to the next item or value in the same clause.
+                Op::ConditionJump { reg, target, .. } | Op::JumpUnless { reg, target }
+                    if inside(land(chunk, target)) =>
+                {
                     Step::Branch {
                         pc: at,
                         reg,
                         target: land(chunk, target),
                         keep_open: at + 1 < end,
-                    }
-                }
-                Op::JumpUnless { reg, target } if at + 1 == end && inside(land(chunk, target)) => {
-                    Step::Branch {
-                        pc: at,
-                        reg,
-                        target: land(chunk, target),
-                        keep_open: false,
                     }
                 }
                 Op::Load {
@@ -835,7 +830,7 @@ fn pass_of(
                 | Op::Reference { .. }
                 | Op::ClassAt { .. }
                 | Op::SelectCase { .. }
-                | Op::WhenTest { .. }
+                | Op::CaseTest { .. }
                 | Op::ExecValue { .. }
                 | Op::ExecWith { .. }
                 | Op::ReplyCheck { .. }

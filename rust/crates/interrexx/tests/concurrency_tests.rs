@@ -1350,11 +1350,12 @@ mod measured {
         );
     }
 
-    /// A SELECT CASE `WHEN` value is evaluated on the Rust stack, so a sleep
-    /// inside it is a pinned wait under `TreeEval`.
+    /// A `::CONSTANT` expression is evaluated at install, outside any
+    /// compiled body, on the Rust stack, so a sleep inside it is a pinned
+    /// wait under `TreeEval`.
     #[test]
     fn a_sleep_in_a_tree_evaluated_expression_is_a_pinned_wait() {
-        let report = report_of("select case 1\n  when SysSleep(0) + 1 then nop\nend\n");
+        let report = report_of("say .k~c\n::class k\n::constant c (SysSleep(0) + 1)\n");
         let parks: Vec<_> = report.pinned_parks.keys().collect();
         assert!(
             parks.len() == 1

@@ -29,7 +29,7 @@ impl ValidOps {
                 | Op::Const { dst, .. }
                 | Op::LoadConstant { dst, .. }
                 | Op::Load { dst, .. } => inside(dst),
-                Op::WhenTest { case, dst, .. } => optional(case) && inside(dst),
+                Op::CaseTest { case, src, dst, .. } => inside(case) && inside(src) && inside(dst),
                 Op::Arith { lhs, rhs, dst, .. } | Op::Binary { lhs, rhs, dst, .. } => {
                     inside(lhs) && inside(rhs) && inside(dst)
                 }

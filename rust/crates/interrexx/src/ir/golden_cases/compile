@@ -798,6 +798,35 @@ say 'b'
 registers: 2
 consts: 'a' 'b'
 
+# a when case tests each value as soon as it has it
+# Each value's ops, its `CaseTest`, and a `JumpUnless` that leaves for the
+# branch's `EnterWhen` on a match; a miss at the last value falls off the
+# region onto the `Jump` past the `WHEN`.
+compile
+select case x
+  when 1, 2 then nop
+end
+----
+0: Clause index=0 end=3
+1: Load read=Simple at=0 dst=0
+2: SelectCase index=0 src=0
+3: Clause index=1 end=10
+4: LoadConstant dst=2
+5: CaseTest index=1 case=0 src=2 dst=1
+6: JumpUnless reg=1 target=11
+7: LoadConstant dst=2
+8: CaseTest index=1 case=0 src=2 dst=1
+9: JumpUnless reg=1 target=11
+10: Jump target=15
+11: EnterWhen select=0 when=1
+12: Clause index=2 end=13
+13: Clause index=3 end=14
+14: EndWhen
+15: Clause index=4 end=17
+16: Exec index=4
+registers: 3
+consts:
+
 # a select cases own value outlives the registers its whens take
 # A `SELECT CASE`'s own value is allocated in the **enclosing** scope, so the
 # register a `WHEN` takes for its own answer cannot reclaim it.
@@ -813,30 +842,34 @@ say 'after'
 2: LoadConstant dst=1
 3: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
 4: SelectCase index=0 src=0
-5: Clause index=1 end=8
-6: WhenTest index=1 case=0 dst=1
-7: JumpUnless reg=1 target=14
-8: EnterWhen select=0 when=1
-9: Clause index=2 end=10
-10: Clause index=3 end=13
-11: Const dst=1 konst=0
-12: Say index=3 src=1
-13: EndWhen
-14: Clause index=4 end=17
-15: WhenTest index=4 case=0 dst=1
-16: JumpUnless reg=1 target=23
-17: EnterWhen select=0 when=4
-18: Clause index=5 end=19
-19: Clause index=6 end=22
-20: Const dst=1 konst=1
-21: Say index=6 src=1
-22: EndWhen
-23: Clause index=7 end=25
-24: Exec index=7
-25: Clause index=8 end=28
-26: Const dst=0 konst=2
-27: Say index=8 src=0
-registers: 2
+5: Clause index=1 end=9
+6: LoadConstant dst=2
+7: CaseTest index=1 case=0 src=2 dst=1
+8: JumpUnless reg=1 target=10
+9: Jump target=16
+10: EnterWhen select=0 when=1
+11: Clause index=2 end=12
+12: Clause index=3 end=15
+13: Const dst=1 konst=0
+14: Say index=3 src=1
+15: EndWhen
+16: Clause index=4 end=20
+17: LoadConstant dst=2
+18: CaseTest index=4 case=0 src=2 dst=1
+19: JumpUnless reg=1 target=21
+20: Jump target=27
+21: EnterWhen select=0 when=4
+22: Clause index=5 end=23
+23: Clause index=6 end=26
+24: Const dst=1 konst=1
+25: Say index=6 src=1
+26: EndWhen
+27: Clause index=7 end=29
+28: Exec index=7
+29: Clause index=8 end=32
+30: Const dst=0 konst=2
+31: Say index=8 src=0
+registers: 3
 consts: 'a' 'b' 'after'
 
 # a whens branch end is emitted in front of an ifs
@@ -954,38 +987,42 @@ say 'after'
 3: LoadConstant dst=1
 4: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
 5: SelectCase index=0 src=0
-6: Clause index=1 end=10
+6: Clause index=1 end=11
 7: TraceClause index=1
-8: WhenTest index=1 case=0 dst=1
-9: JumpUnless reg=1 target=18
-10: EnterWhen select=0 when=1
-11: Clause index=2 end=13
-12: TraceClause index=2
-13: Clause index=3 end=17
-14: TraceClause index=3
-15: Const dst=1 konst=0
-16: Say index=3 src=1
-17: EndWhen
-18: Clause index=4 end=22
-19: TraceClause index=4
-20: WhenTest index=4 case=0 dst=1
-21: JumpUnless reg=1 target=30
-22: EnterWhen select=0 when=4
-23: Clause index=5 end=25
-24: TraceClause index=5
-25: Clause index=6 end=29
-26: TraceClause index=6
-27: Const dst=1 konst=1
-28: Say index=6 src=1
-29: EndWhen
-30: Clause index=7 end=33
-31: TraceClause index=7
-32: Exec index=7
-33: Clause index=8 end=37
-34: TraceClause index=8
-35: Const dst=0 konst=2
-36: Say index=8 src=0
-registers: 2
+8: LoadConstant dst=2
+9: CaseTest index=1 case=0 src=2 dst=1
+10: JumpUnless reg=1 target=12
+11: Jump target=20
+12: EnterWhen select=0 when=1
+13: Clause index=2 end=15
+14: TraceClause index=2
+15: Clause index=3 end=19
+16: TraceClause index=3
+17: Const dst=1 konst=0
+18: Say index=3 src=1
+19: EndWhen
+20: Clause index=4 end=25
+21: TraceClause index=4
+22: LoadConstant dst=2
+23: CaseTest index=4 case=0 src=2 dst=1
+24: JumpUnless reg=1 target=26
+25: Jump target=34
+26: EnterWhen select=0 when=4
+27: Clause index=5 end=29
+28: TraceClause index=5
+29: Clause index=6 end=33
+30: TraceClause index=6
+31: Const dst=1 konst=1
+32: Say index=6 src=1
+33: EndWhen
+34: Clause index=7 end=37
+35: TraceClause index=7
+36: Exec index=7
+37: Clause index=8 end=41
+38: TraceClause index=8
+39: Const dst=0 konst=2
+40: Say index=8 src=0
+registers: 3
 consts: 'a' 'b' 'after'
 
 # two constructs ending at one instruction release to the lower mark
@@ -1007,30 +1044,32 @@ end
 0: Clause index=0 end=3
 1: LoadConstant dst=0
 2: SelectCase index=0 src=0
-3: Clause index=1 end=6
-4: WhenTest index=1 case=0 dst=1
-5: JumpUnless reg=1 target=17
-6: EnterWhen select=0 when=1
-7: Clause index=2 end=8
-8: Clause index=3 end=14
-9: LoadConstant dst=1
-10: LoopHeaderValue role=Initial src=1
-11: LoadConstant dst=2
-12: LoopHeaderValue role=To src=2
-13: LoopRun index=3
-14: Clause index=4 end=15
-15: LoopNext index=3
-16: EndWhen
-17: Clause index=6 end=19
-18: Exec index=6
-19: Clause index=7 end=25
-20: LoadConstant dst=0
-21: LoopHeaderValue role=Initial src=0
-22: LoadConstant dst=1
-23: LoopHeaderValue role=To src=1
-24: LoopRun index=7
-25: Clause index=8 end=26
-26: LoopNext index=7
+3: Clause index=1 end=7
+4: LoadConstant dst=2
+5: CaseTest index=1 case=0 src=2 dst=1
+6: JumpUnless reg=1 target=8
+7: Jump target=19
+8: EnterWhen select=0 when=1
+9: Clause index=2 end=10
+10: Clause index=3 end=16
+11: LoadConstant dst=1
+12: LoopHeaderValue role=Initial src=1
+13: LoadConstant dst=2
+14: LoopHeaderValue role=To src=2
+15: LoopRun index=3
+16: Clause index=4 end=17
+17: LoopNext index=3
+18: EndWhen
+19: Clause index=6 end=21
+20: Exec index=6
+21: Clause index=7 end=27
+22: LoadConstant dst=0
+23: LoopHeaderValue role=Initial src=0
+24: LoadConstant dst=1
+25: LoopHeaderValue role=To src=1
+26: LoopRun index=7
+27: Clause index=8 end=28
+28: LoopNext index=7
 registers: 3
 consts:
 
@@ -1493,20 +1532,22 @@ end
 2: PushArg src=0
 3: CallArgs node=1 site=0 argc=1 dst=0
 4: SelectCase index=0 src=0
-5: Clause index=1 end=8
-6: WhenTest index=1 case=0 dst=1
-7: JumpUnless reg=1 target=12
-8: EnterWhen select=0 when=1
-9: Clause index=2 end=10
-10: Clause index=3 end=11
-11: EndWhen
-12: EnterOtherwise select=0
-13: Clause index=4 end=14
-14: Clause index=5 end=15
-15: EndWhen
-16: Clause index=6 end=18
-17: Exec index=6
-registers: 2
+5: Clause index=1 end=9
+6: LoadConstant dst=2
+7: CaseTest index=1 case=0 src=2 dst=1
+8: JumpUnless reg=1 target=10
+9: Jump target=14
+10: EnterWhen select=0 when=1
+11: Clause index=2 end=12
+12: Clause index=3 end=13
+13: EndWhen
+14: EnterOtherwise select=0
+15: Clause index=4 end=16
+16: Clause index=5 end=17
+17: EndWhen
+18: Clause index=6 end=20
+19: Exec index=6
+registers: 3
 consts:
 
 # The same under `TRACE I`, its intermediates echoed by the ops.
@@ -1526,26 +1567,29 @@ end
 7: Arith op=+ hint=0 lhs=0 rhs=1 dst=0
 8: TraceOperator op=+ src=0
 9: SelectCase index=0 src=0
-10: Clause index=1 end=14
+10: Clause index=1 end=16
 11: TraceClause index=1
-12: WhenTest index=1 case=0 dst=1
-13: JumpUnless reg=1 target=20
-14: EnterWhen select=0 when=1
-15: Clause index=2 end=17
-16: TraceClause index=2
-17: Clause index=3 end=19
-18: TraceClause index=3
-19: EndWhen
-20: EnterOtherwise select=0
-21: Clause index=4 end=23
-22: TraceClause index=4
-23: Clause index=5 end=25
-24: TraceClause index=5
-25: EndWhen
-26: Clause index=6 end=29
-27: TraceClause index=6
-28: Exec index=6
-registers: 2
+12: LoadConstant dst=2
+13: TraceLiteral src=2
+14: CaseTest index=1 case=0 src=2 dst=1
+15: JumpUnless reg=1 target=17
+16: Jump target=23
+17: EnterWhen select=0 when=1
+18: Clause index=2 end=20
+19: TraceClause index=2
+20: Clause index=3 end=22
+21: TraceClause index=3
+22: EndWhen
+23: EnterOtherwise select=0
+24: Clause index=4 end=26
+25: TraceClause index=4
+26: Clause index=5 end=28
+27: TraceClause index=5
+28: EndWhen
+29: Clause index=6 end=32
+30: TraceClause index=6
+31: Exec index=6
+registers: 3
 consts:
 
 # A `:scope` override is evaluated into a register of its own and checked by

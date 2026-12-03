@@ -158,12 +158,16 @@ pub(crate) enum Op {
     /// `>F>` behind [`Op::CallArgs`], `>O>` behind [`Op::Reference`], `>N>`
     /// behind [`Op::ClassAt`].
     TraceFunction { node: ExprId, src: u16 },
-    /// Tests the listed `WHEN`/`WHEN CASE` at `index` and stores whether it
-    /// holds in register `dst`, as the Rexx logical value [`Op::JumpUnless`]
-    /// reads back.
-    WhenTest {
+    /// Tests one value of the `WHEN CASE` at `index`, in register `src`,
+    /// against the `SELECT CASE` value in register `case`: traces the value
+    /// and the answer of `==` sent to the case value with it, raises 34.905
+    /// for an answer that is not `0` or `1`, and stores in register `dst`
+    /// whether the value **missed**, as the Rexx logical value the
+    /// [`Op::JumpUnless`] behind it reads back to leave for the branch.
+    CaseTest {
         index: u32,
-        case: Option<u16>,
+        case: u16,
+        src: u16,
         dst: u16,
     },
     /// Closes the branch control has just run off the end of: the clause
