@@ -1422,6 +1422,7 @@ fn halt_clear_runs(out: &str, files: &[(&str, &str)]) -> String {
 /// oracle's (r13624), measured with the same driver built against it.
 #[test]
 fn a_catch_taking_a_halt_calls_the_halt_exits_clear() {
+    // spec: native.calls.halt.clear
     let caught = "do\n  arm = 1\n  do i = 1 to 3; nop; end\n  say 'not halted'\n\
                   catch halt\n  say 'caught' condition('c')\n  do i = 1 to 2; nop; end\nend\n\
                   say 'after'\n";
@@ -1447,6 +1448,7 @@ fn a_catch_taking_a_halt_calls_the_halt_exits_clear() {
 /// (r13624), measured with the same driver built against it.
 #[test]
 fn a_raised_halt_the_caller_takes_calls_the_halt_exits_clear() {
+    // spec: native.calls.halt.clear
     let files: &[(&str, &str)] = &[
         (
             "rcatch.rex",
@@ -1514,6 +1516,7 @@ fn a_raised_halt_the_caller_takes_calls_the_halt_exits_clear() {
 /// it.
 #[test]
 fn a_thrown_halt_calls_the_halt_exits_clear_where_it_is_taken() {
+    // spec: native.calls.halt.clear
     let files: &[(&str, &str)] = &[
         (
             "tcatch.rex",

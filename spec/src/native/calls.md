@@ -1158,6 +1158,16 @@ called for: the SAY clause for an `RXSIO` exit, the clause of an `RXMSQ`,
 which are called after a clause, the clause that has just run. A CATCH clause
 around that clause takes it.
 
+r[native.calls.halt.clear]
+A registered `RXHLT` exit is called with `RXHLTCLR`, to clear the halt it
+reports, where a trap or a CATCH clause takes a HALT condition, whether a halt
+request, a `RAISE` or a `THROW` started it: once at each level that takes it,
+so again where a `RAISE PROPAGATE` or `THROW PROPAGATE` passes it to a level
+that takes it too. A `SIGNAL ON HALT` trap whose label is missing calls the
+clear before it raises error 16.1. A HALT that nothing takes calls no clear,
+nor does one that reaches its caller only as the error 4.1 it becomes, whatever
+clause then meets that error.
+
 r[native.calls.throw-object]
 `ThrowObject`, in the thread table from `THREAD_INTERFACE_VERSION_5_3_0` on,
 throws the condition a condition object describes. It checks and reads the
