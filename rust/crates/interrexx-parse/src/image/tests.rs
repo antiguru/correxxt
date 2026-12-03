@@ -550,6 +550,129 @@ fn an_image_whose_message_instruction_holds_no_message_is_refused() {
     }
 }
 
+const SELECT_TEXT: &[u8] =
+    b"select case 1\nwhen 1, 2 then nop\nend\nselect\nwhen 1 then nop\nend\n\
+      say 3\n::routine r\nselect case 2\nwhen 2 then nop\nend\n";
+
+/// A `SELECT` that lists a `WHEN` of the other class, or an instruction that
+/// is no `WHEN`, is refused: the compiler compiles a listed `WHEN` by its kind
+/// against its `SELECT`'s `CASE` value. Each case edits the parsed program of
+/// `SELECT_TEXT` so that its arena stays consistent, and the refusal names the
+/// `SELECT`. The unedited image of the same text is read.
+#[test]
+fn an_image_whose_select_lists_a_foreign_when_is_refused() {
+    let parsed = parse_program(SELECT_TEXT.to_vec()).expect("parses");
+    assert!(program_from_image(&program_image(&parsed), SELECT_TEXT).is_some());
+    let select_at = |body: &CodeBody, case: bool| {
+        body.instructions
+            .iter()
+            .position(|instruction| {
+                matches!(&instruction.kind, InstructionKind::Select { case: c, .. }
+                    if c.is_some() == case)
+            })
+            .expect("the SELECT")
+    };
+    let first_when = |body: &CodeBody, select: usize| match &body.instructions[select].kind {
+        InstructionKind::Select { whens, .. } => whens[0],
+        _ => unreachable!("found as a SELECT"),
+    };
+    type Edit = fn(&mut CodeBody, usize, usize);
+    let cases: [(&str, bool, bool, Edit); 4] = [
+        (
+            "a WHEN CASE listed by a plain SELECT",
+            false,
+            false,
+            |body, _, when| {
+                let InstructionKind::When {
+                    condition,
+                    false_target,
+                    exit,
+                } = body.instructions[when].kind
+                else {
+                    unreachable!("a plain SELECT lists a plain WHEN");
+                };
+                body.instructions[when].kind = InstructionKind::WhenCase {
+                    values: vec![condition],
+                    false_target,
+                    exit,
+                };
+            },
+        ),
+        (
+            "in a routine, a plain WHEN listed by a SELECT CASE",
+            true,
+            true,
+            |body, _, when| {
+                let InstructionKind::WhenCase {
+                    ref values,
+                    false_target,
+                    exit,
+                } = body.instructions[when].kind
+                else {
+                    unreachable!("a SELECT CASE lists a WHEN CASE");
+                };
+                body.instructions[when].kind = InstructionKind::When {
+                    condition: values[0],
+                    false_target,
+                    exit,
+                };
+            },
+        ),
+        (
+            "a SELECT CASE listing a SAY",
+            false,
+            true,
+            |body, select, _| {
+                let say = body
+                    .instructions
+                    .iter()
+                    .position(|instruction| matches!(instruction.kind, InstructionKind::Say { .. }))
+                    .expect("the SAY");
+                let InstructionKind::Select { whens, .. } = &mut body.instructions[select].kind
+                else {
+                    unreachable!("found as a SELECT");
+                };
+                whens[0] = say;
+            },
+        ),
+        (
+            "a plain SELECT listing past the body",
+            false,
+            false,
+            |body, select, _| {
+                let past = body.instructions.len();
+                let InstructionKind::Select { whens, .. } = &mut body.instructions[select].kind
+                else {
+                    unreachable!("found as a SELECT");
+                };
+                whens[0] = past;
+            },
+        ),
+    ];
+    for (what, in_routine, case, edit) in cases {
+        let mut program = parse_program(SELECT_TEXT.to_vec()).expect("parses");
+        let body = if in_routine {
+            routine_body(&mut program)
+        } else {
+            &mut program.main
+        };
+        let select = select_at(body, case);
+        let when = first_when(body, select);
+        edit(body, select, when);
+        assert_eq!(
+            checked_program_image(&program).err(),
+            Some(Inconsistent::UnparsedInstruction {
+                instruction: select
+            }),
+            "{what}"
+        );
+        assert!(
+            program_from_image(&program_image(&program), SELECT_TEXT).is_none(),
+            "{what}: the image is read"
+        );
+    }
+}
+
 const LEAVE_TEXT: &[u8] =
     b"do label lab forever; leave lab; end\nsay 2\n::routine r\ndo label m forever; leave m; end\n";
 

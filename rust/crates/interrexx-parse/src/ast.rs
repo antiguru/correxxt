@@ -113,12 +113,39 @@ impl CodeBody {
     pub fn check(&self, bounds: Bounds) -> Result<(), Inconsistent> {
         let mut roots = Vec::new();
         for (index, instruction) in self.instructions.iter().enumerate() {
-            if !instruction.kind.is_parsed_shape(&self.exprs) {
+            if !instruction.kind.is_parsed_shape(&self.exprs) || !self.lists_its_own_whens(index) {
                 return Err(Inconsistent::UnparsedInstruction { instruction: index });
             }
             instruction.kind.for_each_root(&mut |root| roots.push(root));
         }
         self.exprs.check(bounds, roots)
+    }
+
+    /// Whether the instruction at `index`, where it is a `SELECT`, lists only
+    /// `WHEN`s of its own class, as the parser builds them: a plain `WHEN` for
+    /// a plain `SELECT` and a `WHEN CASE` for a `SELECT CASE`
+    /// (`r[instr.select.case]`). The compiler compiles each listed `WHEN` by
+    /// its kind against its `SELECT`'s `CASE` value, so a `WHEN` of the other
+    /// class, or an instruction that is no `WHEN`, has no meaning there.
+    fn lists_its_own_whens(&self, index: usize) -> bool {
+        let Some(InstructionKind::Select { case, whens, .. }) = self
+            .instructions
+            .get(index)
+            .map(|instruction| &instruction.kind)
+        else {
+            return true;
+        };
+        whens.iter().all(|&when| {
+            match self
+                .instructions
+                .get(when)
+                .map(|instruction| &instruction.kind)
+            {
+                Some(InstructionKind::When { .. }) => case.is_none(),
+                Some(InstructionKind::WhenCase { .. }) => case.is_some(),
+                _ => false,
+            }
+        })
     }
 }
 

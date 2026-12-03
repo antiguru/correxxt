@@ -265,8 +265,10 @@ pub enum Inconsistent {
     /// An instruction the parser never builds and the compiler has no op
     /// for: a controlled `DO`/`LOOP` header whose evaluation order names a
     /// `TO`, `BY` or `FOR` it does not hold, names one twice, or leaves out
-    /// one it holds, or a message instruction whose term is not a message
-    /// node. `instruction` is its index in the body, not a node's.
+    /// one it holds, a message instruction whose term is not a message
+    /// node, or a `SELECT` that lists a `WHEN` of the other class or an
+    /// instruction that is no `WHEN`. `instruction` is its index in the body,
+    /// not a node's.
     UnparsedInstruction { instruction: usize },
 }
 

@@ -1041,6 +1041,11 @@ fn compile_attempt(
                             // the `WHEN`. The jumps leave the region rather than
                             // cross it, because the driver enters a region only at
                             // its `Op::Clause`.
+                            // A `WHEN CASE` listed by a plain `SELECT` is one the
+                            // parser never builds and `CodeBody::check` refuses.
+                            let Some(case) = info.case else {
+                                return Err(Emit::Operand);
+                            };
                             let src = registers.alloc()?;
                             let mut matched = Vec::new();
                             for value in body.items(values).iter().flatten() {
@@ -1059,22 +1064,17 @@ fn compile_attempt(
                                     src,
                                 )?;
                                 registers.release(scratch);
-                                // A `WHEN CASE` outside a `SELECT CASE` is one only a
-                                // decoded image builds: its values run, and it never
-                                // matches.
-                                if let Some(case) = info.case {
-                                    ops.push(Op::CaseTest {
-                                        index: instruction_index(index)?,
-                                        case,
-                                        src,
-                                        dst,
-                                    });
-                                    matched.push(op_index(&ops)?);
-                                    ops.push(Op::JumpUnless {
-                                        reg: dst,
-                                        target: 0,
-                                    });
-                                }
+                                ops.push(Op::CaseTest {
+                                    index: instruction_index(index)?,
+                                    case,
+                                    src,
+                                    dst,
+                                });
+                                matched.push(op_index(&ops)?);
+                                ops.push(Op::JumpUnless {
+                                    reg: dst,
+                                    target: 0,
+                                });
                             }
                             close_region(&mut ops, at)?;
                             patch(op_index(&ops)?);
