@@ -3,6 +3,8 @@
 # ports; runs 1, 2 and 4 ran it beside the other socket sample groups.
 # A message text is cut from the record, as the comparisons cut it
 # (r[conv.error.text]), and a run's own directory is written <copy>.
+# These runs used the oracle build from before the r13624 bump: its banner reads
+# 6.06, where the pinned oracle's reads 6.07. They were not measured again.
 
 ## Run 1: eight groups at once
 rc 124, 300.14 s; started TEST_01_SAMPLEEXISTS TEST_04_SCCLIENT.REX; failing -

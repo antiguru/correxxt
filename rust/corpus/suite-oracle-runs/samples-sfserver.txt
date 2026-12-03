@@ -1,6 +1,8 @@
 # The oracle on ootest group samples/sfserver, ootest revision 13178, four runs.
 # The group's TEST_04 drives the sample's socket server or client on fixed
 # ports; runs 1, 2 and 4 ran it beside the other socket sample groups.
+# These runs used the oracle build from before the r13624 bump: its banner reads
+# 6.06, where the pinned oracle's reads 6.07. They were not measured again.
 
 ## Run 1: eight groups at once
 rc 1, 0.04 s; started TEST_01_SAMPLEEXISTS TEST_04_SFSERVER.REX; failing TEST_04_SFSERVER.REX
