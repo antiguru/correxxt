@@ -706,6 +706,9 @@ impl Interp {
             // An untrapped `HALT` or `NOMETHOD` is reported
             // as an ordinary error of the level that raises it.
             None if halt => {
+                // The error's `ADDITIONAL` is its own, not the clause's
+                // (`r[cond.halt.untrapped]`).
+                self.activity.pending_additional = None;
                 let mut raised = Raised::halt();
                 self.deliver_untrapped_report(&mut raised, exits);
                 Err(raised.into())
