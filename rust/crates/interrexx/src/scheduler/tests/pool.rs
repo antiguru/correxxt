@@ -129,7 +129,10 @@ fn library() -> interrexx_api::load::Library {
 /// The file [`boom_marked`] reads, and how many lines it had then.
 static BOOM_MARK: Mutex<(Option<std::path::PathBuf>, usize)> = Mutex::new((None, 0));
 
-/// Counts the lines of [`BOOM_MARK`]'s file, then panics.
+/// Counts the lines of [`BOOM_MARK`]'s file, then unwinds as a panic does.
+/// It unwinds with `resume_unwind`, which calls no panic hook: the hook, which
+/// with `RUST_BACKTRACE` set captures and symbolises a backtrace, would run
+/// between the count and the recall the test bounds, and is not part of it.
 extern "C-unwind" fn boom_marked(
     _context: *mut RexxCallContext_,
     arguments: *mut ValueDescriptor,
@@ -141,7 +144,7 @@ extern "C-unwind" fn boom_marked(
     let path = mark.0.clone().expect("a file");
     mark.1 = std::fs::read_to_string(path).map_or(0, |read| read.lines().count());
     drop(mark);
-    panic!("a native panicked");
+    std::panic::resume_unwind(Box::new("a native panicked"));
 }
 
 extern "C-unwind" fn boom(
