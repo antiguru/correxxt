@@ -1795,3 +1795,12 @@ same clause raises the trap's condition and a SYNTAX condition again, the
 SYNTAX condition is answered once. ooRexx answers it a second time at the
 program's next EXIT, with the `SIGL` and code of the first answer
 ([rule](r:cond.traps.deviation.195)). Ruled by the owner on 2026-12-04.
+
+## 197. The CALL trap handlers after an EXIT typed at a CATCH clause's pause
+
+An EXIT typed at the interactive pause after a CATCH clause, where the clause
+the condition came from owes `CALL ON` handlers, ends the program, routine or
+method, as an EXIT in a clause does, after the handlers have run, traced and
+paused as at any other time. ooRexx runs the handler without pausing and traces
+it one level less deep, except where the block is in an internal routine, where
+it runs none ([rule](r:instr.catch.deviation.197)). Ruled by the owner on 2026-12-04.
