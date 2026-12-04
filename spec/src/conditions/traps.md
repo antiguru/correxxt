@@ -633,7 +633,12 @@ ends with the value of the last EXIT that ran, or with none where that EXIT
 had none. The trap whose routine exited stays `DELAY` while they run, so it
 answers nothing more. Where the clause is one of an internal routine or of the
 text of an INTERPRET, the routines still to be called for it are not called,
-as the second and third examples show.
+as the second and third examples show. A SYNTAX error that one of the
+routines still to be called raises, and does not trap itself, is taken by a
+SIGNAL ON trap of the activation the EXIT ended, which drops it, so that the
+EXIT stands; where that activation has no such trap, it ends the program as an
+untrapped error, even where a CATCH there would take it, as the last two
+examples show.
 
 ```rexx
 address system
@@ -685,6 +690,44 @@ e: say 'e'; return
 
 ```output rc=5
 n
+```
+
+```rexx
+address system
+call on notready name n
+call on error name e
+signal on syntax
+'exit 3' || left(linein('no-such-file.txt'), 0)
+say 'not reached'
+exit
+syntax: say 'syntax' rc; exit 7
+n: say 'n'; exit 5
+e: say 'e'; raise syntax 41.1; return
+```
+
+```output rc=5
+n
+e
+```
+
+```rexx
+address system
+call on notready name n
+call on error name e
+do
+  'exit 3' || left(linein('no-such-file.txt'), 0)
+  say 'not reached'
+catch syntax
+  say 'caught' condition('o')~code
+end
+exit
+n: say 'n'; exit 5
+e: say 'e'; x = 1 + 'a'; return
+```
+
+```output rc=215
+n
+e
 ```
 
 r[cond.traps.call.state]

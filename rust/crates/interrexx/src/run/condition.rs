@@ -1137,9 +1137,29 @@ impl Interp {
                 )?;
                 continue;
             }
-            if let Some(exit) = self.deliver_one_pending_trap(pending)? {
+            let delivered = match self.deliver_one_pending_trap(pending) {
+                Err(Failure::Raised(mut raised))
+                    if exited.is_some() && raised.condition == "SYNTAX" =>
+                {
+                    // A later handler's error, reaching an activation an
+                    // earlier handler's `EXIT` has already ended: its own
+                    // `SIGNAL ON` trap takes it and the `EXIT` stands, and
+                    // nothing else takes it, a `CATCH` included
+                    // (`r[cond.traps.call.exit]`).
+                    if self
+                        .trap_for(b"SYNTAX")
+                        .is_some_and(|trap| !trap.call && !trap.catch)
+                    {
+                        continue;
+                    }
+                    raised.delivery.search = Search::Nobody;
+                    return Err(Failure::Raised(raised));
+                }
+                delivered => delivered?,
+            };
+            if let Some(exit) = delivered {
                 // An internal routine's queue, or a fragment's, is dropped
-                // with it, as ooRexx drops it.
+                // with it (`r[cond.traps.call.exit]`).
                 if depth > 0 || self.activation().entry == Entry::InternalCall {
                     return Ok(Some(exit));
                 }
@@ -1374,11 +1394,9 @@ impl Interp {
             // `EXIT` inside the handler ends the activation, exactly as it
             // does inside any other called routine; what was held for the
             // trap is dropped with it. The handlers still owed run before it
-            // ends, so the condition they run under is put back.
-            Ok(exited @ Ended::Exited(_)) => {
-                self.activation_mut().cold_mut().active_condition = enclosing;
-                Ok((HandlerExit::from_ended(exited), Vec::new()))
-            }
+            // ends, and each sets the condition it runs under itself, so
+            // `active_condition` is left as it is.
+            Ok(exited @ Ended::Exited(_)) => Ok((HandlerExit::from_ended(exited), Vec::new())),
         }
     }
 
