@@ -479,9 +479,7 @@ ticks 3
 # send, receive and close, no descriptor left open by the session, and a
 # refused connection answered as -1 with errno ECONNREFUSED, by StreamSocket
 # as NOTREADY.
-# Until #1244: ooRexx r13762's StreamSocket and SMTP answer otherwise; this
-# crate's answers are kept.
-ruled
+program
 call SysFileTree '/proc/self/fd/*', 'before.', 'O'
 server = .Socket~new
 say 'reuse' server~setOption('SO_REUSEADDR', 1)
@@ -534,7 +532,7 @@ leaked 0
 refused -1 ECONNREFUSED
 closed 0
 stream NOTREADY: ECONNREFUSED NOTREADY [NOTREADY: ECONNREFUSED] 1
-lineout 0  
+lineout 1  
 [stderr]
 
 # socket.cls's argument errors and its class methods.
@@ -724,9 +722,7 @@ MIME-Version: 1.0|Content-Type: multipart/mixed; boundary="B"||--B|MIME-Version:
 
 # smtp.cls without a server: its defaults, the content setter, and a
 # refused connection.
-# Until #1244: ooRexx r13762's StreamSocket and SMTP answer otherwise; this
-# crate's answers are kept.
-ruled
+program
 msg = .smtpmsg~new
 say '['msg~from']['msg~subject']['msg~content']' msg~recipients~items
 msg~content = 'plain'
@@ -745,9 +741,7 @@ m~send('x')
 e2: say condition('o')~code
 m~localhost = 'myhost'
 say m~localhost
-signal on syntax name e3
-m~connect('127.0.0.1:1')
-e3: say condition('o')~code
+say m~connect('127.0.0.1:1')
 ::requires 'smtp.cls'
 ----
 rc 0
@@ -756,12 +750,12 @@ rc 0
 plain
 MIME-Version: 1.0|Content-Type: text/plain|||
 93.948
-SMTPERRNO [][][] 0 0 127.0.0.l
--1 |EHLO 127.0.0.l| [   ]
+SMTPERRNO [][][] 0 0 a HOSTINFO
+-1  [SMTPERRNO]
 -1
 93.948
 myhost
-97.1
+-1
 [stderr]
 
 # The interpreter's own descriptors (the timer's wake socket the signal
@@ -819,6 +813,41 @@ rc 252
      9 *-* n = SockSend(c, copies('x', 50000000))
 Error 4 running {dir}/probe.rex line 9:
 Error 4.1:
+
+# A send longer than the socket's buffers on a blocking socket, while another
+# activity receives: the send waits for room without holding up the receiver,
+# and sends all of it.
+program
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind s, 'a.'
+call SockListen s, 1
+call SockGetSockName s, 'a.'
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect c, 'a.'
+k = SockAccept(s)
+counting = .peer~new~start('count', k)
+call SysSleep 0.2
+say 'send' SockSend(c, copies('0123456789', 400000)) errno
+say 'close' SockClose(c)
+say 'received' counting~result
+::requires 'rxsock' LIBRARY
+::requires 'rxunixsys' LIBRARY
+::class peer
+::method count
+  use arg k
+  n = 0
+  do while SockRecv(k, 'data', 65536) > 0
+    n = n + length(data)
+  end
+  return n
+----
+rc 0
+[stdout]
+send 4000000 0
+close 0
+received 4000000
+[stderr]
 
 # Two activities accepting on one listening socket: each connection reaches
 # one of them, and the other waits on (PR 4 review M3).

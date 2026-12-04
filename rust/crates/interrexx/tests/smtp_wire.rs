@@ -12,8 +12,9 @@ use std::net::TcpListener;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// The session's client bytes (extensions-behaviour.md, "smtp.cls").
-const CLIENT_BYTES: &str = "EHLO 127.0.0.l\r\n\
+/// The session's client bytes (extensions-behaviour.md, "smtp.cls"). `{local}` is the local
+/// host's name, which `EHLO` sends: the name of `127.0.0.1` on the host the test runs on.
+const CLIENT_BYTES: &str = "EHLO {local}\r\n\
 AUTH LOGIN\r\n\
 dXNlckB4LmNvbQ==\r\n\
 c2VjcmV0\r\n\
@@ -34,13 +35,14 @@ Body line\r\n\
 .\r\n\
 QUIT\r\n";
 
-/// What the program prints: `send`'s answer, `smtperrno`, then
-/// `cmdresponse` line by line, then `logoff`'s answer.
-const PRINTED: &str = "connect 0\n\
+/// What the program prints: the local host's name, `connect`'s and `send`'s answers,
+/// `smtperrno`, then `cmdresponse` line by line, then `logoff`'s answer.
+const PRINTED: &str = "local {local}\n\
+connect 0\n\
 send 0\n\
 smtperrno 354\n\
 220 scripted\n\
-EHLO 127.0.0.l\n\
+EHLO {local}\n\
 250-scripted\n\
 250-AUTH LOGIN PLAIN\n\
 250 ok\n\
@@ -63,6 +65,7 @@ logoff 0\n";
 
 const PROGRAM: &str = "parse arg port
 smtp = .smtp~new
+say 'local' smtp~localhost~name
 say 'connect' smtp~connect('127.0.0.1:'port, 'user@x.com', 'secret')
 msg = .smtpmsg~new
 msg~from = '<a@x.com>'
@@ -180,8 +183,9 @@ fn stop_crate_service() {
 fn smtp_and_mime_send_the_oracles_bytes_to_a_scripted_server() {
     let (received, printed) = session(crate_rexx());
     stop_crate_service();
-    assert_eq!(received, CLIENT_BYTES);
-    assert_eq!(printed, PRINTED);
+    let local = local_name(&printed);
+    assert_eq!(received, CLIENT_BYTES.replace("{local}", local));
+    assert_eq!(printed, PRINTED.replace("{local}", local));
     if std::env::var_os("SMTP_WIRE_ORACLE").is_some() {
         let oracle = Path::new(env!("REXX_ORACLE_ROOT"));
         let runtime = Path::new(env!("CARGO_TARGET_TMPDIR")).join("smtp-wire-oracle");
@@ -197,7 +201,22 @@ fn smtp_and_mime_send_the_oracles_bytes_to_a_scripted_server() {
             .env("PATH", std::env::join_paths(directories).expect("a PATH"))
             .env("XDG_RUNTIME_DIR", &runtime);
         let (received, printed) = session(command);
-        assert_eq!(received, CLIENT_BYTES, "oracle");
-        assert_eq!(printed, PRINTED, "oracle");
+        let local = local_name(&printed);
+        assert_eq!(received, CLIENT_BYTES.replace("{local}", local), "oracle");
+        assert_eq!(printed, PRINTED.replace("{local}", local), "oracle");
     }
+}
+
+/// The local host's name the program printed first: a name the lookup of `127.0.0.1` gave.
+fn local_name(printed: &str) -> &str {
+    let name = printed
+        .lines()
+        .next()
+        .and_then(|line| line.strip_prefix("local "))
+        .unwrap_or_else(|| panic!("no local host's name first:\n{printed}"));
+    assert!(
+        !name.is_empty() && name != "127.0.0.l",
+        "the local host's name is {name:?}"
+    );
+    name
 }

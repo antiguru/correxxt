@@ -122,8 +122,9 @@ IPv4 only; a socket is its descriptor number.
 * Socket options map the `SO_*` names to their Linux numbers; timeouts are in milliseconds;
   `SO_LINGER` is `onoff seconds`.
 * Blocking calls block only the calling activity. A blocking socket's accept and receives give up
-  after `SO_RCVTIMEO` (−1, errno 11), connect after `SO_SNDTIMEO` (−1, errno 115). A halting signal
-  ends a blocked send and raises HALT.
+  after `SO_RCVTIMEO` (−1, errno 11), connect after `SO_SNDTIMEO` (−1, errno 115). A blocking send
+  waits for room until all its bytes are sent, a try fails or `SO_SNDTIMEO` passes, and answers
+  the count sent where any was. A halting signal ends a blocked send and raises HALT.
 * `SockSelect` rewrites each participating stem to its ready sockets in order.
 * `SockGetHostId` skips the last interface in the list, as ooRexx does.
 * The interpreter's own descriptors sit at 1000 and above (`interrexx_rxapi::reserved`); rxsock and
@@ -137,12 +138,21 @@ IPv4 only; a socket is its descriptor number.
   waiting receive as the end of the stream. `select` leaves in each Array its own instances that
   are ready, in their order. `ioctl` answers FIONREAD's count, and 0 for any other command. A
   failed lookup leaves `HostInfo~address` null and the name as given.
-* **`streamsocket.cls`**: `StreamSocket`, an `InputOutputStream` over a socket; lines end at CRLF
-  only; operations on a closed stream open it first. A failed send raises 97.1 for `ERRNO` and
-  leaves the state unchanged, as ooRexx does.
+* **`streamsocket.cls`**: `StreamSocket`, an `InputOutputStream` over a socket, made from a host
+  and port or from a connected `Socket`. A read or write on a stream not yet open opens it first;
+  where that fails, `lineOut` answers 1, `charOut` the string's length and a read the null string,
+  and nothing raises NOTREADY. A read opens before it checks its arguments. A write sends all of
+  its string, a send after another; one that fails makes the stream NOTREADY with the socket's
+  errno and raises NOTREADY (`say` raises nothing), one that succeeds makes it READY. A line ends
+  at LF, a CR before it dropped; at the end of the connection what is left is the last line, then
+  `lineIn` answers the null string and `charIn` what has come, and both raise NOTREADY. The
+  condition's `ADDITIONAL` is an Array holding `Socket`. `close` answers `READY:` where it
+  succeeds, also for a stream never opened (the book says a null string there; ooRexx answers
+  `READY:`).
 * **`mime.cls`**: `mimepart` and `mimemultipart` render MIME headers and bodies byte for byte; a
   content line `.` is stored as `..`; the multipart boundary is derived from the date and time.
-* **`smtp.cls`**: `smtpmsg` and `smtp`. `connect` sends `EHLO` with the local host name (which ooRexx
-  looks up as `127.0.0.l`, and so does this package), logs in with `AUTH LOGIN` when offered, and
-  `send` runs `MAIL FROM`, `RCPT TO`, `DATA` and the message, each step checking the reply's first
-  digit.
+* **`smtp.cls`**: `smtpmsg` and `smtp`. `localhost` is the `HostInfo` of `127.0.0.1`; setting it
+  keeps a `HostInfo`'s name and anything else as given. `connect` answers -1 without sending
+  anything where the stream cannot be opened, sends `EHLO` with the local host's `name`, logs in
+  with `AUTH LOGIN` when offered, and `send` runs `MAIL FROM`, `RCPT TO`, `DATA` and the message,
+  each step checking the reply's first digit.

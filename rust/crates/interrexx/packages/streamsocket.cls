@@ -42,6 +42,7 @@
   expose socket host port state descr isOpen
   if isOpen then do
     state = 'READY'
+    descr = ''
     return 'READY:'
   end
   if socket~connect(.InetAddress~new(host, port)) \= 0 then do
@@ -51,6 +52,7 @@
   end
   isOpen = .true
   state = 'READY'
+  descr = ''
   return 'READY:'
 
 ::method description
@@ -73,7 +75,8 @@
   expose isOpen
   return isOpen
 
-/* The stream stays open: a later read or write does not reconnect.          */
+/* The stream stays open: a later read or write does not reconnect. A close  */
+/* that succeeds, of an open stream or of one never opened, is READY:.       */
 ::method close
   expose socket state descr isOpen
   if isOpen then do
@@ -84,7 +87,8 @@
     end
   end
   state = 'READY'
-  return self~description
+  descr = ''
+  return 'READY:'
 
 /* Whether the stream is open, opening it where it is not.                   */
 ::method ready private
@@ -92,33 +96,49 @@
   if isOpen then return .true
   return self~open == 'READY:'
 
-/* Sends data, answering the count. A failed send reproduces the oracle's    */
-/* defect: it asks a string of its own for its errno, which raises 97.1      */
-/* and leaves the state as it was.                                            */
+/* Sends all of data, one send after another until none is left; answers    */
+/* how many characters were not sent. A send that fails makes the stream     */
+/* NOTREADY with the socket's errno; one that succeeds makes it READY.       */
 ::method transmit private
-  expose socket
+  expose socket state descr
   use arg data
-  sent = socket~send(data)
-  if sent = -1 then do
-    s = 'S'
-    descr = s~errno
+  do while data \== ''
+    sent = socket~send(data)
+    if sent <= 0 then do
+      state = 'NOTREADY'
+      descr = socket~errno
+      return data~length
+    end
+    data = data~substr(sent + 1)
   end
-  return sent
+  state = 'READY'
+  descr = ''
+  return 0
 
+/* 0 when the line and its CRLF were written, 1 when they were not: also     */
+/* where the stream cannot be opened, which raises nothing. A failed write   */
+/* raises NOTREADY.                                                           */
 ::method lineOut
-  use arg str = '', line
-  if \self~ready then return 0
-  return self~transmit(str || '0d0a'x)
+  use strict arg str = '', line = .nil
+  if \self~ready then return 1
+  if self~transmit(str || '0d0a'x) = 0 then return 0
+  raise notready array ('Socket') return 1
 
+/* Like lineOut, answering nothing and raising nothing.                      */
 ::method say
-  use arg str = ''
+  use strict arg str
   if \self~ready then return
   self~transmit(str || '0d0a'x)
 
+/* The count of characters not written: all of them where the stream cannot  */
+/* be opened, which raises nothing; a failed write raises NOTREADY.          */
 ::method charOut
-  use arg str, start
-  if \self~ready then return 0
-  return self~transmit(str)
+  use strict arg str = '', start = .nil
+  if \self~ready then return str~length
+  if str == '' then return 0
+  left = self~transmit(str)
+  if left = 0 then return 0
+  raise notready array ('Socket') return (left)
 
 /* Reads one block into the buffer; .false at end of file or on a failure.   */
 ::method fill private
@@ -129,50 +149,56 @@
   buffer = buffer || data
   return .true
 
-/* The end of the data: the stream becomes NOTREADY, which is raised.        */
+/* The end of the data: the stream becomes NOTREADY with the socket's errno. */
 ::method ended private
   expose socket state descr
   state = 'NOTREADY'
   descr = socket~errno
 
+/* The stream is opened before the arguments are looked at; one that cannot */
+/* be opened answers the null string and raises nothing. A line ends at LF,  */
+/* a CR before it dropped; what is left at the end of the connection is the  */
+/* last line, a CR at its end dropped; after it, the null string and         */
+/* NOTREADY.                                                                  */
 ::method lineIn
   expose buffer state
-  use arg line, count = 1
+  if \self~ready then return ''
+  use strict arg line = .nil, count = 1
   if count = 0 then return ''
   if count > 1 then raise syntax 93.908 array(2, 1)
-  if \self~ready then return ''
-  if state == 'NOTREADY' then raise notready return ''
-  do while buffer~pos('0d0a'x) = 0
+  if state == 'NOTREADY' then raise notready array ('Socket') return ''
+  do while buffer~pos('0a'x) = 0
     if \self~fill then do
-      if buffer \== '' then do
-        line = buffer
-        buffer = ''
-        return line
+      if buffer == '' then do
+        self~ended
+        raise notready array ('Socket') return ''
       end
-      self~ended
-      raise notready return ''
+      line = buffer
+      buffer = ''
+      if line~right(1) == '0d'x then return line~left(line~length - 1)
+      return line
     end
   end
-  parse var buffer line '0d0a'x buffer
+  parse var buffer line '0a'x buffer
+  if line~right(1) == '0d'x then return line~left(line~length - 1)
   return line
 
+/* Opened as lineIn is. Where the connection ends before length characters  */
+/* have come, those that have are the answer, and NOTREADY is raised.        */
 ::method charIn
   expose buffer state
-  use arg start, length = 1
+  if \self~ready then return ''
+  use strict arg start = .nil, length = 1
   if datatype(length, 'W') then
     if length < 0 then raise syntax 93.906 array(2, length)
   if length = 0 then return ''
-  if \self~ready then return ''
-  if state == 'NOTREADY' then raise notready return ''
+  if state == 'NOTREADY' then raise notready array ('Socket') return ''
   do while buffer~length < length
     if \self~fill then do
-      if buffer \== '' then do
-        chars = buffer
-        buffer = ''
-        return chars
-      end
+      chars = buffer
+      buffer = ''
       self~ended
-      raise notready return ''
+      raise notready array ('Socket') return (chars)
     end
   end
   chars = buffer~left(length)
