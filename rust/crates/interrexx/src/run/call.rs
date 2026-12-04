@@ -187,7 +187,7 @@ pub(super) fn entered_receiver(entered: Entered, caller: Option<ObjRef>) -> Opti
 /// Rust stack, so [`Interp::stack_exhausted`] does not see that recursion
 /// grow, and only this count bounds it. Every entry of a Rexx body (a `CALL`, a
 /// function call, a method send or a `::CONSTANT` expression) checks the
-/// activation count against it, so they all stop at the same depth.
+/// activation count against it, beside the stack check that may stop it first.
 pub(crate) const MAX_ACTIVATION_DEPTH: usize = 100_000;
 
 impl Interp {
