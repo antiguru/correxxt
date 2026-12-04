@@ -1766,6 +1766,17 @@ error, and ooRexx drops it and goes on with the next clause, with a
 `SIGNAL ON SYNTAX` trap too ([rule](r:instr.catch.deviation.192)). Ruled by the
 owner on 2026-12-03.
 
+## 193. A host's HALT at a CALL trap's internal routine inside a CATCH HALT block
+
+A request to halt that the host answers at the end of a clause that also
+raised a condition whose `CALL ON` trap calls an internal routine is raised as
+that routine starts. Where the clause is inside a DO block with a CATCH clause
+for HALT, the CATCH clause takes it and the block ends, as for any HALT the
+block's clauses raise. ooRexx calls the clear of the host's halt exit, drops
+the routine, and goes on with the block's next clause without running the
+CATCH clause ([rule](r:cond.halt.deviation.193)). Ruled by the owner on
+2026-12-03.
+
 ## 194. A CALL trap handler's error that a FINALLY clause's waiting SIGNAL trap doesn't take
 
 Where a clause raises a condition that a `SIGNAL ON` trap takes and leaves a
