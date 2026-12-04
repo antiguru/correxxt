@@ -159,7 +159,8 @@ out> after 5
 # fragments run at the same nesting, so an implementation that left the
 # leftover at the fragment's depth would hand it to the second one's clause and
 # print the second handler after `second`; the first INTERPRET clause's own
-# boundary takes it (Deviation 199). The oracle with no exits drops it.
+# boundary takes it (Deviation 199). The oracle with no exits defers it to
+# the next condition a CALL ON trap takes, and with none to come, loses it.
 program not-oracle-bytes=interpret-leftover-owed
 call on user c1 name h1
 call on user c2 name h2
@@ -185,7 +186,8 @@ out> after 5
 # The same, one fragment deeper. The requeue is left in the INNER fragment's
 # queue when it ends, so the inner INTERPRET clause owes it, and that clause's
 # boundary in the outer fragment runs the second handler (Deviation 199). The
-# oracle with no exits drops it.
+# oracle with no exits defers it to the next condition a CALL ON trap takes,
+# and with none to come, loses it.
 program not-oracle-bytes=interpret-leftover-owed
 call on user c1 name h1
 call on user c2 name h2

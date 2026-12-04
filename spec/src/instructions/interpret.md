@@ -609,8 +609,10 @@ ends with a SIGNAL, which goes to its label after that boundary, as the second
 and third examples show. Where it ends with an EXIT, the condition is dropped.
 A HALT that a host asks for at that boundary is one such condition, so its
 `CALL ON HALT` handler runs. ooRexx does this only where the host has a halt
-exit installed. With none, as here, it drops the condition, and the examples
-print no `h2` line ([Deviation 199](../deviations.md)).
+exit installed. With none, as here, it defers the condition to the next
+condition that a `CALL ON` trap takes in the same activation, and loses it
+when the activation ends first, so the examples print no `h2` line ([Deviation
+199](../deviations.md)).
 
 ```rexx
 call on user c1 name h1

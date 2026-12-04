@@ -3,7 +3,7 @@ element: CATCH
 kind: instruction
 syntax: "DO ... [CATCH [name =] condition [code] [, condition [code]]... [instructions]]... [FINALLY ...] END [name]"
 rexxref: "CATCH and FINALLY Blocks > CATCH Clauses"
-deviations: [187, 192, 197]
+deviations: [187, 192, 196, 197]
 ---
 
 # CATCH
@@ -1194,6 +1194,33 @@ notready:
 h 3
 caught 41.1
 done
+```
+
+r[instr.catch.deviation.196]
+A condition that meets a `SIGNAL ON ... NAME` trap whose label is missing
+raises `SYNTAX 16.1` ([`r[cond.traps.signal.label]`](r:cond.traps.signal.label)),
+whether or not the clause is in a block with a CATCH clause that would take
+it: the error is raised where the condition is answered, not in the block, so
+the CATCH clause doesn't take it ([Deviation 196](../deviations.md)). Where a
+CATCH clause of a block around the clause would take `SYNTAX 16.1`, ooRexx
+drops the error, whichever condition met the trap: it goes on with the next
+clause, and here prints `next`, `fin` and `after`, with exit code 0.
+
+```rexx
+signal on novalue name nolab
+do
+  y = zz
+  say 'next'
+catch syntax
+  say 'caught'
+finally
+  say 'fin'
+end
+say 'after'
+```
+
+```output rc=240
+fin
 ```
 
 r[instr.catch.deviation.197]

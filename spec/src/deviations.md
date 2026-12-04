@@ -1796,6 +1796,15 @@ SYNTAX condition is answered once. ooRexx answers it a second time at the
 program's next EXIT, with the `SIGL` and code of the first answer
 ([rule](r:cond.traps.deviation.195)). Ruled by the owner on 2026-12-04.
 
+## 196. A missing SIGNAL trap label in a block whose CATCH clause takes SYNTAX 16.1
+
+A condition that meets a `SIGNAL ON ... NAME` trap whose label is missing
+raises `SYNTAX 16.1` wherever the clause is. ooRexx drops that error where a
+block around the clause has a CATCH clause that would take `SYNTAX 16.1`, and
+goes on with the next clause; where no CATCH clause around the clause would take
+it, ooRexx raises the error as interrexx does
+([rule](r:instr.catch.deviation.196)). Ruled by the owner on 2026-12-04.
+
 ## 197. The CALL trap handlers after an EXIT typed at a CATCH clause's pause
 
 An EXIT typed at the interactive pause after a CATCH clause, where the clause
@@ -1805,6 +1814,15 @@ paused as at any other time. ooRexx runs the handler without pausing and traces
 it one level less deep, except where the block is in an internal routine, where
 it runs none ([rule](r:instr.catch.deviation.197)). Ruled by the owner on 2026-12-04.
 
+## 198. The state of a CALL trap whose handler an error left
+
+When an error leaves a `CALL ON` handler and a `SIGNAL ON` trap or a CATCH
+clause of an activation the error reaches takes it, the handler has stopped
+running, and the CALL trap is `ON` again, so a condition raised for it later calls the
+routine again. ooRexx keeps the trap `DELAY` until a CALL ON or CALL OFF for
+the condition ([rule](r:cond.traps.deviation.198)). Ruled by the owner on
+2026-12-04.
+
 ## 199. A condition left waiting when the text of an INTERPRET ends
 
 A condition that a `CALL ON` trap took while the handlers owed by the last
@@ -1812,7 +1830,9 @@ clause of the text of an INTERPRET ran is still waiting when the text ends.
 Its handler runs at the INTERPRET clause's boundary, called from the INTERPRET
 clause, before a RETURN that ended the text returns or a SIGNAL that ended it
 goes to its label, so that no such condition is lost, a HALT that a host asked
-for included. ooRexx does the same where the host has a halt exit installed,
-and with no exits, as with its `rexx` command, drops the condition. Where the
-text ends with an EXIT, both drop it
+for included. ooRexx does the same where the host has a halt exit installed.
+With no exits, as with its `rexx` command, it defers the condition to the next
+condition that a `CALL ON` trap takes in that activation, and runs its handler
+then, with that clause's line in `SIGL`; the condition is lost when the
+activation ends first. Where the text ends with an EXIT, both drop it
 ([rule](r:instr.interpret.deviation.199)). Ruled by the owner on 2026-12-04.
