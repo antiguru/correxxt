@@ -1746,3 +1746,12 @@ FINALLY clause starts, called from the INTERPRET clause. ooRexx drops them,
 for a CATCH clause and for a FINALLY clause alike, though it runs them where a
 `SIGNAL ON` trap takes the condition
 ([rule](r:instr.interpret.deviation.191)). Ruled by the owner on 2026-12-03.
+
+## 197. The CALL trap handlers after an EXIT typed at a CATCH clause's pause
+
+An EXIT typed at the interactive pause after a CATCH clause, where the clause
+the condition came from owes `CALL ON` handlers, ends the program after the
+handlers have run, traced and paused as at any other time. ooRexx runs the
+handler of a main program without pausing and traces it one level less deep,
+and runs none where the block is in an internal routine
+([rule](r:instr.catch.deviation.197)). Ruled by the owner on 2026-12-04.
