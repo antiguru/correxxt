@@ -4,9 +4,9 @@ mod raise;
 pub(crate) use raise::{RaiseLayout, RaisePart, raise_slot};
 
 use super::{
-    ActiveCondition, CallType, Code, ConditionTrap, Cow, Ended, Entry, Failure, Flow, HandlerExit,
-    Interp, Loud, Novalue, Number, ObjRef, PendingTrap, Raise, Raised, Rc, ReplyState, Search,
-    Trap, TrappedCondition, body_of, names_no_error, throw_syntax_condition,
+    ActiveCondition, Code, ConditionTrap, Cow, Ended, Entry, Failure, Flow, HandlerExit, Interp,
+    Loud, Novalue, Number, ObjRef, PendingTrap, Raise, Raised, Rc, ReplyState, Search, Trap,
+    TrappedCondition, body_of, names_no_error, throw_syntax_condition,
 };
 use crate::error::FailureSite;
 use crate::run::interpret::Pause;
@@ -1302,6 +1302,7 @@ impl Interp {
                 object: pending.object,
             }));
         let queued_before = self.activity.pending_traps.len();
+        let here = self.activation().id;
         // `CallType::Subroutine` because a `CALL ON` handler is a `CALL`, and
         // that reaches `PARSE SOURCE` when the trap's name resolves to a
         // `::ROUTINE` rather than to a label. A trapped `USER` condition whose
@@ -1315,7 +1316,7 @@ impl Interp {
         let ended = pinned!(
             self,
             crate::pinning::PinKind::TrapHandler,
-            self.resolve_and_run_call_over(&trap.label, true, arguments, CallType::Subroutine,)
+            self.run_trap_handler_call(&trap.label, arguments, here)
         );
         // A trap queued by the handler that just ran is not one the
         // interrupted clause owes, and `in_clause`'s tripwire has to be able

@@ -1746,3 +1746,14 @@ FINALLY clause starts, called from the INTERPRET clause. ooRexx drops them,
 for a CATCH clause and for a FINALLY clause alike, though it runs them where a
 `SIGNAL ON` trap takes the condition
 ([rule](r:instr.interpret.deviation.191)). Ruled by the owner on 2026-12-03.
+
+## 193. A host's HALT at a CALL trap's internal routine inside a CATCH HALT block
+
+A request to halt that the host answers at the end of a clause that also
+raised a condition whose `CALL ON` trap calls an internal routine is raised as
+that routine starts. Where the clause is inside a DO block with a CATCH clause
+for HALT, the CATCH clause takes it and the block ends, as for any HALT the
+block's clauses raise. ooRexx calls the clear of the host's halt exit, drops
+the routine, and goes on with the block's next clause without running the
+CATCH clause ([rule](r:cond.halt.deviation.193)). Ruled by the owner on
+2026-12-03.

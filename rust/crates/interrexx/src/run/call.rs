@@ -1490,20 +1490,41 @@ impl Interp {
         }
     }
 
-    /// [`Interp::resolve_fixed_call`], then the routine search, then the call,
-    /// over `arguments` already evaluated, as a `CALL ON` trap passes its
-    /// condition object.
-    pub(crate) fn resolve_and_run_call_over(
+    /// [`Interp::resolve_fixed_call`], then the routine search, then the call
+    /// of the `CALL ON` handler `name` that the boundary of a clause of `caller`
+    /// delivers, over `arguments` already evaluated (the condition object). Where the handler is an
+    /// internal routine and a halt request waits for that boundary too, the
+    /// halt is the routine's: it is raised at the routine's label, before its
+    /// first instruction runs (`r[cond.halt.raise]`).
+    pub(crate) fn run_trap_handler_call(
         &mut self,
         name: &[u8],
-        search_labels: bool,
         arguments: Vec<Option<ObjRef>>,
-        call_type: CallType,
+        caller: crate::activation::ActivationId,
     ) -> Result<Ended, Failure> {
-        let resolved = match self.resolve_fixed_call(name, search_labels)? {
+        let resolved = match self.resolve_fixed_call(name, true)? {
             Some(resolved) => resolved,
             None => self.resolve_routine_call(name)?,
         };
+        let label = matches!(resolved, Resolved::Label(_));
+        if !label {
+            return self.run_resolved_call_over(resolved, name, arguments, CallType::Subroutine);
+        }
+        let begun = self.begin_evaluated_call(resolved, name, arguments, CallType::Subroutine)?;
+        if let Begun::Entered = begun {
+            self.move_halt_request(caller);
+        }
+        self.complete_call(begun)
+    }
+
+    /// The rest of [`Interp::run_trap_handler_call`], for `resolved`.
+    fn run_resolved_call_over(
+        &mut self,
+        resolved: Resolved,
+        name: &[u8],
+        arguments: Vec<Option<ObjRef>>,
+        call_type: CallType,
+    ) -> Result<Ended, Failure> {
         if let Resolved::Builtin(target) = resolved {
             let mark = self.activity.value_buffer.len();
             self.activity.value_buffer.extend(arguments);
@@ -1514,6 +1535,22 @@ impl Interp {
         }
         let begun = self.begin_evaluated_call(resolved, name, arguments, call_type)?;
         self.complete_call(begun)
+    }
+
+    /// Hands the halt request queued for `from` to the running activation,
+    /// whose next boundary raises it.
+    fn move_halt_request(&mut self, from: crate::activation::ActivationId) {
+        let to = self.activation().id;
+        let depth = self.activity.fragment_depth;
+        if let Some(pending) = self
+            .activity
+            .pending_traps
+            .iter_mut()
+            .find(|pending| pending.request && pending.activation == from)
+        {
+            pending.activation = to;
+            pending.fragment_depth = depth;
+        }
     }
 
     /// Builds the object a `>name` or `<name` term answers: the variable
