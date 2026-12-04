@@ -1511,6 +1511,14 @@ FINALLY clause starts, called from the INTERPRET clause. ooRexx drops them,
 for a CATCH clause and for a FINALLY clause alike, though it runs them where a
 <code>SIGNAL ON</code> trap takes the condition
 (<a href="instructions/interpret.html#r-instr.interpret.deviation.191">rule</a>). Ruled by the owner on 2026-12-03.</p>
+<h2 id="194-a-call-trap-handlers-error-that-a-finally-clauses-waiting-signal-trap-doesnt-take"><a class="header" href="#194-a-call-trap-handlers-error-that-a-finally-clauses-waiting-signal-trap-doesnt-take">194. A CALL trap handler's error that a FINALLY clause's waiting SIGNAL trap doesn't take</a></h2>
+<p>Where a clause raises a condition that a <code>SIGNAL ON</code> trap takes and leaves a
+block with a FINALLY clause, the <code>CALL ON</code> handlers the clause owes run as the
+FINALLY clause starts, with the SIGNAL trap still on. An error one of them
+raises that neither it nor that trap takes is raised in the FINALLY clause,
+and with nothing to take it ends the program. ooRexx drops the error and goes
+on to the trap's label as if the handler had returned
+(<a href="instructions/finally.html#r-instr.finally.deviation.194">rule</a>). Ruled by the owner on 2026-12-04.</p>
 
                     </main>
 

@@ -10537,7 +10537,7 @@ VAR
 <pre><code>DO ... [CATCH ...]... [FINALLY [instructions]] END [name]
 </code></pre>
 <p class="references">rexxref: CATCH and FINALLY Blocks &gt; FINALLY Clauses</p>
-<p class="deviations">Deviations: D187, D188</p>
+<p class="deviations">Deviations: D187, D188, D194</p>
 <p>FINALLY is a clause at the end of a DO, LOOP or SELECT block. The instructions
 that follow it, up to the END of the block, form the FINALLY clause of the
 block. Whenever control leaves the block, by any route, the clause runs first,
@@ -11397,6 +11397,33 @@ body
 clause
      8 *-* end
 </code></pre>
+<div class="rule" id="r-instr.finally.deviation.194"><a href="instructions/finally.html#r-instr.finally.deviation.194">[instr.finally.deviation.194]</a></div>
+<p>A condition that a <code>CALL ON</code> handler run as a FINALLY clause starts raises,
+and that neither the handler nor the <code>SIGNAL ON</code> trap still on for the
+condition the block is left for takes, goes on as one the FINALLY clause
+raised (<a href="instructions/finally.html#r-instr.finally.handlers">the handlers rule</a>,
+<a href="instructions/../deviations.html">Deviation 194</a>): here nothing takes the handler's error, so
+it ends the program. ooRexx drops the error, whether the handler is a
+<code>::routine</code> or an internal routine: the handler ends at it, and the trap
+answers the condition the block is left for, with <code>SIGL</code> the line of the
+clause the block is left from. Where the clause leaves no FINALLY clause, both
+end the program with the error.</p>
+<pre><code class="language-rexx">call on notready name r
+signal on novalue
+do
+  x = linein('no-such-file.txt') || zzq
+finally
+  say 'clause'
+end
+exit
+novalue: say 'novalue' sigl; exit
+::routine r
+  say 'r'
+  y = 1 + 'a'
+</code></pre>
+<pre><code class="language-output rc=215">r
+</code></pre>
+<p class="example-status">Exit code 215.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="forward"><a class="header" href="#forward">FORWARD</a></h1>
 <pre><code>FORWARD [TO expr] [MESSAGE expr] [ARGUMENTS expr | ARRAY (expr, ...)] [CLASS expr] [CONTINUE]
 </code></pre>
@@ -137665,6 +137692,14 @@ FINALLY clause starts, called from the INTERPRET clause. ooRexx drops them,
 for a CATCH clause and for a FINALLY clause alike, though it runs them where a
 <code>SIGNAL ON</code> trap takes the condition
 (<a href="instructions/interpret.html#r-instr.interpret.deviation.191">rule</a>). Ruled by the owner on 2026-12-03.</p>
+<h2 id="194-a-call-trap-handlers-error-that-a-finally-clauses-waiting-signal-trap-doesnt-take"><a class="header" href="#194-a-call-trap-handlers-error-that-a-finally-clauses-waiting-signal-trap-doesnt-take">194. A CALL trap handler's error that a FINALLY clause's waiting SIGNAL trap doesn't take</a></h2>
+<p>Where a clause raises a condition that a <code>SIGNAL ON</code> trap takes and leaves a
+block with a FINALLY clause, the <code>CALL ON</code> handlers the clause owes run as the
+FINALLY clause starts, with the SIGNAL trap still on. An error one of them
+raises that neither it nor that trap takes is raised in the FINALLY clause,
+and with nothing to take it ends the program. ooRexx drops the error and goes
+on to the trap's label as if the handler had returned
+(<a href="instructions/finally.html#r-instr.finally.deviation.194">rule</a>). Ruled by the owner on 2026-12-04.</p>
 
                     </main>
 
