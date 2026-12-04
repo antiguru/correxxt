@@ -170,10 +170,15 @@ fn listed() -> Vec<String> {
 /// at 100,000 levels outlasts any test run, so the stress run leaves them out.
 /// `call_depth_deep_call.rex` and `call_depth_deep_function.rex` take their
 /// place: each fails 4,000 levels down and builds its condition over every
-/// level, as a recursion stopped by the cap does.
+/// level, as a recursion stopped by the cap does. `forward_bare_cap.rex` has
+/// no stand-in of its own, so the bare FORWARD chain it builds is not run
+/// under collection at every allocation. A program that recurses
+/// until the cap keeps only that recursion, so the stress run loses nothing
+/// else with it.
 const CAP_PROGRAMS: &[&str] = &[
     "lang/call_depth_cap_call.rex",
     "lang/call_depth_cap_function.rex",
+    "lang/forward_bare_cap.rex",
 ];
 
 /// Every program the stress run leaves out is one the subset files name, so
