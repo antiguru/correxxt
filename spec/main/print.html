@@ -12778,7 +12778,7 @@ if 1; then: say 1 =&gt; 18.1
 <pre><code>INTERPRET expression
 </code></pre>
 <p class="references">ANSI: 6.3.2.62, 8.3.10; rexxref: Keyword Instructions &gt; INTERPRET</p>
-<p class="deviations">Deviations: D51, D66, D76, D191</p>
+<p class="deviations">Deviations: D51, D66, D76, D191, D199</p>
 <p>INTERPRET evaluates an expression and runs the string that results as
 instructions, at the place where the INTERPRET stands. The instructions of the
 text are those of the clause's own routine, method or program: they read and
@@ -13272,6 +13272,79 @@ notready:
 <pre><code class="language-output">handler 4
 fin
 caught 42
+</code></pre>
+<div class="rule" id="r-instr.interpret.deviation.199"><a href="instructions/interpret.html#r-instr.interpret.deviation.199">[instr.interpret.deviation.199]</a></div>
+<p>A condition that a <code>CALL ON</code> trap took while the handlers owed by the last
+clause of the text of an INTERPRET ran, and that is still waiting when the
+text ends, is owed by the INTERPRET clause: its handler is called at the
+INTERPRET clause's own boundary, and an internal routine sees the INTERPRET
+clause's line in <code>SIGL</code>. This holds where the text ends with a RETURN too,
+which ends the INTERPRET clause's routine after that boundary, and where it
+ends with a SIGNAL, which goes to its label after that boundary, as the second
+and third examples show. Where it ends with an EXIT, the condition is dropped.
+A HALT that a host asks for at that boundary is one such condition, so its
+<code>CALL ON HALT</code> handler runs. ooRexx does this only where the host has a halt
+exit installed. With none, as here, it defers the condition to the next
+condition that a <code>CALL ON</code> trap takes in the same activation, and loses it
+when the activation ends first, so the examples print no <code>h2</code> line (<a href="instructions/../deviations.html">Deviation
+199</a>).</p>
+<pre><code class="language-rexx">call on user c1 name h1
+call on user c2 name h2
+interpret 'zq = raiser()'
+say 'after' zq
+exit
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  raise user c2 return 1
+h2:
+  say 'h2' sigl
+  return
+</code></pre>
+<pre><code class="language-output">h1 3
+h2 3
+after 5
+</code></pre>
+<pre><code class="language-rexx">call on user c1 name h1
+call on user c2 name h2
+say 'after' sub()
+exit
+sub:
+  interpret 'return raiser()'
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  raise user c2 return 1
+h2:
+  say 'h2' sigl
+  return
+</code></pre>
+<pre><code class="language-output">h1 6
+h2 6
+after 5
+</code></pre>
+<pre><code class="language-rexx">call on user c1 name h1
+call on user c2 name h2
+interpret 'signal value raiser()'
+say 'not reached'
+exit
+raiser:
+  raise user c1 return 'LAB'
+lab:
+  say 'at lab' sigl
+  exit
+h1:
+  say 'h1' sigl
+  raise user c2 return 1
+h2:
+  say 'h2' sigl
+  return
+</code></pre>
+<pre><code class="language-output">h1 3
+h2 3
+at lab 3
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="iterate"><a class="header" href="#iterate">ITERATE</a></h1>
 <pre><code>ITERATE [name]
@@ -138259,6 +138332,18 @@ running, and the CALL trap is <code>ON</code> again, so a condition raised for i
 routine again. ooRexx keeps the trap <code>DELAY</code> until a CALL ON or CALL OFF for
 the condition (<a href="conditions/traps.html#r-cond.traps.deviation.198">rule</a>). Ruled by the owner on
 2026-12-04.</p>
+<h2 id="199-a-condition-left-waiting-when-the-text-of-an-interpret-ends"><a class="header" href="#199-a-condition-left-waiting-when-the-text-of-an-interpret-ends">199. A condition left waiting when the text of an INTERPRET ends</a></h2>
+<p>A condition that a <code>CALL ON</code> trap took while the handlers owed by the last
+clause of the text of an INTERPRET ran is still waiting when the text ends.
+Its handler runs at the INTERPRET clause's boundary, called from the INTERPRET
+clause, before a RETURN that ended the text returns or a SIGNAL that ended it
+goes to its label, so that no such condition is lost, a HALT that a host asked
+for included. ooRexx does the same where the host has a halt exit installed.
+With no exits, as with its <code>rexx</code> command, it defers the condition to the next
+condition that a <code>CALL ON</code> trap takes in that activation, and runs its handler
+then, with that clause's line in <code>SIGL</code>; the condition is lost when the
+activation ends first. Where the text ends with an EXIT, both drop it
+(<a href="instructions/interpret.html#r-instr.interpret.deviation.199">rule</a>). Ruled by the owner on 2026-12-04.</p>
 
                     </main>
 
