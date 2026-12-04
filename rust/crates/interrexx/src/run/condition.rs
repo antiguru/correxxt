@@ -1145,7 +1145,8 @@ impl Interp {
                     // earlier handler's `EXIT` has already ended: its own
                     // `SIGNAL ON` trap takes it and the `EXIT` stands, and
                     // nothing else of it does, a `CATCH` included; the
-                    // error goes on to its caller (`r[cond.traps.call.exit]`).
+                    // error goes on to its caller
+                    // (`r[cond.traps.call.exit.syntax]`).
                     if self
                         .trap_for(b"SYNTAX")
                         .is_some_and(|trap| !trap.call && !trap.catch)
@@ -1160,7 +1161,10 @@ impl Interp {
             if let Some(exit) = delivered {
                 // An internal routine's queue, or a fragment's, is dropped
                 // with it (`r[cond.traps.call.exit]`).
-                if depth > 0 || self.activation().entry == Entry::InternalCall {
+                // The depth counts the activity's fragments, so a routine
+                // called from one is at a depth above zero too: only the
+                // running activation's own fragments count here.
+                if self.fragments_within(0) > 0 || self.activation().entry == Entry::InternalCall {
                     return Ok(Some(exit));
                 }
                 exited = Some(exit);

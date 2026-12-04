@@ -633,14 +633,10 @@ ends with the value of the last EXIT that ran, or with none where that EXIT
 had none. The trap whose routine exited stays `DELAY` while they run, so it
 answers nothing more. Where the clause is one of an internal routine or of the
 text of an INTERPRET, the routines still to be called for it are not called,
-as the second and third examples show. A SYNTAX error that one of the
-routines still to be called raises, and does not trap itself, is taken by a
-SIGNAL ON trap of the activation the EXIT ended, which drops it, so that the
-EXIT stands. Where that activation has no such trap, nothing else of it takes
-the error, not even a CATCH there: the error goes on to the caller of the
-`::ROUTINE` or method, whose traps take it as any error that leaves a routine,
-and where the activation is the program itself it ends the program as an
-untrapped error, as the last three examples show.
+as the second and third examples show. A clause of a `::ROUTINE` that the
+text of an INTERPRET calls is a clause of that routine, not of the text, so
+the routines still to be called for it are called, as the fourth example
+shows.
 
 ```rexx
 address system
@@ -693,6 +689,43 @@ e: say 'e'; return
 ```output rc=5
 n
 ```
+
+```rexx
+interpret 'call r; say "interp after" result'
+say 'main after' result
+exit
+::routine r
+address system
+call on notready name n
+call on error name e
+'exit 3' || left(linein('no-such-file.txt'), 0)
+say 'not reached'
+return 1
+n: say 'n'; exit 5
+e: say 'e'; exit 6
+```
+
+```output
+n
+e
+interp after 6
+main after 6
+```
+
+r[cond.traps.call.exit.syntax]
+After an EXIT that [the rule above](r:cond.traps.call.exit) lets stand, a
+SYNTAX error that one of the routines still to be called raises is answered
+first by the traps of that routine, as any error is, and an internal routine
+has the traps it inherited from the activation the EXIT ended among them. An
+error that none of them takes reaches that activation, and so does a RAISE
+SYNTAX with EXIT in an internal routine, which is raised at the level of the
+activation, not in the routine ([the RAISE rule](r:instr.raise.exit)). A
+SIGNAL ON trap of that activation then takes the error and drops it, so that
+the EXIT stands. Where that activation has no such trap, nothing else of it
+takes the error, not even a CATCH there: the error goes on to the caller of
+the `::ROUTINE` or method, whose traps take it as any error that leaves a
+routine, and where the activation is the program itself it ends the program as
+an untrapped error. The three examples below show these three cases.
 
 ```rexx
 address system
