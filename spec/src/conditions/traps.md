@@ -628,8 +628,8 @@ it makes to the states of the traps are undone when it returns: a CALL OFF in
 it does not leave the trap `OFF`, and a CALL ON with another name does not
 change the name. While it runs, the state of the trap that called it is
 `DELAY`, as [CONDITION](r:bif.condition.status) shows. A handler that an error
-leaves, where a `SIGNAL ON` trap or a CATCH clause of its caller takes the
-error, has stopped running too, and the trap that called it is `ON` again
+leaves, where a `SIGNAL ON` trap or a CATCH clause of an activation the
+error reaches takes it, has stopped running too, and the trap that called it is `ON` again
 ([Deviation 198](r:cond.traps.deviation.198)). Where the trap that takes the
 error is the handler's own, the program goes on inside the handler, and the
 trap stays `DELAY` for as long as it does.
@@ -1211,7 +1211,8 @@ end 2
 
 r[cond.traps.deviation.198]
 When an error leaves a `CALL ON` handler and a `SIGNAL ON` trap or a CATCH
-clause of the handler's caller takes it, the handler has stopped running, and
+clause of an activation the error reaches takes it, the handler has stopped
+running, and
 the CALL trap is `ON` again
 ([`r[cond.traps.call.state]`](r:cond.traps.call.state)): a condition raised
 for it later calls the routine again. ooRexx keeps the trap `DELAY` after such
