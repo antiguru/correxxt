@@ -844,9 +844,10 @@ sub:
 <p><strong>Note.</strong> A method or routine that traces from its first clause also
 writes a line with the flag <code>&gt;I&gt;</code> when it is entered and <code>&lt;I&lt;</code> when it
 returns, and the text of those lines names the package. The book does not
-specify them. A program that the <code>rexx</code> command or an embedding's
-<code>CallProgram</code> runs writes neither line, while a program called as a routine
-does.</p>
+specify them. A program that the <code>rexx</code> command or an embedding runs
+writes neither line, whether through <code>CallProgram</code> or through <code>RexxStart</code>
+as a command, a subroutine or a function, while a program called as a
+routine does.</p>
 </blockquote>
 <h2 id="the-tags"><a class="header" href="#the-tags">The tags</a></h2>
 <div class="rule" id="r-instr.trace.tags"><a href="#r-instr.trace.tags">[instr.trace.tags]</a></div>
