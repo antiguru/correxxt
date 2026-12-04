@@ -507,1374 +507,1425 @@ enum BranchEnd {
     Escaped(Flow),
 }
 
-/// The ops of one clause region, `$ops`, in order, as `Op::Clause`'s arm
-/// runs them from `$from`. The region leaves through `break $region` with the
-/// op the counter goes to, `break $cold` with its `Result<RegionEnd,
-/// Failure>`, or, where `$top` holds, `break $park` with the [`Park`] of a call
-/// op that entered its callee.
-macro_rules! region_ops {
-    (
-        $self:ident,
-        $code:ident,
-        $chunk:ident,
-        $registers:ident,
-        $source:ident,
-        $regions:ident,
-        $clause:ident,
-        $index:ident,
-        $stale:ident,
-        $header:ident,
-        $end:ident,
-        $ops:ident,
-        $from:expr,
-        $top:expr,
-        $cold:lifetime,
-        $region:lifetime,
-        $park:lifetime
-    ) => {
-        let mut remaining = $ops.iter();
-        'region_loop: while let Some(region_op) = remaining.next() {
-            let deliver: Deliver = 'entered: {
-            match region_op {
-                // **No gate**: this op exists only in a chunk
-                // compiled under a setting that echoes, which is
-                // the decision. `stale` is the one thing that
-                // can withdraw it, and then the clause unit has
-                // already asked the current setting instead.
-                Op::TraceClause { $index } => {
-                    debug_assert_names_the_clause(
-                        $code,
-                        *$index,
-                        $clause,
-                        "TraceClause",
-                    );
-                    if !$stale && !$self.take_catch_echo(*$index as usize) {
-                        #[cfg(test)]
-                        count_trace_op_echo();
-                        // The indent this clause's own entry
-                        // computed, read back rather than
-                        // recomputed: `enter_stepped_clause`
-                        // sets this field to `printed_indent`
-                        // for the clause it is opening and
-                        // nothing between there and here writes
-                        // it, so the two engines cannot come to
-                        // print an echo at two different indents
-                        // for one clause.
-                        let indent =
-                            $self.activity.clause_state.current_value_indent;
-                        $self.echo_compiled_clause($source, $clause, indent);
-                        // A failed delivery abandons the clause it echoes.
-                        if !$self.activity.pending_traps.is_empty()
-                            && let Some(failure) = $self.take_trace_failure()
-                        {
-                            break $cold Err(failure);
-                        }
-                    }
-                }
-                // **Every one of these bodies is behind
-                // a call.** What they do is small, but
-                // what they *contain* is not -- a `Vec`
-                // push carries its own growth path and an
-                // argument echo builds a rendering -- and
-                // inlining either into the driver's frame
-                // is paid by every op in the stream.
-                // Measured with the bodies written out
-                // here, `varlookup` -- which never
-                // executes one -- retired 5.97% more
-                // instructions, `compound` 4.14%.
-                Op::PushArg { src } => {
-                    $self.push_call_arg($registers, *src);
-                }
-                Op::TraceArgument { src } => {
-                    if !$self.tracing_intermediates() {
-                        continue 'region_loop;
-                    }
-                    if $self.trace_call_arg_op($registers, *src) {
-                        break $cold Err($self.take_held_trace_failure());
-                    }
-                }
-                Op::CallArgs {
-                    node,
-                    site,
-                    argc,
-                    dst,
-                } => {
-                    debug_assert!(
-                        $chunk.holds_register(*dst),
-                        "op writes register {dst} outside the region the chunk \
-                     reserved"
-                    );
-                    // **The body is behind a call and not
-                    // written here**, which is layout
-                    // rather than style: a call's
-                    // resolution, its argument run and its
-                    // outcome are wide, and inlining them
-                    // into the driver's own frame raises
-                    // the register pressure every *other*
-                    // op then pays. Measured: with this
-                    // body inline, `varlookup` -- which
-                    // calls nothing at all -- retired 4.9%
-                    // more instructions.
-                    if $top {
-                        match $self.begin_call_args(
-                            $code, $chunk, *node, *site, *argc,
-                        ) {
-                            Ok(Started::Ran(value)) => $registers.set(*dst, value),
-                            Ok(Started::Entered) => {
-                            break 'entered Deliver::Register(*dst);
-                            }
-                            Err(failure) => break $cold Err(failure),
-                        }
-                        continue 'region_loop;
-                    }
-                    match $self.run_call_args(
-                        $code, $chunk, *node, *site, *argc,
-                    ) {
-                        Ok(value) => {
-                            $registers.set(*dst, value);
-                        }
-                        Err(failure) => break $cold Err(failure),
-                    }
-                }
-                // The `>F>` line the op above owes, emitted
-                // behind it: a value line follows the value.
-                Op::TraceFunction { node, src } => {
-                    // **The gate in front of the lookup, not
-                    // only inside `trace_intermediate`.** That
-                    // function returns immediately under the
-                    // same condition, so this changes no
-                    // output; what it changes is that an
-                    // untraced run reads no node it is not
-                    // going to print.
-                    if !$self.tracing_intermediates() {
-                        continue 'region_loop;
-                    }
-                    let value = $registers.get(*src);
-                    if let Err(failure) =
-                        $self.trace_intermediate_op($code, *node, value)
-                    {
-                        break $cold Err(failure);
-                    }
-                }
-                // A send whose receiver and arguments ops of this region
-                // computed. Its body is behind a call for the reason
-                // `Op::CallArgs`'s arm gives.
-                Op::Send { recv, dst, .. } | Op::SendWith { recv, dst, .. } => {
-                    debug_assert!(
-                        $chunk.holds_register(*recv) && $chunk.holds_register(*dst),
-                        "op reads or writes a register outside the region the chunk \
-                     reserved"
-                    );
-                    if $top {
-                        match $self.begin_send_op($chunk, $registers, region_op) {
-                            Ok(Started::Ran(value)) => $registers.set(*dst, value),
-                            Ok(Started::Entered) => {
-                            break 'entered Deliver::Send;
-                            }
-                            Err(failure) => break $cold Err(failure),
-                        }
-                        continue 'region_loop;
-                    }
-                    if let Err(failure) =
-                        $self.run_send_op($chunk, $registers, region_op)
-                    {
-                        break $cold Err(failure);
-                    }
-                }
-                Op::Reference { node, dst } => {
-                    debug_assert!(
-                        $chunk.holds_register(*dst),
-                        "op writes register {dst} outside the region the chunk reserved"
-                    );
-                    match $self.reference_op($code, *node) {
-                        Ok(value) => $registers.set(*dst, value),
-                        Err(failure) => break $cold Err(failure),
-                    }
-                }
-                Op::ClassAt { node, dst } => {
-                    debug_assert!(
-                        $chunk.holds_register(*dst),
-                        "op writes register {dst} outside the region the chunk reserved"
-                    );
-                    match $self.class_at_op($code, *node) {
-                        Ok(value) => $registers.set(*dst, value),
-                        Err(failure) => break $cold Err(failure),
-                    }
-                }
-                Op::SendScope { recv, scope } => {
-                    debug_assert!(
-                        $chunk.holds_register(*recv) && $chunk.holds_register(*scope),
-                        "op reads a register outside the region the chunk reserved"
-                    );
-                    if let Err(failure) =
-                        $self.check_send_scope($registers.get(*recv), $registers.get(*scope))
-                    {
-                        break $cold Err(failure);
-                    }
-                }
-                Op::List { argc, dst } => {
-                    debug_assert!(
-                        $chunk.holds_register(*dst),
-                        "op writes register {dst} outside the region the chunk \
-                     reserved"
-                    );
-                    if let Err(failure) = $self.build_list($registers, *argc, *dst) {
-                        break $cold Err(failure);
-                    }
-                }
-                // **A native expression op**:
-                // the literal's value, built from the chunk's
-                // own interned bytes through `Interp::literal`.
-                // It emits nothing -- `Op::TraceLiteral` below
-                // is the line that loading a literal owes.
-                Op::Const { dst, konst } => {
-                    debug_assert!(
-                        $chunk.holds_register(*dst),
-                        "op writes register {dst} outside the region the chunk \
-                     reserved"
-                    );
-                    // **Built once for the whole run.** The
-                    // value is interned into the chunk on the
-                    // first execution and read from it after
-                    // that, which is what stops this op
-                    // allocating a fresh object for a literal
-                    // longer than the handle carries inline --
-                    // 560,000 times on the pinned `rexxcps`
-                    // before this. `Chunk::interned`'s own doc
-                    // has why the shared value is safe and why
-                    // `NIL` is the empty state.
-                    let mut value = $chunk.interned_konst(*konst);
-                    if value == ObjRef::NIL {
-                        let Some(bytes) = $chunk.konst(*konst) else {
-                            break $cold Err(
-                                Loud::constant_out_of_range().into()
-                            );
-                        };
-                        #[cfg(test)]
-                        count_const_build();
-                        value = $self.interned_literal(bytes);
-                        debug_assert_ne!(
-                            value,
-                            ObjRef::NIL,
-                            "a constant interned to the handle that means \
-                         'not built yet', so it would be rebuilt on every \
-                         execution and the cache would be dead code"
-                        );
-                        $chunk.remember_konst(*konst, value);
-                    }
-                    $registers.set(*dst, value);
-                }
-                // A constant symbol's own value: its upcased
-                // spelling, built through the same
-                // `Interp::literal` `Op::Const` above uses and
-                // read out of the symbol table `code` carries.
-                // It emits nothing -- the
-                // `Op::TraceLiteral` below is the line it owes
-                // too, because both print `>L>`.
-                Op::LoadConstant { symbol, dst } => {
-                    debug_assert!(
-                        $chunk.holds_register(*dst),
-                        "op writes register {dst} outside the region the chunk \
-                     reserved"
-                    );
-                    // Interned exactly as `Op::Const`'s value
-                    // is, and keyed by the symbol's own id --
-                    // so the symbol table is read once for the
-                    // whole run rather than on every execution.
-                    let mut value = $chunk.interned_symbol(*symbol);
-                    if value == ObjRef::NIL {
-                        #[cfg(test)]
-                        count_load_constant_build();
-                        value = $self.interned_literal(
-                            $code.symbols.name(*symbol).as_bytes(),
-                        );
-                        debug_assert_ne!(
-                            value,
-                            ObjRef::NIL,
-                            "a constant symbol interned to the handle that means \
-                         'not built yet', so it would be rebuilt on every \
-                         execution and the cache would be dead code"
-                        );
-                        $chunk.remember_symbol(*symbol, value);
-                    }
-                    $registers.set(*dst, value);
-                }
-                // The `>L>` line of one literal. **Its own op**,
-                // because the load emits nothing and `eval.rs`
-                // emits this as a side effect of evaluating --
-                // so a promoted clause with no such op drops the
-                // line while every line after it still matches.
-                Op::TraceLiteral { src } => {
-                    debug_assert!(
-                        $chunk.holds_register(*src),
-                        "op reads register {src} outside the region the chunk \
-                     reserved"
-                    );
-                    // **The gate in front of the register read,
-                    // not only inside `echo_literal`.** That
-                    // function returns immediately under the
-                    // same condition, so this changes no output;
-                    // what it changes is that an untraced run
-                    // does not reach for a value it is not going
-                    // to print, and a register read is a load
-                    // per echo op in a stream that
-                    // carries one behind every literal, read
-                    // and operator. Measured over this arm and
-                    // the other value-echo arms carrying the
-                    // same gate, with the read moved behind it:
-                    // `bench-programs/varlookup.rex` 23.751 to
-                    // 21.737 billion user instructions and the
-                    // pinned `rexxcps` 11.427 to 11.060
-                    // billion.
-                    if !$self.tracing_intermediates() {
-                        continue 'region_loop;
-                    }
-                    let value = $registers.get(*src);
-                    $self.echo_literal(value);
-                }
-                // **The second native expression op**: one bare
-                // symbol's own value, through
-                // `Interp::read_symbol`. It emits
-                // nothing -- `Op::TraceRead` below is what
-                // reading a symbol owes.
-                Op::Load {
-                    symbol,
-                    read,
-                    at,
-                    dst,
-                } => {
-                    debug_assert!(
-                        $chunk.holds_register(*dst),
-                        "op writes register {dst} outside the region the chunk \
-                     reserved"
-                    );
-                    let at = at.resolved();
-                    // **The tripwire for a chunk run against a
-                    // plan that is not the one it was compiled
-                    // from.** `at` was read out of that plan's
-                    // `by_symbol`, which is the map `Code::slot_for`
-                    // reads, so a mismatch here is two
-                    // different plans for one body -- and it
-                    // would read somebody else's slot rather
-                    // than fail, which is a wrong value found by
-                    // chasing it.
-                    debug_assert!(
-                        at.is_none()
-                            || matches!(read, SymbolRead::Environment)
-                            || $code.slot_for(*symbol) == at,
-                        "a compiled read names a slot this body's plan does not \
-                     give its symbol"
-                    );
-                    // **The simple read is resolved here rather
-                    // than through `read_symbol`, and that is a
-                    // measurement.** A simple read is a slot
-                    // index; reaching it through the shared
-                    // function costs an out-of-line call, a
-                    // match on `SymbolRead`, a tuple return and
-                    // a `Result` return, per read. Measured with
-                    // the marginal method -- a body run at N and
-                    // 2N iterations, differenced -- `z = a` costs
-                    // 479 user instructions per execution through
-                    // `read_symbol` and 431 resolved here, while
-                    // `z = 1` is unmoved at 367, which is the
-                    // control saying the change reached the read
-                    // and nothing else.
-                    let value = match read {
-                        SymbolRead::Simple => {
-                            let (value, novalue) = match at {
-                                Some(slot) => {
-                                    $self.read_slot($code, *symbol, slot)
+/// How [`Interp::region_ops`] left its region.
+enum RegionExit {
+    /// Every op ran: the region ends where its clause does.
+    Done,
+    /// An op sent the counter to this op.
+    Next(u32),
+    /// A `Flow` the enclosing range settles, or a failure.
+    Cold(Result<RegionEnd, Failure>),
+    /// An op parked: a call entered its callee, or an instruction parked or
+    /// forwarded.
+    Park(Park),
+}
+
+impl Interp {
+    /// Runs the ops of one clause region, `ops`, from `from`, as `Op::Clause`'s
+    /// arm does, and answers how the region left as a [`RegionExit`]. The
+    /// region parks only where `top` holds. `header` holds a `DO`/`LOOP`
+    /// header's values across the region.
+    ///
+    /// Always inlined, so that each caller gets the whole dispatch in its own
+    /// frame.
+    ///
+    /// The `'cold`, `'region` and `'park` blocks are kept on purpose. Measure a
+    /// change to the method's shape.
+    #[inline(always)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the region's state, which the callers hold as locals"
+    )]
+    fn region_ops(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
+        source: Option<&ProgramSource>,
+        regions: &mut ClauseRegions<'_>,
+        clause: &Instruction,
+        index: usize,
+        stale: bool,
+        header: &mut Option<LoopHeaderValues>,
+        end: u32,
+        ops: &[Op],
+        from: u32,
+        top: bool,
+    ) -> RegionExit {
+        let ran: Result<RegionEnd, Failure> = 'cold: {
+            let next: u32 = 'region: {
+                let park: Park = 'park: {
+                    let mut remaining = ops.iter();
+                    'region_loop: while let Some(region_op) = remaining.next() {
+                        let deliver: Deliver = 'entered: {
+                            match region_op {
+                                // **No gate**: this op exists only in a chunk
+                                // compiled under a setting that echoes, which is
+                                // the decision. `stale` is the one thing that
+                                // can withdraw it, and then the clause unit has
+                                // already asked the current setting instead.
+                                Op::TraceClause { index } => {
+                                    debug_assert_names_the_clause(
+                                        code,
+                                        *index,
+                                        clause,
+                                        "TraceClause",
+                                    );
+                                    if !stale && !self.take_catch_echo(usize::cast_from(*index)) {
+                                        #[cfg(test)]
+                                        count_trace_op_echo();
+                                        // The indent this clause's own entry
+                                        // computed, read back rather than
+                                        // recomputed: `enter_stepped_clause`
+                                        // sets this field to `printed_indent`
+                                        // for the clause it is opening and
+                                        // nothing between there and here writes
+                                        // it, so the two engines cannot come to
+                                        // print an echo at two different indents
+                                        // for one clause.
+                                        let indent =
+                                            self.activity.clause_state.current_value_indent;
+                                        self.echo_compiled_clause(source, clause, indent);
+                                        // A failed delivery abandons the clause it echoes.
+                                        if !self.activity.pending_traps.is_empty()
+                                            && let Some(failure) = self.take_trace_failure()
+                                        {
+                                            break 'cold Err(failure);
+                                        }
+                                    }
                                 }
-                                None => $self.read_at($code, *symbol, None),
-                            };
-                            if let Err(failure) =
-                                $self.novalue_check(novalue, value)
-                            {
-                                break $cold Err(failure);
+                                // **Every one of these bodies is behind
+                                // a call.** What they do is small, but
+                                // what they *contain* is not -- a `Vec`
+                                // push carries its own growth path and an
+                                // argument echo builds a rendering -- and
+                                // inlining either into the driver's frame
+                                // is paid by every op in the stream.
+                                // Measured with the bodies written out
+                                // here, `varlookup` -- which never
+                                // executes one -- retired 5.97% more
+                                // instructions, `compound` 4.14%.
+                                Op::PushArg { src } => {
+                                    self.push_call_arg(registers, *src);
+                                }
+                                Op::TraceArgument { src } => {
+                                    if !self.tracing_intermediates() {
+                                        continue 'region_loop;
+                                    }
+                                    if self.trace_call_arg_op(registers, *src) {
+                                        break 'cold Err(self.take_held_trace_failure());
+                                    }
+                                }
+                                Op::CallArgs {
+                                    node,
+                                    site,
+                                    argc,
+                                    dst,
+                                } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*dst),
+                                        "op writes register {dst} outside the region the chunk \
+                             reserved"
+                                    );
+                                    // **The body is behind a call and not
+                                    // written here**, which is layout
+                                    // rather than style: a call's
+                                    // resolution, its argument run and its
+                                    // outcome are wide, and inlining them
+                                    // into the driver's own frame raises
+                                    // the register pressure every *other*
+                                    // op then pays. Measured: with this
+                                    // body inline, `varlookup` -- which
+                                    // calls nothing at all -- retired 4.9%
+                                    // more instructions.
+                                    if top {
+                                        match self.begin_call_args(code, chunk, *node, *site, *argc)
+                                        {
+                                            Ok(Started::Ran(value)) => registers.set(*dst, value),
+                                            Ok(Started::Entered) => {
+                                                break 'entered Deliver::Register(*dst);
+                                            }
+                                            Err(failure) => break 'cold Err(failure),
+                                        }
+                                        continue 'region_loop;
+                                    }
+                                    match self.run_call_args(code, chunk, *node, *site, *argc) {
+                                        Ok(value) => {
+                                            registers.set(*dst, value);
+                                        }
+                                        Err(failure) => break 'cold Err(failure),
+                                    }
+                                }
+                                // The `>F>` line the op above owes, emitted
+                                // behind it: a value line follows the value.
+                                Op::TraceFunction { node, src } => {
+                                    // **The gate in front of the lookup, not
+                                    // only inside `trace_intermediate`.** That
+                                    // function returns immediately under the
+                                    // same condition, so this changes no
+                                    // output; what it changes is that an
+                                    // untraced run reads no node it is not
+                                    // going to print.
+                                    if !self.tracing_intermediates() {
+                                        continue 'region_loop;
+                                    }
+                                    let value = registers.get(*src);
+                                    if let Err(failure) =
+                                        self.trace_intermediate_op(code, *node, value)
+                                    {
+                                        break 'cold Err(failure);
+                                    }
+                                }
+                                // A send whose receiver and arguments ops of this region
+                                // computed. Its body is behind a call for the reason
+                                // `Op::CallArgs`'s arm gives.
+                                Op::Send { recv, dst, .. } | Op::SendWith { recv, dst, .. } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*recv) && chunk.holds_register(*dst),
+                                        "op reads or writes a register outside the region the chunk \
+                             reserved"
+                                    );
+                                    if top {
+                                        match self.begin_send_op(chunk, registers, region_op) {
+                                            Ok(Started::Ran(value)) => registers.set(*dst, value),
+                                            Ok(Started::Entered) => {
+                                                break 'entered Deliver::Send;
+                                            }
+                                            Err(failure) => break 'cold Err(failure),
+                                        }
+                                        continue 'region_loop;
+                                    }
+                                    if let Err(failure) =
+                                        self.run_send_op(chunk, registers, region_op)
+                                    {
+                                        break 'cold Err(failure);
+                                    }
+                                }
+                                Op::Reference { node, dst } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*dst),
+                                        "op writes register {dst} outside the region the chunk reserved"
+                                    );
+                                    match self.reference_op(code, *node) {
+                                        Ok(value) => registers.set(*dst, value),
+                                        Err(failure) => break 'cold Err(failure),
+                                    }
+                                }
+                                Op::ClassAt { node, dst } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*dst),
+                                        "op writes register {dst} outside the region the chunk reserved"
+                                    );
+                                    match self.class_at_op(code, *node) {
+                                        Ok(value) => registers.set(*dst, value),
+                                        Err(failure) => break 'cold Err(failure),
+                                    }
+                                }
+                                Op::SendScope { recv, scope } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*recv) && chunk.holds_register(*scope),
+                                        "op reads a register outside the region the chunk reserved"
+                                    );
+                                    if let Err(failure) = self.check_send_scope(
+                                        registers.get(*recv),
+                                        registers.get(*scope),
+                                    ) {
+                                        break 'cold Err(failure);
+                                    }
+                                }
+                                Op::List { argc, dst } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*dst),
+                                        "op writes register {dst} outside the region the chunk \
+                             reserved"
+                                    );
+                                    if let Err(failure) = self.build_list(registers, *argc, *dst) {
+                                        break 'cold Err(failure);
+                                    }
+                                }
+                                // **A native expression op**:
+                                // the literal's value, built from the chunk's
+                                // own interned bytes through `Interp::literal`.
+                                // It emits nothing -- `Op::TraceLiteral` below
+                                // is the line that loading a literal owes.
+                                Op::Const { dst, konst } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*dst),
+                                        "op writes register {dst} outside the region the chunk \
+                             reserved"
+                                    );
+                                    // **Built once for the whole run.** The
+                                    // value is interned into the chunk on the
+                                    // first execution and read from it after
+                                    // that, which is what stops this op
+                                    // allocating a fresh object for a literal
+                                    // longer than the handle carries inline --
+                                    // 560,000 times on the pinned `rexxcps`
+                                    // before this. `Chunk::interned`'s own doc
+                                    // has why the shared value is safe and why
+                                    // `NIL` is the empty state.
+                                    let mut value = chunk.interned_konst(*konst);
+                                    if value == ObjRef::NIL {
+                                        let Some(bytes) = chunk.konst(*konst) else {
+                                            break 'cold Err(Loud::constant_out_of_range().into());
+                                        };
+                                        #[cfg(test)]
+                                        count_const_build();
+                                        value = self.interned_literal(bytes);
+                                        debug_assert_ne!(
+                                            value,
+                                            ObjRef::NIL,
+                                            "a constant interned to the handle that means \
+                                 'not built yet', so it would be rebuilt on every \
+                                 execution and the cache would be dead code"
+                                        );
+                                        chunk.remember_konst(*konst, value);
+                                    }
+                                    registers.set(*dst, value);
+                                }
+                                // A constant symbol's own value: its upcased
+                                // spelling, built through the same
+                                // `Interp::literal` `Op::Const` above uses and
+                                // read out of the symbol table `code` carries.
+                                // It emits nothing -- the
+                                // `Op::TraceLiteral` below is the line it owes
+                                // too, because both print `>L>`.
+                                Op::LoadConstant { symbol, dst } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*dst),
+                                        "op writes register {dst} outside the region the chunk \
+                             reserved"
+                                    );
+                                    // Interned exactly as `Op::Const`'s value
+                                    // is, and keyed by the symbol's own id --
+                                    // so the symbol table is read once for the
+                                    // whole run rather than on every execution.
+                                    let mut value = chunk.interned_symbol(*symbol);
+                                    if value == ObjRef::NIL {
+                                        #[cfg(test)]
+                                        count_load_constant_build();
+                                        value = self.interned_literal(
+                                            code.symbols.name(*symbol).as_bytes(),
+                                        );
+                                        debug_assert_ne!(
+                                            value,
+                                            ObjRef::NIL,
+                                            "a constant symbol interned to the handle that means \
+                                 'not built yet', so it would be rebuilt on every \
+                                 execution and the cache would be dead code"
+                                        );
+                                        chunk.remember_symbol(*symbol, value);
+                                    }
+                                    registers.set(*dst, value);
+                                }
+                                // The `>L>` line of one literal. **Its own op**,
+                                // because the load emits nothing and `eval.rs`
+                                // emits this as a side effect of evaluating --
+                                // so a promoted clause with no such op drops the
+                                // line while every line after it still matches.
+                                Op::TraceLiteral { src } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*src),
+                                        "op reads register {src} outside the region the chunk \
+                             reserved"
+                                    );
+                                    // **The gate in front of the register read,
+                                    // not only inside `echo_literal`.** That
+                                    // function returns immediately under the
+                                    // same condition, so this changes no output;
+                                    // what it changes is that an untraced run
+                                    // does not reach for a value it is not going
+                                    // to print, and a register read is a load
+                                    // per echo op in a stream that
+                                    // carries one behind every literal, read
+                                    // and operator. Measured over this arm and
+                                    // the other value-echo arms carrying the
+                                    // same gate, with the read moved behind it:
+                                    // `bench-programs/varlookup.rex` 23.751 to
+                                    // 21.737 billion user instructions and the
+                                    // pinned `rexxcps` 11.427 to 11.060
+                                    // billion.
+                                    if !self.tracing_intermediates() {
+                                        continue 'region_loop;
+                                    }
+                                    let value = registers.get(*src);
+                                    self.echo_literal(value);
+                                }
+                                // **The second native expression op**: one bare
+                                // symbol's own value, through
+                                // `Interp::read_symbol`. It emits
+                                // nothing -- `Op::TraceRead` below is what
+                                // reading a symbol owes.
+                                Op::Load {
+                                    symbol,
+                                    read,
+                                    at,
+                                    dst,
+                                } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*dst),
+                                        "op writes register {dst} outside the region the chunk \
+                             reserved"
+                                    );
+                                    let at = at.resolved();
+                                    // **The tripwire for a chunk run against a
+                                    // plan that is not the one it was compiled
+                                    // from.** `at` was read out of that plan's
+                                    // `by_symbol`, which is the map `Code::slot_for`
+                                    // reads, so a mismatch here is two
+                                    // different plans for one body -- and it
+                                    // would read somebody else's slot rather
+                                    // than fail, which is a wrong value found by
+                                    // chasing it.
+                                    debug_assert!(
+                                        at.is_none()
+                                            || matches!(read, SymbolRead::Environment)
+                                            || code.slot_for(*symbol) == at,
+                                        "a compiled read names a slot this body's plan does not \
+                             give its symbol"
+                                    );
+                                    // **The simple read is resolved here rather
+                                    // than through `read_symbol`, and that is a
+                                    // measurement.** A simple read is a slot
+                                    // index; reaching it through the shared
+                                    // function costs an out-of-line call, a
+                                    // match on `SymbolRead`, a tuple return and
+                                    // a `Result` return, per read. Measured with
+                                    // the marginal method -- a body run at N and
+                                    // 2N iterations, differenced -- `z = a` costs
+                                    // 479 user instructions per execution through
+                                    // `read_symbol` and 431 resolved here, while
+                                    // `z = 1` is unmoved at 367, which is the
+                                    // control saying the change reached the read
+                                    // and nothing else.
+                                    let value = match read {
+                                        SymbolRead::Simple => {
+                                            let (value, novalue) = match at {
+                                                Some(slot) => self.read_slot(code, *symbol, slot),
+                                                None => self.read_at(code, *symbol, None),
+                                            };
+                                            if let Err(failure) = self.novalue_check(novalue, value)
+                                            {
+                                                break 'cold Err(failure);
+                                            }
+                                            value
+                                        }
+                                        SymbolRead::Stem
+                                        | SymbolRead::Compound
+                                        | SymbolRead::CompoundShared
+                                        | SymbolRead::Environment => {
+                                            match self.read_symbol(
+                                                code,
+                                                Some(chunk),
+                                                *read,
+                                                *symbol,
+                                                at,
+                                            ) {
+                                                Ok(value) => value,
+                                                Err(failure) => break 'cold Err(failure),
+                                            }
+                                        }
+                                    };
+                                    registers.set(*dst, value);
+                                }
+                                // The `>V>` line one read owes, and the `>C>`
+                                // line in front of it when the read is a
+                                // compound. **Its own op**, because the load
+                                // emits nothing and `eval.rs` emits these as a
+                                // side effect of evaluating -- so a promoted
+                                // clause with no such op drops them while every
+                                // line after them still matches.
+                                Op::TraceRead { symbol, src, .. } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*src),
+                                        "op reads register {src} outside the region the chunk \
+                             reserved"
+                                    );
+                                    // The gate in front of the register read,
+                                    // for `Op::TraceLiteral`'s own reason.
+                                    if !self.tracing_intermediates() {
+                                        continue 'region_loop;
+                                    }
+                                    let value = registers.get(*src);
+                                    if self.echo_symbol_read_op(code, *symbol, value) {
+                                        break 'cold Err(self.take_held_trace_failure());
+                                    }
+                                }
+                                // **A native expression op**: one arithmetic
+                                // operator applied to two registers, through
+                                // `Interp::arith_small_int` and
+                                // `Interp::arith_general`; the operands are
+                                // what the ops in front of this one left.
+                                // It emits nothing --
+                                // `Op::TraceOperator` below is what applying an
+                                // operator owes.
+                                Op::Arith {
+                                    op,
+                                    hint,
+                                    lhs,
+                                    rhs,
+                                    dst,
+                                } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*lhs) && chunk.holds_register(*rhs),
+                                        "op reads registers {lhs}/{rhs} outside the region the \
+                             chunk reserved"
+                                    );
+                                    debug_assert!(
+                                        chunk.holds_register(*dst),
+                                        "op writes register {dst} outside the region the chunk \
+                             reserved"
+                                    );
+                                    // **Both read before either is written**,
+                                    // which is what makes `lhs == dst` -- the
+                                    // shape a chain compiles to -- safe.
+                                    let left = registers.get(*lhs);
+                                    let right = registers.get(*rhs);
+                                    // The operands are rooted by the registers
+                                    // they came from, which is what
+                                    // `arith_general` requires of a caller and
+                                    // is why no frame is pushed here.
+                                    let mut quick = None;
+                                    if chunk.tries_small_int(*hint) {
+                                        quick = self.arith_small_int(*op, left, right);
+                                        // The one state change a site makes,
+                                        // and it makes it at most once: a site
+                                        // that has fallen through skips the
+                                        // attempt from here on, so the store
+                                        // never repeats and the line the table
+                                        // sits on is not dirtied again.
+                                        if quick.is_none() {
+                                            chunk.saw_general(*hint);
+                                        }
+                                    } else {
+                                        #[cfg(test)]
+                                        count_arith_hint_skip();
+                                    }
+                                    let value = match quick {
+                                        Some(value) => value,
+                                        None => match self.arith_general(*op, left, right) {
+                                            Ok(value) => value,
+                                            Err(failure) => break 'cold Err(failure),
+                                        },
+                                    };
+                                    registers.set(*dst, value);
+                                }
+                                // **Every other binary operator**: one
+                                // concatenation, comparison or logical
+                                // operator applied to two registers, through
+                                // `Interp::apply_binary`; the operands are what
+                                // the ops in front of this one left. It emits
+                                // nothing --
+                                // `Op::TraceOperator` below is what applying an
+                                // operator owes.
+                                Op::Binary {
+                                    op,
+                                    lhs,
+                                    rhs,
+                                    dst,
+                                    text,
+                                    onto,
+                                } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*lhs) && chunk.holds_register(*rhs),
+                                        "op reads registers {lhs}/{rhs} outside the region the \
+                             chunk reserved"
+                                    );
+                                    debug_assert!(
+                                        chunk.holds_register(*dst),
+                                        "op writes register {dst} outside the region the chunk \
+                             reserved"
+                                    );
+                                    // **Both read before either is written**,
+                                    // which is what makes `lhs == dst` -- the
+                                    // shape a chain compiles to -- safe.
+                                    let left = registers.get(*lhs);
+                                    let right = registers.get(*rhs);
+                                    // The operands are rooted by the registers
+                                    // they came from, which is what
+                                    // `apply_binary` requires of a caller and
+                                    // is why no frame is pushed here.
+                                    // **A chain appends to the string it is building**
+                                    // where the op before it built one: `onto` says the
+                                    // left operand came from that op, and the comparison
+                                    // says it is still the string that op made rather than
+                                    // an object's answer to the operator.
+                                    let applied = if *onto && left == self.fresh_concat {
+                                        self.concat_onto(*op, left, right)
+                                    } else {
+                                        self.apply_binary_op(*op, *text, left, right)
+                                    };
+                                    let value = match applied {
+                                        Ok(value) => value,
+                                        Err(failure) => break 'cold Err(failure),
+                                    };
+                                    registers.set(*dst, value);
+                                }
+                                // The `>O>` line one operator owes. **Its own
+                                // op**, because the operation emits nothing and
+                                // `eval.rs` emits this as a side effect of
+                                // evaluating -- so a promoted clause with no
+                                // such op drops the line while every line after
+                                // it still matches.
+                                Op::TraceOperator { op, src } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*src),
+                                        "op reads register {src} outside the region the chunk \
+                             reserved"
+                                    );
+                                    // The gate in front of the register read,
+                                    // for `Op::TraceLiteral`'s own reason.
+                                    if !self.tracing_intermediates() {
+                                        continue 'region_loop;
+                                    }
+                                    let value = registers.get(*src);
+                                    self.echo_operator(*op, value);
+                                }
+                                // **A prefix operator**: `+`, `-` or `\`
+                                // applied to one register, through
+                                // `Interp::apply_prefix`; the operand is what
+                                // the ops in front of this one left. It emits
+                                // nothing --
+                                // `Op::TracePrefix` below is what applying an
+                                // operator owes.
+                                Op::Prefix { op, src, dst } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*src),
+                                        "op reads register {src} outside the region the chunk \
+                             reserved"
+                                    );
+                                    debug_assert!(
+                                        chunk.holds_register(*dst),
+                                        "op writes register {dst} outside the region the chunk \
+                             reserved"
+                                    );
+                                    // **Read before the destination is
+                                    // written**, which is what makes `src ==
+                                    // dst` -- the shape a prefix compiles to --
+                                    // safe.
+                                    let value = registers.get(*src);
+                                    // The operand is rooted by the register it
+                                    // came from, which is what `apply_prefix`
+                                    // requires of a caller and is why no frame
+                                    // is pushed here.
+                                    let value = match self.apply_prefix(*op, value) {
+                                        Ok(value) => value,
+                                        Err(failure) => break 'cold Err(failure),
+                                    };
+                                    registers.set(*dst, value);
+                                }
+                                // The `>P>` line one prefix operator owes.
+                                // **Its own op**, for the reason
+                                // `Op::TraceOperator` above is, and a different
+                                // op from it because `>P>` is a different line
+                                // from `>O>`.
+                                Op::TracePrefix { op, src } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*src),
+                                        "op reads register {src} outside the region the chunk \
+                             reserved"
+                                    );
+                                    // The gate in front of the register read,
+                                    // for `Op::TraceLiteral`'s own reason.
+                                    if !self.tracing_intermediates() {
+                                        continue 'region_loop;
+                                    }
+                                    let value = registers.get(*src);
+                                    self.echo_prefix_op(*op, value);
+                                }
+                                // The write, through `Interp::assign_evaluated`
+                                // -- the whole of what `step`'s own
+                                // `Assignment` arm does past the evaluation, so
+                                // the `>>>`/`>C>`/`>=>` lines and the stem and
+                                // compound dispatch are that arm's rather than a
+                                // second copy.
+                                Op::Store {
+                                    index,
+                                    at,
+                                    src,
+                                    shared,
+                                } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*src),
+                                        "op reads register {src} outside the region the chunk \
+                             reserved"
+                                    );
+                                    debug_assert_names_the_clause(code, *index, clause, "Store");
+                                    let at = at.resolved();
+                                    let value = registers.get(*src);
+                                    // **A resolved slot is a simple target's slot write**, taken
+                                    // here rather than through `assign_evaluated`, which roots the
+                                    // value, materialises the `Option` its `>>>` line would want,
+                                    // reads the clause indent, and then matches the target's shape
+                                    // to reach the same store. `write_slot` resolves a slot only
+                                    // for a `Variable` target, so the fast path does not read the
+                                    // clause at all. An untraced run renders nothing on either
+                                    // path: `result_text` and `trace_result` gate on
+                                    // `trace_mode().results` themselves.
+                                    if let Some(slot) = at
+                                        && !self.trace_mode().results
+                                    {
+                                        // `Op::Load`'s own tripwire, on the writing side: `at`
+                                        // came out of the plan this chunk was compiled from, and a
+                                        // mismatch is two different plans for one body -- which
+                                        // would write into somebody else's slot rather than fail.
+                                        debug_assert!(
+                                            match &clause.kind {
+                                                InstructionKind::Assignment { target, .. } => {
+                                                    matches!(
+                                                        code.body.expr(*target).kind(),
+                                                        ExprView::Variable(id)
+                                                            if code.slot_for(id) == at
+                                                    )
+                                                }
+                                                _ => false,
+                                            },
+                                            "a compiled write names a slot this body's plan does not give \
+                                     its target"
+                                        );
+                                        let frame = self.activation().frame;
+                                        self.set_variable(frame, slot, value);
+                                    } else {
+                                        let InstructionKind::Assignment { target, .. } =
+                                            &clause.kind
+                                        else {
+                                            break 'cold Err(Loud::store_op_off_its_node().into());
+                                        };
+                                        if let Err(failure) =
+                                            self.assign_evaluated(code, *target, value, at, *shared)
+                                        {
+                                            break 'cold Err(failure);
+                                        }
+                                    }
+                                }
+                                // The print, through `Interp::say_evaluated`,
+                                // for the same reason `Op::Store` goes through
+                                // `assign_evaluated`.
+                                // **`SIGNAL`, all three forms**, each doing
+                                // what `step`'s own arm does and nothing else:
+                                // the two transferring forms answer
+                                // `Flow::Signal` and end the region, the trap
+                                // form edits the activation's table and falls
+                                // through with whatever `exec_condition_trap`
+                                // answers.
+                                Op::Signal { index, src } => {
+                                    debug_assert_names_the_clause(code, *index, clause, "Signal");
+                                    let InstructionKind::Signal(signal) = &clause.kind else {
+                                        break 'cold Err(Loud::instruction(&clause.kind).into());
+                                    };
+                                    let flow = match (&**signal, src) {
+                                        (interrexx_parse::Signal::Label(name), None) => {
+                                            match self.signal_to_label(name) {
+                                                Ok(flow) => flow,
+                                                Err(failure) => break 'cold Err(failure),
+                                            }
+                                        }
+                                        (interrexx_parse::Signal::Value(_), Some(register)) => {
+                                            debug_assert!(
+                                                chunk.holds_register(*register),
+                                                "op reads register {register} outside the region the chunk \
+                                         reserved"
+                                            );
+                                            let value = registers.get(*register);
+                                            match self.signal_to_value(value) {
+                                                Ok(flow) => flow,
+                                                Err(failure) => break 'cold Err(failure),
+                                            }
+                                        }
+                                        (interrexx_parse::Signal::Trap(trap), None) => {
+                                            match self.exec_condition_trap(trap, false) {
+                                                Ok(flow) => flow,
+                                                Err(failure) => break 'cold Err(failure),
+                                            }
+                                        }
+                                        // A form whose operand does not match
+                                        // the op's own: loud rather than a
+                                        // guess about which of the two is right.
+                                        _ => {
+                                            break 'cold Err(Loud::signal_op_off_its_node().into());
+                                        }
+                                    };
+                                    break 'cold Ok(RegionEnd::Flowed(flow));
+                                }
+                                // `PARSE`/`ARG`/`PULL`: the compiled walk, or the
+                                // whole instruction run by `exec_parse`, which can read
+                                // a line or run Rexx code and so ends the region as a
+                                // settled `Flow`, with the runs after this op not driven.
+                                Op::ParseBegin {
+                                    index,
+                                    src,
+                                    base,
+                                    to,
+                                    opening,
+                                    strings,
+                                } => {
+                                    debug_assert_names_the_clause(
+                                        code,
+                                        *index,
+                                        clause,
+                                        "ParseBegin",
+                                    );
+                                    regions.index = usize::cast_from(*index);
+                                    match self.parse_begin(
+                                        code, clause, regions, *src, *base, *to, *opening, *strings,
+                                    ) {
+                                        Ok(true) => {}
+                                        Ok(false) => break 'cold Ok(RegionEnd::Flowed(Flow::Next)),
+                                        Err(failure) => break 'cold Err(failure),
+                                    }
+                                }
+                                Op::ParseStore { slot, value, .. } => {
+                                    let frame = self.activation().frame;
+                                    self.set_variable(frame, usize::cast_from(*slot), *value);
+                                }
+                                Op::ParseRun {
+                                    index,
+                                    base,
+                                    from,
+                                    to,
+                                    operand,
+                                } => {
+                                    debug_assert_names_the_clause(code, *index, clause, "ParseRun");
+                                    regions.index = usize::cast_from(*index);
+                                    if let Err(failure) = self.parse_run(
+                                        code, clause, regions, *base, *from, *to, *operand,
+                                    ) {
+                                        break 'cold Err(failure);
+                                    }
+                                }
+                                Op::Say { index, src } => {
+                                    debug_assert_names_the_clause(code, *index, clause, "Say");
+                                    debug_assert!(
+                                        matches!(
+                                            &clause.kind,
+                                            InstructionKind::Say { expression }
+                                                if expression.is_some() == src.is_some()
+                                        ),
+                                        "a Say op names an instruction that is not a SAY of \
+                             matching arity"
+                                    );
+                                    let value = src.map(|register| {
+                                        debug_assert!(
+                                            chunk.holds_register(register),
+                                            "op reads register {register} outside the region the \
+                                 chunk reserved"
+                                        );
+                                        registers.get(register)
+                                    });
+                                    if let Err(failure) = self.say_evaluated(value) {
+                                        break 'cold Err(failure);
+                                    }
+                                }
+                                // The end of the activation, through
+                                // `Interp::returned_value`, for the same
+                                // reason `Op::Say` goes through
+                                // `say_evaluated`: the `>>>` line, the root
+                                // and the choice between `Flow::Return` and
+                                // `Flow::Exit` are that function's rather than
+                                // a second copy.
+                                Op::Return {
+                                    index,
+                                    src,
+                                    keyword,
+                                } => {
+                                    debug_assert_names_the_clause(code, *index, clause, "Return");
+                                    debug_assert!(
+                                        matches!(
+                                            &clause.kind,
+                                            InstructionKind::Return { expression }
+                                                | InstructionKind::Exit { expression }
+                                                if expression.is_some() == src.is_some()
+                                        ),
+                                        "a Return op names an instruction that is not a RETURN or \
+                             an EXIT of matching arity"
+                                    );
+                                    debug_assert!(
+                                        matches!(
+                                            (&clause.kind, keyword),
+                                            (InstructionKind::Return { .. }, ReturnKeyword::Return)
+                                                | (
+                                                    InstructionKind::Exit { .. },
+                                                    ReturnKeyword::Exit
+                                                )
+                                        ),
+                                        "a Return op's keyword names the other half of the pair \
+                             from the clause it ends"
+                                    );
+                                    let value = src.map(|register| {
+                                        debug_assert!(
+                                            chunk.holds_register(register),
+                                            "op reads register {register} outside the region the \
+                                 chunk reserved"
+                                        );
+                                        registers.get(register)
+                                    });
+                                    // `break 'cold Err` rather than `?`,
+                                    // which is what puts this failure
+                                    // through `leave_stepped_clause` below
+                                    // and so gets the clause echoed. A
+                                    // `RETURN`/`EXIT` carrying a value
+                                    // after a `REPLY` is the failure this
+                                    // op can produce; measured, `?` here
+                                    // reported `0 *-* <no failing clause
+                                    // recorded>` instead of the `return`
+                                    // clause.
+                                    let flow = match self.returned_value(value, *keyword) {
+                                        Ok(flow) => flow,
+                                        Err(failure) => break 'cold Err(failure),
+                                    };
+                                    break 'cold Ok(RegionEnd::Flowed(flow));
+                                }
+                                // The queue write and its `>>>`, through
+                                // `Interp::queue_evaluated`. This one does not
+                                // end the region: a `PUSH` and a `QUEUE`
+                                // answer `Flow::Next`, so the region ends
+                                // where a `SAY`'s does.
+                                Op::Queue {
+                                    index,
+                                    src,
+                                    keyword,
+                                } => {
+                                    debug_assert_names_the_clause(code, *index, clause, "Queue");
+                                    debug_assert!(
+                                        matches!(
+                                            &clause.kind,
+                                            InstructionKind::Push { expression }
+                                                | InstructionKind::Queue { expression }
+                                                if expression.is_some() == src.is_some()
+                                        ),
+                                        "a Queue op names an instruction that is not a PUSH or a \
+                             QUEUE of matching arity"
+                                    );
+                                    debug_assert!(
+                                        matches!(
+                                            (&clause.kind, keyword),
+                                            (InstructionKind::Push { .. }, QueueKeyword::Push)
+                                                | (
+                                                    InstructionKind::Queue { .. },
+                                                    QueueKeyword::Queue
+                                                )
+                                        ),
+                                        "a Queue op's keyword names the other half of the pair \
+                             from the clause it writes for"
+                                    );
+                                    let value = src.map(|register| {
+                                        debug_assert!(
+                                            chunk.holds_register(register),
+                                            "op reads register {register} outside the region the \
+                                 chunk reserved"
+                                        );
+                                        registers.get(register)
+                                    });
+                                    if let Err(failure) = self.queue_evaluated(value, *keyword) {
+                                        break 'cold Err(failure);
+                                    }
+                                }
+                                // A `CALL (expr)`'s target, converted and traced
+                                // before its arguments' ops run.
+                                Op::CallTarget { index: at, src } => {
+                                    debug_assert_names_the_clause(code, *at, clause, "CallTarget");
+                                    debug_assert!(
+                                        chunk.holds_register(*src),
+                                        "op reads register {src} outside the region the chunk reserved"
+                                    );
+                                    match self.dynamic_call_target(registers.get(*src)) {
+                                        Ok(name) => registers.set(*src, name),
+                                        Err(failure) => break 'cold Err(failure),
+                                    }
+                                }
+                                // The same clause with its arguments
+                                // already computed by ops of this region.
+                                // The body is behind a call for the reason
+                                // `Op::CallArgs`'s arm gives.
+                                Op::CallNamed { index: at, .. }
+                                | Op::CallDynamic { index: at, .. } => {
+                                    debug_assert_names_the_clause(
+                                        code,
+                                        *at,
+                                        clause,
+                                        "CallNamed or CallDynamic",
+                                    );
+                                    if top {
+                                        match self.begin_call_op(
+                                            code, clause, chunk, registers, region_op,
+                                        ) {
+                                            Ok((Started::Ran(ended), base_indent)) => {
+                                                break 'cold self
+                                                    .settle_call_result(ended, base_indent)
+                                                    .map(RegionEnd::Flowed);
+                                            }
+                                            Ok((Started::Entered, base_indent)) => {
+                                                break 'entered Deliver::Flow(base_indent);
+                                            }
+                                            Err(failure) => break 'cold Err(failure),
+                                        }
+                                    }
+                                    match self
+                                        .run_call_op(code, clause, chunk, registers, region_op)
+                                    {
+                                        Ok(flow) => break 'cold Ok(RegionEnd::Flowed(flow)),
+                                        Err(failure) => break 'cold Err(failure),
+                                    }
+                                }
+                                // `EXPOSE`, through `exec_expose` with the one
+                                // field it reads.
+                                Op::Expose { index } => {
+                                    debug_assert_names_the_clause(code, *index, clause, "Expose");
+                                    let InstructionKind::Expose { variables } = &clause.kind else {
+                                        break 'cold Err(Loud::instruction(&clause.kind).into());
+                                    };
+                                    if let Err(failure) = self.exec_expose(code, variables) {
+                                        break 'cold Err(failure);
+                                    }
+                                    break 'cold Ok(RegionEnd::Flowed(Flow::Next));
+                                }
+                                // The instruction's own work, from
+                                // `Interp::exec_instruction`.
+                                // `Op::ExecWith` shares the arm: its value is the one
+                                // difference, and a second copy of the outcome handling here
+                                // costs every op of every clause in the driver's codegen.
+                                Op::Exec { index: at } | Op::ExecWith { index: at, .. } => {
+                                    debug_assert_names_the_clause(code, *at, clause, "Exec");
+                                    let src = match region_op {
+                                        Op::ExecWith { src, .. } => {
+                                            debug_assert!(
+                                                chunk.holds_register(*src),
+                                                "op reads register {src} outside the region the chunk reserved"
+                                            );
+                                            Some(*src)
+                                        }
+                                        _ => None,
+                                    };
+                                    match pinned!(
+                                        self,
+                                        crate::pinning::PinKind::OpExec,
+                                        self.exec_op(
+                                            code, chunk, registers, index, clause, source, src
+                                        )
+                                    ) {
+                                        Ok(ExecOutcome::Done(flow)) => {
+                                            break 'cold Ok(RegionEnd::Flowed(flow));
+                                        }
+                                        Ok(outcome) => match self.exec_suspends(
+                                            outcome, top, code, chunk, registers, index, clause,
+                                            source,
+                                        ) {
+                                            Suspended::Region(region) => break 'cold region,
+                                            Suspended::Parked => break 'entered Deliver::Exec,
+                                            Suspended::ForwardReturn => {
+                                                break 'entered Deliver::ForwardReturn;
+                                            }
+                                            Suspended::ForwardContinue => {
+                                                break 'entered Deliver::ForwardContinue;
+                                            }
+                                        },
+                                        Err(failure) => break 'cold Err(failure),
+                                    }
+                                }
+                                // A clause past a width of one clause raises `SYNTAX 5` as it
+                                // runs, so the failing clause is this region's.
+                                Op::Exhausted { index: at } => {
+                                    debug_assert_names_the_clause(code, *at, clause, "Exhausted");
+                                    break 'cold Err(Raised::system_resources().into());
+                                }
+                                // `LEAVE`/`ITERATE`, through `leave_origin`
+                                // with the clause this region has open; which `Flow`
+                                // carries it is the only thing the two keywords
+                                // differ in, and the clause is what says which.
+                                Op::Escape { index: at } => {
+                                    debug_assert_names_the_clause(code, *at, clause, "Escape");
+                                    let origin =
+                                        Box::new(self.leave_origin(code, index, source, clause));
+                                    let flow = match clause.kind {
+                                        InstructionKind::Leave { name } => {
+                                            Flow::Leave(name, origin)
+                                        }
+                                        InstructionKind::Iterate { name } => {
+                                            Flow::Iterate(name, origin)
+                                        }
+                                        _ => {
+                                            break 'cold Err(Loud::instruction(&clause.kind).into());
+                                        }
+                                    };
+                                    break 'cold Ok(RegionEnd::Flowed(flow));
+                                }
+                                // An `IF`'s or a plain `WHEN`'s condition
+                                // validation and its `>>>` line, through the
+                                // same `Interp::condition_value`
+                                // -- so the trace, the temps frame, the
+                                // readback and the raiser are that function's
+                                // rather than a second copy. One arm for both
+                                // keywords, because the raiser is the only
+                                // thing that differs and the op carries it.
+                                // The validated value is branched on here
+                                // rather than written back to `reg`: the
+                                // branch was its only reader, so `reg` keeps
+                                // the unvalidated value it came in with and
+                                // nothing downstream looks at it.
+                                Op::ConditionJump {
+                                    index,
+                                    reg,
+                                    keyword,
+                                    target,
+                                } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*reg),
+                                        "op reads register {reg} outside the region the chunk \
+                             reserved"
+                                    );
+                                    debug_assert_names_the_clause(
+                                        code,
+                                        *index,
+                                        clause,
+                                        "ConditionJump",
+                                    );
+                                    debug_assert!(
+                                        matches!(
+                                            (&clause.kind, keyword),
+                                            (InstructionKind::If { .. }, ConditionKeyword::If)
+                                                | (
+                                                    InstructionKind::When { .. },
+                                                    ConditionKeyword::When
+                                                )
+                                                | (
+                                                    InstructionKind::If { .. }
+                                                        | InstructionKind::When { .. },
+                                                    ConditionKeyword::ListItem
+                                                        | ConditionKeyword::ListLast
+                                                )
+                                        ),
+                                        "a ConditionJump op's keyword does not name the clause whose \
+                             condition it is validating"
+                                    );
+                                    let value = registers.get(*reg);
+                                    // Read live rather than compiled in: a
+                                    // nested activation moves it.
+                                    let indent = self.activity.clause_state.current_value_indent;
+                                    // **A value that is already a logical
+                                    // needs neither a frame nor the general
+                                    // test.** `condition_value` opens a temps
+                                    // frame and roots the value, which its own
+                                    // doc explains is for `WHILE`/`UNTIL`: they
+                                    // re-test once per pass inside the
+                                    // enclosing `DO`'s single frame. An
+                                    // `IF`/`WHEN` tests once, and its value is
+                                    // already rooted in the register it came
+                                    // from.
+                                    let holds = match keyword {
+                                        ConditionKeyword::ListItem | ConditionKeyword::ListLast => {
+                                            match self.condition_list_item(
+                                                value,
+                                                indent,
+                                                matches!(keyword, ConditionKeyword::ListLast),
+                                            ) {
+                                                Ok(holds) => holds,
+                                                Err(failure) => break 'cold Err(failure),
+                                            }
+                                        }
+                                        _ => match crate::eval::truth_without_conversion(value) {
+                                            Some(holds) if !self.trace_mode().results => holds,
+                                            _ => match self.condition_value(
+                                                value,
+                                                ConditionTrace::Result(indent),
+                                                false,
+                                                keyword.raiser(),
+                                            ) {
+                                                Ok(holds) => holds,
+                                                Err(failure) => break 'cold Err(failure),
+                                            },
+                                        },
+                                    };
+                                    if !holds {
+                                        break 'region *target;
+                                    }
+                                }
+                                Op::JumpUnless { reg, target } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*reg),
+                                        "op reads register {reg} outside the region the chunk \
+                             reserved"
+                                    );
+                                    match self.register_holds(registers, *reg) {
+                                        Ok(true) => {}
+                                        Ok(false) => break 'region *target,
+                                        Err(failure) => break 'cold Err(failure),
+                                    }
+                                }
+                                Op::CaseTest {
+                                    index,
+                                    case,
+                                    src,
+                                    dst,
+                                } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*case)
+                                            && chunk.holds_register(*src)
+                                            && chunk.holds_register(*dst),
+                                        "op uses a register outside the region the chunk reserved"
+                                    );
+                                    debug_assert_names_the_clause(code, *index, clause, "CaseTest");
+                                    if let Err(failure) =
+                                        self.case_test_op(registers, *case, *src, *dst)
+                                    {
+                                        break 'cold Err(failure);
+                                    }
+                                }
+                                // The `>K>` line of one header value. **The emission is its own
+                                // op**, which is what lets the stream reproduce the order a
+                                // loop header is evaluated and echoed in: evaluate `TO`, echo
+                                // it, evaluate `BY`, echo it.
+                                Op::TraceKeyword { role, src } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*src),
+                                        "op reads register {src} outside the region the chunk \
+                             reserved"
+                                    );
+                                    let value = registers.get(*src);
+                                    if self.echo_header_value_op(*role, value) {
+                                        break 'cold Err(self.take_held_trace_failure());
+                                    }
+                                }
+                                // One header value's own validation, in front of
+                                // the next value's evaluation because that order
+                                // is observable (`Op::LoopHeaderValue`'s own doc
+                                // comment).
+                                Op::LoopHeaderValue { role, src } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*src),
+                                        "op reads register {src} outside the region the chunk \
+                             reserved"
+                                    );
+                                    let value = registers.get(*src);
+                                    let values =
+                                        header.get_or_insert_with(LoopHeaderValues::default);
+                                    if let Err(failure) = self
+                                        .file_header_value(code, clause, *role, *src, value, values)
+                                    {
+                                        break 'cold Err(failure);
+                                    }
+                                }
+                                // The construct itself, from the values the ops
+                                // above filed, started by `flat_loop_start`.
+                                Op::LoopRun { index } => {
+                                    debug_assert_names_the_clause(code, *index, clause, "LoopRun");
+                                    let index = usize::cast_from(*index);
+                                    let (InstructionKind::Do(body) | InstructionKind::Loop(body)) =
+                                        &clause.kind
+                                    else {
+                                        break 'cold Err(Loud::loop_op_off_its_node().into());
+                                    };
+                                    let values = header.take().unwrap_or_default();
+                                    // Flattened when this is a
+                                    // shape the flat path drives: the frame goes
+                                    // on the stack, the region ends, and the
+                                    // counter falls into the body's first op,
+                                    // which is the op after this region.
+                                    match self.flat_loop_start(
+                                        code, index, clause, body, source, values, end, chunk,
+                                        registers,
+                                    ) {
+                                        Ok(crate::run::FlatStart::Flat {
+                                            body_start,
+                                            end_index,
+                                        }) => {
+                                            self.activity
+                                                .frames
+                                                .push(Frame::loop_pass(body_start, end_index));
+                                            // Past the loop's test region where it has one.
+                                            break 'region self
+                                                .activity
+                                                .flat_top
+                                                .as_ref()
+                                                .map_or(end, |flat| flat.op_body);
+                                        }
+                                        // The first test is the loop's test region's, which
+                                        // the region's end leaves the counter at.
+                                        Ok(crate::run::FlatStart::Test {
+                                            body_start,
+                                            end_index,
+                                            test,
+                                        }) => {
+                                            self.activity
+                                                .frames
+                                                .push(Frame::loop_pass(body_start, end_index));
+                                            break 'region test;
+                                        }
+                                        Ok(crate::run::FlatStart::Ended(flow)) => {
+                                            break 'cold Ok(RegionEnd::Flowed(flow));
+                                        }
+                                        Ok(crate::run::FlatStart::Block) => break 'region end,
+                                        Ok(crate::run::FlatStart::LabelledBlock) => {
+                                            let end_index = body.end.expect(
+                                        "an unclosed DO is error 14.1, so a body that parsed has this set",
+                                    );
+                                            let body_end =
+                                                crate::run::block_body_end(body, end_index);
+                                            match Frame::block(
+                                                chunk, index, body_end, end_index, body.label,
+                                            ) {
+                                                Ok(frame) => self.activity.frames.push(frame),
+                                                Err(failure) => break 'cold Err(failure),
+                                            }
+                                            break 'region end;
+                                        }
+                                        Err(failure) => break 'cold Err(failure),
+                                    }
+                                }
+                                Op::UseArg(step) => {
+                                    regions.index = index;
+                                    match self.use_arg_op(code, clause, regions, *step) {
+                                        Ok(0) => {}
+                                        Ok(skip) => {
+                                            if remaining.nth(skip - 1).is_none() {
+                                                break 'cold Err(Loud::jump_out_of_range().into());
+                                            }
+                                        }
+                                        Err(failure) => break 'cold Err(failure),
+                                    }
+                                }
+                                Op::Jump { target } => {
+                                    break 'region *target;
+                                }
+                                Op::LoopNext { .. } => {
+                                    break 'cold Err(Loud::op_not_driven("LoopNext").into());
+                                }
+                                Op::Clause { .. } => {
+                                    break 'cold Err(Loud::op_not_driven("Clause").into());
+                                }
+                                Op::CallingClause { .. } => {
+                                    break 'cold Err(Loud::op_not_driven("CallingClause").into());
+                                }
+                                Op::LoopTest { .. } => {
+                                    break 'cold Err(Loud::op_not_driven("LoopTest").into());
+                                }
+                                // `Op::RaisePart` shares the arm, for the reason `Exec`'s arm
+                                // gives for sharing its own: a second call here costs every op
+                                // of every clause in the driver's codegen.
+                                Op::ExecValue { index, .. }
+                                | Op::RaisePart { index, .. }
+                                | Op::ForwardPart { index, .. } => {
+                                    debug_assert_names_the_clause(
+                                        code,
+                                        *index,
+                                        clause,
+                                        "ExecValue",
+                                    );
+                                    if let Err(failure) =
+                                        self.exec_value(code, clause, registers, region_op)
+                                    {
+                                        break 'cold Err(failure);
+                                    }
+                                }
+                                Op::ReplyCheck { index } => {
+                                    debug_assert_names_the_clause(
+                                        code,
+                                        *index,
+                                        clause,
+                                        "ReplyCheck",
+                                    );
+                                    // The test is inline and only the refusal is out of line:
+                                    // a call from this arm costs every op of every clause in
+                                    // the driver's codegen, as a second copy of `Exec`'s arm
+                                    // did.
+                                    if self.activation().method_identity.is_none() {
+                                        break 'cold Err(crate::Interp::reply_refused());
+                                    }
+                                }
+                                Op::SelectCase { index, src } => {
+                                    debug_assert_names_the_clause(
+                                        code,
+                                        *index,
+                                        clause,
+                                        "SelectCase",
+                                    );
+                                    debug_assert!(
+                                        chunk.holds_register(*src),
+                                        "op reads register {src} outside the region the chunk \
+                             reserved"
+                                    );
+                                    if let Err(failure) =
+                                        self.select_case_value(registers.get(*src))
+                                    {
+                                        break 'cold Err(failure);
+                                    }
+                                }
+                                // The end of a loop's header test region: the pass it
+                                // decided, from the condition's value, and the header
+                                // clause's boundary. A loop that is over leaves its frame
+                                // here, as `Op::LoopNext` leaves it when its step is.
+                                Op::LoopTested { index, src } => {
+                                    debug_assert_names_the_clause(
+                                        code,
+                                        *index,
+                                        clause,
+                                        "LoopTested",
+                                    );
+                                    debug_assert!(
+                                        chunk.holds_register(*src),
+                                        "op reads register {src} outside the region the chunk \
+                             reserved"
+                                    );
+                                    match self.loop_tested_op(code, source, chunk, registers, *src)
+                                    {
+                                        Ok(op_body) => break 'region op_body,
+                                        Err(ended) => break 'cold ended,
+                                    }
+                                }
+                                Op::EnterWhen { .. } => {
+                                    break 'cold Err(Loud::op_not_driven("EnterWhen").into());
+                                }
+                                Op::EnterOtherwise { .. } => {
+                                    break 'cold Err(Loud::op_not_driven("EnterOtherwise").into());
+                                }
+                                Op::GuardEnter { .. } => {
+                                    break 'cold Err(Loud::op_not_driven("GuardEnter").into());
+                                }
+                                Op::EndBranch => {
+                                    break 'cold Err(Loud::op_not_driven("EndBranch").into());
+                                }
+                                Op::EndWhen => {
+                                    break 'cold Err(Loud::op_not_driven("EndWhen").into());
+                                }
+                                // A value region's end, which only `Interp::run_value` runs:
+                                // the value goes back to the step function that asked for it.
+                                Op::Answer { src } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*src),
+                                        "op reads register {src} outside the region the chunk reserved"
+                                    );
+                                    break 'cold Ok(RegionEnd::Answered(*src));
+                                }
+                                Op::ListTest { src, last } => {
+                                    debug_assert!(
+                                        chunk.holds_register(*src),
+                                        "op reads register {src} outside the region the chunk reserved"
+                                    );
+                                    match self.list_test_op(registers.get(*src), *last) {
+                                        Ok(None) => {}
+                                        Ok(Some(answer)) => {
+                                            registers.set(*src, answer);
+                                            break 'cold Ok(RegionEnd::Answered(*src));
+                                        }
+                                        Err(failure) => break 'cold Err(failure),
+                                    }
+                                }
                             }
-                            value
-                        }
-                        SymbolRead::Stem
-                        | SymbolRead::Compound
-                        | SymbolRead::CompoundShared
-                        | SymbolRead::Environment => {
-                            match $self.read_symbol($code, Some($chunk), *read, *symbol, at) {
-                                Ok(value) => value,
-                                Err(failure) => break $cold Err(failure),
-                            }
-                        }
-                    };
-                    $registers.set(*dst, value);
-                }
-                // The `>V>` line one read owes, and the `>C>`
-                // line in front of it when the read is a
-                // compound. **Its own op**, because the load
-                // emits nothing and `eval.rs` emits these as a
-                // side effect of evaluating -- so a promoted
-                // clause with no such op drops them while every
-                // line after them still matches.
-                Op::TraceRead { symbol, src, .. } => {
-                    debug_assert!(
-                        $chunk.holds_register(*src),
-                        "op reads register {src} outside the region the chunk \
-                     reserved"
-                    );
-                    // The gate in front of the register read,
-                    // for `Op::TraceLiteral`'s own reason.
-                    if !$self.tracing_intermediates() {
-                        continue 'region_loop;
-                    }
-                    let value = $registers.get(*src);
-                    if $self.echo_symbol_read_op($code, *symbol, value) {
-                        break $cold Err($self.take_held_trace_failure());
-                    }
-                }
-                // **A native expression op**: one arithmetic
-                // operator applied to two registers, through
-                // `Interp::arith_small_int` and
-                // `Interp::arith_general`; the operands are
-                // what the ops in front of this one left.
-                // It emits nothing --
-                // `Op::TraceOperator` below is what applying an
-                // operator owes.
-                Op::Arith {
-                    op,
-                    hint,
-                    lhs,
-                    rhs,
-                    dst,
-                } => {
-                    debug_assert!(
-                        $chunk.holds_register(*lhs)
-                            && $chunk.holds_register(*rhs),
-                        "op reads registers {lhs}/{rhs} outside the region the \
-                     chunk reserved"
-                    );
-                    debug_assert!(
-                        $chunk.holds_register(*dst),
-                        "op writes register {dst} outside the region the chunk \
-                     reserved"
-                    );
-                    // **Both read before either is written**,
-                    // which is what makes `lhs == dst` -- the
-                    // shape a chain compiles to -- safe.
-                    let left = $registers.get(*lhs);
-                    let right = $registers.get(*rhs);
-                    // The operands are rooted by the registers
-                    // they came from, which is what
-                    // `arith_general` requires of a caller and
-                    // is why no frame is pushed here.
-                    let mut quick = None;
-                    if $chunk.tries_small_int(*hint) {
-                        quick = $self.arith_small_int(*op, left, right);
-                        // The one state change a site makes,
-                        // and it makes it at most once: a site
-                        // that has fallen through skips the
-                        // attempt from here on, so the store
-                        // never repeats and the line the table
-                        // sits on is not dirtied again.
-                        if quick.is_none() {
-                            $chunk.saw_general(*hint);
-                        }
-                    } else {
-                        #[cfg(test)]
-                        count_arith_hint_skip();
-                    }
-                    let value = match quick {
-                        Some(value) => value,
-                        None => match $self.arith_general(*op, left, right) {
-                            Ok(value) => value,
-                            Err(failure) => break $cold Err(failure),
-                        },
-                    };
-                    $registers.set(*dst, value);
-                }
-                // **Every other binary operator**: one
-                // concatenation, comparison or logical
-                // operator applied to two registers, through
-                // `Interp::apply_binary`; the operands are what
-                // the ops in front of this one left. It emits
-                // nothing --
-                // `Op::TraceOperator` below is what applying an
-                // operator owes.
-                Op::Binary {
-                    op,
-                    lhs,
-                    rhs,
-                    dst,
-                    text,
-                    onto,
-                } => {
-                    debug_assert!(
-                        $chunk.holds_register(*lhs)
-                            && $chunk.holds_register(*rhs),
-                        "op reads registers {lhs}/{rhs} outside the region the \
-                     chunk reserved"
-                    );
-                    debug_assert!(
-                        $chunk.holds_register(*dst),
-                        "op writes register {dst} outside the region the chunk \
-                     reserved"
-                    );
-                    // **Both read before either is written**,
-                    // which is what makes `lhs == dst` -- the
-                    // shape a chain compiles to -- safe.
-                    let left = $registers.get(*lhs);
-                    let right = $registers.get(*rhs);
-                    // The operands are rooted by the registers
-                    // they came from, which is what
-                    // `apply_binary` requires of a caller and
-                    // is why no frame is pushed here.
-                    // **A chain appends to the string it is building**
-                    // where the op before it built one: `onto` says the
-                    // left operand came from that op, and the comparison
-                    // says it is still the string that op made rather than
-                    // an object's answer to the operator.
-                    let applied = if *onto && left == $self.fresh_concat {
-                        $self.concat_onto(*op, left, right)
-                    } else {
-                        $self.apply_binary_op(*op, *text, left, right)
-                    };
-                    let value = match applied {
-                        Ok(value) => value,
-                        Err(failure) => break $cold Err(failure),
-                    };
-                    $registers.set(*dst, value);
-                }
-                // The `>O>` line one operator owes. **Its own
-                // op**, because the operation emits nothing and
-                // `eval.rs` emits this as a side effect of
-                // evaluating -- so a promoted clause with no
-                // such op drops the line while every line after
-                // it still matches.
-                Op::TraceOperator { op, src } => {
-                    debug_assert!(
-                        $chunk.holds_register(*src),
-                        "op reads register {src} outside the region the chunk \
-                     reserved"
-                    );
-                    // The gate in front of the register read,
-                    // for `Op::TraceLiteral`'s own reason.
-                    if !$self.tracing_intermediates() {
-                        continue 'region_loop;
-                    }
-                    let value = $registers.get(*src);
-                    $self.echo_operator(*op, value);
-                }
-                // **A prefix operator**: `+`, `-` or `\`
-                // applied to one register, through
-                // `Interp::apply_prefix`; the operand is what
-                // the ops in front of this one left. It emits
-                // nothing --
-                // `Op::TracePrefix` below is what applying an
-                // operator owes.
-                Op::Prefix { op, src, dst } => {
-                    debug_assert!(
-                        $chunk.holds_register(*src),
-                        "op reads register {src} outside the region the chunk \
-                     reserved"
-                    );
-                    debug_assert!(
-                        $chunk.holds_register(*dst),
-                        "op writes register {dst} outside the region the chunk \
-                     reserved"
-                    );
-                    // **Read before the destination is
-                    // written**, which is what makes `src ==
-                    // dst` -- the shape a prefix compiles to --
-                    // safe.
-                    let value = $registers.get(*src);
-                    // The operand is rooted by the register it
-                    // came from, which is what `apply_prefix`
-                    // requires of a caller and is why no frame
-                    // is pushed here.
-                    let value = match $self.apply_prefix(*op, value) {
-                        Ok(value) => value,
-                        Err(failure) => break $cold Err(failure),
-                    };
-                    $registers.set(*dst, value);
-                }
-                // The `>P>` line one prefix operator owes.
-                // **Its own op**, for the reason
-                // `Op::TraceOperator` above is, and a different
-                // op from it because `>P>` is a different line
-                // from `>O>`.
-                Op::TracePrefix { op, src } => {
-                    debug_assert!(
-                        $chunk.holds_register(*src),
-                        "op reads register {src} outside the region the chunk \
-                     reserved"
-                    );
-                    // The gate in front of the register read,
-                    // for `Op::TraceLiteral`'s own reason.
-                    if !$self.tracing_intermediates() {
-                        continue 'region_loop;
-                    }
-                    let value = $registers.get(*src);
-                    $self.echo_prefix_op(*op, value);
-                }
-                // The write, through `Interp::assign_evaluated`
-                // -- the whole of what `step`'s own
-                // `Assignment` arm does past the evaluation, so
-                // the `>>>`/`>C>`/`>=>` lines and the stem and
-                // compound dispatch are that arm's rather than a
-                // second copy.
-                Op::Store { $index, at, src, shared } => {
-                    debug_assert!(
-                        $chunk.holds_register(*src),
-                        "op reads register {src} outside the region the chunk \
-                     reserved"
-                    );
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "Store",
-                    );
-                    let at = at.resolved();
-                    let value = $registers.get(*src);
-                    // **A resolved slot is a simple target's slot write**, taken
-                    // here rather than through `assign_evaluated`, which roots the
-                    // value, materialises the `Option` its `>>>` line would want,
-                    // reads the clause indent, and then matches the target's shape
-                    // to reach the same store. `write_slot` resolves a slot only
-                    // for a `Variable` target, so the fast path does not read the
-                    // clause at all. An untraced run renders nothing on either
-                    // path: `result_text` and `trace_result` gate on
-                    // `trace_mode().results` themselves.
-                    if let Some(slot) = at
-                        && !$self.trace_mode().results
-                    {
-                        // `Op::Load`'s own tripwire, on the writing side: `at`
-                        // came out of the plan this chunk was compiled from, and a
-                        // mismatch is two different plans for one body -- which
-                        // would write into somebody else's slot rather than fail.
-                        debug_assert!(
-                            matches!(
-                                &$clause.kind,
-                                InstructionKind::Assignment { target, .. }
-                                    if matches!(
-                                        $code.body.expr(*target).kind(),
-                                        ExprView::Variable(id) if $code.slot_for(id) == at
-                                    )
-                            ),
-                            "a compiled write names a slot this body's plan does not give \
-                             its target"
-                        );
-                        let frame = $self.activation().frame;
-                        $self.set_variable(frame, slot, value);
-                    } else {
-                        let InstructionKind::Assignment { target, .. } =
-                            &$clause.kind
-                        else {
-                            break $cold Err(
-                                Loud::store_op_off_its_node().into()
-                            );
+                            continue 'region_loop;
                         };
-                        if let Err(failure) =
-                            $self.assign_evaluated(
-                                $code,
-                                *target,
-                                value,
-                                at,
-                                *shared,
-                            )
-                        {
-                            break $cold Err(failure);
-                        }
+                        break 'park Park {
+                            at: op_after(ops, region_op, from),
+                            header: header.take().map(Box::new),
+                            deliver,
+                        };
                     }
-                }
-                // The print, through `Interp::say_evaluated`,
-                // for the same reason `Op::Store` goes through
-                // `assign_evaluated`.
-                // **`SIGNAL`, all three forms**, each doing
-                // what `step`'s own arm does and nothing else:
-                // the two transferring forms answer
-                // `Flow::Signal` and end the region, the trap
-                // form edits the activation's table and falls
-                // through with whatever `exec_condition_trap`
-                // answers.
-                Op::Signal { $index, src } => {
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "Signal",
-                    );
-                    let InstructionKind::Signal(signal) = &$clause.kind else {
-                        break $cold Err(Loud::instruction(&$clause.kind).into());
-                    };
-                    let flow = match (&**signal, src) {
-                        (interrexx_parse::Signal::Label(name), None) => {
-                            match $self.signal_to_label(name) {
-                                Ok(flow) => flow,
-                                Err(failure) => break $cold Err(failure),
-                            }
-                        }
-                        (interrexx_parse::Signal::Value(_), Some(register)) => {
-                            debug_assert!(
-                                $chunk.holds_register(*register),
-                                "op reads register {register} outside the region the chunk \
-                                 reserved"
-                            );
-                            let value = $registers.get(*register);
-                            match $self.signal_to_value(value) {
-                                Ok(flow) => flow,
-                                Err(failure) => break $cold Err(failure),
-                            }
-                        }
-                        (interrexx_parse::Signal::Trap(trap), None) => {
-                            match $self.exec_condition_trap(trap, false) {
-                                Ok(flow) => flow,
-                                Err(failure) => break $cold Err(failure),
-                            }
-                        }
-                        // A form whose operand does not match
-                        // the op's own: loud rather than a
-                        // guess about which of the two is right.
-                        _ => {
-                            break $cold Err(
-                                Loud::signal_op_off_its_node().into()
-                            );
-                        }
-                    };
-                    break $cold Ok(RegionEnd::Flowed(flow));
-                }
-                // `PARSE`/`ARG`/`PULL`: the compiled walk, or the
-                // whole instruction run by `exec_parse`, which can read
-                // a line or run Rexx code and so ends the region as a
-                // settled `Flow`, with the runs after this op not driven.
-                Op::ParseBegin { $index, src, base, to, opening, strings } => {
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "ParseBegin",
-                    );
-                    $regions.index = usize::cast_from(*$index);
-                    match $self.parse_begin(
-                        $code, $clause, &$regions, *src, *base, *to, *opening, *strings,
-                    ) {
-                        Ok(true) => {}
-                        Ok(false) => break $cold Ok(RegionEnd::Flowed(Flow::Next)),
-                        Err(failure) => break $cold Err(failure),
-                    }
-                }
-                Op::ParseStore { slot, value, .. } => {
-                    let frame = $self.activation().frame;
-                    $self.set_variable(frame, usize::cast_from(*slot), *value);
-                }
-                Op::ParseRun { $index, base, from, to, operand } => {
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "ParseRun",
-                    );
-                    $regions.index = usize::cast_from(*$index);
-                    if let Err(failure) =
-                        $self.parse_run($code, $clause, &$regions, *base, *from, *to, *operand)
-                    {
-                        break $cold Err(failure);
-                    }
-                }
-                Op::Say { $index, src } => {
-                    debug_assert_names_the_clause($code, *$index, $clause, "Say");
-                    debug_assert!(
-                        matches!(
-                            &$clause.kind,
-                            InstructionKind::Say { expression }
-                                if expression.is_some() == src.is_some()
-                        ),
-                        "a Say op names an instruction that is not a SAY of \
-                     matching arity"
-                    );
-                    let value = src.map(|register| {
-                    debug_assert!(
-                        $chunk.holds_register(register),
-                        "op reads register {register} outside the region the \
-                         chunk reserved"
-                    );
-                    $registers.get(register)
-                });
-                    if let Err(failure) = $self.say_evaluated(value) {
-                        break $cold Err(failure);
-                    }
-                }
-                // The end of the activation, through
-                // `Interp::returned_value`, for the same
-                // reason `Op::Say` goes through
-                // `say_evaluated`: the `>>>` line, the root
-                // and the choice between `Flow::Return` and
-                // `Flow::Exit` are that function's rather than
-                // a second copy.
-                Op::Return {
-                    $index,
-                    src,
-                    keyword,
-                } => {
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "Return",
-                    );
-                    debug_assert!(
-                        matches!(
-                            &$clause.kind,
-                            InstructionKind::Return { expression }
-                                | InstructionKind::Exit { expression }
-                                if expression.is_some() == src.is_some()
-                        ),
-                        "a Return op names an instruction that is not a RETURN or \
-                     an EXIT of matching arity"
-                    );
-                    debug_assert!(
-                        matches!(
-                            (&$clause.kind, keyword),
-                            (
-                                InstructionKind::Return { .. },
-                                ReturnKeyword::Return
-                            ) | (
-                                InstructionKind::Exit { .. },
-                                ReturnKeyword::Exit
-                            )
-                        ),
-                        "a Return op's keyword names the other half of the pair \
-                     from the clause it ends"
-                    );
-                    let value = src.map(|register| {
-                    debug_assert!(
-                        $chunk.holds_register(register),
-                        "op reads register {register} outside the region the \
-                         chunk reserved"
-                    );
-                    $registers.get(register)
-                });
-                    // `break 'cold Err` rather than `?`,
-                    // which is what puts this failure
-                    // through `leave_stepped_clause` below
-                    // and so gets the clause echoed. A
-                    // `RETURN`/`EXIT` carrying a value
-                    // after a `REPLY` is the failure this
-                    // op can produce; measured, `?` here
-                    // reported `0 *-* <no failing clause
-                    // recorded>` instead of the `return`
-                    // clause.
-                    let flow = match $self.returned_value(value, *keyword) {
-                        Ok(flow) => flow,
-                        Err(failure) => break $cold Err(failure),
-                    };
-                    break $cold Ok(RegionEnd::Flowed(flow));
-                }
-                // The queue write and its `>>>`, through
-                // `Interp::queue_evaluated`. This one does not
-                // end the region: a `PUSH` and a `QUEUE`
-                // answer `Flow::Next`, so the region ends
-                // where a `SAY`'s does.
-                Op::Queue {
-                    $index,
-                    src,
-                    keyword,
-                } => {
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "Queue",
-                    );
-                    debug_assert!(
-                        matches!(
-                            &$clause.kind,
-                            InstructionKind::Push { expression }
-                                | InstructionKind::Queue { expression }
-                                if expression.is_some() == src.is_some()
-                        ),
-                        "a Queue op names an instruction that is not a PUSH or a \
-                     QUEUE of matching arity"
-                    );
-                    debug_assert!(
-                        matches!(
-                            (&$clause.kind, keyword),
-                            (InstructionKind::Push { .. }, QueueKeyword::Push)
-                                | (
-                                    InstructionKind::Queue { .. },
-                                    QueueKeyword::Queue
-                                )
-                        ),
-                        "a Queue op's keyword names the other half of the pair \
-                     from the clause it writes for"
-                    );
-                    let value = src.map(|register| {
-                    debug_assert!(
-                        $chunk.holds_register(register),
-                        "op reads register {register} outside the region the \
-                         chunk reserved"
-                    );
-                    $registers.get(register)
-                });
-                    if let Err(failure) = $self.queue_evaluated(value, *keyword)
-                    {
-                        break $cold Err(failure);
-                    }
-                }
-                // A `CALL (expr)`'s target, converted and traced
-                // before its arguments' ops run.
-                Op::CallTarget { $index: at, src } => {
-                    debug_assert_names_the_clause($code, *at, $clause, "CallTarget");
-                    debug_assert!(
-                        $chunk.holds_register(*src),
-                        "op reads register {src} outside the region the chunk reserved"
-                    );
-                    match $self.dynamic_call_target($registers.get(*src)) {
-                        Ok(name) => $registers.set(*src, name),
-                        Err(failure) => break $cold Err(failure),
-                    }
-                }
-                // The same clause with its arguments
-                // already computed by ops of this region.
-                // The body is behind a call for the reason
-                // `Op::CallArgs`'s arm gives.
-                Op::CallNamed { $index: at, .. } | Op::CallDynamic { $index: at, .. } => {
-                    debug_assert_names_the_clause(
-                        $code,
-                        *at,
-                        $clause,
-                        "CallNamed or CallDynamic",
-                    );
-                    if $top {
-                        match $self.begin_call_op($code, $clause, $chunk, $registers, region_op) {
-                            Ok((Started::Ran(ended), base_indent)) => {
-                                break $cold $self
-                                    .settle_call_result(ended, base_indent)
-                                    .map(RegionEnd::Flowed);
-                            }
-                            Ok((Started::Entered, base_indent)) => {
-                            break 'entered Deliver::Flow(base_indent);
-                            }
-                            Err(failure) => break $cold Err(failure),
-                        }
-                    }
-                    match $self.run_call_op($code, $clause, $chunk, $registers, region_op) {
-                        Ok(flow) => break $cold Ok(RegionEnd::Flowed(flow)),
-                        Err(failure) => break $cold Err(failure),
-                    }
-                }
-                // `EXPOSE`, through `exec_expose` with the one
-                // field it reads.
-                Op::Expose { $index } => {
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "Expose",
-                    );
-                    let InstructionKind::Expose { variables } = &$clause.kind
-                    else {
-                        break $cold Err(Loud::instruction(&$clause.kind).into());
-                    };
-                    if let Err(failure) = $self.exec_expose($code, variables) {
-                        break $cold Err(failure);
-                    }
-                    break $cold Ok(RegionEnd::Flowed(Flow::Next));
-                }
-                // The instruction's own work, from
-                // `Interp::exec_instruction`.
-                // `Op::ExecWith` shares the arm: its value is the one
-                // difference, and a second copy of the outcome handling here
-                // costs every op of every clause in the driver's codegen.
-                Op::Exec { $index: at } | Op::ExecWith { $index: at, .. } => {
-                    debug_assert_names_the_clause($code, *at, $clause, "Exec");
-                    let src = match region_op {
-                        Op::ExecWith { src, .. } => {
-                            debug_assert!(
-                                $chunk.holds_register(*src),
-                                "op reads register {src} outside the region the chunk reserved"
-                            );
-                            Some(*src)
-                        }
-                        _ => None,
-                    };
-                    match pinned!(
-                        $self,
-                        crate::pinning::PinKind::OpExec,
-                        $self.exec_op($code, $chunk, $registers, $index, $clause, $source, src)
-                    ) {
-                        Ok(ExecOutcome::Done(flow)) => {
-                            break $cold Ok(RegionEnd::Flowed(flow));
-                        }
-                        Ok(outcome) => match $self.exec_suspends(
-                            outcome, $top, $code, $chunk, $registers, $index, $clause, $source,
-                        ) {
-                            Suspended::Region(region) => break $cold region,
-                            Suspended::Parked => break 'entered Deliver::Exec,
-                            Suspended::ForwardReturn => {
-                                break 'entered Deliver::ForwardReturn
-                            }
-                            Suspended::ForwardContinue => {
-                                break 'entered Deliver::ForwardContinue
-                            }
-                        },
-                        Err(failure) => break $cold Err(failure),
-                    }
-                }
-                // A clause past a width of one clause raises `SYNTAX 5` as it
-                // runs, so the failing clause is this region's.
-                Op::Exhausted { $index: at } => {
-                    debug_assert_names_the_clause($code, *at, $clause, "Exhausted");
-                    break $cold Err(Raised::system_resources().into());
-                }
-                // `LEAVE`/`ITERATE`, through `leave_origin`
-                // with the clause this region has open; which `Flow`
-                // carries it is the only thing the two keywords
-                // differ in, and the clause is what says which.
-                Op::Escape { $index: at } => {
-                    debug_assert_names_the_clause($code, *at, $clause, "Escape");
-                    let origin = Box::new(
-                        $self.leave_origin($code, $index, $source, $clause),
-                    );
-                    let flow = match $clause.kind {
-                        InstructionKind::Leave { name } => {
-                            Flow::Leave(name, origin)
-                        }
-                        InstructionKind::Iterate { name } => {
-                            Flow::Iterate(name, origin)
-                        }
-                        _ => {
-                            break $cold Err(
-                                Loud::instruction(&$clause.kind).into()
-                            );
-                        }
-                    };
-                    break $cold Ok(RegionEnd::Flowed(flow));
-                }
-                // An `IF`'s or a plain `WHEN`'s condition
-                // validation and its `>>>` line, through the
-                // same `Interp::condition_value`
-                // -- so the trace, the temps frame, the
-                // readback and the raiser are that function's
-                // rather than a second copy. One arm for both
-                // keywords, because the raiser is the only
-                // thing that differs and the op carries it.
-                // The validated value is branched on here
-                // rather than written back to `reg`: the
-                // branch was its only reader, so `reg` keeps
-                // the unvalidated value it came in with and
-                // nothing downstream looks at it.
-                Op::ConditionJump {
-                    $index,
-                    reg,
-                    keyword,
-                    target,
-                } => {
-                    debug_assert!(
-                        $chunk.holds_register(*reg),
-                        "op reads register {reg} outside the region the chunk \
-                     reserved"
-                    );
-                    debug_assert_names_the_clause(
-                        $code,
-                        *$index,
-                        $clause,
-                        "ConditionJump",
-                    );
-                    debug_assert!(
-                        matches!(
-                            (&$clause.kind, keyword),
-                            (InstructionKind::If { .. }, ConditionKeyword::If)
-                                | (
-                                    InstructionKind::When { .. },
-                                    ConditionKeyword::When
-                                )
-                                | (
-                                    InstructionKind::If { .. } | InstructionKind::When { .. },
-                                    ConditionKeyword::ListItem | ConditionKeyword::ListLast
-                                )
-                        ),
-                        "a ConditionJump op's keyword does not name the clause whose \
-                     condition it is validating"
-                    );
-                    let value = $registers.get(*reg);
-                    // Read live rather than compiled in: a
-                    // nested activation moves it.
-                    let indent =
-                        $self.activity.clause_state.current_value_indent;
-                    // **A value that is already a logical
-                    // needs neither a frame nor the general
-                    // test.** `condition_value` opens a temps
-                    // frame and roots the value, which its own
-                    // doc explains is for `WHILE`/`UNTIL`: they
-                    // re-test once per pass inside the
-                    // enclosing `DO`'s single frame. An
-                    // `IF`/`WHEN` tests once, and its value is
-                    // already rooted in the register it came
-                    // from.
-                    let holds = match keyword {
-                        ConditionKeyword::ListItem | ConditionKeyword::ListLast => {
-                            match $self.condition_list_item(
-                                value, indent, matches!(keyword, ConditionKeyword::ListLast),
-                            ) {
-                                Ok(holds) => holds,
-                                Err(failure) => break $cold Err(failure),
-                            }
-                        }
-                        _ => match crate::eval::truth_without_conversion(value) {
-                            Some(holds) if !$self.trace_mode().results => holds,
-                            _ => match $self.condition_value(
-                                value,
-                                ConditionTrace::Result(indent),
-                                false,
-                                keyword.raiser(),
-                            ) {
-                                Ok(holds) => holds,
-                                Err(failure) => break $cold Err(failure),
-                            },
-                        }
-                    };
-                    if !holds {
-                        break $region *target;
-                    }
-                }
-                Op::JumpUnless { reg, target } => {
-                    debug_assert!(
-                        $chunk.holds_register(*reg),
-                        "op reads register {reg} outside the region the chunk \
-                     reserved"
-                    );
-                    match $self.register_holds($registers, *reg) {
-                        Ok(true) => {}
-                        Ok(false) => break $region *target,
-                        Err(failure) => break $cold Err(failure),
-                    }
-                }
-                Op::CaseTest { $index, case, src, dst } => {
-                    debug_assert!(
-                        $chunk.holds_register(*case)
-                            && $chunk.holds_register(*src)
-                            && $chunk.holds_register(*dst),
-                        "op uses a register outside the region the chunk reserved"
-                    );
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "CaseTest",
-                    );
-                    if let Err(failure) =
-                        $self.case_test_op($registers, *case, *src, *dst)
-                    {
-                        break $cold Err(failure);
-                    }
-                }
-                // The `>K>` line of one header value. **The emission is its own
-                // op**, which is what lets the stream reproduce the order a
-                // loop header is evaluated and echoed in: evaluate `TO`, echo
-                // it, evaluate `BY`, echo it.
-                Op::TraceKeyword { role, src } => {
-                    debug_assert!(
-                        $chunk.holds_register(*src),
-                        "op reads register {src} outside the region the chunk \
-                     reserved"
-                    );
-                    let value = $registers.get(*src);
-                    if $self.echo_header_value_op(*role, value) {
-                        break $cold Err($self.take_held_trace_failure());
-                    }
-                }
-                // One header value's own validation, in front of
-                // the next value's evaluation because that order
-                // is observable (`Op::LoopHeaderValue`'s own doc
-                // comment).
-                Op::LoopHeaderValue { role, src } => {
-                    debug_assert!(
-                        $chunk.holds_register(*src),
-                        "op reads register {src} outside the region the chunk \
-                     reserved"
-                    );
-                    let value = $registers.get(*src);
-                    let values =
-                        $header.get_or_insert_with(LoopHeaderValues::default);
-                    if let Err(failure) = $self.file_header_value(
-                        $code, $clause, *role, *src, value, values,
-                    ) {
-                        break $cold Err(failure);
-                    }
-                }
-                // The construct itself, from the values the ops
-                // above filed, started by `flat_loop_start`.
-                Op::LoopRun { $index } => {
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "LoopRun",
-                    );
-                    let $index = usize::cast_from(*$index);
-                    let (InstructionKind::Do(body)
-                    | InstructionKind::Loop(body)) = &$clause.kind
-                    else {
-                        break $cold Err(Loud::loop_op_off_its_node().into());
-                    };
-                    let values = $header.take().unwrap_or_default();
-                    // Flattened when this is a
-                    // shape the flat path drives: the frame goes
-                    // on the stack, the region ends, and the
-                    // counter falls into the body's first op,
-                    // which is the op after this region.
-                    match $self.flat_loop_start(
-                        $code, $index, $clause, body, $source, values, $end,
-                        $chunk, $registers,
-                    ) {
-                        Ok(crate::run::FlatStart::Flat {
-                            body_start,
-                            end_index,
-                        }) => {
-                            $self.activity
-                                .frames
-                                .push(Frame::loop_pass(body_start, end_index));
-                            // Past the loop's test region where it has one.
-                            break $region $self
-                                .activity
-                                .flat_top
-                                .as_ref()
-                                .map_or($end, |flat| flat.op_body);
-                        }
-                        // The first test is the loop's test region's, which
-                        // the region's end leaves the counter at.
-                        Ok(crate::run::FlatStart::Test {
-                            body_start,
-                            end_index,
-                            test,
-                        }) => {
-                            $self.activity
-                                .frames
-                                .push(Frame::loop_pass(body_start, end_index));
-                            break $region test;
-                        }
-                        Ok(crate::run::FlatStart::Ended(flow)) => {
-                            break $cold Ok(RegionEnd::Flowed(flow));
-                        }
-                        Ok(crate::run::FlatStart::Block) => break $region $end,
-                        Ok(crate::run::FlatStart::LabelledBlock) => {
-                            let end_index = body.end.expect(
-                                "an unclosed DO is error 14.1, so a body that parsed has this set",
-                            );
-                            let body_end = crate::run::block_body_end(body, end_index);
-                            match Frame::block($chunk, $index, body_end, end_index, body.label) {
-                                Ok(frame) => $self.activity.frames.push(frame),
-                                Err(failure) => break $cold Err(failure),
-                            }
-                            break $region $end;
-                        }
-                        Err(failure) => break $cold Err(failure),
-                    }
-                }
-                Op::UseArg(step) => {
-                    $regions.index = $index;
-                    match $self.use_arg_op($code, $clause, &$regions, *step) {
-                        Ok(0) => {}
-                        Ok(skip) => {
-                            if remaining.nth(skip - 1).is_none() {
-                                break $cold Err(Loud::jump_out_of_range().into());
-                            }
-                        }
-                        Err(failure) => break $cold Err(failure),
-                    }
-                }
-                Op::Jump { target } => {
-                    break $region *target;
-                }
-                Op::LoopNext { .. } => {
-                    break $cold Err(Loud::op_not_driven("LoopNext").into());
-                }
-                Op::Clause { .. } => {
-                    break $cold Err(Loud::op_not_driven("Clause").into());
-                }
-                Op::CallingClause { .. } => {
-                    break $cold Err(Loud::op_not_driven("CallingClause").into());
-                }
-                Op::LoopTest { .. } => {
-                    break $cold Err(Loud::op_not_driven("LoopTest").into());
-                }
-                // `Op::RaisePart` shares the arm, for the reason `Exec`'s arm
-                // gives for sharing its own: a second call here costs every op
-                // of every clause in the driver's codegen.
-                Op::ExecValue { $index, .. }
-                | Op::RaisePart { $index, .. }
-                | Op::ForwardPart { $index, .. } => {
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "ExecValue",
-                    );
-                    if let Err(failure) = $self.exec_value($code, $clause, $registers, region_op) {
-                        break $cold Err(failure);
-                    }
-                }
-                Op::ReplyCheck { $index } => {
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "ReplyCheck",
-                    );
-                    // The test is inline and only the refusal is out of line:
-                    // a call from this arm costs every op of every clause in
-                    // the driver's codegen, as a second copy of `Exec`'s arm
-                    // did.
-                    if $self.activation().method_identity.is_none() {
-                        break $cold Err(crate::Interp::reply_refused());
-                    }
-                }
-                Op::SelectCase { $index, src } => {
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "SelectCase",
-                    );
-                    debug_assert!(
-                        $chunk.holds_register(*src),
-                        "op reads register {src} outside the region the chunk \
-                     reserved"
-                    );
-                    if let Err(failure) = $self.select_case_value($registers.get(*src)) {
-                        break $cold Err(failure);
-                    }
-                }
-                // The end of a loop's header test region: the pass it
-                // decided, from the condition's value, and the header
-                // clause's boundary. A loop that is over leaves its frame
-                // here, as `Op::LoopNext` leaves it when its step is.
-                Op::LoopTested { $index, src } => {
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "LoopTested",
-                    );
-                    debug_assert!(
-                        $chunk.holds_register(*src),
-                        "op reads register {src} outside the region the chunk \
-                     reserved"
-                    );
-                    match $self.loop_tested_op($code, $source, $chunk, $registers, *src) {
-                        Ok(op_body) => break $region op_body,
-                        Err(ended) => break $cold ended,
-                    }
-                }
-                Op::EnterWhen { .. } => {
-                    break $cold Err(Loud::op_not_driven("EnterWhen").into());
-                }
-                Op::EnterOtherwise { .. } => {
-                    break $cold Err(
-                        Loud::op_not_driven("EnterOtherwise").into()
-                    );
-                }
-                Op::GuardEnter { .. } => {
-                    break $cold Err(Loud::op_not_driven("GuardEnter").into());
-                }
-                Op::EndBranch => {
-                    break $cold Err(Loud::op_not_driven("EndBranch").into());
-                }
-                Op::EndWhen => {
-                    break $cold Err(Loud::op_not_driven("EndWhen").into());
-                }
-                // A value region's end, which only `Interp::run_value` runs:
-                // the value goes back to the step function that asked for it.
-                Op::Answer { src } => {
-                    debug_assert!(
-                        $chunk.holds_register(*src),
-                        "op reads register {src} outside the region the chunk reserved"
-                    );
-                    break $cold Ok(RegionEnd::Answered(*src));
-                }
-                Op::ListTest { src, last } => {
-                    debug_assert!(
-                        $chunk.holds_register(*src),
-                        "op reads register {src} outside the region the chunk reserved"
-                    );
-                    match $self.list_test_op($registers.get(*src), *last) {
-                        Ok(None) => {}
-                        Ok(Some(answer)) => {
-                            $registers.set(*src, answer);
-                            break $cold Ok(RegionEnd::Answered(*src));
-                        }
-                        Err(failure) => break $cold Err(failure),
-                    }
-                }
-            }
-            continue 'region_loop;
+                    return RegionExit::Done;
+                };
+                return RegionExit::Park(park);
             };
-            break $park Park {
-                at: op_after($ops, region_op, $from),
-                $header: $header.take().map(Box::new),
-                deliver,
-            };
-        }
-    };
+            return RegionExit::Next(next);
+        };
+        RegionExit::Cold(ran)
+    }
 }
 
 /// The opening half of an [`Op::Clause`] or [`Op::CallingClause`] arm: the
@@ -2074,7 +2125,7 @@ macro_rules! clause_region {
                     // discriminant rides the program counter on the path
                     // every clause takes and the value exists only on the
                     // paths that have something to put in it.
-                    let next: u32 = 'region: {
+                    let next: u32 = {
                         // A `DO`/`LOOP` header's values, accumulated across this
                         // region's own ops because they are not `ObjRef`s and so
                         // have no register to live in: a bound is a `Number` and
@@ -2088,11 +2139,15 @@ macro_rules! clause_region {
                             }
                             break 'cold Err(Loud::chunk_map_too_short().into());
                         };
-                        region_ops!(
-                            $self, $code, $chunk, $registers, $source, $regions, $clause, $index,
-                            $stale, header, $end, ops, $from, $top, 'cold, 'region, 'park
-                        );
-                        $end
+                        match $self.region_ops(
+                            $code, $chunk, $registers, $source, &mut $regions, $clause, $index,
+                            $stale, &mut header, $end, ops, $from, $top,
+                        ) {
+                            RegionExit::Done => $end,
+                            RegionExit::Next(next) => next,
+                            RegionExit::Cold(ran) => break 'cold ran,
+                            RegionExit::Park(park) => break 'park park,
+                        }
                     };
                     // **The hot exit, and the whole point of the split.**
                     // `leave_clause`'s own fast path is this same question,
@@ -3209,10 +3264,26 @@ impl Interp {
             let next: u32 = 'region: {
                 let mut header: Option<LoopHeaderValues> = None;
                 let _park: Park = 'park: {
-                    region_ops!(
-                        self, code, chunk, registers, source, regions, clause, index, stale,
-                        header, end, ops, from, false, 'cold, 'region, 'park
-                    );
+                    match self.region_ops(
+                        code,
+                        chunk,
+                        registers,
+                        source,
+                        &mut regions,
+                        clause,
+                        index,
+                        stale,
+                        &mut header,
+                        end,
+                        ops,
+                        from,
+                        false,
+                    ) {
+                        RegionExit::Done => {}
+                        RegionExit::Next(next) => break 'region next,
+                        RegionExit::Cold(ran) => break 'cold ran,
+                        RegionExit::Park(park) => break 'park park,
+                    }
                     break 'region end;
                 };
                 // A call op parks its region only on a root driver's level.
