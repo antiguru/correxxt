@@ -1747,10 +1747,11 @@ for a CATCH clause and for a FINALLY clause alike, though it runs them where a
 `SIGNAL ON` trap takes the condition
 ([rule](r:instr.interpret.deviation.191)). Ruled by the owner on 2026-12-03.
 
-## 198. The state of a CALL trap whose handler an error left for a SIGNAL trap
+## 198. The state of a CALL trap whose handler an error left for its caller
 
-When an error leaves a `CALL ON` handler and a `SIGNAL ON` trap of the
-handler's caller takes it, the handler has stopped running, and the CALL trap
-is `ON` again, so a condition raised for it later calls the routine again.
-ooRexx keeps the trap `DELAY` until a CALL ON or CALL OFF for the condition
-([rule](r:cond.traps.deviation.198)). Ruled by the owner on 2026-12-04.
+When an error leaves a `CALL ON` handler and a `SIGNAL ON` trap or a CATCH
+clause of the handler's caller takes it, the handler has stopped running, and
+the CALL trap is `ON` again, so a condition raised for it later calls the
+routine again. ooRexx keeps the trap `DELAY` until a CALL ON or CALL OFF for
+the condition ([rule](r:cond.traps.deviation.198)). Ruled by the owner on
+2026-12-04.

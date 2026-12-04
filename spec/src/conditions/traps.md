@@ -628,8 +628,8 @@ it makes to the states of the traps are undone when it returns: a CALL OFF in
 it does not leave the trap `OFF`, and a CALL ON with another name does not
 change the name. While it runs, the state of the trap that called it is
 `DELAY`, as [CONDITION](r:bif.condition.status) shows. A handler that an error
-leaves, where a `SIGNAL ON` trap of its caller takes the error, has stopped
-running too, and the trap that called it is `ON` again
+leaves, where a `SIGNAL ON` trap or a CATCH clause of its caller takes the
+error, has stopped running too, and the trap that called it is `ON` again
 ([Deviation 198](r:cond.traps.deviation.198)). Where the trap that takes the
 error is the handler's own, the program goes on inside the handler, and the
 trap stays `DELAY` for as long as it does.
@@ -1144,13 +1144,17 @@ syntax 4 42
 ```
 
 r[cond.traps.deviation.198]
-When an error leaves a `CALL ON` handler and a `SIGNAL ON` trap of the
-handler's caller takes it, the handler has stopped running, and the CALL trap
-is `ON` again ([`r[cond.traps.call.state]`](r:cond.traps.call.state)): a
-condition raised for it later calls the routine again. ooRexx keeps the trap
-`DELAY` after such a handler, so it calls the routine no more until a CALL ON
-or CALL OFF for the condition; below it prints `r`, `syntax 1 5 41 41.1`,
-`syntax 2 5 42 42.3` and `end 2` ([Deviation 198](../deviations.md)).
+When an error leaves a `CALL ON` handler and a `SIGNAL ON` trap or a CATCH
+clause of the handler's caller takes it, the handler has stopped running, and
+the CALL trap is `ON` again
+([`r[cond.traps.call.state]`](r:cond.traps.call.state)): a condition raised
+for it later calls the routine again. ooRexx keeps the trap `DELAY` after such
+a handler, so it calls the routine no more until a CALL ON or CALL OFF for the
+condition; for the first example below it prints `r`, `syntax 1 5 41 41.1`,
+`syntax 2 5 42 42.3` and `end 2` ([Deviation 198](../deviations.md)). Where a
+CATCH clause around the clause takes the error, ooRexx also drops the error
+itself and goes on as if the handler had returned, so for the second example
+it prints `r`, `pass 1`, `pass 2` and `end`.
 
 ```rexx
 call on notready name r
@@ -1178,4 +1182,30 @@ syntax 1 5 41 41.1
 r
 syntax 2 5 41 41.1
 end 2
+```
+
+```rexx
+call on notready name r
+do i = 1 to 2
+  do
+    x = linein('no-such-file.txt')
+    say 'pass' i
+  catch syntax
+    say 'caught' i condition('o')~code
+  end
+end
+say 'end'
+exit
+r: procedure
+  say 'r'
+  y = 1 + 'a'
+  return
+```
+
+```output
+r
+caught 1 41.1
+r
+caught 2 41.1
+end
 ```
