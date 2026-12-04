@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="condition-traps"><a class="header" href="#condition-traps">Condition traps</a></h1>
 <p class="references">ANSI: 8.2.4, 8.4.1; rexxref: Conditions and Condition Traps &gt; Action Taken when a Condition Is Trapped</p>
-<p class="deviations">Deviations: D64, D75, D104, D190</p>
+<p class="deviations">Deviations: D64, D75, D104, D190, D195</p>
 <p>A trap is the setting that tells the interpreter what to do when a condition
 is raised, and there is one for each condition. A SIGNAL trap moves control
 to a label as SIGNAL does and abandons the clause that raised the condition.
@@ -1151,6 +1151,36 @@ clause
 syntax 4 42
 </code></pre>
 <p class="example-status">Exit code 7.</p>
+<div class="rule" id="r-cond.traps.deviation.195"><a href="#r-cond.traps.deviation.195">[cond.traps.deviation.195]</a></div>
+<p>A SYNTAX condition that a <code>SIGNAL ON SYNTAX</code> trap answered is answered once
+(<a href="#r-cond.traps.signal"><code>r[cond.traps.signal]</code></a>). Where an internal <code>CALL ON</code>
+handler without PROCEDURE was left by that trap, so that its CALL trap stays
+<code>DELAY</code>, and the program later goes back to the clause, which raises the same
+condition for the CALL trap and a SYNTAX condition again, ooRexx answers that
+second SYNTAX condition again at the next EXIT, with the same <code>SIGL</code> and code
+(<a href="../deviations.html">Deviation 195</a>). Below, ooRexx goes on to print
+<code>syntax 3 5 42 42.3</code> and <code>end 3</code>.</p>
+<pre><code class="language-rexx">call on notready name r
+signal on syntax
+n = 0
+again:
+if n &lt; 2 then x = linein('no-such-file.txt') || (1/0)
+say 'end' n
+exit
+syntax: n = n + 1; c = condition('o')
+  say 'syntax' n sigl rc c~code
+  if n &gt; 3 then exit 9
+  signal on syntax; signal again
+r:
+  say 'r'
+  y = 1 + 'a'
+  return
+</code></pre>
+<pre><code class="language-output">r
+syntax 1 14 41 41.1
+syntax 2 5 42 42.3
+end 2
+</code></pre>
 
                     </main>
 

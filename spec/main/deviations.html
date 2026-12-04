@@ -1536,6 +1536,13 @@ raises that neither it nor that trap takes is raised in the FINALLY clause,
 and with nothing to take it ends the program. ooRexx drops the error and goes
 on to the trap's label as if the handler had returned
 (<a href="instructions/finally.html#r-instr.finally.deviation.194">rule</a>). Ruled by the owner on 2026-12-04.</p>
+<h2 id="195-a-syntax-condition-answered-again-at-exit-after-a-call-trap-was-left-delayed"><a class="header" href="#195-a-syntax-condition-answered-again-at-exit-after-a-call-trap-was-left-delayed">195. A SYNTAX condition answered again at EXIT after a CALL trap was left delayed</a></h2>
+<p>Where a <code>SIGNAL ON SYNTAX</code> trap leaves an internal <code>CALL ON</code> handler without
+PROCEDURE, the CALL trap stays <code>DELAY</code>. When the program goes back and the
+same clause raises the trap's condition and a SYNTAX condition again, the
+SYNTAX condition is answered once. ooRexx answers it a second time at the
+program's next EXIT, with the <code>SIGL</code> and code of the first answer
+(<a href="conditions/traps.html#r-cond.traps.deviation.195">rule</a>). Ruled by the owner on 2026-12-04.</p>
 
                     </main>
 
