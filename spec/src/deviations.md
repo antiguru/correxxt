@@ -1836,3 +1836,11 @@ condition that a `CALL ON` trap takes in that activation, and runs its handler
 then, with that clause's line in `SIGL`; the condition is lost when the
 activation ends first. Where the text ends with an EXIT, both drop it
 ([rule](r:instr.interpret.deviation.199)). Ruled by the owner on 2026-12-04.
+
+## 201. Where a CALL trap handler's RAISE of SYNTAX is taken
+
+A SYNTAX that a RAISE with EXIT raises in a `CALL ON` handler that is an
+internal routine is raised at the clause that owed the handler, so the unit's
+`SIGNAL ON SYNTAX` trap takes it before the unit's next clause runs. ooRexx
+runs that next clause first and reports its line in `SIGL`
+([rule](r:instr.raise.deviation.201)). Ruled by the owner on 2026-12-04.

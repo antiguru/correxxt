@@ -3,7 +3,7 @@ element: RAISE
 kind: instruction
 syntax: "RAISE condition [DESCRIPTION expr] [ADDITIONAL expr | ARRAY (expr, ...)] [RETURN [expr] | EXIT [expr]]"
 rexxref: "Keyword Instructions > RAISE"
-deviations: [65]
+deviations: [65, 201]
 ---
 
 # RAISE
@@ -1662,4 +1662,32 @@ ERROR RESULT three
 USER FOO no RESULT entry
 USER FOO RESULT kept
 SYNTAX 40.3 RESULT five
+```
+
+r[instr.raise.deviation.201]
+A `CALL ON` handler that is an internal routine is called by the clause that
+owes it, so a SYNTAX that a RAISE with EXIT raises in it is raised at that
+clause ([`r[instr.raise.exit]`](r:instr.raise.exit)), as for an internal
+routine that clause calls: the unit's `SIGNAL ON SYNTAX` trap takes it before
+the unit's next clause runs, with `SIGL` the line of the clause that owed the
+handler. ooRexx lets the unit run on to its next clause first and reports
+that clause's line in `SIGL`; for the example below it prints `e`,
+`main after` and `syntax 5 41` ([Deviation 201](../deviations.md)). Where the
+SYNTAX reaches a trap of a caller of the unit's internal routine instead, or
+no trap at all, both engines agree.
+
+```rexx
+address system
+call on error name e
+signal on syntax
+'exit 3'
+say 'main after'
+exit
+syntax: say 'syntax' sigl rc; exit 9
+e: say 'e'; raise syntax 41.1; return
+```
+
+```output rc=9
+e
+syntax 4 41
 ```
