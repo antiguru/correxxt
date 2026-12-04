@@ -3,7 +3,7 @@ element: "Condition traps"
 kind: concept
 ansi: "8.2.4, 8.4.1"
 rexxref: "Conditions and Condition Traps > Action Taken when a Condition Is Trapped"
-deviations: [64, 75, 104, 190]
+deviations: [64, 75, 104, 190, 198]
 ---
 
 # Condition traps
@@ -627,7 +627,12 @@ A handler that a CALL trap calls is a routine like any other, so the changes
 it makes to the states of the traps are undone when it returns: a CALL OFF in
 it does not leave the trap `OFF`, and a CALL ON with another name does not
 change the name. While it runs, the state of the trap that called it is
-`DELAY`, as [CONDITION](r:bif.condition.status) shows.
+`DELAY`, as [CONDITION](r:bif.condition.status) shows. A handler that an error
+leaves, where a `SIGNAL ON` trap of its caller takes the error, has stopped
+running too, and the trap that called it is `ON` again
+([Deviation 198](r:cond.traps.deviation.198)). Where the trap that takes the
+error is the handler's own, the program goes on inside the handler, and the
+trap stays `DELAY` for as long as it does.
 
 ```rexx
 n = 0
@@ -1136,4 +1141,41 @@ syntax:
 r
 clause
 syntax 4 42
+```
+
+r[cond.traps.deviation.198]
+When an error leaves a `CALL ON` handler and a `SIGNAL ON` trap of the
+handler's caller takes it, the handler has stopped running, and the CALL trap
+is `ON` again ([`r[cond.traps.call.state]`](r:cond.traps.call.state)): a
+condition raised for it later calls the routine again. ooRexx keeps the trap
+`DELAY` after such a handler, so it calls the routine no more until a CALL ON
+or CALL OFF for the condition; below it prints `r`, `syntax 1 5 41 41.1`,
+`syntax 2 5 42 42.3` and `end 2` ([Deviation 198](../deviations.md)).
+
+```rexx
+call on notready name r
+signal on syntax
+n = 0
+again:
+if n < 2 then x = linein('no-such-file.txt') || (1/0)
+say 'end' n
+exit
+syntax:
+  n = n + 1
+  c = condition('o')
+  say 'syntax' n sigl rc c~code
+  signal on syntax
+  signal again
+r: procedure
+  say 'r'
+  y = 1 + 'a'
+  return
+```
+
+```output
+r
+syntax 1 5 41 41.1
+r
+syntax 2 5 41 41.1
+end 2
 ```
