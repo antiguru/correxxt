@@ -1693,3 +1693,20 @@ e: say 'e'; raise syntax 41.1; return
 e
 syntax 4 41
 ```
+
+```rexx
+address system
+call on error name e
+signal on syntax
+'exit 3'
+say 'main after'
+exit
+syntax: say 'syntax' sigl rc; exit 9
+::routine e
+say 'e'; raise syntax 41.1
+```
+
+```output rc=9
+e
+syntax 4 41
+```
