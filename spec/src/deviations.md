@@ -572,7 +572,10 @@ An interrexx CALL ON trap [holds and delivers conditions](r:cond.traps.delay)
 as the reference manual describes. ooRexx can deliver a re-raised USER
 condition after the next clause, and a SIGNAL ON in the handler can leave the
 held condition undelivered. ooRexx can also deliver an explicit ERROR raised
-again by its own handler, where interrexx ignores it.
+again by its own handler, where interrexx ignores it. ooRexx drops a
+USER or HALT condition that a `::routine` the handler calls raises again with
+RAISE, or an internal routine with RAISE ... RETURN, where interrexx calls the
+handler again when it returns; ruled by the owner on 2026-12-04.
 
 ## 76. Package of an INTERPRET translation failure
 
@@ -1746,6 +1749,16 @@ FINALLY clause starts, called from the INTERPRET clause. ooRexx drops them,
 for a CATCH clause and for a FINALLY clause alike, though it runs them where a
 `SIGNAL ON` trap takes the condition
 ([rule](r:instr.interpret.deviation.191)). Ruled by the owner on 2026-12-03.
+
+## 194. A CALL trap handler's error that a FINALLY clause's waiting SIGNAL trap doesn't take
+
+Where a clause raises a condition that a `SIGNAL ON` trap takes and leaves a
+block with a FINALLY clause, the `CALL ON` handlers the clause owes run as the
+FINALLY clause starts, with the SIGNAL trap still on. An error one of them
+raises that neither it nor that trap takes is raised in the FINALLY clause,
+and with nothing to take it ends the program. ooRexx drops the error and goes
+on to the trap's label as if the handler had returned
+([rule](r:instr.finally.deviation.194)). Ruled by the owner on 2026-12-04.
 
 ## 196. A missing SIGNAL trap label in a block whose CATCH clause takes SYNTAX 16.1
 
