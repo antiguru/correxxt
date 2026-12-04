@@ -21,8 +21,10 @@ use support::oracle::ORACLE_MEMORY_LIMIT_KIB;
 const PEAK_RSS_KIB: u64 = 262_144;
 
 /// [`PEAK_RSS_KIB`] for a run that recurses once to the activation bound of
-/// 100,000 levels and reports every level: its peak is 293 MiB on Linux
-/// with the test profile, and was 367 MB on the macOS CI runner.
+/// 100,000 levels and reports every level. At its deepest that run holds
+/// every level's activation as well as the deliveries, so its bound is set
+/// above that legitimate peak on every platform the tests run on, not at the
+/// bound of a run that stays shallow.
 const STACK_PEAK_RSS_KIB: u64 = 524_288;
 
 /// The recursion each failed delivery runs before it raises.
