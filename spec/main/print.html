@@ -7132,7 +7132,7 @@ call on error lbl =&gt; 25.914
 <pre><code>DO ... [CATCH [name =] condition [code] [, condition [code]]... [instructions]]... [FINALLY ...] END [name]
 </code></pre>
 <p class="references">rexxref: CATCH and FINALLY Blocks &gt; CATCH Clauses</p>
-<p class="deviations">Deviations: D187</p>
+<p class="deviations">Deviations: D187, D192</p>
 <p>CATCH is a clause at the end of a DO, LOOP or SELECT block. It names the
 conditions it catches, and the instructions that follow it, up to the next
 CATCH, the FINALLY or the END of the block, form its clause. While the block
@@ -7566,6 +7566,30 @@ notready:
 <pre><code class="language-output">handler 4 NOTREADY 42
 clause SYNTAX 4 42
 </code></pre>
+<div class="rule" id="r-instr.catch.handlers.error"><a href="instructions/catch.html#r-instr.catch.handlers.error">[instr.catch.handlers.error]</a></div>
+<p>An error that a <a href="instructions/catch.html#r-instr.catch.handlers">handler run as a CATCH clause starts</a>
+raises and does not take itself leaves the CATCH clause as an error that the
+clause's own instructions raise does: the block's CATCH clauses don't take it
+(<a href="instructions/catch.html#r-instr.catch.covers">what they cover</a>), the block's FINALLY clause runs
+(<a href="instructions/finally.html#r-instr.finally.runs"><code>r[instr.finally.runs]</code></a>), and the error goes on to a
+block further out, a trap or the caller.</p>
+<pre><code class="language-rexx">call on notready
+do
+  x = linein('no-such-file.txt') || (1/0)
+catch syntax
+  say 'clause'
+finally
+  say 'fin'
+end
+say 'not reached'
+exit
+notready:
+  y = 1 + 'a'
+  return
+</code></pre>
+<pre><code class="language-output rc=215">fin
+</code></pre>
+<p class="example-status">Exit code 215.</p>
 <div class="rule" id="r-instr.catch.variable"><a href="instructions/catch.html#r-instr.catch.variable">[instr.catch.variable]</a></div>
 <p>A CATCH whose condition list is preceded by a variable and <code>=</code> assigns that
 variable, when its clause starts, a copy of the condition object. The
@@ -8089,6 +8113,77 @@ shows a clause inside such a block, in the levels the condition leaves up to
 the program, routine or method that reports it, at the indentation of the
 outermost such block around it. The standard output and exit code are the same
 on both.</p>
+<div class="rule" id="r-instr.catch.deviation.192"><a href="instructions/catch.html#r-instr.catch.deviation.192">[instr.catch.deviation.192]</a></div>
+<p>An error that a <code>CALL ON</code> handler raises and does not take itself, where a
+block with a CATCH clause encloses the clause that owed the handler, goes on as
+<a href="instructions/catch.html#r-instr.catch.handlers">the rules</a> say: past a CATCH clause that is starting,
+through the block's FINALLY clause, to a CATCH clause further out that takes
+it, or to a <code>SIGNAL ON</code> trap in place of the clause's own condition
+(<a href="instructions/../conditions/traps.html#r-cond.traps.signal.call"><code>r[cond.traps.signal.call]</code></a>). When the clause
+raises nothing, the handler runs as the clause ends, inside the block, and a
+CATCH clause around the clause, the block's own or one further out, takes the
+error (<a href="instructions/catch.html#r-instr.catch.covers"><code>r[instr.catch.covers]</code></a>).
+In cases like the three below, ooRexx drops it: the handler ends at the error,
+and the program goes on with the clause's own condition, or with the next
+clause, as if the handler had returned. It prints <code>h 4</code>, <code>inner 42.3</code>, <code>fin</code>
+and <code>done</code> for the first, <code>syntax 4 42 42.3</code> for the second, and <code>h 3</code> and
+<code>done</code> for the third (<a href="instructions/../deviations.html">Deviation 192</a>).</p>
+<pre><code class="language-rexx">call on notready
+do
+  do
+    x = linein('no-such-file.txt') || (1/0)
+  catch syntax
+    say 'inner' condition('o')~code
+  finally
+    say 'fin'
+  end
+catch syntax
+  say 'outer' condition('o')~code
+end
+say 'done'
+exit
+notready:
+  say 'h' sigl
+  x = 1 + 'a'
+  return
+</code></pre>
+<pre><code class="language-output">h 4
+fin
+outer 41.1
+done
+</code></pre>
+<pre><code class="language-rexx">call on notready name h
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+catch halt
+  say 'caught halt' rc
+end
+say 'after'
+exit
+syntax: say 'syntax' sigl rc condition('o')~code; exit
+::routine h
+  raise halt
+</code></pre>
+<pre><code class="language-output">syntax 4 4 4.1
+</code></pre>
+<pre><code class="language-rexx">call on notready
+do
+  x = linein('no-such-file.txt')
+catch syntax
+  say 'caught' condition('o')~code
+end
+say 'done'
+exit
+notready:
+  say 'h' sigl
+  x = 1 + 'a'
+  return
+</code></pre>
+<pre><code class="language-output">h 3
+caught 41.1
+done
+</code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="commands"><a class="header" href="#commands">Commands</a></h1>
 <p class="references">ANSI: 6.3.2.10, 8.3.5; rexxref: General Concepts &gt; Clauses and Instructions &gt; Commands; General Concepts &gt; Commands to External Environments &gt; Commands</p>
 <p class="deviations">Deviations: D40</p>
@@ -137729,6 +137824,20 @@ FINALLY clause starts, called from the INTERPRET clause. ooRexx drops them,
 for a CATCH clause and for a FINALLY clause alike, though it runs them where a
 <code>SIGNAL ON</code> trap takes the condition
 (<a href="instructions/interpret.html#r-instr.interpret.deviation.191">rule</a>). Ruled by the owner on 2026-12-03.</p>
+<h2 id="192-an-error-a-call-traps-handler-raises-while-a-catch-clause-encloses-its-clause"><a class="header" href="#192-an-error-a-call-traps-handler-raises-while-a-catch-clause-encloses-its-clause">192. An error a CALL trap's handler raises while a CATCH clause encloses its clause</a></h2>
+<p>An error that a <code>CALL ON</code> handler raises and does not take itself, where a
+block with a CATCH clause encloses the clause that owed the handler, goes past
+a CATCH clause that is starting, through the block's FINALLY clause, to a CATCH
+clause further out that takes it, or to a <code>SIGNAL ON</code> trap in place of the
+clause's own condition. In some such cases ooRexx drops the error: the handler
+ends at it, and the program goes on with the clause's own condition as if the
+handler had returned. Around a clause that raises a condition, with a
+<code>SIGNAL ON SYNTAX</code> trap and a CATCH SYNTAX clause around the clause, ooRexx
+doesn't drop the handler's error. When the clause raises nothing and the
+handler runs as the clause ends, a CATCH clause around the clause takes the
+error, and ooRexx drops it and goes on with the next clause, with a
+<code>SIGNAL ON SYNTAX</code> trap too (<a href="instructions/catch.html#r-instr.catch.deviation.192">rule</a>). Ruled by the
+owner on 2026-12-03.</p>
 <h2 id="194-a-call-trap-handlers-error-that-a-finally-clauses-waiting-signal-trap-doesnt-take"><a class="header" href="#194-a-call-trap-handlers-error-that-a-finally-clauses-waiting-signal-trap-doesnt-take">194. A CALL trap handler's error that a FINALLY clause's waiting SIGNAL trap doesn't take</a></h2>
 <p>Where a clause raises a condition that a <code>SIGNAL ON</code> trap takes and leaves a
 block with a FINALLY clause, the <code>CALL ON</code> handlers the clause owes run as the

@@ -1514,6 +1514,20 @@ FINALLY clause starts, called from the INTERPRET clause. ooRexx drops them,
 for a CATCH clause and for a FINALLY clause alike, though it runs them where a
 <code>SIGNAL ON</code> trap takes the condition
 (<a href="instructions/interpret.html#r-instr.interpret.deviation.191">rule</a>). Ruled by the owner on 2026-12-03.</p>
+<h2 id="192-an-error-a-call-traps-handler-raises-while-a-catch-clause-encloses-its-clause"><a class="header" href="#192-an-error-a-call-traps-handler-raises-while-a-catch-clause-encloses-its-clause">192. An error a CALL trap's handler raises while a CATCH clause encloses its clause</a></h2>
+<p>An error that a <code>CALL ON</code> handler raises and does not take itself, where a
+block with a CATCH clause encloses the clause that owed the handler, goes past
+a CATCH clause that is starting, through the block's FINALLY clause, to a CATCH
+clause further out that takes it, or to a <code>SIGNAL ON</code> trap in place of the
+clause's own condition. In some such cases ooRexx drops the error: the handler
+ends at it, and the program goes on with the clause's own condition as if the
+handler had returned. Around a clause that raises a condition, with a
+<code>SIGNAL ON SYNTAX</code> trap and a CATCH SYNTAX clause around the clause, ooRexx
+doesn't drop the handler's error. When the clause raises nothing and the
+handler runs as the clause ends, a CATCH clause around the clause takes the
+error, and ooRexx drops it and goes on with the next clause, with a
+<code>SIGNAL ON SYNTAX</code> trap too (<a href="instructions/catch.html#r-instr.catch.deviation.192">rule</a>). Ruled by the
+owner on 2026-12-03.</p>
 <h2 id="194-a-call-trap-handlers-error-that-a-finally-clauses-waiting-signal-trap-doesnt-take"><a class="header" href="#194-a-call-trap-handlers-error-that-a-finally-clauses-waiting-signal-trap-doesnt-take">194. A CALL trap handler's error that a FINALLY clause's waiting SIGNAL trap doesn't take</a></h2>
 <p>Where a clause raises a condition that a <code>SIGNAL ON</code> trap takes and leaves a
 block with a FINALLY clause, the <code>CALL ON</code> handlers the clause owes run as the
