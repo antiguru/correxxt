@@ -1755,6 +1755,8 @@ a CATCH clause that is starting, through the block's FINALLY clause, to a CATCH
 clause further out that takes it, or to a `SIGNAL ON` trap in place of the
 clause's own condition. In some such cases ooRexx drops the error: the handler
 ends at it, and the program goes on with the clause's own condition as if the
-handler had returned. With a `SIGNAL ON SYNTAX` trap and a CATCH SYNTAX
-clause around the clause, ooRexx doesn't drop the handler's error
-([rule](r:instr.catch.deviation.192)). Ruled by the owner on 2026-12-03.
+handler had returned. The same holds when the clause raises nothing and the
+handler runs as the clause ends: the block's own CATCH clause takes the error,
+and ooRexx drops it and goes on with the next clause. With a `SIGNAL ON SYNTAX`
+trap and a CATCH SYNTAX clause around the clause, ooRexx doesn't drop the
+handler's error ([rule](r:instr.catch.deviation.192)). Ruled by the owner on 2026-12-03.

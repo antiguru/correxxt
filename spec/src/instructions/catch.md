@@ -1118,11 +1118,14 @@ block with a CATCH clause encloses the clause that owed the handler, goes on as
 [the rules](r:instr.catch.handlers) say: past a CATCH clause that is starting,
 through the block's FINALLY clause, to a CATCH clause further out that takes
 it, or to a `SIGNAL ON` trap in place of the clause's own condition
-([`r[cond.traps.signal.call]`](r:cond.traps.signal.call)). In cases like the
-two below, ooRexx drops it: the handler ends at the error, and the program goes
-on with the clause's own condition as if the handler had returned. It prints
-`h 4`, `inner 42.3`, `fin` and `done` for the first, and `syntax 4 42 42.3`
-for the second ([Deviation 192](../deviations.md)).
+([`r[cond.traps.signal.call]`](r:cond.traps.signal.call)). When the clause
+raises nothing, the handler runs as the clause ends, inside the block, and the
+block's own CATCH clause takes the error ([`r[instr.catch.covers]`](r:instr.catch.covers)).
+In cases like the three below, ooRexx drops it: the handler ends at the error,
+and the program goes on with the clause's own condition, or with the next
+clause, as if the handler had returned. It prints `h 4`, `inner 42.3`, `fin`
+and `done` for the first, `syntax 4 42 42.3` for the second, and `h 3` and
+`done` for the third ([Deviation 192](../deviations.md)).
 
 ```rexx
 call on notready
@@ -1169,4 +1172,25 @@ syntax: say 'syntax' sigl rc condition('o')~code; exit
 
 ```output
 syntax 4 4 4.1
+```
+
+```rexx
+call on notready
+do
+  x = linein('no-such-file.txt')
+catch syntax
+  say 'caught' condition('o')~code
+end
+say 'done'
+exit
+notready:
+  say 'h' sigl
+  x = 1 + 'a'
+  return
+```
+
+```output
+h 3
+caught 41.1
+done
 ```
