@@ -47,7 +47,8 @@ unless it passes an index width of the compiled form, which raises `SYNTAX 5`: a
 (its ops, instructions, constants, or arithmetic, send or call sites) when the body is entered, a
 width of one clause (the registers live at once, the arguments of one call, the entries of one
 `PARSE` template) when that clause runs (`expressions.md`, "Where Error 5 is raised"). The one
-loud refusal left is an op naming a register outside its chunk, which is a compiler defect.
+loud refusal left is a compiler defect: an op naming a register outside its chunk, or a body
+shape the parser never builds and the image decoder refuses.
 
 * **Variables.** A per-body plan maps each upcased name to a slot, built by one walk of the body
   and cached on the interpreter. Names a body acquires at run time (`INTERPRET`, `DROP (v)`,
@@ -73,7 +74,12 @@ loud refusal left is an op naming a register outside its chunk, which is a compi
   walks on to the next. Literals and simple variables are read where the walk reaches them.
   Between two ops the parse string and cursor live in the clause's registers. At run time
   `ParseBegin` still hands the clause to the engine when a line will be traced or a parse
-  string is not its own string value, before anything is sent.
+  string is not its own string value, before anything is sent. Wherever the engine has the
+  clause, it takes each pattern operand that it does not read in place from that operand's
+  value region: the operand's ops, compiled with the body and placed after its last op, which
+  the step function runs. So does each part of a message-term target, in the walk as in the
+  engine, and in `USE ARG`. A call or send in a value region runs its callee nested on the
+  step function's Rust stack, with the activity pinned for as long as it runs.
 
 ## Values and the object model
 

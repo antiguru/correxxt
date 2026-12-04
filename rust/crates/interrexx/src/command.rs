@@ -7,7 +7,7 @@ use std::os::unix::process::ExitStatusExt;
 use std::process::Stdio;
 use std::rc::Rc;
 
-use interrexx_parse::{AddressIo, ExprRef, Instruction, ProgramSource};
+use interrexx_parse::{AddressIo, Instruction, ProgramSource};
 
 use interrexx_core::ObjRef;
 
@@ -1226,8 +1226,10 @@ impl Interp {
         })
     }
 
-    /// One command clause: evaluates the string, echoes what the setting
-    /// asks, runs it, and settles `RC`, `.RS` and any condition.
+    /// A command clause's work after its expression, from its value: the
+    /// string request, the `>>>` line, the redirections and the command
+    /// itself, at the trace indent `indent` the clause read before
+    /// evaluating; then `RC`, `.RS` and any condition are settled.
     ///
     /// `environment` names the handler for this clause alone. `ADDRESS env
     /// command` leaves the activation's own pair untouched -- measured,
@@ -1235,63 +1237,28 @@ impl Interp {
     /// toggles to the alternate the one-off never wrote.
     ///
     /// `io` is the `WITH` configuration the issuing `ADDRESS` instruction
-    /// carried, which merges with whatever the environment name has stored.
+    /// carried, which merges with whatever the environment name has stored;
+    /// `issuing` is where the expressions of both run from
+    /// ([`Interp::io_context`]).
     ///
     /// Where the child's wait leaves the baton, the clause parks its activity
     /// and [`Interp::end_blocked_command`] settles it once the child is done.
     #[expect(
         clippy::too_many_arguments,
-        reason = "the clause's own index and node beside the command's parts, each one the caller holds"
-    )]
-    pub(crate) fn exec_command(
-        &mut self,
-        code: &Code<'_>,
-        index: usize,
-        instruction: &Instruction,
-        source: Option<&ProgramSource>,
-        expression: ExprRef<'_>,
-        environment: Option<&[u8]>,
-        io: Option<&AddressIo>,
-    ) -> Result<ExecOutcome, Failure> {
-        let indent = self.activity.clause_state.current_value_indent;
-        if matches!(
-            instruction.kind,
-            interrexx_parse::InstructionKind::Address(_)
-        ) {
-            self.echo_address_command(source, instruction, indent);
-        }
-        let value = self.eval(code, expression)?;
-        self.exec_command_value(
-            code,
-            index,
-            instruction,
-            source,
-            value,
-            indent,
-            environment,
-            io,
-        )
-    }
-
-    /// A command's work after its expression, from its value: the string
-    /// request, the `>>>` line, the redirections and the command itself, at
-    /// the trace indent `indent` the clause read before evaluating. The
-    /// walked clause and `Op::ExecWith` both run it.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "exec_command's own, less the expression, plus its value and indent"
+        reason = "the clause's own index, node and regions beside the command's value and parts"
     )]
     pub(crate) fn exec_command_value(
         &mut self,
         code: &Code<'_>,
+        issuing: crate::redirect::Issuing<'_>,
         index: usize,
-        instruction: &Instruction,
         source: Option<&ProgramSource>,
         value: ObjRef,
         indent: usize,
         environment: Option<&[u8]>,
         io: Option<&AddressIo>,
     ) -> Result<ExecOutcome, Failure> {
+        let instruction = issuing.clause;
         self.roots.activity_mut().push_temp(value);
         let value = self.required_string_value(value)?;
         let command = self.to_text(value).into_owned();
@@ -1318,7 +1285,7 @@ impl Interp {
         let context = pinned!(
             self,
             crate::pinning::PinKind::RedirectWrapper,
-            self.io_context(code, &name, io)
+            self.io_context(code, issuing, &name, io)
         );
         let (outcome, context) = match context {
             Ok(context) => {
@@ -1365,25 +1332,6 @@ impl Interp {
             .map(ExecOutcome::Done)
     }
 
-    /// The `*-*` line of an `ADDRESS` clause issuing a command where the
-    /// setting echoes commands but not every clause (`TRACE C`), which is
-    /// echoed as a command clause is. Every other setting that echoes it has
-    /// done so before the clause ran.
-    fn echo_address_command(
-        &mut self,
-        source: Option<&ProgramSource>,
-        instruction: &Instruction,
-        indent: usize,
-    ) {
-        let trace = self.chunk_trace();
-        if trace.echoes(false, true)
-            && !trace.echoes(false, false)
-            && let Some((line, text)) = self.clause_site(source, instruction)
-        {
-            self.trace_issued_clause(line, indent, &text);
-        }
-    }
-
     /// Whether a `CALL ON` delivery of `condition` is already queued for the
     /// running activation, which puts its trap in the delayed state.
     fn call_trap_delayed(&self, condition: &[u8]) -> bool {
@@ -1413,7 +1361,7 @@ impl Interp {
     /// The command clause whose child waits off the baton, run again: the
     /// output that arrived is written to the target, and the clause parks
     /// again until its child has ended, when it is settled as
-    /// [`Interp::exec_command`] settles one whose child it waited for. A run
+    /// [`Interp::exec_command_value`] settles one whose child it waited for. A run
     /// with neither, after a wake that was not the command's, parks again.
     ///
     /// A SYNTAX condition a target raises is held for the child

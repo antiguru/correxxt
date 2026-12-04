@@ -137,8 +137,8 @@ novalue: say 'novalue' sigl condition('D')
 rc> 0
 out> novalue 2 ZQ
 
-# an expression outside the native set: the clause evaluates it through
-# `Op::EvalExpr`, addressed as TRACE's own slot
+# a qualified call as TRACE's expression: its call op raises 43.902 before
+# the instruction runs
 program
 trace value rexx:length('abc')
 ----

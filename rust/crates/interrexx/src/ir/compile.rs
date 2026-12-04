@@ -13,7 +13,8 @@ use interrexx_parse::{
 use super::drive::GuardInfo;
 use super::{
     Calls, Chunk, ClauseOpening, ClausePosition, ConditionKeyword, ConditionOps, Hints,
-    LoopTestOps, Op, ParseOpening, PlanSlot, Refused, SendForm, UseArgOp, Width, Widths,
+    LoopTestOps, Op, ParseOpening, PlanSlot, Refused, SendForm, UseArgOp, ValueRegion, Width,
+    Widths,
 };
 use crate::eval::{SymbolRead, is_arithmetic, is_concatenation, is_native_binary};
 use crate::plan::Plan;
@@ -30,6 +31,7 @@ use invariants::{
     assert_node_ops_lie_in_their_clause, assert_operator_echoes_follow_their_op,
     assert_prefix_echoes_follow_their_op, assert_read_echoes_follow_their_load,
     assert_region_ops_name_their_clause, assert_trace_ops_open_a_clause_region,
+    assert_value_regions_stand_apart,
 };
 
 /// The compile-time register stack (the plan's Decisions section: "register
@@ -343,6 +345,24 @@ impl From<Refused> for Attempt {
     }
 }
 
+/// Why a clause's emission stopped.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Emit {
+    /// The clause or the body passes a width.
+    Width(Width),
+    /// The clause holds a node or a slot the compiler has no op for, which
+    /// the parser never builds and the image decoder refuses (`Exprs::check`
+    /// and `CodeBody::check` in `interrexx-parse`): the compiler is wrong,
+    /// and the run ends loudly ([`Refused::Operand`]).
+    Operand,
+}
+
+impl From<Width> for Emit {
+    fn from(width: Width) -> Emit {
+        Emit::Width(width)
+    }
+}
+
 /// The clauses that read what the header at `index` records, and so raise
 /// with it when it is refused (`docs/design/expressions.md`, "Where Error 5
 /// is raised"): a repeating `DO`/`LOOP`'s `END`, which runs the next pass
@@ -481,6 +501,13 @@ fn compile_attempt(
     // `Op::LoopNext`, which the body's own end jumps to.
     let mut guards: Vec<GuardInfo> = Vec::new();
     let mut guarded: Vec<bool> = vec![false; len];
+
+    // The value regions ([`Chunk::value_region`]), built apart from the body's
+    // ops and appended after its last one once the body is done, each at
+    // offsets into `value_ops` until then. A region's ops carry no op index,
+    // so moving them changes nothing they say.
+    let mut value_ops: Vec<Op> = Vec::new();
+    let mut value_regions: Vec<ValueRegion> = Vec::new();
     let mut loop_next_at: Vec<Option<u32>> = vec![None; len];
 
     for (index, instruction) in body.instructions.iter().enumerate() {
@@ -577,7 +604,7 @@ fn compile_attempt(
         let echoes_keyword = pool.echoes_keyword();
         // The clause's own emission, whose width errors say whether the
         // clause or the body is refused.
-        let emitted = (|| -> Result<(), Width> {
+        let emitted = (|| -> Result<(), Emit> {
             match &instruction.kind {
                 // `DO` and `LOOP` are the same construct under two spellings
                 // (`step`'s own arm matches them together), so they compile the
@@ -624,35 +651,24 @@ fn compile_attempt(
                             ops.push(Op::LoopHeaderValue { role, src: dst });
                             continue;
                         }
-                        // **Each slot decides for itself**, so a header holding one
-                        // expression outside the native set keeps native ops for
-                        // its others. A slot `loop_header_slot` has no expression
-                        // for takes the same answer as one `native_shape` declines,
-                        // and they are one arm because they are one answer: the
-                        // slot stays a whole `Op::EvalExpr`, which is what it was
-                        // before any of it compiled. `run.rs`'s own
-                        // `eval_chunk_expr` is where a slot with no expression then
-                        // ends up, and it is loud there.
-                        match crate::run::loop_header_slot(body, body_node, slot) {
-                            Some(expr) if native_shape(&body.exprs, expr.id()) => compile_slot(
-                                &mut ops,
-                                echoes_values,
-                                &mut consts,
-                                &mut registers,
-                                &mut hints,
-                                &mut calls,
-                                &mut stack,
-                                plan,
-                                &body.exprs,
-                                expr.id(),
-                                dst,
-                            )?,
-                            _ => ops.push(Op::EvalExpr {
-                                index: instruction_index(index)?,
-                                slot,
-                                dst,
-                            }),
-                        }
+                        // A role `loop_header_plan` lists has its expression in
+                        // the header, so a slot with none is the compiler wrong.
+                        let Some(expr) = crate::run::loop_header_slot(body, body_node, slot) else {
+                            return Err(Emit::Operand);
+                        };
+                        compile_slot(
+                            &mut ops,
+                            echoes_values,
+                            &mut consts,
+                            &mut registers,
+                            &mut hints,
+                            &mut calls,
+                            &mut stack,
+                            plan,
+                            &body.exprs,
+                            expr.id(),
+                            dst,
+                        )?;
                         if echoes_keyword && role.keyword().is_some() {
                             ops.push(Op::TraceKeyword { role, src: dst });
                         }
@@ -674,16 +690,16 @@ fn compile_attempt(
                     });
                     close_region(&mut ops, at)?;
                     // **The `WHILE`/`UNTIL` condition, compiled beside the stream
-                    // rather than in it**, for the header to run in place of
-                    // walking the expression each pass. Its registers are taken
+                    // rather than in it**, for the header to run each pass
+                    // without entering a value region. Its registers are taken
                     // after the header's and held as theirs are, to past the
                     // `END`: the body's clauses allocate above them, so a pass
                     // boundary finds them untouched. No echo op is emitted; the
-                    // header walks the expression instead whenever `TRACE` shows
-                    // intermediates.
+                    // header runs the condition's value region instead whenever
+                    // `TRACE` shows intermediates.
                     if let Some(conditional) = &body_node.conditional
                         && !value_only(&body.exprs, conditional.condition)
-                        && native_shape(&body.exprs, conditional.condition)
+                        && !is_comma_list(&body.exprs, conditional.condition)
                         && plan.trace_events().get(index) == Some(&crate::trace::TraceEvent::Keeps)
                     {
                         // **A condition that calls or sends is a region of its own
@@ -693,11 +709,12 @@ fn compile_attempt(
                         // `LoopTest`, which opens the header clause; `LoopTested`
                         // decides the pass. Its register is held to past the `END`
                         // as the header's are. No echo op is emitted; the boundary
-                        // walks the expression instead whenever `TRACE` shows
-                        // intermediates. A loop whose clause can change the
-                        // `TRACE` setting (a `TRACE()` call in the condition) keeps
-                        // walking it: the region decides once, on entry, and the
-                        // rest of a test after the change would go unechoed.
+                        // runs the condition's value region instead whenever
+                        // `TRACE` shows intermediates. A loop whose clause can
+                        // change the `TRACE` setting (a `TRACE()` call in the
+                        // condition) has no test region, since a region decides
+                        // once, on entry, and the rest of a test after the
+                        // change would go unechoed.
                         let dst = registers.alloc()?;
                         let test = op_index(&ops)?;
                         ops.push(Op::LoopTest {
@@ -728,7 +745,6 @@ fn compile_attempt(
                         loop_test_of[index] = Some(LoopTestOps { test, body });
                     } else if let Some(conditional) = &body_node.conditional
                         && value_only(&body.exprs, conditional.condition)
-                        && native_shape(&body.exprs, conditional.condition)
                     {
                         let dst = registers.alloc()?;
                         let start = op_index(&conditions)?;
@@ -764,6 +780,29 @@ fn compile_attempt(
                             end: op_index(&conditions)?,
                             dst,
                         });
+                    }
+                    // **Every condition has a value region too**, which the
+                    // pass boundary runs wherever neither of the above takes
+                    // the test: while `TRACE` shows intermediates, under
+                    // interactive debug, for a comma list, and for a loop
+                    // whose clause can change the setting. Its echo ops follow
+                    // this clause's setting as the stream's do; its registers
+                    // lie above the header's and the test's, and nothing holds
+                    // them past the test.
+                    if let Some(conditional) = &body_node.conditional {
+                        compile_value_region(
+                            &mut value_ops,
+                            &mut value_regions,
+                            echoes_values,
+                            &mut consts,
+                            &mut registers,
+                            &mut hints,
+                            &mut calls,
+                            &mut stack,
+                            plan,
+                            &body.exprs,
+                            conditional.condition,
+                        )?;
                     }
                     // A repeating loop's `END` carries the op that ends
                     // a pass. `Simple` has no pass to end, and its `END` stays the
@@ -822,7 +861,7 @@ fn compile_attempt(
                             kind: PatchKind::IfFalse(index),
                         })
                     };
-                    if !push_condition(
+                    push_condition(
                         &mut ops,
                         echoes_values,
                         &mut consts,
@@ -837,18 +876,7 @@ fn compile_attempt(
                         dst,
                         ConditionKeyword::If,
                         &mut patch,
-                    )? {
-                        ops.push(Op::EvalExpr {
-                            index: instruction_index(index)?,
-                            slot: 0,
-                            dst,
-                        });
-                        patch(op_index(&ops)?);
-                        ops.push(Op::JumpUnless {
-                            reg: dst,
-                            target: 0,
-                        });
-                    }
+                    )?;
                     close_region(&mut ops, at)?;
                     registers.release(mark);
                     // Only when the false path lands on an `ELSE`: without one,
@@ -900,31 +928,23 @@ fn compile_attempt(
                     if let (Some(dst), Some(case)) =
                         (case_reg, case.as_ref().map(|case| body.expr(*case)))
                     {
-                        if native_shape(&body.exprs, case.id()) {
-                            compile_slot(
-                                &mut ops,
-                                echoes_values,
-                                &mut consts,
-                                &mut registers,
-                                &mut hints,
-                                &mut calls,
-                                &mut stack,
-                                plan,
-                                &body.exprs,
-                                case.id(),
-                                dst,
-                            )?;
-                            ops.push(Op::SelectCase {
-                                index: instruction_index(index)?,
-                                src: dst,
-                            });
-                        } else {
-                            ops.push(Op::EvalExpr {
-                                index: instruction_index(index)?,
-                                slot: 0,
-                                dst,
-                            });
-                        }
+                        compile_slot(
+                            &mut ops,
+                            echoes_values,
+                            &mut consts,
+                            &mut registers,
+                            &mut hints,
+                            &mut calls,
+                            &mut stack,
+                            plan,
+                            &body.exprs,
+                            case.id(),
+                            dst,
+                        )?;
+                        ops.push(Op::SelectCase {
+                            index: instruction_index(index)?,
+                            src: dst,
+                        });
                     }
                     close_region(&mut ops, at)?;
                     // Past the whole construct, so nothing between here and the
@@ -1013,13 +1033,6 @@ fn compile_attempt(
                         end: 0,
                     });
                     push_echo(&mut ops, echo, instruction_index(index)?);
-                    // **Only a plain `WHEN`'s condition promotes.** A `WhenCase`
-                    // holds a list of values the enclosing `SELECT CASE`'s value
-                    // is sent `==` with through `Interp::test_case_when`, which is
-                    // not a condition at all: it traces two `>>>` lines per value.
-                    // So it stays on `Op::WhenTest`, which is the op that does
-                    // that whole job, and so does a `When` whose condition
-                    // `native_shape` declines.
                     let mut patch = |op| {
                         patches.push(Patch {
                             op,
@@ -1027,40 +1040,88 @@ fn compile_attempt(
                             kind: info.false_kind,
                         })
                     };
-                    let native = match &instruction.kind {
-                        InstructionKind::When { condition, .. } => push_condition(
-                            &mut ops,
-                            echoes_values,
-                            &mut consts,
-                            &mut registers,
-                            &mut hints,
-                            &mut calls,
-                            &mut stack,
-                            plan,
-                            &body.exprs,
-                            *condition,
-                            instruction_index(index)?,
-                            dst,
-                            ConditionKeyword::When,
-                            &mut patch,
-                        )?,
-                        _ => false,
-                    };
-                    if !native {
-                        ops.push(Op::WhenTest {
-                            index: instruction_index(index)?,
-                            case: info.case,
-                            dst,
-                        });
-                        patch(op_index(&ops)?);
-                        ops.push(Op::JumpUnless {
-                            reg: dst,
-                            target: 0,
-                        });
+                    match &instruction.kind {
+                        InstructionKind::When { condition, .. } => {
+                            push_condition(
+                                &mut ops,
+                                echoes_values,
+                                &mut consts,
+                                &mut registers,
+                                &mut hints,
+                                &mut calls,
+                                &mut stack,
+                                plan,
+                                &body.exprs,
+                                *condition,
+                                instruction_index(index)?,
+                                dst,
+                                ConditionKeyword::When,
+                                &mut patch,
+                            )?;
+                            // Closed before `EnterWhen`, which opens the branch's
+                            // frame and is the branch's business rather than the
+                            // clause's.
+                            close_region(&mut ops, at)?;
+                        }
+                        InstructionKind::WhenCase { values, .. } => {
+                            // **Each value is tested as soon as it has its value**, so
+                            // a value after the first that matches never runs
+                            // (`r[instr.select.case]`). A value's `Op::CaseTest`
+                            // stores whether it missed; a match leaves the region
+                            // for the branch through the `JumpUnless` behind it, a
+                            // miss falls through to the next value, and a miss at
+                            // the last falls off the region onto the `Jump` past
+                            // the `WHEN`. The jumps leave the region rather than
+                            // cross it, because the driver enters a region only at
+                            // its `Op::Clause`.
+                            // A `WHEN CASE` listed by a plain `SELECT` is one the
+                            // parser never builds and `CodeBody::check` refuses.
+                            let Some(case) = info.case else {
+                                return Err(Emit::Operand);
+                            };
+                            let src = registers.alloc()?;
+                            let mut matched = Vec::new();
+                            for value in body.items(values).iter().flatten() {
+                                let scratch = registers.mark();
+                                compile_slot(
+                                    &mut ops,
+                                    echoes_values,
+                                    &mut consts,
+                                    &mut registers,
+                                    &mut hints,
+                                    &mut calls,
+                                    &mut stack,
+                                    plan,
+                                    &body.exprs,
+                                    value.id(),
+                                    src,
+                                )?;
+                                registers.release(scratch);
+                                ops.push(Op::CaseTest {
+                                    index: instruction_index(index)?,
+                                    case,
+                                    src,
+                                    dst,
+                                });
+                                matched.push(op_index(&ops)?);
+                                ops.push(Op::JumpUnless {
+                                    reg: dst,
+                                    target: 0,
+                                });
+                            }
+                            close_region(&mut ops, at)?;
+                            patch(op_index(&ops)?);
+                            ops.push(Op::Jump { target: 0 });
+                            let branch = op_index(&ops)?;
+                            for op in matched {
+                                ops[usize::cast_from(op)] = Op::JumpUnless {
+                                    reg: dst,
+                                    target: branch,
+                                };
+                            }
+                        }
+                        _ => unreachable!("the guard admits a WHEN or a WHEN CASE only"),
                     }
-                    // Closed before `EnterWhen`, which opens the branch's frame and
-                    // is the branch's business rather than the clause's.
-                    close_region(&mut ops, at)?;
                     registers.release(mark);
                     ops.push(Op::EnterWhen {
                         select: info.select,
@@ -1082,7 +1143,7 @@ fn compile_attempt(
                         end: 0,
                     });
                     push_echo(&mut ops, echo, instruction_index(index)?);
-                    push_value(
+                    compile_slot(
                         &mut ops,
                         echoes_values,
                         &mut consts,
@@ -1093,8 +1154,6 @@ fn compile_attempt(
                         plan,
                         &body.exprs,
                         *value,
-                        instruction_index(index)?,
-                        0,
                         dst,
                     )?;
                     let shared = share_tail_key(
@@ -1128,7 +1187,7 @@ fn compile_attempt(
                     let src = match expression {
                         Some(expression) => {
                             let dst = registers.alloc()?;
-                            push_value(
+                            compile_slot(
                                 &mut ops,
                                 echoes_values,
                                 &mut consts,
@@ -1139,8 +1198,6 @@ fn compile_attempt(
                                 plan,
                                 &body.exprs,
                                 *expression,
-                                instruction_index(index)?,
-                                0,
                                 dst,
                             )?;
                             Some(dst)
@@ -1155,7 +1212,7 @@ fn compile_attempt(
                     registers.release(mark);
                 }
                 // `SIGNAL`, all three forms. The `SAY` shape, with the expression
-                // present only for `VALUE` -- and it goes through `push_value`
+                // present only for `VALUE` -- and it goes through `compile_slot`
                 // like any other, so a `SIGNAL VALUE` whose expression is a
                 // literal or a bare symbol reaches the same native op an
                 // assignment's value would.
@@ -1171,7 +1228,7 @@ fn compile_attempt(
                     let src = match &**signal {
                         interrexx_parse::Signal::Value(expression) => {
                             let dst = registers.alloc()?;
-                            push_value(
+                            compile_slot(
                                 &mut ops,
                                 echoes_values,
                                 &mut consts,
@@ -1182,8 +1239,6 @@ fn compile_attempt(
                                 plan,
                                 &body.exprs,
                                 *expression,
-                                instruction_index(index)?,
-                                0,
                                 dst,
                             )?;
                             Some(dst)
@@ -1221,7 +1276,7 @@ fn compile_attempt(
                     let src = match &parse.source {
                         ParseSource::Value(Some(expression)) => {
                             let dst = registers.alloc()?;
-                            push_value(
+                            compile_slot(
                                 &mut ops,
                                 echoes_values,
                                 &mut consts,
@@ -1232,8 +1287,6 @@ fn compile_attempt(
                                 plan,
                                 &body.exprs,
                                 *expression,
-                                instruction_index(index)?,
-                                0,
                                 dst,
                             )?;
                             Some(dst)
@@ -1295,6 +1348,28 @@ fn compile_attempt(
                             runs,
                         )?;
                     }
+                    // Every pattern operand and every part of a message-term
+                    // target gets a value region, above the source's register
+                    // and the walk's, which the step functions hold while one
+                    // runs: the template engine evaluates them wherever it has
+                    // the clause, and the walk hands it the clause at run time
+                    // where its parse string is not plain text or a line will
+                    // be traced, whatever was compiled here.
+                    for root in parse_region_roots(&body.exprs, parse) {
+                        compile_value_region(
+                            &mut value_ops,
+                            &mut value_regions,
+                            echoes_values,
+                            &mut consts,
+                            &mut registers,
+                            &mut hints,
+                            &mut calls,
+                            &mut stack,
+                            plan,
+                            &body.exprs,
+                            root,
+                        )?;
+                    }
                     close_region(&mut ops, at)?;
                     registers.release(mark);
                 }
@@ -1319,7 +1394,7 @@ fn compile_attempt(
                     let src = match expression {
                         Some(expression) => {
                             let dst = registers.alloc()?;
-                            push_value(
+                            compile_slot(
                                 &mut ops,
                                 echoes_values,
                                 &mut consts,
@@ -1330,8 +1405,6 @@ fn compile_attempt(
                                 plan,
                                 &body.exprs,
                                 *expression,
-                                instruction_index(index)?,
-                                0,
                                 dst,
                             )?;
                             Some(dst)
@@ -1365,7 +1438,7 @@ fn compile_attempt(
                     let src = match expression {
                         Some(expression) => {
                             let dst = registers.alloc()?;
-                            push_value(
+                            compile_slot(
                                 &mut ops,
                                 echoes_values,
                                 &mut consts,
@@ -1376,8 +1449,6 @@ fn compile_attempt(
                                 plan,
                                 &body.exprs,
                                 *expression,
-                                instruction_index(index)?,
-                                0,
                                 dst,
                             )?;
                             Some(dst)
@@ -1392,9 +1463,7 @@ fn compile_attempt(
                     close_region(&mut ops, at)?;
                     registers.release(mark);
                 }
-                // A named or qualified CALL: argument k is expression slot k.
-                // Where an argument does not compile, the call walks its
-                // arguments and traces them itself.
+                // A named or qualified CALL: its arguments' ops, then the call.
                 InstructionKind::Call(call)
                     if matches!(&**call, Call::Named { .. } | Call::Qualified { .. }) =>
                 {
@@ -1418,53 +1487,96 @@ fn compile_attempt(
                         end: 0,
                     });
                     push_echo(&mut ops, echo, instruction_index(index)?);
-                    // **The arguments become ops of their own where they can**,
-                    // exactly as `ExprView::Call`'s arm does it.
-                    let args = body.args(args);
-                    if native_arguments(&body.exprs, args) {
-                        let argc = push_arguments(
-                            &mut ops,
-                            echoes_values,
-                            &mut consts,
-                            &mut registers,
-                            &mut hints,
-                            &mut calls,
-                            &mut stack,
-                            plan,
-                            &body.exprs,
-                            args,
-                            true,
-                        )?;
-                        ops.push(Op::CallNamed {
-                            index: instruction_index(index)?,
-                            site: reserve_site(&mut calls),
-                            argc,
-                        });
-                    } else {
-                        ops.push(Op::Call {
-                            index: instruction_index(index)?,
-                            site: reserve_site(&mut calls),
-                        });
-                    }
+                    // **The arguments are ops of their own**, exactly as
+                    // `ExprView::Call`'s arm does it.
+                    let argc = push_arguments(
+                        &mut ops,
+                        echoes_values,
+                        &mut consts,
+                        &mut registers,
+                        &mut hints,
+                        &mut calls,
+                        &mut stack,
+                        plan,
+                        &body.exprs,
+                        body.args(args),
+                        true,
+                    )?;
+                    ops.push(Op::CallNamed {
+                        index: instruction_index(index)?,
+                        site: reserve_site(&mut calls),
+                        argc,
+                    });
                     close_region(&mut ops, at)?;
                     registers.release(mark);
                 }
-                // A message send as a whole clause whose term compiles: the
-                // receiver, the assigned value of the message-assignment form, the
-                // arguments, and the send. The term is slot 0 and the assigned
-                // value slot 1.
-                InstructionKind::Message { term, value }
-                    if native_message_instruction(&body.exprs, *term, *value) =>
-                {
+                // `CALL (expr)`: the target's ops and `Op::CallTarget`, which
+                // converts and traces it before any argument runs
+                // (r[instr.call.expr]), then the arguments' ops, then the call,
+                // which searches for the name once they have run.
+                InstructionKind::Call(call) if let Call::Dynamic { target, args } = &**call => {
+                    let mark = registers.mark();
+                    let at = op_index(&ops)?;
+                    let echo = echoes(trace, instruction);
+                    ops.push(Op::Clause {
+                        index: instruction_index(index)?,
+                        end: 0,
+                    });
+                    push_echo(&mut ops, echo, instruction_index(index)?);
+                    let name = registers.alloc()?;
+                    compile_slot(
+                        &mut ops,
+                        echoes_values,
+                        &mut consts,
+                        &mut registers,
+                        &mut hints,
+                        &mut calls,
+                        &mut stack,
+                        plan,
+                        &body.exprs,
+                        *target,
+                        name,
+                    )?;
+                    ops.push(Op::CallTarget {
+                        index: instruction_index(index)?,
+                        src: name,
+                    });
+                    let argc = push_arguments(
+                        &mut ops,
+                        echoes_values,
+                        &mut consts,
+                        &mut registers,
+                        &mut hints,
+                        &mut calls,
+                        &mut stack,
+                        plan,
+                        &body.exprs,
+                        body.args(args),
+                        true,
+                    )?;
+                    ops.push(Op::CallDynamic {
+                        index: instruction_index(index)?,
+                        src: name,
+                        argc,
+                    });
+                    close_region(&mut ops, at)?;
+                    registers.release(mark);
+                }
+                // A message send as a whole clause: the receiver, the assigned
+                // value of the message-assignment form, the arguments, and the
+                // send. The term is slot 0 and the assigned value slot 1.
+                InstructionKind::Message { term, value } => {
+                    // `interrexx-parse` builds this instruction only from a message
+                    // term, and its image check refuses any other.
                     let ExprView::Message {
                         target,
                         name,
                         super_class,
                         args,
-                        ..
+                        cascade,
                     } = body.expr(*term).kind()
                     else {
-                        unreachable!("the guard above admits only a message term")
+                        return Err(Emit::Operand);
                     };
                     let mark = registers.mark();
                     let at = op_index(&ops)?;
@@ -1541,13 +1653,18 @@ fn compile_attempt(
                     .checked_add(assigned)
                     .ok_or(Width::CallArguments)?;
                     // The message-assignment form sends the term's name with `=`
-                    // appended.
+                    // appended; it is built as one send whatever the term's own
+                    // tilde count, so a `~~` written there is not a cascade. A
+                    // `~~` instruction leaves its receiver in `RESULT`
+                    // (r[instr.message.result]).
                     let (name, form) = match value {
                         Some(_) => ([&name[..], b"="].concat(), SendForm::Assign),
+                        None if cascade => (name.to_vec(), SendForm::CascadeClause),
                         None => (name.to_vec(), SendForm::Clause),
                     };
                     let site = calls.reserve_send(name.into_boxed_slice());
-                    ops.push(if scope == Op::NO_SCOPE {
+                    let plain = scope == Op::NO_SCOPE && form != SendForm::CascadeClause;
+                    ops.push(if plain {
                         Op::Send {
                             site,
                             recv,
@@ -1567,23 +1684,6 @@ fn compile_attempt(
                     });
                     close_region(&mut ops, at)?;
                     registers.release(mark);
-                }
-                // A message send as a whole clause whose term does not compile.
-                // No register and no expression slot -- `Interp::exec_message`
-                // evaluates the term itself, so what this promotion decides is the
-                // clause region around it and nothing about the send.
-                InstructionKind::Message { .. } => {
-                    let at = op_index(&ops)?;
-                    let echo = echoes(trace, instruction);
-                    ops.push(Op::Clause {
-                        index: instruction_index(index)?,
-                        end: 0,
-                    });
-                    push_echo(&mut ops, echo, instruction_index(index)?);
-                    ops.push(Op::Message {
-                        index: instruction_index(index)?,
-                    });
-                    close_region(&mut ops, at)?;
                 }
                 // `EXPOSE`. No register and no expression slot: the names come
                 // out of the instruction, and a `VariableRef::Indirect` reads its
@@ -1682,7 +1782,7 @@ fn compile_attempt(
                         });
                     }
                     let dst = registers.alloc()?;
-                    push_value(
+                    compile_slot(
                         &mut ops,
                         echoes_values,
                         &mut consts,
@@ -1693,10 +1793,38 @@ fn compile_attempt(
                         plan,
                         &body.exprs,
                         expression.id(),
-                        instruction_index(index)?,
-                        0,
                         dst,
                     )?;
+                    // An `ADDRESS` that issues a command evaluates the
+                    // expressions of its own `WITH` redirections after the
+                    // command's `>>>` line, in the step function, so each is a
+                    // value region, above the command's register
+                    // (`r[instr.address.with.using]`,
+                    // `r[instr.address.with.stream]`).
+                    if let InstructionKind::Address(address) = kind
+                        && address.command.is_some()
+                        && let Some(io) = &address.io
+                    {
+                        for redirection in [&io.input, &io.output, &io.error] {
+                            if let interrexx_parse::Redirection::Stream(root)
+                            | interrexx_parse::Redirection::Using(root) = redirection
+                            {
+                                compile_value_region(
+                                    &mut value_ops,
+                                    &mut value_regions,
+                                    echoes_values,
+                                    &mut consts,
+                                    &mut registers,
+                                    &mut hints,
+                                    &mut calls,
+                                    &mut stack,
+                                    plan,
+                                    &body.exprs,
+                                    *root,
+                                )?;
+                            }
+                        }
+                    }
                     // An instruction whose rest can transfer control or run Rexx
                     // code of its own runs as `Op::Exec` does, from the value.
                     ops.push(if crate::Interp::exec_value_transfers(&instruction.kind) {
@@ -1713,15 +1841,20 @@ fn compile_attempt(
                     close_region(&mut ops, at)?;
                     registers.release(mark);
                 }
-                // Bare FORWARD has no option expressions to compile.
+                // Bare FORWARD has no option expressions to compile. An
+                // `ARRAY` of more items than its slots number past the option
+                // parts' is a width of the clause.
                 InstructionKind::Forward(forward)
-                    if forward.array.as_ref().is_none_or(|array| {
-                        array.len() <= usize::cast_from(u32::from(u16::MAX) - FORWARD_ARRAY_SLOT)
-                    }) && (forward.array.is_some()
+                    if forward.array.is_some()
                         || crate::run::forward_option_parts(body, forward)
                             .iter()
-                            .any(|(_, expr)| expr.is_some())) =>
+                            .any(|(_, expr)| expr.is_some()) =>
                 {
+                    if forward.array.as_ref().is_some_and(|array| {
+                        array.len() > usize::cast_from(u32::from(u16::MAX) - FORWARD_ARRAY_SLOT)
+                    }) {
+                        return Err(Width::CallArguments.into());
+                    }
                     let mark = registers.mark();
                     let at = op_index(&ops)?;
                     let clause = instruction_index(index)?;
@@ -1741,9 +1874,9 @@ fn compile_attempt(
                         registers.alloc()?;
                     }
                     let mut src = base;
-                    for (slot, (part, expr)) in scalars.into_iter().enumerate() {
+                    for (part, expr) in scalars {
                         let Some(expr) = expr else { continue };
-                        push_value(
+                        compile_slot(
                             &mut ops,
                             echoes_values,
                             &mut consts,
@@ -1754,8 +1887,6 @@ fn compile_attempt(
                             plan,
                             &body.exprs,
                             expr.id(),
-                            clause,
-                            u32::try_from(slot).expect("one of the option parts"),
                             src,
                         )?;
                         ops.push(Op::ForwardPart {
@@ -1766,10 +1897,10 @@ fn compile_attempt(
                         src += 1;
                     }
                     if let Some(items) = &forward.array {
-                        for (slot, item) in items.iter().enumerate() {
+                        for item in items {
                             let src = if let Some(expr) = item {
                                 let src = registers.alloc()?;
-                                push_value(
+                                compile_slot(
                                     &mut ops,
                                     echoes_values,
                                     &mut consts,
@@ -1780,10 +1911,6 @@ fn compile_attempt(
                                     plan,
                                     &body.exprs,
                                     *expr,
-                                    clause,
-                                    FORWARD_ARRAY_SLOT
-                                        + u32::try_from(slot)
-                                            .expect("within the bound the arm checks"),
                                     src,
                                 )?;
                                 src
@@ -1803,14 +1930,18 @@ fn compile_attempt(
                     close_region(&mut ops, at)?;
                     registers.release(mark);
                 }
-                // A `RAISE` with an expression: each expression's ops into its
-                // part's registers, each followed by the `Op::RaisePart` that does
-                // what the instruction does with that value before it evaluates
-                // the next (its trace line, its conversion, its checks), then
-                // `Op::ExecWith`, which raises from what the parts left. A `RAISE`
-                // with none stays the delegating `Op::Exec` region below.
-                InstructionKind::Raise(raise)
-                    if let Some(layout) = crate::run::RaiseLayout::of(raise) =>
+                // A `RAISE` or `THROW` with an expression: each expression's ops
+                // into its part's registers, each followed by the `Op::RaisePart`
+                // that does what the instruction does with that value before it
+                // evaluates the next (its trace line, its conversion, its checks),
+                // then `Op::ExecWith`, which raises or throws from what the parts
+                // left (r[instr.raise.order], r[instr.throw.trace]). One with none
+                // stays the delegating `Op::Exec` region below; one whose parts
+                // take more registers than a `u16` counts is a width of the
+                // clause.
+                InstructionKind::Raise(raise) | InstructionKind::Throw(raise)
+                    if let Some(layout) =
+                        crate::run::RaiseLayout::of(raise).map_err(Emit::Width)? =>
                 {
                     let mark = registers.mark();
                     let at_op = op_index(&ops)?;
@@ -1830,49 +1961,39 @@ fn compile_attempt(
                     // expression into its register and the part that follows it,
                     // or a part with no expression of its own.
                     let at = |offset: Option<u16>| offset.map(|offset| base + offset);
-                    let mut steps: Vec<(Option<(ExprRef<'_>, u32)>, RaisePart, u16)> = Vec::new();
+                    let mut steps: Vec<(Option<ExprRef<'_>>, RaisePart, u16)> = Vec::new();
                     fn value<'a>(
                         expr: Option<ExprRef<'a>>,
-                        slot: u32,
                         dst: Option<u16>,
                         part: RaisePart,
-                    ) -> Option<(Option<(ExprRef<'a>, u32)>, RaisePart, u16)> {
-                        expr.zip(dst)
-                            .map(|(expr, dst)| (Some((expr, slot)), part, dst))
+                    ) -> Option<(Option<ExprRef<'a>>, RaisePart, u16)> {
+                        expr.zip(dst).map(|(expr, dst)| (Some(expr), part, dst))
                     }
                     steps.extend(value(
                         raise.rc.as_ref().map(|e| body.expr(*e)),
-                        0,
                         at(layout.code),
                         RaisePart::Code,
                     ));
                     steps.extend(value(
                         raise.description.as_ref().map(|e| body.expr(*e)),
-                        1,
                         at(layout.description),
                         RaisePart::Description,
                     ));
                     steps.extend(value(
                         raise.additional.as_ref().map(|e| body.expr(*e)),
-                        2,
                         at(layout.additional),
                         RaisePart::Additional,
                     ));
                     if let (Some(items), Some(array)) = (&raise.array, at(layout.array)) {
                         for (k, item) in items.iter().enumerate() {
-                            // Never fails: `RaiseLayout::of` admits only an array whose
-                            // items fit a `u16`.
-                            let slot = instruction_index(k + 4)?;
                             let dst = u16::try_from(k + 1)
                                 .ok()
                                 .and_then(|k| array.checked_add(k))
                                 .ok_or(Width::Registers)?;
                             match item {
-                                Some(expr) => steps.push((
-                                    Some((body.expr(*expr), slot)),
-                                    RaisePart::Item,
-                                    dst,
-                                )),
+                                Some(expr) => {
+                                    steps.push((Some(body.expr(*expr)), RaisePart::Item, dst))
+                                }
                                 None => steps.push((None, RaisePart::Item, Op::ARG_OMITTED)),
                             }
                         }
@@ -1881,14 +2002,13 @@ fn compile_attempt(
                     if let Some(result) = &raise.result {
                         steps.extend(value(
                             result.value.as_ref().map(|e| body.expr(*e)),
-                            3,
                             at(layout.result),
                             RaisePart::Result,
                         ));
                     }
                     for (expr, part, src) in steps {
-                        if let Some((expr, slot)) = expr {
-                            push_value(
+                        if let Some(expr) = expr {
+                            compile_slot(
                                 &mut ops,
                                 echoes_values,
                                 &mut consts,
@@ -1899,8 +2019,6 @@ fn compile_attempt(
                                 plan,
                                 &body.exprs,
                                 expr.id(),
-                                clause,
-                                slot,
                                 src,
                             )?;
                         }
@@ -1921,15 +2039,18 @@ fn compile_attempt(
                     close_region(&mut ops, at_op)?;
                     registers.release(mark);
                 }
-                // Only clauses with defaults need a conditional region. The
-                // default-free binder still runs as a single Op::Exec.
+                // A `USE ARG` binds one target per op, and a target with a
+                // default skips the ops that compute it when its argument is
+                // there. A target past the slots a `u16` numbers is a width
+                // of the clause.
                 InstructionKind::Use(use_)
                     if let Use::Arg {
                         strict, targets, ..
-                    } = &**use_
-                        && u16::try_from(targets.len()).is_ok()
-                        && targets.iter().flatten().any(|t| t.default.is_some()) =>
+                    } = &**use_ =>
                 {
+                    if u16::try_from(targets.len()).is_err() {
+                        return Err(Width::CallArguments.into());
+                    }
                     let at = op_index(&ops)?;
                     let clause = instruction_index(index)?;
                     ops.push(Op::Clause {
@@ -1945,13 +2066,83 @@ fn compile_attempt(
                         let slot = u16::try_from(slot).expect("the targets fit u16");
                         let bind = op_index(&ops)?;
                         ops.push(Op::UseArg(UseArgOp::Bind { slot, skip: 0 }));
-                        let Some(default) = &target.default else {
-                            continue;
-                        };
-                        let mark = registers.mark();
-                        let src = registers.alloc()?;
-                        push_value(
-                            &mut ops,
+                        if let Some(default) = &target.default {
+                            let mark = registers.mark();
+                            let src = registers.alloc()?;
+                            compile_slot(
+                                &mut ops,
+                                echoes_values,
+                                &mut consts,
+                                &mut registers,
+                                &mut hints,
+                                &mut calls,
+                                &mut stack,
+                                plan,
+                                &body.exprs,
+                                *default,
+                                src,
+                            )?;
+                            ops.push(Op::UseArg(UseArgOp::BindDefault { slot, src }));
+                            let skip = op_index(&ops)? - bind - 1;
+                            ops[usize::cast_from(bind)] = Op::UseArg(UseArgOp::Bind { slot, skip });
+                            registers.release(mark);
+                        }
+                        for root in message_target_parts(&body.exprs, target.target) {
+                            compile_value_region(
+                                &mut value_ops,
+                                &mut value_regions,
+                                echoes_values,
+                                &mut consts,
+                                &mut registers,
+                                &mut hints,
+                                &mut calls,
+                                &mut stack,
+                                plan,
+                                &body.exprs,
+                                root,
+                            )?;
+                        }
+                    }
+                    close_region(&mut ops, at)?;
+                }
+                // A `GUARD ... WHEN`: the clause is the delegating `Op::Exec`
+                // region below, and `exec_guard` evaluates the condition on every
+                // test (the first and each one after a wake). The condition
+                // compiles to a value region, which runs it in every setting, and
+                // one that only reads and compares also to the side table
+                // `Chunk::conditions`, which runs it while `TRACE` shows no
+                // intermediates, as a loop's `WHILE` runs there. The registers of
+                // both are above the clause's own top, which nothing else holds
+                // while the clause runs.
+                InstructionKind::Guard(guard) => {
+                    if let Some(condition) = guard.condition {
+                        if value_only(&body.exprs, condition) {
+                            let mark = registers.mark();
+                            let dst = registers.alloc()?;
+                            let start = op_index(&conditions)?;
+                            compile_slot(
+                                &mut conditions,
+                                false,
+                                &mut consts,
+                                &mut registers,
+                                &mut hints,
+                                &mut calls,
+                                &mut stack,
+                                plan,
+                                &body.exprs,
+                                condition,
+                                dst,
+                            )?;
+                            condition_of[index] = Some(ConditionOps {
+                                start,
+                                end: op_index(&conditions)?,
+                                dst,
+                            });
+                            registers.release(mark);
+                        }
+                        compile_value_region(
+                            &mut value_ops,
+                            &mut value_regions,
                             echoes_values,
                             &mut consts,
                             &mut registers,
@@ -1960,51 +2151,9 @@ fn compile_attempt(
                             &mut stack,
                             plan,
                             &body.exprs,
-                            *default,
-                            clause,
-                            u32::from(slot),
-                            src,
+                            condition,
                         )?;
-                        ops.push(Op::UseArg(UseArgOp::BindDefault { slot, src }));
-                        let skip = op_index(&ops)? - bind - 1;
-                        ops[usize::cast_from(bind)] = Op::UseArg(UseArgOp::Bind { slot, skip });
-                        registers.release(mark);
                     }
-                    close_region(&mut ops, at)?;
-                }
-                // A `GUARD ... WHEN` whose condition only reads and compares: the
-                // condition's ops go to the side table `Chunk::conditions`, where
-                // `exec_guard` runs them on every test (the first and each one
-                // after a wake), as a loop's `WHILE` runs there; the clause itself
-                // stays the delegating `Op::Exec` region below. The registers are
-                // the clause's own while it runs, which nothing else holds.
-                InstructionKind::Guard(guard)
-                    if let Some(condition) = guard.condition
-                        && value_only(&body.exprs, condition)
-                        && native_shape(&body.exprs, condition) =>
-                {
-                    let mark = registers.mark();
-                    let dst = registers.alloc()?;
-                    let start = op_index(&conditions)?;
-                    compile_slot(
-                        &mut conditions,
-                        false,
-                        &mut consts,
-                        &mut registers,
-                        &mut hints,
-                        &mut calls,
-                        &mut stack,
-                        plan,
-                        &body.exprs,
-                        condition,
-                        dst,
-                    )?;
-                    condition_of[index] = Some(ConditionOps {
-                        start,
-                        end: op_index(&conditions)?,
-                        dst,
-                    });
-                    registers.release(mark);
                     let at = op_index(&ops)?;
                     let echo = echoes(trace, instruction);
                     ops.push(Op::Clause {
@@ -2031,7 +2180,6 @@ fn compile_attempt(
                 | InstructionKind::Call(..)
                 | InstructionKind::Procedure { .. }
                 | InstructionKind::Interpret { .. }
-                | InstructionKind::Guard { .. }
                 | InstructionKind::Reply { .. }
                 | InstructionKind::Forward { .. }
                 | InstructionKind::Raise { .. }
@@ -2075,7 +2223,7 @@ fn compile_attempt(
         })();
         match emitted {
             Ok(()) => {}
-            Err(width) if width.bounds_a_clause() => {
+            Err(Emit::Width(width)) if width.bounds_a_clause() => {
                 marks[index] = Marked::Refused { top: opening.0 };
                 for owned in owned_by(body, index, guarded[index]) {
                     if marks[owned] == Marked::No {
@@ -2086,7 +2234,8 @@ fn compile_attempt(
                 registers.release(opening);
                 push_raising_region(&mut ops, trace, instruction, index)?;
             }
-            Err(width) => return Err(Refused::Body(width).into()),
+            Err(Emit::Width(width)) => return Err(Refused::Body(width).into()),
+            Err(Emit::Operand) => return Err(Refused::Operand.into()),
         }
     }
     if collecting {
@@ -2103,6 +2252,15 @@ fn compile_attempt(
     let end = op_index(&ops)?;
     op_of.push(end);
     first_op_of.push(end);
+    // The value regions go after the body's end, which `op_of` maps the end of
+    // the body to: the driver runs a range of instructions only as far as
+    // that op, so no fall-through reaches a region, and no jump names one.
+    for region in &mut value_regions {
+        region.start = region.start.checked_add(end).ok_or(Width::Ops)?;
+        region.end = region.end.checked_add(end).ok_or(Width::Ops)?;
+    }
+    ops.append(&mut value_ops);
+    value_regions.sort_by_key(|region| region.root.index());
     // Each CATCH clause is entered at its own first op, past the ops in
     // front of it that the instructions before it owe.
     for info in &mut guards {
@@ -2113,17 +2271,6 @@ fn compile_attempt(
             info.finally_entry = first_op_of[finally];
         }
     }
-
-    // **The body-wide tables are checked once, against the finished body.**
-    // Their entries never fail as they are taken, so every clause compiled in
-    // full and these lengths are the body's own.
-    check_body_widths([
-        (ops.len() + conditions.len(), widths.ops, Width::Ops),
-        (consts.values.len(), widths.constants, Width::Constants),
-        (hints.len(), widths.arithmetic_sites, Width::ArithmeticSites),
-        (calls.sends.len(), widths.send_sites, Width::SendSites),
-        (calls.len(), u32::from(widths.call_sites), Width::CallSites),
-    ])?;
 
     for patch in patches {
         // In range for every target: both tables have an entry per
@@ -2156,6 +2303,97 @@ fn compile_attempt(
         }
     }
 
+    let openings = clause_openings(body, plan, &register_tops);
+    Ok(finish_chunk(
+        Finished {
+            trace,
+            settled,
+            #[cfg(debug_assertions)]
+            settings: settings.into(),
+            ops,
+            op_of,
+            registers,
+            openings,
+            consts,
+            hints,
+            calls,
+            conditions,
+            condition_of,
+            loop_test_of,
+            guards,
+            value_regions,
+        },
+        widths,
+        &body.exprs,
+        Some(body),
+        end,
+    )?)
+}
+
+/// What one compile has emitted, which [`finish_chunk`] checks and turns into
+/// a [`Chunk`].
+struct Finished<'a> {
+    trace: ChunkTrace,
+    settled: bool,
+    #[cfg(debug_assertions)]
+    settings: Box<[super::trace_flow::Setting]>,
+    ops: Vec<Op>,
+    op_of: Vec<u32>,
+    registers: Registers,
+    openings: Box<[super::ClauseOpening]>,
+    consts: Constants<'a>,
+    hints: Hints,
+    calls: Calls,
+    conditions: Vec<Op>,
+    condition_of: Vec<Option<ConditionOps>>,
+    loop_test_of: Vec<Option<LoopTestOps>>,
+    guards: Vec<GuardInfo>,
+    value_regions: Vec<ValueRegion>,
+}
+
+/// The [`Chunk`] of `finished`, the ops of a body whose value regions start at
+/// `body_end`, once its body-wide tables are within `widths` and its op stream
+/// holds every invariant `compile` asserts.
+///
+/// `clauses` is the body whose clauses the ops compile; a value chunk
+/// ([`compile_value`]) has `None`, as it compiles no clause, so no node op of
+/// it lies in a clause region.
+fn finish_chunk(
+    finished: Finished<'_>,
+    widths: Widths,
+    exprs: &Exprs,
+    clauses: Option<&CodeBody>,
+    body_end: u32,
+) -> Result<Chunk, Refused> {
+    let Finished {
+        trace,
+        settled,
+        #[cfg(debug_assertions)]
+        settings,
+        ops,
+        op_of,
+        registers,
+        openings,
+        consts,
+        hints,
+        calls,
+        conditions,
+        condition_of,
+        loop_test_of,
+        guards,
+        value_regions,
+    } = finished;
+    // **The body-wide tables are checked once, against the finished body.**
+    // Their entries never fail as they are taken, so every clause compiled in
+    // full and these lengths are the body's own.
+    check_body_widths([
+        (ops.len() + conditions.len(), widths.ops, Width::Ops),
+        (consts.values.len(), widths.constants, Width::Constants),
+        (hints.len(), widths.arithmetic_sites, Width::ArithmeticSites),
+        (calls.sends.len(), widths.send_sites, Width::SendSites),
+        (calls.len(), u32::from(widths.call_sites), Width::CallSites),
+    ])?;
+
     assert_trace_ops_open_a_clause_region(&ops);
     assert_literal_echoes_follow_their_load(&ops);
     assert_read_echoes_follow_their_load(&ops);
@@ -2167,10 +2405,13 @@ fn compile_attempt(
     // Debug builds only: unlike the checks beside it, it walks and sorts
     // every region's slots, a cost every compile pays, `INTERPRET`'s
     // included. Its own tests call it directly, in every profile.
-    if cfg!(debug_assertions) {
+    if cfg!(debug_assertions)
+        && let Some(body) = clauses
+    {
         assert_node_ops_lie_in_their_clause(body, &ops);
     }
     assert_exec_regions_hold_nothing_else(&ops);
+    assert_value_regions_stand_apart(exprs, &ops, body_end, &value_regions);
 
     let consts = consts.values;
     // Sized from the ops rather than from the program's symbol table, which
@@ -2191,13 +2432,13 @@ fn compile_attempt(
         trace,
         settled,
         #[cfg(debug_assertions)]
-        settings: settings.into(),
+        settings,
         ops: super::valid::ValidOps::new(ops, registers)?,
         #[cfg(feature = "jit")]
         jit: Box::new(super::drive::jit_host::Loops::new(op_of.len())),
         op_of,
         registers,
-        openings: clause_openings(body, plan, &register_tops),
+        openings,
         interned: vec![std::cell::Cell::new(interrexx_core::ObjRef::NIL); consts.len()],
         interned_symbols: vec![
             std::cell::Cell::new(interrexx_core::ObjRef::NIL);
@@ -2211,6 +2452,8 @@ fn compile_attempt(
         loop_test_of: loop_test_of.into_boxed_slice(),
         guards: (!guards.is_empty())
             .then(|| Box::new(guards.into_iter().map(std::rc::Rc::new).collect())),
+        value_regions: (!value_regions.is_empty())
+            .then(|| Box::new(value_regions.into_boxed_slice())),
     })
 }
 
@@ -2269,6 +2512,189 @@ fn check_body_widths(counts: [(usize, u32, Width); 5]) -> Result<(), Width> {
     }
 }
 
+/// A chunk of one value region, the slot of `exprs` rooted at `root`, for an
+/// expression no chunk compiled with its clause: a stored `ADDRESS ... WITH`
+/// redirection, evaluated at each command it applies to in the code it was
+/// stored from (`r[instr.address.with.set]`), which
+/// [`crate::Interp::run_value_chunk`] runs, and a `::CONSTANT` expression,
+/// outside any code body (`r[dir.constant.expression]`), which
+/// [`crate::Interp::run_kept_value_chunk`] runs. The chunk has no clause of
+/// its own; its region is the whole stream.
+///
+/// `settled` is [`compile`]'s: `false` keeps every echo op with its run-time
+/// gate, for a value whose setting is not the one `trace` names.
+pub(crate) fn compile_value(
+    exprs: &Exprs,
+    root: ExprId,
+    plan: &Plan,
+    trace: ChunkTrace,
+    settled: bool,
+) -> Result<Chunk, Refused> {
+    let widths = Widths::current();
+    let mut ops = Vec::new();
+    let mut value_regions = Vec::new();
+    let mut consts = Constants::new();
+    let mut registers = Registers::new(widths.registers);
+    let mut hints = Hints::new();
+    let mut calls = Calls::new();
+    let mut stack = Vec::new();
+    let echoes_values = !settled || trace.intermediates();
+    compile_value_region(
+        &mut ops,
+        &mut value_regions,
+        echoes_values,
+        &mut consts,
+        &mut registers,
+        &mut hints,
+        &mut calls,
+        &mut stack,
+        plan,
+        exprs,
+        root,
+    )
+    .map_err(|emit| match emit {
+        Emit::Width(width) => Refused::Body(width),
+        Emit::Operand => Refused::Operand,
+    })?;
+    finish_chunk(
+        Finished {
+            trace,
+            settled,
+            #[cfg(debug_assertions)]
+            settings: Box::new([]),
+            ops,
+            // The body's end, which a region lies past: the stream holds no
+            // clause before it.
+            op_of: vec![0],
+            registers,
+            openings: Box::new([]),
+            consts,
+            hints,
+            calls,
+            conditions: Vec::new(),
+            condition_of: Vec::new(),
+            loop_test_of: Vec::new(),
+            guards: Vec::new(),
+            value_regions,
+        },
+        widths,
+        exprs,
+        None,
+        0,
+    )
+}
+
+/// The value region of the slot rooted at `root` ([`Chunk::value_region`]):
+/// its ops into `value_ops`, ending in [`Op::Answer`], or for a comma list
+/// each item's ops followed by its [`Op::ListTest`], whose last ends the
+/// region. Its registers are allocated from the top in force, above every
+/// register the clause holds while the region runs, and released after it.
+/// Its echo ops follow the clause's `echoes_values`, as the stream's do.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the expression emitter's state plus the region sinks"
+)]
+fn compile_value_region<'a>(
+    value_ops: &mut Vec<Op>,
+    value_regions: &mut Vec<ValueRegion>,
+    echoes_values: bool,
+    consts: &mut Constants<'a>,
+    registers: &mut Registers,
+    hints: &mut Hints,
+    calls: &mut Calls,
+    stack: &mut Vec<Pending>,
+    plan: &Plan,
+    exprs: &'a Exprs,
+    root: ExprId,
+) -> Result<(), Emit> {
+    let mark = registers.mark();
+    let dst = registers.alloc()?;
+    let start = op_index(value_ops)?;
+    let items: Option<Vec<ExprId>> = match exprs.get(root).kind() {
+        ExprView::Logical(items) => Some(items.iter().flatten().map(|item| item.id()).collect()),
+        _ => None,
+    };
+    match items {
+        Some(items) => {
+            for (item_at, &item) in items.iter().enumerate() {
+                compile_slot(
+                    value_ops,
+                    echoes_values,
+                    consts,
+                    registers,
+                    hints,
+                    calls,
+                    stack,
+                    plan,
+                    exprs,
+                    item,
+                    dst,
+                )?;
+                value_ops.push(Op::ListTest {
+                    src: dst,
+                    last: item_at + 1 == items.len(),
+                });
+            }
+        }
+        None => {
+            compile_slot(
+                value_ops,
+                echoes_values,
+                consts,
+                registers,
+                hints,
+                calls,
+                stack,
+                plan,
+                exprs,
+                root,
+                dst,
+            )?;
+            value_ops.push(Op::Answer { src: dst });
+        }
+    }
+    registers.release(mark);
+    value_regions.push(ValueRegion {
+        root,
+        start,
+        end: op_index(value_ops)?,
+    });
+    Ok(())
+}
+
+/// The roots of the value regions a `PARSE` clause's step functions run:
+/// every pattern operand, a literal or a simple variable included, and the
+/// parts of every message-term target.
+fn parse_region_roots(exprs: &Exprs, parse: &interrexx_parse::Parse) -> Vec<ExprId> {
+    let mut roots = Vec::new();
+    for trigger in parse.template.iter().flatten() {
+        roots.extend(trigger.value);
+        for &target in trigger.targets.iter().flatten() {
+            roots.extend(message_target_parts(exprs, target));
+        }
+    }
+    roots
+}
+
+/// The receiver, the scope and each present argument of the target `target`
+/// where it is a message term, in the order they are evaluated; none for a
+/// name.
+fn message_target_parts(exprs: &Exprs, target: ExprId) -> Vec<ExprId> {
+    let ExprView::Message {
+        target: receiver,
+        super_class,
+        args,
+        ..
+    } = exprs.get(target).kind()
+    else {
+        return Vec::new();
+    };
+    std::iter::once(receiver.id())
+        .chain(super_class.map(|scope| scope.id()))
+        .chain(args.iter().flatten().map(|arg| arg.id()))
+        .collect()
+}
+
 /// Whether the slot rooted at `root` is built from reads, literals and
 /// operators alone, which is what [`Chunk::conditions`] may hold: no call,
 /// which would have to park the driver, and no comma list, whose elements are
@@ -2289,50 +2715,8 @@ fn value_only(exprs: &Exprs, root: ExprId) -> bool {
     })
 }
 
-/// The ops that leave expression `slot` of instruction `index` in register
-/// `dst`.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the emission sinks, the plan a read resolves its slot against, and the slot an \
-              EvalExpr names"
-)]
-fn push_value<'a>(
-    ops: &mut Vec<Op>,
-    echoes_values: bool,
-    consts: &mut Constants<'a>,
-    registers: &mut Registers,
-    hints: &mut Hints,
-    calls: &mut Calls,
-    stack: &mut Vec<Pending>,
-    plan: &Plan,
-    exprs: &'a Exprs,
-    expr: ExprId,
-    index: u32,
-    slot: u32,
-    dst: u16,
-) -> Result<(), Width> {
-    if native_shape(exprs, expr) {
-        compile_slot(
-            ops,
-            echoes_values,
-            consts,
-            registers,
-            hints,
-            calls,
-            stack,
-            plan,
-            exprs,
-            expr,
-            dst,
-        )
-    } else {
-        ops.push(Op::EvalExpr { index, slot, dst });
-        Ok(())
-    }
-}
-
-/// A native condition branches out of its one clause region when any of its
-/// values is false.
+/// A condition branches out of its one clause region when any of its values
+/// is false. A comma list's item count is stored nowhere, so it has no width.
 #[expect(
     clippy::too_many_arguments,
     reason = "the expression emitter's state plus the branch patch"
@@ -2352,16 +2736,13 @@ fn push_condition<'a>(
     dst: u16,
     keyword: ConditionKeyword,
     patch: &mut impl FnMut(u32),
-) -> Result<bool, Width> {
+) -> Result<(), Emit> {
     let condition = exprs.get(condition);
     let comma_list = matches!(condition.kind(), ExprView::Logical(_));
     let items: Vec<ExprId> = match condition.kind() {
         ExprView::Logical(items) => items.iter().flatten().map(|item| item.id()).collect(),
         _ => vec![condition.id()],
     };
-    if u16::try_from(items.len()).is_err() || items.iter().any(|&item| !native_shape(exprs, item)) {
-        return Ok(false);
-    }
     for (item_at, &item) in items.iter().enumerate() {
         compile_slot(
             ops,
@@ -2391,7 +2772,7 @@ fn push_condition<'a>(
             target: 0,
         });
     }
-    Ok(true)
+    Ok(())
 }
 
 /// How the opening of `parse` takes it, from what the template and the plan
@@ -2437,9 +2818,9 @@ fn parse_opening(parse: &interrexx_parse::Parse, plan: &Plan) -> (ParseOpening, 
 
 /// Whether the template of `parse` is walked by [`Op::ParseBegin`] and its
 /// [`Op::ParseRun`]s: a source the compiled walk reads in place, no fold, and
-/// every trigger operand an expression the stream can evaluate. `PARSE VAR
-/// name w1 ... rest` keeps the template engine's own walk for that shape.
-fn compiled_template(body: &CodeBody, parse: &interrexx_parse::Parse) -> bool {
+/// a template an op can count. `PARSE VAR name w1 ... rest` keeps the
+/// template engine's own walk for that shape.
+fn compiled_template(parse: &interrexx_parse::Parse) -> bool {
     use interrexx_parse::TriggerKind;
     let source = match &parse.source {
         ParseSource::Value(_) | ParseSource::Arg => true,
@@ -2451,15 +2832,7 @@ fn compiled_template(body: &CodeBody, parse: &interrexx_parse::Parse) -> bool {
             false
         }
     };
-    source
-        && !(parse.upper || parse.lower)
-        && u16::try_from(parse.template.len()).is_ok()
-        && parse.template.iter().flatten().all(|trigger| {
-            trigger
-                .value
-                .as_ref()
-                .is_none_or(|operand| native_shape(&body.exprs, *operand))
-        })
+    source && !(parse.upper || parse.lower) && u16::try_from(parse.template.len()).is_ok()
 }
 
 /// The ops of a `PARSE`: the walk's opening, alone for an opening that hands
@@ -2490,8 +2863,8 @@ fn push_template<'a>(
     src: Option<u16>,
     (opening, strings): (ParseOpening, u8),
     untraced: bool,
-) -> Result<(), Width> {
-    let runs = untraced && opening != ParseOpening::Engine && compiled_template(body, parse);
+) -> Result<(), Emit> {
+    let runs = untraced && opening != ParseOpening::Engine && compiled_template(parse);
     /// The operand of `entry` that the stream evaluates: one that is not a
     /// literal or a simple variable, which the walk reads where it reaches
     /// it, as the template engine reads them.
@@ -2570,72 +2943,16 @@ fn push_template<'a>(
     Ok(())
 }
 
-/// Whether the slot rooted at `root` compiles to native ops entire, with
-/// `eval.rs` not entered for any part of it: whether every node of its range
-/// is one the compiler has ops for.
-fn native_shape(exprs: &Exprs, root: ExprId) -> bool {
-    exprs.range(root).iter().all(|node| match node.kind() {
-        NodeKind::Literal(_)
-        | NodeKind::Constant(_)
-        | NodeKind::Variable(_)
-        | NodeKind::Stem(_)
-        | NodeKind::Compound(_)
-        | NodeKind::DotVariable(_)
-        | NodeKind::VariableReference { .. }
-        | NodeKind::ClassResolver { .. }
-        | NodeKind::Omitted => true,
-        // A call, send or list whose argument count does not fit an op's
-        // `argc` leaves the whole slot to `Op::EvalExpr`.
-        NodeKind::Call { args, .. }
-        | NodeKind::QualifiedCall { args, .. }
-        | NodeKind::List(args) => u16::try_from(exprs.edges(*args).len()).is_ok(),
-        NodeKind::Message {
-            scoped, children, ..
-        } => u16::try_from(message_argc(exprs.edges(*children).len(), *scoped)).is_ok(),
-        NodeKind::Binary { op, .. } => is_native_binary(*op),
-        // No operator condition, unlike the arm above: `Interp::apply_prefix`
-        // matches `PrefixOp` exhaustively, so a variant added to that enum is
-        // a compile error there rather than an operator silently promoted
-        // here.
-        NodeKind::Prefix { .. } => true,
-        NodeKind::Logical(_) => false,
-    })
+/// Whether the slot rooted at `root` is a comma list, which is a whole
+/// condition judged item by item rather than a value.
+fn is_comma_list(exprs: &Exprs, root: ExprId) -> bool {
+    matches!(exprs.node(root).kind(), NodeKind::Logical(_))
 }
 
 /// How many arguments a message node with `children` children passes: all
 /// but its receiver and, where `scoped`, its scope.
 fn message_argc(children: usize, scoped: bool) -> usize {
     children - 1 - usize::from(scoped)
-}
-
-/// Whether a message instruction's term and assigned `value` compile to
-/// native ops. A cascade answers its receiver, which only the assignment
-/// form, whose answer is never the term's, can ignore.
-fn native_message_instruction(exprs: &Exprs, term: ExprId, value: Option<ExprId>) -> bool {
-    let ExprView::Message {
-        target,
-        super_class,
-        args,
-        cascade,
-        ..
-    } = exprs.get(term).kind()
-    else {
-        return false;
-    };
-    (value.is_some() || !cascade)
-        && native_shape(exprs, target.id())
-        && super_class.is_none_or(|scope| native_shape(exprs, scope.id()))
-        && native_arguments(exprs, args)
-        && value.is_none_or(|value| native_shape(exprs, value))
-}
-
-/// Whether every one of `args` is omitted or compiles to native ops, and
-/// their count fits an op.
-fn native_arguments(exprs: &Exprs, args: Args<'_>) -> bool {
-    u16::try_from(args.len()).is_ok()
-        && args
-            .iter()
-            .all(|arg| arg.is_none_or(|arg| native_shape(exprs, arg.id())))
 }
 
 /// The ops that push each of `args`, an instruction's own list or a message
@@ -2659,7 +2976,7 @@ fn push_arguments<'a>(
     exprs: &'a Exprs,
     args: Args<'a>,
     trace_omitted: bool,
-) -> Result<u16, Width> {
+) -> Result<u16, Emit> {
     let argc = u16::try_from(args.len()).map_err(|_| Width::CallArguments)?;
     for arg in args.iter() {
         let src = match arg {
@@ -2684,7 +3001,7 @@ fn push_arguments<'a>(
         };
         ops.push(Op::PushArg { src });
         // Behind the argument's own ops, so its `>L>`/`>V>` lines print
-        // first -- the order `invoke_call`'s own loop produces.
+        // first (`r[instr.call.args]`).
         if echoes_values && (trace_omitted || src != Op::ARG_OMITTED) {
             ops.push(Op::TraceArgument { src });
         }
@@ -2711,7 +3028,7 @@ fn push_scope<'a>(
     exprs: &'a Exprs,
     scope: Option<ExprRef<'a>>,
     recv: u16,
-) -> Result<u16, Width> {
+) -> Result<u16, Emit> {
     let Some(scope) = scope else {
         return Ok(Op::NO_SCOPE);
     };
@@ -2766,8 +3083,7 @@ fn child_count(exprs: &Exprs, kind: &NodeKind) -> usize {
     }
 }
 
-/// The ops that leave the slot rooted at `root` -- which [`native_shape`]
-/// has already accepted -- in register `dst`.
+/// The ops that leave the slot rooted at `root` in register `dst`.
 ///
 /// **One pass over the slot's range, in index order**, which is evaluation
 /// order with every node after its children: no recursion, so a chain as long
@@ -2811,7 +3127,7 @@ fn compile_slot<'a>(
     exprs: &'a Exprs,
     root: ExprId,
     dst: u16,
-) -> Result<(), Width> {
+) -> Result<(), Emit> {
     let first = exprs.node(root).first();
     stack.clear();
     for id in exprs.ids(root) {
@@ -2940,6 +3256,9 @@ fn compile_slot<'a>(
             }
             NodeKind::Binary { op, left, .. } => {
                 let op = *op;
+                if !is_native_binary(op) {
+                    return Err(Emit::Operand);
+                }
                 // **Only arithmetic takes a hint slot**, because only
                 // arithmetic has a second path for one to choose.
                 // `Chunk::hints` is dense over the ops that can specialise, so
@@ -2977,8 +3296,7 @@ fn compile_slot<'a>(
             }
             // **The arguments are ops of their own**, pushed as each one ran,
             // and the call op takes their values off the driver's argument
-            // stack instead of walking back to the node for expressions and
-            // evaluating each through `eval`.
+            // stack.
             NodeKind::Call { .. } | NodeKind::QualifiedCall { .. } => {
                 let site = if matches!(kind, NodeKind::QualifiedCall { .. }) {
                     super::UNCACHED_CALL
@@ -3040,9 +3358,9 @@ fn compile_slot<'a>(
                     dst: r,
                 });
             }
-            NodeKind::Logical(_) => {
-                unreachable!("native_shape declines a slot holding a conditional's list")
-            }
+            // A comma list is a whole condition, which `push_condition` takes
+            // item by item; `Exprs::check` refuses one below a root.
+            NodeKind::Logical(_) => return Err(Emit::Operand),
         }
         // The later children's registers, held up to the op that read them.
         if let [Pending { reg: Some(_), .. }, second, ..] = operands {
@@ -3067,7 +3385,7 @@ fn compile_slot<'a>(
                 ops.push(Op::SendScope { recv, scope: r });
             }
             // An omitted item owes no `>A>` line, where an omitted argument
-            // owes an empty one (`eval_list`).
+            // owes an empty one.
             parent @ (NodeKind::Call { .. }
             | NodeKind::QualifiedCall { .. }
             | NodeKind::Message { .. }
@@ -3075,7 +3393,7 @@ fn compile_slot<'a>(
                 let src = if omitted { Op::ARG_OMITTED } else { r };
                 ops.push(Op::PushArg { src });
                 // Behind the argument's own ops, so its `>L>`/`>V>` lines
-                // print first -- the order `invoke_call`'s own loop produces.
+                // print first.
                 if echoes_values && !(omitted && matches!(parent, NodeKind::List(_))) {
                     ops.push(Op::TraceArgument { src });
                 }
@@ -3196,7 +3514,7 @@ fn push_read(
 fn echoes(trace: ChunkTrace, instruction: &Instruction) -> bool {
     trace.echoes(
         matches!(instruction.kind, InstructionKind::Label { .. }),
-        matches!(instruction.kind, InstructionKind::Command { .. }),
+        crate::trace::echoes_as_command(&instruction.kind),
     )
 }
 

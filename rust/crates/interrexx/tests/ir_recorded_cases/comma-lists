@@ -77,3 +77,127 @@ rc> 222
 err>      1 *-* if 1, 'x' 
 err> Error 34 running /nonexistent/ir-dual-case.rex line 1:
 err> Error 34.6:
+
+# a WHILE comma list under trace r: a false middle item ends the test, and
+# the items after it are not evaluated
+program
+trace r
+k = 0
+do while k < 2, k \= 1, f(k)
+  k = k + 1
+end
+say k
+exit
+f:
+say 'f' arg(1)
+return 1
+----
+rc> 0
+out> f 0
+out> 1
+err>      2 *-* k = 0
+err>        >>>   "0"
+err>      3 *-* do while k < 2, k \= 1, f(k)
+err>        >>>     "1"
+err>        >>>     "1"
+err>      8 *-*     f:
+err>      9 *-*     say 'f' arg(1)
+err>        >>>       "f 0"
+err>     10 *-*     return 1
+err>        >>>       "1"
+err>        >>>     "1"
+err>        >K>     "WHILE" => "1"
+err>      4 *-*   k = k + 1
+err>        >>>     "1"
+err>      5 *-* end
+err>      3 *-* do while k < 2, k \= 1, f(k)
+err>        >>>     "1"
+err>        >>>     "0"
+err>        >K>     "WHILE" => "0"
+err>      6 *-* say k
+err>        >>>   "1"
+err>      7 *-* exit
+
+# an UNTIL comma list under trace r, likewise
+program
+trace r
+k = 0
+do until k > 0, k > 2, f(k)
+  k = k + 1
+end
+say k
+exit
+f:
+say 'f' arg(1)
+return 1
+----
+rc> 0
+out> f 3
+out> 3
+err>      2 *-* k = 0
+err>        >>>   "0"
+err>      3 *-* do until k > 0, k > 2, f(k)
+err>      4 *-*   k = k + 1
+err>        >>>     "1"
+err>      5 *-* end
+err>      3 *-* do until k > 0, k > 2, f(k)
+err>        >>>     "1"
+err>        >>>     "0"
+err>        >K>     "UNTIL" => "0"
+err>      4 *-*   k = k + 1
+err>        >>>     "2"
+err>      5 *-* end
+err>      3 *-* do until k > 0, k > 2, f(k)
+err>        >>>     "1"
+err>        >>>     "0"
+err>        >K>     "UNTIL" => "0"
+err>      4 *-*   k = k + 1
+err>        >>>     "3"
+err>      5 *-* end
+err>      3 *-* do until k > 0, k > 2, f(k)
+err>        >>>     "1"
+err>        >>>     "1"
+err>      8 *-*     f:
+err>      9 *-*     say 'f' arg(1)
+err>        >>>       "f 3"
+err>     10 *-*     return 1
+err>        >>>       "1"
+err>        >>>     "1"
+err>        >K>     "UNTIL" => "1"
+err>      6 *-* say k
+err>        >>>   "3"
+err>      7 *-* exit
+
+# a WHILE or UNTIL list item that is not 0 or 1 is 34.6; a single WHILE
+# condition keeps 34.3 and a single UNTIL 34.4
+program
+signal on syntax name w
+do while 1, 'x'
+  nop
+end
+w:
+say condition('o')~code sigl
+signal on syntax name u
+do until 1, 'x'
+  nop
+end
+u:
+say condition('o')~code sigl
+signal on syntax name s
+do while 'x'
+  nop
+end
+s:
+say condition('o')~code sigl
+signal on syntax name t
+do until 'x'
+  nop
+end
+t:
+say condition('o')~code sigl
+----
+rc> 0
+out> 34.6 2
+out> 34.6 10
+out> 34.3 14
+out> 34.4 22

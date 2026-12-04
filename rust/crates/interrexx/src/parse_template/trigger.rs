@@ -1,4 +1,5 @@
 use super::*;
+use crate::ir::ClauseRegions;
 use interrexx_parse::{ExprRef, ExprView};
 
 impl Interp {
@@ -7,6 +8,7 @@ impl Interp {
     pub(super) fn apply_trigger(
         &mut self,
         code: &Code<'_>,
+        regions: &ClauseRegions<'_>,
         trigger: &ParseTrigger,
         source: &SourceText,
         cursor: &mut Cursor,
@@ -50,7 +52,7 @@ impl Interp {
             }
             return Ok(());
         }
-        let value = self.trigger_operand(code, operand)?;
+        let value = self.trigger_operand(code, regions, operand)?;
         self.apply_trigger_value(trigger, value, source, cursor, indent)
     }
 
@@ -66,7 +68,7 @@ impl Interp {
         indent: usize,
     ) -> Result<(), Failure> {
         self.roots.activity_mut().push_temp(value);
-        // `>>>` for the operand, after `eval`'s own `>L>`/`>V>` and before
+        // `>>>` for the operand, after its own `>L>`/`>V>` and before
         // the conversion that can fail: `integerTrigger` traces and only then
         // converts, so the operand's own value line is emitted even on the
         // 26.4 path. **Copied only where a copy is needed**, which is neither
@@ -147,14 +149,16 @@ impl Interp {
         }
     }
 
-    /// A trigger's operand value: [`Interp::eval_in_parse`], with a leaf
-    /// read directly where `TRACE I` will not show it. A leaf evaluates no
-    /// sub-expression, so the evaluation-depth bookkeeping `eval_in_parse`
-    /// wraps around it has nothing to guard.
+    /// A trigger's operand value: its value region's, with a leaf read
+    /// directly where `TRACE I` will not show it. Every operand of every
+    /// `PARSE` has a region, since a clause compiled to the walk is handed to
+    /// this engine at run time too; one that has none is a compiler gap, which
+    /// [`Interp::run_value`] reports.
     #[inline(always)]
     fn trigger_operand(
         &mut self,
         code: &Code<'_>,
+        regions: &ClauseRegions<'_>,
         operand: ExprRef<'_>,
     ) -> Result<ObjRef, Failure> {
         if !self.tracing_intermediates() {
@@ -169,6 +173,19 @@ impl Interp {
                 _ => {}
             }
         }
-        self.eval_in_parse(code, operand)
+        self.operand_region(code, regions, operand)
+    }
+
+    /// [`Interp::trigger_operand`] for an operand it does not read in place:
+    /// out of line, so that the walks that inline the trigger stay small.
+    #[cold]
+    #[inline(never)]
+    fn operand_region(
+        &mut self,
+        code: &Code<'_>,
+        regions: &ClauseRegions<'_>,
+        operand: ExprRef<'_>,
+    ) -> Result<ObjRef, Failure> {
+        self.run_region(code, regions, operand.id())
     }
 }

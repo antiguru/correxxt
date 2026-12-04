@@ -29,6 +29,8 @@ use std::rc::Rc;
 
 mod constant_expression;
 
+pub(crate) use constant_expression::ConstantChunk;
+
 impl Interp {
     /// Resolves every `::` directive of `program`, filling its package's
     /// routine and class tables and refusing the ones this crate cannot
@@ -1131,7 +1133,7 @@ impl Interp {
             let DirectiveKind::Constant(constant) = &directive.kind else {
                 continue;
             };
-            let Some(expr) = constant.value.expression() else {
+            let ConstantValue::Expression { exprs, root } = &constant.value else {
                 continue;
             };
             let level = last_class.and_then(|class| {
@@ -1147,7 +1149,7 @@ impl Interp {
                 executable: None,
                 arguments: &[],
             };
-            match self.eval_constant_expression(id, program, run, index, expr, level) {
+            match self.eval_constant_expression(id, program, run, index, (exprs, *root), level) {
                 Ok(value) => self.record_constant_value(id, index, value),
                 Err(failure) => {
                     // Two clause echoes, innermost first, for `::class K` /
@@ -2851,7 +2853,7 @@ impl Interp {
         else {
             return Err(Loud::missing_body().into());
         };
-        let Some(expr) = constant.value.expression() else {
+        let ConstantValue::Expression { exprs, root } = &constant.value else {
             return Err(Loud::missing_body().into());
         };
         let executable = self.executable_objects.get(resolution.method).copied();
@@ -2868,7 +2870,7 @@ impl Interp {
             &program,
             run,
             generated.directive,
-            expr,
+            (exprs, *root),
             None,
         );
         self.install_call = outer;

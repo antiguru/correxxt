@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use crate::exprs::{Args, Bounds, ExprId, ExprRef, Exprs, Inconsistent};
+use crate::exprs::{Args, Bounds, ExprId, ExprRef, Exprs, Inconsistent, NodeKind};
 use crate::token::SymbolId;
 
 /// The prefix operators.
@@ -107,13 +107,45 @@ impl CodeBody {
     ///
     /// # Errors
     ///
-    /// The first invariant found broken, as [`Exprs::check`] reports it.
+    /// The first instruction the parser never builds
+    /// ([`Inconsistent::UnparsedInstruction`]), else the first invariant
+    /// found broken, as [`Exprs::check`] reports it.
     pub fn check(&self, bounds: Bounds) -> Result<(), Inconsistent> {
         let mut roots = Vec::new();
-        for instruction in &self.instructions {
+        for (index, instruction) in self.instructions.iter().enumerate() {
+            if !instruction.kind.is_parsed_shape(&self.exprs) || !self.lists_its_own_whens(index) {
+                return Err(Inconsistent::UnparsedInstruction { instruction: index });
+            }
             instruction.kind.for_each_root(&mut |root| roots.push(root));
         }
         self.exprs.check(bounds, roots)
+    }
+
+    /// Whether the instruction at `index`, where it is a `SELECT`, lists only
+    /// `WHEN`s of its own class, as the parser builds them: a plain `WHEN` for
+    /// a plain `SELECT` and a `WHEN CASE` for a `SELECT CASE`
+    /// (`r[instr.select.case]`). The compiler compiles each listed `WHEN` by
+    /// its kind against its `SELECT`'s `CASE` value, so a `WHEN` of the other
+    /// class, or an instruction that is no `WHEN`, has no meaning there.
+    fn lists_its_own_whens(&self, index: usize) -> bool {
+        let Some(InstructionKind::Select { case, whens, .. }) = self
+            .instructions
+            .get(index)
+            .map(|instruction| &instruction.kind)
+        else {
+            return true;
+        };
+        whens.iter().all(|&when| {
+            match self
+                .instructions
+                .get(when)
+                .map(|instruction| &instruction.kind)
+            {
+                Some(InstructionKind::When { .. }) => case.is_none(),
+                Some(InstructionKind::WhenCase { .. }) => case.is_some(),
+                _ => false,
+            }
+        })
     }
 }
 
@@ -448,6 +480,30 @@ impl InstructionKind {
 }
 
 impl InstructionKind {
+    /// Whether the instruction's parts agree as the parser builds them,
+    /// where the compiler relies on more than the arena check: a controlled
+    /// `DO`/`LOOP` header's evaluation order, a message instruction's term,
+    /// which is a message node (`r[instr.message.clause]`), a `WHEN CASE`'s
+    /// values, of which there is at least one (`r[instr.select.case.syntax]`),
+    /// and an `ADDRESS` that issues a command, whose environment is a name
+    /// and never a computed one (`r[instr.address.command]`). Every other
+    /// instruction answers true.
+    fn is_parsed_shape(&self, exprs: &Exprs) -> bool {
+        match self {
+            InstructionKind::Do(header) | InstructionKind::Loop(header) => header.is_parsed_shape(),
+            // A term outside the arena is the arena check's to report.
+            InstructionKind::Message { term, .. } => {
+                term.index() >= exprs.len()
+                    || matches!(exprs.node(*term).kind(), NodeKind::Message { .. })
+            }
+            InstructionKind::WhenCase { values, .. } => !values.is_empty(),
+            InstructionKind::Address(address) => {
+                address.dynamic.is_none() || address.command.is_none()
+            }
+            _ => true,
+        }
+    }
+
     /// Calls `f` on the root of each expression slot the instruction holds,
     /// skipping the slots left empty and the omitted positions of a list.
     /// The slots come in the order the fields are declared.
@@ -638,6 +694,36 @@ pub struct Loop {
 }
 
 impl Loop {
+    /// Whether a controlled header's evaluation order names each of its
+    /// `TO`, `BY` and `FOR` expressions once and nothing else, as the parser
+    /// records it (`r[instr.do.control]`). The header's compiled slots are its
+    /// order's entries, so an order naming a part the header lacks would give
+    /// a slot no expression, and one leaving a part out would never evaluate
+    /// it.
+    fn is_parsed_shape(&self) -> bool {
+        let LoopKind::Controlled(controlled) = &self.kind else {
+            return true;
+        };
+        let mut named = [false; 3];
+        for entry in &controlled.order {
+            let seen = &mut named[match entry {
+                ControlExpr::To => 0,
+                ControlExpr::By => 1,
+                ControlExpr::For => 2,
+            }];
+            if *seen {
+                return false;
+            }
+            *seen = true;
+        }
+        named
+            == [
+                controlled.to.is_some(),
+                controlled.by.is_some(),
+                controlled.for_count.is_some(),
+            ]
+    }
+
     /// [`InstructionKind::for_each_root`] for a `DO` or `LOOP` header.
     fn for_each_root(&self, f: &mut impl FnMut(ExprId)) {
         match &self.kind {
@@ -1200,14 +1286,6 @@ pub enum ConstantValue {
 }
 
 impl ConstantValue {
-    /// The view of the `(expr)` value, if the value is one.
-    pub fn expression(&self) -> Option<ExprRef<'_>> {
-        match self {
-            ConstantValue::Expression { exprs, root } => Some(exprs.get(*root)),
-            ConstantValue::Name | ConstantValue::Text(_) => None,
-        }
-    }
-
     /// Checks the arena of an `(expr)` value's invariants, with `bounds`
     /// what the nodes index outside the arena; `Ok` for the other forms,
     /// which hold none.

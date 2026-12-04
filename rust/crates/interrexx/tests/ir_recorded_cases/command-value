@@ -99,8 +99,8 @@ rc> 0
 out> mid 40 2
 out> novalue 8 ZQ
 
-# an expression outside the native set: the clause evaluates it through
-# `Op::EvalExpr`, addressed as the command's own slot
+# a qualified call in a command's expression: its call op raises 43.902
+# before the command is issued
 program
 'exit' rexx:length('abc')
 ----
@@ -108,3 +108,136 @@ rc> 213
 err>      1 *-* 'exit' rexx:length('abc')
 err> Error 43 running /nonexistent/ir-dual-case.rex line 1:
 err> Error 43.902:
+
+# a stored configuration's expression is evaluated at each command it
+# applies to
+program
+address system with output stream (f())
+'echo one'
+'echo two'
+say 'done'
+exit
+f: say 'f called'; return '/dev/null'
+----
+rc> 0
+out> f called
+out> f called
+out> done
+
+# a configuration an INTERPRET stored is evaluated at each command in the
+# fragment's code, against the variables in force then, a command inside
+# another INTERPRET included
+program
+a = .array~new
+interpret "address system with output using (g(a))"
+'echo one'
+b = a
+a = .array~new
+'echo two'
+c = a
+a = .array~new
+interpret "'echo three'"
+say 'items' b~items c~items a~items b[1] c[1] a[1]
+exit
+g: say 'g called' arg(1)~items; return arg(1)
+----
+rc> 0
+out> g called 0
+out> g called 0
+out> g called 0
+out> items 1 1 1 one two three
+
+# a stored configuration is not inherited by a routine: the routine's
+# command writes to standard output and the expression does not run
+program
+address system with output using (g())
+'echo main'
+call r
+say 'back'
+exit
+g: say 'g in main'; return .array~new
+::routine r
+'echo from routine'
+say 'routine done'
+----
+rc> 0
+out> g in main
+out> from routine
+out> routine done
+out> back
+
+# a stored configuration inherited by an internal routine is evaluated in
+# the routine's frame, at each command
+program
+address system with output using (arr)
+call r 1
+call r 2
+exit
+r: procedure
+  arr = .array~new
+  'echo r' arg(1)
+  say 'r' arr~items arr[1]
+  return
+----
+rc> 0
+out> r 1 r 1
+out> r 1 r 2
+
+# a configuration stored by ADDRESS VALUE, applied to a command in an
+# INTERPRET; a command's own ERROR beside it; and one stored by an INTERPRET
+program
+o = .array~new
+address value 'SYSTEM' with output using (o)
+'echo one'
+interpret "'echo two'"
+interpret "address system 'echo three' with error using (o)"
+say o~items o[1] o[2]
+interpret "pick = .array~new; address system with output using (pick)"
+'echo four'
+say pick~items pick[1]
+exit
+----
+rc> 0
+out> 1 three The NIL object
+out> 1 four
+
+# a stored configuration's expression that turns tracing on: the rest of
+# the expression is traced, whatever the setting when the command began
+program
+a = .array~new
+address system with output using (pick(trace('i'), a))
+'echo one'
+trace o
+say a~items a[1]
+exit
+pick: return arg(2)
+----
+rc> 0
+out> 1 one
+err>        >F>   TRACE => "N"
+err>        >A>   "N"
+err>        >V>   A => "an Array"
+err>        >A>   "an Array"
+err>      7 *-*   pick:
+err>      7 *-*   return arg(2)
+err>        >L>     "2"
+err>        >A>     "2"
+err>        >F>     ARG => "an Array"
+err>        >>>     "an Array"
+err>        >F>   PICK => "an Array"
+err>        >K>   "OUTPUT" => "an Array"
+err>      4 *-* trace o
+
+# two stored configurations from two codes, the program's and a fragment's,
+# whose expressions are the first node of each: each is read in its own code
+program
+address system with output using (a)
+a = .array~new
+b = .array~new
+'echo one'
+interpret "address system with output using (b)"
+'echo two'
+say a~items a[1] b~items b[1]
+----
+rc> 0
+out> 1 one 1 two
