@@ -1008,13 +1008,7 @@ impl Interp {
             return Ok(());
         };
         let here = self.activation().id;
-        if self.tracing_clause(false, false)
-            && let Some((line, text)) = self.clause_site(source, instruction)
-        {
-            let indent = self.printed_indent(code, index);
-            self.trace_stepped_clause(false, false, line, indent, &text);
-            self.activity.catch_echoed = Some((here, index));
-        }
+        self.echo_clause_early(code, source, index);
         if self.traced_mode().debug {
             // `=` there runs nothing again: the handlers are what follows.
             let pause =
@@ -1032,18 +1026,63 @@ impl Interp {
         Ok(())
     }
 
+    /// Echoes the clause at `index` of the running activation where it
+    /// starts, ahead of the `CALL ON` handlers the failing clause before it
+    /// queued, and marks it so that its own opening does not echo it again
+    /// ([`Interp::take_catch_echo`]).
+    pub(crate) fn echo_clause_early(
+        &mut self,
+        code: &Code<'_>,
+        source: Option<&ProgramSource>,
+        index: usize,
+    ) {
+        let Some(instruction) = code.body.instructions.get(index) else {
+            return;
+        };
+        if self.tracing_clause(false, false)
+            && let Some((line, text)) = self.clause_site(source, instruction)
+        {
+            let indent = self.printed_indent(code, index);
+            self.trace_stepped_clause(false, false, line, indent, &text);
+            self.activity.catch_echoed = Some((self.activation().id, index));
+        }
+    }
+
+    /// The `CALL ON` handlers a clause that failed queued, run where the
+    /// FINALLY clause at `finally` starts in its place: the clause is traced
+    /// first, and the handlers run after it (`r[instr.finally.trace]`). What
+    /// the clause was echoed with is held aside while they run, as for a
+    /// CATCH clause, and is dropped when one of them fails, which leaves the
+    /// clause unopened. A halt request stays queued, as
+    /// [`Interp::take_caught_condition`] leaves it.
+    pub(crate) fn deliver_failed_clause_traps_at_finally(
+        &mut self,
+        code: &Code<'_>,
+        source: Option<&ProgramSource>,
+        finally: Option<usize>,
+    ) -> Result<Option<HandlerExit>, Failure> {
+        let opens = finally.is_some() && self.owes_pending_handler();
+        let held = match finally {
+            Some(index) if opens => {
+                self.echo_clause_early(code, source, index);
+                Some(self.activity.catch_echoed.take())
+            }
+            _ => None,
+        };
+        let delivered = self.deliver_pending(false);
+        if delivered.is_ok()
+            && let Some(echoed) = held
+        {
+            self.activity.catch_echoed = echoed;
+        }
+        delivered
+    }
+
     /// Runs every handler this clause boundary owes, in the order the
     /// conditions were queued, and stops early only if one of them ends the
     /// program.
     pub(crate) fn deliver_pending_traps(&mut self) -> Result<Option<HandlerExit>, Failure> {
         self.deliver_pending(true)
-    }
-
-    /// The `CALL ON` handlers a clause that failed queued, run where a
-    /// FINALLY clause starts in its place, leaving a halt request queued as
-    /// [`Interp::take_caught_condition`] does.
-    pub(crate) fn deliver_failed_clause_traps(&mut self) -> Result<Option<HandlerExit>, Failure> {
-        self.deliver_pending(false)
     }
 
     /// [`Interp::deliver_pending_traps`], leaving a halt request queued where
