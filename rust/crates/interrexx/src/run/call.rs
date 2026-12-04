@@ -1538,18 +1538,25 @@ impl Interp {
     }
 
     /// Hands the halt request queued for `from` to the running activation,
-    /// whose next boundary raises it.
+    /// whose next boundary raises it. The request keeps its
+    /// `Activity::fragment_depth`:
+    /// it waits at the boundary that delivers the handler, so it was queued at
+    /// the depth the handler is delivered at, and entering a routine leaves
+    /// that depth as it is (only entering and leaving an `INTERPRET` fragment
+    /// changes it).
     fn move_halt_request(&mut self, from: crate::activation::ActivationId) {
         let to = self.activation().id;
-        let depth = self.activity.fragment_depth;
         if let Some(pending) = self
             .activity
             .pending_traps
             .iter_mut()
             .find(|pending| pending.request && pending.activation == from)
         {
+            debug_assert_eq!(
+                pending.fragment_depth, self.activity.fragment_depth,
+                "a halt request moved to a CALL ON handler from another depth"
+            );
             pending.activation = to;
-            pending.fragment_depth = depth;
         }
     }
 

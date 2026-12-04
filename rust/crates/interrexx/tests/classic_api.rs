@@ -1505,7 +1505,16 @@ fn halt_clear_runs(out: &str, files: &[(&str, &str)]) -> String {
     let binary = driver_linked("haltclear", out, &["-lrexx", "-lrexxapi"]);
     let mut stdout = String::new();
     for file in files {
-        let output = run_binary(&binary, out, &[*file], &[file.0]);
+        // Unbuffered, so the program's lines and the driver's `clear` come out in the order they
+        // happen (Deviation 40), as the oracle's do.
+        let output = run_binary_with(
+            &binary,
+            out,
+            &[*file],
+            &[file.0],
+            &[("REXX_UNBUFFERED", "1")],
+            |_| {},
+        );
         assert!(output.status.success(), "{output:?}");
         stdout.push_str(&String::from_utf8_lossy(&output.stdout));
     }
