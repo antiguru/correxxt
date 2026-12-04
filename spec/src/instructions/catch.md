@@ -1090,9 +1090,9 @@ raises `SYNTAX 16.1` ([`r[cond.traps.signal.label]`](r:cond.traps.signal.label))
 whether or not the clause is in a block with a CATCH clause that would take
 it: the error is raised where the condition is answered, not in the block, so
 the CATCH clause doesn't take it ([Deviation 196](../deviations.md)). Where a
-CATCH clause of the block would take `SYNTAX 16.1`, ooRexx drops the error,
-whichever condition met the trap: the block goes on with its next clause, and
-here prints `next`, `fin` and `after`, with exit code 0.
+CATCH clause of a block around the clause would take `SYNTAX 16.1`, ooRexx
+drops the error, whichever condition met the trap: it goes on with the next
+clause, and here prints `next`, `fin` and `after`, with exit code 0.
 
 ```rexx
 signal on novalue name nolab
