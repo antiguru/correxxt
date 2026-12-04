@@ -3144,6 +3144,10 @@ impl Interp {
         let id = self.next_activation_id();
         let mut main = Activation::new(id, Rc::clone(&program), program_id, plan, frame);
         main.call_type = call_type;
+        // Only an embedding's `RexxStart` runs a subroutine or function body
+        // with no call site above it: a call in Rexx code passes its settings.
+        main.flags
+            .set_embedding_start(called && caller_settings.is_none());
         if let Some(address) = address {
             main.address = address;
         }

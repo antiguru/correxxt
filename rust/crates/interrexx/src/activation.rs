@@ -534,6 +534,7 @@ impl ActivationFlags {
     const ELAPSED_RESET: u8 = 8;
     const DEBUG_PAUSE: u8 = 16;
     const UNTRACED: u8 = 32;
+    const EMBEDDING_START: u8 = 64;
 
     /// A method activation's flags: `guarded`, and holding its lock where
     /// `reserved`.
@@ -594,6 +595,16 @@ impl ActivationFlags {
     #[inline(always)]
     pub(crate) fn silenced(self) -> bool {
         self.0 & (Self::DEBUG_PAUSE | Self::UNTRACED) != 0
+    }
+
+    /// Whether an embedding started this program as a subroutine or a
+    /// function, through `RexxStart`, rather than a call in Rexx code.
+    pub(crate) fn embedding_start(self) -> bool {
+        self.0 & Self::EMBEDDING_START != 0
+    }
+
+    pub(crate) fn set_embedding_start(&mut self, started: bool) {
+        self.set(Self::EMBEDDING_START, started);
     }
 
     fn set(&mut self, bit: u8, on: bool) {

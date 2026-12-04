@@ -275,9 +275,12 @@ impl Interp {
                 scope: self.class_id_text(identity.scope).as_bytes().to_vec(),
             });
         }
-        // A program run as a command announces nothing, whether the `rexx`
-        // command or an embedding's `CallProgram` started it.
-        if self.activation().call_type == crate::activation::CallType::Command {
+        // A program an embedding or the `rexx` command started announces
+        // nothing, whether as a command (`CallProgram`, `RXCOMMAND`) or as a
+        // subroutine or function (`RXSUBROUTINE`, `RXFUNCTION`).
+        if self.activation().call_type == crate::activation::CallType::Command
+            || self.activation().flags.embedding_start()
+        {
             return None;
         }
         // A program called as a routine is announced under its package name, and
