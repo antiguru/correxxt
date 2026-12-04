@@ -1364,10 +1364,18 @@ block's CATCH clauses do not in the program
 ([what CATCH covers](r:instr.catch.covers)): it too ends the code that is
 stopped. Only with RETURN is such a RAISE the line's to take. Without RETURN
 a RAISE ends the code that is stopped, as [RAISE](r:instr.raise.leave) says,
-so that a trap of its caller can take the condition, and stopped in the
-program or in one of its internal routines, a
-RAISE HALT that nothing traps ends the program with error 4.1; with RETURN,
-the stopped code returns the value, and the condition is raised nowhere. Any
+so that a trap of its caller can take the condition; with RETURN, the stopped
+code returns the value, and the condition is raised nowhere. A HALT or
+NOMETHOD that no trap takes is the exception: it becomes a SYNTAX error, as
+[an untrapped RAISE](r:instr.raise.untrapped) says, raised without RETURN in
+the program, routine or method that holds the RAISE. When that is the code
+that is stopped, or the RAISE has RETURN, the error is an error of the line:
+it is shown at the pause, the pause goes on, and the CATCH clauses of the
+blocks that the code is stopped in do not take it. Stopped in an internal
+routine, a RAISE without RETURN in the line, or in an INTERPRET or an internal
+routine of the line, ends the stopped routine, and the error is raised at the
+clause of the program, routine or method that called it, whose CATCH clauses
+and traps can take it; nothing taking it, it ends the program. Any
 other condition that the line raises and does not take, such as a NOVALUE or
 a condition that a routine the line calls raises and does not trap, ends with
 the line, and the pause goes on. A RAISE SYNTAX in a line is an error of the
@@ -1413,9 +1421,9 @@ line caught NOVALUE
 trapped USER BOOM
 ```
 
-> A RAISE HALT without RETURN in an internal routine that the line calls ends
-> the program that is stopped, and the CATCH clause of the block that the
-> program is stopped in does not take the error 4.1 it ends with.
+> In the next example the program is stopped in a block, and a RAISE HALT
+> without RETURN in an internal routine that the line calls is an error of the
+> line: the CATCH clause of the block does not take it, and the pause goes on.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('call r', 'trace off')))
@@ -1446,8 +1454,85 @@ r: raise halt
   return a[i]
 ```
 
-```output rc=252 upstream=#1290
+```output
 [read 1: call r]
+[read 2: trace off]
+end
+```
+
+> In the next example the routine `body` is stopped, and the RAISE HALT of
+> each of the first two lines, in the line's own clauses and in an INTERPRET
+> in the line, is shown as error 4.1; the pause goes on. Then the internal
+> routine `inner` of `body` is stopped, and a RAISE HALT in the line ends it:
+> the CATCH clause of the block in `body` that called it takes the error, and
+> `body` returns.
+
+```rexx
+.debuginput~destination(.in~new(.array~of('raise halt', "interpret 'raise halt'", 'trace off', 'raise halt')))
+.traceoutput~destination(.show~new)
+call body
+say 'body returned' result
+exit
+::routine body
+  trace ?r
+  nop
+  trace off
+  say 'after the stop'
+  do
+    call inner
+  catch syntax
+    say 'body caught' rc
+  end
+  return 1
+inner:
+  trace ?r
+  nop
+  say 'inner not done'
+  return
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then do
+      do k = 2 to l~words
+        if l~word(k)~right(1) = ':' then leave
+      end
+      if k > l~words then .stdout~lineout('<notice>')
+      else say 'error' l~word(k)~strip('T', ':')
+    end
+    when l~pos('*-*') > 0 | l~pos('>I>') > 0 | l~pos('<I<') > 0 then nop
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+```
+
+```output
+<notice>
+[read 1: raise halt]
+error 4
+error 4.1
+[read 2: interpret 'raise halt']
+error 4
+error 4.1
+[read 3: trace off]
+after the stop
+<notice>
+[read 4: raise halt]
+body caught 4
+body returned 1
 ```
 
 > In the next example the first two lines THROW a condition that nothing in

@@ -61,7 +61,6 @@ impl Marks {
     const UNCAUGHT_REPORT: u8 = 1;
     const CLAIMED: u8 = 2;
     const THROWN: u8 = 4;
-    const PAUSE_LINE_REPORT: u8 = 8;
 
     /// A `THROW` raised it, or `THROW PROPAGATE` passed it on: it travels
     /// from level to level until a CATCH clause or a `SIGNAL ON` trap takes
@@ -89,17 +88,6 @@ impl Marks {
 
     pub(crate) fn set_uncaught_report(&mut self) {
         self.0 |= Self::UNCAUGHT_REPORT;
-    }
-
-    /// An uncaught report that left a line typed at a debug pause: it ends
-    /// the code that is stopped, whose CATCH clauses do not take it
-    /// (`r[env.debugging.input.raise]`).
-    pub(crate) fn pause_line_report(self) -> bool {
-        self.0 & Self::PAUSE_LINE_REPORT != 0
-    }
-
-    pub(crate) fn set_pause_line_report(&mut self) {
-        self.0 |= Self::PAUSE_LINE_REPORT;
     }
 
     /// The raising activation's `SIGNAL ON` trap took it on its way out of

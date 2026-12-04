@@ -473,18 +473,21 @@ impl Interp {
             Ok(flow @ (Flow::Exit(_) | Flow::Return(_) | Flow::Signal(_))) => Ok(Some(flow)),
             Ok(_) => Ok(None),
             // A `RAISE` in the line of a condition other than SYNTAX that the
-            // line does not take itself, and the report of an untrapped
-            // `HALT` or `NOMETHOD` it made, act where the program is stopped,
-            // as the paused clause would raise them. A thrown condition is
-            // an error of the line (`r[env.debugging.input.raise]`).
-            Err(Failure::Raised(mut raised))
+            // line does not take itself acts where the program is stopped,
+            // as the paused clause would raise it. The report of an untrapped
+            // `HALT` or `NOMETHOD` is raised in the program, routine or
+            // method that holds the `RAISE`: still on its way there from an
+            // internal routine that is stopped, it leaves that routine; any
+            // other report is an error of the line, as a thrown condition is
+            // (`r[env.debugging.input.raise]`).
+            Err(Failure::Raised(raised))
                 if !raised.delivery.marks.thrown()
                     && (raised.condition != "SYNTAX"
-                        || raised.delivery.marks.uncaught_report()) =>
+                        || (raised.delivery.marks.uncaught_report()
+                            && raised.delivery.search == crate::error::Search::Top
+                            && self.activation().entry
+                                == crate::activation::Entry::InternalCall)) =>
             {
-                if raised.delivery.marks.uncaught_report() {
-                    raised.delivery.marks.set_pause_line_report();
-                }
                 Err(Failure::Raised(raised))
             }
             Err(Failure::Raised(raised)) => 'failed: {
