@@ -1665,16 +1665,18 @@ SYNTAX 40.3 RESULT five
 ```
 
 r[instr.raise.deviation.201]
-A `CALL ON` handler that is an internal routine is called by the clause that
-owes it, so a SYNTAX that a RAISE with EXIT raises in it is raised at that
-clause ([`r[instr.raise.exit]`](r:instr.raise.exit)), as for an internal
-routine that clause calls: the unit's `SIGNAL ON SYNTAX` trap takes it before
-the unit's next clause runs, with `SIGL` the line of the clause that owed the
-handler. ooRexx lets the unit run on to its next clause first and reports
-that clause's line in `SIGL`; for the example below it prints `e`,
-`main after` and `syntax 5 41` ([Deviation 201](../deviations.md)). Where the
-SYNTAX reaches a trap of a caller of the unit's internal routine instead, or
-no trap at all, both engines agree.
+A `CALL ON` handler is called by the clause that owes it, so a SYNTAX that a
+RAISE with EXIT raises in the handler, or in a routine it calls, and that no
+trap of the handler's own takes, reaches that clause
+([`r[instr.raise.exit]`](r:instr.raise.exit)), as for a routine the clause
+calls: the unit's `SIGNAL ON SYNTAX` trap takes it before the unit's next
+clause runs, with `SIGL` the line of the clause that owed the handler. That
+holds whether the handler is an internal routine or a `::ROUTINE`. ooRexx lets
+the unit run on to its next clause first and reports that clause's line in
+`SIGL`; for the example below it prints `e`, `main after` and `syntax 5 41`
+([Deviation 201](../deviations.md)). Where the handler belongs to an internal
+routine and the SYNTAX goes on to a trap of the clause that called that
+routine, or where no trap takes it, both engines agree.
 
 ```rexx
 address system
