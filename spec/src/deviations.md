@@ -1697,15 +1697,18 @@ clause after a typed EXIT
 ([rule](r:instr.finally.deviation.188)). Ruled by the owner on 2026-11-27, and
 for EXIT and SIGNAL on 2026-11-28.
 
-## 189. A failed send's condition object that ooRexx changes once settled, or shares with the `start` message
+## 189. A failed send's condition object that ooRexx changes once settled, or shares with other messages
 
 The condition object `errorCondition` answers for a failed send is fixed once
 the send is settled ([rule](r:class.message.errorcondition.fixed)), where
 ooRexx writes into it afterwards: the trap or CATCH clause that takes the
-send's condition adds its `INSTRUCTION`. A send that fails untrapped in an
-activity that `start` began is given an object of its own, where ooRexx gives
-it the object of the `start` message ([rule](r:class.message.deviation.189)).
-Ruled by the owner on 2026-12-01.
+send's condition adds its `INSTRUCTION`. Each message whose send one condition
+ends is given an object of its own, where ooRexx shares one among them: it
+gives a send that fails untrapped in an activity that `start` began the object
+of the `start` message, and a send made by the method that another message's
+send runs, whose condition ends that send too, the other message's object
+([rule](r:class.message.deviation.189)). Ruled by the owner on 2026-12-01, and
+for the sends that share one condition on 2026-12-04 (#1255).
 
 ## 190. EXIT in a CALL trap's internal routine while a SIGNAL trap waits
 

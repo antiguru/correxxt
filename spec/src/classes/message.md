@@ -1592,10 +1592,12 @@ made it or further out, gets a copy of its own, and the object has no
 `INSTRUCTION` entry, also where the condition was a condition object raised
 again, as by `RAISE PROPAGATE` or `result`. Each `result` raises a new copy,
 and a trap of it changes that copy alone: the `INSTRUCTION` and `POSITION` it
-gives stay out of the object. A send made in an activity that `start` began,
-which fails there with nothing to take its condition, is given an object of its
-own, which is not the one the message of the `start` answers as its
-`errorCondition`. Rexx code may still change the object itself: the object
+gives stay out of the object. Each message whose send one condition ends is
+given an object of its own: a send made in an activity that `start` began,
+which fails there with nothing to take its condition, gets one that is not the
+one the message of the `start` answers as its `errorCondition`, and a send made
+by the method that another message's send runs, whose condition ends that send
+too, gets one that is not the other message's. Rexx code may still change the object itself: the object
 keeps what the program put there, and `result` makes the condition it raises
 from it, as [the rule for a changed object](r:class.message.result.changed)
 says. ooRexx differs
@@ -2740,12 +2742,14 @@ The condition object that `errorCondition` answers for a failed send is fixed
 once the send is settled, as [the rule](r:class.message.errorcondition.fixed)
 says, where ooRexx writes into it afterwards ([Deviation 189](../deviations.md)):
 the trap or CATCH clause that takes the condition of the send, in the code that
-made it or further out, gives it an `INSTRUCTION` entry. For a send that fails
-with nothing to take its condition in an activity that `start` began, ooRexx
-gives the message the object that the message of the `start` answers. On ooRexx
-the example of that rule prints `caught CATCH 1`, `result 42.3 CATCH 0 1 1`
-twice and `started 1 0`, and the example here prints `caught 1` and
-`started 1`.
+made it or further out, gives it an `INSTRUCTION` entry. Where one condition
+ends the sends of several messages, ooRexx gives them all one object: for a
+send that fails with nothing to take its condition in an activity that `start`
+began, the object that the message of the `start` answers, and for a send made
+by the method that another message's send runs, whose condition ends that send
+too, the other message's object. On ooRexx the example of that rule prints
+`caught CATCH 1`, `result 42.3 CATCH 0 1 1` twice and `started 1 0`, and the
+example here prints `caught 1`, `started 1` and `nested 1`.
 
 ```rexx
 m = .message~new(.t~new, 'boom')
@@ -2758,6 +2762,13 @@ m = .message~new(.t~new, 'boom')
 r = .t~new~start('run', m)
 r~wait
 say 'started' (m~errorCondition == r~errorCondition)
+inner = .message~new(.t~new, 'boom')
+outer = .message~new(.t~new, 'run', 'I', inner)
+do
+  outer~send
+catch syntax
+  say 'nested' (outer~errorCondition == inner~errorCondition)
+end
 exit
 sender:
   arg(1)~send
@@ -2773,4 +2784,5 @@ sender:
 ```output
 caught 0
 started 0
+nested 0
 ```
