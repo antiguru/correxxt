@@ -177,7 +177,7 @@
 <pre><code>DO ... [CATCH [name =] condition [code] [, condition [code]]... [instructions]]... [FINALLY ...] END [name]
 </code></pre>
 <p class="references">rexxref: CATCH and FINALLY Blocks &gt; CATCH Clauses</p>
-<p class="deviations">Deviations: D187, D192</p>
+<p class="deviations">Deviations: D187, D192, D197</p>
 <p>CATCH is a clause at the end of a DO, LOOP or SELECT block. It names the
 conditions it catches, and the instructions that follow it, up to the next
 CATCH, the FINALLY or the END of the block, form its clause. While the block
@@ -1229,6 +1229,61 @@ notready:
 caught 41.1
 done
 </code></pre>
+<div class="rule" id="r-instr.catch.deviation.197"><a href="#r-instr.catch.deviation.197">[instr.catch.deviation.197]</a></div>
+<p>An EXIT typed at the pause after a CATCH clause, before <a href="#r-instr.catch.trace">the handlers its
+clause owes</a> run, ends the program, routine or method,
+once they have run, as an EXIT in a clause does. The handlers run as at any other time: their clauses
+are traced at their usual indentation, and the program pauses after each, so
+below the third line, <code>say "Q"</code>, is read at the pause after the handler's
+label (<a href="../deviations.html">Deviation 197</a>). ooRexx runs the handler without
+pausing, and traces its clauses one level less deep, except where the block is
+in an internal routine, where it runs none; both end with the typed value.</p>
+<pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('', 'exit 3', 'say "Q"')))
+.traceoutput~destination(.show~new)
+call on notready
+trace ?r
+do
+  x = linein('no-such-file.txt') || (1/0)
+catch syntax
+  say 'caught'
+end
+exit
+notready:
+  say 'h'
+  return
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i &gt; a~items then return ''
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then .stdout~lineout('&lt;notice&gt;')
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+</code></pre>
+<pre><code class="language-output rc=3">     5 *-* do
+&lt;notice&gt;
+     6 *-*   x = linein('no-such-file.txt') || (1/0)
+     7 *-* catch syntax
+    11 *-*     notready:
+Q
+    12 *-*     say 'h'
+       &gt;&gt;&gt;       "h"
+h
+    13 *-*     return
+</code></pre>
+<p class="example-status">Exit code 3.</p>
 
                     </main>
 
