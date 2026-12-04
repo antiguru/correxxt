@@ -1686,10 +1686,11 @@ fn send_data(
         Err(EAGAIN) if blocking => 0,
         Err(_) => return Ok(answer(interp, tried)),
     };
-    // Windows waits only where nothing went, and answers the one try after
-    // the wait.
+    // Windows answers a first try that did not block, even one that sent
+    // nothing (an empty string), and waits only where it would block,
+    // answering the one try after the wait.
     let done = if cfg!(windows) {
-        sent > 0
+        tried.is_ok()
     } else {
         sent >= bytes.len()
     };
