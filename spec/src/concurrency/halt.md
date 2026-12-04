@@ -365,8 +365,9 @@ r[conc.halt.pending.interpret]
 Where the clause that waited is an INTERPRET clause and the wait is in its
 expression, the first clause boundary after it is the INTERPRET clause's own
 end: the clauses of its text run first, and so do the `CALL ON` handlers that
-those clauses' conditions call, and the HALT is taken after them, with the
-INTERPRET clause's line in `SIGL`.
+those clauses' conditions call, and the HALT is taken after them. A `SIGNAL ON
+HALT` trap sees the INTERPRET clause's line in `SIGL`; a `CALL ON HALT` handler
+runs where [its rule](r:cond.halt.call) says.
 
 ```rexx
 w = .worker~new

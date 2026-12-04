@@ -1541,8 +1541,9 @@ impl Interp {
     /// whose next boundary raises it. Only a request at the running
     /// `Activity::fragment_depth` moves: one that `Message~halt` queued in the
     /// middle of an `INTERPRET` clause's expression is at the clause's own
-    /// depth, and stays for that clause's end, as in ooRexx, while a handler
-    /// that the clause's fragment queues is delivered a depth further in.
+    /// depth, and stays for that clause's end
+    /// (`r[conc.halt.pending.interpret]`), while a handler that the clause's
+    /// fragment queues is delivered a depth further in.
     fn move_halt_request(&mut self, from: crate::activation::ActivationId) {
         let to = self.activation().id;
         let depth = self.activity.fragment_depth;
