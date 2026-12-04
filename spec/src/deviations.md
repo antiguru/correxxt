@@ -1808,10 +1808,11 @@ it runs none ([rule](r:instr.catch.deviation.197)). Ruled by the owner on 2026-1
 ## 199. A condition left waiting when the text of an INTERPRET ends
 
 A condition that a `CALL ON` trap took while the handlers owed by the last
-clause of the text of an INTERPRET ran is still waiting when the text ends. Its
-handler runs at the INTERPRET clause's boundary, called from the INTERPRET
-clause, before a RETURN that ended the text returns, so that no such condition
-is lost, a HALT that a host asked for included. ooRexx does the same where the
-host has a halt exit installed, and with no exits, as with its `rexx` command,
-drops the condition. Where the text ends with an EXIT, both drop it
+clause of the text of an INTERPRET ran is still waiting when the text ends.
+Its handler runs at the INTERPRET clause's boundary, called from the INTERPRET
+clause, before a RETURN that ended the text returns or a SIGNAL that ended it
+goes to its label, so that no such condition is lost, a HALT that a host asked
+for included. ooRexx does the same where the host has a halt exit installed,
+and with no exits, as with its `rexx` command, drops the condition. Where the
+text ends with an EXIT, both drop it
 ([rule](r:instr.interpret.deviation.199)). Ruled by the owner on 2026-12-04.
