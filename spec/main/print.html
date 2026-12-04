@@ -18821,6 +18821,13 @@ r: procedure
 42.3 divided 1
 </code></pre>
 <p class="example-status">Exit code 158.</p>
+<div class="rule" id="r-instr.throw.propagate.position"><a href="instructions/throw.html#r-instr.throw.propagate.position">[instr.throw.propagate.position]</a></div>
+<p>The report of a condition that THROW PROPAGATE throws again and nothing
+takes names, in its frame, the line of the condition's <code>POSITION</code> entry. A
+condition with no <code>POSITION</code>, as one that a built-in method raises has, is
+reported with no line, naming the condition's <code>PROGRAM</code> entry, which for such
+a condition is <code>REXX</code>: its frame is <code>Error N running REXX:</code>, with no
+<code>line L</code> part.</p>
 <div class="rule" id="r-instr.throw.propagate.raised"><a href="instructions/throw.html#r-instr.throw.propagate.raised">[instr.throw.propagate.raised]</a></div>
 <p>A condition that RAISE PROPAGATE passed on to the level that takes it has the
 report of the clause that first raised it, as its <code>TRACEBACK</code> does, whether a
