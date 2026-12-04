@@ -18,7 +18,7 @@
 //! its slot directly through the window `RootSet::top_window` gives, which is
 //! what `Op::Load`'s and `Op::Store`'s own fast paths reach, and every other
 //! op but a constant and the small-integer fast path of `+`, `-` and `*` is
-//! run by `region_ops!` itself, one op at a time. Every state compiled code
+//! run by `Interp::region_ops` itself, one op at a time. Every state compiled code
 //! does not handle hands the driver the op it would have run next.
 
 use interrexx_cast::CastFrom;
@@ -615,7 +615,7 @@ fn pass_of(
                 // carries on into the block's clauses. An unlabelled block's
                 // start is a clause counted; a labelled one's also opens the
                 // frame its `END`'s `Op::EndWhen` closes, which the host's
-                // `region_ops!` does.
+                // `Interp::region_ops` does.
                 Op::LoopRun { index }
                     if let Some(InstructionKind::Do(body) | InstructionKind::Loop(body)) = code
                         .body
@@ -1436,7 +1436,7 @@ impl Host for Driven<'_, '_> {
                 return self.inner_next(pc);
             }
             // A header test region's boundaries, which the gate weighed, as
-            // the driver's `Op::LoopTest` arm and `region_ops!` take them.
+            // the driver's `Op::LoopTest` arm and `Interp::region_ops` take them.
             Some(&Op::LoopTest { index, .. }) => {
                 self.hosted -= 1;
                 return self.test_open(pc, usize::cast_from(index) != self.do_index);
@@ -2159,13 +2159,13 @@ impl Driven<'_, '_> {
         }
     }
 
-    /// The op at `pc`, run by `region_ops!` itself.
+    /// The op at `pc`, run by `Interp::region_ops` itself.
     #[inline(always)]
     fn general(&mut self, pc: u32) -> u32 {
         self.general_to(pc, pc + 1, false)
     }
 
-    /// The ops of `[pc, to)` of the open clause, run by `region_ops!` in one
+    /// The ops of `[pc, to)` of the open clause, run by `Interp::region_ops` in one
     /// region, as the driver runs a clause's. With `settles`, a `Flow` the
     /// clause answers is settled here rather than by the driver: an inner
     /// loop's test that ended it.
@@ -2201,11 +2201,26 @@ impl Driven<'_, '_> {
             let next: u32 = 'region: {
                 let mut header: Option<LoopHeaderValues> = None;
                 let park: Park = 'park: {
-                    region_ops!(
-                        interp, code, chunk, registers, source, regions, clause, index, stale,
-                        header, end, ops, pc, top, 'cold, 'region, 'park
-                    );
-                    return CONTINUE;
+                    match interp.region_ops(
+                        code,
+                        chunk,
+                        registers,
+                        source,
+                        &mut regions,
+                        clause,
+                        index,
+                        stale,
+                        &mut header,
+                        end,
+                        ops,
+                        pc,
+                        top,
+                    ) {
+                        RegionExit::Done => return CONTINUE,
+                        RegionExit::Next(next) => break 'region next,
+                        RegionExit::Cold(ran) => break 'cold ran,
+                        RegionExit::Park(park) => break 'park park,
+                    }
                 };
                 let Some(open) = self.open.take() else {
                     break 'cold Err(Loud::op_not_driven("a park with no clause").into());
