@@ -1087,14 +1087,12 @@ on both.
 r[instr.catch.deviation.196]
 A condition that meets a `SIGNAL ON ... NAME` trap whose label is missing
 raises `SYNTAX 16.1` ([`r[cond.traps.signal.label]`](r:cond.traps.signal.label)),
-whether or not the clause is in a block with a CATCH clause for SYNTAX, and
-whether or not that CATCH clause names a variable: the error is raised where
-the condition is answered, not in the block, so the CATCH clause doesn't take
-it ([Deviation 196](../deviations.md)). Where the CATCH clause for SYNTAX names
-no variable, ooRexx drops the error: the block goes on with its next clause,
-and here prints `next`, `fin` and `after`, with exit code 0. That holds for a
-NOVALUE, and for a USER or HALT condition that THROW raises, in the block or
-in a `::routine` it calls.
+whether or not the clause is in a block with a CATCH clause that would take
+it: the error is raised where the condition is answered, not in the block, so
+the CATCH clause doesn't take it ([Deviation 196](../deviations.md)). Where a
+CATCH clause of the block would take `SYNTAX 16.1`, ooRexx drops the error,
+whichever condition met the trap: the block goes on with its next clause, and
+here prints `next`, `fin` and `after`, with exit code 0.
 
 ```rexx
 signal on novalue name nolab

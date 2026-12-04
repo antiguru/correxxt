@@ -1747,11 +1747,11 @@ for a CATCH clause and for a FINALLY clause alike, though it runs them where a
 `SIGNAL ON` trap takes the condition
 ([rule](r:instr.interpret.deviation.191)). Ruled by the owner on 2026-12-03.
 
-## 196. A missing SIGNAL trap label in a block with a CATCH SYNTAX clause that names no variable
+## 196. A missing SIGNAL trap label in a block whose CATCH clause takes SYNTAX 16.1
 
 A condition that meets a `SIGNAL ON ... NAME` trap whose label is missing
 raises `SYNTAX 16.1` wherever the clause is. ooRexx drops that error where the
-clause is in a block with a CATCH clause for SYNTAX that names no variable,
-and goes on with the block's next clause; with a variable named, it raises the
-error as interrexx does ([rule](r:instr.catch.deviation.196)). Ruled by the
-owner on 2026-12-04.
+clause is in a block with a CATCH clause that would take `SYNTAX 16.1`, and goes
+on with the block's next clause; where no CATCH clause of the block would take
+it, ooRexx raises the error as interrexx does
+([rule](r:instr.catch.deviation.196)). Ruled by the owner on 2026-12-04.
