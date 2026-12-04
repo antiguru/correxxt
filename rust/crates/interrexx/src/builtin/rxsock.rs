@@ -674,7 +674,12 @@ fn wait_over(interp: &mut Interp) -> bool {
             }
         },
         // The room a send waited for takes what it can of the rest, and
-        // the wait goes on until all is sent or a try fails.
+        // the wait goes on until all is sent or a try fails. Once some has
+        // gone, an error the socket holds ends the wait without a try, which
+        // leaves the error for the next call.
+        #[cfg(unix)]
+        Pending::Send { fd, sent, .. } if *sent > 0 && holds_error(*fd) => true,
+        #[cfg(unix)]
         Pending::Send {
             fd,
             bytes,
@@ -982,8 +987,9 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             let flags = flags | RecvFlags::DONTWAIT;
             finish_recv(interp, fd, &var, len, flags, target.as_ref())
         }
-        // At the deadline, or after a close from another activity, one more
-        // try takes what room there is.
+        // At the deadline one more try takes what room there is, unless
+        // some has gone and the socket holds an error, left for the next
+        // call.
         Pending::Send {
             fd,
             bytes,
@@ -995,6 +1001,7 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             let result = match failed {
                 Some(errno) => Err(errno),
                 None if sent >= bytes.len() => Ok(0),
+                None if sent > 0 && holds_error(fd) => Ok(0),
                 None => with_socket(fd, |socket| {
                     send_now(socket, &bytes[sent..], flags, target.as_ref())
                 }),
@@ -1642,8 +1649,8 @@ pub(crate) fn send_to(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<Ob
 
 /// A send on a blocking socket blocks only the calling activity: what has
 /// no room now waits off the baton for room, until all of `bytes` is sent,
-/// a try fails, or `SO_SNDTIMEO` passes. A non-blocking socket's send is one
-/// try.
+/// a try fails, or `SO_SNDTIMEO` passes (on Windows, until there is room for
+/// one more try). A non-blocking socket's send is one try.
 fn send_data(
     interp: &mut Interp,
     fd: SocketId,
@@ -1661,7 +1668,14 @@ fn send_data(
         Err(EAGAIN) if blocking => 0,
         Err(_) => return Ok(answer(interp, tried)),
     };
-    if !blocking || sent >= bytes.len() {
+    // Windows waits only where nothing went, and answers the one try after
+    // the wait.
+    let done = if cfg!(windows) {
+        sent > 0
+    } else {
+        sent >= bytes.len()
+    };
+    if !blocking || done {
         return Ok(answer(interp, tried));
     }
     park(
@@ -1682,6 +1696,15 @@ fn send_data(
         },
         &[],
     )
+}
+
+/// Whether the socket holds an error or a hang-up a send would meet.
+fn holds_error(fd: SocketId) -> bool {
+    poll_now(&[(fd, PollFlags::OUT)]).is_none_or(|revents| {
+        revents
+            .iter()
+            .any(|r| r.intersects(PollFlags::ERR | PollFlags::HUP))
+    })
 }
 
 /// A blocking send's answer once `sent` bytes have gone before its last

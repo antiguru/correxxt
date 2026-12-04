@@ -940,6 +940,29 @@ lineOut 0 READY [READY:]
 peer 780D0A
 [stderr]
 
+# A blocking send nobody receives gives up at SO_SNDTIMEO and answers the
+# count it sent.
+program
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind s, 'a.'
+call SockListen s, 1
+call SockGetSockName s, 'a.'
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect c, 'a.'
+k = SockAccept(s)
+say 'timeout' SockSetSockOpt(c, 'SOL_SOCKET', 'SO_SNDTIMEO', 300)
+call time 'r'
+n = SockSend(c, copies('x', 50000000))
+say 'sent' (n > 0) (n < 50000000) errno (time('e') < 5)
+::requires 'rxsock' LIBRARY
+----
+rc 0
+[stdout]
+timeout 0
+sent 1 1 0 1
+[stderr]
+
 # Two activities accepting on one listening socket: each connection reaches
 # one of them, and the other waits on (PR 4 review M3).
 program
