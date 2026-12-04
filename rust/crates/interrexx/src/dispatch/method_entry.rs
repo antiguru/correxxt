@@ -226,7 +226,7 @@ impl Interp {
         // there.
         self.set_variable(frame, super_slot, super_scope.unwrap_or(ObjRef::NIL));
 
-        // The same level state `Interp::invoke_call` saves and restores, set
+        // The same level state `Interp::begin_call` saves and restores, set
         // to the same values its `::ROUTINE` arm uses -- that function's own
         // comment enumerates the pieces and carries the measurement for
         // each. A method's clause echoes are at indent 0 whatever the sending

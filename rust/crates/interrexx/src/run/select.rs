@@ -1,27 +1,12 @@
 //! `SELECT`'s own clauses, and where `IF`, `WHEN` and `SELECT` send control.
 
 use super::{
-    Code, ConditionTrace, ExprRef, Failure, Flow, Instruction, InstructionKind, Interp,
-    LeaveOrigin, Loop, ObjRef, SymbolId, raised_iterate_wrong_kind, raised_when_not_logical,
-    static_indent,
+    Code, Failure, Flow, Instruction, InstructionKind, Interp, LeaveOrigin, Loop, ObjRef, SymbolId,
+    raised_iterate_wrong_kind, raised_when_case_not_logical, static_indent,
 };
 use interrexx_parse::Handlers;
 
 impl Interp {
-    /// A `SELECT CASE`'s own `CASE` expression: the whole of what the
-    /// `SELECT` header clause does, and the value every `WHEN CASE` of that
-    /// `SELECT` is compared against.
-    pub(crate) fn select_case(
-        &mut self,
-        code: &Code<'_>,
-        case_expr: ExprRef<'_>,
-    ) -> Result<ObjRef, Failure> {
-        // The clause unit set this to the `SELECT`'s own printed indent on the
-        // way in.
-        let value = self.eval(code, case_expr)?;
-        self.select_case_value(value)
-    }
-
     /// What a `SELECT CASE` owes once its expression has answered `value`:
     /// the value rooted for the construct, its `>K>` line, and the block
     /// opened. [`crate::ir::Op::SelectCase`] runs this behind the
@@ -47,42 +32,20 @@ impl Interp {
         Ok(value)
     }
 
-    /// One listed `WHEN`/`WHEN CASE`'s own condition, and whether it holds.
-    pub(crate) fn scan_when(
-        &mut self,
-        code: &Code<'_>,
-        when_instruction: &Instruction,
-        case: Option<ObjRef>,
-    ) -> Result<bool, Failure> {
+    /// Whether the `SELECT CASE` value `case` answers true to `==` with the
+    /// `WHEN CASE` value `value` (`r[instr.select.case]`): the case value is
+    /// the receiver, and an answer that is not `0` or `1` is 34.905. The
+    /// value's `>>>` line and the answer's are both at the `WHEN`'s own
+    /// indent. [`crate::ir::Op::CaseTest`] runs this behind the value's ops.
+    pub(crate) fn case_test(&mut self, case: ObjRef, value: ObjRef) -> Result<bool, Failure> {
         // The clause unit set this to this `WHEN`'s own printed indent on the
-        // way in, which is what its condition's `>>>` lines trace at.
+        // way in.
         let indent = self.activity.clause_state.current_value_indent;
-        match &when_instruction.kind {
-            InstructionKind::When { condition, .. } => self.eval_condition(
-                code,
-                code.body.expr(*condition),
-                ConditionTrace::Result(indent),
-                raised_when_not_logical,
-            ),
-            InstructionKind::WhenCase { values, .. } => match case {
-                Some(case) => self.test_case_when(code, code.body.items(values), case, indent),
-                // A listed `WhenCase` with no `case` expression: a plain
-                // `SELECT` with no `CASE` at all, which the parser should
-                // never produce for a `WhenCase` node (only `SELECT CASE`
-                // ever builds one, `ast.rs`'s own doc comment) -- F-EX3, an
-                // unproven parser invariant, and formerly an `.expect()`
-                // here that crashed on it. Evaluates `values` for side effects and
-                // never matches, the identical fallback.
-                None => {
-                    for value in values {
-                        let v = self.eval(code, code.body.expr(*value))?;
-                        self.roots.activity_mut().push_temp(v);
-                    }
-                    Ok(false)
-                }
-            },
-            other => panic!("a SELECT's whens holds only When/WhenCase, not {other:?}"),
-        }
+        self.trace_value_result(indent, value);
+        let answer = self.apply_binary(interrexx_parse::Operator::StrictEqual, case, value)?;
+        self.roots.activity_mut().push_temp(answer);
+        self.trace_value_result(indent, answer);
+        self.truth(answer, raised_when_case_not_logical)
     }
 
     /// Leaving a `SELECT`'s `OTHERWISE` branch: the escape elevation is

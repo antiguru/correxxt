@@ -1503,7 +1503,7 @@ impl Interp {
         let mode = self.trace_mode();
         // `flat_loop_step` echoes the `END` and the header under this, and a
         // condition run from its ops echoes its result under `TRACE R` and
-        // walks under `TRACE I`.
+        // runs from its value region under `TRACE I`.
         if mode.all || (test != QuickTest::None && (mode.results || mode.intermediates)) {
             return None;
         }
@@ -1805,7 +1805,8 @@ impl Interp {
                     chunk,
                     registers,
                     flat.do_index,
-                    code.body.expr(cond.condition),
+                    cond.condition,
+                    source,
                     ConditionTrace::Keyword(loop_indent, "UNTIL"),
                     raised_until_not_logical,
                 )
@@ -2275,7 +2276,8 @@ impl Interp {
                         chunk,
                         registers,
                         do_index,
-                        code.body.expr(cond.condition),
+                        cond.condition,
+                        source,
                         ConditionTrace::Keyword(loop_indent, "WHILE"),
                         raised_while_not_logical,
                     )
@@ -2691,8 +2693,8 @@ impl Interp {
                     // The increment, on integers when it can be. `previous`
                     // comes back out of the variable pool as a tagged small
                     // integer for every ordinary counted loop, and `BY` is
-                    // whole; the guard is the same one `eval`'s own
-                    // arithmetic fast path uses, and for the same reason --
+                    // whole; the guard is the same one the arithmetic fast
+                    // path (`Interp::arith_small_int`) uses, and for the same reason --
                     // an operand too wide for `DIGITS` is rounded before the
                     // addition, so the exact `i64` sum would be the wrong
                     // answer.
@@ -2883,8 +2885,8 @@ impl Interp {
         // like every other value-bearing prefix -- `stem_get`'s
         // own read announces the fully-resolved name it used
         // before either of the value lines shows what is stored
-        // there, the same order `eval_node`'s `Compound` arm and
-        // its own tracing counterpart use for an ordinary read.
+        // there, the same order an ordinary compound read and its
+        // trace line use.
         if let Some(resolved) = &resolved {
             let name = code.symbols.name(control).as_bytes();
             self.trace_compound_name(loop_indent, name, resolved);

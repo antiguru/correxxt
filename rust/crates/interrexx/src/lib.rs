@@ -91,13 +91,13 @@ use activity::Activity;
 mod error;
 use error::{ClauseSite, Failure, FailureSite, Raised};
 
-// Expression evaluation (`eval`/`eval_node`): terms, arithmetic and
-// concatenation.
+// The operators, the symbol reads and the value trace lines the compiled ops
+// share, and the call-level count behind `StackSpan`.
 mod eval;
 
 // The builtin functions: the name set (read from `interrexx_inventory`, never
-// copied), the per-name arity, and the `dispatch` `Interp::invoke_call`
-// reaches for a name `resolve_call` answered `Resolved::Builtin` for.
+// copied), the per-name arity, and the `dispatch` a call reaches for a name
+// `resolve_call` answered `Resolved::Builtin` for.
 pub(crate) mod builtin;
 
 // The instruction loop: `Flow`, and `step` and its two
@@ -144,9 +144,8 @@ mod version;
 
 // `TRACE`: the mode, the nine reachable prefixes' own byte formatting,
 // and the classification a `TRACE`/`TRACE VALUE` setting goes through to
-// become one. The `Op::Clause` region and its loop drivers, and
-// `eval.rs`'s `eval`, own *when* to call into this module; this module owns
-// only the bytes.
+// become one. The `Op::Clause` region, its loop drivers and the trace ops own
+// *when* to call into this module; this module owns only the bytes.
 mod trace;
 use trace::ChunkTrace;
 
@@ -249,12 +248,6 @@ const _: () =
     assert!(interrexx_cast::u64_from_usize(DEFAULT_DIGITS) == interrexx_num::DEFAULT_DIGITS);
 
 /// The interpreter thread's stack, in bytes.
-/// ```text
-/// interpreter stack: 536870912 bytes, eval depth reached: 100000, span: 183998160 bytes, per frame: 1840.0 bytes
-/// ```
-/// ```text
-/// interpreter stack: 536870912 bytes, eval depth reached: 100000, span: 47999520 bytes, per frame: 480.0 bytes
-/// ```
 #[cfg(target_pointer_width = "64")]
 pub const INTERPRETER_STACK_BYTES: usize = 512 * 1024 * 1024;
 
@@ -332,6 +325,14 @@ thread_local! {
 #[cfg(test)]
 pub(crate) fn set_panic_at_call_end(path: std::path::PathBuf) {
     PANIC_AT_CALL_END.with(|panics| *panics.borrow_mut() = Some(path));
+}
+
+#[cfg(test)]
+thread_local! {
+    /// What [`run_program_inspected`] reads from the interpreter once its
+    /// program has ended, before the interpreter is dropped.
+    static AT_RUN_END: std::cell::RefCell<Option<Box<dyn FnOnce(&mut Interp)>>> =
+        const { std::cell::RefCell::new(None) };
 }
 
 #[cfg(test)]
@@ -420,11 +421,12 @@ pub struct Outcome {
     /// the run, for this crate's tests.
     #[cfg(test)]
     pub failure_level_roots: usize,
-    /// How many times the compiler emitted an op naming a register outside
-    /// its chunk's register count, which ends the run with a loud refusal
-    /// (`Loud::chunk_refused`): the compiler is wrong. A body or clause past
-    /// a width of its compiled form raises `SYNTAX 5` instead and is not
-    /// counted.
+    /// How many times the compiler refused a body as its own defect, which
+    /// ends the run with a loud refusal (`Loud::chunk_refused`): it emitted
+    /// an op naming a register outside its chunk's register count, or met a
+    /// body shape the parser and the image decoder never build. A body or
+    /// clause past a width of its compiled form raises `SYNTAX 5` instead and
+    /// is not counted.
     pub chunks_refused: usize,
     /// The simulation mode's report, for a run in it.
     pub sim: Option<SimReport>,
@@ -449,23 +451,21 @@ pub struct SharingReport {
 #[cfg(feature = "sharing")]
 pub use interrexx_core::SharingCount;
 
-/// How deep evaluation went and how much stack it took to get there.
+/// How many call and send levels were in flight at once, at most, and how
+/// much stack the chain that reached that many took.
 #[derive(Copy, Clone, Debug, Default)]
 pub struct StackSpan {
-    /// The deepest `eval` recursion the run reached. Zero if it never
-    /// evaluated an expression at all, and zero also for a run whose only
-    /// values came from ops that do not enter `eval` -- see this type's own doc
-    /// comment.
+    /// The most call and send levels the run had in flight at once.
     pub max_depth: usize,
-    /// Stack bytes between the first `eval` level and the deepest one, both
-    /// on the chain that reached `max_depth`. Meaningless unless `max_depth`
-    /// is above 1, which is what `bytes_per_frame` checks before dividing.
+    /// Stack bytes between the first level and the deepest one, both on the
+    /// chain that reached `max_depth`. Meaningless unless `max_depth` is
+    /// above 1, which is what `bytes_per_frame` checks before dividing.
     pub bytes: usize,
 }
 
 impl StackSpan {
-    /// Stack bytes one further level of `eval` costs, or `None` when the run
-    /// never recursed and there is nothing to divide by.
+    /// Stack bytes one further call level costs, or `None` when the run never
+    /// nested a call and there is nothing to divide by.
     pub fn bytes_per_frame(self) -> Option<f64> {
         (self.max_depth > 1)
             .then(|| f64::cast_lossy(self.bytes) / f64::cast_lossy(self.max_depth - 1))
@@ -886,11 +886,25 @@ impl Loud {
         }
     }
 
-    /// A chunk whose ops name a register outside its register count
-    /// (`Refused::Operand`): the operand check found the compiler wrong.
+    /// A body the compiler refused as its own defect (`Refused::Operand`):
+    /// an op names a register outside its register count, or the body holds
+    /// a shape the parser and the image decoder never build.
     fn chunk_refused() -> Loud {
         Loud {
-            message: "a compiled body names a register outside its register count".to_string(),
+            message: "a compiled body names a register outside its register count or holds a \
+                      shape the parser never builds"
+                .to_string(),
+        }
+    }
+
+    /// A step function looked up the value region of an expression slot the
+    /// compiler built none for -- a gap in the compiler, never a program
+    /// error.
+    fn value_region_missing() -> Loud {
+        Loud {
+            message: "a compiled body has no value region for an expression a step function \
+                      evaluates"
+                .to_string(),
         }
     }
 
@@ -1370,10 +1384,18 @@ struct Interp {
     /// program is freed: a frame may still run one, and its interned literals, pinned copies
     /// and call-site holds are released with the program's rows, as a cached chunk's are.
     retired_chunks: Vec<(BodyKey, Rc<crate::ir::Chunk>)>,
-    /// How many times `chunk_for` has refused a body for a register operand
-    /// outside its chunk's count (`Refused::Operand`). A body or clause past a
-    /// width raises `SYNTAX 5` and is not counted, and no body is refused for
-    /// a construct the compiler does not know: every instruction compiles.
+    /// Each `::CONSTANT` expression's code and value chunk, under the
+    /// `BodyKey` of its directive, compiled when the expression first runs and
+    /// kept for every later run under any trace setting: the chunk is compiled
+    /// unsettled, so its ops do not depend on the setting. Its interned literals, pinned copies and
+    /// call-site holds are released with its program's rows, as a cached
+    /// chunk's are.
+    constant_chunks: NameMap<BodyKey, Rc<install::ConstantChunk>>,
+    /// How many times `chunk_for` has refused a body as a compiler defect
+    /// (`Refused::Operand`): a register operand outside its chunk's count, or
+    /// a body shape the parser and the image decoder never build. A body or
+    /// clause past a width raises `SYNTAX 5` and is not counted, and no body
+    /// the parser builds is refused: every instruction compiles.
     chunks_refused: usize,
     /// Whether a program has written any package's `.ROUTINES` table, which
     /// is the one test a routine lookup makes while none has.
@@ -2496,6 +2518,7 @@ impl Interp {
             slice_deferred: false,
             chunks: NameMap::default(),
             retired_chunks: Vec::new(),
+            constant_chunks: NameMap::default(),
             chunks_refused: 0,
             routines_written: false,
             routines_tables: false,
@@ -3591,6 +3614,7 @@ impl Interp {
             // released when the chunk is dropped.
             chunks: _,
             retired_chunks: _,
+            constant_chunks: _,
             chunks_refused: _,
             routines_written: _,
             routines_tables: _,
@@ -4074,6 +4098,13 @@ impl Interp {
             }
             keep
         });
+        self.constant_chunks.retain(|key, constant| {
+            let keep = !dead(&key.program);
+            if !keep {
+                release(&constant.chunk);
+            }
+            keep
+        });
         for copy in pinned {
             self.unpin_copy(copy);
         }
@@ -4209,11 +4240,10 @@ impl Interp {
 
     // ---- values ----
 
-    // `eval`/`eval_node`/`stack_span` live in `eval.rs`, beside the
-    // operators they evaluate. `depth`/`max_depth`/`stack_entry`/
-    // `stack_first`/`stack_deepest` stay here, on `Interp`'s own struct
-    // definition, exactly like every other field a sibling module's
-    // `impl Interp` block reaches into.
+    // `enter_call_level`/`stack_span` live in `eval.rs`, beside the
+    // operators. `depth`/`max_depth`/`stack_entry`/`stack_first`/
+    // `stack_deepest` are `Activity` fields, like every other field a sibling
+    // module's `impl Interp` block reaches into.
 }
 
 // ---- the public entry point ----
@@ -4479,6 +4509,33 @@ pub(crate) fn run_program_on_stack(
     let path = path.as_bytes().to_vec();
     on_thread_of(stack, move || {
         execute_kept(&path, text, Entry::Run, invocation, Some(stack))
+    })
+}
+
+/// [`run_program`], answering with its outcome what `inspect` reads from the
+/// interpreter once the program has ended, before the interpreter is dropped.
+#[cfg(test)]
+pub(crate) fn run_program_inspected<R: Send + 'static>(
+    text: Vec<u8>,
+    inspect: impl FnOnce(&mut Interp) -> R + Send + 'static,
+) -> (Outcome, Option<R>) {
+    on_interpreter_thread(move || {
+        let answer = Rc::new(std::cell::Cell::new(None));
+        let answered = Rc::clone(&answer);
+        AT_RUN_END.with(|hook| {
+            *hook.borrow_mut() = Some(Box::new(move |interp: &mut Interp| {
+                answered.set(Some(inspect(interp)));
+            }));
+        });
+        let (outcome, kept) = execute_kept(
+            b"inspected.rex",
+            text,
+            Entry::Run,
+            Invocation::none(),
+            Some(INTERPRETER_STACK_BYTES),
+        );
+        AT_RUN_END.with(|hook| hook.borrow_mut().take());
+        ((outcome, answer.take()), kept)
     })
 }
 
@@ -4993,12 +5050,9 @@ fn execute_kept(
             // Rooted with a `push_temp` taken before `run`, which is what makes it
             // outlive every clause: `Op::Clause`'s region truncates the
             // temporaries stack back to a watermark it takes on entry, and every
-            // such watermark sits above this push. This is the same mechanism
-            // `Interp::invoke_call` uses to keep a call's own arguments reachable
-            // (`run/call.rs`, the `push_temp(argument.value())` beside the argument
-            // list it builds); `call_context` itself is not walked by the
-            // collector, so without this the value is unreachable the first time
-            // anything allocates.
+            // such watermark sits above this push. `call_context` itself is not
+            // walked by the collector, so without this the value is unreachable
+            // the first time anything allocates.
             interp.roots.activity_mut().push_temp(value);
             interp.activity.call_context.arguments = Rc::from(&[Some(value)][..]);
         }
@@ -5050,8 +5104,8 @@ fn execute_kept(
     let mut exit_code = match result {
         // `Failure::Exited` is not a failure -- it is `EXIT` (or falling off
         // the routine's own end) reached through `NodeKind::Call`'s
-        // expression form, tunnelled here through `Err`/`?` only because
-        // `eval`'s own return type has no `Flow` to carry it through instead
+        // expression form, tunnelled here through `Err`/`?` only because a
+        // function call's value has no `Flow` to carry it through instead
         // (`Failure::Exited`'s own doc, `error.rs`, has the full argument).
         // Treated exactly like an ordinary `Ok(value)`: same exit-code rule,
         // no stderr report, because it is not one.
@@ -5165,6 +5219,10 @@ fn execute_kept(
             SharingReport { bootstrap, program }
         },
     };
+    #[cfg(test)]
+    if let Some(inspect) = AT_RUN_END.with(|hook| hook.borrow_mut().take()) {
+        inspect(&mut interp);
+    }
     if interp.activities.in_flight() {
         return (outcome, Some(interp));
     }

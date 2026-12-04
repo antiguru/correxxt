@@ -1133,12 +1133,14 @@ mod measured {
     /// the slice main deferred is not carried over to it. The one-clause
     /// comparator gives it an odd count of pinned visits, which per-key
     /// totals need to see a carried slice: with an even count, the shift by
-    /// one visit leaves both totals unchanged.
+    /// one visit leaves both totals unchanged. Main sorts inside `INTERPRET`,
+    /// so its comparator runs under frames the other activity's does not and
+    /// the two activities' slices fall under different keys.
     #[test]
     fn a_slice_deferred_before_a_pinned_park_stays_with_its_activity() {
         let source = ".local['ARR'] = .array~of(2, 1)\n\
-                      .local~~put(.array~of(3, 1, 2)~start('sortWith', .cmpb~new), 'M')\
-                      ~~put(.t~new~start('run'), 'C')~at('ARR')~~sortWith(.cmpa~new)\n\
+                      interpret \".local~~put(.array~of(3, 1, 2)~start('sortWith', .cmpb~new), 'M')\
+                      ~~put(.t~new~start('run'), 'C')~at('ARR')~~sortWith(.cmpa~new)\"\n\
                       say 'done'\n\
                       ::class cmpa\n::method compare\n  \
                       return .m~result~items * 0 + arg(1) - arg(2)\n\
@@ -1160,7 +1162,7 @@ mod measured {
             (0, "c ran 1\ndone\nc ran 2\nc ran 3\n", "")
         );
         let sorting = vec![PinKind::Native("SORTWITH".into()), PinKind::SortComparator];
-        let parking = [vec![PinKind::TreeSend], sorting.clone()].concat();
+        let parking = [vec![PinKind::OpExec, PinKind::Interpret], sorting.clone()].concat();
         let deferred = &outcome.pinning.deferred_slices;
         assert_eq!(deferred.get(&parking), Some(&1), "{deferred:?}");
         assert_eq!(deferred.get(&sorting), Some(&2), "{deferred:?}");
@@ -1348,16 +1350,17 @@ mod measured {
         );
     }
 
-    /// A SELECT CASE `WHEN` value is evaluated on the Rust stack, so a sleep
-    /// inside it is a pinned wait under `TreeEval`.
+    /// A `::CONSTANT` expression runs at install from a value chunk of its
+    /// own, outside any body's driver, on the Rust stack, so a sleep inside
+    /// it is a pinned wait under `ValueRegion`.
     #[test]
-    fn a_sleep_in_a_tree_evaluated_expression_is_a_pinned_wait() {
-        let report = report_of("select case 1\n  when SysSleep(0) + 1 then nop\nend\n");
+    fn a_sleep_in_a_constant_expression_is_a_pinned_wait() {
+        let report = report_of("say .k~c\n::class k\n::constant c (SysSleep(0) + 1)\n");
         let parks: Vec<_> = report.pinned_parks.keys().collect();
         assert!(
             parks.len() == 1
                 && parks[0].0 == ParkKind::SysSleep
-                && parks[0].1.contains(&PinKind::TreeEval),
+                && parks[0].1.contains(&PinKind::ValueRegion),
             "{report:?}"
         );
     }
@@ -1435,13 +1438,36 @@ mod measured {
             "Conversion",
             "do i over .c~new\nend\n::class c\n::method makearray\n  call SysSleep 0\n  return .array~new\n",
         ),
+        // A `::CONSTANT` expression runs at install from its value chunk,
+        // outside any body's driver.
         (
-            "TreeEval",
-            "select case 1\n  when SysSleep(0) + 1 then nop\nend\n",
+            "ValueRegion",
+            "say .k~c\n::class k\n::constant c (f())\n::routine f\n  call SysSleep 0\n  return 1\n",
         ),
+        // A `GUARD ... WHEN` condition that calls runs from its value region,
+        // inside the `GUARD`'s step function.
         (
-            "TreeSend",
-            ".c~new~~m\n::class c\n::method m\n  call SysSleep 0\n",
+            "ValueRegion",
+            "say .k~new~m\n::class k\n::method m\n  expose v\n  guard off when f(v)\n  return 1\n\
+             ::routine f\n  call SysSleep 0\n  return 1\n",
+        ),
+        // A send inside a `::CONSTANT` expression, run at install.
+        (
+            "ValueRegion",
+            "say .k~c\n::class s\n::method m class\n  call SysSleep 0\n  return 1\n\
+             ::class k\n::constant c (.s~m)\n",
+        ),
+        // A message-term `PARSE` target's setter is sent from the clause's
+        // step function, once its parts ran from their value regions.
+        (
+            "TargetSend",
+            "o = .c~new\nparse value 1 with o~m\n::class c\n::method 'M='\n  call SysSleep 0\n",
+        ),
+        // The same for a message-term `USE ARG` target.
+        (
+            "TargetSend",
+            "o = .c~new\ncall r 1\nexit\nr: use arg o~m\nreturn\n\
+             ::class c\n::method 'M='\n  call SysSleep 0\n",
         ),
         (
             "Program",
@@ -1776,13 +1802,13 @@ mod measured {
             .join(" > ")
     }
 
-    /// Whether `frames` holds a kind other than the tree-evaluated and
-    /// `Op::Exec` frames.
-    fn pinned_beyond_tree(frames: &[PinKind]) -> bool {
+    /// Whether `frames` holds a kind other than the value-region,
+    /// target-setter and `Op::Exec` frames.
+    fn pinned_beyond_clause(frames: &[PinKind]) -> bool {
         frames.iter().any(|frame| {
             !matches!(
                 frame,
-                PinKind::TreeEval | PinKind::TreeSend | PinKind::OpExec
+                PinKind::ValueRegion | PinKind::TargetSend | PinKind::OpExec
             )
         })
     }
@@ -1856,7 +1882,7 @@ mod measured {
         let beyond: u64 = rows
             .iter()
             .flat_map(|(_, _, report)| &report.parks)
-            .filter(|((_, frames), _)| pinned_beyond_tree(frames))
+            .filter(|((_, frames), _)| pinned_beyond_clause(frames))
             .map(|(_, count)| count)
             .sum();
         let all: u64 = rows
@@ -1895,7 +1921,7 @@ mod measured {
             by_kind.push_str(&format!("| {what} | {park} | {frames} | {count} |\n"));
         }
         let text = format!(
-            "{summary}\narrivals {all}, with a frame other than TreeEval, TreeSend or OpExec {beyond}\n\n{by_kind}\n{per_test}"
+            "{summary}\narrivals {all}, with a frame other than ValueRegion, TargetSend or OpExec {beyond}\n\n{by_kind}\n{per_test}"
         );
         let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(file);
         fs::write(&out, &text).expect("cannot write the table");

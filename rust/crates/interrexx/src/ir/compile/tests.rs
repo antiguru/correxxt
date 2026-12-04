@@ -77,11 +77,7 @@ fn a_register_file_wider_than_u16_is_refused() {
 fn a_trace_op_after_the_regions_first_op_is_refused() {
     assert_trace_ops_open_a_clause_region(&[
         Op::Clause { index: 0, end: 4 },
-        Op::EvalExpr {
-            index: 0,
-            slot: 0,
-            dst: 0,
-        },
+        Op::ExecValue { index: 0, src: 0 },
         Op::TraceClause { index: 0 },
         Op::JumpUnless { reg: 0, target: 4 },
     ]);
@@ -317,11 +313,7 @@ fn a_trace_op_at_the_head_of_a_clause_region_is_accepted() {
     assert_trace_ops_open_a_clause_region(&[
         Op::Clause { index: 0, end: 4 },
         Op::TraceClause { index: 0 },
-        Op::EvalExpr {
-            index: 0,
-            slot: 0,
-            dst: 0,
-        },
+        Op::ExecValue { index: 0, src: 0 },
         Op::JumpUnless { reg: 0, target: 4 },
     ]);
 }
@@ -333,11 +325,7 @@ fn a_trace_op_at_the_head_of_a_clause_region_is_accepted() {
 fn a_region_op_naming_a_neighbouring_instruction_is_refused() {
     assert_region_ops_name_their_clause(&[
         Op::Clause { index: 0, end: 3 },
-        Op::EvalExpr {
-            index: 1,
-            slot: 0,
-            dst: 0,
-        },
+        Op::ExecValue { index: 1, src: 0 },
         Op::Store {
             index: 0,
             at: PlanSlot::UNRESOLVED,
@@ -385,11 +373,7 @@ fn a_trace_op_naming_a_neighbouring_instruction_is_refused() {
         Op::Exec { index: 0 },
         Op::Clause { index: 1, end: 4 },
         Op::TraceClause { index: 2 },
-        Op::EvalExpr {
-            index: 1,
-            slot: 0,
-            dst: 0,
-        },
+        Op::ExecValue { index: 1, src: 0 },
     ]);
 }
 
@@ -501,4 +485,83 @@ fn calls_nothing_scans_a_deep_chain_on_a_small_stack() {
         .expect("a test thread")
         .join()
         .expect("the walk did not overflow");
+}
+
+/// Compiles the slot of the `SAY` that is `source`'s one instruction with a
+/// fresh emitter, and answers what the slot answered.
+fn compile_say_slot(source: Vec<u8>) -> Result<(), super::Emit> {
+    let program = parse_program(source).expect("test program parses");
+    let InstructionKind::Say {
+        expression: Some(expression),
+    } = &program.main.instructions[0].kind
+    else {
+        panic!("a SAY with an expression");
+    };
+    let plan = crate::plan::Plan::build(
+        &program.main,
+        &program.symbols,
+        Some(&program.source),
+        crate::plan::BodyKind::Plain,
+    );
+    let mut registers = Registers::new(super::Widths::REAL.registers);
+    let dst = registers.alloc().expect("in range");
+    super::compile_slot(
+        &mut Vec::new(),
+        false,
+        &mut super::Constants::new(),
+        &mut registers,
+        &mut super::Hints::new(),
+        &mut super::Calls::new(),
+        &mut Vec::new(),
+        &plan,
+        &program.main.exprs,
+        *expression,
+        dst,
+    )
+}
+
+/// Which width a wide call passes: one wide by omitted positions, which take
+/// no register, passes the argument count; one of as many present arguments
+/// runs out of registers before its count is looked at.
+#[test]
+fn a_wide_call_passes_the_argument_count_or_the_registers() {
+    let positions = usize::from(u16::MAX) + 1;
+    let omitted = format!("say g({}1)", ",".repeat(positions - 1));
+    assert_eq!(
+        compile_say_slot(omitted.into_bytes()),
+        Err(super::Emit::Width(super::Width::CallArguments))
+    );
+    let present = format!("say g({})", vec!["1"; positions].join(","));
+    assert_eq!(
+        compile_say_slot(present.into_bytes()),
+        Err(super::Emit::Width(super::Width::Registers))
+    );
+}
+
+/// The layout of the `RAISE` that is `source`'s one instruction.
+fn raise_layout(source: Vec<u8>) -> Result<Option<crate::run::RaiseLayout>, super::Width> {
+    let program = parse_program(source).expect("test program parses");
+    let InstructionKind::Raise(raise) = &program.main.instructions[0].kind else {
+        panic!("a RAISE");
+    };
+    crate::run::RaiseLayout::of(raise)
+}
+
+/// A `RAISE` with nothing to evaluate has no layout and runs as one
+/// instruction; one whose parts take more registers than a `u16` counts
+/// passes the argument count, which raises `SYNTAX 5` at the clause rather
+/// than running it with a layout cut short.
+#[test]
+fn a_raise_layout_tells_nothing_to_evaluate_from_too_wide() {
+    assert_eq!(raise_layout(b"raise halt".to_vec()), Ok(None));
+    let one = raise_layout(b"raise syntax 40.1 array(1)".to_vec())
+        .expect("one item fits")
+        .expect("a code and an item to evaluate");
+    assert_eq!((one.code, one.array, one.len), (Some(0), Some(2), 4));
+    let items = 65_600;
+    let wide = format!("raise syntax 40.1 array({}1)", ",".repeat(items - 1));
+    assert_eq!(
+        raise_layout(wide.into_bytes()),
+        Err(super::Width::CallArguments)
+    );
 }

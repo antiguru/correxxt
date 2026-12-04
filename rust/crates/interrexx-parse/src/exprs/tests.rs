@@ -1249,3 +1249,42 @@ fn a_discarded_message_trial_leaves_no_node_behind() {
         program.main.exprs.range(*expression).len()
     );
 }
+
+/// The parser builds no dyadic `\` and no comma list below a root, and nothing
+/// evaluates either, so an arena holding one is refused.
+#[test]
+fn a_dyadic_backslash_and_a_comma_list_below_a_root_are_refused() {
+    // `1 \ 2`
+    let mut exprs = Exprs::default();
+    let (one, two, sum) = sum(&mut exprs);
+    assert_eq!(exprs.check(ANY, [sum]), Ok(()));
+    exprs.node_mut(sum).kind = NodeKind::Binary {
+        op: Operator::Backslash,
+        left: one,
+        right: two,
+    };
+    assert_eq!(
+        exprs.check(ANY, [sum]),
+        Err(Inconsistent::Unparsed { node: sum.index() })
+    );
+
+    // `\ (a)` with `a` a comma list of one item.
+    let mut exprs = Exprs::default();
+    let item = exprs.push(NodeKind::Variable(symbol(0)), 1..2);
+    let items = exprs.push_edges(&[item]);
+    let logical = exprs.push(NodeKind::Logical(items), 1..2);
+    assert_eq!(exprs.check(ANY, [logical]), Ok(()));
+    let not = exprs.push(
+        NodeKind::Prefix {
+            op: PrefixOp::Not,
+            operand: logical,
+        },
+        0..1,
+    );
+    assert_eq!(
+        exprs.check(ANY, [not]),
+        Err(Inconsistent::Unparsed {
+            node: logical.index()
+        })
+    );
+}

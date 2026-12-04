@@ -1,0 +1,27 @@
+# A `::CONSTANT` expression past a width of its compiled form raises SYNTAX 5
+# when it runs, on the constant's own level, after its clause's echo: here at
+# install, which reports it at the directive and the `::CLASS` above it. The
+# call sites are lowered to 100 and the expression holds 101 calls.
+
+# a constant expression with one call site past the width raises 5 at install
+program call_sites=100
+say 'not here' .k~c
+::class k
+::constant c (f() f() f() f() f() f() f() f() f() f() ,
+  f() f() f() f() f() f() f() f() f() f() ,
+  f() f() f() f() f() f() f() f() f() f() ,
+  f() f() f() f() f() f() f() f() f() f() ,
+  f() f() f() f() f() f() f() f() f() f() ,
+  f() f() f() f() f() f() f() f() f() f() ,
+  f() f() f() f() f() f() f() f() f() f() ,
+  f() f() f() f() f() f() f() f() f() f() ,
+  f() f() f() f() f() f() f() f() f() f() ,
+  f() f() f() f() f() f() f() f() f() f() ,
+  f())
+::routine f
+return 1
+----
+rc> 251
+err>      3 *-* ::constant c (f() f() f() f() f() f() f() f() f() f() ,  f() f() f() f() f() f() f() f() f() f() ,  f() f() f() f() f() f() f() f() f() f() ,  f() f() f() f() f() f() f() f() f() f() ,  f() f() f() f() f() f() f() f() f() f() ,  f() f() f() f() f() f() f() f() f() f() ,  f() f() f() f() f() f() f() f() f() f() ,  f() f() f() f() f() f() f() f() f() f() ,  f() f() f() f() f() f() f() f() f() f() ,  f() f() f() f() f() f() f() f() f() f() ,  f())
+err>      2 *-* ::class k
+err> Error 5 running /w/case.rex line 3:  System resources exhausted.

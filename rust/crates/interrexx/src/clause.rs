@@ -35,16 +35,15 @@ pub(crate) struct DeadlineCounted(());
 
 /// Every piece of state `Op::Clause`'s region sets fresh, unconditionally, on
 /// **every** instruction it steps -- and so every field a caller pushing a
-/// nested activation (`Interp::invoke_call`, `run/call.rs`) must save before the
+/// nested activation (`Interp::begin_call`, `run/call.rs`) must save before the
 /// callee runs and restore after it returns, because the callee's own
 /// `Op::Clause`'s region calls overwrite these exactly as the caller's own
 /// next clause would.
 pub(crate) struct ClauseState {
     /// The indent (`static_indent`, spaces already doubled) an intermediate
-    /// value line traces at right now -- the one piece of state `eval`'s own
-    /// single insertion point needs that `eval`'s signature does not otherwise
-    /// carry, a persistent field every value or variable trace call reads,
-    /// never threaded as a parameter through evaluation. Set once per traced
+    /// value line traces at right now -- a persistent field every value or
+    /// variable trace call reads, never threaded as a parameter through
+    /// evaluation. Set once per traced
     /// clause, at whichever call site already computed that clause's own indent
     /// for the `*-*` echo or a `>K>` line -- `run.rs`'s own doc comments name
     /// each site.
@@ -58,14 +57,9 @@ pub(crate) struct ClauseState {
     pub(crate) instance_trace_started: bool,
     /// The line the clause currently being stepped starts at -- **`SIGL`'s** own value, one
     /// control transfer away from being read, and the exact analogue of
-    /// `current_value_indent` just above: `Interp::invoke_call` (`CALL`, and
-    /// `NodeKind::Call`'s expression form through `eval_call`, `eval.rs`) and `SIGNAL`'s
-    /// own two `step` arms all need "which line is this transfer's own", and `eval_call`
-    /// reaches `invoke_call` from arbitrarily deep inside an expression tree with no
-    /// `source`/ `instruction` of its own to compute it from -- threading either through
-    /// `eval`/`eval_node`'s entire recursive call graph is exactly the "every arm in
-    /// `eval.rs`" retrofit `current_value_indent`'s own doc comment already declined for
-    /// the identical reason. Set unconditionally by `Op::Clause`'s region, via
+    /// `current_value_indent` just above: `Interp::begin_call` (`CALL`, and
+    /// `NodeKind::Call`'s expression form) and `SIGNAL` all need "which line is
+    /// this transfer's own". Set unconditionally by `Op::Clause`'s region, via
     /// `clause_line`, which honours `clause_line_override` the same way `clause_site` does
     /// -- so a `SIGNAL`/`CALL` fired from inside an `INTERPRET` fragment reads the
     /// *enclosing* `INTERPRET` clause's own line, as an interpret-created activation
@@ -124,7 +118,7 @@ impl SavedClauseState {
         self.0
     }
 
-    /// The saved intermediate-value indent, which `Interp::invoke_call`
+    /// The saved intermediate-value indent, which `Interp::begin_call`
     /// reads to compute the callee's own base indent (that clause's printed
     /// indent plus two, D2r).
     pub(crate) fn value_indent(&self) -> usize {
@@ -165,7 +159,7 @@ impl ClauseValue for () {
 
 impl ClauseValue for bool {
     /// An `IF`'s or a `WHEN`'s condition: the answer is a Rexx logical
-    /// value, already consumed into a `bool` by `eval_condition`, so no
+    /// value, already consumed into a `bool` by `condition_value`, so no
     /// `ObjRef` escapes this clause.
     fn rooted(&self) -> Option<ObjRef> {
         None
@@ -529,7 +523,7 @@ impl Interp {
         };
     }
 
-    /// Takes a copy of the clause state for `Interp::invoke_call` to put
+    /// Takes a copy of the clause state for a call to put
     /// back after the callee has run.
     pub(crate) fn save_clause_state(&self) -> SavedClauseState {
         SavedClauseState(ClauseState {

@@ -1,7 +1,7 @@
 //! Condition traps and their delivery, `RAISE`, and `SIGNAL`.
 
 mod raise;
-pub(crate) use raise::{RaiseLayout, RaisePart, raise_slot};
+pub(crate) use raise::{RaiseLayout, RaisePart};
 
 use super::{
     ActiveCondition, CallType, Code, ConditionTrap, Cow, Ended, Entry, Failure, Flow, HandlerExit,

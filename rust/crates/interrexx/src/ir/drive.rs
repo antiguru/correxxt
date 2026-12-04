@@ -10,16 +10,15 @@ use interrexx_parse::{
 };
 
 use super::{Chunk, ConditionKeyword, ConditionOps, Op, SendForm};
-use crate::activation::{CallType, body_of};
+use crate::activation::body_of;
 use crate::clause::{ClauseOutcome, ClauseValue};
 use crate::eval::{SymbolRead, view_target_name};
 use crate::plan::Plan;
 use crate::run::interpret::Pause;
 use crate::run::{
-    Absorbed, CallResolution, ConditionTrace, Ended, Flow, LoopHeaderValues, QueueKeyword,
-    Resolved, ReturnKeyword, SelectEscape, SelectResume, SiteCall, SiteKeep, Started,
-    SteppedClause, absorb, otherwise_range, otherwise_resume, select_escape, select_parts,
-    subroutine_started, when_resume, when_targets,
+    Absorbed, ConditionTrace, Ended, Flow, LoopHeaderValues, QueueKeyword, Resolved, ReturnKeyword,
+    SelectEscape, SelectResume, SiteCall, SiteKeep, Started, SteppedClause, absorb,
+    otherwise_range, otherwise_resume, select_escape, select_parts, when_resume, when_targets,
 };
 use crate::scheduler::{ExecOutcome, Scheduler};
 use crate::{Code, Failure, Interp, Loud, Raised};
@@ -29,9 +28,10 @@ use super::counters::{
     arith_hint_skips, call_site_hits, clause_op_entries, condition_runs, const_builds,
     count_arith_hint_skip, count_call_site_hit, count_clause_op_entry, count_condition_run,
     count_const_build, count_exec_split, count_load_constant_build, count_loop_test,
-    count_run_chunk_entry, count_stackless_entry, count_trace_op_echo, exec_splits,
-    frame_floor_high_water, load_constant_builds, loop_tests, record_frame_floor,
-    run_chunk_entries, stackless_entries, trace_op_echoes,
+    count_run_chunk_entry, count_stackless_entry, count_trace_op_echo, count_value_region_run,
+    exec_splits, forget_value_regions, frame_floor_high_water, load_constant_builds, loop_tests,
+    record_frame_floor, record_value_region_end, run_chunk_entries, stackless_entries,
+    trace_op_echoes, value_region_ends, value_region_runs,
 };
 #[cfg(test)]
 pub(crate) use super::counters::{counting, resume_counters, suspend_counters};
@@ -410,6 +410,10 @@ enum RegionEnd {
     /// The construct this clause resolves inside itself answered this `Flow`,
     /// which the enclosing range settles.
     Flowed(Flow),
+    /// A value region ended at its [`Op::Answer`] or [`Op::ListTest`] with
+    /// its value in this register, which only [`Interp::run_value`] reads:
+    /// anywhere else it is an op the driver has no arm for.
+    Answered(u16),
 }
 
 impl ClauseValue for RegionEnd {
@@ -417,6 +421,8 @@ impl ClauseValue for RegionEnd {
         match self {
             RegionEnd::At(_) => None,
             RegionEnd::Flowed(flow) => flow.rooted(),
+            // The value is in a register of the frame, which roots it.
+            RegionEnd::Answered(_) => None,
         }
     }
 }
@@ -436,12 +442,11 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::Clause { .. } => "Clause",
         Op::CallingClause { .. } => "CallingClause",
         Op::TraceClause { .. } => "TraceClause",
-        Op::EvalExpr { .. } => "EvalExpr",
         Op::PushArg { .. } => "PushArg",
         Op::TraceArgument { .. } => "TraceArgument",
         Op::CallArgs { .. } => "CallArgs",
         Op::TraceFunction { .. } => "TraceFunction",
-        Op::WhenTest { .. } => "WhenTest",
+        Op::CaseTest { .. } => "CaseTest",
         Op::EndBranch => "EndBranch",
         Op::EndWhen => "EndWhen",
         Op::EnterWhen { .. } => "EnterWhen",
@@ -466,9 +471,9 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::ParseRun { .. } => "ParseRun",
         Op::Return { .. } => "Return",
         Op::Queue { .. } => "Queue",
-        Op::Call { .. } => "Call",
         Op::CallNamed { .. } => "CallNamed",
-        Op::Message { .. } => "Message",
+        Op::CallTarget { .. } => "CallTarget",
+        Op::CallDynamic { .. } => "CallDynamic",
         Op::Expose { .. } => "Expose",
         Op::Exec { .. } => "Exec",
         Op::Escape { .. } => "Escape",
@@ -487,6 +492,8 @@ fn undriven_op_name(op: &Op) -> &'static str {
         Op::Reference { .. } => "Reference",
         Op::ClassAt { .. } => "ClassAt",
         Op::List { .. } => "List",
+        Op::Answer { .. } => "Answer",
+        Op::ListTest { .. } => "ListTest",
     }
 }
 
@@ -512,6 +519,7 @@ macro_rules! region_ops {
         $chunk:ident,
         $registers:ident,
         $source:ident,
+        $regions:ident,
         $clause:ident,
         $index:ident,
         $stale:ident,
@@ -629,8 +637,7 @@ macro_rules! region_ops {
                     }
                 }
                 // The `>F>` line the op above owes, emitted
-                // behind it because `eval`'s own hook is
-                // post-order and this is the same line.
+                // behind it: a value line follows the value.
                 Op::TraceFunction { node, src } => {
                     // **The gate in front of the lookup, not
                     // only inside `trace_intermediate`.** That
@@ -715,30 +722,9 @@ macro_rules! region_ops {
                         break $cold Err(failure);
                     }
                 }
-                Op::EvalExpr { $index, slot, dst } => {
-                    debug_assert!(
-                        $chunk.holds_register(*dst),
-                        "op writes register {dst} outside the region the chunk \
-                     reserved"
-                    );
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "EvalExpr",
-                    );
-                    let value = match pinned!(
-                        $self,
-                        crate::pinning::PinKind::TreeEval,
-                        $self.eval_chunk_expr($code, $clause, *slot)
-                    ) {
-                        Ok(value) => value,
-                        Err(failure) => break $cold Err(failure),
-                    };
-                    $registers.set(*dst, value);
-                }
                 // **A native expression op**:
                 // the literal's value, built from the chunk's
-                // own interned bytes through the same
-                // `Interp::literal` that `eval_node`'s `Literal`
-                // arm calls, with `eval.rs` not entered at all.
+                // own interned bytes through `Interp::literal`.
                 // It emits nothing -- `Op::TraceLiteral` below
                 // is the line that loading a literal owes.
                 Op::Const { dst, konst } => {
@@ -781,9 +767,8 @@ macro_rules! region_ops {
                 // A constant symbol's own value: its upcased
                 // spelling, built through the same
                 // `Interp::literal` `Op::Const` above uses and
-                // read out of the symbol table `code` carries,
-                // which is what `eval_node`'s own `Constant`
-                // arm does. It emits nothing -- the
+                // read out of the symbol table `code` carries.
+                // It emits nothing -- the
                 // `Op::TraceLiteral` below is the line it owes
                 // too, because both print `>L>`.
                 Op::LoadConstant { symbol, dst } => {
@@ -848,10 +833,8 @@ macro_rules! region_ops {
                     $self.echo_literal(value);
                 }
                 // **The second native expression op**: one bare
-                // symbol's own value, through the same
-                // `Interp::read_symbol` that `eval_node`'s
-                // `Variable`/`Stem`/`Compound` arms enter, with
-                // `eval.rs` itself not entered at all. It emits
+                // symbol's own value, through
+                // `Interp::read_symbol`. It emits
                 // nothing -- `Op::TraceRead` below is what
                 // reading a symbol owes.
                 Op::Load {
@@ -948,12 +931,10 @@ macro_rules! region_ops {
                 }
                 // **A native expression op**: one arithmetic
                 // operator applied to two registers, through
-                // the same `Interp::arith_small_int` and
-                // `Interp::arith_general` that
-                // `eval_arithmetic` enters, with `eval.rs`
-                // itself not entered at all -- for the operands
-                // either, which is what the ops in front of
-                // this one are. It emits nothing --
+                // `Interp::arith_small_int` and
+                // `Interp::arith_general`; the operands are
+                // what the ops in front of this one left.
+                // It emits nothing --
                 // `Op::TraceOperator` below is what applying an
                 // operator owes.
                 Op::Arith {
@@ -982,12 +963,7 @@ macro_rules! region_ops {
                     // The operands are rooted by the registers
                     // they came from, which is what
                     // `arith_general` requires of a caller and
-                    // is why no frame is pushed here where
-                    // `eval_arithmetic` pushes one: it has to
-                    // root values held in Rust locals across
-                    // the evaluation of the operand after them,
-                    // and this op's operands were rooted before
-                    // it ran.
+                    // is why no frame is pushed here.
                     let mut quick = None;
                     if $chunk.tries_small_int(*hint) {
                         quick = $self.arith_small_int(*op, left, right);
@@ -1016,11 +992,9 @@ macro_rules! region_ops {
                 // **Every other binary operator**: one
                 // concatenation, comparison or logical
                 // operator applied to two registers, through
-                // the same `Interp::apply_binary` that
-                // `eval_node`'s own binary arm enters, with
-                // `eval.rs` itself not entered at all -- for
-                // the operands either, which is what the ops in
-                // front of this one are. It emits nothing --
+                // `Interp::apply_binary`; the operands are what
+                // the ops in front of this one left. It emits
+                // nothing --
                 // `Op::TraceOperator` below is what applying an
                 // operator owes.
                 Op::Binary {
@@ -1050,12 +1024,7 @@ macro_rules! region_ops {
                     // The operands are rooted by the registers
                     // they came from, which is what
                     // `apply_binary` requires of a caller and
-                    // is why no frame is pushed here where
-                    // `eval_node`'s own arm pushes one: it has
-                    // to root values held in Rust locals across
-                    // the evaluation of the operand after them,
-                    // and this op's operands were rooted before
-                    // it ran.
+                    // is why no frame is pushed here.
                     // **A chain appends to the string it is building**
                     // where the op before it built one: `onto` says the
                     // left operand came from that op, and the comparison
@@ -1093,12 +1062,10 @@ macro_rules! region_ops {
                     $self.echo_operator(*op, value);
                 }
                 // **A prefix operator**: `+`, `-` or `\`
-                // applied to one register, through the same
-                // `Interp::apply_prefix` that
-                // `Interp::eval_prefix` enters, with `eval.rs`
-                // itself not entered at all -- for the operand
-                // either, which is what the ops in front of
-                // this one are. It emits nothing --
+                // applied to one register, through
+                // `Interp::apply_prefix`; the operand is what
+                // the ops in front of this one left. It emits
+                // nothing --
                 // `Op::TracePrefix` below is what applying an
                 // operator owes.
                 Op::Prefix { op, src, dst } => {
@@ -1120,11 +1087,7 @@ macro_rules! region_ops {
                     // The operand is rooted by the register it
                     // came from, which is what `apply_prefix`
                     // requires of a caller and is why no frame
-                    // is pushed here where `eval_prefix` pushes
-                    // one: it has to root a value held in a
-                    // Rust local across the operator's own
-                    // allocation, and this op's operand was
-                    // rooted before it ran.
+                    // is pushed here.
                     let value = match $self.apply_prefix(*op, value) {
                         Ok(value) => value,
                         Err(failure) => break $cold Err(failure),
@@ -1279,8 +1242,9 @@ macro_rules! region_ops {
                     debug_assert_names_the_clause(
                         $code, *$index, $clause, "ParseBegin",
                     );
+                    $regions.index = usize::cast_from(*$index);
                     match $self.parse_begin(
-                        $code, $clause, *src, *base, *to, *opening, *strings, $registers,
+                        $code, $clause, &$regions, *src, *base, *to, *opening, *strings,
                     ) {
                         Ok(true) => {}
                         Ok(false) => break $cold Ok(RegionEnd::Flowed(Flow::Next)),
@@ -1295,8 +1259,9 @@ macro_rules! region_ops {
                     debug_assert_names_the_clause(
                         $code, *$index, $clause, "ParseRun",
                     );
+                    $regions.index = usize::cast_from(*$index);
                     if let Err(failure) =
-                        $self.parse_run($code, $clause, *base, *from, *to, *operand, $registers)
+                        $self.parse_run($code, $clause, &$regions, *base, *from, *to, *operand)
                     {
                         break $cold Err(failure);
                     }
@@ -1435,29 +1400,16 @@ macro_rules! region_ops {
                         break $cold Err(failure);
                     }
                 }
-                // The call, through the same `begin_invoke_call`
-                // and `settle_call_result` that `step`'s own `Call`
-                // arm reaches. This op emits nothing itself and owes
-                // no echo op, because it took no line away from
-                // `eval.rs`: `Op::Call`'s own doc comment has
-                // the argument and the measurement behind it.
-                Op::Call { $index, site } => {
-                    debug_assert_names_the_clause($code, *$index, $clause, "Call");
-                    if $top {
-                        match $self.begin_call_tree($code, $chunk, $clause, *site) {
-                            Ok((Started::Ran(ended), base_indent)) => {
-                                break $cold $self
-                                    .settle_call_result(ended, base_indent)
-                                    .map(RegionEnd::Flowed);
-                            }
-                            Ok((Started::Entered, base_indent)) => {
-                            break 'entered Deliver::Flow(base_indent);
-                            }
-                            Err(failure) => break $cold Err(failure),
-                        }
-                    }
-                    match $self.run_call_tree($code, $chunk, $clause, *site) {
-                        Ok(flow) => break $cold Ok(RegionEnd::Flowed(flow)),
+                // A `CALL (expr)`'s target, converted and traced
+                // before its arguments' ops run.
+                Op::CallTarget { $index: at, src } => {
+                    debug_assert_names_the_clause($code, *at, $clause, "CallTarget");
+                    debug_assert!(
+                        $chunk.holds_register(*src),
+                        "op reads register {src} outside the region the chunk reserved"
+                    );
+                    match $self.dynamic_call_target($registers.get(*src)) {
+                        Ok(name) => $registers.set(*src, name),
                         Err(failure) => break $cold Err(failure),
                     }
                 }
@@ -1465,15 +1417,15 @@ macro_rules! region_ops {
                 // already computed by ops of this region.
                 // The body is behind a call for the reason
                 // `Op::CallArgs`'s arm gives.
-                Op::CallNamed { $index, site, argc } => {
+                Op::CallNamed { $index: at, .. } | Op::CallDynamic { $index: at, .. } => {
                     debug_assert_names_the_clause(
                         $code,
-                        *$index,
+                        *at,
                         $clause,
-                        "CallNamed",
+                        "CallNamed or CallDynamic",
                     );
                     if $top {
-                        match $self.begin_call_named($code, $clause, $chunk, *site, *argc) {
+                        match $self.begin_call_op($code, $clause, $chunk, $registers, region_op) {
                             Ok((Started::Ran(ended), base_indent)) => {
                                 break $cold $self
                                     .settle_call_result(ended, base_indent)
@@ -1485,34 +1437,10 @@ macro_rules! region_ops {
                             Err(failure) => break $cold Err(failure),
                         }
                     }
-                    match $self.run_call_named($code, $clause, $chunk, *site, *argc) {
+                    match $self.run_call_op($code, $clause, $chunk, $registers, region_op) {
                         Ok(flow) => break $cold Ok(RegionEnd::Flowed(flow)),
                         Err(failure) => break $cold Err(failure),
                     }
-                }
-                // A message send that is a whole clause,
-                // whichever form it was written in.
-                // `exec_message` is arm,
-                // entered here with the fields it reads: the
-                // term, and the message-assignment form's
-                // value.
-                Op::Message { $index } => {
-                    debug_assert_names_the_clause(
-                        $code, *$index, $clause, "Message",
-                    );
-                    let InstructionKind::Message { term, value } = &$clause.kind
-                    else {
-                        break $cold Err(Loud::instruction(&$clause.kind).into());
-                    };
-                    let flow = match pinned!(
-                        $self,
-                        crate::pinning::PinKind::TreeSend,
-                        $self.exec_message($code, *term, *value)
-                    ) {
-                        Ok(flow) => flow,
-                        Err(failure) => break $cold Err(failure),
-                    };
-                    break $cold Ok(RegionEnd::Flowed(flow));
                 }
                 // `EXPOSE`, through `exec_expose` with the one
                 // field it reads.
@@ -1555,7 +1483,7 @@ macro_rules! region_ops {
                             break $cold Ok(RegionEnd::Flowed(flow));
                         }
                         Ok(outcome) => match $self.exec_suspends(
-                            outcome, $top, $code, $index, $clause, $source,
+                            outcome, $top, $code, $chunk, $registers, $index, $clause, $source,
                         ) {
                             Suspended::Region(region) => break $cold region,
                             Suspended::Parked => break 'entered Deliver::Exec,
@@ -1646,9 +1574,8 @@ macro_rules! region_ops {
                      condition it is validating"
                     );
                     let value = $registers.get(*reg);
-                    // Read live rather than compiled in, for
-                    // the reason `eval_if_condition` reads it
-                    // live: a nested activation moves it.
+                    // Read live rather than compiled in: a
+                    // nested activation moves it.
                     let indent =
                         $self.activity.clause_state.current_value_indent;
                     // **A value that is already a logical
@@ -1699,41 +1626,21 @@ macro_rules! region_ops {
                         Err(failure) => break $cold Err(failure),
                     }
                 }
-                Op::WhenTest { $index, case, dst } => {
+                Op::CaseTest { $index, case, src, dst } => {
                     debug_assert!(
-                        $chunk.holds_register(*dst),
-                        "op writes register {dst} outside the region the chunk \
-                     reserved"
+                        $chunk.holds_register(*case)
+                            && $chunk.holds_register(*src)
+                            && $chunk.holds_register(*dst),
+                        "op uses a register outside the region the chunk reserved"
                     );
-                    let case = match case {
-                        Some(register) => {
-                            debug_assert!(
-                                $chunk.holds_register(*register),
-                                "op reads register {register} outside the region \
-                             the chunk reserved"
-                            );
-                            Some($registers.get(*register))
-                        }
-                        None => None,
-                    };
                     debug_assert_names_the_clause(
-                        $code, *$index, $clause, "WhenTest",
+                        $code, *$index, $clause, "CaseTest",
                     );
-                    let holds = match $self.scan_when(
-                        $code,
-                        $clause,
-                        case,
-                    ) {
-                        Ok(holds) => holds,
-                        Err(failure) => break $cold Err(failure),
-                    };
-                    // In range unconditionally: `SMALL_INT_MAX`
-                    // is far above one. Stored as the logical
-                    // value `Op::JumpUnless` reads back, exactly
-                    // as an `IF`'s condition is.
-                    let value = ObjRef::small_int(i64::from(holds))
-                        .unwrap_or(ObjRef::NIL);
-                    $registers.set(*dst, value);
+                    if let Err(failure) =
+                        $self.case_test_op($registers, *case, *src, *dst)
+                    {
+                        break $cold Err(failure);
+                    }
                 }
                 // The `>K>` line of one header value. **The emission is its own
                 // op**, which is what lets the stream reproduce the order a
@@ -1836,7 +1743,8 @@ macro_rules! region_ops {
                     }
                 }
                 Op::UseArg(step) => {
-                    match $self.use_arg_op($code, $clause, $registers, *step) {
+                    $regions.index = $index;
+                    match $self.use_arg_op($code, $clause, &$regions, *step) {
                         Ok(0) => {}
                         Ok(skip) => {
                             if remaining.nth(skip - 1).is_none() {
@@ -1933,6 +1841,29 @@ macro_rules! region_ops {
                 }
                 Op::EndWhen => {
                     break $cold Err(Loud::op_not_driven("EndWhen").into());
+                }
+                // A value region's end, which only `Interp::run_value` runs:
+                // the value goes back to the step function that asked for it.
+                Op::Answer { src } => {
+                    debug_assert!(
+                        $chunk.holds_register(*src),
+                        "op reads register {src} outside the region the chunk reserved"
+                    );
+                    break $cold Ok(RegionEnd::Answered(*src));
+                }
+                Op::ListTest { src, last } => {
+                    debug_assert!(
+                        $chunk.holds_register(*src),
+                        "op reads register {src} outside the region the chunk reserved"
+                    );
+                    match $self.list_test_op($registers.get(*src), *last) {
+                        Ok(None) => {}
+                        Ok(Some(answer)) => {
+                            $registers.set(*src, answer);
+                            break $cold Ok(RegionEnd::Answered(*src));
+                        }
+                        Err(failure) => break $cold Err(failure),
+                    }
                 }
             }
             continue 'region_loop;
@@ -2114,6 +2045,7 @@ macro_rules! clause_region {
         $chunk:ident,
         $registers:ident,
         $source:ident,
+        $regions:ident,
         $pc:ident,
         $clause_pc:ident,
         $index:ident,
@@ -2157,8 +2089,8 @@ macro_rules! clause_region {
                             break 'cold Err(Loud::chunk_map_too_short().into());
                         };
                         region_ops!(
-                            $self, $code, $chunk, $registers, $source, $clause, $index, $stale,
-                            header, $end, ops, $from, $top, 'cold, 'region, 'park
+                            $self, $code, $chunk, $registers, $source, $regions, $clause, $index,
+                            $stale, header, $end, ops, $from, $top, 'cold, 'region, 'park
                         );
                         $end
                     };
@@ -2211,6 +2143,9 @@ macro_rules! clause_region {
                         // continues -- the same position `pc + 1` is for an
                         // op that runs one clause and no more.
                         RegionEnd::Flowed(flow) => (flow, $end),
+                        RegionEnd::Answered(_) => {
+                            return Err(Loud::op_not_driven("Answer outside a value region").into());
+                        }
                     },
                     ClauseOutcome::Ended(exit) => (Flow::Exit(exit.value()), $clause_pc),
                 };
@@ -2363,7 +2298,7 @@ impl Interp {
     }
 
     /// [`Interp::run_call_args`] up to the point its callee's body would run.
-    /// An entered callee keeps the evaluation depth it counted until
+    /// An entered callee keeps the call level it counted until
     /// [`Interp::finish_function_op`].
     #[inline(never)]
     fn begin_call_args(
@@ -2425,7 +2360,7 @@ impl Interp {
             return self.begin_kept_call_args(chunk, site, resolved, spelling, mark, keep);
         }
         let probe = 0u8;
-        self.enter_eval_node(&raw const probe)?;
+        self.enter_call_level(&raw const probe)?;
         let started = self.begin_call_over_pushed_args(resolved, spelling, mark);
         if !matches!(started, Ok(Started::Entered)) {
             self.activity.depth -= 1;
@@ -2447,7 +2382,7 @@ impl Interp {
         keep: SiteKeep,
     ) -> Result<Started<ObjRef>, Failure> {
         let probe = 0u8;
-        if let Err(failure) = self.enter_eval_node(&raw const probe) {
+        if let Err(failure) = self.enter_call_level(&raw const probe) {
             self.end_site_keep(chunk, keep, false);
             return Err(failure);
         }
@@ -2465,32 +2400,78 @@ impl Interp {
     }
 
     /// A function call op's value once its callee's body has ended `ended`,
-    /// with the evaluation depth its start counted given back.
+    /// with the call level its start counted given back.
     fn finish_function_op(&mut self, ended: Result<Ended, Failure>) -> Result<ObjRef, Failure> {
         let value = self.finish_function(ended);
         self.activity.depth -= 1;
         value
     }
 
-    /// One [`crate::ir::Op::CallNamed`]: resolve the callee off the site or
-    /// the instruction's own name, then run it over the `argc` arguments its
-    /// own ops left on the argument stack.
+    /// One [`crate::ir::Op::CallNamed`] or [`crate::ir::Op::CallDynamic`]:
+    /// resolve the callee, then run it over the arguments its own ops left on
+    /// the argument stack.
     #[inline(never)]
-    fn run_call_named(
+    fn run_call_op(
         &mut self,
         code: &Code<'_>,
         clause: &Instruction,
         chunk: &Chunk,
-        site: u16,
-        argc: u16,
+        registers: RegFrame<'_>,
+        op: &Op,
     ) -> Result<Flow, Failure> {
-        let (started, base_indent) = self.begin_call_named(code, clause, chunk, site, argc)?;
+        let (started, base_indent) = self.begin_call_op(code, clause, chunk, registers, op)?;
         self.complete_site_subroutine(chunk, started, base_indent)
     }
 
-    /// [`Interp::run_call_named`] up to the point its callee's body would
-    /// run, and the indent its `RESULT` is settled at.
+    /// [`Interp::run_call_op`] up to the point its callee's body would run,
+    /// and the indent its `RESULT` is settled at.
     #[inline(never)]
+    fn begin_call_op(
+        &mut self,
+        code: &Code<'_>,
+        clause: &Instruction,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
+        op: &Op,
+    ) -> Result<(Started<Ended>, usize), Failure> {
+        match *op {
+            Op::CallNamed { site, argc, .. } => {
+                self.begin_call_named(code, clause, chunk, site, argc)
+            }
+            Op::CallDynamic { src, argc, .. } => self.begin_call_dynamic(registers, src, argc),
+            _ => Err(Loud::call_op_off_its_node().into()),
+        }
+    }
+
+    /// [`Interp::begin_call_op`] for an [`crate::ir::Op::CallDynamic`]: the
+    /// name `Op::CallTarget` left in register `src`, searched for now that
+    /// the arguments have run, labels first (r[instr.call.expr],
+    /// r[instr.call.search]).
+    fn begin_call_dynamic(
+        &mut self,
+        registers: RegFrame<'_>,
+        src: u16,
+        argc: u16,
+    ) -> Result<(Started<Ended>, usize), Failure> {
+        let Some(mark) = self
+            .activity
+            .value_buffer
+            .len()
+            .checked_sub(usize::from(argc))
+        else {
+            return Err(Loud::call_op_off_its_node().into());
+        };
+        let name = self.to_text(registers.get(src)).to_vec();
+        let resolved = self.resolve_call(&name, true)?;
+        // Captured before the callee runs, which overwrites
+        // `current_value_indent` with its own clauses'.
+        let base_indent = self.activity.clause_state.current_value_indent;
+        let started = self.begin_subroutine_over_pushed_args(resolved, &name, mark)?;
+        Ok((started, base_indent))
+    }
+
+    /// [`Interp::begin_call_op`] for an [`crate::ir::Op::CallNamed`]: the
+    /// callee off the site or the instruction's own name.
     fn begin_call_named(
         &mut self,
         code: &Code<'_>,
@@ -2524,11 +2505,9 @@ impl Interp {
             }
             _ => return Err(Loud::call_op_off_its_node().into()),
         };
-        // The site's own kept answer and the resolution when it has none --
-        // `Op::Call`'s arm has the whole argument, and this is the same site
-        // table read the same way. The name comes off the instruction here
-        // rather than off a node, which is why this op names no node where
-        // `Op::CallArgs` does.
+        // The site's own kept answer, and the resolution when it has none.
+        // The name comes off the instruction here rather than off a node,
+        // which is why this op names no node where `Op::CallArgs` does.
         let generation = self.routine_generation;
         let (resolved, keep) = match chunk.resolved_call(site, generation) {
             Some(resolved) => {
@@ -2573,75 +2552,9 @@ impl Interp {
         started
     }
 
-    /// One [`crate::ir::Op::Call`], its callee's body run on this Rust stack.
-    #[inline(never)]
-    fn run_call_tree(
-        &mut self,
-        code: &Code<'_>,
-        chunk: &Chunk,
-        clause: &Instruction,
-        site: u16,
-    ) -> Result<Flow, Failure> {
-        let (started, base_indent) = self.begin_call_tree(code, chunk, clause, site)?;
-        self.complete_site_subroutine(chunk, started, base_indent)
-    }
-
-    /// One [`crate::ir::Op::Call`] up to the point its callee's body would
-    /// run, and the indent its `RESULT` is settled at: the arguments run and
-    /// the resolution settled after them, as [`Interp::invoke_named_call`]
-    /// runs them.
-    #[inline(never)]
-    fn begin_call_tree(
-        &mut self,
-        code: &Code<'_>,
-        chunk: &Chunk,
-        clause: &Instruction,
-        site: u16,
-    ) -> Result<(Started<Ended>, usize), Failure> {
-        let InstructionKind::Call(call) = &clause.kind else {
-            return Err(Loud::call_op_off_its_node().into());
-        };
-        let (name, args, resolution) = match &**call {
-            Call::Named {
-                name,
-                literal,
-                args,
-            } => {
-                let resolution =
-                    self.site_resolution_before_arguments(chunk, site, name, !*literal);
-                (
-                    name.as_ref(),
-                    args,
-                    self.resolved_after_arguments(code, resolution, code.body.args(args))?,
-                )
-            }
-            Call::Qualified {
-                namespace,
-                name,
-                args,
-            } => (
-                code.symbols.name(*name).as_bytes(),
-                args,
-                CallResolution::Qualified {
-                    namespace: code.symbols.name(*namespace).as_bytes(),
-                },
-            ),
-            _ => return Err(Loud::call_op_off_its_node().into()),
-        };
-        let base_indent = self.activity.clause_state.current_value_indent;
-        let begun = self.begin_invoke_call(
-            code,
-            resolution,
-            name,
-            code.body.args(args),
-            CallType::Subroutine,
-        )?;
-        Ok((subroutine_started(begun), base_indent))
-    }
-
     /// One [`Op::Send`] up to the point a Rexx body it enters would run, or
     /// the value its `dst` takes where it answered without entering one. An
-    /// entered body keeps the evaluation depth this counted until
+    /// entered body keeps the call level this counted until
     /// [`Interp::finish_send_op`].
     #[inline(never)]
     fn begin_send_op(
@@ -2667,7 +2580,7 @@ impl Interp {
         };
         let receiver = registers.get(recv);
         let probe = 0u8;
-        self.enter_eval_node(&raw const probe)?;
+        self.enter_call_level(&raw const probe)?;
         let caller = self.caller();
         let mut values = std::mem::take(&mut self.activity.value_buffer);
         let started = self.begin_send_at(receiver, name, memo, &values[mark..], caller);
@@ -2779,8 +2692,7 @@ impl Interp {
     /// [`Op::Send`] `op`'s answer `sent` settled, and the `>M>` line it
     /// owes, and what its `dst` takes: the answer for a send in an
     /// expression, and `.nil` for the other forms, whose answer goes to
-    /// `RESULT`. The line comes before `RESULT` is settled, as
-    /// `Interp::message_term` emits it for `Interp::exec_message`.
+    /// `RESULT`. The line comes before `RESULT` is settled.
     fn deliver_sent(
         &mut self,
         chunk: &Chunk,
@@ -2815,10 +2727,17 @@ impl Interp {
         if form == SendForm::Value {
             return Ok(sent.unwrap_or(ObjRef::NIL));
         }
+        self.settle_result(sent);
+        Ok(ObjRef::NIL)
+    }
+
+    /// `RESULT` set to what a message instruction answered, `sent`.
+    #[inline(always)]
+    fn settle_result(&mut self, sent: Option<ObjRef>) {
         let slot = self.reserved_result_slot();
         let frame = self.activation().frame;
         // **A send that produced no value drops `RESULT`** rather than
-        // leaving the previous one in place, as `Interp::exec_message` does.
+        // leaving the previous one in place (r[instr.message.result]).
         match sent {
             Some(value) => {
                 self.roots.activity_mut().push_temp(value);
@@ -2826,7 +2745,6 @@ impl Interp {
             }
             None => self.clear_variable(frame, slot),
         }
-        Ok(ObjRef::NIL)
     }
 
     /// A loop's header test region at op `pc`, which a pass boundary jumped
@@ -2952,7 +2870,7 @@ impl Interp {
         };
         let receiver = registers.get(recv);
         let probe = 0u8;
-        self.enter_eval_node(&raw const probe)?;
+        self.enter_call_level(&raw const probe)?;
         let caller = self.caller();
         let mut values = std::mem::take(&mut self.activity.value_buffer);
         // Without the site's memo, which keeps `begin_send_at` to the one
@@ -2994,15 +2912,23 @@ impl Interp {
         else {
             return Err(Loud::call_op_off_its_node().into());
         };
-        if form == SendForm::Cascade {
-            return self.deliver_cascade(chunk, registers.get(recv), site);
+        match form {
+            SendForm::Cascade => self.deliver_cascade(chunk, registers.get(recv), site),
+            // The receiver is the answer the instruction settles `RESULT`
+            // to, the `>M>` line showing it as for a `~~` term
+            // (r[instr.message.result]).
+            SendForm::CascadeClause => {
+                let receiver = self.deliver_cascade(chunk, registers.get(recv), site)?;
+                self.settle_result(Some(receiver));
+                Ok(ObjRef::NIL)
+            }
+            _ => self.deliver_answer(chunk, site, form, sent),
         }
-        self.deliver_answer(chunk, site, form, sent)
     }
 
     /// [`Op::SendScope`]: the scope override `scope` of a send to `receiver`
-    /// is a class, and one in the receiver's behaviour, checked in that order
-    /// as `Interp::message_term` checks it.
+    /// is a class, and one in the receiver's behaviour, checked in that order,
+    /// both before the arguments run.
     #[inline(never)]
     fn check_send_scope(&mut self, receiver: ObjRef, scope: ObjRef) -> Result<(), Failure> {
         if !self.heap.is_class(scope) {
@@ -3012,8 +2938,7 @@ impl Interp {
     }
 
     /// A `~~` send's delivery: it answers its receiver `receiver` in place
-    /// of what the send answered, and the `>M>` line shows the receiver
-    /// (`Interp::message_term`).
+    /// of what the send answered, and the `>M>` line shows the receiver.
     #[cold]
     #[inline(never)]
     fn deliver_cascade(
@@ -3094,7 +3019,7 @@ impl Interp {
         let flow = match &ran {
             Ok(RegionEnd::At(_)) => None,
             Ok(RegionEnd::Flowed(flow)) => Some(flow),
-            Err(_) => return ran,
+            Ok(RegionEnd::Answered(_)) | Err(_) => return ran,
         };
         match self.debug_pause_after_clause(code, index, clause, source, flow) {
             Ok(Pause::Again) => Ok(RegionEnd::At(clause_pc)),
@@ -3116,6 +3041,208 @@ impl Interp {
             Ok(Pause::Go) => ran,
             Err(failure) => Err(failure),
         }
+    }
+
+    /// The value region of the slot rooted at `root`, run for the step
+    /// function of the clause at `index`, answering the slot's value.
+    ///
+    /// **One run of the driver's own region loop**, over the region's ops,
+    /// with the step function's clause: the same loop, not a second one. A call or send
+    /// inside it runs its callee on this Rust stack (`top` is false), so the
+    /// run is pinned. It runs no CATCH clause: a failure goes back to the step
+    /// function as its `Err`, and the clause that ran the step function is
+    /// where a CATCH clause meets it, once. It leaves the construct frames
+    /// and the temporaries as it found them, on both paths.
+    pub(crate) fn run_value(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
+        index: usize,
+        root: ExprId,
+        source: Option<&ProgramSource>,
+    ) -> Result<ObjRef, Failure> {
+        let Some(clause) = code.body.instructions.get(index) else {
+            return Err(Loud::chunk_map_too_short().into());
+        };
+        self.run_value_for(code, chunk, registers, clause, index, root, source)
+    }
+
+    /// The value chunk `chunk` ([`crate::ir::compile_value`]) of an
+    /// expression of `code`, run for the step function of the clause
+    /// `clause` at `index` of the code that is running, which need not be
+    /// `code`: a stored `ADDRESS ... WITH` redirection is read in the code it
+    /// was stored from and evaluated for the command that issues it. It runs
+    /// as [`Interp::run_kept_value_chunk`] runs it, and then gives back what
+    /// the chunk took, since nothing runs it again.
+    pub(crate) fn run_value_chunk(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        clause: &Instruction,
+        index: usize,
+        source: Option<&ProgramSource>,
+    ) -> Result<ObjRef, Failure> {
+        // The literals this chunk interns are interned after this count.
+        let interned_from = self.heap.immortal_count();
+        let ran = self.run_kept_value_chunk(code, chunk, clause, index, source);
+        // Released on both paths, as `INTERPRET` releases its chunk's.
+        self.heap.release_immortal(interned_from, |handle| {
+            chunk.interned_values().any(|value| value == handle)
+        });
+        if !self.pinned_copies.is_empty() || self.site_hold_count != 0 {
+            self.unpin_chunk_copies(chunk);
+        }
+        ran
+    }
+
+    /// A value chunk run as [`Interp::run_value`] runs a region, in a
+    /// register frame of its own, **keeping what the chunk took**: the
+    /// literals it interned, the copies its call sites pin and their holds
+    /// stay with the chunk, for a caller that keeps the chunk to run again
+    /// and gives them back when it drops it.
+    pub(crate) fn run_kept_value_chunk(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        clause: &Instruction,
+        index: usize,
+        source: Option<&ProgramSource>,
+    ) -> Result<ObjRef, Failure> {
+        let Some(root) = chunk.value_regions().first().map(|region| region.root) else {
+            return Err(Loud::value_region_missing().into());
+        };
+        let arena = self.roots.activity().frames();
+        let registers = arena.reserve(chunk.registers);
+        let ran = self.run_value_for(code, chunk, registers, clause, index, root, source);
+        arena.release(registers);
+        ran
+    }
+
+    /// [`Interp::run_value`] for the clause `clause` at `index`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "run_value's own, plus the clause it has looked up"
+    )]
+    fn run_value_for(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
+        clause: &Instruction,
+        index: usize,
+        root: ExprId,
+        source: Option<&ProgramSource>,
+    ) -> Result<ObjRef, Failure> {
+        let Some((start, end)) = chunk.value_region(root) else {
+            return Err(Loud::value_region_missing().into());
+        };
+        #[cfg(test)]
+        count_value_region_run();
+        let frames = self.activity.frames.len();
+        #[cfg(test)]
+        let temps_before = self.roots.activity_mut().temps_len();
+        let temps = self.roots.activity_mut().push_frame();
+        let ran = pinned!(
+            self,
+            crate::pinning::PinKind::ValueRegion,
+            self.value_region_ops(code, chunk, registers, clause, index, start, end, source)
+        );
+        self.roots.activity_mut().pop_frame(temps);
+        if self.activity.frames.len() > frames {
+            self.unwind_frames(frames);
+        }
+        #[cfg(test)]
+        record_value_region_end(
+            ran.is_ok(),
+            self.activity.frames.len() == frames
+                && self.roots.activity_mut().temps_len() == temps_before,
+        );
+        ran
+    }
+
+    /// [`Interp::run_value`] for the clause `regions` names.
+    pub(crate) fn run_region(
+        &mut self,
+        code: &Code<'_>,
+        regions: &ClauseRegions<'_>,
+        root: ExprId,
+    ) -> Result<ObjRef, Failure> {
+        self.run_value(
+            code,
+            regions.chunk,
+            regions.registers,
+            regions.index,
+            root,
+            regions.source,
+        )
+    }
+
+    /// [`Interp::run_value`]'s region loop over the ops of `[from, end)`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the region's chunk and frame, its bounds, and the clause it runs for"
+    )]
+    #[inline(never)]
+    fn value_region_ops(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
+        clause: &Instruction,
+        index: usize,
+        from: u32,
+        end: u32,
+        source: Option<&ProgramSource>,
+    ) -> Result<ObjRef, Failure> {
+        let Some(ops) = chunk.ops_in(from, end) else {
+            return Err(Loud::chunk_map_too_short().into());
+        };
+        let stale = false;
+        let mut regions = ClauseRegions {
+            chunk,
+            registers,
+            index,
+            source,
+        };
+        let ran: Result<RegionEnd, Failure> = 'cold: {
+            let next: u32 = 'region: {
+                let mut header: Option<LoopHeaderValues> = None;
+                let _park: Park = 'park: {
+                    region_ops!(
+                        self, code, chunk, registers, source, regions, clause, index, stale,
+                        header, end, ops, from, false, 'cold, 'region, 'park
+                    );
+                    break 'region end;
+                };
+                // A call op parks its region only on a root driver's level.
+                break 'cold Err(Loud::op_not_driven("a park inside a value region").into());
+            };
+            Ok(RegionEnd::At(next))
+        };
+        match ran {
+            Ok(RegionEnd::Answered(src)) => Ok(registers.get(src)),
+            // Run off its end or jumped: the region the compiler built ends in
+            // an op that answers, and holds no jump.
+            Ok(RegionEnd::At(_) | RegionEnd::Flowed(_)) => {
+                Err(Loud::op_not_driven("a value region that answers nothing").into())
+            }
+            Err(failure) => Err(failure),
+        }
+    }
+
+    /// One [`Op::ListTest`]: the item's `>>>` line and its test as a comma-list
+    /// element (34.6 for a value that is not `0` or `1`, whatever the
+    /// keyword), answering the region's value where the item decides the list
+    /// -- `0` at a false item, `1` at a true last one -- and `None` where the
+    /// next item's ops follow.
+    #[inline(never)]
+    fn list_test_op(&mut self, value: ObjRef, last: bool) -> Result<Option<ObjRef>, Failure> {
+        let indent = self.activity.clause_state.current_value_indent;
+        if !self.logical_list_item(value, indent)? {
+            return Ok(Some(crate::eval::logical(false)));
+        }
+        Ok(last.then(|| crate::eval::logical(true)))
     }
 
     /// Runs the compiled `WHILE`/`UNTIL` condition `condition` of
@@ -3373,9 +3500,15 @@ impl Interp {
     /// parked its activity at a level of a root driver (`top`) that nothing
     /// pins parks the region, and the op runs the instruction again once the
     /// activity wakes. Anywhere else a park is a pinned wait, after which the
-    /// instruction runs again. A split is recorded on the replying activation
+    /// instruction runs again: a `GUARD` from `chunk`'s ops for its
+    /// condition, as the op ran it, and anything else through
+    /// `exec_instruction`. A split is recorded on the replying activation
     /// and served at the next countdown visit, which this makes the next
     /// clause boundary. A `FORWARD` is sent by [`Interp::begin_forward`].
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the op's chunk, frame and clause, which the instruction runs again from"
+    )]
     #[cold]
     #[inline(never)]
     fn exec_suspends(
@@ -3383,6 +3516,8 @@ impl Interp {
         mut outcome: ExecOutcome,
         top: bool,
         code: &Code<'_>,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
         index: usize,
         clause: &Instruction,
         source: Option<&ProgramSource>,
@@ -3399,7 +3534,12 @@ impl Interp {
             outcome = match pinned!(
                 self,
                 crate::pinning::PinKind::OpExec,
-                self.exec_instruction(code, index, clause, source, false)
+                match &clause.kind {
+                    InstructionKind::Guard(guard) => {
+                        self.exec_guard(code, chunk, registers, index, guard, source)
+                    }
+                    _ => self.exec_instruction(code, index, clause, source, false),
+                }
             ) {
                 Ok(outcome) => outcome,
                 Err(failure) => return Suspended::Region(Err(failure)),
@@ -4432,6 +4572,9 @@ impl Interp {
                 ClauseOutcome::Ran(region) => match region? {
                     RegionEnd::At(next) => return Ok(Exit::At(next)),
                     RegionEnd::Flowed(flow) => (flow, end),
+                    RegionEnd::Answered(_) => {
+                        return Err(Loud::op_not_driven("Answer outside a value region").into());
+                    }
                 },
                 ClauseOutcome::Ended(exit) => (Flow::Exit(exit.value()), clause_pc),
             };
@@ -4687,6 +4830,15 @@ impl Interp {
         // A parked region to resume starts the counter past `stop`, so the
         // bound check every op already makes is what finds it.
         let mut pc = if resume.is_some() { u32::MAX } else { at };
+        // The value regions of the clauses this loop runs: every field but
+        // the clause's index is the loop's, so it is built once here and an
+        // op that hands it to a step function sets the index.
+        let mut regions = ClauseRegions {
+            chunk,
+            registers,
+            index: 0,
+            source,
+        };
         'ops: loop {
             let (flow, next) = 'step: {
                 // An `Op::CallingClause` region's state, opened here or resumed:
@@ -4789,8 +4941,8 @@ impl Interp {
                             );
                             let end = region_end;
                             break 'step clause_region!(
-                                self, code, chunk, registers, source, pc, clause_pc, index, clause,
-                                stale, debugging, entry, end, from, None, TOP, 'ops
+                                self, code, chunk, registers, source, regions, pc, clause_pc,
+                                index, clause, stale, debugging, entry, end, from, None, TOP, 'ops
                             );
                         }
                         Op::CallingClause {
@@ -4971,8 +5123,8 @@ impl Interp {
                 };
                 let end = region_end;
                 clause_region!(
-                    self, code, chunk, registers, source, pc, clause_pc, index, clause, stale,
-                    debugging, entry, end, from, header.map(|header| *header), TOP, 'ops
+                    self, code, chunk, registers, source, regions, pc, clause_pc, index, clause,
+                    stale, debugging, entry, end, from, header.map(|header| *header), TOP, 'ops
                 )
             };
             // **Per clause, not per escaping flow.** A clause that left the
@@ -5238,10 +5390,28 @@ impl Interp {
         })
     }
 
+    /// One [`Op::CaseTest`]: whether register `case` answers true to `==`
+    /// with register `src`, stored in `dst` as whether the value missed.
+    #[inline(never)]
+    fn case_test_op(
+        &mut self,
+        registers: RegFrame<'_>,
+        case: u16,
+        src: u16,
+        dst: u16,
+    ) -> Result<(), Failure> {
+        let holds = self.case_test(registers.get(case), registers.get(src))?;
+        // In range unconditionally: `SMALL_INT_MAX` is far above one. Stored
+        // as the logical value `Op::JumpUnless` reads back.
+        let missed = ObjRef::small_int(i64::from(!holds)).unwrap_or(ObjRef::NIL);
+        registers.set(dst, missed);
+        Ok(())
+    }
+
     /// Whether register `reg` holds the Rexx logical value `1`.
     fn register_holds(&self, registers: RegFrame<'_>, reg: u16) -> Result<bool, Failure> {
         // A register this reads was written with a logical constant or the
-        // small int `Op::WhenTest` stores, so no conversion is owed.
+        // small int `Op::CaseTest` stores, so no conversion is owed.
         crate::eval::truth_without_conversion(registers.get(reg))
             .ok_or_else(|| Loud::register_not_logical().into())
     }
@@ -5280,46 +5450,6 @@ fn op_at(chunk: &Chunk, target: usize) -> Result<u32, Failure> {
 }
 
 impl Interp {
-    /// A call op's resolution before its arguments run, for an op that
-    /// evaluates them itself: the site's kept answer, or the part of the
-    /// resolution decided before the arguments, kept when it decides one.
-    ///
-    /// **A raise is deliberately not recorded**: `resolve_fixed_call` answers
-    /// `Err` for a name it refuses, and a site that raised asks again. An
-    /// answer of a kind searched for on every call is read again once the
-    /// arguments have run, since they can write a routine table or call through
-    /// this site before it is used.
-    fn site_resolution_before_arguments<'c>(
-        &mut self,
-        chunk: &'c Chunk,
-        site: u16,
-        name: &[u8],
-        search_labels: bool,
-    ) -> Result<CallResolution<'c>, Failure> {
-        let generation = self.routine_generation;
-        if let Some(resolved) = chunk.resolved_call(site, generation) {
-            #[cfg(test)]
-            count_call_site_hit();
-            if !resolved.kept_until_routines_change() {
-                return Ok(CallResolution::Settled(resolved));
-            }
-            return Ok(CallResolution::AfterArguments {
-                site: Some(chunk.call_site_slot(site)),
-            });
-        }
-        let resolution = match self.resolve_fixed_call(name, search_labels)? {
-            Some(resolved) => {
-                let repin = chunk.remember_call(site, resolved, generation, None);
-                self.repin(repin);
-                CallResolution::Settled(resolved)
-            }
-            None => CallResolution::AfterArguments {
-                site: Some(chunk.call_site_slot(site)),
-            },
-        };
-        Ok(resolution)
-    }
-
     /// What call site `site` does with `resolved`, which a call that found
     /// nothing kept there resolved under `generation`: a label or a builtin is
     /// kept at once, as both are fixed when the clause resolves, and anything
@@ -5395,6 +5525,19 @@ impl Interp {
 pub(crate) mod jit_host;
 
 mod catch;
+/// What a step function needs to run the value regions of its clause
+/// ([`Interp::run_value`]): the chunk they are in, the clause's register
+/// frame and index, and the program source its callees' clauses are traced
+/// from. Its registers lie below every region's, which the compiler allocates
+/// above the ones the clause holds.
+#[derive(Clone, Copy)]
+pub(crate) struct ClauseRegions<'a> {
+    pub(crate) chunk: &'a Chunk,
+    pub(crate) registers: RegFrame<'a>,
+    pub(crate) index: usize,
+    pub(crate) source: Option<&'a ProgramSource>,
+}
+
 pub(crate) use catch::{Caught, GuardInfo, RaisedCode};
 mod finally;
 pub(crate) use finally::ClaimedTrap;
