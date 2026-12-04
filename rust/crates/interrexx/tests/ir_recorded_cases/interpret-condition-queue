@@ -131,10 +131,11 @@ out> after 5
 
 # A condition left queued when the fragment ends. The fragment's only clause
 # queues the first, its own boundary delivers it, and the handler requeues --
-# with no fragment clause left to take the requeue. The oracle never runs the
-# second handler at all: the queue it is sitting in ends with the fragment, and
-# the enclosing INTERPRET clause does not inherit it.
-program
+# with no fragment clause left to take the requeue. The INTERPRET clause owes
+# it, and its boundary runs the second handler (Deviation 199). The oracle does
+# the same only where the host has a halt exit installed; run as here, with no
+# exits, it never runs the second handler.
+program not-oracle-bytes=interpret-leftover-owed
 call on user c1 name h1
 call on user c2 name h2
 interpret 'zq = raiser()'
@@ -151,14 +152,15 @@ return
 ----
 rc> 0
 out> h1 3
+out> h2 3
 out> after 5
 
-# A second fragment after the one that left a condition queued, which is what
-# says the leftover is discarded rather than merely unreachable. The two
-# fragments run at the same nesting, so an implementation that only declines to
-# deliver would hand the first fragment's leftover to the second one's clause
-# and print the second handler after `second`.
-program
+# A second fragment after the one that left a condition queued. The two
+# fragments run at the same nesting, so an implementation that left the
+# leftover at the fragment's depth would hand it to the second one's clause and
+# print the second handler after `second`; the first INTERPRET clause's own
+# boundary takes it (Deviation 199). The oracle with no exits drops it.
+program not-oracle-bytes=interpret-leftover-owed
 call on user c1 name h1
 call on user c2 name h2
 interpret 'zq = raiser()'
@@ -176,15 +178,15 @@ return
 ----
 rc> 0
 out> h1 3
+out> h2 3
 out> second
 out> after 5
 
 # The same, one fragment deeper. The requeue is left in the INNER fragment's
-# queue, and neither the outer fragment nor the program picks it up. Measured
-# green under the delivery-key mutation, under the discard mutation and under a
-# built boolean-flag design alike, so what this row holds is the oracle's answer
-# for a nested fragment rather than a mechanism the other rows leave uncovered.
-program
+# queue when it ends, so the inner INTERPRET clause owes it, and that clause's
+# boundary in the outer fragment runs the second handler (Deviation 199). The
+# oracle with no exits drops it.
+program not-oracle-bytes=interpret-leftover-owed
 call on user c1 name h1
 call on user c2 name h2
 interpret 'interpret "zq = raiser()"'
@@ -201,6 +203,7 @@ return
 ----
 rc> 0
 out> h1 3
+out> h2 3
 out> after 5
 
 # The row that says the key is a nesting level and not a "some fragment is

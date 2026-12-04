@@ -2853,22 +2853,22 @@ impl Interp {
             crate::pinning::PinKind::Interpret,
             self.run_fragment(text)
         );
-        // A condition still queued at this depth when the fragment ends
-        // other than by raising a condition dies with it: the activation
-        // whose queue it was in has ended, and the enclosing clause's own
-        // boundary does not deliver it (with `interpret 'zq = raiser()'` and
-        // a handler that requeues, the second handler never runs). Dropping
-        // the entries also keeps an `INTERPRET` in a loop from accumulating
-        // undeliverable ones.
-        //
-        // Where the fragment failed with a condition, the `CALL ON` routines
-        // its failing clause queued are owed by the `INTERPRET` clause
-        // instead, as by a clause written directly, and run where that
-        // condition is taken: before control goes to a SIGNAL trap's label
-        // (`r[cond.traps.signal.call]`), or where the CATCH or FINALLY clause
-        // that takes it starts (`r[instr.interpret.deviation.191]`).
+        // A condition still queued at this depth when the fragment runs to
+        // its end is owed by the `INTERPRET` clause, whose own boundary
+        // delivers it: the fragment's last boundary has run, so only a
+        // condition that a handler it delivered queued can be left
+        // (`r[instr.interpret.deviation.199]`). Where the fragment failed
+        // with a condition, the `CALL ON` routines its failing clause queued
+        // are owed by the `INTERPRET` clause too, as by a clause written
+        // directly, and run where that condition is taken: before control
+        // goes to a SIGNAL trap's label (`r[cond.traps.signal.call]`), or
+        // where the CATCH or FINALLY clause that takes it starts
+        // (`r[instr.interpret.deviation.191]`). One left when the fragment
+        // ends by a transfer (`EXIT`, `RETURN`, `SIGNAL`, `LEAVE` or
+        // `ITERATE`) dies with it, which also keeps an `INTERPRET` in a loop
+        // from accumulating undeliverable ones.
         let depth = self.activity.fragment_depth;
-        if matches!(&flow, Err(Failure::Raised(_))) {
+        if matches!(&flow, Err(Failure::Raised(_)) | Ok(Flow::Next)) {
             for pending in &mut self.activity.pending_traps {
                 if pending.fragment_depth == depth {
                     pending.fragment_depth = depth - 1;

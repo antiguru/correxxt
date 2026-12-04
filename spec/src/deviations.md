@@ -1746,3 +1746,13 @@ FINALLY clause starts, called from the INTERPRET clause. ooRexx drops them,
 for a CATCH clause and for a FINALLY clause alike, though it runs them where a
 `SIGNAL ON` trap takes the condition
 ([rule](r:instr.interpret.deviation.191)). Ruled by the owner on 2026-12-03.
+
+## 199. A condition left waiting when the text of an INTERPRET ends
+
+A condition that a `CALL ON` trap took while the handlers owed by the last
+clause of the text of an INTERPRET ran is still waiting when the text ends. Its
+handler runs at the INTERPRET clause's boundary, called from the INTERPRET
+clause, so that no such condition is lost, a HALT that a host asked for
+included. ooRexx does the same where the host has a halt exit installed, and
+with no exits, as with its `rexx` command, drops the condition
+([rule](r:instr.interpret.deviation.199)). Ruled by the owner on 2026-12-04.
