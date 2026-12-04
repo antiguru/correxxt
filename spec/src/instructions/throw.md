@@ -510,8 +510,8 @@ The report of a condition that THROW PROPAGATE throws again and nothing
 takes names, in its frame, the line of the condition's `POSITION` entry. A
 condition with no `POSITION`, as one that a built-in method raises has, is
 reported with no line, naming the condition's `PROGRAM` entry, which for such
-a condition is `REXX`: `Error N running REXX:`, as
-[the frame rule](r:conv.error.text) gives it where no line applies.
+a condition is `REXX`: its frame is `Error N running REXX:`, with no
+`line L` part.
 
 r[instr.throw.propagate.raised]
 A condition that RAISE PROPAGATE passed on to the level that takes it has the

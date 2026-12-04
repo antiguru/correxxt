@@ -1003,7 +1003,7 @@ impl Interp {
                 .and_then(|text| std::str::from_utf8(&text).ok()?.parse().ok());
             // An object with no `POSITION`, as a built-in method's condition
             // has, names its `PROGRAM` with no line
-            // (`r[cond.information.object.program]`).
+            // (`r[instr.throw.propagate.position]`).
             let name = match line {
                 Some(_) => None,
                 None => self
