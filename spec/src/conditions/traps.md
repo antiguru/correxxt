@@ -622,6 +622,178 @@ before SIGL
 after SIGL
 ```
 
+r[cond.traps.call.exit]
+One clause can raise conditions that several CALL traps answer, and their
+routines are called one after the other, in the order the conditions were
+raised. An EXIT in one of them that is an internal routine ends the program,
+or the `::ROUTINE` or method that the clause is in, as an EXIT there would.
+Where the clause is one of the program itself, of a `::ROUTINE` or of a
+method, the routines still to be called for it are called first, and then it
+ends with the value of the last EXIT that ran, or with none where that EXIT
+had none. The trap whose routine exited stays `DELAY` while they run, so it
+answers nothing more. Where the clause is one of an internal routine or of the
+text of an INTERPRET, the routines still to be called for it are not called,
+as the second and third examples show. A clause of a `::ROUTINE` that the
+text of an INTERPRET calls is a clause of that routine, not of the text, so
+the routines still to be called for it are called, as the fourth example
+shows.
+
+```rexx
+address system
+call on notready name n
+call on error name e
+'exit 3' || left(linein('no-such-file.txt'), 0)
+say 'not reached'
+exit
+n: say 'n' condition('c'); exit 5
+e: say 'e' condition('c') rc
+  x = linein('no-such-file.txt')
+  say 'e again'
+  return
+```
+
+```output rc=5
+n NOTREADY
+e ERROR 3
+e again
+```
+
+```rexx
+address system
+call on notready name n
+call on error name e
+call sub
+say 'not reached'
+exit
+sub: 'exit 3' || left(linein('no-such-file.txt'), 0)
+  return
+n: say 'n'; exit 5
+e: say 'e'; return
+```
+
+```output rc=5
+n
+```
+
+```rexx
+address system
+call on notready name n
+call on error name e
+interpret "'exit 3' || left(linein('no-such-file.txt'), 0)"
+say 'not reached'
+exit
+n: say 'n'; exit 5
+e: say 'e'; return
+```
+
+```output rc=5
+n
+```
+
+```rexx
+interpret 'call r; say "interp after" result'
+say 'main after' result
+exit
+::routine r
+address system
+call on notready name n
+call on error name e
+'exit 3' || left(linein('no-such-file.txt'), 0)
+say 'not reached'
+return 1
+n: say 'n'; exit 5
+e: say 'e'; exit 6
+```
+
+```output
+n
+e
+interp after 6
+main after 6
+```
+
+r[cond.traps.call.exit.syntax]
+After an EXIT that [the rule above](r:cond.traps.call.exit) lets stand, a
+SYNTAX error that one of the routines still to be called raises is answered
+first by the traps of that routine, as any error is, and an internal routine
+has the traps it inherited from the activation the EXIT ended among them. An
+error that none of them takes reaches that activation, and so does a RAISE
+SYNTAX with EXIT in an internal routine, which is raised at the level of the
+activation, not in the routine ([the RAISE rule](r:instr.raise.exit)). A
+SIGNAL ON trap of that activation then takes the error and drops it, so that
+the EXIT stands. Where that activation has no such trap, nothing else of it
+takes the error, not even a CATCH there: the error goes on to the caller of
+the `::ROUTINE` or method, whose traps take it as any error that leaves a
+routine, and where the activation is the program itself it ends the program as
+an untrapped error. The three examples below show these three cases.
+
+```rexx
+address system
+call on notready name n
+call on error name e
+signal on syntax
+'exit 3' || left(linein('no-such-file.txt'), 0)
+say 'not reached'
+exit
+syntax: say 'syntax' rc; exit 7
+n: say 'n'; exit 5
+e: say 'e'; raise syntax 41.1; return
+```
+
+```output rc=5
+n
+e
+```
+
+```rexx
+address system
+call on notready name n
+call on error name e
+do
+  'exit 3' || left(linein('no-such-file.txt'), 0)
+  say 'not reached'
+catch syntax
+  say 'caught' condition('o')~code
+end
+exit
+n: say 'n'; exit 5
+e: say 'e'; x = 1 + 'a'; return
+```
+
+```output rc=215
+n
+e
+```
+
+```rexx
+do
+  call r
+  say 'main after' result
+catch syntax
+  say 'main caught' condition('o')~code
+end
+exit
+::routine r
+address system
+call on notready name n
+call on error name e
+do
+  'exit 3' || left(linein('no-such-file.txt'), 0)
+  say 'not reached'
+catch syntax
+  say 'r caught'
+end
+return 1
+n: say 'n'; exit 5
+e: say 'e'; y = 1 + 'a'; return
+```
+
+```output
+n
+e
+main caught 41.1
+```
+
 r[cond.traps.call.state]
 A handler that a CALL trap calls is a routine like any other, so the changes
 it makes to the states of the traps are undone when it returns: a CALL OFF in
