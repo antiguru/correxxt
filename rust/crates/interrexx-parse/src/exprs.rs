@@ -237,7 +237,8 @@ pub enum Inconsistent {
     OutOfRange { node: usize },
     /// A child's id is not below its parent's.
     ChildAfterParent { node: usize },
-    /// A message lacks its receiver, or its scope where it is scoped.
+    /// A message lacks its receiver, or its scope where it is scoped, or a
+    /// comma list holds no item.
     Arity { node: usize },
     /// A subtree is not the contiguous range ending at its root.
     NotContiguous { node: usize },
@@ -453,9 +454,14 @@ impl Exprs {
                     return Err(Inconsistent::ChildAfterParent { node });
                 }
             }
-            if let NodeKind::Message { scoped, .. } = parent.kind
-                && children.len() < 1 + usize::from(scoped)
-            {
+            let arity = match parent.kind {
+                NodeKind::Message { scoped, .. } => 1 + usize::from(scoped),
+                // The compiler tests a comma list item by item, so a list of
+                // none would test nothing (`r[instr.if.list]`).
+                NodeKind::Logical(_) => 1,
+                _ => 0,
+            };
+            if children.len() < arity {
                 return Err(Inconsistent::Arity { node });
             }
             let contiguous = match (children.first(), children.last()) {

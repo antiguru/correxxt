@@ -721,6 +721,59 @@ fn an_image_whose_when_case_holds_no_value_is_refused() {
     }
 }
 
+const LOGICAL_TEXT: &[u8] = b"if a, b then nop\nnop\n::routine r\nif a, b then nop\nnop\n";
+
+/// A comma list with no item is refused: the compiler tests each item in
+/// turn, so a list of none would test nothing, and the parser builds a list
+/// only around at least one item (`r[instr.if.list]`). Each case moves
+/// the `IF`'s list to the last `NOP`, made a `SAY`, and gives the `IF` a new
+/// empty list, which keeps every other invariant of the arena. The unedited
+/// image of the same text is read.
+#[test]
+fn an_image_whose_comma_list_holds_no_item_is_refused() {
+    let parsed = parse_program(LOGICAL_TEXT.to_vec()).expect("parses");
+    assert!(program_from_image(&program_image(&parsed), LOGICAL_TEXT).is_some());
+    for (what, in_routine) in [("in the main body", false), ("in a routine", true)] {
+        let mut program = parse_program(LOGICAL_TEXT.to_vec()).expect("parses");
+        let body = if in_routine {
+            routine_body(&mut program)
+        } else {
+            &mut program.main
+        };
+        let at = body
+            .instructions
+            .iter()
+            .position(|instruction| matches!(instruction.kind, InstructionKind::If { .. }))
+            .expect("the IF");
+        let InstructionKind::If { condition, .. } = &mut body.instructions[at].kind else {
+            unreachable!("found as an IF");
+        };
+        let list = *condition;
+        let items = body.exprs.push_edges(&[]);
+        let empty = body.exprs.push(NodeKind::Logical(items), 3..3);
+        *condition = empty;
+        let nop = body
+            .instructions
+            .iter()
+            .rposition(|instruction| matches!(instruction.kind, InstructionKind::Nop))
+            .expect("the last NOP");
+        body.instructions[nop].kind = InstructionKind::Say {
+            expression: Some(list),
+        };
+        assert_eq!(
+            checked_program_image(&program).err(),
+            Some(Inconsistent::Arity {
+                node: empty.index()
+            }),
+            "{what}"
+        );
+        assert!(
+            program_from_image(&program_image(&program), LOGICAL_TEXT).is_none(),
+            "{what}: the image is read"
+        );
+    }
+}
+
 const ADDRESS_TEXT: &[u8] =
     b"address system 'echo a'\nsay 'b'\n::routine r\naddress system 'echo c'\nsay 'd'\n";
 
