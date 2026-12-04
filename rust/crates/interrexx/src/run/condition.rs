@@ -1170,7 +1170,9 @@ impl Interp {
                     // activation, and must not deliver them
                     // (`r[instr.finally.deviation.200]`).
                     self.activity.pending_traps.retain(|pending| {
-                        pending.request || pending.activation != here || pending.fragment_depth != depth
+                        pending.request
+                            || pending.activation != here
+                            || pending.fragment_depth != depth
                     });
                     return Ok(Some(exit));
                 }
