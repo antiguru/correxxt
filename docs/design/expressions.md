@@ -369,10 +369,9 @@ The ops interleaved between children come from the child-root events: `PushArg` 
 `TraceOperator`, `TracePrefix`, `TraceFunction`) already follow their node's op, which is the
 post-order the loop visits in.
 
-`native_shape` goes once every node kind has ops (see below); until then it is a scan over the
-slot's range, as `value_only` is. The first change keeps every compile decision as it is, so
-that the golden diff shows only addresses and call registers. With every node addressable, a slot
-compiles natively however deep its calls and sends sit.
+Every node kind has ops, so no check of a slot's shape stands before its emission, and `value_only`
+is a scan over the slot's range. With every node addressable, a slot compiles natively however
+deep its calls and sends sit.
 
 Ops that address a node carry its `ExprId` in place of `(index, slot, path)`: `CallArgs`,
 `TraceFunction`, `Reference` and `ClassAt`. `Op` stays 16 bytes, with room to spare.
@@ -475,7 +474,7 @@ with its echo ops among them. What an expression runs as depends on where it is 
   `ExecValue` and `ExecWith`). Of the instructions that are still one `Op::Exec`, `DROP`,
   `PROCEDURE`, `USE LOCAL`, `CALL ON` and `OFF`, `END`, `CATCH`, `FINALLY`, and the bare or
   constant forms of `REPLY`, `FORWARD`, `NUMERIC`, `RAISE`, `THROW`, `TRACE` and `ADDRESS` evaluate
-  no expression in their step function; `GUARD`'s tests its `WHEN` condition from a value region
+  no expression in their step function; `GUARD` tests its `WHEN` condition from a value region
   or the side table, as described below.
 * **A comma list** compiles each item followed by its test, `ConditionJump` in a clause's stream
   and `ListTest` in a value region. The test raises 34.6 for an item that is not `0` or `1`,
@@ -525,7 +524,8 @@ compiler in three ways:
 * It reads expression nodes only through the ids its ops carry, never by walking a subtree.
 * Every op this design adds gets an arm of its own in `jit_host.rs`'s step match: a native step,
   a `Step::Op` the driver runs from inside the compiled loop (`CallTarget`, `CallDynamic`,
-  `CaseTest`, and `UseArg` but where it skips a default's ops), or a refusal with the reason
+  `CaseTest`, and `UseArg` for a `USE ARG` target with no default; a loop holding a target with
+  a default stays with the driver), or a refusal with the reason
   (`Answer` and `ListTest`, which only a value region holds, past the body's last op). The match's
   catch-all arm refuses the whole loop without saying so, so an op left to it costs speed
   silently; the pull request that adds an op names it there.
@@ -725,13 +725,12 @@ one stack.
 2. **IR compilation as a loop.** `push_native`, `native_shape`, `value_only`, `push_arguments` and
    `push_scope` as loops; ops address nodes by `ExprId`; `NodePath` and the slot-and-path lookup
    go; the plan's `note` scans the slot's range, since a flat chain reaches it before the
-   compiler; a slot holding a call, send or list of more arguments than `u16` holds falls back
-   whole to `Op::EvalExpr`, so `Op::CallExpr`, with its driver functions and JIT arms, goes;
-   goldens are re-recorded. The flat chain that aborts in `push_native` today runs, and so does
-   the chain whose leftmost term is a call, which no longer falls back for width. Register
-   exhaustion raises Error 5 from this step on, because a slot that ran on the evaluator for width
-   now compiles and can pass the register width (see Risks), and so does every other width
-   refusal of the compiler, so that no step leaves a loud refusal a program can reach. A width of
+   compiler; a call, send or list of more arguments than `u16` holds is a width of its clause;
+   `Op::CallExpr`, with its driver functions and JIT arms, goes; goldens are re-recorded. The flat
+   chain that aborts in `push_native` today runs, and so does the chain whose leftmost term is a
+   call. Register exhaustion raises Error 5, because every slot compiles and can pass the register
+   width (see Risks), and so does every other width refusal of the compiler, so that no step
+   leaves a loud refusal a program can reach. A width of
    one clause raises when that clause runs and a width of the body when the body is entered (see
    [IR compilation](#ir-compilation)).
 3. **The scans.** `calls_nothing` as a scan of the slot's range, which `share_tail_key` runs on the
@@ -790,7 +789,7 @@ under a named mistake of the new code.
   a `SYNTAX` condition with code 5 and no subcode at that clause. A program test in the same step
   nests `1 + a~m(1 + a~m(...))`, which keeps two values pending per level, deep enough to pass the
   width while staying under `MAX_EXPR_DEPTH`; it traps the error with `SIGNAL ON SYNTAX` and goes
-  on. The test pins that the slot raises Error 5 at its clause rather than running on the evaluator.
+  on. The test pins that the slot raises Error 5 at its clause.
   In step 7, `1 + (1 + (...))`, `a~m(a~m(...))` and `f(1, f(1, ...))`, which keep one value pending
   per level and so pass the width only past `MAX_EXPR_DEPTH`, raise Error 5 the same way rather
   than 11.1 from the parser.
@@ -856,7 +855,7 @@ on main and fails under the mistake named with it.
   passes the guard. It fails with 99.913 on scans that read only variable and stem nodes.
 * **`::CONSTANT` on both paths.** The `constant_expression_*`, `class_constant_expression_*` and
   `directive_constant_expression_*` corpus programs, unchanged. They fail if the
-  `run_constant_expression` path is dropped with `Interp::eval` or runs with the install level.
+  `run_constant_expression` path is dropped or runs with the install level.
 * **The order of a call's resolution.** The cases listed under Risks, in the shapes that run on
   each engine today. They fail on a compiled call that resolves its target before its arguments.
 
@@ -910,8 +909,7 @@ as follows, in step 6:
 Performance is checked by instruction counts against the pinned binary (`performance.md`): parsing
 allocates one vector per body instead of a box per node and loops instead of recursing, and
 compiling loops instead of recursing, so neither should regress, and the budget says whether it
-did. Retiring the evaluator moves the slots that ran on it onto ops, which the budget measures the
-same way.
+did. Every slot runs on ops, which the budget measures the same way.
 
 ## Risks
 
@@ -938,7 +936,7 @@ same way.
   fault should report the code it reports today; a difference there is a defect of the new parser.
 * **A slot past the register width raises 5.** A slot that passes the register width while staying
   under `MAX_EXPR_DEPTH`, such as `1 + a~m(1 + a~m(...))` nested deep, compiles and raises Error 5
-  rather than falling back to the evaluator. That follows from keeping registers `u16` with no
+  at its clause. That follows from keeping registers `u16` with no
   parking, and the test above pins it.
 * **Golden and image churn.** Every golden with a node address and every recorded image change
   once.
