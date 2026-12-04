@@ -1119,8 +1119,9 @@ block with a CATCH clause encloses the clause that owed the handler, goes on as
 through the block's FINALLY clause, to a CATCH clause further out that takes
 it, or to a `SIGNAL ON` trap in place of the clause's own condition
 ([`r[cond.traps.signal.call]`](r:cond.traps.signal.call)). When the clause
-raises nothing, the handler runs as the clause ends, inside the block, and the
-block's own CATCH clause takes the error ([`r[instr.catch.covers]`](r:instr.catch.covers)).
+raises nothing, the handler runs as the clause ends, inside the block, and a
+CATCH clause around the clause, the block's own or one further out, takes the
+error ([`r[instr.catch.covers]`](r:instr.catch.covers)).
 In cases like the three below, ooRexx drops it: the handler ends at the error,
 and the program goes on with the clause's own condition, or with the next
 clause, as if the handler had returned. It prints `h 4`, `inner 42.3`, `fin`
