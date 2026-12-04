@@ -177,7 +177,7 @@
 <pre><code>DO ... [CATCH [name =] condition [code] [, condition [code]]... [instructions]]... [FINALLY ...] END [name]
 </code></pre>
 <p class="references">rexxref: CATCH and FINALLY Blocks &gt; CATCH Clauses</p>
-<p class="deviations">Deviations: D187, D192, D197</p>
+<p class="deviations">Deviations: D187, D192, D196, D197</p>
 <p>CATCH is a clause at the end of a DO, LOOP or SELECT block. It names the
 conditions it catches, and the instructions that follow it, up to the next
 CATCH, the FINALLY or the END of the block, form its clause. While the block
@@ -1229,6 +1229,29 @@ notready:
 caught 41.1
 done
 </code></pre>
+<div class="rule" id="r-instr.catch.deviation.196"><a href="#r-instr.catch.deviation.196">[instr.catch.deviation.196]</a></div>
+<p>A condition that meets a <code>SIGNAL ON ... NAME</code> trap whose label is missing
+raises <code>SYNTAX 16.1</code> (<a href="../conditions/traps.html#r-cond.traps.signal.label"><code>r[cond.traps.signal.label]</code></a>),
+whether or not the clause is in a block with a CATCH clause that would take
+it: the error is raised where the condition is answered, not in the block, so
+the CATCH clause doesn't take it (<a href="../deviations.html">Deviation 196</a>). Where a
+CATCH clause of a block around the clause would take <code>SYNTAX 16.1</code>, ooRexx
+drops the error, whichever condition met the trap: it goes on with the next
+clause, and here prints <code>next</code>, <code>fin</code> and <code>after</code>, with exit code 0.</p>
+<pre><code class="language-rexx">signal on novalue name nolab
+do
+  y = zz
+  say 'next'
+catch syntax
+  say 'caught'
+finally
+  say 'fin'
+end
+say 'after'
+</code></pre>
+<pre><code class="language-output rc=240">fin
+</code></pre>
+<p class="example-status">Exit code 240.</p>
 <div class="rule" id="r-instr.catch.deviation.197"><a href="#r-instr.catch.deviation.197">[instr.catch.deviation.197]</a></div>
 <p>An EXIT typed at the pause after a CATCH clause, before <a href="#r-instr.catch.trace">the handlers its
 clause owes</a> run, ends the program, routine or method,

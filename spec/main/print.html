@@ -7132,7 +7132,7 @@ call on error lbl =&gt; 25.914
 <pre><code>DO ... [CATCH [name =] condition [code] [, condition [code]]... [instructions]]... [FINALLY ...] END [name]
 </code></pre>
 <p class="references">rexxref: CATCH and FINALLY Blocks &gt; CATCH Clauses</p>
-<p class="deviations">Deviations: D187, D192, D197</p>
+<p class="deviations">Deviations: D187, D192, D196, D197</p>
 <p>CATCH is a clause at the end of a DO, LOOP or SELECT block. It names the
 conditions it catches, and the instructions that follow it, up to the next
 CATCH, the FINALLY or the END of the block, form its clause. While the block
@@ -8184,6 +8184,29 @@ notready:
 caught 41.1
 done
 </code></pre>
+<div class="rule" id="r-instr.catch.deviation.196"><a href="instructions/catch.html#r-instr.catch.deviation.196">[instr.catch.deviation.196]</a></div>
+<p>A condition that meets a <code>SIGNAL ON ... NAME</code> trap whose label is missing
+raises <code>SYNTAX 16.1</code> (<a href="instructions/../conditions/traps.html#r-cond.traps.signal.label"><code>r[cond.traps.signal.label]</code></a>),
+whether or not the clause is in a block with a CATCH clause that would take
+it: the error is raised where the condition is answered, not in the block, so
+the CATCH clause doesn't take it (<a href="instructions/../deviations.html">Deviation 196</a>). Where a
+CATCH clause of a block around the clause would take <code>SYNTAX 16.1</code>, ooRexx
+drops the error, whichever condition met the trap: it goes on with the next
+clause, and here prints <code>next</code>, <code>fin</code> and <code>after</code>, with exit code 0.</p>
+<pre><code class="language-rexx">signal on novalue name nolab
+do
+  y = zz
+  say 'next'
+catch syntax
+  say 'caught'
+finally
+  say 'fin'
+end
+say 'after'
+</code></pre>
+<pre><code class="language-output rc=240">fin
+</code></pre>
+<p class="example-status">Exit code 240.</p>
 <div class="rule" id="r-instr.catch.deviation.197"><a href="instructions/catch.html#r-instr.catch.deviation.197">[instr.catch.deviation.197]</a></div>
 <p>An EXIT typed at the pause after a CATCH clause, before <a href="instructions/catch.html#r-instr.catch.trace">the handlers its
 clause owes</a> run, ends the program, routine or method,
@@ -138004,6 +138027,13 @@ same clause raises the trap's condition and a SYNTAX condition again, the
 SYNTAX condition is answered once. ooRexx answers it a second time at the
 program's next EXIT, with the <code>SIGL</code> and code of the first answer
 (<a href="conditions/traps.html#r-cond.traps.deviation.195">rule</a>). Ruled by the owner on 2026-12-04.</p>
+<h2 id="196-a-missing-signal-trap-label-in-a-block-whose-catch-clause-takes-syntax-161"><a class="header" href="#196-a-missing-signal-trap-label-in-a-block-whose-catch-clause-takes-syntax-161">196. A missing SIGNAL trap label in a block whose CATCH clause takes SYNTAX 16.1</a></h2>
+<p>A condition that meets a <code>SIGNAL ON ... NAME</code> trap whose label is missing
+raises <code>SYNTAX 16.1</code> wherever the clause is. ooRexx drops that error where a
+block around the clause has a CATCH clause that would take <code>SYNTAX 16.1</code>, and
+goes on with the next clause; where no CATCH clause around the clause would take
+it, ooRexx raises the error as interrexx does
+(<a href="instructions/catch.html#r-instr.catch.deviation.196">rule</a>). Ruled by the owner on 2026-12-04.</p>
 <h2 id="197-the-call-trap-handlers-after-an-exit-typed-at-a-catch-clauses-pause"><a class="header" href="#197-the-call-trap-handlers-after-an-exit-typed-at-a-catch-clauses-pause">197. The CALL trap handlers after an EXIT typed at a CATCH clause's pause</a></h2>
 <p>An EXIT typed at the interactive pause after a CATCH clause, where the clause
 the condition came from owes <code>CALL ON</code> handlers, ends the program, routine or
