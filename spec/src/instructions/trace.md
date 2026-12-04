@@ -808,9 +808,10 @@ sub:
 > **Note.** A method or routine that traces from its first clause also
 > writes a line with the flag `>I>` when it is entered and `<I<` when it
 > returns, and the text of those lines names the package. The book does not
-> specify them. A program that the `rexx` command or an embedding's
-> `CallProgram` runs writes neither line, while a program called as a routine
-> does.
+> specify them. A program that the `rexx` command or an embedding runs
+> writes neither line, whether through `CallProgram` or through `RexxStart`
+> as a command, a subroutine or a function, while a program called as a
+> routine does.
 
 ## The tags
 

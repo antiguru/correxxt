@@ -1321,6 +1321,60 @@ fn a_program_callprogram_runs_announces_no_entry() {
     assert_eq!(lines[9..], ["3 *-* exit"], "{stderr}");
 }
 
+/// Under `TRACE R`, a program `RexxStart` runs announces no entry whatever call type the
+/// embedding passes, `RXSUBROUTINE` and `RXFUNCTION` as much as `RXCOMMAND`; a `::ROUTINE` it
+/// calls still does. Measured on the oracle with the same driver and programs (#1325).
+#[test]
+fn a_program_rexxstart_runs_announces_no_entry_for_any_call_type() {
+    let output = run_driver(
+        "rexxstart_trace",
+        &[
+            ("p.rex", "trace r\nsay 'x'\nexit 3\n"),
+            (
+                "q.rex",
+                "trace r\ncall r\nexit\n::routine r\ntrace r\nsay 'in r'\n",
+            ),
+        ],
+        &["p.rex", "q.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "x\nx\nx\nin r\nin r\nin r\n"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let lines: Vec<&str> = stderr.lines().map(str::trim_start).collect();
+    let runs: Vec<&[&str]> = lines
+        .split(|line| line.starts_with("-- "))
+        .skip(1)
+        .collect();
+    assert_eq!(runs.len(), 6, "{stderr}");
+    for run in &runs[..3] {
+        assert_eq!(
+            **run,
+            [
+                "2 *-* say 'x'",
+                ">>>   \"x\"",
+                "3 *-* exit 3",
+                ">>>   \"3\""
+            ],
+            "{stderr}"
+        );
+    }
+    for run in &runs[3..] {
+        assert_eq!(run.len(), 6, "{stderr}");
+        assert_eq!(run[0], "2 *-* call r", "{stderr}");
+        assert!(run[1].starts_with(">I> Routine \"R\""), "{stderr}");
+        assert_eq!(
+            run[2..4],
+            ["6 *-* say 'in r'", ">>>   \"in r\""],
+            "{stderr}"
+        );
+        assert!(run[4].starts_with("<I< Routine \"R\""), "{stderr}");
+        assert_eq!(run[5], "3 *-* exit", "{stderr}");
+    }
+}
+
 /// Review Focus 5: two instances in one process. `.local` is each instance's own, and so is
 /// `.environment` (Deviation 85; the oracle's second instance sees the first's entry), and a
 /// SIGINT to the process halts a program running in each.
