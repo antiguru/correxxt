@@ -26939,7 +26939,7 @@ SYNTAX 13.1
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="condition-traps"><a class="header" href="#condition-traps">Condition traps</a></h1>
 <p class="references">ANSI: 8.2.4, 8.4.1; rexxref: Conditions and Condition Traps &gt; Action Taken when a Condition Is Trapped</p>
-<p class="deviations">Deviations: D64, D75, D104, D190, D195</p>
+<p class="deviations">Deviations: D64, D75, D104, D190, D195, D198</p>
 <p>A trap is the setting that tells the interpreter what to do when a condition
 is raised, and there is one for each condition. A SIGNAL trap moves control
 to a label as SIGNAL does and abandons the clause that raised the condition.
@@ -27462,7 +27462,12 @@ after SIGL
 it makes to the states of the traps are undone when it returns: a CALL OFF in
 it does not leave the trap <code>OFF</code>, and a CALL ON with another name does not
 change the name. While it runs, the state of the trap that called it is
-<code>DELAY</code>, as <a href="conditions/../builtins/condition.html#r-bif.condition.status">CONDITION</a> shows.</p>
+<code>DELAY</code>, as <a href="conditions/../builtins/condition.html#r-bif.condition.status">CONDITION</a> shows. A handler that an error
+leaves, where a <code>SIGNAL ON</code> trap or a CATCH clause of an activation the
+error reaches takes it, has stopped running too, and the trap that called it is <code>ON</code> again
+(<a href="conditions/traps.html#r-cond.traps.deviation.198">Deviation 198</a>). Where the trap that takes the
+error is the handler's own, the program goes on inside the handler, and the
+trap stays <code>DELAY</code> for as long as it does.</p>
 <pre><code class="language-rexx">n = 0
 call on user foo name h
 call r
@@ -27944,6 +27949,65 @@ r:
 syntax 1 14 41 41.1
 syntax 2 5 42 42.3
 end 2
+</code></pre>
+<div class="rule" id="r-cond.traps.deviation.198"><a href="conditions/traps.html#r-cond.traps.deviation.198">[cond.traps.deviation.198]</a></div>
+<p>When an error leaves a <code>CALL ON</code> handler and a <code>SIGNAL ON</code> trap or a CATCH
+clause of an activation the error reaches takes it, the handler has stopped
+running, and
+the CALL trap is <code>ON</code> again
+(<a href="conditions/traps.html#r-cond.traps.call.state"><code>r[cond.traps.call.state]</code></a>): a condition raised
+for it later calls the routine again. ooRexx keeps the trap <code>DELAY</code> after such
+a handler, so it calls the routine no more until a CALL ON or CALL OFF for the
+condition; for the first example below it prints <code>r</code>, <code>syntax 1 5 41 41.1</code>,
+<code>syntax 2 5 42 42.3</code> and <code>end 2</code> (<a href="conditions/../deviations.html">Deviation 198</a>). Where a
+CATCH clause around the clause takes the error, ooRexx also drops the error
+itself and goes on as if the handler had returned, so for the second example
+it prints <code>r</code>, <code>pass 1</code>, <code>pass 2</code> and <code>end</code>.</p>
+<pre><code class="language-rexx">call on notready name r
+signal on syntax
+n = 0
+again:
+if n &lt; 2 then x = linein('no-such-file.txt') || (1/0)
+say 'end' n
+exit
+syntax:
+  n = n + 1
+  c = condition('o')
+  say 'syntax' n sigl rc c~code
+  signal on syntax
+  signal again
+r: procedure
+  say 'r'
+  y = 1 + 'a'
+  return
+</code></pre>
+<pre><code class="language-output">r
+syntax 1 5 41 41.1
+r
+syntax 2 5 41 41.1
+end 2
+</code></pre>
+<pre><code class="language-rexx">call on notready name r
+do i = 1 to 2
+  do
+    x = linein('no-such-file.txt')
+    say 'pass' i
+  catch syntax
+    say 'caught' i condition('o')~code
+  end
+end
+say 'end'
+exit
+r: procedure
+  say 'r'
+  y = 1 + 'a'
+  return
+</code></pre>
+<pre><code class="language-output">r
+caught 1 41.1
+r
+caught 2 41.1
+end
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="condition-information"><a class="header" href="#condition-information">Condition information</a></h1>
 <p class="references">ANSI: 8.4.1, 9.5.3; rexxref: Conditions and Condition Traps &gt; Condition Information; Conditions and Condition Traps &gt; Condition Information &gt; Condition Object</p>
@@ -138041,6 +138105,13 @@ method, as an EXIT in a clause does, after the handlers have run, traced and
 paused as at any other time. ooRexx runs the handler without pausing and traces
 it one level less deep, except where the block is in an internal routine, where
 it runs none (<a href="instructions/catch.html#r-instr.catch.deviation.197">rule</a>). Ruled by the owner on 2026-12-04.</p>
+<h2 id="198-the-state-of-a-call-trap-whose-handler-an-error-left"><a class="header" href="#198-the-state-of-a-call-trap-whose-handler-an-error-left">198. The state of a CALL trap whose handler an error left</a></h2>
+<p>When an error leaves a <code>CALL ON</code> handler and a <code>SIGNAL ON</code> trap or a CATCH
+clause of an activation the error reaches takes it, the handler has stopped
+running, and the CALL trap is <code>ON</code> again, so a condition raised for it later calls the
+routine again. ooRexx keeps the trap <code>DELAY</code> until a CALL ON or CALL OFF for
+the condition (<a href="conditions/traps.html#r-cond.traps.deviation.198">rule</a>). Ruled by the owner on
+2026-12-04.</p>
 
                     </main>
 
