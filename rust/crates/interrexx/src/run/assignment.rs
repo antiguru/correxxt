@@ -1,4 +1,5 @@
 use super::*;
+use crate::ir::ClauseRegions;
 
 impl Interp {
     /// Everything one assignment does once its value has been evaluated:
@@ -128,8 +129,10 @@ impl Interp {
         }
     }
 
-    /// Writes `value` through one assignment *target expression*, and traces
-    /// the write.
+    /// Writes `value` through one assignment target that is a name -- a
+    /// simple variable, a stem or a compound -- and traces the write. A
+    /// message term is a target of `PARSE` and `USE ARG` only, which assign
+    /// it through [`Interp::assign_target`].
     pub(crate) fn assign_expr_target(
         &mut self,
         code: &Code<'_>,
@@ -148,64 +151,99 @@ impl Interp {
             ExprView::Compound(id) => {
                 self.assign_name_target(code, NameShape::Compound, id, value, indent, at)
             }
-            // the term's `NAME=` sent with the value ahead of its own
-            // arguments, each argument traced as a result.
-            ExprView::Message {
-                target: receiver,
-                name,
-                super_class,
-                args,
-                ..
-            } => {
-                let receiver = self.eval(code, receiver)?;
-                self.roots.activity_mut().push_temp(receiver);
-                let scope = match super_class {
-                    Some(super_class) => {
-                        let scope = self.eval(code, super_class)?;
-                        self.roots.activity_mut().push_temp(scope);
-                        Some(scope)
-                    }
-                    None => None,
-                };
-                let mut values = vec![Some(value)];
-                for arg in args.iter() {
-                    let evaluated = match arg {
-                        Some(expr) => {
-                            let evaluated = self.eval(code, expr)?;
-                            self.roots.activity_mut().push_temp(evaluated);
-                            Some(evaluated)
-                        }
-                        None => None,
-                    };
-                    if let Some(shown) = evaluated
-                        .map(|value| self.result_text(value))
-                        .transpose()?
-                        .flatten()
-                    {
-                        self.trace_result(indent, &shown);
-                    } else if evaluated.is_none() {
-                        self.trace_result(indent, b"");
-                    }
-                    values.push(evaluated);
-                }
-                let mut setter = name.to_vec();
-                setter.push(b'=');
-                self.validate_scope_override(receiver, scope)?;
-                let caller = self.caller();
-                let answer = pinned!(
-                    self,
-                    crate::pinning::PinKind::TreeSend,
-                    self.send_message(receiver, &setter, scope, &values, caller)
-                )?;
-                if let Some(answer) = answer
-                    && let Some(shown) = self.intermediate_text(answer)?
-                {
-                    self.trace_assignment(indent, &setter, &shown, answer);
-                }
-                Ok(())
-            }
             other => Err(Loud::expression(other).into()),
         }
+    }
+
+    /// Writes `value` through the `PARSE` or `USE ARG` target `target`, and
+    /// traces the write. A message term's parts -- the receiver, the scope
+    /// and each argument, in that order -- are evaluated here, when the
+    /// target is assigned (`r[parse.templates.targets]`,
+    /// `r[instr.use.message]`), each from its value region in `regions`, and
+    /// each argument traced as a result; then its setter is sent.
+    pub(crate) fn assign_target(
+        &mut self,
+        code: &Code<'_>,
+        regions: &ClauseRegions<'_>,
+        target: ExprId,
+        value: ObjRef,
+        indent: usize,
+    ) -> Result<(), Failure> {
+        let target = code.body.expr(target);
+        let ExprView::Message {
+            target: receiver,
+            name,
+            super_class,
+            args,
+            ..
+        } = target.kind()
+        else {
+            return self.assign_expr_target(code, target, value, indent, None);
+        };
+        // Rooted here across the regions and the setter, which run Rexx code
+        // and so can collect: a `USE ARG` default's register is the clause's,
+        // and a target's regions may reuse it.
+        self.roots.activity_mut().push_temp(value);
+        let receiver = self.run_region(code, regions, receiver.id())?;
+        self.roots.activity_mut().push_temp(receiver);
+        let scope = match super_class {
+            Some(super_class) => {
+                let scope = self.run_region(code, regions, super_class.id())?;
+                self.roots.activity_mut().push_temp(scope);
+                Some(scope)
+            }
+            None => None,
+        };
+        let mut values = vec![Some(value)];
+        for arg in args.iter() {
+            let evaluated = match arg {
+                Some(expr) => {
+                    let evaluated = self.run_region(code, regions, expr.id())?;
+                    self.roots.activity_mut().push_temp(evaluated);
+                    Some(evaluated)
+                }
+                None => None,
+            };
+            if let Some(shown) = evaluated
+                .map(|value| self.result_text(value))
+                .transpose()?
+                .flatten()
+            {
+                self.trace_result(indent, &shown);
+            } else if evaluated.is_none() {
+                self.trace_result(indent, b"");
+            }
+            values.push(evaluated);
+        }
+        self.assign_message_target(receiver, name, scope, &values, indent)
+    }
+
+    /// Sends `name=` to `receiver`, scoped to `scope`, with `values`: the
+    /// assigned value ahead of the target's own arguments. A Rexx setter
+    /// runs on this Rust stack, so the send is pinned.
+    pub(crate) fn assign_message_target(
+        &mut self,
+        receiver: ObjRef,
+        name: &[u8],
+        scope: Option<ObjRef>,
+        values: &[Option<ObjRef>],
+        indent: usize,
+    ) -> Result<(), Failure> {
+        let mut setter = name.to_vec();
+        setter.push(b'=');
+        self.validate_scope_override(receiver, scope)?;
+        let caller = self.caller();
+        let answer = pinned!(
+            self,
+            crate::pinning::PinKind::TargetSend,
+            self.send_message(receiver, &setter, scope, values, caller)
+        )?;
+        if let Some(answer) = answer
+            && let Some(shown) = self.intermediate_text(answer)?
+        {
+            self.trace_assignment(indent, &setter, &shown, answer);
+        }
+        Ok(())
     }
 
     /// Writes `value` through the variable `id` names, of the given shape,
@@ -254,7 +292,7 @@ impl Interp {
                 }
             }
             // `a.b = expr`: resolve the tail key the same way reading
-            // `a.b` would (`eval_node`'s own `Compound` arm), then
+            // `a.b` would (`read_symbol`'s `Compound` read), then
             // mutate that one tail in place through `stem_set`.
             NameShape::Compound => {
                 // `read_symbol`'s own compound tripwire, on the writing

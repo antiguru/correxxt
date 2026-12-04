@@ -697,14 +697,10 @@ fn compare_inline_cases(cases: &[InlineCase]) {
     }
 }
 
-// **The two known engine divergences are gone with the engine.** Both were a
-// `CALL ON` handler that itself raised a second trapped condition, where the
-// tree-walker dropped a queued handler the compiled stream delivered. The
-// table recorded what each engine printed and what the oracle printed, and in
-// both rows the compiled stream's answer was the oracle's -- so retiring the
-// tree-walker settles them by removing the side that was wrong, and there is
-// no divergence left to record. The programs themselves are not lost: the
-// oracle harnesses run that shape.
+// **There is no engine divergence to record.** A `CALL ON` handler that itself
+// raises a second trapped condition delivers the queued handler, as the oracle
+// does, and the compiled stream is the only engine that runs it. The oracle
+// harnesses run that shape.
 const INLINE_PATH: &str = "/nonexistent/ir-dual-case.rex";
 
 /// One program, run once per engine.

@@ -279,6 +279,7 @@ run
 t = 0
 do
   do i = 1 to 10000
+    x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
     t = t + i
     if i = 9500 then throw user stop description 'late'
   end

@@ -1,9 +1,8 @@
-//! Expression evaluation, parts one and two: terms, arithmetic,
-//! concatenation, comparison and logic.
+//! The operators: arithmetic, concatenation, comparison and logic, over
+//! values the compiled ops hand them, and the reads and trace lines those ops
+//! share.
 
-use crate::activation::CallType;
 use crate::error::Raised;
-use crate::run::{CallResolution, Resolved, Started, function_started};
 use crate::value::{
     PieceSlot, QuickOperand, Referent, TEXT_SCRATCH, canonical_small_int, exact_small_int,
     within_digits,
@@ -12,14 +11,8 @@ use crate::{Code, Failure, Interp, Loud, StackSpan};
 use interrexx_core::{Body, Bytes, Decoded, INLINE_BYTES, INLINE_TEXT, NotNumeric, ObjRef};
 use interrexx_num::{ArithError, CompareOp, DivOp, Number, Scaled};
 use interrexx_parse::{
-    Args, ExprId, ExprRef, ExprView, Exprs, NodeKind, Operator, PrefixOp, SymbolId, Target,
+    ExprId, ExprRef, ExprView, Exprs, NodeKind, Operator, PrefixOp, SymbolId, Target,
 };
-
-/// The evaluation-depth limit: `eval`'s own recursion, one level per
-/// left-deep term, refuses anything past this depth with 11.1 ("Insufficient
-/// control stack space") rather than letting the interpreter thread's guard
-/// page abort the process silently.
-const MAX_EVAL_DEPTH: usize = 100_000;
 
 /// Which of the three bare-symbol reads an expression is, carried where the
 /// `NodeKind` itself is not.
@@ -60,9 +53,15 @@ pub(crate) enum SymbolRead {
 }
 
 impl Interp {
-    /// Evaluates one expression node, and keeps the depth bookkeeping the
-    /// evaluation-depth limit needs.
-    pub(crate) fn enter_eval_node<T>(&mut self, anchor: *const T) -> Result<(), Failure> {
+    /// Enters one call or send level: counts it in `activity.depth` for
+    /// [`StackSpan`], and raises 11.1 when the thread's stack has too little
+    /// left for the level to run. The caller leaves the level by decrementing
+    /// `activity.depth` once the callee has answered. The count itself is not
+    /// limited here: a level whose callee runs Rexx code (a body, or a
+    /// `::CONSTANT` expression) pushes an activation, and the activation limit
+    /// (`MAX_ACTIVATION_DEPTH`) is checked before that push, so it bounds
+    /// those levels; the stack check bounds the rest.
+    pub(crate) fn enter_call_level<T>(&mut self, anchor: *const T) -> Result<(), Failure> {
         let here = anchor.addr();
 
         self.activity.depth += 1;
@@ -75,76 +74,22 @@ impl Interp {
             self.activity.stack_deepest = here;
         }
 
-        // The evaluation-depth limit, checked **after** the bookkeeping above
-        // so a run that trips it still gets an accurate `StackSpan` (the
-        // deepest level reached is this one, not the one before it). `>
-        // MAX_EVAL_DEPTH`, not `>=`: a 100,000-term left-deep expression
-        // reaches depth exactly 100,000 and survives to print an answer at that
-        // depth (Deviation 2), so the check must fire one level *above* the
-        // deepest one that must be handled, or the one depth we are supposed to
-        // match becomes the first one we refuse.
-        if self.activity.depth > MAX_EVAL_DEPTH || self.stack_exhausted(anchor) {
+        // Checked after the bookkeeping above, so a run that runs out of stack
+        // still gets an accurate `StackSpan`: the deepest level reached is this
+        // one, not the one before it.
+        if self.stack_exhausted(anchor) {
             self.activity.depth -= 1;
             return Err(Raised::insufficient_stack().into());
         }
         Ok(())
     }
 
-    pub(crate) fn eval(&mut self, code: &Code<'_>, expr: ExprRef<'_>) -> Result<ObjRef, Failure> {
-        let probe = 0u8;
-        self.enter_eval_node(&raw const probe)?;
-        let value = self.eval_node(code, expr);
-        self.activity.depth -= 1;
-        // `TRACE I`'s own value events, inserted here and in
-        // [`Interp::eval_in_parse`], which repeats this depth bookkeeping, so a
-        // post-order event with the value already in hand needs no threading
-        // through `eval_node`'s own arms at all. Only `Ok` gets one: a raise
-        // has no value to show, and a trace never shows one for a failing
-        // sub-expression either (the *clause* echo already happened, and the
-        // raise's own report is what follows).
-        if let Ok(v) = &value
-            && self.tracing_intermediates()
-            && self.trace_intermediate_held(code, expr, *v)
-        {
-            return Err(self.take_held_trace_failure());
-        }
-        value
-    }
-
-    /// [`Interp::eval`] for PARSE's source and patterns, taking its trace
-    /// hook's `Result` in place: measured by callgrind, `eval`'s own shape
-    /// there costs `parse` +0.32%, and this shape in `eval` costs
-    /// `pingguard` +0.07%.
-    pub(crate) fn eval_in_parse(
-        &mut self,
-        code: &Code<'_>,
-        expr: ExprRef<'_>,
-    ) -> Result<ObjRef, Failure> {
-        let probe = 0u8;
-        self.enter_eval_node(&raw const probe)?;
-        let value = self.eval_node(code, expr);
-        self.activity.depth -= 1;
-        if let Ok(v) = &value {
-            self.trace_intermediate(code, expr, *v)?;
-        }
-        value
-    }
-
-    /// [`Interp::trace_intermediate_event`], its condition held for
-    /// [`Interp::take_held_trace_failure`], answering whether it failed.
-    #[cold]
-    #[inline(never)]
-    fn trace_intermediate_held(&mut self, code: &Code<'_>, expr: ExprRef<'_>, v: ObjRef) -> bool {
-        let traced = self.trace_intermediate_event(code, expr, v);
-        self.hold_trace_failure(traced)
-    }
-
     /// `>L>`/`>V>`/`>E>`/`>C>`/`>O>`/`>P>`/`>F>`, dispatched on `expr.kind`
     /// (`>A>` is not here: an argument's line belongs to the *call site*
     /// that evaluated it, not to the argument expression's own node --
-    /// `Interp::invoke_call`, `run/call.rs`, owns it) --
-    /// `eval`'s own hook, called once per node with `value` already
-    /// computed. A no-op immediately when `!self.tracing_intermediates()`
+    /// `Op::PushArg` owns it) -- the line a trace op emits for the node it
+    /// names, with `value` already computed. A no-op immediately when
+    /// `!self.tracing_intermediates()`
     /// (`TRACE I` only; `TRACE R` never reaches any of these, measured),
     /// so the match below only ever runs its own `to_text` cost under `I`.
     #[inline]
@@ -204,7 +149,7 @@ impl Interp {
                 self.echo_symbol_read(code, id, value)?;
             }
             // `.NIL`/`.TRUE`/`.FALSE` -- `>E>`. The other `DotVariable` names all fail loudly
-            // before reaching here (`eval_node`'s own arm), so this is
+            // before reaching here (`environment_symbol`), so this is
             // exhaustive over what can arrive.
             ExprView::DotVariable(id) => self.echo_environment_symbol(code, id, value)?,
             // `>P>`, not `>O>` -- a prefix operator's line is its own, which
@@ -245,7 +190,7 @@ impl Interp {
             // `CALL`. The tag is the name as the call site spells it: a
             // symbol target arrives already upcased and a literal one
             // verbatim (`interrexx-parse`'s own `CallTarget`), which is the same
-            // pair of spellings `eval_call` resolves against.
+            // pair of spellings `Op::CallArgs` resolves against.
             ExprView::Call { target, .. } => {
                 let name = match target {
                     Target::Symbol(id) => code.symbols.name(id).as_bytes().to_vec(),
@@ -277,23 +222,23 @@ impl Interp {
             // hook does not own: the message-assignment form is an
             // instruction that never evaluates its term as an expression, so
             // a hook arm would print the line for one of the two forms only.
-            // `Interp::message_term` (`dispatch.rs`) emits it instead, at the
-            // same point in the sequence this hook would have.
+            // The send ops emit it instead (`Interp::trace_sent`), at the same
+            // point in the sequence this hook would have.
             ExprView::Message { .. } => {}
             // A comma list (`NodeKind::Logical`) has no value line of its
-            // own -- each element is a full `eval` call in its own right
-            // (`eval_logical_list`), and traces itself through this same
-            // function when it runs. Every other unimplemented `NodeKind`
-            // never reaches here at all (`eval_node`'s own loud fallback).
+            // own -- each element is an expression of its own, whose `>>>`
+            // line `Op::ListTest` or `Op::ConditionJump` traces. No other
+            // node kind has a value line.
             _ => {}
         }
         Ok(())
     }
 
-    /// One bare symbol's read: the whole of what `eval_node`'s own
-    /// `Variable`/`Stem`/`Compound` arms do, entered from there and from
-    /// `crate::ir::Op::Load`. `chunk` is the load's own, which holds the
-    /// memo an environment read's `at` names; the tree walk has none.
+    /// One bare symbol's read, for a `Variable`, `Stem` or `Compound` node,
+    /// entered from `crate::ir::Op::Load`, from a template operand the engine
+    /// reads itself and from a `(name)` selector of a variable list. `chunk` is
+    /// the load's own, which holds the memo an environment read's `at` names;
+    /// the other two have none.
     pub(crate) fn read_symbol(
         &mut self,
         code: &Code<'_>,
@@ -466,148 +411,8 @@ impl Interp {
         Ok(())
     }
 
-    pub(crate) fn eval_node(
-        &mut self,
-        code: &Code<'_>,
-        expr: ExprRef<'_>,
-    ) -> Result<ObjRef, Failure> {
-        match expr.kind() {
-            ExprView::Literal(bytes) => Ok(self.literal(bytes)),
-            // A constant's value is its own upcased spelling, which is
-            // observable rather than incidental: `say 1e5` prints `1E5`.
-            ExprView::Constant(id) => Ok(self.literal(code.symbols.name(id).as_bytes())),
-            // The three bare-symbol reads, each through the one function
-            // `crate::ir::Op::Load` enters with the slot already resolved.
-            // They are three *different* operations sharing one entry point,
-            // not one operation under three spellings -- `read_symbol`'s own
-            // doc comment has what separates them -- so the dispatch is on a
-            // kind rather than absent.
-            ExprView::Variable(id) => self.read_symbol(code, None, SymbolRead::Simple, id, None),
-            ExprView::Stem(id) => self.read_symbol(code, None, SymbolRead::Stem, id, None),
-            ExprView::Compound(id) => self.read_symbol(code, None, SymbolRead::Compound, id, None),
-
-            ExprView::DotVariable(id) => self.environment_symbol(code, id),
-
-            ExprView::Prefix { op, operand } => self.eval_prefix(code, op, operand),
-
-            // Arithmetic (`+ - * / % // **`), through `interrexx-num` under the
-            // settings in force *now* -- the rendering of the result is fixed
-            // at creation (D15),
-            // but the DIGITS/FORM an operation computes *under* is always
-            // the activation's current ones, read fresh on every call. Ahead
-            // of the arm below, which is every *other* binary operator, so
-            // that arithmetic reaches `eval_arithmetic`: `**`'s exponent is
-            // not converted the way its base is, and that asymmetry has
-            // nowhere to live in a shared operand path.
-            ExprView::Binary { op, left, right } if is_arithmetic(op) => {
-                self.eval_arithmetic(code, op, left, right)
-            }
-
-            // Concatenation, comparison and `&`/`|`/`&&`, which share this operand
-            // prologue exactly: **both operands are always evaluated, left
-            // then right, and never short-circuited** -- measured, `say (0 &
-            // 'x')` raises 34.901 on `"x"` though the result is already
-            // decided. What each operator then does with two values is
-            // `apply_binary`, entered from here and from
-            // `crate::ir::Op::Binary`.
-            ExprView::Binary { op, left, right } if is_native_binary(op) && !is_arithmetic(op) => {
-                let frame = self.roots.activity_mut().push_frame();
-                let left_value = self.eval(code, left)?;
-                self.roots.activity_mut().push_temp(left_value);
-                let right_value = self.eval(code, right)?;
-                self.roots.activity_mut().push_temp(right_value);
-                // Bound rather than propagated with `?`, so the frame is
-                // popped on the failure path too -- an operator's own raise
-                // discards its operands here, where the `?` on an operand's
-                // evaluation above leaves them for `Op::Clause`'s region to
-                // truncate. The module doc has why both are safe.
-                let text = compares_as_text(expr.exprs(), expr.id());
-                let result = self.apply_binary_op(op, text, left_value, right_value);
-                self.roots.activity_mut().pop_frame(frame);
-                result
-            }
-
-            // The comma-separated conditional list (`IF a, b THEN`, and
-            // `WHEN`/`GUARD`/`WHILE`/`UNTIL`'s own versions of the same
-            // syntax) -- see `eval_logical_list`'s own doc comment for the
-            // short-circuit and sub-number this arm alone can give it.
-            ExprView::Logical(items) => self.eval_logical_list(code, items),
-
-            // `>name`/`<name` answers a `VariableReference`, the variable
-            // itself rather than its value: `vr = 5; o = >vr; say o~class~id`
-            // is `VariableReference`, and `o~value = 7` writes `vr`.
-            ExprView::VariableReference { symbol, stem } => {
-                self.variable_reference(code, symbol, stem)
-            }
-
-            // `f(...)`/`"f"(...)` -- see `eval_call`'s own doc.
-            ExprView::Call { target, args } => self.eval_call(code, target, args),
-
-            // `target~name(...)`, `target~~name(...)` and `target[...]`
-            // -- see `Interp::message_term` (`dispatch.rs`) for
-            // the evaluation order and `Interp::resolve_in`/`Interp::invoke`
-            // for the send itself. The **expression** form only: the
-            // message-assignment form is an instruction and never an
-            // expression, so `assigned` is `None` here.
-            ExprView::Message {
-                target,
-                name,
-                super_class,
-                args,
-                cascade,
-            } => pinned!(
-                self,
-                crate::pinning::PinKind::TreeSend,
-                self.message_term(
-                    code,
-                    &crate::dispatch::MessageTerm {
-                        target,
-                        name,
-                        super_class,
-                        args,
-                        cascade,
-                        assigned: None,
-                    },
-                )
-            )?
-            .ok_or_else(|| Raised::no_result(name).into()),
-
-            _ => self.eval_cold(code, expr),
-        }
-    }
-
-    /// Every expression form the match above does not name: `(a, b, ...)`, and
-    /// the ones that fail loudly.
-    #[inline(never)]
-    fn eval_cold(&mut self, code: &Code<'_>, expr: ExprRef<'_>) -> Result<ObjRef, Failure> {
-        match expr.kind() {
-            // The list evaluation builds an array of the list's own length and fills the
-            // positions that were written.
-            ExprView::List(items) => self.eval_list(code, items),
-            // `ns:Name`, the qualified class lookup. The `>N>` line it owes
-            // is this hook's sibling below, in `trace_intermediate`.
-            ExprView::ClassResolver { namespace, name } => {
-                self.resolve_class_at(code, namespace, name)
-            }
-            // `ns:name(...)`, resolved against that namespace's public
-            // routines alone -- so none of `resolve_call`'s four steps runs,
-            // and a builtin of the same name is never reached. Measured,
-            // `rexx:length('abc')` is 43.902 rather than `3`.
-            ExprView::QualifiedCall {
-                namespace,
-                name,
-                args,
-            } => {
-                let namespace = code.symbols.name(namespace).as_bytes();
-                let name = code.symbols.name(name).as_bytes();
-                self.eval_call_resolved(code, CallResolution::Qualified { namespace }, name, args)
-            }
-            other => Err(Loud::expression(other).into()),
-        }
-    }
-
     /// The class `namespace:name` names, from the running program's
-    /// namespaces; [`crate::ir::Op::ClassAt`] and the walker share it.
+    /// namespaces, for [`crate::ir::Op::ClassAt`].
     pub(crate) fn resolve_class_at(
         &mut self,
         code: &Code<'_>,
@@ -618,113 +423,6 @@ impl Interp {
         let name = code.symbols.name(name).as_bytes().to_vec();
         let package = self.running_program().ok_or_else(Loud::missing_body)?;
         self.namespace_class(package, &namespace, &name)
-    }
-
-    /// `NodeKind::List`: a fresh `.Array` whose slots are the list's
-    /// positions.
-    #[inline(never)]
-    fn eval_list(&mut self, code: &Code<'_>, items: Args<'_>) -> Result<ObjRef, Failure> {
-        let frame = self.roots.activity_mut().push_frame();
-        let indent = self.activity.clause_state.current_value_indent;
-        let mut slots = Vec::with_capacity(items.len());
-        for item in items.iter() {
-            let Some(expr) = item else {
-                slots.push(None);
-                continue;
-            };
-            let value = self.eval(code, expr)?;
-            self.roots.activity_mut().push_temp(value);
-            if let Some(rendered) = self.intermediate_text(value)? {
-                self.trace_argument(indent, &rendered);
-            }
-            slots.push(Some(value));
-        }
-        let array = self.alloc_charged(interrexx_core::BehaviourId::ARRAY, Body::array(slots));
-        self.roots.activity_mut().push_temp(array);
-        if let Some(rendered) = self.result_text(array)? {
-            self.trace_result(indent, &rendered);
-        }
-        self.roots.activity_mut().pop_frame(frame);
-        Ok(array)
-    }
-
-    /// `NodeKind::Call`: the internal-function form, evaluated for its
-    /// value rather than run as a clause of its own.
-    fn eval_call(
-        &mut self,
-        code: &Code<'_>,
-        target: Target<'_>,
-        args: Args<'_>,
-    ) -> Result<ObjRef, Failure> {
-        let (name, search_labels) = view_target_name(code, target);
-        // Held until the arguments have run -- `Interp::resolved_after_
-        // arguments` has the details and the two measurements.
-        let fixed = self.resolve_fixed_call(name, search_labels);
-        let fixed = self.resolved_after_arguments(code, fixed, args)?;
-        self.eval_call_resolved(code, Self::unkept_resolution(fixed), name, args)
-    }
-
-    /// [`eval_call`]'s second half: everything after the resolution, on
-    /// this Rust stack, so a pinned frame.
-    pub(crate) fn eval_call_resolved(
-        &mut self,
-        code: &Code<'_>,
-        resolution: CallResolution<'_>,
-        name: &[u8],
-        args: Args<'_>,
-    ) -> Result<ObjRef, Failure> {
-        pinned!(self, crate::pinning::PinKind::TreeEval, {
-            let started = self.begin_eval_call(code, resolution, name, args);
-            started.and_then(|started| self.complete_function(started))
-        })
-    }
-
-    /// [`Interp::eval_call_resolved`] up to the point its callee's body would
-    /// run.
-    pub(crate) fn begin_eval_call(
-        &mut self,
-        code: &Code<'_>,
-        resolution: CallResolution<'_>,
-        name: &[u8],
-        args: Args<'_>,
-    ) -> Result<Started<ObjRef>, Failure> {
-        // **A builtin goes straight to its own entry point**, which is the
-        // same call `invoke_call` would make and answers the value this
-        // function wants: none of `function_value`'s arms can apply to it, since
-        // it runs no activation and so can neither exit nor return nothing.
-        // What the detour cost is the `Ended` -- wider than a register pair,
-        // so built in memory here and read back out one line later, on the
-        // path every `length(...)`/`substr(...)` in a program takes.
-        if let CallResolution::Settled(Resolved::Builtin(target)) = resolution {
-            return self
-                .invoke_builtin_call(code, target, name, args)
-                .map(Started::Ran);
-        }
-        // `CallType::Function`: this is the function-invocation route, and a
-        // `::ROUTINE` reached this way answers `FUNCTION` as `PARSE SOURCE`'s
-        // second word where the same body reached by `CALL` answers
-        // `SUBROUTINE`. Measured in one program, the same routine both ways.
-        let begun = self.begin_invoke_call(code, resolution, name, args, CallType::Function)?;
-        function_started(begun, name)
-    }
-
-    /// `+`/`-`/`\`, over an operand this
-    /// evaluates out of the tree.
-    fn eval_prefix(
-        &mut self,
-        code: &Code<'_>,
-        op: PrefixOp,
-        operand: ExprRef<'_>,
-    ) -> Result<ObjRef, Failure> {
-        let frame = self.roots.activity_mut().push_frame();
-        let value = self.eval(code, operand)?;
-        self.roots.activity_mut().push_temp(value);
-        // Bound rather than propagated with `?`, so the frame is popped on the
-        // failure path too -- the shape `eval_node`'s own binary arm has, and
-        // the module doc has why both it and the `?` above are safe.
-        let result = self.apply_prefix(op, value);
-        self.roots.activity_mut().pop_frame(frame);
-        result
     }
 
     /// `op value` for the prefix operators `+`, `-` and `\`.
@@ -797,36 +495,6 @@ impl Interp {
             }
         };
         Ok(result)
-    }
-
-    /// The seven arithmetic operators, sharing one operand-evaluation and
-    /// error-conversion path.
-    fn eval_arithmetic(
-        &mut self,
-        code: &Code<'_>,
-        op: Operator,
-        left: ExprRef<'_>,
-        right: ExprRef<'_>,
-    ) -> Result<ObjRef, Failure> {
-        let frame = self.roots.activity_mut().push_frame();
-        let left_value = self.eval(code, left)?;
-        self.roots.activity_mut().push_temp(left_value);
-        let right_value = self.eval(code, right)?;
-        self.roots.activity_mut().push_temp(right_value);
-
-        // The two halves in the order they are tried, which is the whole of
-        // what this function decides once its operands are values. Both are
-        // entered from `crate::ir::Op::Arith` as well, which is why they are
-        // functions rather than the two blocks they used to be: the compiled
-        // op has its operands in registers rather than in nodes, and
-        // everything past that point is the same arithmetic.
-        let value = match self.arith_small_int(op, left_value, right_value) {
-            Some(value) => value,
-            None => self.arith_general(op, left_value, right_value)?,
-        };
-
-        self.roots.activity_mut().pop_frame(frame);
-        Ok(value)
     }
 
     /// `left op right` on the small-integer path, or `None` when the general
@@ -972,7 +640,7 @@ impl Interp {
                 Operator::Divide => left_number.div(&right_number, digits, DivOp::Divide),
                 Operator::IntDiv => left_number.div(&right_number, digits, DivOp::IntegerDivide),
                 Operator::Remainder => left_number.div(&right_number, digits, DivOp::Remainder),
-                _ => unreachable!("eval_node only dispatches the seven arithmetic operators here"),
+                _ => unreachable!("only the seven arithmetic operators are dispatched here"),
             }
         }
         .map_err(Raised::from)?;
@@ -1788,27 +1456,6 @@ impl Interp {
         }
     }
 
-    /// `NodeKind::Logical`: the comma-separated conditional list `IF a, b,
-    /// c THEN` (and `WHEN`/`GUARD`/`WHILE`/`UNTIL`'s own versions)
-    /// desugars to, "a logical AND of its parts" (`ast.rs`'s own doc
-    /// comment).
-    fn eval_logical_list(&mut self, code: &Code<'_>, items: Args<'_>) -> Result<ObjRef, Failure> {
-        let frame = self.roots.activity_mut().push_frame();
-        let indent = self.activity.clause_state.current_value_indent;
-        let mut holds = true;
-        for item in items.iter().flatten() {
-            let value = self.eval(code, item)?;
-            if !self.logical_list_item(value, indent)? {
-                holds = false;
-                break;
-            }
-        }
-
-        let result = logical(holds);
-        self.roots.activity_mut().pop_frame(frame);
-        Ok(result)
-    }
-
     /// Roots and traces one comma-list element before its truth test.
     #[inline]
     pub(crate) fn logical_list_item(
@@ -1993,8 +1640,8 @@ fn compare_op(op: Operator) -> CompareOp {
     }
 }
 
-/// Whether `op` is one of the operators [`Interp::eval_arithmetic`]
-/// computes.
+/// Whether `op` is one of the arithmetic operators, which
+/// [`Interp::arith_general`] computes.
 pub(crate) fn is_arithmetic(op: Operator) -> bool {
     use Operator::*;
     matches!(
@@ -2083,9 +1730,9 @@ fn is_logical(op: Operator) -> bool {
     matches!(op, And | Or | Xor)
 }
 
-/// Whether `op` has a native op of its own, which is what licenses
-/// `crate::ir::compile` compiling it to registers rather than leaving its
-/// whole expression to `crate::ir::Op::EvalExpr`.
+/// Whether `op` has an op of its own in `crate::ir::compile`: every dyadic
+/// operator the parser builds. A dyadic `\` is not one, and
+/// `interrexx_parse::Exprs::check` refuses a node holding it.
 pub(crate) fn is_native_binary(op: Operator) -> bool {
     is_arithmetic(op) || is_concatenation(op) || is_comparison(op) || is_logical(op)
 }

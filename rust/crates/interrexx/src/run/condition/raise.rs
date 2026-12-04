@@ -1,12 +1,12 @@
 use super::*;
 use crate::Loud;
+use crate::ir::Width;
 use interrexx_core::RegFrame;
-use interrexx_parse::{CodeBody, ExprRef, Instruction, InstructionKind};
+use interrexx_parse::{Instruction, InstructionKind};
 
 /// One step of a compiled `RAISE` ([`crate::ir::Op::RaisePart`]): what the
 /// instruction does with one of its expressions once it is evaluated and
-/// before it evaluates the next, as the walked instruction does between its
-/// evaluations (`r[instr.raise.order]`).
+/// before it evaluates the next (`r[instr.raise.order]`).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum RaisePart {
     /// The code of `ERROR` or `FAILURE`, or the number of `SYNTAX`, which is
@@ -40,9 +40,11 @@ pub(crate) struct RaiseLayout {
 }
 
 impl RaiseLayout {
-    /// The layout of `raise`, or `None` for a `RAISE` with no expression,
-    /// which has nothing to evaluate and runs as one `Op::Exec`.
-    pub(crate) fn of(raise: &Raise) -> Option<RaiseLayout> {
+    /// The layout of `raise`, `None` for a `RAISE` with no expression, which
+    /// has nothing to evaluate and runs as one `Op::Exec`, or
+    /// [`Width::CallArguments`] for one whose parts take more registers than
+    /// a `u16` counts.
+    pub(crate) fn of(raise: &Raise) -> Result<Option<RaiseLayout>, Width> {
         let items = raise.array.as_deref().unwrap_or_default();
         let any = raise.rc.is_some()
             || raise.description.is_some()
@@ -50,34 +52,37 @@ impl RaiseLayout {
             || items.iter().any(Option::is_some)
             || raise_has_result(raise);
         if !any {
-            return None;
+            return Ok(None);
         }
         let mut len: u16 = 0;
-        let mut take = |present: bool, width: usize| -> Option<Option<u16>> {
+        let mut take = |present: bool, width: usize| -> Result<Option<u16>, Width> {
             if !present {
-                return Some(None);
+                return Ok(None);
             }
             let at = len;
-            len = len.checked_add(u16::try_from(width).ok()?)?;
-            Some(Some(at))
+            len = u16::try_from(width)
+                .ok()
+                .and_then(|width| len.checked_add(width))
+                .ok_or(Width::CallArguments)?;
+            Ok(Some(at))
         };
-        Some(RaiseLayout {
+        Ok(Some(RaiseLayout {
             code: take(raise.rc.is_some(), 2)?,
             description: take(raise.description.is_some(), 2)?,
             additional: take(raise.additional.is_some(), 1)?,
-            array: take(raise.array.is_some(), items.len().checked_add(1)?)?,
+            array: take(raise.array.is_some(), items.len().saturating_add(1))?,
             result: take(raise_has_result(raise), 1)?,
             len,
-        })
+        }))
     }
 }
 
-/// The operands of a `RAISE`. Only `RAISE` compiles to the register ops
-/// that read them; a `THROW` runs as one instruction, so one that reached
-/// these ops would be refused loudly.
-fn raise_of(kind: &InstructionKind) -> Option<&Raise> {
+/// The operands of a `RAISE` or a `THROW`, and whether it is a `THROW`: the
+/// instructions that compile to the register ops reading them.
+fn raise_of(kind: &InstructionKind) -> Option<(&Raise, bool)> {
     match kind {
-        InstructionKind::Raise(raise) => Some(raise),
+        InstructionKind::Raise(raise) => Some((raise, false)),
+        InstructionKind::Throw(raise) => Some((raise, true)),
         _ => None,
     }
 }
@@ -90,35 +95,9 @@ fn raise_has_result(raise: &Raise) -> bool {
         .is_some_and(|result| result.value.is_some())
 }
 
-/// The `RETURN` or `EXIT` expression of `raise`, if it has one.
-fn raise_result_expr<'a>(body: &'a CodeBody, raise: &'a Raise) -> Option<ExprRef<'a>> {
-    raise.result.as_ref()?.value.as_ref().map(|e| body.expr(*e))
-}
-
-/// Expression `slot` of `raise`, as a compiled `RAISE` addresses them: `0`
-/// the code or number, `1` `DESCRIPTION`, `2` `ADDITIONAL`, `3` the
-/// `RETURN` or `EXIT` value, and `4 + k` item `k` of `ARRAY`. Out of line,
-/// so that the lookup of every other instruction's slots does not carry it.
-#[cold]
-#[inline(never)]
-pub(crate) fn raise_slot<'a>(
-    code: &'a CodeBody,
-    raise: &'a Raise,
-    slot: u16,
-) -> Option<ExprRef<'a>> {
-    let expr = match slot {
-        0 => raise.rc.as_ref(),
-        1 => raise.description.as_ref(),
-        2 => raise.additional.as_ref(),
-        3 => return raise_result_expr(code, raise),
-        item => raise.array.as_deref()?.get(usize::from(item - 4))?.as_ref(),
-    };
-    expr.map(|expr| code.expr(*expr))
-}
-
-/// What a `RAISE` keeps of each expression once its part has run: the
-/// registers of [`RaiseLayout`] for a compiled one, this for a walked one.
-/// Each pair is the value and an object the part derived from it.
+/// What a `RAISE` keeps of each expression once its part has run, read from
+/// the registers of [`RaiseLayout`]. Each pair is the value and an object the
+/// part derived from it.
 #[derive(Clone, Copy, Default)]
 struct RaiseHeld {
     /// The value, and the string whose text is the code.
@@ -141,45 +120,26 @@ impl Interp {
     /// RAISE other ...              \  the nearest activation not an internal
     /// RAISE other ... EXIT [e]     /  call, then its CALLER, as RETURN does
     /// ```
-    /// Each expression is evaluated and its part run before the next is
-    /// evaluated, in the order of `r[instr.raise.order]`; a compiled `RAISE`
-    /// runs the same parts from its registers.
+    /// This is a `RAISE` or `THROW` with no expression ([`RaiseLayout::of`]
+    /// answers `None`), which evaluates nothing; one with an expression runs
+    /// its parts from their ops (`Op::RaisePart`) and raises from the
+    /// registers they left ([`Interp::raise_from_registers`]), so it is loud
+    /// here. An `ARRAY` of omitted items only still traces each item.
     pub(in crate::run) fn exec_raise(
         &mut self,
-        code: &Code<'_>,
+        instruction: &Instruction,
         raise: &Raise,
         thrown: bool,
     ) -> Result<Flow, Failure> {
+        if !matches!(RaiseLayout::of(raise), Ok(None)) {
+            return Err(Loud::instruction(&instruction.kind).into());
+        }
         let mut held = RaiseHeld::default();
-        if let Some(expr) = &raise.rc {
-            let value = self.eval(code, code.body.expr(*expr))?;
-            held.code = Some(self.raise_code(raise, value, thrown)?);
-        }
-        if let Some(expr) = &raise.description {
-            let value = self.eval(code, code.body.expr(*expr))?;
-            held.description = Some(self.raise_description(raise, value)?);
-        }
-        if let Some(expr) = &raise.additional {
-            let value = self.eval(code, code.body.expr(*expr))?;
-            self.raise_additional_operand(raise, value)?;
-            held.additional = Some(value);
-        }
         if let Some(items) = &raise.array {
-            let mut values = Vec::with_capacity(items.len());
-            for item in items {
-                let value = match item {
-                    Some(expr) => Some(self.eval(code, code.body.expr(*expr))?),
-                    None => None,
-                };
-                self.raise_item(value)?;
-                values.push(value);
+            for _ in items {
+                self.raise_item(None)?;
             }
-            held.array = Some(self.raise_array(raise, &values));
-        }
-        if let Some(expr) = raise_result_expr(code.body, raise) {
-            let value = self.eval(code, expr)?;
-            self.raise_result(value)?;
-            held.result = Some(value);
+            held.array = Some(self.raise_array(raise, &vec![None; items.len()]));
         }
         self.raise_held(raise, held, thrown)
     }
@@ -197,7 +157,7 @@ impl Interp {
         part: RaisePart,
         src: u16,
     ) -> Result<(), Failure> {
-        let Some(raise) = raise_of(&instruction.kind) else {
+        let Some((raise, thrown)) = raise_of(&instruction.kind) else {
             return Err(Loud::instruction(&instruction.kind).into());
         };
         let pair = |[value, derived]: [ObjRef; 2]| {
@@ -205,7 +165,7 @@ impl Interp {
             registers.set(src + 1, derived);
         };
         match part {
-            RaisePart::Code => pair(self.raise_code(raise, registers.get(src), false)?),
+            RaisePart::Code => pair(self.raise_code(raise, registers.get(src), thrown)?),
             RaisePart::Description => pair(self.raise_description(raise, registers.get(src))?),
             RaisePart::Additional => self.raise_additional_operand(raise, registers.get(src))?,
             RaisePart::Item => {
@@ -226,18 +186,19 @@ impl Interp {
         Ok(())
     }
 
-    /// [`crate::ir::Op::ExecWith`] for a `RAISE`: the condition raised from
-    /// what its parts left in the registers from `base`.
+    /// [`crate::ir::Op::ExecWith`] for a `RAISE` or a `THROW`: the condition
+    /// raised or thrown from what its parts left in the registers from
+    /// `base`.
     pub(crate) fn raise_from_registers(
         &mut self,
         instruction: &Instruction,
         registers: RegFrame<'_>,
         base: u16,
     ) -> Result<Flow, Failure> {
-        let Some(raise) = raise_of(&instruction.kind) else {
+        let Some((raise, thrown)) = raise_of(&instruction.kind) else {
             return Err(Loud::instruction(&instruction.kind).into());
         };
-        let Some(layout) = RaiseLayout::of(raise) else {
+        let Ok(Some(layout)) = RaiseLayout::of(raise) else {
             return Err(Loud::instruction(&instruction.kind).into());
         };
         let pair = |at: u16| [registers.get(base + at), registers.get(base + at + 1)];
@@ -248,7 +209,7 @@ impl Interp {
             array: layout.array.map(|at| registers.get(base + at)),
             result: layout.result.map(|at| registers.get(base + at)),
         };
-        self.raise_held(raise, held, false)
+        self.raise_held(raise, held, thrown)
     }
 
     /// The code part. Each option traces a `>K>` line as it is evaluated, at
@@ -930,7 +891,10 @@ impl Interp {
             // of the clause it is re-raised in.
             if sender.depth <= trapper {
                 let line = self.clause_of(sender.depth).line;
-                let marker = FailureSite::Reraised { line, name: None };
+                let marker = FailureSite::Reraised {
+                    line: Some(line),
+                    name: None,
+                };
                 self.activity.failure_sites.push(marker);
             }
             self.activity.reraised_object = self.activation().condition().and_then(|c| c.object);
@@ -998,14 +962,20 @@ impl Interp {
                 .condition_entry(object, b"POSITION")
                 .and_then(|position| self.plain_code_text(position))
                 .and_then(|text| std::str::from_utf8(&text).ok()?.parse().ok());
+            // An object with no `POSITION`, as a built-in method's condition
+            // has, names its `PROGRAM` with no line
+            // (`r[instr.throw.propagate.position]`).
+            let name = match line {
+                Some(_) => None,
+                None => self
+                    .condition_entry(object, b"PROGRAM")
+                    .and_then(|program| self.plain_code_text(program)),
+            };
             self.activity.failure_sites = lines
                 .into_iter()
                 .map(|text| FailureSite::Rendered { text })
                 .collect();
-            self.activity.failure_site = Some(FailureSite::Reraised {
-                line: line.unwrap_or(0),
-                name: None,
-            });
+            self.activity.failure_site = Some(FailureSite::Reraised { line, name });
         }
         let trapper = self.trapping_depth(active);
         self.activity.propagate_absorb = trapper + self.fragments_within(trapper);
@@ -1028,7 +998,7 @@ impl Interp {
         self.activity.failure_sites.extend(site);
         self.activity.failure_sites.extend(above);
         self.activity.failure_site = Some(FailureSite::Reraised {
-            line: 0,
+            line: Some(0),
             name: None,
         });
         self.activity.propagate_absorb = 0;

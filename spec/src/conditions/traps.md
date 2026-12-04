@@ -3,7 +3,7 @@ element: "Condition traps"
 kind: concept
 ansi: "8.2.4, 8.4.1"
 rexxref: "Conditions and Condition Traps > Action Taken when a Condition Is Trapped"
-deviations: [64, 75, 104, 190]
+deviations: [64, 75, 104, 190, 195]
 ---
 
 # Condition traps
@@ -1066,7 +1066,12 @@ such conditions are answered one after the other in the order raised. ooRexx
 can resume the caller for another clause before it delivers a held USER
 condition, and issuing SIGNAL ON inside a handler can leave a held condition
 undelivered. An explicit ERROR raised again by its own handler can call the
-ooRexx handler again.
+ooRexx handler again. Where the handler calls a `::routine` that raises a
+USER or HALT condition again with RAISE, or an internal routine that does so
+with RAISE ... RETURN, ooRexx drops it, so its handler is called once where the
+interrexx one is called again each time the routine returns; below, ooRexx
+prints `handler 1`, `handler end 1` and `after 1`. ERROR, FAILURE and NOTREADY
+raised that way are ignored by both, as the rule above says.
 
 ```rexx
 call on user foo name h
@@ -1167,6 +1172,32 @@ leave h second
 enter h third
 leave h third
 main after
+```
+
+```rexx
+n = 0
+call on user x
+call r
+say 'after' n
+exit
+x:
+  n = n + 1
+  say 'handler' n
+  if n < 3 then call r
+  say 'handler end' n
+  return
+::routine r
+  raise user x
+```
+
+```output
+handler 1
+handler end 1
+handler 2
+handler end 2
+handler 3
+handler end 3
+after 3
 ```
 
 r[cond.traps.deviation.104]
@@ -1275,4 +1306,39 @@ syntax:
 r
 clause
 syntax 4 42
+```
+
+r[cond.traps.deviation.195]
+A SYNTAX condition that a `SIGNAL ON SYNTAX` trap answered is answered once
+([`r[cond.traps.signal]`](r:cond.traps.signal)). Where an internal `CALL ON`
+handler without PROCEDURE was left by that trap, so that its CALL trap stays
+`DELAY`, and the program later goes back to the clause, which raises the same
+condition for the CALL trap and a SYNTAX condition again, ooRexx answers that
+second SYNTAX condition again at the next EXIT, with the same `SIGL` and code
+([Deviation 195](../deviations.md)). Below, ooRexx goes on to print
+`syntax 3 5 42 42.3` and `end 3`.
+
+```rexx
+call on notready name r
+signal on syntax
+n = 0
+again:
+if n < 2 then x = linein('no-such-file.txt') || (1/0)
+say 'end' n
+exit
+syntax: n = n + 1; c = condition('o')
+  say 'syntax' n sigl rc c~code
+  if n > 3 then exit 9
+  signal on syntax; signal again
+r:
+  say 'r'
+  y = 1 + 'a'
+  return
+```
+
+```output
+r
+syntax 1 14 41 41.1
+syntax 2 5 42 42.3
+end 2
 ```

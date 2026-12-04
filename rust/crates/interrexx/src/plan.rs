@@ -1055,8 +1055,9 @@ impl Interp {
     /// The chunk for one body **under one trace setting**, from the cache or
     /// compiled and cached, keyed as plans are plus the trace setting. A body
     /// refused for a width is not cached: each entry compiles it again and
-    /// refuses it again. Only [`Refused::Operand`] counts in
-    /// `chunks_refused`.
+    /// refuses it again. Only [`Refused::Operand`], a compiler defect (a
+    /// register outside the chunk, or a body shape the parser and the image
+    /// decoder never build), counts in `chunks_refused`.
     ///
     /// [`Refused::Operand`]: crate::ir::Refused::Operand
     pub(crate) fn chunk_for(

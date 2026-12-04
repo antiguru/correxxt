@@ -3,7 +3,7 @@ element: FINALLY
 kind: instruction
 syntax: "DO ... [CATCH ...]... [FINALLY [instructions]] END [name]"
 rexxref: "CATCH and FINALLY Blocks > FINALLY Clauses"
-deviations: [187, 188]
+deviations: [187, 188, 194]
 ---
 
 # FINALLY
@@ -977,4 +977,35 @@ body
        >>>     "clause"
 clause
      8 *-* end
+```
+
+r[instr.finally.deviation.194]
+A condition that a `CALL ON` handler run as a FINALLY clause starts raises,
+and that neither the handler nor the `SIGNAL ON` trap still on for the
+condition the block is left for takes, goes on as one the FINALLY clause
+raised ([the handlers rule](r:instr.finally.handlers),
+[Deviation 194](../deviations.md)): here nothing takes the handler's error, so
+it ends the program. ooRexx drops the error, whether the handler is a
+`::routine` or an internal routine: the handler ends at it, and the trap
+answers the condition the block is left for, with `SIGL` the line of the
+clause the block is left from. Where the clause leaves no FINALLY clause, both
+end the program with the error.
+
+```rexx
+call on notready name r
+signal on novalue
+do
+  x = linein('no-such-file.txt') || zzq
+finally
+  say 'clause'
+end
+exit
+novalue: say 'novalue' sigl; exit
+::routine r
+  say 'r'
+  y = 1 + 'a'
+```
+
+```output rc=215
+r
 ```

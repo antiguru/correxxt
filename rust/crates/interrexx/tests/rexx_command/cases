@@ -1617,3 +1617,15 @@ zqbesidelib1
 ----
 rc> 0
 out> 0
+
+# An external routine does not inherit its caller's stored ADDRESS ... WITH
+# configuration, and the stored expression runs only for the caller's command.
+# spec: instr.address.with.set
+run
+extcfg
+----
+rc> 0
+out> from callee
+out> callee rc 0
+out> g ran
+out> lines 1

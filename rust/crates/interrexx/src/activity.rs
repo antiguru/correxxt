@@ -331,7 +331,8 @@ pub(crate) struct Activity {
     /// Slices a delivering activity let pass while pinned and holding a
     /// guard.
     pub(crate) guarded_slices: u32,
-    /// Current `eval` recursion depth, and the deepest it has reached.
+    /// The call and send levels in flight ([`Interp::enter_call_level`]),
+    /// and the most there have been.
     pub(crate) depth: usize,
     pub(crate) max_depth: usize,
     /// The depth-1 address of the chain currently being evaluated, kept aside

@@ -315,8 +315,9 @@ impl Raised {
         Raised::syntax(34, 903, vec![found.to_vec()])
     }
 
-    /// 11.1: "Insufficient control stack space" -- the evaluation-depth limit
-    /// (`eval.rs`'s own `MAX_EVAL_DEPTH`). No substitution: the parse-side 11.1
+    /// 11.1: "Insufficient control stack space" -- the activation limit
+    /// (`MAX_ACTIVATION_DEPTH`) or a stack with too little left
+    /// (`Interp::stack_exhausted`). No substitution: the parse-side 11.1
     /// (nested parens/calls, Deviation 2) carries none either.
     pub(crate) fn insufficient_stack() -> Raised {
         let mut raised = Raised::syntax(11, 1, Vec::new());
@@ -341,7 +342,7 @@ impl Raised {
     }
 
     /// 44.1: an internal routine reached through `NodeKind::Call`'s expression
-    /// form (`f(...)`, `eval.rs`'s `eval_call`) ran to completion without a
+    /// form (`f(...)`, `Op::CallArgs`) ran to completion without a
     /// value to hand back -- a bare `RETURN`: `say f(1)` into `f: return` gives
     /// rc 212 and
     /// ```text
@@ -2150,27 +2151,30 @@ pub(crate) enum Failure {
     /// is what separates this from the +-0.5% a relayout moves things by.
     Loud(Box<Loud>),
     Raised(Box<Raised>),
-    /// **Not a failure at all** -- `EXIT` inside a routine reached through
-    /// `NodeKind::Call`'s expression form, or that routine falling
-    /// off its own end, either of which ends the whole program exactly as
-    /// the same event does when reached through `CALL` (`resolve_and_run_
-    /// call`'s own doc, `run/call.rs`). `CALL`'s own instruction form carries
-    /// this through `Flow::Exit`/`Ended::Exited` instead, entirely through
-    /// `Ok` returns, because `step` and `run_activation` both return a
-    /// `Flow`/`Ended` that has room for "the program is exiting" as a
-    /// successful outcome. `eval`'s own return type is a plain `ObjRef`, with
-    /// no such room, so this variant is what lets the same event travel
-    /// through an expression instead: constructed once, in `eval_call`
-    /// (`eval.rs`), and then propagated by every intervening `?` completely
-    /// unremarked -- `Op::Clause`'s region's and `Interp::invoke_call`'s own
-    /// generic "an `Err` escaped, record a site and re-throw" paths do not
-    /// need to know this variant exists, because sealing a site nothing
-    /// prints is harmless (`execute`, `lib.rs`, never calls `Raised::report`
-    /// for it) and re-throwing is exactly what unwinding every nested `CALL`
-    /// to end the whole program needs regardless of how many levels deep the
-    /// `EXIT` was. `execute`'s own top-level match is the one place this is
-    /// finally read, and there it is handled exactly like an ordinary
-    /// `Ok(value)`: same `exit_code_for`, no stderr report.
+    /// **Not a failure**: `EXIT`, or code falling off the end of its source,
+    /// on its way out through a call that answers a value
+    /// (`r[instr.exit.program]`). `CALL` carries the same event as an
+    /// `Ok(Ended::Exited)`, since `Flow` and `Ended` have room for it; a call
+    /// that answers a plain `ObjRef` has none, so the event travels as this
+    /// `Err` and a `?` passes it on like any failure.
+    ///
+    /// It is constructed where such a call meets its callee's
+    /// `Ended::Exited`: a function call's value (`function_value`,
+    /// `run/call.rs`), a native method that runs a `::ROUTINE`
+    /// (`Interp::begin_installed_routine`, `install.rs`), and a native
+    /// callback that calls a label (`Interp::call_back`,
+    /// `dispatch/library/pool.rs`).
+    ///
+    /// Code that reads it treats it as an exit and not as a failure. The end
+    /// of a `::ROUTINE`'s or a method's activation turns it into a return of
+    /// its value, since `EXIT` there ends only that unit
+    /// (`r[instr.exit.unit]`), and a started activity's run answers its value.
+    /// A `CATCH` never takes it. The termination exit, stream-close
+    /// settlement and a replaced send's settlement run as they do after an
+    /// `Ok`, a traced exit shows its value as a return's, and the collector's
+    /// roots and a pending `FINALLY` hold its value.
+    /// `execute` (`lib.rs`) maps it to the exit code as it maps `Ok(value)`,
+    /// with no report.
     Exited(Option<ObjRef>),
     /// The run outlived the deadline its [`Invocation`](crate::Invocation)
     /// set, and is being abandoned at a clause boundary
@@ -2239,8 +2243,13 @@ pub(crate) enum FailureSite {
     Packaged { text: Vec<u8>, name: Vec<u8> },
     /// The level a kept condition object was raised again in, which echoes
     /// nothing and whose line and `name` the report names; no level it leaves
-    /// records a site.
-    Reraised { line: usize, name: Option<Vec<u8>> },
+    /// records a site. With no line, for an object with no `POSITION`, the
+    /// major line names `name` with no line, as for a [`FailureSite::Packaged`]
+    /// level.
+    Reraised {
+        line: Option<usize>,
+        name: Option<Vec<u8>>,
+    },
 }
 
 impl FailureSite {
@@ -2248,17 +2257,31 @@ impl FailureSite {
     /// no clause of its own.
     pub(crate) fn line(&self) -> Option<usize> {
         match self {
-            FailureSite::Clause { line, .. }
-            | FailureSite::Named { line, .. }
-            | FailureSite::Reraised { line, .. } => Some(*line),
+            FailureSite::Clause { line, .. } | FailureSite::Named { line, .. } => Some(*line),
+            FailureSite::Reraised { line, .. } => *line,
             FailureSite::Rendered { .. } | FailureSite::Packaged { .. } => None,
         }
     }
 
     /// Whether this site decides the major line's `running <name> line <n>`
-    /// span: it has a line, or it is a [`FailureSite::Packaged`] level.
+    /// span: it has a line, or it is a [`FailureSite::Packaged`] or
+    /// [`FailureSite::Reraised`] level.
     pub(crate) fn positions(&self) -> bool {
-        self.line().is_some() || matches!(self, FailureSite::Packaged { .. })
+        self.line().is_some()
+            || matches!(
+                self,
+                FailureSite::Packaged { .. } | FailureSite::Reraised { .. }
+            )
+    }
+
+    /// Whether this site, deciding the major line, names no line: a
+    /// [`FailureSite::Packaged`] level, or a kept object with no `POSITION`
+    /// raised again.
+    fn lineless(&self) -> bool {
+        matches!(
+            self,
+            FailureSite::Packaged { .. } | FailureSite::Reraised { line: None, .. }
+        )
     }
 
     /// This site with its text echoed at `indent` spaces, where it has text
@@ -2451,7 +2474,7 @@ impl Raised {
             out.extend_from_slice(&number);
             out.push(b':');
             out
-        } else if site.sites.is_empty() || matches!(innermost, Some(FailureSite::Packaged { .. })) {
+        } else if site.sites.is_empty() || innermost.is_some_and(FailureSite::lineless) {
             let mut out = message_text(interrexx_inventory::errors::E101_1, []);
             out.push(b' ');
             out.extend_from_slice(&number);

@@ -3,6 +3,7 @@ element: "HALT"
 kind: concept
 ansi: "8.4.1"
 rexxref: "Conditions and Condition Traps; Conditions and Condition Traps > Condition Information > Descriptive Strings; Conditions and Condition Traps > Action Taken when a Condition Is Trapped; Conditions and Condition Traps > Action Taken when a Condition Is Not Trapped"
+deviations: [193]
 ---
 
 # HALT
@@ -21,8 +22,9 @@ the instructions chapter.
 
 r[cond.halt.raise]
 HALT is raised by a request that the host makes, and by a RAISE instruction
-that names it. Which host requests exist, and at which clause boundary one is
-noticed, is not specified. On Linux, SIGINT and SIGTERM are such requests
+that names it. Which host requests exist, and after which clause one is
+noticed, is not specified; where a noticed request is raised is specified
+[below](r:cond.halt.raise.handlers). On Linux, SIGINT and SIGTERM are such requests
 ([the signal rule](r:conc.halt.signal)). The condition has no description
 unless the RAISE instruction gave one with DESCRIPTION, so `CONDITION('D')`
 answers the null string otherwise. Its condition object has the entries that
@@ -54,6 +56,24 @@ with: raise halt description 'asked to stop' return
 HALT HALT [] CALL DELAY 1 0 0 0
 HALT HALT [asked to stop] CALL DELAY 1 0 0 0
 ```
+
+r[cond.halt.raise.handlers]
+A request that the host answers at the end of a clause is raised at the next
+clause boundary. Where that clause also raised conditions whose `CALL ON`
+traps call internal routines, that boundary is the start of the first such
+routine: the HALT is raised there, before the routine's first instruction, as
+a condition of the routine. A SIGNAL trap for HALT then sees the line of the
+routine's label in `SIGL`, and with no trap none of the routine runs before
+the HALT becomes SYNTAX `4.1`. A routine that is a `::routine` or an external
+routine runs to its end first, and the HALT is raised at the boundary after it.
+
+r[cond.halt.deviation.193]
+Where the clause after which the host's request is answered is inside a DO
+block with a CATCH clause for HALT, and also raised a condition whose `CALL
+ON` trap calls an internal routine, the CATCH clause takes the HALT raised as
+the routine starts, and the block ends after the CATCH clause
+([Deviation 193](../deviations.md)). ooRexx drops the routine and the HALT, and
+goes on with the block's next clause without running the CATCH clause.
 
 ## The traps
 
