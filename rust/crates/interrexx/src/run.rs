@@ -3868,9 +3868,18 @@ impl Interp {
             return;
         };
         let position = sites.iter().find(|site| site.positions()).and_then(|site| {
-            let line = site.line()?;
             let name = site.reported_name().map(<[u8]>::to_vec);
-            Some(FailureSite::Reraised { line, name })
+            match site {
+                // An object with no `POSITION` names its program with no line
+                // (`r[instr.throw.propagate.position]`).
+                FailureSite::Reraised { line: None, .. } => {
+                    Some(FailureSite::Reraised { line: None, name })
+                }
+                _ => Some(FailureSite::Reraised {
+                    line: Some(site.line()?),
+                    name,
+                }),
+            }
         });
         *sites = lines
             .into_iter()
@@ -3903,7 +3912,10 @@ impl Interp {
             .running_program()
             .map_or(Package::Rexx, Package::Program);
         self.activity.failure_sites = sites;
-        self.activity.failure_site = Some(FailureSite::Reraised { line, name });
+        self.activity.failure_site = Some(FailureSite::Reraised {
+            line: Some(line),
+            name,
+        });
         self.activity.failure_origin = Some((package, Some(line)));
         self.activity.failure_propagated = crate::activity::Propagated::BOTH;
         self.activity.failure_reraised = true;

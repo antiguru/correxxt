@@ -930,7 +930,10 @@ impl Interp {
             // of the clause it is re-raised in.
             if sender.depth <= trapper {
                 let line = self.clause_of(sender.depth).line;
-                let marker = FailureSite::Reraised { line, name: None };
+                let marker = FailureSite::Reraised {
+                    line: Some(line),
+                    name: None,
+                };
                 self.activity.failure_sites.push(marker);
             }
             self.activity.reraised_object = self.activation().condition().and_then(|c| c.object);
@@ -998,14 +1001,20 @@ impl Interp {
                 .condition_entry(object, b"POSITION")
                 .and_then(|position| self.plain_code_text(position))
                 .and_then(|text| std::str::from_utf8(&text).ok()?.parse().ok());
+            // An object with no `POSITION`, as a built-in method's condition
+            // has, names its `PROGRAM` with no line
+            // (`r[cond.information.object.program]`).
+            let name = match line {
+                Some(_) => None,
+                None => self
+                    .condition_entry(object, b"PROGRAM")
+                    .and_then(|program| self.plain_code_text(program)),
+            };
             self.activity.failure_sites = lines
                 .into_iter()
                 .map(|text| FailureSite::Rendered { text })
                 .collect();
-            self.activity.failure_site = Some(FailureSite::Reraised {
-                line: line.unwrap_or(0),
-                name: None,
-            });
+            self.activity.failure_site = Some(FailureSite::Reraised { line, name });
         }
         let trapper = self.trapping_depth(active);
         self.activity.propagate_absorb = trapper + self.fragments_within(trapper);
@@ -1028,7 +1037,7 @@ impl Interp {
         self.activity.failure_sites.extend(site);
         self.activity.failure_sites.extend(above);
         self.activity.failure_site = Some(FailureSite::Reraised {
-            line: 0,
+            line: Some(0),
             name: None,
         });
         self.activity.propagate_absorb = 0;

@@ -2239,8 +2239,13 @@ pub(crate) enum FailureSite {
     Packaged { text: Vec<u8>, name: Vec<u8> },
     /// The level a kept condition object was raised again in, which echoes
     /// nothing and whose line and `name` the report names; no level it leaves
-    /// records a site.
-    Reraised { line: usize, name: Option<Vec<u8>> },
+    /// records a site. With no line, for an object with no `POSITION`, the
+    /// major line names `name` with no line, as for a [`FailureSite::Packaged`]
+    /// level.
+    Reraised {
+        line: Option<usize>,
+        name: Option<Vec<u8>>,
+    },
 }
 
 impl FailureSite {
@@ -2248,17 +2253,31 @@ impl FailureSite {
     /// no clause of its own.
     pub(crate) fn line(&self) -> Option<usize> {
         match self {
-            FailureSite::Clause { line, .. }
-            | FailureSite::Named { line, .. }
-            | FailureSite::Reraised { line, .. } => Some(*line),
+            FailureSite::Clause { line, .. } | FailureSite::Named { line, .. } => Some(*line),
+            FailureSite::Reraised { line, .. } => *line,
             FailureSite::Rendered { .. } | FailureSite::Packaged { .. } => None,
         }
     }
 
     /// Whether this site decides the major line's `running <name> line <n>`
-    /// span: it has a line, or it is a [`FailureSite::Packaged`] level.
+    /// span: it has a line, or it is a [`FailureSite::Packaged`] or
+    /// [`FailureSite::Reraised`] level.
     pub(crate) fn positions(&self) -> bool {
-        self.line().is_some() || matches!(self, FailureSite::Packaged { .. })
+        self.line().is_some()
+            || matches!(
+                self,
+                FailureSite::Packaged { .. } | FailureSite::Reraised { .. }
+            )
+    }
+
+    /// Whether this site, deciding the major line, names no line: a
+    /// [`FailureSite::Packaged`] level, or a kept object with no `POSITION`
+    /// raised again.
+    fn lineless(&self) -> bool {
+        matches!(
+            self,
+            FailureSite::Packaged { .. } | FailureSite::Reraised { line: None, .. }
+        )
     }
 
     /// This site with its text echoed at `indent` spaces, where it has text
@@ -2451,7 +2470,7 @@ impl Raised {
             out.extend_from_slice(&number);
             out.push(b':');
             out
-        } else if site.sites.is_empty() || matches!(innermost, Some(FailureSite::Packaged { .. })) {
+        } else if site.sites.is_empty() || innermost.is_some_and(FailureSite::lineless) {
             let mut out = message_text(interrexx_inventory::errors::E101_1, []);
             out.push(b' ');
             out.extend_from_slice(&number);

@@ -207,3 +207,31 @@ fn a_condition_thrown_again_reports_the_traceback_as_rexx_code_left_it() {
     assert!(lines[4].starts_with("Error 4 running"), "{stderr}");
     assert_eq!(lines.len(), 6, "{stderr}");
 }
+
+/// spec: instr.throw.propagate.position
+///
+/// A NOTREADY that a built-in stream method raises has no `POSITION`, so
+/// thrown again by its `CALL ON` handler and taken by nothing, its report
+/// names `REXX`, its `PROGRAM`, with no line, as the oracle (r13624) prints
+/// it, where it once named the program with `line 0`. The rest of the report
+/// is the traceback and the message, as before.
+#[test]
+fn a_condition_with_no_position_thrown_again_names_its_program_with_no_line() {
+    for clause in [
+        "call lineout '/nonexistent-dir/x', 'a'",
+        "x = .stream~new('/nonexistent-dir/x')~charin",
+    ] {
+        let outcome = run_program(
+            "/position.rex",
+            format!("call on notready name h\n{clause}\nexit\nh: throw propagate\n").into_bytes(),
+            Invocation::none(),
+        );
+        assert_eq!(outcome.exit_code, 252);
+        let stderr = String::from_utf8_lossy(&outcome.stderr);
+        let lines: Vec<&str> = stderr.lines().collect();
+        assert_eq!(lines.len(), 4, "{stderr}");
+        assert_eq!(lines[1], format!("     2 *-* {clause}"));
+        assert_eq!(lines[2], "Error 4 running REXX:  Program interrupted.");
+        assert!(lines[3].starts_with("Error 4.901:  "), "{stderr}");
+    }
+}
