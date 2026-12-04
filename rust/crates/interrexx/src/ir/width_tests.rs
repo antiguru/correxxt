@@ -200,9 +200,9 @@ fn a_message_assignment_past_the_argument_width_raises_5_at_its_clause() {
 
 /// A call holds its arguments' registers until it runs, so a nest of calls
 /// each pending under an operator runs out of registers at the clause, which
-/// raises 5 there and is not handed to the evaluator.
+/// raises 5 there, with no chunk refused.
 #[test]
-fn register_exhaustion_raises_5_where_the_evaluator_printed_a_value() {
+fn a_nest_of_pending_calls_past_the_registers_raises_5_at_the_clause() {
     let levels = 33_000; // two values pending per level: past u16 registers, under MAX_EXPR_DEPTH
     let source = format!(
         "signal on syntax; a = .o~new\nx = {}1{}\nsay x; exit\n\

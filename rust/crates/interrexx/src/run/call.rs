@@ -185,9 +185,9 @@ pub(super) fn entered_receiver(entered: Entered, caller: Option<ObjRef>) -> Opti
 ///
 /// A call within one driver keeps its caller's level on the heap, not on the
 /// Rust stack, so [`Interp::stack_exhausted`] does not see that recursion
-/// grow, and only this count bounds it. It equals `eval`'s `MAX_EVAL_DEPTH`,
-/// which a recursive function call or method send also reaches, so the three
-/// stop at the same depth.
+/// grow, and only this count bounds it. Every entry of a Rexx body (a `CALL`, a
+/// function call, a method send or a `::CONSTANT` expression) checks the
+/// activation count against it, so they all stop at the same depth.
 pub(crate) const MAX_ACTIVATION_DEPTH: usize = 100_000;
 
 impl Interp {

@@ -42,8 +42,8 @@ The owner has ruled on these points, and the design is built around them:
   fills any other width of the compiled form (see IR compilation, which also proposes where each
   is raised). The bound is set by the implementation, as the depth of routine calls is set by the
   interpreter's stack, and no rule of the language puts it there, so it raises 5 and not 11.1.
-* **There is one evaluator.** The tree-walking evaluator is retired, and every expression runs on
-  the compiled ops, traced or not, in a program or in an `INTERPRET` string.
+* **There is one evaluator.** Every expression runs on the compiled ops, traced or not, in a
+  program or in an `INTERPRET` string.
 * **A malformed expression raises an error that describes a fault present in its text.** Which of
   several faults is reported, and so which code and subcode, need not be ooRexx's. This is the
   rule `decisions.md` already states for the checks of one operation, applied to the parser.

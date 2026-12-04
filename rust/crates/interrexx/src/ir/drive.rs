@@ -3047,7 +3047,7 @@ impl Interp {
     /// function of the clause at `index`, answering the slot's value.
     ///
     /// **One run of the driver's own region loop**, over the region's ops,
-    /// with the step function's clause: not a second evaluator. A call or send
+    /// with the step function's clause: the same loop, not a second one. A call or send
     /// inside it runs its callee on this Rust stack (`top` is false), so the
     /// run is pinned. It runs no CATCH clause: a failure goes back to the step
     /// function as its `Err`, and the clause that ran the step function is
