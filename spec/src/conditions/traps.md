@@ -636,9 +636,11 @@ text of an INTERPRET, the routines still to be called for it are not called,
 as the second and third examples show. A SYNTAX error that one of the
 routines still to be called raises, and does not trap itself, is taken by a
 SIGNAL ON trap of the activation the EXIT ended, which drops it, so that the
-EXIT stands; where that activation has no such trap, it ends the program as an
-untrapped error, even where a CATCH there would take it, as the last two
-examples show.
+EXIT stands. Where that activation has no such trap, nothing else of it takes
+the error, not even a CATCH there: the error goes on to the caller of the
+`::ROUTINE` or method, whose traps take it as any error that leaves a routine,
+and where the activation is the program itself it ends the program as an
+untrapped error, as the last three examples show.
 
 ```rexx
 address system
@@ -728,6 +730,35 @@ e: say 'e'; x = 1 + 'a'; return
 ```output rc=215
 n
 e
+```
+
+```rexx
+do
+  call r
+  say 'main after' result
+catch syntax
+  say 'main caught' condition('o')~code
+end
+exit
+::routine r
+address system
+call on notready name n
+call on error name e
+do
+  'exit 3' || left(linein('no-such-file.txt'), 0)
+  say 'not reached'
+catch syntax
+  say 'r caught'
+end
+return 1
+n: say 'n'; exit 5
+e: say 'e'; y = 1 + 'a'; return
+```
+
+```output
+n
+e
+main caught 41.1
 ```
 
 r[cond.traps.call.state]

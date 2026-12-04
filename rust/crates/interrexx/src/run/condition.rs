@@ -1144,15 +1144,15 @@ impl Interp {
                     // A later handler's error, reaching an activation an
                     // earlier handler's `EXIT` has already ended: its own
                     // `SIGNAL ON` trap takes it and the `EXIT` stands, and
-                    // nothing else takes it, a `CATCH` included
-                    // (`r[cond.traps.call.exit]`).
+                    // nothing else of it does, a `CATCH` included; the
+                    // error goes on to its caller (`r[cond.traps.call.exit]`).
                     if self
                         .trap_for(b"SYNTAX")
                         .is_some_and(|trap| !trap.call && !trap.catch)
                     {
                         continue;
                     }
-                    raised.delivery.search = Search::Nobody;
+                    raised.delivery.search = Search::Caller;
                     return Err(Failure::Raised(raised));
                 }
                 delivered => delivered?,
