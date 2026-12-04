@@ -3,7 +3,7 @@ element: CATCH
 kind: instruction
 syntax: "DO ... [CATCH [name =] condition [code] [, condition [code]]... [instructions]]... [FINALLY ...] END [name]"
 rexxref: "CATCH and FINALLY Blocks > CATCH Clauses"
-deviations: [187]
+deviations: [187, 196]
 ---
 
 # CATCH
@@ -1083,3 +1083,32 @@ shows a clause inside such a block, in the levels the condition leaves up to
 the program, routine or method that reports it, at the indentation of the
 outermost such block around it. The standard output and exit code are the same
 on both.
+
+r[instr.catch.deviation.196]
+A condition that meets a `SIGNAL ON ... NAME` trap whose label is missing
+raises `SYNTAX 16.1` ([`r[cond.traps.signal.label]`](r:cond.traps.signal.label)),
+whether or not the clause is in a block with a CATCH clause for SYNTAX, and
+whether or not that CATCH clause names a variable: the error is raised where
+the condition is answered, not in the block, so the CATCH clause doesn't take
+it ([Deviation 196](../deviations.md)). Where the CATCH clause for SYNTAX names
+no variable, ooRexx drops the error: the block goes on with its next clause,
+and here prints `next`, `fin` and `after`, with exit code 0. That holds for a
+NOVALUE, and for a USER or HALT condition that THROW raises, in the block or
+in a `::routine` it calls.
+
+```rexx
+signal on novalue name nolab
+do
+  y = zz
+  say 'next'
+catch syntax
+  say 'caught'
+finally
+  say 'fin'
+end
+say 'after'
+```
+
+```output rc=240
+fin
+```
