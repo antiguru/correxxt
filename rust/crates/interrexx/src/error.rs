@@ -2151,30 +2151,30 @@ pub(crate) enum Failure {
     /// is what separates this from the +-0.5% a relayout moves things by.
     Loud(Box<Loud>),
     Raised(Box<Raised>),
-    /// **Not a failure at all** -- `EXIT` inside a routine reached through
-    /// `NodeKind::Call`'s expression form, or that routine falling
-    /// off its own end, either of which ends the whole program exactly as
-    /// the same event does when reached through `CALL` (`function_value`,
-    /// `run/call.rs`). `CALL`'s own instruction form carries
-    /// this through `Flow::Exit`/`Ended::Exited` instead, entirely through
-    /// `Ok` returns, because `step` and `run_activation` both return a
-    /// `Flow`/`Ended` that has room for "the program is exiting" as a
-    /// successful outcome. A function call's value is a plain `ObjRef`, with
-    /// no such room, so this variant is what lets the same event travel
-    /// through an expression instead. It is constructed where a callee's
-    /// exit has to cross a call that answers a value: a function call's
-    /// (`function_value`, `run/call.rs`), and a native method's that runs a
-    /// `::ROUTINE` (`Interp::begin_installed_routine`, `install.rs`). It is
-    /// then propagated by every intervening `?` completely unremarked --
-    /// `Op::Clause`'s region's and the call paths' own
-    /// generic "an `Err` escaped, record a site and re-throw" paths do not
-    /// need to know this variant exists, because sealing a site nothing
-    /// prints is harmless (`execute`, `lib.rs`, never calls `Raised::report`
-    /// for it) and re-throwing is exactly what unwinding every nested `CALL`
-    /// to end the whole program needs regardless of how many levels deep the
-    /// `EXIT` was. `execute`'s own top-level match is the one place this is
-    /// finally read, and there it is handled exactly like an ordinary
-    /// `Ok(value)`: same `exit_code_for`, no stderr report.
+    /// **Not a failure**: `EXIT`, or code falling off the end of its source,
+    /// on its way out through a call that answers a value
+    /// (`r[instr.exit.program]`). `CALL` carries the same event as an
+    /// `Ok(Ended::Exited)`, since `Flow` and `Ended` have room for it; a call
+    /// that answers a plain `ObjRef` has none, so the event travels as this
+    /// `Err` and a `?` passes it on like any failure.
+    ///
+    /// It is constructed where such a call meets its callee's
+    /// `Ended::Exited`: a function call's value (`function_value`,
+    /// `run/call.rs`), a native method that runs a `::ROUTINE`
+    /// (`Interp::begin_installed_routine`, `install.rs`), and a native
+    /// callback that calls a label (`Interp::call_back`,
+    /// `dispatch/library/pool.rs`).
+    ///
+    /// Code that reads it treats it as an exit and not as a failure. The end
+    /// of a `::ROUTINE`'s or a method's activation turns it into a return of
+    /// its value, since `EXIT` there ends only that unit
+    /// (`r[instr.exit.unit]`), and a started activity's run answers its value.
+    /// A `CATCH` never takes it. The termination exit, stream-close
+    /// settlement and a replaced send's settlement run as they do after an
+    /// `Ok`, a traced exit shows its value as a return's, and the collector's
+    /// roots and a pending `FINALLY` hold its value.
+    /// `execute` (`lib.rs`) maps it to the exit code as it maps `Ok(value)`,
+    /// with no report.
     Exited(Option<ObjRef>),
     /// The run outlived the deadline its [`Invocation`](crate::Invocation)
     /// set, and is being abandoned at a clause boundary

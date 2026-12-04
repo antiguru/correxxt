@@ -1559,9 +1559,8 @@ fn function_value(ended: Ended, name: &[u8]) -> Result<ObjRef, Failure> {
         // end, ends the whole program exactly as it does when the same
         // routine is reached through `CALL`. Propagated as `Failure::Exited`
         // because a function call's value is a plain `ObjRef` with no `Flow`
-        // to carry the event through instead -- see that variant's own doc
-        // (`error.rs`) for why every intervening `?` needs no special
-        // handling to still unwind every nested `CALL` correctly.
+        // to carry the event through instead; that variant's doc
+        // (`error.rs`) says what reads it on the way out.
         Ended::Exited(value) => Err(Failure::Exited(value)),
         Ended::Returned(Some(value)) => Ok(value),
         // For example, a routine reached through the expression form and

@@ -1021,9 +1021,8 @@ fn a_routine_returning_no_value_in_expression_form_raises_44_1() {
 /// nothing is reported). This exercises `Failure::Exited`'s whole reason
 /// for existing (`error.rs`): a function call's value has no `Flow` to
 /// carry the event through the way `CALL`'s instruction form does, so it
-/// travels as this `Failure` variant instead, unwound by every
-/// enclosing `?` with no special handling needed, until `execute`
-/// (`lib.rs`) reads it back as an ordinary successful exit.
+/// travels as this `Failure` variant instead, until `execute` (`lib.rs`)
+/// reads it back as an ordinary successful exit.
 #[test]
 fn an_exit_inside_a_routine_reached_by_expression_call_ends_the_whole_program() {
     let outcome = crate::run_program(
