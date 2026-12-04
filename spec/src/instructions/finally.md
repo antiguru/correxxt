@@ -3,7 +3,7 @@ element: FINALLY
 kind: instruction
 syntax: "DO ... [CATCH ...]... [FINALLY [instructions]] END [name]"
 rexxref: "CATCH and FINALLY Blocks > FINALLY Clauses"
-deviations: [187, 188, 194]
+deviations: [187, 188, 194, 200]
 ---
 
 # FINALLY
@@ -1008,4 +1008,68 @@ novalue: say 'novalue' sigl; exit
 
 ```output rc=215
 r
+```
+
+r[instr.finally.deviation.200]
+An EXIT in a `CALL ON` handler that a clause of the block owes leaves the
+block as an EXIT in the clause would, so the FINALLY clause runs, after the
+handlers still to be called for the clause where the program, `::ROUTINE` or
+method goes on to call them
+([`r[cond.traps.call.exit]`](r:cond.traps.call.exit)), and the EXIT completes
+when it reaches its END, with the value of the last EXIT that ran: the first
+example below ends with code 6. Where no handler is still to be called, ooRexx
+does the same. Where one is, it calls the rest from the FINALLY clause as it
+starts, as for a condition that leaves the block
+([the handlers rule](r:instr.finally.handlers)), so an EXIT in one raises
+`SYNTAX 98.953` and an error one raises ends the FINALLY clause before its
+first instruction; for the first example it prints `n` and `e` and ends with
+error 98.953. In an internal routine or the text of an INTERPRET, the rest are
+not called, and the FINALLY clause runs before the EXIT ends the program, as
+the second example shows; ooRexx calls them there too, as the FINALLY clause
+starts ([Deviation 200](../deviations.md)).
+
+```rexx
+address system
+call on notready name n
+call on error name e
+do
+  'exit 3' || left(linein('no-such-file.txt'), 0)
+  say 'not reached'
+finally
+  say 'fin'
+end
+say 'after'
+exit
+n: say 'n'; exit 5
+e: say 'e'; exit 6
+```
+
+```output rc=6
+n
+e
+fin
+```
+
+```rexx
+call r
+say 'not reached'
+exit
+r:
+  address system
+  call on notready name n
+  call on error name e
+  do
+    'exit 3' || left(linein('no-such-file.txt'), 0)
+    say 'not reached'
+  finally
+    say 'fin'
+  end
+  return
+n: say 'n'; exit 5
+e: say 'e'; exit 6
+```
+
+```output rc=5
+n
+fin
 ```

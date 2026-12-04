@@ -1836,3 +1836,14 @@ condition that a `CALL ON` trap takes in that activation, and runs its handler
 then, with that clause's line in `SIGL`; the condition is lost when the
 activation ends first. Where the text ends with an EXIT, both drop it
 ([rule](r:instr.interpret.deviation.199)). Ruled by the owner on 2026-12-04.
+
+## 200. A FINALLY clause that a CALL trap handler's EXIT leaves
+
+An EXIT in a `CALL ON` handler that a clause of a block with a FINALLY clause
+owes leaves the block, so the FINALLY clause runs, after the handlers still to
+be called for the clause where the program, `::ROUTINE` or method calls them,
+and the EXIT completes at its END. In an internal routine or the text of an
+INTERPRET the rest are not called. Where handlers are still owed, ooRexx calls
+them from the FINALLY clause as it starts, so an EXIT in one raises error
+98.953 and an error one raises ends the clause before its first instruction
+([rule](r:instr.finally.deviation.200)). Ruled by the owner on 2026-12-04.
