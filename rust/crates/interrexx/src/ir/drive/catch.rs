@@ -528,9 +528,15 @@ impl Interp {
                 source,
                 index,
             };
-            return match self.take_caught_condition(raised, opening)? {
-                Some(exit) => Ok(Caught::Exit(exit)),
-                None => Ok(Caught::At(info.catches[clause].entry)),
+            // An error a `CALL ON` routine raises and does not take itself
+            // leaves the CATCH clause as one its own instructions raise: the
+            // block's CATCH clauses don't cover each other, so it goes past
+            // the block, running its FINALLY clause, to a guard or trap
+            // further out (`r[instr.catch.covers]`, `r[instr.finally.runs]`).
+            return match self.take_caught_condition(raised, opening) {
+                Ok(Some(exit)) => Ok(Caught::Exit(exit)),
+                Ok(None) => Ok(Caught::At(info.catches[clause].entry)),
+                Err(failure) => self.catch_failure(code, source, base, failure),
             };
         }
         let Some(at) = owed else {

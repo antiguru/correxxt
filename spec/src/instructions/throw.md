@@ -505,6 +505,14 @@ outer cannot read 1 0
 42.3 divided 1
 ```
 
+r[instr.throw.propagate.position]
+The report of a condition that THROW PROPAGATE throws again and nothing
+takes names, in its frame, the line of the condition's `POSITION` entry. A
+condition with no `POSITION`, as one that a built-in method raises has, is
+reported with no line, naming the condition's `PROGRAM` entry, which for such
+a condition is `REXX`: its frame is `Error N running REXX:`, with no
+`line L` part.
+
 r[instr.throw.propagate.raised]
 A condition that RAISE PROPAGATE passed on to the level that takes it has the
 report of the clause that first raised it, as its `TRACEBACK` does, whether a

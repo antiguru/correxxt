@@ -1750,6 +1750,22 @@ for a CATCH clause and for a FINALLY clause alike, though it runs them where a
 `SIGNAL ON` trap takes the condition
 ([rule](r:instr.interpret.deviation.191)). Ruled by the owner on 2026-12-03.
 
+## 192. An error a CALL trap's handler raises while a CATCH clause encloses its clause
+
+An error that a `CALL ON` handler raises and does not take itself, where a
+block with a CATCH clause encloses the clause that owed the handler, goes past
+a CATCH clause that is starting, through the block's FINALLY clause, to a CATCH
+clause further out that takes it, or to a `SIGNAL ON` trap in place of the
+clause's own condition. In some such cases ooRexx drops the error: the handler
+ends at it, and the program goes on with the clause's own condition as if the
+handler had returned. Around a clause that raises a condition, with a
+`SIGNAL ON SYNTAX` trap and a CATCH SYNTAX clause around the clause, ooRexx
+doesn't drop the handler's error. When the clause raises nothing and the
+handler runs as the clause ends, a CATCH clause around the clause takes the
+error, and ooRexx drops it and goes on with the next clause, with a
+`SIGNAL ON SYNTAX` trap too ([rule](r:instr.catch.deviation.192)). Ruled by the
+owner on 2026-12-03.
+
 ## 194. A CALL trap handler's error that a FINALLY clause's waiting SIGNAL trap doesn't take
 
 Where a clause raises a condition that a `SIGNAL ON` trap takes and leaves a
@@ -1759,6 +1775,15 @@ raises that neither it nor that trap takes is raised in the FINALLY clause,
 and with nothing to take it ends the program. ooRexx drops the error and goes
 on to the trap's label as if the handler had returned
 ([rule](r:instr.finally.deviation.194)). Ruled by the owner on 2026-12-04.
+
+## 195. A SYNTAX condition answered again at EXIT after a CALL trap was left delayed
+
+Where a `SIGNAL ON SYNTAX` trap leaves an internal `CALL ON` handler without
+PROCEDURE, the CALL trap stays `DELAY`. When the program goes back and the
+same clause raises the trap's condition and a SYNTAX condition again, the
+SYNTAX condition is answered once. ooRexx answers it a second time at the
+program's next EXIT, with the `SIGL` and code of the first answer
+([rule](r:cond.traps.deviation.195)). Ruled by the owner on 2026-12-04.
 
 ## 196. A missing SIGNAL trap label in a block whose CATCH clause takes SYNTAX 16.1
 
