@@ -1813,3 +1813,12 @@ method, as an EXIT in a clause does, after the handlers have run, traced and
 paused as at any other time. ooRexx runs the handler without pausing and traces
 it one level less deep, except where the block is in an internal routine, where
 it runs none ([rule](r:instr.catch.deviation.197)). Ruled by the owner on 2026-12-04.
+
+## 198. The state of a CALL trap whose handler an error left
+
+When an error leaves a `CALL ON` handler and a `SIGNAL ON` trap or a CATCH
+clause of an activation the error reaches takes it, the handler has stopped
+running, and the CALL trap is `ON` again, so a condition raised for it later calls the
+routine again. ooRexx keeps the trap `DELAY` until a CALL ON or CALL OFF for
+the condition ([rule](r:cond.traps.deviation.198)). Ruled by the owner on
+2026-12-04.
