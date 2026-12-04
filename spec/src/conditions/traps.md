@@ -622,6 +622,71 @@ before SIGL
 after SIGL
 ```
 
+r[cond.traps.call.exit]
+One clause can raise conditions that several CALL traps answer, and their
+routines are called one after the other, in the order the conditions were
+raised. An EXIT in one of them that is an internal routine ends the program,
+or the `::ROUTINE` or method that the clause is in, as an EXIT there would.
+Where the clause is one of the program itself, of a `::ROUTINE` or of a
+method, the routines still to be called for it are called first, and then it
+ends with the value of the last EXIT that ran, or with none where that EXIT
+had none. The trap whose routine exited stays `DELAY` while they run, so it
+answers nothing more. Where the clause is one of an internal routine or of the
+text of an INTERPRET, the routines still to be called for it are not called,
+as the second and third examples show.
+
+```rexx
+address system
+call on notready name n
+call on error name e
+'exit 3' || left(linein('no-such-file.txt'), 0)
+say 'not reached'
+exit
+n: say 'n' condition('c'); exit 5
+e: say 'e' condition('c') rc
+  x = linein('no-such-file.txt')
+  say 'e again'
+  return
+```
+
+```output rc=5
+n NOTREADY
+e ERROR 3
+e again
+```
+
+```rexx
+address system
+call on notready name n
+call on error name e
+call sub
+say 'not reached'
+exit
+sub: 'exit 3' || left(linein('no-such-file.txt'), 0)
+  return
+n: say 'n'; exit 5
+e: say 'e'; return
+```
+
+```output rc=5
+n
+```
+
+```rexx
+address system
+call on notready name n
+call on error name e
+interpret "'exit 3' || left(linein('no-such-file.txt'), 0)"
+say 'not reached'
+exit
+n: say 'n'; exit 5
+e: say 'e'; return
+```
+
+```output rc=5
+n
+```
+
 r[cond.traps.call.state]
 A handler that a CALL trap calls is a routine like any other, so the changes
 it makes to the states of the traps are undone when it returns: a CALL OFF in

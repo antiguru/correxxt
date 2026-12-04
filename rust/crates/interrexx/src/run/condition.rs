@@ -1079,8 +1079,10 @@ impl Interp {
     }
 
     /// Runs every handler this clause boundary owes, in the order the
-    /// conditions were queued, and stops early only if one of them ends the
-    /// program.
+    /// conditions were queued. A handler that exits ends the activation, and
+    /// where that is the program's own, a `::ROUTINE`'s or a method's, outside
+    /// an `INTERPRET` fragment, the rest are run first and the last exit
+    /// stands (`r[cond.traps.call.exit]`); elsewhere the exit stops the rest.
     pub(crate) fn deliver_pending_traps(&mut self) -> Result<Option<HandlerExit>, Failure> {
         self.deliver_pending(true)
     }
@@ -1091,6 +1093,9 @@ impl Interp {
         // Snapshotted rather than re-read, so that anything a handler queues
         // lands beyond the prefix this boundary is answering for.
         let mut owed = self.activity.pending_traps.len();
+        // The exit of a handler that ended this activation, where the rest
+        // are still owed: only the last one's value stands.
+        let mut exited = None;
         while owed > 0 {
             // Only the activation whose trap table matched delivers, and only
             // once it is running again -- `PendingTrap::activation`'s own doc
@@ -1114,7 +1119,7 @@ impl Interp {
                         && (requests || !pending.request)
                 })
             else {
-                return Ok(None);
+                return Ok(exited);
             };
             let pending = self
                 .activity
@@ -1133,10 +1138,15 @@ impl Interp {
                 continue;
             }
             if let Some(exit) = self.deliver_one_pending_trap(pending)? {
-                return Ok(Some(exit));
+                // An internal routine's queue, or a fragment's, is dropped
+                // with it, as ooRexx drops it.
+                if depth > 0 || self.activation().entry == Entry::InternalCall {
+                    return Ok(Some(exit));
+                }
+                exited = Some(exit);
             }
         }
-        Ok(None)
+        Ok(exited)
     }
 
     /// One queued condition's handler, run at the boundary that owes it, and
@@ -1324,10 +1334,15 @@ impl Interp {
             pending.queued_during_delivery = true;
         }
         self.activation_mut().replace_condition(enclosing_condition);
-        // The delay is lifted again. The `if let` tests the handler for null before
+        // The delay is lifted again, unless the handler exited: the activation then
+        // ends, and the handlers it still owes to other traps run first
+        // (`r[cond.traps.call.exit]`) with this trap still `DELAY`, so it answers
+        // nothing more. The `if let` tests the handler for null before
         // enabling it; nothing a Rexx program can do removes the entry between here and
         // the delay above, so the arm is structural rather than a case anything reaches.
-        if let Some(trap) = self.activation_mut().traps.get_mut(&delayed) {
+        if !matches!(ended, Ok(Ended::Exited(_)))
+            && let Some(trap) = self.activation_mut().traps.get_mut(&delayed)
+        {
             trap.delayed = false;
         }
         let held = match recorded {
@@ -1356,10 +1371,14 @@ impl Interp {
                 self.activation_mut().cold_mut().active_condition = enclosing;
                 Err(failure)
             }
-            // `EXIT` inside the handler ends the program, exactly as it does
-            // inside any other called routine. Nothing will read
-            // `active_condition` again, so it is left as it is.
-            Ok(exited @ Ended::Exited(_)) => Ok((HandlerExit::from_ended(exited), Vec::new())),
+            // `EXIT` inside the handler ends the activation, exactly as it
+            // does inside any other called routine; what was held for the
+            // trap is dropped with it. The handlers still owed run before it
+            // ends, so the condition they run under is put back.
+            Ok(exited @ Ended::Exited(_)) => {
+                self.activation_mut().cold_mut().active_condition = enclosing;
+                Ok((HandlerExit::from_ended(exited), Vec::new()))
+            }
         }
     }
 
