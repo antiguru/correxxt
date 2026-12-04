@@ -2949,8 +2949,8 @@
 <a href=#2949 id=2949 data-nosnippet>2949</a>        // `ROUTINE` frame named as it was called, whose line while its
 <a href=#2950 id=2950 data-nosnippet>2950</a>        // directives install is the one installing.
 <a href=#2951 id=2951 data-nosnippet>2951</a>        </span><span class="kw">let </span>called = <span class="macro">matches!</span>(call_type, CallType::Subroutine | CallType::Function);
-<a href=#2952 id=2952 data-nosnippet>2952</a>        <span class="comment">// As `Interp::begin_call` takes it: this body runs on a nested
-<a href=#2953 id=2953 data-nosnippet>2953</a>        // driver, so recursion through programs is bounded by the same count.
+<a href=#2952 id=2952 data-nosnippet>2952</a>        <span class="comment">// A called program's body is an activation on a nested driver, so it
+<a href=#2953 id=2953 data-nosnippet>2953</a>        // takes a call's check (`Interp::begin_call`).
 <a href=#2954 id=2954 data-nosnippet>2954</a>        </span><span class="kw">let </span>nested = <span class="self">self</span>.running_activation().is_some();
 <a href=#2955 id=2955 data-nosnippet>2955</a>        <span class="kw">let </span>probe = <span class="number">0u8</span>;
 <a href=#2956 id=2956 data-nosnippet>2956</a>        <span class="kw">if </span>nested
