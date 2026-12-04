@@ -1,4 +1,5 @@
 use crate::ir::UseArgOp;
+use crate::plan::UseLocalPlan;
 use interrexx_cast::CastFrom;
 
 use super::*;
@@ -54,25 +55,26 @@ impl Interp {
         };
         let (scope, receiver) = (identity.scope, identity.receiver);
         let owner = self.pool_owner(receiver)?;
-        let mut local: Vec<Box<[u8]>> = [b"SELF".as_slice(), b"SUPER", b"RC", b"SIGL", b"RESULT"]
-            .into_iter()
-            .map(Into::into)
-            .collect();
-        for variable in variables {
-            let (VariableRef::Direct(id) | VariableRef::Indirect(id)) = variable;
-            local.push(code.symbols.name(*id).as_bytes().into());
+        let plan = self.use_local_plan(code, variables);
+        for (slot, name) in &plan.bound {
+            self.expose_slot(
+                *slot,
+                InstanceVar {
+                    owner,
+                    scope,
+                    name: Rc::clone(name),
+                },
+            );
         }
         let auto = AutoExpose {
             owner,
             scope,
-            local: local.into(),
+            local: Rc::clone(&plan.local),
         };
-        let activation = self.activation();
-        let mut names: Vec<(usize, Box<[u8]>)> = activation
-            .plan
-            .names
-            .iter()
-            .chain(activation.extra.iter())
+        // A name the plan does not hold has a slot past all of the plan's, so
+        // binding these after `plan.bound` keeps every binding in slot order.
+        // Collecting none allocates nothing.
+        let mut names: Vec<(usize, Box<[u8]>)> = (self.activation().extra.iter())
             .map(|(name, slot)| (*slot, name.clone()))
             .collect();
         names.sort_unstable_by_key(|(slot, _)| *slot);
@@ -81,6 +83,45 @@ impl Interp {
         }
         self.activation_mut().cold_mut().auto_expose = Some(auto);
         Ok(())
+    }
+
+    /// What `variables`, the names a `USE LOCAL` lists, make of the running
+    /// body's plan: worked out at the body's first call and shared after it,
+    /// because the plan's names are the same on every call.
+    fn use_local_plan(&self, code: &Code<'_>, variables: &[VariableRef]) -> Rc<UseLocalPlan> {
+        let listed = || {
+            variables.iter().map(|variable| {
+                let (VariableRef::Direct(id) | VariableRef::Indirect(id)) = variable;
+                code.symbols.name(*id).as_bytes()
+            })
+        };
+        let plan = &self.activation().plan;
+        if let Some(cached) = plan.use_local.get()
+            && cached.listed.iter().map(|name| &name[..]).eq(listed())
+        {
+            return Rc::clone(cached);
+        }
+        let local: Rc<[Box<[u8]>]> = [b"SELF".as_slice(), b"SUPER", b"RC", b"SIGL", b"RESULT"]
+            .into_iter()
+            .chain(listed())
+            .map(Into::into)
+            .collect();
+        let mut bound: Vec<(usize, Rc<[u8]>)> = plan
+            .names
+            .iter()
+            .filter(|(name, _)| shape_of(name) != NameShape::Compound && !local.contains(*name))
+            .map(|(name, slot)| (*slot, Rc::from(&name[..])))
+            .collect();
+        bound.sort_unstable_by_key(|(slot, _)| *slot);
+        let built = Rc::new(UseLocalPlan {
+            listed: listed().map(Into::into).collect(),
+            local,
+            bound: bound.into(),
+        });
+        // Kept for the first instruction to ask. Another one sharing the
+        // plan, such as one an `INTERPRET` runs, is answered fresh each time.
+        let _ = plan.use_local.set(Rc::clone(&built));
+        built
     }
 
     /// Binds `slot`, named `name`, to `auto`'s pool unless the name is one

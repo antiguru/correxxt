@@ -389,8 +389,29 @@ pub(crate) struct Plan {
     /// The spelling an `EXPOSE` binds each symbol under, made once and shared
     /// by every binding of it.
     exposed_names: BySymbol<std::cell::OnceCell<Rc<[u8]>>>,
+    /// What this body's `USE LOCAL` binds, worked out at its first call and
+    /// shared by every later one.
+    pub(crate) use_local: std::cell::OnceCell<Rc<UseLocalPlan>>,
     literal_parses: Vec<(usize, Vec<(u32, interrexx_core::ObjRef)>)>,
     last_chunk: LastChunk,
+}
+
+/// What a method body's `USE LOCAL` does on every call, worked out once:
+/// which names stay local, and which of the plan's slots bind to the
+/// receiver's pool and under what name. Only the names a call meets that the
+/// plan does not hold (`Activation::extra`) differ between calls.
+#[derive(Debug)]
+pub(crate) struct UseLocalPlan {
+    /// The names the instruction lists, which a later call checks it is
+    /// running the same instruction by.
+    pub(crate) listed: Box<[Box<[u8]>]>,
+    /// What `AutoExpose::local` holds: the listed names and `SELF`, `SUPER`,
+    /// `RC`, `SIGL` and `RESULT`.
+    pub(crate) local: Rc<[Box<[u8]>]>,
+    /// Every plan slot that binds to the pool, in slot order, with the name
+    /// it binds under: each of the plan's names that is neither local nor
+    /// compound.
+    pub(crate) bound: Box<[(usize, Rc<[u8]>)]>,
 }
 
 /// Whether `body`'s first instruction past an `EXPOSE` is a `TRACE` naming a
