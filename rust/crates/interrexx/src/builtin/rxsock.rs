@@ -603,12 +603,16 @@ enum Pending {
         flags: RecvFlags,
         from: Option<Vec<u8>>,
     },
-    #[cfg(windows)]
+    /// A send on a blocking socket that had no room for all of `bytes`:
+    /// `sent` of them have gone, and `failed` is the error that ended the
+    /// tries, where one has.
     Send {
         fd: SocketId,
         bytes: Vec<u8>,
         flags: SendFlags,
         target: Option<Target>,
+        sent: usize,
+        failed: Option<i32>,
     },
     Select {
         sets: [Option<Set>; 3],
@@ -661,15 +665,37 @@ fn wait_over(interp: &mut Interp) -> bool {
     if !any_ready(&wait.polls) {
         return false;
     }
-    let Pending::Accept { fd, accepted, .. } = &mut wait.op else {
-        return true;
-    };
-    match try_accept(*fd) {
-        Err(EAGAIN) => false,
-        result => {
-            *accepted = Some(result);
-            true
-        }
+    match &mut wait.op {
+        Pending::Accept { fd, accepted, .. } => match try_accept(*fd) {
+            Err(EAGAIN) => false,
+            result => {
+                *accepted = Some(result);
+                true
+            }
+        },
+        // The room a send waited for takes what it can of the rest, and
+        // the wait goes on until all is sent or a try fails.
+        Pending::Send {
+            fd,
+            bytes,
+            flags,
+            target,
+            sent,
+            failed,
+        } => match with_socket(*fd, |socket| {
+            send_now(socket, &bytes[*sent..], *flags, target.as_ref())
+        }) {
+            Ok(count) => {
+                *sent += usize::try_from(count).unwrap_or(0);
+                *sent >= bytes.len()
+            }
+            Err(EAGAIN) => false,
+            Err(errno) => {
+                *failed = Some(errno);
+                true
+            }
+        },
+        _ => true,
     }
 }
 
@@ -956,17 +982,24 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             let flags = flags | RecvFlags::DONTWAIT;
             finish_recv(interp, fd, &var, len, flags, target.as_ref())
         }
-        #[cfg(windows)]
+        // At the deadline, or after a close from another activity, one more
+        // try takes what room there is.
         Pending::Send {
             fd,
             bytes,
             flags,
             target,
+            sent,
+            failed,
         } => {
-            let result = with_socket(fd, |socket| {
-                send_now(socket, &bytes, flags, target.as_ref())
-            });
-            answer(interp, result)
+            let result = match failed {
+                Some(errno) => Err(errno),
+                None if sent >= bytes.len() => Ok(0),
+                None => with_socket(fd, |socket| {
+                    send_now(socket, &bytes[sent..], flags, target.as_ref())
+                }),
+            };
+            answer(interp, sent_in_all(sent, result))
         }
         Pending::Select { sets } => {
             let mut sets = sets;
@@ -1607,27 +1640,10 @@ pub(crate) fn send_to(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<Ob
     )
 }
 
-#[cfg(unix)]
-fn send_data(
-    interp: &mut Interp,
-    fd: SocketId,
-    bytes: Vec<u8>,
-    flags: SendFlags,
-    target: Option<Target>,
-) -> Result<ObjRef> {
-    // On Unix, a halting signal ends a blocked send at this clause.
-    let sent = crate::signal::unblocked(|| {
-        with_socket(fd, |socket| {
-            send_on_socket(socket, &bytes, flags, target.as_ref())
-        })
-    });
-    let answered = answer(interp, sent);
-    interp.serve_signal_now();
-    Ok(answered)
-}
-
-/// Tries a send without holding the activity baton while Winsock waits.
-#[cfg(windows)]
+/// A send on a blocking socket blocks only the calling activity: what has
+/// no room now waits off the baton for room, until all of `bytes` is sent,
+/// a try fails, or `SO_SNDTIMEO` passes. A non-blocking socket's send is one
+/// try.
 fn send_data(
     interp: &mut Interp,
     fd: SocketId,
@@ -1636,29 +1652,58 @@ fn send_data(
     target: Option<Target>,
 ) -> Result<ObjRef> {
     let mut blocking = false;
-    let sent = with_socket(fd, |socket| {
+    let tried = with_socket(fd, |socket| {
         blocking = blocks(socket);
         send_now(socket, &bytes, flags, target.as_ref())
     });
-    if blocking && sent == Err(EAGAIN) {
-        return park(
-            interp,
-            SocketWait {
-                closed: false,
-                polls: vec![(fd, PollFlags::OUT)],
-                deadline: socket_deadline(interp, fd, rustix::net::sockopt::Timeout::Send),
-                helper: None,
-                op: Pending::Send {
-                    fd,
-                    bytes,
-                    flags,
-                    target,
-                },
-            },
-            &[],
-        );
+    let sent = match tried {
+        Ok(count) => usize::try_from(count).unwrap_or(0),
+        Err(EAGAIN) if blocking => 0,
+        Err(_) => return Ok(answer(interp, tried)),
+    };
+    if !blocking || sent >= bytes.len() {
+        return Ok(answer(interp, tried));
     }
-    Ok(answer(interp, sent))
+    park(
+        interp,
+        SocketWait {
+            closed: false,
+            polls: vec![(fd, PollFlags::OUT)],
+            deadline: socket_deadline(interp, fd, rustix::net::sockopt::Timeout::Send),
+            helper: None,
+            op: Pending::Send {
+                fd,
+                bytes,
+                flags,
+                target,
+                sent,
+                failed: None,
+            },
+        },
+        &[],
+    )
+}
+
+/// A blocking send's answer once `sent` bytes have gone before its last
+/// try's `result`: the count in all, or the error where none went.
+fn sent_in_all(sent: usize, result: Os<i64>) -> Os<i64> {
+    let before = i64::try_from(sent).unwrap_or(i64::MAX);
+    match result {
+        Ok(count) => Ok(before.saturating_add(count)),
+        Err(_) if sent > 0 => Ok(before),
+        Err(errno) => Err(errno),
+    }
+}
+
+/// One send that does not wait.
+#[cfg(unix)]
+fn send_now(
+    socket: BorrowedFd<'_>,
+    bytes: &[u8],
+    flags: SendFlags,
+    target: Option<&Target>,
+) -> Os<i64> {
+    send_on_socket(socket, bytes, flags | SendFlags::DONTWAIT, target)
 }
 
 #[cfg(windows)]
