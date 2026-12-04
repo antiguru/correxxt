@@ -1746,3 +1746,15 @@ FINALLY clause starts, called from the INTERPRET clause. ooRexx drops them,
 for a CATCH clause and for a FINALLY clause alike, though it runs them where a
 `SIGNAL ON` trap takes the condition
 ([rule](r:instr.interpret.deviation.191)). Ruled by the owner on 2026-12-03.
+
+## 192. An error a CALL trap's handler raises while a CATCH clause encloses its clause
+
+An error that a `CALL ON` handler raises and does not take itself, where a
+block with a CATCH clause encloses the clause that owed the handler, goes past
+a CATCH clause that is starting, through the block's FINALLY clause, to a CATCH
+clause further out that takes it, or to a `SIGNAL ON` trap in place of the
+clause's own condition. In some such cases ooRexx drops the error: the handler
+ends at it, and the program goes on with the clause's own condition as if the
+handler had returned. With a `SIGNAL ON SYNTAX` trap and a CATCH SYNTAX
+clause around the clause, ooRexx doesn't drop the handler's error
+([rule](r:instr.catch.deviation.192)). Ruled by the owner on 2026-12-03.

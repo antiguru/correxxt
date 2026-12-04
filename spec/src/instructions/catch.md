@@ -3,7 +3,7 @@ element: CATCH
 kind: instruction
 syntax: "DO ... [CATCH [name =] condition [code] [, condition [code]]... [instructions]]... [FINALLY ...] END [name]"
 rexxref: "CATCH and FINALLY Blocks > CATCH Clauses"
-deviations: [187]
+deviations: [187, 192]
 ---
 
 # CATCH
@@ -518,6 +518,34 @@ notready:
 ```output
 handler 4 NOTREADY 42
 clause SYNTAX 4 42
+```
+
+r[instr.catch.handlers.error]
+An error that a [handler run as a CATCH clause starts](r:instr.catch.handlers)
+raises and does not take itself leaves the CATCH clause as an error that the
+clause's own instructions raise does: the block's CATCH clauses don't take it
+([what they cover](r:instr.catch.covers)), the block's FINALLY clause runs
+([`r[instr.finally.runs]`](r:instr.finally.runs)), and the error goes on to a
+block further out, a trap or the caller.
+
+```rexx
+call on notready
+do
+  x = linein('no-such-file.txt') || (1/0)
+catch syntax
+  say 'clause'
+finally
+  say 'fin'
+end
+say 'not reached'
+exit
+notready:
+  y = 1 + 'a'
+  return
+```
+
+```output rc=215
+fin
 ```
 
 r[instr.catch.variable]
@@ -1083,3 +1111,62 @@ shows a clause inside such a block, in the levels the condition leaves up to
 the program, routine or method that reports it, at the indentation of the
 outermost such block around it. The standard output and exit code are the same
 on both.
+
+r[instr.catch.deviation.192]
+An error that a `CALL ON` handler raises and does not take itself, where a
+block with a CATCH clause encloses the clause that owed the handler, goes on as
+[the rules](r:instr.catch.handlers) say: past a CATCH clause that is starting,
+through the block's FINALLY clause, to a CATCH clause further out that takes
+it, or to a `SIGNAL ON` trap in place of the clause's own condition
+([`r[cond.traps.signal.call]`](r:cond.traps.signal.call)). In cases like the
+two below, ooRexx drops it: the handler ends at the error, and the program goes
+on with the clause's own condition as if the handler had returned. It prints
+`h 4`, `inner 42.3`, `fin` and `done` for the first, and `syntax 4 42 42.3`
+for the second ([Deviation 192](../deviations.md)).
+
+```rexx
+call on notready
+do
+  do
+    x = linein('no-such-file.txt') || (1/0)
+  catch syntax
+    say 'inner' condition('o')~code
+  finally
+    say 'fin'
+  end
+catch syntax
+  say 'outer' condition('o')~code
+end
+say 'done'
+exit
+notready:
+  say 'h' sigl
+  x = 1 + 'a'
+  return
+```
+
+```output
+h 4
+fin
+outer 41.1
+done
+```
+
+```rexx
+call on notready name h
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+catch halt
+  say 'caught halt' rc
+end
+say 'after'
+exit
+syntax: say 'syntax' sigl rc condition('o')~code; exit
+::routine h
+  raise halt
+```
+
+```output
+syntax 4 4 4.1
+```
