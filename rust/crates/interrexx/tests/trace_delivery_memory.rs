@@ -20,6 +20,13 @@ use support::oracle::ORACLE_MEMORY_LIMIT_KIB;
 /// each failed delivery dropped, against more than 431 MB without.
 const PEAK_RSS_KIB: u64 = 262_144;
 
+/// [`PEAK_RSS_KIB`] for a run that recurses once to the activation bound of
+/// 100,000 levels and reports every level. At its deepest that run holds
+/// every level's activation as well as the deliveries, so its bound is set
+/// above that legitimate peak on every platform the tests run on, not at the
+/// bound of a run that stays shallow.
+const STACK_PEAK_RSS_KIB: u64 = 524_288;
+
 /// The recursion each failed delivery runs before it raises.
 const DEPTH: usize = 800;
 
@@ -120,7 +127,7 @@ spin: call spin
     fs::write(&file, source).expect("the program is writable");
     let output = run_under_memory_cap(
         ORACLE_MEMORY_LIMIT_KIB,
-        PEAK_RSS_KIB,
+        STACK_PEAK_RSS_KIB,
         env!("CARGO_BIN_EXE_bounded-run"),
         &[
             "-s".as_ref(),
