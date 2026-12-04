@@ -361,6 +361,51 @@ the command ended with rc 0, then stop
 > creating a file, so that the HALT is sent while the command runs, and the
 > program ends the command by creating a second file.
 
+r[conc.halt.pending.interpret]
+Where the clause that waited is an INTERPRET clause and the wait is in its
+expression, the first clause boundary after it is the INTERPRET clause's own
+end: the clauses of its text run first, and so do the `CALL ON` handlers that
+those clauses' conditions call, and the HALT is taken after them, with the
+INTERPRET clause's line in `SIGL`.
+
+```rexx
+w = .worker~new
+m = w~start('run')
+w~waiting
+say 'halt answered' m~halt('stop')
+w~release
+say m~result
+::class worker
+::method init
+  expose marks sem
+  marks = .queue~new
+  sem = .eventSemaphore~new
+::method waiting unguarded
+  expose marks
+  do while marks~isEmpty
+    call syssleep 0.01
+  end
+::method release unguarded
+  expose sem
+  sem~post
+::method run unguarded
+  expose marks sem
+  call on notready name hand
+  signal on halt
+  interpret 'x =' left(marks~append('w') sem~wait, 0) "linein('no-such-file'); say 'in'"
+  say 'after'
+  return 'ended'
+halt: return 'halt at' sigl condition('d')
+hand: say 'handler' condition('c'); return
+```
+
+```output
+halt answered 1
+handler NOTREADY
+in
+halt at 24 stop
+```
+
 r[conc.halt.reply]
 A message whose method has replied has ended ([the result
 rule](r:conc.activities.result)), and a HALT sent to it does not reach the
