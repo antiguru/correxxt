@@ -27530,7 +27530,12 @@ such conditions are answered one after the other in the order raised. ooRexx
 can resume the caller for another clause before it delivers a held USER
 condition, and issuing SIGNAL ON inside a handler can leave a held condition
 undelivered. An explicit ERROR raised again by its own handler can call the
-ooRexx handler again.</p>
+ooRexx handler again. Where the handler calls a <code>::routine</code> that raises a
+USER or HALT condition again with RAISE, or an internal routine that does so
+with RAISE ... RETURN, ooRexx drops it, so its handler is called once where the
+interrexx one is called again each time the routine returns; below, ooRexx
+prints <code>handler 1</code>, <code>handler end 1</code> and <code>after 1</code>. ERROR, FAILURE and NOTREADY
+raised that way are ignored by both, as the rule above says.</p>
 <pre><code class="language-rexx">call on user foo name h
 call r
 say 'main after'
@@ -27615,6 +27620,28 @@ leave h second
 enter h third
 leave h third
 main after
+</code></pre>
+<pre><code class="language-rexx">n = 0
+call on user x
+call r
+say 'after' n
+exit
+x:
+  n = n + 1
+  say 'handler' n
+  if n &lt; 3 then call r
+  say 'handler end' n
+  return
+::routine r
+  raise user x
+</code></pre>
+<pre><code class="language-output">handler 1
+handler end 1
+handler 2
+handler end 2
+handler 3
+handler end 3
+after 3
 </code></pre>
 <div class="rule" id="r-cond.traps.deviation.104"><a href="conditions/traps.html#r-cond.traps.deviation.104">[cond.traps.deviation.104]</a></div>
 <p>When an EXIT inside an internal routine ends the program while a CALL trap is
@@ -136769,7 +136796,10 @@ overwriting what another writer appended meanwhile.</p>
 as the reference manual describes. ooRexx can deliver a re-raised USER
 condition after the next clause, and a SIGNAL ON in the handler can leave the
 held condition undelivered. ooRexx can also deliver an explicit ERROR raised
-again by its own handler, where interrexx ignores it.</p>
+again by its own handler, where interrexx ignores it. ooRexx drops a
+USER or HALT condition that a <code>::routine</code> the handler calls raises again with
+RAISE, or an internal routine with RAISE ... RETURN, where interrexx calls the
+handler again when it returns; ruled by the owner on 2026-12-04.</p>
 <h2 id="76-package-of-an-interpret-translation-failure"><a class="header" href="#76-package-of-an-interpret-translation-failure">76. Package of an INTERPRET translation failure</a></h2>
 <p>The condition object of an INTERPRET that fails to translate names the
 running package. ooRexx names another package object.</p>

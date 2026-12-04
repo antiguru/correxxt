@@ -588,7 +588,10 @@ overwriting what another writer appended meanwhile.</p>
 as the reference manual describes. ooRexx can deliver a re-raised USER
 condition after the next clause, and a SIGNAL ON in the handler can leave the
 held condition undelivered. ooRexx can also deliver an explicit ERROR raised
-again by its own handler, where interrexx ignores it.</p>
+again by its own handler, where interrexx ignores it. ooRexx drops a
+USER or HALT condition that a <code>::routine</code> the handler calls raises again with
+RAISE, or an internal routine with RAISE ... RETURN, where interrexx calls the
+handler again when it returns; ruled by the owner on 2026-12-04.</p>
 <h2 id="76-package-of-an-interpret-translation-failure"><a class="header" href="#76-package-of-an-interpret-translation-failure">76. Package of an INTERPRET translation failure</a></h2>
 <p>The condition object of an INTERPRET that fails to translate names the
 running package. ooRexx names another package object.</p>
