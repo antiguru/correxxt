@@ -1822,3 +1822,17 @@ running, and the CALL trap is `ON` again, so a condition raised for it later cal
 routine again. ooRexx keeps the trap `DELAY` until a CALL ON or CALL OFF for
 the condition ([rule](r:cond.traps.deviation.198)). Ruled by the owner on
 2026-12-04.
+
+## 199. A condition left waiting when the text of an INTERPRET ends
+
+A condition that a `CALL ON` trap took while the handlers owed by the last
+clause of the text of an INTERPRET ran is still waiting when the text ends.
+Its handler runs at the INTERPRET clause's boundary, called from the INTERPRET
+clause, before a RETURN that ended the text returns or a SIGNAL that ended it
+goes to its label, so that no such condition is lost, a HALT that a host asked
+for included. ooRexx does the same where the host has a halt exit installed.
+With no exits, as with its `rexx` command, it defers the condition to the next
+condition that a `CALL ON` trap takes in that activation, and runs its handler
+then, with that clause's line in `SIGL`; the condition is lost when the
+activation ends first. Where the text ends with an EXIT, both drop it
+([rule](r:instr.interpret.deviation.199)). Ruled by the owner on 2026-12-04.

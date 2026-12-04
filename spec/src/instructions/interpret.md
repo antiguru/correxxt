@@ -4,7 +4,7 @@ kind: instruction
 syntax: "INTERPRET expression"
 ansi: "6.3.2.62, 8.3.10"
 rexxref: "Keyword Instructions > INTERPRET"
-deviations: [51, 66, 76, 191]
+deviations: [51, 66, 76, 191, 199]
 ---
 
 # INTERPRET
@@ -596,4 +596,90 @@ notready:
 handler 4
 fin
 caught 42
+```
+
+r[instr.interpret.deviation.199]
+A condition that a `CALL ON` trap took while the handlers owed by the last
+clause of the text of an INTERPRET ran, and that is still waiting when the
+text ends, is owed by the INTERPRET clause: its handler is called at the
+INTERPRET clause's own boundary, and an internal routine sees the INTERPRET
+clause's line in `SIGL`. This holds where the text ends with a RETURN too,
+which ends the INTERPRET clause's routine after that boundary, and where it
+ends with a SIGNAL, which goes to its label after that boundary, as the second
+and third examples show. Where it ends with an EXIT, the condition is dropped.
+A HALT that a host asks for at that boundary is one such condition, so its
+`CALL ON HALT` handler runs. ooRexx does this only where the host has a halt
+exit installed. With none, as here, it defers the condition to the next
+condition that a `CALL ON` trap takes in the same activation, and loses it
+when the activation ends first, so the examples print no `h2` line ([Deviation
+199](../deviations.md)).
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+interpret 'zq = raiser()'
+say 'after' zq
+exit
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  raise user c2 return 1
+h2:
+  say 'h2' sigl
+  return
+```
+
+```output
+h1 3
+h2 3
+after 5
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+say 'after' sub()
+exit
+sub:
+  interpret 'return raiser()'
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  raise user c2 return 1
+h2:
+  say 'h2' sigl
+  return
+```
+
+```output
+h1 6
+h2 6
+after 5
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+interpret 'signal value raiser()'
+say 'not reached'
+exit
+raiser:
+  raise user c1 return 'LAB'
+lab:
+  say 'at lab' sigl
+  exit
+h1:
+  say 'h1' sigl
+  raise user c2 return 1
+h2:
+  say 'h2' sigl
+  return
+```
+
+```output
+h1 3
+h2 3
+at lab 3
 ```

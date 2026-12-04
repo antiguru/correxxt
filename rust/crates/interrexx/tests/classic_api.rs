@@ -1594,6 +1594,20 @@ fn a_halt_after_a_clause_that_queued_a_handler_is_raised_as_the_handler_starts()
     );
 }
 
+/// A halt the RXHLT exit holds (`haltclear`), set by the only clause of an `INTERPRET`'s text:
+/// the exit's clear is called as the `CALL ON HALT` trap takes it at that clause's end, and the
+/// condition it leaves waiting when the text ends is delivered at the `INTERPRET` clause's end,
+/// with `SIGL` that clause's line (Deviation 199). Standard output is the oracle's (r13624),
+/// measured with the same driver built against it.
+#[test]
+fn a_halt_left_waiting_when_an_interpret_ends_is_delivered_at_the_clause() {
+    // spec: instr.interpret.deviation.199
+    let program = "call on halt name hh\ninterpret \"x = value('ARM', 1)\"\nsay 'after'\nexit\n\
+                   hh: say 'hh' sigl; return\n";
+    let stdout = halt_clear_runs("haltclear-interpret", &[("left.rex", program)]);
+    assert_eq!(stdout, "-- left.rex\nclear\nhh 2\nafter\n");
+}
+
 /// A `HALT` that a `RAISE` in a `::routine` or a method offers its caller, taken there by a
 /// trap or a CATCH clause, calls the halt exit's clear once, with no halt request pending
 /// (`haltclear`, whose flag these programs never arm but one). So does a `RAISE PROPAGATE` of a
