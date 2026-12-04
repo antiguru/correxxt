@@ -414,6 +414,7 @@ lang/delegate_no_frame.rex
 lang/delegate_private.rex
 lang/forward_class_super.rex
 lang/forward_options.rex
+lang/forward_bare_cap.rex
 lang/forward_continue.rex
 lang/forward_outside_method.rex
 lang/forward_arguments_not_an_array.rex
