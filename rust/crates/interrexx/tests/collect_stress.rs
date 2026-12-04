@@ -149,12 +149,44 @@ const SHARDS: usize = 16;
 
 /// The subset, read from the corpus list.
 fn subset() -> Vec<String> {
+    listed()
+        .into_iter()
+        .filter(|path| !CAP_PROGRAMS.contains(&path.as_str()))
+        .collect()
+}
+
+/// Every program the subset files name, before [`CAP_PROGRAMS`] is taken out.
+fn listed() -> Vec<String> {
     let corpus_dir = corpus_dir();
     let paths: Vec<PathBuf> = SUBSET_FILES
         .iter()
         .map(|name| corpus_dir.join(name))
         .collect();
     read_subset(&paths.iter().map(PathBuf::as_path).collect::<Vec<_>>())
+}
+
+/// The programs that recurse until the call-depth cap stops them. Under a
+/// collection at every allocation their cost is quadratic in the cap, which
+/// at 100,000 levels outlasts any test run, so the stress run leaves them out.
+/// `call_depth_deep_call.rex` and `call_depth_deep_function.rex` take their
+/// place: each fails 4,000 levels down and builds its condition over every
+/// level, as a recursion stopped by the cap does.
+const CAP_PROGRAMS: &[&str] = &[
+    "lang/call_depth_cap_call.rex",
+    "lang/call_depth_cap_function.rex",
+];
+
+/// Every program the stress run leaves out is one the subset files name, so
+/// none of the exclusions is stale.
+#[test]
+fn every_cap_program_is_listed() {
+    let listed = listed();
+    for program in CAP_PROGRAMS {
+        assert!(
+            listed.iter().any(|path| path == program),
+            "{program} is left out of the subset but no subset file names it"
+        );
+    }
 }
 
 /// Every shard index below `SHARDS` has a test running it, so no program of
@@ -215,13 +247,14 @@ fn the_l0_subset_names_every_listed_program() {
     }
 }
 
-/// The programs that run longest under the stress mode: each reaches the
-/// call-depth cap with a collection at every allocation, a cost quadratic in the
-/// cap. Each is a test of its own, so that none of them holds a shard's other
-/// programs back; they are not in any shard.
+/// The programs that run longest under the stress mode: the two deep
+/// recursions build a condition over 4,000 levels with a collection at every
+/// allocation, a cost quadratic in the depth. Each is a test of its own, so
+/// that none of them holds a shard's other programs back; they are not in any
+/// shard.
 const HEAVY_PROGRAMS: &[&str] = &[
-    "lang/call_depth_cap_call.rex",
-    "lang/call_depth_cap_function.rex",
+    "lang/call_depth_deep_call.rex",
+    "lang/call_depth_deep_function.rex",
     "lang/call_site_routine_copy_lifetime.rex",
 ];
 

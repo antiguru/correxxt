@@ -196,16 +196,15 @@ pub(super) fn entered_receiver(entered: Entered, caller: Option<ObjRef>) -> Opti
     }
 }
 
-/// How many activations may be live at once before `CALL` raises 11.1
-/// ("Insufficient control stack space", `Raised::insufficient_stack`).
-/// ```text
-/// enclosing DO blocks per activation | deepest surviving (debug) | (release)
-///                                  0 |                    22,534 |   133,150
-///                                  1 |                    14,062 |    94,518
-///                                  5 |                     5,616 |         -
-///                                 25 |                     1,403 |         -
-/// ```
-pub(crate) const MAX_ACTIVATION_DEPTH: usize = 10_000;
+/// How many activations may be live at once before a call raises 11.1
+/// (`Raised::insufficient_stack`).
+///
+/// A call within one driver keeps its caller's level on the heap, not on the
+/// Rust stack, so [`Interp::stack_exhausted`] does not see that recursion
+/// grow, and only this count bounds it. It equals `eval`'s `MAX_EVAL_DEPTH`,
+/// which a recursive function call or method send also reaches, so the three
+/// stop at the same depth.
+pub(crate) const MAX_ACTIVATION_DEPTH: usize = 100_000;
 
 impl Interp {
     /// Resolves `name` to the thing a call of it runs, with no argument
@@ -1111,10 +1110,8 @@ impl Interp {
             self.set_sigl(self.activity.clause_state.line());
         }
 
-        // One Rust frame per activation, plus this counter, so an unbounded
-        // recursion becomes a reportable condition instead of a native abort.
-        // `Raised::insufficient_stack` already existed (`error.rs`); the same
-        // 11.1 is answered at rc 245 for the same program.
+        // Past the depth bound, or with the Rust stack nearly used up by
+        // nested drivers, the call raises 11.1 instead of growing further.
         let probe = 0u8;
         if self.nesting_depth() >= MAX_ACTIVATION_DEPTH || self.stack_exhausted(&raw const probe) {
             return Err(Raised::insufficient_stack().into());

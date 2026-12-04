@@ -2949,8 +2949,8 @@ impl Interp {
         // `ROUTINE` frame named as it was called, whose line while its
         // directives install is the one installing.
         let called = matches!(call_type, CallType::Subroutine | CallType::Function);
-        // As `Interp::begin_call` takes it: this body runs on a nested
-        // driver, so recursion through programs is bounded by the same count.
+        // A called program's body is an activation on a nested driver, so it
+        // takes a call's check (`Interp::begin_call`).
         let nested = self.running_activation().is_some();
         let probe = 0u8;
         if nested
