@@ -927,7 +927,11 @@ such conditions are answered one after the other in the order raised. ooRexx
 can resume the caller for another clause before it delivers a held USER
 condition, and issuing SIGNAL ON inside a handler can leave a held condition
 undelivered. An explicit ERROR raised again by its own handler can call the
-ooRexx handler again.
+ooRexx handler again. Where the handler calls a `::routine` or an internal
+routine that raises the condition again, with RAISE, ooRexx drops it, so its
+handler is called once where the interrexx one is called until it stops
+calling the routine; below, ooRexx prints `handler 1`, `handler end 1` and
+`after 1`. HALT raised that way is dropped as well.
 
 ```rexx
 call on user foo name h
@@ -1028,6 +1032,32 @@ leave h second
 enter h third
 leave h third
 main after
+```
+
+```rexx
+n = 0
+call on user x
+call r
+say 'after' n
+exit
+x:
+  n = n + 1
+  say 'handler' n
+  if n < 3 then call r
+  say 'handler end' n
+  return
+::routine r
+  raise user x
+```
+
+```output
+handler 1
+handler end 1
+handler 2
+handler end 2
+handler 3
+handler end 3
+after 3
 ```
 
 r[cond.traps.deviation.104]
