@@ -1086,14 +1086,13 @@ on both.
 
 r[instr.catch.deviation.197]
 An EXIT typed at the pause after a CATCH clause, before [the handlers its
-clause owes](r:instr.catch.trace) run, ends the program, or the routine, once
-they have run, as an EXIT in a clause does. The handlers run as at any other time: their clauses
+clause owes](r:instr.catch.trace) run, ends the program, routine or method,
+once they have run, as an EXIT in a clause does. The handlers run as at any other time: their clauses
 are traced at their usual indentation, and the program pauses after each, so
 below the third line, `say "Q"`, is read at the pause after the handler's
-label ([Deviation 197](../deviations.md)). ooRexx runs a handler of a program or
-`::routine` without pausing, and traces its clauses one level less deep, and does
-not run one at all where the block is in an internal routine; both end with
-the typed value.
+label ([Deviation 197](../deviations.md)). ooRexx runs the handler without
+pausing, and traces its clauses one level less deep, except where the block is
+in an internal routine, where it runs none; both end with the typed value.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('', 'exit 3', 'say "Q"')))
