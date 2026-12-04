@@ -1,54 +1,57 @@
-# The oracle on ootest group extensions/platform/unix/rxunixsys/SysUnix, ootest revision 13347,
-# two runs. TEST_SYSCRYPT fails on both: the call raises 43.1. Every other test passes, the
-# six TEST_SYSSTAT_* tests included: they stat the
-# oracle's rxapi socket XDG_RUNTIME_DIR/.ooRexx-5.3.0-64-USER.service, which run 1's directory
-# held after the run. (A try with a runtime directory under a longer path got no socket there,
-# and those six failed on the oracle too; it is not a run of the harness's setup.) The six are
-# TEST_SYSSTAT_DEVICE, TEST_SYSSTAT_IDS, TEST_SYSSTAT_INODE, TEST_SYSSTAT_NUMBERLINKS,
-# TEST_SYSSTAT_PERMISSIONS and TEST_SYSSTAT_SIZE; the crate fails them in run 2, its service not
-# creating that socket file.
+# The oracle on ootest group extensions/platform/unix/rxunixsys/SysUnix, ootest
+# revision 13624, two runs, with the oracle built from ooRexx r13624, the pinned
+# revision. TEST_SYSCRYPT fails on both: the call raises 43.1. Every other test
+# passes on the oracle, the six TEST_SYSSTAT_* tests included: they stat the
+# oracle's rxapi socket XDG_RUNTIME_DIR/.ooRexx-5.3.0-64-USER.service, which run
+# 1's runtime directory holds while its daemon runs. (A try with a runtime
+# directory under a longer path got no socket there, and those six failed on the
+# oracle too; it is not a run of the harness's setup.) The six are
+# TEST_SYSSTAT_DEVICE, TEST_SYSSTAT_IDS, TEST_SYSSTAT_INODE,
+# TEST_SYSSTAT_NUMBERLINKS, TEST_SYSSTAT_PERMISSIONS and TEST_SYSSTAT_SIZE; the
+# crate fails them in run 2, its service not creating that socket file.
 # A message text and a built-in method's traceback line are cut from the record,
 # as the comparisons cut them (r[conv.error.text], r[class.stackframe.builtin]).
+# A run's own directory is written <copy>, the oracle's <oracle>, and the run's
+# runtime and temporary directories <runtime> and <tmp>.
 
-## Run 1: alone, a private XDG_RUNTIME_DIR under rust/target/tmp
+## Run 1: alone, a private XDG_RUNTIME_DIR under the target directory's tmp
 command: cd <copy> && ulimit -v 1048576 && LD_LIBRARY_PATH=<oracle>/lib PATH=<oracle>/bin:$PATH XDG_RUNTIME_DIR=<runtime> TMPDIR=<tmp> timeout -k 10 300 <oracle>/bin/rexx testOORexx.rex -f <copy>/ooRexx/extensions/platform/unix/rxunixsys/SysUnix.testGroup -U -V 2 < /dev/null
-rc 2, 0.07 s
+rc 2, 0.07 s; started TESTSYSACCESS_1 TESTSYSGETEGID_1 TESTSYSGETEUID_1 TESTSYSGETGID_1 TESTSYSGETGRGID_1 TESTSYSGETGRNAM_1 TESTSYSGETPID_1 TESTSYSGETPPID_1 TESTSYSGETPWNAM_1 TESTSYSGETPWUID_1 TESTSYSGETSID_1 TESTSYSGETTID_1 TESTSYSGETUID_1 TESTSYSUNAME_1 TEST_SYSCRYPT TEST_SYSGETSERVBYNAME TEST_SYSGETSERVBYPORT TEST_SYSSTAT_DEVICE TEST_SYSSTAT_FILE_NOT_EXISTS TEST_SYSSTAT_IDS TEST_SYSSTAT_INODE TEST_SYSSTAT_INVALID_FILE TEST_SYSSTAT_INVALID_OPTION TEST_SYSSTAT_INVALID_OPTION_EMPTY TEST_SYSSTAT_NUMBERLINKS TEST_SYSSTAT_PERMISSIONS TEST_SYSSTAT_SIZE TEST_SYSSTAT_TIMES TEST_WORDEXP TEST_XATTR; failing TEST_SYSCRYPT
 ### stdout
 Searching for test containers
 Executing automated test suite
 
 ooTest Framework - Automated Test of the ooRexx Interpreter
 
-Interpreter:        REXX-ooRexx_5.3.0(MT)_64-bit 6.06 30 Jul 2026
+Interpreter:        REXX-ooRexx_5.3.0(MT)_64-bit 6.07 30 Jul 2026
 OS Name:            LINUX
-SysVersion:         Linux 7.2.11+deb14-amd64
+SysVersion:         Linux 7.2.15+deb14-amd64
 
 Tests ran:          30
-Assertions:         176
+Assertions:         177
 Failures:           0
 Errors:             1
 
-[error] 20261104 00:50:22.070732
+[error] 20261204 00:43:39.964311
   Test:   TEST_SYSCRYPT
   Class:  SysUnix.testgroup
   File:   .../ooRexx/extensions/platform/unix/rxunixsys/SysUnix.testGroup
   Event:  SYNTAX 43.1 raised unexpectedly.
-    Line:    360
-   360 *-*   r = SysCrypt(pw, key)
-  1585 *-*     .message~new(self, methodName)~send
-  1548 *-* self~doTheTest(fName, aTestResult)  -- carry out the testmethod
+    Line:    372
+   372 *-*   r = SysCrypt(pw, key)
+  1589 *-*     .message~new(self, methodName)~send
+  1552 *-* self~doTheTest(fName, aTestResult)  -- carry out the testmethod
    548 *-*   test~execute(testResult, verbose)
    548 *-*   test~execute(testResult, verbose)
    110 *-* suite~execute(testResult)
     79 *-* retCode = 'worker.rex'(arguments)
 
-File search:        00:00:00.001526
-Suite construction: 00:00:00.000402
-Test execution:     00:00:00.003336
-Total time:         00:00:00.005936
-
+File search:        00:00:00.001053
+Suite construction: 00:00:00.000255
+Test execution:     00:00:00.002950
+Total time:         00:00:00.004600
 ### stderr
 (empty)
 
 ## Run 2: tests/suite.rs l3_core_suite, REXX_SUITE_GROUPS=extensions/platform/unix/rxunixsys/SysUnix
-verdicts from its per-test record: TEST_SYSCRYPT failed on the oracle and on the crate; every other test passed on the oracle; the six TEST_SYSSTAT_* tests failed on the crate
+verdicts from its per-test record: TEST_SYSCRYPT failed on the oracle and on the crate; every other test passed on the oracle; the six TEST_SYSSTAT_* tests failed on the crate, and TEST_WORDEXP, under its Deviation 90 row
