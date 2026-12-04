@@ -177,8 +177,9 @@ pub(crate) enum Op {
     /// Judges one item of a comma list in register `src`, in a value region:
     /// emits its `>>>` line and raises 34.6 for a value that is not `0` or
     /// `1`. A false item ends the region answering `0`; a true `last` item
-    /// ends it answering `1`; a true item that is not last falls through to
-    /// the next item's ops. Only a value region holds one.
+    /// ends it answering `1`; either answer is left in `src`. A true item
+    /// that is not last falls through to the next item's ops. Only a value
+    /// region holds one.
     ListTest { src: u16, last: bool },
     /// Closes the branch control has just run off the end of: the clause
     /// boundary a promoted construct owes where wrapper

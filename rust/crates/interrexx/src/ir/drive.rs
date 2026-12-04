@@ -411,9 +411,9 @@ enum RegionEnd {
     /// which the enclosing range settles.
     Flowed(Flow),
     /// A value region ended at its [`Op::Answer`] or [`Op::ListTest`] with
-    /// this value, which only [`Interp::run_value`] takes: anywhere else it
-    /// is an op the driver has no arm for.
-    Answered(ObjRef),
+    /// its value in this register, which only [`Interp::run_value`] reads:
+    /// anywhere else it is an op the driver has no arm for.
+    Answered(u16),
 }
 
 impl ClauseValue for RegionEnd {
@@ -421,7 +421,8 @@ impl ClauseValue for RegionEnd {
         match self {
             RegionEnd::At(_) => None,
             RegionEnd::Flowed(flow) => flow.rooted(),
-            RegionEnd::Answered(value) => Some(*value),
+            // The value is in a register of the frame, which roots it.
+            RegionEnd::Answered(_) => None,
         }
     }
 }
@@ -1855,7 +1856,7 @@ macro_rules! region_ops {
                         $chunk.holds_register(*src),
                         "op reads register {src} outside the region the chunk reserved"
                     );
-                    break $cold Ok(RegionEnd::Answered($registers.get(*src)));
+                    break $cold Ok(RegionEnd::Answered(*src));
                 }
                 Op::ListTest { src, last } => {
                     debug_assert!(
@@ -1864,7 +1865,10 @@ macro_rules! region_ops {
                     );
                     match $self.list_test_op($registers.get(*src), *last) {
                         Ok(None) => {}
-                        Ok(Some(answer)) => break $cold Ok(RegionEnd::Answered(answer)),
+                        Ok(Some(answer)) => {
+                            $registers.set(*src, answer);
+                            break $cold Ok(RegionEnd::Answered(*src));
+                        }
                         Err(failure) => break $cold Err(failure),
                     }
                 }
@@ -3224,7 +3228,7 @@ impl Interp {
             Ok(RegionEnd::At(next))
         };
         match ran {
-            Ok(RegionEnd::Answered(value)) => Ok(value),
+            Ok(RegionEnd::Answered(src)) => Ok(registers.get(src)),
             // Run off its end or jumped: the region the compiler built ends in
             // an op that answers, and holds no jump.
             Ok(RegionEnd::At(_) | RegionEnd::Flowed(_)) => {
