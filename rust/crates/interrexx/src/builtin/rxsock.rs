@@ -659,7 +659,9 @@ fn wait_over(interp: &mut Interp) -> bool {
     let Some(wait) = interp.activity.socket_wait.as_mut() else {
         return true;
     };
-    if wait.deadline.is_some_and(|deadline| now >= deadline) {
+    // A closed socket's number can name another socket by now: the wait
+    // ends without looking at it.
+    if wait.closed || wait.deadline.is_some_and(|deadline| now >= deadline) {
         return true;
     }
     if !any_ready(&wait.polls) {
@@ -936,6 +938,9 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             kept_stem(interp, receiver, index).map(|object| Stem { object, prefix })
         })
     };
+    // After a close from another activity, the calls that would look at the
+    // socket again answer what they answer for a closed one, without doing
+    // so: its number can name another socket by now.
     let answered = match wait.op {
         _ if halted => {
             if let Pending::Recv { var, .. } = &wait.op {
@@ -953,7 +958,11 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             // At the deadline, the one try answers `EAGAIN` where nothing came:
             // `SO_RCVTIMEO` 500 then `SockAccept` gives -1 with `errno` 11
             // after half a second.
-            let accepted = accepted.unwrap_or_else(|| try_accept(fd));
+            let accepted = match accepted {
+                Some(accepted) => accepted,
+                None if wait.closed => Err(EBADF),
+                None => try_accept(fd),
+            };
             let target = stem(interp, 0, prefix);
             finish_accept(interp, accepted, target.as_ref(), lost)
         }
@@ -961,7 +970,9 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             // Not writable is the deadline: `SO_SNDTIMEO` 500 then a
             // `SockConnect` that cannot complete gives -1 with `errno` 115
             // after half a second, and the connection goes on.
-            let result = if any_ready(&[(fd, rxsock_sys::CONNECT_WAIT_EVENTS)]) {
+            let result = if wait.closed {
+                Err(EBADF)
+            } else if any_ready(&[(fd, rxsock_sys::CONNECT_WAIT_EVENTS)]) {
                 with_socket(fd, |socket| finish_connect(socket, to))
             } else {
                 Err(EINPROGRESS)
@@ -1001,6 +1012,7 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             let result = match failed {
                 Some(errno) => Err(errno),
                 None if sent >= bytes.len() => Ok(0),
+                None if wait.closed => Err(EBADF),
                 None if sent > 0 && holds_error(fd) => Ok(0),
                 None => with_socket(fd, |socket| {
                     send_now(socket, &bytes[sent..], flags, target.as_ref())
@@ -1008,6 +1020,7 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             };
             answer(interp, sent_in_all(sent, result))
         }
+        Pending::Select { .. } if wait.closed => answer(interp, Err(EBADF)),
         Pending::Select { sets } => {
             let mut sets = sets;
             for (index, set) in sets.iter_mut().enumerate() {

@@ -124,7 +124,9 @@ IPv4 only; a socket is its descriptor number.
 * Blocking calls block only the calling activity. A blocking socket's accept and receives give up
   after `SO_RCVTIMEO` (−1, errno 11), connect after `SO_SNDTIMEO` (−1, errno 115). A blocking send
   waits for room until all its bytes are sent, a try fails or `SO_SNDTIMEO` passes, and answers
-  the count sent where any was. A halting signal ends a blocked send and raises HALT.
+  the count sent where any was, leaving an error the socket holds for the next call. A halting
+  signal ends a blocked send and raises HALT. A close from another activity ends the waits on the
+  socket, which answer as for a closed socket without looking at its number again.
 * `SockSelect` rewrites each participating stem to its ready sockets in order.
 * `SockGetHostId` skips the last interface in the list, as ooRexx does.
 * The interpreter's own descriptors sit at 1000 and above (`interrexx_rxapi::reserved`); rxsock and
