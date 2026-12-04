@@ -2485,12 +2485,19 @@ impl Interp {
         // directly, and run where that condition is taken: before control
         // goes to a SIGNAL trap's label (`r[cond.traps.signal.call]`), or
         // where the CATCH or FINALLY clause that takes it starts
-        // (`r[instr.interpret.deviation.191]`). One left when the fragment
-        // ends by a transfer (`EXIT`, `RETURN`, `SIGNAL`, `LEAVE` or
-        // `ITERATE`) dies with it, which also keeps an `INTERPRET` in a loop
-        // from accumulating undeliverable ones.
+        // (`r[instr.interpret.deviation.191]`). A `RETURN` in the text ends
+        // the INTERPRET clause's own activation, and that clause's boundary
+        // delivers it before the activation returns. One left when the
+        // fragment ends by `EXIT` dies with it, as every other handler that
+        // activation still owes does, and so does one left by a `SIGNAL`,
+        // `LEAVE` or `ITERATE` out of the text, which are errors there; the
+        // drop also keeps an `INTERPRET` in a loop from accumulating
+        // undeliverable ones.
         let depth = self.activity.fragment_depth;
-        if matches!(&flow, Err(Failure::Raised(_)) | Ok(Flow::Next)) {
+        if matches!(
+            &flow,
+            Err(Failure::Raised(_)) | Ok(Flow::Next | Flow::Return(_))
+        ) {
             for pending in &mut self.activity.pending_traps {
                 if pending.fragment_depth == depth {
                     pending.fragment_depth = depth - 1;

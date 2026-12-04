@@ -603,10 +603,13 @@ A condition that a `CALL ON` trap took while the handlers owed by the last
 clause of the text of an INTERPRET ran, and that is still waiting when the text
 ends, is owed by the INTERPRET clause: its handler is called at the INTERPRET
 clause's own boundary, and an internal routine sees the INTERPRET clause's line
-in `SIGL`. A HALT that a host asks for at that boundary is one such condition,
-so its `CALL ON HALT` handler runs. ooRexx does this only where the host has a
-halt exit installed. With none, as here, it drops the condition, and the
-example prints `h1 3` and `after 5` only ([Deviation 199](../deviations.md)).
+in `SIGL`. This holds where the text ends with a RETURN too, which ends the
+INTERPRET clause's routine after that boundary, as the second example shows.
+Where it ends with an EXIT, the condition is dropped. A HALT that a host asks
+for at that boundary is one such condition, so its `CALL ON HALT` handler
+runs. ooRexx does this only where the host has a halt exit installed. With
+none, as here, it drops the condition, and the examples print `h1` and `after
+5` only ([Deviation 199](../deviations.md)).
 
 ```rexx
 call on user c1 name h1
@@ -627,5 +630,28 @@ h2:
 ```output
 h1 3
 h2 3
+after 5
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+say 'after' sub()
+exit
+sub:
+  interpret 'return raiser()'
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  raise user c2 return 1
+h2:
+  say 'h2' sigl
+  return
+```
+
+```output
+h1 6
+h2 6
 after 5
 ```
