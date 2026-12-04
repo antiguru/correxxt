@@ -1,0 +1,3 @@
+# The oracle's outcomes of corpus/lang/reply_throw_propagate_traceback.rex program, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# count, status, digest of the compared descriptors, key.
+5	0	51cd8f9822a5da88	rc 0, stdout 4 lines, stderr 15 lines
