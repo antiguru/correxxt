@@ -572,7 +572,10 @@ An interrexx CALL ON trap [holds and delivers conditions](r:cond.traps.delay)
 as the reference manual describes. ooRexx can deliver a re-raised USER
 condition after the next clause, and a SIGNAL ON in the handler can leave the
 held condition undelivered. ooRexx can also deliver an explicit ERROR raised
-again by its own handler, where interrexx ignores it.
+again by its own handler, where interrexx ignores it. ooRexx drops a
+USER or HALT condition that a `::routine` the handler calls raises again with
+RAISE, or an internal routine with RAISE ... RETURN, where interrexx calls the
+handler again when it returns; ruled by the owner on 2026-12-04.
 
 ## 76. Package of an INTERPRET translation failure
 
