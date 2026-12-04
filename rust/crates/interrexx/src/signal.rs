@@ -401,7 +401,8 @@ mod tests {
     /// aside only once: main's timed wait in an `INTERPRET` is due while
     /// another activity's pinned wait runs a busy one, and a second entry would
     /// end main's later `SysSleep` at once. The halt queued in the `INTERPRET`
-    /// runs no handler.
+    /// runs main's handler at the `INTERPRET` clause's end
+    /// (`r[instr.interpret.deviation.199]`), before the sleep.
     #[test]
     fn a_halt_readies_a_set_aside_activity_once() {
         if !alone("signal::tests::a_halt_readies_a_set_aside_activity_once") {
@@ -426,7 +427,7 @@ mod tests {
             crate::Invocation::none(),
         );
         raiser.join().expect("the raiser");
-        assert_eq!(String::from_utf8_lossy(&outcome.stdout), "slept 1\n");
+        assert_eq!(String::from_utf8_lossy(&outcome.stdout), "mh\nslept 1\n");
         assert_eq!(String::from_utf8_lossy(&outcome.stderr), "");
     }
 }
