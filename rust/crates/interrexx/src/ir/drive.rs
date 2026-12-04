@@ -1636,18 +1636,11 @@ macro_rules! region_ops {
                     debug_assert_names_the_clause(
                         $code, *$index, $clause, "CaseTest",
                     );
-                    let holds = match $self.case_test(
-                        $registers.get(*case),
-                        $registers.get(*src),
-                    ) {
-                        Ok(holds) => holds,
-                        Err(failure) => break $cold Err(failure),
-                    };
-                    // In range unconditionally: `SMALL_INT_MAX` is far above
-                    // one. Stored as the logical value `Op::JumpUnless` reads
-                    // back.
-                    let missed = ObjRef::small_int(i64::from(!holds)).unwrap_or(ObjRef::NIL);
-                    $registers.set(*dst, missed);
+                    if let Err(failure) =
+                        $self.case_test_op($registers, *case, *src, *dst)
+                    {
+                        break $cold Err(failure);
+                    }
                 }
                 // The `>K>` line of one header value. **The emission is its own
                 // op**, which is what lets the stream reproduce the order a
@@ -5395,6 +5388,24 @@ impl Interp {
             op_end: op_at(chunk, otherwise_end)?,
             branch: Branch::Otherwise,
         })
+    }
+
+    /// One [`Op::CaseTest`]: whether register `case` answers true to `==`
+    /// with register `src`, stored in `dst` as whether the value missed.
+    #[inline(never)]
+    fn case_test_op(
+        &mut self,
+        registers: RegFrame<'_>,
+        case: u16,
+        src: u16,
+        dst: u16,
+    ) -> Result<(), Failure> {
+        let holds = self.case_test(registers.get(case), registers.get(src))?;
+        // In range unconditionally: `SMALL_INT_MAX` is far above one. Stored
+        // as the logical value `Op::JumpUnless` reads back.
+        let missed = ObjRef::small_int(i64::from(!holds)).unwrap_or(ObjRef::NIL);
+        registers.set(dst, missed);
+        Ok(())
     }
 
     /// Whether register `reg` holds the Rexx logical value `1`.
