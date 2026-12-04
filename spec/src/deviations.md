@@ -1796,6 +1796,15 @@ SYNTAX condition is answered once. ooRexx answers it a second time at the
 program's next EXIT, with the `SIGL` and code of the first answer
 ([rule](r:cond.traps.deviation.195)). Ruled by the owner on 2026-12-04.
 
+## 196. A missing SIGNAL trap label in a block whose CATCH clause takes SYNTAX 16.1
+
+A condition that meets a `SIGNAL ON ... NAME` trap whose label is missing
+raises `SYNTAX 16.1` wherever the clause is. ooRexx drops that error where a
+block around the clause has a CATCH clause that would take `SYNTAX 16.1`, and
+goes on with the next clause; where no CATCH clause around the clause would take
+it, ooRexx raises the error as interrexx does
+([rule](r:instr.catch.deviation.196)). Ruled by the owner on 2026-12-04.
+
 ## 197. The CALL trap handlers after an EXIT typed at a CATCH clause's pause
 
 An EXIT typed at the interactive pause after a CATCH clause, where the clause
