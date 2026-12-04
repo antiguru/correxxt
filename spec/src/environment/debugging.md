@@ -1,7 +1,7 @@
 ---
 element: "Debugging"
 kind: concept
-deviations: [150, 151, 152, 181, 182]
+deviations: [150, 151, 152, 181, 182, 205]
 rexxref: "Debugging Aids; Debugging Aids > Interactive Debugging of Programs; Debugging Aids > RXTRACE Variable"
 ---
 
@@ -1370,8 +1370,9 @@ NOMETHOD that no trap takes is the exception: it becomes a SYNTAX error, as
 [an untrapped RAISE](r:instr.raise.untrapped) says, raised without RETURN in
 the program, routine or method that holds the RAISE. When that is the code
 that is stopped, or the RAISE has RETURN, the error is an error of the line:
-it is shown at the pause, the pause goes on, and the CATCH clauses of the
-blocks that the code is stopped in do not take it. Stopped in an internal
+it is shown at the pause ([Deviation 205](r:env.debugging.deviation.205)),
+the pause goes on, and the CATCH clauses of the blocks that the code is
+stopped in do not take it. Stopped in an internal
 routine, a RAISE without RETURN in the line, or in an INTERPRET or an internal
 routine of the line, ends the stopped routine, and the error is raised at the
 clause of the program, routine or method that called it, whose CATCH clauses
@@ -2771,4 +2772,65 @@ after off ?A
 two
 [read 3: ]
      6 *-* exit
+```
+
+r[env.debugging.deviation.205]
+The error that an untrapped HALT or NOMETHOD of a line typed at a pause
+becomes is shown at the pause where the code that is stopped is in a block
+with a CATCH clause for SYNTAX, as it is everywhere else
+([a line's conditions](r:env.debugging.input.raise)): the CATCH clause does
+not run, and the pause goes on. In the example the line `raise halt` is shown
+as error 4.1, and the next line is read. ooRexx shows nothing for the line
+there, and the pause goes on as here. The example is not run against ooRexx.
+
+```rexx
+.debuginput~destination(.in~new(.array~of('raise halt', 'say "next line"', '')))
+.traceoutput~destination(.show~new)
+do
+  trace ?a
+  nop
+  trace off
+catch syntax
+  say 'caught' rc
+end
+say 'end'
+exit
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then do
+      do k = 2 to l~words
+        if l~word(k)~right(1) = ':' then leave
+      end
+      if k > l~words then .stdout~lineout('<notice>')
+      else say 'error' l~word(k)~strip('T', ':')
+    end
+    otherwise nop
+  end
+  return 0
+```
+
+```output
+<notice>
+[read 1: raise halt]
+error 4
+error 4.1
+[read 2: say "next line"]
+next line
+[read 3: ]
+end
 ```

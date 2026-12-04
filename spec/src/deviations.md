@@ -1877,3 +1877,13 @@ and a close of that socket from another of them ends the wait: the call answers
 as for a closed socket, a receive as at the end of the stream, without looking
 at the socket's number again. ooRexx leaves the call waiting after the close
 ([rule](r:rxsock.sockets.deviation.204)). Ruled by the owner on 2026-12-04.
+
+## 205. No notice for a typed line's HALT inside a block that catches SYNTAX
+
+The SYNTAX error that an untrapped HALT or NOMETHOD raised by a line typed
+at an interactive trace pause becomes is reported at the pause, and the pause
+goes on, also where the code that is stopped is in a block with a CATCH
+clause for SYNTAX, whose CATCH clause does not run. ooRexx shows no notice
+for the line there; the CATCH clause does not run and the pause goes on there
+too ([rule](r:env.debugging.deviation.205)). Ruled by the owner on
+2026-12-05.
