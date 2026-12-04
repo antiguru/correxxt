@@ -3,7 +3,7 @@ element: CATCH
 kind: instruction
 syntax: "DO ... [CATCH [name =] condition [code] [, condition [code]]... [instructions]]... [FINALLY ...] END [name]"
 rexxref: "CATCH and FINALLY Blocks > CATCH Clauses"
-deviations: [187, 192]
+deviations: [187, 192, 197]
 ---
 
 # CATCH
@@ -1194,4 +1194,63 @@ notready:
 h 3
 caught 41.1
 done
+```
+
+r[instr.catch.deviation.197]
+An EXIT typed at the pause after a CATCH clause, before [the handlers its
+clause owes](r:instr.catch.trace) run, ends the program, routine or method,
+once they have run, as an EXIT in a clause does. The handlers run as at any other time: their clauses
+are traced at their usual indentation, and the program pauses after each, so
+below the third line, `say "Q"`, is read at the pause after the handler's
+label ([Deviation 197](../deviations.md)). ooRexx runs the handler without
+pausing, and traces its clauses one level less deep, except where the block is
+in an internal routine, where it runs none; both end with the typed value.
+
+```rexx
+.debuginput~destination(.in~new(.array~of('', 'exit 3', 'say "Q"')))
+.traceoutput~destination(.show~new)
+call on notready
+trace ?r
+do
+  x = linein('no-such-file.txt') || (1/0)
+catch syntax
+  say 'caught'
+end
+exit
+notready:
+  say 'h'
+  return
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then .stdout~lineout('<notice>')
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+```
+
+```output rc=3
+     5 *-* do
+<notice>
+     6 *-*   x = linein('no-such-file.txt') || (1/0)
+     7 *-* catch syntax
+    11 *-*     notready:
+Q
+    12 *-*     say 'h'
+       >>>       "h"
+h
+    13 *-*     return
 ```

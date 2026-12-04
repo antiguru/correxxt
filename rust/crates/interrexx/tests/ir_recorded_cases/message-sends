@@ -124,3 +124,55 @@ out> before
 err>      3 *-* x[1] = 2
 err> Error 97 running /nonexistent/ir-dual-case.rex line 3:
 err> Error 97.1:
+
+# a ~~ clause on a method that answers nothing leaves RESULT the receiver
+# rather than dropping it, and one with arguments, an omitted one among them,
+# or a scope override traces its arguments and then `>M>` with the receiver,
+# which RESULT then holds
+program
+a = .k~new
+result = 'unset'
+a~~none
+say (result == a)
+trace i
+a~~m(1, , 2)
+say result~class
+a~~m:.k(3)
+say result~class
+exit
+::class k
+::method none
+  return
+::method m
+  say 'm' arg()
+  return 'answer'
+----
+rc> 0
+out> 1
+out> m 3
+out> The K class
+out> m 1
+out> The K class
+err>      6 *-* a~~m(1, , 2)
+err>        >V>   A => "a K"
+err>        >L>   "1"
+err>        >A>   "1"
+err>        >A>   ""
+err>        >L>   "2"
+err>        >A>   "2"
+err>        >M>   "M" => "a K"
+err>      7 *-* say result~class
+err>        >V>   RESULT => "a K"
+err>        >M>   "CLASS" => "The K class"
+err>        >>>   "The K class"
+err>      8 *-* a~~m:.k(3)
+err>        >V>   A => "a K"
+err>        >E>   .K => "The K class"
+err>        >L>   "3"
+err>        >A>   "3"
+err>        >M>   "M" => "a K"
+err>      9 *-* say result~class
+err>        >V>   RESULT => "a K"
+err>        >M>   "CLASS" => "The K class"
+err>        >>>   "The K class"
+err>     10 *-* exit

@@ -9,7 +9,7 @@ use interrexx_core::{
     BehaviourHandle, BehaviourId, Body, BufferState, Decoded, NativeState, ObjRef, Object,
     ObjectMethod, ObjectMethods,
 };
-use interrexx_parse::{Access, Args, ExprRef, Operator};
+use interrexx_parse::{Access, Operator};
 
 use crate::activation::{Activation, MethodIdentity, Replied, ReplyState, TraceEntry, body_of};
 use crate::activity::DeferredLevel;
@@ -1931,23 +1931,6 @@ enum Behaviour {
         owner: ObjRef,
     },
     ClassSide(ObjRef),
-}
-
-/// One message term's own parts, as the two call sites already hold them.
-#[derive(Copy, Clone)]
-pub(crate) struct MessageTerm<'a> {
-    pub(crate) target: ExprRef<'a>,
-    /// Already upcased by the parser, and already carrying the trailing `=`
-    /// for the message-assignment form.
-    pub(crate) name: &'a [u8],
-    /// The `:scope` override's own expression.
-    pub(crate) super_class: Option<ExprRef<'a>>,
-    pub(crate) args: Args<'a>,
-    /// `~~`, which yields the target rather than the method's result.
-    pub(crate) cascade: bool,
-    /// The message-assignment form's value expression, which is inserted as the
-    /// **first** argument ahead of the term's own.
-    pub(crate) assigned: Option<ExprRef<'a>>,
 }
 
 /// The sending side of a send, which the receiver does not carry.
@@ -4160,7 +4143,7 @@ impl Interp {
         mut callee: Box<Activation>,
         saved_context: crate::CallContext,
     ) -> Option<Option<ObjRef>> {
-        // Unconditionally, where `Interp::invoke_call` asks `owns_frame`
+        // Unconditionally, where `Interp::finish_call` asks `owns_frame`
         // first: a method activation always owns its frame and nothing can
         // change that under it, because the one instruction that swaps a
         // frame in is `PROCEDURE` and `Entry::Method` is 17.1 for it.
@@ -4172,12 +4155,10 @@ impl Interp {
                 exposed.clear();
                 self.activity.spare_exposed = Some(exposed);
             }
-            // **Back to the pool**, which until now only `Interp::invoke_call`
-            // fed. The pool is drained by every push and was filled by the
-            // `CALL` path alone, so a program of method sends missed it every
-            // time: measured on `bench-programs/dispatch.rex`, 5,000,089
-            // misses and no hits, each one a `Box::new` of a 416-byte
-            // `Activation` at the time and the free that follows.
+            // **Back to the pool**, which `Interp::finish_call` feeds too. The
+            // pool is drained by every push, so without this a program of
+            // method sends would miss it every time, each miss a `Box::new`
+            // of an `Activation` and the free that follows.
             // The streams the call opened are closed when it returns, so what
             // it wrote is in the file then (r[bif.index.stream.lifetime]).
             let opened = std::mem::take(&mut callee.streams);
@@ -4805,100 +4786,6 @@ impl Interp {
     /// string value [`Interp::to_text`] answers for every receiver.
     fn message_target_text(&mut self, receiver: ObjRef) -> Result<Vec<u8>, Failure> {
         self.error_name_text(receiver)
-    }
-
-    /// One whole `target~name(...)` term: the receiver, the scope override,
-    /// the arguments, the send, and `~~`'s replacement of the result by the
-    /// target.
-    pub(crate) fn message_term(
-        &mut self,
-        code: &crate::Code<'_>,
-        term: &MessageTerm<'_>,
-    ) -> Result<Option<ObjRef>, Failure> {
-        let MessageTerm {
-            target,
-            name,
-            super_class,
-            args,
-            cascade,
-            assigned,
-        } = *term;
-        let receiver = self.eval(code, target)?;
-        self.roots.activity_mut().push_temp(receiver);
-
-        let start_scope = match super_class {
-            None => None,
-            Some(super_class) => {
-                // Evaluated for its own trace lines and its own failures before
-                // either check below, which is the check order.
-                let scope = self.eval(code, super_class)?;
-                self.roots.activity_mut().push_temp(scope);
-                // The scope must be a class, and must be in the target's
-                // behaviour. Both checks run before
-                // the arguments are evaluated.
-                if !self.heap.is_class(scope) {
-                    return Err(Raised::scope_override_not_a_class().into());
-                }
-                self.validate_scope_override(receiver, Some(scope))?;
-                Some(scope)
-            }
-        };
-
-        let (mut values, mark) = self.take_value_buffer();
-        let evaluated = self.evaluate_message_arguments(code, args, assigned, &mut values);
-        let caller = self.caller();
-        let result = evaluated
-            .and_then(|()| self.send_message(receiver, name, start_scope, &values[mark..], caller));
-        self.give_value_buffer(values, mark);
-        let sent = result?;
-
-        // `~~` replaces the result with the target **before** the send is
-        // traced, so `>M>` shows the target for a cascade -- measured,
-        // `'abc'~~length` traces `>M>   "LENGTH" => "abc"`.
-        // It also gives a cascade a value
-        // where the send itself had none, measured: `.K~~m` on a method
-        // ending in a bare `return` yields the target at rc 0.
-        let value = if cascade { Some(receiver) } else { sent };
-        // **The tree path's `>M>` site.** Emitted here rather than from `eval`'s own
-        // post-order `trace_intermediate` hook, where every other value
-        // prefix lives, because the message-assignment form
-        // (`Interp::exec_message`) never evaluates its term as an expression
-        // and so never reaches that hook. Emitting from the one function
-        // both forms do pass through is what keeps them from disagreeing.
-        // The position is the same either way: this is the last thing the
-        // term does before returning its value.
-        if let Some(value) = value
-            && self.trace_mode().intermediates
-        {
-            self.trace_sent(name, value)?;
-        }
-        Ok(value)
-    }
-
-    /// The argument loop [`Interp::message_term`] runs, split out so the
-    /// borrowed value buffer is returned on the failure path too.
-    fn evaluate_message_arguments(
-        &mut self,
-        code: &crate::Code<'_>,
-        args: Args<'_>,
-        assigned: Option<ExprRef<'_>>,
-        values: &mut Vec<Option<ObjRef>>,
-    ) -> Result<(), Failure> {
-        if let Some(expr) = assigned {
-            values.push(Some(self.eval_traced_argument(code, expr)?));
-        }
-        for arg in args.iter() {
-            match arg {
-                // An omitted position traces an empty value line, not no
-                // line -- the same rule a call's own argument list follows.
-                None => {
-                    self.trace_argument(self.activity.clause_state.current_value_indent, b"");
-                    values.push(None);
-                }
-                Some(expr) => values.push(Some(self.eval_traced_argument(code, expr)?)),
-            }
-        }
-        Ok(())
     }
 
     /// Records the traceback line a failing native method contributes, and

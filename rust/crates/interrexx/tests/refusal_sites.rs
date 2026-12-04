@@ -385,7 +385,6 @@ const SHARED_ANSWERS: &[(&str, &[&str])] = &[
             "argument_not_a_class",
             "argument_not_an_instance",
             "native_argument_not_an_instance",
-            "scope_override_not_a_class",
         ],
     ),
     // The same subcode by design: the catalogue's one substitution is whatever

@@ -23,14 +23,15 @@ impl ValidOps {
                 | Op::TraceRead { src, .. }
                 | Op::TraceOperator { src, .. }
                 | Op::TracePrefix { src, .. }
-                | Op::Store { src, .. } => inside(src),
+                | Op::Store { src, .. }
+                | Op::Answer { src }
+                | Op::ListTest { src, .. } => inside(src),
                 Op::PushArg { src } | Op::TraceArgument { src } => arg(src),
-                Op::EvalExpr { dst, .. }
-                | Op::CallArgs { dst, .. }
+                Op::CallArgs { dst, .. }
                 | Op::Const { dst, .. }
                 | Op::LoadConstant { dst, .. }
                 | Op::Load { dst, .. } => inside(dst),
-                Op::WhenTest { case, dst, .. } => optional(case) && inside(dst),
+                Op::CaseTest { case, src, dst, .. } => inside(case) && inside(src) && inside(dst),
                 Op::Arith { lhs, rhs, dst, .. } | Op::Binary { lhs, rhs, dst, .. } => {
                     inside(lhs) && inside(rhs) && inside(dst)
                 }
@@ -51,6 +52,8 @@ impl ValidOps {
                 | Op::SelectCase { src, .. }
                 | Op::ExecValue { src, .. }
                 | Op::ExecWith { src, .. }
+                | Op::CallTarget { src, .. }
+                | Op::CallDynamic { src, .. }
                 | Op::UseArg(UseArgOp::BindDefault { src, .. }) => inside(src),
                 // An item's register, or an omitted position.
                 Op::RaisePart {
@@ -97,9 +100,7 @@ impl ValidOps {
                 | Op::EnterWhen { .. }
                 | Op::EnterOtherwise { .. }
                 | Op::GuardEnter { .. }
-                | Op::Call { .. }
                 | Op::CallNamed { .. }
-                | Op::Message { .. }
                 | Op::Expose { .. }
                 | Op::Exec { .. }
                 | Op::Exhausted { .. }

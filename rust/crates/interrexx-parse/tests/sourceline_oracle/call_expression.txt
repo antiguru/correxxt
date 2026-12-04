@@ -4,8 +4,8 @@ count 38
    clause of its own.
 
    Under trace r throughout, because part of what this program pins is in
-   the trace and not in the output. eval_call (eval.rs) reuses
-   resolve_and_run_call, the same nested-activation machinery CALL already
+   the trace and not in the output. Op::CallArgs starts f through
+   begin_call (run/call.rs), the same nested-activation machinery CALL
    uses (call_return.rex), so f's own clauses below echo at the
    calling clause's own indent plus two exactly as a CALLed routine's
    do, even though this is an expression term and not an instruction.
@@ -23,8 +23,8 @@ count 38
    call and its neighbours), which compare raw bytes outside DEVIATION 0's
    reach.
 
-   RESULT is untouched by the expression form (measured, eval_call's own
-   doc): result is set before the call and read back unchanged after it,
+   RESULT is untouched by the expression form, which answers f's value
+   instead: result is set before the call and read back unchanged after it,
    which a version that wrongly settled RESULT the way CALL does would
    break -- and it is this program's stdout, not its trace, that catches
    that. */

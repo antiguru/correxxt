@@ -1,5 +1,12 @@
 use super::*;
-use interrexx_parse::ExprRef;
+use interrexx_parse::{ExprId, Exprs, Instruction, InstructionKind};
+
+/// A `::CONSTANT` expression ready to run: its arena, wrapped in a code body
+/// of no clauses so ops read its nodes as any code's, and its value chunk.
+pub(crate) struct ConstantChunk {
+    body: CodeBody,
+    pub(crate) chunk: crate::ir::Chunk,
+}
 
 impl Interp {
     /// Runs the `::CONSTANT` expression of `program`'s directive `directive` as
@@ -9,13 +16,17 @@ impl Interp {
     /// TRACE` traces as a method. While a package installs, below it is the
     /// level installing the package, stopped on directive `level`, the
     /// `::CLASS` installed last.
+    ///
+    /// The expression runs from its value chunk (`r[dir.constant.expression]`),
+    /// compiled on its first run under the level's trace setting and kept
+    /// ([`Interp::constant_chunk`]).
     pub(super) fn eval_constant_expression(
         &mut self,
         id: ProgramId,
         program: &Rc<Program>,
         run: ConstantRun<'_>,
         directive: usize,
-        expr: ExprRef<'_>,
+        (exprs, root): (&Exprs, ExprId),
         level: Option<usize>,
     ) -> Result<ObjRef, Failure> {
         let ConstantRun {
@@ -25,7 +36,17 @@ impl Interp {
             executable,
             arguments,
         } = run;
-        let empty_body = CodeBody::default();
+        // The guard `Interp::begin_method` takes before it pushes a method's
+        // level: a constant's method that sends itself the message that runs
+        // it again (through `.Class~define`) is an unbounded recursion, and it
+        // raises 11.1 at the activation limit or when the stack runs short, as
+        // a recursive method does.
+        let probe = 0u8;
+        if self.nesting_depth() >= crate::run::MAX_ACTIVATION_DEPTH
+            || self.stack_exhausted(&raw const probe)
+        {
+            return Err(Raised::insufficient_stack().into());
+        }
         // Taken before the frame is pushed, as every activation's is.
         let caller = self.install_caller.clone().flatten();
         let start = self.package_start(id, caller.as_ref());
@@ -114,12 +135,23 @@ impl Interp {
         let result = reserved
             .and_then(|()| {
                 self.trace_clause(line, 0, &text);
+                let constant = self.constant_chunk(id, directive, exprs, root)?;
+                // No plan: every read is unresolved and goes by name through
+                // `slot_of`, which is where `SELF` and `SUPER` stand in this
+                // level's frame of no static slots.
                 let code = Code {
-                    body: &empty_body,
+                    body: &constant.body,
                     symbols: &program.symbols,
                     plan: None,
                 };
-                self.eval(&code, expr)
+                // The step function's clause, which a value chunk's ops never
+                // read: it holds an expression's ops and its answer, none of
+                // them an op of a clause.
+                let clause = Instruction {
+                    kind: InstructionKind::Nop,
+                    clause_span: 0..0,
+                };
+                self.run_kept_value_chunk(&code, &constant.chunk, &clause, 0, None)
             })
             .and_then(|value| {
                 if let Some(rendered) = self.result_text(value)? {
@@ -138,5 +170,47 @@ impl Interp {
         }
         self.restore_clause_state(saved_clause);
         result
+    }
+
+    /// The code and value chunk of `program`'s `::CONSTANT` directive
+    /// `directive`, whose expression is `exprs`' slot `root`: from the cache,
+    /// or compiled and cached.
+    ///
+    /// Compiled against [`Plan::default()`], so every read resolves by name,
+    /// as the level's frame of no static slots needs, and **unsettled**
+    /// (`compile_value`'s `settled = false`): a call in the expression, a
+    /// `TRACE()` among them, can change the level's setting part way through,
+    /// and an echo op not in the stream cannot be gated back on. A width
+    /// past the compiled form raises 5 here, on the constant's own level.
+    fn constant_chunk(
+        &mut self,
+        id: ProgramId,
+        directive: usize,
+        exprs: &Exprs,
+        root: ExprId,
+    ) -> Result<Rc<ConstantChunk>, Failure> {
+        // The chunk is compiled unsettled, so its ops do not depend on the trace setting.
+        let key = plan::BodyKey {
+            program: id,
+            directive: Some(directive),
+        };
+        if let Some(constant) = self.constant_chunks.get(&key) {
+            return Ok(Rc::clone(constant));
+        }
+        let trace = self.chunk_trace();
+        let chunk = match crate::ir::compile_value(exprs, root, &Plan::default(), trace, false) {
+            Ok(chunk) => chunk,
+            Err(crate::ir::Refused::Body(_)) => return Err(Raised::system_resources().into()),
+            Err(crate::ir::Refused::Operand) => return Err(Loud::chunk_refused().into()),
+        };
+        let constant = Rc::new(ConstantChunk {
+            body: CodeBody {
+                exprs: exprs.clone(),
+                ..CodeBody::default()
+            },
+            chunk,
+        });
+        self.constant_chunks.insert(key, Rc::clone(&constant));
+        Ok(constant)
     }
 }

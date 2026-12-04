@@ -42,7 +42,7 @@ fn intermediates() -> ChunkTrace {
 }
 
 #[test]
-fn use_arg_compiles_defaults_without_splitting_the_default_free_binder() {
+fn use_arg_compiles_one_bind_op_per_target() {
     let source = b"use strict arg >a, b = (a + 1), , d = (f())\n";
     let chunk = compile_for_test(source).expect("compiled defaults");
     let ops = render(&chunk);
@@ -56,10 +56,14 @@ fn use_arg_compiles_defaults_without_splitting_the_default_free_binder() {
         ops.contains(&format!("CallArgs node={} ", call_node(source, "f"))),
         "{ops}"
     );
-    assert!(!ops.contains("EvalExpr") && !ops.contains("Exec"), "{ops}");
+    assert!(!ops.contains("Exec"), "{ops}");
 
     let chunk = compile_for_test(b"use strict arg >a, b\n").expect("compiled USE ARG");
-    assert_eq!(render(&chunk), "0: Clause index=0 end=2\n1: Exec index=0\n");
+    assert_eq!(
+        render(&chunk),
+        "0: Clause index=0 end=4\n1: UseArg CheckCount\n\
+         2: UseArg Bind { slot: 0, skip: 0 }\n3: UseArg Bind { slot: 1, skip: 0 }\n"
+    );
 }
 
 /// The setting `TRACE R` puts in force, as far as compilation can see it.
@@ -122,31 +126,25 @@ fn a_call_at_any_depth_takes_a_call_op() {
             rendered.contains(&format!("CallArgs node={} ", call_node(&source, "length"))),
             "depth {depth}\n{rendered}"
         );
-        assert!(
-            !rendered.contains("EvalExpr"),
-            "a slot whose every node has an op still fell back to eval.rs at depth \
-             {depth}\n{rendered}"
-        );
     }
 }
 
-/// A call of more arguments than an op's `argc` holds: the one node that
-/// leaves its whole slot to the evaluator.
+/// A call of more argument positions than an op's `argc` counts, all but the
+/// last omitted, so that the count is the only width it passes.
 fn wide_call() -> String {
-    format!("f({})", vec!["1"; usize::from(u16::MAX) + 1].join(","))
+    format!("f({}1)", ",".repeat(usize::from(u16::MAX)))
 }
 
-/// A call whose arguments do not fit an op's `argc` leaves its whole slot to
-/// `Op::EvalExpr`, the operator around it included.
+/// A call whose argument positions do not fit an op's `argc` refuses its
+/// clause, which compiles to the region that raises `SYNTAX 5`.
 #[test]
-fn a_call_of_more_than_u16_arguments_leaves_its_slot_to_the_evaluator() {
+fn a_call_of_more_than_u16_arguments_refuses_its_clause() {
     let source = format!("zz = 1 + {}\n", wide_call());
     let chunk = compile_for_test(source.as_bytes()).expect("the chunk fits");
     assert_eq!(
         render(&chunk),
-        "0: Clause index=0 end=3\n\
-         1: EvalExpr index=0 slot=0 dst=0\n\
-         2: Store index=0 at=0 src=0\n"
+        "0: Clause index=0 end=2\n\
+         1: Exhausted index=0\n"
     );
 }
 
@@ -164,7 +162,6 @@ fn qualified_calls_use_call_ops_in_computed_clauses() {
         );
     }
     assert_eq!(rendered.matches("CallArgs node=").count(), 5, "{rendered}");
-    assert!(!rendered.contains("EvalExpr"), "{rendered}");
 
     let traced =
         compile_for_test_under(source.as_bytes(), intermediates()).expect("compiled TRACE I");
@@ -298,8 +295,8 @@ fn an_if_with_an_else_compiles_to_a_clause_region_and_two_jumps() {
 }
 
 /// The compiled `SELECT` with an `OTHERWISE`: one clause region for the header
-/// and one per listed `WHEN`, chained by the `JumpUnless` each `WHEN` ends
-/// with, and a frame opened over whichever branch wins.
+/// and one per listed `WHEN`, chained by the `ConditionJump` each `WHEN`
+/// ends with, and a frame opened over whichever branch wins.
 #[test]
 fn a_select_with_an_otherwise_compiles_to_a_scan_chain_and_two_frames() {
     let chunk = compile_for_test(
@@ -355,44 +352,39 @@ fn a_select_with_an_otherwise_compiles_to_a_scan_chain_and_two_frames() {
     );
 }
 
-/// **A condition outside the native set stays one [`super::Op::EvalExpr`]
-/// and takes no `ConditionJump` op**, which is the adjacent refusal to the
-/// native `IF` streams in `golden_cases/compile`.
+/// **A condition holding a call too wide for its op refuses the `IF`**, which
+/// compiles to the region that raises `SYNTAX 5` and takes no jump: the
+/// adjacent refusal to the native `IF` streams in `golden_cases/compile`.
 #[test]
-fn a_condition_outside_the_native_set_stays_one_eval_expr() {
+fn a_condition_with_a_wide_call_refuses_its_if() {
     let source = format!("if {} then nop\n", wide_call());
     let chunk = compile_for_test(source.as_bytes()).expect("compiles");
     assert_eq!(
         render(&chunk),
-        "0: Clause index=0 end=3\n\
-         1: EvalExpr index=0 slot=0 dst=0\n\
-         2: JumpUnless reg=0 target=6\n\
-         3: Clause index=1 end=4\n\
-         4: Clause index=2 end=5\n\
-         5: EndBranch\n"
+        "0: Clause index=0 end=2\n\
+         1: Exhausted index=0\n\
+         2: Clause index=1 end=3\n\
+         3: Clause index=2 end=4\n"
     );
 }
 
-/// **A `WHEN`'s condition outside the native set stays one
-/// [`super::Op::WhenTest`] and takes no `ConditionJump` op**, which is the
-/// adjacent refusal to the two `SELECT` streams above and the sibling of
-/// [`a_condition_outside_the_native_set_stays_one_eval_expr`].
+/// **A `WHEN`'s condition holding a call too wide for its op refuses the
+/// `WHEN`**, which takes no test and no `EnterWhen`: the adjacent refusal to
+/// the two `SELECT` streams above and the sibling of
+/// [`a_condition_with_a_wide_call_refuses_its_if`].
 #[test]
-fn a_when_condition_outside_the_native_set_stays_one_when_test() {
+fn a_when_condition_with_a_wide_call_refuses_its_when() {
     let source = format!("select\n  when {} then nop\nend\n", wide_call());
     let chunk = compile_for_test(source.as_bytes()).expect("compiles");
     assert_eq!(
         render(&chunk),
         "0: Clause index=0 end=1\n\
-         1: Clause index=1 end=4\n\
-         2: WhenTest index=1 case=- dst=0\n\
-         3: JumpUnless reg=0 target=8\n\
-         4: EnterWhen select=0 when=1\n\
-         5: Clause index=2 end=6\n\
-         6: Clause index=3 end=7\n\
-         7: EndWhen\n\
-         8: Clause index=4 end=10\n\
-         9: Exec index=4\n"
+         1: Clause index=1 end=3\n\
+         2: Exhausted index=1\n\
+         3: Clause index=2 end=4\n\
+         4: Clause index=3 end=5\n\
+         5: Clause index=4 end=7\n\
+         6: Exec index=4\n"
     );
 }
 
@@ -630,24 +622,22 @@ fn making_the_trace_switchable_recompiles_each_body_unsettled() {
     );
 }
 
-/// **A `RETURN` whose expression is outside the native set keeps its own op**,
-/// with one [`super::Op::EvalExpr`] in front of it -- which is the `SAY`
-/// fallback and **not** the `IF` one.
+/// **A `RETURN` whose expression holds a call too wide for its op refuses its
+/// clause**, which takes no `Return` op.
 #[test]
-fn a_return_expression_outside_the_native_set_keeps_its_return_op() {
+fn a_return_expression_with_a_wide_call_refuses_its_clause() {
     let source = format!("return {}\n", wide_call());
     let chunk = compile_for_test(source.as_bytes()).expect("compiles");
     assert_eq!(
         render(&chunk),
-        "0: Clause index=0 end=3\n\
-         1: EvalExpr index=0 slot=0 dst=0\n\
-         2: Return index=0 src=0 keyword=RETURN\n"
+        "0: Clause index=0 end=2\n\
+         1: Exhausted index=0\n"
     );
 }
 
 /// The cases in `src/ir/golden_cases/`: each `compile` case compiles its input
 /// under the setting `trace=` names (`r` for `TRACE R`, `i` for `TRACE I`,
-/// none for the setting every activation starts at) and answers the op stream
+/// `c` for `TRACE C`, none for the setting every activation starts at) and answers the op stream
 /// [`render`] writes, the registers the chunk reserves and its constant table.
 /// A `Widths` field given as an argument (`constants=2`) lowers that width for
 /// the compile, and a body past it answers `refused:` and the width.
@@ -668,6 +658,10 @@ fn the_recorded_chunks_render_as_committed() {
                     trace = match value {
                         "r" => traced(),
                         "i" => intermediates(),
+                        "c" => ChunkTrace::of(
+                            crate::trace::mode_from_setting(b"c")
+                                .expect("C is a valid TRACE setting"),
+                        ),
                         other => panic!("trace={other:?} is not a setting"),
                     };
                     continue;
@@ -704,7 +698,9 @@ fn the_recorded_chunks_render_as_committed() {
 /// the entries before the first operand the stream evaluates, then per such
 /// operand its ops and the run from its entry to the next, with the walk's
 /// registers below the operand's. A simple variable, like a literal, is read
-/// where the walk reaches it.
+/// where the walk reaches it. Every operand also has a value region, above
+/// the walk's registers, which the template engine runs when it has the
+/// clause.
 #[test]
 fn a_parse_template_compiles_to_its_walk() {
     let chunk =
@@ -716,11 +712,24 @@ fn a_parse_template_compiles_to_its_walk() {
          2: Load read=Simple at=4 dst=5\n\
          3: LoadConstant dst=6\n\
          4: Arith op=+ hint=0 lhs=5 rhs=6 dst=5\n\
-         5: ParseRun index=0 base=0 from=2 to=4 operand=5\n"
+         5: ParseRun index=0 base=0 from=2 to=4 operand=5\n\
+         value node=1:\n\
+         6: Load read=Simple at=1 dst=5\n\
+         7: Answer src=5\n\
+         value node=3:\n\
+         8: Const dst=5 konst=0\n\
+         9: Answer src=5\n\
+         value node=7:\n\
+         10: Load read=Simple at=4 dst=5\n\
+         11: LoadConstant dst=6\n\
+         12: Arith op=+ hint=1 lhs=5 rhs=6 dst=5\n\
+         13: Answer src=5\n"
     );
 }
 
-/// A template with no operand to evaluate is walked whole by its opening.
+/// A template with no operand to evaluate is walked whole by its opening;
+/// its literal operands still have value regions, above the source's
+/// register, for the template engine.
 #[test]
 fn a_template_of_literals_is_one_parse_begin() {
     let chunk = compile_for_test(b"parse value v with a +5 b ',' c, d\n").expect("the chunk fits");
@@ -728,7 +737,13 @@ fn a_template_of_literals_is_one_parse_begin() {
         render(&chunk),
         "0: Clause index=0 end=3\n\
          1: Load read=Simple at=0 dst=0\n\
-         2: ParseBegin index=0 src=0 base=omitted to=5 opening=Value strings=0\n"
+         2: ParseBegin index=0 src=0 base=omitted to=5 opening=Value strings=0\n\
+         value node=2:\n\
+         3: LoadConstant dst=1\n\
+         4: Answer src=1\n\
+         value node=4:\n\
+         5: Const dst=1 konst=0\n\
+         6: Answer src=1\n"
     );
 }
 
@@ -864,8 +879,5 @@ fn forward_options_compile_with_early_checks_and_their_own_slots() {
             .unwrap_or_else(|| panic!("{line}\n{ops}"));
         after += at + line.len();
     }
-    assert!(
-        !ops.contains("EvalExpr") && !ops.contains(" Exec "),
-        "{ops}"
-    );
+    assert!(!ops.contains(" Exec "), "{ops}");
 }

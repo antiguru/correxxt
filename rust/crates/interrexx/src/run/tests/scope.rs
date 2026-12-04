@@ -1017,8 +1017,8 @@ fn a_callers_arguments_survive_a_nested_call() {
 }
 
 /// `USE LOCAL` as a program's own first instruction is 98.993 -- the one
-/// shape that reaches `exec_use` at all, since `interrexx-parse` rejects the
-/// rest at parse time. `exec_use`'s own doc comment lists the eight
+/// shape that reaches `exec_use_local` at all, since `interrexx-parse` rejects the
+/// rest at parse time. `exec_use_local`'s own doc comment lists the eight
 /// shapes that were tried and why the 99.910 arm carries no test.
 #[test]
 fn use_local_as_a_programs_first_instruction_raises_98_993() {

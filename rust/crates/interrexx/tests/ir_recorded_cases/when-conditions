@@ -64,15 +64,11 @@ err>      5 *-*       say 'medium'
 err>        >L>         "medium"
 err>        >>>         "medium"
 
-# A `SELECT CASE` under trace i, whose `WHEN`s are `WhenCase` nodes and stay on
-# `Op::WhenTest`. What it records is the shape a promoted condition has to
-# leave alone -- two `>>>` lines per value tested, the value's own and the
-# comparison's outcome, which is `Interp::test_case_when`'s pair rather than a
-# condition's single line -- and the `>K>   "CASE"` echo above them.
-# Measured to redden when an `Op::ConditionJump` is emitted behind the
-# `Op::WhenTest` a declining `WHEN` or a `WhenCase` keeps: a third `>>>` after
-# each pair. **Not a unique catch**: the branch-shape table and the op-stream
-# pins redden under it too.
+# A `SELECT CASE` under trace i, whose `WHEN`s are `WhenCase` nodes tested by
+# `Op::CaseTest`. What it records is the shape that differs from a condition's:
+# two `>>>` lines per value tested, the value's own and the comparison's
+# outcome, rather than a condition's single line, and the `>K>   "CASE"` echo
+# above them.
 program
 trace i
 select case 1 + 1
