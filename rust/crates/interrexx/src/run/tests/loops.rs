@@ -138,10 +138,11 @@ fn a_bare_repeat_count_traces_as_for_the_same_as_an_explicit_one() {
 /// own elements at all, only the list's overall result, under
 /// `TRACE R` (not merely `TRACE I`) -- measured, the oracle shows
 /// *three* `>>>` lines for `if 1, 1 then`, one per element plus one
-/// for the list, and `eval_logical_list`'s own fix (`eval.rs`) is what
-/// this test defends. The mutation it kills: removing that function's
+/// for the list, and `Interp::logical_list_item` (`eval.rs`), which the
+/// compiled list tests share, is what this test defends. The mutation it
+/// kills: removing that function's
 /// `self.trace_result(indent, &text)` call drops the middle two lines,
-/// leaving only the third (`eval_condition`'s own, unaffected) --
+/// leaving only the third (the condition's own, unaffected) --
 /// caught by this test and by neither of the pre-existing comma-list
 /// tests (`if_condition_that_is_a_comma_list_raises_34_6_not_34_1`,
 /// the short-circuit test), since neither one traces anything.
@@ -443,7 +444,7 @@ fn leave_and_iterate_by_name_still_reach_a_compound_controlled_loop() {
 
 /// A compound control variable traces its own `>C>` before the setup's
 /// `>=>` and again before the re-tested pass's `>V>`, exactly the order
-/// `eval_node`'s own `Compound` arm uses for an ordinary read -- the
+/// an ordinary compound read uses -- the
 /// same order this fix's `bind_control` and its read-back both reuse
 /// rather than reimplement.
 #[test]
@@ -752,8 +753,8 @@ fn an_until_condition_that_is_not_0_or_1_raises_34_4() {
     assert_eq!(raised.additional, vec![b"x".to_vec()]);
 }
 
-/// A comma-list `WHILE`/`UNTIL` condition is 34.6, never 34.3/34.4 --
-/// `eval_condition`'s own rule, reused unchanged from `IF`/`WHEN`.
+/// A comma-list `WHILE`/`UNTIL` condition is 34.6, never 34.3/34.4 -- each
+/// item is judged as a list item, as an `IF`/`WHEN` list's are.
 #[test]
 fn a_comma_list_while_condition_raises_34_6_not_34_3() {
     let mut interp = Interp::new();

@@ -5,8 +5,8 @@ use super::{
 use crate::exprs::{ExprId, Inconsistent, NodeKind};
 use crate::token::SymbolId;
 use crate::{
-    CodeBody, ConstantValue, DirectiveKind, InstructionKind, Program, parse_known_program,
-    parse_program,
+    CodeBody, ConstantValue, ControlExpr, Controlled, DirectiveKind, InstructionKind, LoopKind,
+    Program, parse_known_program, parse_program,
 };
 
 /// An image of `FORMAT_3_TEXT`, written by the layout before
@@ -425,6 +425,412 @@ fn a_built_in_image_is_not_validated() {
     let image: &'static [u8] = Box::leak(image.into_boxed_slice());
     let read = program_from_static_image(image, ARENA_TEXT).expect("a built-in image is read");
     assert!(read.check().is_err());
+}
+
+const CONTROLLED_TEXT: &[u8] =
+    b"do i = 1 to 3 by 1\n  say i\nend\n::routine r\ndo j = 1 for 2; end\n";
+
+/// The index of the first controlled `DO` in `body`, and its header.
+fn controlled(body: &mut CodeBody) -> (usize, &mut Controlled) {
+    body.instructions
+        .iter_mut()
+        .enumerate()
+        .find_map(|(index, instruction)| match &mut instruction.kind {
+            InstructionKind::Do(header) => match &mut header.kind {
+                LoopKind::Controlled(controlled) => Some((index, &mut **controlled)),
+                _ => None,
+            },
+            _ => None,
+        })
+        .expect("a controlled DO")
+}
+
+/// A controlled header whose evaluation order is not the one the parser
+/// records, each of its `TO`, `BY` and `FOR` once and nothing else, is
+/// refused: the compiler reads a header slot for each entry of the order.
+/// The unedited image of the same text is read.
+#[test]
+fn an_image_whose_controlled_order_disagrees_with_its_parts_is_refused() {
+    let parsed = parse_program(CONTROLLED_TEXT.to_vec()).expect("parses");
+    assert!(program_from_image(&program_image(&parsed), CONTROLLED_TEXT).is_some());
+    let cases = [
+        ("leaves out a BY it holds", false, vec![ControlExpr::To]),
+        (
+            "names a FOR it does not hold",
+            false,
+            vec![ControlExpr::To, ControlExpr::By, ControlExpr::For],
+        ),
+        (
+            "names a TO twice",
+            false,
+            vec![ControlExpr::To, ControlExpr::To, ControlExpr::By],
+        ),
+        ("in a routine, leaves out its FOR", true, vec![]),
+        (
+            "in a routine, names a TO in place of its FOR",
+            true,
+            vec![ControlExpr::To],
+        ),
+    ];
+    for (what, in_routine, order) in cases {
+        let mut program = parse_program(CONTROLLED_TEXT.to_vec()).expect("parses");
+        let body = if in_routine {
+            routine_body(&mut program)
+        } else {
+            &mut program.main
+        };
+        let (index, header) = controlled(body);
+        header.order = order;
+        assert_eq!(
+            checked_program_image(&program).err(),
+            Some(Inconsistent::UnparsedInstruction { instruction: index }),
+            "{what}"
+        );
+        assert!(
+            program_from_image(&program_image(&program), CONTROLLED_TEXT).is_none(),
+            "{what}: the image is read"
+        );
+    }
+}
+
+const MESSAGE_TEXT: &[u8] =
+    b"q = .array~new\nq~~append(1)\nsay q\nsay q~items + 1\n::routine r\nsay 2 * 3\n";
+
+/// A message instruction whose term is not a message node is refused: the
+/// compiler sends the message the term names. Each case turns the `SAY`
+/// whose expression `say` names into a message instruction with that
+/// expression as its term, which keeps the arena consistent. The unedited
+/// image of the same text is read.
+#[test]
+fn an_image_whose_message_instruction_holds_no_message_is_refused() {
+    let parsed = parse_program(MESSAGE_TEXT.to_vec()).expect("parses");
+    assert!(program_from_image(&program_image(&parsed), MESSAGE_TEXT).is_some());
+    let cases = [
+        ("a variable", false, "q"),
+        ("an operator over a message", false, "q~items + 1"),
+        ("in a routine, an operator", true, "2 * 3"),
+    ];
+    for (what, in_routine, say) in cases {
+        let mut program = parse_program(MESSAGE_TEXT.to_vec()).expect("parses");
+        let body = if in_routine {
+            routine_body(&mut program)
+        } else {
+            &mut program.main
+        };
+        let text = MESSAGE_TEXT;
+        let index = body
+            .instructions
+            .iter()
+            .position(|instruction| match instruction.kind {
+                InstructionKind::Say {
+                    expression: Some(root),
+                } => {
+                    let span = body.exprs.get(root).span();
+                    &text[span] == say.as_bytes()
+                }
+                _ => false,
+            })
+            .expect("the SAY");
+        let InstructionKind::Say {
+            expression: Some(term),
+        } = body.instructions[index].kind
+        else {
+            unreachable!("found as a SAY with an expression");
+        };
+        body.instructions[index].kind = InstructionKind::Message { term, value: None };
+        assert_eq!(
+            checked_program_image(&program).err(),
+            Some(Inconsistent::UnparsedInstruction { instruction: index }),
+            "{what}"
+        );
+        assert!(
+            program_from_image(&program_image(&program), MESSAGE_TEXT).is_none(),
+            "{what}: the image is read"
+        );
+    }
+}
+
+const SELECT_TEXT: &[u8] =
+    b"select case 1\nwhen 1, 2 then nop\nend\nselect\nwhen 1 then nop\nend\n\
+      say 3\n::routine r\nselect case 2\nwhen 2 then nop\nend\n";
+
+/// A `SELECT` that lists a `WHEN` of the other class, or an instruction that
+/// is no `WHEN`, is refused: the compiler compiles a listed `WHEN` by its kind
+/// against its `SELECT`'s `CASE` value. Each case edits the parsed program of
+/// `SELECT_TEXT` so that its arena stays consistent, and the refusal names the
+/// `SELECT`. The unedited image of the same text is read.
+#[test]
+fn an_image_whose_select_lists_a_foreign_when_is_refused() {
+    let parsed = parse_program(SELECT_TEXT.to_vec()).expect("parses");
+    assert!(program_from_image(&program_image(&parsed), SELECT_TEXT).is_some());
+    let select_at = |body: &CodeBody, case: bool| {
+        body.instructions
+            .iter()
+            .position(|instruction| {
+                matches!(&instruction.kind, InstructionKind::Select { case: c, .. }
+                    if c.is_some() == case)
+            })
+            .expect("the SELECT")
+    };
+    let first_when = |body: &CodeBody, select: usize| match &body.instructions[select].kind {
+        InstructionKind::Select { whens, .. } => whens[0],
+        _ => unreachable!("found as a SELECT"),
+    };
+    type Edit = fn(&mut CodeBody, usize, usize);
+    let cases: [(&str, bool, bool, Edit); 4] = [
+        (
+            "a WHEN CASE listed by a plain SELECT",
+            false,
+            false,
+            |body, _, when| {
+                let InstructionKind::When {
+                    condition,
+                    false_target,
+                    exit,
+                } = body.instructions[when].kind
+                else {
+                    unreachable!("a plain SELECT lists a plain WHEN");
+                };
+                body.instructions[when].kind = InstructionKind::WhenCase {
+                    values: vec![condition],
+                    false_target,
+                    exit,
+                };
+            },
+        ),
+        (
+            "in a routine, a plain WHEN listed by a SELECT CASE",
+            true,
+            true,
+            |body, _, when| {
+                let InstructionKind::WhenCase {
+                    ref values,
+                    false_target,
+                    exit,
+                } = body.instructions[when].kind
+                else {
+                    unreachable!("a SELECT CASE lists a WHEN CASE");
+                };
+                body.instructions[when].kind = InstructionKind::When {
+                    condition: values[0],
+                    false_target,
+                    exit,
+                };
+            },
+        ),
+        (
+            "a SELECT CASE listing a SAY",
+            false,
+            true,
+            |body, select, _| {
+                let say = body
+                    .instructions
+                    .iter()
+                    .position(|instruction| matches!(instruction.kind, InstructionKind::Say { .. }))
+                    .expect("the SAY");
+                let InstructionKind::Select { whens, .. } = &mut body.instructions[select].kind
+                else {
+                    unreachable!("found as a SELECT");
+                };
+                whens[0] = say;
+            },
+        ),
+        (
+            "a plain SELECT listing past the body",
+            false,
+            false,
+            |body, select, _| {
+                let past = body.instructions.len();
+                let InstructionKind::Select { whens, .. } = &mut body.instructions[select].kind
+                else {
+                    unreachable!("found as a SELECT");
+                };
+                whens[0] = past;
+            },
+        ),
+    ];
+    for (what, in_routine, case, edit) in cases {
+        let mut program = parse_program(SELECT_TEXT.to_vec()).expect("parses");
+        let body = if in_routine {
+            routine_body(&mut program)
+        } else {
+            &mut program.main
+        };
+        let select = select_at(body, case);
+        let when = first_when(body, select);
+        edit(body, select, when);
+        assert_eq!(
+            checked_program_image(&program).err(),
+            Some(Inconsistent::UnparsedInstruction {
+                instruction: select
+            }),
+            "{what}"
+        );
+        assert!(
+            program_from_image(&program_image(&program), SELECT_TEXT).is_none(),
+            "{what}: the image is read"
+        );
+    }
+}
+
+const WHEN_CASE_TEXT: &[u8] =
+    b"select case 1\nwhen 1 then nop\nend\n::routine r\nselect case 2\nwhen 2 then nop\nend\n";
+
+/// A `WHEN CASE` with no value is refused: the compiler compares the `CASE`
+/// value with each of its values, and a `WHEN CASE` holds at least one
+/// (`r[instr.select.case.syntax]`). Each case moves the value to the `NOP`
+/// after its `THEN`, made a `SAY`, which keeps the arena consistent. The
+/// unedited image of the same text is read.
+#[test]
+fn an_image_whose_when_case_holds_no_value_is_refused() {
+    let parsed = parse_program(WHEN_CASE_TEXT.to_vec()).expect("parses");
+    assert!(program_from_image(&program_image(&parsed), WHEN_CASE_TEXT).is_some());
+    for (what, in_routine) in [("in the main body", false), ("in a routine", true)] {
+        let mut program = parse_program(WHEN_CASE_TEXT.to_vec()).expect("parses");
+        let body = if in_routine {
+            routine_body(&mut program)
+        } else {
+            &mut program.main
+        };
+        let when = body
+            .instructions
+            .iter()
+            .position(|instruction| matches!(instruction.kind, InstructionKind::WhenCase { .. }))
+            .expect("the WHEN CASE");
+        let InstructionKind::WhenCase { values, .. } = &mut body.instructions[when].kind else {
+            unreachable!("found as a WHEN CASE");
+        };
+        let value = values.pop().expect("one value");
+        let nop = body
+            .instructions
+            .iter()
+            .position(|instruction| matches!(instruction.kind, InstructionKind::Nop))
+            .expect("the NOP");
+        body.instructions[nop].kind = InstructionKind::Say {
+            expression: Some(value),
+        };
+        assert_eq!(
+            checked_program_image(&program).err(),
+            Some(Inconsistent::UnparsedInstruction { instruction: when }),
+            "{what}"
+        );
+        assert!(
+            program_from_image(&program_image(&program), WHEN_CASE_TEXT).is_none(),
+            "{what}: the image is read"
+        );
+    }
+}
+
+const LOGICAL_TEXT: &[u8] = b"if a, b then nop\nnop\n::routine r\nif a, b then nop\nnop\n";
+
+/// A comma list with no item is refused: the compiler tests each item in
+/// turn, so a list of none would test nothing, and the parser builds a list
+/// only around at least one item (`r[instr.if.list]`). Each case moves
+/// the `IF`'s list to the last `NOP`, made a `SAY`, and gives the `IF` a new
+/// empty list, which keeps every other invariant of the arena. The unedited
+/// image of the same text is read.
+#[test]
+fn an_image_whose_comma_list_holds_no_item_is_refused() {
+    let parsed = parse_program(LOGICAL_TEXT.to_vec()).expect("parses");
+    assert!(program_from_image(&program_image(&parsed), LOGICAL_TEXT).is_some());
+    for (what, in_routine) in [("in the main body", false), ("in a routine", true)] {
+        let mut program = parse_program(LOGICAL_TEXT.to_vec()).expect("parses");
+        let body = if in_routine {
+            routine_body(&mut program)
+        } else {
+            &mut program.main
+        };
+        let at = body
+            .instructions
+            .iter()
+            .position(|instruction| matches!(instruction.kind, InstructionKind::If { .. }))
+            .expect("the IF");
+        let InstructionKind::If { condition, .. } = &mut body.instructions[at].kind else {
+            unreachable!("found as an IF");
+        };
+        let list = *condition;
+        let items = body.exprs.push_edges(&[]);
+        let empty = body.exprs.push(NodeKind::Logical(items), 3..3);
+        *condition = empty;
+        let nop = body
+            .instructions
+            .iter()
+            .rposition(|instruction| matches!(instruction.kind, InstructionKind::Nop))
+            .expect("the last NOP");
+        body.instructions[nop].kind = InstructionKind::Say {
+            expression: Some(list),
+        };
+        assert_eq!(
+            checked_program_image(&program).err(),
+            Some(Inconsistent::Arity {
+                node: empty.index()
+            }),
+            "{what}"
+        );
+        assert!(
+            program_from_image(&program_image(&program), LOGICAL_TEXT).is_none(),
+            "{what}: the image is read"
+        );
+    }
+}
+
+const ADDRESS_TEXT: &[u8] =
+    b"address system 'echo a'\nsay 'b'\n::routine r\naddress system 'echo c'\nsay 'd'\n";
+
+/// An `ADDRESS` holding both a computed environment and a command is
+/// refused: the parser sets a command only after an environment name
+/// (`r[instr.address.command]`), and the compiler compiles the command alone.
+/// Each case moves the `SAY`'s expression into the `ADDRESS` as its computed
+/// environment and makes the `SAY` a `NOP`, which keeps the arena
+/// consistent. The unedited image of the same text is read.
+#[test]
+fn an_image_whose_address_computes_the_environment_of_a_command_is_refused() {
+    let parsed = parse_program(ADDRESS_TEXT.to_vec()).expect("parses");
+    assert!(program_from_image(&program_image(&parsed), ADDRESS_TEXT).is_some());
+    for (what, in_routine) in [("in the main body", false), ("in a routine", true)] {
+        let mut program = parse_program(ADDRESS_TEXT.to_vec()).expect("parses");
+        let body = if in_routine {
+            routine_body(&mut program)
+        } else {
+            &mut program.main
+        };
+        let say = body
+            .instructions
+            .iter()
+            .position(|instruction| matches!(instruction.kind, InstructionKind::Say { .. }))
+            .expect("the SAY");
+        let InstructionKind::Say {
+            expression: Some(environment),
+        } = body.instructions[say].kind
+        else {
+            unreachable!("found as a SAY with an expression");
+        };
+        body.instructions[say].kind = InstructionKind::Nop;
+        let address = body
+            .instructions
+            .iter()
+            .position(|instruction| matches!(instruction.kind, InstructionKind::Address(_)))
+            .expect("the ADDRESS");
+        let InstructionKind::Address(parts) = &mut body.instructions[address].kind else {
+            unreachable!("found as an ADDRESS");
+        };
+        assert!(
+            parts.command.is_some(),
+            "{what}: the ADDRESS issues a command"
+        );
+        parts.dynamic = Some(environment);
+        assert_eq!(
+            checked_program_image(&program).err(),
+            Some(Inconsistent::UnparsedInstruction {
+                instruction: address
+            }),
+            "{what}"
+        );
+        assert!(
+            program_from_image(&program_image(&program), ADDRESS_TEXT).is_none(),
+            "{what}: the image is read"
+        );
+    }
 }
 
 const LEAVE_TEXT: &[u8] =

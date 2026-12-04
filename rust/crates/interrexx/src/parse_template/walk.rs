@@ -11,7 +11,7 @@
 //! [`Op::ParseRun`]: crate::ir::Op::ParseRun
 
 use super::*;
-use crate::ir::ParseOpening;
+use crate::ir::{ClauseRegions, ParseOpening};
 use interrexx_core::RegFrame;
 use interrexx_parse::Instruction;
 use interrexx_parse::InstructionKind;
@@ -152,9 +152,14 @@ impl Interp {
     /// with `operand` where the stream evaluated it: a trigger and then its
     /// targets, or a comma, which steps to the next parse string
     /// (`r[parse.multiple.comma]`).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the clause's regions and template, the entries to walk, and the walk in hand"
+    )]
     fn walk_entries(
         &mut self,
         code: &Code<'_>,
+        regions: &ClauseRegions<'_>,
         parse: &Parse,
         from: usize,
         to: usize,
@@ -185,10 +190,24 @@ impl Interp {
                     indent,
                 )?,
                 None => {
-                    self.apply_trigger(code, trigger, &walk.source, &mut walk.cursor, indent)?;
+                    self.apply_trigger(
+                        code,
+                        regions,
+                        trigger,
+                        &walk.source,
+                        &mut walk.cursor,
+                        indent,
+                    )?;
                 }
             }
-            self.assign_targets(code, trigger, &walk.source, &mut walk.cursor, indent)?;
+            self.assign_targets(
+                code,
+                regions,
+                trigger,
+                &walk.source,
+                &mut walk.cursor,
+                indent,
+            )?;
         }
         Ok(())
     }
@@ -205,25 +224,26 @@ impl Interp {
     #[inline(never)]
     #[expect(
         clippy::too_many_arguments,
-        reason = "the op's own fields, beside the clause and the frame they index"
+        reason = "the op's own fields, beside the clause and the regions and frame they index"
     )]
     pub(crate) fn parse_begin(
         &mut self,
         code: &Code<'_>,
         clause: &Instruction,
+        regions: &ClauseRegions<'_>,
         src: u16,
         base: u16,
         to: u16,
         opening: ParseOpening,
         strings: u8,
-        registers: RegFrame<'_>,
     ) -> Result<bool, Failure> {
+        let registers = regions.registers;
         let parse = parse_of(clause)?;
         let evaluated = (src != crate::ir::Op::ARG_OMITTED).then(|| registers.get(src));
         if opening == ParseOpening::Literal {
             let traced = self.traced_mode();
             if traced.results || traced.intermediates {
-                self.exec_parse(code, parse, evaluated)?;
+                self.exec_parse(code, regions, parse, evaluated)?;
                 return Ok(false);
             }
             return Ok(true);
@@ -232,7 +252,7 @@ impl Interp {
             match self.walked_source(code, parse, evaluated, opening, strings)? {
                 Opened::Walk(first, source, origin) => (first, source, origin),
                 Opened::Engine(evaluated) => {
-                    self.exec_parse(code, parse, evaluated)?;
+                    self.exec_parse(code, regions, parse, evaluated)?;
                     return Ok(false);
                 }
             };
@@ -245,7 +265,7 @@ impl Interp {
             next_argument: 1,
         };
         let to = usize::from(to);
-        self.walk_entries(code, parse, 0, to, None, &mut walk)?;
+        self.walk_entries(code, regions, parse, 0, to, None, &mut walk)?;
         if to < parse.template.len() && base != crate::ir::Op::ARG_OMITTED {
             Self::file_walk(registers, base, &walk);
         }
@@ -320,23 +340,32 @@ impl Interp {
     #[inline(never)]
     #[expect(
         clippy::too_many_arguments,
-        reason = "the op's own fields, beside the clause and the frame they index"
+        reason = "the op's own fields, beside the clause and the regions and frame they index"
     )]
     pub(crate) fn parse_run(
         &mut self,
         code: &Code<'_>,
         clause: &Instruction,
+        regions: &ClauseRegions<'_>,
         base: u16,
         from: u16,
         to: u16,
         operand: u16,
-        registers: RegFrame<'_>,
     ) -> Result<(), Failure> {
+        let registers = regions.registers;
         let parse = parse_of(clause)?;
         let mut walk = self.filed_walk(registers, base);
         let value = registers.get(operand);
         let to = usize::from(to);
-        self.walk_entries(code, parse, usize::from(from), to, Some(value), &mut walk)?;
+        self.walk_entries(
+            code,
+            regions,
+            parse,
+            usize::from(from),
+            to,
+            Some(value),
+            &mut walk,
+        )?;
         if to < parse.template.len() {
             Self::file_walk(registers, base, &walk);
         }

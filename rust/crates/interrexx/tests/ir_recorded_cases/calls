@@ -522,3 +522,108 @@ say 'rc' rc
 rc> 0
 out> rc 42
 
+
+# CALL (expr) to a name that matches nothing reports 43.1 only after its
+# arguments have run, as the named form does: the target's `>>>` line comes
+# first, then every argument's.
+program
+nm = 'NOSUCH'
+signal on syntax name sx
+trace i
+call (nm) 1, 2
+exit
+sx:
+trace off
+say 'rc' rc
+----
+rc> 0
+out> rc 43
+err>      4 *-* call (nm) 1, 2
+err>        >V>   NM => "NOSUCH"
+err>        >>>   "NOSUCH"
+err>        >L>   "1"
+err>        >A>   "1"
+err>        >L>   "2"
+err>        >A>   "2"
+err>      6 *-* sx:
+err>      7 *-* trace off
+
+# the same untraced
+program
+nm = 'NOSUCH'
+signal on syntax name sx
+call (nm) 1, 2
+exit
+sx:
+say 'rc' rc condition('o')~code
+----
+rc> 0
+out> rc 43 43.1
+
+# CALL (expr): an argument that raises wins over the missing routine
+program
+nm = 'NOSUCH'
+signal on syntax name sx
+call (nm) 1/0
+exit
+sx:
+say 'rc' rc condition('o')~code
+----
+rc> 0
+out> rc 42 42.3
+
+# CALL (expr) to a routine an argument adds to the package
+# The routine search runs once the arguments have run, so the routine the
+# argument adds is the one called.
+program
+nm = 'LATER'
+call (nm) define()
+say 'result' result
+exit
+define:
+  .context~package~addRoutine('LATER', .routine~new('later', 'say "later ran" arg(1); return "back"'))
+  return 'defined'
+----
+rc> 0
+out> later ran defined
+out> result back
+
+# the same traced
+program
+nm = 'LATER'
+trace i
+call (nm) define()
+trace off
+say 'result' result
+exit
+define:
+  .context~package~addRoutine('LATER', .routine~new('later', 'say "later ran" arg(1); return "back"'))
+  return 'defined'
+----
+rc> 0
+out> later ran defined
+out> result back
+err>      3 *-* call (nm) define()
+err>        >V>   NM => "LATER"
+err>        >>>   "LATER"
+err>      7 *-*   define:
+err>      8 *-*   .context~package~addRoutine('LATER', .routine~new('later', 'say "later ran" arg(1); return "back"'))
+err>        >E>     .CONTEXT => "a RexxContext"
+err>        >M>     "PACKAGE" => "a Package"
+err>        >L>     "LATER"
+err>        >A>     "LATER"
+err>        >E>     .ROUTINE => "The Routine class"
+err>        >L>     "later"
+err>        >A>     "later"
+err>        >L>     "say "later ran" arg(1); return "back""
+err>        >A>     "say "later ran" arg(1); return "back""
+err>        >M>     "NEW" => "a Routine"
+err>        >A>     "a Routine"
+err>        >M>     "ADDROUTINE" => "a Package"
+err>      9 *-*   return 'defined'
+err>        >L>     "defined"
+err>        >>>     "defined"
+err>        >F>   DEFINE => "defined"
+err>        >A>   "defined"
+err>        >>>   "back"
+err>      4 *-* trace off

@@ -99,6 +99,27 @@ say a b c wrong
 5000 2500 2500 0
 compiled: line 2
 
+# a WHEN CASE of several values weighs one host test, as a WHEN does
+run
+a = 0; b = 0; c = 0; o = 0
+do i = 1 to 10000
+  x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+  x = x + 1; y = y + 2; z = z + 3; w = w + 4
+  x = x - 1; y = y - 2; z = z - 3; w = w - 4
+  q = x + y; r = q - z; s = r + w; t = s - x
+  q = q + 1; r = r + 2; s = s + 3; t = t + 4
+  select case i // 7
+    when 1, 2, 3 then a = a + 1
+    when 4 then b = b + 1
+    when 5, 6 then c = c + 1
+    otherwise o = o + 1
+  end
+end
+say a b c o
+----
+4287 1429 2856 1428
+compiled: line 2
+
 # SELECT CASE does not evaluate later values after a match
 run
 a = 0
@@ -1532,3 +1553,159 @@ say a b c t
 ----
 49955040 28959 145015284 60000
 compiled: lines 2, 5
+
+# a CALL (expr) in a compiled body: the target converts and the call runs from
+# the host's ops, a label and a builtin by turns
+run
+n = 0; s = 0
+do i = 1 to 10000
+  n = n + 1; s = s + 2; o = n + s; p = o - n; q = p * 2; r = q - s
+  if i // 1000 = 0 then do
+    nm = word('ZSUB LENGTH', i // 2000 % 1000 + 1)
+    call (nm) i
+    s = s + result
+  end
+end
+say n s r
+exit
+zsub: return arg(1) // 7
+----
+10000 20039 20035
+compiled: line 2
+quiet builtin calls: yes
+
+# a ~~ message instruction in a compiled body: the send runs from the host's
+# ops, a native method and a Rexx one by turns, and RESULT is the receiver
+run
+q = .array~new; k = .k~new; n = 0
+do i = 1 to 10000
+  n = n + 1; s = n + 2; o = n + s; p = o - n; r = p * 2; u = r - s
+  if i // 2 = 0 then q~~append(i)
+  else k~~bump
+end
+say q~items (result == q) k~count n u
+exit
+::class k
+::method count attribute
+::method init
+  expose count; count = 0
+::method bump
+  expose count; count += 1
+----
+5000 1 5000 10000 10002
+compiled: line 2
+
+# a WHILE comma list: the host runs its value region at every boundary
+run
+n = 0; m = 0; i = 0
+do while i < 10000, m > -99999999
+  i = i + 1
+  n = n + i; a = n // 7; b = a * 3; c = b - i; d = c + a
+  m = m + d; e = m // 11; g = e - b; h = g + c; k = h // 5
+end
+say n m k i
+----
+50005000 -49924980 -1 10000
+compiled: line 2
+
+# an UNTIL comma list, likewise
+run
+n = 0; m = 0; i = 0
+do until i >= 10000, m > -99999999
+  i = i + 1
+  n = n + i; a = n // 7; b = a * 3; c = b - i; d = c + a
+  m = m + d; e = m // 11; g = e - b; h = g + c; k = h // 5
+end
+say n m k i
+----
+50005000 -49924980 -1 10000
+compiled: line 2
+
+# a WHILE of reads and operators in a loop whose last passes turn on TRACE R
+run
+n = 0; m = 0
+do i = 1 while i < 10000
+  n = n + i; a = n // 7; b = a * 3; c = b - i; d = c + a
+  m = m + d; e = m // 11; g = e - b; h = g + c; k = h // 5
+  if i = 9998 then trace r
+end
+trace o
+say n m k i
+----
+49995000 -49914992 0 10000
+     6 *-* end
+     2 *-* do i = 1 while i < 10000
+       >>>     "9998"
+       >>>     "9999"
+       >K>     "WHILE" => "1"
+     3 *-*   n = n + i;
+       >>>     "49995000"
+     3 *-*   a = n // 7;
+       >>>     "6"
+     3 *-*   b = a * 3;
+       >>>     "18"
+     3 *-*   c = b - i;
+       >>>     "-9981"
+     3 *-*   d = c + a
+       >>>     "-9975"
+     4 *-*   m = m + d;
+       >>>     "-49914992"
+     4 *-*   e = m // 11;
+       >>>     "-6"
+     4 *-*   g = e - b;
+       >>>     "-24"
+     4 *-*   h = g + c;
+       >>>     "-10005"
+     4 *-*   k = h // 5
+       >>>     "0"
+     5 *-*   if i = 9998 
+       >>>     "0"
+     6 *-* end
+     2 *-* do i = 1 while i < 10000
+       >>>     "9999"
+       >>>     "10000"
+       >K>     "WHILE" => "0"
+     7 *-* trace o
+compiled: line 2
+
+# a USE ARG with no default, plain and strict, in a loop's body runs on the
+# host, as any other clause the host runs from its op
+run
+call r 5
+exit
+r:
+  s = 0
+  do i = 1 to 10000
+    x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+    x = x + 1; y = y + 2; z = z + 3; w = w + 4
+    x = x - 1; y = y - 2; z = z - 3; w = w - 4
+    use arg a
+    use strict arg b
+    s = s + a + b
+  end
+  say s
+  return
+----
+100000
+compiled: line 5
+
+# a USE ARG with a default skips the default's ops when its argument is there,
+# a jump inside the clause the host does not take, so its loop stays with the
+# driver and binds the supplied value
+run
+call r 5
+exit
+r:
+  s = 0
+  do i = 1 to 10000
+    x = i * 3 + 1; y = x - i; z = y * 2; w = z - x + i
+    x = x + 1; y = y + 2; z = z + 3; w = w + 4
+    x = x - 1; y = y - 2; z = z - 3; w = w - 4
+    use arg a = 7
+    s = s + a
+  end
+  say s
+  return
+----
+50000
+compiled: no

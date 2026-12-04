@@ -1505,7 +1505,16 @@ fn halt_clear_runs(out: &str, files: &[(&str, &str)]) -> String {
     let binary = driver_linked("haltclear", out, &["-lrexx", "-lrexxapi"]);
     let mut stdout = String::new();
     for file in files {
-        let output = run_binary(&binary, out, &[*file], &[file.0]);
+        // Unbuffered, so the program's lines and the driver's `clear` come out in the order they
+        // happen (Deviation 40), as the oracle's do.
+        let output = run_binary_with(
+            &binary,
+            out,
+            &[*file],
+            &[file.0],
+            &[("REXX_UNBUFFERED", "1")],
+            |_| {},
+        );
         assert!(output.status.success(), "{output:?}");
         stdout.push_str(&String::from_utf8_lossy(&output.stdout));
     }
@@ -1531,6 +1540,57 @@ fn a_catch_taking_a_halt_calls_the_halt_exits_clear() {
     assert_eq!(
         stdout,
         "-- caught.rex\nclear\ncaught HALT\nafter\n-- trapped.rex\nclear\ncaught HALT\nafter\n"
+    );
+}
+
+/// A halt the RXHLT exit answers at the end of a clause that also queued a `CALL ON` handler
+/// (`haltclear`, armed by the clause): where the handler is an internal routine, the halt is
+/// raised as the routine starts, at its label, so none of the routine runs untrapped, a
+/// `SIGNAL ON HALT` label sees the label's line in `SIGL`, and a `CALL ON HALT` handler runs
+/// after the routine's first clause. A handler that is a `::routine` runs whole first. Standard
+/// output is the oracle's (r13624), measured with the same driver built against it, apart from
+/// `caught.rex`, where ooRexx calls the clear and goes on with the block's next clause without
+/// running the CATCH clause (Deviation 193).
+#[test]
+fn a_halt_after_a_clause_that_queued_a_handler_is_raised_as_the_handler_starts() {
+    // spec: cond.halt.raise.handlers
+    // spec: cond.halt.deviation.193
+    let clause = "x = linein('/nonexistent/zz') || value('ARM', 1)\n";
+    let handler = "notready:\n  say 'h1'\n  say 'h2'\n  return\n";
+    let untrapped = format!("call on notready\n{clause}say 'after'\nexit\n{handler}");
+    let signalled = format!(
+        "call on notready\nsignal on halt\n{clause}say 'after'\nexit\n\
+         halt: say 'halt label' sigl condition('c'); exit\n{handler}"
+    );
+    let called = format!(
+        "call on notready\ncall on halt name hh\n{clause}say 'after'\nexit\n\
+         hh: say 'hh' sigl; return\n{handler}"
+    );
+    let routine = format!(
+        "call on notready name r\n{clause}say 'after'\nexit\n\
+         ::routine r\n  say 'r1'\n  say 'r2'\n  return\n"
+    );
+    let caught = format!(
+        "call on notready\ndo\n  {clause}  say 'next in block'\ncatch halt\n\
+         say 'caught' condition('c')\nend\nsay 'after'\nexit\n{handler}"
+    );
+    let stdout = halt_clear_runs(
+        "haltclear-handler",
+        &[
+            ("untrapped.rex", &untrapped),
+            ("signalled.rex", &signalled),
+            ("called.rex", &called),
+            ("routine.rex", &routine),
+            ("caught.rex", &caught),
+        ],
+    );
+    assert_eq!(
+        stdout,
+        "-- untrapped.rex\ncondition 4.1\n\
+         -- signalled.rex\nclear\nhalt label 7 HALT\n\
+         -- called.rex\nclear\nh1\nhh 8\nh2\nafter\n\
+         -- routine.rex\nr1\nr2\ncondition 4.1\n\
+         -- caught.rex\nclear\ncaught HALT\nafter\n"
     );
 }
 

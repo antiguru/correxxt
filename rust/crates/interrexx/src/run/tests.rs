@@ -482,6 +482,53 @@ fn an_interpreted_literal_is_released_with_its_chunk() {
     assert_eq!(passes(3), passes(1));
 }
 
+/// What a program that issues `n` commands under a stored `ADDRESS ... WITH`
+/// configuration leaves held once it ended: the copies call sites pin, the
+/// site holds, and (after a collection) the immortal objects. The stored
+/// expression is compiled into a chunk of its own at each command
+/// (`r[instr.address.with.set]`), so whatever that chunk takes is the
+/// command's to give back.
+fn held_after_commands(n: u32) -> (usize, u32, usize) {
+    let source = format!(
+        ".routines['Q'] = .routine~new('q', 'return .array~new')\n\
+         .routines['V'] = .context~package~findRoutine('SYSVERSION')~copy\n\
+         address system with error using (q(v(), '{}'))\n\
+         do i = 1 to {n}\n  'true'\nend\nsay 'ran' rc\nexit\n\
+         ::routine dummy\n::requires 'rexxutil' LIBRARY\n",
+        "a".repeat(50)
+    );
+    let (outcome, held) = crate::run_program_inspected(source.into_bytes(), |interp| {
+        let pinned = interp.pinned_copies.len();
+        let holds = interp.site_hold_count;
+        interp.collect_now();
+        (pinned, holds, interp.heap.immortal_count())
+    });
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "ran 0\n",
+        "{:?} {:?}",
+        String::from_utf8_lossy(&outcome.stderr),
+        outcome.error
+    );
+    held.expect("the program ended")
+}
+
+/// The literals a stored redirection's chunk interned are released after
+/// each command: three commands leave no more immortal than one does.
+#[test]
+fn a_stored_redirections_literal_is_released_after_each_command() {
+    assert_eq!(held_after_commands(3).2, held_after_commands(1).2);
+}
+
+/// The `Routine` copy (`V`) a stored redirection's call site pins, and the
+/// hold its other site takes on the program of the routine `Q` names, end with
+/// the command's chunk.
+#[test]
+fn a_stored_redirections_call_site_unpins_after_each_command() {
+    let (pinned, holds, _) = held_after_commands(2);
+    assert_eq!((pinned, holds), (0, 0));
+}
+
 /// The literals a freed program's chunks interned are released with the
 /// program, and a literal `::CONSTANT` is held by its package alone.
 #[test]
@@ -499,6 +546,83 @@ fn a_freed_programs_literals_are_released_with_it() {
         )
     };
     assert_eq!(passes(3), passes(1));
+}
+
+/// The literals a freed program's `::CONSTANT` expression interned are
+/// released with the program: its value chunk is kept for the program's life
+/// and no longer.
+#[test]
+fn a_freed_programs_constant_expression_literals_are_released_with_it() {
+    let passes = |n: u32| {
+        immortal_after(
+            format!(
+                "do i = 1 to {n}\n  \
+                 p = .Package~new('p', ('::class c', '::constant v (\"' || copies('c', 50) || i || \
+                 '\" || 1)'))\n  y = p~classes['C']~v\nend\nsay length(y)\n"
+            )
+            .as_bytes(),
+        )
+    };
+    assert_eq!(passes(3), passes(1));
+}
+
+/// What a program that runs its `::CONSTANT` expression's method `n` times
+/// after install leaves held once it ended: the copies call sites pin, the
+/// site holds, and (after a collection) the immortal objects and whether
+/// every literal a kept constant chunk interned is still allocated. The
+/// expression calls a routine of another program (`Q`) and a pinned copy
+/// (`V`), which the constant before it puts in the package's routines, and
+/// holds a literal.
+fn held_after_constant_runs(n: u32) -> (usize, u32, usize, bool) {
+    let source = format!(
+        ".k~define('D', .k~m)\n\
+         do i = 1 to {n}\n  .k~new~d\nend\nsay 'ran'\nexit\n\
+         ::requires 'rexxutil' LIBRARY\n\
+         ::class k\n\
+         ::constant s (setup())\n\
+         ::constant m (pick(.context~executable, q(v(), '{}')))\n\
+         ::routine setup\n  \
+         .routines['Q'] = .routine~new('q', 'return .array~new')\n  \
+         .routines['V'] = .context~package~findRoutine('SYSVERSION')~copy\n  \
+         return 1\n\
+         ::routine pick\n  return arg(1)\n",
+        "a".repeat(50)
+    );
+    let (outcome, held) = crate::run_program_inspected(source.into_bytes(), |interp| {
+        let pinned = interp.pinned_copies.len();
+        let holds = interp.site_hold_count;
+        interp.collect_now();
+        let interned_live = interp
+            .constant_chunks
+            .values()
+            .flat_map(|constant| constant.chunk.interned_values())
+            .all(|value| interp.heap.peek(value).is_some());
+        (pinned, holds, interp.heap.immortal_count(), interned_live)
+    });
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "ran\n",
+        "{:?} {:?}",
+        String::from_utf8_lossy(&outcome.stderr),
+        outcome.error
+    );
+    held.expect("the program ended")
+}
+
+/// A `::CONSTANT` expression run again runs the chunk its first run kept:
+/// three runs pin, hold and intern no more than one does.
+#[test]
+fn a_constant_expression_run_again_takes_nothing_more() {
+    assert_eq!(held_after_constant_runs(3), held_after_constant_runs(1));
+}
+
+/// A run of a `::CONSTANT` expression gives back nothing its kept chunk
+/// holds: the copy `V`'s site pins and the hold `Q`'s site takes stand, and
+/// the literal the chunk interned is not collected, while the program lives.
+#[test]
+fn a_constant_expressions_kept_chunk_keeps_what_it_took() {
+    let (pinned, holds, _, interned_live) = held_after_constant_runs(2);
+    assert_eq!((pinned, holds, interned_live), (1, 1, true));
 }
 
 /// A collection drops the notification and waiter-identity rows of the

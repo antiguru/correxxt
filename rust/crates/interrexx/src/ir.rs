@@ -22,8 +22,8 @@ pub(crate) mod drive;
 pub(crate) mod trace_flow;
 mod valid;
 mod widths;
-pub(crate) use compile::{compile, compile_unsettled};
-pub(crate) use drive::{DriveStart, Driven, Level};
+pub(crate) use compile::{compile, compile_unsettled, compile_value};
+pub(crate) use drive::{ClauseRegions, DriveStart, Driven, Level};
 pub(crate) use golden::render_annotated;
 pub(crate) use widths::{Width, Widths};
 
@@ -102,7 +102,7 @@ pub(crate) enum Op {
     LoopTested { index: u32, src: u16 },
     /// Files the `SELECT CASE` value of the instruction at `index`, which the
     /// ops before it left in register `src`: rooted, echoed as `>K>` and the
-    /// block opened, as the walked expression's caller does.
+    /// block opened.
     SelectCase { index: u32, src: u16 },
     /// Runs the instruction at `index` from the value its expression left in
     /// register `src`: everything the instruction does past evaluating it.
@@ -138,12 +138,6 @@ pub(crate) enum Op {
     },
     /// Echoes the `*-*` line of the clause of the instruction at `index`.
     TraceClause { index: u32 },
-    /// Evaluates expression `slot` of the instruction at `index` into
-    /// register `dst`, still dispatched through `eval.rs` rather than
-    /// reimplemented here (the plan's Decisions section: trace ops land
-    /// before the first *native* expression op, so this stays
-    /// trace-identical to the `eval.rs` call it wraps).
-    EvalExpr { index: u32, slot: u32, dst: u16 },
     /// Appends the value in `src` to the driver's argument stack, or an
     /// omitted position when `src` is [`Op::ARG_OMITTED`].
     PushArg { src: u16 },
@@ -164,14 +158,29 @@ pub(crate) enum Op {
     /// `>F>` behind [`Op::CallArgs`], `>O>` behind [`Op::Reference`], `>N>`
     /// behind [`Op::ClassAt`].
     TraceFunction { node: ExprId, src: u16 },
-    /// Tests the listed `WHEN`/`WHEN CASE` at `index` and stores whether it
-    /// holds in register `dst`, as the Rexx logical value [`Op::JumpUnless`]
-    /// reads back.
-    WhenTest {
+    /// Tests one value of the `WHEN CASE` at `index`, in register `src`,
+    /// against the `SELECT CASE` value in register `case`: traces the value
+    /// and the answer of `==` sent to the case value with it, raises 34.905
+    /// for an answer that is not `0` or `1`, and stores in register `dst`
+    /// whether the value **missed**, as the Rexx logical value the
+    /// [`Op::JumpUnless`] behind it reads back to leave for the branch.
+    CaseTest {
         index: u32,
-        case: Option<u16>,
+        case: u16,
+        src: u16,
         dst: u16,
     },
+    /// Ends the value region it closes, answering the value in register
+    /// `src` to the step function that ran the region
+    /// ([`Chunk::value_region`]). Only a value region holds one.
+    Answer { src: u16 },
+    /// Judges one item of a comma list in register `src`, in a value region:
+    /// emits its `>>>` line and raises 34.6 for a value that is not `0` or
+    /// `1`. A false item ends the region answering `0`; a true `last` item
+    /// ends it answering `1`; either answer is left in `src`. A true item
+    /// that is not last falls through to the next item's ops. Only a value
+    /// region holds one.
+    ListTest { src: u16, last: bool },
     /// Closes the branch control has just run off the end of: the clause
     /// boundary a promoted construct owes where wrapper
     /// around the whole arm runs one.
@@ -275,7 +284,7 @@ pub(crate) enum Op {
     /// The `SIGNAL` at `index`, in whichever of its three forms that
     /// instruction carries.
     Signal { index: u32, src: Option<u16> },
-    /// One step of a `USE ARG` clause that has a default expression.
+    /// One step of a `USE ARG` clause.
     UseArg(UseArgOp),
     /// The `PARSE`, `ARG` or `PULL` at `index`: takes its first parse
     /// string, from register `src` for `PARSE VALUE`, and walks the
@@ -328,17 +337,23 @@ pub(crate) enum Op {
         src: Option<u16>,
         keyword: QueueKeyword,
     },
-    /// Runs the named or qualified `CALL` at `index` and settles `RESULT` from
-    /// what came back. Only a call without a namespace can cache its target.
-    Call { index: u32, site: u16 },
-    /// [`Op::Call`] with its arguments already on the driver's argument
-    /// stack, which is what [`Op::PushArg`] put there.
+    /// Runs the named or qualified `CALL` at `index` with its `argc`
+    /// arguments on the driver's argument stack, which is what
+    /// [`Op::PushArg`] put there, and settles `RESULT` from what came back.
+    /// Only a call without a namespace can cache its target.
     CallNamed { index: u32, site: u16, argc: u16 },
-    /// Runs the message-send clause at `index`: the receiver, the scope
-    /// override, the arguments and their `>A>` lines, the send, the `>M>`
-    /// line, and `RESULT`. All of it through `Interp::exec_message`, the
-    /// same function `step` arm calls.
-    Message { index: u32 },
+    /// The computed target of the `CALL (expr)` at `index`, in register
+    /// `src`: converted to a string, which replaces it in `src`, and traced
+    /// as the clause's `>>>` line, before any argument runs
+    /// (r[instr.call.expr]).
+    CallTarget { index: u32, src: u16 },
+    /// Runs the `CALL (expr)` at `index` whose name [`Op::CallTarget`] left
+    /// in register `src`, with its `argc` arguments on the driver's argument
+    /// stack, and settles `RESULT` as [`Op::CallNamed`] does. The name is
+    /// searched for once the arguments have run, labels first
+    /// (r[instr.call.search]); it has no site, since the name can differ at
+    /// every run.
+    CallDynamic { index: u32, src: u16, argc: u16 },
     /// Binds the `EXPOSE` at `index` -- its names to the receiving object's
     /// pool for the running method's scope, through `Interp::exec_expose`,
     /// which is arm.
@@ -384,7 +399,8 @@ pub(crate) enum Op {
     /// [`Op::Send`] for a send with a `:scope` override or a `~~` cascade:
     /// the method is looked up from the class in register `scope`, which
     /// [`Op::SendScope`] has checked, or from the receiver's own where it is
-    /// [`Op::NO_SCOPE`], and a [`SendForm::Cascade`] answers the receiver.
+    /// [`Op::NO_SCOPE`], and a [`SendForm::Cascade`] or
+    /// [`SendForm::CascadeClause`] answers the receiver.
     /// An op of its own, so that an ordinary send's path makes neither
     /// test.
     SendWith {
@@ -422,6 +438,9 @@ pub(crate) enum SendForm {
     Cascade,
     /// Into `RESULT`, as the message instruction does.
     Clause,
+    /// The receiver into `RESULT`, for a `~~` message instruction, whatever
+    /// the send answered, nothing included ([`Op::SendWith`] only).
+    CascadeClause,
     /// Into `RESULT`, for the message-assignment form, whose message name is
     /// the term's own with `=` appended.
     Assign,
@@ -523,8 +542,10 @@ pub(crate) enum Refused {
     /// when the body is entered (`docs/design/expressions.md`, "Where Error 5
     /// is raised").
     Body(Width),
-    /// An op names a register outside the chunk's register count: the
-    /// compiler is wrong, and the run ends loudly.
+    /// The compiler is wrong, and the run ends loudly: an op names a
+    /// register outside the chunk's register count, or the body holds a
+    /// shape the parser and the image decoder never build (a node or a
+    /// header slot the compiler has no op for).
     Operand,
 }
 
@@ -677,7 +698,7 @@ struct SendSite {
     memo: Cell<Option<crate::dispatch::SendMemo>>,
 }
 
-/// One chunk's resolution table: a slot per call op -- [`Op::Call`] and
+/// One chunk's resolution table: a slot per call op -- [`Op::CallNamed`] and
 /// [`Op::CallArgs`] alike -- indexed by that op's own `site` field, and the
 /// send site each [`Op::Send`]'s `site` names.
 struct Calls {
@@ -830,6 +851,16 @@ pub(crate) struct ConditionOps {
     pub(crate) dst: u16,
 }
 
+/// Where a value region sits in [`Chunk`]'s ops: the expression slot rooted
+/// at `root` compiled to the ops of `[start, end)`, past the body's last op,
+/// whose last op is an [`Op::Answer`] or a last [`Op::ListTest`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ValueRegion {
+    pub(crate) root: ExprId,
+    pub(crate) start: u32,
+    pub(crate) end: u32,
+}
+
 pub(crate) struct Chunk {
     /// The trace setting this stream's ops were emitted for, which is half of
     /// the key it is cached under and the thing the driver compares the
@@ -877,7 +908,7 @@ pub(crate) struct Chunk {
     settings: Box<[trace_flow::Setting]>,
     /// The quickening hints [`Op::Arith`] reads, one per such op.
     hints: Hints,
-    /// The resolutions [`Op::Call`] reads and writes, one per such op.
+    /// The resolutions the call ops read and write, one per such op.
     calls: Calls,
     /// **The `WHILE`/`UNTIL` conditions, outside the stream.** A loop's
     /// condition is evaluated inside its header's own clause, which the flat
@@ -904,7 +935,19 @@ pub(crate) struct Chunk {
     /// one. The slice is boxed again so that the field is one word, as the
     /// `jit` field is boxed: a boxed slice is two, a pointer and a length.
     guards: GuardTable,
+    /// **The value regions, sorted by root.** An expression a step function
+    /// evaluates in the middle of its work -- a `GUARD`'s `WHEN`, on every
+    /// test -- compiles to a region of its own after the body's last op,
+    /// where no op of the body jumps or falls through, and the step function
+    /// runs it by the slot's root ([`Chunk::value_region`]). Boxed twice, as
+    /// [`Chunk::guards`] is, so that the field is one word.
+    value_regions: ValueRegions,
 }
+
+/// [`Chunk::value_regions`]' type, one word wide.
+type ValueRegions = Option<Box<Box<[ValueRegion]>>>;
+
+const _: () = assert!(size_of::<ValueRegions>() == size_of::<usize>());
 
 /// [`Chunk::guards`]' type, one word wide.
 type GuardTable = Option<Box<Box<[std::rc::Rc<drive::GuardInfo>]>>>;
@@ -963,6 +1006,28 @@ impl Chunk {
     /// The guard [`Op::GuardEnter`] entry `guard` opens.
     pub(crate) fn guard(&self, guard: u32) -> Option<&std::rc::Rc<drive::GuardInfo>> {
         self.guards.as_deref()?.get(usize::cast_from(guard))
+    }
+
+    /// The ops `[start, end)` of the value region of the slot rooted at
+    /// `root`, or `None` where the compiler built none for it.
+    pub(crate) fn value_region(&self, root: ExprId) -> Option<(u32, u32)> {
+        #[cfg(test)]
+        if counters::value_regions_forgotten() {
+            return None;
+        }
+        let regions = self.value_regions.as_deref()?;
+        let at = regions
+            .binary_search_by_key(&root.index(), |region| region.root.index())
+            .ok()?;
+        let region = regions[at];
+        Some((region.start, region.end))
+    }
+
+    /// Every value region, in root order.
+    pub(crate) fn value_regions(&self) -> &[ValueRegion] {
+        self.value_regions
+            .as_deref()
+            .map_or(&[], |regions| &regions[..])
     }
 
     /// The compiled condition of the loop at instruction `index`, if it
@@ -1153,16 +1218,6 @@ impl CallSiteSlot<'_> {
     ) -> Repin {
         self.chunk
             .remember_call(self.at, resolved, generation, hold)
-    }
-
-    /// What the site keeps under `generation` ([`Calls::resolved`]).
-    pub(crate) fn resolved(self, generation: u32) -> Option<Resolved> {
-        self.chunk.resolved_call(self.at, generation)
-    }
-
-    /// The site's index in its chunk.
-    pub(crate) fn site(self) -> u16 {
-        self.at
     }
 }
 

@@ -84,18 +84,24 @@ refused: CallSites
 
 # a loop condition counts against the op stream's width
 # A `WHILE` condition's ops live outside the stream, in the chunk's condition
-# table, and count against the same width: the width is the stream's ops and
-# the condition's together, and one fewer refuses.
-compile ops=6
+# table and in its value region after the body, and count against the same
+# width: the width is the stream's ops, the region's and the condition's
+# together, and one fewer refuses.
+compile ops=10
 do while x < 1; end
 ----
 0: Clause index=0 end=2
 1: LoopRun index=0
 2: LoopNext index=0
-registers: 2
+value node=2:
+3: Load read=Simple at=0 dst=1
+4: LoadConstant dst=2
+5: Binary op=< lhs=1 rhs=2 dst=1
+6: Answer src=1
+registers: 3
 consts:
 
-compile ops=5
+compile ops=9
 do while x < 1; end
 ----
 refused: Ops

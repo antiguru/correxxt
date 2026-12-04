@@ -62,8 +62,8 @@ rc> 0
 out> mid 40 2
 out> novalue 8 ZQ
 
-# an expression outside the native set: the clause evaluates it through
-# `Op::EvalExpr`, addressed as OPTIONS's own slot
+# a qualified call as OPTIONS's expression: its call op raises 43.902 before
+# the instruction runs
 program
 options rexx:length('abc')
 ----

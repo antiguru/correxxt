@@ -229,15 +229,16 @@ pub(crate) struct Mark {
     bytes: u32,
 }
 
-/// The invariant an arena breaks, at the index of the first node found to
-/// break it.
+/// The invariant an arena or a body's instructions break, at the index of
+/// the first node or instruction found to break it.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum Inconsistent {
     /// A child id, edge range, byte range or root lies outside the arena.
     OutOfRange { node: usize },
     /// A child's id is not below its parent's.
     ChildAfterParent { node: usize },
-    /// A message lacks its receiver, or its scope where it is scoped.
+    /// A message lacks its receiver, or its scope where it is scoped, or a
+    /// comma list holds no item.
     Arity { node: usize },
     /// A subtree is not the contiguous range ending at its root.
     NotContiguous { node: usize },
@@ -257,6 +258,20 @@ pub enum Inconsistent {
     /// A program that enabled an experimental feature, which an image cannot
     /// record.
     Features,
+    /// A node the parser never builds where it stands, and which nothing
+    /// evaluates: a dyadic `\` (`\` is a prefix operator,
+    /// `r[expr.logical.prefix]`), or a comma list below a root (a comma list
+    /// is a whole condition).
+    Unparsed { node: usize },
+    /// An instruction the parser never builds and the compiler has no op
+    /// for: a controlled `DO`/`LOOP` header whose evaluation order names a
+    /// `TO`, `BY` or `FOR` it does not hold, names one twice, or leaves out
+    /// one it holds, a message instruction whose term is not a message
+    /// node, a `SELECT` that lists a `WHEN` of the other class or an
+    /// instruction that is no `WHEN`, a `WHEN CASE` with no value, or an
+    /// `ADDRESS` holding both a computed environment and a command.
+    /// `instruction` is its index in the body, not a node's.
+    UnparsedInstruction { instruction: usize },
 }
 
 /// What an arena's nodes index outside the arena: the source text, by their
@@ -439,9 +454,14 @@ impl Exprs {
                     return Err(Inconsistent::ChildAfterParent { node });
                 }
             }
-            if let NodeKind::Message { scoped, .. } = parent.kind
-                && children.len() < 1 + usize::from(scoped)
-            {
+            let arity = match parent.kind {
+                NodeKind::Message { scoped, .. } => 1 + usize::from(scoped),
+                // The compiler tests a comma list item by item, so a list of
+                // none would test nothing (`r[instr.if.list]`).
+                NodeKind::Logical(_) => 1,
+                _ => 0,
+            };
+            if children.len() < arity {
                 return Err(Inconsistent::Arity { node });
             }
             let contiguous = match (children.first(), children.last()) {
@@ -484,6 +504,17 @@ impl Exprs {
                 if let Some(times) = reached.get_mut(child.index()) {
                     *times = times.saturating_add(1);
                 }
+            }
+            let unparsed = match parent.kind {
+                NodeKind::Binary {
+                    op: Operator::Backslash,
+                    ..
+                } => true,
+                NodeKind::Logical(_) => parent.parent.is_some(),
+                _ => false,
+            };
+            if unparsed {
+                return Err(Inconsistent::Unparsed { node });
             }
         }
         for root in roots {

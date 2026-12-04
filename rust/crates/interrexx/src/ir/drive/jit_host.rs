@@ -655,6 +655,7 @@ fn pass_of(
                 }
                 Op::CallArgs { argc, .. }
                 | Op::CallNamed { argc, .. }
+                | Op::CallDynamic { argc, .. }
                 | Op::Send { argc, .. }
                 | Op::SendWith { argc, .. }
                 | Op::List { argc, .. } => {
@@ -749,21 +750,16 @@ fn pass_of(
                 | Op::TraceOperator { .. }
                 | Op::TracePrefix { .. } => Step::Trace { pc: at },
                 // A false condition leaves the clause. A true comma-list
-                // item can fall through to the next item in the same clause.
-                Op::ConditionJump { reg, target, .. } if inside(land(chunk, target)) => {
+                // item, or a `WHEN CASE` value that missed, can fall through
+                // to the next item or value in the same clause.
+                Op::ConditionJump { reg, target, .. } | Op::JumpUnless { reg, target }
+                    if inside(land(chunk, target)) =>
+                {
                     Step::Branch {
                         pc: at,
                         reg,
                         target: land(chunk, target),
                         keep_open: at + 1 < end,
-                    }
-                }
-                Op::JumpUnless { reg, target } if at + 1 == end && inside(land(chunk, target)) => {
-                    Step::Branch {
-                        pc: at,
-                        reg,
-                        target: land(chunk, target),
-                        keep_open: false,
                     }
                 }
                 Op::Load {
@@ -828,12 +824,13 @@ fn pass_of(
                 | Op::Store { .. }
                 | Op::Exec { .. }
                 | Op::CallNamed { .. }
-                | Op::Call { .. }
+                | Op::CallTarget { .. }
+                | Op::CallDynamic { .. }
                 | Op::SendScope { .. }
                 | Op::Reference { .. }
                 | Op::ClassAt { .. }
                 | Op::SelectCase { .. }
-                | Op::WhenTest { .. }
+                | Op::CaseTest { .. }
                 | Op::ExecValue { .. }
                 | Op::ExecWith { .. }
                 | Op::ReplyCheck { .. }
@@ -844,13 +841,23 @@ fn pass_of(
                 | Op::Queue { .. }
                 | Op::ParseBegin { .. }
                 | Op::ParseRun { .. }
-                | Op::Message { .. }
-                | Op::EvalExpr { .. }
                 | Op::Escape { .. }
                 | Op::Return { .. }
                 | Op::Signal { .. } => Step::Op { pc: at },
+                // A `USE ARG` target with no default binds and goes on, as an
+                // `Op::Exec` runs its instruction. One with a default skips the
+                // ops that compute it when its argument is there, a jump inside
+                // the clause the host does not take, so its loop stays with the
+                // driver.
+                Op::UseArg(
+                    crate::ir::UseArgOp::CheckCount | crate::ir::UseArgOp::Bind { skip: 0, .. },
+                ) => Step::Op { pc: at },
                 // A refused clause raises, so its loop stays with the driver.
                 Op::Exhausted { .. } => return None,
+                // A value region's own ends, which stand past the body's last
+                // op where no loop's ops reach: `Interp::run_value` runs them,
+                // inside the step function of the clause that owns them.
+                Op::Answer { .. } | Op::ListTest { .. } => return None,
                 _ => return None,
             };
             // Any other op the host runs might take pushed arguments the
@@ -860,6 +867,7 @@ fn pass_of(
                     op,
                     Op::CallArgs { .. }
                         | Op::CallNamed { .. }
+                        | Op::CallDynamic { .. }
                         | Op::Send { .. }
                         | Op::SendWith { .. }
                         | Op::List { .. }
@@ -894,8 +902,15 @@ fn pass_of(
     let mut hosted = 0;
     let mut native = 0;
     let mut inner = 0usize;
+    // Whether the clause being weighed has had a `WHEN CASE` value test
+    // counted. Its later values are tested only after the ones before missed,
+    // so a clause's value tests weigh one hosted op together.
+    let mut case_counted = false;
     for (at, step) in steps.iter().enumerate() {
         let weighed = !idle.iter().any(|steps| steps.contains(&at));
+        if matches!(step, Step::Open { .. } | Step::Test { .. }) {
+            case_counted = false;
+        }
         match step {
             Step::Dropped => {}
             Step::Region { .. } => {
@@ -911,6 +926,14 @@ fn pass_of(
             // `Step::Region`'s weight.
             Step::Test { .. } | Step::Tested { .. } if inner == 0 => hosted += 1,
             Step::Test { .. } | Step::Tested { .. } => {}
+            Step::Op { pc }
+                if matches!(chunk.ops_in(*pc, *pc + 1), Some([Op::CaseTest { .. }])) =>
+            {
+                if !case_counted {
+                    hosted += 1;
+                    case_counted = true;
+                }
+            }
             Step::Op { .. } | Step::Invoke { .. } | Step::Between { .. } => hosted += 1,
             Step::Builtin { .. }
             | Step::Compound { .. }
@@ -1272,6 +1295,10 @@ impl Driven<'_, '_> {
             }
             Ok(ClauseOutcome::Ran(Ok(RegionEnd::Flowed(flow)))) => JitExit::Flow(flow, open.end),
             Ok(ClauseOutcome::Ran(Err(failure))) | Err(failure) => JitExit::Fail(failure),
+            // No loop holds a value region's ops, so none ends one here.
+            Ok(ClauseOutcome::Ran(Ok(RegionEnd::Answered(_)))) => {
+                JitExit::Fail(Loud::op_not_driven("Answer outside a value region").into())
+            }
             Ok(ClauseOutcome::Ended(exit)) => JitExit::Flow(Flow::Exit(exit.value()), open.pc),
         };
         self.stop(exit)
@@ -1595,7 +1622,7 @@ impl Host for Driven<'_, '_> {
         }
         let probe = 0u8;
         // A probe that trips is the full path's to raise.
-        if interp.enter_eval_node(&raw const probe).is_err() {
+        if interp.enter_call_level(&raw const probe).is_err() {
             return false;
         }
         // A failure is raised again by the full path, from a clause the
@@ -2157,6 +2184,12 @@ impl Driven<'_, '_> {
         let source = self.source;
         let top = self.top;
         let stale = false;
+        let mut regions = ClauseRegions {
+            chunk,
+            registers,
+            index,
+            source,
+        };
         let Some(clause) = code.body.instructions.get(index) else {
             return self.stop(JitExit::Fail(Loud::chunk_map_too_short().into()));
         };
@@ -2169,8 +2202,8 @@ impl Driven<'_, '_> {
                 let mut header: Option<LoopHeaderValues> = None;
                 let park: Park = 'park: {
                     region_ops!(
-                        interp, code, chunk, registers, source, clause, index, stale, header, end,
-                        ops, pc, top, 'cold, 'region, 'park
+                        interp, code, chunk, registers, source, regions, clause, index, stale,
+                        header, end, ops, pc, top, 'cold, 'region, 'park
                     );
                     return CONTINUE;
                 };
@@ -2187,9 +2220,10 @@ impl Driven<'_, '_> {
             };
             Ok(RegionEnd::At(next))
         };
-        // A condition that did not hold: the region left for the branch's
-        // target, which the driver's hot exit closes plainly when nothing is
-        // queued at the boundary.
+        // A jump taken, for a condition that did not hold or a `WHEN CASE`
+        // value that matched: the region left for the jump's target, which the
+        // driver's hot exit closes plainly when nothing is queued at the
+        // boundary.
         if let Ok(RegionEnd::At(next)) = ran
             && let Some(&(Op::ConditionJump { target, .. } | Op::JumpUnless { target, .. })) =
                 ops.first()

@@ -38,9 +38,8 @@ pub(super) fn raised_guard_not_logical(found: &[u8]) -> Raised {
 /// `Error_Logical_value_when`, the same shape as `raised_if_not_logical`
 /// with `WHEN`'s own sub-number -- a plain `WHEN`'s comma list is the
 /// opposite case (`WhenCase`'s doc comment) and never reaches this raiser:
-/// [`crate::Interp::eval_condition`] hands a list over already `checked`, and
-/// `crate::ir::compile`'s `native_shape` declines `NodeKind::Logical`, so a
-/// list never becomes a `crate::ir::Op::ConditionJump` either.
+/// a compiled list's `crate::ir::Op::ConditionJump`s test each element as a
+/// list item.
 pub(crate) fn raised_when_not_logical(found: &[u8]) -> Raised {
     Raised::syntax(34, 2, vec![found.to_vec()])
 }
@@ -160,7 +159,7 @@ pub(crate) fn raised_from_settings(error: SettingsError) -> Raised {
 /// 34.3: a single (non-list) `WHILE` condition is not exactly `0` or `1`.
 /// Same shape as `raised_if_not_logical`/`raised_when_not_logical`, with
 /// `WHILE`'s own sub-number; a comma-list condition never reaches this
-/// raiser (34.6 instead, `eval_logical_list`'s own answer).
+/// raiser (34.6 instead, which its region's `Op::ListTest` raises).
 pub(super) fn raised_while_not_logical(found: &[u8]) -> Raised {
     Raised::syntax(34, 3, vec![found.to_vec()])
 }

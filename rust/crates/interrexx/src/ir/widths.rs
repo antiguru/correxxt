@@ -11,7 +11,11 @@
 pub(crate) enum Width {
     /// The registers live at once: [`Widths::registers`].
     Registers,
-    /// The arguments of one call or send, which an op counts in a `u16`.
+    /// What one clause numbers in a `u16` as a call numbers its arguments:
+    /// the arguments of one call or send, the items of a `FORWARD ... ARRAY`
+    /// with the option parts before them, the registers a `RAISE`'s parts
+    /// take together (its `ARRAY` items among them), and the targets of a
+    /// `USE ARG` with a default.
     CallArguments,
     /// The entries of one `PARSE` template, which an op counts in a `u16`.
     Template,
