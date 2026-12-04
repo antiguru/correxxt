@@ -1746,3 +1746,12 @@ FINALLY clause starts, called from the INTERPRET clause. ooRexx drops them,
 for a CATCH clause and for a FINALLY clause alike, though it runs them where a
 `SIGNAL ON` trap takes the condition
 ([rule](r:instr.interpret.deviation.191)). Ruled by the owner on 2026-12-03.
+
+## 195. A SYNTAX condition answered again at EXIT after a CALL trap was left delayed
+
+Where a `SIGNAL ON SYNTAX` trap leaves an internal `CALL ON` handler without
+PROCEDURE, the CALL trap stays `DELAY`. When the program goes back and the
+same clause raises the trap's condition and a SYNTAX condition again, the
+SYNTAX condition is answered once. ooRexx answers it a second time at the
+program's next EXIT, with the `SIGL` and code of the first answer
+([rule](r:cond.traps.deviation.195)). Ruled by the owner on 2026-12-04.
