@@ -818,6 +818,38 @@ rc 252
 Error 4 running {dir}/probe.rex line 9:
 Error 4.1:
 
+# A SIGINT a CALL ON HALT traps ends a blocked SockSend that has sent part of
+# its string: the send answers the count sent, with errno 0, and the handler
+# runs after it. The count is the socket buffers' size, so only its range is
+# shown.
+program
+call on halt name caught
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind s, 'a.'
+call SockListen s, 1
+call SockGetSockName s, 'a.'
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect c, 'a.'
+k = SockAccept(s)
+'(sleep 0.5; kill -INT' SysGetpid()') >/dev/null 2>&1 &'
+n = SockSend(c, copies('x', 50000000))
+say 'sent' (n > 0) (n < 50000000) errno
+say 'next clause'
+exit
+caught:
+  say 'halt trapped'
+  return
+::requires 'rxsock' LIBRARY
+::requires 'rxunixsys' LIBRARY
+----
+rc 0
+[stdout]
+sent 1 1 0
+halt trapped
+next clause
+[stderr]
+
 # A send longer than the socket's buffers on a blocking socket, while another
 # activity receives: the send waits for room without holding up the receiver,
 # and sends all of it.

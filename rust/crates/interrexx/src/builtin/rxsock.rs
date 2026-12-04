@@ -926,7 +926,8 @@ fn kept_stem(interp: &Interp, receiver: ObjRef, index: usize) -> Option<ObjRef> 
 }
 
 /// A waiting call's continuation: the OS call it waited to make, or, where a
-/// halt ended the wait, -1 with `EINTR`.
+/// halt ended the wait, -1 with `EINTR` (a send that sent some answers its
+/// count).
 fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
     interp.activity.asleep = None;
     let halted = std::mem::take(&mut interp.activity.woken_by_halt);
@@ -942,13 +943,17 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
     // socket again answer what they answer for a closed one, without doing
     // so: its number can name another socket by now.
     let answered = match wait.op {
-        _ if halted => {
-            if let Pending::Recv { var, .. } = &wait.op {
+        // A send a halt ends answers what it sent before it, as any send
+        // ended after some has gone; the HALT is raised after the call.
+        _ if halted => match &wait.op {
+            Pending::Recv { var, .. } => {
                 let empty = interp.text(b"");
                 interp.set_context_variable(var, empty);
+                answer(interp, Err(EINTR))
             }
-            answer(interp, Err(EINTR))
-        }
+            Pending::Send { sent, .. } => answer(interp, sent_in_all(*sent, Err(EINTR))),
+            _ => answer(interp, Err(EINTR)),
+        },
         Pending::Accept {
             fd,
             stem: prefix,
