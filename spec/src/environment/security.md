@@ -1208,16 +1208,18 @@ r[env.security.stream.deviation.202]
 Where the code ran off its end, the clause a close error names is one that
 ran, with no indent. ooRexx can name a clause that did not run
 ([Deviation 202](../deviations.md)): the `END` of a `SELECT` that is the
-instruction of a `THEN`, an `ELSE` or a `WHEN`, where interrexx names the last
-clause of the branch that ran, as in the first example; the `END` of a
+instruction of a `THEN`, an `ELSE` or a `WHEN` and whose `WHEN` ran, where
+interrexx names the last clause of that `WHEN`, as in the first example; the `END` of a
 `SELECT` whose `WHEN` instruction is an `IF` whose `THEN` did not run, where
-interrexx names that `IF`; the `END` of a `DO` whose body did not run, where
-interrexx names the `DO`, as in the second example; the last clause of a
+interrexx names that `IF`; the `END` of a `DO` that is the instruction of a
+`THEN`, an `ELSE` or a `WHEN` and whose body did not run, where interrexx
+names the `DO`, as in the second example; the last clause of a
 skipped `ELSE`, its instruction or the `END` of its `DO`, where the `IF` is
 the instruction of a `THEN`, an `ELSE` or a `WHEN`, and interrexx names the
 last clause of the branch that ran; and the program's first directive. Where
 a loop whose body ran ended on its test under `IF ... THEN` or `ELSE`, ooRexx
-also shows the line it names after that loop at a deeper indent.
+also shows that loop's `END`, or a line it names after the loop, a level
+deeper, until a later loop runs.
 
 ```rexx
 .traceoutput~destination(.echoes~new)
