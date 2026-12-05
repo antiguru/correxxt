@@ -678,7 +678,9 @@ fn wait_over(interp: &mut Interp) -> bool {
         // The room a send waited for takes what it can of the rest, and
         // the wait goes on until all is sent or a try fails. Once some has
         // gone, an error the socket holds ends the wait without a try, which
-        // leaves the error for the next call.
+        // leaves the error for the next call. An error that arrives after
+        // this check is taken by the try below, which still answers the count
+        // sent, and the next send answers EPIPE, not the reset.
         #[cfg(unix)]
         Pending::Send { fd, sent, .. } if *sent > 0 && holds_error(*fd) => true,
         #[cfg(unix)]
