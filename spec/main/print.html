@@ -104267,6 +104267,80 @@ handler NOTREADY
 in
 halt at 24 stop
 </code></pre>
+<div class="rule" id="r-conc.halt.pending.handlers"><a href="concurrency/halt.html#r-conc.halt.pending.handlers">[conc.halt.pending.handlers]</a></div>
+<p>Where the clause that waited also raised conditions whose <code>CALL ON</code> traps call
+internal routines, those routines run first, whether a condition was raised
+before the wait or after it, and the HALT is taken after them, at the end of
+the clause, in the activation that ran it. A <code>SIGNAL ON HALT</code> trap sees the
+clause's line in <code>SIGL</code>, and with no trap the HALT becomes <code>SYNTAX 4.1</code> at
+that clause once the routines have run. A HALT that the host's halt exit asks
+for at the end of the clause is raised as the first such routine starts
+instead, as <a href="concurrency/../conditions/halt.html#r-cond.halt.raise.handlers">the HALT page</a> says.</p>
+<pre><code class="language-rexx">w = .worker~new
+m = w~start('run')
+w~waiting
+say 'halt answered' m~halt('stop')
+w~release
+say m~result
+::class worker
+::method init
+  expose marks sem
+  marks = .queue~new
+  sem = .eventSemaphore~new
+::method waiting unguarded
+  expose marks
+  do while marks~isEmpty
+    call syssleep 0.01
+  end
+::method release unguarded
+  expose sem
+  sem~post
+::method run unguarded
+  expose marks sem
+  call on notready name hand
+  signal on halt
+  x = linein('no-such-file') left(marks~append('w') sem~wait, 0)
+  say 'after'
+  return 'ended'
+halt: return 'halt at' sigl condition('d')
+hand: say 'handler' condition('c') sigl; return
+</code></pre>
+<pre><code class="language-output">halt answered 1
+handler NOTREADY 24
+halt at 24 stop
+</code></pre>
+<pre><code class="language-rexx">w = .worker~new
+m = w~start('run')
+w~waiting
+say 'halt answered' m~halt('stop')
+w~release
+say m~result
+::class worker
+::method init
+  expose marks sem
+  marks = .queue~new
+  sem = .eventSemaphore~new
+::method waiting unguarded
+  expose marks
+  do while marks~isEmpty
+    call syssleep 0.01
+  end
+::method release unguarded
+  expose sem
+  sem~post
+::method run unguarded
+  expose marks sem
+  call on notready name hand
+  x = left(marks~append('w') sem~wait, 0) linein('no-such-file')
+  say 'after'
+  return 'ended'
+halt: return 'halt at' sigl condition('d')
+hand: say 'handler' condition('c') sigl; return
+</code></pre>
+<pre><code class="language-output rc=252">halt answered 1
+handler NOTREADY 23
+</code></pre>
+<p class="example-status">Exit code 252.</p>
 <div class="rule" id="r-conc.halt.reply"><a href="concurrency/halt.html#r-conc.halt.reply">[conc.halt.reply]</a></div>
 <p>A message whose method has replied has ended (<a href="concurrency/activities.html#r-conc.activities.result">the result
 rule</a>), and a HALT sent to it does not reach the

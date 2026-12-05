@@ -1199,60 +1199,61 @@
 <a href=#1199 id=1199 data-nosnippet>1199</a>            activation: <span class="kw">_</span>,
 <a href=#1200 id=1200 data-nosnippet>1200</a>            queued_during_delivery: <span class="kw">_</span>,
 <a href=#1201 id=1201 data-nosnippet>1201</a>            request: <span class="kw">_</span>,
-<a href=#1202 id=1202 data-nosnippet>1202</a>            fragment_depth: <span class="kw">_</span>,
-<a href=#1203 id=1203 data-nosnippet>1203</a>            trace_failure: <span class="kw">_</span>,
-<a href=#1204 id=1204 data-nosnippet>1204</a>        } <span class="kw">in </span>pending_traps
-<a href=#1205 id=1205 data-nosnippet>1205</a>        {
-<a href=#1206 id=1206 data-nosnippet>1206</a>            out.extend(<span class="kw-2">*</span>object);
-<a href=#1207 id=1207 data-nosnippet>1207</a>        }
-<a href=#1208 id=1208 data-nosnippet>1208</a>        <span class="comment">// Everything each activation on the stack holds
-<a href=#1209 id=1209 data-nosnippet>1209</a>        // (`Activation::object_roots`). Among it: the context object, which
-<a href=#1210 id=1210 data-nosnippet>1210</a>        // `Interp::context_object` creates and nothing else refers to; a
-<a href=#1211 id=1211 data-nosnippet>1211</a>        // `REPLY`'s value and moved continuation, until its activation ends;
-<a href=#1212 id=1212 data-nosnippet>1212</a>        // the `Method` object a method no dictionary entry names runs for,
-<a href=#1213 id=1213 data-nosnippet>1213</a>        // which a method that took its own entry back holds nowhere else; the
-<a href=#1214 id=1214 data-nosnippet>1214</a>        // trapped condition's object, which a `CALL ON` handler's activation
-<a href=#1215 id=1215 data-nosnippet>1215</a>        // and every callee that inherits its `CONDITION()` hold once the queue
-<a href=#1216 id=1216 data-nosnippet>1216</a>        // has handed it over; and the streams the builtins opened by name,
-<a href=#1217 id=1217 data-nosnippet>1217</a>        // which only the table holds. Handed over here rather than kept
-<a href=#1218 id=1218 data-nosnippet>1218</a>        // rooted per activation because the alternative is a global root
-<a href=#1219 id=1219 data-nosnippet>1219</a>        // whose key has to be minted, replaced and retired as activations come
-<a href=#1220 id=1220 data-nosnippet>1220</a>        // and go, and this pays only when a collection actually happens.
-<a href=#1221 id=1221 data-nosnippet>1221</a>        </span><span class="kw">for </span>activation <span class="kw">in </span>running
-<a href=#1222 id=1222 data-nosnippet>1222</a>            .iter()
-<a href=#1223 id=1223 data-nosnippet>1223</a>            .map(std::ops::Deref::deref)
-<a href=#1224 id=1224 data-nosnippet>1224</a>            .chain(suspended.iter().map(Box::as_ref))
-<a href=#1225 id=1225 data-nosnippet>1225</a>        {
-<a href=#1226 id=1226 data-nosnippet>1226</a>            activation.object_roots(out);
-<a href=#1227 id=1227 data-nosnippet>1227</a>        }
-<a href=#1228 id=1228 data-nosnippet>1228</a>    }
-<a href=#1229 id=1229 data-nosnippet>1229</a>}
-<a href=#1230 id=1230 data-nosnippet>1230</a>
-<a href=#1231 id=1231 data-nosnippet>1231</a><span class="doccomment">/// How far a failure now unwinding has travelled (`r[cond.information.propagated]`).
-<a href=#1232 id=1232 data-nosnippet>1232</a></span><span class="attr">#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
-<a href=#1233 id=1233 data-nosnippet>1233</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>Propagated {
-<a href=#1234 id=1234 data-nosnippet>1234</a>    <span class="doccomment">/// It has left a level, or was raised again: what a `SIGNAL ON` trap
-<a href=#1235 id=1235 data-nosnippet>1235</a>    /// further out sees.
-<a href=#1236 id=1236 data-nosnippet>1236</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) level: bool,
-<a href=#1237 id=1237 data-nosnippet>1237</a>    <span class="doccomment">/// It has left a level that is not an internal routine, or was raised
-<a href=#1238 id=1238 data-nosnippet>1238</a>    /// again: what a CATCH clause sees, which takes a condition from the
-<a href=#1239 id=1239 data-nosnippet>1239</a>    /// internal routines it covers as from its own block
-<a href=#1240 id=1240 data-nosnippet>1240</a>    /// (`r[instr.catch.information]`).
-<a href=#1241 id=1241 data-nosnippet>1241</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) routine: bool,
-<a href=#1242 id=1242 data-nosnippet>1242</a>}
-<a href=#1243 id=1243 data-nosnippet>1243</a>
-<a href=#1244 id=1244 data-nosnippet>1244</a><span class="kw">impl </span>Propagated {
-<a href=#1245 id=1245 data-nosnippet>1245</a>    <span class="doccomment">/// Left a level of every kind.
-<a href=#1246 id=1246 data-nosnippet>1246</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>BOTH: Propagated = Propagated {
-<a href=#1247 id=1247 data-nosnippet>1247</a>        level: <span class="bool-val">true</span>,
-<a href=#1248 id=1248 data-nosnippet>1248</a>        routine: <span class="bool-val">true</span>,
-<a href=#1249 id=1249 data-nosnippet>1249</a>    };
-<a href=#1250 id=1250 data-nosnippet>1250</a>}
-<a href=#1251 id=1251 data-nosnippet>1251</a>
-<a href=#1252 id=1252 data-nosnippet>1252</a><span class="kw">impl </span>std::ops::BitOrAssign <span class="kw">for </span>Propagated {
-<a href=#1253 id=1253 data-nosnippet>1253</a>    <span class="kw">fn </span>bitor_assign(<span class="kw-2">&amp;mut </span><span class="self">self</span>, other: Propagated) {
-<a href=#1254 id=1254 data-nosnippet>1254</a>        <span class="self">self</span>.level |= other.level;
-<a href=#1255 id=1255 data-nosnippet>1255</a>        <span class="self">self</span>.routine |= other.routine;
-<a href=#1256 id=1256 data-nosnippet>1256</a>    }
-<a href=#1257 id=1257 data-nosnippet>1257</a>}
+<a href=#1202 id=1202 data-nosnippet>1202</a>            polled: <span class="kw">_</span>,
+<a href=#1203 id=1203 data-nosnippet>1203</a>            fragment_depth: <span class="kw">_</span>,
+<a href=#1204 id=1204 data-nosnippet>1204</a>            trace_failure: <span class="kw">_</span>,
+<a href=#1205 id=1205 data-nosnippet>1205</a>        } <span class="kw">in </span>pending_traps
+<a href=#1206 id=1206 data-nosnippet>1206</a>        {
+<a href=#1207 id=1207 data-nosnippet>1207</a>            out.extend(<span class="kw-2">*</span>object);
+<a href=#1208 id=1208 data-nosnippet>1208</a>        }
+<a href=#1209 id=1209 data-nosnippet>1209</a>        <span class="comment">// Everything each activation on the stack holds
+<a href=#1210 id=1210 data-nosnippet>1210</a>        // (`Activation::object_roots`). Among it: the context object, which
+<a href=#1211 id=1211 data-nosnippet>1211</a>        // `Interp::context_object` creates and nothing else refers to; a
+<a href=#1212 id=1212 data-nosnippet>1212</a>        // `REPLY`'s value and moved continuation, until its activation ends;
+<a href=#1213 id=1213 data-nosnippet>1213</a>        // the `Method` object a method no dictionary entry names runs for,
+<a href=#1214 id=1214 data-nosnippet>1214</a>        // which a method that took its own entry back holds nowhere else; the
+<a href=#1215 id=1215 data-nosnippet>1215</a>        // trapped condition's object, which a `CALL ON` handler's activation
+<a href=#1216 id=1216 data-nosnippet>1216</a>        // and every callee that inherits its `CONDITION()` hold once the queue
+<a href=#1217 id=1217 data-nosnippet>1217</a>        // has handed it over; and the streams the builtins opened by name,
+<a href=#1218 id=1218 data-nosnippet>1218</a>        // which only the table holds. Handed over here rather than kept
+<a href=#1219 id=1219 data-nosnippet>1219</a>        // rooted per activation because the alternative is a global root
+<a href=#1220 id=1220 data-nosnippet>1220</a>        // whose key has to be minted, replaced and retired as activations come
+<a href=#1221 id=1221 data-nosnippet>1221</a>        // and go, and this pays only when a collection actually happens.
+<a href=#1222 id=1222 data-nosnippet>1222</a>        </span><span class="kw">for </span>activation <span class="kw">in </span>running
+<a href=#1223 id=1223 data-nosnippet>1223</a>            .iter()
+<a href=#1224 id=1224 data-nosnippet>1224</a>            .map(std::ops::Deref::deref)
+<a href=#1225 id=1225 data-nosnippet>1225</a>            .chain(suspended.iter().map(Box::as_ref))
+<a href=#1226 id=1226 data-nosnippet>1226</a>        {
+<a href=#1227 id=1227 data-nosnippet>1227</a>            activation.object_roots(out);
+<a href=#1228 id=1228 data-nosnippet>1228</a>        }
+<a href=#1229 id=1229 data-nosnippet>1229</a>    }
+<a href=#1230 id=1230 data-nosnippet>1230</a>}
+<a href=#1231 id=1231 data-nosnippet>1231</a>
+<a href=#1232 id=1232 data-nosnippet>1232</a><span class="doccomment">/// How far a failure now unwinding has travelled (`r[cond.information.propagated]`).
+<a href=#1233 id=1233 data-nosnippet>1233</a></span><span class="attr">#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+<a href=#1234 id=1234 data-nosnippet>1234</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>Propagated {
+<a href=#1235 id=1235 data-nosnippet>1235</a>    <span class="doccomment">/// It has left a level, or was raised again: what a `SIGNAL ON` trap
+<a href=#1236 id=1236 data-nosnippet>1236</a>    /// further out sees.
+<a href=#1237 id=1237 data-nosnippet>1237</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) level: bool,
+<a href=#1238 id=1238 data-nosnippet>1238</a>    <span class="doccomment">/// It has left a level that is not an internal routine, or was raised
+<a href=#1239 id=1239 data-nosnippet>1239</a>    /// again: what a CATCH clause sees, which takes a condition from the
+<a href=#1240 id=1240 data-nosnippet>1240</a>    /// internal routines it covers as from its own block
+<a href=#1241 id=1241 data-nosnippet>1241</a>    /// (`r[instr.catch.information]`).
+<a href=#1242 id=1242 data-nosnippet>1242</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) routine: bool,
+<a href=#1243 id=1243 data-nosnippet>1243</a>}
+<a href=#1244 id=1244 data-nosnippet>1244</a>
+<a href=#1245 id=1245 data-nosnippet>1245</a><span class="kw">impl </span>Propagated {
+<a href=#1246 id=1246 data-nosnippet>1246</a>    <span class="doccomment">/// Left a level of every kind.
+<a href=#1247 id=1247 data-nosnippet>1247</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">const </span>BOTH: Propagated = Propagated {
+<a href=#1248 id=1248 data-nosnippet>1248</a>        level: <span class="bool-val">true</span>,
+<a href=#1249 id=1249 data-nosnippet>1249</a>        routine: <span class="bool-val">true</span>,
+<a href=#1250 id=1250 data-nosnippet>1250</a>    };
+<a href=#1251 id=1251 data-nosnippet>1251</a>}
+<a href=#1252 id=1252 data-nosnippet>1252</a>
+<a href=#1253 id=1253 data-nosnippet>1253</a><span class="kw">impl </span>std::ops::BitOrAssign <span class="kw">for </span>Propagated {
+<a href=#1254 id=1254 data-nosnippet>1254</a>    <span class="kw">fn </span>bitor_assign(<span class="kw-2">&amp;mut </span><span class="self">self</span>, other: Propagated) {
+<a href=#1255 id=1255 data-nosnippet>1255</a>        <span class="self">self</span>.level |= other.level;
+<a href=#1256 id=1256 data-nosnippet>1256</a>        <span class="self">self</span>.routine |= other.routine;
+<a href=#1257 id=1257 data-nosnippet>1257</a>    }
+<a href=#1258 id=1258 data-nosnippet>1258</a>}
 </code></pre></div></section></main></body></html>
