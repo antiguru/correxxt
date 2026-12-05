@@ -677,7 +677,9 @@ reporting an exhausted stack is such a refusal. In the first example, the first
 line shows that the monitor `.traceoutput` is connected to `.error`, and the
 spy receives the lines of the report of the division by zero. In the second,
 the destination refuses the second line, and the two lines after it are not
-sent.
+sent. The third shows the same for a method run by `START`, whose report is
+written when its activity ends, here after the program's last clause; its
+destination refuses the line that names the error.
 
 ```rexx
 .error~destination(.spy~new)
@@ -724,6 +726,31 @@ o~divide
 destination 1:      1 *-* x = 1/0
 destination 2:      3 *-* o~divide
      3 *-* o~divide
+Error 42 running divide line 1:  Arithmetic overflow/underflow.
+Error 42.3:  Arithmetic overflow; divisor must not be zero.
+```
+
+```rexx
+.traceoutput~destination(.refuseHeader~new)
+o = .worker~new(.method~new('divide', 'x = 1/0'))
+o~start('divide')
+say 'main goes on'
+::class worker
+::method init
+  use arg code
+  self~setMethod('DIVIDE', code)
+::class refuseHeader
+::method lineout
+  use arg line
+  .output~lineout('destination:' line)
+  if pos('running', line) > 0 then return 1/0
+  return 0
+```
+
+```output
+main goes on
+destination:      1 *-* x = 1/0
+destination: Error 42 running divide line 1:  Arithmetic overflow/underflow.
 Error 42 running divide line 1:  Arithmetic overflow/underflow.
 Error 42.3:  Arithmetic overflow; divisor must not be zero.
 ```
