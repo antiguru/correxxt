@@ -3,7 +3,7 @@ element: RAISE
 kind: instruction
 syntax: "RAISE condition [DESCRIPTION expr] [ADDITIONAL expr | ARRAY (expr, ...)] [RETURN [expr] | EXIT [expr]]"
 rexxref: "Keyword Instructions > RAISE"
-deviations: [65, 109]
+deviations: [65, 109, 201]
 ---
 
 # RAISE
@@ -1791,4 +1791,54 @@ h: say '[' || condition('d') || ']' condition('d')~class~id
 ```output
 [def] String
 sent 0
+```
+
+r[instr.raise.deviation.201]
+A `CALL ON` handler is called by the clause that owes it, so a SYNTAX that a
+RAISE with EXIT raises in the handler, or in a routine it calls, and that no
+trap of the handler's own takes, reaches that clause
+([`r[instr.raise.exit]`](r:instr.raise.exit)), as for a routine the clause
+calls: the unit's `SIGNAL ON SYNTAX` trap takes it before the unit's next
+clause runs, with `SIGL` the line of the clause that owed the handler. That
+holds whether the handler is an internal routine or a `::ROUTINE`. ooRexx lets
+the unit run on to its next clause first and reports that clause's line in
+`SIGL`; for the example below it prints `e`, `main after` and `syntax 5 41`
+([Deviation 201](../deviations.md)). Where the handler belongs to an internal
+routine and the SYNTAX goes on to a trap of the clause that called that
+routine, or where no trap takes it, both engines agree. A trap that an
+internal-routine handler inherits counts as its own: where such a handler calls
+a `::ROUTINE` that raises, the inherited trap takes the SYNTAX at that CALL,
+with `SIGL` its line, on both engines.
+
+```rexx
+address system
+call on error name e
+signal on syntax
+'exit 3'
+say 'main after'
+exit
+syntax: say 'syntax' sigl rc; exit 9
+e: say 'e'; raise syntax 41.1; return
+```
+
+```output rc=9
+e
+syntax 4 41
+```
+
+```rexx
+address system
+call on error name e
+signal on syntax
+'exit 3'
+say 'main after'
+exit
+syntax: say 'syntax' sigl rc; exit 9
+::routine e
+say 'e'; raise syntax 41.1
+```
+
+```output rc=9
+e
+syntax 4 41
 ```

@@ -1824,6 +1824,15 @@ are still owed, ooRexx calls them from the FINALLY clause as it starts, in an
 internal routine and in such a text too, so an EXIT in one raises error 98.953
 and an error one raises ends the clause before its first instruction
 ([rule](r:instr.finally.deviation.200)). Ruled by the owner on 2026-12-04.
+
+## 201. Where a CALL trap handler's RAISE of SYNTAX is taken
+
+A SYNTAX that a RAISE with EXIT raises in a `CALL ON` handler, or in a routine
+it calls, and that no trap of the handler's own takes (one it inherits counts),
+reaches the clause that owed the handler, so the unit's `SIGNAL ON SYNTAX` trap
+takes it before the unit's next clause runs. ooRexx runs that next clause first
+and reports its line in `SIGL` ([rule](r:instr.raise.deviation.201)). Ruled by
+the owner on 2026-12-04.
 ## 202. The clause a close error names after the code ran off its end
 
 Where a stream replacement's close error that the owner does not trap is
