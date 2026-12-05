@@ -185,11 +185,13 @@ variable, which keeps its value. A loop that was ended is not resumed, and a
 jump to a label before a loop runs the loop afresh. A label can stand inside a
 loop only right after the instruction of a THEN that has no ELSE, as [the
 label rule](r:lex.clauses.label) says. A SIGNAL to such a label runs the rest
-of the loop's body with the loop already ended, so the loop's END has no loop
-to close and raises `SYNTAX 10.1` as its own clause: it is traced like any
-clause, it is the line `SIGL` names, and the traceback shows it with none of
-the indent of the blocks the SIGNAL left, as the second and third examples
-show. The blocks of the callers of
+of the loop's body with the loop already ended, so the clause that closes the
+body has no loop to close and raises as its own clause: the loop's first CATCH
+raises `SYNTAX 10.8`, its FINALLY, where it has no CATCH, raises `10.12`, and
+otherwise its END raises `10.1`. That clause is traced like any clause and is
+the line `SIGL` names, and both the error report and the condition object's
+traceback show it with none of the indent of the blocks the SIGNAL left, as
+the second to fifth examples show. The blocks of the callers of
 the routine are not ended: a routine that jumps inside itself returns to a
 caller that is still in its loop. A SIGNAL in the text of an INTERPRET also
 leaves the text, as [the INTERPRET rule](r:instr.interpret.transfer) says.
@@ -270,6 +272,57 @@ end
 ```
 
 ```output rc=246
+     6 *-* end
+     6 *-* end
+```
+
+```rexx
+call catching
+call finishing
+exit
+catching:
+  signal on syntax name caught
+  do i = 1 to 2
+    if i = 2 then signal there
+    there: nop
+  catch user a
+    nop
+  end
+  return
+caught: say 'catch' condition('o')~code 'at line' sigl; return
+finishing:
+  signal on syntax name finished
+  do i = 1 to 2
+    if i = 2 then signal later
+    later: nop
+  finally
+    say 'finally' i
+  end
+  return
+finished: say 'finally' condition('o')~code 'at line' sigl; return
+```
+
+```output
+catch 10.8 at line 9
+finally 2
+finally 10.12 at line 19
+```
+
+```rexx
+signal on syntax
+do 1
+  do i = 1 to 2
+    if i = 2 then signal there
+    there: nop
+  end
+end
+exit
+syntax:
+  say condition('o')~traceback~firstItem
+  say condition('o')~stackframes~firstItem~traceline
+```
+
+```output
      6 *-* end
      6 *-* end
 ```

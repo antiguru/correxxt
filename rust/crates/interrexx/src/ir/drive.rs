@@ -5216,11 +5216,13 @@ impl Interp {
         }
     }
 
-    /// The `END` of the loop at `index` reached with that loop not open: a
-    /// `SIGNAL` ended it, as it ends every loop of its level, and then landed
-    /// on a label in its body, which ran on into the `END`. That `END` has no
-    /// loop to close, so it raises 10.1 as the clause it is
-    /// (`r[instr.signal.ends]`).
+    /// The end of the body of the loop at `index` reached with that loop not
+    /// open: a `SIGNAL` ended it, as it ends every loop of its level, or a
+    /// `CALL` to a label entered a level that never opened it, and the body
+    /// ran on from a label in it. The clause that closes the body has no loop
+    /// to close, so it raises as the clause it is (`r[instr.signal.ends]`):
+    /// the first `CATCH` raises 10.8, else the `FINALLY` 10.12, else the
+    /// `END` 10.1.
     #[cold]
     #[inline(never)]
     fn end_of_closed_loop(
@@ -5238,16 +5240,27 @@ impl Interp {
         else {
             return Loud::op_not_driven("LoopNext").into();
         };
-        if let Some(end) = body.end
-            && let Some(instruction) = code.body.instructions.get(end)
+        let handlers = body.handlers.as_deref();
+        let (closer, subcode) =
+            if let Some(&catch) = handlers.and_then(|handlers| handlers.catches.first()) {
+                (Some(catch), 8)
+            } else if let Some(finally) = handlers.and_then(|handlers| handlers.finally) {
+                (Some(finally), 12)
+            } else {
+                (body.end, 1)
+            };
+        if let Some(closer) = closer
+            && let Some(instruction) = code.body.instructions.get(closer)
         {
-            if let Some(line) = self.clause_line_at(code, end, instruction, source) {
+            if let Some(line) = self.clause_line_at(code, closer, instruction, source) {
                 self.activity.clause_state.relocate(line);
             }
-            self.enter_clause_index(end);
-            // The `SIGNAL` left every block of this body, so the line has
-            // none of their indent.
+            self.enter_clause_index(closer);
+            // The body's blocks are all closed, so the clause has none of
+            // their indent, on the error report and on the condition's
+            // traceback alike.
             let indent = self.activity.activation_indent;
+            self.activity.clause_state.current_value_indent = indent;
             // Echoed as any clause is before it runs, ahead of the traceback.
             if self.trace_mode().all
                 && let Some((line, text)) = self.clause_site(source, instruction)
@@ -5256,7 +5269,7 @@ impl Interp {
             }
             self.record_failure_at(source, instruction, indent);
         }
-        Raised::syntax(10, 1, Vec::new()).into()
+        Raised::syntax(10, subcode, Vec::new()).into()
     }
 
     /// Drops every frame this level opened, and the loop state each open loop
