@@ -18,7 +18,8 @@ use crate::run::interpret::Pause;
 use crate::run::{
     Absorbed, ConditionTrace, Ended, Flow, LoopHeaderValues, QueueKeyword, Resolved, ReturnKeyword,
     SelectEscape, SelectResume, SiteCall, SiteKeep, Started, SteppedClause, absorb,
-    otherwise_range, otherwise_resume, select_escape, select_parts, when_resume, when_targets,
+    clause_run_last, close_indent_clause, otherwise_range, otherwise_resume, select_escape,
+    select_parts, when_resume, when_targets,
 };
 use crate::scheduler::{ExecOutcome, Scheduler};
 use crate::{Code, Failure, Interp, Loud, Raised};
@@ -3869,6 +3870,9 @@ impl Interp {
                 let chunk: &Chunk = &level.chunk;
                 let source = Some(&level.program.source);
                 loop {
+                    // Whether the body ended by running off its end rather
+                    // than at an `EXIT`, `RETURN` or error.
+                    let mut ran_off = false;
                     let ended: Result<Ended, Failure> = 'ended: {
                         let Some(code) = &code else {
                             break 'ended Err(Loud::missing_body().into());
@@ -3905,6 +3909,7 @@ impl Interp {
                                         {
                                             break 'ended Err(failure);
                                         }
+                                        ran_off = true;
                                         break 'ended Ok(END_OF_BODY);
                                     }
                                     let Some(at) = chunk.op_at(entry) else {
@@ -4108,6 +4113,7 @@ impl Interp {
                                 if let Err(failure) = self.finally_left_at_end(code, source) {
                                     break 'ended Err(failure);
                                 }
+                                ran_off = true;
                                 break 'ended Ok(END_OF_BODY);
                             }
                             let mut flow = flow;
@@ -4132,11 +4138,22 @@ impl Interp {
                     {
                         // The close fails at the clause that ended the
                         // activation, which is this level's line in the
-                        // report, at no indent: its blocks have been left
+                        // report: the `EXIT` or `RETURN`, or the clause that
+                        // ran one in a callee or an `INTERPRET`, at the indent
+                        // of the outermost loop, labelled block or `SELECT`
+                        // holding it, as ooRexx gives it; or, where the body
+                        // ran off its end, the last clause it ran, at no
+                        // indent, as every block has been left
                         // (`r[env.security.stream.close]`).
-                        let index = self.activity.clause_state.current_clause_index;
+                        let mut index = self.activity.clause_state.current_clause_index;
+                        let indent = if ran_off {
+                            index = clause_run_last(code, index);
+                            0
+                        } else {
+                            self.printed_indent(code, close_indent_clause(code, index))
+                        };
                         if let Some(instruction) = code.body.instructions.get(index) {
-                            self.record_failure_at(source, instruction, 0);
+                            self.record_failure_at(source, instruction, indent);
                         }
                         match self.offer_to_trap(failure) {
                             Ok(flow) => match self.apply_flow(code, flow) {

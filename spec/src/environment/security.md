@@ -861,10 +861,17 @@ A close that fails can replace a method's outcome. If the program is
 already ending on an untrapped error, that error takes precedence over a
 close error during program cleanup. A close error that the owner does not
 trap is reported at the clause that ended the owner: the `EXIT` or `RETURN`,
-the clause that called the routine or ran the `INTERPRET` holding it, or the
-last clause run where the code ran off its end. Its traceback line has that
-clause at no indent, as the owner's blocks have been left, as the second
-example shows.
+or the clause that called the routine or ran the `INTERPRET` holding it. Its
+traceback line has the indent of the outermost loop, labelled `DO` or `SELECT`
+holding that clause, or the clause's own indent where none does, as the
+second example shows. Where the code ran off its end, the error is reported
+at the last clause it ran, with no indent, as every block has been left.
+That clause is the `END` of the outermost `DO` or `LOOP` holding the last
+clause the code reached, as each such block ran its `END` on the way out,
+or that clause itself where none holds it, as the third and fourth
+examples show. A `LEAVE` skips the `END` of the block it leaves and of every
+block inside that one, so only the blocks holding the block it leaves count,
+as the fifth example shows. A `SELECT` has no `END` clause of its own to report.
 
 ```rexx
 src = 'call lineout "envsec_cleanup.tmp", "a line"'
@@ -982,6 +989,111 @@ end
 ```output rc=159
 write a line
      7 *-* exit 5
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+if 1 then do
+  if 1 then say "ran"
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+```
+
+```output rc=159
+write a line
+ran
+     8 *-* end
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+do i = 1 to 2
+  if i = 2 then do
+    say "ran"
+  end
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+```
+
+```output rc=159
+write a line
+ran
+    10 *-* end
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+do forever
+  if 1 then do
+    leave
+  end
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+```
+
+```output rc=159
+write a line
+     8 *-* leave
 ```
 
 r[env.security.standard]
