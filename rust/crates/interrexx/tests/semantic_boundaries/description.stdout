@@ -1,6 +1,7 @@
+    (noisy dn)
 handler USER ZZ
 handler ERROR
-handler USER ZZ
-after bd user
 handler ERROR
 after bd error
+    (bad dn)
+SYNTAX 98.900 boom.

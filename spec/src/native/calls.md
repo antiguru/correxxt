@@ -94,9 +94,9 @@ end
 ::method raise external 'LIBRARY specfixture FxMethodRaise'
 ```
 
-```output upstream=#1241
-routine The Array class / The Array class
-method The Array class / The Array class
+```output
+routine The String class / The Array class
+method The String class / The Array class
 ```
 
 r[native.calls.count]
@@ -177,13 +177,15 @@ say fxIsString('abc') fxIsString(1.1) fxIsString(.string~new('x')),
 
 r[native.calls.deviation.173]
 `IsString` answers true for every instance of String, so equal strings get
-the same answer however they were made, and `DecodeConditionInfo` reports a
-condition's description whenever it is an instance of String ([Deviation
-173](../deviations.md)). ooRexx answers false for a number that an operator
-made and for some numbers written as literals, whose internal form is a number
-object rather than a string: `12`, `'12'` and `10000000000` among them, but not
-`3.5` or `'0'`. Its `DecodeConditionInfo` reports no description where the
-description is such a number, as for `RAISE USER BOOM DESCRIPTION (2 + 3)`.
+the same answer however they were made ([Deviation 173](../deviations.md)).
+ooRexx answers false for a number that an operator made and for some numbers
+written as literals, whose internal form is a number object rather than a
+string: `12`, `'12'` and `10000000000` among them, but not `3.5` or `'0'`.
+The same holds for the description that `DecodeConditionInfo` reports from a
+condition directory whose `DESCRIPTION` entry holds such a number: ooRexx
+reports none for `2 + 3` or `12`. A `RAISE` or `THROW` converts its
+description to a string first, so only a directory built by a program has
+such an entry.
 
 ```rexx
 say fxIsString(80 + 1) fxIsString(1 + .1) fxIsString(1 / 3) fxIsString(-1.1),
@@ -772,6 +774,27 @@ call Array Array
 signal Array Array
 caught Array 2
 syntax 41.1 Array
+```
+
+```rexx
+.traceoutput~destination(.errorCodes~new)
+call r
+r: procedure
+  d = .directory~new
+  d~condition = 'USER BADCOUNT'
+  d~description = .sub~new('three')
+  call fxthrowobject d
+::requires 'specfixture' LIBRARY
+::class sub subclass string
+::class errorCodes
+::method unknown
+  use arg name, args
+  parse value args[1] with first code .
+  if first == 'Error' & code \== '4' then .output~lineout(code)
+```
+
+```output rc=252
+4.1:
 ```
 
 ```rexx

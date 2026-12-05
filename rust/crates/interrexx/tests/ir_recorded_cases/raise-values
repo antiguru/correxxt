@@ -260,7 +260,7 @@ out> h The MutableBuffer class 5x
 out> back 5x
 
 # an untrapped NOMETHOD is reported with its DESCRIPTION and ADDITIONAL
-program not-oracle-bytes=issue-1241
+program
 o = .noisy~new
 call sub
 say 'not here'
@@ -271,6 +271,7 @@ sub:
 ::method string; say 'string sent'; return 'DESC'
 ----
 rc> 159
+out> string sent
 err>      6 *-*   raise nomethod description (o) additional ('rcv') return (1)
 err>      2 *-* call sub
 err> Error 97 running /nonexistent/ir-dual-case.rex line 6:

@@ -2196,9 +2196,8 @@ fn call_routine_runs_without_a_rexx_caller() {
 /// `DecodeConditionInfo` as the oracle decodes it: only a `SYNTAX` condition has a code, the
 /// `RC` of `ERROR` and `FAILURE` is given where it is a whole number, and the description and
 /// additional information only where they are a string and an array; the condition object has
-/// `RAISE`'s description object as it is. The expected output is the oracle's but for the
-/// description `2 + 3`, a string by r[native.calls.isstring], which the oracle does not report
-/// (Deviation 173).
+/// the string value of `RAISE`'s description (r[instr.raise.description]), so an Array
+/// description is reported as its items. The expected output is the oracle's.
 #[test]
 fn decode_condition_info_gives_what_the_structure_declares() {
     let stdout = run_program(
@@ -2218,8 +2217,29 @@ fn decode_condition_info_gives_what_the_structure_declares() {
          FAILURE | 0 | -1 |  | The NIL object | 0\n\
          USER BOOM | 0 | 0 |  | array of 2 | 0\n\
          USER BOOM | 0 | 0 | 5 | The NIL object | 0\n\
-         USER BOOM | 0 | 0 | The NIL object | The NIL object | 0\n\
+         USER BOOM | 0 | 0 | 1 | The NIL object | 0\n\
          SYNTAX | 41001 | 41 |  | array of 1 | 0\n"
+    );
+}
+
+/// `DecodeConditionInfo` over a directory whose DESCRIPTION is a number (Deviation 173,
+/// r[native.calls.deviation.173]): a number an operator made and the literal `12` are reported
+/// here and not by the oracle, which reports none (`The NIL object`) for those two. The other
+/// rows are the oracle's.
+#[test]
+fn decode_condition_info_reports_a_number_description_the_oracle_leaves_out() {
+    let stdout = run_program(
+        "decode-number-description",
+        include_str!("classic_api/decode_number_description.rex"),
+        &[("METHODPackage.cls", &method_package())],
+    );
+    assert_eq!(
+        stdout,
+        "1 | USER | 5 | 0\n\
+         2 | USER | 12 | 0\n\
+         3 | USER | abc | 0\n\
+         4 | USER | 3.5 | 0\n\
+         5 | USER | The NIL object | 0\n"
     );
 }
 

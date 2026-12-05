@@ -2,7 +2,7 @@
 element: "Message"
 kind: class
 rexxref: "Builtin Classes > Fundamental Classes > Message Class; Builtin Classes > Fundamental Classes > Message Class > new (Class Method); Builtin Classes > Fundamental Classes > Message Class > arguments; Builtin Classes > Fundamental Classes > Message Class > completed; Builtin Classes > Fundamental Classes > Message Class > errorCondition; Builtin Classes > Fundamental Classes > Message Class > halt; Builtin Classes > Fundamental Classes > Message Class > hasError; Builtin Classes > Fundamental Classes > Message Class > hasResult; Builtin Classes > Fundamental Classes > Message Class > messageComplete; Builtin Classes > Fundamental Classes > Message Class > messageName; Builtin Classes > Fundamental Classes > Message Class > notify; Builtin Classes > Fundamental Classes > Message Class > reply; Builtin Classes > Fundamental Classes > Message Class > replyWith; Builtin Classes > Fundamental Classes > Message Class > result; Builtin Classes > Fundamental Classes > Message Class > send; Builtin Classes > Fundamental Classes > Message Class > sendWith; Builtin Classes > Fundamental Classes > Message Class > start; Builtin Classes > Fundamental Classes > Message Class > startWith; Builtin Classes > Fundamental Classes > Message Class > target; Builtin Classes > Fundamental Classes > Message Class > triggered; Builtin Classes > Fundamental Classes > Message Class > wait; Builtin Classes > Utility Classes > AlarmNotification Class > cancel"
-deviations: [105, 107, 109, 113, 116, 118, 124, 173, 189]
+deviations: [105, 109, 113, 116, 118, 124, 173, 189]
 ---
 
 # Message
@@ -158,7 +158,8 @@ before any string conversion. A value that provides neither form, such as
 `.nil`, raises `93.972`, an array of
 another size `93.946`, an array whose first item is missing `88.901`, an array
 with a first item that has no string value `88.909` and one with a second item
-that is not a class `88.914`. The null string is a name. The option that
+that is not a class `88.914`. The null string is a name, and a number, as a
+literal such as `12` or arithmetic gives it, names the message of its digits. The option that
 follows is the third argument, which says how the remaining arguments are read,
 as the next rule states. With no option, the message has no arguments. The
 answer is the new object, and what the object holds is shown by
@@ -204,6 +205,23 @@ bad: say arg(1) '=>' condition('o')~code
 .message~new(t, .array~of("hello")) => 93.946
 .message~new(t, .array~of(.nil, .t)) => 88.909
 .message~new(t, .array~of("hello", 3)) => 88.914
+```
+
+```rexx
+o = .w~new
+m = .message~new(o, 12, 'I', 'a')
+say m~messageName m~send
+say .message~new(o, 3 + 4, 'I', 'b')~send
+::class w
+::method 12
+  return 'ran 12' arg(1)
+::method 7
+  return 'ran 7' arg(1)
+```
+
+```output
+12 ran 12 a
+ran 7 b
 ```
 
 r[class.message.new.options]
@@ -2531,32 +2549,6 @@ secret ran
 pack ran
 secret ran
 pack ran
-```
-
-r[class.message.deviation.107]
-A string that names a number is the same string to every message, as
-[the Object rule](r:class.object.deviation.107) states, and a number literal
-such as `12` is accepted as the name of `new`: the message object has the
-name `12`, and runs the method of that name. ooRexx raises `SYNTAX 93.946`
-for a name stored as a whole number, as a literal or arithmetic gives, and for
-the same characters in quotes once the literal occurs in the program
-([Deviation 107](../deviations.md#107-number-literals-are-ordinary-strings)).
-
-```rexx
-o = .w~new
-m = .message~new(o, 12, 'I', 'a')
-say m~messageName m~send
-say .message~new(o, 3 + 4, 'I', 'b')~send
-::class w
-::method 12
-  return 'ran 12' arg(1)
-::method 7
-  return 'ran 7' arg(1)
-```
-
-```output
-12 ran 12 a
-ran 7 b
 ```
 
 r[class.message.deviation.109]

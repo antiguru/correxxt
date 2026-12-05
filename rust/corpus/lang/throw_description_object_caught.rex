@@ -2,7 +2,7 @@
 do
  throw user x description (.array~of(1,2))
 catch c = user x
- say c~description~class c~description~items
+ say c~description~class c~description~changestr('0a'x, '+')
 end
 call on user x
 raise user x description (.array~new)

@@ -63,10 +63,6 @@ const RECORDED: &[(&str, bool)] = &[
     ("CONVERSION.TESTISSTRING", true),
     // Deviation 173: expects the oracle's false from `IsString` for `1`.
     ("METHOD.TESTISSTRING01", true),
-    // #1241: since ooRexx r13762 it expects `DecodeConditionInfo` to report
-    // the string value of an Array description, which this crate keeps as the
-    // object.
-    ("METHOD.TESTDECODECONDITION03", true),
     // The text of a 93.900 message is the program's, and its own here
     // (`r[conv.error.text]`): Throw's argument errors.
     ("METHOD.TESTTHROW06", true),
