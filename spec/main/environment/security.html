@@ -175,6 +175,7 @@
                     <main>
                         <h1 id="security-manager"><a class="header" href="#security-manager">Security manager</a></h1>
 <p class="references">rexxref: The Security Manager; The Security Manager &gt; Calls to the Security Manager; Builtin Classes &gt; Fundamental Classes &gt; Routine Class &gt; setSecurityManager; Builtin Classes &gt; Fundamental Classes &gt; Method Class &gt; setSecurityManager; Builtin Classes &gt; Fundamental Classes &gt; Package Class &gt; setSecurityManager</p>
+<p class="deviations">Deviations: D202</p>
 <p>A security manager handles selected requests from the code a program runs.
 The manager is an object of the program's own. The interpreter asks it
 before the governed code calls a routine outside the code, runs a command,
@@ -953,7 +954,24 @@ The order of the close messages is unspecified. Every replacement is closed
 even if some closes fail, and the first failure is offered to the owner's traps.
 A close that fails can replace a method's outcome. If the program is
 already ending on an untrapped error, that error takes precedence over a
-close error during program cleanup.</p>
+close error during program cleanup. A close error that the owner does not
+trap is reported at the clause that ended the owner: the <code>EXIT</code> or <code>RETURN</code>,
+or the clause that called the routine or ran the <code>INTERPRET</code> holding it. Its
+traceback line has the indent of the outermost loop, labelled <code>DO</code> or <code>SELECT</code>
+holding that clause, or the clause's own indent where none does, as the
+second and third examples show. Where the code ran off its end, the error is
+reported at the last clause it ran, with no indent, as every block has been
+left. That clause is the <code>END</code> of the outermost <code>DO</code> or <code>LOOP</code> holding the
+last clause the code reached, as each such block ran its <code>END</code> on the way
+out, or that clause itself where none holds it, as the fourth and fifth
+examples show. A <code>LEAVE</code> skips the <code>END</code> of the block it leaves and of every
+block inside that one, so only the blocks holding the block it leaves count,
+as the sixth example shows. An <code>ITERATE</code> whose loop then ends counts the same
+way, with the loop it iterates in place of that block, as the seventh example
+shows. A <code>SELECT</code> runs its <code>END</code> only where its <code>OTHERWISE</code> ran, so only then
+can that <code>END</code> be the clause named, as the eighth example shows; after a
+<code>WHEN</code> branch it is the last clause of the branch. The clause named is always
+one that ran (<a href="#r-env.security.stream.deviation.202">the deviation</a>).</p>
 <pre><code class="language-rexx">src = 'call lineout "envsec_cleanup.tmp", "a line"'
 r = .method~new('run', src)
 r~setSecurityManager(.manager~new(.recorded~new))
@@ -1035,6 +1053,302 @@ routine returned
 close failed
 program caught 40.1 1
 </code></pre>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+do i = 1 to 2
+  if i = 2 then exit 5
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+</code></pre>
+<pre><code class="language-output rc=159">write a line
+     7 *-* exit 5
+</code></pre>
+<p class="example-status">Exit code 159.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+if 1 then do
+  exit 6
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+</code></pre>
+<pre><code class="language-output rc=159">write a line
+     7 *-*       exit 6
+</code></pre>
+<p class="example-status">Exit code 159.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+if 1 then do
+  if 1 then say "ran"
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+</code></pre>
+<pre><code class="language-output rc=159">write a line
+ran
+     8 *-* end
+</code></pre>
+<p class="example-status">Exit code 159.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+do i = 1 to 2
+  if i = 2 then do
+    say "ran"
+  end
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+</code></pre>
+<pre><code class="language-output rc=159">write a line
+ran
+    10 *-* end
+</code></pre>
+<p class="example-status">Exit code 159.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+do forever
+  if 1 then do
+    leave
+  end
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+</code></pre>
+<pre><code class="language-output rc=159">write a line
+     8 *-* leave
+</code></pre>
+<p class="example-status">Exit code 159.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+do i = 1 to 2
+  if i = 2 then iterate
+  say i
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+</code></pre>
+<pre><code class="language-output rc=159">write a line
+1
+     7 *-* iterate
+</code></pre>
+<p class="example-status">Exit code 159.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+select
+  when 0 then nop
+  otherwise
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+</code></pre>
+<pre><code class="language-output rc=159">write a line
+     9 *-* end
+</code></pre>
+<p class="example-status">Exit code 159.</p>
+<div class="rule" id="r-env.security.stream.deviation.202"><a href="#r-env.security.stream.deviation.202">[env.security.stream.deviation.202]</a></div>
+<p>Where the code ran off its end, the clause a close error names is one that
+ran, with no indent. ooRexx can name a clause that did not run
+(<a href="../deviations.html">Deviation 202</a>): the <code>END</code> of a <code>SELECT</code> that is the
+instruction of a <code>THEN</code>, an <code>ELSE</code> or a <code>WHEN</code> and whose <code>WHEN</code> ran, where
+interrexx names the last clause of that <code>WHEN</code>, as in the first example; the <code>END</code> of a
+<code>SELECT</code> whose <code>WHEN</code> instruction is an <code>IF</code> whose <code>THEN</code> did not run, where
+interrexx names that <code>IF</code>; the <code>END</code> of a <code>DO</code> that is the instruction of a
+<code>THEN</code>, an <code>ELSE</code> or a <code>WHEN</code> and whose body did not run, where interrexx
+names the <code>DO</code>, as in the second example; the last clause of a
+skipped <code>ELSE</code>, its instruction or the <code>END</code> of its <code>DO</code>, where the <code>IF</code> is
+the instruction of a <code>THEN</code>, an <code>ELSE</code> or a <code>WHEN</code>, and interrexx names the
+last clause of the branch that ran; and the program's first directive. Where
+a loop whose body ran ended on its test under <code>IF ... THEN</code> or <code>ELSE</code>, ooRexx
+also shows that loop's <code>END</code>, or a line it names after the loop, a level
+deeper, until a later loop runs.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+if 1 then select
+  when 1 then say "when"
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+</code></pre>
+<pre><code class="language-output rc=159">write a line
+when
+     7 *-* say "when"
+</code></pre>
+<p class="example-status">Exit code 159.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+if 1 then do 0
+  say "body"
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+</code></pre>
+<pre><code class="language-output rc=159">write a line
+     6 *-* do 0
+</code></pre>
+<p class="example-status">Exit code 159.</p>
 <div class="rule" id="r-env.security.standard"><a href="#r-env.security.standard">[env.security.standard]</a></div>
 <p>A stream function that uses a standard stream sends no checkpoint at all:
 neither <code>STREAM</code> nor <code>LOCAL</code>. This covers a function whose stream name is
