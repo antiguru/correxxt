@@ -287,6 +287,10 @@ catching:
     there: nop
   catch user a
     nop
+  catch user b
+    nop
+  finally
+    say 'finally' i
   end
   return
 caught: say 'catch' condition('o')~code 'at line' sigl; return
@@ -303,9 +307,10 @@ finished: say 'finally' condition('o')~code 'at line' sigl; return
 ```
 
 ```output
+finally 2
 catch 10.8 at line 9
 finally 2
-finally 10.12 at line 19
+finally 10.12 at line 23
 ```
 
 ```rexx
