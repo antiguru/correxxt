@@ -3,6 +3,7 @@ element: "SockSocket"
 kind: chapter
 syntax: "SockSocket(domain, type, protocol); SockClose(socket); SockSoClose(socket); SockShutDown(socket, how); SockBind(socket, address); SockListen(socket, backlog); SockConnect(socket, address); SockAccept(socket [, address]); SockGetSockName(socket, address); SockGetPeerName(socket, address); SockSend(socket, data [, flags]); SockSendTo(socket, data [, flags], address); SockRecv(socket, variable, length [, flags]); SockRecvFrom(socket, variable, length [, flags], address); SockGetSockOpt(socket, level, option, variable); SockSetSockOpt(socket, level, option, value); SockIoctl(socket, command, value); SockSelect(read, write, except [, timeout]); SockGetHostByName(name, host); SockGetHostByAddr(address, host); SockGetHostName(); SockGetHostId()"
 rexxref: "Rexx Socket Functions Library (rxsock) > Functions"
+deviations: [204]
 ---
 
 # Sockets
@@ -525,3 +526,48 @@ or receive lets the interpreter run another activity that can supply the
 connection or data. The exception set of `SockSelect` reports TCP
 out-of-band data. A receive on a nonblocking socket without data answers
 `-1` with `EWOULDBLOCK`.
+
+## Deviations
+
+r[rxsock.sockets.deviation.204]
+A call that waits on a socket, `SockAccept`, `SockConnect`, `SockRecv`,
+`SockRecvFrom`, `SockSend`, `SockSendTo` or `SockSelect`, lets another activity
+run, and a `SockClose` or `SockSoClose` of that socket from another activity
+ends the wait. The call answers without looking at the socket again, since its
+number can name another socket by then: a receive answers `0` and sets its
+variable to the null string, as at the end of the stream; a send answers the
+count it sent where it sent any, and `-1` with the error `9` where not; the
+others answer `-1` with the error `9`. ooRexx leaves the call waiting after
+the close: in the example below it prints `0 0` and goes on waiting
+([Deviation 204](../deviations.md)).
+
+```rexx
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+srv = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockBind srv, 'a.'; call SockListen srv, 5; call SockGetSockName srv, 'a.'
+cli = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect cli, 'a.'
+conn = SockAccept(srv)
+receiving = .waiter~new~start('receive', cli)
+accepting = .waiter~new~start('accept', srv)
+call SysSleep 0.5
+say SockClose(cli) SockClose(srv)
+say 'receive' receiving~result
+say 'accept' accepting~result
+say SockClose(conn)
+::requires 'rxsock' library
+::class waiter
+::method receive
+  use arg socket
+  return SockRecv(socket, 'data', 10) '['data']'
+::method accept
+  use arg socket
+  return SockAccept(socket) errno
+```
+
+```output
+0 0
+receive 0 []
+accept -1 9
+0
+```
