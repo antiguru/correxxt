@@ -4266,3 +4266,86 @@ fn simple_slot(code: &Code<'_>, id: SymbolId) -> Option<usize> {
     }
     plan.slot_for_symbol(id)
 }
+
+/// Whether the block opened at `opener` and closed at `end` holds the
+/// instruction at `index`.
+fn block_holds(opener: usize, end: Option<usize>, index: usize) -> bool {
+    opener < index && end.is_none_or(|end| end > index)
+}
+
+/// The clause an activation that ran off the end of its body last ran, when
+/// `index` is the last clause it reached on its own: each `DO` or `LOOP`
+/// holding that clause ran its `END` on the way out, so the last clause run
+/// is the `END` of the outermost of them. A `LEAVE` skips the `END` of the
+/// block it leaves and of every block inside that one, so only the blocks
+/// holding its target count; an `ITERATE` whose loop then ends does the same
+/// for the loop it iterates. A `SELECT`'s `END` is no clause of its own
+/// (`r[env.security.stream.close]`).
+pub(crate) fn clause_run_last(code: &Code<'_>, index: usize) -> usize {
+    let instructions = &code.body.instructions;
+    let Some(instruction) = instructions.get(index) else {
+        return index;
+    };
+    let (name, leave) = match &instruction.kind {
+        InstructionKind::Leave { name } => (name, true),
+        InstructionKind::Iterate { name } => (name, false),
+        _ => (&None, false),
+    };
+    let from = match &instruction.kind {
+        InstructionKind::Leave { .. } | InstructionKind::Iterate { .. } => {
+            let target = instructions[..index]
+                .iter()
+                .enumerate()
+                .rev()
+                .find(|(at, opener)| match &opener.kind {
+                    InstructionKind::Do(body) | InstructionKind::Loop(body) => {
+                        block_holds(*at, body.end, index)
+                            && match name {
+                                None => body.kind != LoopKind::Simple,
+                                Some(name) => body.label == Some(*name),
+                            }
+                    }
+                    InstructionKind::Select { label, end, .. } => {
+                        leave && name.is_some() && label == name && block_holds(*at, *end, index)
+                    }
+                    _ => false,
+                });
+            match target {
+                Some((at, _)) => at,
+                None => return index,
+            }
+        }
+        _ => index,
+    };
+    instructions[..from]
+        .iter()
+        .enumerate()
+        .find_map(|(at, opener)| match &opener.kind {
+            InstructionKind::Do(body) | InstructionKind::Loop(body)
+                if block_holds(at, body.end, from) =>
+            {
+                body.end
+            }
+            _ => None,
+        })
+        .unwrap_or(index)
+}
+
+/// The clause whose indent a failed stream close's traceback line takes
+/// when the close is reported at `index`: the outermost loop, labelled
+/// block or `SELECT` holding that clause, or the clause itself where none
+/// does (`r[env.security.stream.close]`).
+pub(crate) fn close_indent_clause(code: &Code<'_>, index: usize) -> usize {
+    code.body.instructions[..index.min(code.body.instructions.len())]
+        .iter()
+        .enumerate()
+        .find(|(at, opener)| match &opener.kind {
+            InstructionKind::Do(body) | InstructionKind::Loop(body) => {
+                block_holds(*at, body.end, index)
+                    && (body.kind != LoopKind::Simple || body.label.is_some())
+            }
+            InstructionKind::Select { end, .. } => block_holds(*at, *end, index),
+            _ => false,
+        })
+        .map_or(index, |(at, _)| at)
+}
