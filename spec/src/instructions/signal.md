@@ -182,9 +182,14 @@ r[instr.signal.ends]
 A jump ends every DO, LOOP, SELECT and IF that is open in the routine that
 holds the SIGNAL, without running their tests and without stepping a control
 variable, which keeps its value. A loop that was ended is not resumed, and a
-jump to a label before a loop runs the loop afresh. A label cannot stand
-inside a loop, as [the label rule](r:lex.clauses.label) says, so a SIGNAL
-cannot enter one. The blocks of the callers of
+jump to a label before a loop runs the loop afresh. A label can stand inside a
+loop only right after the instruction of a THEN that has no ELSE, as [the
+label rule](r:lex.clauses.label) says. A SIGNAL to such a label runs the rest
+of the loop's body with the loop already ended, so the loop's END has no loop
+to close and raises `SYNTAX 10.1` as its own clause: it is traced like any
+clause, it is the line `SIGL` names, and the traceback shows it with none of
+the indent of the blocks the SIGNAL left, as the second and third examples
+show. The blocks of the callers of
 the routine are not ended: a routine that jumps inside itself returns to a
 caller that is still in its loop. A SIGNAL in the text of an INTERPRET also
 leaves the text, as [the INTERPRET rule](r:instr.interpret.transfer) says.
@@ -231,6 +236,42 @@ out 2
 4 2
 5 3
 again 5 4
+```
+
+```rexx
+signal on syntax
+do i = 1 to 2
+  if i = 2 then signal there
+  there: say 'in the body' i
+end
+say 'not reached'
+exit
+syntax: say 'error' condition('o')~code 'at line' sigl
+```
+
+```output
+in the body 1
+in the body 2
+error 10.1 at line 5
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+do 1
+  do i = 1 to 2
+    if i = 2 then signal there
+    there: if i = 2 then trace r
+  end
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+```
+
+```output rc=246
+     6 *-* end
+     6 *-* end
 ```
 
 ## What it sets

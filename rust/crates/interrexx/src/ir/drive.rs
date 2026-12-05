@@ -5121,7 +5121,7 @@ impl Interp {
                                     Some(FrameKind::Loop)
                                 )
                             {
-                                return Err(Loud::op_not_driven("LoopNext").into());
+                                return Err(self.end_of_closed_loop(code, source, *index));
                             }
                             debug_assert_eq!(
                                 self.activity.flat_top.as_ref().map(|flat| flat.do_index),
@@ -5214,6 +5214,49 @@ impl Interp {
                 Settled::Escaped(other) => return Ok(Exit::Flow(other)),
             }
         }
+    }
+
+    /// The `END` of the loop at `index` reached with that loop not open: a
+    /// `SIGNAL` ended it, as it ends every loop of its level, and then landed
+    /// on a label in its body, which ran on into the `END`. That `END` has no
+    /// loop to close, so it raises 10.1 as the clause it is
+    /// (`r[instr.signal.ends]`).
+    #[cold]
+    #[inline(never)]
+    fn end_of_closed_loop(
+        &mut self,
+        code: &Code<'_>,
+        source: Option<&ProgramSource>,
+        index: u32,
+    ) -> Failure {
+        let index = usize::cast_from(index);
+        let Some(InstructionKind::Do(body) | InstructionKind::Loop(body)) = code
+            .body
+            .instructions
+            .get(index)
+            .map(|instruction| &instruction.kind)
+        else {
+            return Loud::op_not_driven("LoopNext").into();
+        };
+        if let Some(end) = body.end
+            && let Some(instruction) = code.body.instructions.get(end)
+        {
+            if let Some(line) = self.clause_line_at(code, end, instruction, source) {
+                self.activity.clause_state.relocate(line);
+            }
+            self.enter_clause_index(end);
+            // The `SIGNAL` left every block of this body, so the line has
+            // none of their indent.
+            let indent = self.activity.activation_indent;
+            // Echoed as any clause is before it runs, ahead of the traceback.
+            if self.trace_mode().all
+                && let Some((line, text)) = self.clause_site(source, instruction)
+            {
+                self.trace_clause(line, indent, &text);
+            }
+            self.record_failure_at(source, instruction, indent);
+        }
+        Raised::syntax(10, 1, Vec::new()).into()
     }
 
     /// Drops every frame this level opened, and the loop state each open loop
