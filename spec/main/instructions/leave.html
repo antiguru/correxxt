@@ -177,6 +177,7 @@
 <pre><code>LEAVE [name]
 </code></pre>
 <p class="references">ANSI: 6.3.2.64, 8.3.12; rexxref: Keyword Instructions &gt; LEAVE</p>
+<p class="deviations">Deviations: D203</p>
 <p>LEAVE ends a block early. Control passes to the clause after the END of the
 block that it ends, as if the loop had run out of passes, and the control
 variable keeps the value it had. Without a name it ends the innermost
@@ -231,7 +232,9 @@ that point again: its routine is called after the next clause that ends, as
 <a href="../conditions/traps.html#r-cond.traps.call">the rule for CALL traps</a> puts it for any clause. In the
 example the routine <code>h1</code> is called after the <code>RAISE</code> returns, at the line of
 the call, <code>h2</code> is called at the LEAVE, and <code>h3</code>, which <code>h2</code> raised, is called
-after the clause that follows the loop.</p>
+after the clause that follows the loop. In the second, the LEAVE names the
+SELECT around it, which it can leave, so <code>h2</code> is called at the LEAVE, ahead
+of the clause that follows the SELECT.</p>
 <pre><code class="language-rexx">call on user c1 name h1
 call on user c2 name h2
 call on user c3 name h3
@@ -252,6 +255,24 @@ h2 6
 after 5
 h3 8
 end
+</code></pre>
+<pre><code class="language-rexx">call on user c1 name h1
+call on user c2 name h2
+select label s
+  when 0 then nop
+  otherwise
+    zq = raiser()
+    leave s
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+</code></pre>
+<pre><code class="language-output">h1 6
+h2 7
+after
 </code></pre>
 <h2 id="which-block-it-selects"><a class="header" href="#which-block-it-selects">Which block it selects</a></h2>
 <div class="rule" id="r-instr.leave.target"><a href="#r-instr.leave.target">[instr.leave.target]</a></div>
@@ -429,6 +450,212 @@ say 'unreached'
 </code></pre>
 <pre><code class="language-output rc=236"></code></pre>
 <p class="example-status">No output. Exit code 236.</p>
+<div class="rule" id="r-instr.leave.error.trap"><a href="#r-instr.leave.error.trap">[instr.leave.error.trap]</a></div>
+<p>A LEAVE that raises <code>SYNTAX 28.1</code> or <code>28.3</code> fails as it runs, so it reaches
+no clause boundary, and a CALL trap that is waiting when it runs is not
+called at it, as it would be at <a href="#r-instr.leave.trap">a LEAVE that selects a
+block</a>. That holds in a routine and in the text of an
+INTERPRET too, where the loop around the INTERPRET is not one the LEAVE can
+select. It holds as well in the branch of a WHEN, whose end is then never
+reached, and for an ITERATE there that raises <code>28.2</code>, <code>28.4</code> or <code>28.5</code>. A
+LEAVE in a block that a SIGNAL entered is the exception (<a href="#r-instr.leave.deviation.203">the
+deviation</a>). In the
+examples <code>h1</code> is called at the line of the call to <code>raiser</code>, and <code>h2</code>, which
+<code>h1</code> raised, waits for the LEAVE's boundary and is never called. In the
+third, the labelled block is not one a LEAVE without a name can select; in the
+fourth, the ITERATE names no loop around it; in the fifth, it names a
+labelled DO with no repetitor, which is not a loop it can select; in the
+sixth, the loop comes before the SELECT rather than around it; in the
+seventh, the LEAVE names a label that no block around it has; and in the last
+two, the loop or the labelled SELECT ended before the LEAVE.</p>
+<pre><code class="language-rexx">call on user c1 name h1
+call on user c2 name h2
+zq = raiser(); leave
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+</code></pre>
+<pre><code class="language-output rc=228">h1 3
+</code></pre>
+<p class="example-status">Exit code 228.</p>
+<pre><code class="language-rexx">call on user c1 name h1
+call on user c2 name h2
+do i = 1 to 2
+  interpret 'zq = raiser(); leave i'
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+</code></pre>
+<pre><code class="language-output rc=228">h1 4
+</code></pre>
+<p class="example-status">Exit code 228.</p>
+<pre><code class="language-rexx">call on user c1 name h1
+call on user c2 name h2
+do label blk
+  select
+    when 1 then do
+      zq = raiser(); leave
+    end
+  end
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+</code></pre>
+<pre><code class="language-output rc=228">h1 6
+</code></pre>
+<p class="example-status">Exit code 228.</p>
+<pre><code class="language-rexx">call on user c1 name h1
+call on user c2 name h2
+do j = 1 to 2
+  select
+    when 1 then do
+      zq = raiser(); iterate k
+    end
+  end
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+</code></pre>
+<pre><code class="language-output rc=228">h1 6
+</code></pre>
+<p class="example-status">Exit code 228.</p>
+<pre><code class="language-rexx">call on user c1 name h1
+call on user c2 name h2
+do label b
+  select
+    when 1 then do
+      zq = raiser(); iterate b
+    end
+  end
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+</code></pre>
+<pre><code class="language-output rc=228">h1 6
+</code></pre>
+<p class="example-status">Exit code 228.</p>
+<pre><code class="language-rexx">call on user c1 name h1
+call on user c2 name h2
+do i = 1 to 1
+  nop
+end
+select
+  when 1 then do
+    zq = raiser(); iterate
+  end
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+</code></pre>
+<pre><code class="language-output rc=228">h1 8
+</code></pre>
+<p class="example-status">Exit code 228.</p>
+<pre><code class="language-rexx">call on user c1 name h1
+call on user c2 name h2
+select label s
+  when 1 then do
+    zq = raiser(); leave t
+  end
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+</code></pre>
+<pre><code class="language-output rc=228">h1 5
+</code></pre>
+<p class="example-status">Exit code 228.</p>
+<pre><code class="language-rexx">call on user c1 name h1
+call on user c2 name h2
+do i = 1 to 1
+  nop
+end
+zq = raiser(); leave
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+</code></pre>
+<pre><code class="language-output rc=228">h1 6
+</code></pre>
+<p class="example-status">Exit code 228.</p>
+<pre><code class="language-rexx">call on user c1 name h1
+call on user c2 name h2
+select label s
+  when 1 then nop
+end
+zq = raiser(); leave s
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+</code></pre>
+<pre><code class="language-output rc=228">h1 6
+</code></pre>
+<p class="example-status">Exit code 228.</p>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-instr.leave.deviation.203"><a href="#r-instr.leave.deviation.203">[instr.leave.deviation.203]</a></div>
+<p>Where a <a href="signal.html#r-instr.signal.ends">SIGNAL</a> went to a label inside a block, the
+blocks around the label no longer run, so a LEAVE there that would select one
+of them fails: with <code>28.1</code> when it is bare, or <code>28.3</code> when it names a loop, a
+labelled DO or a labelled SELECT. A CALL trap that is waiting when it runs is
+called before the error is reported, as at <a href="#r-instr.leave.trap">a LEAVE that selects a
+block</a> (<a href="../deviations.html">Deviation 203</a>). ooRexx reports
+the error without calling it, as at any other LEAVE that fails
+(<a href="#r-instr.leave.error.trap"><code>r[instr.leave.error.trap]</code></a>), and prints only
+<code>h1 5</code> for both examples. An ITERATE there calls no handler on either.</p>
+<pre><code class="language-rexx">call on user c1 name h1
+call on user c2 name h2
+do i = 1 to 2
+  if i = 1 then signal back
+  back: zq = raiser(); leave
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+</code></pre>
+<pre><code class="language-output rc=228">h1 5
+h2 5
+</code></pre>
+<p class="example-status">Exit code 228.</p>
+<pre><code class="language-rexx">call on user c1 name h1
+call on user c2 name h2
+do label b
+  if 1 then signal back
+  back: zq = raiser(); leave b
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+</code></pre>
+<pre><code class="language-output rc=228">h1 5
+h2 5
+</code></pre>
+<p class="example-status">Exit code 228.</p>
 
                     </main>
 

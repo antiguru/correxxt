@@ -18,8 +18,8 @@
 <a href=#18 id=18 data-nosnippet>18</a><span class="kw">use </span><span class="kw">crate</span>::run::{
 <a href=#19 id=19 data-nosnippet>19</a>    Absorbed, ConditionTrace, Ended, Flow, LoopHeaderValues, QueueKeyword, Resolved, ReturnKeyword,
 <a href=#20 id=20 data-nosnippet>20</a>    SelectEscape, SelectResume, SiteCall, SiteKeep, Started, SteppedClause, absorb,
-<a href=#21 id=21 data-nosnippet>21</a>    clause_run_last, close_indent_clause, otherwise_range, otherwise_resume, select_escape,
-<a href=#22 id=22 data-nosnippet>22</a>    select_parts, when_resume, when_targets,
+<a href=#21 id=21 data-nosnippet>21</a>    clause_run_last, close_indent_clause, escape_finds_no_target, otherwise_range,
+<a href=#22 id=22 data-nosnippet>22</a>    otherwise_resume, select_escape, select_parts, when_resume, when_targets,
 <a href=#23 id=23 data-nosnippet>23</a>};
 <a href=#24 id=24 data-nosnippet>24</a><span class="kw">use </span><span class="kw">crate</span>::scheduler::{ExecOutcome, Scheduler};
 <a href=#25 id=25 data-nosnippet>25</a><span class="kw">use crate</span>::{Code, Failure, Interp, Loud, Raised};
@@ -5506,228 +5506,236 @@
 <a href=#5506 id=5506 data-nosnippet>5506</a>            }
 <a href=#5507 id=5507 data-nosnippet>5507</a>        };
 <a href=#5508 id=5508 data-nosnippet>5508</a>        <span class="kw">let </span>flow = <span class="self">self</span>.leave_select(code, frame.select, frame.label, frame.resume, flow)<span class="question-mark">?</span>;
-<a href=#5509 id=5509 data-nosnippet>5509</a>        <span class="comment">// A matched `WHEN`'s branch is one closed with a synthetic instruction,
-<a href=#5510 id=5510 data-nosnippet>5510</a>        // so it owes that instruction's boundary.
-<a href=#5511 id=5511 data-nosnippet>5511</a>        </span><span class="self">self</span>.end_promoted_branch(flow)
-<a href=#5512 id=5512 data-nosnippet>5512</a>    }
-<a href=#5513 id=5513 data-nosnippet>5513</a>
-<a href=#5514 id=5514 data-nosnippet>5514</a>    <span class="doccomment">/// The frame [`Op::EnterWhen`] opens: the matched branch of the listed
-<a href=#5515 id=5515 data-nosnippet>5515</a>    /// `WHEN` at `when`, belonging to the `SELECT` at `select`.
-<a href=#5516 id=5516 data-nosnippet>5516</a>    </span><span class="kw">fn </span>when_frame(
-<a href=#5517 id=5517 data-nosnippet>5517</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#5518 id=5518 data-nosnippet>5518</a>        code: <span class="kw-2">&amp;</span>Code&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#5519 id=5519 data-nosnippet>5519</a>        chunk: <span class="kw-2">&amp;</span>Chunk,
-<a href=#5520 id=5520 data-nosnippet>5520</a>        select: usize,
-<a href=#5521 id=5521 data-nosnippet>5521</a>        when: usize,
-<a href=#5522 id=5522 data-nosnippet>5522</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;SelectFrame, Failure&gt; {
-<a href=#5523 id=5523 data-nosnippet>5523</a>        <span class="kw">let </span>(<span class="prelude-val">Some</span>(select_instruction), <span class="prelude-val">Some</span>(when_instruction)) = (
-<a href=#5524 id=5524 data-nosnippet>5524</a>            code.body.instructions.get(select),
-<a href=#5525 id=5525 data-nosnippet>5525</a>            code.body.instructions.get(when),
-<a href=#5526 id=5526 data-nosnippet>5526</a>        ) <span class="kw">else </span>{
-<a href=#5527 id=5527 data-nosnippet>5527</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Loud::chunk_map_too_short().into());
-<a href=#5528 id=5528 data-nosnippet>5528</a>        };
-<a href=#5529 id=5529 data-nosnippet>5529</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(parts) = select_parts(<span class="kw-2">&amp;</span>select_instruction.kind) <span class="kw">else </span>{
-<a href=#5530 id=5530 data-nosnippet>5530</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Loud::select_op_off_its_node().into());
-<a href=#5531 id=5531 data-nosnippet>5531</a>        };
-<a href=#5532 id=5532 data-nosnippet>5532</a>        <span class="kw">let </span>targets = when_targets(<span class="kw-2">&amp;</span>when_instruction.kind, code.body.instructions.len());
-<a href=#5533 id=5533 data-nosnippet>5533</a>        <span class="prelude-val">Ok</span>(SelectFrame {
-<a href=#5534 id=5534 data-nosnippet>5534</a>            select,
-<a href=#5535 id=5535 data-nosnippet>5535</a>            label: parts.label,
-<a href=#5536 id=5536 data-nosnippet>5536</a>            otherwise: parts.otherwise,
-<a href=#5537 id=5537 data-nosnippet>5537</a>            select_end: parts.end,
-<a href=#5538 id=5538 data-nosnippet>5538</a>            start: when + <span class="number">1</span>,
-<a href=#5539 id=5539 data-nosnippet>5539</a>            end: targets.body_end,
-<a href=#5540 id=5540 data-nosnippet>5540</a>            resume: when_resume(<span class="kw-2">&amp;</span>targets),
-<a href=#5541 id=5541 data-nosnippet>5541</a>            op_end: op_at(chunk, targets.body_end)<span class="question-mark">?</span>,
-<a href=#5542 id=5542 data-nosnippet>5542</a>            branch: Branch::When,
-<a href=#5543 id=5543 data-nosnippet>5543</a>        })
-<a href=#5544 id=5544 data-nosnippet>5544</a>    }
-<a href=#5545 id=5545 data-nosnippet>5545</a>
-<a href=#5546 id=5546 data-nosnippet>5546</a>    <span class="doccomment">/// The frame [`Op::EnterOtherwise`] opens: the `OTHERWISE` branch of the
-<a href=#5547 id=5547 data-nosnippet>5547</a>    /// `SELECT` at `select`.
-<a href=#5548 id=5548 data-nosnippet>5548</a>    </span><span class="kw">fn </span>otherwise_frame(
-<a href=#5549 id=5549 data-nosnippet>5549</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
-<a href=#5550 id=5550 data-nosnippet>5550</a>        code: <span class="kw-2">&amp;</span>Code&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#5551 id=5551 data-nosnippet>5551</a>        chunk: <span class="kw-2">&amp;</span>Chunk,
-<a href=#5552 id=5552 data-nosnippet>5552</a>        select: usize,
-<a href=#5553 id=5553 data-nosnippet>5553</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;SelectFrame, Failure&gt; {
-<a href=#5554 id=5554 data-nosnippet>5554</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(select_instruction) = code.body.instructions.get(select) <span class="kw">else </span>{
-<a href=#5555 id=5555 data-nosnippet>5555</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Loud::chunk_map_too_short().into());
-<a href=#5556 id=5556 data-nosnippet>5556</a>        };
-<a href=#5557 id=5557 data-nosnippet>5557</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(parts) = select_parts(<span class="kw-2">&amp;</span>select_instruction.kind) <span class="kw">else </span>{
-<a href=#5558 id=5558 data-nosnippet>5558</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Loud::select_op_off_its_node().into());
-<a href=#5559 id=5559 data-nosnippet>5559</a>        };
-<a href=#5560 id=5560 data-nosnippet>5560</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(otherwise) = parts.otherwise <span class="kw">else </span>{
-<a href=#5561 id=5561 data-nosnippet>5561</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Loud::select_op_off_its_node().into());
-<a href=#5562 id=5562 data-nosnippet>5562</a>        };
-<a href=#5563 id=5563 data-nosnippet>5563</a>        <span class="kw">let </span>otherwise_end = parts
-<a href=#5564 id=5564 data-nosnippet>5564</a>            .handlers
-<a href=#5565 id=5565 data-nosnippet>5565</a>            .unwrap_or_else(|| otherwise_range(code.body.instructions.len(), parts.end));
-<a href=#5566 id=5566 data-nosnippet>5566</a>        <span class="prelude-val">Ok</span>(SelectFrame {
-<a href=#5567 id=5567 data-nosnippet>5567</a>            select,
-<a href=#5568 id=5568 data-nosnippet>5568</a>            label: parts.label,
-<a href=#5569 id=5569 data-nosnippet>5569</a>            otherwise: parts.otherwise,
-<a href=#5570 id=5570 data-nosnippet>5570</a>            select_end: parts.end,
-<a href=#5571 id=5571 data-nosnippet>5571</a>            start: otherwise,
-<a href=#5572 id=5572 data-nosnippet>5572</a>            end: otherwise_end,
-<a href=#5573 id=5573 data-nosnippet>5573</a>            resume: otherwise_resume(code.body.instructions.len(), parts.end),
-<a href=#5574 id=5574 data-nosnippet>5574</a>            op_end: op_at(chunk, otherwise_end)<span class="question-mark">?</span>,
-<a href=#5575 id=5575 data-nosnippet>5575</a>            branch: Branch::Otherwise,
-<a href=#5576 id=5576 data-nosnippet>5576</a>        })
-<a href=#5577 id=5577 data-nosnippet>5577</a>    }
-<a href=#5578 id=5578 data-nosnippet>5578</a>
-<a href=#5579 id=5579 data-nosnippet>5579</a>    <span class="doccomment">/// One [`Op::CaseTest`]: whether register `case` answers true to `==`
-<a href=#5580 id=5580 data-nosnippet>5580</a>    /// with register `src`, stored in `dst` as whether the value missed.
-<a href=#5581 id=5581 data-nosnippet>5581</a>    </span><span class="attr">#[inline(never)]
-<a href=#5582 id=5582 data-nosnippet>5582</a>    </span><span class="kw">fn </span>case_test_op(
-<a href=#5583 id=5583 data-nosnippet>5583</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#5584 id=5584 data-nosnippet>5584</a>        registers: RegFrame&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#5585 id=5585 data-nosnippet>5585</a>        case: u16,
-<a href=#5586 id=5586 data-nosnippet>5586</a>        src: u16,
-<a href=#5587 id=5587 data-nosnippet>5587</a>        dst: u16,
-<a href=#5588 id=5588 data-nosnippet>5588</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
-<a href=#5589 id=5589 data-nosnippet>5589</a>        <span class="kw">let </span>holds = <span class="self">self</span>.case_test(registers.get(case), registers.get(src))<span class="question-mark">?</span>;
-<a href=#5590 id=5590 data-nosnippet>5590</a>        <span class="comment">// In range unconditionally: `SMALL_INT_MAX` is far above one. Stored
-<a href=#5591 id=5591 data-nosnippet>5591</a>        // as the logical value `Op::JumpUnless` reads back.
-<a href=#5592 id=5592 data-nosnippet>5592</a>        </span><span class="kw">let </span>missed = ObjRef::small_int(i64::from(!holds)).unwrap_or(ObjRef::NIL);
-<a href=#5593 id=5593 data-nosnippet>5593</a>        registers.set(dst, missed);
-<a href=#5594 id=5594 data-nosnippet>5594</a>        <span class="prelude-val">Ok</span>(())
-<a href=#5595 id=5595 data-nosnippet>5595</a>    }
-<a href=#5596 id=5596 data-nosnippet>5596</a>
-<a href=#5597 id=5597 data-nosnippet>5597</a>    <span class="doccomment">/// Whether register `reg` holds the Rexx logical value `1`.
-<a href=#5598 id=5598 data-nosnippet>5598</a>    </span><span class="kw">fn </span>register_holds(<span class="kw-2">&amp;</span><span class="self">self</span>, registers: RegFrame&lt;<span class="lifetime">'_</span>&gt;, reg: u16) -&gt; <span class="prelude-ty">Result</span>&lt;bool, Failure&gt; {
-<a href=#5599 id=5599 data-nosnippet>5599</a>        <span class="comment">// A register this reads was written with a logical constant or the
-<a href=#5600 id=5600 data-nosnippet>5600</a>        // small int `Op::CaseTest` stores, so no conversion is owed.
-<a href=#5601 id=5601 data-nosnippet>5601</a>        </span><span class="kw">crate</span>::eval::truth_without_conversion(registers.get(reg))
-<a href=#5602 id=5602 data-nosnippet>5602</a>            .ok_or_else(|| Loud::register_not_logical().into())
+<a href=#5509 id=5509 data-nosnippet>5509</a>        <span class="comment">// A `LEAVE` or `ITERATE` that nothing around this `SELECT` can select
+<a href=#5510 id=5510 data-nosnippet>5510</a>        // fails as it runs, so its branch never finishes and owes no boundary
+<a href=#5511 id=5511 data-nosnippet>5511</a>        // (`r[instr.leave.error.trap]`).
+<a href=#5512 id=5512 data-nosnippet>5512</a>        </span><span class="kw">if </span>(<span class="self">self</span>.clause_exits || !<span class="self">self</span>.activity.pending_traps.is_empty())
+<a href=#5513 id=5513 data-nosnippet>5513</a>            &amp;&amp; escape_finds_no_target(code, frame.select, <span class="kw-2">&amp;</span>flow)
+<a href=#5514 id=5514 data-nosnippet>5514</a>        {
+<a href=#5515 id=5515 data-nosnippet>5515</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(flow);
+<a href=#5516 id=5516 data-nosnippet>5516</a>        }
+<a href=#5517 id=5517 data-nosnippet>5517</a>        <span class="comment">// A matched `WHEN`'s branch is one closed with a synthetic instruction,
+<a href=#5518 id=5518 data-nosnippet>5518</a>        // so it owes that instruction's boundary.
+<a href=#5519 id=5519 data-nosnippet>5519</a>        </span><span class="self">self</span>.end_promoted_branch(flow)
+<a href=#5520 id=5520 data-nosnippet>5520</a>    }
+<a href=#5521 id=5521 data-nosnippet>5521</a>
+<a href=#5522 id=5522 data-nosnippet>5522</a>    <span class="doccomment">/// The frame [`Op::EnterWhen`] opens: the matched branch of the listed
+<a href=#5523 id=5523 data-nosnippet>5523</a>    /// `WHEN` at `when`, belonging to the `SELECT` at `select`.
+<a href=#5524 id=5524 data-nosnippet>5524</a>    </span><span class="kw">fn </span>when_frame(
+<a href=#5525 id=5525 data-nosnippet>5525</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
+<a href=#5526 id=5526 data-nosnippet>5526</a>        code: <span class="kw-2">&amp;</span>Code&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#5527 id=5527 data-nosnippet>5527</a>        chunk: <span class="kw-2">&amp;</span>Chunk,
+<a href=#5528 id=5528 data-nosnippet>5528</a>        select: usize,
+<a href=#5529 id=5529 data-nosnippet>5529</a>        when: usize,
+<a href=#5530 id=5530 data-nosnippet>5530</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;SelectFrame, Failure&gt; {
+<a href=#5531 id=5531 data-nosnippet>5531</a>        <span class="kw">let </span>(<span class="prelude-val">Some</span>(select_instruction), <span class="prelude-val">Some</span>(when_instruction)) = (
+<a href=#5532 id=5532 data-nosnippet>5532</a>            code.body.instructions.get(select),
+<a href=#5533 id=5533 data-nosnippet>5533</a>            code.body.instructions.get(when),
+<a href=#5534 id=5534 data-nosnippet>5534</a>        ) <span class="kw">else </span>{
+<a href=#5535 id=5535 data-nosnippet>5535</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Loud::chunk_map_too_short().into());
+<a href=#5536 id=5536 data-nosnippet>5536</a>        };
+<a href=#5537 id=5537 data-nosnippet>5537</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(parts) = select_parts(<span class="kw-2">&amp;</span>select_instruction.kind) <span class="kw">else </span>{
+<a href=#5538 id=5538 data-nosnippet>5538</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Loud::select_op_off_its_node().into());
+<a href=#5539 id=5539 data-nosnippet>5539</a>        };
+<a href=#5540 id=5540 data-nosnippet>5540</a>        <span class="kw">let </span>targets = when_targets(<span class="kw-2">&amp;</span>when_instruction.kind, code.body.instructions.len());
+<a href=#5541 id=5541 data-nosnippet>5541</a>        <span class="prelude-val">Ok</span>(SelectFrame {
+<a href=#5542 id=5542 data-nosnippet>5542</a>            select,
+<a href=#5543 id=5543 data-nosnippet>5543</a>            label: parts.label,
+<a href=#5544 id=5544 data-nosnippet>5544</a>            otherwise: parts.otherwise,
+<a href=#5545 id=5545 data-nosnippet>5545</a>            select_end: parts.end,
+<a href=#5546 id=5546 data-nosnippet>5546</a>            start: when + <span class="number">1</span>,
+<a href=#5547 id=5547 data-nosnippet>5547</a>            end: targets.body_end,
+<a href=#5548 id=5548 data-nosnippet>5548</a>            resume: when_resume(<span class="kw-2">&amp;</span>targets),
+<a href=#5549 id=5549 data-nosnippet>5549</a>            op_end: op_at(chunk, targets.body_end)<span class="question-mark">?</span>,
+<a href=#5550 id=5550 data-nosnippet>5550</a>            branch: Branch::When,
+<a href=#5551 id=5551 data-nosnippet>5551</a>        })
+<a href=#5552 id=5552 data-nosnippet>5552</a>    }
+<a href=#5553 id=5553 data-nosnippet>5553</a>
+<a href=#5554 id=5554 data-nosnippet>5554</a>    <span class="doccomment">/// The frame [`Op::EnterOtherwise`] opens: the `OTHERWISE` branch of the
+<a href=#5555 id=5555 data-nosnippet>5555</a>    /// `SELECT` at `select`.
+<a href=#5556 id=5556 data-nosnippet>5556</a>    </span><span class="kw">fn </span>otherwise_frame(
+<a href=#5557 id=5557 data-nosnippet>5557</a>        <span class="kw-2">&amp;</span><span class="self">self</span>,
+<a href=#5558 id=5558 data-nosnippet>5558</a>        code: <span class="kw-2">&amp;</span>Code&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#5559 id=5559 data-nosnippet>5559</a>        chunk: <span class="kw-2">&amp;</span>Chunk,
+<a href=#5560 id=5560 data-nosnippet>5560</a>        select: usize,
+<a href=#5561 id=5561 data-nosnippet>5561</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;SelectFrame, Failure&gt; {
+<a href=#5562 id=5562 data-nosnippet>5562</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(select_instruction) = code.body.instructions.get(select) <span class="kw">else </span>{
+<a href=#5563 id=5563 data-nosnippet>5563</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Loud::chunk_map_too_short().into());
+<a href=#5564 id=5564 data-nosnippet>5564</a>        };
+<a href=#5565 id=5565 data-nosnippet>5565</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(parts) = select_parts(<span class="kw-2">&amp;</span>select_instruction.kind) <span class="kw">else </span>{
+<a href=#5566 id=5566 data-nosnippet>5566</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Loud::select_op_off_its_node().into());
+<a href=#5567 id=5567 data-nosnippet>5567</a>        };
+<a href=#5568 id=5568 data-nosnippet>5568</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(otherwise) = parts.otherwise <span class="kw">else </span>{
+<a href=#5569 id=5569 data-nosnippet>5569</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(Loud::select_op_off_its_node().into());
+<a href=#5570 id=5570 data-nosnippet>5570</a>        };
+<a href=#5571 id=5571 data-nosnippet>5571</a>        <span class="kw">let </span>otherwise_end = parts
+<a href=#5572 id=5572 data-nosnippet>5572</a>            .handlers
+<a href=#5573 id=5573 data-nosnippet>5573</a>            .unwrap_or_else(|| otherwise_range(code.body.instructions.len(), parts.end));
+<a href=#5574 id=5574 data-nosnippet>5574</a>        <span class="prelude-val">Ok</span>(SelectFrame {
+<a href=#5575 id=5575 data-nosnippet>5575</a>            select,
+<a href=#5576 id=5576 data-nosnippet>5576</a>            label: parts.label,
+<a href=#5577 id=5577 data-nosnippet>5577</a>            otherwise: parts.otherwise,
+<a href=#5578 id=5578 data-nosnippet>5578</a>            select_end: parts.end,
+<a href=#5579 id=5579 data-nosnippet>5579</a>            start: otherwise,
+<a href=#5580 id=5580 data-nosnippet>5580</a>            end: otherwise_end,
+<a href=#5581 id=5581 data-nosnippet>5581</a>            resume: otherwise_resume(code.body.instructions.len(), parts.end),
+<a href=#5582 id=5582 data-nosnippet>5582</a>            op_end: op_at(chunk, otherwise_end)<span class="question-mark">?</span>,
+<a href=#5583 id=5583 data-nosnippet>5583</a>            branch: Branch::Otherwise,
+<a href=#5584 id=5584 data-nosnippet>5584</a>        })
+<a href=#5585 id=5585 data-nosnippet>5585</a>    }
+<a href=#5586 id=5586 data-nosnippet>5586</a>
+<a href=#5587 id=5587 data-nosnippet>5587</a>    <span class="doccomment">/// One [`Op::CaseTest`]: whether register `case` answers true to `==`
+<a href=#5588 id=5588 data-nosnippet>5588</a>    /// with register `src`, stored in `dst` as whether the value missed.
+<a href=#5589 id=5589 data-nosnippet>5589</a>    </span><span class="attr">#[inline(never)]
+<a href=#5590 id=5590 data-nosnippet>5590</a>    </span><span class="kw">fn </span>case_test_op(
+<a href=#5591 id=5591 data-nosnippet>5591</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#5592 id=5592 data-nosnippet>5592</a>        registers: RegFrame&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#5593 id=5593 data-nosnippet>5593</a>        case: u16,
+<a href=#5594 id=5594 data-nosnippet>5594</a>        src: u16,
+<a href=#5595 id=5595 data-nosnippet>5595</a>        dst: u16,
+<a href=#5596 id=5596 data-nosnippet>5596</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
+<a href=#5597 id=5597 data-nosnippet>5597</a>        <span class="kw">let </span>holds = <span class="self">self</span>.case_test(registers.get(case), registers.get(src))<span class="question-mark">?</span>;
+<a href=#5598 id=5598 data-nosnippet>5598</a>        <span class="comment">// In range unconditionally: `SMALL_INT_MAX` is far above one. Stored
+<a href=#5599 id=5599 data-nosnippet>5599</a>        // as the logical value `Op::JumpUnless` reads back.
+<a href=#5600 id=5600 data-nosnippet>5600</a>        </span><span class="kw">let </span>missed = ObjRef::small_int(i64::from(!holds)).unwrap_or(ObjRef::NIL);
+<a href=#5601 id=5601 data-nosnippet>5601</a>        registers.set(dst, missed);
+<a href=#5602 id=5602 data-nosnippet>5602</a>        <span class="prelude-val">Ok</span>(())
 <a href=#5603 id=5603 data-nosnippet>5603</a>    }
-<a href=#5604 id=5604 data-nosnippet>5604</a>}
-<a href=#5605 id=5605 data-nosnippet>5605</a>
-<a href=#5606 id=5606 data-nosnippet>5606</a><span class="doccomment">/// Asserts, in debug, that the op naming instruction `index` from inside a
-<a href=#5607 id=5607 data-nosnippet>5607</a>/// clause region names that region's own clause.
-<a href=#5608 id=5608 data-nosnippet>5608</a></span><span class="kw">fn </span>debug_assert_names_the_clause(code: <span class="kw-2">&amp;</span>Code&lt;<span class="lifetime">'_</span>&gt;, index: u32, clause: <span class="kw-2">&amp;</span>Instruction, op: <span class="kw-2">&amp;</span>str) {
-<a href=#5609 id=5609 data-nosnippet>5609</a>    <span class="macro">debug_assert_eq!</span>(
-<a href=#5610 id=5610 data-nosnippet>5610</a>        code.body
-<a href=#5611 id=5611 data-nosnippet>5611</a>            .instructions
-<a href=#5612 id=5612 data-nosnippet>5612</a>            .get(usize::cast_from(index))
-<a href=#5613 id=5613 data-nosnippet>5613</a>            .map(std::ptr::from_ref),
-<a href=#5614 id=5614 data-nosnippet>5614</a>        <span class="prelude-val">Some</span>(std::ptr::from_ref(clause)),
-<a href=#5615 id=5615 data-nosnippet>5615</a>        <span class="string">"a {op} op names an instruction that is not the clause of the region it sits in"
-<a href=#5616 id=5616 data-nosnippet>5616</a>    </span>);
-<a href=#5617 id=5617 data-nosnippet>5617</a>}
-<a href=#5618 id=5618 data-nosnippet>5618</a>
-<a href=#5619 id=5619 data-nosnippet>5619</a><span class="doccomment">/// The position of the op after `op` in its chunk's stream, for `op` one of
-<a href=#5620 id=5620 data-nosnippet>5620</a>/// `ops`, which start at position `from`.
-<a href=#5621 id=5621 data-nosnippet>5621</a></span><span class="kw">fn </span>op_after(ops: <span class="kw-2">&amp;</span>[Op], op: <span class="kw-2">&amp;</span>Op, from: u32) -&gt; u32 {
-<a href=#5622 id=5622 data-nosnippet>5622</a>    <span class="kw">let </span>offset = (std::ptr::from_ref(op).addr() - ops.as_ptr().addr()) / std::mem::size_of::&lt;Op&gt;();
-<a href=#5623 id=5623 data-nosnippet>5623</a>    <span class="macro">debug_assert!</span>(
-<a href=#5624 id=5624 data-nosnippet>5624</a>        std::ptr::eq(<span class="kw-2">&amp;</span>ops[offset], op),
-<a href=#5625 id=5625 data-nosnippet>5625</a>        <span class="string">"an op outside the region it was found in"
-<a href=#5626 id=5626 data-nosnippet>5626</a>    </span>);
-<a href=#5627 id=5627 data-nosnippet>5627</a>    from + u32::try_from(offset).expect(<span class="string">"a position in a stream op_index holds to u32"</span>) + <span class="number">1
-<a href=#5628 id=5628 data-nosnippet>5628</a></span>}
-<a href=#5629 id=5629 data-nosnippet>5629</a>
-<a href=#5630 id=5630 data-nosnippet>5630</a><span class="doccomment">/// The op instruction `target` resumes at, or the loud failure a chunk whose
-<a href=#5631 id=5631 data-nosnippet>5631</a>/// map is shorter than its own body earns.
-<a href=#5632 id=5632 data-nosnippet>5632</a></span><span class="kw">fn </span>op_at(chunk: <span class="kw-2">&amp;</span>Chunk, target: usize) -&gt; <span class="prelude-ty">Result</span>&lt;u32, Failure&gt; {
-<a href=#5633 id=5633 data-nosnippet>5633</a>    chunk
-<a href=#5634 id=5634 data-nosnippet>5634</a>        .op_at(target)
-<a href=#5635 id=5635 data-nosnippet>5635</a>        .ok_or_else(|| Loud::chunk_map_too_short().into())
-<a href=#5636 id=5636 data-nosnippet>5636</a>}
+<a href=#5604 id=5604 data-nosnippet>5604</a>
+<a href=#5605 id=5605 data-nosnippet>5605</a>    <span class="doccomment">/// Whether register `reg` holds the Rexx logical value `1`.
+<a href=#5606 id=5606 data-nosnippet>5606</a>    </span><span class="kw">fn </span>register_holds(<span class="kw-2">&amp;</span><span class="self">self</span>, registers: RegFrame&lt;<span class="lifetime">'_</span>&gt;, reg: u16) -&gt; <span class="prelude-ty">Result</span>&lt;bool, Failure&gt; {
+<a href=#5607 id=5607 data-nosnippet>5607</a>        <span class="comment">// A register this reads was written with a logical constant or the
+<a href=#5608 id=5608 data-nosnippet>5608</a>        // small int `Op::CaseTest` stores, so no conversion is owed.
+<a href=#5609 id=5609 data-nosnippet>5609</a>        </span><span class="kw">crate</span>::eval::truth_without_conversion(registers.get(reg))
+<a href=#5610 id=5610 data-nosnippet>5610</a>            .ok_or_else(|| Loud::register_not_logical().into())
+<a href=#5611 id=5611 data-nosnippet>5611</a>    }
+<a href=#5612 id=5612 data-nosnippet>5612</a>}
+<a href=#5613 id=5613 data-nosnippet>5613</a>
+<a href=#5614 id=5614 data-nosnippet>5614</a><span class="doccomment">/// Asserts, in debug, that the op naming instruction `index` from inside a
+<a href=#5615 id=5615 data-nosnippet>5615</a>/// clause region names that region's own clause.
+<a href=#5616 id=5616 data-nosnippet>5616</a></span><span class="kw">fn </span>debug_assert_names_the_clause(code: <span class="kw-2">&amp;</span>Code&lt;<span class="lifetime">'_</span>&gt;, index: u32, clause: <span class="kw-2">&amp;</span>Instruction, op: <span class="kw-2">&amp;</span>str) {
+<a href=#5617 id=5617 data-nosnippet>5617</a>    <span class="macro">debug_assert_eq!</span>(
+<a href=#5618 id=5618 data-nosnippet>5618</a>        code.body
+<a href=#5619 id=5619 data-nosnippet>5619</a>            .instructions
+<a href=#5620 id=5620 data-nosnippet>5620</a>            .get(usize::cast_from(index))
+<a href=#5621 id=5621 data-nosnippet>5621</a>            .map(std::ptr::from_ref),
+<a href=#5622 id=5622 data-nosnippet>5622</a>        <span class="prelude-val">Some</span>(std::ptr::from_ref(clause)),
+<a href=#5623 id=5623 data-nosnippet>5623</a>        <span class="string">"a {op} op names an instruction that is not the clause of the region it sits in"
+<a href=#5624 id=5624 data-nosnippet>5624</a>    </span>);
+<a href=#5625 id=5625 data-nosnippet>5625</a>}
+<a href=#5626 id=5626 data-nosnippet>5626</a>
+<a href=#5627 id=5627 data-nosnippet>5627</a><span class="doccomment">/// The position of the op after `op` in its chunk's stream, for `op` one of
+<a href=#5628 id=5628 data-nosnippet>5628</a>/// `ops`, which start at position `from`.
+<a href=#5629 id=5629 data-nosnippet>5629</a></span><span class="kw">fn </span>op_after(ops: <span class="kw-2">&amp;</span>[Op], op: <span class="kw-2">&amp;</span>Op, from: u32) -&gt; u32 {
+<a href=#5630 id=5630 data-nosnippet>5630</a>    <span class="kw">let </span>offset = (std::ptr::from_ref(op).addr() - ops.as_ptr().addr()) / std::mem::size_of::&lt;Op&gt;();
+<a href=#5631 id=5631 data-nosnippet>5631</a>    <span class="macro">debug_assert!</span>(
+<a href=#5632 id=5632 data-nosnippet>5632</a>        std::ptr::eq(<span class="kw-2">&amp;</span>ops[offset], op),
+<a href=#5633 id=5633 data-nosnippet>5633</a>        <span class="string">"an op outside the region it was found in"
+<a href=#5634 id=5634 data-nosnippet>5634</a>    </span>);
+<a href=#5635 id=5635 data-nosnippet>5635</a>    from + u32::try_from(offset).expect(<span class="string">"a position in a stream op_index holds to u32"</span>) + <span class="number">1
+<a href=#5636 id=5636 data-nosnippet>5636</a></span>}
 <a href=#5637 id=5637 data-nosnippet>5637</a>
-<a href=#5638 id=5638 data-nosnippet>5638</a><span class="kw">impl </span>Interp {
-<a href=#5639 id=5639 data-nosnippet>5639</a>    <span class="doccomment">/// What call site `site` does with `resolved`, which a call that found
-<a href=#5640 id=5640 data-nosnippet>5640</a>    /// nothing kept there resolved under `generation`: a label or a builtin is
-<a href=#5641 id=5641 data-nosnippet>5641</a>    /// kept at once, as both are fixed when the clause resolves, and anything
-<a href=#5642 id=5642 data-nosnippet>5642</a>    /// else is a [`SiteKeep`] for when the call returns.
-<a href=#5643 id=5643 data-nosnippet>5643</a>    </span><span class="attr">#[inline(always)]
-<a href=#5644 id=5644 data-nosnippet>5644</a>    </span><span class="kw">fn </span>missed_site(
-<a href=#5645 id=5645 data-nosnippet>5645</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#5646 id=5646 data-nosnippet>5646</a>        chunk: <span class="kw-2">&amp;</span>Chunk,
-<a href=#5647 id=5647 data-nosnippet>5647</a>        site: u16,
-<a href=#5648 id=5648 data-nosnippet>5648</a>        resolved: Resolved,
-<a href=#5649 id=5649 data-nosnippet>5649</a>        generation: u32,
-<a href=#5650 id=5650 data-nosnippet>5650</a>    ) -&gt; <span class="prelude-ty">Option</span>&lt;SiteKeep&gt; {
-<a href=#5651 id=5651 data-nosnippet>5651</a>        <span class="kw">if let </span>Resolved::Label(<span class="kw">_</span>) | Resolved::Builtin(<span class="kw">_</span>) = resolved {
-<a href=#5652 id=5652 data-nosnippet>5652</a>            <span class="kw">let </span>repin = chunk.remember_call(site, resolved, generation, <span class="prelude-val">None</span>);
-<a href=#5653 id=5653 data-nosnippet>5653</a>            <span class="self">self</span>.repin(repin);
-<a href=#5654 id=5654 data-nosnippet>5654</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
-<a href=#5655 id=5655 data-nosnippet>5655</a>        }
-<a href=#5656 id=5656 data-nosnippet>5656</a>        <span class="prelude-val">Some</span>(<span class="self">self</span>.site_keep(site, resolved, generation))
-<a href=#5657 id=5657 data-nosnippet>5657</a>    }
-<a href=#5658 id=5658 data-nosnippet>5658</a>
-<a href=#5659 id=5659 data-nosnippet>5659</a>    <span class="doccomment">/// Runs the body a call op of `chunk` just entered, ending the keep it
-<a href=#5660 id=5660 data-nosnippet>5660</a>    /// filed ([`Interp::take_entered_keep`]).
-<a href=#5661 id=5661 data-nosnippet>5661</a>    </span><span class="kw">fn </span>run_entered(<span class="kw-2">&amp;mut </span><span class="self">self</span>, chunk: <span class="kw-2">&amp;</span>Chunk) -&gt; <span class="prelude-ty">Result</span>&lt;Ended, Failure&gt; {
-<a href=#5662 id=5662 data-nosnippet>5662</a>        <span class="kw">let </span>keep = <span class="self">self</span>.take_entered_keep();
-<a href=#5663 id=5663 data-nosnippet>5663</a>        <span class="kw">let </span>ended = <span class="self">self</span>.run_activation();
-<a href=#5664 id=5664 data-nosnippet>5664</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(keep) = keep {
-<a href=#5665 id=5665 data-nosnippet>5665</a>            <span class="self">self</span>.end_site_keep(chunk, keep, ended.is_ok());
-<a href=#5666 id=5666 data-nosnippet>5666</a>        }
-<a href=#5667 id=5667 data-nosnippet>5667</a>        ended
-<a href=#5668 id=5668 data-nosnippet>5668</a>    }
-<a href=#5669 id=5669 data-nosnippet>5669</a>
-<a href=#5670 id=5670 data-nosnippet>5670</a>    <span class="doccomment">/// [`Interp::complete_subroutine`] for a `CALL` op of `chunk`, ending the
-<a href=#5671 id=5671 data-nosnippet>5671</a>    /// keep an entered callee left.
-<a href=#5672 id=5672 data-nosnippet>5672</a>    </span><span class="kw">fn </span>complete_site_subroutine(
-<a href=#5673 id=5673 data-nosnippet>5673</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#5674 id=5674 data-nosnippet>5674</a>        chunk: <span class="kw-2">&amp;</span>Chunk,
-<a href=#5675 id=5675 data-nosnippet>5675</a>        started: Started&lt;Ended&gt;,
-<a href=#5676 id=5676 data-nosnippet>5676</a>        base_indent: usize,
-<a href=#5677 id=5677 data-nosnippet>5677</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;Flow, Failure&gt; {
-<a href=#5678 id=5678 data-nosnippet>5678</a>        <span class="kw">match </span>started {
-<a href=#5679 id=5679 data-nosnippet>5679</a>            Started::Entered <span class="kw">if </span><span class="self">self</span>.activity.native_park.is_some() =&gt; {
-<a href=#5680 id=5680 data-nosnippet>5680</a>                <span class="self">self</span>.end_entered_keep(chunk, <span class="bool-val">false</span>);
-<a href=#5681 id=5681 data-nosnippet>5681</a>                <span class="prelude-val">Err</span>(<span class="self">self</span>.refuse_unrooted_park())
-<a href=#5682 id=5682 data-nosnippet>5682</a>            }
-<a href=#5683 id=5683 data-nosnippet>5683</a>            Started::Entered =&gt; {
-<a href=#5684 id=5684 data-nosnippet>5684</a>                <span class="kw">let </span>ended = <span class="self">self</span>.run_entered(chunk);
-<a href=#5685 id=5685 data-nosnippet>5685</a>                <span class="kw">let </span>ended = <span class="self">self</span>.finish_call(ended)<span class="question-mark">?</span>;
-<a href=#5686 id=5686 data-nosnippet>5686</a>                <span class="self">self</span>.settle_call_result(ended, base_indent)
-<a href=#5687 id=5687 data-nosnippet>5687</a>            }
-<a href=#5688 id=5688 data-nosnippet>5688</a>            Started::Ran(<span class="kw">_</span>) =&gt; <span class="self">self</span>.complete_subroutine(started, base_indent),
-<a href=#5689 id=5689 data-nosnippet>5689</a>        }
-<a href=#5690 id=5690 data-nosnippet>5690</a>    }
-<a href=#5691 id=5691 data-nosnippet>5691</a>
-<a href=#5692 id=5692 data-nosnippet>5692</a>    <span class="doccomment">/// Ends the keep of the parked call just popped, if it has one, for its
-<a href=#5693 id=5693 data-nosnippet>5693</a>    /// callee that `returned` or not.
-<a href=#5694 id=5694 data-nosnippet>5694</a>    </span><span class="attr">#[cold]
-<a href=#5695 id=5695 data-nosnippet>5695</a>    #[inline(never)]
-<a href=#5696 id=5696 data-nosnippet>5696</a>    </span><span class="kw">fn </span>end_parked_keep(<span class="kw-2">&amp;mut </span><span class="self">self</span>, chunk: <span class="kw-2">&amp;</span>Chunk, returned: bool) {
-<a href=#5697 id=5697 data-nosnippet>5697</a>        <span class="kw">let </span>popped = <span class="self">self</span>.activity.parked_calls.len();
-<a href=#5698 id=5698 data-nosnippet>5698</a>        <span class="kw">if </span><span class="self">self
-<a href=#5699 id=5699 data-nosnippet>5699</a>            </span>.activity
-<a href=#5700 id=5700 data-nosnippet>5700</a>            .parked_keeps
-<a href=#5701 id=5701 data-nosnippet>5701</a>            .last()
-<a href=#5702 id=5702 data-nosnippet>5702</a>            .is_some_and(|(at, <span class="kw">_</span>)| <span class="kw-2">*</span>at == popped)
-<a href=#5703 id=5703 data-nosnippet>5703</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>((<span class="kw">_</span>, keep)) = <span class="self">self</span>.activity.parked_keeps.pop()
-<a href=#5704 id=5704 data-nosnippet>5704</a>        {
-<a href=#5705 id=5705 data-nosnippet>5705</a>            <span class="self">self</span>.end_site_keep(chunk, keep, returned);
-<a href=#5706 id=5706 data-nosnippet>5706</a>        }
-<a href=#5707 id=5707 data-nosnippet>5707</a>    }
-<a href=#5708 id=5708 data-nosnippet>5708</a>}
-<a href=#5709 id=5709 data-nosnippet>5709</a>
-<a href=#5710 id=5710 data-nosnippet>5710</a><span class="attr">#[cfg(feature = <span class="string">"jit"</span>)]
-<a href=#5711 id=5711 data-nosnippet>5711</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">mod </span>jit_host;
-<a href=#5712 id=5712 data-nosnippet>5712</a>
-<a href=#5713 id=5713 data-nosnippet>5713</a><span class="kw">mod </span>catch;
-<a href=#5714 id=5714 data-nosnippet>5714</a><span class="doccomment">/// What a step function needs to run the value regions of its clause
-<a href=#5715 id=5715 data-nosnippet>5715</a>/// ([`Interp::run_value`]): the chunk they are in, the clause's register
-<a href=#5716 id=5716 data-nosnippet>5716</a>/// frame and index, and the program source its callees' clauses are traced
-<a href=#5717 id=5717 data-nosnippet>5717</a>/// from. Its registers lie below every region's, which the compiler allocates
-<a href=#5718 id=5718 data-nosnippet>5718</a>/// above the ones the clause holds.
-<a href=#5719 id=5719 data-nosnippet>5719</a></span><span class="attr">#[derive(Clone, Copy)]
-<a href=#5720 id=5720 data-nosnippet>5720</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>ClauseRegions&lt;<span class="lifetime">'a</span>&gt; {
-<a href=#5721 id=5721 data-nosnippet>5721</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) chunk: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>Chunk,
-<a href=#5722 id=5722 data-nosnippet>5722</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) registers: RegFrame&lt;<span class="lifetime">'a</span>&gt;,
-<a href=#5723 id=5723 data-nosnippet>5723</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) index: usize,
-<a href=#5724 id=5724 data-nosnippet>5724</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) source: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span>ProgramSource&gt;,
-<a href=#5725 id=5725 data-nosnippet>5725</a>}
-<a href=#5726 id=5726 data-nosnippet>5726</a>
-<a href=#5727 id=5727 data-nosnippet>5727</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>catch::{Caught, GuardInfo, RaisedCode};
-<a href=#5728 id=5728 data-nosnippet>5728</a><span class="kw">mod </span>finally;
-<a href=#5729 id=5729 data-nosnippet>5729</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>finally::ClaimedTrap;
-<a href=#5730 id=5730 data-nosnippet>5730</a>
-<a href=#5731 id=5731 data-nosnippet>5731</a><span class="attr">#[cfg(test)]
-<a href=#5732 id=5732 data-nosnippet>5732</a></span><span class="kw">mod </span>tests;
+<a href=#5638 id=5638 data-nosnippet>5638</a><span class="doccomment">/// The op instruction `target` resumes at, or the loud failure a chunk whose
+<a href=#5639 id=5639 data-nosnippet>5639</a>/// map is shorter than its own body earns.
+<a href=#5640 id=5640 data-nosnippet>5640</a></span><span class="kw">fn </span>op_at(chunk: <span class="kw-2">&amp;</span>Chunk, target: usize) -&gt; <span class="prelude-ty">Result</span>&lt;u32, Failure&gt; {
+<a href=#5641 id=5641 data-nosnippet>5641</a>    chunk
+<a href=#5642 id=5642 data-nosnippet>5642</a>        .op_at(target)
+<a href=#5643 id=5643 data-nosnippet>5643</a>        .ok_or_else(|| Loud::chunk_map_too_short().into())
+<a href=#5644 id=5644 data-nosnippet>5644</a>}
+<a href=#5645 id=5645 data-nosnippet>5645</a>
+<a href=#5646 id=5646 data-nosnippet>5646</a><span class="kw">impl </span>Interp {
+<a href=#5647 id=5647 data-nosnippet>5647</a>    <span class="doccomment">/// What call site `site` does with `resolved`, which a call that found
+<a href=#5648 id=5648 data-nosnippet>5648</a>    /// nothing kept there resolved under `generation`: a label or a builtin is
+<a href=#5649 id=5649 data-nosnippet>5649</a>    /// kept at once, as both are fixed when the clause resolves, and anything
+<a href=#5650 id=5650 data-nosnippet>5650</a>    /// else is a [`SiteKeep`] for when the call returns.
+<a href=#5651 id=5651 data-nosnippet>5651</a>    </span><span class="attr">#[inline(always)]
+<a href=#5652 id=5652 data-nosnippet>5652</a>    </span><span class="kw">fn </span>missed_site(
+<a href=#5653 id=5653 data-nosnippet>5653</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#5654 id=5654 data-nosnippet>5654</a>        chunk: <span class="kw-2">&amp;</span>Chunk,
+<a href=#5655 id=5655 data-nosnippet>5655</a>        site: u16,
+<a href=#5656 id=5656 data-nosnippet>5656</a>        resolved: Resolved,
+<a href=#5657 id=5657 data-nosnippet>5657</a>        generation: u32,
+<a href=#5658 id=5658 data-nosnippet>5658</a>    ) -&gt; <span class="prelude-ty">Option</span>&lt;SiteKeep&gt; {
+<a href=#5659 id=5659 data-nosnippet>5659</a>        <span class="kw">if let </span>Resolved::Label(<span class="kw">_</span>) | Resolved::Builtin(<span class="kw">_</span>) = resolved {
+<a href=#5660 id=5660 data-nosnippet>5660</a>            <span class="kw">let </span>repin = chunk.remember_call(site, resolved, generation, <span class="prelude-val">None</span>);
+<a href=#5661 id=5661 data-nosnippet>5661</a>            <span class="self">self</span>.repin(repin);
+<a href=#5662 id=5662 data-nosnippet>5662</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
+<a href=#5663 id=5663 data-nosnippet>5663</a>        }
+<a href=#5664 id=5664 data-nosnippet>5664</a>        <span class="prelude-val">Some</span>(<span class="self">self</span>.site_keep(site, resolved, generation))
+<a href=#5665 id=5665 data-nosnippet>5665</a>    }
+<a href=#5666 id=5666 data-nosnippet>5666</a>
+<a href=#5667 id=5667 data-nosnippet>5667</a>    <span class="doccomment">/// Runs the body a call op of `chunk` just entered, ending the keep it
+<a href=#5668 id=5668 data-nosnippet>5668</a>    /// filed ([`Interp::take_entered_keep`]).
+<a href=#5669 id=5669 data-nosnippet>5669</a>    </span><span class="kw">fn </span>run_entered(<span class="kw-2">&amp;mut </span><span class="self">self</span>, chunk: <span class="kw-2">&amp;</span>Chunk) -&gt; <span class="prelude-ty">Result</span>&lt;Ended, Failure&gt; {
+<a href=#5670 id=5670 data-nosnippet>5670</a>        <span class="kw">let </span>keep = <span class="self">self</span>.take_entered_keep();
+<a href=#5671 id=5671 data-nosnippet>5671</a>        <span class="kw">let </span>ended = <span class="self">self</span>.run_activation();
+<a href=#5672 id=5672 data-nosnippet>5672</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(keep) = keep {
+<a href=#5673 id=5673 data-nosnippet>5673</a>            <span class="self">self</span>.end_site_keep(chunk, keep, ended.is_ok());
+<a href=#5674 id=5674 data-nosnippet>5674</a>        }
+<a href=#5675 id=5675 data-nosnippet>5675</a>        ended
+<a href=#5676 id=5676 data-nosnippet>5676</a>    }
+<a href=#5677 id=5677 data-nosnippet>5677</a>
+<a href=#5678 id=5678 data-nosnippet>5678</a>    <span class="doccomment">/// [`Interp::complete_subroutine`] for a `CALL` op of `chunk`, ending the
+<a href=#5679 id=5679 data-nosnippet>5679</a>    /// keep an entered callee left.
+<a href=#5680 id=5680 data-nosnippet>5680</a>    </span><span class="kw">fn </span>complete_site_subroutine(
+<a href=#5681 id=5681 data-nosnippet>5681</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#5682 id=5682 data-nosnippet>5682</a>        chunk: <span class="kw-2">&amp;</span>Chunk,
+<a href=#5683 id=5683 data-nosnippet>5683</a>        started: Started&lt;Ended&gt;,
+<a href=#5684 id=5684 data-nosnippet>5684</a>        base_indent: usize,
+<a href=#5685 id=5685 data-nosnippet>5685</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;Flow, Failure&gt; {
+<a href=#5686 id=5686 data-nosnippet>5686</a>        <span class="kw">match </span>started {
+<a href=#5687 id=5687 data-nosnippet>5687</a>            Started::Entered <span class="kw">if </span><span class="self">self</span>.activity.native_park.is_some() =&gt; {
+<a href=#5688 id=5688 data-nosnippet>5688</a>                <span class="self">self</span>.end_entered_keep(chunk, <span class="bool-val">false</span>);
+<a href=#5689 id=5689 data-nosnippet>5689</a>                <span class="prelude-val">Err</span>(<span class="self">self</span>.refuse_unrooted_park())
+<a href=#5690 id=5690 data-nosnippet>5690</a>            }
+<a href=#5691 id=5691 data-nosnippet>5691</a>            Started::Entered =&gt; {
+<a href=#5692 id=5692 data-nosnippet>5692</a>                <span class="kw">let </span>ended = <span class="self">self</span>.run_entered(chunk);
+<a href=#5693 id=5693 data-nosnippet>5693</a>                <span class="kw">let </span>ended = <span class="self">self</span>.finish_call(ended)<span class="question-mark">?</span>;
+<a href=#5694 id=5694 data-nosnippet>5694</a>                <span class="self">self</span>.settle_call_result(ended, base_indent)
+<a href=#5695 id=5695 data-nosnippet>5695</a>            }
+<a href=#5696 id=5696 data-nosnippet>5696</a>            Started::Ran(<span class="kw">_</span>) =&gt; <span class="self">self</span>.complete_subroutine(started, base_indent),
+<a href=#5697 id=5697 data-nosnippet>5697</a>        }
+<a href=#5698 id=5698 data-nosnippet>5698</a>    }
+<a href=#5699 id=5699 data-nosnippet>5699</a>
+<a href=#5700 id=5700 data-nosnippet>5700</a>    <span class="doccomment">/// Ends the keep of the parked call just popped, if it has one, for its
+<a href=#5701 id=5701 data-nosnippet>5701</a>    /// callee that `returned` or not.
+<a href=#5702 id=5702 data-nosnippet>5702</a>    </span><span class="attr">#[cold]
+<a href=#5703 id=5703 data-nosnippet>5703</a>    #[inline(never)]
+<a href=#5704 id=5704 data-nosnippet>5704</a>    </span><span class="kw">fn </span>end_parked_keep(<span class="kw-2">&amp;mut </span><span class="self">self</span>, chunk: <span class="kw-2">&amp;</span>Chunk, returned: bool) {
+<a href=#5705 id=5705 data-nosnippet>5705</a>        <span class="kw">let </span>popped = <span class="self">self</span>.activity.parked_calls.len();
+<a href=#5706 id=5706 data-nosnippet>5706</a>        <span class="kw">if </span><span class="self">self
+<a href=#5707 id=5707 data-nosnippet>5707</a>            </span>.activity
+<a href=#5708 id=5708 data-nosnippet>5708</a>            .parked_keeps
+<a href=#5709 id=5709 data-nosnippet>5709</a>            .last()
+<a href=#5710 id=5710 data-nosnippet>5710</a>            .is_some_and(|(at, <span class="kw">_</span>)| <span class="kw-2">*</span>at == popped)
+<a href=#5711 id=5711 data-nosnippet>5711</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>((<span class="kw">_</span>, keep)) = <span class="self">self</span>.activity.parked_keeps.pop()
+<a href=#5712 id=5712 data-nosnippet>5712</a>        {
+<a href=#5713 id=5713 data-nosnippet>5713</a>            <span class="self">self</span>.end_site_keep(chunk, keep, returned);
+<a href=#5714 id=5714 data-nosnippet>5714</a>        }
+<a href=#5715 id=5715 data-nosnippet>5715</a>    }
+<a href=#5716 id=5716 data-nosnippet>5716</a>}
+<a href=#5717 id=5717 data-nosnippet>5717</a>
+<a href=#5718 id=5718 data-nosnippet>5718</a><span class="attr">#[cfg(feature = <span class="string">"jit"</span>)]
+<a href=#5719 id=5719 data-nosnippet>5719</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">mod </span>jit_host;
+<a href=#5720 id=5720 data-nosnippet>5720</a>
+<a href=#5721 id=5721 data-nosnippet>5721</a><span class="kw">mod </span>catch;
+<a href=#5722 id=5722 data-nosnippet>5722</a><span class="doccomment">/// What a step function needs to run the value regions of its clause
+<a href=#5723 id=5723 data-nosnippet>5723</a>/// ([`Interp::run_value`]): the chunk they are in, the clause's register
+<a href=#5724 id=5724 data-nosnippet>5724</a>/// frame and index, and the program source its callees' clauses are traced
+<a href=#5725 id=5725 data-nosnippet>5725</a>/// from. Its registers lie below every region's, which the compiler allocates
+<a href=#5726 id=5726 data-nosnippet>5726</a>/// above the ones the clause holds.
+<a href=#5727 id=5727 data-nosnippet>5727</a></span><span class="attr">#[derive(Clone, Copy)]
+<a href=#5728 id=5728 data-nosnippet>5728</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>ClauseRegions&lt;<span class="lifetime">'a</span>&gt; {
+<a href=#5729 id=5729 data-nosnippet>5729</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) chunk: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>Chunk,
+<a href=#5730 id=5730 data-nosnippet>5730</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) registers: RegFrame&lt;<span class="lifetime">'a</span>&gt;,
+<a href=#5731 id=5731 data-nosnippet>5731</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) index: usize,
+<a href=#5732 id=5732 data-nosnippet>5732</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) source: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span><span class="lifetime">'a </span>ProgramSource&gt;,
+<a href=#5733 id=5733 data-nosnippet>5733</a>}
+<a href=#5734 id=5734 data-nosnippet>5734</a>
+<a href=#5735 id=5735 data-nosnippet>5735</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>catch::{Caught, GuardInfo, RaisedCode};
+<a href=#5736 id=5736 data-nosnippet>5736</a><span class="kw">mod </span>finally;
+<a href=#5737 id=5737 data-nosnippet>5737</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">use </span>finally::ClaimedTrap;
+<a href=#5738 id=5738 data-nosnippet>5738</a>
+<a href=#5739 id=5739 data-nosnippet>5739</a><span class="attr">#[cfg(test)]
+<a href=#5740 id=5740 data-nosnippet>5740</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>
