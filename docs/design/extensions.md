@@ -128,8 +128,10 @@ IPv4 only; a socket is its descriptor number.
   On Windows a blocking send answers its first try unless that try would block; then it waits for
   room or `SO_SNDTIMEO` and answers one more try, which can send only part of its bytes. A
   halting signal ends a blocked send, which answers the count sent where any was (errno 0), and
-  raises HALT after it. A close from another activity ends the waits on the socket, which answer
-  as for a closed socket without looking at its number again.
+  raises HALT after it. A close from another activity ends the waits on the socket without
+  looking at its number again (Deviation 204): an accept, select or connect answers as for a
+  closed socket, a send the count it sent where it sent any and as for a closed socket where
+  not, and a receive end-of-stream.
 * `SockSelect` rewrites each participating stem to its ready sockets in order.
 * `SockGetHostId` skips the last interface in the list, as ooRexx does.
 * The interpreter's own descriptors sit at 1000 and above (`interrexx_rxapi::reserved`); rxsock and
