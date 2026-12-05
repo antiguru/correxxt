@@ -306,9 +306,12 @@ no clause boundary, and a CALL trap that is waiting when it runs is not
 called at it, as it would be at [a LEAVE that selects a
 block](r:instr.leave.trap). That holds in a routine and in the text of an
 INTERPRET too, where the loop around the INTERPRET is not one the LEAVE can
-select. In the examples `h1` is called at the line of the call to `raiser`,
-and `h2`, which `h1` raised, waits for the LEAVE's boundary and is never
-called.
+select. It holds as well in the branch of a WHEN, whose end is then never
+reached, and for an ITERATE there that raises `28.2`, `28.4` or `28.5`. In the
+examples `h1` is called at the line of the call to `raiser`, and `h2`, which
+`h1` raised, waits for the LEAVE's boundary and is never called. In the
+third, the labelled block is not one a LEAVE without a name can select; in the
+fourth, the ITERATE names no loop around it.
 
 ```rexx
 call on user c1 name h1
@@ -340,4 +343,46 @@ h2: say 'h2' sigl; return
 
 ```output rc=228
 h1 4
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+do label blk
+  select
+    when 1 then do
+      zq = raiser(); leave
+    end
+  end
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 6
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+do j = 1 to 2
+  select
+    when 1 then do
+      zq = raiser(); iterate k
+    end
+  end
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 6
 ```

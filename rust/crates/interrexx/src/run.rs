@@ -4050,7 +4050,7 @@ fn validate_indirect_word(word: &[u8]) -> Result<Vec<u8>, Failure> {
 /// reached the `LEAVE`, so the answer errs towards a target.
 #[cold]
 #[inline(never)]
-fn leave_finds_no_target(code: &Code<'_>, index: usize, name: Option<SymbolId>) -> bool {
+pub(crate) fn leave_finds_no_target(code: &Code<'_>, index: usize, name: Option<SymbolId>) -> bool {
     let encloses = |end: Option<usize>| end.is_none_or(|end| end > index);
     !code.body.instructions[..index]
         .iter()
@@ -4067,6 +4067,30 @@ fn leave_finds_no_target(code: &Code<'_>, index: usize, name: Option<SymbolId>) 
             }
             _ => false,
         })
+}
+
+/// Whether the `LEAVE` or `ITERATE` that `flow` carries out of the block at
+/// `index` has nothing around that block that it could select, so that its
+/// search ends in an error (`r[instr.leave.error.trap]`). An `ITERATE` can
+/// select only a repeating `DO` or `LOOP`, so a label on any other block
+/// does not count for it.
+pub(crate) fn escape_finds_no_target(code: &Code<'_>, index: usize, flow: &Flow) -> bool {
+    match flow {
+        Flow::Leave(name, _) => leave_finds_no_target(code, index, *name),
+        Flow::Iterate(name, _) => {
+            !code.body.instructions[..index]
+                .iter()
+                .any(|instruction| match &instruction.kind {
+                    InstructionKind::Do(body) | InstructionKind::Loop(body) => {
+                        body.end.is_none_or(|end| end > index)
+                            && body.kind != LoopKind::Simple
+                            && name.is_none_or(|name| body.label == Some(name))
+                    }
+                    _ => false,
+                })
+        }
+        _ => false,
+    }
 }
 
 #[cfg(test)]
