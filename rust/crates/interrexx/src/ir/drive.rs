@@ -18,8 +18,8 @@ use crate::run::interpret::Pause;
 use crate::run::{
     Absorbed, ConditionTrace, Ended, Flow, LoopHeaderValues, QueueKeyword, Resolved, ReturnKeyword,
     SelectEscape, SelectResume, SiteCall, SiteKeep, Started, SteppedClause, absorb,
-    escape_finds_no_target, otherwise_range, otherwise_resume, select_escape, select_parts,
-    when_resume, when_targets,
+    clause_run_last, close_indent_clause, escape_finds_no_target, otherwise_range,
+    otherwise_resume, select_escape, select_parts, when_resume, when_targets,
 };
 use crate::scheduler::{ExecOutcome, Scheduler};
 use crate::{Code, Failure, Interp, Loud, Raised};
@@ -2086,34 +2086,53 @@ macro_rules! open_clause {
     };
 }
 
-/// The rest of an [`Op::Clause`] or [`Op::CallingClause`] arm, from the
-/// region's state: its ops from `$from`, and the clause boundary. Continues
-/// `$ops_label` or returns where the arm does, and otherwise answers the
-/// `Flow` and the op it is settled from.
-macro_rules! clause_region {
-    (
-        $self:ident,
-        $code:ident,
-        $chunk:ident,
-        $registers:ident,
-        $source:ident,
-        $regions:ident,
-        $pc:ident,
-        $clause_pc:ident,
-        $index:ident,
-        $clause:ident,
-        $stale:ident,
-        $debugging:ident,
-        $entry:ident,
-        $end:ident,
-        $from:ident,
-        $header:expr,
-        $top:expr,
-        $ops_label:lifetime
-    ) => {
+/// How [`Interp::clause_region`] left its clause.
+enum ClauseExit {
+    /// The clause is done and the counter goes to this op.
+    At(u32),
+    /// The `Flow` the enclosing range settles, and the op it is settled from.
+    Settled(Flow, u32),
+    /// An op handed the activity to another activation, and the region is
+    /// parked until it comes back.
+    Parked,
+}
+
+impl Interp {
+    /// The rest of an [`Op::Clause`] or [`Op::CallingClause`] arm, from the
+    /// region's state: its ops from `from`, and the clause boundary, answering
+    /// where the clause left the counter as a [`ClauseExit`].
+    ///
+    /// Always inlined, so that the driver gets the whole clause in its own
+    /// frame.
+    #[inline(always)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the region's state, which the caller holds as locals"
+    )]
+    fn clause_region(
+        &mut self,
+        code: &Code<'_>,
+        chunk: &Chunk,
+        registers: RegFrame<'_>,
+        source: Option<&ProgramSource>,
+        regions: &mut ClauseRegions<'_>,
+        clause_pc: u32,
+        index: usize,
+        clause: &Instruction,
+        stale: bool,
+        debugging: bool,
+        entry: SteppedClause,
+        end: u32,
+        from: u32,
+        // A `DO`/`LOOP` header's values, accumulated across the region's own
+        // ops because they are not `ObjRef`s and so have no register to live
+        // in: a bound is a `Number` and a budget is a count.
+        header: &mut Option<LoopHeaderValues>,
+        top: bool,
+    ) -> Result<ClauseExit, Failure> {
         // The ops of this clause region, `[from, end)`, and where
         // they leave the counter.
-        'arm: {
+        let (flow, next) = 'arm: {
             let park: Park = 'park: {
                 let ran: Result<RegionEnd, Failure> = 'cold: {
                     // **The region answers an op index and nothing else.**
@@ -2127,24 +2146,19 @@ macro_rules! clause_region {
                     // every clause takes and the value exists only on the
                     // paths that have something to put in it.
                     let next: u32 = {
-                        // A `DO`/`LOOP` header's values, accumulated across this
-                        // region's own ops because they are not `ObjRef`s and so
-                        // have no register to live in: a bound is a `Number` and
-                        // a budget is a count.
-                        let mut header: Option<LoopHeaderValues> = $header;
-                        let Some(ops) = $chunk.ops_in($from, $end) else {
-                            if $from == u32::MAX
-                                && let Some(failure) = $self.take_trace_failure()
+                        let Some(ops) = chunk.ops_in(from, end) else {
+                            if from == u32::MAX
+                                && let Some(failure) = self.take_trace_failure()
                             {
                                 break 'cold Err(failure);
                             }
                             break 'cold Err(Loud::chunk_map_too_short().into());
                         };
-                        match $self.region_ops(
-                            $code, $chunk, $registers, $source, &mut $regions, $clause, $index,
-                            $stale, &mut header, $end, ops, $from, $top,
+                        match self.region_ops(
+                            code, chunk, registers, source, regions, clause, index, stale, header,
+                            end, ops, from, top,
                         ) {
-                            RegionExit::Done => $end,
+                            RegionExit::Done => end,
                             RegionExit::Next(next) => next,
                             RegionExit::Cold(ran) => break 'cold ran,
                             RegionExit::Park(park) => break 'park park,
@@ -2164,52 +2178,46 @@ macro_rules! clause_region {
                     // would stop running down after the first clause.
                     // Measured: `trace -2` then suppressed every later clause
                     // instead of two.
-                    if $self.activity.pending_traps.is_empty()
-                        && !$debugging
-                        && !$self.clause_exits
-                    {
-                        $self.finish_plain_clause($entry);
-                        $pc = next;
-                        continue $ops_label;
+                    if self.activity.pending_traps.is_empty() && !debugging && !self.clause_exits {
+                        self.finish_plain_clause(entry);
+                        return Ok(ClauseExit::At(next));
                     }
                     Ok(RegionEnd::At(next))
                 };
-                let ran = if $debugging || $self.activity.debug_stop_owed.is_some() {
-                    $self.debug_pause_in_region(ran, $code, $index, $clause, $source, $clause_pc)
+                let ran = if debugging || self.activity.debug_stop_owed.is_some() {
+                    self.debug_pause_in_region(ran, code, index, clause, source, clause_pc)
                 } else {
                     ran
                 };
                 if ran.is_err() {
-                    $self.blame_failed_test($code, $chunk, $clause_pc, $source);
+                    self.blame_failed_test(code, chunk, clause_pc, source);
                 }
-                break 'arm match $self
-                    .leave_stepped_clause($entry, $code, $index, $clause, $source, ran)?
+                break 'arm match self
+                    .leave_stepped_clause(entry, code, index, clause, source, ran)?
                 {
                     ClauseOutcome::Ran(region) => match region? {
                         // A promoted clause produces no `Flow` of its own:
                         // where it leaves the counter *is* its answer, which
                         // is what a jump op is for. Only its boundary can
                         // end the activation, and that is the `Ended` below.
-                        RegionEnd::At(next) => {
-                            $pc = next;
-                            continue $ops_label;
-                        }
+                        RegionEnd::At(next) => return Ok(ClauseExit::At(next)),
                         // Settled against this range from the op past the
                         // region, which is where an absorbed `Flow::Next`
                         // continues -- the same position `pc + 1` is for an
                         // op that runs one clause and no more.
-                        RegionEnd::Flowed(flow) => (flow, $end),
+                        RegionEnd::Flowed(flow) => (flow, end),
                         RegionEnd::Answered(_) => {
                             return Err(Loud::op_not_driven("Answer outside a value region").into());
                         }
                     },
-                    ClauseOutcome::Ended(exit) => (Flow::Exit(exit.value()), $clause_pc),
+                    ClauseOutcome::Ended(exit) => (Flow::Exit(exit.value()), clause_pc),
                 };
             };
-            $self.park_call(park, $entry, $clause_pc, $end, $index, $stale, $debugging);
-            return Ok(Exit::Parked);
-        }
-    };
+            self.park_call(park, entry, clause_pc, end, index, stale, debugging);
+            return Ok(ClauseExit::Parked);
+        };
+        Ok(ClauseExit::Settled(flow, next))
+    }
 }
 
 impl Interp {
@@ -3870,6 +3878,9 @@ impl Interp {
                 let chunk: &Chunk = &level.chunk;
                 let source = Some(&level.program.source);
                 loop {
+                    // Whether the body ended by running off its end rather
+                    // than at an `EXIT`, `RETURN` or error.
+                    let mut ran_off = false;
                     let ended: Result<Ended, Failure> = 'ended: {
                         let Some(code) = &code else {
                             break 'ended Err(Loud::missing_body().into());
@@ -3906,6 +3917,13 @@ impl Interp {
                                         {
                                             break 'ended Err(failure);
                                         }
+                                        // A SIGNAL to a trailing label reaches
+                                        // this, and no block holds that label: the
+                                        // traceback names it either way, and no
+                                        // probe made its indent differ, since the
+                                        // close runs at the owner level. Set so
+                                        // both run-off exits read alike.
+                                        ran_off = true;
                                         break 'ended Ok(END_OF_BODY);
                                     }
                                     let Some(at) = chunk.op_at(entry) else {
@@ -4109,6 +4127,7 @@ impl Interp {
                                 if let Err(failure) = self.finally_left_at_end(code, source) {
                                     break 'ended Err(failure);
                                 }
+                                ran_off = true;
                                 break 'ended Ok(END_OF_BODY);
                             }
                             let mut flow = flow;
@@ -4131,6 +4150,25 @@ impl Interp {
                         && let Some(code) = code.as_ref()
                         && let Some(failure) = self.close_stream_replacements(&ended)
                     {
+                        // The close fails at the clause that ended the
+                        // activation, which is this level's line in the
+                        // report: the `EXIT` or `RETURN`, or the clause that
+                        // ran one in a callee or an `INTERPRET`, at the indent
+                        // of the outermost loop, labelled block or `SELECT`
+                        // holding it, as ooRexx gives it; or, where the body
+                        // ran off its end, the last clause it ran, at no
+                        // indent, as every block has been left
+                        // (`r[env.security.stream.close]`).
+                        let mut index = self.activity.clause_state.current_clause_index;
+                        let indent = if ran_off {
+                            index = clause_run_last(code, index);
+                            0
+                        } else {
+                            self.printed_indent(code, close_indent_clause(code, index))
+                        };
+                        if let Some(instruction) = code.body.instructions.get(index) {
+                            self.record_failure_at(source, instruction, indent);
+                        }
                         match self.offer_to_trap(failure) {
                             Ok(flow) => match self.apply_flow(code, flow) {
                                 Ok(Some(ended)) => Ok(ended),
@@ -4993,10 +5031,30 @@ impl Interp {
                                 debugging, entry, from, registers
                             );
                             let end = region_end;
-                            break 'step clause_region!(
-                                self, code, chunk, registers, source, regions, pc, clause_pc,
-                                index, clause, stale, debugging, entry, end, from, None, TOP, 'ops
-                            );
+                            match self.clause_region(
+                                code,
+                                chunk,
+                                registers,
+                                source,
+                                &mut regions,
+                                clause_pc,
+                                index,
+                                clause,
+                                stale,
+                                debugging,
+                                entry,
+                                end,
+                                from,
+                                &mut None,
+                                TOP,
+                            )? {
+                                ClauseExit::At(next) => {
+                                    pc = next;
+                                    continue 'ops;
+                                }
+                                ClauseExit::Settled(flow, next) => break 'step (flow, next),
+                                ClauseExit::Parked => return Ok(Exit::Parked),
+                            }
                         }
                         Op::CallingClause {
                             index: op_index,
@@ -5175,10 +5233,30 @@ impl Interp {
                     }
                 };
                 let end = region_end;
-                clause_region!(
-                    self, code, chunk, registers, source, regions, pc, clause_pc, index, clause,
-                    stale, debugging, entry, end, from, header.map(|header| *header), TOP, 'ops
-                )
+                match self.clause_region(
+                    code,
+                    chunk,
+                    registers,
+                    source,
+                    &mut regions,
+                    clause_pc,
+                    index,
+                    clause,
+                    stale,
+                    debugging,
+                    entry,
+                    end,
+                    from,
+                    &mut header.map(|header| *header),
+                    TOP,
+                )? {
+                    ClauseExit::At(next) => {
+                        pc = next;
+                        continue 'ops;
+                    }
+                    ClauseExit::Settled(flow, next) => (flow, next),
+                    ClauseExit::Parked => return Ok(Exit::Parked),
+                }
             };
             // **Per clause, not per escaping flow.** A clause that left the
             // activation stack changed makes this loop's `code` describe a
