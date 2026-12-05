@@ -1836,3 +1836,15 @@ condition that a `CALL ON` trap takes in that activation, and runs its handler
 then, with that clause's line in `SIGL`; the condition is lost when the
 activation ends first. Where the text ends with an EXIT, both drop it
 ([rule](r:instr.interpret.deviation.199)). Ruled by the owner on 2026-12-04.
+
+## 202. The clause a close error names after the code ran off its end
+
+Where a stream replacement's close error that the owner does not trap is
+reported after the code ran off its end, interrexx names the last clause that
+ran, with no indent. ooRexx can name a clause that did not run: an `ELSE`
+clause after an `IF` whose `THEN` ran, the `END` of a `SELECT` nested in a
+`THEN`, `WHEN` or another `SELECT`, the `END` of a `DO` whose body never ran,
+or the program's first directive. Where a loop under `IF ... THEN` ended on
+its test, it shows that loop's `END` a level deeper, from the counter that
+Deviation 0 describes ([rule](r:env.security.stream.deviation.202)). Ruled by the owner on
+2026-12-05.

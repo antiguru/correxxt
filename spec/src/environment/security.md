@@ -1,6 +1,7 @@
 ---
 element: "Security manager"
 kind: concept
+deviations: [202]
 rexxref: "The Security Manager; The Security Manager > Calls to the Security Manager; Builtin Classes > Fundamental Classes > Routine Class > setSecurityManager; Builtin Classes > Fundamental Classes > Method Class > setSecurityManager; Builtin Classes > Fundamental Classes > Package Class > setSecurityManager"
 ---
 
@@ -873,7 +874,8 @@ examples show. A `LEAVE` skips the `END` of the block it leaves and of every
 block inside that one, so only the blocks holding the block it leaves count,
 as the sixth example shows. An `ITERATE` whose loop then ends counts the same
 way, with the loop it iterates in place of that block, as the seventh example
-shows. A `SELECT` has no `END` clause of its own to report.
+shows. A `SELECT` has no `END` clause of its own to report, and the clause
+named is always one that ran ([the deviation](r:env.security.stream.deviation.202)).
 
 ```rexx
 src = 'call lineout "envsec_cleanup.tmp", "a line"'
@@ -1164,6 +1166,81 @@ end
 write a line
 1
      7 *-* iterate
+```
+
+r[env.security.stream.deviation.202]
+Where the code ran off its end, the clause a close error names is one that
+ran, with no indent. After a `SELECT` nested in a `THEN`, a `WHEN` or another
+`SELECT`, that is the last clause of the branch that ran; after a `DO` whose
+body did not run, it is the `DO` itself. ooRexx names the `END` of that
+`SELECT` or `DO` instead, as it can name an `ELSE` clause or the program's
+first directive, none of which ran ([Deviation 202](../deviations.md)).
+
+```rexx
+.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+if 1 then select
+  when 1 then say "when"
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+```
+
+```output rc=159
+write a line
+when
+     7 *-* say "when"
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+if 1 then do 0
+  say "body"
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+```
+
+```output rc=159
+write a line
+     6 *-* do 0
 ```
 
 r[env.security.standard]
