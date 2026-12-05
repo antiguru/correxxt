@@ -599,7 +599,9 @@ running package. ooRexx names another package object.</p>
 <p>In every position that requires a string, a stem's string value is its
 default value's, and NOSTRING is raised, with the default's description, only
 when the default has no string value. ooRexx raises NOSTRING for every stem
-there.</p>
+there. Where NOSTRING is not trapped, ooRexx uses the default's name, so a stem
+whose default is an Array reads as its items, one to a line, on interrexx and
+as <code>an Array</code> on ooRexx.</p>
 <h2 id="78-withdrawn"><a class="header" href="#78-withdrawn">78. Withdrawn</a></h2>
 <p>A collection finds the very object it stores without sending it <code>==</code>, as ooRexx
 does.</p>

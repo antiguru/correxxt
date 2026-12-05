@@ -30365,6 +30365,23 @@ n: say 'NOSTRING' '['condition('d')']' condition('o')~additional~class
 bdflt
 NOSTRING [a PLAIN] The Stem class
 </code></pre>
+<blockquote>
+<p>Where NOSTRING is not trapped, ooRexx uses the stem's <code>STRING</code>, which is the
+default's name (<a href="conditions/../classes/stem.html#r-class.stem.deviation.81">Deviation 81</a>). interrexx uses
+the default's string value, so the two differ for a default whose string
+value is not its name, such as an Array: here interrexx reads the Array's
+string value, its one item, where ooRexx reads <code>an Array</code>.</p>
+</blockquote>
+<pre><code class="language-rexx">s. = .array~of(1)
+say s.
+x = s.
+say length(x) 'x' x
+say s.~string
+</code></pre>
+<pre><code class="language-output">1
+1 x 1
+an Array
+</code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="nomethod"><a class="header" href="#nomethod">NOMETHOD</a></h1>
 <p class="references">rexxref: Conditions and Condition Traps; Conditions and Condition Traps &gt; Condition Information &gt; Descriptive Strings; Conditions and Condition Traps &gt; Condition Information &gt; Additional Object Information; Conditions and Condition Traps &gt; Action Taken when a Condition Is Trapped</p>
 <p>NOMETHOD is the condition of a message that reaches an object with nothing to
@@ -137899,7 +137916,9 @@ running package. ooRexx names another package object.</p>
 <p>In every position that requires a string, a stem's string value is its
 default value's, and NOSTRING is raised, with the default's description, only
 when the default has no string value. ooRexx raises NOSTRING for every stem
-there.</p>
+there. Where NOSTRING is not trapped, ooRexx uses the default's name, so a stem
+whose default is an Array reads as its items, one to a line, on interrexx and
+as <code>an Array</code> on ooRexx.</p>
 <h2 id="78-withdrawn"><a class="header" href="#78-withdrawn">78. Withdrawn</a></h2>
 <p>A collection finds the very object it stores without sending it <code>==</code>, as ooRexx
 does.</p>

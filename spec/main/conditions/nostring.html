@@ -487,6 +487,23 @@ n: say 'NOSTRING' '['condition('d')']' condition('o')~additional~class
 bdflt
 NOSTRING [a PLAIN] The Stem class
 </code></pre>
+<blockquote>
+<p>Where NOSTRING is not trapped, ooRexx uses the stem's <code>STRING</code>, which is the
+default's name (<a href="../classes/stem.html#r-class.stem.deviation.81">Deviation 81</a>). interrexx uses
+the default's string value, so the two differ for a default whose string
+value is not its name, such as an Array: here interrexx reads the Array's
+string value, its one item, where ooRexx reads <code>an Array</code>.</p>
+</blockquote>
+<pre><code class="language-rexx">s. = .array~of(1)
+say s.
+x = s.
+say length(x) 'x' x
+say s.~string
+</code></pre>
+<pre><code class="language-output">1
+1 x 1
+an Array
+</code></pre>
 
                     </main>
 
