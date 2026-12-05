@@ -1,13 +1,15 @@
 s1 98.939
 s2 98.900 boom.
-s5 93.900
-USER
+s5 98.900
+s6 98.900
 USER
 after o
 s3 98.939
+    (noisy dn sent)
 USER
 USER
 after q
+    (noisy dn sent)
     (noisy dn sent)
 USER
 s4 98.900 boom.

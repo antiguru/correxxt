@@ -1,5 +1,5 @@
-/* A condition that another activation traps while a failed send waits does not
-   settle the send; one the sender's own FINALLY clause catches does. */
+/* A condition that another activation traps, or that the sender's own FINALLY
+   clause catches, does not change a failed send: it was settled before. */
 m = .message~new(.t~new, 'bad'); m~notify(.n~new)
 do
   call f m

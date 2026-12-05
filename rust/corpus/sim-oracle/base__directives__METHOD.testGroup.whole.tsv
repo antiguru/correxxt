@@ -1,3 +1,3 @@
 # The oracle's outcomes of base/directives/METHOD.testGroup whole, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-5	0	9e2df58f670d7976	pass, assertions 232, rc 0, last started TEST_DELEGATE_TWICE, failing []
+5	0	ba42471ed1c8d81d	pass, assertions 232, rc 0, last started TEST_DELEGATE_TWICE, failing []

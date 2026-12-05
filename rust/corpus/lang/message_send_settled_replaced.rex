@@ -1,6 +1,6 @@
 /* A failed send whose condition another condition replaces in a FINALLY
-   clause of the code that made it is settled with its own condition object,
-   as that code ends (r[class.message.send.settled.replaced]). */
+   clause of the code that made it was settled with its own condition object
+   before that clause ran (r[class.message.send.settled.replaced]). */
 call row 'user, caller catch'
 do; call replUser .m; catch user boom; say 'caller caught' condition('C'); end
 call report

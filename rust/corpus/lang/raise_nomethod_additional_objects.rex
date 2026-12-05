@@ -1,10 +1,11 @@
 /* An untrapped RAISE NOMETHOD is a 97.1 error whose ADDITIONAL holds the
-   objects the clause's ADDITIONAL and DESCRIPTION gave, unconverted: a
-   reader that takes one's string value runs its MAKESTRING then. Only that
+   object the clause's ADDITIONAL gave, unconverted: a reader that takes
+   one's string value runs its MAKESTRING then. The clause's DESCRIPTION is
+   converted by the RAISE itself, so it is not held as the object. Only that
    is compared; the count and order of the items are not specified. */
 signal on syntax name s1
 k = .key~new
-raise nomethod additional ('obj') description (k)
+raise nomethod additional (k) description (k)
 s1: o = condition('O'); say o~code o~additional~hasItem(k)
 call find o~additional
 signal on syntax name s2
@@ -21,7 +22,7 @@ call sub k
 s4: o = condition('O'); say o~code o~additional~hasItem(k)
 call find o~additional
 exit
-sub: raise nomethod additional ('obj') description (arg(1)) exit
+sub: raise nomethod additional (arg(1)) description (arg(1)) exit
 find: procedure
 do item over arg(1)
   if item~isA(.key) then found = item

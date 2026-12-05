@@ -13,7 +13,8 @@
 //!   and stderr.
 //! * `ruled`: as `program`, where this crate's answer is not the oracle's by
 //!   a ruling the case's comment names: the oracle crashes (Deviation 88), or
-//!   reports an `errno` of its own I/O (Rulings, errno).
+//!   reports an `errno` of its own I/O (Rulings, errno); or, until the
+//!   issue it names is closed, an upstream change not yet followed.
 //!
 //! A file named `<name>.<host>` holds answers the host decides, and runs only on that host.
 //!

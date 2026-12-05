@@ -67,7 +67,7 @@
 # produce no row. These are the named exceptions the method-row
 # denominator allows -- every other mth* section is a row:
 #     mthObjectInit  fundclasses.xml:2953
-#     mthPropertiesNew  collclasses.xml:5763
+#     mthPropertiesNew  collclasses.xml:5767
 #     mthRegularExpressionNew  utilityclasses.xml:8151
 #     mthRegularExpressionMatch  utilityclasses.xml:8190
 #     mthRegularExpressionParse  utilityclasses.xml:8245
@@ -83,7 +83,7 @@
 #     CommandOutput  --  clsCommandOutput names no methods, utilityclasses.xml:1227
 #     ArgUtil  --  the books document it nowhere; its only citation is provide.xml:838
 #
-# derived-at: oodocs/rexxref/en-US r13624
+# derived-at: oodocs/rexxref/en-US r13762
 
 Class	=	instance	covered	mthClassComparisonMethods	fundclasses.xml:134	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
 Class	==	instance	covered	mthClassComparisonMethods	fundclasses.xml:134	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
@@ -488,25 +488,25 @@ Array	hasIndex	instance	covered	mthArrayHasIndex	collclasses.xml:1820	a bare ~ne
 Array	hasItem	instance	covered	mthArrayHasItem	collclasses.xml:1851	a bare ~new constructs an instance on the oracle
 Array	index	instance	covered	mthArrayIndex	collclasses.xml:1880	a bare ~new constructs an instance on the oracle
 Array	insert	instance	covered	mthArrayInsert	collclasses.xml:1909	a bare ~new constructs an instance on the oracle
-Array	isEmpty	instance	covered	mthArrayIsEmpty	collclasses.xml:1970	a bare ~new constructs an instance on the oracle
-Array	items	instance	covered	mthArrayItems	collclasses.xml:1999	a bare ~new constructs an instance on the oracle
-Array	last	instance	covered	mthArrayLast	collclasses.xml:2024	a bare ~new constructs an instance on the oracle
-Array	lastItem	instance	covered	mthArrayLastItem	collclasses.xml:2051	a bare ~new constructs an instance on the oracle
-Array	makeArray	instance	covered	mthArrayMakeArray	collclasses.xml:2076	a bare ~new constructs an instance on the oracle
-Array	makeString	instance	covered	mthArrayMakeString	collclasses.xml:2104	a bare ~new constructs an instance on the oracle
-Array	next	instance	covered	mthArrayNext	collclasses.xml:2129	a bare ~new constructs an instance on the oracle
-Array	previous	instance	covered	mthArrayPrevious	collclasses.xml:2162	a bare ~new constructs an instance on the oracle
-Array	put	instance	covered	mthArrayPut	collclasses.xml:2195	a bare ~new constructs an instance on the oracle
-Array	remove	instance	covered	mthArrayRemove	collclasses.xml:2243	a bare ~new constructs an instance on the oracle
-Array	removeItem	instance	covered	mthArrayRemoveItem	collclasses.xml:2280	a bare ~new constructs an instance on the oracle
-Array	section	instance	covered	mthArraySection	collclasses.xml:2309	a bare ~new constructs an instance on the oracle
-Array	size	instance	covered	mthArraySize	collclasses.xml:2351	a bare ~new constructs an instance on the oracle
-Array	sort	instance	covered	mthArraySort	collclasses.xml:2369	a bare ~new constructs an instance on the oracle
-Array	sortWith	instance	covered	mthArraySortWith	collclasses.xml:2388	a bare ~new constructs an instance on the oracle
-Array	stableSort	instance	covered	mthArrayStableSort	collclasses.xml:2408	a bare ~new constructs an instance on the oracle
-Array	stableSortWith	instance	covered	mthArrayStableSortWith	collclasses.xml:2427	a bare ~new constructs an instance on the oracle
-Array	supplier	instance	covered	mthArraySupplier	collclasses.xml:2446	a bare ~new constructs an instance on the oracle
-Array	toString	instance	covered	mthArrayToString	collclasses.xml:2481	a bare ~new constructs an instance on the oracle
+Array	isEmpty	instance	covered	mthArrayIsEmpty	collclasses.xml:1974	a bare ~new constructs an instance on the oracle
+Array	items	instance	covered	mthArrayItems	collclasses.xml:2003	a bare ~new constructs an instance on the oracle
+Array	last	instance	covered	mthArrayLast	collclasses.xml:2028	a bare ~new constructs an instance on the oracle
+Array	lastItem	instance	covered	mthArrayLastItem	collclasses.xml:2055	a bare ~new constructs an instance on the oracle
+Array	makeArray	instance	covered	mthArrayMakeArray	collclasses.xml:2080	a bare ~new constructs an instance on the oracle
+Array	makeString	instance	covered	mthArrayMakeString	collclasses.xml:2108	a bare ~new constructs an instance on the oracle
+Array	next	instance	covered	mthArrayNext	collclasses.xml:2133	a bare ~new constructs an instance on the oracle
+Array	previous	instance	covered	mthArrayPrevious	collclasses.xml:2166	a bare ~new constructs an instance on the oracle
+Array	put	instance	covered	mthArrayPut	collclasses.xml:2199	a bare ~new constructs an instance on the oracle
+Array	remove	instance	covered	mthArrayRemove	collclasses.xml:2247	a bare ~new constructs an instance on the oracle
+Array	removeItem	instance	covered	mthArrayRemoveItem	collclasses.xml:2284	a bare ~new constructs an instance on the oracle
+Array	section	instance	covered	mthArraySection	collclasses.xml:2313	a bare ~new constructs an instance on the oracle
+Array	size	instance	covered	mthArraySize	collclasses.xml:2355	a bare ~new constructs an instance on the oracle
+Array	sort	instance	covered	mthArraySort	collclasses.xml:2373	a bare ~new constructs an instance on the oracle
+Array	sortWith	instance	covered	mthArraySortWith	collclasses.xml:2392	a bare ~new constructs an instance on the oracle
+Array	stableSort	instance	covered	mthArrayStableSort	collclasses.xml:2412	a bare ~new constructs an instance on the oracle
+Array	stableSortWith	instance	covered	mthArrayStableSortWith	collclasses.xml:2431	a bare ~new constructs an instance on the oracle
+Array	supplier	instance	covered	mthArraySupplier	collclasses.xml:2450	a bare ~new constructs an instance on the oracle
+Array	toString	instance	covered	mthArrayToString	collclasses.xml:2485	a bare ~new constructs an instance on the oracle
 Array	difference	instance	covered	mthCollectionDifference	collclasses.xml:318	a bare ~new constructs an instance on the oracle
 Array	disjoint	instance	covered	mthCollectionDisjoint	collclasses.xml:340	a bare ~new constructs an instance on the oracle
 Array	equivalent	instance	covered	mthCollectionEquivalent	collclasses.xml:363	a bare ~new constructs an instance on the oracle
@@ -515,52 +515,52 @@ Array	subset	instance	covered	mthCollectionSubset	collclasses.xml:517	a bare ~ne
 Array	union	instance	covered	mthCollectionUnion	collclasses.xml:560	a bare ~new constructs an instance on the oracle
 Array	xor	instance	covered	mthCollectionXor	collclasses.xml:588	a bare ~new constructs an instance on the oracle
 Array	appendAll	instance	covered	mthOrderedCollectionAppendAll	collclasses.xml:823	a bare ~new constructs an instance on the oracle
-Bag	new	class	covered	mthBagNew	collclasses.xml:2660	a bare ~new constructs an instance on the oracle
-Bag	of	class	covered	mthBagOf	collclasses.xml:2681	a bare ~new constructs an instance on the oracle
-Bag	[]	instance	covered	mthBagAtGet	collclasses.xml:2698	a bare ~new constructs an instance on the oracle
-Bag	[]=	instance	covered	mthBagPutSet	collclasses.xml:2828	a bare ~new constructs an instance on the oracle
-Bag	allAt	instance	covered	mthBagAllAt	collclasses.xml:2722	a bare ~new constructs an instance on the oracle
-Bag	allIndex	instance	covered	mthBagAllIndex	collclasses.xml:2745	a bare ~new constructs an instance on the oracle
-Bag	allIndexes	instance	covered	mthBagAllIndexes	collclasses.xml:2768	a bare ~new constructs an instance on the oracle
-Bag	allItems	instance	covered	mthBagAllItems	collclasses.xml:2789	a bare ~new constructs an instance on the oracle
-Bag	at	instance	covered	mthBagAt	collclasses.xml:2805	a bare ~new constructs an instance on the oracle
-Bag	difference	instance	covered	mthBagDifference	collclasses.xml:2849	a bare ~new constructs an instance on the oracle
-Bag	empty	instance	covered	mthBagEmpty	collclasses.xml:2868	a bare ~new constructs an instance on the oracle
-Bag	hasIndex	instance	covered	mthBagHasIndex	collclasses.xml:2884	a bare ~new constructs an instance on the oracle
-Bag	hasItem	instance	covered	mthBagHasItem	collclasses.xml:2906	a bare ~new constructs an instance on the oracle
-Bag	index	instance	covered	mthBagIndex	collclasses.xml:2930	a bare ~new constructs an instance on the oracle
-Bag	intersection	instance	covered	mthBagIntersection	collclasses.xml:2951	a bare ~new constructs an instance on the oracle
-Bag	isEmpty	instance	covered	mthBagIsEmpty	collclasses.xml:2970	a bare ~new constructs an instance on the oracle
-Bag	items	instance	covered	mthBagItems	collclasses.xml:2988	a bare ~new constructs an instance on the oracle
-Bag	makeArray	instance	covered	mthBagMakeArray	collclasses.xml:3011	a bare ~new constructs an instance on the oracle
-Bag	put	instance	covered	mthBagPut	collclasses.xml:3029	a bare ~new constructs an instance on the oracle
-Bag	putAll	instance	covered	mthBagPutAll	collclasses.xml:3050	a bare ~new constructs an instance on the oracle
-Bag	remove	instance	covered	mthBagRemove	collclasses.xml:3072	a bare ~new constructs an instance on the oracle
-Bag	removeAll	instance	covered	mthBagRemoveAll	collclasses.xml:3094	a bare ~new constructs an instance on the oracle
-Bag	removeItem	instance	covered	mthBagRemoveItem	collclasses.xml:3118	a bare ~new constructs an instance on the oracle
-Bag	subset	instance	covered	mthBagSubset	collclasses.xml:3141	a bare ~new constructs an instance on the oracle
-Bag	supplier	instance	covered	mthBagSupplier	collclasses.xml:3160	a bare ~new constructs an instance on the oracle
-Bag	union	instance	covered	mthBagUnion	collclasses.xml:3183	a bare ~new constructs an instance on the oracle
-Bag	uniqueIndexes	instance	covered	mthBagUniqueIndexes	collclasses.xml:3202	a bare ~new constructs an instance on the oracle
-Bag	xor	instance	covered	mthBagXor	collclasses.xml:3219	a bare ~new constructs an instance on the oracle
+Bag	new	class	covered	mthBagNew	collclasses.xml:2664	a bare ~new constructs an instance on the oracle
+Bag	of	class	covered	mthBagOf	collclasses.xml:2685	a bare ~new constructs an instance on the oracle
+Bag	[]	instance	covered	mthBagAtGet	collclasses.xml:2702	a bare ~new constructs an instance on the oracle
+Bag	[]=	instance	covered	mthBagPutSet	collclasses.xml:2832	a bare ~new constructs an instance on the oracle
+Bag	allAt	instance	covered	mthBagAllAt	collclasses.xml:2726	a bare ~new constructs an instance on the oracle
+Bag	allIndex	instance	covered	mthBagAllIndex	collclasses.xml:2749	a bare ~new constructs an instance on the oracle
+Bag	allIndexes	instance	covered	mthBagAllIndexes	collclasses.xml:2772	a bare ~new constructs an instance on the oracle
+Bag	allItems	instance	covered	mthBagAllItems	collclasses.xml:2793	a bare ~new constructs an instance on the oracle
+Bag	at	instance	covered	mthBagAt	collclasses.xml:2809	a bare ~new constructs an instance on the oracle
+Bag	difference	instance	covered	mthBagDifference	collclasses.xml:2853	a bare ~new constructs an instance on the oracle
+Bag	empty	instance	covered	mthBagEmpty	collclasses.xml:2872	a bare ~new constructs an instance on the oracle
+Bag	hasIndex	instance	covered	mthBagHasIndex	collclasses.xml:2888	a bare ~new constructs an instance on the oracle
+Bag	hasItem	instance	covered	mthBagHasItem	collclasses.xml:2910	a bare ~new constructs an instance on the oracle
+Bag	index	instance	covered	mthBagIndex	collclasses.xml:2934	a bare ~new constructs an instance on the oracle
+Bag	intersection	instance	covered	mthBagIntersection	collclasses.xml:2955	a bare ~new constructs an instance on the oracle
+Bag	isEmpty	instance	covered	mthBagIsEmpty	collclasses.xml:2974	a bare ~new constructs an instance on the oracle
+Bag	items	instance	covered	mthBagItems	collclasses.xml:2992	a bare ~new constructs an instance on the oracle
+Bag	makeArray	instance	covered	mthBagMakeArray	collclasses.xml:3015	a bare ~new constructs an instance on the oracle
+Bag	put	instance	covered	mthBagPut	collclasses.xml:3033	a bare ~new constructs an instance on the oracle
+Bag	putAll	instance	covered	mthBagPutAll	collclasses.xml:3054	a bare ~new constructs an instance on the oracle
+Bag	remove	instance	covered	mthBagRemove	collclasses.xml:3076	a bare ~new constructs an instance on the oracle
+Bag	removeAll	instance	covered	mthBagRemoveAll	collclasses.xml:3098	a bare ~new constructs an instance on the oracle
+Bag	removeItem	instance	covered	mthBagRemoveItem	collclasses.xml:3122	a bare ~new constructs an instance on the oracle
+Bag	subset	instance	covered	mthBagSubset	collclasses.xml:3145	a bare ~new constructs an instance on the oracle
+Bag	supplier	instance	covered	mthBagSupplier	collclasses.xml:3164	a bare ~new constructs an instance on the oracle
+Bag	union	instance	covered	mthBagUnion	collclasses.xml:3187	a bare ~new constructs an instance on the oracle
+Bag	uniqueIndexes	instance	covered	mthBagUniqueIndexes	collclasses.xml:3206	a bare ~new constructs an instance on the oracle
+Bag	xor	instance	covered	mthBagXor	collclasses.xml:3223	a bare ~new constructs an instance on the oracle
 Bag	disjoint	instance	covered	mthCollectionDisjoint	collclasses.xml:340	a bare ~new constructs an instance on the oracle
 Bag	equivalent	instance	covered	mthCollectionEquivalent	collclasses.xml:363	a bare ~new constructs an instance on the oracle
-CircularQueue	of	class	covered	mthCircularQueueOf	collclasses.xml:3336	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	append	instance	covered	mthCircularQueueAppend	collclasses.xml:3382	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	init	instance	covered	mthCircularQueueInit	collclasses.xml:3360	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	insert	instance	covered	mthCircularQueueInsert	collclasses.xml:3402	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	intersection	instance	covered	mthCircularQueueIntersection	collclasses.xml:3433	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	makeArray	instance	covered	mthCircularQueueMakeArray	collclasses.xml:3454	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	makeString	instance	covered	mthCircularQueueMakeString	collclasses.xml:3497	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	push	instance	covered	mthCircularQueuePush	collclasses.xml:3544	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	queue	instance	covered	mthCircularQueueQueue	collclasses.xml:3585	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	resize	instance	covered	mthCircularQueueResize	collclasses.xml:3623	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	section	instance	covered	mthCircularQueueSection	collclasses.xml:3675	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	size	instance	covered	mthCircularQueueSize	collclasses.xml:3715	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	string	instance	covered	mthCircularQueueString	collclasses.xml:3735	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	supplier	instance	covered	mthCircularQueueSupplier	collclasses.xml:3780	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	union	instance	covered	mthCircularQueueUnion	collclasses.xml:3822	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	xor	instance	covered	mthCircularQueueXor	collclasses.xml:3853	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	of	class	covered	mthCircularQueueOf	collclasses.xml:3340	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	append	instance	covered	mthCircularQueueAppend	collclasses.xml:3386	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	init	instance	covered	mthCircularQueueInit	collclasses.xml:3364	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	insert	instance	covered	mthCircularQueueInsert	collclasses.xml:3406	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	intersection	instance	covered	mthCircularQueueIntersection	collclasses.xml:3437	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	makeArray	instance	covered	mthCircularQueueMakeArray	collclasses.xml:3458	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	makeString	instance	covered	mthCircularQueueMakeString	collclasses.xml:3501	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	push	instance	covered	mthCircularQueuePush	collclasses.xml:3548	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	queue	instance	covered	mthCircularQueueQueue	collclasses.xml:3589	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	resize	instance	covered	mthCircularQueueResize	collclasses.xml:3627	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	section	instance	covered	mthCircularQueueSection	collclasses.xml:3679	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	size	instance	covered	mthCircularQueueSize	collclasses.xml:3719	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	string	instance	covered	mthCircularQueueString	collclasses.xml:3739	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	supplier	instance	covered	mthCircularQueueSupplier	collclasses.xml:3784	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	union	instance	covered	mthCircularQueueUnion	collclasses.xml:3826	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	xor	instance	covered	mthCircularQueueXor	collclasses.xml:3857	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
 CircularQueue	[]	instance	covered	mthCollectionAtGet	collclasses.xml:221	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
 CircularQueue	[]=	instance	covered	mthCollectionPutSet	collclasses.xml:244	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
 CircularQueue	allIndexes	instance	covered	mthCollectionAllIndexes	collclasses.xml:262	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
@@ -587,37 +587,37 @@ CircularQueue	sort	instance	covered	mthOrderedCollectionSort	collclasses.xml:107
 CircularQueue	sortWith	instance	covered	mthOrderedCollectionSortWith	collclasses.xml:1092	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
 CircularQueue	stableSort	instance	covered	mthOrderedCollectionStableSort	collclasses.xml:1112	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
 CircularQueue	stableSortWith	instance	covered	mthOrderedCollectionStableSortWith	collclasses.xml:1131	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	new	class	covered	mthQueueNew	collclasses.xml:6077	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	empty	instance	covered	mthQueueEmpty	collclasses.xml:6262	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	isEmpty	instance	covered	mthQueueIsEmpty	collclasses.xml:6429	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	peek	instance	covered	mthQueuePeek	collclasses.xml:6539	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	pull	instance	covered	mthQueuePull	collclasses.xml:6574	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	remove	instance	covered	mthQueueRemove	collclasses.xml:6644	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-CircularQueue	removeItem	instance	covered	mthQueueRemoveItem	collclasses.xml:6663	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
-Directory	new	class	covered	mthDirectoryNew	collclasses.xml:4042	a bare ~new constructs an instance on the oracle
-Directory	[]	instance	covered	mthDirectoryAtGet	collclasses.xml:4066	a bare ~new constructs an instance on the oracle
-Directory	[]=	instance	covered	mthDirectoryPutSet	collclasses.xml:4084	a bare ~new constructs an instance on the oracle
-Directory	allIndexes	instance	covered	mthDirectoryAllIndexes	collclasses.xml:4103	a bare ~new constructs an instance on the oracle
-Directory	allItems	instance	covered	mthDirectoryAllItems	collclasses.xml:4120	a bare ~new constructs an instance on the oracle
-Directory	at	instance	covered	mthDirectoryAt	collclasses.xml:4138	a bare ~new constructs an instance on the oracle
-Directory	empty	instance	covered	mthDirectoryEmpty	collclasses.xml:4165	a bare ~new constructs an instance on the oracle
-Directory	entry	instance	covered	mthDirectoryEntry	collclasses.xml:4184	a bare ~new constructs an instance on the oracle
-Directory	hasEntry	instance	covered	mthDirectoryHasEntry	collclasses.xml:4206	a bare ~new constructs an instance on the oracle
-Directory	hasIndex	instance	covered	mthDirectoryHasIndex	collclasses.xml:4224	a bare ~new constructs an instance on the oracle
-Directory	hasItem	instance	covered	mthDirectoryHasItem	collclasses.xml:4243	a bare ~new constructs an instance on the oracle
-Directory	index	instance	covered	mthDirectoryIndex	collclasses.xml:4263	a bare ~new constructs an instance on the oracle
-Directory	isEmpty	instance	covered	mthDirectoryIsEmpty	collclasses.xml:4284	a bare ~new constructs an instance on the oracle
-Directory	items	instance	covered	mthDirectoryItems	collclasses.xml:4302	a bare ~new constructs an instance on the oracle
-Directory	makeArray	instance	covered	mthDirectoryMakeArray	collclasses.xml:4318	a bare ~new constructs an instance on the oracle
-Directory	put	instance	covered	mthDirectoryPut	collclasses.xml:4337	a bare ~new constructs an instance on the oracle
-Directory	remove	instance	covered	mthDirectoryRemove	collclasses.xml:4357	a bare ~new constructs an instance on the oracle
-Directory	removeEntry	instance	covered	mthDirectoryRemoveEntry	collclasses.xml:4382	a bare ~new constructs an instance on the oracle
-Directory	removeItem	instance	covered	mthDirectoryRemoveItem	collclasses.xml:4408	a bare ~new constructs an instance on the oracle
-Directory	setEntry	instance	covered	mthDirectorySetEntry	collclasses.xml:4428	a bare ~new constructs an instance on the oracle
-Directory	setMethod	instance	covered	mthDirectorySetMethod	collclasses.xml:4449	a bare ~new constructs an instance on the oracle
-Directory	supplier	instance	covered	mthDirectorySupplier	collclasses.xml:4490	a bare ~new constructs an instance on the oracle
-Directory	unknown	instance	covered	mthDirectoryUnknown	collclasses.xml:4510	a bare ~new constructs an instance on the oracle
-Directory	unsetMethod	instance	covered	mthDirectoryUnsetMethod	collclasses.xml:4542	a bare ~new constructs an instance on the oracle
+CircularQueue	new	class	covered	mthQueueNew	collclasses.xml:6081	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	empty	instance	covered	mthQueueEmpty	collclasses.xml:6266	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	isEmpty	instance	covered	mthQueueIsEmpty	collclasses.xml:6433	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	peek	instance	covered	mthQueuePeek	collclasses.xml:6543	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	pull	instance	covered	mthQueuePull	collclasses.xml:6578	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	remove	instance	covered	mthQueueRemove	collclasses.xml:6648	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+CircularQueue	removeItem	instance	covered	mthQueueRemoveItem	collclasses.xml:6667	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle
+Directory	new	class	covered	mthDirectoryNew	collclasses.xml:4046	a bare ~new constructs an instance on the oracle
+Directory	[]	instance	covered	mthDirectoryAtGet	collclasses.xml:4070	a bare ~new constructs an instance on the oracle
+Directory	[]=	instance	covered	mthDirectoryPutSet	collclasses.xml:4088	a bare ~new constructs an instance on the oracle
+Directory	allIndexes	instance	covered	mthDirectoryAllIndexes	collclasses.xml:4107	a bare ~new constructs an instance on the oracle
+Directory	allItems	instance	covered	mthDirectoryAllItems	collclasses.xml:4124	a bare ~new constructs an instance on the oracle
+Directory	at	instance	covered	mthDirectoryAt	collclasses.xml:4142	a bare ~new constructs an instance on the oracle
+Directory	empty	instance	covered	mthDirectoryEmpty	collclasses.xml:4169	a bare ~new constructs an instance on the oracle
+Directory	entry	instance	covered	mthDirectoryEntry	collclasses.xml:4188	a bare ~new constructs an instance on the oracle
+Directory	hasEntry	instance	covered	mthDirectoryHasEntry	collclasses.xml:4210	a bare ~new constructs an instance on the oracle
+Directory	hasIndex	instance	covered	mthDirectoryHasIndex	collclasses.xml:4228	a bare ~new constructs an instance on the oracle
+Directory	hasItem	instance	covered	mthDirectoryHasItem	collclasses.xml:4247	a bare ~new constructs an instance on the oracle
+Directory	index	instance	covered	mthDirectoryIndex	collclasses.xml:4267	a bare ~new constructs an instance on the oracle
+Directory	isEmpty	instance	covered	mthDirectoryIsEmpty	collclasses.xml:4288	a bare ~new constructs an instance on the oracle
+Directory	items	instance	covered	mthDirectoryItems	collclasses.xml:4306	a bare ~new constructs an instance on the oracle
+Directory	makeArray	instance	covered	mthDirectoryMakeArray	collclasses.xml:4322	a bare ~new constructs an instance on the oracle
+Directory	put	instance	covered	mthDirectoryPut	collclasses.xml:4341	a bare ~new constructs an instance on the oracle
+Directory	remove	instance	covered	mthDirectoryRemove	collclasses.xml:4361	a bare ~new constructs an instance on the oracle
+Directory	removeEntry	instance	covered	mthDirectoryRemoveEntry	collclasses.xml:4386	a bare ~new constructs an instance on the oracle
+Directory	removeItem	instance	covered	mthDirectoryRemoveItem	collclasses.xml:4412	a bare ~new constructs an instance on the oracle
+Directory	setEntry	instance	covered	mthDirectorySetEntry	collclasses.xml:4432	a bare ~new constructs an instance on the oracle
+Directory	setMethod	instance	covered	mthDirectorySetMethod	collclasses.xml:4453	a bare ~new constructs an instance on the oracle
+Directory	supplier	instance	covered	mthDirectorySupplier	collclasses.xml:4494	a bare ~new constructs an instance on the oracle
+Directory	unknown	instance	covered	mthDirectoryUnknown	collclasses.xml:4514	a bare ~new constructs an instance on the oracle
+Directory	unsetMethod	instance	covered	mthDirectoryUnsetMethod	collclasses.xml:4546	a bare ~new constructs an instance on the oracle
 Directory	difference	instance	covered	mthCollectionDifference	collclasses.xml:318	a bare ~new constructs an instance on the oracle
 Directory	disjoint	instance	covered	mthCollectionDisjoint	collclasses.xml:340	a bare ~new constructs an instance on the oracle
 Directory	equivalent	instance	covered	mthCollectionEquivalent	collclasses.xml:363	a bare ~new constructs an instance on the oracle
@@ -627,23 +627,23 @@ Directory	union	instance	covered	mthCollectionUnion	collclasses.xml:560	a bare ~
 Directory	xor	instance	covered	mthCollectionXor	collclasses.xml:588	a bare ~new constructs an instance on the oracle
 Directory	of	class	covered	mthMapCollectionOf	collclasses.xml:668	a bare ~new constructs an instance on the oracle
 Directory	putAll	instance	covered	mthMapCollectionPutAll	collclasses.xml:714	a bare ~new constructs an instance on the oracle
-IdentityTable	new	class	covered	mthIdentityTableNew	collclasses.xml:4687	a bare ~new constructs an instance on the oracle
-IdentityTable	[]	instance	covered	mthIdentityTableAtGet	collclasses.xml:4711	a bare ~new constructs an instance on the oracle
-IdentityTable	[]=	instance	covered	mthIdentityTablePutSet	collclasses.xml:4730	a bare ~new constructs an instance on the oracle
-IdentityTable	allIndexes	instance	covered	mthIdentityTableAllIndexes	collclasses.xml:4750	a bare ~new constructs an instance on the oracle
-IdentityTable	allItems	instance	covered	mthIdentityTableAllItems	collclasses.xml:4766	a bare ~new constructs an instance on the oracle
-IdentityTable	at	instance	covered	mthIdentityTableAt	collclasses.xml:4782	a bare ~new constructs an instance on the oracle
-IdentityTable	empty	instance	covered	mthIdentityTableEmpty	collclasses.xml:4801	a bare ~new constructs an instance on the oracle
-IdentityTable	hasIndex	instance	covered	mthIdentityTableHasIndex	collclasses.xml:4817	a bare ~new constructs an instance on the oracle
-IdentityTable	hasItem	instance	covered	mthIdentityTableHasItem	collclasses.xml:4835	a bare ~new constructs an instance on the oracle
-IdentityTable	index	instance	covered	mthIdentityTableIndex	collclasses.xml:4853	a bare ~new constructs an instance on the oracle
-IdentityTable	isEmpty	instance	covered	mthIdentityTableIsEmpty	collclasses.xml:4872	a bare ~new constructs an instance on the oracle
-IdentityTable	items	instance	covered	mthIdentityTableItems	collclasses.xml:4890	a bare ~new constructs an instance on the oracle
-IdentityTable	makeArray	instance	covered	mthIdentityTableMakeArray	collclasses.xml:4906	a bare ~new constructs an instance on the oracle
-IdentityTable	put	instance	covered	mthIdentityTablePut	collclasses.xml:4925	a bare ~new constructs an instance on the oracle
-IdentityTable	remove	instance	covered	mthIdentityTableRemove	collclasses.xml:4944	a bare ~new constructs an instance on the oracle
-IdentityTable	removeItem	instance	covered	mthIdentityTableRemoveItem	collclasses.xml:4963	a bare ~new constructs an instance on the oracle
-IdentityTable	supplier	instance	covered	mthIdentityTableSupplier	collclasses.xml:4982	a bare ~new constructs an instance on the oracle
+IdentityTable	new	class	covered	mthIdentityTableNew	collclasses.xml:4691	a bare ~new constructs an instance on the oracle
+IdentityTable	[]	instance	covered	mthIdentityTableAtGet	collclasses.xml:4715	a bare ~new constructs an instance on the oracle
+IdentityTable	[]=	instance	covered	mthIdentityTablePutSet	collclasses.xml:4734	a bare ~new constructs an instance on the oracle
+IdentityTable	allIndexes	instance	covered	mthIdentityTableAllIndexes	collclasses.xml:4754	a bare ~new constructs an instance on the oracle
+IdentityTable	allItems	instance	covered	mthIdentityTableAllItems	collclasses.xml:4770	a bare ~new constructs an instance on the oracle
+IdentityTable	at	instance	covered	mthIdentityTableAt	collclasses.xml:4786	a bare ~new constructs an instance on the oracle
+IdentityTable	empty	instance	covered	mthIdentityTableEmpty	collclasses.xml:4805	a bare ~new constructs an instance on the oracle
+IdentityTable	hasIndex	instance	covered	mthIdentityTableHasIndex	collclasses.xml:4821	a bare ~new constructs an instance on the oracle
+IdentityTable	hasItem	instance	covered	mthIdentityTableHasItem	collclasses.xml:4839	a bare ~new constructs an instance on the oracle
+IdentityTable	index	instance	covered	mthIdentityTableIndex	collclasses.xml:4857	a bare ~new constructs an instance on the oracle
+IdentityTable	isEmpty	instance	covered	mthIdentityTableIsEmpty	collclasses.xml:4876	a bare ~new constructs an instance on the oracle
+IdentityTable	items	instance	covered	mthIdentityTableItems	collclasses.xml:4894	a bare ~new constructs an instance on the oracle
+IdentityTable	makeArray	instance	covered	mthIdentityTableMakeArray	collclasses.xml:4910	a bare ~new constructs an instance on the oracle
+IdentityTable	put	instance	covered	mthIdentityTablePut	collclasses.xml:4929	a bare ~new constructs an instance on the oracle
+IdentityTable	remove	instance	covered	mthIdentityTableRemove	collclasses.xml:4948	a bare ~new constructs an instance on the oracle
+IdentityTable	removeItem	instance	covered	mthIdentityTableRemoveItem	collclasses.xml:4967	a bare ~new constructs an instance on the oracle
+IdentityTable	supplier	instance	covered	mthIdentityTableSupplier	collclasses.xml:4986	a bare ~new constructs an instance on the oracle
 IdentityTable	difference	instance	covered	mthCollectionDifference	collclasses.xml:318	a bare ~new constructs an instance on the oracle
 IdentityTable	disjoint	instance	covered	mthCollectionDisjoint	collclasses.xml:340	a bare ~new constructs an instance on the oracle
 IdentityTable	equivalent	instance	covered	mthCollectionEquivalent	collclasses.xml:363	a bare ~new constructs an instance on the oracle
@@ -653,34 +653,34 @@ IdentityTable	union	instance	covered	mthCollectionUnion	collclasses.xml:560	a ba
 IdentityTable	xor	instance	covered	mthCollectionXor	collclasses.xml:588	a bare ~new constructs an instance on the oracle
 IdentityTable	of	class	covered	mthMapCollectionOf	collclasses.xml:668	a bare ~new constructs an instance on the oracle
 IdentityTable	putAll	instance	covered	mthMapCollectionPutAll	collclasses.xml:714	a bare ~new constructs an instance on the oracle
-List	new	class	covered	mthListNew	collclasses.xml:5088	a bare ~new constructs an instance on the oracle
-List	of	class	covered	mthListOf	collclasses.xml:5109	a bare ~new constructs an instance on the oracle
-List	[]	instance	covered	mthListAtGet	collclasses.xml:5126	a bare ~new constructs an instance on the oracle
-List	[]=	instance	covered	mthListPutSet	collclasses.xml:5144	a bare ~new constructs an instance on the oracle
-List	allIndexes	instance	covered	mthListAllIndexes	collclasses.xml:5162	a bare ~new constructs an instance on the oracle
-List	allItems	instance	covered	mthListAllItems	collclasses.xml:5179	a bare ~new constructs an instance on the oracle
-List	append	instance	covered	mthListAppend	collclasses.xml:5196	a bare ~new constructs an instance on the oracle
-List	at	instance	covered	mthListAt	collclasses.xml:5214	a bare ~new constructs an instance on the oracle
-List	delete	instance	covered	mthListDelete	collclasses.xml:5233	a bare ~new constructs an instance on the oracle
-List	empty	instance	covered	mthListEmpty	collclasses.xml:5259	a bare ~new constructs an instance on the oracle
-List	first	instance	covered	mthListFirst	collclasses.xml:5275	a bare ~new constructs an instance on the oracle
-List	firstItem	instance	covered	mthListFirstItem	collclasses.xml:5293	a bare ~new constructs an instance on the oracle
-List	hasIndex	instance	covered	mthListHasIndex	collclasses.xml:5318	a bare ~new constructs an instance on the oracle
-List	hasItem	instance	covered	mthListHasItem	collclasses.xml:5337	a bare ~new constructs an instance on the oracle
-List	index	instance	covered	mthListIndex	collclasses.xml:5357	a bare ~new constructs an instance on the oracle
-List	insert	instance	covered	mthListInsert	collclasses.xml:5377	a bare ~new constructs an instance on the oracle
-List	isEmpty	instance	covered	mthListIsEmpty	collclasses.xml:5435	a bare ~new constructs an instance on the oracle
-List	items	instance	covered	mthListItems	collclasses.xml:5453	a bare ~new constructs an instance on the oracle
-List	last	instance	covered	mthListLast	collclasses.xml:5469	a bare ~new constructs an instance on the oracle
-List	lastItem	instance	covered	mthListLastItem	collclasses.xml:5486	a bare ~new constructs an instance on the oracle
-List	makeArray	instance	covered	mthListMakeArray	collclasses.xml:5503	a bare ~new constructs an instance on the oracle
-List	next	instance	covered	mthListNext	collclasses.xml:5522	a bare ~new constructs an instance on the oracle
-List	previous	instance	covered	mthListPrevious	collclasses.xml:5541	a bare ~new constructs an instance on the oracle
-List	put	instance	covered	mthListPut	collclasses.xml:5560	a bare ~new constructs an instance on the oracle
-List	remove	instance	covered	mthListRemove	collclasses.xml:5580	a bare ~new constructs an instance on the oracle
-List	removeItem	instance	covered	mthListRemoveItem	collclasses.xml:5604	a bare ~new constructs an instance on the oracle
-List	section	instance	covered	mthListSection	collclasses.xml:5625	a bare ~new constructs an instance on the oracle
-List	supplier	instance	covered	mthListSupplier	collclasses.xml:5651	a bare ~new constructs an instance on the oracle
+List	new	class	covered	mthListNew	collclasses.xml:5092	a bare ~new constructs an instance on the oracle
+List	of	class	covered	mthListOf	collclasses.xml:5113	a bare ~new constructs an instance on the oracle
+List	[]	instance	covered	mthListAtGet	collclasses.xml:5130	a bare ~new constructs an instance on the oracle
+List	[]=	instance	covered	mthListPutSet	collclasses.xml:5148	a bare ~new constructs an instance on the oracle
+List	allIndexes	instance	covered	mthListAllIndexes	collclasses.xml:5166	a bare ~new constructs an instance on the oracle
+List	allItems	instance	covered	mthListAllItems	collclasses.xml:5183	a bare ~new constructs an instance on the oracle
+List	append	instance	covered	mthListAppend	collclasses.xml:5200	a bare ~new constructs an instance on the oracle
+List	at	instance	covered	mthListAt	collclasses.xml:5218	a bare ~new constructs an instance on the oracle
+List	delete	instance	covered	mthListDelete	collclasses.xml:5237	a bare ~new constructs an instance on the oracle
+List	empty	instance	covered	mthListEmpty	collclasses.xml:5263	a bare ~new constructs an instance on the oracle
+List	first	instance	covered	mthListFirst	collclasses.xml:5279	a bare ~new constructs an instance on the oracle
+List	firstItem	instance	covered	mthListFirstItem	collclasses.xml:5297	a bare ~new constructs an instance on the oracle
+List	hasIndex	instance	covered	mthListHasIndex	collclasses.xml:5322	a bare ~new constructs an instance on the oracle
+List	hasItem	instance	covered	mthListHasItem	collclasses.xml:5341	a bare ~new constructs an instance on the oracle
+List	index	instance	covered	mthListIndex	collclasses.xml:5361	a bare ~new constructs an instance on the oracle
+List	insert	instance	covered	mthListInsert	collclasses.xml:5381	a bare ~new constructs an instance on the oracle
+List	isEmpty	instance	covered	mthListIsEmpty	collclasses.xml:5439	a bare ~new constructs an instance on the oracle
+List	items	instance	covered	mthListItems	collclasses.xml:5457	a bare ~new constructs an instance on the oracle
+List	last	instance	covered	mthListLast	collclasses.xml:5473	a bare ~new constructs an instance on the oracle
+List	lastItem	instance	covered	mthListLastItem	collclasses.xml:5490	a bare ~new constructs an instance on the oracle
+List	makeArray	instance	covered	mthListMakeArray	collclasses.xml:5507	a bare ~new constructs an instance on the oracle
+List	next	instance	covered	mthListNext	collclasses.xml:5526	a bare ~new constructs an instance on the oracle
+List	previous	instance	covered	mthListPrevious	collclasses.xml:5545	a bare ~new constructs an instance on the oracle
+List	put	instance	covered	mthListPut	collclasses.xml:5564	a bare ~new constructs an instance on the oracle
+List	remove	instance	covered	mthListRemove	collclasses.xml:5584	a bare ~new constructs an instance on the oracle
+List	removeItem	instance	covered	mthListRemoveItem	collclasses.xml:5608	a bare ~new constructs an instance on the oracle
+List	section	instance	covered	mthListSection	collclasses.xml:5629	a bare ~new constructs an instance on the oracle
+List	supplier	instance	covered	mthListSupplier	collclasses.xml:5655	a bare ~new constructs an instance on the oracle
 List	difference	instance	covered	mthCollectionDifference	collclasses.xml:318	a bare ~new constructs an instance on the oracle
 List	disjoint	instance	covered	mthCollectionDisjoint	collclasses.xml:340	a bare ~new constructs an instance on the oracle
 List	equivalent	instance	covered	mthCollectionEquivalent	collclasses.xml:363	a bare ~new constructs an instance on the oracle
@@ -693,17 +693,17 @@ List	sort	instance	covered	mthOrderedCollectionSort	collclasses.xml:1073	a bare 
 List	sortWith	instance	covered	mthOrderedCollectionSortWith	collclasses.xml:1092	a bare ~new constructs an instance on the oracle
 List	stableSort	instance	covered	mthOrderedCollectionStableSort	collclasses.xml:1112	a bare ~new constructs an instance on the oracle
 List	stableSortWith	instance	covered	mthOrderedCollectionStableSortWith	collclasses.xml:1131	a bare ~new constructs an instance on the oracle
-Properties	load	class	covered	mthPropertiesLoadClsMth	collclasses.xml:5741	a bare ~new constructs an instance on the oracle
-Properties	[]=	instance	covered	mthPropertiesPutSet	collclasses.xml:5787	a bare ~new constructs an instance on the oracle
-Properties	getLogical	instance	covered	mthPropertiesGetLogical	collclasses.xml:5806	a bare ~new constructs an instance on the oracle
-Properties	getProperty	instance	covered	mthPropertiesGetProperty	collclasses.xml:5827	a bare ~new constructs an instance on the oracle
-Properties	getWhole	instance	covered	mthPropertiesGetWhole	collclasses.xml:5846	a bare ~new constructs an instance on the oracle
-Properties	load	instance	covered	mthPropertiesLoad	collclasses.xml:5865	a bare ~new constructs an instance on the oracle
-Properties	put	instance	covered	mthPropertiesPut	collclasses.xml:5891	a bare ~new constructs an instance on the oracle
-Properties	save	instance	covered	mthPropertiesSave	collclasses.xml:5912	a bare ~new constructs an instance on the oracle
-Properties	setLogical	instance	covered	mthPropertiesSetLogical	collclasses.xml:5934	a bare ~new constructs an instance on the oracle
-Properties	setProperty	instance	covered	mthPropertiesSetProperty	collclasses.xml:5953	a bare ~new constructs an instance on the oracle
-Properties	setWhole	instance	covered	mthPropertiesSetWhole	collclasses.xml:5970	a bare ~new constructs an instance on the oracle
+Properties	load	class	covered	mthPropertiesLoadClsMth	collclasses.xml:5745	a bare ~new constructs an instance on the oracle
+Properties	[]=	instance	covered	mthPropertiesPutSet	collclasses.xml:5791	a bare ~new constructs an instance on the oracle
+Properties	getLogical	instance	covered	mthPropertiesGetLogical	collclasses.xml:5810	a bare ~new constructs an instance on the oracle
+Properties	getProperty	instance	covered	mthPropertiesGetProperty	collclasses.xml:5831	a bare ~new constructs an instance on the oracle
+Properties	getWhole	instance	covered	mthPropertiesGetWhole	collclasses.xml:5850	a bare ~new constructs an instance on the oracle
+Properties	load	instance	covered	mthPropertiesLoad	collclasses.xml:5869	a bare ~new constructs an instance on the oracle
+Properties	put	instance	covered	mthPropertiesPut	collclasses.xml:5895	a bare ~new constructs an instance on the oracle
+Properties	save	instance	covered	mthPropertiesSave	collclasses.xml:5916	a bare ~new constructs an instance on the oracle
+Properties	setLogical	instance	covered	mthPropertiesSetLogical	collclasses.xml:5938	a bare ~new constructs an instance on the oracle
+Properties	setProperty	instance	covered	mthPropertiesSetProperty	collclasses.xml:5957	a bare ~new constructs an instance on the oracle
+Properties	setWhole	instance	covered	mthPropertiesSetWhole	collclasses.xml:5974	a bare ~new constructs an instance on the oracle
 Properties	[]	instance	covered	mthCollectionAtGet	collclasses.xml:221	a bare ~new constructs an instance on the oracle
 Properties	allIndexes	instance	covered	mthCollectionAllIndexes	collclasses.xml:262	a bare ~new constructs an instance on the oracle
 Properties	allItems	instance	covered	mthCollectionAllItems	collclasses.xml:280	a bare ~new constructs an instance on the oracle
@@ -723,51 +723,51 @@ Properties	union	instance	covered	mthCollectionUnion	collclasses.xml:560	a bare 
 Properties	xor	instance	covered	mthCollectionXor	collclasses.xml:588	a bare ~new constructs an instance on the oracle
 Properties	of	class	covered	mthMapCollectionOf	collclasses.xml:668	a bare ~new constructs an instance on the oracle
 Properties	putAll	instance	covered	mthMapCollectionPutAll	collclasses.xml:714	a bare ~new constructs an instance on the oracle
-Properties	new	class	covered	mthDirectoryNew	collclasses.xml:4042	a bare ~new constructs an instance on the oracle
-Properties	empty	instance	covered	mthDirectoryEmpty	collclasses.xml:4165	a bare ~new constructs an instance on the oracle
-Properties	entry	instance	covered	mthDirectoryEntry	collclasses.xml:4184	a bare ~new constructs an instance on the oracle
-Properties	hasEntry	instance	covered	mthDirectoryHasEntry	collclasses.xml:4206	a bare ~new constructs an instance on the oracle
-Properties	isEmpty	instance	covered	mthDirectoryIsEmpty	collclasses.xml:4284	a bare ~new constructs an instance on the oracle
-Properties	remove	instance	covered	mthDirectoryRemove	collclasses.xml:4357	a bare ~new constructs an instance on the oracle
-Properties	removeEntry	instance	covered	mthDirectoryRemoveEntry	collclasses.xml:4382	a bare ~new constructs an instance on the oracle
-Properties	removeItem	instance	covered	mthDirectoryRemoveItem	collclasses.xml:4408	a bare ~new constructs an instance on the oracle
-Properties	setEntry	instance	covered	mthDirectorySetEntry	collclasses.xml:4428	a bare ~new constructs an instance on the oracle
-Properties	setMethod	instance	covered	mthDirectorySetMethod	collclasses.xml:4449	a bare ~new constructs an instance on the oracle
-Properties	unknown	instance	covered	mthDirectoryUnknown	collclasses.xml:4510	a bare ~new constructs an instance on the oracle
-Properties	unsetMethod	instance	covered	mthDirectoryUnsetMethod	collclasses.xml:4542	a bare ~new constructs an instance on the oracle
-Queue	new	class	covered	mthQueueNew	collclasses.xml:6077	a bare ~new constructs an instance on the oracle
-Queue	of	class	covered	mthQueueOf	collclasses.xml:6101	a bare ~new constructs an instance on the oracle
-Queue	[]	instance	covered	mthQueueAtGet	collclasses.xml:6118	a bare ~new constructs an instance on the oracle
-Queue	[]=	instance	covered	mthQueuePutSet	collclasses.xml:6136	a bare ~new constructs an instance on the oracle
-Queue	allIndexes	instance	covered	mthQueueAllIndexes	collclasses.xml:6156	a bare ~new constructs an instance on the oracle
-Queue	allItems	instance	covered	mthQueueAllItems	collclasses.xml:6177	a bare ~new constructs an instance on the oracle
-Queue	append	instance	covered	mthQueueAppend	collclasses.xml:6193	a bare ~new constructs an instance on the oracle
-Queue	at	instance	covered	mthQueueAt	collclasses.xml:6210	a bare ~new constructs an instance on the oracle
-Queue	delete	instance	covered	mthQueueDelete	collclasses.xml:6228	a bare ~new constructs an instance on the oracle
-Queue	empty	instance	covered	mthQueueEmpty	collclasses.xml:6262	a bare ~new constructs an instance on the oracle
-Queue	first	instance	covered	mthQueueFirst	collclasses.xml:6278	a bare ~new constructs an instance on the oracle
-Queue	firstItem	instance	covered	mthQueueFirstItem	collclasses.xml:6295	a bare ~new constructs an instance on the oracle
-Queue	hasIndex	instance	covered	mthQueueHasIndex	collclasses.xml:6312	a bare ~new constructs an instance on the oracle
-Queue	hasItem	instance	covered	mthQueueHasItem	collclasses.xml:6330	a bare ~new constructs an instance on the oracle
-Queue	index	instance	covered	mthQueueIndex	collclasses.xml:6350	a bare ~new constructs an instance on the oracle
-Queue	insert	instance	covered	mthQueueInsert	collclasses.xml:6370	a bare ~new constructs an instance on the oracle
-Queue	isEmpty	instance	covered	mthQueueIsEmpty	collclasses.xml:6429	a bare ~new constructs an instance on the oracle
-Queue	items	instance	covered	mthQueueItems	collclasses.xml:6447	a bare ~new constructs an instance on the oracle
-Queue	last	instance	covered	mthQueueLast	collclasses.xml:6467	a bare ~new constructs an instance on the oracle
-Queue	lastItem	instance	covered	mthQueueLastItem	collclasses.xml:6484	a bare ~new constructs an instance on the oracle
-Queue	makeArray	instance	covered	mthQueueMakeArray	collclasses.xml:6502	a bare ~new constructs an instance on the oracle
-Queue	next	instance	covered	mthQueueNext	collclasses.xml:6521	a bare ~new constructs an instance on the oracle
-Queue	peek	instance	covered	mthQueuePeek	collclasses.xml:6539	a bare ~new constructs an instance on the oracle
-Queue	previous	instance	covered	mthQueuePrevious	collclasses.xml:6556	a bare ~new constructs an instance on the oracle
-Queue	pull	instance	covered	mthQueuePull	collclasses.xml:6574	a bare ~new constructs an instance on the oracle
-Queue	push	instance	covered	mthQueuePush	collclasses.xml:6591	a bare ~new constructs an instance on the oracle
-Queue	put	instance	covered	mthQueuePut	collclasses.xml:6608	a bare ~new constructs an instance on the oracle
-Queue	queue	instance	covered	mthQueueQueue	collclasses.xml:6627	a bare ~new constructs an instance on the oracle
-Queue	remove	instance	covered	mthQueueRemove	collclasses.xml:6644	a bare ~new constructs an instance on the oracle
-Queue	removeItem	instance	covered	mthQueueRemoveItem	collclasses.xml:6663	a bare ~new constructs an instance on the oracle
-Queue	section	instance	covered	mthQueueSection	collclasses.xml:6683	a bare ~new constructs an instance on the oracle
-Queue	size	instance	covered	mthQueueSize	collclasses.xml:6711	a bare ~new constructs an instance on the oracle
-Queue	supplier	instance	covered	mthQueueSupplier	collclasses.xml:6728	a bare ~new constructs an instance on the oracle
+Properties	new	class	covered	mthDirectoryNew	collclasses.xml:4046	a bare ~new constructs an instance on the oracle
+Properties	empty	instance	covered	mthDirectoryEmpty	collclasses.xml:4169	a bare ~new constructs an instance on the oracle
+Properties	entry	instance	covered	mthDirectoryEntry	collclasses.xml:4188	a bare ~new constructs an instance on the oracle
+Properties	hasEntry	instance	covered	mthDirectoryHasEntry	collclasses.xml:4210	a bare ~new constructs an instance on the oracle
+Properties	isEmpty	instance	covered	mthDirectoryIsEmpty	collclasses.xml:4288	a bare ~new constructs an instance on the oracle
+Properties	remove	instance	covered	mthDirectoryRemove	collclasses.xml:4361	a bare ~new constructs an instance on the oracle
+Properties	removeEntry	instance	covered	mthDirectoryRemoveEntry	collclasses.xml:4386	a bare ~new constructs an instance on the oracle
+Properties	removeItem	instance	covered	mthDirectoryRemoveItem	collclasses.xml:4412	a bare ~new constructs an instance on the oracle
+Properties	setEntry	instance	covered	mthDirectorySetEntry	collclasses.xml:4432	a bare ~new constructs an instance on the oracle
+Properties	setMethod	instance	covered	mthDirectorySetMethod	collclasses.xml:4453	a bare ~new constructs an instance on the oracle
+Properties	unknown	instance	covered	mthDirectoryUnknown	collclasses.xml:4514	a bare ~new constructs an instance on the oracle
+Properties	unsetMethod	instance	covered	mthDirectoryUnsetMethod	collclasses.xml:4546	a bare ~new constructs an instance on the oracle
+Queue	new	class	covered	mthQueueNew	collclasses.xml:6081	a bare ~new constructs an instance on the oracle
+Queue	of	class	covered	mthQueueOf	collclasses.xml:6105	a bare ~new constructs an instance on the oracle
+Queue	[]	instance	covered	mthQueueAtGet	collclasses.xml:6122	a bare ~new constructs an instance on the oracle
+Queue	[]=	instance	covered	mthQueuePutSet	collclasses.xml:6140	a bare ~new constructs an instance on the oracle
+Queue	allIndexes	instance	covered	mthQueueAllIndexes	collclasses.xml:6160	a bare ~new constructs an instance on the oracle
+Queue	allItems	instance	covered	mthQueueAllItems	collclasses.xml:6181	a bare ~new constructs an instance on the oracle
+Queue	append	instance	covered	mthQueueAppend	collclasses.xml:6197	a bare ~new constructs an instance on the oracle
+Queue	at	instance	covered	mthQueueAt	collclasses.xml:6214	a bare ~new constructs an instance on the oracle
+Queue	delete	instance	covered	mthQueueDelete	collclasses.xml:6232	a bare ~new constructs an instance on the oracle
+Queue	empty	instance	covered	mthQueueEmpty	collclasses.xml:6266	a bare ~new constructs an instance on the oracle
+Queue	first	instance	covered	mthQueueFirst	collclasses.xml:6282	a bare ~new constructs an instance on the oracle
+Queue	firstItem	instance	covered	mthQueueFirstItem	collclasses.xml:6299	a bare ~new constructs an instance on the oracle
+Queue	hasIndex	instance	covered	mthQueueHasIndex	collclasses.xml:6316	a bare ~new constructs an instance on the oracle
+Queue	hasItem	instance	covered	mthQueueHasItem	collclasses.xml:6334	a bare ~new constructs an instance on the oracle
+Queue	index	instance	covered	mthQueueIndex	collclasses.xml:6354	a bare ~new constructs an instance on the oracle
+Queue	insert	instance	covered	mthQueueInsert	collclasses.xml:6374	a bare ~new constructs an instance on the oracle
+Queue	isEmpty	instance	covered	mthQueueIsEmpty	collclasses.xml:6433	a bare ~new constructs an instance on the oracle
+Queue	items	instance	covered	mthQueueItems	collclasses.xml:6451	a bare ~new constructs an instance on the oracle
+Queue	last	instance	covered	mthQueueLast	collclasses.xml:6471	a bare ~new constructs an instance on the oracle
+Queue	lastItem	instance	covered	mthQueueLastItem	collclasses.xml:6488	a bare ~new constructs an instance on the oracle
+Queue	makeArray	instance	covered	mthQueueMakeArray	collclasses.xml:6506	a bare ~new constructs an instance on the oracle
+Queue	next	instance	covered	mthQueueNext	collclasses.xml:6525	a bare ~new constructs an instance on the oracle
+Queue	peek	instance	covered	mthQueuePeek	collclasses.xml:6543	a bare ~new constructs an instance on the oracle
+Queue	previous	instance	covered	mthQueuePrevious	collclasses.xml:6560	a bare ~new constructs an instance on the oracle
+Queue	pull	instance	covered	mthQueuePull	collclasses.xml:6578	a bare ~new constructs an instance on the oracle
+Queue	push	instance	covered	mthQueuePush	collclasses.xml:6595	a bare ~new constructs an instance on the oracle
+Queue	put	instance	covered	mthQueuePut	collclasses.xml:6612	a bare ~new constructs an instance on the oracle
+Queue	queue	instance	covered	mthQueueQueue	collclasses.xml:6631	a bare ~new constructs an instance on the oracle
+Queue	remove	instance	covered	mthQueueRemove	collclasses.xml:6648	a bare ~new constructs an instance on the oracle
+Queue	removeItem	instance	covered	mthQueueRemoveItem	collclasses.xml:6667	a bare ~new constructs an instance on the oracle
+Queue	section	instance	covered	mthQueueSection	collclasses.xml:6687	a bare ~new constructs an instance on the oracle
+Queue	size	instance	covered	mthQueueSize	collclasses.xml:6715	a bare ~new constructs an instance on the oracle
+Queue	supplier	instance	covered	mthQueueSupplier	collclasses.xml:6732	a bare ~new constructs an instance on the oracle
 Queue	difference	instance	covered	mthCollectionDifference	collclasses.xml:318	a bare ~new constructs an instance on the oracle
 Queue	disjoint	instance	covered	mthCollectionDisjoint	collclasses.xml:340	a bare ~new constructs an instance on the oracle
 Queue	equivalent	instance	covered	mthCollectionEquivalent	collclasses.xml:363	a bare ~new constructs an instance on the oracle
@@ -780,82 +780,82 @@ Queue	sort	instance	covered	mthOrderedCollectionSort	collclasses.xml:1073	a bare
 Queue	sortWith	instance	covered	mthOrderedCollectionSortWith	collclasses.xml:1092	a bare ~new constructs an instance on the oracle
 Queue	stableSort	instance	covered	mthOrderedCollectionStableSort	collclasses.xml:1112	a bare ~new constructs an instance on the oracle
 Queue	stableSortWith	instance	covered	mthOrderedCollectionStableSortWith	collclasses.xml:1131	a bare ~new constructs an instance on the oracle
-Relation	new	class	covered	mthRelationNew	collclasses.xml:6832	a bare ~new constructs an instance on the oracle
-Relation	[]	instance	covered	mthRelationAtGet	collclasses.xml:6856	a bare ~new constructs an instance on the oracle
-Relation	[]=	instance	covered	mthRelationPutSet	collclasses.xml:6874	a bare ~new constructs an instance on the oracle
-Relation	allAt	instance	covered	mthRelationAllAt	collclasses.xml:6892	a bare ~new constructs an instance on the oracle
-Relation	allIndex	instance	covered	mthRelationAllIndex	collclasses.xml:6913	a bare ~new constructs an instance on the oracle
-Relation	allIndexes	instance	covered	mthRelationAllIndexes	collclasses.xml:6934	a bare ~new constructs an instance on the oracle
-Relation	allItems	instance	covered	mthRelationAllItems	collclasses.xml:6955	a bare ~new constructs an instance on the oracle
-Relation	at	instance	covered	mthRelationAt	collclasses.xml:6971	a bare ~new constructs an instance on the oracle
-Relation	difference	instance	covered	mthRelationDifference	collclasses.xml:6996	a bare ~new constructs an instance on the oracle
-Relation	empty	instance	covered	mthRelationEmpty	collclasses.xml:7016	a bare ~new constructs an instance on the oracle
-Relation	hasIndex	instance	covered	mthRelationHasIndex	collclasses.xml:7032	a bare ~new constructs an instance on the oracle
-Relation	hasItem	instance	covered	mthRelationHasItem	collclasses.xml:7053	a bare ~new constructs an instance on the oracle
-Relation	index	instance	covered	mthRelationIndex	collclasses.xml:7077	a bare ~new constructs an instance on the oracle
-Relation	intersection	instance	covered	mthRelationIntersection	collclasses.xml:7099	a bare ~new constructs an instance on the oracle
-Relation	isEmpty	instance	covered	mthRelationIsEmpty	collclasses.xml:7119	a bare ~new constructs an instance on the oracle
-Relation	items	instance	covered	mthRelationItems	collclasses.xml:7137	a bare ~new constructs an instance on the oracle
-Relation	makeArray	instance	covered	mthRelationMakeArray	collclasses.xml:7159	a bare ~new constructs an instance on the oracle
-Relation	put	instance	covered	mthRelationPut	collclasses.xml:7177	a bare ~new constructs an instance on the oracle
-Relation	remove	instance	covered	mthRelationRemove	collclasses.xml:7199	a bare ~new constructs an instance on the oracle
-Relation	removeAll	instance	covered	mthRelationRemoveAll	collclasses.xml:7222	a bare ~new constructs an instance on the oracle
-Relation	removeItem	instance	covered	mthRelationRemoveItem	collclasses.xml:7244	a bare ~new constructs an instance on the oracle
-Relation	subset	instance	covered	mthRelationSubset	collclasses.xml:7279	a bare ~new constructs an instance on the oracle
-Relation	supplier	instance	covered	mthRelationSupplier	collclasses.xml:7300	a bare ~new constructs an instance on the oracle
-Relation	union	instance	covered	mthRelationUnion	collclasses.xml:7323	a bare ~new constructs an instance on the oracle
-Relation	uniqueIndexes	instance	covered	mthRelationUniqueIndexes	collclasses.xml:7342	a bare ~new constructs an instance on the oracle
-Relation	xor	instance	covered	mthRelationXor	collclasses.xml:7359	a bare ~new constructs an instance on the oracle
+Relation	new	class	covered	mthRelationNew	collclasses.xml:6836	a bare ~new constructs an instance on the oracle
+Relation	[]	instance	covered	mthRelationAtGet	collclasses.xml:6860	a bare ~new constructs an instance on the oracle
+Relation	[]=	instance	covered	mthRelationPutSet	collclasses.xml:6878	a bare ~new constructs an instance on the oracle
+Relation	allAt	instance	covered	mthRelationAllAt	collclasses.xml:6896	a bare ~new constructs an instance on the oracle
+Relation	allIndex	instance	covered	mthRelationAllIndex	collclasses.xml:6917	a bare ~new constructs an instance on the oracle
+Relation	allIndexes	instance	covered	mthRelationAllIndexes	collclasses.xml:6938	a bare ~new constructs an instance on the oracle
+Relation	allItems	instance	covered	mthRelationAllItems	collclasses.xml:6959	a bare ~new constructs an instance on the oracle
+Relation	at	instance	covered	mthRelationAt	collclasses.xml:6975	a bare ~new constructs an instance on the oracle
+Relation	difference	instance	covered	mthRelationDifference	collclasses.xml:7000	a bare ~new constructs an instance on the oracle
+Relation	empty	instance	covered	mthRelationEmpty	collclasses.xml:7020	a bare ~new constructs an instance on the oracle
+Relation	hasIndex	instance	covered	mthRelationHasIndex	collclasses.xml:7036	a bare ~new constructs an instance on the oracle
+Relation	hasItem	instance	covered	mthRelationHasItem	collclasses.xml:7057	a bare ~new constructs an instance on the oracle
+Relation	index	instance	covered	mthRelationIndex	collclasses.xml:7081	a bare ~new constructs an instance on the oracle
+Relation	intersection	instance	covered	mthRelationIntersection	collclasses.xml:7103	a bare ~new constructs an instance on the oracle
+Relation	isEmpty	instance	covered	mthRelationIsEmpty	collclasses.xml:7123	a bare ~new constructs an instance on the oracle
+Relation	items	instance	covered	mthRelationItems	collclasses.xml:7141	a bare ~new constructs an instance on the oracle
+Relation	makeArray	instance	covered	mthRelationMakeArray	collclasses.xml:7163	a bare ~new constructs an instance on the oracle
+Relation	put	instance	covered	mthRelationPut	collclasses.xml:7181	a bare ~new constructs an instance on the oracle
+Relation	remove	instance	covered	mthRelationRemove	collclasses.xml:7203	a bare ~new constructs an instance on the oracle
+Relation	removeAll	instance	covered	mthRelationRemoveAll	collclasses.xml:7226	a bare ~new constructs an instance on the oracle
+Relation	removeItem	instance	covered	mthRelationRemoveItem	collclasses.xml:7248	a bare ~new constructs an instance on the oracle
+Relation	subset	instance	covered	mthRelationSubset	collclasses.xml:7283	a bare ~new constructs an instance on the oracle
+Relation	supplier	instance	covered	mthRelationSupplier	collclasses.xml:7304	a bare ~new constructs an instance on the oracle
+Relation	union	instance	covered	mthRelationUnion	collclasses.xml:7327	a bare ~new constructs an instance on the oracle
+Relation	uniqueIndexes	instance	covered	mthRelationUniqueIndexes	collclasses.xml:7346	a bare ~new constructs an instance on the oracle
+Relation	xor	instance	covered	mthRelationXor	collclasses.xml:7363	a bare ~new constructs an instance on the oracle
 Relation	disjoint	instance	covered	mthCollectionDisjoint	collclasses.xml:340	a bare ~new constructs an instance on the oracle
 Relation	equivalent	instance	covered	mthCollectionEquivalent	collclasses.xml:363	a bare ~new constructs an instance on the oracle
 Relation	of	class	covered	mthMapCollectionOf	collclasses.xml:668	a bare ~new constructs an instance on the oracle
 Relation	putAll	instance	covered	mthMapCollectionPutAll	collclasses.xml:714	a bare ~new constructs an instance on the oracle
-Set	new	class	covered	mthSetNew	collclasses.xml:7527	a bare ~new constructs an instance on the oracle
-Set	of	class	covered	mthSetOf	collclasses.xml:7510	a bare ~new constructs an instance on the oracle
-Set	[]	instance	covered	mthSetAtGet	collclasses.xml:7551	a bare ~new constructs an instance on the oracle
-Set	[]=	instance	covered	mthSetPutSet	collclasses.xml:7569	a bare ~new constructs an instance on the oracle
-Set	allIndexes	instance	covered	mthSetAllIndexes	collclasses.xml:7590	a bare ~new constructs an instance on the oracle
-Set	allItems	instance	covered	mthSetAllItems	collclasses.xml:7606	a bare ~new constructs an instance on the oracle
-Set	at	instance	covered	mthSetAt	collclasses.xml:7622	a bare ~new constructs an instance on the oracle
-Set	empty	instance	covered	mthSetEmpty	collclasses.xml:7641	a bare ~new constructs an instance on the oracle
-Set	hasIndex	instance	covered	mthSetHasIndex	collclasses.xml:7657	a bare ~new constructs an instance on the oracle
-Set	hasItem	instance	covered	mthSetHasItem	collclasses.xml:7675	a bare ~new constructs an instance on the oracle
-Set	index	instance	covered	mthSetIndex	collclasses.xml:7693	a bare ~new constructs an instance on the oracle
-Set	intersection	instance	covered	mthSetIntersection	collclasses.xml:7713	a bare ~new constructs an instance on the oracle
-Set	isEmpty	instance	covered	mthSetIsEmpty	collclasses.xml:7735	a bare ~new constructs an instance on the oracle
-Set	items	instance	covered	mthSetItems	collclasses.xml:7753	a bare ~new constructs an instance on the oracle
-Set	makeArray	instance	covered	mthSetMakeArray	collclasses.xml:7769	a bare ~new constructs an instance on the oracle
-Set	put	instance	covered	mthSetPut	collclasses.xml:7788	a bare ~new constructs an instance on the oracle
-Set	putAll	instance	covered	mthSetPutAll	collclasses.xml:7810	a bare ~new constructs an instance on the oracle
-Set	remove	instance	covered	mthSetRemove	collclasses.xml:7835	a bare ~new constructs an instance on the oracle
-Set	removeItem	instance	covered	mthSetRemoveItem	collclasses.xml:7854	a bare ~new constructs an instance on the oracle
-Set	subset	instance	covered	mthSetSubset	collclasses.xml:7873	a bare ~new constructs an instance on the oracle
-Set	supplier	instance	covered	mthSetSupplier	collclasses.xml:7896	a bare ~new constructs an instance on the oracle
-Set	union	instance	covered	mthSetUnion	collclasses.xml:7916	a bare ~new constructs an instance on the oracle
-Set	xor	instance	covered	mthSetXor	collclasses.xml:7943	a bare ~new constructs an instance on the oracle
+Set	new	class	covered	mthSetNew	collclasses.xml:7531	a bare ~new constructs an instance on the oracle
+Set	of	class	covered	mthSetOf	collclasses.xml:7514	a bare ~new constructs an instance on the oracle
+Set	[]	instance	covered	mthSetAtGet	collclasses.xml:7555	a bare ~new constructs an instance on the oracle
+Set	[]=	instance	covered	mthSetPutSet	collclasses.xml:7573	a bare ~new constructs an instance on the oracle
+Set	allIndexes	instance	covered	mthSetAllIndexes	collclasses.xml:7594	a bare ~new constructs an instance on the oracle
+Set	allItems	instance	covered	mthSetAllItems	collclasses.xml:7610	a bare ~new constructs an instance on the oracle
+Set	at	instance	covered	mthSetAt	collclasses.xml:7626	a bare ~new constructs an instance on the oracle
+Set	empty	instance	covered	mthSetEmpty	collclasses.xml:7645	a bare ~new constructs an instance on the oracle
+Set	hasIndex	instance	covered	mthSetHasIndex	collclasses.xml:7661	a bare ~new constructs an instance on the oracle
+Set	hasItem	instance	covered	mthSetHasItem	collclasses.xml:7679	a bare ~new constructs an instance on the oracle
+Set	index	instance	covered	mthSetIndex	collclasses.xml:7697	a bare ~new constructs an instance on the oracle
+Set	intersection	instance	covered	mthSetIntersection	collclasses.xml:7717	a bare ~new constructs an instance on the oracle
+Set	isEmpty	instance	covered	mthSetIsEmpty	collclasses.xml:7739	a bare ~new constructs an instance on the oracle
+Set	items	instance	covered	mthSetItems	collclasses.xml:7757	a bare ~new constructs an instance on the oracle
+Set	makeArray	instance	covered	mthSetMakeArray	collclasses.xml:7773	a bare ~new constructs an instance on the oracle
+Set	put	instance	covered	mthSetPut	collclasses.xml:7792	a bare ~new constructs an instance on the oracle
+Set	putAll	instance	covered	mthSetPutAll	collclasses.xml:7814	a bare ~new constructs an instance on the oracle
+Set	remove	instance	covered	mthSetRemove	collclasses.xml:7839	a bare ~new constructs an instance on the oracle
+Set	removeItem	instance	covered	mthSetRemoveItem	collclasses.xml:7858	a bare ~new constructs an instance on the oracle
+Set	subset	instance	covered	mthSetSubset	collclasses.xml:7877	a bare ~new constructs an instance on the oracle
+Set	supplier	instance	covered	mthSetSupplier	collclasses.xml:7900	a bare ~new constructs an instance on the oracle
+Set	union	instance	covered	mthSetUnion	collclasses.xml:7920	a bare ~new constructs an instance on the oracle
+Set	xor	instance	covered	mthSetXor	collclasses.xml:7947	a bare ~new constructs an instance on the oracle
 Set	difference	instance	covered	mthCollectionDifference	collclasses.xml:318	a bare ~new constructs an instance on the oracle
 Set	disjoint	instance	covered	mthCollectionDisjoint	collclasses.xml:340	a bare ~new constructs an instance on the oracle
 Set	equivalent	instance	covered	mthCollectionEquivalent	collclasses.xml:363	a bare ~new constructs an instance on the oracle
-Stem	new	class	covered	mthStemNew	collclasses.xml:8073	a bare ~new constructs an instance on the oracle
-Stem	[]	instance	covered	mthStemAtGet	collclasses.xml:8092	a bare ~new constructs an instance on the oracle
-Stem	[]=	instance	covered	mthStemPutSet	collclasses.xml:8129	a bare ~new constructs an instance on the oracle
-Stem	allIndexes	instance	covered	mthStemAllIndexes	collclasses.xml:8157	a bare ~new constructs an instance on the oracle
-Stem	allItems	instance	covered	mthStemAllItems	collclasses.xml:8173	a bare ~new constructs an instance on the oracle
-Stem	at	instance	covered	mthStemAt	collclasses.xml:8189	a bare ~new constructs an instance on the oracle
-Stem	empty	instance	covered	mthStemEmpty	collclasses.xml:8224	a bare ~new constructs an instance on the oracle
-Stem	hasIndex	instance	covered	mthStemHasIndex	collclasses.xml:8240	a bare ~new constructs an instance on the oracle
-Stem	hasItem	instance	covered	mthStemHasItem	collclasses.xml:8262	a bare ~new constructs an instance on the oracle
-Stem	index	instance	covered	mthStemIndex	collclasses.xml:8282	a bare ~new constructs an instance on the oracle
-Stem	isEmpty	instance	covered	mthStemIsEmpty	collclasses.xml:8301	a bare ~new constructs an instance on the oracle
-Stem	items	instance	covered	mthStemItems	collclasses.xml:8319	a bare ~new constructs an instance on the oracle
-Stem	makeArray	instance	covered	mthStemMakeArray	collclasses.xml:8335	a bare ~new constructs an instance on the oracle
-Stem	put	instance	covered	mthStemPut	collclasses.xml:8353	a bare ~new constructs an instance on the oracle
-Stem	remove	instance	covered	mthStemRemove	collclasses.xml:8381	a bare ~new constructs an instance on the oracle
-Stem	removeItem	instance	covered	mthStemRemoveItem	collclasses.xml:8405	a bare ~new constructs an instance on the oracle
-Stem	request	instance	covered	mthStemRequest	collclasses.xml:8426	a bare ~new constructs an instance on the oracle
-Stem	supplier	instance	covered	mthStemSupplier	collclasses.xml:8451	a bare ~new constructs an instance on the oracle
-Stem	toDirectory	instance	covered	mthStemToDirectory	collclasses.xml:8471	a bare ~new constructs an instance on the oracle
-Stem	unknown	instance	covered	mthStemUnknown	collclasses.xml:8489	a bare ~new constructs an instance on the oracle
+Stem	new	class	covered	mthStemNew	collclasses.xml:8077	a bare ~new constructs an instance on the oracle
+Stem	[]	instance	covered	mthStemAtGet	collclasses.xml:8096	a bare ~new constructs an instance on the oracle
+Stem	[]=	instance	covered	mthStemPutSet	collclasses.xml:8133	a bare ~new constructs an instance on the oracle
+Stem	allIndexes	instance	covered	mthStemAllIndexes	collclasses.xml:8161	a bare ~new constructs an instance on the oracle
+Stem	allItems	instance	covered	mthStemAllItems	collclasses.xml:8177	a bare ~new constructs an instance on the oracle
+Stem	at	instance	covered	mthStemAt	collclasses.xml:8193	a bare ~new constructs an instance on the oracle
+Stem	empty	instance	covered	mthStemEmpty	collclasses.xml:8228	a bare ~new constructs an instance on the oracle
+Stem	hasIndex	instance	covered	mthStemHasIndex	collclasses.xml:8244	a bare ~new constructs an instance on the oracle
+Stem	hasItem	instance	covered	mthStemHasItem	collclasses.xml:8266	a bare ~new constructs an instance on the oracle
+Stem	index	instance	covered	mthStemIndex	collclasses.xml:8286	a bare ~new constructs an instance on the oracle
+Stem	isEmpty	instance	covered	mthStemIsEmpty	collclasses.xml:8305	a bare ~new constructs an instance on the oracle
+Stem	items	instance	covered	mthStemItems	collclasses.xml:8323	a bare ~new constructs an instance on the oracle
+Stem	makeArray	instance	covered	mthStemMakeArray	collclasses.xml:8339	a bare ~new constructs an instance on the oracle
+Stem	put	instance	covered	mthStemPut	collclasses.xml:8357	a bare ~new constructs an instance on the oracle
+Stem	remove	instance	covered	mthStemRemove	collclasses.xml:8385	a bare ~new constructs an instance on the oracle
+Stem	removeItem	instance	covered	mthStemRemoveItem	collclasses.xml:8409	a bare ~new constructs an instance on the oracle
+Stem	request	instance	covered	mthStemRequest	collclasses.xml:8430	a bare ~new constructs an instance on the oracle
+Stem	supplier	instance	covered	mthStemSupplier	collclasses.xml:8455	a bare ~new constructs an instance on the oracle
+Stem	toDirectory	instance	covered	mthStemToDirectory	collclasses.xml:8475	a bare ~new constructs an instance on the oracle
+Stem	unknown	instance	covered	mthStemUnknown	collclasses.xml:8493	a bare ~new constructs an instance on the oracle
 Stem	difference	instance	covered	mthCollectionDifference	collclasses.xml:318	a bare ~new constructs an instance on the oracle
 Stem	disjoint	instance	covered	mthCollectionDisjoint	collclasses.xml:340	a bare ~new constructs an instance on the oracle
 Stem	equivalent	instance	covered	mthCollectionEquivalent	collclasses.xml:363	a bare ~new constructs an instance on the oracle
@@ -865,28 +865,28 @@ Stem	union	instance	covered	mthCollectionUnion	collclasses.xml:560	a bare ~new c
 Stem	xor	instance	covered	mthCollectionXor	collclasses.xml:588	a bare ~new constructs an instance on the oracle
 Stem	of	class	covered	mthMapCollectionOf	collclasses.xml:668	a bare ~new constructs an instance on the oracle
 Stem	putAll	instance	covered	mthMapCollectionPutAll	collclasses.xml:714	a bare ~new constructs an instance on the oracle
-StringTable	new	class	covered	mthStringTableNew	collclasses.xml:8606	a bare ~new constructs an instance on the oracle
-StringTable	[]	instance	covered	mthStringTableAtGet	collclasses.xml:8630	a bare ~new constructs an instance on the oracle
-StringTable	[]=	instance	covered	mthStringTablePutSet	collclasses.xml:8648	a bare ~new constructs an instance on the oracle
-StringTable	allIndexes	instance	covered	mthStringTableAllIndexes	collclasses.xml:8667	a bare ~new constructs an instance on the oracle
-StringTable	allItems	instance	covered	mthStringTableAllItems	collclasses.xml:8683	a bare ~new constructs an instance on the oracle
-StringTable	at	instance	covered	mthStringTableAt	collclasses.xml:8699	a bare ~new constructs an instance on the oracle
-StringTable	empty	instance	covered	mthStringTableEmpty	collclasses.xml:8724	a bare ~new constructs an instance on the oracle
-StringTable	entry	instance	covered	mthStringTableEntry	collclasses.xml:8741	a bare ~new constructs an instance on the oracle
-StringTable	hasEntry	instance	covered	mthStringTableHasEntry	collclasses.xml:8760	a bare ~new constructs an instance on the oracle
-StringTable	hasIndex	instance	covered	mthStringTableHasIndex	collclasses.xml:8778	a bare ~new constructs an instance on the oracle
-StringTable	hasItem	instance	covered	mthStringTableHasItem	collclasses.xml:8797	a bare ~new constructs an instance on the oracle
-StringTable	index	instance	covered	mthStringTableIndex	collclasses.xml:8817	a bare ~new constructs an instance on the oracle
-StringTable	isEmpty	instance	covered	mthStringTableIsEmpty	collclasses.xml:8838	a bare ~new constructs an instance on the oracle
-StringTable	items	instance	covered	mthStringTableItems	collclasses.xml:8856	a bare ~new constructs an instance on the oracle
-StringTable	makeArray	instance	covered	mthStringTableMakeArray	collclasses.xml:8872	a bare ~new constructs an instance on the oracle
-StringTable	put	instance	covered	mthStringTablePut	collclasses.xml:8891	a bare ~new constructs an instance on the oracle
-StringTable	remove	instance	covered	mthStringTableRemove	collclasses.xml:8911	a bare ~new constructs an instance on the oracle
-StringTable	removeEntry	instance	covered	mthStringTableRemoveEntry	collclasses.xml:8933	a bare ~new constructs an instance on the oracle
-StringTable	removeItem	instance	covered	mthStringTableRemoveItem	collclasses.xml:8956	a bare ~new constructs an instance on the oracle
-StringTable	setEntry	instance	covered	mthStringTableSetEntry	collclasses.xml:8976	a bare ~new constructs an instance on the oracle
-StringTable	supplier	instance	covered	mthStringTableSupplier	collclasses.xml:8997	a bare ~new constructs an instance on the oracle
-StringTable	unknown	instance	covered	mthStringTableUnknown	collclasses.xml:9017	a bare ~new constructs an instance on the oracle
+StringTable	new	class	covered	mthStringTableNew	collclasses.xml:8610	a bare ~new constructs an instance on the oracle
+StringTable	[]	instance	covered	mthStringTableAtGet	collclasses.xml:8634	a bare ~new constructs an instance on the oracle
+StringTable	[]=	instance	covered	mthStringTablePutSet	collclasses.xml:8652	a bare ~new constructs an instance on the oracle
+StringTable	allIndexes	instance	covered	mthStringTableAllIndexes	collclasses.xml:8671	a bare ~new constructs an instance on the oracle
+StringTable	allItems	instance	covered	mthStringTableAllItems	collclasses.xml:8687	a bare ~new constructs an instance on the oracle
+StringTable	at	instance	covered	mthStringTableAt	collclasses.xml:8703	a bare ~new constructs an instance on the oracle
+StringTable	empty	instance	covered	mthStringTableEmpty	collclasses.xml:8728	a bare ~new constructs an instance on the oracle
+StringTable	entry	instance	covered	mthStringTableEntry	collclasses.xml:8745	a bare ~new constructs an instance on the oracle
+StringTable	hasEntry	instance	covered	mthStringTableHasEntry	collclasses.xml:8764	a bare ~new constructs an instance on the oracle
+StringTable	hasIndex	instance	covered	mthStringTableHasIndex	collclasses.xml:8782	a bare ~new constructs an instance on the oracle
+StringTable	hasItem	instance	covered	mthStringTableHasItem	collclasses.xml:8801	a bare ~new constructs an instance on the oracle
+StringTable	index	instance	covered	mthStringTableIndex	collclasses.xml:8821	a bare ~new constructs an instance on the oracle
+StringTable	isEmpty	instance	covered	mthStringTableIsEmpty	collclasses.xml:8842	a bare ~new constructs an instance on the oracle
+StringTable	items	instance	covered	mthStringTableItems	collclasses.xml:8860	a bare ~new constructs an instance on the oracle
+StringTable	makeArray	instance	covered	mthStringTableMakeArray	collclasses.xml:8876	a bare ~new constructs an instance on the oracle
+StringTable	put	instance	covered	mthStringTablePut	collclasses.xml:8895	a bare ~new constructs an instance on the oracle
+StringTable	remove	instance	covered	mthStringTableRemove	collclasses.xml:8915	a bare ~new constructs an instance on the oracle
+StringTable	removeEntry	instance	covered	mthStringTableRemoveEntry	collclasses.xml:8937	a bare ~new constructs an instance on the oracle
+StringTable	removeItem	instance	covered	mthStringTableRemoveItem	collclasses.xml:8960	a bare ~new constructs an instance on the oracle
+StringTable	setEntry	instance	covered	mthStringTableSetEntry	collclasses.xml:8980	a bare ~new constructs an instance on the oracle
+StringTable	supplier	instance	covered	mthStringTableSupplier	collclasses.xml:9001	a bare ~new constructs an instance on the oracle
+StringTable	unknown	instance	covered	mthStringTableUnknown	collclasses.xml:9021	a bare ~new constructs an instance on the oracle
 StringTable	difference	instance	covered	mthCollectionDifference	collclasses.xml:318	a bare ~new constructs an instance on the oracle
 StringTable	disjoint	instance	covered	mthCollectionDisjoint	collclasses.xml:340	a bare ~new constructs an instance on the oracle
 StringTable	equivalent	instance	covered	mthCollectionEquivalent	collclasses.xml:363	a bare ~new constructs an instance on the oracle
@@ -896,23 +896,23 @@ StringTable	union	instance	covered	mthCollectionUnion	collclasses.xml:560	a bare
 StringTable	xor	instance	covered	mthCollectionXor	collclasses.xml:588	a bare ~new constructs an instance on the oracle
 StringTable	of	class	covered	mthMapCollectionOf	collclasses.xml:668	a bare ~new constructs an instance on the oracle
 StringTable	putAll	instance	covered	mthMapCollectionPutAll	collclasses.xml:714	a bare ~new constructs an instance on the oracle
-Table	new	class	covered	mthTableNew	collclasses.xml:9127	a bare ~new constructs an instance on the oracle
-Table	[]	instance	covered	mthTableAtGet	collclasses.xml:9151	a bare ~new constructs an instance on the oracle
-Table	[]=	instance	covered	mthTablePutSet	collclasses.xml:9169	a bare ~new constructs an instance on the oracle
-Table	allIndexes	instance	covered	mthTableAllIndexes	collclasses.xml:9188	a bare ~new constructs an instance on the oracle
-Table	allItems	instance	covered	mthTableAllItems	collclasses.xml:9204	a bare ~new constructs an instance on the oracle
-Table	at	instance	covered	mthTableAt	collclasses.xml:9220	a bare ~new constructs an instance on the oracle
-Table	empty	instance	covered	mthTableEmpty	collclasses.xml:9239	a bare ~new constructs an instance on the oracle
-Table	hasIndex	instance	covered	mthTableHasIndex	collclasses.xml:9255	a bare ~new constructs an instance on the oracle
-Table	hasItem	instance	covered	mthTableHasItem	collclasses.xml:9273	a bare ~new constructs an instance on the oracle
-Table	index	instance	covered	mthTableIndex	collclasses.xml:9293	a bare ~new constructs an instance on the oracle
-Table	isEmpty	instance	covered	mthTableIsEmpty	collclasses.xml:9313	a bare ~new constructs an instance on the oracle
-Table	items	instance	covered	mthTableItems	collclasses.xml:9331	a bare ~new constructs an instance on the oracle
-Table	makeArray	instance	covered	mthTableMakeArray	collclasses.xml:9347	a bare ~new constructs an instance on the oracle
-Table	put	instance	covered	mthTablePut	collclasses.xml:9366	a bare ~new constructs an instance on the oracle
-Table	remove	instance	covered	mthTableRemove	collclasses.xml:9385	a bare ~new constructs an instance on the oracle
-Table	removeItem	instance	covered	mthTableRemoveItem	collclasses.xml:9404	a bare ~new constructs an instance on the oracle
-Table	supplier	instance	covered	mthTableSupplier	collclasses.xml:9424	a bare ~new constructs an instance on the oracle
+Table	new	class	covered	mthTableNew	collclasses.xml:9131	a bare ~new constructs an instance on the oracle
+Table	[]	instance	covered	mthTableAtGet	collclasses.xml:9155	a bare ~new constructs an instance on the oracle
+Table	[]=	instance	covered	mthTablePutSet	collclasses.xml:9173	a bare ~new constructs an instance on the oracle
+Table	allIndexes	instance	covered	mthTableAllIndexes	collclasses.xml:9192	a bare ~new constructs an instance on the oracle
+Table	allItems	instance	covered	mthTableAllItems	collclasses.xml:9208	a bare ~new constructs an instance on the oracle
+Table	at	instance	covered	mthTableAt	collclasses.xml:9224	a bare ~new constructs an instance on the oracle
+Table	empty	instance	covered	mthTableEmpty	collclasses.xml:9243	a bare ~new constructs an instance on the oracle
+Table	hasIndex	instance	covered	mthTableHasIndex	collclasses.xml:9259	a bare ~new constructs an instance on the oracle
+Table	hasItem	instance	covered	mthTableHasItem	collclasses.xml:9277	a bare ~new constructs an instance on the oracle
+Table	index	instance	covered	mthTableIndex	collclasses.xml:9297	a bare ~new constructs an instance on the oracle
+Table	isEmpty	instance	covered	mthTableIsEmpty	collclasses.xml:9317	a bare ~new constructs an instance on the oracle
+Table	items	instance	covered	mthTableItems	collclasses.xml:9335	a bare ~new constructs an instance on the oracle
+Table	makeArray	instance	covered	mthTableMakeArray	collclasses.xml:9351	a bare ~new constructs an instance on the oracle
+Table	put	instance	covered	mthTablePut	collclasses.xml:9370	a bare ~new constructs an instance on the oracle
+Table	remove	instance	covered	mthTableRemove	collclasses.xml:9389	a bare ~new constructs an instance on the oracle
+Table	removeItem	instance	covered	mthTableRemoveItem	collclasses.xml:9408	a bare ~new constructs an instance on the oracle
+Table	supplier	instance	covered	mthTableSupplier	collclasses.xml:9428	a bare ~new constructs an instance on the oracle
 Table	difference	instance	covered	mthCollectionDifference	collclasses.xml:318	a bare ~new constructs an instance on the oracle
 Table	disjoint	instance	covered	mthCollectionDisjoint	collclasses.xml:340	a bare ~new constructs an instance on the oracle
 Table	equivalent	instance	covered	mthCollectionEquivalent	collclasses.xml:363	a bare ~new constructs an instance on the oracle

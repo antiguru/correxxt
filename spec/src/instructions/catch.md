@@ -3,7 +3,7 @@ element: CATCH
 kind: instruction
 syntax: "DO ... [CATCH [name =] condition [code] [, condition [code]]... [instructions]]... [FINALLY ...] END [name]"
 rexxref: "CATCH and FINALLY Blocks > CATCH Clauses"
-deviations: [187, 192, 196, 197]
+deviations: [192, 196, 197]
 ---
 
 # CATCH
@@ -197,24 +197,26 @@ of a loop's header and of SELECT CASE, an INTERPRET in the block, and the
 internal routines it calls, with or without PROCEDURE. A condition raised in
 an external routine or a method is caught only if it leaves that routine or
 method, as a SYNTAX error does. The block does not catch a condition that
-a RAISE in its own instructions, or in an internal routine it calls, raises
-([RAISE](raise.md) raises it for the caller), except that of RAISE SYNTAX,
+a RAISE in its own instructions, or in an internal routine it calls, raises,
+as that condition ([RAISE](raise.md) raises it for the caller), except that of RAISE SYNTAX,
 which is raised where it runs. The CATCH clauses do not cover each other: a condition raised in one of
 them goes past the block.
-A HALT or NOMETHOD that a RAISE with no RETURN raises and that no trap answers
-becomes a SYNTAX error ([the untrapped rule](r:instr.raise.untrapped)) of the
-program, routine or method whose code the RAISE is in. Where the RAISE runs in
-that code itself, the blocks running there catch the error. Where it runs in an
-internal routine or an INTERPRET, no CATCH of that program, routine or method
-catches the error, though its traps answer it.
-Once the error leaves a called or function routine or a method, the CATCH
-clauses of the caller see it in its original kind first: a CATCH HALT or CATCH
-NOMETHOD there takes it as that condition, whatever CATCH SYNTAX clauses are
-listed before it, and only if no clause for that condition is listed does a
-CATCH SYNTAX take it, as `SYNTAX 4` or `SYNTAX 97`. If the caller does not
-catch it either, it is a SYNTAX error from there on. At the level of the
-program that was started, there is no caller to see it in its original kind, so
-a CATCH HALT there does not take it and a CATCH SYNTAX does.
+A HALT or NOMETHOD that a RAISE with no RETURN raises is offered in its
+original kind to the caller of the program, routine or method whose code the
+RAISE is in ([RAISE](r:instr.raise.exit)): a CATCH HALT or CATCH NOMETHOD of
+the caller takes it as that condition, whatever CATCH SYNTAX clauses are listed
+before it there. When nothing of the caller takes it, it becomes a SYNTAX error
+([the untrapped rule](r:instr.raise.untrapped)) of that program, routine or
+method, raised at the clause of its code that runs: the RAISE itself, or the
+CALL or INTERPRET that led to it. The blocks of that code that are open at
+that clause are still open when the error is raised, so their CATCH clauses
+catch it, ahead of the traps of that code. The blocks of the internal routines
+and INTERPRET text the error leaves on its way do not catch it, and their
+FINALLY clauses run as it leaves them. An error that nothing in the routine or
+method takes leaves it, and a CATCH SYNTAX of the caller takes it as `SYNTAX
+4` or `SYNTAX 97`. The program that was started has no caller to be offered
+the condition, so a CATCH HALT there does not take a HALT that a RAISE in it
+raises, and a CATCH SYNTAX does.
 A SELECT none of whose WHEN tests is true and that has no OTHERWISE raises
 `SYNTAX 7.3` inside the block, at the line of its first CATCH clause, so its
 own CATCH clauses can catch it.
@@ -234,14 +236,18 @@ catch syntax
 end
 exit
 ::routine ext
-call r
+do
+  call r
+catch syntax
+  say 'ext' rc
+end
 return
 r: raise halt
 ```
 
 ```output
 halt HALT
-syntax 4
+ext 4
 ```
 
 ```rexx
@@ -307,21 +313,36 @@ end
 do
   call ext
 catch syntax
-  say 'caller' rc
+  say 'not the caller'
 end
 exit
 ::routine ext
 do
   call r
 catch syntax
-  say 'not caught here'
+  say 'ext' rc sigl
+finally
+  say 'finally in ext'
 end
-r: raise halt
+do
+  interpret "do; raise halt; catch syntax; say 'not the text'; end"
+catch syntax
+  say 'ext' rc
+end
+exit
+r:
+  do
+    interpret "do; raise nomethod; catch syntax; say 'not the text'; end"
+  catch syntax
+    say 'not the internal routine'
+  end
 ```
 
 ```output
 own code 4
-caller 4
+ext 97 14
+finally in ext
+ext 4
 ```
 
 r[instr.catch.ends]
@@ -1101,16 +1122,6 @@ P11
 ```
 
 ## Deviations
-
-r[instr.catch.deviation.187]
-The traceback of a HALT or NOMETHOD condition that a RAISE with no RETURN
-raises in an internal routine or an INTERPRET, and that nothing catches, shows
-each of its clauses at the indentation of its block, whether or not the block
-has CATCH or FINALLY clauses ([Deviation 187](../deviations.md)). ooRexx
-shows a clause inside such a block, in the levels the condition leaves up to
-the program, routine or method that reports it, at the indentation of the
-outermost such block around it. The standard output and exit code are the same
-on both.
 
 r[instr.catch.deviation.192]
 An error that a `CALL ON` handler raises and does not take itself, where a

@@ -1188,8 +1188,9 @@ fn loader_path_with_fixture(oracle: &Oracle) -> std::ffi::OsString {
 /// input, and reports each whose stdout is not exactly the output block or
 /// whose exit code is not `rc`. An example under a rule `….deviation.N`
 /// whose page lists `N` in its `deviations` is the place the oracle is known
-/// to answer differently, and is exempt. `only` selects the pages, as
-/// [`examples_selected`] says.
+/// to answer differently, and is exempt. An example marked `upstream=#N` is
+/// expected to be answered differently, and is reported when it is not. `only`
+/// selects the pages, as [`examples_selected`] says.
 fn oracle_disagreements(spec_root: &Path, oracle: &Oracle, only: Option<&OsStr>) -> Vec<Problem> {
     let (pages, mut problems) = interrexx_spec::load(spec_root);
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!(
@@ -1240,7 +1241,18 @@ fn oracle_disagreements(spec_root: &Path, oracle: &Oracle, only: Option<&OsStr>)
                 }
                 other => format!("\n  the oracle did not finish: {other:?}"),
             };
-            if !message.is_empty() {
+            if let Some(issue) = example.upstream {
+                if message.is_empty() {
+                    problems.push(problem(
+                        &page.path,
+                        example.line,
+                        format!(
+                            "example under `{}`: the oracle answers it as shown, so upstream=#{issue} is stale: remove the marker",
+                            example.rule
+                        ),
+                    ));
+                }
+            } else if !message.is_empty() {
                 problems.push(problem(
                     &page.path,
                     example.line,

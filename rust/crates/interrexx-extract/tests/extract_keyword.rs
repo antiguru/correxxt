@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 /// The ooTest revision every absolute literal below was measured at. Named
 /// in each failure message so a red count is diagnosable as `svn up` rather
 /// than as a regression in this repository.
-const OOTEST_REVISION: &str = "r13624";
+const OOTEST_REVISION: &str = "r13762";
 
 /// What a red absolute-literal test most likely means, appended to every
 /// such failure.
@@ -77,7 +77,7 @@ const PER_GROUP: &[(&str, usize, usize)] = &[
     ("DoOver", 4, 0),
     ("DoWith", 6, 0),
     ("EXPOSE", 24, 0),
-    ("FINALLY", 12, 3),
+    ("FINALLY", 23, 3),
     ("FORWARD", 2, 0),
     ("GUARD", 19, 0),
     ("IF", 167, 29),
@@ -95,14 +95,14 @@ const PER_GROUP: &[(&str, usize, usize)] = &[
     ("NOP", 3, 3),
     ("NUMERIC", 68, 63),
     ("PARSE", 792, 778),
-    ("RAISE", 13, 2),
+    ("RAISE", 22, 2),
     ("REPLY", 11, 0),
     ("SAY", 3, 0),
     ("SELECT", 12, 8),
     ("SIGNAL", 27, 0),
     ("SelectCase", 5, 1),
     ("ShortCircuitAnd", 0, 0),
-    ("THROW", 40, 1),
+    ("THROW", 50, 2),
     ("TRACE", 57, 13),
     ("TRACE_TraceObject", 11, 0),
     ("USE", 20, 0),
@@ -113,11 +113,11 @@ const PER_GROUP: &[(&str, usize, usize)] = &[
 /// `.testGroup` files scanned.
 const TOTAL_FILES: usize = 42;
 /// Exact-spelling `self~assertSame` occurrences across all of them.
-const TOTAL_CALLS: usize = 2630;
+const TOTAL_CALLS: usize = 2660;
 /// Calls carried by a body this extractor turned into a runnable program.
-const TOTAL_ROWS: usize = 1810;
+const TOTAL_ROWS: usize = 1811;
 /// Calls in a method this extractor could not turn into one.
-const TOTAL_DROPPED: usize = 820;
+const TOTAL_DROPPED: usize = 849;
 
 /// **Criterion 2, the absolute literals.** Everything a percentage would
 /// hide: the file count, the independently-counted call total, the row and
@@ -210,12 +210,12 @@ fn the_row_floor() {
 fn the_drop_reasons_account_for_every_call_outside_the_population() {
     /// `(reason, methods, calls)`, measured at [`OOTEST_REVISION`].
     const BY_REASON: &[(DropReason, usize, usize)] = &[
-        (DropReason::OutsideTestMethod, 4, 11),
+        (DropReason::OutsideTestMethod, 6, 16),
         (DropReason::InsideComment, 2, 2),
         (DropReason::ContinuedLine, 2, 3),
         (DropReason::AssertSameList, 0, 0),
         (DropReason::OtherAssertion, 138, 169),
-        (DropReason::MessageSend, 176, 635),
+        (DropReason::MessageSend, 192, 659),
         (DropReason::UnparsedCallShape, 0, 0),
         (DropReason::NotAClause, 0, 0),
     ];

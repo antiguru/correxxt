@@ -1,7 +1,7 @@
 /* r[instr.catch.covers]: the report of an untrapped HALT or NOMETHOD that a
-   RAISE in an internal routine or an INTERPRET raises is not caught by the
-   CATCH clauses of the routine it is raised in; its traps take it, and a
-   caller's CATCH catches it once it leaves the routine. */
+   RAISE in an internal routine or an INTERPRET raises is caught by the CATCH
+   clauses of the routine's own code around the call, ahead of its traps; the
+   blocks of the internal routine or INTERPRET text do not catch it. */
 do v = 1 to 5
   do
     call ext v

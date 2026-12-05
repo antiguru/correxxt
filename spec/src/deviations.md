@@ -623,8 +623,9 @@ A LINEOUT that closes a FIFO consumes no input. ooRexx consumes a byte.
 
 ## 83. Withdrawn
 
-RAISE keeps its DESCRIPTION as the object and converts it at every
-`CONDITION('D')`, as ooRexx does.
+RAISE keeps its DESCRIPTION as ooRexx does: the string value of the
+expression, taken at the clause, since ooRexx r13762
+([the DESCRIPTION rule](r:instr.raise.description), #1241).
 
 ## 84. Emptying a Table during REMOVE
 
@@ -826,17 +827,14 @@ that name as the entry spells it.
 ## 107. Number literals are ordinary strings
 
 A string that names a number is the same string to every message, however it
-was written or computed. A number literal such as `12` used as the message
-name of `send`, `sendWith`, `start`, `startWith` or `Message~new` names the
-message `12`, and `request('ARRAY')` sent to it answers the array that
-`makeArray` answers.
-ooRexx raises `SYNTAX 93.946` for the first and answers `.nil` for the second
-when the number is stored as a whole number, as a whole-number literal or the
-result of arithmetic is. Equal literals of a program share one stored value,
-so a quoted `'12'` behaves the same way when the literal `12` was used before
-it. The same storage shows where a string is read as text: an item of an
-`Array` whose `objectName` answers such a number is written by `makeString`
-and `toString` as the digits; ooRexx writes bytes of its stored form.
+was written or computed. `request('ARRAY')` sent to a number literal such as
+`12` answers the array that `makeArray` answers. ooRexx answers `.nil` when the
+number is stored as a whole number, as a whole-number literal or the result of
+arithmetic is. Equal literals of a program share one stored value, so a quoted
+`'12'` behaves the same way when the literal `12` was used before it. The same
+storage shows where a string is read as text: an item of an `Array` whose
+`objectName` answers such a number is written by `makeString` and `toString`
+as the digits; ooRexx writes bytes of its stored form.
 
 ## 108. Withdrawn
 
@@ -1427,23 +1425,26 @@ that an operator made included, so equal strings get the same answer however
 they were made. ooRexx answers false for a number that an operator made and for
 some numbers written as literals, such as `12`, `'12'` and `10000000000`, whose
 internal form is a number object rather than a string, and true for others,
-such as `3.5` and `'0'`. The same test decides whether its
-`DecodeConditionInfo` reports a condition's description: interrexx reports a
-description that is any instance of String, where ooRexx reports none for a
-description such as `2 + 3`. So does whether `Message~result` takes the `CODE`
-of a changed SYNTAX condition object: interrexx takes any instance of String
+such as `3.5` and `'0'`. The same test decides whether the native API's
+`DecodeConditionInfo` reports the description of a condition object whose
+`DESCRIPTION` entry was set to a number, as a program may set it in a condition
+directory: interrexx reports it for any instance of String, where ooRexx
+reports none for a number such as `2 + 3` or `12`. So does whether `Message~result` takes
+the `CODE` of a changed SYNTAX condition object: interrexx takes any instance of String
 that names an error number, where ooRexx raises `SYNTAX 93.900` for a number an
-operator made, such as `40.1 + 0`. So does whether a thrown condition that
-nothing takes is reported as `SYNTAX 4.901` with its description: interrexx does
-so for any instance of String that is not null, where ooRexx reports
-`SYNTAX 4.1` for a number an operator made and for some numbers written as
-literals, such as `1 + 2` and `12`. For the THROW instruction it does so for an
-instance of a subclass of String too, which ooRexx reports as `SYNTAX 4.1`;
-for the native API's `ThrowObject`, whose test is `IsString`, such an instance
-is `SYNTAX 4.1` on both. So does whether the native API's `Throw` takes
+operator made, such as `40.1 + 0`. So does whether a condition object that the
+native API's `ThrowObject` throws, and that nothing takes, is reported as
+`SYNTAX 4.901` with its description: interrexx does so for a description that is
+an instance of String and not null, a number an operator made and a number
+written as a literal such as `12` included, where ooRexx reports `SYNTAX 4.1`
+for such a number, as `ThrowObject` does not convert the description. An
+instance of a subclass of String, which `IsString` refuses, is `SYNTAX 4.1` on
+both. `THROW` converts its description, and reports `4.901` on both. So does
+whether the native API's `Throw` takes
 a number as its description: interrexx takes one, where ooRexx raises
 `SYNTAX 93.900` for a number such as `1 + 2`. Ruled by the
-owner on 2026-11-21 (#891), and for THROW on 2026-11-29.
+owner on 2026-11-21 (#891), and for THROW on 2026-11-29, narrowed to `ThrowObject`
+on 2026-12-03 (#1241).
 
 ## 174. An operand made by an operation takes part with the digits it shows
 
@@ -1664,19 +1665,18 @@ leaves this Deviation. Ruled by the owner, who also ruled that the faults of
 a feature use codes ooRexx already defines (25.924, and error 15 for
 `UNICODE_LITERALS`).
 
-## 187. Traceback of a HALT or NOMETHOD raised below a block with CATCH or FINALLY
+## 187. Traceback of a HALT or NOMETHOD raised below a block with FINALLY
 
-An untrapped HALT or NOMETHOD that a RAISE with no RETURN raises in an
-internal routine or an INTERPRET ends the program with a traceback that shows
-each clause at the indentation of its block, as for any other block. ooRexx
-shows a clause of that traceback that is inside a DO, LOOP or SELECT block
-with CATCH or FINALLY clauses, in the internal routines and INTERPRET text the
-condition leaves and in the program, routine or method they belong to, at the
-indentation of the outermost such block around it: the RAISE in such a block
-of an internal routine, and the CALL or INTERPRET clause in such a block of the
-routine that called it. A RAISE in the code of the program, routine or method
-itself, and the levels that call it, keep their indentation on both
-([rule](r:instr.catch.deviation.187)). Ruled by the owner on 2026-11-27.
+The SYNTAX error that an untrapped HALT or NOMETHOD becomes, when a RAISE with
+no RETURN raises it in an internal routine or an INTERPRET, has a traceback
+that shows each clause at the indentation of its block, as for any other
+block. ooRexx shows a clause of that traceback that is inside a DO, LOOP or
+SELECT block with a FINALLY clause, in the internal routines and INTERPRET
+text the error leaves, at the indentation of the outermost such block around
+it. A block with CATCH clauses and no FINALLY clause, and the blocks of the
+program, routine or method that the RAISE belongs to, keep their indentation
+on both ([rule](r:instr.finally.deviation.187)). Ruled by the owner on
+2026-11-27.
 
 ## 188. The FINALLY clause after a RETURN, EXIT or SIGNAL typed at a pause
 
@@ -1689,41 +1689,15 @@ clause after a typed EXIT
 ([rule](r:instr.finally.deviation.188)). Ruled by the owner on 2026-11-27, and
 for EXIT and SIGNAL on 2026-11-28.
 
-## 189. A failed send that ooRexx never settles, settles twice, settles with another condition, or changes once settled
+## 189. A failed send's condition object that ooRexx changes once settled, or shares with the `start` message
 
-A message whose `send`, `sendWith`, `messageComplete` or `triggered` ended with
-an error is settled, as [the rule](r:class.message.send.settled) says, in two
-cases where ooRexx leaves it unsettled for good: `completed` and `hasError`
-stay 0, `errorCondition` stays `.nil`, its targets are sent nothing, and
-`result` waits for ever. The first is a condition that leaves the internal
-routine that made the send for an internal routine with a FINALLY clause, and
-that a CATCH clause further out takes. The second is a condition that the code
-that made the send does not take, where a FINALLY clause of that code sends
-another message before the condition leaves it. A failed send that waits to be
-settled and that anything but the code that made it sends again (a routine or
-method that code calls, another activity, or a line typed at an interactive
-pause) is settled by the new send alone, where ooRexx settles the earlier send
-as well: its targets are sent `messageComplete` twice and the message keeps
-the earlier error. A failed send whose condition another condition replaces,
-one that a FINALLY clause of the code that made the send raises, is settled
-with its own condition all the same: ooRexx settles it with the next `SYNTAX`
-condition, or condition THROW raises, that code deals with (a replacing `SYNTAX`
-or thrown condition, one the clause catches itself, or the 4.1 an untrapped
-`HALT` becomes), and never where neither comes, so that its `result` waits for
-ever. The condition
-object `errorCondition` answers is fixed once the send is settled, where ooRexx
-writes into it afterwards: the trap that takes the send's condition adds its
-`INSTRUCTION`, and each trap of the condition `result` raises again sets its own
-`INSTRUCTION` and `POSITION`. A send that fails untrapped in an activity that
-`start` began is given an object of its own, where ooRexx gives it the object
-of the `start` message, which a trap of that message's `result` writes into.
-Where Rexx code changed the object's `CODE` or `ADDITIONAL`, ooRexx's `result`
-writes the `RC`, `ERRORTEXT` and `MESSAGE` it makes from them back into it, and
-an empty `ADDITIONAL` where that entry was removed
-([rule](r:class.message.deviation.189)). Ruled by the owner on 2026-11-30, for
-a send made again on 2026-12-01, for a replaced condition on 2026-12-01, and
-for the fixed condition object on 2026-12-01, extended to `result`'s write-back
-on 2026-12-01.
+The condition object `errorCondition` answers for a failed send is fixed once
+the send is settled ([rule](r:class.message.errorcondition.fixed)), where
+ooRexx writes into it afterwards: the trap or CATCH clause that takes the
+send's condition adds its `INSTRUCTION`. A send that fails untrapped in an
+activity that `start` began is given an object of its own, where ooRexx gives
+it the object of the `start` message ([rule](r:class.message.deviation.189)).
+Ruled by the owner on 2026-12-01.
 
 ## 190. EXIT in a CALL trap's internal routine while a SIGNAL trap waits
 
@@ -1837,6 +1811,19 @@ then, with that clause's line in `SIGL`; the condition is lost when the
 activation ends first. Where the text ends with an EXIT, both drop it
 ([rule](r:instr.interpret.deviation.199)). Ruled by the owner on 2026-12-04.
 
+## 200. A FINALLY clause that a CALL trap handler's EXIT leaves
+
+An EXIT in a `CALL ON` handler that a clause of a block with a FINALLY clause
+owes leaves the block, so the FINALLY clause runs, after the handlers still to
+be called for the clause where the program, `::ROUTINE` or method calls them,
+and the EXIT completes at its END; an error one of them raises that the
+activation does not take goes on to the caller, or ends the program in the main
+program, after the FINALLY clause has run. In an internal routine, or where the
+block is in the text of an INTERPRET, the rest are not called. Where handlers
+are still owed, ooRexx calls them from the FINALLY clause as it starts, in an
+internal routine and in such a text too, so an EXIT in one raises error 98.953
+and an error one raises ends the clause before its first instruction
+([rule](r:instr.finally.deviation.200)). Ruled by the owner on 2026-12-04.
 ## 202. The clause a close error names after the code ran off its end
 
 Where a stream replacement's close error that the owner does not trap is

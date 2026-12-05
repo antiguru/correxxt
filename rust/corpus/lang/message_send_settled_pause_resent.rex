@@ -1,10 +1,10 @@
-/* A failed send that a line typed at a pause sends again while it waits to be
-   settled is settled by the line's send alone: its targets are sent
-   messageComplete once, and result, hasError and errorCondition answer for
-   the line's send only, whether it answers a result (the first round) or
-   fails again (the second). The trace output, whose wording is the
-   interpreter's own, is dropped (Deviation 189: ooRexx notifies twice and
-   keeps the first error). */
+/* A failed send is settled before the sender's FINALLY clause, so a line typed
+   at a pause there that sends the message again makes an ordinary second send:
+   its targets are sent messageComplete again, and result, hasError and
+   errorCondition answer for the line's send, whether it answers a result (the
+   first round) or fails again (the second). The trace output, whose wording
+   is the interpreter's own, is dropped
+   (r[class.message.send.settled.pause]). */
 .traceoutput~destination(.sh~new)
 lines = .array~of(.array~of('.local~o~ok = 1', 'arg(1)~send', -
   'say "line" arg(1)~completed arg(1)~hasError arg(1)~result'), -

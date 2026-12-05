@@ -1249,13 +1249,8 @@ pub(super) fn record_held(
         Err(Failure::Raised(raised))
             if raised.travels() && interp.notify_slot() == Some(message) =>
         {
-            let Some(sender) = interp.activity.running.as_deref().map(|running| running.id) else {
-                unreachable!("a notify slot belongs to a running activation")
-            };
             interp.activity.failed_sends.push(message);
-            interp
-                .unsettled_sends
-                .insert(message, (raised.clone(), sender));
+            interp.unsettled_sends.insert(message, raised.clone());
             Err(Failure::Raised(raised))
         }
         Err(other) => Err(other),
@@ -1265,30 +1260,6 @@ pub(super) fn record_held(
 /// The outcome of an earlier send forgotten.
 fn clear_completion(interp: &mut Interp, message: ObjRef) {
     interp.message_outcomes.remove(&message);
-    // An earlier failed send this activity has not yet settled is forgotten
-    // with its outcome: the message is settled by the new send alone
-    // (`r[class.message.send.settled.again]`).
-    // An earlier send another activation made whose entry is not in this
-    // activity's list, because it is another activity's or set aside, is
-    // marked, and dropped unsettled when that activation settles the sends
-    // its condition ended. An entry in this list is dropped here, and a mark
-    // for it would drop that activation's next failed send of the message.
-    let running = interp.activity.running.as_deref().map(|running| running.id);
-    let listed = interp.activity.failed_sends.contains(&message);
-    interp
-        .activity
-        .waiting_sends
-        .retain(|waiting| waiting.message != message);
-    if let Some((_, sender)) = interp.unsettled_sends.remove(&message)
-        && Some(sender) != running
-        && !listed
-    {
-        interp.superseded_sends.insert((message, sender));
-    }
-    interp
-        .activity
-        .failed_sends
-        .retain(|&failed| failed != message);
     interp.unnotified_messages.remove(&message);
     interp.remove_native_entry(message, MESSAGE_RESULT);
     interp.remove_native_entry(message, MESSAGE_CONDITION);
@@ -1583,65 +1554,29 @@ impl Interp {
     }
 
     /// Settles the sends the running activation made that `raised`, a
-    /// `SYNTAX` or thrown failure, ended (`r[class.message.send.settled]`): each is
-    /// completed, given the condition object, and its notifiers run, the
-    /// levels the failure left below them. A message the slot no longer holds,
-    /// because a later send from the activation took it over, is settled too
-    /// ([Deviation 189](r:class.message.deviation.189)). A send whose
-    /// condition `raised`, of any kind, replaced is settled with its own
-    /// object (`r[class.message.send.settled.replaced]`). A notifier's failure
-    /// is answered, to be offered in place of this one.
+    /// `SYNTAX` or thrown failure, ended, as the condition reaches the code
+    /// that made them (`r[class.message.send.settled]`): each is completed,
+    /// given the condition object, and its notifiers run, the levels the
+    /// failure left below them. A message the slot no longer holds, because a
+    /// later send from the activation took it over, is settled too. A
+    /// notifier's failure is answered, to be offered in place of this one.
     pub(crate) fn notify_slot_failure(&mut self, raised: &Raised) -> Option<Failure> {
-        self.settle_sends(Some(raised))
-    }
-
-    /// The running activation's failed sends whose condition another
-    /// replaced, settled with their own object as that code ends by anything
-    /// but a condition (`r[class.message.send.settled.replaced]`). A
-    /// notifier's failure is answered.
-    pub(crate) fn settle_replaced_at_end(&mut self) -> Result<(), Failure> {
-        if self.activity.waiting_sends.is_empty() {
-            return Ok(());
-        }
-        match self.settle_sends(None) {
-            Some(failure) => Err(failure),
-            None => Ok(()),
-        }
-    }
-
-    /// [`Interp::notify_slot_failure`], or with no condition
-    /// [`Interp::settle_replaced_at_end`].
-    fn settle_sends(&mut self, raised: Option<&Raised>) -> Option<Failure> {
         // A send's own failure is a `SYNTAX` condition or a thrown one: those
         // alone end a send and leave it unsettled (`record_held`).
-        let own = raised.is_some_and(Raised::travels);
-        let running = self.activity.running.as_deref_mut()?;
-        if own {
-            running.notify_message.take();
-        }
-        self.drop_superseded_sends();
-        let replaced = self.replaced_sends();
-        let plain: Vec<ObjRef> = self
-            .activity
-            .failed_sends
-            .iter()
-            .copied()
-            .filter(|&message| self.settles_here(message) && !replaced.contains(&message))
-            .collect();
-        // A failed send's own condition, `SYNTAX` or thrown, is the one that
-        // leaves the code that made it until another replaces it, and a
-        // replaced send waits for its own object: no other condition, and no
-        // other end of that code, finds a send still to settle with the condition that ends it
-        // (`r[class.message.send.settled.replaced]`).
-        debug_assert!(
-            own || plain.is_empty(),
-            "a failed send waits unsettled while a condition other than its own \
-             leaves the code that made it (r[class.message.send.settled.replaced])"
-        );
-        if replaced.is_empty() && plain.is_empty() {
+        if !raised.travels() {
+            debug_assert!(
+                self.activity.failed_sends.is_empty(),
+                "a failed send waits unsettled while a condition other than its own \
+                 leaves the code that made it (r[class.message.send.settled])"
+            );
             return None;
         }
-        let messages: Vec<ObjRef> = replaced.iter().chain(&plain).copied().collect();
+        let running = self.activity.running.as_deref_mut()?;
+        running.notify_message.take();
+        if self.activity.failed_sends.is_empty() {
+            return None;
+        }
+        let messages = self.activity.failed_sends.clone();
         // The condition goes on to a trap or a report, which builds its own
         // object from what the raise supplied: the messages' object shares it.
         let activity = &self.activity;
@@ -1656,13 +1591,7 @@ impl Interp {
         for &object in messages.iter().chain(supplied.iter().flatten()) {
             self.roots.activity_mut().push_temp(object);
         }
-        let mut notified = match raised {
-            Some(raised) => self.settle_failed_sends(raised),
-            None => {
-                self.settle_replaced_sends();
-                Ok(())
-            }
-        };
+        let mut notified = self.settle_failed_sends(raised);
         for &message in &messages {
             if notified.is_err() {
                 break;

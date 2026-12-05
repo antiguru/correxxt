@@ -17,7 +17,7 @@ say 'not reached'
 exit
 trapped:
   o = condition('o')
-  say condition('c') o~additional~items o~additional[2]~items o~description~items
+  say condition('c') o~additional~items o~additional[2]~items o~description~changestr('0a'x, '+')
   exit
 f:
   do
