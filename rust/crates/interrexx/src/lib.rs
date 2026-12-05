@@ -1214,6 +1214,13 @@ struct PendingTrap {
     /// A `HALT` `Message~halt` asked of this activity rather than a condition
     /// raised: delivered by raising it (`Interp::raise_requested_halt`).
     request: bool,
+    /// For a halt request, whether the halt exit's test asked for it at the
+    /// clause boundary, rather than `Message~halt`, a signal or `HaltThread`
+    /// while the clause ran: only such a request is handed to an internal
+    /// routine that the boundary calls as a `CALL ON` handler
+    /// (`r[cond.halt.raise.handlers]`). The others wait for the handlers the
+    /// clause owes (`r[conc.halt.pending.handlers]`).
+    polled: bool,
     /// [`Activity::fragment_depth`] as it stood when this was queued: which
     /// `INTERPRET` fragment, if any, was running.
     fragment_depth: usize,
@@ -4693,10 +4700,12 @@ fn report_late_failures(
                     sites: &sites,
                 };
                 let raised = raised.uncaught();
-                interp.write_trace_report_lines(
-                    &raised.report_lines(&site),
-                    raised.delivery.stack_exhausted,
-                );
+                // No spec example reaches this arm: no probe found a body run
+                // after the main one whose condition got here with a trace
+                // destination that refuses a report line, so switching to
+                // stdout after a refusal (`r[env.objects.error.report]`) is
+                // covered only at the started-activity site.
+                interp.write_trace_report_lines(&raised.report_lines(&site));
             }
         }
     }
@@ -5122,10 +5131,7 @@ fn execute_kept(
                 sites: &failure_sites,
             };
             let raised = raised.uncaught();
-            interp.write_trace_report_lines(
-                &raised.report_lines(&site),
-                raised.delivery.stack_exhausted,
-            );
+            interp.write_trace_report_lines(&raised.report_lines(&site));
             raised.exit_code()
         }
         // No report and no status here: the run may still have activities

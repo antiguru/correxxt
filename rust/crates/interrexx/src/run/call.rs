@@ -1372,7 +1372,10 @@ impl Interp {
         let to = self.activation().id;
         let depth = self.activity.fragment_depth;
         if let Some(pending) = self.activity.pending_traps.iter_mut().find(|pending| {
-            pending.request && pending.activation == from && pending.fragment_depth == depth
+            pending.request
+                && pending.polled
+                && pending.activation == from
+                && pending.fragment_depth == depth
         }) {
             pending.activation = to;
         }
