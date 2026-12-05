@@ -1833,6 +1833,7 @@ reaches the clause that owed the handler, so the unit's `SIGNAL ON SYNTAX` trap
 takes it before the unit's next clause runs. ooRexx runs that next clause first
 and reports its line in `SIGL` ([rule](r:instr.raise.deviation.201)). Ruled by
 the owner on 2026-12-04.
+
 ## 203. A LEAVE after a SIGNAL into its block, with a CALL trap waiting
 
 Where a SIGNAL went to a label inside a loop, a labelled DO or a labelled
