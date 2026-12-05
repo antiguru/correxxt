@@ -1676,10 +1676,10 @@ the unit run on to its next clause first and reports that clause's line in
 `SIGL`; for the example below it prints `e`, `main after` and `syntax 5 41`
 ([Deviation 201](../deviations.md)). Where the handler belongs to an internal
 routine and the SYNTAX goes on to a trap of the clause that called that
-routine, or where no trap takes it, both engines agree. A trap that an internal-routine handler inherits
-counts as its own: where such a handler calls a `::ROUTINE` that raises, the
-inherited trap takes the SYNTAX at that CALL, with `SIGL` its line, on both
-engines.
+routine, or where no trap takes it, both engines agree. A trap that an
+internal-routine handler inherits counts as its own: where such a handler calls
+a `::ROUTINE` that raises, the inherited trap takes the SYNTAX at that CALL,
+with `SIGL` its line, on both engines.
 
 ```rexx
 address system
