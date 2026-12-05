@@ -11,7 +11,7 @@
 //! state, which compiled code makes in [`Native`] and [`Host::enter`] copies
 //! across before any Rust code can read them, and every other write it would
 //! make is to a value it already has. A clause closes through
-//! `finish_plain_clause` or `leave_stepped_clause` as `clause_region!` closes
+//! `finish_plain_clause` or `leave_stepped_clause` as `Interp::clause_region` closes
 //! one, except that one compiled code opened and that called nothing closes
 //! with no call at all: nothing ran that could have queued anything at its
 //! boundary or pushed a temporary. A simple variable's read and write go to
@@ -127,7 +127,7 @@ enum JitExit {
     /// A `SELECT`'s close let this `Flow` escape the range being driven.
     Escaped(Flow),
     /// A call op parked the open clause for its callee: what
-    /// `clause_region!` hands `Interp::park_call`.
+    /// `Interp::clause_region` hands `Interp::park_call`.
     Parked {
         park: Park,
         entry: SteppedClause,
@@ -401,7 +401,7 @@ impl Interp {
             .unwrap_or_else(|| JitExit::Fail(Loud::op_not_driven("a compiled pass").into()));
         // Everything but where the driver goes on is settled here, out of
         // the driver's loop: the `Op::LoopNext` arm's own answers, and
-        // `clause_region!`'s for a parked call.
+        // `Interp::clause_region`'s for a parked call.
         let (base, start, end) = range;
         let settle = |interp: &mut Interp, flow: Flow, next: u32| {
             // The driver's own check after a step, which a `Flow` settled
@@ -1231,7 +1231,7 @@ impl Driven<'_, '_> {
         STOP
     }
 
-    /// Closes the open clause around `ran`: `clause_region!`'s path for a
+    /// Closes the open clause around `ran`: `Interp::clause_region`'s path for a
     /// region that did not end plainly.
     fn leave(&mut self, ran: Result<RegionEnd, Failure>) -> u32 {
         self.leave_from(ran, false, false)
