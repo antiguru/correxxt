@@ -15866,7 +15866,7 @@ queue (1 =&gt; 36.901
 <pre><code>RAISE condition [DESCRIPTION expr] [ADDITIONAL expr | ARRAY (expr, ...)] [RETURN [expr] | EXIT [expr]]
 </code></pre>
 <p class="references">rexxref: Keyword Instructions &gt; RAISE</p>
-<p class="deviations">Deviations: D65, D109</p>
+<p class="deviations">Deviations: D65, D109, D201</p>
 <p>RAISE raises a condition on purpose, and it also ends the code that runs it.
 The condition is raised in the code that called the code that ended, so the
 instruction is how a routine or a method reports an event to its caller,
@@ -17390,6 +17390,49 @@ h: say '[' || condition('d') || ']' condition('d')~class~id
 <pre><code class="language-output">[def] String
 sent 0
 </code></pre>
+<div class="rule" id="r-instr.raise.deviation.201"><a href="instructions/raise.html#r-instr.raise.deviation.201">[instr.raise.deviation.201]</a></div>
+<p>A <code>CALL ON</code> handler is called by the clause that owes it, so a SYNTAX that a
+RAISE with EXIT raises in the handler, or in a routine it calls, and that no
+trap of the handler's own takes, reaches that clause
+(<a href="instructions/raise.html#r-instr.raise.exit"><code>r[instr.raise.exit]</code></a>), as for a routine the clause
+calls: the unit's <code>SIGNAL ON SYNTAX</code> trap takes it before the unit's next
+clause runs, with <code>SIGL</code> the line of the clause that owed the handler. That
+holds whether the handler is an internal routine or a <code>::ROUTINE</code>. ooRexx lets
+the unit run on to its next clause first and reports that clause's line in
+<code>SIGL</code>; for the example below it prints <code>e</code>, <code>main after</code> and <code>syntax 5 41</code>
+(<a href="instructions/../deviations.html">Deviation 201</a>). Where the handler belongs to an internal
+routine and the SYNTAX goes on to a trap of the clause that called that
+routine, or where no trap takes it, both engines agree. A trap that an
+internal-routine handler inherits counts as its own: where such a handler calls
+a <code>::ROUTINE</code> that raises, the inherited trap takes the SYNTAX at that CALL,
+with <code>SIGL</code> its line, on both engines.</p>
+<pre><code class="language-rexx">address system
+call on error name e
+signal on syntax
+'exit 3'
+say 'main after'
+exit
+syntax: say 'syntax' sigl rc; exit 9
+e: say 'e'; raise syntax 41.1; return
+</code></pre>
+<pre><code class="language-output rc=9">e
+syntax 4 41
+</code></pre>
+<p class="example-status">Exit code 9.</p>
+<pre><code class="language-rexx">address system
+call on error name e
+signal on syntax
+'exit 3'
+say 'main after'
+exit
+syntax: say 'syntax' sigl rc; exit 9
+::routine e
+say 'e'; raise syntax 41.1
+</code></pre>
+<pre><code class="language-output rc=9">e
+syntax 4 41
+</code></pre>
+<p class="example-status">Exit code 9.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="reply"><a class="header" href="#reply">REPLY</a></h1>
 <pre><code>REPLY [expression]
 </code></pre>
@@ -138828,6 +138871,13 @@ are still owed, ooRexx calls them from the FINALLY clause as it starts, in an
 internal routine and in such a text too, so an EXIT in one raises error 98.953
 and an error one raises ends the clause before its first instruction
 (<a href="instructions/finally.html#r-instr.finally.deviation.200">rule</a>). Ruled by the owner on 2026-12-04.</p>
+<h2 id="201-where-a-call-trap-handlers-raise-of-syntax-is-taken"><a class="header" href="#201-where-a-call-trap-handlers-raise-of-syntax-is-taken">201. Where a CALL trap handler's RAISE of SYNTAX is taken</a></h2>
+<p>A SYNTAX that a RAISE with EXIT raises in a <code>CALL ON</code> handler, or in a routine
+it calls, and that no trap of the handler's own takes (one it inherits counts),
+reaches the clause that owed the handler, so the unit's <code>SIGNAL ON SYNTAX</code> trap
+takes it before the unit's next clause runs. ooRexx runs that next clause first
+and reports its line in <code>SIGL</code> (<a href="instructions/raise.html#r-instr.raise.deviation.201">rule</a>). Ruled by
+the owner on 2026-12-04.</p>
 
                     </main>
 
