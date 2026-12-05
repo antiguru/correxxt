@@ -343,16 +343,27 @@ fn a_reused_descriptor_number_is_waited_on_afresh() {
 /// looking at the socket again: a new listening socket that took the closed one's number, with
 /// a connection pending, keeps the connection, and is not reported ready. Each run is bounded,
 /// so a wait that goes on fails the test rather than hanging it.
+///
+/// The connect case waits on a listening socket whose queue is full: its backlog is `0` and
+/// earlier connections fill it, so Linux drops the connect's requests and the connect waits.
 #[test]
 fn a_closed_wait_does_not_act_on_a_reused_number() {
     let program = "parse arg kind\n\
          a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'\n\
          s = SockSocket('AF_INET', 'SOCK_STREAM', 0)\ncall SockBind s, 'a.'\n\
-         call SockListen s, 5\ncall SockGetSockName s, 'a.'\ntarget = s\n\
-         if kind \\= 'accept' & kind \\= 'select' then do\n\
+         call SockListen s, 5 * (kind \\= 'connect')\ncall SockGetSockName s, 'a.'\n\
+         target = s\n\
+         if kind = 'connect' then do\n\
+           do i = 1 to 3\n\
+             f.i = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
+             call SockIoctl f.i, 'FIONBIO', 1\n    call SockConnect f.i, 'a.'\n\
+             call SysSleep 0.05\n  end\n\
+           target = SockSocket('AF_INET', 'SOCK_STREAM', 0)\nend\n\
+         else if kind \\= 'accept' & kind \\= 'select' then do\n\
            target = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
            call SockConnect target, 'a.'\n  k = SockAccept(s)\nend\n\
-         w = .waiter~new~start(kind, target)\ncall SysSleep 0.5\ncall SockClose target\n\
+         w = .waiter~new~start(kind, target, a.port)\ncall SysSleep 0.5\n\
+         call SockClose target\n\
          n = SockSocket('AF_INET', 'SOCK_STREAM', 0)\nsay 'reused' (n = target)\n\
          b.family = 'AF_INET'; b.port = 0; b.addr = '127.0.0.1'\n\
          call SockBind n, 'b.'\ncall SockListen n, 5\ncall SockGetSockName n, 'b.'\n\
@@ -362,6 +373,9 @@ fn a_closed_wait_does_not_act_on_a_reused_number() {
          ::method accept\n  use arg s\n  r = SockAccept(s)\n  return r errno\n\
          ::method select\n  use arg s\n  r.0 = 1; r.1 = s; z.0 = 0\n\
            n = SockSelect('r.', 'z.', 'z.')\n  return n errno r.0\n\
+         ::method connect\n  use arg c, number\n\
+           b.family = 'AF_INET'; b.port = number; b.addr = '127.0.0.1'\n\
+           r = SockConnect(c, 'b.')\n  return r errno\n\
          ::method send\n  use arg c\n  r = SockSend(c, copies('x', 50000000))\n\
            return (r > 0) errno\n\
          ::method full\n  use arg c\n\
@@ -374,12 +388,16 @@ fn a_closed_wait_does_not_act_on_a_reused_number() {
         .join(format!("rxsock-waits-closed-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("the probe directory");
     std::fs::write(dir.join("closed.rex"), program).expect("the probe");
-    for (kind, waiter) in [
+    let mut cases = vec![
         ("accept", "waiter -1 9"),
         ("select", "waiter -1 9 1"),
         ("send", "waiter 1 0"),
         ("full", "waiter -1 9"),
-    ] {
+    ];
+    if cfg!(target_os = "linux") {
+        cases.push(("connect", "waiter -1 9"));
+    }
+    for (kind, waiter) in cases {
         let output = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
             .args(["-k", "5", "20"])
             .arg(env!("CARGO_BIN_EXE_rexx"))
