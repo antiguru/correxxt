@@ -274,7 +274,9 @@ so <code>x: = 3</code> is the label <code>x</code> followed by the clause <code>
 and <a href="index.html#r-lex.index.read-first">ends</a> with the exit code 221. A label inside a
 <a href="../instructions/do.html">DO</a>, <a href="../instructions/if.html">IF</a> or
 <a href="../instructions/select.html">SELECT</a> body raises <code>SYNTAX 47.2</code>, <code>47.3</code> or
-<code>47.4</code> when the program is read, and a label in the text given to
+<code>47.4</code> when the program is read, except a label that stands right after the
+instruction of a THEN with no ELSE in a DO, LOOP or OTHERWISE body, which is
+read as a label of that body. A label in the text given to
 <a href="../instructions/interpret.html#r-instr.interpret.labels">INTERPRET</a> raises <code>SYNTAX 47.1</code>. A program that holds only labels has no clause to
 run, so it ends at once with no output and the exit code 0.</p>
 <pre><code class="language-rexx">go : /* c */ say 'a'

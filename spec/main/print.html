@@ -2133,7 +2133,9 @@ so <code>x: = 3</code> is the label <code>x</code> followed by the clause <code>
 and <a href="lexical/index.html#r-lex.index.read-first">ends</a> with the exit code 221. A label inside a
 <a href="lexical/../instructions/do.html">DO</a>, <a href="lexical/../instructions/if.html">IF</a> or
 <a href="lexical/../instructions/select.html">SELECT</a> body raises <code>SYNTAX 47.2</code>, <code>47.3</code> or
-<code>47.4</code> when the program is read, and a label in the text given to
+<code>47.4</code> when the program is read, except a label that stands right after the
+instruction of a THEN with no ELSE in a DO, LOOP or OTHERWISE body, which is
+read as a label of that body. A label in the text given to
 <a href="lexical/../instructions/interpret.html#r-instr.interpret.labels">INTERPRET</a> raises <code>SYNTAX 47.1</code>. A program that holds only labels has no clause to
 run, so it ends at once with no output and the exit code 0.</p>
 <pre><code class="language-rexx">go : /* c */ say 'a'
@@ -18701,9 +18703,16 @@ signal value =&gt; 35.915
 <p>A jump ends every DO, LOOP, SELECT and IF that is open in the routine that
 holds the SIGNAL, without running their tests and without stepping a control
 variable, which keeps its value. A loop that was ended is not resumed, and a
-jump to a label before a loop runs the loop afresh. A label cannot stand
-inside a loop, as <a href="instructions/../lexical/clauses.html#r-lex.clauses.label">the label rule</a> says, so a SIGNAL
-cannot enter one. The blocks of the callers of
+jump to a label before a loop runs the loop afresh. A label can stand inside a
+loop only right after the instruction of a THEN that has no ELSE, as <a href="instructions/../lexical/clauses.html#r-lex.clauses.label">the
+label rule</a> says. A SIGNAL to such a label runs the rest
+of the loop's body with the loop already ended, so the clause that closes the
+body has no loop to close and raises as its own clause: the loop's first CATCH
+raises <code>SYNTAX 10.8</code>, its FINALLY, where it has no CATCH, raises <code>10.12</code>, and
+otherwise its END raises <code>10.1</code>. That clause is traced like any clause and is
+the line <code>SIGL</code> names, and both the error report and the condition object's
+traceback show it with none of the indent of the blocks the SIGNAL left, as
+the second to fifth examples show. The blocks of the callers of
 the routine are not ended: a routine that jumps inside itself returns to a
 caller that is still in its loop. A SIGNAL in the text of an INTERPRET also
 leaves the text, as <a href="instructions/interpret.html#r-instr.interpret.transfer">the INTERPRET rule</a> says.</p>
@@ -18746,6 +18755,83 @@ out 2
 4 2
 5 3
 again 5 4
+</code></pre>
+<pre><code class="language-rexx">signal on syntax
+do i = 1 to 2
+  if i = 2 then signal there
+  there: say 'in the body' i
+end
+say 'not reached'
+exit
+syntax: say 'error' condition('o')~code 'at line' sigl
+</code></pre>
+<pre><code class="language-output">in the body 1
+in the body 2
+error 10.1 at line 5
+</code></pre>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+do 1
+  do i = 1 to 2
+    if i = 2 then signal there
+    there: if i = 2 then trace r
+  end
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+</code></pre>
+<pre><code class="language-output rc=246">     6 *-* end
+     6 *-* end
+</code></pre>
+<p class="example-status">Exit code 246.</p>
+<pre><code class="language-rexx">call catching
+call finishing
+exit
+catching:
+  signal on syntax name caught
+  do i = 1 to 2
+    if i = 2 then signal there
+    there: nop
+  catch user a
+    nop
+  catch user b
+    nop
+  finally
+    say 'finally' i
+  end
+  return
+caught: say 'catch' condition('o')~code 'at line' sigl; return
+finishing:
+  signal on syntax name finished
+  do i = 1 to 2
+    if i = 2 then signal later
+    later: nop
+  finally
+    say 'finally' i
+  end
+  return
+finished: say 'finally' condition('o')~code 'at line' sigl; return
+</code></pre>
+<pre><code class="language-output">finally 2
+catch 10.8 at line 9
+finally 2
+finally 10.12 at line 23
+</code></pre>
+<pre><code class="language-rexx">signal on syntax
+do 1
+  do i = 1 to 2
+    if i = 2 then signal there
+    there: nop
+  end
+end
+exit
+syntax:
+  say condition('o')~traceback~firstItem
+  say condition('o')~stackframes~firstItem~traceline
+</code></pre>
+<pre><code class="language-output">     6 *-* end
+     6 *-* end
 </code></pre>
 <h2 id="what-it-sets"><a class="header" href="#what-it-sets">What it sets</a></h2>
 <div class="rule" id="r-instr.signal.sigl"><a href="instructions/signal.html#r-instr.signal.sigl">[instr.signal.sigl]</a></div>
