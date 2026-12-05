@@ -63,7 +63,8 @@ impl ValidOps {
                 } => arg(src),
                 Op::RaisePart {
                     part:
-                        crate::run::RaisePart::Additional
+                        crate::run::RaisePart::Description
+                        | crate::run::RaisePart::Additional
                         | crate::run::RaisePart::Array
                         | crate::run::RaisePart::Result,
                     src,

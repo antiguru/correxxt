@@ -14,7 +14,7 @@ fn stderr_of(program: &str) -> String {
     String::from_utf8_lossy(&outcome.stderr).into_owned()
 }
 
-/// spec: instr.catch.deviation.187
+/// spec: instr.trace.indent, instr.catch.covers
 ///
 /// A HALT or NOMETHOD that RAISE raises below a block with a CATCH clause,
 /// and that nothing catches, is reported with each clause at its block's

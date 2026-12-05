@@ -1,3 +1,3 @@
-# The oracle's outcomes of base/bif/STREAM.testGroup whole, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of base/bif/STREAM.testGroup whole, 30 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-5	1	71412c43b1953cef	failure, assertions 218, rc 1, last started TEST_WRONG_TOO_MANY_ARGS_S, failing [TEST_RELATIVE_FILE_EXISTS TEST_RELATIVE_FILE_EXISTS2]
+30	1	4493f2a5d4713d62	failure, assertions 218, rc 1, last started TEST_WRONG_TOO_MANY_ARGS_S, failing [TEST_RELATIVE_FILE_EXISTS TEST_RELATIVE_FILE_EXISTS2]

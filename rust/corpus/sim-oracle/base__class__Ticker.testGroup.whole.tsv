@@ -1,3 +1,3 @@
 # The oracle's outcomes of base/class/Ticker.testGroup whole, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-5	0	9836ab2066f3654a	pass, assertions 87, rc 0, last started TEST_TICKER_TWO_ARGS_TIMESPAN_TRIGGER, failing []
+5	0	c46d2696d217b0a7	pass, assertions 87, rc 0, last started TEST_TICKER_TWO_ARGS_TIMESPAN_TRIGGER, failing []

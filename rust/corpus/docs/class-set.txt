@@ -43,7 +43,7 @@
 # module is `src/docs/classes.rs`. Re-derived and compared in both
 # directions by `tests/extract_docs.rs`.
 #
-# derived-at: oodocs/rexxref/en-US r13624
+# derived-at: oodocs/rexxref/en-US r13762
 
 Class	class	clsClass	fundclasses.xml:51	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.Object~subclass('k')	-	-
 Message	class	clsMessage	fundclasses.xml:1093	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.Message~new(.Object~new, 'STRING')	-	-
@@ -57,18 +57,18 @@ MapCollection	class	clsMapCollection	collclasses.xml:612	covered	a bare ~new con
 OrderedCollection	class	clsOrderedCollection	collclasses.xml:741	covered	a bare ~new constructs an instance on the oracle	.OrderedCollection~new	-	-
 SetCollection	class	clsSetCollection	collclasses.xml:1222	covered	a bare ~new constructs an instance on the oracle	.SetCollection~new	-	-
 Array	class	clsArray	collclasses.xml:1267	covered	a bare ~new constructs an instance on the oracle	.Array~new	-	-
-Bag	class	clsBag	collclasses.xml:2570	covered	a bare ~new constructs an instance on the oracle	.Bag~new	-	-
-CircularQueue	class	clsCircularQueue	collclasses.xml:3256	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.CircularQueue~new(5)	-	-
-Directory	class	clsDirectory	collclasses.xml:3947	covered	a bare ~new constructs an instance on the oracle	.Directory~new	-	-
-IdentityTable	class	clsIdentityTable	collclasses.xml:4613	covered	a bare ~new constructs an instance on the oracle	.IdentityTable~new	-	-
-List	class	clsList	collclasses.xml:5004	covered	a bare ~new constructs an instance on the oracle	.List~new	-	-
-Properties	class	clsProperties	collclasses.xml:5671	covered	a bare ~new constructs an instance on the oracle	.Properties~new	-	-
-Queue	class	clsQueue	collclasses.xml:5988	covered	a bare ~new constructs an instance on the oracle	.Queue~new	-	-
-Relation	class	clsRelation	collclasses.xml:6749	covered	a bare ~new constructs an instance on the oracle	.Relation~new	-	-
-Set	class	clsSet	collclasses.xml:7424	covered	a bare ~new constructs an instance on the oracle	.Set~new	-	-
-Stem	class	clsStem	collclasses.xml:7968	covered	a bare ~new constructs an instance on the oracle	.Stem~new	-	-
-StringTable	class	clsStringTable	collclasses.xml:8508	covered	a bare ~new constructs an instance on the oracle	.StringTable~new	-	-
-Table	class	clsTable	collclasses.xml:9052	covered	a bare ~new constructs an instance on the oracle	.Table~new	-	-
+Bag	class	clsBag	collclasses.xml:2574	covered	a bare ~new constructs an instance on the oracle	.Bag~new	-	-
+CircularQueue	class	clsCircularQueue	collclasses.xml:3260	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.CircularQueue~new(5)	-	-
+Directory	class	clsDirectory	collclasses.xml:3951	covered	a bare ~new constructs an instance on the oracle	.Directory~new	-	-
+IdentityTable	class	clsIdentityTable	collclasses.xml:4617	covered	a bare ~new constructs an instance on the oracle	.IdentityTable~new	-	-
+List	class	clsList	collclasses.xml:5008	covered	a bare ~new constructs an instance on the oracle	.List~new	-	-
+Properties	class	clsProperties	collclasses.xml:5675	covered	a bare ~new constructs an instance on the oracle	.Properties~new	-	-
+Queue	class	clsQueue	collclasses.xml:5992	covered	a bare ~new constructs an instance on the oracle	.Queue~new	-	-
+Relation	class	clsRelation	collclasses.xml:6753	covered	a bare ~new constructs an instance on the oracle	.Relation~new	-	-
+Set	class	clsSet	collclasses.xml:7428	covered	a bare ~new constructs an instance on the oracle	.Set~new	-	-
+Stem	class	clsStem	collclasses.xml:7972	covered	a bare ~new constructs an instance on the oracle	.Stem~new	-	-
+StringTable	class	clsStringTable	collclasses.xml:8512	covered	a bare ~new constructs an instance on the oracle	.StringTable~new	-	-
+Table	class	clsTable	collclasses.xml:9056	covered	a bare ~new constructs an instance on the oracle	.Table~new	-	-
 Alarm	class	clsAlarm	utilityclasses.xml:51	covered	a committed construction program answers an instance; a bare ~new raises 93.901 on the oracle	.Alarm~new(99999, .Message~new(.Object~new, 'STRING'))~~cancel	-	-
 AlarmNotification	class	clsAlarmNotification	utilityclasses.xml:322	covered	a bare ~new constructs an instance on the oracle	.AlarmNotification~new	-	-
 Buffer	class	clsBuffer	utilityclasses.xml:421	unreachable	the reference says instances come only from native code -- utilityclasses.xml:429	-	-	-

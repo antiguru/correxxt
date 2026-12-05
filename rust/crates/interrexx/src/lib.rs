@@ -1519,18 +1519,10 @@ struct Interp {
     /// its `condition` field (`:135`).
     message_outcomes: FxHashMap<ObjRef, Option<Box<Raised>>>,
     /// The failure of each held send that has failed and is not yet settled
-    /// (`r[class.message.send.settled]`), with the activation that made the
-    /// send, moved to `message_outcomes` when it is: until then the message
-    /// reads as not run. Each is in its activity's `failed_sends`, which
-    /// roots it.
-    unsettled_sends: FxHashMap<ObjRef, (Box<Raised>, activation::ActivationId)>,
-    /// Each failed send that code other than the activation that made it sent
-    /// again before it was settled, with that activation: the new send alone
-    /// settles the message (`r[class.message.send.settled.again]`), so the
-    /// entry the earlier send left in its activity's `failed_sends` is
-    /// dropped unsettled when that activation settles the sends its condition
-    /// ended ([`Interp::notify_slot_failure`]).
-    superseded_sends: rustc_hash::FxHashSet<(ObjRef, activation::ActivationId)>,
+    /// (`r[class.message.send.settled]`), moved to `message_outcomes` when it
+    /// is: until then the message reads as not run. Each is in its
+    /// activity's `failed_sends`, which roots it.
+    unsettled_sends: FxHashMap<ObjRef, Box<Raised>>,
     /// The `Message` objects a start has been sent to, which cannot be sent,
     /// started or replied again -- `MessageClass`'s `flagMsgActivated`.
     started_messages: rustc_hash::FxHashSet<ObjRef>,
@@ -2557,7 +2549,6 @@ impl Interp {
             method_flag_writes: FxHashMap::default(),
             message_outcomes: FxHashMap::default(),
             unsettled_sends: FxHashMap::default(),
-            superseded_sends: rustc_hash::FxHashSet::default(),
             started_messages: rustc_hash::FxHashSet::default(),
             unnotified_messages: rustc_hash::FxHashSet::default(),
             generated_methods: FxHashMap::default(),
@@ -3692,7 +3683,6 @@ impl Interp {
             method_flag_writes: _,
             message_outcomes: _,
             unsettled_sends: _,
-            superseded_sends: _,
             started_messages: _,
             unnotified_messages: _,
             generated_methods: _,
@@ -4057,7 +4047,6 @@ impl Interp {
         self.executable_objects.retain(live);
         self.message_outcomes.retain(|message, _| live(message));
         self.unsettled_sends.retain(|message, _| live(message));
-        self.superseded_sends.retain(|(message, _)| live(message));
         self.started_messages.retain(live);
         self.unnotified_messages.retain(live);
     }

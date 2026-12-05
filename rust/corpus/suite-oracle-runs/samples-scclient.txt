@@ -1,5 +1,5 @@
-# The oracle on ootest group samples/scclient, ootest revision 13624, four runs,
-# with the oracle built from ooRexx r13624, the pinned revision. The group's
+# The oracle on ootest group samples/scclient, ootest revision 13762, four runs,
+# with the oracle built from ooRexx r13762, the pinned revision. The group's
 # TEST_04 drives the sample's socket server or client on the fixed port 50010.
 # Run 1 ran the four socket sample groups at once; runs 2 and 4 are the suite
 # gate's, which runs those groups one at a time; run 3 ran the four alone, one
@@ -9,7 +9,7 @@
 
 ## Run 1: the four socket sample groups at once
 command: cd <copy> && ulimit -v 1048576 && LD_LIBRARY_PATH=<oracle>/lib PATH=<oracle>/bin:$PATH XDG_RUNTIME_DIR=<runtime> TMPDIR=<tmp> timeout -k 10 300 <oracle>/bin/rexx testOORexx.rex -f <copy>/ooRexx/samples/scclient.testGroup -U -V 2 < /dev/null
-rc 1, 0.07 s; started TEST_01_SAMPLEEXISTS TEST_04_SCCLIENT.REX; failing TEST_04_SCCLIENT.REX
+rc 1, 5.58 s; started TEST_01_SAMPLEEXISTS TEST_04_SCCLIENT.REX; failing TEST_04_SCCLIENT.REX
 ### stdout
 Searching for test containers
 Executing automated test suite
@@ -21,23 +21,23 @@ OS Name:            LINUX
 SysVersion:         Linux 7.2.15+deb14-amd64
 
 Tests ran:          2
-Assertions:         2
+Assertions:         3
 Failures:           1
 Errors:             0
 
-[failure] 20261204 00:42:55.880285
+[failure] 20261204 06:41:28.450273
   Test:   TEST_04_SCCLIENT.REX
   Class:  scclient.testGroup
   File:   .../ooRexx/samples/scclient.testGroup
-  Line:   148
+  Line:   215
   Failed: assertEquals
-    Expected: Connect failed: ECONNREFUSED
-    Actual:   type "X" to exit
+    Expected: Server listening at
+    Actual:   Bind failed: EADDRINUSE
 
-File search:        00:00:00.001203
-Suite construction: 00:00:00.000150
-Test execution:     00:00:00.007081
-Total time:         00:00:00.009122
+File search:        00:00:00.000883
+Suite construction: 00:00:00.000109
+Test execution:     00:00:05.508323
+Total time:         00:00:05.509625
 ### stderr
 (empty)
 
@@ -62,10 +62,10 @@ Assertions:         16
 Failures:           0
 Errors:             0
 
-File search:        00:00:00.001315
-Suite construction: 00:00:00.000247
-Test execution:     00:00:05.509405
-Total time:         00:00:05.511561
+File search:        00:00:00.000974
+Suite construction: 00:00:00.000109
+Test execution:     00:00:05.508224
+Total time:         00:00:05.509665
 ### stderr
 (empty)
 

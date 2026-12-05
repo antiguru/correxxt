@@ -117,6 +117,71 @@ fn directive_name(rest: &str) -> String {
     name.to_ascii_lowercase()
 }
 
+/// The token `text` starts with, a string or a symbol, and the text after
+/// it. A string comes back as its value, with doubled quotes undone and a
+/// hex or binary string decoded; a symbol comes back in upper case.
+fn token(text: &str) -> Option<(String, &str)> {
+    let text = text.trim_start();
+    let quote = text.chars().next()?;
+    if quote != '\'' && quote != '"' {
+        let end = text
+            .find(|c: char| c.is_whitespace() || c == ';')
+            .unwrap_or(text.len());
+        return (end > 0).then(|| (text[..end].to_ascii_uppercase(), &text[end..]));
+    }
+    let mut value = String::new();
+    let mut at = 1;
+    loop {
+        let close = at + text[at..].find(quote)?;
+        value.push_str(&text[at..close]);
+        if text[close + 1..].starts_with(quote) {
+            value.push(quote);
+            at = close + 2;
+        } else {
+            at = close + 1;
+            break;
+        }
+    }
+    let rest = &text[at..];
+    let suffix = rest.chars().next().map(|c| c.to_ascii_lowercase());
+    let symbol_follows = rest[1.min(rest.len())..]
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphanumeric() || "._!?".contains(c));
+    let (radix, width) = match suffix {
+        Some('x') if !symbol_follows => (16, 2),
+        Some('b') if !symbol_follows => (2, 8),
+        _ => return Some((value, rest)),
+    };
+    let digits: Vec<char> = value.chars().filter(|c| !c.is_whitespace()).collect();
+    let pad = (width - digits.len() % width) % width;
+    let digits: String = std::iter::repeat_n('0', pad).chain(digits).collect();
+    let bytes: Vec<u8> = digits
+        .as_bytes()
+        .chunks(width)
+        .map(|chunk| u8::from_str_radix(std::str::from_utf8(chunk).ok()?, radix).ok())
+        .collect::<Option<_>>()?;
+    Some((String::from_utf8_lossy(&bytes).into_owned(), &rest[1..]))
+}
+
+/// The end delimiter of a `::RESOURCE` directive whose text after the
+/// keyword is `after`: the token after the word END, or `::END` without
+/// one, as `r[dir.resource.create]` gives it. The delimiter is a string
+/// that may hold blanks, as TRACE.testGroup's `END "  ::end"` does.
+fn resource_delimiter(after: &str) -> String {
+    let default = || "::END".to_string();
+    let Some((_, rest)) = token(after) else {
+        return default();
+    };
+    let symbol = !rest.trim_start().starts_with(['\'', '"']);
+    match token(rest) {
+        Some((word, rest)) if symbol && word == "END" => {
+            token(rest).map_or_else(default, |(end, _)| end)
+        }
+        _ => default(),
+    }
+}
+
 /// The class a `group~add(.name)` clause of `code` (lower case, comments
 /// removed) adds to the group, lower case.
 fn added_class(code: &str) -> Option<String> {
@@ -148,7 +213,7 @@ fn units(text: &str) -> Vec<Unit> {
             added.extend(added_class(&code));
         }
         if let Some(end) = &resource_end {
-            if lower.starts_with(end.as_str()) {
+            if line.starts_with(end.as_str()) {
                 resource_end = None;
                 units.extend(current.take());
                 (depth_code, depth_text) = (0, 0);
@@ -184,15 +249,7 @@ fn units(text: &str) -> Vec<Unit> {
                         && name.starts_with("test")
                         && class.as_ref().is_some_and(|class| tests.contains(class));
                     if keyword == "resource" {
-                        let words: Vec<&str> = directive.split_whitespace().collect();
-                        let end = words
-                            .iter()
-                            .position(|word| *word == "end")
-                            .and_then(|at| words.get(at + 1))
-                            .map_or("::end".to_string(), |word| {
-                                word.trim_matches(['\'', '"']).to_string()
-                            });
-                        resource_end = Some(end);
+                        resource_end = Some(resource_delimiter(&after));
                     }
                     let activation = keyword == "method"
                         && (name == "activate" || name == "init")
@@ -516,6 +573,54 @@ fn the_derived_list_holds_the_core_concurrency_groups() {
         missing.is_empty(),
         "named groups the derivation misses: {missing:?}"
     );
+}
+
+/// A resource ends at the first line that starts with its delimiter as
+/// written, blanks and case included, so the program text a resource holds
+/// is not read as directives of the group.
+#[test]
+fn a_resource_ends_at_its_delimiter_as_written() {
+    let group = "::class t subclass ooTestCase\n\
+                 ::method test_before\n\
+                 \x20 ::resource quoted end \"  ::end\"\n\
+                 \x20   ::end nested is data\n\
+                 ::END is data\n\
+                 \x20 ::END is data\n\
+                 \x20 ::class inner\n\
+                 \x20 ::end\n\
+                 ::method test_quoted\n\
+                 ::resource symbol END stop -- a comment\n\
+                 stop is data\n\
+                 ::class inner\n\
+                 STOP\n\
+                 ::method test_symbol\n\
+                 ::resource hex end '3A3A'x\n\
+                 ::class inner\n\
+                 ::\n\
+                 ::method test_hex\n\
+                 ::resource plain\n\
+                 ::end is data\n\
+                 ::class inner\n\
+                 ::END\n\
+                 ::method test_plain\n";
+    let tests: Vec<String> = units(group)
+        .into_iter()
+        .filter(|unit| unit.test)
+        .map(|unit| unit.name)
+        .collect();
+    assert_eq!(
+        tests,
+        [
+            "test_before",
+            "test_quoted",
+            "test_symbol",
+            "test_hex",
+            "test_plain"
+        ]
+    );
+    assert_eq!(resource_delimiter(" \"a \"\"b\"\"\" end"), "::END");
+    assert_eq!(resource_delimiter(" '01'b end '61'x"), "a");
+    assert_eq!(resource_delimiter(" x end \"e\"; ignored"), "e");
 }
 
 #[test]

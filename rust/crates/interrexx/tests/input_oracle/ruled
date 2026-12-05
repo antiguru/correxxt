@@ -227,99 +227,33 @@ out> []
 
 # Deviation 189 (r[class.message.deviation.189]).
 run
-lang/message_send_settled_resent_elsewhere.rex
-----
-rc> 0
-out> -- activity ok
-out> messageComplete 1 0
-out> sent by another activity: sent again
-out> caught 40.1 first
-out> completed 1 hasError 0
-out> result good errorCondition is nil 1
-out> -- activity fails
-out> messageComplete 1 1
-out> sent by another activity: failed again second
-out> caught 40.1 first
-out> completed 1 hasError 1
-out> error second
-out> -- routine ok
-out> messageComplete 1 0
-out> sent again
-out> caught 40.1 first
-out> completed 1 hasError 0
-out> result good errorCondition is nil 1
-out> -- routine fails
-out> messageComplete 1 1
-out> failed again second
-out> caught 40.1 first
-out> completed 1 hasError 1
-out> error second
-out> -- method ok
-out> messageComplete 1 0
-out> sent again
-out> caught 40.1 first
-out> completed 1 hasError 0
-out> result good errorCondition is nil 1
-
-# Deviation 189 (r[class.message.deviation.189]).
-run
-lang/message_send_settled_pause_resent.rex
-----
-rc> 0
-out> notified 1 0
-out> line 1 0 good
-out> caught 40.1 first
-out> completed 1 hasError 0
-out> result good errorCondition is nil 1
-out> notified 1 1
-out> line 1 1
-out> caught 40.1 first
-out> completed 1 hasError 1
-out> error second
-
-# Deviation 189 (r[class.message.deviation.189]).
-run
-lang/message_send_settled_other_condition.rex
-----
-rc> 0
-out> r trapped
-out> f-fin 0 0
-out> notified 1 1 42.3
-out> caught 1 1 42.3
-out> g-fin caught 0 0
-out> g-fin 0 0
-out> notified 1 1 42.3
-out> caught g 1 1 42.3
-
-# Deviation 189 (r[class.message.deviation.189]).
-run
 lang/message_send_settled_replaced.rex
 ----
 rc> 0
 out> -- user, caller catch
-out> finally 0 0
 out> messageComplete 1 SYNTAX 40.1 first
+out> finally 1 1
 out> caller caught USER BOOM
 out> completed 1 hasError 1
 out> errorCondition SYNTAX 40.1 first instruction 0
 out> result raised 40.1 first
 out> -- user, caller call on
-out> finally 0 0
 out> messageComplete 1 SYNTAX 40.1 first
+out> finally 1 1
 out> call on handler USER BOOM 1 1
 out> completed 1 hasError 1
 out> errorCondition SYNTAX 40.1 first instruction 0
 out> result raised 40.1 first
 out> -- user, caller signal on
-out> finally 0 0
 out> messageComplete 1 SYNTAX 40.1 first
+out> finally 1 1
 out> caller trapped USER BOOM 1
 out> completed 1 hasError 1
 out> errorCondition SYNTAX 40.1 first instruction 0
 out> result raised 40.1 first
 out> -- user, untrapped
-out> finally 0 0
 out> messageComplete 1 SYNTAX 40.1 first
+out> finally 1 1
 out> after call
 out> completed 1 hasError 1
 out> errorCondition SYNTAX 40.1 first instruction 0
@@ -349,8 +283,8 @@ out> completed 1 hasError 1
 out> errorCondition SYNTAX 40.1 first instruction 0
 out> result raised 40.1 first
 out> -- finally catches its own
-out> finally caught 42.3 0 0
 out> messageComplete 1 SYNTAX 40.1 first
+out> finally caught 42.3 1 1
 out> caller caught 40.1
 out> completed 1 hasError 1
 out> errorCondition SYNTAX 40.1 first instruction 0
@@ -384,27 +318,15 @@ out> completed 1 hasError 1
 out> errorCondition SYNTAX 40.1 first instruction 0
 out> result raised 40.1 first
 out> -- outer finally of the sender
-out> outer finally 0 0
 out> messageComplete 1 SYNTAX 40.1 first
+out> outer finally 1 1
 out> caller caught USER BOOM
 out> completed 1 hasError 1
 out> errorCondition SYNTAX 40.1 first instruction 0
 out> result raised 40.1 first
 out> -- internal routine, the raise ends the program
-out> internal, finally 0
 out> messageComplete 1 SYNTAX 40.1 first
-
-# Deviation 189 (r[class.message.deviation.189]).
-run
-lang/message_send_settled_replaced_halt.rex
-----
-rc> 252
-out> finally 0 0
-out> messageComplete 1 SYNTAX 40.1 first
-err>     15 *-*   raise halt
-err>      6 *-* call f m
-err> Error 4 running <dir>/message_send_settled_replaced_halt.rex line 15:  Program interrupted.
-err> Error 4.1:  Program interrupted with HALT condition.
+out> internal, finally 1
 
 # Deviation 189 (r[class.message.deviation.189]).
 run
@@ -424,35 +346,18 @@ out> notified 0
 out> catch 1 The NIL object
 out> inner clause The NIL object
 out> caught The NIL object
-out> sender clause 0
+out> sender clause 1
 out> caller trap The NIL object
-out> sender clause 0
+out> sender clause 1
 out> caller catch The NIL object
-out> sender clause 0
+out> sender clause 1
 out> middle clause The NIL object
 out> trap over a clause The NIL object
 out> routine caller trap The NIL object
-out> sender clause 0
+out> sender clause 1
 out> unhandled middle clause 0
 out> trap past a clause The NIL object
 out> method caller trap The NIL object
-
-# Deviation 189 (r[class.message.deviation.189]).
-run
-lang/message_result_reraise.rex
-----
-rc> 214
-out> trapped 42.3 position 16 instruction SIGNAL propagated 1
-out> traceback 1     35 *-* y = x / 0
-out> kept position 35
-out> trapped 42.3 position 16 instruction SIGNAL propagated 1
-out> traceback 1     35 *-* y = x / 0
-err>     35 *-* y = x / 0
-err> Error 42 running <dir>/message_result_reraise.rex line 35:  Arithmetic overflow/underflow.
-err> Error 42.3:  Arithmetic overflow; divisor must not be zero.
-err>     35 *-* y = x / 0
-err> Error 42 running <dir>/message_result_reraise.rex line 30:  Arithmetic overflow/underflow.
-err> Error 42.3:  Arithmetic overflow; divisor must not be zero.
 
 # Deviation 189 (r[class.message.deviation.189]).
 run
@@ -559,12 +464,12 @@ rc> 0
 out> direct: position 86 propagated 1 instruction CATCH description thrown
 out> catch: position 86 propagated 1 instruction CATCH description thrown
 out> catch errorCondition: position 86 propagated 1 instruction The NIL object description thrown
-out> finally clause 0
+out> finally clause 1
 out> finally: position 86 propagated 1 instruction CATCH description thrown
 out> finally errorCondition: position 86 propagated 1 instruction The NIL object description thrown
 out> signal: position 86 propagated 1 instruction SIGNAL description thrown
 out> signal errorCondition: position 86 propagated 1 instruction The NIL object description thrown
-out> sender clause 1
+out> sender clause 0
 out> unhandled: position 86 propagated 1 instruction CATCH description thrown
 out> unhandled errorCondition: position 86 propagated 1 instruction The NIL object description thrown
 out> result: position 92 propagated 1 instruction CATCH description thrown
@@ -587,25 +492,7 @@ out> notified thrown, finally propagates: USER X 0 1
 out> caught USER Y USER X
 out> fixed CATCH 0 1 0
 out> again SIGNAL 0 1 1
+out> notified sent again: USER X 0 1
 out> notified sent again: no error
 out> sent again: good
 out> caught USER X 0 good
-
-# Not a ruling: the oracle crashes on this program (corpus/oracle-crashes.txt
-# entry 72), so this crate's answer is pinned here instead.
-run
-lang/throw_interactive_untrapped.rex
-----
-rc> 0
-out> body
-out> after
-err>        +++ "LINUX COMMAND <dir>/throw_interactive_untrapped.rex"
-err>      9 *-*   a = 1
-err>        >>>     "1"
-err> +++ Interactive tracing is on; TRACE OFF ends it and an empty line continues.
-err> +++ Interactive trace error 4:   Program interrupted.
-err> +++ Interactive trace error 4.1:  Program interrupted with USER BOOM condition.
-err> +++ Interactive trace error 4:   Program interrupted.
-err> +++ Interactive trace error 4.901:  Program interrupted with USER BOOM condition; no port.
-err> +++ Interactive trace error 40:   Incorrect call to routine.
-err> +++ Interactive trace error 40.1:  External routine "&1" failed.

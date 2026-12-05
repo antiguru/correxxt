@@ -1,3 +1,3 @@
-# The oracle's outcomes of corpus/lang/message_send_fails_main_frames.rex program, 10 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of corpus/lang/message_send_fails_main_frames.rex program, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-10	214	9f37b31f625210d5	rc 214, stdout 1 lines, stderr 4 lines
+5	214	52fd185f19b7e4b5	rc 214, stdout 1 lines, stderr 4 lines

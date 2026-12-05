@@ -1,5 +1,5 @@
-# The oracle on ootest group samples/scserver, ootest revision 13624, four runs,
-# with the oracle built from ooRexx r13624, the pinned revision. The group's
+# The oracle on ootest group samples/scserver, ootest revision 13762, four runs,
+# with the oracle built from ooRexx r13762, the pinned revision. The group's
 # TEST_04 drives the sample's socket server or client on the fixed port 50010.
 # Run 1 ran the four socket sample groups at once; runs 2 and 4 are the suite
 # gate's, which runs those groups one at a time; run 3 ran the four alone, one
@@ -9,7 +9,7 @@
 
 ## Run 1: the four socket sample groups at once
 command: cd <copy> && ulimit -v 1048576 && LD_LIBRARY_PATH=<oracle>/lib PATH=<oracle>/bin:$PATH XDG_RUNTIME_DIR=<runtime> TMPDIR=<tmp> timeout -k 10 300 <oracle>/bin/rexx testOORexx.rex -f <copy>/ooRexx/samples/scserver.testGroup -U -V 2 < /dev/null
-rc 1, 0.08 s; started TEST_01_SAMPLEEXISTS TEST_04_SCSERVER.REX; failing TEST_04_SCSERVER.REX
+rc 1, 5.09 s; started TEST_01_SAMPLEEXISTS TEST_04_SCSERVER.REX; failing TEST_04_SCSERVER.REX
 ### stdout
 Searching for test containers
 Executing automated test suite
@@ -21,23 +21,23 @@ OS Name:            LINUX
 SysVersion:         Linux 7.2.15+deb14-amd64
 
 Tests ran:          2
-Assertions:         4
+Assertions:         6
 Failures:           1
 Errors:             0
 
-[failure] 20261204 00:42:55.886154
+[failure] 20261204 06:41:27.961845
   Test:   TEST_04_SCSERVER.REX
   Class:  scserver.testGroup
   File:   .../ooRexx/samples/scserver.testGroup
-  Line:   138
+  Line:   161
   Failed: assertEquals
     Expected: Server listening at
     Actual:   Bind failed: EADDRINUSE
 
-File search:        00:00:00.000825
-Suite construction: 00:00:00.000124
-Test execution:     00:00:00.013043
-Total time:         00:00:00.014338
+File search:        00:00:00.000850
+Suite construction: 00:00:00.000111
+Test execution:     00:00:05.020235
+Total time:         00:00:05.021512
 ### stderr
 (empty)
 
@@ -46,7 +46,7 @@ verdicts from its per-test record: TEST_01_SAMPLEEXISTS passed; TEST_04_SCSERVER
 
 ## Run 3: alone, the four groups one after another
 command: cd <copy> && ulimit -v 1048576 && LD_LIBRARY_PATH=<oracle>/lib PATH=<oracle>/bin:$PATH XDG_RUNTIME_DIR=<runtime> TMPDIR=<tmp> timeout -k 10 300 <oracle>/bin/rexx testOORexx.rex -f <copy>/ooRexx/samples/scserver.testGroup -U -V 2 < /dev/null
-rc 0, 8.09 s; started TEST_01_SAMPLEEXISTS TEST_04_SCSERVER.REX; failing -
+rc 0, 8.10 s; started TEST_01_SAMPLEEXISTS TEST_04_SCSERVER.REX; failing -
 ### stdout
 Searching for test containers
 Executing automated test suite
@@ -62,10 +62,10 @@ Assertions:         9
 Failures:           0
 Errors:             0
 
-File search:        00:00:00.000897
-Suite construction: 00:00:00.000114
-Test execution:     00:00:08.022918
-Total time:         00:00:08.024308
+File search:        00:00:00.000811
+Suite construction: 00:00:00.000109
+Test execution:     00:00:08.028635
+Total time:         00:00:08.029894
 ### stderr
 (empty)
 

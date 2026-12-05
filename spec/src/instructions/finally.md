@@ -920,10 +920,35 @@ sig
 ## Deviations
 
 r[instr.finally.deviation.187]
-A block with a FINALLY clause keeps its indentation in the traceback of an
-untrapped HALT or NOMETHOD that a RAISE with no RETURN raises in an internal
-routine or an INTERPRET, as [the CATCH page says](r:instr.catch.deviation.187)
-for blocks with CATCH or FINALLY clauses ([Deviation 187](../deviations.md)).
+The traceback of the SYNTAX error that an untrapped HALT or NOMETHOD becomes,
+when a RAISE with no RETURN raises it in an internal routine or an INTERPRET,
+shows each clause at the indentation of its block, whether or not the block
+has a FINALLY clause ([Deviation 187](../deviations.md)). ooRexx shows a clause
+inside a DO, LOOP or SELECT block with a FINALLY clause, in the internal
+routines and INTERPRET text the error leaves, at the indentation of the
+outermost such block around it.
+
+```rexx
+do
+  call r
+catch c = syntax
+  do line over c~traceback
+    say line
+  end
+end
+exit
+r:
+  do
+    raise halt
+  finally
+    nop
+  end
+```
+
+```output
+    11 *-*       raise halt
+     2 *-*   call r
+```
 
 r[instr.finally.deviation.188]
 A RETURN, EXIT or SIGNAL typed at an interactive pause in a block with a

@@ -198,8 +198,10 @@ rq: raise syntax 40.1 additional ('ad') return
 
 r[bif.condition.description.object]
 The answer of `D` is the object that the DESCRIPTION entry of the condition
-object holds, not a string made from it, so a RAISE whose DESCRIPTION is an
-array makes `D` answer that array, which is equal to the entry.
+object holds. A RAISE or THROW keeps there the string value of its DESCRIPTION
+([the DESCRIPTION rule](r:instr.raise.description)), so a DESCRIPTION that is
+an array makes `D` answer a String of its items joined by a newline, equal to
+the entry.
 
 ```rexx
 call on user u name h
@@ -209,11 +211,13 @@ r: raise user u description (.array~of(1, 2)) return
 h: o = condition('o')
   d = condition('d')
   say d~class '/' (d == o~description) '/' o~description~class
+  say d~changestr('0a'x, '+')
   return
 ```
 
 ```output
-The Array class / 1 / The Array class
+The String class / 1 / The String class
+1+2
 ```
 
 r[bif.condition.extra]

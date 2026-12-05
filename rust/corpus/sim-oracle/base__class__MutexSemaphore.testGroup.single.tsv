@@ -1,3 +1,3 @@
 # The oracle's outcomes of base/class/MutexSemaphore.testGroup single, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-5	0	d473bc2056a4bc48	pass, assertions 13, rc 0, last started TEST_EXCLUSION, failing []
+5	0	deb6b6116cb5a859	pass, assertions 13, rc 0, last started TEST_EXCLUSION, failing []

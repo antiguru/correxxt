@@ -1413,6 +1413,110 @@ line caught NOVALUE
 trapped USER BOOM
 ```
 
+> A RAISE HALT without RETURN in an internal routine that the line calls ends
+> the program that is stopped, and the CATCH clause of the block that the
+> program is stopped in does not take the error 4.1 it ends with.
+
+```rexx
+.debuginput~destination(.in~new(.array~of('call r', 'trace off')))
+.traceoutput~destination(.quiet~new)
+do
+  trace ?r
+  x = 1
+  trace off
+catch syntax
+  say 'program caught' rc
+end
+say 'end'
+exit
+r: raise halt
+::class quiet
+::method lineout
+  return 0
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+```
+
+```output rc=252 upstream=#1290
+[read 1: call r]
+```
+
+> In the next example the first two lines THROW a condition that nothing in
+> the line takes. Each is shown as error 4.1, or as 4.901 when the THROW gives
+> a description, and the pause goes on: neither the program's trap for `USER
+> BOOM` nor the CATCH clause of the block it is stopped in takes the
+> condition. The third line takes its own.
+
+```rexx
+.debuginput~destination(.in~new(.array~of('throw user boom', "throw failure 5 description 'no disk'", 'do; throw user boom; catch user boom; say "line caught"; end', '')))
+.traceoutput~destination(.show~new)
+signal on user boom name trapped
+do
+  trace ?a
+  say 'one'
+  say 'two'
+catch user boom
+  say 'block caught'
+end
+exit
+trapped: say 'trapped' condition('c')
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then do
+      do k = 2 to l~words
+        if l~word(k)~right(1) = ':' then leave
+      end
+      if k > l~words then .stdout~lineout('<notice>')
+      else say 'error' l~word(k)~strip('T', ':')
+    end
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+```
+
+```output
+     6 *-*   say 'one'
+one
+<notice>
+[read 1: throw user boom]
+error 4
+error 4.1
+[read 2: throw failure 5 description 'no disk']
+error 4
+error 4.901
+[read 3: do; throw user boom; catch user boom; say "line caught"; end]
+line caught
+[read 4: ]
+     7 *-*   say 'two'
+two
+    10 *-* end
+    11 *-* exit
+```
+
 r[env.debugging.input.transfer]
 A line that runs EXIT, RETURN or SIGNAL carries it out as the program would at
 that point: EXIT ends the program with its value as the return code, RETURN

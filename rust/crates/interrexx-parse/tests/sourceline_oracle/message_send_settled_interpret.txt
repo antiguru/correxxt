@@ -1,11 +1,11 @@
 count 55
 /* r[class.message.send.settled]: the string of an INTERPRET is code of its
    own, as an internal routine's is. A send that fails in it is settled as the
-   condition leaves the string, after the string's own FINALLY clauses, where
-   a CATCH clause or a SIGNAL ON trap outside the string takes the condition,
-   wherever the trap was set, and before the FINALLY clauses of the code
-   around the string where nothing there takes it; a CATCH clause in the
-   string settles it at once. */
+   condition reaches the string, before the string's own FINALLY clauses and
+   whatever takes the condition: a CATCH clause or a SIGNAL ON trap outside
+   the string (wherever the trap was set), the FINALLY clauses of the code
+   around the string where nothing there takes it, or a CATCH clause in the
+   string itself. */
 m = .message~new(.t~new, 'boom'); m~notify(.n~new)
 do
   interpret 'do; m~send; finally; say "text finally" m~completed; end'

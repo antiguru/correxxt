@@ -9,7 +9,6 @@ use interrexx_parse::ProgramSource;
 use super::catch::{GuardFrame, GuardState};
 use super::{Frame, FrameKind};
 use crate::activation::{ActivationId, Entry, Trap};
-use crate::activity::HeldSend;
 use crate::error::FailureSite;
 use crate::plan::Package;
 use crate::run::Flow;
@@ -70,9 +69,6 @@ pub(crate) struct HeldFailure {
     /// once the clause has run; lost with the failure where the clause
     /// replaces it.
     claim: Option<ClaimedTrap>,
-    /// The failed sends the failure ended, which are not settled while the
-    /// clause runs (`r[class.message.send.settled.replaced]`).
-    sends: Vec<HeldSend>,
 }
 
 /// A trap of an activation that a failure on its way out of a block with a
@@ -134,7 +130,6 @@ impl Interp {
         &mut self,
         failure: Failure,
         claim: Option<ClaimedTrap>,
-        sends: Vec<HeldSend>,
     ) -> Box<HeldFailure> {
         let activity = &mut self.activity;
         Box::new(HeldFailure {
@@ -161,7 +156,6 @@ impl Interp {
             clause: activity.clause_state.clause_index(),
             indent: activity.clause_state.current_value_indent,
             claim,
-            sends,
         })
     }
 
@@ -193,9 +187,7 @@ impl Interp {
             clause,
             indent,
             claim,
-            sends,
         } = *held;
-        self.release_held_sends(&sends, true);
         let activity = &mut self.activity;
         activity.failure_site = site;
         activity.failure_sites = sites;
@@ -220,40 +212,6 @@ impl Interp {
             activity.finally_claim = Some(Box::new(claim));
         }
         failure
-    }
-
-    /// The failed sends the FINALLY clause `finally` held, let go where the
-    /// clause ends by anything but running off its end: the condition that
-    /// ended it replaced theirs (`r[class.message.send.settled.replaced]`).
-    pub(super) fn release_lost_sends(&mut self, finally: &Finally) {
-        if let Pending::Failure(held) = &finally.pending
-            && !held.sends.is_empty()
-        {
-            let sends = held.sends.clone();
-            self.release_held_sends(&sends, false);
-        }
-    }
-
-    /// [`Interp::release_lost_sends`] for every FINALLY clause running in a
-    /// frame from `from` up, which a condition taken below them leaves.
-    pub(super) fn release_held_above(&mut self, from: usize) {
-        let mut sends = Vec::new();
-        for frame in self.activity.frames.get(from..).unwrap_or_default() {
-            if let FrameKind::Guard(GuardFrame {
-                state:
-                    GuardState::Finally(Finally {
-                        pending: Pending::Failure(held),
-                        ..
-                    }),
-                ..
-            }) = &frame.kind
-            {
-                sends.extend_from_slice(&held.sends);
-            }
-        }
-        if !sends.is_empty() {
-            self.release_held_sends(&sends, false);
-        }
     }
 
     /// Starts the FINALLY clause of the guard on top of the frame stack,
@@ -333,8 +291,7 @@ impl Interp {
         flow: Flow,
     ) -> Result<GuardLeft, Failure> {
         if !guard.finally_owed() {
-            if let GuardState::Finally(finally) = &guard.state {
-                self.release_lost_sends(finally);
+            if let GuardState::Finally(_) = &guard.state {
                 return Ok(GuardLeft::Flow(flow));
             }
             return self

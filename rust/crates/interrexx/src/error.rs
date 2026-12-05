@@ -63,7 +63,7 @@ impl Marks {
     const UNCAUGHT_REPORT: u8 = 1;
     const CLAIMED: u8 = 2;
     const THROWN: u8 = 4;
-    const OBJECT_DESCRIPTION: u8 = 8;
+    const PAUSE_LINE_REPORT: u8 = 8;
 
     /// A `THROW` raised it, or `THROW PROPAGATE` passed it on: it travels
     /// from level to level until a CATCH clause or a `SIGNAL ON` trap takes
@@ -82,8 +82,9 @@ impl Marks {
 
     /// The report of an untrapped `HALT` or `NOMETHOD` that a `RAISE` with no
     /// `RETURN` raised in an internal routine or an `INTERPRET`: while its
-    /// search is [`Search::Top`], no CATCH clause takes it; the traps of the
-    /// activation that raises it do (`r[instr.catch.covers]`).
+    /// search is [`Search::Top`], the CATCH clauses of the `INTERPRET` text it
+    /// leaves do not take it; those of the activation's own code and its
+    /// traps do (`r[instr.catch.covers]`).
     pub(crate) fn uncaught_report(self) -> bool {
         self.0 & Self::UNCAUGHT_REPORT != 0
     }
@@ -92,20 +93,15 @@ impl Marks {
         self.0 |= Self::UNCAUGHT_REPORT;
     }
 
-    /// The description it was raised with is an object that is not a string.
-    /// A `RAISE NOMETHOD` keeps that object's text as the description, but
-    /// thrown again the condition is reported as having none
-    /// (`r[instr.throw.untrapped]`).
-    pub(crate) fn object_description(self) -> bool {
-        self.0 & Self::OBJECT_DESCRIPTION != 0
+    /// An uncaught report that left a line typed at a debug pause: it ends
+    /// the code that is stopped, whose CATCH clauses do not take it
+    /// (`r[env.debugging.input.raise]`).
+    pub(crate) fn pause_line_report(self) -> bool {
+        self.0 & Self::PAUSE_LINE_REPORT != 0
     }
 
-    pub(crate) fn set_object_description(&mut self, object: bool) {
-        if object {
-            self.0 |= Self::OBJECT_DESCRIPTION;
-        } else {
-            self.0 &= !Self::OBJECT_DESCRIPTION;
-        }
+    pub(crate) fn set_pause_line_report(&mut self) {
+        self.0 |= Self::PAUSE_LINE_REPORT;
     }
 
     /// The raising activation's `SIGNAL ON` trap took it on its way out of
@@ -255,9 +251,7 @@ impl Raised {
         }
         let name = self.condition.as_bytes().to_vec();
         let mut report = match self.description.as_deref() {
-            Some(description)
-                if !description.is_empty() && !self.delivery.marks.object_description() =>
-            {
+            Some(description) if !description.is_empty() => {
                 Raised::syntax(4, 901, vec![name, description.to_vec()])
             }
             _ => Raised::syntax(4, 1, vec![name]),

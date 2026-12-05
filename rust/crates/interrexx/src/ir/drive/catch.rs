@@ -434,12 +434,17 @@ impl Interp {
         // A condition is offered to CATCH clauses where a trap of this level
         // could take it; an `EXIT` reached through a function call only runs
         // the FINALLY clauses it leaves.
-        // The report of an untrapped HALT or NOMETHOD that a RAISE below this
-        // level raised passes its CATCH clauses (`r[instr.catch.covers]`).
+        // The report of an untrapped HALT or NOMETHOD that a RAISE below
+        // this level raised passes the CATCH clauses of the INTERPRET text it
+        // leaves; those of the level's own code take it
+        // (`r[instr.catch.covers]`), unless it left a line typed at a pause
+        // of that code (`r[env.debugging.input.raise]`).
         let offered = match &failure {
             Failure::Raised(raised) => {
-                let passes = raised.delivery.marks.uncaught_report()
-                    && raised.delivery.search == Search::Top;
+                let marks = raised.delivery.marks;
+                let passes = marks.uncaught_report()
+                    && raised.delivery.search == Search::Top
+                    && (self.fragments_within(0) > 0 || marks.pause_line_report());
                 !passes && self.offered_here(raised)
             }
             Failure::Exited(_) => false,
@@ -495,10 +500,7 @@ impl Interp {
                 unreachable!("only a raised condition is offered to a CATCH clause")
             };
             // A failure leaving a native method's message send settles it
-            // first, as it does for a trap, and so does a condition that
-            // replaced a failed send's in a FINALLY clause it leaves
-            // (`r[class.message.send.settled.replaced]`).
-            self.release_held_above(at + 1);
+            // first, as it does for a trap (`r[class.message.send.settled]`).
             if let Some(replaced) = self.notify_slot_failure(&raised) {
                 return self.catch_failure(code, source, base, replaced);
             }
@@ -542,18 +544,13 @@ impl Interp {
         let Some(at) = owed else {
             return Err(failure);
         };
-        // A failed send this level handles, by a trap of its own or a CATCH
-        // clause of a block further out, is settled before the FINALLY
-        // clauses run (`r[class.message.send.settled]`).
-        if offered
-            && !claimed
-            && let Failure::Raised(raised) = &failure
-            && self.handler_here(raised)
+        // A failed send of this level is settled before the FINALLY clauses
+        // run, whatever then takes the condition
+        // (`r[class.message.send.settled]`).
+        if let Failure::Raised(raised) = &failure
+            && let Some(replaced) = self.notify_slot_failure(raised)
         {
-            self.release_held_above(at + 1);
-            if let Some(replaced) = self.notify_slot_failure(raised) {
-                return self.catch_failure(code, source, base, replaced);
-            }
+            return self.catch_failure(code, source, base, replaced);
         }
         // This level's trap that takes the condition is taken now, before
         // the FINALLY clauses run, and is off while they do
@@ -582,13 +579,12 @@ impl Interp {
         };
         let indent = finally.map(|finally| self.printed_indent(code, finally) + 2);
         let site = self.activity.failure_site.clone();
-        let sends = self.hold_failed_sends(&failure);
         // Where a trap took the condition, its handlers run as at any clause
         // boundary, before the FINALLY clause is reached; otherwise the
         // FINALLY clause starts first, and is traced ahead of them
         // (`r[instr.finally.trace]`).
         let traced_first = finally.filter(|_| claim.is_none());
-        let held = self.hold_failure(failure, claim, sends);
+        let held = self.hold_failure(failure, claim);
         let entry = self.open_finally(code, source, super::finally::Pending::Failure(held))?;
         // The `CALL ON` handlers the failing clause queued run at its
         // boundary, which is the start of the FINALLY clause: they run before
@@ -640,27 +636,6 @@ impl Interp {
         }
     }
 
-    /// Whether the running activation takes `raised` itself: with a CATCH
-    /// clause of one of its open blocks, or a `SIGNAL ON` trap of its own or
-    /// inherited. In an `INTERPRET` text or a pause line, which is code of its
-    /// own for settling a failed send, only a CATCH clause of a block of the
-    /// text takes it there: a trap is the code's around the text, wherever it
-    /// was set (`r[class.message.send.settled]`).
-    fn handler_here(&self, raised: &Raised) -> bool {
-        let condition = raised.condition.as_bytes();
-        let code = RaisedCode::of(raised);
-        if let Some(base) = self.text_frames_base() {
-            return self
-                .running_activation()
-                .is_some_and(|running| self.guards_take_from(base, running, condition, code));
-        }
-        self.running_activation()
-            .is_some_and(|running| self.guards_take(running, condition, code))
-            || self
-                .trap_or_catch_for(condition, code)
-                .is_some_and(|trap| !trap.call && !trap.catch)
-    }
-
     /// Whether a CATCH clause of a line typed at a pause of `activation` takes
     /// `condition` with `code`: while the line runs, the paused code's traps
     /// and CATCH clauses take nothing but SYNTAX, and the line's own CATCH
@@ -692,13 +667,6 @@ impl Interp {
             .fragments
             .last()
             .is_some_and(|level| level.pause && level.owner == activation.id)
-    }
-
-    /// The first frame of the innermost `INTERPRET` text or pause line, where
-    /// the running activation is running one.
-    fn text_frames_base(&self) -> Option<usize> {
-        let level = self.activity.fragments.last()?;
-        (self.running_activation()?.id == level.owner).then_some(level.frames_base)
     }
 
     /// The running activation's code variable `name`, as text.
