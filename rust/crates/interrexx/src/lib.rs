@@ -1214,6 +1214,13 @@ struct PendingTrap {
     /// A `HALT` `Message~halt` asked of this activity rather than a condition
     /// raised: delivered by raising it (`Interp::raise_requested_halt`).
     request: bool,
+    /// For a halt request, whether the halt exit's test asked for it at the
+    /// clause boundary, rather than `Message~halt`, a signal or `HaltThread`
+    /// while the clause ran: only such a request is handed to an internal
+    /// routine that the boundary calls as a `CALL ON` handler
+    /// (`r[cond.halt.raise.handlers]`). The others wait for the handlers the
+    /// clause owes (`r[conc.halt.pending.handlers]`).
+    polled: bool,
     /// [`Activity::fragment_depth`] as it stood when this was queued: which
     /// `INTERPRET` fragment, if any, was running.
     fragment_depth: usize,

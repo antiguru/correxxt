@@ -629,6 +629,7 @@ impl Interp {
                     // knowable here: this is the raise, not the delivery.
                     queued_during_delivery: false,
                     request: false,
+                    polled: false,
                     // Which `INTERPRET` fragment's queue this joins. The
                     // raising activation is about to be popped and the depth
                     // is not its own -- a fragment does not push an activation
@@ -1075,6 +1076,7 @@ impl Interp {
                     activation: caller,
                     queued_during_delivery: false,
                     request: false,
+                    polled: false,
                     fragment_depth: self.sender_fragment_depth(&sender),
                     trace_failure: None,
                 });

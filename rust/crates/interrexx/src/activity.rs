@@ -1236,6 +1236,7 @@ impl Activity {
             activation: _,
             queued_during_delivery: _,
             request: _,
+            polled: _,
             fragment_depth: _,
             trace_failure: _,
         } in pending_traps

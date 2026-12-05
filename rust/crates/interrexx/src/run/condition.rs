@@ -281,6 +281,7 @@ impl Interp {
                     activation: trapping,
                     queued_during_delivery: false,
                     request: false,
+                    polled: false,
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });
@@ -1108,16 +1109,20 @@ impl Interp {
             // fragment is an activation of its own in the reference model and
             // is not one here, so the second is what the first cannot see.
             let depth = self.activity.fragment_depth;
-            let Some(at) = self
-                .activity
-                .pending_traps
+            let owes = |pending: &crate::PendingTrap| {
+                pending.activation == here
+                    && pending.fragment_depth == depth
+                    && (requests || !pending.request)
+            };
+            // A halt asked for while the clause ran waits for the handlers
+            // the clause owes, whichever was queued first
+            // (`r[conc.halt.pending.handlers]`).
+            let queue = &self.activity.pending_traps;
+            let Some(at) = queue
                 .iter()
                 .take(owed)
-                .position(|pending| {
-                    pending.activation == here
-                        && pending.fragment_depth == depth
-                        && (requests || !pending.request)
-                })
+                .position(|pending| owes(pending) && (pending.polled || !pending.request))
+                .or_else(|| queue.iter().take(owed).position(owes))
             else {
                 return Ok(exited);
             };
