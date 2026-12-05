@@ -874,8 +874,10 @@ examples show. A `LEAVE` skips the `END` of the block it leaves and of every
 block inside that one, so only the blocks holding the block it leaves count,
 as the sixth example shows. An `ITERATE` whose loop then ends counts the same
 way, with the loop it iterates in place of that block, as the seventh example
-shows. A `SELECT` has no `END` clause of its own to report, and the clause
-named is always one that ran ([the deviation](r:env.security.stream.deviation.202)).
+shows. A `SELECT` runs its `END` only where its `OTHERWISE` ran, so only then
+can that `END` be the clause named, as the eighth example shows; after a
+`WHEN` branch it is the last clause of the branch. The clause named is always
+one that ran ([the deviation](r:env.security.stream.deviation.202)).
 
 ```rexx
 src = 'call lineout "envsec_cleanup.tmp", "a line"'
@@ -1168,13 +1170,54 @@ write a line
      7 *-* iterate
 ```
 
+```rexx
+.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+select
+  when 0 then nop
+  otherwise
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+```
+
+```output rc=159
+write a line
+     9 *-* end
+```
+
 r[env.security.stream.deviation.202]
 Where the code ran off its end, the clause a close error names is one that
-ran, with no indent. After a `SELECT` nested in a `THEN`, a `WHEN` or another
-`SELECT`, that is the last clause of the branch that ran; after a `DO` whose
-body did not run, it is the `DO` itself. ooRexx names the `END` of that
-`SELECT` or `DO` instead, as it can name an `ELSE` clause or the program's
-first directive, none of which ran ([Deviation 202](../deviations.md)).
+ran, with no indent. ooRexx can name a clause that did not run
+([Deviation 202](../deviations.md)): the `END` of a `SELECT` nested in a
+`THEN`, an `ELSE`, a `WHEN` or another `SELECT`, where interrexx names the
+last clause of the branch that ran, as in the first example; the `END` of a
+`SELECT` whose `WHEN` instruction is an `IF` whose `THEN` did not run, where
+interrexx names that `IF`; the `END` of a `DO` whose body did not run, where
+interrexx names the `DO`, as in the second example; the instruction of a
+skipped `ELSE` where the `IF` is nested in another `IF`'s `THEN`, where
+interrexx names the last clause of that `THEN`; and the program's first
+directive. Where a loop under `IF ... THEN` or `ELSE` ended on its test,
+ooRexx also shows that loop's `END`, and the clauses run after it, a level
+deeper.
 
 ```rexx
 .traceoutput~destination(.echoes~new)

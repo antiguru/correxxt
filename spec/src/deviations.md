@@ -1841,10 +1841,12 @@ activation ends first. Where the text ends with an EXIT, both drop it
 
 Where a stream replacement's close error that the owner does not trap is
 reported after the code ran off its end, interrexx names the last clause that
-ran, with no indent. ooRexx can name a clause that did not run: an `ELSE`
-clause after an `IF` whose `THEN` ran, the `END` of a `SELECT` nested in a
-`THEN`, `WHEN` or another `SELECT`, the `END` of a `DO` whose body never ran,
-or the program's first directive. Where a loop under `IF ... THEN` ended on
-its test, it shows that loop's `END` a level deeper, from the counter that
-Deviation 0 describes ([rule](r:env.security.stream.deviation.202)). Ruled by the owner on
+ran, with no indent. ooRexx can name a clause that did not run: the `END` of a
+`SELECT` nested in another block or whose `WHEN` instruction is an `IF` whose
+`THEN` did not run, the `END` of a `DO` whose body never ran, the instruction
+of a skipped `ELSE` under a nested `IF`, or the program's first directive.
+Where a loop under `IF` ended on its test, it shows that loop's `END` and the
+clauses after it a level deeper. This comes from the indent counter of
+Deviation 0, which there leaves lines a level short
+([rule](r:env.security.stream.deviation.202)). Ruled by the owner on
 2026-12-05.
