@@ -6,7 +6,8 @@ use std::rc::Rc;
 
 use interrexx_core::{FrameId, ObjRef, ParkedFrame, RegFrame};
 use interrexx_parse::{
-    Call, ExprId, ExprView, Instruction, InstructionKind, Program, ProgramSource, SymbolId,
+    Call, ExprId, ExprView, Handlers, Instruction, InstructionKind, Program, ProgramSource,
+    SymbolId,
 };
 
 use super::{Chunk, ConditionKeyword, ConditionOps, Op, SendForm};
@@ -5280,9 +5281,8 @@ impl Interp {
     /// open: a `SIGNAL` ended it, as it ends every loop of its level, or a
     /// `CALL` to a label entered a level that never opened it, and the body
     /// ran on from a label in it. The clause that closes the body has no loop
-    /// to close, so it raises as the clause it is (`r[instr.signal.ends]`):
-    /// the first `CATCH` raises 10.8, else the `FINALLY` 10.12, else the
-    /// `END` 10.1.
+    /// to close, so it raises as the clause it is (`r[instr.signal.ends]`),
+    /// which [`Interp::end_of_closed_block`] picks.
     #[cold]
     #[inline(never)]
     fn end_of_closed_loop(
@@ -5300,15 +5300,45 @@ impl Interp {
         else {
             return Loud::op_not_driven("LoopNext").into();
         };
-        let handlers = body.handlers.as_deref();
-        let (closer, subcode) =
-            if let Some(&catch) = handlers.and_then(|handlers| handlers.catches.first()) {
-                (Some(catch), 8)
-            } else if let Some(finally) = handlers.and_then(|handlers| handlers.finally) {
-                (Some(finally), 12)
-            } else {
-                (body.end, 1)
-            };
+        self.end_of_closed_block(code, source, body.handlers.as_deref(), body.end, None)
+    }
+
+    /// The failure of the clause that closes a block reached with the block
+    /// not open: the first `CATCH` past the run's landing raises 10.8, else
+    /// the `FINALLY` 10.12, else the `END` 10.1 (`r[instr.signal.ends]`). The clause state points
+    /// at that clause with the activation's own indent, since the blocks are
+    /// all closed, and it is echoed under `TRACE R` unless it is `echoed`,
+    /// the clause whose own region already echoed it.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn end_of_closed_block(
+        &mut self,
+        code: &Code<'_>,
+        source: Option<&ProgramSource>,
+        handlers: Option<&Handlers>,
+        end: Option<usize>,
+        echoed: Option<usize>,
+    ) -> Failure {
+        // The first of them past the landing: a run that landed in a CATCH
+        // or FINALLY clause's own instructions meets only what follows them.
+        let landed = self.activation().landed_at().unwrap_or(0);
+        let catch = handlers.and_then(|handlers| {
+            handlers
+                .catches
+                .iter()
+                .copied()
+                .find(|&catch| catch > landed)
+        });
+        let finally = handlers
+            .and_then(|handlers| handlers.finally)
+            .filter(|&finally| finally > landed);
+        let (closer, subcode) = if let Some(catch) = catch {
+            (Some(catch), 8)
+        } else if let Some(finally) = finally {
+            (Some(finally), 12)
+        } else {
+            (end, 1)
+        };
         if let Some(closer) = closer
             && let Some(instruction) = code.body.instructions.get(closer)
         {
@@ -5322,7 +5352,8 @@ impl Interp {
             let indent = self.activity.activation_indent;
             self.activity.clause_state.current_value_indent = indent;
             // Echoed as any clause is before it runs, ahead of the traceback.
-            if self.trace_mode().all
+            if echoed != Some(closer)
+                && self.trace_mode().all
                 && let Some((line, text)) = self.clause_site(source, instruction)
             {
                 self.trace_clause(line, indent, &text);
@@ -5330,6 +5361,51 @@ impl Interp {
             self.record_failure_at(source, instruction, indent);
         }
         Raised::syntax(10, subcode, Vec::new()).into()
+    }
+
+    /// The failure of the clause at `here`, which closes the block opening at
+    /// `block`, when the landing of this activation's run closed that block
+    /// ([`Interp::landed_inside`]), and `None` when the block is open.
+    #[inline]
+    pub(crate) fn closed_block_raises(
+        &mut self,
+        code: &Code<'_>,
+        source: Option<&ProgramSource>,
+        block: usize,
+        here: usize,
+    ) -> Option<Failure> {
+        // Most runs never land inside a block; this is the test they take.
+        if self
+            .activation()
+            .landed_at()
+            .is_none_or(|landed| landed <= block)
+        {
+            return None;
+        }
+        let (handlers, end) = match &code.body.instructions.get(block)?.kind {
+            InstructionKind::Do(body) | InstructionKind::Loop(body) => {
+                (body.handlers.as_deref(), body.end?)
+            }
+            InstructionKind::Select { handlers, end, .. } => (handlers.as_deref(), (*end)?),
+            _ => return None,
+        };
+        if !self.landed_inside(code, block, end) {
+            return None;
+        }
+        Some(self.end_of_closed_block(code, source, handlers, Some(end), Some(here)))
+    }
+
+    /// Whether the block that opens at `block` and closes at `end` was closed
+    /// by the landing of this activation's run: a `SIGNAL` to a label inside
+    /// it, or a `CALL` that started the run there. A block in an `INTERPRET`
+    /// fragment never is, since a `SIGNAL` lands only in the activation's own
+    /// body.
+    pub(crate) fn landed_inside(&self, code: &Code<'_>, block: usize, end: usize) -> bool {
+        self.activation()
+            .landed_at()
+            .is_some_and(|landed| block < landed && landed < end)
+            && body_of(&self.activation().program, self.activation().body)
+                .is_some_and(|body| std::ptr::eq(body, code.body))
     }
 
     /// Drops every frame this level opened, and the loop state each open loop

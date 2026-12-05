@@ -183,18 +183,23 @@ A jump ends every DO, LOOP, SELECT and IF that is open in the routine that
 holds the SIGNAL, without running their tests and without stepping a control
 variable, which keeps its value. A loop that was ended is not resumed, and a
 jump to a label before a loop runs the loop afresh. A label can stand inside a
-loop only right after the instruction of a THEN that has no ELSE, as [the
-label rule](r:lex.clauses.label) says. A SIGNAL to such a label runs the rest
-of the loop's body with the loop already ended, so the clause that closes the
-body has no loop to close and raises as its own clause: the loop's first CATCH
-raises `SYNTAX 10.8`, its FINALLY, where it has no CATCH, raises `10.12`, and
-otherwise its END raises `10.1`. That clause is traced like any clause and is
-the line `SIGL` names, and both the error report and the condition object's
-traceback show it with none of the indent of the blocks the SIGNAL left, as
-the second to fifth examples show. The blocks of the callers of
-the routine are not ended: a routine that jumps inside itself returns to a
-caller that is still in its loop. A SIGNAL in the text of an INTERPRET also
-leaves the text, as [the INTERPRET rule](r:instr.interpret.transfer) says.
+block only right after the instruction of a THEN that has no ELSE, in a DO,
+LOOP or OTHERWISE body, as [the label rule](r:lex.clauses.label) says. A
+SIGNAL to such a label runs the rest of the body with every block around the
+label already ended, so the clause that closes the innermost of them has no
+block to close and raises as its own clause: the block's first CATCH after
+the label raises `SYNTAX 10.8`, its FINALLY, where it has no such CATCH and
+the FINALLY follows the label, raises `10.12`, and otherwise its END raises
+`10.1`, the block of an OTHERWISE body being its SELECT. A CALL to such a label starts the routine inside the
+same ended blocks, so the same clause raises in the routine. That clause is
+traced like any clause and is the line `SIGL` names, and both the error report
+and the condition object's traceback show it with none of the indent of the
+blocks the SIGNAL left, as the second to ninth examples show. An END in the
+text of an INTERPRET run there closes the text's own block as usual, as the
+tenth example shows. The blocks of the callers of the routine are not ended:
+a routine that jumps inside itself returns to a caller that is still in its
+loop. A SIGNAL in the text of an INTERPRET also leaves the text, as [the
+INTERPRET rule](r:instr.interpret.transfer) says.
 
 ```rexx
 do i = 1 to 2
@@ -330,6 +335,163 @@ syntax:
 ```output
      6 *-* end
      6 *-* end
+```
+
+```rexx
+call plain
+call branch
+call other
+call guarded
+call finished
+exit
+plain:
+  signal on syntax name caught
+  do
+    if 1 then signal there
+    there: say 'plain'
+  end
+  return
+branch:
+  signal on syntax name caught
+  do i = 1 to 2
+    select
+      when i = 2 then do
+        if 1 then signal inside
+        inside: say 'branch' i
+      end
+      otherwise nop
+    end
+  end
+  return
+other:
+  signal on syntax name caught
+  select
+    when 0 then nop
+    otherwise
+      if 1 then signal past
+      past: say 'other'
+  end
+  return
+guarded:
+  signal on syntax name caught
+  do
+    if 1 then signal held
+    held: say 'guarded'
+  catch syntax
+    say 'not reached'
+  end
+  return
+finished:
+  signal on syntax name caught
+  do
+    if 1 then signal later
+    later: say 'finished'
+  finally
+    say 'finally'
+  end
+  return
+caught: say condition('o')~code 'at line' sigl; return
+```
+
+```output
+plain
+10.1 at line 12
+branch 2
+10.1 at line 21
+other
+10.1 at line 33
+guarded
+10.8 at line 40
+finally
+finished
+10.12 at line 49
+```
+
+```rexx
+signal on syntax
+call there
+say 'not reached'
+exit
+do
+  if 0 then nop
+  there: say 'called'
+end
+syntax: say condition('o')~code 'at line' sigl
+```
+
+```output
+called
+10.1 at line 8
+```
+
+```rexx
+call caught
+call finished
+exit
+caught:
+  signal on syntax name report
+  signal there
+  do
+    nop
+  catch user a
+    if 0 then nop
+    there: say 'in the CATCH'
+  catch user b
+    say 'not reached'
+  end
+  return
+finished:
+  signal on syntax name report
+  signal later
+  do
+    nop
+  finally
+    if 0 then nop
+    later: say 'in the FINALLY'
+  end
+  return
+report: say condition('o')~code 'at line' sigl; return
+```
+
+```output
+in the CATCH
+10.8 at line 12
+in the FINALLY
+10.1 at line 24
+```
+
+```rexx
+signal on syntax
+select
+  when 0 then nop
+  otherwise
+    if 1 then signal past
+    past: say 'other'
+catch syntax
+  say 'not reached'
+end
+exit
+syntax: say condition('o')~code 'at line' sigl
+```
+
+```output
+other
+10.8 at line 7
+```
+
+```rexx
+signal on syntax
+do
+  if 1 then signal there
+  there: interpret 'do; nop; nop; nop; nop; nop; end; say "text"'
+end
+exit
+syntax: say condition('o')~code 'at line' sigl
+```
+
+```output
+text
+10.1 at line 5
 ```
 
 ## What it sets
