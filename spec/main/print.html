@@ -10725,7 +10725,7 @@ VAR
 <pre><code>DO ... [CATCH ...]... [FINALLY [instructions]] END [name]
 </code></pre>
 <p class="references">rexxref: CATCH and FINALLY Blocks &gt; FINALLY Clauses</p>
-<p class="deviations">Deviations: D187, D188, D194</p>
+<p class="deviations">Deviations: D187, D188, D194, D200</p>
 <p>FINALLY is a clause at the end of a DO, LOOP or SELECT block. The instructions
 that follow it, up to the END of the block, form the FINALLY clause of the
 block. Whenever control leaves the block, by any route, the clause runs first,
@@ -11633,6 +11633,108 @@ novalue: say 'novalue' sigl; exit
 <pre><code class="language-output rc=215">r
 </code></pre>
 <p class="example-status">Exit code 215.</p>
+<div class="rule" id="r-instr.finally.deviation.200"><a href="instructions/finally.html#r-instr.finally.deviation.200">[instr.finally.deviation.200]</a></div>
+<p>An EXIT in a <code>CALL ON</code> handler that a clause of the block owes leaves the
+block as an EXIT in the clause would, so the FINALLY clause runs, after the
+handlers still to be called for the clause where the program, <code>::ROUTINE</code> or
+method goes on to call them
+(<a href="instructions/../conditions/traps.html#r-cond.traps.call.exit"><code>r[cond.traps.call.exit]</code></a>), and the EXIT completes
+when it reaches its END, with the value of the last EXIT that ran: the first
+example below ends with code 6. Where one of those handlers raises an error
+that the activation does not take, the FINALLY clause runs before the error
+goes on to the caller, or ends the program in the main program,
+(<a href="instructions/../conditions/traps.html#r-cond.traps.call.exit.syntax"><code>r[cond.traps.call.exit.syntax]</code></a>), as the
+second example shows. Where no handler is still to be called, ooRexx does the
+same. Where one is, it calls the rest from the FINALLY clause as it starts, as
+for a condition that leaves the block
+(<a href="instructions/finally.html#r-instr.finally.handlers">the handlers rule</a>), so an EXIT in one raises
+<code>SYNTAX 98.953</code> and an error one raises ends the FINALLY clause before its
+first instruction: for the first example it prints <code>n</code> and <code>e</code> and ends with
+error 98.953, and for the second it prints <code>n</code>, <code>e</code> and <code>main caught 41.1</code>. In
+an internal routine, or where the whole block is in the text of an INTERPRET,
+the rest are not called, and the FINALLY clause runs before the EXIT ends the
+program, as the third and fourth examples show; ooRexx calls the rest there
+too, as the FINALLY clause starts, and ends with error 98.953
+(<a href="instructions/../deviations.html">Deviation 200</a>). Where the block is around the INTERPRET
+clause, the rest are not called and the FINALLY clause runs, on both.</p>
+<pre><code class="language-rexx">address system
+call on notready name n
+call on error name e
+do
+  'exit 3' || left(linein('no-such-file.txt'), 0)
+  say 'not reached'
+finally
+  say 'fin'
+end
+say 'after'
+exit
+n: say 'n'; exit 5
+e: say 'e'; exit 6
+</code></pre>
+<pre><code class="language-output rc=6">n
+e
+fin
+</code></pre>
+<p class="example-status">Exit code 6.</p>
+<pre><code class="language-rexx">do
+  call r
+catch syntax
+  say 'main caught' condition('o')~code
+end
+exit
+::routine r
+address system
+call on notready name n
+call on error name e
+do
+  'exit 3' || left(linein('no-such-file.txt'), 0)
+  say 'not reached'
+finally
+  say 'fin'
+end
+return
+n: say 'n'; exit 5
+e: say 'e'; y = 1 + 'a'; return
+</code></pre>
+<pre><code class="language-output">n
+e
+fin
+main caught 41.1
+</code></pre>
+<pre><code class="language-rexx">call r
+say 'not reached'
+exit
+r:
+  address system
+  call on notready name n
+  call on error name e
+  do
+    'exit 3' || left(linein('no-such-file.txt'), 0)
+    say 'not reached'
+  finally
+    say 'fin'
+  end
+  return
+n: say 'n'; exit 5
+e: say 'e'; exit 6
+</code></pre>
+<pre><code class="language-output rc=5">n
+fin
+</code></pre>
+<p class="example-status">Exit code 5.</p>
+<pre><code class="language-rexx">address system
+interpret "call on notready name n; call on error name e;",
+  "do; 'exit 3' || left(linein('no-such-file.txt'), 0); say 'not reached';",
+  "finally; say 'fin'; end; say 'after'"
+say 'not reached'
+exit
+n: say 'n'; exit 5
+e: say 'e'; exit 6
+</code></pre>
+<pre><code class="language-output rc=5">n
+fin
+</code></pre>
+<p class="example-status">Exit code 5.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="forward"><a class="header" href="#forward">FORWARD</a></h1>
 <pre><code>FORWARD [TO expr] [MESSAGE expr] [ARGUMENTS expr | ARRAY (expr, ...)] [CLASS expr] [CONTINUE]
 </code></pre>
@@ -138501,6 +138603,18 @@ condition that a <code>CALL ON</code> trap takes in that activation, and runs it
 then, with that clause's line in <code>SIGL</code>; the condition is lost when the
 activation ends first. Where the text ends with an EXIT, both drop it
 (<a href="instructions/interpret.html#r-instr.interpret.deviation.199">rule</a>). Ruled by the owner on 2026-12-04.</p>
+<h2 id="200-a-finally-clause-that-a-call-trap-handlers-exit-leaves"><a class="header" href="#200-a-finally-clause-that-a-call-trap-handlers-exit-leaves">200. A FINALLY clause that a CALL trap handler's EXIT leaves</a></h2>
+<p>An EXIT in a <code>CALL ON</code> handler that a clause of a block with a FINALLY clause
+owes leaves the block, so the FINALLY clause runs, after the handlers still to
+be called for the clause where the program, <code>::ROUTINE</code> or method calls them,
+and the EXIT completes at its END; an error one of them raises that the
+activation does not take goes on to the caller, or ends the program in the main
+program, after the FINALLY clause has run. In an internal routine, or where the
+block is in the text of an INTERPRET, the rest are not called. Where handlers
+are still owed, ooRexx calls them from the FINALLY clause as it starts, in an
+internal routine and in such a text too, so an EXIT in one raises error 98.953
+and an error one raises ends the clause before its first instruction
+(<a href="instructions/finally.html#r-instr.finally.deviation.200">rule</a>). Ruled by the owner on 2026-12-04.</p>
 
                     </main>
 
