@@ -1836,3 +1836,11 @@ condition that a `CALL ON` trap takes in that activation, and runs its handler
 then, with that clause's line in `SIGL`; the condition is lost when the
 activation ends first. Where the text ends with an EXIT, both drop it
 ([rule](r:instr.interpret.deviation.199)). Ruled by the owner on 2026-12-04.
+
+## 203. A LEAVE after a SIGNAL into its loop, with a CALL trap waiting
+
+Where a SIGNAL went to a label inside a repeating loop, so that the loop no
+longer runs, and a LEAVE inside it then fails, interrexx calls a CALL trap
+that is waiting when the LEAVE runs before it reports the error. ooRexx
+reports the error without calling it, as at any LEAVE that fails
+([rule](r:instr.leave.deviation.203)). Ruled by the owner on 2026-12-05.

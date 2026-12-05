@@ -4,6 +4,7 @@ kind: instruction
 syntax: "LEAVE [name]"
 ansi: "6.3.2.64, 8.3.12"
 rexxref: "Keyword Instructions > LEAVE"
+deviations: [203]
 ---
 
 # LEAVE
@@ -331,14 +332,17 @@ called at it, as it would be at [a LEAVE that selects a
 block](r:instr.leave.trap). That holds in a routine and in the text of an
 INTERPRET too, where the loop around the INTERPRET is not one the LEAVE can
 select. It holds as well in the branch of a WHEN, whose end is then never
-reached, and for an ITERATE there that raises `28.2`, `28.4` or `28.5`. In the
+reached, and for an ITERATE there that raises `28.2`, `28.4` or `28.5`. A
+LEAVE in a loop that a SIGNAL entered is the exception ([the
+deviation](r:instr.leave.deviation.203)). In the
 examples `h1` is called at the line of the call to `raiser`, and `h2`, which
 `h1` raised, waits for the LEAVE's boundary and is never called. In the
 third, the labelled block is not one a LEAVE without a name can select; in the
 fourth, the ITERATE names no loop around it; in the fifth, it names a
 labelled DO with no repetitor, which is not a loop it can select; in the
-sixth, the loop comes before the SELECT rather than around it; and in the
-seventh, the LEAVE names a label that no block around it has.
+sixth, the loop comes before the SELECT rather than around it; in the
+seventh, the LEAVE names a label that no block around it has; and in the last
+two, the loop or the labelled SELECT ended before the LEAVE.
 
 ```rexx
 call on user c1 name h1
@@ -474,4 +478,71 @@ h2: say 'h2' sigl; return
 
 ```output rc=228
 h1 5
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+do i = 1 to 1
+  nop
+end
+zq = raiser(); leave
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 6
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+select label s
+  when 1 then nop
+end
+zq = raiser(); leave s
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 6
+```
+
+## Deviations
+
+r[instr.leave.deviation.203]
+Where a [SIGNAL](r:instr.signal.ends) went to a label inside a repeating DO or
+LOOP, so that the loop no longer runs, a LEAVE inside that loop fails with
+`28.1`, or `28.3` when it names the loop. A CALL trap that is waiting when it
+runs is called before the error is reported, as at [a LEAVE that selects a
+block](r:instr.leave.trap) ([Deviation 203](../deviations.md)). ooRexx reports
+the error without calling it, as at any other LEAVE that fails
+([`r[instr.leave.error.trap]`](r:instr.leave.error.trap)), and prints only
+`h1 5`. An ITERATE there calls no handler on either.
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+do i = 1 to 2
+  if i = 1 then signal back
+  back: zq = raiser(); leave
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 5
+h2 5
 ```
