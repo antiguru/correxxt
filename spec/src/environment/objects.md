@@ -669,11 +669,15 @@ it](r:cond.index.syntax)) goes the same way: each of its lines is sent as
 `LINEOUT` with a `TraceObject` to `.traceoutput`, so a destination set on
 `.error` receives it, and an object stored in `.local` under `ERROR` does
 not, because `.traceoutput` passes the lines on to the monitor it was given at
-the start. If delivering a report of an exhausted control stack exhausts the
-stack again, the remaining report lines go directly to standard output.
-In the example, the first line shows that the monitor
-`.traceoutput` is connected to `.error`, and the spy receives the lines of the
-report of the division by zero.
+the start. Once the destination refuses a line of the report, as [the trace
+destination rule](r:instr.trace.destination) says, and that line is written to
+standard output, the remaining report lines go directly to standard output
+without being sent; a delivery that exhausts the control stack again while
+reporting an exhausted stack is such a refusal. In the first example, the first
+line shows that the monitor `.traceoutput` is connected to `.error`, and the
+spy receives the lines of the report of the division by zero. In the second,
+the destination refuses the second line, and the two lines after it are not
+sent.
 
 ```rexx
 .error~destination(.spy~new)
@@ -693,6 +697,35 @@ before
 spy LINEOUT 1 TraceObject
 spy LINEOUT 1 TraceObject
 spy LINEOUT 1 TraceObject
+```
+
+```rexx
+.traceoutput~destination(.refuseSecond~new)
+o = .worker~new(.method~new('divide', 'x = 1/0'))
+o~divide
+::class worker
+::method init
+  use arg code
+  self~setMethod('DIVIDE', code)
+::class refuseSecond
+::method init
+  expose n
+  n = 0
+::method lineout
+  expose n
+  use arg line
+  n += 1
+  .output~lineout('destination' n':' line)
+  if n = 2 then return 1/0
+  return 0
+```
+
+```output rc=214
+destination 1:      1 *-* x = 1/0
+destination 2:      3 *-* o~divide
+     3 *-* o~divide
+Error 42 running divide line 1:  Arithmetic overflow/underflow.
+Error 42.3:  Arithmetic overflow; divisor must not be zero.
 ```
 
 r[env.objects.input]

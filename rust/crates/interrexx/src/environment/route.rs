@@ -161,11 +161,12 @@ impl Interp {
     /// [`Interp::route_trace_line`] for a `>I>` (`entry`) or `<I<` line, whose
     /// `TraceObject` names the caller's frame for `>I>`. Standard error is
     /// handed over after it. Not gated on the source: these are written for a
-    /// restored program too. Answers whether delivery exhausted the stack.
+    /// restored program too. Answers whether the destination refused the
+    /// line.
     pub(crate) fn route_trace_line_as(&mut self, start: usize, entry: bool) -> bool {
-        let exhausted = self.deliver_trace_line_as(start, entry);
+        let refused = self.deliver_trace_line_as(start, entry);
         self.hand_over_stderr();
-        exhausted
+        refused
     }
 
     /// Trace output: every line becomes a `TraceObject`, which is sent to
@@ -256,10 +257,8 @@ impl Interp {
                 }
             }
             Err(failure) => {
-                let exhausted =
-                    matches!(&failure, Failure::Raised(raised) if raised.delivery.stack_exhausted);
                 self.queue_trace_failure(failure, &line);
-                return exhausted;
+                return true;
             }
         }
         false
@@ -406,16 +405,16 @@ impl Interp {
     /// already rendered and hold all they report, and nothing reads the levels
     /// after the report, so delivering a line has no levels left to copy.
     ///
-    /// If delivery of an exhausted-stack report also exhausts the stack,
-    /// finish the report on stdout (r[env.objects.error.report]).
-    pub(crate) fn write_trace_report_lines(&mut self, lines: &[Vec<u8>], stack_exhausted: bool) {
+    /// Once the destination refuses a line, the rest of the report goes to
+    /// stdout without it (r[env.objects.error.report]).
+    pub(crate) fn write_trace_report_lines(&mut self, lines: &[Vec<u8>]) {
         self.clear_failure_levels();
         let mut direct = false;
         for line in lines {
             if direct {
                 self.write_out_line(line);
             } else {
-                direct = self.write_trace_report_line(line) && stack_exhausted;
+                direct = self.write_trace_report_line(line);
             }
         }
     }

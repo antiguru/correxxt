@@ -4704,10 +4704,7 @@ fn report_late_failures(
                     sites: &sites,
                 };
                 let raised = raised.uncaught();
-                interp.write_trace_report_lines(
-                    &raised.report_lines(&site),
-                    raised.delivery.stack_exhausted,
-                );
+                interp.write_trace_report_lines(&raised.report_lines(&site));
             }
         }
     }
@@ -5133,10 +5130,7 @@ fn execute_kept(
                 sites: &failure_sites,
             };
             let raised = raised.uncaught();
-            interp.write_trace_report_lines(
-                &raised.report_lines(&site),
-                raised.delivery.stack_exhausted,
-            );
+            interp.write_trace_report_lines(&raised.report_lines(&site));
             raised.exit_code()
         }
         // No report and no status here: the run may still have activities
