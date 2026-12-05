@@ -299,3 +299,45 @@ say 'unreached'
 
 ```output rc=236
 ```
+
+r[instr.leave.error.trap]
+A LEAVE that raises `SYNTAX 28.1` or `28.3` fails as it runs, so it reaches
+no clause boundary, and a CALL trap that is waiting when it runs is not
+called at it, as it would be at [a LEAVE that selects a
+block](r:instr.leave.trap). That holds in a routine and in the text of an
+INTERPRET too, where the loop around the INTERPRET is not one the LEAVE can
+select. In the examples `h1` is called at the line of the call to `raiser`,
+and `h2`, which `h1` raised, waits for the LEAVE's boundary and is never
+called.
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+zq = raiser(); leave
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 3
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+do i = 1 to 2
+  interpret 'zq = raiser(); leave i'
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 4
+```
