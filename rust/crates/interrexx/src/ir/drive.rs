@@ -18,8 +18,8 @@ use crate::run::interpret::Pause;
 use crate::run::{
     Absorbed, ConditionTrace, Ended, Flow, LoopHeaderValues, QueueKeyword, Resolved, ReturnKeyword,
     SelectEscape, SelectResume, SiteCall, SiteKeep, Started, SteppedClause, absorb,
-    clause_run_last, close_indent_clause, otherwise_range, otherwise_resume, select_escape,
-    select_parts, when_resume, when_targets,
+    clause_run_last, close_indent_clause, escape_finds_no_target, otherwise_range,
+    otherwise_resume, select_escape, select_parts, when_resume, when_targets,
 };
 use crate::scheduler::{ExecOutcome, Scheduler};
 use crate::{Code, Failure, Interp, Loud, Raised};
@@ -5506,6 +5506,14 @@ impl Interp {
             }
         };
         let flow = self.leave_select(code, frame.select, frame.label, frame.resume, flow)?;
+        // A `LEAVE` or `ITERATE` that nothing around this `SELECT` can select
+        // fails as it runs, so its branch never finishes and owes no boundary
+        // (`r[instr.leave.error.trap]`).
+        if (self.clause_exits || !self.activity.pending_traps.is_empty())
+            && escape_finds_no_target(code, frame.select, &flow)
+        {
+            return Ok(flow);
+        }
         // A matched `WHEN`'s branch is one closed with a synthetic instruction,
         // so it owes that instruction's boundary.
         self.end_promoted_branch(flow)

@@ -4,6 +4,7 @@ kind: instruction
 syntax: "LEAVE [name]"
 ansi: "6.3.2.64, 8.3.12"
 rexxref: "Keyword Instructions > LEAVE"
+deviations: [203]
 ---
 
 # LEAVE
@@ -69,7 +70,9 @@ that point again: its routine is called after the next clause that ends, as
 [the rule for CALL traps](r:cond.traps.call) puts it for any clause. In the
 example the routine `h1` is called after the `RAISE` returns, at the line of
 the call, `h2` is called at the LEAVE, and `h3`, which `h2` raised, is called
-after the clause that follows the loop.
+after the clause that follows the loop. In the second, the LEAVE names the
+SELECT around it, which it can leave, so `h2` is called at the LEAVE, ahead
+of the clause that follows the SELECT.
 
 ```rexx
 call on user c1 name h1
@@ -94,6 +97,28 @@ h2 6
 after 5
 h3 8
 end
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+select label s
+  when 0 then nop
+  otherwise
+    zq = raiser()
+    leave s
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output
+h1 6
+h2 7
+after
 ```
 
 ## Which block it selects
@@ -298,4 +323,246 @@ say 'unreached'
 ```
 
 ```output rc=236
+```
+
+r[instr.leave.error.trap]
+A LEAVE that raises `SYNTAX 28.1` or `28.3` fails as it runs, so it reaches
+no clause boundary, and a CALL trap that is waiting when it runs is not
+called at it, as it would be at [a LEAVE that selects a
+block](r:instr.leave.trap). That holds in a routine and in the text of an
+INTERPRET too, where the loop around the INTERPRET is not one the LEAVE can
+select. It holds as well in the branch of a WHEN, whose end is then never
+reached, and for an ITERATE there that raises `28.2`, `28.4` or `28.5`. A
+LEAVE in a block that a SIGNAL entered is the exception ([the
+deviation](r:instr.leave.deviation.203)). In the
+examples `h1` is called at the line of the call to `raiser`, and `h2`, which
+`h1` raised, waits for the LEAVE's boundary and is never called. In the
+third, the labelled block is not one a LEAVE without a name can select; in the
+fourth, the ITERATE names no loop around it; in the fifth, it names a
+labelled DO with no repetitor, which is not a loop it can select; in the
+sixth, the loop comes before the SELECT rather than around it; in the
+seventh, the LEAVE names a label that no block around it has; and in the last
+two, the loop or the labelled SELECT ended before the LEAVE.
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+zq = raiser(); leave
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 3
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+do i = 1 to 2
+  interpret 'zq = raiser(); leave i'
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 4
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+do label blk
+  select
+    when 1 then do
+      zq = raiser(); leave
+    end
+  end
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 6
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+do j = 1 to 2
+  select
+    when 1 then do
+      zq = raiser(); iterate k
+    end
+  end
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 6
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+do label b
+  select
+    when 1 then do
+      zq = raiser(); iterate b
+    end
+  end
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 6
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+do i = 1 to 1
+  nop
+end
+select
+  when 1 then do
+    zq = raiser(); iterate
+  end
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 8
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+select label s
+  when 1 then do
+    zq = raiser(); leave t
+  end
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 5
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+do i = 1 to 1
+  nop
+end
+zq = raiser(); leave
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 6
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+select label s
+  when 1 then nop
+end
+zq = raiser(); leave s
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 6
+```
+
+## Deviations
+
+r[instr.leave.deviation.203]
+Where a [SIGNAL](r:instr.signal.ends) went to a label inside a block, the
+blocks around the label no longer run, so a LEAVE there that would select one
+of them fails: with `28.1` when it is bare, or `28.3` when it names a loop, a
+labelled DO or a labelled SELECT. A CALL trap that is waiting when it runs is
+called before the error is reported, as at [a LEAVE that selects a
+block](r:instr.leave.trap) ([Deviation 203](../deviations.md)). ooRexx reports
+the error without calling it, as at any other LEAVE that fails
+([`r[instr.leave.error.trap]`](r:instr.leave.error.trap)), and prints only
+`h1 5` for both examples. An ITERATE there calls no handler on either.
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+do i = 1 to 2
+  if i = 1 then signal back
+  back: zq = raiser(); leave
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 5
+h2 5
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+do label b
+  if 1 then signal back
+  back: zq = raiser(); leave b
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 5
+h2 5
 ```

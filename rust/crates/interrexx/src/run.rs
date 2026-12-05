@@ -2898,8 +2898,18 @@ impl Interp {
         // from inside the instruction, so the one boundary of that clause
         // follows the re-test -- the header clause the loop runs for it,
         // `Interp::flat_loop_step_escaped` for the flat one.
+        // **Nor does a `LEAVE` whose search finds nothing to leave**: its
+        // 28.1 or 28.3 is the clause's own failure, so the trap handlers a
+        // boundary would deliver never run (`r[instr.leave.error.trap]`).
+        // The check runs only when the boundary has something to do.
         let outcome = match &instruction.kind {
             InstructionKind::Do(_) | InstructionKind::Loop(_) | InstructionKind::Iterate { .. } => {
+                self.leave_clause_without_boundary(entry.entry, ran)
+            }
+            InstructionKind::Leave { name }
+                if (self.clause_exits || !self.activity.pending_traps.is_empty())
+                    && leave_finds_no_target(code, index, *name) =>
+            {
                 self.leave_clause_without_boundary(entry.entry, ran)
             }
             _ => self.leave_clause(entry.entry, ran),
@@ -4030,6 +4040,58 @@ fn validate_indirect_word(word: &[u8]) -> Result<Vec<u8>, Failure> {
         return Err(raised_symbol_expected(word).into());
     }
     Ok(word.to_ascii_uppercase())
+}
+
+/// Whether a `LEAVE`, bare or naming `name`, that searches outward from the
+/// instruction at `index` (the `LEAVE` itself, or a block it is leaving) has
+/// nothing around it that it could leave: no enclosing repeating `DO`/`LOOP`
+/// for a bare one, and no enclosing `DO`, `LOOP` or `SELECT` with that label
+/// for a named one. Its search ends in 28.1 or 28.3 then, because the search crosses
+/// neither an `INTERPRET` nor a call. An enclosing block counts whatever path
+/// reached the `LEAVE`, so the answer errs towards a target.
+#[cold]
+#[inline(never)]
+pub(crate) fn leave_finds_no_target(code: &Code<'_>, index: usize, name: Option<SymbolId>) -> bool {
+    let encloses = |end: Option<usize>| end.is_none_or(|end| end > index);
+    !code.body.instructions[..index]
+        .iter()
+        .any(|instruction| match &instruction.kind {
+            InstructionKind::Do(body) | InstructionKind::Loop(body) => {
+                encloses(body.end)
+                    && match name {
+                        None => body.kind != LoopKind::Simple,
+                        Some(name) => body.label == Some(name),
+                    }
+            }
+            InstructionKind::Select { label, end, .. } => {
+                name.is_some() && *label == name && encloses(*end)
+            }
+            _ => false,
+        })
+}
+
+/// Whether the `LEAVE` or `ITERATE` that `flow` carries out of the block at
+/// `index` has nothing around that block that it could select, so that its
+/// search ends in an error (`r[instr.leave.error.trap]`). An `ITERATE` can
+/// select only a repeating `DO` or `LOOP`, so a label on any other block
+/// does not count for it.
+pub(crate) fn escape_finds_no_target(code: &Code<'_>, index: usize, flow: &Flow) -> bool {
+    match flow {
+        Flow::Leave(name, _) => leave_finds_no_target(code, index, *name),
+        Flow::Iterate(name, _) => {
+            !code.body.instructions[..index]
+                .iter()
+                .any(|instruction| match &instruction.kind {
+                    InstructionKind::Do(body) | InstructionKind::Loop(body) => {
+                        body.end.is_none_or(|end| end > index)
+                            && body.kind != LoopKind::Simple
+                            && name.is_none_or(|name| body.label == Some(name))
+                    }
+                    _ => false,
+                })
+        }
+        _ => false,
+    }
 }
 
 #[cfg(test)]

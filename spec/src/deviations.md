@@ -1851,3 +1851,12 @@ level deeper, until a later loop runs. This comes from the indent counter of
 Deviation 0, which there leaves lines a level short
 ([rule](r:env.security.stream.deviation.202)). Ruled by the owner on
 2026-12-05.
+
+## 203. A LEAVE after a SIGNAL into its block, with a CALL trap waiting
+
+Where a SIGNAL went to a label inside a loop, a labelled DO or a labelled
+SELECT, so that the block no longer runs, and a LEAVE inside it that would
+select it then fails, interrexx calls a CALL trap that is waiting when the
+LEAVE runs before it reports the error. ooRexx reports the error without
+calling it, as at any LEAVE that fails ([rule](r:instr.leave.deviation.203)).
+Ruled by the owner on 2026-12-05.
