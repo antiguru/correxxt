@@ -1019,7 +1019,7 @@ method goes on to call them
 when it reaches its END, with the value of the last EXIT that ran: the first
 example below ends with code 6. Where one of those handlers raises an error
 that the activation does not take, the FINALLY clause runs before the error
-goes on to the caller
+goes on to the caller, or ends the program in the main program,
 ([`r[cond.traps.call.exit.syntax]`](r:cond.traps.call.exit.syntax)), as the
 second example shows. Where no handler is still to be called, ooRexx does the
 same. Where one is, it calls the rest from the FINALLY clause as it starts, as
