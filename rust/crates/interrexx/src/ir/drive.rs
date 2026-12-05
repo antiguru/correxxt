@@ -4130,6 +4130,14 @@ impl Interp {
                         && let Some(code) = code.as_ref()
                         && let Some(failure) = self.close_stream_replacements(&ended)
                     {
+                        // The close fails at the clause that ended the
+                        // activation, which is this level's line in the
+                        // report, at no indent: its blocks have been left
+                        // (`r[env.security.stream.close]`).
+                        let index = self.activity.clause_state.current_clause_index;
+                        if let Some(instruction) = code.body.instructions.get(index) {
+                            self.record_failure_at(source, instruction, 0);
+                        }
                         match self.offer_to_trap(failure) {
                             Ok(flow) => match self.apply_flow(code, flow) {
                                 Ok(Some(ended)) => Ok(ended),

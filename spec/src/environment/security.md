@@ -859,7 +859,12 @@ The order of the close messages is unspecified. Every replacement is closed
 even if some closes fail, and the first failure is offered to the owner's traps.
 A close that fails can replace a method's outcome. If the program is
 already ending on an untrapped error, that error takes precedence over a
-close error during program cleanup.
+close error during program cleanup. A close error that the owner does not
+trap is reported at the clause that ended the owner: the `EXIT` or `RETURN`,
+the clause that called the routine or ran the `INTERPRET` holding it, or the
+last clause run where the code ran off its end. Its traceback line has that
+clause at no indent, as the owner's blocks have been left, as the second
+example shows.
 
 ```rexx
 src = 'call lineout "envsec_cleanup.tmp", "a line"'
@@ -944,6 +949,39 @@ write a line
 routine returned
 close failed
 program caught 40.1 1
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+do i = 1 to 2
+  if i = 2 then exit 5
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+```
+
+```output rc=159
+write a line
+     7 *-* exit 5
 ```
 
 r[env.security.standard]
