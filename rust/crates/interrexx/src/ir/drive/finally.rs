@@ -19,6 +19,12 @@ pub(crate) struct Finally {
     pub(super) pending: Pending,
     /// The line of the FINALLY clause, which 98.953 names.
     line: usize,
+    /// Whether the clause runs for an `EXIT` or a condition that ends a
+    /// method that has replied, before its split: a `CALL ON` handler that
+    /// the `REPLY` clause's end ran exited or failed. The method then ends
+    /// on the caller's side, and the split it owes is not made while the
+    /// clause runs ([`Interp::ending_before_split`]).
+    ends_replier: bool,
 }
 
 /// What a FINALLY clause holds while it runs (`r[instr.finally.resume]`).
@@ -240,6 +246,8 @@ impl Interp {
             .get(index)
             .and_then(|instruction| self.clause_line_at(code, index, instruction, source))
             .unwrap_or(0);
+        let ends_replier = matches!(pending, Pending::Failure(_) | Pending::Flow(Flow::Exit(_)))
+            && self.split_owed();
         let Some(frame) = self.activity.frames.last_mut() else {
             unreachable!("the guard was observed on top just above")
         };
@@ -248,9 +256,37 @@ impl Interp {
         frame.start = index + 1;
         frame.end = end;
         if let FrameKind::Guard(guard) = &mut frame.kind {
-            guard.state = GuardState::Finally(Finally { pending, line });
+            guard.state = GuardState::Finally(Finally {
+                pending,
+                line,
+                ends_replier,
+            });
         }
         Ok(entry)
+    }
+
+    /// Whether the running activation is ending before the split its
+    /// `REPLY` owes, in a FINALLY clause that an `EXIT` or a condition from
+    /// a `CALL ON` handler the `REPLY` clause's end ran opened. Its clauses
+    /// run where the caller waits, and the method ends there, its stream
+    /// table closed as for a method with no `REPLY`
+    /// (`r[env.security.stream.close.reply]`).
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn ending_before_split(&self) -> bool {
+        let Some(running) = self.running_activation() else {
+            return false;
+        };
+        self.activity.frames.iter().any(|frame| {
+            matches!(
+                &frame.kind,
+                FrameKind::Guard(GuardFrame {
+                    activation,
+                    state: GuardState::Finally(Finally { ends_replier: true, .. }),
+                    ..
+                }) if *activation == running.id
+            )
+        })
     }
 
     /// The FINALLY clause of the block `block`, reached by running into it

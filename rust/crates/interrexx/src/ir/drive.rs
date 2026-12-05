@@ -4010,7 +4010,7 @@ impl Interp {
                                     continue;
                                 }
                                 Ok(Exit::Slice(at)) => {
-                                    if self.split_owed() {
+                                    if self.split_due() {
                                         break 'ended self
                                             .split_level(&level, registers, base, at)
                                             .map(|()| END_OF_BODY);
@@ -4154,7 +4154,9 @@ impl Interp {
                     // the split ran, or where the body ran off its end with
                     // no clause after the `REPLY`. A `CALL ON` handler the
                     // `REPLY` clause queued that exits or fails ends the
-                    // method before its split, and the table is closed here.
+                    // method before its split, and the table is closed here,
+                    // after any FINALLY clause it left, which makes no split
+                    // ([`Interp::ending_before_split`]).
                     let ended = if self.activation().streams.is_some()
                         && !self
                             .activation()

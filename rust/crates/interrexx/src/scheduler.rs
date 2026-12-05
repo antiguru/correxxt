@@ -3731,6 +3731,13 @@ impl Interp {
             .is_some_and(|replied| replied.continuation.is_none())
     }
 
+    /// Whether the split [`Interp::split_owed`] answers for is to run at
+    /// this clause: not in a FINALLY clause the method runs on its way out
+    /// before the split ([`Interp::ending_before_split`]).
+    pub(crate) fn split_due(&self) -> bool {
+        self.split_owed() && !self.ending_before_split()
+    }
+
     /// Switches activities as `mode` says, and never on the timer's word.
     pub(crate) fn set_switch_mode(&mut self, mode: SwitchMode) {
         if let SwitchMode::Sim(config) = &mode {
@@ -3752,7 +3759,7 @@ impl Interp {
             self.serve_guard_wait(yields)?;
         }
         if self.activity.splits_owed > 0 {
-            if yields && self.split_owed() {
+            if yields && self.split_due() {
                 return Err(Failure::Slice);
             }
             // A boundary closing a construct's branch, or a clause of a trap
