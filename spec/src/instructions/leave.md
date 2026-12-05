@@ -69,7 +69,9 @@ that point again: its routine is called after the next clause that ends, as
 [the rule for CALL traps](r:cond.traps.call) puts it for any clause. In the
 example the routine `h1` is called after the `RAISE` returns, at the line of
 the call, `h2` is called at the LEAVE, and `h3`, which `h2` raised, is called
-after the clause that follows the loop.
+after the clause that follows the loop. In the second, the LEAVE names the
+SELECT around it, which it can leave, so `h2` is called at the LEAVE, ahead
+of the clause that follows the SELECT.
 
 ```rexx
 call on user c1 name h1
@@ -94,6 +96,28 @@ h2 6
 after 5
 h3 8
 end
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+select label s
+  when 0 then nop
+  otherwise
+    zq = raiser()
+    leave s
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output
+h1 6
+h2 7
+after
 ```
 
 ## Which block it selects
@@ -311,7 +335,10 @@ reached, and for an ITERATE there that raises `28.2`, `28.4` or `28.5`. In the
 examples `h1` is called at the line of the call to `raiser`, and `h2`, which
 `h1` raised, waits for the LEAVE's boundary and is never called. In the
 third, the labelled block is not one a LEAVE without a name can select; in the
-fourth, the ITERATE names no loop around it.
+fourth, the ITERATE names no loop around it; in the fifth, it names a
+labelled DO with no repetitor, which is not a loop it can select; in the
+sixth, the loop comes before the SELECT rather than around it; and in the
+seventh, the LEAVE names a label that no block around it has.
 
 ```rexx
 call on user c1 name h1
@@ -385,4 +412,66 @@ h2: say 'h2' sigl; return
 
 ```output rc=228
 h1 6
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+do label b
+  select
+    when 1 then do
+      zq = raiser(); iterate b
+    end
+  end
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 6
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+do i = 1 to 1
+  nop
+end
+select
+  when 1 then do
+    zq = raiser(); iterate
+  end
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 8
+```
+
+```rexx
+call on user c1 name h1
+call on user c2 name h2
+select label s
+  when 1 then do
+    zq = raiser(); leave t
+  end
+end
+say 'after'
+exit
+raiser: raise user c1 return 5
+h1: say 'h1' sigl; raise user c2 return 1
+h2: say 'h2' sigl; return
+```
+
+```output rc=228
+h1 5
 ```

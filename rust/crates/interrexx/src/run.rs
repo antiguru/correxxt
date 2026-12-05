@@ -4042,10 +4042,11 @@ fn validate_indirect_word(word: &[u8]) -> Result<Vec<u8>, Failure> {
     Ok(word.to_ascii_uppercase())
 }
 
-/// Whether the `LEAVE` at `index`, bare or naming `name`, has nothing in its
-/// own body that it could leave: no enclosing repeating `DO`/`LOOP` for a bare
-/// one, and no enclosing `DO`, `LOOP` or `SELECT` with that label for a named
-/// one. Its search ends in 28.1 or 28.3 then, because the search crosses
+/// Whether a `LEAVE`, bare or naming `name`, that searches outward from the
+/// instruction at `index` (the `LEAVE` itself, or a block it is leaving) has
+/// nothing around it that it could leave: no enclosing repeating `DO`/`LOOP`
+/// for a bare one, and no enclosing `DO`, `LOOP` or `SELECT` with that label
+/// for a named one. Its search ends in 28.1 or 28.3 then, because the search crosses
 /// neither an `INTERPRET` nor a call. An enclosing block counts whatever path
 /// reached the `LEAVE`, so the answer errs towards a target.
 #[cold]
