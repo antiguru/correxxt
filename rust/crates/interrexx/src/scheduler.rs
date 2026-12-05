@@ -3372,7 +3372,15 @@ impl Interp {
                     self.open_replied_level();
                     self.trace_invocation_entry();
                     if empty {
-                        break 'resumed self.finish_empty_rest();
+                        let Some(level) = self.empty_rest_level() else {
+                            break 'resumed self.finish_empty_rest();
+                        };
+                        let driven =
+                            level.and_then(|level| self.drive_from(DriveStart::Level(level), true));
+                        match self.started_driven(driven) {
+                            Some(sent) => break 'resumed sent,
+                            None => return Ok(Stopped::Parked),
+                        }
                     }
                 } else if !self.activity.guard_waits.is_empty() {
                     self.take_granted_guard();
@@ -3880,6 +3888,30 @@ impl Interp {
         }
         self.clause_countdown = 1;
         Ok(())
+    }
+
+    /// The body of a REPLY rest with no clause, at its end, where the
+    /// activation's stream table has a manager's replacement to close: the
+    /// close runs there as a run-off end does, so a failure is reported at
+    /// the `REPLY` and a trap the body set takes it
+    /// (`r[env.security.stream.close.reply]`). `None` where there is none,
+    /// and the rest ends where it starts.
+    #[cold]
+    #[inline(never)]
+    fn empty_rest_level(&mut self) -> Option<Result<crate::ir::Level, Failure>> {
+        let activation = self.activation();
+        let table = activation.streams.as_deref()?;
+        if !table
+            .values()
+            .any(|entry| matches!(entry, crate::activation::StreamEntry::Replacement(_)))
+        {
+            return None;
+        }
+        let len = crate::activation::body_of(&activation.program, activation.body)?
+            .instructions
+            .len();
+        self.activation_mut().pc = len;
+        Some(self.running_level())
     }
 
     /// A REPLY rest with no clause, which ends where it starts.

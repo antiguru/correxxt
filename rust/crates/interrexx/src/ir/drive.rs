@@ -4146,7 +4146,13 @@ impl Interp {
                             next = Next::Body;
                         }
                     };
+                    // A replied activation's table goes with it to the
+                    // continuation, which closes it where the rest of the
+                    // body ends, so a close that fails is an error after the
+                    // `REPLY` and its caller is left alone
+                    // (`r[env.security.stream.close.reply]`).
                     let ended = if self.activation().streams.is_some()
+                        && self.activation().replied.is_none()
                         && let Some(code) = code.as_ref()
                         && let Some(failure) = self.close_stream_replacements(&ended)
                     {

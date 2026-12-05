@@ -1288,6 +1288,85 @@ write a line
      6 *-* do 0
 ```
 
+r[env.security.stream.close.reply]
+A method that has run `REPLY` closes its table where the rest of its body
+ends, in the continuation ([REPLY](r:instr.reply.once)), and not where its
+caller resumes. A close that fails there is an error after the `REPLY`: a trap
+the method set takes it, and one that no trap takes ends the continuation
+only, with its message on standard error, so the caller keeps the answer and
+the program goes on. The clause the error names is chosen as for any owner, as
+the first example shows. Where the body ended at the `REPLY` itself, with no
+clause after it, that clause is the `REPLY`, and a trap the method set still
+takes the error, as the second example shows.
+
+```rexx
+.traceoutput~destination(.echoes~new)
+src = .array~of('call lineout "envsec_reply.tmp", "a line"', 'reply 5', -
+  'say "replied"')
+r = .method~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+.worker~new(r)~run
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+```
+
+```output
+write a line
+replied
+     3 *-* say "replied"
+```
+
+```rexx
+src = .array~of('signal on syntax name caught', -
+  'call lineout "envsec_reply.tmp", "a line"', 'signal last', -
+  'caught: say "method caught" condition("o")~code sigl', 'exit', -
+  'last: reply 5')
+r = .method~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+.worker~new(r)~run
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+```
+
+```output
+write a line
+method caught 97.1 6
+```
+
 r[env.security.standard]
 A stream function that uses a standard stream sends no checkpoint at all:
 neither `STREAM` nor `LOCAL`. This covers a function whose stream name is
