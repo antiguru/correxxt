@@ -33,7 +33,7 @@
 # module is `src/docs/directives.rs`. Re-derived and compared in both
 # directions by `tests/extract_docs.rs`.
 #
-# derived-at: oodocs/rexxref/en-US r13624
+# derived-at: oodocs/rexxref/en-US r13762
 
 ::ANNOTATE	ATTRIBUTE	subkeyword	both	DirectiveParser.cpp:2002 case SUBDIRECTIVE_ATTRIBUTE; dire.xml:79 indexterm
 ::ANNOTATE	CLASS	subkeyword	both	DirectiveParser.cpp:1921 case SUBDIRECTIVE_CLASS; dire.xml:81 indexterm
@@ -62,19 +62,19 @@
 ::CLASS	PRIVATE	subkeyword	both	DirectiveParser.cpp:444 case SUBDIRECTIVE_PRIVATE; dire.xml:394 indexterm
 ::CLASS	PUBLIC	subkeyword	both	DirectiveParser.cpp:435 case SUBDIRECTIVE_PUBLIC; dire.xml:393 indexterm
 ::CLASS	SUBCLASS	subkeyword	both	DirectiveParser.cpp:452 case SUBDIRECTIVE_SUBCLASS; dire.xml:391 indexterm
-::METHOD	ABSTRACT	subkeyword	both	DirectiveParser.cpp:775 case SUBDIRECTIVE_ABSTRACT; dire.xml:631 indexterm
-::METHOD	ATTRIBUTE	subkeyword	both	DirectiveParser.cpp:767 case SUBDIRECTIVE_ATTRIBUTE; dire.xml:622 indexterm
-::METHOD	CLASS	subkeyword	both	DirectiveParser.cpp:694 case SUBDIRECTIVE_CLASS; dire.xml:623 indexterm
-::METHOD	DELEGATE	subkeyword	both	DirectiveParser.cpp:783 case SUBDIRECTIVE_DELEGATE; dire.xml:632 indexterm
-::METHOD	EXTERNAL	subkeyword	both	DirectiveParser.cpp:701 case SUBDIRECTIVE_EXTERNAL; dire.xml:633 indexterm
-::METHOD	GUARDED	subkeyword	both	DirectiveParser.cpp:759 case SUBDIRECTIVE_GUARDED; dire.xml:627 indexterm
-::METHOD	PACKAGE	subkeyword	both	DirectiveParser.cpp:722 case SUBDIRECTIVE_PACKAGE; dire.xml:625 indexterm
-::METHOD	PRIVATE	subkeyword	both	DirectiveParser.cpp:715 case SUBDIRECTIVE_PRIVATE; dire.xml:626 indexterm
-::METHOD	PROTECTED	subkeyword	both	DirectiveParser.cpp:737 case SUBDIRECTIVE_PROTECTED; dire.xml:630 indexterm
-::METHOD	PUBLIC	subkeyword	both	DirectiveParser.cpp:729 case SUBDIRECTIVE_PUBLIC; dire.xml:624 indexterm
-::METHOD	UNGUARDED	subkeyword	both	DirectiveParser.cpp:751 case SUBDIRECTIVE_UNGUARDED; dire.xml:628 indexterm
-::METHOD	UNPROTECTED	subkeyword	both	DirectiveParser.cpp:744 case SUBDIRECTIVE_UNPROTECTED; dire.xml:629 indexterm
-::OPTIONS	ALL	subkeyword	both	DirectiveParser.cpp:1250 case SUBDIRECTIVE_ALL; dire.xml:940 <option>
+::METHOD	ABSTRACT	subkeyword	both	DirectiveParser.cpp:775 case SUBDIRECTIVE_ABSTRACT; dire.xml:635 indexterm
+::METHOD	ATTRIBUTE	subkeyword	both	DirectiveParser.cpp:767 case SUBDIRECTIVE_ATTRIBUTE; dire.xml:626 indexterm
+::METHOD	CLASS	subkeyword	both	DirectiveParser.cpp:694 case SUBDIRECTIVE_CLASS; dire.xml:627 indexterm
+::METHOD	DELEGATE	subkeyword	both	DirectiveParser.cpp:783 case SUBDIRECTIVE_DELEGATE; dire.xml:636 indexterm
+::METHOD	EXTERNAL	subkeyword	both	DirectiveParser.cpp:701 case SUBDIRECTIVE_EXTERNAL; dire.xml:637 indexterm
+::METHOD	GUARDED	subkeyword	both	DirectiveParser.cpp:759 case SUBDIRECTIVE_GUARDED; dire.xml:631 indexterm
+::METHOD	PACKAGE	subkeyword	both	DirectiveParser.cpp:722 case SUBDIRECTIVE_PACKAGE; dire.xml:629 indexterm
+::METHOD	PRIVATE	subkeyword	both	DirectiveParser.cpp:715 case SUBDIRECTIVE_PRIVATE; dire.xml:630 indexterm
+::METHOD	PROTECTED	subkeyword	both	DirectiveParser.cpp:737 case SUBDIRECTIVE_PROTECTED; dire.xml:634 indexterm
+::METHOD	PUBLIC	subkeyword	both	DirectiveParser.cpp:729 case SUBDIRECTIVE_PUBLIC; dire.xml:628 indexterm
+::METHOD	UNGUARDED	subkeyword	both	DirectiveParser.cpp:751 case SUBDIRECTIVE_UNGUARDED; dire.xml:632 indexterm
+::METHOD	UNPROTECTED	subkeyword	both	DirectiveParser.cpp:744 case SUBDIRECTIVE_UNPROTECTED; dire.xml:633 indexterm
+::OPTIONS	ALL	subkeyword	both	DirectiveParser.cpp:1250 case SUBDIRECTIVE_ALL; dire.xml:944 <option>
 ::OPTIONS	CONDITION	value-of(ALL)	parser-only	DirectiveParser.cpp:1272 case SUBDIRECTIVE_CONDITION; no <option> or subkeyword indexterm in dire.xml's optionsd section
 ::OPTIONS	CONDITION	value-of(ERROR)	parser-only	DirectiveParser.cpp:1113 case SUBDIRECTIVE_CONDITION; no <option> or subkeyword indexterm in dire.xml's optionsd section
 ::OPTIONS	CONDITION	value-of(FAILURE)	parser-only	DirectiveParser.cpp:1144 case SUBDIRECTIVE_CONDITION; no <option> or subkeyword indexterm in dire.xml's optionsd section
@@ -82,23 +82,23 @@
 ::OPTIONS	CONDITION	value-of(NOSTRING)	parser-only	DirectiveParser.cpp:1206 case SUBDIRECTIVE_CONDITION; no <option> or subkeyword indexterm in dire.xml's optionsd section
 ::OPTIONS	CONDITION	value-of(NOTREADY)	parser-only	DirectiveParser.cpp:1236 case SUBDIRECTIVE_CONDITION; no <option> or subkeyword indexterm in dire.xml's optionsd section
 ::OPTIONS	CONDITION	value-of(NOVALUE)	parser-only	DirectiveParser.cpp:1083 case SUBDIRECTIVE_CONDITION; no <option> or subkeyword indexterm in dire.xml's optionsd section
-::OPTIONS	DIGITS	subkeyword	both	DirectiveParser.cpp:955 case SUBDIRECTIVE_DIGITS; dire.xml:862 <option>
-::OPTIONS	ENGINEERING	value-of(FORM)	both	DirectiveParser.cpp:999 case SUBKEY_ENGINEERING; dire.xml:892 <option>
-::OPTIONS	ERROR	subkeyword	both	DirectiveParser.cpp:1097 case SUBDIRECTIVE_ERROR; dire.xml:945 <option>
-::OPTIONS	ERROR	value-of(NOVALUE)	both	DirectiveParser.cpp:1076 case SUBDIRECTIVE_ERROR; dire.xml:945 <option>
-::OPTIONS	FAILURE	subkeyword	both	DirectiveParser.cpp:1127 case SUBDIRECTIVE_FAILURE; dire.xml:945 <option>
-::OPTIONS	FORM	subkeyword	both	DirectiveParser.cpp:983 case SUBDIRECTIVE_FORM; dire.xml:884 <option>
-::OPTIONS	FUZZ	subkeyword	both	DirectiveParser.cpp:1014 case SUBDIRECTIVE_FUZZ; dire.xml:903 <option>
-::OPTIONS	INHERIT	value-of(NUMERIC)	both	DirectiveParser.cpp:1332 case SUBKEY_INHERIT; dire.xml:932 <option>
-::OPTIONS	LOSTDIGITS	subkeyword	both	DirectiveParser.cpp:1158 case SUBDIRECTIVE_LOSTDIGITS; dire.xml:945 <option>
-::OPTIONS	NOINHERIT	value-of(NUMERIC)	both	DirectiveParser.cpp:1327 case SUBKEY_NOINHERIT; dire.xml:932 <option>
-::OPTIONS	NOPROLOG	subkeyword	both	DirectiveParser.cpp:1296 case SUBDIRECTIVE_NOPROLOG; dire.xml:998 <option>
-::OPTIONS	NOSTRING	subkeyword	both	DirectiveParser.cpp:1189 case SUBDIRECTIVE_NOSTRING; dire.xml:946 <option>
-::OPTIONS	NOTREADY	subkeyword	both	DirectiveParser.cpp:1220 case SUBDIRECTIVE_NOTREADY; dire.xml:946 <option>
-::OPTIONS	NOVALUE	subkeyword	both	DirectiveParser.cpp:1066 case SUBDIRECTIVE_NOVALUE; dire.xml:946 <option>
-::OPTIONS	NUMERIC	subkeyword	both	DirectiveParser.cpp:1316 case SUBDIRECTIVE_NUMERIC; dire.xml:926 <option>
-::OPTIONS	PROLOG	subkeyword	both	DirectiveParser.cpp:1306 case SUBDIRECTIVE_PROLOG; dire.xml:998 <option>
-::OPTIONS	SCIENTIFIC	value-of(FORM)	both	DirectiveParser.cpp:994 case SUBKEY_SCIENTIFIC; dire.xml:891 <option>
+::OPTIONS	DIGITS	subkeyword	both	DirectiveParser.cpp:955 case SUBDIRECTIVE_DIGITS; dire.xml:866 <option>
+::OPTIONS	ENGINEERING	value-of(FORM)	both	DirectiveParser.cpp:999 case SUBKEY_ENGINEERING; dire.xml:896 <option>
+::OPTIONS	ERROR	subkeyword	both	DirectiveParser.cpp:1097 case SUBDIRECTIVE_ERROR; dire.xml:949 <option>
+::OPTIONS	ERROR	value-of(NOVALUE)	both	DirectiveParser.cpp:1076 case SUBDIRECTIVE_ERROR; dire.xml:949 <option>
+::OPTIONS	FAILURE	subkeyword	both	DirectiveParser.cpp:1127 case SUBDIRECTIVE_FAILURE; dire.xml:949 <option>
+::OPTIONS	FORM	subkeyword	both	DirectiveParser.cpp:983 case SUBDIRECTIVE_FORM; dire.xml:888 <option>
+::OPTIONS	FUZZ	subkeyword	both	DirectiveParser.cpp:1014 case SUBDIRECTIVE_FUZZ; dire.xml:907 <option>
+::OPTIONS	INHERIT	value-of(NUMERIC)	both	DirectiveParser.cpp:1332 case SUBKEY_INHERIT; dire.xml:936 <option>
+::OPTIONS	LOSTDIGITS	subkeyword	both	DirectiveParser.cpp:1158 case SUBDIRECTIVE_LOSTDIGITS; dire.xml:949 <option>
+::OPTIONS	NOINHERIT	value-of(NUMERIC)	both	DirectiveParser.cpp:1327 case SUBKEY_NOINHERIT; dire.xml:936 <option>
+::OPTIONS	NOPROLOG	subkeyword	both	DirectiveParser.cpp:1296 case SUBDIRECTIVE_NOPROLOG; dire.xml:1002 <option>
+::OPTIONS	NOSTRING	subkeyword	both	DirectiveParser.cpp:1189 case SUBDIRECTIVE_NOSTRING; dire.xml:950 <option>
+::OPTIONS	NOTREADY	subkeyword	both	DirectiveParser.cpp:1220 case SUBDIRECTIVE_NOTREADY; dire.xml:950 <option>
+::OPTIONS	NOVALUE	subkeyword	both	DirectiveParser.cpp:1066 case SUBDIRECTIVE_NOVALUE; dire.xml:950 <option>
+::OPTIONS	NUMERIC	subkeyword	both	DirectiveParser.cpp:1316 case SUBDIRECTIVE_NUMERIC; dire.xml:930 <option>
+::OPTIONS	PROLOG	subkeyword	both	DirectiveParser.cpp:1306 case SUBDIRECTIVE_PROLOG; dire.xml:1002 <option>
+::OPTIONS	SCIENTIFIC	value-of(FORM)	both	DirectiveParser.cpp:994 case SUBKEY_SCIENTIFIC; dire.xml:895 <option>
 ::OPTIONS	SYNTAX	value-of(ALL)	parser-only	DirectiveParser.cpp:1260 case SUBDIRECTIVE_SYNTAX; no <option> or subkeyword indexterm in dire.xml's optionsd section
 ::OPTIONS	SYNTAX	value-of(ERROR)	parser-only	DirectiveParser.cpp:1107 case SUBDIRECTIVE_SYNTAX; no <option> or subkeyword indexterm in dire.xml's optionsd section
 ::OPTIONS	SYNTAX	value-of(FAILURE)	parser-only	DirectiveParser.cpp:1137 case SUBDIRECTIVE_SYNTAX; no <option> or subkeyword indexterm in dire.xml's optionsd section
@@ -106,11 +106,11 @@
 ::OPTIONS	SYNTAX	value-of(NOSTRING)	parser-only	DirectiveParser.cpp:1199 case SUBDIRECTIVE_SYNTAX; no <option> or subkeyword indexterm in dire.xml's optionsd section
 ::OPTIONS	SYNTAX	value-of(NOTREADY)	parser-only	DirectiveParser.cpp:1230 case SUBDIRECTIVE_SYNTAX; no <option> or subkeyword indexterm in dire.xml's optionsd section
 ::OPTIONS	SYNTAX	value-of(NOVALUE)	parser-only	DirectiveParser.cpp:1077 case SUBDIRECTIVE_SYNTAX; no <option> or subkeyword indexterm in dire.xml's optionsd section
-::OPTIONS	TRACE	subkeyword	both	DirectiveParser.cpp:1042 case SUBDIRECTIVE_TRACE; dire.xml:1023 <option>
-::REQUIRES	LIBRARY	subkeyword	both	DirectiveParser.cpp:2786 case SUBDIRECTIVE_LIBRARY; dire.xml:1051 indexterm
-::REQUIRES	NAMESPACE	subkeyword	both	DirectiveParser.cpp:2762 case SUBDIRECTIVE_NAMESPACE; dire.xml:1092 <option>
+::OPTIONS	TRACE	subkeyword	both	DirectiveParser.cpp:1042 case SUBDIRECTIVE_TRACE; dire.xml:1027 <option>
+::REQUIRES	LIBRARY	subkeyword	both	DirectiveParser.cpp:2786 case SUBDIRECTIVE_LIBRARY; dire.xml:1055 indexterm
+::REQUIRES	NAMESPACE	subkeyword	both	DirectiveParser.cpp:2762 case SUBDIRECTIVE_NAMESPACE; dire.xml:1096 <option>
 ::RESOURCE	END	subkeyword	parser-only	DirectiveParser.cpp:2251 comparison SUBDIRECTIVE_END; no <option> or subkeyword indexterm in dire.xml's resourced section
-::RESOURCE	LIBRARY	subkeyword	cross-reference	dire.xml:1147 indexterm; resourceDirective has no arm for it, handled by ::REQUIRES (DirectiveParser.cpp:2786)
-::ROUTINE	EXTERNAL	subkeyword	both	DirectiveParser.cpp:2563 case SUBDIRECTIVE_EXTERNAL; dire.xml:1240 indexterm
-::ROUTINE	PRIVATE	subkeyword	both	DirectiveParser.cpp:2582 case SUBDIRECTIVE_PRIVATE; dire.xml:1238 indexterm
-::ROUTINE	PUBLIC	subkeyword	both	DirectiveParser.cpp:2576 case SUBDIRECTIVE_PUBLIC; dire.xml:1239 indexterm
+::RESOURCE	LIBRARY	subkeyword	cross-reference	dire.xml:1151 indexterm; resourceDirective has no arm for it, handled by ::REQUIRES (DirectiveParser.cpp:2786)
+::ROUTINE	EXTERNAL	subkeyword	both	DirectiveParser.cpp:2563 case SUBDIRECTIVE_EXTERNAL; dire.xml:1244 indexterm
+::ROUTINE	PRIVATE	subkeyword	both	DirectiveParser.cpp:2582 case SUBDIRECTIVE_PRIVATE; dire.xml:1242 indexterm
+::ROUTINE	PUBLIC	subkeyword	both	DirectiveParser.cpp:2576 case SUBDIRECTIVE_PUBLIC; dire.xml:1243 indexterm

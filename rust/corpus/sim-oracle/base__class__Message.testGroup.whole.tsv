@@ -1,3 +1,3 @@
-# The oracle's outcomes of base/class/Message.testGroup whole, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of base/class/Message.testGroup whole, 30 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-5	0	76906db29fc0a603	pass, assertions 279, rc 0, last started TEST_SUPER_OVERRIDE, failing []
+30	0	ea6339324768c402	pass, assertions 306, rc 0, last started TEST_SUPER_OVERRIDE, failing []

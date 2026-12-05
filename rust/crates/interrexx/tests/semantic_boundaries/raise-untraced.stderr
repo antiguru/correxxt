@@ -1,5 +1,5 @@
-    36 *-*       raise user zz description (arg(2)) return
+    38 *-*       raise user zz description (arg(2)) return
        >K>         "DESCRIPTION" => "NOISY"
-    36 *-*       raise user zz description (arg(2)) return
-    28 *-* s4:
-    28 *-* trace off;
+    38 *-*       raise user zz description (arg(2)) return
+    30 *-* s4:
+    30 *-* trace off;

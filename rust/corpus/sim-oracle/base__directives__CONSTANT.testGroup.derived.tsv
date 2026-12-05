@@ -1,3 +1,3 @@
 # The oracle's outcomes of base/directives/CONSTANT.testGroup derived, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-5	0	bb91571b94fd811c	pass, assertions 6, rc 0, last started TEST_CONSTANT_METHOD_PROPERTIES, failing []
+5	0	3a821c6876d6b01d	pass, assertions 6, rc 0, last started TEST_CONSTANT_METHOD_PROPERTIES, failing []

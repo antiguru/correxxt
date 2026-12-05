@@ -3,7 +3,7 @@ element: RAISE
 kind: instruction
 syntax: "RAISE condition [DESCRIPTION expr] [ADDITIONAL expr | ARRAY (expr, ...)] [RETURN [expr] | EXIT [expr]]"
 rexxref: "Keyword Instructions > RAISE"
-deviations: [65]
+deviations: [65, 109]
 ---
 
 # RAISE
@@ -74,6 +74,34 @@ h USER BETA [two words] 1
 h ERROR [ab] 1
 h NOTREADY [late] 1
 h USER ALPHA [rv] 0
+```
+
+r[instr.raise.signed]
+The code of ERROR or FAILURE may also be written with a sign: a plus or minus
+sign, then a constant symbol that is a number, as [the code
+rule](r:instr.catch.code) of CATCH writes it. The code is the value of the
+symbol, with a minus sign kept before it and a plus sign dropped, so a code is
+written the same way where it is raised and where it is caught. A sign that is
+not followed by such a symbol is `35.1`: a sign before a literal string, a
+variable symbol or an expression in parentheses is not a code. SYNTAX takes no
+sign.
+
+```rexx
+do
+  call r
+catch c = error -3
+  say 'caught' c~rc
+end
+signal on syntax name s
+interpret 'raise error -x'
+exit
+r: raise error -3 return
+s: say 'syntax' condition('o')~code
+```
+
+```output
+caught -3
+syntax 35.1
 ```
 
 r[instr.raise.errors]
@@ -501,11 +529,18 @@ caught 40.1 detail
 ## The options
 
 r[instr.raise.description]
-DESCRIPTION gives the description of the condition. The `DESCRIPTION` entry of
-the condition object holds the value of the expression as it is, whatever
-object that is, and [`CONDITION('D')`](r:bif.condition.description) answers
-that same object, which SAY and concatenation show as its string value.
-Without DESCRIPTION the description is the null string.
+DESCRIPTION gives the description of the condition, for every condition,
+SYNTAX included. The `DESCRIPTION` entry of the condition object holds the
+string value of the expression, as [the conversion rule](r:conv.string.object)
+gives it, and [`CONDITION('D')`](r:bif.condition.description) answers that
+string. The value is converted once, after the expression is evaluated and
+before the next option is: an array gives its items joined by a newline, the
+null object `.nil` gives `The NIL object`, an instance of a subclass of String
+is read by its characters ([the deviation rule](r:instr.raise.deviation.109)),
+and a String is kept as it is. A condition
+that the conversion raises, NOSTRING included, is raised at this clause, which
+then raises nothing else. Without DESCRIPTION the description is the null
+string. ADDITIONAL is not converted ([the next rule](r:instr.raise.additional)).
 
 ```rexx
 call on user foo name h
@@ -532,21 +567,62 @@ description [The NIL object] 0
 description [17] 0
 ```
 
+> Each description below is a String in the condition object. The `STRING`
+> method of `counted` runs once, at the RAISE, and not again when the handler
+> reads the description; ADDITIONAL keeps its object.
+
 ```rexx
 call on user foo name h
+c = .counted~new
 call r1
 call r2
+call r3 c
+call r4
+say 'sent' c~sent
 exit
 h: o = condition('o')
-  say 'entry' o~description~class '/ string [' || condition('d') || ']'
+  say o~description~class '[' || condition('d') || ']' c~sent,
+    o~additional~class~id
   return
-::routine r1; raise user foo description 'text' return
-::routine r2; raise user foo description (.object~new) return
+::routine r1; raise user foo description 'text' additional 1 return
+::routine r2; raise user foo description (.object~new) additional 2 return
+::routine r3; use arg c
+  raise user foo description (c) additional (c) return
+::routine r4; raise user foo description (.array~of('a', 'b')),
+  additional (.array~new) return
+::class counted
+::attribute sent
+::method init; self~sent = 0
+::method string; self~sent += 1; return 'counted' self~sent
 ```
 
 ```output
-entry The String class / string [text]
-entry The Object class / string [an Object]
+The String class [text] 0 String
+The String class [an Object] 0 String
+The String class [counted 1] 1 COUNTED
+The String class [a
+b] 1 Array
+sent 1
+```
+
+> A `STRING` method that raises an error raises it at the RAISE, and no
+> condition is raised.
+
+```rexx
+signal on syntax name s
+call on user foo name h
+call r
+exit
+h: say 'not reached'; return
+s: say condition('o')~code sigl
+  exit
+::routine r; raise user foo description (.broken~new) return
+::class broken
+::method string; raise syntax 40.1 array ('STRING')
+```
+
+```output
+40.1 3
 ```
 
 r[instr.raise.additional]
@@ -1292,6 +1368,12 @@ raised is not answered as an ERROR when its own trap is off, unlike the
 FAILURE of a command, which [falls back to the ERROR
 trap](r:cond.error.fallback). A SYNTAX condition with no answering trap ends
 the program, as [the SYNTAX rule](r:cond.index.syntax) says.
+With no RETURN, the SYNTAX that an untrapped HALT or NOMETHOD becomes is
+raised in the unit that holds the RAISE ([the EXIT rule](r:instr.raise.exit))
+while the blocks of the unit's code that are open at that clause are still
+open, as for a RAISE SYNTAX: [their CATCH clauses](r:instr.catch.covers) catch
+it, and the FINALLY clauses of the blocks it leaves run before the clause that
+takes it.
 
 ```rexx
 do w over 'R1 R2 R3 R4 R5 R6 R7'~makearray(' ')
@@ -1329,16 +1411,41 @@ r7 itself 4.1 20
 R7 ignored
 ```
 
+```rexx
+do
+  call r
+catch syntax
+  say 'caught' condition('o')~code sigl
+finally
+  say 'outer finally'
+end
+exit
+r:
+  do
+    raise halt
+  catch syntax
+    say 'not in the internal routine'
+  finally
+    say 'inner finally'
+  end
+```
+
+```output
+inner finally
+caught 4.1 2
+outer finally
+```
+
 r[instr.raise.untrapped.description]
-The message that the `SYNTAX 97.1` names is the description of the clause. A
-description that is an object is not asked for a string value: its `MAKESTRING`
-method does not run, and the wording of the message is not specified (see
-[the rule on error messages](r:conv.error.text)).
+The message that the `SYNTAX 97.1` names is the description of the clause,
+the string that [the DESCRIPTION rule](r:instr.raise.description) took at the
+clause; nothing is converted again when the error is raised. The wording of the
+message is not specified (see [the rule on error messages](r:conv.error.text)).
 
 ```rexx
 signal on syntax name s
 raise nomethod additional ('obj') description (.key~new)
-s: say condition('o')~code (condition('o')~message \== '')
+s: say condition('o')~code (pos('description', condition('o')~message) > 0)
 ::class key
 ::method makestring
   say 'makestring ran'
@@ -1346,28 +1453,23 @@ s: say condition('o')~code (condition('o')~message \== '')
 ```
 
 ```output
+makestring ran
 97.1 1
 ```
 
 r[instr.raise.untrapped.additional]
-The objects that the clause's ADDITIONAL, or the array its ARRAY makes, and its
-DESCRIPTION give are in the `ADDITIONAL` of that `SYNTAX 97.1`. They are there
-as the objects themselves: nothing converts them when the condition is raised,
-and code that later takes the string value of one of them runs its
-`MAKESTRING` at that point. How many items that `ADDITIONAL` has, and where in
-it these objects are, is not specified.
+The object that the clause's ADDITIONAL gives, or the array its ARRAY makes,
+and the string of its DESCRIPTION are in the `ADDITIONAL` of that
+`SYNTAX 97.1`. The ADDITIONAL object is there as itself, not as a string made
+from it. How many items that `ADDITIONAL` has, and where in it these objects
+are, is not specified.
 
 ```rexx
 signal on syntax name s
 a = .array~of('p', 'q')
 raise nomethod additional (a) description (.key~new)
 s: o = condition('o')
-say o~code o~additional~hasItem(a)
-do item over o~additional
-  if item~isA(.key) then found = item
-end
-say 'found' found~class~id
-say '['found']'
+say o~code o~additional~hasItem(a) o~additional~hasItem('description')
 ::class key
 ::method makestring
   say 'makestring ran'
@@ -1375,10 +1477,8 @@ say '['found']'
 ```
 
 ```output
-97.1 1
-found KEY
 makestring ran
-[description]
+97.1 1 1
 ```
 
 ```rexx
@@ -1662,4 +1762,33 @@ ERROR RESULT three
 USER FOO no RESULT entry
 USER FOO RESULT kept
 SYNTAX 40.3 RESULT five
+```
+
+r[instr.raise.deviation.109]
+A DESCRIPTION that is an instance of a subclass of `String` is read by its own
+characters, and `request`, `makeString` and `string` are not sent to it
+([Deviation 109](r:class.string.deviation.109)). ooRexx sends such an instance
+`request` with `STRING` and keeps the answer, so an override can change the
+description. In the example the override would change it; it counts its sends,
+and the description is the instance's characters without one.
+
+```rexx
+call on user foo name h
+.environment~sent = 0
+call r
+say 'sent' .environment~sent
+exit
+h: say '[' || condition('d') || ']' condition('d')~class~id
+  return
+::routine r
+  raise user foo description (.word~new('def')) return
+::class word subclass string
+::method makestring
+  .environment~sent += 1
+  return 'mk'
+```
+
+```output
+[def] String
+sent 0
 ```

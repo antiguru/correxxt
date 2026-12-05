@@ -172,9 +172,13 @@ lang/message_send_settled_interpret.rex
 lang/message_send_settled_interpret_finally.rex
 lang/message_send_settled_resent.rex
 lang/message_send_settled_resent_called.rex
-lang/message_send_settled_supplied.rex
 lang/message_send_settled_thrown.rex
 lang/message_send_settled_unhandled.rex
+lang/message_send_settled_resent_elsewhere.rex
+lang/message_send_settled_pause_resent.rex
+lang/message_send_settled_replaced_halt.rex
+lang/message_send_settled_other_condition.rex
+lang/message_send_settled_supplied.rex
 lang/message_send_held_syntax_objects.rex
 lang/message_send_held_thrown_objects.rex
 lang/message_send_scope_override.rex
@@ -808,6 +812,7 @@ lang/context_thread_sequential.rex
 lang/context_thread_pool_bound.rex
 lang/context_thread_lazy.rex
 lang/message_start_error_condition.rex
+lang/message_result_reraise.rex
 lang/message_result_relayed.rex
 lang/message_accessors.rex
 lang/message_reuse.rex
@@ -1539,6 +1544,7 @@ lang/throw_in_finally.rex
 lang/throw_inherited_signal_on.rex
 lang/throw_in_init.rex
 lang/throw_in_string_method.rex
+lang/throw_interactive_untrapped.rex
 lang/throw_interpret.rex
 lang/throw_interpret_uncaught.rex
 lang/throw_in_uninit_described.rex

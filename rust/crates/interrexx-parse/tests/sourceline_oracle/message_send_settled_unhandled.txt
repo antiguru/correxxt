@@ -1,7 +1,7 @@
 count 141
 /* A failed send whose sender does not take the condition is settled as the
-   condition leaves the sender: after the sender's FINALLY clauses, before
-   anything in the caller runs, the caller's FINALLY clauses included. */
+   condition reaches the sender: before the sender's FINALLY clauses, and
+   before anything in the caller runs (r[class.message.send.settled]). */
 m = .message~new(.t~new, 'bad')~~notify(.n~new('caller catch'))
 do
   do

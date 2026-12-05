@@ -662,7 +662,9 @@ const LANG_SUBDIR: &str = "lang";
 
 /// Every `<name>.env`, `<name>.d/` and `<name>.stdin` beside a corpus program
 /// names a program the corpus list runs, or, for a `.stdin` alone, one the
-/// ruled runner runs, so a sidecar cannot sit unread.
+/// ruled runner runs, so a sidecar cannot sit unread. A program taken out of
+/// the list until an issue is closed, its reason starting `#<number>:`, keeps
+/// its sidecar for its return.
 #[test]
 fn every_sidecar_names_a_program_the_subset_runs() {
     let corpus_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus");
@@ -687,13 +689,20 @@ fn every_sidecar_names_a_program_the_subset_runs() {
         .filter(|(_, reason)| reason.contains(RULED_RUNNER))
         .map(|(entry, _)| entry)
         .collect();
+    let returning: BTreeSet<String> = read_unfiled(&corpus_dir)
+        .into_iter()
+        .filter(|(_, reason)| owned_by_an_issue(reason))
+        .map(|(entry, _)| entry)
+        .collect();
 
     for stem in &stems {
         let program = format!("{LANG_SUBDIR}/{stem}.rex");
         let sidecar = sidecar_for(&corpus_dir, &program);
         let stdin_only = sidecar.halves() == [Half::Stdin];
         assert!(
-            filed.contains(&program) || (stdin_only && ruled.contains(&program)),
+            filed.contains(&program)
+                || returning.contains(&program)
+                || (stdin_only && ruled.contains(&program)),
             "{stem} has a sidecar and neither the corpus list nor, for a `.stdin` alone, \
              {RULED_RUNNER} runs {program}, so nothing reads it"
         );
@@ -702,6 +711,23 @@ fn every_sidecar_names_a_program_the_subset_runs() {
             "{program}'s sidecar parsed to nothing, so the run would not differ from one without it"
         );
     }
+}
+
+/// Whether an `unfiled.txt` reason starts with the issue that owns it, `#<number>:`.
+fn owned_by_an_issue(reason: &str) -> bool {
+    reason
+        .strip_prefix('#')
+        .and_then(|rest| rest.split_once(':'))
+        .is_some_and(|(number, _)| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
+}
+
+#[test]
+fn only_an_issue_number_and_a_colon_own_an_unfiled_reason() {
+    assert!(owned_by_an_issue("#1240: settled first"));
+    assert!(!owned_by_an_issue("#: no number"));
+    assert!(!owned_by_an_issue("#12a: not a number"));
+    assert!(!owned_by_an_issue("see #1240: not first"));
+    assert!(!owned_by_an_issue("#1240 no colon"));
 }
 
 #[test]

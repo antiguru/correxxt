@@ -1143,12 +1143,18 @@ impl<'a> Inst<'a> {
             // needs run-time work, which the flag records there and the node
             // shape records here.
             Some(COND_FAILURE | COND_ERROR | COND_SYNTAX) => {
-                let Some(value) = parse_constant_expression(self.ctx, &mut self.cursor)? else {
-                    // Measured: `raise syntax` with no value is 35.1, naming
-                    // the end of the clause.
-                    return Err(self.found(E35_1, None));
-                };
-                raise.rc = Some(value);
+                if which != Some(COND_SYNTAX)
+                    && let Some(signed) = self.signed_code()?
+                {
+                    raise.rc = Some(signed);
+                } else {
+                    let Some(value) = parse_constant_expression(self.ctx, &mut self.cursor)? else {
+                        // Measured: `raise syntax` with no value is 35.1,
+                        // naming the end of the clause.
+                        return Err(self.found(E35_1, None));
+                    };
+                    raise.rc = Some(value);
+                }
             }
             Some(COND_USER) => {
                 // Measured as 20.915.
@@ -1562,6 +1568,42 @@ impl<'a> Inst<'a> {
             conditions,
             block: None,
         })
+    }
+
+    /// The code of `RAISE` or `THROW` `ERROR` or `FAILURE` written with a sign, as `CATCH`
+    /// writes it: the sign, then a constant symbol that is a number, whose value is the code
+    /// with a minus sign kept and a plus sign dropped. `None`, with nothing taken, where no
+    /// sign comes next.
+    fn signed_code(&mut self) -> Result<Option<ExprId>, ParseError> {
+        let Some(sign) = self.peek_real() else {
+            return Ok(None);
+        };
+        let TokenKind::Operator(op @ (Operator::Plus | Operator::Subtract)) = sign.kind else {
+            return Ok(None);
+        };
+        self.next_real();
+        let number = self.next_real();
+        let Some(number) = number.filter(|t| {
+            matches!(
+                t.kind,
+                TokenKind::Symbol {
+                    class: SymbolClass::Constant,
+                    ..
+                }
+            )
+        }) else {
+            return Err(self.found(E35_1, number));
+        };
+        let mut value = self.value_of(number).into_vec();
+        if interrexx_num::Number::parse_bytes(&value).is_none() {
+            return Err(self.found(E35_1, Some(number)));
+        }
+        if op == Operator::Subtract {
+            value.insert(0, b'-');
+        }
+        let bytes = self.ctx.exprs.borrow_mut().push_bytes(&value);
+        let span = sign.span.start..number.span.end;
+        Ok(Some(self.ctx.push(NodeKind::Literal(bytes), span)))
     }
 
     fn catch_code(&mut self, syntax: bool) -> Result<CatchCode, ParseError> {

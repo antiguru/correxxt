@@ -1,3 +1,3 @@
-# The oracle's outcomes of corpus/lang/message_result_reraise.rex program, 10 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of corpus/lang/message_result_reraise.rex program, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-10	214	f49f072c2a91b93b	rc 214, stdout 5 lines, stderr 6 lines
+5	214	6d9d5fc4bfd47f86	rc 214, stdout 5 lines, stderr 6 lines

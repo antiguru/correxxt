@@ -25,7 +25,8 @@ chapter](../conditions/index.md)'s.
 r[instr.throw.form]
 THROW is followed by a condition word: ERROR, FAILURE, HALT, LOSTDIGITS,
 NOMETHOD, NOSTRING, NOTREADY, NOVALUE, PROPAGATE, SYNTAX or USER, in any case.
-ERROR and FAILURE are followed by the return code, SYNTAX by the error number,
+ERROR and FAILURE are followed by the return code, which may be written with a
+sign ([the signed code rule](r:instr.raise.signed)), SYNTAX by the error number,
 and USER by the name of the condition, as for RAISE ([the form rule of
 RAISE](r:instr.raise.form)). The options are those of RAISE except RETURN and
 EXIT, in any order: DESCRIPTION, and one of ADDITIONAL and ARRAY. Each value
@@ -315,16 +316,16 @@ r: procedure
 start
 ```
 
-> A description that THROW PROPAGATE gives counts the same way: here it is not
-> a string, so the report is `SYNTAX 4.1` although the condition was first
-> thrown with a string description.
+> A description that THROW PROPAGATE gives counts the same way: here it is the
+> null string, so the report is `SYNTAX 4.1` although the condition was first
+> thrown with a description that is not null.
 
 ```rexx
 .traceoutput~destination(.errorCodes~new)
 do
   throw user x description 'first'
 catch user x
-  throw propagate description (.object~new)
+  throw propagate description ''
 end
 ::class errorCodes
 ::method unknown
@@ -404,11 +405,11 @@ caught after the reply
 
 r[instr.throw.send]
 A message whose `send` ends with a thrown condition is settled as one that
-ends with an error is ([the settlement rule](r:class.message.send.settled)),
-and only ever with the condition of its own send. A THROW or THROW PROPAGATE
-that a FINALLY clause runs while the message waits, and that ends the code that
-made the send, replaces its condition and settles nothing; nor does a `SYNTAX`
-condition that replaces a thrown one ([the rule for a replaced
+ends with an error is ([the settlement rule](r:class.message.send.settled)):
+as the condition reaches the code that made the send. A THROW or THROW
+PROPAGATE that a FINALLY clause of that code then runs replaces the condition
+and leaves the message as it was settled, and so does a `SYNTAX` condition that
+replaces a thrown one ([the rule for a replaced
 condition](r:class.message.send.settled.replaced)). The condition object that
 `errorCondition` answers for a thrown condition has `THROWN` `1` and no
 `INSTRUCTION` entry, and what takes the condition does not change it
@@ -451,7 +452,7 @@ divider: procedure
   throw user late
 ```
 
-```output no-oracle
+```output
 caught USER LATE 1 42.3
 caught 42.3 USER LATE 1 0
 ```
@@ -644,7 +645,11 @@ after the block
 r[instr.throw.trace]
 The clause is traced as RAISE is: its values are traced as they are
 evaluated, each option's under its keyword, as [the order rule of
-RAISE](r:instr.raise.order) says.
+RAISE](r:instr.raise.order) says. A THROW in a line typed at an interactive
+pause, of a condition that the line does not take, is an error of the line:
+the pause shows the error that [an untrapped THROW](r:instr.throw.untrapped)
+is reported as, and goes on ([the rule for such
+lines](r:env.debugging.input.raise)).
 
 ```rexx
 .traceoutput~destination(.output)
@@ -671,18 +676,25 @@ end
 r[instr.throw.deviation.173]
 [The rule for a condition that nothing takes](r:instr.throw.untrapped) reports
 `SYNTAX 4.901` for a description that is any instance of String that is not
-null, an instance of a subclass of String, a number an operator made and a
-number written as a literal included: `1 + 2` gives `4.901` here. ooRexx
-reports `SYNTAX 4.1` for a number an operator made and for some numbers written
-as literals, such as `12`, whose internal form is a number object rather than a
-string, and for an instance of a subclass of String
-([Deviation 173](../deviations.md)).
+null. The native API's [`ThrowObject`](r:native.calls.throw-object) throws a
+condition object whose `DESCRIPTION` is a number, `1 + 2` or `12`, and nothing
+takes it: it reports `4.901` here, and ooRexx reports `SYNTAX 4.1`, because
+`ThrowObject` does not convert the description
+([Deviation 173](../deviations.md)). An instance of a subclass of String, which
+`IsString` refuses, is
+[`SYNTAX 4.1` on both](r:native.calls.condition-object.description). `THROW`
+itself takes the string value of its description, so
+`throw user x description (1 + 2)` reports `4.901` on both.
 
 ```rexx
 .traceoutput~destination(.errorCodes~new)
 call r
 r: procedure
-  throw user badCount description (1 + 2)
+  d = .directory~new
+  d~condition = 'USER BADCOUNT'
+  d~description = 1 + 2
+  call fxthrowobject d
+::requires 'specfixture' LIBRARY
 ::class errorCodes
 ::method unknown
   use arg name, args
@@ -698,8 +710,11 @@ r: procedure
 .traceoutput~destination(.errorCodes~new)
 call r
 r: procedure
-  throw user badCount description (.sub~new('three'))
-::class sub subclass string
+  d = .directory~new
+  d~condition = 'USER BADCOUNT'
+  d~description = 12
+  call fxthrowobject d
+::requires 'specfixture' LIBRARY
 ::class errorCodes
 ::method unknown
   use arg name, args

@@ -452,19 +452,6 @@ impl Interp {
         // clauses of an `INTERPRET` do: a `CALL` of a label in the line sets
         // `SIGL` to it.
         let saved_override = self.activity.clause_line_override.replace(line);
-        // The paused code's failed sends that still wait are not the line's:
-        // the line settles only the sends it made, and leaves those to the
-        // paused code (`r[class.message.send.settled.pause]`).
-        let waiting_frame = self.roots.activity_mut().push_frame();
-        let waiting = std::mem::take(&mut self.activity.failed_sends);
-        for &message in &waiting {
-            self.roots.activity_mut().push_temp(message);
-        }
-        let unsettled: Vec<_> = waiting
-            .iter()
-            .copied()
-            .filter(|message| self.unsettled_sends.contains_key(message))
-            .collect();
         let outcome = pinned!(
             self,
             crate::pinning::PinKind::Interpret,
@@ -480,7 +467,7 @@ impl Interp {
         self.leave_fragment(saved_entry);
         self.replace_debug_pause(saved_pause);
         self.restore_clause_state(saved_clause);
-        let ended = match outcome {
+        match outcome {
             // An `EXIT`, `RETURN` or `SIGNAL` the line ran leaves the paused
             // clause as it would from the program.
             Ok(flow @ (Flow::Exit(_) | Flow::Return(_) | Flow::Signal(_))) => Ok(Some(flow)),
@@ -490,11 +477,14 @@ impl Interp {
             // `HALT` or `NOMETHOD` it made, act where the program is stopped,
             // as the paused clause would raise them. A thrown condition is
             // an error of the line (`r[env.debugging.input.raise]`).
-            Err(Failure::Raised(raised))
+            Err(Failure::Raised(mut raised))
                 if !raised.delivery.marks.thrown()
                     && (raised.condition != "SYNTAX"
                         || raised.delivery.marks.uncaught_report()) =>
             {
+                if raised.delivery.marks.uncaught_report() {
+                    raised.delivery.marks.set_pause_line_report();
+                }
                 Err(Failure::Raised(raised))
             }
             Err(Failure::Raised(raised)) => 'failed: {
@@ -511,35 +501,13 @@ impl Interp {
                 Ok(None)
             }
             Err(other) => Err(other),
-        };
-        // A waiting send the line sent again is the line's from then on.
-        let line_sends = std::mem::replace(&mut self.activity.failed_sends, waiting);
-        #[cfg(test)]
-        let paused = self.activity.failed_sends.clone();
-        let unsettled_sends = &self.unsettled_sends;
-        self.activity.failed_sends.retain(|message| {
-            !line_sends.contains(message)
-                && (!unsettled.contains(message) || unsettled_sends.contains_key(message))
-        });
-        #[cfg(test)]
-        let line = line_sends.clone();
-        self.activity.failed_sends.extend(line_sends);
-        #[cfg(test)]
-        crate::condition::send_lists_observer::pause_line_merged(
-            &line,
-            &paused,
-            &self.activity.failed_sends,
-        );
-        self.roots.activity_mut().pop_frame(waiting_frame);
-        ended
+        }
     }
 
-    /// The failed sends of an `INTERPRET` text settled as the text ends:
-    /// those its condition ended, after the text's own FINALLY clauses ran
-    /// and before anything around the `INTERPRET` runs, and those whose
-    /// condition another replaced, however the text ends
-    /// (`r[class.message.send.settled]`). A notifier's failure is answered in
-    /// place of the text's outcome.
+    /// The failed sends of an `INTERPRET` text that its condition ended,
+    /// settled as the condition leaves the text, before anything around the
+    /// `INTERPRET` runs (`r[class.message.send.settled]`). A notifier's
+    /// failure is answered in place of the text's outcome.
     pub(super) fn settle_text_sends(
         &mut self,
         outcome: Result<Flow, Failure>,
@@ -549,7 +517,6 @@ impl Interp {
                 Some(replaced) => Err(replaced),
                 None => Err(Failure::Raised(raised)),
             },
-            Ok(flow) => self.settle_replaced_at_end().map(|()| flow),
             other => other,
         }
     }

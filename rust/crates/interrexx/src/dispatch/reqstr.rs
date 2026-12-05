@@ -410,7 +410,7 @@ impl Interp {
     }
 
     /// Whether `value` is a string or a number, which is its own string value.
-    fn is_plain_string(&self, value: ObjRef) -> bool {
+    pub(crate) fn is_plain_string(&self, value: ObjRef) -> bool {
         match value.decode() {
             Decoded::SmallInt(_) | Decoded::Text(_) => true,
             Decoded::Heap { .. } => matches!(

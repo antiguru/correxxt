@@ -362,16 +362,22 @@ fn an_untrapped_raise_reports_for_halt_and_is_silent_for_the_rest() {
 }
 
 /// A condition that THROW PROPAGATE throws again and nothing takes is
-/// reported as 4.901 where the description it was raised with is a string,
-/// and as 4.1 where it is not, though a `RAISE NOMETHOD` keeps that
-/// description's text (`r[instr.throw.untrapped]`). Each code is the oracle's.
+/// reported as 4.901 where the description it was raised with is not null,
+/// and as 4.1 where it is; an Array description is the string of its items
+/// (`r[instr.raise.description]`, `r[instr.throw.untrapped]`). Each code is
+/// the oracle's.
 #[test]
-fn a_rethrown_condition_reports_4_901_only_for_a_string_description() {
+fn a_rethrown_condition_reports_4_901_only_for_a_description_not_null() {
     for (source, code) in [
         (
             &b"do\n  call r\ncatch nomethod\n  throw propagate\nend\nexit\n\
-               ::routine r\n  raise nomethod description (.array~of(1))\n"[..],
+               ::routine r\n  raise nomethod description (.array~new)\n"[..],
             (4, 1),
+        ),
+        (
+            &b"do\n  call r\ncatch nomethod\n  throw propagate\nend\nexit\n\
+               ::routine r\n  raise nomethod description (.array~of(1))\n"[..],
+            (4, 901),
         ),
         (
             &b"do\n  call r\ncatch nomethod\n  throw propagate\nend\nexit\n\
@@ -382,20 +388,20 @@ fn a_rethrown_condition_reports_4_901_only_for_a_string_description() {
         // place of the first decides instead, either way.
         (
             &b"do\n  call r\ncatch nomethod\n  throw propagate description 'str'\n\
-               end\nexit\n::routine r\n  raise nomethod description (.array~of(1))\n"[..],
+               end\nexit\n::routine r\n  raise nomethod description (.array~new)\n"[..],
             (4, 901),
         ),
         (
             &b"do\n  call m\ncatch nomethod\n  throw propagate\nend\nexit\n\
                ::routine m\n  signal on nomethod\n  call r\n  exit\nnomethod:\n\
                raise propagate description 'str'\n\
-               ::routine r\n  raise nomethod description (.array~of(1))\n"[..],
+               ::routine r\n  raise nomethod description (.array~new)\n"[..],
             (4, 901),
         ),
         (
             &b"do\n  call m\ncatch nomethod\n  throw propagate\nend\nexit\n\
                ::routine m\n  signal on nomethod\n  call r\n  exit\nnomethod:\n\
-               raise propagate description (.array~of(1))\n\
+               raise propagate description (.array~new)\n\
                ::routine r\n  raise nomethod description 'gone'\n"[..],
             (4, 1),
         ),
@@ -413,6 +419,29 @@ fn a_rethrown_condition_reports_4_901_only_for_a_string_description() {
             String::from_utf8_lossy(source)
         );
     }
+}
+
+/// The condition object a THROW or a RAISE makes holds, as its description,
+/// the String that is the DESCRIPTION value's string value, not the value:
+/// an Array of two items is held as the String of its items, one per line
+/// (`r[instr.raise.description]`). The output is the oracle's.
+#[test]
+fn a_raised_or_thrown_description_is_held_as_its_string_value() {
+    let source = b"do\n  throw user x description (.array~of(1, 2))\n\
+                   catch c = user x\n\
+                   say c~description~class '['c~description~changestr('0a'x, '+')']'\n\
+                   end\n\
+                   signal on user y\ncall u\nsay 'not reached'\nexit\n\
+                   y:\n\
+                   say condition('o')~description~class \
+                   '['condition('d')~changestr('0a'x, '+')']'\n\
+                   exit\n\
+                   u:\n  raise user y description (.array~of(5, 6)) return\n";
+    let mut interp = Interp::new();
+    assert_eq!(
+        String::from_utf8_lossy(&say_output(&mut interp, source)),
+        "The String class [1+2]\nThe String class [5+6]\n"
+    );
 }
 
 /// `RC` is the major for a trapped `SYNTAX` however it arose, the raise's

@@ -153,13 +153,17 @@
   if SockGetSockName(socket, 'address.!') = -1 then return .nil
   return addressOf(address.)
 
-/* FIONREAD's count goes to a variable of this method's, not to the caller.   */
+/* FIONREAD answers the count, which goes to a variable of this method's,    */
+/* and ignores data; any other command answers 0.                             */
 ::method ioctl
   expose socket errno
   use strict arg cmd, data
-  answer = SockIoctl(socket, cmd, data)
-  if answer = -1 then return .nil
-  return answer
+  if cmd~upper == 'FIONREAD' then do
+    if SockIoctl(socket, cmd, 'count') = -1 then return .nil
+    return count
+  end
+  if SockIoctl(socket, cmd, data) = -1 then return .nil
+  return 0
 
 ::method listen
   expose socket errno
@@ -170,7 +174,9 @@
     raise syntax 88.904 array('backlog', backlog)
   return SockListen(socket, backlog)
 
-::method recv
+/* Unguarded, so that a send or a close from another activity runs while it */
+/* waits.                                                                     */
+::method recv unguarded
   expose socket errno
   use strict arg length
   if \datatype(length, 'W') then
@@ -180,7 +186,7 @@
   if SockRecv(socket, 'data', length) = -1 then return .nil
   return data
 
-::method recvFrom
+::method recvFrom unguarded
   expose socket errno
   use strict arg length, address
   if \datatype(length, 'W') then
@@ -195,7 +201,9 @@
   address~port = from.!port
   return data
 
-::method select
+/* Each Array keeps those of its own instances that are ready, in its order, */
+/* and all three are empty when none is.                                      */
+::method select unguarded
   expose errno
   use strict arg reads, writes, excepts, timeout
   sets = .array~of(reads, writes, excepts)
@@ -218,18 +226,14 @@
   end
   ready = SockSelect('r.', 'w.', 'e.', timeout)
   if ready = -1 then return .nil
-  reads~empty
-  do i = 1 to r.0
-    reads~append(r.i)
+  if ready = 0 then do
+    r.0 = 0
+    w.0 = 0
+    e.0 = 0
   end
-  writes~empty
-  do i = 1 to w.0
-    writes~append(w.i)
-  end
-  excepts~empty
-  do i = 1 to e.0
-    excepts~append(e.i)
-  end
+  call keepReady reads, r.
+  call keepReady writes, w.
+  call keepReady excepts, e.
   return ready
 
 ::method send
@@ -243,6 +247,21 @@
     call SockShutDown socket, 2
     call SockClose socket
     socket = -1
+  end
+
+
+/* Empties sockets and appends again those of its items whose descriptor     */
+/* the stem lists.                                                            */
+::routine keepReady
+  use arg sockets, ready.
+  listed = .set~new
+  do i = 1 to ready.0
+    listed~put(ready.i)
+  end
+  given = sockets~allItems
+  sockets~empty
+  do socket over given
+    if listed~hasIndex(socket~string) then sockets~append(socket)
   end
 
 
@@ -306,15 +325,19 @@
   use strict arg name
   if name = '' then
     raise syntax 93.901 array(1)
-  /* The counts start at zero, so that a failed lookup leaves the Arrays     */
-  /* empty; its address is then the unset element's name.                    */
+  /* A host that is not known keeps the name given, an empty address and    */
+  /* empty Arrays; a known one takes its own name.                            */
   hostinfo.!addr.0 = 0
   hostinfo.!alias.0 = 0
   if name~verify('0123456789.') = 0 then
-    call SockGetHostByAddr name, 'hostinfo.!'
+    known = SockGetHostByAddr(name, 'hostinfo.!')
   else
-    call SockGetHostByName name, 'hostinfo.!'
-  address = hostinfo.!addr
+    known = SockGetHostByName(name, 'hostinfo.!')
+  address = ''
+  if known = 1 then do
+    name = hostinfo.!name
+    address = hostinfo.!addr
+  end
   addr = .array~new
   do i = 1 to hostinfo.!addr.0
     addr~append(hostinfo.!addr.i)

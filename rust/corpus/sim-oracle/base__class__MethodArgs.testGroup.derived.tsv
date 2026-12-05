@@ -1,3 +1,3 @@
-# The oracle's outcomes of base/class/MethodArgs.testGroup derived, 30 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of base/class/MethodArgs.testGroup derived, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-30	0	f8dc9cff2e792e52	pass, assertions 2268, rc 0, last started TEST_REQUEST_STRING_STRING, failing []
+5	0	a6e1079613cf4605	pass, assertions 2268, rc 0, last started TEST_REQUEST_STRING_STRING, failing []

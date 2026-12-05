@@ -1,5 +1,5 @@
-# The oracle on ootest group samples/sfserver, ootest revision 13624, four runs,
-# with the oracle built from ooRexx r13624, the pinned revision. The group's
+# The oracle on ootest group samples/sfserver, ootest revision 13762, four runs,
+# with the oracle built from ooRexx r13762, the pinned revision. The group's
 # TEST_04 drives the sample's socket server or client on the fixed port 50010.
 # Run 1 ran the four socket sample groups at once; runs 2 and 4 are the suite
 # gate's, which runs those groups one at a time; run 3 ran the four alone, one
@@ -9,7 +9,7 @@
 
 ## Run 1: the four socket sample groups at once
 command: cd <copy> && ulimit -v 1048576 && LD_LIBRARY_PATH=<oracle>/lib PATH=<oracle>/bin:$PATH XDG_RUNTIME_DIR=<runtime> TMPDIR=<tmp> timeout -k 10 300 <oracle>/bin/rexx testOORexx.rex -f <copy>/ooRexx/samples/sfserver.testGroup -U -V 2 < /dev/null
-rc 1, 0.07 s; started TEST_01_SAMPLEEXISTS TEST_04_SFSERVER.REX; failing TEST_04_SFSERVER.REX
+rc 0, 8.09 s; started TEST_01_SAMPLEEXISTS TEST_04_SFSERVER.REX; failing -
 ### stdout
 Searching for test containers
 Executing automated test suite
@@ -21,23 +21,14 @@ OS Name:            LINUX
 SysVersion:         Linux 7.2.15+deb14-amd64
 
 Tests ran:          2
-Assertions:         2
-Failures:           1
+Assertions:         9
+Failures:           0
 Errors:             0
 
-[failure] 20261204 00:42:55.879354
-  Test:   TEST_04_SFSERVER.REX
-  Class:  sfserver.testGroup
-  File:   .../ooRexx/samples/sfserver.testGroup
-  Line:   126
-  Failed: assertEquals
-    Expected: Server listening at
-    Actual:   SockListen failed: EADDRINUSE
-
-File search:        00:00:00.000872
-Suite construction: 00:00:00.000126
-Test execution:     00:00:00.005842
-Total time:         00:00:00.007181
+File search:        00:00:00.000806
+Suite construction: 00:00:00.000108
+Test execution:     00:00:08.021368
+Total time:         00:00:08.022612
 ### stderr
 (empty)
 
@@ -62,10 +53,10 @@ Assertions:         9
 Failures:           0
 Errors:             0
 
-File search:        00:00:00.000901
-Suite construction: 00:00:00.000114
-Test execution:     00:00:08.020455
-Total time:         00:00:08.021850
+File search:        00:00:00.000883
+Suite construction: 00:00:00.000109
+Test execution:     00:00:08.021509
+Total time:         00:00:08.022863
 ### stderr
 (empty)
 

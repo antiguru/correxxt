@@ -1,3 +1,3 @@
-# The oracle's outcomes of base/class/Object.testGroup whole, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
+# The oracle's outcomes of base/class/Object.testGroup whole, 30 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-5	0	89b74c75a77a1552	pass, assertions 320, rc 0, last started TEST_UNSETMETHOD_NO_ARG, failing []
+30	0	19dd7e52c00eb22a	pass, assertions 364, rc 0, last started TEST_UNSETMETHOD_NO_ARG, failing []

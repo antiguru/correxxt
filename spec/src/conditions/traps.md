@@ -157,8 +157,10 @@ method or an external routine, as a SYNTAX error does, is settled in the same
 way in the caller, after the method or routine has ended. A CALL trap that a
 CATCH overrides is not called, and its state does not change. Where a RAISE in
 an internal routine or an INTERPRET ends in the SYNTAX error of an untrapped
-HALT or NOMETHOD, the CATCH clauses of the level that raises it do not catch
-it ([the covers rule](r:instr.catch.covers)).
+HALT or NOMETHOD, the error is raised at the clause of the program, routine or
+method that led to it: the CATCH clauses of the blocks open there catch it,
+and those of the internal routines and INTERPRET text it leaves do not
+([the covers rule](r:instr.catch.covers)).
 
 ```rexx
 call on notready name nr
