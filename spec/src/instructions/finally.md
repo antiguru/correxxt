@@ -3,7 +3,7 @@ element: FINALLY
 kind: instruction
 syntax: "DO ... [CATCH ...]... [FINALLY [instructions]] END [name]"
 rexxref: "CATCH and FINALLY Blocks > FINALLY Clauses"
-deviations: [187, 188, 194]
+deviations: [187, 188, 194, 200]
 ---
 
 # FINALLY
@@ -1033,4 +1033,120 @@ novalue: say 'novalue' sigl; exit
 
 ```output rc=215
 r
+```
+
+r[instr.finally.deviation.200]
+An EXIT in a `CALL ON` handler that a clause of the block owes leaves the
+block as an EXIT in the clause would, so the FINALLY clause runs, after the
+handlers still to be called for the clause where the program, `::ROUTINE` or
+method goes on to call them
+([`r[cond.traps.call.exit]`](r:cond.traps.call.exit)), and the EXIT completes
+when it reaches its END, with the value of the last EXIT that ran: the first
+example below ends with code 6. Where one of those handlers raises an error
+that the activation does not take, the FINALLY clause runs before the error
+goes on to the caller, or ends the program in the main program,
+([`r[cond.traps.call.exit.syntax]`](r:cond.traps.call.exit.syntax)), as the
+second example shows. Where no handler is still to be called, ooRexx does the
+same. Where one is, it calls the rest from the FINALLY clause as it starts, as
+for a condition that leaves the block
+([the handlers rule](r:instr.finally.handlers)), so an EXIT in one raises
+`SYNTAX 98.953` and an error one raises ends the FINALLY clause before its
+first instruction: for the first example it prints `n` and `e` and ends with
+error 98.953, and for the second it prints `n`, `e` and `main caught 41.1`. In
+an internal routine, or where the whole block is in the text of an INTERPRET,
+the rest are not called, and the FINALLY clause runs before the EXIT ends the
+program, as the third and fourth examples show; ooRexx calls the rest there
+too, as the FINALLY clause starts, and ends with error 98.953
+([Deviation 200](../deviations.md)). Where the block is around the INTERPRET
+clause, the rest are not called and the FINALLY clause runs, on both.
+
+```rexx
+address system
+call on notready name n
+call on error name e
+do
+  'exit 3' || left(linein('no-such-file.txt'), 0)
+  say 'not reached'
+finally
+  say 'fin'
+end
+say 'after'
+exit
+n: say 'n'; exit 5
+e: say 'e'; exit 6
+```
+
+```output rc=6
+n
+e
+fin
+```
+
+```rexx
+do
+  call r
+catch syntax
+  say 'main caught' condition('o')~code
+end
+exit
+::routine r
+address system
+call on notready name n
+call on error name e
+do
+  'exit 3' || left(linein('no-such-file.txt'), 0)
+  say 'not reached'
+finally
+  say 'fin'
+end
+return
+n: say 'n'; exit 5
+e: say 'e'; y = 1 + 'a'; return
+```
+
+```output
+n
+e
+fin
+main caught 41.1
+```
+
+```rexx
+call r
+say 'not reached'
+exit
+r:
+  address system
+  call on notready name n
+  call on error name e
+  do
+    'exit 3' || left(linein('no-such-file.txt'), 0)
+    say 'not reached'
+  finally
+    say 'fin'
+  end
+  return
+n: say 'n'; exit 5
+e: say 'e'; exit 6
+```
+
+```output rc=5
+n
+fin
+```
+
+```rexx
+address system
+interpret "call on notready name n; call on error name e;",
+  "do; 'exit 3' || left(linein('no-such-file.txt'), 0); say 'not reached';",
+  "finally; say 'fin'; end; say 'after'"
+say 'not reached'
+exit
+n: say 'n'; exit 5
+e: say 'e'; exit 6
+```
+
+```output rc=5
+n
+fin
 ```

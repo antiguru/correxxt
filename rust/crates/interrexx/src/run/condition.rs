@@ -1165,6 +1165,15 @@ impl Interp {
                 // called from one is at a depth above zero too: only the
                 // running activation's own fragments count here.
                 if self.fragments_within(0) > 0 || self.activation().entry == Entry::InternalCall {
+                    // Dropped now rather than when the activation is gone:
+                    // a FINALLY clause the `EXIT` leaves runs first, in this
+                    // activation, and must not deliver them
+                    // (`r[instr.finally.deviation.200]`).
+                    self.activity.pending_traps.retain(|pending| {
+                        pending.request
+                            || pending.activation != here
+                            || pending.fragment_depth != depth
+                    });
                     return Ok(Some(exit));
                 }
                 exited = Some(exit);
