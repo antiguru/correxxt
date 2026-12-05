@@ -179,7 +179,7 @@ page records why they are the way they are.
   (2026-11-17, #796; ruled by the owner on 2026-11-27, #804). `REXX_CURRENT_LANGUAGE_LEVEL`,
   `LanguageLevel`, `.RexxInfo~languageLevel` and `PARSE VERSION` answer the level whose features
   interrexx has, so a program that asks for the level is not told features are there that are
-  not. interrexx answers 6.07, the pinned ooRexx's level: it has the forms ooRexx r13624's rexxc
+  not. interrexx answers 6.07, the pinned ooRexx's level: it has the forms ooRexx r13762's rexxc
   records as needing 6.07 (`r[env.invocation.rexxc.required-level]`) and the native `Throw` and
   `ThrowObject` members. A pin of a later level moves interrexx's level once that level's
   features are in.

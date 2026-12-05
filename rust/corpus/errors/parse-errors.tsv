@@ -1346,7 +1346,7 @@ translation	35.924	1	throw user x array 1
 translation	35.924	1	throw user x array
 translation	35.1	1	throw syntax
 translation	35.1	1	throw error
-translation	35.1	1	throw failure -1
+-	ok	-	throw failure -1
 -	ok	-	throw user x
 -	ok	-	throw halt
 -	ok	-	throw propagate

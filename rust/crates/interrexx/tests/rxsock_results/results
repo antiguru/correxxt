@@ -479,7 +479,9 @@ ticks 3
 # send, receive and close, no descriptor left open by the session, and a
 # refused connection answered as -1 with errno ECONNREFUSED, by StreamSocket
 # as NOTREADY.
-program
+# Until #1244: ooRexx r13762's StreamSocket and SMTP answer otherwise; this
+# crate's answers are kept.
+ruled
 call SysFileTree '/proc/self/fd/*', 'before.', 'O'
 server = .Socket~new
 say 'reuse' server~setOption('SO_REUSEADDR', 1)
@@ -636,7 +638,7 @@ ERR 88.914
 ERR 93.901
 ERR 93.902
 ERR 93.902
-"127.0.0.1"
+"localhost"
 "127.0.0.1"
 ERR 93.901
 ERR 93.902
@@ -651,7 +653,7 @@ ERR 93.901
 ERR 93.902
 Array[1]: 127.0.0.1
 Array[0]: 
-"HOSTINFO.!ADDR"
+""
 Array[0]: 
 "1"
 
@@ -722,7 +724,9 @@ MIME-Version: 1.0|Content-Type: multipart/mixed; boundary="B"||--B|MIME-Version:
 
 # smtp.cls without a server: its defaults, the content setter, and a
 # refused connection.
-program
+# Until #1244: ooRexx r13762's StreamSocket and SMTP answer otherwise; this
+# crate's answers are kept.
+ruled
 msg = .smtpmsg~new
 say '['msg~from']['msg~subject']['msg~content']' msg~recipients~items
 msg~content = 'plain'

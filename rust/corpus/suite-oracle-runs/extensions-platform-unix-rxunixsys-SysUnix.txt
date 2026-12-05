@@ -1,5 +1,5 @@
 # The oracle on ootest group extensions/platform/unix/rxunixsys/SysUnix, ootest
-# revision 13624, two runs, with the oracle built from ooRexx r13624, the pinned
+# revision 13762, two runs, with the oracle built from ooRexx r13762, the pinned
 # revision. TEST_SYSCRYPT fails on both: the call raises 43.1. Every other test
 # passes on the oracle, the six TEST_SYSSTAT_* tests included: they stat the
 # oracle's rxapi socket XDG_RUNTIME_DIR/.ooRexx-5.3.0-64-USER.service, which run
@@ -32,7 +32,7 @@ Assertions:         177
 Failures:           0
 Errors:             1
 
-[error] 20261204 00:43:39.964311
+[error] 20261204 06:42:56.498229
   Test:   TEST_SYSCRYPT
   Class:  SysUnix.testgroup
   File:   .../ooRexx/extensions/platform/unix/rxunixsys/SysUnix.testGroup
@@ -46,10 +46,10 @@ Errors:             1
    110 *-* suite~execute(testResult)
     79 *-* retCode = 'worker.rex'(arguments)
 
-File search:        00:00:00.001053
-Suite construction: 00:00:00.000255
-Test execution:     00:00:00.002950
-Total time:         00:00:00.004600
+File search:        00:00:00.001455
+Suite construction: 00:00:00.000246
+Test execution:     00:00:00.002790
+Total time:         00:00:00.004784
 ### stderr
 (empty)
 

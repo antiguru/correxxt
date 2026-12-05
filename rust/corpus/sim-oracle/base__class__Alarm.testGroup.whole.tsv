@@ -1,3 +1,3 @@
 # The oracle's outcomes of base/class/Alarm.testGroup whole, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-5	0	4fea46d8f504b0dd	pass, assertions 68, rc 0, last started TEST_BASE_ALARM, failing []
+5	0	523f6c8c6109b6a8	pass, assertions 68, rc 0, last started TEST_BASE_ALARM, failing []

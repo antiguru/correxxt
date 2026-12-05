@@ -109,6 +109,11 @@ the oracle crashes on, answers with an accident of memory, or answers
 differently depending on the host it runs on; the oracle gate does not run
 it. The line under it reads "Not run on the oracle."
 
+An output marked `upstream=#N` is an example the oracle answers otherwise since
+an upstream change that open issue N is to follow. The oracle gate expects the
+difference, and reports the marker for removal when the oracle answers as
+shown.
+
 An output marked `escaped` (combinable with the other markers) writes a
 character that cannot be shown as itself with an escape: `\a` or `\x07` is the
 bell character, `\xNN` is the ASCII character of code `NN` in hexadecimal,

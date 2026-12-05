@@ -51,6 +51,7 @@ base/class/Message.testGroup TEST_START_OVERRIDE_AMONG_MIXINCLASSES ~start
 base/class/Message.testGroup TEST_STARTWITH_OVERRIDE_FROM_NONSELF ~start
 base/class/Message.testGroup TEST_STARTWITH_OVERRIDE_FROM_NONSELF_METHOD_NOT_IN_SUPERCLASS ~start
 base/class/Message.testGroup TEST_STARTWITH_OVERRIDE_AMONG_MIXINCLASSES ~start
+base/class/Message.testGroup TEST_RESULT_KEEPS_ERRORCONDITION ~start
 base/class/Method.testGroup TESTDIRECTIVES TraceObject field
 base/class/MethodArgs.testGroup TEST_REQUEST_STRING_CLASS Alarm,Ticker
 base/class/MethodArgs.testGroup TEST_REQUEST_STRING_OBJECT Alarm,Ticker
@@ -70,6 +71,7 @@ base/class/MutexSemaphore.testGroup TEST_ACQUIRE_ACQUIRE_SIMPLE semaphore class
 base/class/MutexSemaphore.testGroup TEST_ACQUIRE_RELEASE_SIMPLE semaphore class
 base/class/MutexSemaphore.testGroup TEST_ACQUIRE_RELEASE_NESTED semaphore class
 base/class/MutexSemaphore.testGroup TEST_EXCLUSION GUARD,REPLY,semaphore class
+base/class/Object.testGroup TEST_SEND_NUMBER_NAME ~start
 base/class/Object.testGroup TESTSTART01 ~start
 base/class/Object.testGroup TESTSTARTWITH01 ~start
 base/class/Object.testGroup TEST_START_NO_NAME ~start
