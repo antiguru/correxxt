@@ -3029,7 +3029,7 @@ impl Interp {
 
     /// Assigns `blame`'s own clause to `self.failure_site` at exactly
     /// `indent` spaces, first call wins, when `source` is `Some`.
-    fn record_failure_at(
+    pub(crate) fn record_failure_at(
         &mut self,
         source: Option<&ProgramSource>,
         blame: &Instruction,

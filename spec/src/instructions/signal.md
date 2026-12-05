@@ -182,9 +182,16 @@ r[instr.signal.ends]
 A jump ends every DO, LOOP, SELECT and IF that is open in the routine that
 holds the SIGNAL, without running their tests and without stepping a control
 variable, which keeps its value. A loop that was ended is not resumed, and a
-jump to a label before a loop runs the loop afresh. A label cannot stand
-inside a loop, as [the label rule](r:lex.clauses.label) says, so a SIGNAL
-cannot enter one. The blocks of the callers of
+jump to a label before a loop runs the loop afresh. A label can stand inside a
+loop only right after the instruction of a THEN that has no ELSE, as [the
+label rule](r:lex.clauses.label) says. A SIGNAL to such a label runs the rest
+of the loop's body with the loop already ended, so the clause that closes the
+body has no loop to close and raises as its own clause: the loop's first CATCH
+raises `SYNTAX 10.8`, its FINALLY, where it has no CATCH, raises `10.12`, and
+otherwise its END raises `10.1`. That clause is traced like any clause and is
+the line `SIGL` names, and both the error report and the condition object's
+traceback show it with none of the indent of the blocks the SIGNAL left, as
+the second to fifth examples show. The blocks of the callers of
 the routine are not ended: a routine that jumps inside itself returns to a
 caller that is still in its loop. A SIGNAL in the text of an INTERPRET also
 leaves the text, as [the INTERPRET rule](r:instr.interpret.transfer) says.
@@ -231,6 +238,98 @@ out 2
 4 2
 5 3
 again 5 4
+```
+
+```rexx
+signal on syntax
+do i = 1 to 2
+  if i = 2 then signal there
+  there: say 'in the body' i
+end
+say 'not reached'
+exit
+syntax: say 'error' condition('o')~code 'at line' sigl
+```
+
+```output
+in the body 1
+in the body 2
+error 10.1 at line 5
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+do 1
+  do i = 1 to 2
+    if i = 2 then signal there
+    there: if i = 2 then trace r
+  end
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+```
+
+```output rc=246
+     6 *-* end
+     6 *-* end
+```
+
+```rexx
+call catching
+call finishing
+exit
+catching:
+  signal on syntax name caught
+  do i = 1 to 2
+    if i = 2 then signal there
+    there: nop
+  catch user a
+    nop
+  catch user b
+    nop
+  finally
+    say 'finally' i
+  end
+  return
+caught: say 'catch' condition('o')~code 'at line' sigl; return
+finishing:
+  signal on syntax name finished
+  do i = 1 to 2
+    if i = 2 then signal later
+    later: nop
+  finally
+    say 'finally' i
+  end
+  return
+finished: say 'finally' condition('o')~code 'at line' sigl; return
+```
+
+```output
+finally 2
+catch 10.8 at line 9
+finally 2
+finally 10.12 at line 23
+```
+
+```rexx
+signal on syntax
+do 1
+  do i = 1 to 2
+    if i = 2 then signal there
+    there: nop
+  end
+end
+exit
+syntax:
+  say condition('o')~traceback~firstItem
+  say condition('o')~stackframes~firstItem~traceline
+```
+
+```output
+     6 *-* end
+     6 *-* end
 ```
 
 ## What it sets
