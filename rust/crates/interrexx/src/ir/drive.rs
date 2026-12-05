@@ -4150,9 +4150,17 @@ impl Interp {
                     // continuation, which closes it where the rest of the
                     // body ends, so a close that fails is an error after the
                     // `REPLY` and its caller is left alone
-                    // (`r[env.security.stream.close.reply]`).
+                    // (`r[env.security.stream.close.reply]`). That is where
+                    // the split ran, or where the body ran off its end with
+                    // no clause after the `REPLY`. A `CALL ON` handler the
+                    // `REPLY` clause queued that exits or fails ends the
+                    // method before its split, and the table is closed here.
                     let ended = if self.activation().streams.is_some()
-                        && self.activation().replied.is_none()
+                        && !self
+                            .activation()
+                            .replied
+                            .as_ref()
+                            .is_some_and(|replied| replied.continuation.is_some() || ran_off)
                         && let Some(code) = code.as_ref()
                         && let Some(failure) = self.close_stream_replacements(&ended)
                     {
