@@ -645,7 +645,11 @@ after the block
 r[instr.throw.trace]
 The clause is traced as RAISE is: its values are traced as they are
 evaluated, each option's under its keyword, as [the order rule of
-RAISE](r:instr.raise.order) says.
+RAISE](r:instr.raise.order) says. A THROW in a line typed at an interactive
+pause, of a condition that the line does not take, is an error of the line:
+the pause shows the error that [an untrapped THROW](r:instr.throw.untrapped)
+is reported as, and goes on ([the rule for such
+lines](r:env.debugging.input.raise)).
 
 ```rexx
 .traceoutput~destination(.output)

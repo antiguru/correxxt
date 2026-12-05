@@ -1936,6 +1936,12 @@ frees the old entry without taking it out of `environ`. No upstream ticket.
 
 ## 72. A THROW of a condition other than SYNTAX typed at an interactive pause
 
+Dropped at r13762 (SF #2197, r13747): the pause shows error 4.1, or 4.901 with a DESCRIPTION, and
+goes on; `after` is written and the status is 0, 3 of 3 from fresh directories on an r13762 build
+under `memcap 8G` and `timeout 20`, not the wrapper's `ulimit -v`, and one run with a DESCRIPTION.
+`lang/throw_interactive_untrapped.rex` is back in the differential. The measurement at r13624
+follows.
+
     trace ?r
     x = 1
     say 'after'
