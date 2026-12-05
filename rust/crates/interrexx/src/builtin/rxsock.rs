@@ -1007,7 +1007,8 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
         }
         // At the deadline one more try takes what room there is, unless
         // some has gone and the socket holds an error, left for the next
-        // call.
+        // call. As in `wait_over`, an error that arrives after that check is
+        // taken by the try, and the next send answers EPIPE, not the reset.
         Pending::Send {
             fd,
             bytes,
