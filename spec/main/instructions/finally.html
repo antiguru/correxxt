@@ -984,10 +984,31 @@ sig
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-instr.finally.deviation.187"><a href="#r-instr.finally.deviation.187">[instr.finally.deviation.187]</a></div>
-<p>A block with a FINALLY clause keeps its indentation in the traceback of an
-untrapped HALT or NOMETHOD that a RAISE with no RETURN raises in an internal
-routine or an INTERPRET, as <a href="catch.html#r-instr.catch.deviation.187">the CATCH page says</a>
-for blocks with CATCH or FINALLY clauses (<a href="../deviations.html">Deviation 187</a>).</p>
+<p>The traceback of the SYNTAX error that an untrapped HALT or NOMETHOD becomes,
+when a RAISE with no RETURN raises it in an internal routine or an INTERPRET,
+shows each clause at the indentation of its block, whether or not the block
+has a FINALLY clause (<a href="../deviations.html">Deviation 187</a>). ooRexx shows a clause
+inside a DO, LOOP or SELECT block with a FINALLY clause, in the internal
+routines and INTERPRET text the error leaves, at the indentation of the
+outermost such block around it.</p>
+<pre><code class="language-rexx">do
+  call r
+catch c = syntax
+  do line over c~traceback
+    say line
+  end
+end
+exit
+r:
+  do
+    raise halt
+  finally
+    nop
+  end
+</code></pre>
+<pre><code class="language-output">    11 *-*       raise halt
+     2 *-*   call r
+</code></pre>
 <div class="rule" id="r-instr.finally.deviation.188"><a href="#r-instr.finally.deviation.188">[instr.finally.deviation.188]</a></div>
 <p>A RETURN, EXIT or SIGNAL typed at an interactive pause in a block with a
 FINALLY clause leaves the block as the same instruction in the program does,

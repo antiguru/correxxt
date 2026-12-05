@@ -177,7 +177,7 @@
 <pre><code>RAISE condition [DESCRIPTION expr] [ADDITIONAL expr | ARRAY (expr, ...)] [RETURN [expr] | EXIT [expr]]
 </code></pre>
 <p class="references">rexxref: Keyword Instructions &gt; RAISE</p>
-<p class="deviations">Deviations: D65</p>
+<p class="deviations">Deviations: D65, D109</p>
 <p>RAISE raises a condition on purpose, and it also ends the code that runs it.
 The condition is raised in the code that called the code that ended, so the
 instruction is how a routine or a method reports an event to its caller,
@@ -237,6 +237,29 @@ h USER BETA [two words] 1
 h ERROR [ab] 1
 h NOTREADY [late] 1
 h USER ALPHA [rv] 0
+</code></pre>
+<div class="rule" id="r-instr.raise.signed"><a href="#r-instr.raise.signed">[instr.raise.signed]</a></div>
+<p>The code of ERROR or FAILURE may also be written with a sign: a plus or minus
+sign, then a constant symbol that is a number, as <a href="catch.html#r-instr.catch.code">the code
+rule</a> of CATCH writes it. The code is the value of the
+symbol, with a minus sign kept before it and a plus sign dropped, so a code is
+written the same way where it is raised and where it is caught. A sign that is
+not followed by such a symbol is <code>35.1</code>: a sign before a literal string, a
+variable symbol or an expression in parentheses is not a code. SYNTAX takes no
+sign.</p>
+<pre><code class="language-rexx">do
+  call r
+catch c = error -3
+  say 'caught' c~rc
+end
+signal on syntax name s
+interpret 'raise error -x'
+exit
+r: raise error -3 return
+s: say 'syntax' condition('o')~code
+</code></pre>
+<pre><code class="language-output">caught -3
+syntax 35.1
 </code></pre>
 <div class="rule" id="r-instr.raise.errors"><a href="#r-instr.raise.errors">[instr.raise.errors]</a></div>
 <p>A RAISE clause that breaks the form is an error found while the program is
@@ -616,11 +639,18 @@ caught 40.1 detail
 </code></pre>
 <h2 id="the-options"><a class="header" href="#the-options">The options</a></h2>
 <div class="rule" id="r-instr.raise.description"><a href="#r-instr.raise.description">[instr.raise.description]</a></div>
-<p>DESCRIPTION gives the description of the condition. The <code>DESCRIPTION</code> entry of
-the condition object holds the value of the expression as it is, whatever
-object that is, and <a href="../builtins/condition.html#r-bif.condition.description"><code>CONDITION('D')</code></a> answers
-that same object, which SAY and concatenation show as its string value.
-Without DESCRIPTION the description is the null string.</p>
+<p>DESCRIPTION gives the description of the condition, for every condition,
+SYNTAX included. The <code>DESCRIPTION</code> entry of the condition object holds the
+string value of the expression, as <a href="../conventions.html#r-conv.string.object">the conversion rule</a>
+gives it, and <a href="../builtins/condition.html#r-bif.condition.description"><code>CONDITION('D')</code></a> answers that
+string. The value is converted once, after the expression is evaluated and
+before the next option is: an array gives its items joined by a newline, the
+null object <code>.nil</code> gives <code>The NIL object</code>, an instance of a subclass of String
+is read by its characters (<a href="#r-instr.raise.deviation.109">the deviation rule</a>),
+and a String is kept as it is. A condition
+that the conversion raises, NOSTRING included, is raised at this clause, which
+then raises nothing else. Without DESCRIPTION the description is the null
+string. ADDITIONAL is not converted (<a href="#r-instr.raise.additional">the next rule</a>).</p>
 <pre><code class="language-rexx">call on user foo name h
 x = 'value of x'
 do i = 1 to 5
@@ -642,18 +672,57 @@ description [local x !] 0
 description [The NIL object] 0
 description [17] 0
 </code></pre>
+<blockquote>
+<p>Each description below is a String in the condition object. The <code>STRING</code>
+method of <code>counted</code> runs once, at the RAISE, and not again when the handler
+reads the description; ADDITIONAL keeps its object.</p>
+</blockquote>
 <pre><code class="language-rexx">call on user foo name h
+c = .counted~new
 call r1
 call r2
+call r3 c
+call r4
+say 'sent' c~sent
 exit
 h: o = condition('o')
-  say 'entry' o~description~class '/ string [' || condition('d') || ']'
+  say o~description~class '[' || condition('d') || ']' c~sent,
+    o~additional~class~id
   return
-::routine r1; raise user foo description 'text' return
-::routine r2; raise user foo description (.object~new) return
+::routine r1; raise user foo description 'text' additional 1 return
+::routine r2; raise user foo description (.object~new) additional 2 return
+::routine r3; use arg c
+  raise user foo description (c) additional (c) return
+::routine r4; raise user foo description (.array~of('a', 'b')),
+  additional (.array~new) return
+::class counted
+::attribute sent
+::method init; self~sent = 0
+::method string; self~sent += 1; return 'counted' self~sent
 </code></pre>
-<pre><code class="language-output">entry The String class / string [text]
-entry The Object class / string [an Object]
+<pre><code class="language-output">The String class [text] 0 String
+The String class [an Object] 0 String
+The String class [counted 1] 1 COUNTED
+The String class [a
+b] 1 Array
+sent 1
+</code></pre>
+<blockquote>
+<p>A <code>STRING</code> method that raises an error raises it at the RAISE, and no
+condition is raised.</p>
+</blockquote>
+<pre><code class="language-rexx">signal on syntax name s
+call on user foo name h
+call r
+exit
+h: say 'not reached'; return
+s: say condition('o')~code sigl
+  exit
+::routine r; raise user foo description (.broken~new) return
+::class broken
+::method string; raise syntax 40.1 array ('STRING')
+</code></pre>
+<pre><code class="language-output">40.1 3
 </code></pre>
 <div class="rule" id="r-instr.raise.additional"><a href="#r-instr.raise.additional">[instr.raise.additional]</a></div>
 <p>ADDITIONAL gives the object of the <code>ADDITIONAL</code> entry, any object, and ARRAY
@@ -1281,7 +1350,13 @@ becomes <code>SYNTAX 97.1</code> when the clause gave ADDITIONAL or ARRAY, and <
 raised is not answered as an ERROR when its own trap is off, unlike the
 FAILURE of a command, which <a href="../conditions/error.html#r-cond.error.fallback">falls back to the ERROR
 trap</a>. A SYNTAX condition with no answering trap ends
-the program, as <a href="../conditions/index.html#r-cond.index.syntax">the SYNTAX rule</a> says.</p>
+the program, as <a href="../conditions/index.html#r-cond.index.syntax">the SYNTAX rule</a> says.
+With no RETURN, the SYNTAX that an untrapped HALT or NOMETHOD becomes is
+raised in the unit that holds the RAISE (<a href="#r-instr.raise.exit">the EXIT rule</a>)
+while the blocks of the unit's code that are open at that clause are still
+open, as for a RAISE SYNTAX: <a href="catch.html#r-instr.catch.covers">their CATCH clauses</a> catch
+it, and the FINALLY clauses of the blocks it leaves run before the clause that
+takes it.</p>
 <pre><code class="language-rexx">do w over 'R1 R2 R3 R4 R5 R6 R7'~makearray(' ')
   call go w
 end
@@ -1314,47 +1389,61 @@ R6 SYNTAX 97.1
 r7 itself 4.1 20
 R7 ignored
 </code></pre>
+<pre><code class="language-rexx">do
+  call r
+catch syntax
+  say 'caught' condition('o')~code sigl
+finally
+  say 'outer finally'
+end
+exit
+r:
+  do
+    raise halt
+  catch syntax
+    say 'not in the internal routine'
+  finally
+    say 'inner finally'
+  end
+</code></pre>
+<pre><code class="language-output">inner finally
+caught 4.1 2
+outer finally
+</code></pre>
 <div class="rule" id="r-instr.raise.untrapped.description"><a href="#r-instr.raise.untrapped.description">[instr.raise.untrapped.description]</a></div>
-<p>The message that the <code>SYNTAX 97.1</code> names is the description of the clause. A
-description that is an object is not asked for a string value: its <code>MAKESTRING</code>
-method does not run, and the wording of the message is not specified (see
-<a href="../conventions.html#r-conv.error.text">the rule on error messages</a>).</p>
+<p>The message that the <code>SYNTAX 97.1</code> names is the description of the clause,
+the string that <a href="#r-instr.raise.description">the DESCRIPTION rule</a> took at the
+clause; nothing is converted again when the error is raised. The wording of the
+message is not specified (see <a href="../conventions.html#r-conv.error.text">the rule on error messages</a>).</p>
 <pre><code class="language-rexx">signal on syntax name s
 raise nomethod additional ('obj') description (.key~new)
-s: say condition('o')~code (condition('o')~message \== '')
+s: say condition('o')~code (pos('description', condition('o')~message) &gt; 0)
 ::class key
 ::method makestring
   say 'makestring ran'
   return 'description'
 </code></pre>
-<pre><code class="language-output">97.1 1
+<pre><code class="language-output">makestring ran
+97.1 1
 </code></pre>
 <div class="rule" id="r-instr.raise.untrapped.additional"><a href="#r-instr.raise.untrapped.additional">[instr.raise.untrapped.additional]</a></div>
-<p>The objects that the clause's ADDITIONAL, or the array its ARRAY makes, and its
-DESCRIPTION give are in the <code>ADDITIONAL</code> of that <code>SYNTAX 97.1</code>. They are there
-as the objects themselves: nothing converts them when the condition is raised,
-and code that later takes the string value of one of them runs its
-<code>MAKESTRING</code> at that point. How many items that <code>ADDITIONAL</code> has, and where in
-it these objects are, is not specified.</p>
+<p>The object that the clause's ADDITIONAL gives, or the array its ARRAY makes,
+and the string of its DESCRIPTION are in the <code>ADDITIONAL</code> of that
+<code>SYNTAX 97.1</code>. The ADDITIONAL object is there as itself, not as a string made
+from it. How many items that <code>ADDITIONAL</code> has, and where in it these objects
+are, is not specified.</p>
 <pre><code class="language-rexx">signal on syntax name s
 a = .array~of('p', 'q')
 raise nomethod additional (a) description (.key~new)
 s: o = condition('o')
-say o~code o~additional~hasItem(a)
-do item over o~additional
-  if item~isA(.key) then found = item
-end
-say 'found' found~class~id
-say '['found']'
+say o~code o~additional~hasItem(a) o~additional~hasItem('description')
 ::class key
 ::method makestring
   say 'makestring ran'
   return 'description'
 </code></pre>
-<pre><code class="language-output">97.1 1
-found KEY
-makestring ran
-[description]
+<pre><code class="language-output">makestring ran
+97.1 1 1
 </code></pre>
 <pre><code class="language-rexx">call on error name e
 call r1
@@ -1587,6 +1676,30 @@ ERROR RESULT three
 USER FOO no RESULT entry
 USER FOO RESULT kept
 SYNTAX 40.3 RESULT five
+</code></pre>
+<div class="rule" id="r-instr.raise.deviation.109"><a href="#r-instr.raise.deviation.109">[instr.raise.deviation.109]</a></div>
+<p>A DESCRIPTION that is an instance of a subclass of <code>String</code> is read by its own
+characters, and <code>request</code>, <code>makeString</code> and <code>string</code> are not sent to it
+(<a href="../classes/string.html#r-class.string.deviation.109">Deviation 109</a>). ooRexx sends such an instance
+<code>request</code> with <code>STRING</code> and keeps the answer, so an override can change the
+description. In the example the override would change it; it counts its sends,
+and the description is the instance's characters without one.</p>
+<pre><code class="language-rexx">call on user foo name h
+.environment~sent = 0
+call r
+say 'sent' .environment~sent
+exit
+h: say '[' || condition('d') || ']' condition('d')~class~id
+  return
+::routine r
+  raise user foo description (.word~new('def')) return
+::class word subclass string
+::method makestring
+  .environment~sent += 1
+  return 'mk'
+</code></pre>
+<pre><code class="language-output">[def] String
+sent 0
 </code></pre>
 
                     </main>

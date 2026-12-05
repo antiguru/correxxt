@@ -259,6 +259,10 @@ the marker is to be removed.</p>
 the oracle crashes on, answers with an accident of memory, or answers
 differently depending on the host it runs on; the oracle gate does not run
 it. The line under it reads "Not run on the oracle."</p>
+<p>An output marked <code>upstream=#N</code> is an example the oracle answers otherwise since
+an upstream change that open issue N is to follow. The oracle gate expects the
+difference, and reports the marker for removal when the oracle answers as
+shown.</p>
 <p>An output marked <code>escaped</code> (combinable with the other markers) writes a
 character that cannot be shown as itself with an escape: <code>\a</code> or <code>\x07</code> is the
 bell character, <code>\xNN</code> is the ASCII character of code <code>NN</code> in hexadecimal,
@@ -7132,7 +7136,7 @@ call on error lbl =&gt; 25.914
 <pre><code>DO ... [CATCH [name =] condition [code] [, condition [code]]... [instructions]]... [FINALLY ...] END [name]
 </code></pre>
 <p class="references">rexxref: CATCH and FINALLY Blocks &gt; CATCH Clauses</p>
-<p class="deviations">Deviations: D187, D192, D196, D197</p>
+<p class="deviations">Deviations: D192, D196, D197</p>
 <p>CATCH is a clause at the end of a DO, LOOP or SELECT block. It names the
 conditions it catches, and the instructions that follow it, up to the next
 CATCH, the FINALLY or the END of the block, form its clause. While the block
@@ -7293,24 +7297,25 @@ of a loop's header and of SELECT CASE, an INTERPRET in the block, and the
 internal routines it calls, with or without PROCEDURE. A condition raised in
 an external routine or a method is caught only if it leaves that routine or
 method, as a SYNTAX error does. The block does not catch a condition that
-a RAISE in its own instructions, or in an internal routine it calls, raises
-(<a href="instructions/raise.html">RAISE</a> raises it for the caller), except that of RAISE SYNTAX,
+a RAISE in its own instructions, or in an internal routine it calls, raises,
+as that condition (<a href="instructions/raise.html">RAISE</a> raises it for the caller), except that of RAISE SYNTAX,
 which is raised where it runs. The CATCH clauses do not cover each other: a condition raised in one of
 them goes past the block.
-A HALT or NOMETHOD that a RAISE with no RETURN raises and that no trap answers
-becomes a SYNTAX error (<a href="instructions/raise.html#r-instr.raise.untrapped">the untrapped rule</a>) of the
-program, routine or method whose code the RAISE is in. Where the RAISE runs in
-that code itself, the blocks running there catch the error. Where it runs in an
-internal routine or an INTERPRET, no CATCH of that program, routine or method
-catches the error, though its traps answer it.
-Once the error leaves a called or function routine or a method, the CATCH
-clauses of the caller see it in its original kind first: a CATCH HALT or CATCH
-NOMETHOD there takes it as that condition, whatever CATCH SYNTAX clauses are
-listed before it, and only if no clause for that condition is listed does a
-CATCH SYNTAX take it, as <code>SYNTAX 4</code> or <code>SYNTAX 97</code>. If the caller does not
-catch it either, it is a SYNTAX error from there on. At the level of the
-program that was started, there is no caller to see it in its original kind, so
-a CATCH HALT there does not take it and a CATCH SYNTAX does.
+A HALT or NOMETHOD that a RAISE with no RETURN raises is offered in its
+original kind to the caller of the program, routine or method whose code the
+RAISE is in (<a href="instructions/raise.html#r-instr.raise.exit">RAISE</a>): a CATCH HALT or CATCH NOMETHOD of
+the caller takes it as that condition, whatever CATCH SYNTAX clauses are listed
+before it there. When nothing of the caller takes it, it becomes a SYNTAX error
+(<a href="instructions/raise.html#r-instr.raise.untrapped">the untrapped rule</a>) of that program, routine or
+method, raised at the clause of its code that runs: the RAISE itself, or the
+CALL or INTERPRET that led to it. The blocks of that code that are open at
+that clause are still open when the error is raised, so their CATCH clauses
+catch it, ahead of the traps of that code. The blocks of the internal routines
+and INTERPRET text the error leaves on its way do not catch it, and their
+FINALLY clauses run as it leaves them. An error that nothing in the routine or
+method takes leaves it, and a CATCH SYNTAX of the caller takes it as <code>SYNTAX 4</code> or <code>SYNTAX 97</code>. The program that was started has no caller to be offered
+the condition, so a CATCH HALT there does not take a HALT that a RAISE in it
+raises, and a CATCH SYNTAX does.
 A SELECT none of whose WHEN tests is true and that has no OTHERWISE raises
 <code>SYNTAX 7.3</code> inside the block, at the line of its first CATCH clause, so its
 own CATCH clauses can catch it.</p>
@@ -7328,12 +7333,16 @@ catch syntax
 end
 exit
 ::routine ext
-call r
+do
+  call r
+catch syntax
+  say 'ext' rc
+end
 return
 r: raise halt
 </code></pre>
 <pre><code class="language-output">halt HALT
-syntax 4
+ext 4
 </code></pre>
 <pre><code class="language-rexx">do i = 1 to 1/0
   say i
@@ -7389,19 +7398,34 @@ end
 do
   call ext
 catch syntax
-  say 'caller' rc
+  say 'not the caller'
 end
 exit
 ::routine ext
 do
   call r
 catch syntax
-  say 'not caught here'
+  say 'ext' rc sigl
+finally
+  say 'finally in ext'
 end
-r: raise halt
+do
+  interpret "do; raise halt; catch syntax; say 'not the text'; end"
+catch syntax
+  say 'ext' rc
+end
+exit
+r:
+  do
+    interpret "do; raise nomethod; catch syntax; say 'not the text'; end"
+  catch syntax
+    say 'not the internal routine'
+  end
 </code></pre>
 <pre><code class="language-output">own code 4
-caller 4
+ext 97 14
+finally in ext
+ext 4
 </code></pre>
 <div class="rule" id="r-instr.catch.ends"><a href="instructions/catch.html#r-instr.catch.ends">[instr.catch.ends]</a></div>
 <p>A condition that a CATCH catches ends the block, and every block and loop
@@ -8104,15 +8128,6 @@ P11
     17 *-* exit
 </code></pre>
 <h2 id="deviations-4"><a class="header" href="#deviations-4">Deviations</a></h2>
-<div class="rule" id="r-instr.catch.deviation.187"><a href="instructions/catch.html#r-instr.catch.deviation.187">[instr.catch.deviation.187]</a></div>
-<p>The traceback of a HALT or NOMETHOD condition that a RAISE with no RETURN
-raises in an internal routine or an INTERPRET, and that nothing catches, shows
-each of its clauses at the indentation of its block, whether or not the block
-has CATCH or FINALLY clauses (<a href="instructions/../deviations.html">Deviation 187</a>). ooRexx
-shows a clause inside such a block, in the levels the condition leaves up to
-the program, routine or method that reports it, at the indentation of the
-outermost such block around it. The standard output and exit code are the same
-on both.</p>
 <div class="rule" id="r-instr.catch.deviation.192"><a href="instructions/catch.html#r-instr.catch.deviation.192">[instr.catch.deviation.192]</a></div>
 <p>An error that a <code>CALL ON</code> handler raises and does not take itself, where a
 block with a CATCH clause encloses the clause that owed the handler, goes on as
@@ -11517,10 +11532,31 @@ sig
 </code></pre>
 <h2 id="deviations-9"><a class="header" href="#deviations-9">Deviations</a></h2>
 <div class="rule" id="r-instr.finally.deviation.187"><a href="instructions/finally.html#r-instr.finally.deviation.187">[instr.finally.deviation.187]</a></div>
-<p>A block with a FINALLY clause keeps its indentation in the traceback of an
-untrapped HALT or NOMETHOD that a RAISE with no RETURN raises in an internal
-routine or an INTERPRET, as <a href="instructions/catch.html#r-instr.catch.deviation.187">the CATCH page says</a>
-for blocks with CATCH or FINALLY clauses (<a href="instructions/../deviations.html">Deviation 187</a>).</p>
+<p>The traceback of the SYNTAX error that an untrapped HALT or NOMETHOD becomes,
+when a RAISE with no RETURN raises it in an internal routine or an INTERPRET,
+shows each clause at the indentation of its block, whether or not the block
+has a FINALLY clause (<a href="instructions/../deviations.html">Deviation 187</a>). ooRexx shows a clause
+inside a DO, LOOP or SELECT block with a FINALLY clause, in the internal
+routines and INTERPRET text the error leaves, at the indentation of the
+outermost such block around it.</p>
+<pre><code class="language-rexx">do
+  call r
+catch c = syntax
+  do line over c~traceback
+    say line
+  end
+end
+exit
+r:
+  do
+    raise halt
+  finally
+    nop
+  end
+</code></pre>
+<pre><code class="language-output">    11 *-*       raise halt
+     2 *-*   call r
+</code></pre>
 <div class="rule" id="r-instr.finally.deviation.188"><a href="instructions/finally.html#r-instr.finally.deviation.188">[instr.finally.deviation.188]</a></div>
 <p>A RETURN, EXIT or SIGNAL typed at an interactive pause in a block with a
 FINALLY clause leaves the block as the same instruction in the program does,
@@ -15726,7 +15762,7 @@ queue (1 =&gt; 36.901
 <pre><code>RAISE condition [DESCRIPTION expr] [ADDITIONAL expr | ARRAY (expr, ...)] [RETURN [expr] | EXIT [expr]]
 </code></pre>
 <p class="references">rexxref: Keyword Instructions &gt; RAISE</p>
-<p class="deviations">Deviations: D65</p>
+<p class="deviations">Deviations: D65, D109</p>
 <p>RAISE raises a condition on purpose, and it also ends the code that runs it.
 The condition is raised in the code that called the code that ended, so the
 instruction is how a routine or a method reports an event to its caller,
@@ -15786,6 +15822,29 @@ h USER BETA [two words] 1
 h ERROR [ab] 1
 h NOTREADY [late] 1
 h USER ALPHA [rv] 0
+</code></pre>
+<div class="rule" id="r-instr.raise.signed"><a href="instructions/raise.html#r-instr.raise.signed">[instr.raise.signed]</a></div>
+<p>The code of ERROR or FAILURE may also be written with a sign: a plus or minus
+sign, then a constant symbol that is a number, as <a href="instructions/catch.html#r-instr.catch.code">the code
+rule</a> of CATCH writes it. The code is the value of the
+symbol, with a minus sign kept before it and a plus sign dropped, so a code is
+written the same way where it is raised and where it is caught. A sign that is
+not followed by such a symbol is <code>35.1</code>: a sign before a literal string, a
+variable symbol or an expression in parentheses is not a code. SYNTAX takes no
+sign.</p>
+<pre><code class="language-rexx">do
+  call r
+catch c = error -3
+  say 'caught' c~rc
+end
+signal on syntax name s
+interpret 'raise error -x'
+exit
+r: raise error -3 return
+s: say 'syntax' condition('o')~code
+</code></pre>
+<pre><code class="language-output">caught -3
+syntax 35.1
 </code></pre>
 <div class="rule" id="r-instr.raise.errors"><a href="instructions/raise.html#r-instr.raise.errors">[instr.raise.errors]</a></div>
 <p>A RAISE clause that breaks the form is an error found while the program is
@@ -16165,11 +16224,18 @@ caught 40.1 detail
 </code></pre>
 <h2 id="the-options"><a class="header" href="#the-options">The options</a></h2>
 <div class="rule" id="r-instr.raise.description"><a href="instructions/raise.html#r-instr.raise.description">[instr.raise.description]</a></div>
-<p>DESCRIPTION gives the description of the condition. The <code>DESCRIPTION</code> entry of
-the condition object holds the value of the expression as it is, whatever
-object that is, and <a href="instructions/../builtins/condition.html#r-bif.condition.description"><code>CONDITION('D')</code></a> answers
-that same object, which SAY and concatenation show as its string value.
-Without DESCRIPTION the description is the null string.</p>
+<p>DESCRIPTION gives the description of the condition, for every condition,
+SYNTAX included. The <code>DESCRIPTION</code> entry of the condition object holds the
+string value of the expression, as <a href="instructions/../conventions.html#r-conv.string.object">the conversion rule</a>
+gives it, and <a href="instructions/../builtins/condition.html#r-bif.condition.description"><code>CONDITION('D')</code></a> answers that
+string. The value is converted once, after the expression is evaluated and
+before the next option is: an array gives its items joined by a newline, the
+null object <code>.nil</code> gives <code>The NIL object</code>, an instance of a subclass of String
+is read by its characters (<a href="instructions/raise.html#r-instr.raise.deviation.109">the deviation rule</a>),
+and a String is kept as it is. A condition
+that the conversion raises, NOSTRING included, is raised at this clause, which
+then raises nothing else. Without DESCRIPTION the description is the null
+string. ADDITIONAL is not converted (<a href="instructions/raise.html#r-instr.raise.additional">the next rule</a>).</p>
 <pre><code class="language-rexx">call on user foo name h
 x = 'value of x'
 do i = 1 to 5
@@ -16191,18 +16257,57 @@ description [local x !] 0
 description [The NIL object] 0
 description [17] 0
 </code></pre>
+<blockquote>
+<p>Each description below is a String in the condition object. The <code>STRING</code>
+method of <code>counted</code> runs once, at the RAISE, and not again when the handler
+reads the description; ADDITIONAL keeps its object.</p>
+</blockquote>
 <pre><code class="language-rexx">call on user foo name h
+c = .counted~new
 call r1
 call r2
+call r3 c
+call r4
+say 'sent' c~sent
 exit
 h: o = condition('o')
-  say 'entry' o~description~class '/ string [' || condition('d') || ']'
+  say o~description~class '[' || condition('d') || ']' c~sent,
+    o~additional~class~id
   return
-::routine r1; raise user foo description 'text' return
-::routine r2; raise user foo description (.object~new) return
+::routine r1; raise user foo description 'text' additional 1 return
+::routine r2; raise user foo description (.object~new) additional 2 return
+::routine r3; use arg c
+  raise user foo description (c) additional (c) return
+::routine r4; raise user foo description (.array~of('a', 'b')),
+  additional (.array~new) return
+::class counted
+::attribute sent
+::method init; self~sent = 0
+::method string; self~sent += 1; return 'counted' self~sent
 </code></pre>
-<pre><code class="language-output">entry The String class / string [text]
-entry The Object class / string [an Object]
+<pre><code class="language-output">The String class [text] 0 String
+The String class [an Object] 0 String
+The String class [counted 1] 1 COUNTED
+The String class [a
+b] 1 Array
+sent 1
+</code></pre>
+<blockquote>
+<p>A <code>STRING</code> method that raises an error raises it at the RAISE, and no
+condition is raised.</p>
+</blockquote>
+<pre><code class="language-rexx">signal on syntax name s
+call on user foo name h
+call r
+exit
+h: say 'not reached'; return
+s: say condition('o')~code sigl
+  exit
+::routine r; raise user foo description (.broken~new) return
+::class broken
+::method string; raise syntax 40.1 array ('STRING')
+</code></pre>
+<pre><code class="language-output">40.1 3
 </code></pre>
 <div class="rule" id="r-instr.raise.additional"><a href="instructions/raise.html#r-instr.raise.additional">[instr.raise.additional]</a></div>
 <p>ADDITIONAL gives the object of the <code>ADDITIONAL</code> entry, any object, and ARRAY
@@ -16830,7 +16935,13 @@ becomes <code>SYNTAX 97.1</code> when the clause gave ADDITIONAL or ARRAY, and <
 raised is not answered as an ERROR when its own trap is off, unlike the
 FAILURE of a command, which <a href="instructions/../conditions/error.html#r-cond.error.fallback">falls back to the ERROR
 trap</a>. A SYNTAX condition with no answering trap ends
-the program, as <a href="instructions/../conditions/index.html#r-cond.index.syntax">the SYNTAX rule</a> says.</p>
+the program, as <a href="instructions/../conditions/index.html#r-cond.index.syntax">the SYNTAX rule</a> says.
+With no RETURN, the SYNTAX that an untrapped HALT or NOMETHOD becomes is
+raised in the unit that holds the RAISE (<a href="instructions/raise.html#r-instr.raise.exit">the EXIT rule</a>)
+while the blocks of the unit's code that are open at that clause are still
+open, as for a RAISE SYNTAX: <a href="instructions/catch.html#r-instr.catch.covers">their CATCH clauses</a> catch
+it, and the FINALLY clauses of the blocks it leaves run before the clause that
+takes it.</p>
 <pre><code class="language-rexx">do w over 'R1 R2 R3 R4 R5 R6 R7'~makearray(' ')
   call go w
 end
@@ -16863,47 +16974,61 @@ R6 SYNTAX 97.1
 r7 itself 4.1 20
 R7 ignored
 </code></pre>
+<pre><code class="language-rexx">do
+  call r
+catch syntax
+  say 'caught' condition('o')~code sigl
+finally
+  say 'outer finally'
+end
+exit
+r:
+  do
+    raise halt
+  catch syntax
+    say 'not in the internal routine'
+  finally
+    say 'inner finally'
+  end
+</code></pre>
+<pre><code class="language-output">inner finally
+caught 4.1 2
+outer finally
+</code></pre>
 <div class="rule" id="r-instr.raise.untrapped.description"><a href="instructions/raise.html#r-instr.raise.untrapped.description">[instr.raise.untrapped.description]</a></div>
-<p>The message that the <code>SYNTAX 97.1</code> names is the description of the clause. A
-description that is an object is not asked for a string value: its <code>MAKESTRING</code>
-method does not run, and the wording of the message is not specified (see
-<a href="instructions/../conventions.html#r-conv.error.text">the rule on error messages</a>).</p>
+<p>The message that the <code>SYNTAX 97.1</code> names is the description of the clause,
+the string that <a href="instructions/raise.html#r-instr.raise.description">the DESCRIPTION rule</a> took at the
+clause; nothing is converted again when the error is raised. The wording of the
+message is not specified (see <a href="instructions/../conventions.html#r-conv.error.text">the rule on error messages</a>).</p>
 <pre><code class="language-rexx">signal on syntax name s
 raise nomethod additional ('obj') description (.key~new)
-s: say condition('o')~code (condition('o')~message \== '')
+s: say condition('o')~code (pos('description', condition('o')~message) &gt; 0)
 ::class key
 ::method makestring
   say 'makestring ran'
   return 'description'
 </code></pre>
-<pre><code class="language-output">97.1 1
+<pre><code class="language-output">makestring ran
+97.1 1
 </code></pre>
 <div class="rule" id="r-instr.raise.untrapped.additional"><a href="instructions/raise.html#r-instr.raise.untrapped.additional">[instr.raise.untrapped.additional]</a></div>
-<p>The objects that the clause's ADDITIONAL, or the array its ARRAY makes, and its
-DESCRIPTION give are in the <code>ADDITIONAL</code> of that <code>SYNTAX 97.1</code>. They are there
-as the objects themselves: nothing converts them when the condition is raised,
-and code that later takes the string value of one of them runs its
-<code>MAKESTRING</code> at that point. How many items that <code>ADDITIONAL</code> has, and where in
-it these objects are, is not specified.</p>
+<p>The object that the clause's ADDITIONAL gives, or the array its ARRAY makes,
+and the string of its DESCRIPTION are in the <code>ADDITIONAL</code> of that
+<code>SYNTAX 97.1</code>. The ADDITIONAL object is there as itself, not as a string made
+from it. How many items that <code>ADDITIONAL</code> has, and where in it these objects
+are, is not specified.</p>
 <pre><code class="language-rexx">signal on syntax name s
 a = .array~of('p', 'q')
 raise nomethod additional (a) description (.key~new)
 s: o = condition('o')
-say o~code o~additional~hasItem(a)
-do item over o~additional
-  if item~isA(.key) then found = item
-end
-say 'found' found~class~id
-say '['found']'
+say o~code o~additional~hasItem(a) o~additional~hasItem('description')
 ::class key
 ::method makestring
   say 'makestring ran'
   return 'description'
 </code></pre>
-<pre><code class="language-output">97.1 1
-found KEY
-makestring ran
-[description]
+<pre><code class="language-output">makestring ran
+97.1 1 1
 </code></pre>
 <pre><code class="language-rexx">call on error name e
 call r1
@@ -17136,6 +17261,30 @@ ERROR RESULT three
 USER FOO no RESULT entry
 USER FOO RESULT kept
 SYNTAX 40.3 RESULT five
+</code></pre>
+<div class="rule" id="r-instr.raise.deviation.109"><a href="instructions/raise.html#r-instr.raise.deviation.109">[instr.raise.deviation.109]</a></div>
+<p>A DESCRIPTION that is an instance of a subclass of <code>String</code> is read by its own
+characters, and <code>request</code>, <code>makeString</code> and <code>string</code> are not sent to it
+(<a href="instructions/../classes/string.html#r-class.string.deviation.109">Deviation 109</a>). ooRexx sends such an instance
+<code>request</code> with <code>STRING</code> and keeps the answer, so an override can change the
+description. In the example the override would change it; it counts its sends,
+and the description is the instance's characters without one.</p>
+<pre><code class="language-rexx">call on user foo name h
+.environment~sent = 0
+call r
+say 'sent' .environment~sent
+exit
+h: say '[' || condition('d') || ']' condition('d')~class~id
+  return
+::routine r
+  raise user foo description (.word~new('def')) return
+::class word subclass string
+::method makestring
+  .environment~sent += 1
+  return 'mk'
+</code></pre>
+<pre><code class="language-output">[def] String
+sent 0
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="reply"><a class="header" href="#reply">REPLY</a></h1>
 <pre><code>REPLY [expression]
@@ -18650,7 +18799,8 @@ chapter</a>'s.</p>
 <div class="rule" id="r-instr.throw.form"><a href="instructions/throw.html#r-instr.throw.form">[instr.throw.form]</a></div>
 <p>THROW is followed by a condition word: ERROR, FAILURE, HALT, LOSTDIGITS,
 NOMETHOD, NOSTRING, NOTREADY, NOVALUE, PROPAGATE, SYNTAX or USER, in any case.
-ERROR and FAILURE are followed by the return code, SYNTAX by the error number,
+ERROR and FAILURE are followed by the return code, which may be written with a
+sign (<a href="instructions/raise.html#r-instr.raise.signed">the signed code rule</a>), SYNTAX by the error number,
 and USER by the name of the condition, as for RAISE (<a href="instructions/raise.html#r-instr.raise.form">the form rule of
 RAISE</a>). The options are those of RAISE except RETURN and
 EXIT, in any order: DESCRIPTION, and one of ADDITIONAL and ARRAY. Each value
@@ -18896,15 +19046,15 @@ r: procedure
 </code></pre>
 <p class="example-status">Exit code 252.</p>
 <blockquote>
-<p>A description that THROW PROPAGATE gives counts the same way: here it is not
-a string, so the report is <code>SYNTAX 4.1</code> although the condition was first
-thrown with a string description.</p>
+<p>A description that THROW PROPAGATE gives counts the same way: here it is the
+null string, so the report is <code>SYNTAX 4.1</code> although the condition was first
+thrown with a description that is not null.</p>
 </blockquote>
 <pre><code class="language-rexx">.traceoutput~destination(.errorCodes~new)
 do
   throw user x description 'first'
 catch user x
-  throw propagate description (.object~new)
+  throw propagate description ''
 end
 ::class errorCodes
 ::method unknown
@@ -18975,11 +19125,11 @@ caught after the reply
 </code></pre>
 <div class="rule" id="r-instr.throw.send"><a href="instructions/throw.html#r-instr.throw.send">[instr.throw.send]</a></div>
 <p>A message whose <code>send</code> ends with a thrown condition is settled as one that
-ends with an error is (<a href="instructions/../classes/message.html#r-class.message.send.settled">the settlement rule</a>),
-and only ever with the condition of its own send. A THROW or THROW PROPAGATE
-that a FINALLY clause runs while the message waits, and that ends the code that
-made the send, replaces its condition and settles nothing; nor does a <code>SYNTAX</code>
-condition that replaces a thrown one (<a href="instructions/../classes/message.html#r-class.message.send.settled.replaced">the rule for a replaced
+ends with an error is (<a href="instructions/../classes/message.html#r-class.message.send.settled">the settlement rule</a>):
+as the condition reaches the code that made the send. A THROW or THROW
+PROPAGATE that a FINALLY clause of that code then runs replaces the condition
+and leaves the message as it was settled, and so does a <code>SYNTAX</code> condition that
+replaces a thrown one (<a href="instructions/../classes/message.html#r-class.message.send.settled.replaced">the rule for a replaced
 condition</a>). The condition object that
 <code>errorCondition</code> answers for a thrown condition has <code>THROWN</code> <code>1</code> and no
 <code>INSTRUCTION</code> entry, and what takes the condition does not change it
@@ -19019,10 +19169,9 @@ divider: procedure
 ::method late
   throw user late
 </code></pre>
-<pre><code class="language-output no-oracle">caught USER LATE 1 42.3
+<pre><code class="language-output">caught USER LATE 1 42.3
 caught 42.3 USER LATE 1 0
 </code></pre>
-<p class="example-status">Not run on the oracle.</p>
 <h2 id="throw-propagate"><a class="header" href="#throw-propagate">THROW PROPAGATE</a></h2>
 <div class="rule" id="r-instr.throw.propagate"><a href="instructions/throw.html#r-instr.throw.propagate">[instr.throw.propagate]</a></div>
 <p>THROW PROPAGATE throws again the condition that the code holding the clause is
@@ -19190,7 +19339,11 @@ after the block
 <div class="rule" id="r-instr.throw.trace"><a href="instructions/throw.html#r-instr.throw.trace">[instr.throw.trace]</a></div>
 <p>The clause is traced as RAISE is: its values are traced as they are
 evaluated, each option's under its keyword, as <a href="instructions/raise.html#r-instr.raise.order">the order rule of
-RAISE</a> says.</p>
+RAISE</a> says. A THROW in a line typed at an interactive
+pause, of a condition that the line does not take, is an error of the line:
+the pause shows the error that <a href="instructions/throw.html#r-instr.throw.untrapped">an untrapped THROW</a>
+is reported as, and goes on (<a href="instructions/../environment/debugging.html#r-env.debugging.input.raise">the rule for such
+lines</a>).</p>
 <pre><code class="language-rexx">.traceoutput~destination(.output)
 trace i
 do
@@ -19211,16 +19364,23 @@ end
 <div class="rule" id="r-instr.throw.deviation.173"><a href="instructions/throw.html#r-instr.throw.deviation.173">[instr.throw.deviation.173]</a></div>
 <p><a href="instructions/throw.html#r-instr.throw.untrapped">The rule for a condition that nothing takes</a> reports
 <code>SYNTAX 4.901</code> for a description that is any instance of String that is not
-null, an instance of a subclass of String, a number an operator made and a
-number written as a literal included: <code>1 + 2</code> gives <code>4.901</code> here. ooRexx
-reports <code>SYNTAX 4.1</code> for a number an operator made and for some numbers written
-as literals, such as <code>12</code>, whose internal form is a number object rather than a
-string, and for an instance of a subclass of String
-(<a href="instructions/../deviations.html">Deviation 173</a>).</p>
+null. The native API's <a href="instructions/../native/calls.html#r-native.calls.throw-object"><code>ThrowObject</code></a> throws a
+condition object whose <code>DESCRIPTION</code> is a number, <code>1 + 2</code> or <code>12</code>, and nothing
+takes it: it reports <code>4.901</code> here, and ooRexx reports <code>SYNTAX 4.1</code>, because
+<code>ThrowObject</code> does not convert the description
+(<a href="instructions/../deviations.html">Deviation 173</a>). An instance of a subclass of String, which
+<code>IsString</code> refuses, is
+<a href="instructions/../native/calls.html#r-native.calls.condition-object.description"><code>SYNTAX 4.1</code> on both</a>. <code>THROW</code>
+itself takes the string value of its description, so
+<code>throw user x description (1 + 2)</code> reports <code>4.901</code> on both.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.errorCodes~new)
 call r
 r: procedure
-  throw user badCount description (1 + 2)
+  d = .directory~new
+  d~condition = 'USER BADCOUNT'
+  d~description = 1 + 2
+  call fxthrowobject d
+::requires 'specfixture' LIBRARY
 ::class errorCodes
 ::method unknown
   use arg name, args
@@ -19233,8 +19393,11 @@ r: procedure
 <pre><code class="language-rexx">.traceoutput~destination(.errorCodes~new)
 call r
 r: procedure
-  throw user badCount description (.sub~new('three'))
-::class sub subclass string
+  d = .directory~new
+  d~condition = 'USER BADCOUNT'
+  d~description = 12
+  call fxthrowobject d
+::requires 'specfixture' LIBRARY
 ::class errorCodes
 ::method unknown
   use arg name, args
@@ -27142,8 +27305,10 @@ method or an external routine, as a SYNTAX error does, is settled in the same
 way in the caller, after the method or routine has ended. A CALL trap that a
 CATCH overrides is not called, and its state does not change. Where a RAISE in
 an internal routine or an INTERPRET ends in the SYNTAX error of an untrapped
-HALT or NOMETHOD, the CATCH clauses of the level that raises it do not catch
-it (<a href="conditions/../instructions/catch.html#r-instr.catch.covers">the covers rule</a>).</p>
+HALT or NOMETHOD, the error is raised at the clause of the program, routine or
+method that led to it: the CATCH clauses of the blocks open there catch it,
+and those of the internal routines and INTERPRET text it leaves do not
+(<a href="conditions/../instructions/catch.html#r-instr.catch.covers">the covers rule</a>).</p>
 <pre><code class="language-rexx">call on notready name nr
 signal on syntax
 do
@@ -35003,8 +35168,8 @@ nothing is found, raises NOMETHOD (<code>SYNTAX 97.1</code> when untrapped) when
 no <code>UNKNOWN</code>, and is checked for access as if the code that called <code>send</code> had
 sent it, so <code>send('secret')</code> from outside the class raises <code>97.2</code> for a
 private method that no <code>UNKNOWN</code> takes. The name is taken in upper case, and a
-number literal such as <code>12</code> names the message <code>12</code>, as the same characters in
-quotes do (<a href="classes/object.html#r-class.object.deviation.107">Deviation 107</a>). The first argument
+number literal such as <code>12</code>, or a number that arithmetic made, names the
+message of its digits, as the same characters in quotes do. The first argument
 is a string, or an array of two items, the name and a class, which starts the
 search at that class as <a href="classes/methods.html#r-class.methods.scoped.send">the scoped send rule</a>
 says. An object that is not a string is sent <code>request</code> with the argument
@@ -35032,6 +35197,7 @@ say o~send(.array~of('hello', .w), 'A', 'B')
 u = .watcher~new
 say u~send('nosuchzz', 1, 2)
 say o~send('inside', 'secret') o~send('pack')
+say o~send(12, 'a') o~send(3 + 9, 'b') o~send('12', 'c')
 call try 'o~send'
 call try 'o~send(.nil)'
 call try 'o~send("", "x")'
@@ -35066,6 +35232,8 @@ bad: say arg(1) '=&gt;' condition('o')~code
 ::method inside
   return self~send(arg(1))
 ::method nothing
+::method 12
+  return 'ran 12' arg(1)
 ::class watcher
 ::method unknown
   return 'unknown' arg(1) arg(2)~items
@@ -35076,6 +35244,7 @@ Hello W, I am F
 Hello A, I am B
 unknown NOSUCHZZ 2
 secret ran pack ran
+ran 12 a ran 12 b ran 12 c
 o~send =&gt; 88.901
 o~send(.nil) =&gt; 93.972
 o~send("", "x") =&gt; a Wx
@@ -35938,29 +36107,17 @@ raises <code>97.2</code> for every started private message and <code>97.1</code>
 </code></pre>
 <div class="rule" id="r-class.object.deviation.107"><a href="classes/object.html#r-class.object.deviation.107">[class.object.deviation.107]</a></div>
 <p>A string that names a number is the same string to every message, however it
-was written or computed. A number literal such as <code>12</code> used as the message
-name of <code>send</code>, <code>sendWith</code>, <code>start</code> or <code>startWith</code> names the message <code>12</code>, and
-<code>request('ARRAY')</code> sent
-to it answers the array that <code>makeArray</code> answers, as it does for the string
-<code>'12'</code> and for the result of arithmetic. ooRexx raises <code>SYNTAX 93.946</code> for the
-first and answers <code>.nil</code> for the second when the number is stored as a whole
-number, as a whole-number literal or the result of arithmetic is; equal
-literals of a program share one stored value, so a quoted <code>'12'</code> behaves the
-same way when the literal <code>12</code> was used before it
+was written or computed. <code>request('ARRAY')</code> sent to a number literal such as
+<code>12</code> answers the array that <code>makeArray</code> answers, as it does for the string
+<code>'12'</code> and for the result of arithmetic. ooRexx answers <code>.nil</code> when the number
+is stored as a whole number, as a whole-number literal or the result of
+arithmetic is; equal literals of a program share one stored value, so a quoted
+<code>'12'</code> behaves the same way when the literal <code>12</code> was used before it
 (<a href="classes/../deviations.html">Deviation 107</a>).</p>
-<pre><code class="language-rexx">o = .w~new
-say o~send(12, 'a') o~send('12', 'b')
-m = o~start(12, 'c')
-say m~result
-say 12~request('ARRAY')~class~id (3 + 4)~request('ARRAY')~class~id
+<pre><code class="language-rexx">say 12~request('ARRAY')~class~id (3 + 4)~request('ARRAY')~class~id
 say '12'~request('ARRAY')~class~id 12~makeArray~class~id
-::class w
-::method 12
-  return 'ran 12' arg(1)
 </code></pre>
-<pre><code class="language-output">ran 12 a ran 12 b
-ran 12 c
-Array Array
+<pre><code class="language-output">Array Array
 Array Array
 </code></pre>
 <div class="rule" id="r-class.object.deviation.183"><a href="classes/object.html#r-class.object.deviation.183">[class.object.deviation.183]</a></div>
@@ -45139,7 +45296,7 @@ say "answered"
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="message"><a class="header" href="#message">Message</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Fundamental Classes &gt; Message Class; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; new (Class Method); Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; arguments; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; completed; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; errorCondition; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; halt; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; hasError; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; hasResult; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; messageComplete; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; messageName; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; notify; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; reply; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; replyWith; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; result; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; send; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; sendWith; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; start; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; startWith; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; target; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; triggered; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; wait; Builtin Classes &gt; Utility Classes &gt; AlarmNotification Class &gt; cancel</p>
-<p class="deviations">Deviations: D105, D107, D109, D113, D116, D118, D124, D173, D189</p>
+<p class="deviations">Deviations: D105, D109, D113, D116, D118, D124, D173, D189</p>
 <p>A <code>Message</code> object is a message that has been written down as an object: a
 target, the name of a message and its arguments. A program makes one with
 <code>new</code>, or gets one from the <code>start</code> and <code>startWith</code> methods of
@@ -45275,7 +45432,8 @@ before any string conversion. A value that provides neither form, such as
 <code>.nil</code>, raises <code>93.972</code>, an array of
 another size <code>93.946</code>, an array whose first item is missing <code>88.901</code>, an array
 with a first item that has no string value <code>88.909</code> and one with a second item
-that is not a class <code>88.914</code>. The null string is a name. The option that
+that is not a class <code>88.914</code>. The null string is a name, and a number, as a
+literal such as <code>12</code> or arithmetic gives it, names the message of its digits. The option that
 follows is the third argument, which says how the remaining arguments are read,
 as the next rule states. With no option, the message has no arguments. The
 answer is the new object, and what the object holds is shown by
@@ -45317,6 +45475,19 @@ bad: say arg(1) '=&gt;' condition('o')~code
 .message~new(t, .array~of("hello")) =&gt; 93.946
 .message~new(t, .array~of(.nil, .t)) =&gt; 88.909
 .message~new(t, .array~of("hello", 3)) =&gt; 88.914
+</code></pre>
+<pre><code class="language-rexx">o = .w~new
+m = .message~new(o, 12, 'I', 'a')
+say m~messageName m~send
+say .message~new(o, 3 + 4, 'I', 'b')~send
+::class w
+::method 12
+  return 'ran 12' arg(1)
+::method 7
+  return 'ran 7' arg(1)
+</code></pre>
+<pre><code class="language-output">12 ran 12 a
+ran 7 b
 </code></pre>
 <div class="rule" id="r-class.message.new.options"><a href="classes/message.html#r-class.message.new.options">[class.message.new.options]</a></div>
 <p>The option is a string whose first letter, in either case, is <code>I</code> (individual)
@@ -45828,29 +45999,27 @@ unknown NOSUCHZZ 2
 </code></pre>
 <div class="rule" id="r-class.message.send.settled"><a href="classes/message.html#r-class.message.send.settled">[class.message.send.settled]</a></div>
 <p>When the message of a <code>send</code>, <code>sendWith</code>, <code>messageComplete</code> or <code>triggered</code>
-ends with an error, it is settled once the code that made the send has done
-with the condition, and not before: then <code>completed</code> and <code>hasError</code> answer 1,
+ends with an error, it is settled as soon as the condition reaches the code
+that made the send, and once: then <code>completed</code> and <code>hasError</code> answer 1,
 <code>errorCondition</code> answers the condition object, and the targets that <code>notify</code>
 named are sent <code>messageComplete</code>, all at the same moment. Until then the
 message reads as one that has not been run. The code that made the send is the
-program, routine, method or internal routine running the clause with the
-send. The clauses of the string of an INTERPRET instruction are code of their
-own, as an internal routine's are, whose caller is the code running the
-INTERPRET, and a <code>SIGNAL ON</code> trap is that caller's, wherever it was set. Where that code takes the condition itself, with a <code>SIGNAL ON</code> trap that
-is on in it (<code>ANY</code> included, and a trap that an internal routine inherited) or
-with a CATCH clause of a block around the clause in the same code, the message
-is settled at once: before the FINALLY clauses of the blocks the condition
-leaves run, and before the handlers of the <code>CALL ON</code> traps that the clause took
-(<a href="classes/../instructions/finally.html#r-instr.finally.handlers">handlers</a>). Where it does not, the message is
-settled as the condition leaves that code: after its FINALLY clauses have run,
-and before anything in its caller runs, the caller's own FINALLY clauses
-included. A message is only ever settled with the condition of its own send:
-a condition that a FINALLY clause of that code raises while the message waits
-settles nothing, whether the clause catches it or it ends the clause and
-replaces the one the message waits with, as <a href="classes/message.html#r-class.message.send.settled.replaced">the rule for a replaced
-condition</a> says. The condition object
-the message is given has no <code>INSTRUCTION</code> entry, and what takes the condition
-does not change it (<a href="classes/message.html#r-class.message.errorcondition.fixed">fixed</a>).</p>
+program, routine, method or internal routine running the clause with the send.
+The clauses of the string of an INTERPRET instruction are code of their own,
+as an internal routine's are, whose caller is the code running the INTERPRET.
+The message is settled before that code does anything with the condition:
+before a <code>SIGNAL ON</code> trap or a CATCH clause takes it, before the FINALLY clauses
+of the blocks it leaves run, and before the handlers of the <code>CALL ON</code> traps
+that the clause took (<a href="classes/../instructions/finally.html#r-instr.finally.handlers">handlers</a>), whether that code
+takes the condition itself or it goes on to the caller. What those FINALLY
+clauses and handlers then do, a condition they raise included, does not change
+how the message was settled (<a href="classes/message.html#r-class.message.send.settled.replaced">replaced</a>).
+The condition object the message is given has no <code>INSTRUCTION</code> entry, and what
+takes the condition does not change it
+(<a href="classes/message.html#r-class.message.errorcondition.fixed">fixed</a>). The second example settles a
+send whose condition leaves an internal routine for an internal routine with a
+FINALLY clause and is caught further out, and a send whose code sends another
+message from a FINALLY clause.</p>
 <pre><code class="language-rexx">m = .message~new(.t~new, 'boom')
 m~notify(.n~new)
 signal on syntax name trapped
@@ -45900,29 +46069,70 @@ trapped: 1 1
 notified
 catch here, finally: 1 1
 caught: 1 1
-sender, finally: 0 0 The NIL object
 notified
+sender, finally: 1 1 a Directory
 caller, finally: 1 1
 caught by the caller
 </code></pre>
+<pre><code class="language-rexx">m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call outer m
+catch syntax
+  say 'caught:' m~completed m~hasError
+end
+signal on syntax name again
+r = m~result
+again: say 'result raised' condition('O')~code
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call another m
+catch syntax
+  say 'caught:' m~completed m~hasError
+end
+exit
+outer:
+  do
+    call sender arg(1)
+  finally
+    say 'outer, finally:' arg(1)~completed
+  end
+  return
+sender:
+  arg(1)~send
+  return
+another:
+  do
+    arg(1)~send
+  finally
+    say 'another, finally:' .message~new(-1, 'abs')~send
+  end
+  return
+::class t
+::method boom
+  return 1/0
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+</code></pre>
+<pre><code class="language-output">notified
+outer, finally: 1
+caught: 1 1
+result raised 42.3
+notified
+another, finally: 1
+caught: 1 1
+</code></pre>
 <div class="rule" id="r-class.message.send.settled.replaced"><a href="classes/message.html#r-class.message.send.settled.replaced">[class.message.send.settled.replaced]</a></div>
-<p>Where a condition that a FINALLY clause of the code that made a failed send
-raises ends the clause and replaces the condition the message waits with
-(<a href="classes/../instructions/finally.html#r-instr.finally.replace">replace</a>), the message is still settled with the
-condition object of its own send, whatever the other condition is and whatever
-then happens to it. It is settled as <a href="classes/message.html#r-class.message.send.settled">the settlement
-rule</a> says, with the other condition in place of
-its own: at once where that code takes the other condition itself, with a
-<code>SIGNAL ON</code> trap or a CATCH clause, and otherwise as the other condition, or
-the return a <code>RAISE</code> makes, ends that code, after its FINALLY clauses have run
-and before anything in its caller runs. Its condition object has no
-<code>INSTRUCTION</code> entry, since nothing took that condition, and <code>result</code> raises it
-again. A condition that the FINALLY clause raises and takes itself ends
-nothing: the message waits on and is settled as its own condition goes on.
-ooRexx differs (<a href="classes/message.html#r-class.message.deviation.189">Deviation 189</a>). In the
-example the FINALLY clause raises a <code>USER</code> condition that the caller catches,
-then a division by zero that ends the clause, then one that the clause
-catches itself.</p>
+<p>A condition that a FINALLY clause of the code that made a failed send raises
+does not change the message, whether it ends the clause and replaces the
+condition of the send (<a href="classes/../instructions/finally.html#r-instr.finally.replace">replace</a>) or the clause takes
+it itself: the message was settled with the condition object of its own send
+before the clause ran, as <a href="classes/message.html#r-class.message.send.settled">the settlement rule</a>
+says, and <code>result</code> raises that condition again. In the example the FINALLY
+clause raises a <code>USER</code> condition that the caller catches, then a division by
+zero that ends the clause, then one that the clause catches itself.</p>
 <pre><code class="language-rexx">m = .message~new(.t~new, 'boom')
 m~notify(.n~new)
 do
@@ -45980,29 +46190,26 @@ exit
 ::method messageComplete
   say 'notified' arg(1)~errorCondition~code
 </code></pre>
-<pre><code class="language-output no-oracle">notified 40.1
+<pre><code class="language-output">notified 40.1
 caught USER BOOM 1 1 40.1
 result raised 40.1
 notified 40.1
 caught 42.3 40.1
-finally caught 42.3 0
 notified 40.1
+finally caught 42.3 1
 caught 40.1 40.1
 </code></pre>
-<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.message.send.settled.again"><a href="classes/message.html#r-class.message.send.settled.again">[class.message.send.settled.again]</a></div>
-<p>Where a message is sent again while a failed send of it waits to be settled,
-the new send replaces that send, as a new run of a message replaces what the
-last one left, whoever sends it again: the code that made the failed send, a
-routine or method that code calls, another activity, or a line typed at an
-interactive pause. The message is settled by the new send alone: its targets
-are sent <code>messageComplete</code> once for it, <code>result</code>, <code>hasError</code> and
-<code>errorCondition</code> answer for the new send only, and the condition of the earlier
-send settles nothing when it leaves the code that made it. Where anything but
-the code that made the failed send sends it again, ooRexx differs (<a href="classes/message.html#r-class.message.deviation.189">Deviation
-189</a>). In the example the FINALLY clause of the
-code that made the send sends the message again, and this time the send
-answers a result.</p>
+<p>A message whose failed send was settled may be sent again, by whatever code: a
+FINALLY clause of the code that made the failed send, a routine or method that
+code calls, another activity, or a line typed at an interactive pause. The new
+send replaces what the failed one left, as a new run of a message does: its
+targets are sent <code>messageComplete</code> again for it, and <code>result</code>, <code>hasError</code> and
+<code>errorCondition</code> answer for the new send only. In the first example the
+FINALLY clause of the code that made the send sends the message again, and this
+time the send answers a result; in the second another activity sends it again
+from that clause, and in the third a line typed at a pause there does (its
+trace output is dropped).</p>
 <pre><code class="language-rexx">t = .t~new
 m = .message~new(t, 'foo')
 m~notify(.n~new)
@@ -46034,19 +46241,109 @@ sender:
   say 'notified'
 </code></pre>
 <pre><code class="language-output">notified
+notified
 sent again: good
 caught 40.1
 1 0 good 1
 </code></pre>
+<pre><code class="language-rexx">t = .t~new
+m = .message~new(t, 'foo')
+m~notify(.n~new)
+do
+  call sender t, m
+catch syntax
+  say 'caught' condition('O')~code
+end
+say m~completed m~hasError (m~errorCondition == .nil)
+exit
+sender:
+  do
+    arg(2)~send
+  finally
+    arg(1)~ok = 1
+    say 'sent again:' .r~new~start('resend', arg(2))~result
+  end
+  return
+::class r
+::method resend
+  use arg m
+  m~send
+  return m~result
+::class t
+::attribute ok
+::method init
+  self~ok = 0
+::method foo
+  if self~ok then return 'good'
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+</code></pre>
+<pre><code class="language-output">notified
+notified
+sent again: good
+caught 40.1
+1 0 1
+</code></pre>
+<pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('t~ok = 1', 'm~send', '')))
+.traceoutput~destination(.sh~new)
+t = .t~new
+m = .message~new(t, 'foo')
+m~notify(.n~new)
+do
+  call sender
+catch syntax
+  say 'caught' condition('O')~code
+end
+say m~completed m~hasError (m~errorCondition == .nil)
+exit
+sender:
+  do
+    m~send
+  finally
+    trace ?r
+    nop
+    trace o
+  end
+  return
+::class t
+::attribute ok
+::method init
+  self~ok = 0
+::method foo
+  if self~ok then return 'good'
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i &gt; a~items then return ''
+  return a[i]
+::class sh
+::method lineout
+  return 0
+</code></pre>
+<pre><code class="language-output">notified
+notified
+caught 40.1
+1 0 1
+</code></pre>
 <div class="rule" id="r-class.message.send.settled.pause"><a href="classes/message.html#r-class.message.send.settled.pause">[class.message.send.settled.pause]</a></div>
 <p>A line typed at an interactive pause (<a href="classes/../environment/debugging.html#r-env.debugging.input.clause">lines</a>)
 is code of its own for <a href="classes/message.html#r-class.message.send.settled">the settlement rule</a>. A
-send the line makes that fails is settled when its condition ends the line,
-before the error is reported, or at once where a CATCH clause in the line
-takes the condition. A failed send of the paused code that still waits is not
-settled by a condition of the line, whether the condition ends the line or a
-CATCH clause in the line takes it: the paused code settles it as the rule says.
-The trace output is dropped in the example.</p>
+send the line makes that fails is settled as its condition reaches the line,
+before the error is reported or a CATCH clause in the line takes the
+condition. A condition of the line settles nothing the paused code sent: a
+failed send of the paused code was settled before anything of that code ran
+after it, as the rule says. The trace output is dropped in the example.</p>
 <pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('x = 1/0', -
   'do; x = 1/0; catch syntax; nop; end', 'say "line:" m~completed', '')))
 .traceoutput~destination(.sh~new)
@@ -46087,8 +46384,8 @@ sender:
 ::method lineout
   return 0
 </code></pre>
-<pre><code class="language-output">line: 0
-notified
+<pre><code class="language-output">notified
+line: 1
 caught 40.1
 </code></pre>
 <div class="rule" id="r-class.message.sendwith"><a href="classes/message.html#r-class.message.sendwith">[class.message.sendwith]</a></div>
@@ -47306,27 +47603,6 @@ pack ran
 secret ran
 pack ran
 </code></pre>
-<div class="rule" id="r-class.message.deviation.107"><a href="classes/message.html#r-class.message.deviation.107">[class.message.deviation.107]</a></div>
-<p>A string that names a number is the same string to every message, as
-<a href="classes/object.html#r-class.object.deviation.107">the Object rule</a> states, and a number literal
-such as <code>12</code> is accepted as the name of <code>new</code>: the message object has the
-name <code>12</code>, and runs the method of that name. ooRexx raises <code>SYNTAX 93.946</code>
-for a name stored as a whole number, as a literal or arithmetic gives, and for
-the same characters in quotes once the literal occurs in the program
-(<a href="classes/../deviations.html#107-number-literals-are-ordinary-strings">Deviation 107</a>).</p>
-<pre><code class="language-rexx">o = .w~new
-m = .message~new(o, 12, 'I', 'a')
-say m~messageName m~send
-say .message~new(o, 3 + 4, 'I', 'b')~send
-::class w
-::method 12
-  return 'ran 12' arg(1)
-::method 7
-  return 'ran 7' arg(1)
-</code></pre>
-<pre><code class="language-output">12 ran 12 a
-ran 7 b
-</code></pre>
 <div class="rule" id="r-class.message.deviation.109"><a href="classes/message.html#r-class.message.deviation.109">[class.message.deviation.109]</a></div>
 <p>An instance of a subclass of <code>String</code> that is the message name of <code>new</code> is
 read by its own characters, and <code>MAKESTRING</code> and <code>STRING</code> are not sent to it
@@ -47486,254 +47762,39 @@ bad: say arg(1) '=&gt;' condition('o')~code
 .message~new(t, 'count')~replyWith(t, a) =&gt; 88.913
 </code></pre>
 <div class="rule" id="r-class.message.deviation.189"><a href="classes/message.html#r-class.message.deviation.189">[class.message.deviation.189]</a></div>
-<p>A message whose send ended with an error is settled as <a href="classes/message.html#r-class.message.send.settled">the settlement
-rule</a> says in cases where ooRexx never
-settles it (<a href="classes/../deviations.html">Deviation 189</a>): where the condition leaves an
-internal routine that made the send for an internal routine with a FINALLY
-clause, and a CATCH clause further out takes it; and where the code that made
-the send does not take the condition and a FINALLY clause of that code sends
-another message before the condition leaves it. ooRexx leaves the message with
-<code>completed</code> and <code>hasError</code> 0 for good and sends its targets nothing, and in the
-first case <code>result</code> waits for ever. On ooRexx the first example prints <code>0</code> for
-<code>outer, finally</code> and <code>0 0</code> for each <code>caught</code>, prints no <code>notified</code>, and does
-not end. A failed send that waits to be settled and that anything but the code
-that made it sends again (a routine or method that code calls, another
-activity, or a line typed at an interactive pause) is settled by the new send
-alone, as <a href="classes/message.html#r-class.message.send.settled.again">the rule for a send made again</a>
-says. ooRexx settles the earlier send as well when its condition leaves the
-code that made it: it sends the targets <code>messageComplete</code> a second time, and
-the message answers the earlier send's error, <code>hasError</code> 1 and <code>result</code>
-raising it, even where the new send answered a result. In the second example
-another activity sends the message again, in the third a line typed at a pause
-does (its trace output is dropped). On ooRexx each of these prints <code>notified</code>
-twice and ends with <code>1 1 0</code>.
-Where a condition that a FINALLY clause raises replaces the condition a failed
-send waits with, the message is settled with its own condition, as <a href="classes/message.html#r-class.message.send.settled.replaced">the rule
-for a replaced condition</a> says. ooRexx
-settles it with the next <code>SYNTAX</code> condition, or condition that THROW raises,
-that the code that made the send deals with instead: a <code>SYNTAX</code> or thrown
-condition that replaces the waiting one, one that the FINALLY clause raises and
-catches itself, or the 4.1 that an untrapped <code>HALT</code> becomes. Where neither
-comes, as where the clause raises a <code>USER</code>, <code>HALT</code> or <code>ERROR</code> condition with
-RAISE that a trap takes or that ends that code, or
-a trap of that code takes a <code>NOVALUE</code> condition, ooRexx never settles it, and
-its <code>result</code> waits for ever. In the fourth example the FINALLY clause catches
-a division by zero, then raises one, then raises a <code>USER</code> condition. On ooRexx
-it prints <code>notified 42.3</code> before <code>finally caught 42.3 1</code>, <code>caught 40.1 42.3</code>,
-then <code>notified 42.3</code> and <code>caught 42.3 42.3</code>, and for the <code>USER</code> condition no
-<code>notified</code> and <code>caught 0 0</code>.
-The condition object that <code>errorCondition</code> answers is fixed once the send is
-settled, as <a href="classes/message.html#r-class.message.errorcondition.fixed">the rule</a> says. ooRexx
-writes into it afterwards: the trap or CATCH clause that takes the condition of
-the send gives it an <code>INSTRUCTION</code> entry, and each trap of the condition that
-<code>result</code> raises again sets its <code>INSTRUCTION</code> and <code>POSITION</code> to its own, so that
-what the object holds depends on what was last done with <code>result</code>. For a send
-that fails with nothing to take its condition in an activity that <code>start</code>
-began, ooRexx gives the message the object that the message of the <code>start</code>
-answers, so that a trap of that message's <code>result</code> writes into it as well.
-Where Rexx code changed the <code>CODE</code> or <code>ADDITIONAL</code> of the object, ooRexx's
-<code>result</code> writes the <code>RC</code>, <code>ERRORTEXT</code> and <code>MESSAGE</code> it makes from them back
-into it, and an empty <code>ADDITIONAL</code> where that entry was removed. On
-ooRexx the example of that rule prints <code>caught CATCH 1</code>, <code>result 42.3 CATCH 0 1 0</code> twice and <code>started 1 0</code>.</p>
+<p>The condition object that <code>errorCondition</code> answers for a failed send is fixed
+once the send is settled, as <a href="classes/message.html#r-class.message.errorcondition.fixed">the rule</a>
+says, where ooRexx writes into it afterwards (<a href="classes/../deviations.html">Deviation 189</a>):
+the trap or CATCH clause that takes the condition of the send, in the code that
+made it or further out, gives it an <code>INSTRUCTION</code> entry. For a send that fails
+with nothing to take its condition in an activity that <code>start</code> began, ooRexx
+gives the message the object that the message of the <code>start</code> answers. On ooRexx
+the example of that rule prints <code>caught CATCH 1</code>, <code>result 42.3 CATCH 0 1 1</code>
+twice and <code>started 1 0</code>, and the example here prints <code>caught 1</code> and
+<code>started 1</code>.</p>
 <pre><code class="language-rexx">m = .message~new(.t~new, 'boom')
-m~notify(.n~new)
 do
-  call outer m
+  call sender m
 catch syntax
-  say 'caught:' m~completed m~hasError
+  say 'caught' m~errorCondition~hasIndex('INSTRUCTION')
 end
-signal on syntax name again
-r = m~result
-again: say 'result raised' condition('O')~code
 m = .message~new(.t~new, 'boom')
-m~notify(.n~new)
-do
-  call another m
-catch syntax
-  say 'caught:' m~completed m~hasError
-end
+r = .t~new~start('run', m)
+r~wait
+say 'started' (m~errorCondition == r~errorCondition)
 exit
-outer:
-  do
-    call sender arg(1)
-  finally
-    say 'outer, finally:' arg(1)~completed
-  end
-  return
 sender:
   arg(1)~send
-  return
-another:
-  do
-    arg(1)~send
-  finally
-    say 'another, finally:' .message~new(-1, 'abs')~send
-  end
   return
 ::class t
 ::method boom
   return 1/0
-::class n inherit MessageNotification
-::method messageComplete
-  say 'notified'
-</code></pre>
-<pre><code class="language-output">notified
-outer, finally: 1
-caught: 1 1
-result raised 42.3
-another, finally: 1
-notified
-caught: 1 1
-</code></pre>
-<pre><code class="language-rexx">t = .t~new
-m = .message~new(t, 'foo')
-m~notify(.n~new)
-do
-  call sender t, m
-catch syntax
-  say 'caught' condition('O')~code
-end
-say m~completed m~hasError (m~errorCondition == .nil)
-exit
-sender:
-  do
-    arg(2)~send
-  finally
-    arg(1)~ok = 1
-    say 'sent again:' .r~new~start('resend', arg(2))~result
-  end
-  return
-::class r
-::method resend
+::method run
   use arg m
   m~send
-  return m~result
-::class t
-::attribute ok
-::method init
-  self~ok = 0
-::method foo
-  if self~ok then return 'good'
-  raise syntax 40.1 array('x')
-::class n inherit MessageNotification
-::method messageComplete
-  say 'notified'
 </code></pre>
-<pre><code class="language-output">notified
-sent again: good
-caught 40.1
-1 0 1
-</code></pre>
-<pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('t~ok = 1', 'm~send', '')))
-.traceoutput~destination(.sh~new)
-t = .t~new
-m = .message~new(t, 'foo')
-m~notify(.n~new)
-do
-  call sender
-catch syntax
-  say 'caught' condition('O')~code
-end
-say m~completed m~hasError (m~errorCondition == .nil)
-exit
-sender:
-  do
-    m~send
-  finally
-    trace ?r
-    nop
-    trace o
-  end
-  return
-::class t
-::attribute ok
-::method init
-  self~ok = 0
-::method foo
-  if self~ok then return 'good'
-  raise syntax 40.1 array('x')
-::class n inherit MessageNotification
-::method messageComplete
-  say 'notified'
-::class in
-::method init
-  expose a i
-  use arg a
-  i = 0
-::method linein
-  expose a i
-  i += 1
-  if i &gt; a~items then return ''
-  return a[i]
-::class sh
-::method lineout
-  return 0
-</code></pre>
-<pre><code class="language-output">notified
-caught 40.1
-1 0 1
-</code></pre>
-<pre><code class="language-rexx">m = .message~new(.t~new, 'boom')
-m~notify(.n~new)
-do
-  call caught m
-catch syntax
-  say 'caught' condition('O')~code m~errorCondition~code
-end
-m = .message~new(.t~new, 'boom')
-m~notify(.n~new)
-do
-  call divide m
-catch syntax
-  say 'caught' condition('O')~code m~errorCondition~code
-end
-m = .message~new(.t~new, 'boom')
-m~notify(.n~new)
-do
-  call user m
-catch user boom
-  say 'caught' m~completed m~hasError
-end
-exit
-::routine caught
-  use arg m
-  do
-    m~send
-  finally
-    do
-      x = 1/0
-    catch syntax
-      say 'finally caught' condition('O')~code m~completed
-    end
-  end
-::routine divide
-  use arg m
-  do
-    m~send
-  finally
-    x = 1/0
-  end
-::routine user
-  use arg m
-  do
-    m~send
-  finally
-    raise user boom
-  end
-::class t
-::method boom
-  raise syntax 40.1 array('x')
-::class n inherit MessageNotification
-::method messageComplete
-  say 'notified' arg(1)~errorCondition~code
-</code></pre>
-<pre><code class="language-output">finally caught 42.3 0
-notified 40.1
-caught 40.1 40.1
-notified 40.1
-caught 42.3 40.1
-notified 40.1
-caught 1 1
+<pre><code class="language-output">caught 0
+started 0
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="messagenotification"><a class="header" href="#messagenotification">MessageNotification</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; MessageNotification Class; Builtin Classes &gt; Utility Classes &gt; MessageNotification Class &gt; messageComplete (Abstract Method)</p>
@@ -100554,6 +100615,104 @@ line caught NOVALUE
 [read 2: raise user boom]
 trapped USER BOOM
 </code></pre>
+<blockquote>
+<p>A RAISE HALT without RETURN in an internal routine that the line calls ends
+the program that is stopped, and the CATCH clause of the block that the
+program is stopped in does not take the error 4.1 it ends with.</p>
+</blockquote>
+<pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('call r', 'trace off')))
+.traceoutput~destination(.quiet~new)
+do
+  trace ?r
+  x = 1
+  trace off
+catch syntax
+  say 'program caught' rc
+end
+say 'end'
+exit
+r: raise halt
+::class quiet
+::method lineout
+  return 0
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i &gt; a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+</code></pre>
+<pre><code class="language-output rc=252 upstream=#1290">[read 1: call r]
+</code></pre>
+<p class="example-status">Exit code 252.</p>
+<blockquote>
+<p>In the next example the first two lines THROW a condition that nothing in
+the line takes. Each is shown as error 4.1, or as 4.901 when the THROW gives
+a description, and the pause goes on: neither the program's trap for <code>USER BOOM</code> nor the CATCH clause of the block it is stopped in takes the
+condition. The third line takes its own.</p>
+</blockquote>
+<pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('throw user boom', "throw failure 5 description 'no disk'", 'do; throw user boom; catch user boom; say "line caught"; end', '')))
+.traceoutput~destination(.show~new)
+signal on user boom name trapped
+do
+  trace ?a
+  say 'one'
+  say 'two'
+catch user boom
+  say 'block caught'
+end
+exit
+trapped: say 'trapped' condition('c')
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i &gt; a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then do
+      do k = 2 to l~words
+        if l~word(k)~right(1) = ':' then leave
+      end
+      if k &gt; l~words then .stdout~lineout('&lt;notice&gt;')
+      else say 'error' l~word(k)~strip('T', ':')
+    end
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+</code></pre>
+<pre><code class="language-output">     6 *-*   say 'one'
+one
+&lt;notice&gt;
+[read 1: throw user boom]
+error 4
+error 4.1
+[read 2: throw failure 5 description 'no disk']
+error 4
+error 4.901
+[read 3: do; throw user boom; catch user boom; say "line caught"; end]
+line caught
+[read 4: ]
+     7 *-*   say 'two'
+two
+    10 *-* end
+    11 *-* exit
+</code></pre>
 <div class="rule" id="r-env.debugging.input.transfer"><a href="environment/debugging.html#r-env.debugging.input.transfer">[env.debugging.input.transfer]</a></div>
 <p>A line that runs EXIT, RETURN or SIGNAL carries it out as the program would at
 that point: EXIT ends the program with its value as the return code, RETURN
@@ -105578,8 +105737,8 @@ end
 ::class n6zqs
 ::method raise external 'LIBRARY specfixture FxMethodRaise'
 </code></pre>
-<pre><code class="language-output">routine The Array class / The Array class
-method The Array class / The Array class
+<pre><code class="language-output">routine The String class / The Array class
+method The String class / The Array class
 </code></pre>
 <div class="rule" id="r-native.calls.count"><a href="native/calls.html#r-native.calls.count">[native.calls.count]</a></div>
 <p>A required argument that is omitted raises <code>SYNTAX 88.901</code>, and more arguments
@@ -105639,13 +105798,15 @@ the object as it is.</p>
 </code></pre>
 <div class="rule" id="r-native.calls.deviation.173"><a href="native/calls.html#r-native.calls.deviation.173">[native.calls.deviation.173]</a></div>
 <p><code>IsString</code> answers true for every instance of String, so equal strings get
-the same answer however they were made, and <code>DecodeConditionInfo</code> reports a
-condition's description whenever it is an instance of String (<a href="native/../deviations.html">Deviation
-173</a>). ooRexx answers false for a number that an operator
-made and for some numbers written as literals, whose internal form is a number
-object rather than a string: <code>12</code>, <code>'12'</code> and <code>10000000000</code> among them, but not
-<code>3.5</code> or <code>'0'</code>. Its <code>DecodeConditionInfo</code> reports no description where the
-description is such a number, as for <code>RAISE USER BOOM DESCRIPTION (2 + 3)</code>.</p>
+the same answer however they were made (<a href="native/../deviations.html">Deviation 173</a>).
+ooRexx answers false for a number that an operator made and for some numbers
+written as literals, whose internal form is a number object rather than a
+string: <code>12</code>, <code>'12'</code> and <code>10000000000</code> among them, but not <code>3.5</code> or <code>'0'</code>.
+The same holds for the description that <code>DecodeConditionInfo</code> reports from a
+condition directory whose <code>DESCRIPTION</code> entry holds such a number: ooRexx
+reports none for <code>2 + 3</code> or <code>12</code>. A <code>RAISE</code> or <code>THROW</code> converts its
+description to a string first, so only a directory built by a program has
+such an entry.</p>
 <pre><code class="language-rexx">say fxIsString(80 + 1) fxIsString(1 + .1) fxIsString(1 / 3) fxIsString(-1.1),
   fxIsString(12) fxIsString('12') fxIsString(3.5) (1 / 3)~class~id
 ::requires 'specfixture' LIBRARY
@@ -106149,6 +106310,24 @@ signal Array Array
 caught Array 2
 syntax 41.1 Array
 </code></pre>
+<pre><code class="language-rexx">.traceoutput~destination(.errorCodes~new)
+call r
+r: procedure
+  d = .directory~new
+  d~condition = 'USER BADCOUNT'
+  d~description = .sub~new('three')
+  call fxthrowobject d
+::requires 'specfixture' LIBRARY
+::class sub subclass string
+::class errorCodes
+::method unknown
+  use arg name, args
+  parse value args[1] with first code .
+  if first == 'Error' &amp; code \== '4' then .output~lineout(code)
+</code></pre>
+<pre><code class="language-output rc=252">4.1:
+</code></pre>
+<p class="example-status">Exit code 252.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.errorCodes~new)
 d = .directory~new
 d~condition = 'ERROR'
@@ -123733,8 +123912,10 @@ rq: raise syntax 40.1 additional ('ad') return
 </code></pre>
 <div class="rule" id="r-bif.condition.description.object"><a href="builtins/condition.html#r-bif.condition.description.object">[bif.condition.description.object]</a></div>
 <p>The answer of <code>D</code> is the object that the DESCRIPTION entry of the condition
-object holds, not a string made from it, so a RAISE whose DESCRIPTION is an
-array makes <code>D</code> answer that array, which is equal to the entry.</p>
+object holds. A RAISE or THROW keeps there the string value of its DESCRIPTION
+(<a href="builtins/../instructions/raise.html#r-instr.raise.description">the DESCRIPTION rule</a>), so a DESCRIPTION that is
+an array makes <code>D</code> answer a String of its items joined by a newline, equal to
+the entry.</p>
 <pre><code class="language-rexx">call on user u name h
 call r
 exit
@@ -123742,9 +123923,11 @@ r: raise user u description (.array~of(1, 2)) return
 h: o = condition('o')
   d = condition('d')
   say d~class '/' (d == o~description) '/' o~description~class
+  say d~changestr('0a'x, '+')
   return
 </code></pre>
-<pre><code class="language-output">The Array class / 1 / The Array class
+<pre><code class="language-output">The String class / 1 / The String class
+1+2
 </code></pre>
 <div class="rule" id="r-bif.condition.extra"><a href="builtins/condition.html#r-bif.condition.extra">[bif.condition.extra]</a></div>
 <p>After a trap has caught a SYNTAX condition, the option <code>E</code> answers the subcode
@@ -137382,8 +137565,9 @@ value line shows the default's name.</p>
 <h2 id="82-closing-lineout-on-a-fifo"><a class="header" href="#82-closing-lineout-on-a-fifo">82. Closing LINEOUT on a FIFO</a></h2>
 <p>A LINEOUT that closes a FIFO consumes no input. ooRexx consumes a byte.</p>
 <h2 id="83-withdrawn"><a class="header" href="#83-withdrawn">83. Withdrawn</a></h2>
-<p>RAISE keeps its DESCRIPTION as the object and converts it at every
-<code>CONDITION('D')</code>, as ooRexx does.</p>
+<p>RAISE keeps its DESCRIPTION as ooRexx does: the string value of the
+expression, taken at the clause, since ooRexx r13762
+(<a href="instructions/raise.html#r-instr.raise.description">the DESCRIPTION rule</a>, #1241).</p>
 <h2 id="84-emptying-a-table-during-remove"><a class="header" href="#84-emptying-a-table-during-remove">84. Emptying a Table during REMOVE</a></h2>
 <p>When an index's equality method empties its Table, Relation, Set or Bag during
 REMOVE, or the argument's empties a Table, Relation, StringTable, Set or Bag
@@ -137534,17 +137718,14 @@ the condition that the entry names at that moment, and <code>OFF</code> when no 
 that name as the entry spells it.</p>
 <h2 id="107-number-literals-are-ordinary-strings"><a class="header" href="#107-number-literals-are-ordinary-strings">107. Number literals are ordinary strings</a></h2>
 <p>A string that names a number is the same string to every message, however it
-was written or computed. A number literal such as <code>12</code> used as the message
-name of <code>send</code>, <code>sendWith</code>, <code>start</code>, <code>startWith</code> or <code>Message~new</code> names the
-message <code>12</code>, and <code>request('ARRAY')</code> sent to it answers the array that
-<code>makeArray</code> answers.
-ooRexx raises <code>SYNTAX 93.946</code> for the first and answers <code>.nil</code> for the second
-when the number is stored as a whole number, as a whole-number literal or the
-result of arithmetic is. Equal literals of a program share one stored value,
-so a quoted <code>'12'</code> behaves the same way when the literal <code>12</code> was used before
-it. The same storage shows where a string is read as text: an item of an
-<code>Array</code> whose <code>objectName</code> answers such a number is written by <code>makeString</code>
-and <code>toString</code> as the digits; ooRexx writes bytes of its stored form.</p>
+was written or computed. <code>request('ARRAY')</code> sent to a number literal such as
+<code>12</code> answers the array that <code>makeArray</code> answers. ooRexx answers <code>.nil</code> when the
+number is stored as a whole number, as a whole-number literal or the result of
+arithmetic is. Equal literals of a program share one stored value, so a quoted
+<code>'12'</code> behaves the same way when the literal <code>12</code> was used before it. The same
+storage shows where a string is read as text: an item of an <code>Array</code> whose
+<code>objectName</code> answers such a number is written by <code>makeString</code> and <code>toString</code>
+as the digits; ooRexx writes bytes of its stored form.</p>
 <h2 id="108-withdrawn"><a class="header" href="#108-withdrawn">108. Withdrawn</a></h2>
 <p>A supplier that is not a Supplier: interrexx raises <code>SYNTAX 98.994</code> as ooRexx
 does since upstream bug #2152, ruled by the owner on 2026-11-20 (#855).</p>
@@ -138000,23 +138181,26 @@ that an operator made included, so equal strings get the same answer however
 they were made. ooRexx answers false for a number that an operator made and for
 some numbers written as literals, such as <code>12</code>, <code>'12'</code> and <code>10000000000</code>, whose
 internal form is a number object rather than a string, and true for others,
-such as <code>3.5</code> and <code>'0'</code>. The same test decides whether its
-<code>DecodeConditionInfo</code> reports a condition's description: interrexx reports a
-description that is any instance of String, where ooRexx reports none for a
-description such as <code>2 + 3</code>. So does whether <code>Message~result</code> takes the <code>CODE</code>
-of a changed SYNTAX condition object: interrexx takes any instance of String
+such as <code>3.5</code> and <code>'0'</code>. The same test decides whether the native API's
+<code>DecodeConditionInfo</code> reports the description of a condition object whose
+<code>DESCRIPTION</code> entry was set to a number, as a program may set it in a condition
+directory: interrexx reports it for any instance of String, where ooRexx
+reports none for a number such as <code>2 + 3</code> or <code>12</code>. So does whether <code>Message~result</code> takes
+the <code>CODE</code> of a changed SYNTAX condition object: interrexx takes any instance of String
 that names an error number, where ooRexx raises <code>SYNTAX 93.900</code> for a number an
-operator made, such as <code>40.1 + 0</code>. So does whether a thrown condition that
-nothing takes is reported as <code>SYNTAX 4.901</code> with its description: interrexx does
-so for any instance of String that is not null, where ooRexx reports
-<code>SYNTAX 4.1</code> for a number an operator made and for some numbers written as
-literals, such as <code>1 + 2</code> and <code>12</code>. For the THROW instruction it does so for an
-instance of a subclass of String too, which ooRexx reports as <code>SYNTAX 4.1</code>;
-for the native API's <code>ThrowObject</code>, whose test is <code>IsString</code>, such an instance
-is <code>SYNTAX 4.1</code> on both. So does whether the native API's <code>Throw</code> takes
+operator made, such as <code>40.1 + 0</code>. So does whether a condition object that the
+native API's <code>ThrowObject</code> throws, and that nothing takes, is reported as
+<code>SYNTAX 4.901</code> with its description: interrexx does so for a description that is
+an instance of String and not null, a number an operator made and a number
+written as a literal such as <code>12</code> included, where ooRexx reports <code>SYNTAX 4.1</code>
+for such a number, as <code>ThrowObject</code> does not convert the description. An
+instance of a subclass of String, which <code>IsString</code> refuses, is <code>SYNTAX 4.1</code> on
+both. <code>THROW</code> converts its description, and reports <code>4.901</code> on both. So does
+whether the native API's <code>Throw</code> takes
 a number as its description: interrexx takes one, where ooRexx raises
 <code>SYNTAX 93.900</code> for a number such as <code>1 + 2</code>. Ruled by the
-owner on 2026-11-21 (#891), and for THROW on 2026-11-29.</p>
+owner on 2026-11-21 (#891), and for THROW on 2026-11-29, narrowed to <code>ThrowObject</code>
+on 2026-12-03 (#1241).</p>
 <h2 id="174-an-operand-made-by-an-operation-takes-part-with-the-digits-it-shows"><a class="header" href="#174-an-operand-made-by-an-operation-takes-part-with-the-digits-it-shows">174. An operand made by an operation takes part with the digits it shows</a></h2>
 <p>An operand that an earlier arithmetic operation produced takes part in the next
 one with the digits of the number it is written as, trailing zeros included, as
@@ -138197,18 +138381,17 @@ feature like one of them, interrexx follows ooRexx's form and the feature
 leaves this Deviation. Ruled by the owner, who also ruled that the faults of
 a feature use codes ooRexx already defines (25.924, and error 15 for
 <code>UNICODE_LITERALS</code>).</p>
-<h2 id="187-traceback-of-a-halt-or-nomethod-raised-below-a-block-with-catch-or-finally"><a class="header" href="#187-traceback-of-a-halt-or-nomethod-raised-below-a-block-with-catch-or-finally">187. Traceback of a HALT or NOMETHOD raised below a block with CATCH or FINALLY</a></h2>
-<p>An untrapped HALT or NOMETHOD that a RAISE with no RETURN raises in an
-internal routine or an INTERPRET ends the program with a traceback that shows
-each clause at the indentation of its block, as for any other block. ooRexx
-shows a clause of that traceback that is inside a DO, LOOP or SELECT block
-with CATCH or FINALLY clauses, in the internal routines and INTERPRET text the
-condition leaves and in the program, routine or method they belong to, at the
-indentation of the outermost such block around it: the RAISE in such a block
-of an internal routine, and the CALL or INTERPRET clause in such a block of the
-routine that called it. A RAISE in the code of the program, routine or method
-itself, and the levels that call it, keep their indentation on both
-(<a href="instructions/catch.html#r-instr.catch.deviation.187">rule</a>). Ruled by the owner on 2026-11-27.</p>
+<h2 id="187-traceback-of-a-halt-or-nomethod-raised-below-a-block-with-finally"><a class="header" href="#187-traceback-of-a-halt-or-nomethod-raised-below-a-block-with-finally">187. Traceback of a HALT or NOMETHOD raised below a block with FINALLY</a></h2>
+<p>The SYNTAX error that an untrapped HALT or NOMETHOD becomes, when a RAISE with
+no RETURN raises it in an internal routine or an INTERPRET, has a traceback
+that shows each clause at the indentation of its block, as for any other
+block. ooRexx shows a clause of that traceback that is inside a DO, LOOP or
+SELECT block with a FINALLY clause, in the internal routines and INTERPRET
+text the error leaves, at the indentation of the outermost such block around
+it. A block with CATCH clauses and no FINALLY clause, and the blocks of the
+program, routine or method that the RAISE belongs to, keep their indentation
+on both (<a href="instructions/finally.html#r-instr.finally.deviation.187">rule</a>). Ruled by the owner on
+2026-11-27.</p>
 <h2 id="188-the-finally-clause-after-a-return-exit-or-signal-typed-at-a-pause"><a class="header" href="#188-the-finally-clause-after-a-return-exit-or-signal-typed-at-a-pause">188. The FINALLY clause after a RETURN, EXIT or SIGNAL typed at a pause</a></h2>
 <p>A RETURN, EXIT or SIGNAL typed at an interactive trace pause in a block with a
 FINALLY clause leaves the block as the same instruction in the program does:
@@ -138218,40 +138401,14 @@ itself after a typed RETURN or SIGNAL, and without tracing anything of the
 clause after a typed EXIT
 (<a href="instructions/finally.html#r-instr.finally.deviation.188">rule</a>). Ruled by the owner on 2026-11-27, and
 for EXIT and SIGNAL on 2026-11-28.</p>
-<h2 id="189-a-failed-send-that-oorexx-never-settles-settles-twice-settles-with-another-condition-or-changes-once-settled"><a class="header" href="#189-a-failed-send-that-oorexx-never-settles-settles-twice-settles-with-another-condition-or-changes-once-settled">189. A failed send that ooRexx never settles, settles twice, settles with another condition, or changes once settled</a></h2>
-<p>A message whose <code>send</code>, <code>sendWith</code>, <code>messageComplete</code> or <code>triggered</code> ended with
-an error is settled, as <a href="classes/message.html#r-class.message.send.settled">the rule</a> says, in two
-cases where ooRexx leaves it unsettled for good: <code>completed</code> and <code>hasError</code>
-stay 0, <code>errorCondition</code> stays <code>.nil</code>, its targets are sent nothing, and
-<code>result</code> waits for ever. The first is a condition that leaves the internal
-routine that made the send for an internal routine with a FINALLY clause, and
-that a CATCH clause further out takes. The second is a condition that the code
-that made the send does not take, where a FINALLY clause of that code sends
-another message before the condition leaves it. A failed send that waits to be
-settled and that anything but the code that made it sends again (a routine or
-method that code calls, another activity, or a line typed at an interactive
-pause) is settled by the new send alone, where ooRexx settles the earlier send
-as well: its targets are sent <code>messageComplete</code> twice and the message keeps
-the earlier error. A failed send whose condition another condition replaces,
-one that a FINALLY clause of the code that made the send raises, is settled
-with its own condition all the same: ooRexx settles it with the next <code>SYNTAX</code>
-condition, or condition THROW raises, that code deals with (a replacing <code>SYNTAX</code>
-or thrown condition, one the clause catches itself, or the 4.1 an untrapped
-<code>HALT</code> becomes), and never where neither comes, so that its <code>result</code> waits for
-ever. The condition
-object <code>errorCondition</code> answers is fixed once the send is settled, where ooRexx
-writes into it afterwards: the trap that takes the send's condition adds its
-<code>INSTRUCTION</code>, and each trap of the condition <code>result</code> raises again sets its own
-<code>INSTRUCTION</code> and <code>POSITION</code>. A send that fails untrapped in an activity that
-<code>start</code> began is given an object of its own, where ooRexx gives it the object
-of the <code>start</code> message, which a trap of that message's <code>result</code> writes into.
-Where Rexx code changed the object's <code>CODE</code> or <code>ADDITIONAL</code>, ooRexx's <code>result</code>
-writes the <code>RC</code>, <code>ERRORTEXT</code> and <code>MESSAGE</code> it makes from them back into it, and
-an empty <code>ADDITIONAL</code> where that entry was removed
-(<a href="classes/message.html#r-class.message.deviation.189">rule</a>). Ruled by the owner on 2026-11-30, for
-a send made again on 2026-12-01, for a replaced condition on 2026-12-01, and
-for the fixed condition object on 2026-12-01, extended to <code>result</code>'s write-back
-on 2026-12-01.</p>
+<h2 id="189-a-failed-sends-condition-object-that-oorexx-changes-once-settled-or-shares-with-the-start-message"><a class="header" href="#189-a-failed-sends-condition-object-that-oorexx-changes-once-settled-or-shares-with-the-start-message">189. A failed send's condition object that ooRexx changes once settled, or shares with the <code>start</code> message</a></h2>
+<p>The condition object <code>errorCondition</code> answers for a failed send is fixed once
+the send is settled (<a href="classes/message.html#r-class.message.errorcondition.fixed">rule</a>), where
+ooRexx writes into it afterwards: the trap or CATCH clause that takes the
+send's condition adds its <code>INSTRUCTION</code>. A send that fails untrapped in an
+activity that <code>start</code> began is given an object of its own, where ooRexx gives
+it the object of the <code>start</code> message (<a href="classes/message.html#r-class.message.deviation.189">rule</a>).
+Ruled by the owner on 2026-12-01.</p>
 <h2 id="190-exit-in-a-call-traps-internal-routine-while-a-signal-trap-waits"><a class="header" href="#190-exit-in-a-call-traps-internal-routine-while-a-signal-trap-waits">190. EXIT in a CALL trap's internal routine while a SIGNAL trap waits</a></h2>
 <p>When a clause raised a condition that a <code>SIGNAL ON</code> trap takes and one that a
 <code>CALL ON</code> trap answered, the routine of the CALL trap runs before control goes

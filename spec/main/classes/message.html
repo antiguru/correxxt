@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="message"><a class="header" href="#message">Message</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Fundamental Classes &gt; Message Class; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; new (Class Method); Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; arguments; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; completed; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; errorCondition; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; halt; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; hasError; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; hasResult; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; messageComplete; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; messageName; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; notify; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; reply; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; replyWith; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; result; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; send; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; sendWith; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; start; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; startWith; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; target; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; triggered; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; wait; Builtin Classes &gt; Utility Classes &gt; AlarmNotification Class &gt; cancel</p>
-<p class="deviations">Deviations: D105, D107, D109, D113, D116, D118, D124, D173, D189</p>
+<p class="deviations">Deviations: D105, D109, D113, D116, D118, D124, D173, D189</p>
 <p>A <code>Message</code> object is a message that has been written down as an object: a
 target, the name of a message and its arguments. A program makes one with
 <code>new</code>, or gets one from the <code>start</code> and <code>startWith</code> methods of
@@ -311,7 +311,8 @@ before any string conversion. A value that provides neither form, such as
 <code>.nil</code>, raises <code>93.972</code>, an array of
 another size <code>93.946</code>, an array whose first item is missing <code>88.901</code>, an array
 with a first item that has no string value <code>88.909</code> and one with a second item
-that is not a class <code>88.914</code>. The null string is a name. The option that
+that is not a class <code>88.914</code>. The null string is a name, and a number, as a
+literal such as <code>12</code> or arithmetic gives it, names the message of its digits. The option that
 follows is the third argument, which says how the remaining arguments are read,
 as the next rule states. With no option, the message has no arguments. The
 answer is the new object, and what the object holds is shown by
@@ -353,6 +354,19 @@ bad: say arg(1) '=&gt;' condition('o')~code
 .message~new(t, .array~of("hello")) =&gt; 93.946
 .message~new(t, .array~of(.nil, .t)) =&gt; 88.909
 .message~new(t, .array~of("hello", 3)) =&gt; 88.914
+</code></pre>
+<pre><code class="language-rexx">o = .w~new
+m = .message~new(o, 12, 'I', 'a')
+say m~messageName m~send
+say .message~new(o, 3 + 4, 'I', 'b')~send
+::class w
+::method 12
+  return 'ran 12' arg(1)
+::method 7
+  return 'ran 7' arg(1)
+</code></pre>
+<pre><code class="language-output">12 ran 12 a
+ran 7 b
 </code></pre>
 <div class="rule" id="r-class.message.new.options"><a href="#r-class.message.new.options">[class.message.new.options]</a></div>
 <p>The option is a string whose first letter, in either case, is <code>I</code> (individual)
@@ -864,29 +878,27 @@ unknown NOSUCHZZ 2
 </code></pre>
 <div class="rule" id="r-class.message.send.settled"><a href="#r-class.message.send.settled">[class.message.send.settled]</a></div>
 <p>When the message of a <code>send</code>, <code>sendWith</code>, <code>messageComplete</code> or <code>triggered</code>
-ends with an error, it is settled once the code that made the send has done
-with the condition, and not before: then <code>completed</code> and <code>hasError</code> answer 1,
+ends with an error, it is settled as soon as the condition reaches the code
+that made the send, and once: then <code>completed</code> and <code>hasError</code> answer 1,
 <code>errorCondition</code> answers the condition object, and the targets that <code>notify</code>
 named are sent <code>messageComplete</code>, all at the same moment. Until then the
 message reads as one that has not been run. The code that made the send is the
-program, routine, method or internal routine running the clause with the
-send. The clauses of the string of an INTERPRET instruction are code of their
-own, as an internal routine's are, whose caller is the code running the
-INTERPRET, and a <code>SIGNAL ON</code> trap is that caller's, wherever it was set. Where that code takes the condition itself, with a <code>SIGNAL ON</code> trap that
-is on in it (<code>ANY</code> included, and a trap that an internal routine inherited) or
-with a CATCH clause of a block around the clause in the same code, the message
-is settled at once: before the FINALLY clauses of the blocks the condition
-leaves run, and before the handlers of the <code>CALL ON</code> traps that the clause took
-(<a href="../instructions/finally.html#r-instr.finally.handlers">handlers</a>). Where it does not, the message is
-settled as the condition leaves that code: after its FINALLY clauses have run,
-and before anything in its caller runs, the caller's own FINALLY clauses
-included. A message is only ever settled with the condition of its own send:
-a condition that a FINALLY clause of that code raises while the message waits
-settles nothing, whether the clause catches it or it ends the clause and
-replaces the one the message waits with, as <a href="#r-class.message.send.settled.replaced">the rule for a replaced
-condition</a> says. The condition object
-the message is given has no <code>INSTRUCTION</code> entry, and what takes the condition
-does not change it (<a href="#r-class.message.errorcondition.fixed">fixed</a>).</p>
+program, routine, method or internal routine running the clause with the send.
+The clauses of the string of an INTERPRET instruction are code of their own,
+as an internal routine's are, whose caller is the code running the INTERPRET.
+The message is settled before that code does anything with the condition:
+before a <code>SIGNAL ON</code> trap or a CATCH clause takes it, before the FINALLY clauses
+of the blocks it leaves run, and before the handlers of the <code>CALL ON</code> traps
+that the clause took (<a href="../instructions/finally.html#r-instr.finally.handlers">handlers</a>), whether that code
+takes the condition itself or it goes on to the caller. What those FINALLY
+clauses and handlers then do, a condition they raise included, does not change
+how the message was settled (<a href="#r-class.message.send.settled.replaced">replaced</a>).
+The condition object the message is given has no <code>INSTRUCTION</code> entry, and what
+takes the condition does not change it
+(<a href="#r-class.message.errorcondition.fixed">fixed</a>). The second example settles a
+send whose condition leaves an internal routine for an internal routine with a
+FINALLY clause and is caught further out, and a send whose code sends another
+message from a FINALLY clause.</p>
 <pre><code class="language-rexx">m = .message~new(.t~new, 'boom')
 m~notify(.n~new)
 signal on syntax name trapped
@@ -936,29 +948,70 @@ trapped: 1 1
 notified
 catch here, finally: 1 1
 caught: 1 1
-sender, finally: 0 0 The NIL object
 notified
+sender, finally: 1 1 a Directory
 caller, finally: 1 1
 caught by the caller
 </code></pre>
+<pre><code class="language-rexx">m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call outer m
+catch syntax
+  say 'caught:' m~completed m~hasError
+end
+signal on syntax name again
+r = m~result
+again: say 'result raised' condition('O')~code
+m = .message~new(.t~new, 'boom')
+m~notify(.n~new)
+do
+  call another m
+catch syntax
+  say 'caught:' m~completed m~hasError
+end
+exit
+outer:
+  do
+    call sender arg(1)
+  finally
+    say 'outer, finally:' arg(1)~completed
+  end
+  return
+sender:
+  arg(1)~send
+  return
+another:
+  do
+    arg(1)~send
+  finally
+    say 'another, finally:' .message~new(-1, 'abs')~send
+  end
+  return
+::class t
+::method boom
+  return 1/0
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+</code></pre>
+<pre><code class="language-output">notified
+outer, finally: 1
+caught: 1 1
+result raised 42.3
+notified
+another, finally: 1
+caught: 1 1
+</code></pre>
 <div class="rule" id="r-class.message.send.settled.replaced"><a href="#r-class.message.send.settled.replaced">[class.message.send.settled.replaced]</a></div>
-<p>Where a condition that a FINALLY clause of the code that made a failed send
-raises ends the clause and replaces the condition the message waits with
-(<a href="../instructions/finally.html#r-instr.finally.replace">replace</a>), the message is still settled with the
-condition object of its own send, whatever the other condition is and whatever
-then happens to it. It is settled as <a href="#r-class.message.send.settled">the settlement
-rule</a> says, with the other condition in place of
-its own: at once where that code takes the other condition itself, with a
-<code>SIGNAL ON</code> trap or a CATCH clause, and otherwise as the other condition, or
-the return a <code>RAISE</code> makes, ends that code, after its FINALLY clauses have run
-and before anything in its caller runs. Its condition object has no
-<code>INSTRUCTION</code> entry, since nothing took that condition, and <code>result</code> raises it
-again. A condition that the FINALLY clause raises and takes itself ends
-nothing: the message waits on and is settled as its own condition goes on.
-ooRexx differs (<a href="#r-class.message.deviation.189">Deviation 189</a>). In the
-example the FINALLY clause raises a <code>USER</code> condition that the caller catches,
-then a division by zero that ends the clause, then one that the clause
-catches itself.</p>
+<p>A condition that a FINALLY clause of the code that made a failed send raises
+does not change the message, whether it ends the clause and replaces the
+condition of the send (<a href="../instructions/finally.html#r-instr.finally.replace">replace</a>) or the clause takes
+it itself: the message was settled with the condition object of its own send
+before the clause ran, as <a href="#r-class.message.send.settled">the settlement rule</a>
+says, and <code>result</code> raises that condition again. In the example the FINALLY
+clause raises a <code>USER</code> condition that the caller catches, then a division by
+zero that ends the clause, then one that the clause catches itself.</p>
 <pre><code class="language-rexx">m = .message~new(.t~new, 'boom')
 m~notify(.n~new)
 do
@@ -1016,29 +1069,26 @@ exit
 ::method messageComplete
   say 'notified' arg(1)~errorCondition~code
 </code></pre>
-<pre><code class="language-output no-oracle">notified 40.1
+<pre><code class="language-output">notified 40.1
 caught USER BOOM 1 1 40.1
 result raised 40.1
 notified 40.1
 caught 42.3 40.1
-finally caught 42.3 0
 notified 40.1
+finally caught 42.3 1
 caught 40.1 40.1
 </code></pre>
-<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.message.send.settled.again"><a href="#r-class.message.send.settled.again">[class.message.send.settled.again]</a></div>
-<p>Where a message is sent again while a failed send of it waits to be settled,
-the new send replaces that send, as a new run of a message replaces what the
-last one left, whoever sends it again: the code that made the failed send, a
-routine or method that code calls, another activity, or a line typed at an
-interactive pause. The message is settled by the new send alone: its targets
-are sent <code>messageComplete</code> once for it, <code>result</code>, <code>hasError</code> and
-<code>errorCondition</code> answer for the new send only, and the condition of the earlier
-send settles nothing when it leaves the code that made it. Where anything but
-the code that made the failed send sends it again, ooRexx differs (<a href="#r-class.message.deviation.189">Deviation
-189</a>). In the example the FINALLY clause of the
-code that made the send sends the message again, and this time the send
-answers a result.</p>
+<p>A message whose failed send was settled may be sent again, by whatever code: a
+FINALLY clause of the code that made the failed send, a routine or method that
+code calls, another activity, or a line typed at an interactive pause. The new
+send replaces what the failed one left, as a new run of a message does: its
+targets are sent <code>messageComplete</code> again for it, and <code>result</code>, <code>hasError</code> and
+<code>errorCondition</code> answer for the new send only. In the first example the
+FINALLY clause of the code that made the send sends the message again, and this
+time the send answers a result; in the second another activity sends it again
+from that clause, and in the third a line typed at a pause there does (its
+trace output is dropped).</p>
 <pre><code class="language-rexx">t = .t~new
 m = .message~new(t, 'foo')
 m~notify(.n~new)
@@ -1070,19 +1120,109 @@ sender:
   say 'notified'
 </code></pre>
 <pre><code class="language-output">notified
+notified
 sent again: good
 caught 40.1
 1 0 good 1
 </code></pre>
+<pre><code class="language-rexx">t = .t~new
+m = .message~new(t, 'foo')
+m~notify(.n~new)
+do
+  call sender t, m
+catch syntax
+  say 'caught' condition('O')~code
+end
+say m~completed m~hasError (m~errorCondition == .nil)
+exit
+sender:
+  do
+    arg(2)~send
+  finally
+    arg(1)~ok = 1
+    say 'sent again:' .r~new~start('resend', arg(2))~result
+  end
+  return
+::class r
+::method resend
+  use arg m
+  m~send
+  return m~result
+::class t
+::attribute ok
+::method init
+  self~ok = 0
+::method foo
+  if self~ok then return 'good'
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+</code></pre>
+<pre><code class="language-output">notified
+notified
+sent again: good
+caught 40.1
+1 0 1
+</code></pre>
+<pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('t~ok = 1', 'm~send', '')))
+.traceoutput~destination(.sh~new)
+t = .t~new
+m = .message~new(t, 'foo')
+m~notify(.n~new)
+do
+  call sender
+catch syntax
+  say 'caught' condition('O')~code
+end
+say m~completed m~hasError (m~errorCondition == .nil)
+exit
+sender:
+  do
+    m~send
+  finally
+    trace ?r
+    nop
+    trace o
+  end
+  return
+::class t
+::attribute ok
+::method init
+  self~ok = 0
+::method foo
+  if self~ok then return 'good'
+  raise syntax 40.1 array('x')
+::class n inherit MessageNotification
+::method messageComplete
+  say 'notified'
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i &gt; a~items then return ''
+  return a[i]
+::class sh
+::method lineout
+  return 0
+</code></pre>
+<pre><code class="language-output">notified
+notified
+caught 40.1
+1 0 1
+</code></pre>
 <div class="rule" id="r-class.message.send.settled.pause"><a href="#r-class.message.send.settled.pause">[class.message.send.settled.pause]</a></div>
 <p>A line typed at an interactive pause (<a href="../environment/debugging.html#r-env.debugging.input.clause">lines</a>)
 is code of its own for <a href="#r-class.message.send.settled">the settlement rule</a>. A
-send the line makes that fails is settled when its condition ends the line,
-before the error is reported, or at once where a CATCH clause in the line
-takes the condition. A failed send of the paused code that still waits is not
-settled by a condition of the line, whether the condition ends the line or a
-CATCH clause in the line takes it: the paused code settles it as the rule says.
-The trace output is dropped in the example.</p>
+send the line makes that fails is settled as its condition reaches the line,
+before the error is reported or a CATCH clause in the line takes the
+condition. A condition of the line settles nothing the paused code sent: a
+failed send of the paused code was settled before anything of that code ran
+after it, as the rule says. The trace output is dropped in the example.</p>
 <pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('x = 1/0', -
   'do; x = 1/0; catch syntax; nop; end', 'say "line:" m~completed', '')))
 .traceoutput~destination(.sh~new)
@@ -1123,8 +1263,8 @@ sender:
 ::method lineout
   return 0
 </code></pre>
-<pre><code class="language-output">line: 0
-notified
+<pre><code class="language-output">notified
+line: 1
 caught 40.1
 </code></pre>
 <div class="rule" id="r-class.message.sendwith"><a href="#r-class.message.sendwith">[class.message.sendwith]</a></div>
@@ -2342,27 +2482,6 @@ pack ran
 secret ran
 pack ran
 </code></pre>
-<div class="rule" id="r-class.message.deviation.107"><a href="#r-class.message.deviation.107">[class.message.deviation.107]</a></div>
-<p>A string that names a number is the same string to every message, as
-<a href="object.html#r-class.object.deviation.107">the Object rule</a> states, and a number literal
-such as <code>12</code> is accepted as the name of <code>new</code>: the message object has the
-name <code>12</code>, and runs the method of that name. ooRexx raises <code>SYNTAX 93.946</code>
-for a name stored as a whole number, as a literal or arithmetic gives, and for
-the same characters in quotes once the literal occurs in the program
-(<a href="../deviations.html#107-number-literals-are-ordinary-strings">Deviation 107</a>).</p>
-<pre><code class="language-rexx">o = .w~new
-m = .message~new(o, 12, 'I', 'a')
-say m~messageName m~send
-say .message~new(o, 3 + 4, 'I', 'b')~send
-::class w
-::method 12
-  return 'ran 12' arg(1)
-::method 7
-  return 'ran 7' arg(1)
-</code></pre>
-<pre><code class="language-output">12 ran 12 a
-ran 7 b
-</code></pre>
 <div class="rule" id="r-class.message.deviation.109"><a href="#r-class.message.deviation.109">[class.message.deviation.109]</a></div>
 <p>An instance of a subclass of <code>String</code> that is the message name of <code>new</code> is
 read by its own characters, and <code>MAKESTRING</code> and <code>STRING</code> are not sent to it
@@ -2522,254 +2641,39 @@ bad: say arg(1) '=&gt;' condition('o')~code
 .message~new(t, 'count')~replyWith(t, a) =&gt; 88.913
 </code></pre>
 <div class="rule" id="r-class.message.deviation.189"><a href="#r-class.message.deviation.189">[class.message.deviation.189]</a></div>
-<p>A message whose send ended with an error is settled as <a href="#r-class.message.send.settled">the settlement
-rule</a> says in cases where ooRexx never
-settles it (<a href="../deviations.html">Deviation 189</a>): where the condition leaves an
-internal routine that made the send for an internal routine with a FINALLY
-clause, and a CATCH clause further out takes it; and where the code that made
-the send does not take the condition and a FINALLY clause of that code sends
-another message before the condition leaves it. ooRexx leaves the message with
-<code>completed</code> and <code>hasError</code> 0 for good and sends its targets nothing, and in the
-first case <code>result</code> waits for ever. On ooRexx the first example prints <code>0</code> for
-<code>outer, finally</code> and <code>0 0</code> for each <code>caught</code>, prints no <code>notified</code>, and does
-not end. A failed send that waits to be settled and that anything but the code
-that made it sends again (a routine or method that code calls, another
-activity, or a line typed at an interactive pause) is settled by the new send
-alone, as <a href="#r-class.message.send.settled.again">the rule for a send made again</a>
-says. ooRexx settles the earlier send as well when its condition leaves the
-code that made it: it sends the targets <code>messageComplete</code> a second time, and
-the message answers the earlier send's error, <code>hasError</code> 1 and <code>result</code>
-raising it, even where the new send answered a result. In the second example
-another activity sends the message again, in the third a line typed at a pause
-does (its trace output is dropped). On ooRexx each of these prints <code>notified</code>
-twice and ends with <code>1 1 0</code>.
-Where a condition that a FINALLY clause raises replaces the condition a failed
-send waits with, the message is settled with its own condition, as <a href="#r-class.message.send.settled.replaced">the rule
-for a replaced condition</a> says. ooRexx
-settles it with the next <code>SYNTAX</code> condition, or condition that THROW raises,
-that the code that made the send deals with instead: a <code>SYNTAX</code> or thrown
-condition that replaces the waiting one, one that the FINALLY clause raises and
-catches itself, or the 4.1 that an untrapped <code>HALT</code> becomes. Where neither
-comes, as where the clause raises a <code>USER</code>, <code>HALT</code> or <code>ERROR</code> condition with
-RAISE that a trap takes or that ends that code, or
-a trap of that code takes a <code>NOVALUE</code> condition, ooRexx never settles it, and
-its <code>result</code> waits for ever. In the fourth example the FINALLY clause catches
-a division by zero, then raises one, then raises a <code>USER</code> condition. On ooRexx
-it prints <code>notified 42.3</code> before <code>finally caught 42.3 1</code>, <code>caught 40.1 42.3</code>,
-then <code>notified 42.3</code> and <code>caught 42.3 42.3</code>, and for the <code>USER</code> condition no
-<code>notified</code> and <code>caught 0 0</code>.
-The condition object that <code>errorCondition</code> answers is fixed once the send is
-settled, as <a href="#r-class.message.errorcondition.fixed">the rule</a> says. ooRexx
-writes into it afterwards: the trap or CATCH clause that takes the condition of
-the send gives it an <code>INSTRUCTION</code> entry, and each trap of the condition that
-<code>result</code> raises again sets its <code>INSTRUCTION</code> and <code>POSITION</code> to its own, so that
-what the object holds depends on what was last done with <code>result</code>. For a send
-that fails with nothing to take its condition in an activity that <code>start</code>
-began, ooRexx gives the message the object that the message of the <code>start</code>
-answers, so that a trap of that message's <code>result</code> writes into it as well.
-Where Rexx code changed the <code>CODE</code> or <code>ADDITIONAL</code> of the object, ooRexx's
-<code>result</code> writes the <code>RC</code>, <code>ERRORTEXT</code> and <code>MESSAGE</code> it makes from them back
-into it, and an empty <code>ADDITIONAL</code> where that entry was removed. On
-ooRexx the example of that rule prints <code>caught CATCH 1</code>, <code>result 42.3 CATCH 0 1 0</code> twice and <code>started 1 0</code>.</p>
+<p>The condition object that <code>errorCondition</code> answers for a failed send is fixed
+once the send is settled, as <a href="#r-class.message.errorcondition.fixed">the rule</a>
+says, where ooRexx writes into it afterwards (<a href="../deviations.html">Deviation 189</a>):
+the trap or CATCH clause that takes the condition of the send, in the code that
+made it or further out, gives it an <code>INSTRUCTION</code> entry. For a send that fails
+with nothing to take its condition in an activity that <code>start</code> began, ooRexx
+gives the message the object that the message of the <code>start</code> answers. On ooRexx
+the example of that rule prints <code>caught CATCH 1</code>, <code>result 42.3 CATCH 0 1 1</code>
+twice and <code>started 1 0</code>, and the example here prints <code>caught 1</code> and
+<code>started 1</code>.</p>
 <pre><code class="language-rexx">m = .message~new(.t~new, 'boom')
-m~notify(.n~new)
 do
-  call outer m
+  call sender m
 catch syntax
-  say 'caught:' m~completed m~hasError
+  say 'caught' m~errorCondition~hasIndex('INSTRUCTION')
 end
-signal on syntax name again
-r = m~result
-again: say 'result raised' condition('O')~code
 m = .message~new(.t~new, 'boom')
-m~notify(.n~new)
-do
-  call another m
-catch syntax
-  say 'caught:' m~completed m~hasError
-end
+r = .t~new~start('run', m)
+r~wait
+say 'started' (m~errorCondition == r~errorCondition)
 exit
-outer:
-  do
-    call sender arg(1)
-  finally
-    say 'outer, finally:' arg(1)~completed
-  end
-  return
 sender:
   arg(1)~send
-  return
-another:
-  do
-    arg(1)~send
-  finally
-    say 'another, finally:' .message~new(-1, 'abs')~send
-  end
   return
 ::class t
 ::method boom
   return 1/0
-::class n inherit MessageNotification
-::method messageComplete
-  say 'notified'
-</code></pre>
-<pre><code class="language-output">notified
-outer, finally: 1
-caught: 1 1
-result raised 42.3
-another, finally: 1
-notified
-caught: 1 1
-</code></pre>
-<pre><code class="language-rexx">t = .t~new
-m = .message~new(t, 'foo')
-m~notify(.n~new)
-do
-  call sender t, m
-catch syntax
-  say 'caught' condition('O')~code
-end
-say m~completed m~hasError (m~errorCondition == .nil)
-exit
-sender:
-  do
-    arg(2)~send
-  finally
-    arg(1)~ok = 1
-    say 'sent again:' .r~new~start('resend', arg(2))~result
-  end
-  return
-::class r
-::method resend
+::method run
   use arg m
   m~send
-  return m~result
-::class t
-::attribute ok
-::method init
-  self~ok = 0
-::method foo
-  if self~ok then return 'good'
-  raise syntax 40.1 array('x')
-::class n inherit MessageNotification
-::method messageComplete
-  say 'notified'
 </code></pre>
-<pre><code class="language-output">notified
-sent again: good
-caught 40.1
-1 0 1
-</code></pre>
-<pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('t~ok = 1', 'm~send', '')))
-.traceoutput~destination(.sh~new)
-t = .t~new
-m = .message~new(t, 'foo')
-m~notify(.n~new)
-do
-  call sender
-catch syntax
-  say 'caught' condition('O')~code
-end
-say m~completed m~hasError (m~errorCondition == .nil)
-exit
-sender:
-  do
-    m~send
-  finally
-    trace ?r
-    nop
-    trace o
-  end
-  return
-::class t
-::attribute ok
-::method init
-  self~ok = 0
-::method foo
-  if self~ok then return 'good'
-  raise syntax 40.1 array('x')
-::class n inherit MessageNotification
-::method messageComplete
-  say 'notified'
-::class in
-::method init
-  expose a i
-  use arg a
-  i = 0
-::method linein
-  expose a i
-  i += 1
-  if i &gt; a~items then return ''
-  return a[i]
-::class sh
-::method lineout
-  return 0
-</code></pre>
-<pre><code class="language-output">notified
-caught 40.1
-1 0 1
-</code></pre>
-<pre><code class="language-rexx">m = .message~new(.t~new, 'boom')
-m~notify(.n~new)
-do
-  call caught m
-catch syntax
-  say 'caught' condition('O')~code m~errorCondition~code
-end
-m = .message~new(.t~new, 'boom')
-m~notify(.n~new)
-do
-  call divide m
-catch syntax
-  say 'caught' condition('O')~code m~errorCondition~code
-end
-m = .message~new(.t~new, 'boom')
-m~notify(.n~new)
-do
-  call user m
-catch user boom
-  say 'caught' m~completed m~hasError
-end
-exit
-::routine caught
-  use arg m
-  do
-    m~send
-  finally
-    do
-      x = 1/0
-    catch syntax
-      say 'finally caught' condition('O')~code m~completed
-    end
-  end
-::routine divide
-  use arg m
-  do
-    m~send
-  finally
-    x = 1/0
-  end
-::routine user
-  use arg m
-  do
-    m~send
-  finally
-    raise user boom
-  end
-::class t
-::method boom
-  raise syntax 40.1 array('x')
-::class n inherit MessageNotification
-::method messageComplete
-  say 'notified' arg(1)~errorCondition~code
-</code></pre>
-<pre><code class="language-output">finally caught 42.3 0
-notified 40.1
-caught 40.1 40.1
-notified 40.1
-caught 42.3 40.1
-notified 40.1
-caught 1 1
+<pre><code class="language-output">caught 0
+started 0
 </code></pre>
 
                     </main>

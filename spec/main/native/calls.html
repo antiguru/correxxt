@@ -253,8 +253,8 @@ end
 ::class n6zqs
 ::method raise external 'LIBRARY specfixture FxMethodRaise'
 </code></pre>
-<pre><code class="language-output">routine The Array class / The Array class
-method The Array class / The Array class
+<pre><code class="language-output">routine The String class / The Array class
+method The String class / The Array class
 </code></pre>
 <div class="rule" id="r-native.calls.count"><a href="#r-native.calls.count">[native.calls.count]</a></div>
 <p>A required argument that is omitted raises <code>SYNTAX 88.901</code>, and more arguments
@@ -314,13 +314,15 @@ the object as it is.</p>
 </code></pre>
 <div class="rule" id="r-native.calls.deviation.173"><a href="#r-native.calls.deviation.173">[native.calls.deviation.173]</a></div>
 <p><code>IsString</code> answers true for every instance of String, so equal strings get
-the same answer however they were made, and <code>DecodeConditionInfo</code> reports a
-condition's description whenever it is an instance of String (<a href="../deviations.html">Deviation
-173</a>). ooRexx answers false for a number that an operator
-made and for some numbers written as literals, whose internal form is a number
-object rather than a string: <code>12</code>, <code>'12'</code> and <code>10000000000</code> among them, but not
-<code>3.5</code> or <code>'0'</code>. Its <code>DecodeConditionInfo</code> reports no description where the
-description is such a number, as for <code>RAISE USER BOOM DESCRIPTION (2 + 3)</code>.</p>
+the same answer however they were made (<a href="../deviations.html">Deviation 173</a>).
+ooRexx answers false for a number that an operator made and for some numbers
+written as literals, whose internal form is a number object rather than a
+string: <code>12</code>, <code>'12'</code> and <code>10000000000</code> among them, but not <code>3.5</code> or <code>'0'</code>.
+The same holds for the description that <code>DecodeConditionInfo</code> reports from a
+condition directory whose <code>DESCRIPTION</code> entry holds such a number: ooRexx
+reports none for <code>2 + 3</code> or <code>12</code>. A <code>RAISE</code> or <code>THROW</code> converts its
+description to a string first, so only a directory built by a program has
+such an entry.</p>
 <pre><code class="language-rexx">say fxIsString(80 + 1) fxIsString(1 + .1) fxIsString(1 / 3) fxIsString(-1.1),
   fxIsString(12) fxIsString('12') fxIsString(3.5) (1 / 3)~class~id
 ::requires 'specfixture' LIBRARY
@@ -824,6 +826,24 @@ signal Array Array
 caught Array 2
 syntax 41.1 Array
 </code></pre>
+<pre><code class="language-rexx">.traceoutput~destination(.errorCodes~new)
+call r
+r: procedure
+  d = .directory~new
+  d~condition = 'USER BADCOUNT'
+  d~description = .sub~new('three')
+  call fxthrowobject d
+::requires 'specfixture' LIBRARY
+::class sub subclass string
+::class errorCodes
+::method unknown
+  use arg name, args
+  parse value args[1] with first code .
+  if first == 'Error' &amp; code \== '4' then .output~lineout(code)
+</code></pre>
+<pre><code class="language-output rc=252">4.1:
+</code></pre>
+<p class="example-status">Exit code 252.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.errorCodes~new)
 d = .directory~new
 d~condition = 'ERROR'

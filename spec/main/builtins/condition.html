@@ -333,8 +333,10 @@ rq: raise syntax 40.1 additional ('ad') return
 </code></pre>
 <div class="rule" id="r-bif.condition.description.object"><a href="#r-bif.condition.description.object">[bif.condition.description.object]</a></div>
 <p>The answer of <code>D</code> is the object that the DESCRIPTION entry of the condition
-object holds, not a string made from it, so a RAISE whose DESCRIPTION is an
-array makes <code>D</code> answer that array, which is equal to the entry.</p>
+object holds. A RAISE or THROW keeps there the string value of its DESCRIPTION
+(<a href="../instructions/raise.html#r-instr.raise.description">the DESCRIPTION rule</a>), so a DESCRIPTION that is
+an array makes <code>D</code> answer a String of its items joined by a newline, equal to
+the entry.</p>
 <pre><code class="language-rexx">call on user u name h
 call r
 exit
@@ -342,9 +344,11 @@ r: raise user u description (.array~of(1, 2)) return
 h: o = condition('o')
   d = condition('d')
   say d~class '/' (d == o~description) '/' o~description~class
+  say d~changestr('0a'x, '+')
   return
 </code></pre>
-<pre><code class="language-output">The Array class / 1 / The Array class
+<pre><code class="language-output">The String class / 1 / The String class
+1+2
 </code></pre>
 <div class="rule" id="r-bif.condition.extra"><a href="#r-bif.condition.extra">[bif.condition.extra]</a></div>
 <p>After a trap has caught a SYNTAX condition, the option <code>E</code> answers the subcode

@@ -1188,8 +1188,8 @@ nothing is found, raises NOMETHOD (<code>SYNTAX 97.1</code> when untrapped) when
 no <code>UNKNOWN</code>, and is checked for access as if the code that called <code>send</code> had
 sent it, so <code>send('secret')</code> from outside the class raises <code>97.2</code> for a
 private method that no <code>UNKNOWN</code> takes. The name is taken in upper case, and a
-number literal such as <code>12</code> names the message <code>12</code>, as the same characters in
-quotes do (<a href="#r-class.object.deviation.107">Deviation 107</a>). The first argument
+number literal such as <code>12</code>, or a number that arithmetic made, names the
+message of its digits, as the same characters in quotes do. The first argument
 is a string, or an array of two items, the name and a class, which starts the
 search at that class as <a href="methods.html#r-class.methods.scoped.send">the scoped send rule</a>
 says. An object that is not a string is sent <code>request</code> with the argument
@@ -1217,6 +1217,7 @@ say o~send(.array~of('hello', .w), 'A', 'B')
 u = .watcher~new
 say u~send('nosuchzz', 1, 2)
 say o~send('inside', 'secret') o~send('pack')
+say o~send(12, 'a') o~send(3 + 9, 'b') o~send('12', 'c')
 call try 'o~send'
 call try 'o~send(.nil)'
 call try 'o~send("", "x")'
@@ -1251,6 +1252,8 @@ bad: say arg(1) '=&gt;' condition('o')~code
 ::method inside
   return self~send(arg(1))
 ::method nothing
+::method 12
+  return 'ran 12' arg(1)
 ::class watcher
 ::method unknown
   return 'unknown' arg(1) arg(2)~items
@@ -1261,6 +1264,7 @@ Hello W, I am F
 Hello A, I am B
 unknown NOSUCHZZ 2
 secret ran pack ran
+ran 12 a ran 12 b ran 12 c
 o~send =&gt; 88.901
 o~send(.nil) =&gt; 93.972
 o~send("", "x") =&gt; a Wx
@@ -2123,29 +2127,17 @@ raises <code>97.2</code> for every started private message and <code>97.1</code>
 </code></pre>
 <div class="rule" id="r-class.object.deviation.107"><a href="#r-class.object.deviation.107">[class.object.deviation.107]</a></div>
 <p>A string that names a number is the same string to every message, however it
-was written or computed. A number literal such as <code>12</code> used as the message
-name of <code>send</code>, <code>sendWith</code>, <code>start</code> or <code>startWith</code> names the message <code>12</code>, and
-<code>request('ARRAY')</code> sent
-to it answers the array that <code>makeArray</code> answers, as it does for the string
-<code>'12'</code> and for the result of arithmetic. ooRexx raises <code>SYNTAX 93.946</code> for the
-first and answers <code>.nil</code> for the second when the number is stored as a whole
-number, as a whole-number literal or the result of arithmetic is; equal
-literals of a program share one stored value, so a quoted <code>'12'</code> behaves the
-same way when the literal <code>12</code> was used before it
+was written or computed. <code>request('ARRAY')</code> sent to a number literal such as
+<code>12</code> answers the array that <code>makeArray</code> answers, as it does for the string
+<code>'12'</code> and for the result of arithmetic. ooRexx answers <code>.nil</code> when the number
+is stored as a whole number, as a whole-number literal or the result of
+arithmetic is; equal literals of a program share one stored value, so a quoted
+<code>'12'</code> behaves the same way when the literal <code>12</code> was used before it
 (<a href="../deviations.html">Deviation 107</a>).</p>
-<pre><code class="language-rexx">o = .w~new
-say o~send(12, 'a') o~send('12', 'b')
-m = o~start(12, 'c')
-say m~result
-say 12~request('ARRAY')~class~id (3 + 4)~request('ARRAY')~class~id
+<pre><code class="language-rexx">say 12~request('ARRAY')~class~id (3 + 4)~request('ARRAY')~class~id
 say '12'~request('ARRAY')~class~id 12~makeArray~class~id
-::class w
-::method 12
-  return 'ran 12' arg(1)
 </code></pre>
-<pre><code class="language-output">ran 12 a ran 12 b
-ran 12 c
-Array Array
+<pre><code class="language-output">Array Array
 Array Array
 </code></pre>
 <div class="rule" id="r-class.object.deviation.183"><a href="#r-class.object.deviation.183">[class.object.deviation.183]</a></div>

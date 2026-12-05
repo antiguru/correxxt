@@ -623,8 +623,9 @@ value line shows the default's name.</p>
 <h2 id="82-closing-lineout-on-a-fifo"><a class="header" href="#82-closing-lineout-on-a-fifo">82. Closing LINEOUT on a FIFO</a></h2>
 <p>A LINEOUT that closes a FIFO consumes no input. ooRexx consumes a byte.</p>
 <h2 id="83-withdrawn"><a class="header" href="#83-withdrawn">83. Withdrawn</a></h2>
-<p>RAISE keeps its DESCRIPTION as the object and converts it at every
-<code>CONDITION('D')</code>, as ooRexx does.</p>
+<p>RAISE keeps its DESCRIPTION as ooRexx does: the string value of the
+expression, taken at the clause, since ooRexx r13762
+(<a href="instructions/raise.html#r-instr.raise.description">the DESCRIPTION rule</a>, #1241).</p>
 <h2 id="84-emptying-a-table-during-remove"><a class="header" href="#84-emptying-a-table-during-remove">84. Emptying a Table during REMOVE</a></h2>
 <p>When an index's equality method empties its Table, Relation, Set or Bag during
 REMOVE, or the argument's empties a Table, Relation, StringTable, Set or Bag
@@ -775,17 +776,14 @@ the condition that the entry names at that moment, and <code>OFF</code> when no 
 that name as the entry spells it.</p>
 <h2 id="107-number-literals-are-ordinary-strings"><a class="header" href="#107-number-literals-are-ordinary-strings">107. Number literals are ordinary strings</a></h2>
 <p>A string that names a number is the same string to every message, however it
-was written or computed. A number literal such as <code>12</code> used as the message
-name of <code>send</code>, <code>sendWith</code>, <code>start</code>, <code>startWith</code> or <code>Message~new</code> names the
-message <code>12</code>, and <code>request('ARRAY')</code> sent to it answers the array that
-<code>makeArray</code> answers.
-ooRexx raises <code>SYNTAX 93.946</code> for the first and answers <code>.nil</code> for the second
-when the number is stored as a whole number, as a whole-number literal or the
-result of arithmetic is. Equal literals of a program share one stored value,
-so a quoted <code>'12'</code> behaves the same way when the literal <code>12</code> was used before
-it. The same storage shows where a string is read as text: an item of an
-<code>Array</code> whose <code>objectName</code> answers such a number is written by <code>makeString</code>
-and <code>toString</code> as the digits; ooRexx writes bytes of its stored form.</p>
+was written or computed. <code>request('ARRAY')</code> sent to a number literal such as
+<code>12</code> answers the array that <code>makeArray</code> answers. ooRexx answers <code>.nil</code> when the
+number is stored as a whole number, as a whole-number literal or the result of
+arithmetic is. Equal literals of a program share one stored value, so a quoted
+<code>'12'</code> behaves the same way when the literal <code>12</code> was used before it. The same
+storage shows where a string is read as text: an item of an <code>Array</code> whose
+<code>objectName</code> answers such a number is written by <code>makeString</code> and <code>toString</code>
+as the digits; ooRexx writes bytes of its stored form.</p>
 <h2 id="108-withdrawn"><a class="header" href="#108-withdrawn">108. Withdrawn</a></h2>
 <p>A supplier that is not a Supplier: interrexx raises <code>SYNTAX 98.994</code> as ooRexx
 does since upstream bug #2152, ruled by the owner on 2026-11-20 (#855).</p>
@@ -1241,23 +1239,26 @@ that an operator made included, so equal strings get the same answer however
 they were made. ooRexx answers false for a number that an operator made and for
 some numbers written as literals, such as <code>12</code>, <code>'12'</code> and <code>10000000000</code>, whose
 internal form is a number object rather than a string, and true for others,
-such as <code>3.5</code> and <code>'0'</code>. The same test decides whether its
-<code>DecodeConditionInfo</code> reports a condition's description: interrexx reports a
-description that is any instance of String, where ooRexx reports none for a
-description such as <code>2 + 3</code>. So does whether <code>Message~result</code> takes the <code>CODE</code>
-of a changed SYNTAX condition object: interrexx takes any instance of String
+such as <code>3.5</code> and <code>'0'</code>. The same test decides whether the native API's
+<code>DecodeConditionInfo</code> reports the description of a condition object whose
+<code>DESCRIPTION</code> entry was set to a number, as a program may set it in a condition
+directory: interrexx reports it for any instance of String, where ooRexx
+reports none for a number such as <code>2 + 3</code> or <code>12</code>. So does whether <code>Message~result</code> takes
+the <code>CODE</code> of a changed SYNTAX condition object: interrexx takes any instance of String
 that names an error number, where ooRexx raises <code>SYNTAX 93.900</code> for a number an
-operator made, such as <code>40.1 + 0</code>. So does whether a thrown condition that
-nothing takes is reported as <code>SYNTAX 4.901</code> with its description: interrexx does
-so for any instance of String that is not null, where ooRexx reports
-<code>SYNTAX 4.1</code> for a number an operator made and for some numbers written as
-literals, such as <code>1 + 2</code> and <code>12</code>. For the THROW instruction it does so for an
-instance of a subclass of String too, which ooRexx reports as <code>SYNTAX 4.1</code>;
-for the native API's <code>ThrowObject</code>, whose test is <code>IsString</code>, such an instance
-is <code>SYNTAX 4.1</code> on both. So does whether the native API's <code>Throw</code> takes
+operator made, such as <code>40.1 + 0</code>. So does whether a condition object that the
+native API's <code>ThrowObject</code> throws, and that nothing takes, is reported as
+<code>SYNTAX 4.901</code> with its description: interrexx does so for a description that is
+an instance of String and not null, a number an operator made and a number
+written as a literal such as <code>12</code> included, where ooRexx reports <code>SYNTAX 4.1</code>
+for such a number, as <code>ThrowObject</code> does not convert the description. An
+instance of a subclass of String, which <code>IsString</code> refuses, is <code>SYNTAX 4.1</code> on
+both. <code>THROW</code> converts its description, and reports <code>4.901</code> on both. So does
+whether the native API's <code>Throw</code> takes
 a number as its description: interrexx takes one, where ooRexx raises
 <code>SYNTAX 93.900</code> for a number such as <code>1 + 2</code>. Ruled by the
-owner on 2026-11-21 (#891), and for THROW on 2026-11-29.</p>
+owner on 2026-11-21 (#891), and for THROW on 2026-11-29, narrowed to <code>ThrowObject</code>
+on 2026-12-03 (#1241).</p>
 <h2 id="174-an-operand-made-by-an-operation-takes-part-with-the-digits-it-shows"><a class="header" href="#174-an-operand-made-by-an-operation-takes-part-with-the-digits-it-shows">174. An operand made by an operation takes part with the digits it shows</a></h2>
 <p>An operand that an earlier arithmetic operation produced takes part in the next
 one with the digits of the number it is written as, trailing zeros included, as
@@ -1438,18 +1439,17 @@ feature like one of them, interrexx follows ooRexx's form and the feature
 leaves this Deviation. Ruled by the owner, who also ruled that the faults of
 a feature use codes ooRexx already defines (25.924, and error 15 for
 <code>UNICODE_LITERALS</code>).</p>
-<h2 id="187-traceback-of-a-halt-or-nomethod-raised-below-a-block-with-catch-or-finally"><a class="header" href="#187-traceback-of-a-halt-or-nomethod-raised-below-a-block-with-catch-or-finally">187. Traceback of a HALT or NOMETHOD raised below a block with CATCH or FINALLY</a></h2>
-<p>An untrapped HALT or NOMETHOD that a RAISE with no RETURN raises in an
-internal routine or an INTERPRET ends the program with a traceback that shows
-each clause at the indentation of its block, as for any other block. ooRexx
-shows a clause of that traceback that is inside a DO, LOOP or SELECT block
-with CATCH or FINALLY clauses, in the internal routines and INTERPRET text the
-condition leaves and in the program, routine or method they belong to, at the
-indentation of the outermost such block around it: the RAISE in such a block
-of an internal routine, and the CALL or INTERPRET clause in such a block of the
-routine that called it. A RAISE in the code of the program, routine or method
-itself, and the levels that call it, keep their indentation on both
-(<a href="instructions/catch.html#r-instr.catch.deviation.187">rule</a>). Ruled by the owner on 2026-11-27.</p>
+<h2 id="187-traceback-of-a-halt-or-nomethod-raised-below-a-block-with-finally"><a class="header" href="#187-traceback-of-a-halt-or-nomethod-raised-below-a-block-with-finally">187. Traceback of a HALT or NOMETHOD raised below a block with FINALLY</a></h2>
+<p>The SYNTAX error that an untrapped HALT or NOMETHOD becomes, when a RAISE with
+no RETURN raises it in an internal routine or an INTERPRET, has a traceback
+that shows each clause at the indentation of its block, as for any other
+block. ooRexx shows a clause of that traceback that is inside a DO, LOOP or
+SELECT block with a FINALLY clause, in the internal routines and INTERPRET
+text the error leaves, at the indentation of the outermost such block around
+it. A block with CATCH clauses and no FINALLY clause, and the blocks of the
+program, routine or method that the RAISE belongs to, keep their indentation
+on both (<a href="instructions/finally.html#r-instr.finally.deviation.187">rule</a>). Ruled by the owner on
+2026-11-27.</p>
 <h2 id="188-the-finally-clause-after-a-return-exit-or-signal-typed-at-a-pause"><a class="header" href="#188-the-finally-clause-after-a-return-exit-or-signal-typed-at-a-pause">188. The FINALLY clause after a RETURN, EXIT or SIGNAL typed at a pause</a></h2>
 <p>A RETURN, EXIT or SIGNAL typed at an interactive trace pause in a block with a
 FINALLY clause leaves the block as the same instruction in the program does:
@@ -1459,40 +1459,14 @@ itself after a typed RETURN or SIGNAL, and without tracing anything of the
 clause after a typed EXIT
 (<a href="instructions/finally.html#r-instr.finally.deviation.188">rule</a>). Ruled by the owner on 2026-11-27, and
 for EXIT and SIGNAL on 2026-11-28.</p>
-<h2 id="189-a-failed-send-that-oorexx-never-settles-settles-twice-settles-with-another-condition-or-changes-once-settled"><a class="header" href="#189-a-failed-send-that-oorexx-never-settles-settles-twice-settles-with-another-condition-or-changes-once-settled">189. A failed send that ooRexx never settles, settles twice, settles with another condition, or changes once settled</a></h2>
-<p>A message whose <code>send</code>, <code>sendWith</code>, <code>messageComplete</code> or <code>triggered</code> ended with
-an error is settled, as <a href="classes/message.html#r-class.message.send.settled">the rule</a> says, in two
-cases where ooRexx leaves it unsettled for good: <code>completed</code> and <code>hasError</code>
-stay 0, <code>errorCondition</code> stays <code>.nil</code>, its targets are sent nothing, and
-<code>result</code> waits for ever. The first is a condition that leaves the internal
-routine that made the send for an internal routine with a FINALLY clause, and
-that a CATCH clause further out takes. The second is a condition that the code
-that made the send does not take, where a FINALLY clause of that code sends
-another message before the condition leaves it. A failed send that waits to be
-settled and that anything but the code that made it sends again (a routine or
-method that code calls, another activity, or a line typed at an interactive
-pause) is settled by the new send alone, where ooRexx settles the earlier send
-as well: its targets are sent <code>messageComplete</code> twice and the message keeps
-the earlier error. A failed send whose condition another condition replaces,
-one that a FINALLY clause of the code that made the send raises, is settled
-with its own condition all the same: ooRexx settles it with the next <code>SYNTAX</code>
-condition, or condition THROW raises, that code deals with (a replacing <code>SYNTAX</code>
-or thrown condition, one the clause catches itself, or the 4.1 an untrapped
-<code>HALT</code> becomes), and never where neither comes, so that its <code>result</code> waits for
-ever. The condition
-object <code>errorCondition</code> answers is fixed once the send is settled, where ooRexx
-writes into it afterwards: the trap that takes the send's condition adds its
-<code>INSTRUCTION</code>, and each trap of the condition <code>result</code> raises again sets its own
-<code>INSTRUCTION</code> and <code>POSITION</code>. A send that fails untrapped in an activity that
-<code>start</code> began is given an object of its own, where ooRexx gives it the object
-of the <code>start</code> message, which a trap of that message's <code>result</code> writes into.
-Where Rexx code changed the object's <code>CODE</code> or <code>ADDITIONAL</code>, ooRexx's <code>result</code>
-writes the <code>RC</code>, <code>ERRORTEXT</code> and <code>MESSAGE</code> it makes from them back into it, and
-an empty <code>ADDITIONAL</code> where that entry was removed
-(<a href="classes/message.html#r-class.message.deviation.189">rule</a>). Ruled by the owner on 2026-11-30, for
-a send made again on 2026-12-01, for a replaced condition on 2026-12-01, and
-for the fixed condition object on 2026-12-01, extended to <code>result</code>'s write-back
-on 2026-12-01.</p>
+<h2 id="189-a-failed-sends-condition-object-that-oorexx-changes-once-settled-or-shares-with-the-start-message"><a class="header" href="#189-a-failed-sends-condition-object-that-oorexx-changes-once-settled-or-shares-with-the-start-message">189. A failed send's condition object that ooRexx changes once settled, or shares with the <code>start</code> message</a></h2>
+<p>The condition object <code>errorCondition</code> answers for a failed send is fixed once
+the send is settled (<a href="classes/message.html#r-class.message.errorcondition.fixed">rule</a>), where
+ooRexx writes into it afterwards: the trap or CATCH clause that takes the
+send's condition adds its <code>INSTRUCTION</code>. A send that fails untrapped in an
+activity that <code>start</code> began is given an object of its own, where ooRexx gives
+it the object of the <code>start</code> message (<a href="classes/message.html#r-class.message.deviation.189">rule</a>).
+Ruled by the owner on 2026-12-01.</p>
 <h2 id="190-exit-in-a-call-traps-internal-routine-while-a-signal-trap-waits"><a class="header" href="#190-exit-in-a-call-traps-internal-routine-while-a-signal-trap-waits">190. EXIT in a CALL trap's internal routine while a SIGNAL trap waits</a></h2>
 <p>When a clause raised a condition that a <code>SIGNAL ON</code> trap takes and one that a
 <code>CALL ON</code> trap answered, the routine of the CALL trap runs before control goes
