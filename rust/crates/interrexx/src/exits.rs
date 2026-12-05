@@ -308,7 +308,7 @@ impl Interp {
         if let Some(reply) = self.exit_call(ExitRequest::HaltTest)?
             && reply.flags & FIRST != 0
         {
-            self.halt_running();
+            self.halt_polled();
         }
         if let Some(reply) = self.exit_call(ExitRequest::TraceTest)?
             && reply.flags & FIRST != 0

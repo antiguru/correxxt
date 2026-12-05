@@ -339,6 +339,7 @@ impl Interp {
             activation,
             queued_during_delivery: true,
             request: false,
+            polled: false,
             fragment_depth: self.activity.fragment_depth,
             trace_failure: Some(failure),
         });

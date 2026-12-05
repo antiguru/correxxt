@@ -1118,6 +1118,7 @@ impl Interp {
                     activation: self.activation().id,
                     queued_during_delivery: false,
                     request: false,
+                    polled: false,
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });

@@ -4058,6 +4058,7 @@ impl Interp {
                     activation: owner,
                     queued_during_delivery: owner == running,
                     request: false,
+                    polled: false,
                     fragment_depth: self.activity.fragment_depth,
                     trace_failure: None,
                 });
@@ -4089,7 +4090,7 @@ impl Interp {
                 }
             };
             return match target {
-                Some(target) => request_halt(target, description, false) != Some(false),
+                Some(target) => request_halt(target, description, false, false) != Some(false),
                 None => true,
             };
         }
@@ -4110,7 +4111,7 @@ impl Interp {
                 .find(|activity| runs(activity))
         };
         match target {
-            Some(target) => request_halt(target, description, false) != Some(false),
+            Some(target) => request_halt(target, description, false, false) != Some(false),
             None => true,
         }
     }
@@ -4138,8 +4139,18 @@ impl Interp {
     /// A halt for the running activity (`HaltThread`): its running Rexx frame
     /// is asked to halt.
     pub(crate) fn halt_running(&mut self) {
+        self.request_running_activity_halt(false);
+    }
+
+    /// The halt the halt exit's test asks for at a clause boundary
+    /// ([`PendingTrap::polled`]).
+    pub(crate) fn halt_polled(&mut self) {
+        self.request_running_activity_halt(true);
+    }
+
+    fn request_running_activity_halt(&mut self, polled: bool) {
         let running = self.activities.running;
-        if request_halt(&mut self.activity, None, false) == Some(true) {
+        if request_halt(&mut self.activity, None, false, polled) == Some(true) {
             self.wake_for_halt(running);
         }
     }
@@ -4148,7 +4159,12 @@ impl Interp {
     /// written in Rexx asks it with `caller~raise("HALT", rc)`: seen at the
     /// end of the clause, as a Ctrl-C is.
     pub(crate) fn request_running_halt(&mut self, description: Vec<u8>, description_is_nil: bool) {
-        request_halt(&mut self.activity, Some(description), description_is_nil);
+        request_halt(
+            &mut self.activity,
+            Some(description),
+            description_is_nil,
+            false,
+        );
     }
 
     /// [`Interp::halt_all`] before the order of the activities it readies is
@@ -4173,7 +4189,7 @@ impl Interp {
                     _ => continue,
                 }
             };
-            if request_halt(record, None, false) == Some(true) {
+            if request_halt(record, None, false, false) == Some(true) {
                 self.wake_for_halt(activity);
             }
         }
@@ -4306,6 +4322,7 @@ fn request_halt(
     target: &mut Activity,
     description: Option<Vec<u8>>,
     description_is_nil: bool,
+    polled: bool,
 ) -> Option<bool> {
     let activation = target.running.as_ref()?.id;
     if target.pending_traps.iter().any(|pending| pending.request) {
@@ -4319,6 +4336,7 @@ fn request_halt(
         activation,
         queued_during_delivery: true,
         request: true,
+        polled,
         fragment_depth: target.fragment_depth,
         trace_failure: None,
     });

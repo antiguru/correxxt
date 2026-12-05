@@ -407,6 +407,88 @@ in
 halt at 24 stop
 ```
 
+r[conc.halt.pending.handlers]
+Where the clause that waited also raised conditions whose `CALL ON` traps call
+internal routines, those routines run first, whether a condition was raised
+before the wait or after it, and the HALT is taken after them, at the end of
+the clause, in the activation that ran it. A `SIGNAL ON HALT` trap sees the
+clause's line in `SIGL`, and with no trap the HALT becomes `SYNTAX 4.1` at
+that clause once the routines have run. A HALT that the host's halt exit asks
+for at the end of the clause is raised as the first such routine starts
+instead, as [the HALT page](r:cond.halt.raise.handlers) says.
+
+```rexx
+w = .worker~new
+m = w~start('run')
+w~waiting
+say 'halt answered' m~halt('stop')
+w~release
+say m~result
+::class worker
+::method init
+  expose marks sem
+  marks = .queue~new
+  sem = .eventSemaphore~new
+::method waiting unguarded
+  expose marks
+  do while marks~isEmpty
+    call syssleep 0.01
+  end
+::method release unguarded
+  expose sem
+  sem~post
+::method run unguarded
+  expose marks sem
+  call on notready name hand
+  signal on halt
+  x = linein('no-such-file') left(marks~append('w') sem~wait, 0)
+  say 'after'
+  return 'ended'
+halt: return 'halt at' sigl condition('d')
+hand: say 'handler' condition('c') sigl; return
+```
+
+```output
+halt answered 1
+handler NOTREADY 24
+halt at 24 stop
+```
+
+```rexx
+w = .worker~new
+m = w~start('run')
+w~waiting
+say 'halt answered' m~halt('stop')
+w~release
+say m~result
+::class worker
+::method init
+  expose marks sem
+  marks = .queue~new
+  sem = .eventSemaphore~new
+::method waiting unguarded
+  expose marks
+  do while marks~isEmpty
+    call syssleep 0.01
+  end
+::method release unguarded
+  expose sem
+  sem~post
+::method run unguarded
+  expose marks sem
+  call on notready name hand
+  x = left(marks~append('w') sem~wait, 0) linein('no-such-file')
+  say 'after'
+  return 'ended'
+halt: return 'halt at' sigl condition('d')
+hand: say 'handler' condition('c') sigl; return
+```
+
+```output rc=252
+halt answered 1
+handler NOTREADY 23
+```
+
 r[conc.halt.reply]
 A message whose method has replied has ended ([the result
 rule](r:conc.activities.result)), and a HALT sent to it does not reach the
