@@ -3909,6 +3909,12 @@ impl Interp {
                                         {
                                             break 'ended Err(failure);
                                         }
+                                        // A SIGNAL to a trailing label reaches
+                                        // this, and no block holds that label: the
+                                        // traceback names it either way, and no
+                                        // probe made its indent differ, since the
+                                        // close runs at the owner level. Set so
+                                        // both run-off exits read alike.
                                         ran_off = true;
                                         break 'ended Ok(END_OF_BODY);
                                     }

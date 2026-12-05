@@ -864,14 +864,16 @@ trap is reported at the clause that ended the owner: the `EXIT` or `RETURN`,
 or the clause that called the routine or ran the `INTERPRET` holding it. Its
 traceback line has the indent of the outermost loop, labelled `DO` or `SELECT`
 holding that clause, or the clause's own indent where none does, as the
-second example shows. Where the code ran off its end, the error is reported
-at the last clause it ran, with no indent, as every block has been left.
-That clause is the `END` of the outermost `DO` or `LOOP` holding the last
-clause the code reached, as each such block ran its `END` on the way out,
-or that clause itself where none holds it, as the third and fourth
+second and third examples show. Where the code ran off its end, the error is
+reported at the last clause it ran, with no indent, as every block has been
+left. That clause is the `END` of the outermost `DO` or `LOOP` holding the
+last clause the code reached, as each such block ran its `END` on the way
+out, or that clause itself where none holds it, as the fourth and fifth
 examples show. A `LEAVE` skips the `END` of the block it leaves and of every
 block inside that one, so only the blocks holding the block it leaves count,
-as the fifth example shows. A `SELECT` has no `END` clause of its own to report.
+as the sixth example shows. An `ITERATE` whose loop then ends counts the same
+way, with the loop it iterates in place of that block, as the seventh example
+shows. A `SELECT` has no `END` clause of its own to report.
 
 ```rexx
 src = 'call lineout "envsec_cleanup.tmp", "a line"'
@@ -998,6 +1000,39 @@ r = .routine~new('run', src)
 r~setSecurityManager(.manager~new(.noClose~new))
 r~call
 if 1 then do
+  exit 6
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+```
+
+```output rc=159
+write a line
+     7 *-*       exit 6
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+if 1 then do
   if 1 then say "ran"
 end
 ::class echoes
@@ -1094,6 +1129,41 @@ end
 ```output rc=159
 write a line
      8 *-* leave
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+do i = 1 to 2
+  if i = 2 then iterate
+  say i
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+```
+
+```output rc=159
+write a line
+1
+     7 *-* iterate
 ```
 
 r[env.security.standard]

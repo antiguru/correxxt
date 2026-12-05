@@ -4278,15 +4278,21 @@ fn block_holds(opener: usize, end: Option<usize>, index: usize) -> bool {
 /// holding that clause ran its `END` on the way out, so the last clause run
 /// is the `END` of the outermost of them. A `LEAVE` skips the `END` of the
 /// block it leaves and of every block inside that one, so only the blocks
-/// holding its target count. A `SELECT`'s `END` is no clause of its own
+/// holding its target count; an `ITERATE` whose loop then ends does the same
+/// for the loop it iterates. A `SELECT`'s `END` is no clause of its own
 /// (`r[env.security.stream.close]`).
 pub(crate) fn clause_run_last(code: &Code<'_>, index: usize) -> usize {
     let instructions = &code.body.instructions;
     let Some(instruction) = instructions.get(index) else {
         return index;
     };
+    let (name, leave) = match &instruction.kind {
+        InstructionKind::Leave { name } => (name, true),
+        InstructionKind::Iterate { name } => (name, false),
+        _ => (&None, false),
+    };
     let from = match &instruction.kind {
-        InstructionKind::Leave { name } => {
+        InstructionKind::Leave { .. } | InstructionKind::Iterate { .. } => {
             let target = instructions[..index]
                 .iter()
                 .enumerate()
@@ -4300,7 +4306,7 @@ pub(crate) fn clause_run_last(code: &Code<'_>, index: usize) -> usize {
                             }
                     }
                     InstructionKind::Select { label, end, .. } => {
-                        name.is_some() && label == name && block_holds(*at, *end, index)
+                        leave && name.is_some() && label == name && block_holds(*at, *end, index)
                     }
                     _ => false,
                 });
