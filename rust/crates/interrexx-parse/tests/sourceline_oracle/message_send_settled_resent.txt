@@ -1,8 +1,8 @@
 count 50
-/* A message sent again while an earlier failed send of it waits to be settled
-   is settled by the new send alone: its targets are sent messageComplete once
-   for it, and the earlier condition leaving the code that made both sends
-   does not settle it again. */
+/* A message sent again from a FINALLY clause, after its failed send was
+   settled, is an ordinary second send: its targets are sent messageComplete
+   again for it, and the first condition leaving the code that made both sends
+   does not settle it once more (r[class.message.send.settled.again]). */
 o = .t~new
 m = .message~new(o, 'foo'); m~notify(.note~new)
 do

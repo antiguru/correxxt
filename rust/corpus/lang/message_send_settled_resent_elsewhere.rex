@@ -1,10 +1,10 @@
-/* A failed send that code other than the code that made it sends again while
-   it waits to be settled is settled by the new send alone, whoever sends it
-   again: another activity, or a routine or method the waiting code calls. Its
-   targets are sent messageComplete once, and result, hasError and
-   errorCondition answer for the new send only, whether it answers a result or
-   fails again (Deviation 189: ooRexx notifies twice and keeps the first
-   error). */
+/* A message whose failed send was settled before the sender's FINALLY clause
+   ran may be sent again by any code: another activity, or a routine or method
+   the sending code calls. Each send sends the targets messageComplete, and
+   result, hasError and errorCondition answer for the latest send only,
+   whether it answers a result or fails again
+   (r[class.message.send.settled.again]); the earlier failure is not kept
+   for a later notification. */
 do mode over .array~of('activity ok', 'activity fails', 'routine ok', -
     'routine fails', 'method ok')
   say '--' mode

@@ -411,11 +411,6 @@ pub(crate) struct Activity {
     /// The messages whose send failed with the condition now unwinding,
     /// until its condition object is built.
     pub(crate) failed_sends: Vec<ObjRef>,
-    /// The failed sends of `failed_sends` whose condition a FINALLY clause of
-    /// the code that made the send holds, or that another condition replaced,
-    /// each with the condition object it is settled with: its own
-    /// (`r[class.message.send.settled.replaced]`).
-    pub(crate) waiting_sends: Vec<WaitingSend>,
     /// The guard locks methods entered by a send wait to reserve, until a
     /// clause boundary of each takes it or parks for it.
     pub(crate) guard_waits: Vec<crate::guards::GuardWait>,
@@ -472,30 +467,6 @@ pub(crate) struct Activity {
     /// The heap's tag for this activity, `Heap::sharing_tag`.
     #[cfg(feature = "sharing")]
     pub(crate) sharing_tag: u32,
-}
-
-/// A failed send whose condition a FINALLY clause of the code that made it
-/// holds, or another condition replaced ([`Activity::waiting_sends`]).
-pub(crate) struct WaitingSend {
-    pub(crate) message: ObjRef,
-    /// The condition object of the send's own failure, built as the
-    /// condition left the send's block for its FINALLY clause.
-    pub(crate) object: ObjRef,
-    /// Whether a FINALLY clause that is running holds the condition: the
-    /// send is not settled until the clause ends, and is settled with this
-    /// object where the clause ends by another condition.
-    pub(crate) held: bool,
-}
-
-/// A failed send whose condition a FINALLY clause held
-/// ([`Activity::waiting_sends`]).
-#[derive(Clone, Copy)]
-pub(crate) struct HeldSend {
-    pub(crate) message: ObjRef,
-    /// Whether the hold built the send's object, which it drops where the
-    /// clause ends normally; a send another condition had already replaced
-    /// keeps its object.
-    pub(crate) built: bool,
 }
 
 /// A [`MethodLevel`] not yet pushed: what pushing it needs, and where it
@@ -731,7 +702,6 @@ impl Activity {
             number: _,
             spawner: _,
             failed_sends: _,
-            waiting_sends: _,
             guarded_send: _,
             retraced: _,
             lock_to_lender: _,
@@ -903,7 +873,6 @@ impl Activity {
             spawner: None,
             splits_owed: 0,
             failed_sends: Vec::new(),
-            waiting_sends: Vec::new(),
             guard_waits: Vec::new(),
             guarded_send: None,
             retraced: None,
@@ -1113,7 +1082,6 @@ impl Activity {
             spawner,
             splits_owed: _,
             failed_sends,
-            waiting_sends,
             // Each key's object is its waiting activation's receiver.
             guard_waits: _,
             guarded_send,
@@ -1166,11 +1134,6 @@ impl Activity {
         out.extend(*failure_frame);
         out.extend(failure_frames.iter().copied());
         out.extend(failed_sends.iter().copied());
-        out.extend(
-            waiting_sends
-                .iter()
-                .flat_map(|waiting| [waiting.message, waiting.object]),
-        );
         match spawner {
             Some(Spawner::Frame {
                 frame: Some((frame, executable)),

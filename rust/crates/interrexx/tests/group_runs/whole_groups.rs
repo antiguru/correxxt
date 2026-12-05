@@ -155,15 +155,15 @@ const DIFFERING: &[(&str, &str, &str, &str, &str)] = &[
         "base/keyword/FINALLY.testGroup",
         "whole",
         "normal",
-        "failure, assertions 330, rc 1, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing [TEST_CHILD_UNHANDLED TEST_MESSAGE_ERROR_FINALLY_RESENDS TEST_MESSAGE_ERROR_FINALLY_SENDS_ANOTHER]",
-        "Deviation 40: TEST_CHILD_UNHANDLED expects a child's merged OUTPUT and ERROR to show the FINALLY clauses' lines before the error report; #1240: TEST_MESSAGE_ERROR_FINALLY_RESENDS and TEST_MESSAGE_ERROR_FINALLY_SENDS_ANOTHER expect the message settled before the FINALLY clauses run",
+        "failure, assertions 332, rc 1, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing [TEST_CHILD_UNHANDLED]",
+        "Deviation 40: TEST_CHILD_UNHANDLED expects a child's merged OUTPUT and ERROR to show the FINALLY clauses' lines before the error report",
     ),
     (
         "base/keyword/FINALLY.testGroup",
         "whole",
         "every",
-        "failure, assertions 330, rc 1, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing [TEST_CHILD_UNHANDLED TEST_MESSAGE_ERROR_FINALLY_RESENDS TEST_MESSAGE_ERROR_FINALLY_SENDS_ANOTHER]",
-        "Deviation 40: TEST_CHILD_UNHANDLED expects a child's merged OUTPUT and ERROR to show the FINALLY clauses' lines before the error report; #1240: TEST_MESSAGE_ERROR_FINALLY_RESENDS and TEST_MESSAGE_ERROR_FINALLY_SENDS_ANOTHER expect the message settled before the FINALLY clauses run",
+        "failure, assertions 332, rc 1, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing [TEST_CHILD_UNHANDLED]",
+        "Deviation 40: TEST_CHILD_UNHANDLED expects a child's merged OUTPUT and ERROR to show the FINALLY clauses' lines before the error report",
     ),
 ];
 

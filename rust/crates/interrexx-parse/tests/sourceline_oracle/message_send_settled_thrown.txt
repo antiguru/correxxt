@@ -1,8 +1,8 @@
 count 96
-/* A send that a thrown condition ends is settled as one that SYNTAX ends:
-   before the sender's FINALLY clauses where the sender takes the condition
-   itself, with a trap, ANY, an inherited trap or a CATCH outside two FINALLY
-   clauses, and as it leaves the sender where the sender does not. */
+/* A send that a thrown condition ends is settled as one that SYNTAX ends: as
+   the condition reaches the sender, before the sender's FINALLY clauses,
+   whether the sender takes it (a trap, ANY, an inherited trap, a CATCH outside
+   two FINALLY clauses) or leaves it to the caller. */
 call trapped
 call trappedAny
 signal on user stop name inherited

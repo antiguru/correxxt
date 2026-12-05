@@ -1,9 +1,9 @@
 count 47
-/* A line typed at a pause settles only the failed sends it made: a send of
-   the paused code that still waits is left to that code, whether the line's
-   condition ends the line (the first pause) or a CATCH clause in the line
-   takes it (the second). The trace output, whose wording is the
-   interpreter's own, is dropped. */
+/* A line typed at a pause settles only the sends it made: the failed send of
+   the paused code was settled before its FINALLY clause ran, so the line sees
+   it complete, whether the line's condition ends the line (the first pause)
+   or a CATCH clause in the line takes it (the second). The trace output,
+   whose wording is the interpreter's own, is dropped. */
 .debuginput~destination(.in~new(.array~of( -
   'x = 1/0', 'say "line" arg(1)~completed arg(1)~hasError', '', -
   'do; x = 1/0; catch syntax; say "line caught"; end', -

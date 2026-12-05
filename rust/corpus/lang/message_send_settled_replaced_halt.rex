@@ -1,6 +1,6 @@
-/* An untrapped HALT that a FINALLY clause raises while a failed send waits
-   ends the program as error 4.1, and the send is settled with its own
-   condition object first (r[class.message.send.settled.replaced]). */
+/* An untrapped HALT that a FINALLY clause raises ends the program as error
+   4.1, and the failed send was already settled with its own condition object
+   before the clause ran (r[class.message.send.settled.replaced]). */
 m = .message~new(.t~new, 'foo')
 m~notify(.note~new)
 call f m
