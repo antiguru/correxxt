@@ -4704,6 +4704,11 @@ fn report_late_failures(
                     sites: &sites,
                 };
                 let raised = raised.uncaught();
+                // No spec example reaches this arm: no probe found a body run
+                // after the main one whose condition got here with a trace
+                // destination that refuses a report line, so switching to
+                // stdout after a refusal (`r[env.objects.error.report]`) is
+                // covered only at the started-activity site.
                 interp.write_trace_report_lines(&raised.report_lines(&site));
             }
         }
