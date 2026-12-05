@@ -184,20 +184,25 @@ holds the SIGNAL, without running their tests and without stepping a control
 variable, which keeps its value. A loop that was ended is not resumed, and a
 jump to a label before a loop runs the loop afresh. A label can stand inside a
 block only right after the instruction of a THEN that has no ELSE, in a DO,
-LOOP or OTHERWISE body, as [the label rule](r:lex.clauses.label) says. A
-SIGNAL to such a label runs the rest of the body with every block around the
-label already ended, so the clause that closes the innermost of them has no
-block to close and raises as its own clause: the block's first CATCH after
-the label raises `SYNTAX 10.8`, its FINALLY, where it has no such CATCH and
-the FINALLY follows the label, raises `10.12`, and otherwise its END raises
-`10.1`, the block of an OTHERWISE body being its SELECT. A CALL to such a label starts the routine inside the
-same ended blocks, so the same clause raises in the routine. That clause is
-traced like any clause and is the line `SIGL` names, and both the error report
-and the condition object's traceback show it with none of the indent of the
-blocks the SIGNAL left, as the second to ninth examples show. An END in the
-text of an INTERPRET run there closes the text's own block as usual, as the
-tenth example shows. The blocks of the callers of the routine are not ended:
-a routine that jumps inside itself returns to a caller that is still in its
+LOOP, OTHERWISE, CATCH or FINALLY body, as [the label
+rule](r:lex.clauses.label) says. A SIGNAL to such a label runs the rest of the
+body with every block around the label already ended, so the clause that
+closes the innermost of them has no block to close and raises as its own
+clause: the block's first CATCH after the label raises `SYNTAX 10.8`, its
+FINALLY, where it has no such CATCH and the FINALLY follows the label, raises
+`10.12`, and otherwise its END raises `10.1`, the block of an OTHERWISE body
+being its SELECT. A CALL to such a label starts the routine inside the same
+ended blocks, so the same clause raises in the routine. That clause is traced
+like any clause and is the line `SIGL` names. After a SIGNAL, both the error
+report and the condition object's traceback show it with none of the indent of
+the blocks the SIGNAL left, as the second to ninth examples show. After a CALL
+they show it one level in, however many blocks the label stands in, as the
+eleventh example shows. An END in the text of an INTERPRET run there closes
+the text's own block as usual, as the tenth example shows. A later jump to a
+label outside every block, such as a trap's, runs the blocks afresh when they
+are reached again, so their END then closes them as usual, as the twelfth
+example shows. The blocks of the callers of the routine are not ended: a
+routine that jumps inside itself returns to a caller that is still in its
 loop. A SIGNAL in the text of an INTERPRET also leaves the text, as [the
 INTERPRET rule](r:instr.interpret.transfer) says.
 
@@ -492,6 +497,47 @@ syntax: say condition('o')~code 'at line' sigl
 ```output
 text
 10.1 at line 5
+```
+
+```rexx
+signal on syntax
+call there
+exit
+do
+  do
+    if 0 then nop
+    there: say 'called'
+  end
+end
+syntax: do l over condition('o')~traceback; say l; end
+```
+
+```output
+called
+     8 *-*   end
+     2 *-* call there
+```
+
+```rexx
+n = 0
+h:
+n = n + 1
+if n > 3 then exit
+signal on syntax name h
+say 'pass' n
+do
+  if n = 1 then signal there
+  there: say 'in' n
+end
+say 'after' n
+```
+
+```output
+pass 1
+in 1
+pass 2
+in 2
+after 2
 ```
 
 ## What it sets

@@ -5305,10 +5305,11 @@ impl Interp {
 
     /// The failure of the clause that closes a block reached with the block
     /// not open: the first `CATCH` past the run's landing raises 10.8, else
-    /// the `FINALLY` 10.12, else the `END` 10.1 (`r[instr.signal.ends]`). The clause state points
-    /// at that clause with the activation's own indent, since the blocks are
-    /// all closed, and it is echoed under `TRACE R` unless it is `echoed`,
-    /// the clause whose own region already echoed it.
+    /// the `FINALLY` 10.12, else the `END` 10.1 (`r[instr.signal.ends]`).
+    /// The clause state points at that clause with the activation's own
+    /// indent, since the blocks are all closed, and it is echoed under
+    /// `TRACE R` unless it is `echoed`, the clause whose own region already
+    /// echoed it.
     #[cold]
     #[inline(never)]
     pub(crate) fn end_of_closed_block(
