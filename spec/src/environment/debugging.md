@@ -1413,6 +1413,43 @@ line caught NOVALUE
 trapped USER BOOM
 ```
 
+> A RAISE HALT without RETURN in an internal routine that the line calls ends
+> the program that is stopped, and the CATCH clause of the block that the
+> program is stopped in does not take the error 4.1 it ends with.
+
+```rexx
+.debuginput~destination(.in~new(.array~of('call r', 'trace off')))
+.traceoutput~destination(.quiet~new)
+do
+  trace ?r
+  x = 1
+  trace off
+catch syntax
+  say 'program caught' rc
+end
+say 'end'
+exit
+r: raise halt
+::class quiet
+::method lineout
+  return 0
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+```
+
+```output rc=252 upstream=#1290
+[read 1: call r]
+```
+
 r[env.debugging.input.transfer]
 A line that runs EXIT, RETURN or SIGNAL carries it out as the program would at
 that point: EXIT ends the program with its value as the return code, RETURN

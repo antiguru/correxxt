@@ -1420,6 +1420,7 @@ lang/catch_signal_on_inside.rex
 lang/catch_signal_on_precedence.rex
 lang/catch_trace_r.rex
 lang/catch_unnamed_leave_simple_do_no_loop.rex
+lang/catch_untrapped_report.rex
 lang/catch_user_ext.rex
 lang/catch_user_rexx_call.rex
 lang/catch_variable_assign_order.rex

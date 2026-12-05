@@ -1141,7 +1141,8 @@ impl Interp {
     /// its way: from the raising level where the `RAISE` returns, else from
     /// the first activation that is not an internal call. Raised there by a
     /// `RAISE` in an internal routine or an `INTERPRET`, the report is taken
-    /// by that activation's traps but not by its CATCH clauses
+    /// by the CATCH clauses of that activation's own code, then its traps,
+    /// and not by those of the `INTERPRET` text it leaves
     /// (`r[instr.catch.covers]`).
     fn deliver_untrapped_report(&self, raised: &mut Raised, exits: bool) {
         if !exits {
