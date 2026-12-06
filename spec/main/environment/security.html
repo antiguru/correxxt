@@ -1349,6 +1349,178 @@ end
      6 *-* do 0
 </code></pre>
 <p class="example-status">Exit code 159.</p>
+<div class="rule" id="r-env.security.stream.close.reply"><a href="#r-env.security.stream.close.reply">[env.security.stream.close.reply]</a></div>
+<p>A method that has run <code>REPLY</code> closes its table where the rest of its body
+ends, in the continuation (<a href="../instructions/reply.html#r-instr.reply.once">REPLY</a>), and not where its
+caller resumes. A close that fails there is an error after the <code>REPLY</code>: a trap
+the method set takes it, and one that no trap takes ends the continuation
+only, with its message on standard error, so the caller keeps the answer and
+the program goes on. The clause the error names is chosen as for any owner, as
+the first example shows. Where the body ended at the <code>REPLY</code> itself, with no
+clause after it, that clause is the <code>REPLY</code>, as the second example shows, and
+a trap the method set still takes the error, as the third example shows. A
+<code>CALL ON</code> handler run at the end of the <code>REPLY</code> clause that ends the method
+with <code>EXIT</code> ends it before the rest begins, and the clauses of any FINALLY the
+<code>EXIT</code> leaves run before the caller resumes. The table is then closed where
+the caller resumes, as it is in a method with no <code>REPLY</code>: a close that fails
+there is the caller's error, as the fourth example shows, and a close that
+works is done before the caller goes on, as the fifth example shows.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+src = .array~of('call lineout "envsec_reply.tmp", "a line"', 'reply 5', -
+  'say "replied"')
+r = .method~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+.worker~new(r)~run
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+</code></pre>
+<pre><code class="language-output">write a line
+replied
+     3 *-* say "replied"
+</code></pre>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+src = .array~of('call lineout "envsec_reply.tmp", "a line"', 'reply 5')
+r = .method~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+.worker~new(r)~run
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+</code></pre>
+<pre><code class="language-output">write a line
+     2 *-* reply 5
+</code></pre>
+<pre><code class="language-rexx">src = .array~of('signal on syntax name caught', -
+  'call lineout "envsec_reply.tmp", "a line"', 'signal last', -
+  'caught: say "method caught" condition("o")~code sigl', 'exit', -
+  'last: reply 5')
+r = .method~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+.worker~new(r)~run
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+</code></pre>
+<pre><code class="language-output">write a line
+method caught 97.1 6
+</code></pre>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+src = .array~of('call on notready name handler', -
+  'call lineout "envsec_reply.tmp", "a line"', -
+  'reply linein("envsec_reply_missing.tmp")', 'say "replied"', 'exit', -
+  'handler: say "handler"', 'exit')
+r = .method~new('run', src)
+r~setSecurityManager(.manager~new)
+.worker~new(r)~run
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+::class manager
+::method stream
+  use arg info
+  if info~name~upper~pos('MISSING') &gt; 0 then return 0
+  info~stream = .noClose~new
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+</code></pre>
+<pre><code class="language-output rc=159">write a line
+handler
+     3 *-* reply linein("envsec_reply_missing.tmp")
+     8 *-* .worker~new(r)~run
+</code></pre>
+<p class="example-status">Exit code 159.</p>
+<pre><code class="language-rexx">src = .array~of('call on notready name handler', -
+  'call lineout "envsec_reply.tmp", "a line"', 'do', -
+  'reply linein("envsec_reply_missing.tmp")', 'say "replied"', -
+  'finally', 'say "finally"', 'end', 'exit', -
+  'handler: say "handler"', 'exit')
+r = .method~new('run', src)
+r~setSecurityManager(.manager~new)
+.worker~new(r)~run
+say 'caller'
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+::class manager
+::method stream
+  use arg info
+  if info~name~upper~pos('MISSING') &gt; 0 then return 0
+  info~stream = .closing~new
+  return 1
+::class closing
+::method lineOut
+  say 'write' arg(1)
+  return 0
+::method close
+  say 'closing'
+  return 'READY:'
+</code></pre>
+<pre><code class="language-output">write a line
+handler
+finally
+closing
+caller
+</code></pre>
 <div class="rule" id="r-env.security.standard"><a href="#r-env.security.standard">[env.security.standard]</a></div>
 <p>A stream function that uses a standard stream sends no checkpoint at all:
 neither <code>STREAM</code> nor <code>LOCAL</code>. This covers a function whose stream name is
