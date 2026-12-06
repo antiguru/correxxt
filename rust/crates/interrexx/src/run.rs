@@ -688,7 +688,9 @@ impl Interp {
             // (`resolve_signal_target`), which is exactly the body `code` is
             // bound to.
             Flow::Signal(target) => {
-                self.activation_mut().pc = target;
+                let activation = self.activation_mut();
+                activation.pc = target;
+                activation.land_at(target);
                 self.activity.activation_indent = 0;
             }
             // **The one place an activation's value stops being a clause's
@@ -904,12 +906,22 @@ impl Interp {
             // A CATCH clause runs only when its block caught a condition,
             // which is how control reaches it (`r[instr.catch.variable]`).
             InstructionKind::Catch(catch) => {
+                if let Some(block) = catch.block
+                    && let Some(failure) = self.closed_block_raises(code, source, block, index)
+                {
+                    return Err(failure);
+                }
                 self.enter_catch_clause(code, catch)?;
                 Ok(Flow::Next)
             }
             // A FINALLY clause runs whenever control leaves its block
             // (`r[instr.finally.runs]`).
             InstructionKind::Finally { block } => {
+                if let Some(block) = *block
+                    && let Some(failure) = self.closed_block_raises(code, source, block, index)
+                {
+                    return Err(failure);
+                }
                 self.enter_finally(code, source, *block)?;
                 Ok(Flow::Next)
             }
@@ -951,6 +963,9 @@ impl Interp {
                     .expect("an End's closes is only None while its body is still being assembled");
                 if let Some(flow) = self.end_guarded_block(code, closes.block, index, source)? {
                     return Ok(flow);
+                }
+                if let Some(failure) = self.closed_block_raises(code, source, closes.block, index) {
+                    return Err(failure);
                 }
                 match closes.style {
                     EndStyle::Select => Err(raised_select_no_when().into()),

@@ -676,6 +676,13 @@ pub(crate) struct ActivationCold {
     /// This activation's `CALL ON` trap delayed while the handler it called
     /// runs.
     pub(crate) delayed: Option<crate::DelayedTrap>,
+    /// The clause inside a block where this activation's run last landed
+    /// out of order: the label a `SIGNAL` transferred to, or the label a
+    /// `CALL` started the activation at. Every block around it was closed by
+    /// the landing, so the clause that closes each one raises when the run
+    /// reaches it (`r[instr.signal.ends]`). `None` when the run last landed
+    /// outside every block, or never did.
+    pub(crate) landed_at: Option<usize>,
 }
 
 /// A `USE LOCAL` method's object pool and the names it keeps local.
@@ -1193,6 +1200,28 @@ impl Activation {
         self.cold.get_or_insert_with(Box::default)
     }
 
+    /// Records that this activation's run lands on the clause at `target`
+    /// out of order, as [`ActivationCold::landed_at`] says. A landing outside
+    /// every block, which a label at the static indent of the body's top is,
+    /// allocates nothing.
+    pub(crate) fn land_at(&mut self, target: usize) {
+        let in_block = self
+            .plan
+            .indents
+            .get(target)
+            .is_none_or(|&indent| indent > 0);
+        if in_block {
+            self.cold_mut().landed_at = Some(target);
+        } else if let Some(cold) = self.cold.as_deref_mut() {
+            cold.landed_at = None;
+        }
+    }
+
+    /// Where [`Activation::land_at`] last recorded a landing inside a block.
+    pub(crate) fn landed_at(&self) -> Option<usize> {
+        self.cold.as_deref().and_then(|cold| cold.landed_at)
+    }
+
     /// Appends every `ObjRef` this activation holds to `out`.
     pub(crate) fn object_roots(&self, out: &mut Vec<ObjRef>) {
         let Activation {
@@ -1262,6 +1291,8 @@ impl Activation {
             directive_clause: _,
             security_manager,
             delayed,
+            // A clause index.
+            landed_at: _,
         }) = cold.as_deref()
         {
             if let Some(TrappedCondition {

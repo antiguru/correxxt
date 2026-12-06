@@ -124,8 +124,8 @@ and [ends](r:lex.index.read-first) with the exit code 221. A label inside a
 [DO](../instructions/do.md), [IF](../instructions/if.md) or
 [SELECT](../instructions/select.md) body raises `SYNTAX 47.2`, `47.3` or
 `47.4` when the program is read, except a label that stands right after the
-instruction of a THEN with no ELSE in a DO, LOOP or OTHERWISE body, which is
-read as a label of that body. A label in the text given to
+instruction of a THEN with no ELSE in a DO, LOOP, OTHERWISE, CATCH or FINALLY
+body, which is read as a label of that body. A label in the text given to
 [INTERPRET](r:instr.interpret.labels) raises `SYNTAX 47.1`. A program that holds only labels has no clause to
 run, so it ends at once with no output and the exit code 0.
 

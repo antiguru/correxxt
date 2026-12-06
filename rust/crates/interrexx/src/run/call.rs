@@ -1038,6 +1038,9 @@ impl Interp {
                 );
                 callee.extra = extra;
                 callee.exposed = exposed;
+                // A label inside a block starts the callee in a block it
+                // never opened (`r[instr.signal.ends]`).
+                callee.land_at(target);
                 self.push_activation(callee);
             }
             // **A pool of its own, and not one of the five inheritances**
