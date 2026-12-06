@@ -5,11 +5,19 @@
    routine and in a method, for a RAISE in the line's own clauses, in an
    INTERPRET in the line and in an internal routine that the line calls, and
    for the error of a routine that the line calls. Stopped in an internal
-   routine, a RAISE without RETURN ends it, and the CATCH clause of its
-   caller takes the error; the error of a routine that the line calls is
-   still an error of the line. A line that calls a routine turns tracing off
-   first, so that the routine does not stop (ooRexx stops in it, interrexx
-   does not). The trace output prints only the codes of the error lines. */
+   routine or in INTERPRET text, a RAISE without RETURN ends it, and the
+   CATCH clause or the trap of the clause that called it or ran the
+   INTERPRET takes the error; the error of a routine that the line calls is
+   still an error of the line. Stopped in a block with a FINALLY clause and
+   no CATCH clause that takes the error, the FINALLY clause runs and the
+   error is raised at the clause that is stopped, where a trap takes it or
+   it leaves the routine or method; a CATCH HALT clause, a FINALLY clause
+   that is running and a FINALLY clause of the caller do not count. A line that calls a routine turns tracing
+   off first, so that the routine does not stop (ooRexx stops in it,
+   interrexx does not). A TRACE set in INTERPRET text that an error ends is
+   not kept by ooRexx; the stops that interrexx makes after it read nothing
+   and print nothing here. The trace output prints only the codes of the
+   error lines. */
 .traceoutput~destination(.sh~new)
 say 'caller of inner'
 .debuginput~destination(.in~new(.array~of('raise nomethod')))
@@ -28,6 +36,38 @@ say 'program goes on'
 say 'routine returned' rt()
 .debuginput~destination(.in~new(.array~of("interpret 'raise halt'", 'trace off; call r')))
 say 'method returned' .o~new~m
+.debuginput~destination(.in~new(.array~of('raise nomethod')))
+do
+  say .o~new~mi
+catch syntax
+  say 'mi caught' rc
+end
+.debuginput~destination(.in~new(.array~of('trace off; call r')))
+say 'ri returned' ri()
+.debuginput~destination(.in~new(.array~of('raise halt')))
+say 'rs returned' rs()
+.debuginput~destination(.in~new(.array~of('raise halt')))
+do
+  call rf
+catch syntax
+  say 'rf failed' rc
+end
+.debuginput~destination(.in~new(.array~of('raise halt')))
+do
+  call rb
+finally
+  say 'rb caller finally'
+end
+.debuginput~destination(.in~new(.array~of('raise nomethod')))
+call rb2
+.debuginput~destination(.in~new(.array~of('raise nomethod')))
+say 'mf returned' .o~new~mf
+.debuginput~destination(.in~new(.array~of('raise halt')))
+do
+  interpret "trace ?a; nop; say 'interp not done'"
+catch syntax
+  say 'interp caught' rc
+end
 say 'end'
 exit
 inner:
@@ -46,6 +86,52 @@ r: raise halt
   nop
   trace off
   return 1
+::routine ri
+  do
+    interpret "trace ?a; nop; say 'ri not done'"
+  catch syntax
+    say 'ri caught' rc
+  end
+  trace off
+  return 3
+r: raise halt
+::routine rs
+  signal on syntax name hs
+  interpret "trace ?a; nop"
+  return 'rs not trapped'
+hs:
+  trace off
+  return 'rs trapped' rc
+::routine rf
+  do
+    trace ?a
+    nop
+    say 'rf not done'
+  finally
+    trace off
+    say 'rf finally'
+  end
+  return
+::routine rb
+  do
+    trace ?a
+    nop
+    trace off
+    say 'rb goes on'
+  catch halt
+    say 'rb caught' condition('c')
+  end
+  return
+::routine rb2
+  do
+    nop
+  finally
+    trace ?a
+    nop
+    trace off
+    say 'rb finally goes on'
+  end
+  return
 ::routine ext
   call r
   say 'ext not done'
@@ -58,6 +144,24 @@ r: raise halt
   trace off
   return 2
 r: raise halt
+::method mi
+  interpret "trace ?a; nop"
+  return 'mi not done'
+::method mf
+  signal on syntax name hf
+  do
+    trace ?a
+    nop
+    say 'mf not done'
+  catch nomethod
+    say 'mf caught' condition('c')
+  finally
+    trace off
+    say 'mf finally'
+  end
+  return 'mf not trapped'
+hf:
+  return 'mf trapped' rc
 ::class in
 ::method init
   expose a i

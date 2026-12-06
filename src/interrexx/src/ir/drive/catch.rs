@@ -667,6 +667,28 @@ impl Interp {
             .is_some_and(|level| level.pause && level.owner == activation.id)
     }
 
+    /// Whether `raised`, raised at the clause where `activation` is stopped,
+    /// leaves a block of it through a FINALLY clause with no CATCH clause of
+    /// its open blocks taking it (`r[env.debugging.input.raise]`).
+    pub(crate) fn pause_error_meets_finally(
+        &self,
+        activation: &Activation,
+        raised: &Raised,
+    ) -> bool {
+        let code = RaisedCode::of(raised);
+        if self.guards_take(activation, raised.condition.as_bytes(), code) {
+            return false;
+        }
+        self.activity.frames.iter().any(|frame| match &frame.kind {
+            FrameKind::Guard(guard) => {
+                guard.activation == activation.id
+                    && guard.info.finally.is_some()
+                    && !matches!(guard.state, GuardState::Finally(_))
+            }
+            _ => false,
+        })
+    }
+
     /// The running activation's code variable `name`, as text.
     fn running_code_variable(&self, name: &[u8]) -> Vec<u8> {
         let value = self

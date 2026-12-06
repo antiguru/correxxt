@@ -1368,15 +1368,21 @@ so that a trap of its caller can take the condition; with RETURN, the stopped
 code returns the value, and the condition is raised nowhere. A HALT or
 NOMETHOD that no trap takes is the exception: it becomes a SYNTAX error, as
 [an untrapped RAISE](r:instr.raise.untrapped) says, raised without RETURN in
-the program, routine or method that holds the RAISE. When that is the code
-that is stopped, or the RAISE has RETURN, the error is an error of the line:
-it is shown at the pause ([Deviation 205](r:env.debugging.deviation.205)),
-the pause goes on, and the CATCH clauses of the blocks that the code is
-stopped in do not take it. Stopped in an internal
-routine, a RAISE without RETURN in the line, or in an INTERPRET or an internal
-routine of the line, ends the stopped routine, and the error is raised at the
-clause of the program, routine or method that called it, whose CATCH clauses
-and traps can take it; nothing taking it, it ends the program. Any
+the program, routine or method that holds the RAISE. Stopped in an internal
+routine or in INTERPRET text, a RAISE without RETURN in the line, or in an
+INTERPRET or an internal routine of the line, ends the routine or the text
+that is stopped, and the error is raised at the clause that called the
+routine or ran the INTERPRET, whose CATCH clauses and traps can take it as
+they take any error raised there. Stopped in the code of the program, routine
+or method itself, the error is raised at the clause where the code is stopped
+when a block open there has a FINALLY clause still to run and no CATCH clause
+of the blocks open there takes the error: the FINALLY clauses run as the
+error leaves their blocks, the traps of the code can take it, and nothing
+taking it, it leaves that code as any error does. Otherwise, and whenever the
+RAISE has RETURN, the error is an error of the line: it is shown at the pause
+([Deviation 205](r:env.debugging.deviation.205)), the pause goes on, and
+neither the CATCH clauses of the blocks that the code is stopped in nor its
+traps take it. Any
 other condition that the line raises and does not take, such as a NOVALUE or
 a condition that a routine the line calls raises and does not trap, ends with
 the line, and the pause goes on. A RAISE SYNTAX in a line is an error of the
@@ -1534,6 +1540,64 @@ after the stop
 [read 4: raise halt]
 body caught 4
 body returned 1
+```
+
+> In the next example the routine `body` is stopped in a block with a FINALLY
+> clause and no CATCH clause: the RAISE HALT of the line runs the FINALLY
+> clause and leaves `body`, and the CATCH clause of its caller takes the
+> error. Then the routine `interp` is stopped in INTERPRET text: the RAISE
+> NOMETHOD of the line ends the INTERPRET, and the trap of `interp` takes the
+> error.
+
+```rexx
+.traceoutput~destination(.quiet~new)
+.debuginput~destination(.in~new(.array~of('raise halt')))
+do
+  call body
+catch syntax
+  say 'caller caught' rc
+end
+.debuginput~destination(.in~new(.array~of('raise nomethod')))
+say 'interp returned' interp()
+exit
+::routine body
+  do
+    trace ?r
+    nop
+    say 'not reached'
+  finally
+    trace off
+    say 'finally ran'
+  end
+  return
+::routine interp
+  signal on syntax name trapped
+  interpret 'trace ?r; nop; say "not reached"'
+  return 'not trapped'
+trapped:
+  return 'trapped' rc
+::class quiet
+::method lineout
+  return 0
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+```
+
+```output
+[read 1: raise halt]
+finally ran
+caller caught 4
+[read 1: raise nomethod]
+interp returned trapped 97
 ```
 
 > In the next example the first two lines THROW a condition that nothing in
@@ -2776,22 +2840,28 @@ two
 
 r[env.debugging.deviation.205]
 The error that an untrapped HALT or NOMETHOD of a line typed at a pause
-becomes is shown at the pause where the code that is stopped is in a block
-with a CATCH clause for SYNTAX, as it is everywhere else
-([a line's conditions](r:env.debugging.input.raise)): the CATCH clause does
-not run, and the pause goes on. In the example the line `raise halt` is shown
-as error 4.1, and the next line is read. ooRexx shows nothing for the line
-there, and the pause goes on as here. The example is not run against ooRexx.
+becomes is an error of the line also where a CATCH clause for SYNTAX or ANY
+of a block that the code is stopped in would take it ([a line's
+conditions](r:env.debugging.input.raise)): it is shown at the pause, the
+CATCH clause does not run, a FINALLY clause runs only when its block ends,
+and the pause goes on. In the example the line `raise halt` is shown as error
+4.1, the next line is read, and the FINALLY clause runs when its block ends.
+ooRexx shows nothing for the line there, and the pause goes on as here. The
+example is not run against ooRexx.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('raise halt', 'say "next line"', '')))
 .traceoutput~destination(.show~new)
 do
-  trace ?a
-  nop
-  trace off
-catch syntax
-  say 'caught' rc
+  do
+    trace ?a
+    nop
+    trace off
+  finally
+    say 'finally'
+  end
+catch any
+  say 'caught' condition('c')
 end
 say 'end'
 exit
@@ -2832,5 +2902,6 @@ error 4.1
 [read 2: say "next line"]
 next line
 [read 3: ]
+finally
 end
 ```

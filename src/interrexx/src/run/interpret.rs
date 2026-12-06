@@ -477,16 +477,22 @@ impl Interp {
             // as the paused clause would raise it. The report of an untrapped
             // `HALT` or `NOMETHOD` is raised in the program, routine or
             // method that holds the `RAISE`: still on its way there from an
-            // internal routine that is stopped, it leaves that routine; any
-            // other report is an error of the line, as a thrown condition is
+            // internal routine or `INTERPRET` text that is stopped, it leaves
+            // that code. Raised at the paused clause, it is raised there when
+            // it leaves a block through a FINALLY clause and no CATCH clause
+            // of the blocks open there takes it; any other report is an error
+            // of the line, as a thrown condition is
             // (`r[env.debugging.input.raise]`).
             Err(Failure::Raised(raised))
                 if !raised.delivery.marks.thrown()
                     && (raised.condition != "SYNTAX"
                         || (raised.delivery.marks.uncaught_report()
                             && raised.delivery.search == crate::error::Search::Top
-                            && self.activation().entry
-                                == crate::activation::Entry::InternalCall)) =>
+                            && (self.activation().entry
+                                == crate::activation::Entry::InternalCall
+                                || self.fragments_within(0) > 0
+                                || self
+                                    .pause_error_meets_finally(self.activation(), &raised)))) =>
             {
                 Err(Failure::Raised(raised))
             }
