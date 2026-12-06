@@ -479,9 +479,7 @@ ticks 3
 # send, receive and close, no descriptor left open by the session, and a
 # refused connection answered as -1 with errno ECONNREFUSED, by StreamSocket
 # as NOTREADY.
-# Until #1244: ooRexx r13762's StreamSocket and SMTP answer otherwise; this
-# crate's answers are kept.
-ruled
+program
 call SysFileTree '/proc/self/fd/*', 'before.', 'O'
 server = .Socket~new
 say 'reuse' server~setOption('SO_REUSEADDR', 1)
@@ -534,7 +532,7 @@ leaked 0
 refused -1 ECONNREFUSED
 closed 0
 stream NOTREADY: ECONNREFUSED NOTREADY [NOTREADY: ECONNREFUSED] 1
-lineout 0  
+lineout 1  
 [stderr]
 
 # socket.cls's argument errors and its class methods.
@@ -724,9 +722,7 @@ MIME-Version: 1.0|Content-Type: multipart/mixed; boundary="B"||--B|MIME-Version:
 
 # smtp.cls without a server: its defaults, the content setter, and a
 # refused connection.
-# Until #1244: ooRexx r13762's StreamSocket and SMTP answer otherwise; this
-# crate's answers are kept.
-ruled
+program
 msg = .smtpmsg~new
 say '['msg~from']['msg~subject']['msg~content']' msg~recipients~items
 msg~content = 'plain'
@@ -745,9 +741,10 @@ m~send('x')
 e2: say condition('o')~code
 m~localhost = 'myhost'
 say m~localhost
-signal on syntax name e3
-m~connect('127.0.0.1:1')
-e3: say condition('o')~code
+say m~connect('127.0.0.1:1')
+host = .Socket~gethostbyaddr('127.0.0.1')
+m~localhost = host
+say m~localhost~class~id (m~localhost == host~name)
 ::requires 'smtp.cls'
 ----
 rc 0
@@ -756,12 +753,13 @@ rc 0
 plain
 MIME-Version: 1.0|Content-Type: text/plain|||
 93.948
-SMTPERRNO [][][] 0 0 127.0.0.l
--1 |EHLO 127.0.0.l| [   ]
+SMTPERRNO [][][] 0 0 a HOSTINFO
+-1  [SMTPERRNO]
 -1
 93.948
 myhost
-97.1
+-1
+String 1
 [stderr]
 
 # The interpreter's own descriptors (the timer's wake socket the signal
@@ -819,6 +817,183 @@ rc 252
      9 *-* n = SockSend(c, copies('x', 50000000))
 Error 4 running {dir}/probe.rex line 9:
 Error 4.1:
+
+# A SIGINT a CALL ON HALT traps ends a blocked SockSend that has sent part of
+# its string: the send answers the count sent, with errno 0, and the handler
+# runs after it. The count is the socket buffers' size, so only its range is
+# shown.
+program
+call on halt name caught
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind s, 'a.'
+call SockListen s, 1
+call SockGetSockName s, 'a.'
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect c, 'a.'
+k = SockAccept(s)
+'(sleep 0.5; kill -INT' SysGetpid()') >/dev/null 2>&1 &'
+n = SockSend(c, copies('x', 50000000))
+say 'sent' (n > 0) (n < 50000000) errno
+say 'next clause'
+exit
+caught:
+  say 'halt trapped'
+  return
+::requires 'rxsock' LIBRARY
+::requires 'rxunixsys' LIBRARY
+----
+rc 0
+[stdout]
+sent 1 1 0
+halt trapped
+next clause
+[stderr]
+
+# A send longer than the socket's buffers on a blocking socket, while another
+# activity receives: the send waits for room without holding up the receiver,
+# and sends all of it.
+program
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind s, 'a.'
+call SockListen s, 1
+call SockGetSockName s, 'a.'
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect c, 'a.'
+k = SockAccept(s)
+counting = .peer~new~start('count', k)
+call SysSleep 0.2
+say 'send' SockSend(c, copies('0123456789', 400000)) errno
+say 'close' SockClose(c)
+say 'received' counting~result
+::requires 'rxsock' LIBRARY
+::requires 'rxunixsys' LIBRARY
+::class peer
+::method count
+  use arg k
+  n = 0
+  do while SockRecv(k, 'data', 65536) > 0
+    n = n + length(data)
+  end
+  return n
+----
+rc 0
+[stdout]
+send 4000000 0
+close 0
+received 4000000
+[stderr]
+
+# StreamSocket's charOut over a non-blocking socket whose peer reads only
+# later: it sends one part after another until a send fails, answers the
+# characters left, and raises NOTREADY.
+program
+server = .Socket~new
+say 'bind' server~bind(.InetAddress~new('127.0.0.1', 0))
+say 'listen' server~listen(1)
+client = .Socket~new
+say 'connect' client~connect(server~getSockName)
+accepted = server~accept
+say 'nonblocking' client~ioctl('FIONBIO', 1)
+stream = .StreamSocket~new(client)
+counting = .peer~new~start('count', accepted)
+call on notready name failed
+left = stream~charOut(copies('0123456789', 400000))
+say 'left' (left > 0) (left < 4000000) stream~state
+say 'close' stream~close
+say 'all' (counting~result + left = 4000000)
+exit
+failed:
+  say 'notready' condition('c') condition('o')~additional~toString('L', ',')
+  return
+::requires 'socket.cls'
+::requires 'streamsocket.cls'
+::requires 'rxunixsys' LIBRARY
+::class peer
+::method count
+  use arg s
+  call SysSleep 0.5
+  n = 0
+  do forever
+    data = s~recv(65536)
+    if data == .nil | data == '' then leave
+    n = n + data~length
+  end
+  return n
+----
+rc 0
+[stdout]
+bind 0
+listen 0
+connect 0
+nonblocking 0
+notready NOTREADY Socket
+left 1 1 NOTREADY
+close READY:
+all 1
+[stderr]
+
+# StreamSocket's reads at the end of what the peer sends: a CR before the end
+# is dropped from the last line, then lineIn raises NOTREADY; a write that
+# succeeds afterwards makes the stream READY again.
+program
+server = .Socket~new
+server~bind(.InetAddress~new('127.0.0.1', 0))
+server~listen(1)
+client = .Socket~new
+client~connect(server~getSockName)
+stream = .StreamSocket~new(server~accept)
+call on notready name ended
+say 'send' client~send('one' || '0d0a'x || 'ab' || '0d'x)
+say 'shutdown' SockShutDown(client~string, 1)
+do 3
+  say '['stream~lineIn~c2x']' stream~state '['stream~description']'
+end
+say 'lineOut' stream~lineOut('x') stream~state '['stream~description']'
+say 'peer' client~recv(100)~c2x
+exit
+ended:
+  say 'notready'
+  return
+::requires 'socket.cls'
+::requires 'streamsocket.cls'
+::requires 'rxsock' LIBRARY
+----
+rc 0
+[stdout]
+send 8
+shutdown 0
+[6F6E65] READY [READY:]
+[6162] READY [READY:]
+[] NOTREADY [NOTREADY: 0]
+notready
+lineOut 0 READY [READY:]
+peer 780D0A
+[stderr]
+
+# A blocking send nobody receives gives up at SO_SNDTIMEO and answers the
+# count it sent.
+program
+s = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+call SockBind s, 'a.'
+call SockListen s, 1
+call SockGetSockName s, 'a.'
+c = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect c, 'a.'
+k = SockAccept(s)
+say 'timeout' SockSetSockOpt(c, 'SOL_SOCKET', 'SO_SNDTIMEO', 300)
+call time 'r'
+n = SockSend(c, copies('x', 50000000))
+say 'sent' (n > 0) (n < 50000000) errno (time('e') < 5)
+::requires 'rxsock' LIBRARY
+----
+rc 0
+[stdout]
+timeout 0
+sent 1 1 0 1
+[stderr]
 
 # Two activities accepting on one listening socket: each connection reaches
 # one of them, and the other waits on (PR 4 review M3).

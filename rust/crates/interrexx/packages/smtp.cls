@@ -52,15 +52,18 @@
 ::attribute response
 ::attribute smtperrno
 
-/* The host's name a HostInfo holds, or the string set in its place.         */
+/* The local host: a HostInfo until one is set. A HostInfo set in its place  */
+/* is kept as its name, anything else as it is given; connect sends NAME to  */
+/* it, which a string does not understand.                                    */
 ::method localhost
   expose localhost
-  if localhost~isA(.HostInfo) then return localhost~name
   return localhost
 
 ::method 'localhost='
   expose localhost
-  use strict arg localhost
+  use strict arg value
+  if value~isA(.HostInfo) then localhost = value~name
+  else localhost = value
 
 ::method init
   use strict arg
@@ -76,9 +79,7 @@
   debug = .false
   host = ''
   port = 25
-  /* The last character is the letter l: a name lookup that normally fails  */
-  /* (an ooRexx defect).                                                     */
-  localhost = .Socket~gethostbyaddr('127.0.0.l')
+  localhost = .Socket~gethostbyaddr('127.0.0.1')
 
 /* Reads a reply, every line of it, into cmdresponse; answers its lines.     */
 ::method reply private
@@ -119,7 +120,7 @@
   if port == '' then port = 25
   if \datatype(port, 'W') then return -1
   stream = .StreamSocket~new(host, port)
-  stream~open
+  if stream~open \== 'READY:' then return -1
   self~reply
   if \self~transact('EHLO' localhost~name, 2) then return -1
   types = ''

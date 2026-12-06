@@ -2010,6 +2010,24 @@ fn the_rxsock_group_matches_the_oracles_counts() {
     );
 }
 
+/// The `streamSocketClass` group on this crate's own `streamsocket.cls` and `smtp.cls`: the
+/// oracle's counts, recorded from the full checkout. Its sockets are loopback pairs on ports the
+/// system gives; a long write meets a receive in another activity.
+#[test]
+fn the_streamsocket_group_matches_the_oracles_counts() {
+    let outcome = run_group(
+        "extensions/rxsock",
+        "streamSocketClass",
+        library_path(false),
+    );
+    assert_eq!(
+        (outcome.ran, outcome.assertions, outcome.failed.len()),
+        (8, 63, 0),
+        "{}",
+        outcome.stdout
+    );
+}
+
 /// `PATH` for a run of an extension group: `rexx`'s directory, then `packages`, then the
 /// system's.
 fn path_with(packages: &[&str]) -> PathBuf {

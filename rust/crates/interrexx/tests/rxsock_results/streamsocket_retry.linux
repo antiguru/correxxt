@@ -1,9 +1,8 @@
 # A stream socket that opens again after a refused connect answers as the host does (docs/design/decisions.md): Linux goes back to unconnected, Apple answers EISCONN.
 # streamsocket.cls without a connection: a refused open, the stream methods
-# that raise, and a write or read that first opens and fails.
-# Until #1244: ooRexx r13762's StreamSocket and SMTP answer otherwise; this
-# crate's answers are kept.
-ruled
+# that raise, and writes and reads that first open and fail: a read answers
+# the null string before it looks at its arguments.
+program
 s = .StreamSocket~new('127.0.0.1', 1)
 say s~state '['s~description']' s~string s~chars s~lines
 say s~lineOut('x') '['s~lineIn']' '['s~charIn(, 2)']' s~charOut('y')
@@ -12,12 +11,7 @@ say s~close
 signal on syntax name e1
 s~arrayIn
 e1: say condition('o')~code
-signal on syntax name e2
-s~lineIn(, 2)
-e2: say condition('o')~code
-signal on syntax name e3
-s~charIn(, -1)
-e3: say condition('o')~code
+say '['s~lineIn(, 2)']' '['s~charIn(, -1)']'
 signal on syntax name e4
 s = .StreamSocket~new('x')
 e4: say condition('o')~code
@@ -27,12 +21,11 @@ say '['s~lineIn(, 0)']'
 rc 0
 [stdout]
 READY [READY:] 127.0.0.1:1 0 0
-0 [] [] 0
+1 [] [] 1
 NOTREADY: ECONNREFUSED
-READY: ECONNREFUSED
+READY:
 93.963
-93.908
-93.906
+[] []
 93.914
 []
 [stderr]

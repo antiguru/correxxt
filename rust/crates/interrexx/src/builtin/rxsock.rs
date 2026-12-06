@@ -603,12 +603,16 @@ enum Pending {
         flags: RecvFlags,
         from: Option<Vec<u8>>,
     },
-    #[cfg(windows)]
+    /// A send on a blocking socket that had no room for all of `bytes`:
+    /// `sent` of them have gone, and `failed` is the error that ended the
+    /// tries, where one has.
     Send {
         fd: SocketId,
         bytes: Vec<u8>,
         flags: SendFlags,
         target: Option<Target>,
+        sent: usize,
+        failed: Option<i32>,
     },
     Select {
         sets: [Option<Set>; 3],
@@ -655,21 +659,52 @@ fn wait_over(interp: &mut Interp) -> bool {
     let Some(wait) = interp.activity.socket_wait.as_mut() else {
         return true;
     };
-    if wait.deadline.is_some_and(|deadline| now >= deadline) {
+    // A closed socket's number can name another socket by now: the wait
+    // ends without looking at it.
+    if wait.closed || wait.deadline.is_some_and(|deadline| now >= deadline) {
         return true;
     }
     if !any_ready(&wait.polls) {
         return false;
     }
-    let Pending::Accept { fd, accepted, .. } = &mut wait.op else {
-        return true;
-    };
-    match try_accept(*fd) {
-        Err(EAGAIN) => false,
-        result => {
-            *accepted = Some(result);
-            true
-        }
+    match &mut wait.op {
+        Pending::Accept { fd, accepted, .. } => match try_accept(*fd) {
+            Err(EAGAIN) => false,
+            result => {
+                *accepted = Some(result);
+                true
+            }
+        },
+        // The room a send waited for takes what it can of the rest, and
+        // the wait goes on until all is sent or a try fails. Once some has
+        // gone, an error the socket holds ends the wait without a try, which
+        // leaves the error for the next call. An error that arrives after
+        // this check is taken by the try below, which still answers the count
+        // sent, and the next send answers EPIPE, not the reset.
+        #[cfg(unix)]
+        Pending::Send { fd, sent, .. } if *sent > 0 && holds_error(*fd) => true,
+        #[cfg(unix)]
+        Pending::Send {
+            fd,
+            bytes,
+            flags,
+            target,
+            sent,
+            failed,
+        } => match with_socket(*fd, |socket| {
+            send_now(socket, &bytes[*sent..], *flags, target.as_ref())
+        }) {
+            Ok(count) => {
+                *sent += usize::try_from(count).unwrap_or(0);
+                *sent >= bytes.len()
+            }
+            Err(EAGAIN) => false,
+            Err(errno) => {
+                *failed = Some(errno);
+                true
+            }
+        },
+        _ => true,
     }
 }
 
@@ -893,7 +928,8 @@ fn kept_stem(interp: &Interp, receiver: ObjRef, index: usize) -> Option<ObjRef> 
 }
 
 /// A waiting call's continuation: the OS call it waited to make, or, where a
-/// halt ended the wait, -1 with `EINTR`.
+/// halt ended the wait, -1 with `EINTR` (a send that sent some answers its
+/// count).
 fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
     interp.activity.asleep = None;
     let halted = std::mem::take(&mut interp.activity.woken_by_halt);
@@ -905,14 +941,21 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             kept_stem(interp, receiver, index).map(|object| Stem { object, prefix })
         })
     };
+    // After a close from another activity, the calls that would look at the
+    // socket again answer what they answer for a closed one, without doing
+    // so: its number can name another socket by now.
     let answered = match wait.op {
-        _ if halted => {
-            if let Pending::Recv { var, .. } = &wait.op {
+        // A send a halt ends answers what it sent before it, as any send
+        // ended after some has gone; the HALT is raised after the call.
+        _ if halted => match &wait.op {
+            Pending::Recv { var, .. } => {
                 let empty = interp.text(b"");
                 interp.set_context_variable(var, empty);
+                answer(interp, Err(EINTR))
             }
-            answer(interp, Err(EINTR))
-        }
+            Pending::Send { sent, .. } => answer(interp, sent_in_all(*sent, Err(EINTR))),
+            _ => answer(interp, Err(EINTR)),
+        },
         Pending::Accept {
             fd,
             stem: prefix,
@@ -922,7 +965,11 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             // At the deadline, the one try answers `EAGAIN` where nothing came:
             // `SO_RCVTIMEO` 500 then `SockAccept` gives -1 with `errno` 11
             // after half a second.
-            let accepted = accepted.unwrap_or_else(|| try_accept(fd));
+            let accepted = match accepted {
+                Some(accepted) => accepted,
+                None if wait.closed => Err(EBADF),
+                None => try_accept(fd),
+            };
             let target = stem(interp, 0, prefix);
             finish_accept(interp, accepted, target.as_ref(), lost)
         }
@@ -930,7 +977,9 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             // Not writable is the deadline: `SO_SNDTIMEO` 500 then a
             // `SockConnect` that cannot complete gives -1 with `errno` 115
             // after half a second, and the connection goes on.
-            let result = if any_ready(&[(fd, rxsock_sys::CONNECT_WAIT_EVENTS)]) {
+            let result = if wait.closed {
+                Err(EBADF)
+            } else if any_ready(&[(fd, rxsock_sys::CONNECT_WAIT_EVENTS)]) {
                 with_socket(fd, |socket| finish_connect(socket, to))
             } else {
                 Err(EINPROGRESS)
@@ -956,18 +1005,30 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             let flags = flags | RecvFlags::DONTWAIT;
             finish_recv(interp, fd, &var, len, flags, target.as_ref())
         }
-        #[cfg(windows)]
+        // At the deadline one more try takes what room there is, unless
+        // some has gone and the socket holds an error, left for the next
+        // call. As in `wait_over`, an error that arrives after that check is
+        // taken by the try, and the next send answers EPIPE, not the reset.
         Pending::Send {
             fd,
             bytes,
             flags,
             target,
+            sent,
+            failed,
         } => {
-            let result = with_socket(fd, |socket| {
-                send_now(socket, &bytes, flags, target.as_ref())
-            });
-            answer(interp, result)
+            let result = match failed {
+                Some(errno) => Err(errno),
+                None if sent >= bytes.len() => Ok(0),
+                None if wait.closed => Err(EBADF),
+                None if sent > 0 && holds_error(fd) => Ok(0),
+                None => with_socket(fd, |socket| {
+                    send_now(socket, &bytes[sent..], flags, target.as_ref())
+                }),
+            };
+            answer(interp, sent_in_all(sent, result))
         }
+        Pending::Select { .. } if wait.closed => answer(interp, Err(EBADF)),
         Pending::Select { sets } => {
             let mut sets = sets;
             for (index, set) in sets.iter_mut().enumerate() {
@@ -1607,27 +1668,10 @@ pub(crate) fn send_to(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<Ob
     )
 }
 
-#[cfg(unix)]
-fn send_data(
-    interp: &mut Interp,
-    fd: SocketId,
-    bytes: Vec<u8>,
-    flags: SendFlags,
-    target: Option<Target>,
-) -> Result<ObjRef> {
-    // On Unix, a halting signal ends a blocked send at this clause.
-    let sent = crate::signal::unblocked(|| {
-        with_socket(fd, |socket| {
-            send_on_socket(socket, &bytes, flags, target.as_ref())
-        })
-    });
-    let answered = answer(interp, sent);
-    interp.serve_signal_now();
-    Ok(answered)
-}
-
-/// Tries a send without holding the activity baton while Winsock waits.
-#[cfg(windows)]
+/// A send on a blocking socket blocks only the calling activity: what has
+/// no room now waits off the baton for room, until all of `bytes` is sent,
+/// a try fails, or `SO_SNDTIMEO` passes (on Windows, until there is room for
+/// one more try). A non-blocking socket's send is one try.
 fn send_data(
     interp: &mut Interp,
     fd: SocketId,
@@ -1636,29 +1680,75 @@ fn send_data(
     target: Option<Target>,
 ) -> Result<ObjRef> {
     let mut blocking = false;
-    let sent = with_socket(fd, |socket| {
+    let tried = with_socket(fd, |socket| {
         blocking = blocks(socket);
         send_now(socket, &bytes, flags, target.as_ref())
     });
-    if blocking && sent == Err(EAGAIN) {
-        return park(
-            interp,
-            SocketWait {
-                closed: false,
-                polls: vec![(fd, PollFlags::OUT)],
-                deadline: socket_deadline(interp, fd, rustix::net::sockopt::Timeout::Send),
-                helper: None,
-                op: Pending::Send {
-                    fd,
-                    bytes,
-                    flags,
-                    target,
-                },
-            },
-            &[],
-        );
+    let sent = match tried {
+        Ok(count) => usize::try_from(count).unwrap_or(0),
+        Err(EAGAIN) if blocking => 0,
+        Err(_) => return Ok(answer(interp, tried)),
+    };
+    // Windows answers a first try that did not block, even one that sent
+    // nothing (an empty string), and waits only where it would block,
+    // answering the one try after the wait.
+    let done = if cfg!(windows) {
+        tried.is_ok()
+    } else {
+        sent >= bytes.len()
+    };
+    if !blocking || done {
+        return Ok(answer(interp, tried));
     }
-    Ok(answer(interp, sent))
+    park(
+        interp,
+        SocketWait {
+            closed: false,
+            polls: vec![(fd, PollFlags::OUT)],
+            deadline: socket_deadline(interp, fd, rustix::net::sockopt::Timeout::Send),
+            helper: None,
+            op: Pending::Send {
+                fd,
+                bytes,
+                flags,
+                target,
+                sent,
+                failed: None,
+            },
+        },
+        &[],
+    )
+}
+
+/// Whether the socket holds an error or a hang-up a send would meet.
+fn holds_error(fd: SocketId) -> bool {
+    poll_now(&[(fd, PollFlags::OUT)]).is_none_or(|revents| {
+        revents
+            .iter()
+            .any(|r| r.intersects(PollFlags::ERR | PollFlags::HUP))
+    })
+}
+
+/// A blocking send's answer once `sent` bytes have gone before its last
+/// try's `result`: the count in all, or the error where none went.
+fn sent_in_all(sent: usize, result: Os<i64>) -> Os<i64> {
+    let before = i64::try_from(sent).unwrap_or(i64::MAX);
+    match result {
+        Ok(count) => Ok(before.saturating_add(count)),
+        Err(_) if sent > 0 => Ok(before),
+        Err(errno) => Err(errno),
+    }
+}
+
+/// One send that does not wait.
+#[cfg(unix)]
+fn send_now(
+    socket: BorrowedFd<'_>,
+    bytes: &[u8],
+    flags: SendFlags,
+    target: Option<&Target>,
+) -> Os<i64> {
+    send_on_socket(socket, bytes, flags | SendFlags::DONTWAIT, target)
 }
 
 #[cfg(windows)]

@@ -1860,3 +1860,11 @@ select it then fails, interrexx calls a CALL trap that is waiting when the
 LEAVE runs before it reports the error. ooRexx reports the error without
 calling it, as at any LEAVE that fails ([rule](r:instr.leave.deviation.203)).
 Ruled by the owner on 2026-12-05.
+
+## 204. A socket wait that a close from another activity ends
+
+A call of the `rxsock` library that waits on a socket lets other activities run,
+and a close of that socket from another of them ends the wait: the call answers
+as for a closed socket, a receive as at the end of the stream, without looking
+at the socket's number again. ooRexx leaves the call waiting after the close
+([rule](r:rxsock.sockets.deviation.204)). Ruled by the owner on 2026-12-04.
