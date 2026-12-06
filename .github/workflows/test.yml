@@ -708,7 +708,7 @@ jobs:
         run: cargo test --locked --workspace --lib -- 'host::tests::'
       - name: Share the installed CLI's state with a linked extension
         run: |
-          repo="$(cd .. && pwd)"
+          repo="$PWD"
           prefix="$RUNNER_TEMP/interrexx"
           mkdir -p "$prefix/bin" "$prefix/lib"
           cp target/debug/rexx target/debug/rxapi "$prefix/bin/"
@@ -722,7 +722,7 @@ jobs:
           "$repo/scripts/rss-cap.sh" 8388608 "$RUNNER_TEMP/rexx-link" "$repo/ci/cli-registration.rex"
       - name: Share the Cargo CLI's state with a linked extension
         run: |
-          repo="$(cd .. && pwd)"
+          repo="$PWD"
           cd target/debug
           ln -sf librexx.dylib librexx.4.dylib
           ln -sf librexxapi.dylib librexxapi.4.dylib
