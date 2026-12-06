@@ -4184,7 +4184,9 @@ impl Interp {
         match continuation {
             Some(continuation) => self.spawn_continuation(callee, callee_context, continuation),
             // A rest that could not be filed is dropped with the numbering a
-            // spawn would have made.
+            // spawn would have made, and with it the stream table, unclosed:
+            // its close belonged to the rest
+            // (`r[env.security.stream.close.reply]`).
             None => {
                 self.activity_number();
                 self.rotate_pooled();

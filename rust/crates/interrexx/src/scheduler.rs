@@ -3372,7 +3372,15 @@ impl Interp {
                     self.open_replied_level();
                     self.trace_invocation_entry();
                     if empty {
-                        break 'resumed self.finish_empty_rest();
+                        let Some(level) = self.empty_rest_level() else {
+                            break 'resumed self.finish_empty_rest();
+                        };
+                        let driven =
+                            level.and_then(|level| self.drive_from(DriveStart::Level(level), true));
+                        match self.started_driven(driven) {
+                            Some(sent) => break 'resumed sent,
+                            None => return Ok(Stopped::Parked),
+                        }
                     }
                 } else if !self.activity.guard_waits.is_empty() {
                     self.take_granted_guard();
@@ -3723,6 +3731,13 @@ impl Interp {
             .is_some_and(|replied| replied.continuation.is_none())
     }
 
+    /// Whether the split [`Interp::split_owed`] answers for is to run at
+    /// this clause: not in a FINALLY clause the method runs on its way out
+    /// before the split ([`Interp::ending_before_split`]).
+    pub(crate) fn split_due(&self) -> bool {
+        self.split_owed() && !self.ending_before_split()
+    }
+
     /// Switches activities as `mode` says, and never on the timer's word.
     pub(crate) fn set_switch_mode(&mut self, mode: SwitchMode) {
         if let SwitchMode::Sim(config) = &mode {
@@ -3744,7 +3759,7 @@ impl Interp {
             self.serve_guard_wait(yields)?;
         }
         if self.activity.splits_owed > 0 {
-            if yields && self.split_owed() {
+            if yields && self.split_due() {
                 return Err(Failure::Slice);
             }
             // A boundary closing a construct's branch, or a clause of a trap
@@ -3880,6 +3895,30 @@ impl Interp {
         }
         self.clause_countdown = 1;
         Ok(())
+    }
+
+    /// The body of a REPLY rest with no clause, at its end, where the
+    /// activation's stream table has a manager's replacement to close: the
+    /// close runs there as a run-off end does, so a failure is reported at
+    /// the `REPLY` and a trap the body set takes it
+    /// (`r[env.security.stream.close.reply]`). `None` where there is none,
+    /// and the rest ends where it starts.
+    #[cold]
+    #[inline(never)]
+    fn empty_rest_level(&mut self) -> Option<Result<crate::ir::Level, Failure>> {
+        let activation = self.activation();
+        let table = activation.streams.as_deref()?;
+        if !table
+            .values()
+            .any(|entry| matches!(entry, crate::activation::StreamEntry::Replacement(_)))
+        {
+            return None;
+        }
+        let len = crate::activation::body_of(&activation.program, activation.body)?
+            .instructions
+            .len();
+        self.activation_mut().pc = len;
+        Some(self.running_level())
     }
 
     /// A REPLY rest with no clause, which ends where it starts.
