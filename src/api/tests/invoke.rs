@@ -23,12 +23,12 @@ const INVALID_TEMPLATE: usize = 38000;
 /// `RegExp_Parse` raises for a match type it does not know.
 const INCORRECT_METHOD: usize = 93000;
 
-/// The repository root, which is three directories above this crate.
+/// The repository root, which is two directories above this crate.
 fn repository_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
-        .expect("the repository root is three directories above this crate")
+        .expect("the repository root is two directories above this crate")
 }
 
 /// The checkout-local `rxregexp` extension, kept separate from the oracle

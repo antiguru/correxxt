@@ -5,12 +5,12 @@ use interrexx_api::load::{self, CURRENT_INTERPRETER_VERSION, Failure};
 use std::ffi::c_int;
 use std::path::{Path, PathBuf};
 
-/// The repository root, which is three directories above this crate.
+/// The repository root, which is two directories above this crate.
 fn repository_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
-        .expect("the repository root is three directories above this crate")
+        .expect("the repository root is two directories above this crate")
 }
 
 /// The checkout-local `rxregexp` extension, kept separate from the oracle

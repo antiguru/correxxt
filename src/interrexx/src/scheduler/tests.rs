@@ -290,7 +290,7 @@ fn build_libraries() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../build/lib")
         .canonicalize()
-        .expect("the worktree's build/lib is three directories above this crate")
+        .expect("the worktree's build/lib is two directories above this crate")
 }
 
 /// Once an external native library has loaded, a wait nothing left to run
@@ -539,7 +539,7 @@ fn an_ended_activitys_thread_context_is_kept() {
     let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../build/lib")
         .canonicalize()
-        .expect("the worktree's build/lib is three directories above this crate");
+        .expect("the worktree's build/lib is two directories above this crate");
     let source = b"m = .k~new~start('V')\nsay m~result\n::class k\n\
                    ::method v external \"LIBRARY orxmethod TestInterpreterVersion\"\n"
         .to_vec();
