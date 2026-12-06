@@ -920,13 +920,17 @@ sig
 ## Deviations
 
 r[instr.finally.deviation.187]
-The traceback of the SYNTAX error that an untrapped HALT or NOMETHOD becomes,
-when a RAISE with no RETURN raises it in an internal routine or an INTERPRET,
-shows each clause at the indentation of its block, whether or not the block
-has a FINALLY clause ([Deviation 187](../deviations.md)). ooRexx shows a clause
-inside a DO, LOOP or SELECT block with a FINALLY clause, in the internal
-routines and INTERPRET text the error leaves, at the indentation of the
-outermost such block around it.
+The SYNTAX error that an untrapped HALT or NOMETHOD becomes, when a RAISE with
+no RETURN raises it in an internal routine or an INTERPRET, keeps a level in
+its traceback for each internal routine and INTERPRET it leaves, whether or
+not the blocks it leaves there have a FINALLY clause: its position is the line
+of the RAISE, and its traceback starts there and shows each clause at the
+indentation of its block ([Deviation 187](../deviations.md)). Where the error
+leaves a DO, LOOP or SELECT block with a FINALLY clause in those internal
+routines and INTERPRET text, ooRexx drops the levels below the level of the
+outermost such block, so that the position and the first line of the
+traceback are the clause of that level in the block, and shows a clause inside
+such a block at the indentation of the outermost such block around it.
 
 ```rexx
 do
@@ -948,6 +952,58 @@ r:
 ```output
     11 *-*       raise halt
      2 *-*   call r
+```
+
+> The level of the internal routine that raises the HALT, and that of the
+> INTERPRET text that raises the NOMETHOD, stay in the position and the
+> traceback. ooRexx gives the positions 20 and 29 and drops the first line of
+> each traceback.
+
+```rexx
+do
+  call r
+catch c = syntax
+  say 'position' c~position
+  do line over c~traceback
+    say line
+  end
+end
+do
+  call q
+catch c = syntax
+  say 'position' c~position
+  do line over c~traceback
+    say line
+  end
+end
+exit
+r:
+  do
+    call s
+  finally
+    nop
+  end
+  return
+s:
+  raise halt
+q:
+  do
+    interpret 'raise nomethod'
+  finally
+    nop
+  end
+  return
+```
+
+```output
+position 26
+    26 *-*         raise halt
+    20 *-*       call s
+     2 *-*   call r
+position 29
+    29 *-*       raise nomethod
+    29 *-*       interpret 'raise nomethod'
+    10 *-*   call q
 ```
 
 r[instr.finally.deviation.188]

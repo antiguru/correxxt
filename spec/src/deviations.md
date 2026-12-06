@@ -1667,18 +1667,24 @@ leaves this Deviation. Ruled by the owner, who also ruled that the faults of
 a feature use codes ooRexx already defines (25.924, and error 15 for
 `UNICODE_LITERALS`).
 
-## 187. Traceback of a HALT or NOMETHOD raised below a block with FINALLY
+## 187. Traceback and position of a HALT or NOMETHOD raised below a block with FINALLY
 
 The SYNTAX error that an untrapped HALT or NOMETHOD becomes, when a RAISE with
 no RETURN raises it in an internal routine or an INTERPRET, has a traceback
-that shows each clause at the indentation of its block, as for any other
-block. ooRexx shows a clause of that traceback that is inside a DO, LOOP or
-SELECT block with a FINALLY clause, in the internal routines and INTERPRET
-text the error leaves, at the indentation of the outermost such block around
-it. A block with CATCH clauses and no FINALLY clause, and the blocks of the
-program, routine or method that the RAISE belongs to, keep their indentation
-on both ([rule](r:instr.finally.deviation.187)). Ruled by the owner on
-2026-11-27.
+with a line for each level the error leaves, the level of the RAISE first,
+and its position is the line of the RAISE. Each clause of that traceback shows
+at the indentation of its block, as for any other block. Where the error
+leaves a DO, LOOP or SELECT block with a FINALLY clause in those internal
+routines and that INTERPRET text, ooRexx drops the levels below the level of
+the outermost such block: the traceback starts at the clause of that level
+in the block, and the position of the error, and the
+line its report names, are that clause's. ooRexx also shows a clause of the
+traceback that is inside such a block at the indentation of the outermost
+such block around it. Where the blocks the error leaves have no FINALLY
+clause, and for the blocks of the program, routine or method that the RAISE
+belongs to, the two give the same traceback and position
+([rule](r:instr.finally.deviation.187)). Ruled by the owner on 2026-11-27, and
+for the dropped levels on 2026-12-04 (#1248).
 
 ## 188. The FINALLY clause after a RETURN, EXIT or SIGNAL typed at a pause
 

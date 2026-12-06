@@ -208,7 +208,9 @@ the caller takes it as that condition, whatever CATCH SYNTAX clauses are listed
 before it there. When nothing of the caller takes it, it becomes a SYNTAX error
 ([the untrapped rule](r:instr.raise.untrapped)) of that program, routine or
 method, raised at the clause of its code that runs: the RAISE itself, or the
-CALL or INTERPRET that led to it. The blocks of that code that are open at
+CALL or INTERPRET that led to it. Its position is still the line of the RAISE,
+and its traceback has a line for each level it leaves
+([Deviation 187](r:instr.finally.deviation.187)). The blocks of that code that are open at
 that clause are still open when the error is raised, so their CATCH clauses
 catch it, ahead of the traps of that code. The blocks of the internal routines
 and INTERPRET text the error leaves on its way do not catch it, and their
