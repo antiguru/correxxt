@@ -1,8 +1,10 @@
-# Third-party checkouts and builds, see scripts/setup-third-party.sh.
+# Third-party checkouts and builds, see scripts/setup-third-party.sh, and the fetched
+# corpus, see scripts/fetch-corpus.sh: never committed.
 /build
 /ootest
 /oodocs
 /third_party/oracle
+/third_party/corpus
 
 /rust/target/
 /rust/corpus-l1/
@@ -10,6 +12,3 @@
 # SDD scratch; ledgers are force-added.
 /.superpowers/
 __pycache__/
-
-# The fetched corpus, see scripts/fetch-corpus.sh: never committed.
-/corpus/
