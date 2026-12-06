@@ -358,7 +358,7 @@ max	a{99999999999}	a
 ----
 5@1 1@0 1@0
 
-# Deviation 88: a method with no pattern compiled, or after uninit, raises 93.900 where the oracle crashes. Oracle: SIGSEGV.
+# Deviation 88: a method with no pattern compiled, or after uninit, raises 98.901 where the oracle crashes. Oracle: SIGSEGV.
 ours
 r = .RegularExpression~new
 say r~position
@@ -385,12 +385,12 @@ syntax:
 rc 0
 [stdout]
 !POS
-match 93.900
-pos 93.900
+match 98.901
+pos 98.901
 0 1 2
-match 93.900
-pos 93.900
-parse 93.900
+match 98.901
+pos 98.901
+parse 98.901
 [stderr]
 
 # The methods' argument rules, as condition code.

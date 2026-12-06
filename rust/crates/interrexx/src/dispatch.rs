@@ -3177,7 +3177,7 @@ impl Interp {
                     // A `String` method given to an object of another class
                     // and run on it (r[class.object.borrowed-native]).
                     _ if entry.string_only && !self.is_string_valued(receiver) => {
-                        Err(Raised::receiver_kind("a value that is not a string").into())
+                        Err(Raised::receiver_kind("String").into())
                     }
                     (Arity::Fixed(arity), _) if args.len() > arity => {
                         Err(Raised::too_many_method_arguments(arity).into())
@@ -5034,9 +5034,7 @@ fn native_reference_name(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let Some(reference) = interp.as_variable_reference(receiver) else {
-        return Err(
-            crate::Raised::receiver_kind("a value that is not a variable reference").into(),
-        );
+        return Err(crate::Raised::receiver_kind("VariableReference").into());
     };
     let name = reference.name.to_vec();
     Ok(Some(interp.text_built(name)))
@@ -5052,9 +5050,7 @@ fn native_reference_value(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let Some(reference) = interp.as_variable_reference(receiver) else {
-        return Err(
-            crate::Raised::receiver_kind("a value that is not a variable reference").into(),
-        );
+        return Err(crate::Raised::receiver_kind("VariableReference").into());
     };
     match interp.referenced_value(reference) {
         Some(value) => Ok(Some(value)),
@@ -5077,9 +5073,7 @@ fn native_reference_value_set(
         return Err(Raised::missing_named_argument("VALUE").into());
     };
     let Some(reference) = interp.as_variable_reference(receiver) else {
-        return Err(
-            crate::Raised::receiver_kind("a value that is not a variable reference").into(),
-        );
+        return Err(crate::Raised::receiver_kind("VariableReference").into());
     };
     let home = reference.home.clone();
     let name = reference.name.clone();
@@ -5164,9 +5158,7 @@ fn referenced_receiver(interp: &mut Interp, receiver: ObjRef) -> Result<ObjRef, 
         crate::value::Referent::Value(referenced) => Ok(referenced),
         crate::value::Referent::Unset(last) => interp
             .referenced_object(last.unwrap_or(receiver))
-            .ok_or_else(|| {
-                crate::Raised::receiver_kind("a value that is not a variable reference").into()
-            }),
+            .ok_or_else(|| crate::Raised::receiver_kind("VariableReference").into()),
         crate::value::Referent::Cycle => Err(crate::error::Raised::insufficient_stack().into()),
     }
 }

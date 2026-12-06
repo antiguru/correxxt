@@ -1214,11 +1214,11 @@ impl Raised {
         Raised::syntax(93, 900, vec![text.as_bytes().to_vec()])
     }
 
-    /// 93.900: a native method run on a receiver of a kind it cannot work
+    /// 98.907: a native method run on a receiver of a kind it cannot work
     /// on, reached by borrowing the method onto an object of another class.
-    /// `kind` names what the receiver is not.
-    pub(crate) fn receiver_kind(kind: &str) -> Raised {
-        Raised::method_user_defined(&format!("the receiver is {kind}"))
+    /// `class` names the class, or classes, the receiver has to be one of.
+    pub(crate) fn receiver_kind(class: &str) -> Raised {
+        Raised::syntax(98, 907, vec![class.as_bytes().to_vec()])
     }
 
     /// 98.900: `Error_Execution_user_defined`, whose whole message the raise

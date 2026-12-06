@@ -126,7 +126,7 @@ pub(super) fn list_state(interp: &mut Interp, receiver: ObjRef) -> Result<ObjRef
     // them: a `List` subclass whose `INIT` only sets an exposed variable
     // answers `items 1` after `append('a')`.
     if !is_list(interp, receiver) {
-        return Err(crate::Raised::receiver_kind("a value that is not a list").into());
+        return Err(crate::Raised::receiver_kind("List").into());
     }
     let chain = interp.alloc_charged(BehaviourId::ARRAY, Body::array(vec![link(None); HEADER]));
     interp.roots.activity_mut().push_temp(chain);
@@ -142,7 +142,7 @@ fn read_chain<R>(
 ) -> Result<R, Failure> {
     match interp.array_slots(chain) {
         Some(slots) => Ok(read(Chain(slots))),
-        None => Err(crate::Raised::receiver_kind("a value that is not a list").into()),
+        None => Err(crate::Raised::receiver_kind("List").into()),
     }
 }
 
@@ -161,7 +161,7 @@ fn write_chain<R>(
             let answer = write(slots);
             (answer, slots.capacity().saturating_sub(before))
         }
-        _ => return Err(crate::Raised::receiver_kind("a value that is not a list").into()),
+        _ => return Err(crate::Raised::receiver_kind("List").into()),
     };
     interp.charge_growth(grown * interrexx_core::SLOT_BYTES);
     Ok(answer)

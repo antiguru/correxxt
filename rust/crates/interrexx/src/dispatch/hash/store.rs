@@ -826,7 +826,7 @@ pub(super) fn refuse_storeless(interp: &mut Interp, receiver: ObjRef) -> Result<
         Some(Body::Native(_))
     ) || !holds_hash_store(interp, receiver)
     {
-        return Err(crate::Raised::receiver_kind("a value that is not a hash collection").into());
+        return Err(crate::Raised::receiver_kind("MapCollection").into());
     }
     Ok(())
 }

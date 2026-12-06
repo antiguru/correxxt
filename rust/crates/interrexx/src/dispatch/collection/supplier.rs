@@ -71,7 +71,7 @@ fn supplier_state(
             let shown = interp.error_name_text(receiver)?;
             return Err(crate::Raised::syntax(98, 901, vec![shown]).into());
         }
-        return Err(crate::Raised::receiver_kind("a value that is not a supplier").into());
+        return Err(crate::Raised::receiver_kind("Supplier").into());
     };
     let Decoded::SmallInt(position) = position.decode() else {
         unreachable!("the position this crate stored is a small integer")

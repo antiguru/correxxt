@@ -1365,10 +1365,10 @@ r[conc.halt.deviation.162]
 An `init` that is sent to an `Alarm` or a `Ticker` after the one that `new`
 sent ([`Alarm`'s `init`](r:class.alarm.init), [`Ticker`'s
 `init`](r:class.ticker.init)), with a number of arguments that `init` accepts,
-whatever their values, raises `SYNTAX 98.900`,
-the execution error whose text says what was refused, and leaves the object as
-it was: an alarm or ticker that is set stays set, and one that was cancelled
-stays cancelled, with its first time, interval, target and attachment
+whatever their values, raises `SYNTAX 93.963`, the error for a method that is
+not supported, and leaves the object as it was: an alarm or ticker that is set
+stays set, and one that was cancelled stays cancelled, with its first time,
+interval, target and attachment
 ([Deviation 162](../deviations.md#162-a-second-init-of-an-alarm-or-a-ticker)). A
 wrong number of arguments raises the argument-count error first, as it does
 for the `init` that `new` sends.
@@ -1412,10 +1412,10 @@ bad: say arg(1) '=>' condition('o')~code
 ```
 
 ```output
-a~init(0.01, n2, "second alarm") => 98.900
+a~init(0.01, n2, "second alarm") => 93.963
 first alarm 1 0
 first target was sent cancel for first alarm
-a~init(0.01, n2, "third alarm") => 98.900
+a~init(0.01, n2, "third alarm") => 93.963
 first alarm 1 1
 ```
 
@@ -1450,9 +1450,9 @@ bad: say arg(1) '=>' condition('o')~code
 ```
 
 ```output
-t~init(30, n2, "second ticker") => 98.900
+t~init(30, n2, "second ticker") => 93.963
 first ticker 02:00:00.000000 0
 first target was sent cancel for first ticker
-t~init(30, n2, "third ticker") => 98.900
+t~init(30, n2, "third ticker") => 93.963
 first ticker 02:00:00.000000 1
 ```

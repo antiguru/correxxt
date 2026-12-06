@@ -372,9 +372,9 @@ pub(super) fn native_mutable_buffer_new(
 const BUFFER_DEFAULT_LENGTH: usize = 256;
 
 /// What a receiver with no buffer state is not.
-const NOT_A_BUFFER: &str = "a value that is not a mutable buffer";
+const NOT_A_BUFFER: &str = "MutableBuffer";
 
-/// The receiver's buffer state, or `SYNTAX 93.900` for a receiver
+/// The receiver's buffer state, or `SYNTAX 98.907` for a receiver
 /// that carries none: every `MutableBuffer` has one, a subclass instance
 /// whose `INIT` does not forward included.
 fn buffer_state(interp: &Interp, receiver: ObjRef) -> Result<&BufferState, Failure> {

@@ -1517,9 +1517,9 @@ pub(super) fn native_message_message_complete(
 /// The message each object `~notify` named is sent.
 const MESSAGE_COMPLETE: &[u8] = b"MESSAGECOMPLETE";
 
-/// What a receiver with no held send is not: every `Message`, a subclass
-/// instance included, has its entries from `NEW`.
-const NOT_A_MESSAGE: &str = "a value that is not a message";
+/// The class a receiver with no held send has to be: every `Message`, a
+/// subclass instance included, has its entries from `NEW`.
+const NOT_A_MESSAGE: &str = "Message";
 
 impl Interp {
     /// Puts `message` in the running activation's notify slot and answers what

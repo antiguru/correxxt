@@ -1296,9 +1296,9 @@ fn array_of_slots(interp: &mut Interp, slots: Vec<Option<ObjRef>>) -> ObjRef {
     array
 }
 
-/// What a receiver of another class is not, for the `SYNTAX 93.900` a
-/// `StackFrame` method raises on one.
-const NOT_A_FRAME: &str = "a value that is not a stack frame";
+/// The class a receiver has to be, for the `SYNTAX 98.907` a `StackFrame`
+/// method raises on one of another class.
+const NOT_A_FRAME: &str = "StackFrame";
 
 /// The value one `StackFrame` snapshot entry holds.
 fn frame_entry(interp: &Interp, receiver: ObjRef, name: &[u8]) -> Result<ObjRef, Failure> {
