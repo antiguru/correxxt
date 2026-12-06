@@ -327,18 +327,28 @@ signal value =&gt; 35.915
 holds the SIGNAL, without running their tests and without stepping a control
 variable, which keeps its value. A loop that was ended is not resumed, and a
 jump to a label before a loop runs the loop afresh. A label can stand inside a
-loop only right after the instruction of a THEN that has no ELSE, as <a href="../lexical/clauses.html#r-lex.clauses.label">the
-label rule</a> says. A SIGNAL to such a label runs the rest
-of the loop's body with the loop already ended, so the clause that closes the
-body has no loop to close and raises as its own clause: the loop's first CATCH
-raises <code>SYNTAX 10.8</code>, its FINALLY, where it has no CATCH, raises <code>10.12</code>, and
-otherwise its END raises <code>10.1</code>. That clause is traced like any clause and is
-the line <code>SIGL</code> names, and both the error report and the condition object's
-traceback show it with none of the indent of the blocks the SIGNAL left, as
-the second to fifth examples show. The blocks of the callers of
-the routine are not ended: a routine that jumps inside itself returns to a
-caller that is still in its loop. A SIGNAL in the text of an INTERPRET also
-leaves the text, as <a href="interpret.html#r-instr.interpret.transfer">the INTERPRET rule</a> says.</p>
+block only right after the instruction of a THEN that has no ELSE, in a DO,
+LOOP, OTHERWISE, CATCH or FINALLY body, as <a href="../lexical/clauses.html#r-lex.clauses.label">the label
+rule</a> says. A SIGNAL to such a label runs the rest of the
+body with every block around the label already ended, so the clause that
+closes the innermost of them has no block to close and raises as its own
+clause: the block's first CATCH after the label raises <code>SYNTAX 10.8</code>, its
+FINALLY, where it has no such CATCH and the FINALLY follows the label, raises
+<code>10.12</code>, and otherwise its END raises <code>10.1</code>, the block of an OTHERWISE body
+being its SELECT. A CALL to such a label starts the routine inside the same
+ended blocks, so the same clause raises in the routine. That clause is traced
+like any clause and is the line <code>SIGL</code> names. After a SIGNAL, both the error
+report and the condition object's traceback show it with none of the indent of
+the blocks the SIGNAL left, as the second to ninth examples show. After a CALL
+they show it one level in, however many blocks the label stands in, as the
+eleventh example shows. An END in the text of an INTERPRET run there closes
+the text's own block as usual, as the tenth example shows. A later jump to a
+label outside every block, such as a trap's, runs the blocks afresh when they
+are reached again, so their END then closes them as usual, as the twelfth
+example shows. The blocks of the callers of the routine are not ended: a
+routine that jumps inside itself returns to a caller that is still in its
+loop. A SIGNAL in the text of an INTERPRET also leaves the text, as <a href="interpret.html#r-instr.interpret.transfer">the
+INTERPRET rule</a> says.</p>
 <pre><code class="language-rexx">do i = 1 to 2
   call sub
   say 'caller loop' i
@@ -455,6 +465,176 @@ syntax:
 </code></pre>
 <pre><code class="language-output">     6 *-* end
      6 *-* end
+</code></pre>
+<pre><code class="language-rexx">call plain
+call branch
+call other
+call guarded
+call finished
+exit
+plain:
+  signal on syntax name caught
+  do
+    if 1 then signal there
+    there: say 'plain'
+  end
+  return
+branch:
+  signal on syntax name caught
+  do i = 1 to 2
+    select
+      when i = 2 then do
+        if 1 then signal inside
+        inside: say 'branch' i
+      end
+      otherwise nop
+    end
+  end
+  return
+other:
+  signal on syntax name caught
+  select
+    when 0 then nop
+    otherwise
+      if 1 then signal past
+      past: say 'other'
+  end
+  return
+guarded:
+  signal on syntax name caught
+  do
+    if 1 then signal held
+    held: say 'guarded'
+  catch syntax
+    say 'not reached'
+  end
+  return
+finished:
+  signal on syntax name caught
+  do
+    if 1 then signal later
+    later: say 'finished'
+  finally
+    say 'finally'
+  end
+  return
+caught: say condition('o')~code 'at line' sigl; return
+</code></pre>
+<pre><code class="language-output">plain
+10.1 at line 12
+branch 2
+10.1 at line 21
+other
+10.1 at line 33
+guarded
+10.8 at line 40
+finally
+finished
+10.12 at line 49
+</code></pre>
+<pre><code class="language-rexx">signal on syntax
+call there
+say 'not reached'
+exit
+do
+  if 0 then nop
+  there: say 'called'
+end
+syntax: say condition('o')~code 'at line' sigl
+</code></pre>
+<pre><code class="language-output">called
+10.1 at line 8
+</code></pre>
+<pre><code class="language-rexx">call caught
+call finished
+exit
+caught:
+  signal on syntax name report
+  signal there
+  do
+    nop
+  catch user a
+    if 0 then nop
+    there: say 'in the CATCH'
+  catch user b
+    say 'not reached'
+  end
+  return
+finished:
+  signal on syntax name report
+  signal later
+  do
+    nop
+  finally
+    if 0 then nop
+    later: say 'in the FINALLY'
+  end
+  return
+report: say condition('o')~code 'at line' sigl; return
+</code></pre>
+<pre><code class="language-output">in the CATCH
+10.8 at line 12
+in the FINALLY
+10.1 at line 24
+</code></pre>
+<pre><code class="language-rexx">signal on syntax
+select
+  when 0 then nop
+  otherwise
+    if 1 then signal past
+    past: say 'other'
+catch syntax
+  say 'not reached'
+end
+exit
+syntax: say condition('o')~code 'at line' sigl
+</code></pre>
+<pre><code class="language-output">other
+10.8 at line 7
+</code></pre>
+<pre><code class="language-rexx">signal on syntax
+do
+  if 1 then signal there
+  there: interpret 'do; nop; nop; nop; nop; nop; end; say "text"'
+end
+exit
+syntax: say condition('o')~code 'at line' sigl
+</code></pre>
+<pre><code class="language-output">text
+10.1 at line 5
+</code></pre>
+<pre><code class="language-rexx">signal on syntax
+call there
+exit
+do
+  do
+    if 0 then nop
+    there: say 'called'
+  end
+end
+syntax: do l over condition('o')~traceback; say l; end
+</code></pre>
+<pre><code class="language-output">called
+     8 *-*   end
+     2 *-* call there
+</code></pre>
+<pre><code class="language-rexx">n = 0
+h:
+n = n + 1
+if n &gt; 3 then exit
+signal on syntax name h
+say 'pass' n
+do
+  if n = 1 then signal there
+  there: say 'in' n
+end
+say 'after' n
+</code></pre>
+<pre><code class="language-output">pass 1
+in 1
+pass 2
+in 2
+after 2
 </code></pre>
 <h2 id="what-it-sets"><a class="header" href="#what-it-sets">What it sets</a></h2>
 <div class="rule" id="r-instr.signal.sigl"><a href="#r-instr.signal.sigl">[instr.signal.sigl]</a></div>
