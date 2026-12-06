@@ -177,6 +177,7 @@
 <pre><code>SockSocket(domain, type, protocol); SockClose(socket); SockSoClose(socket); SockShutDown(socket, how); SockBind(socket, address); SockListen(socket, backlog); SockConnect(socket, address); SockAccept(socket [, address]); SockGetSockName(socket, address); SockGetPeerName(socket, address); SockSend(socket, data [, flags]); SockSendTo(socket, data [, flags], address); SockRecv(socket, variable, length [, flags]); SockRecvFrom(socket, variable, length [, flags], address); SockGetSockOpt(socket, level, option, variable); SockSetSockOpt(socket, level, option, value); SockIoctl(socket, command, value); SockSelect(read, write, except [, timeout]); SockGetHostByName(name, host); SockGetHostByAddr(address, host); SockGetHostName(); SockGetHostId()
 </code></pre>
 <p class="references">rexxref: Rexx Socket Functions Library (rxsock) &gt; Functions</p>
+<p class="deviations">Deviations: D204</p>
 <p>The functions on this page make a socket, give it an address, connect it,
 send and receive, and ask and set its options. What every function of <a href="index.html">the
 rxsock library</a> shares holds here too: <a href="index.html#r-rxsock.index.available">the availability
@@ -634,6 +635,45 @@ or receive lets the interpreter run another activity that can supply the
 connection or data. The exception set of <code>SockSelect</code> reports TCP
 out-of-band data. A receive on a nonblocking socket without data answers
 <code>-1</code> with <code>EWOULDBLOCK</code>.</p>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-rxsock.sockets.deviation.204"><a href="#r-rxsock.sockets.deviation.204">[rxsock.sockets.deviation.204]</a></div>
+<p>A call that waits on a socket, <code>SockAccept</code>, <code>SockConnect</code>, <code>SockRecv</code>,
+<code>SockRecvFrom</code>, <code>SockSend</code>, <code>SockSendTo</code> or <code>SockSelect</code>, lets another activity
+run, and a <code>SockClose</code> or <code>SockSoClose</code> of that socket from another activity
+ends the wait. The call answers without looking at the socket again, since its
+number can name another socket by then: a receive answers <code>0</code> and sets its
+variable to the null string, as at the end of the stream; a send answers the
+count it sent where it sent any, and <code>-1</code> with the error <code>9</code> where not; the
+others answer <code>-1</code> with the error <code>9</code>. ooRexx leaves the call waiting after
+the close: in the example below it prints <code>0 0</code> and goes on waiting
+(<a href="../deviations.html">Deviation 204</a>).</p>
+<pre><code class="language-rexx">a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+srv = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockBind srv, 'a.'; call SockListen srv, 5; call SockGetSockName srv, 'a.'
+cli = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect cli, 'a.'
+conn = SockAccept(srv)
+receiving = .waiter~new~start('receive', cli)
+accepting = .waiter~new~start('accept', srv)
+call SysSleep 0.5
+say SockClose(cli) SockClose(srv)
+say 'receive' receiving~result
+say 'accept' accepting~result
+say SockClose(conn)
+::requires 'rxsock' library
+::class waiter
+::method receive
+  use arg socket
+  return SockRecv(socket, 'data', 10) '['data']'
+::method accept
+  use arg socket
+  return SockAccept(socket) errno
+</code></pre>
+<pre><code class="language-output">0 0
+receive 0 []
+accept -1 9
+0
+</code></pre>
 
                     </main>
 

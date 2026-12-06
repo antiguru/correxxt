@@ -7310,7 +7310,9 @@ the caller takes it as that condition, whatever CATCH SYNTAX clauses are listed
 before it there. When nothing of the caller takes it, it becomes a SYNTAX error
 (<a href="instructions/raise.html#r-instr.raise.untrapped">the untrapped rule</a>) of that program, routine or
 method, raised at the clause of its code that runs: the RAISE itself, or the
-CALL or INTERPRET that led to it. The blocks of that code that are open at
+CALL or INTERPRET that led to it. Its position is still the line of the RAISE,
+and its traceback has a line for each level it leaves
+(<a href="instructions/finally.html#r-instr.finally.deviation.187">Deviation 187</a>). The blocks of that code that are open at
 that clause are still open when the error is raised, so their CATCH clauses
 catch it, ahead of the traps of that code. The blocks of the internal routines
 and INTERPRET text the error leaves on its way do not catch it, and their
@@ -11534,13 +11536,17 @@ sig
 </code></pre>
 <h2 id="deviations-9"><a class="header" href="#deviations-9">Deviations</a></h2>
 <div class="rule" id="r-instr.finally.deviation.187"><a href="instructions/finally.html#r-instr.finally.deviation.187">[instr.finally.deviation.187]</a></div>
-<p>The traceback of the SYNTAX error that an untrapped HALT or NOMETHOD becomes,
-when a RAISE with no RETURN raises it in an internal routine or an INTERPRET,
-shows each clause at the indentation of its block, whether or not the block
-has a FINALLY clause (<a href="instructions/../deviations.html">Deviation 187</a>). ooRexx shows a clause
-inside a DO, LOOP or SELECT block with a FINALLY clause, in the internal
-routines and INTERPRET text the error leaves, at the indentation of the
-outermost such block around it.</p>
+<p>The SYNTAX error that an untrapped HALT or NOMETHOD becomes, when a RAISE with
+no RETURN raises it in an internal routine or an INTERPRET, keeps a level in
+its traceback for each internal routine and INTERPRET it leaves, whether or
+not the blocks it leaves there have a FINALLY clause: its position is the line
+of the RAISE, and its traceback starts there and shows each clause at the
+indentation of its block (<a href="instructions/../deviations.html">Deviation 187</a>). Where the error
+leaves a DO, LOOP or SELECT block with a FINALLY clause in those internal
+routines and INTERPRET text, ooRexx drops the levels below the level of the
+outermost such block, so that the position and the first line of the
+traceback are the clause of that level in the block, and shows a clause inside
+such a block at the indentation of the outermost such block around it.</p>
 <pre><code class="language-rexx">do
   call r
 catch c = syntax
@@ -11558,6 +11564,55 @@ r:
 </code></pre>
 <pre><code class="language-output">    11 *-*       raise halt
      2 *-*   call r
+</code></pre>
+<blockquote>
+<p>The level of the internal routine that raises the HALT, and that of the
+INTERPRET text that raises the NOMETHOD, stay in the position and the
+traceback. ooRexx gives the positions 20 and 29 and drops the first line of
+each traceback.</p>
+</blockquote>
+<pre><code class="language-rexx">do
+  call r
+catch c = syntax
+  say 'position' c~position
+  do line over c~traceback
+    say line
+  end
+end
+do
+  call q
+catch c = syntax
+  say 'position' c~position
+  do line over c~traceback
+    say line
+  end
+end
+exit
+r:
+  do
+    call s
+  finally
+    nop
+  end
+  return
+s:
+  raise halt
+q:
+  do
+    interpret 'raise nomethod'
+  finally
+    nop
+  end
+  return
+</code></pre>
+<pre><code class="language-output">position 26
+    26 *-*         raise halt
+    20 *-*       call s
+     2 *-*   call r
+position 29
+    29 *-*       raise nomethod
+    29 *-*       interpret 'raise nomethod'
+    10 *-*   call q
 </code></pre>
 <div class="rule" id="r-instr.finally.deviation.188"><a href="instructions/finally.html#r-instr.finally.deviation.188">[instr.finally.deviation.188]</a></div>
 <p>A RETURN, EXIT or SIGNAL typed at an interactive pause in a block with a
@@ -47203,10 +47258,12 @@ made it or further out, gets a copy of its own, and the object has no
 <code>INSTRUCTION</code> entry, also where the condition was a condition object raised
 again, as by <code>RAISE PROPAGATE</code> or <code>result</code>. Each <code>result</code> raises a new copy,
 and a trap of it changes that copy alone: the <code>INSTRUCTION</code> and <code>POSITION</code> it
-gives stay out of the object. A send made in an activity that <code>start</code> began,
-which fails there with nothing to take its condition, is given an object of its
-own, which is not the one the message of the <code>start</code> answers as its
-<code>errorCondition</code>. Rexx code may still change the object itself: the object
+gives stay out of the object. Each message whose send one condition ends is
+given an object of its own: a send made in an activity that <code>start</code> began,
+which fails there with nothing to take its condition, gets one that is not the
+one the message of the <code>start</code> answers as its <code>errorCondition</code>, and a send made
+by the method that another message's send runs, whose condition ends that send
+too, gets one that is not the other message's. Rexx code may still change the object itself: the object
 keeps what the program put there, and <code>result</code> makes the condition it raises
 from it, as <a href="classes/message.html#r-class.message.result.changed">the rule for a changed object</a>
 says. ooRexx differs
@@ -48241,12 +48298,14 @@ bad: say arg(1) '=&gt;' condition('o')~code
 once the send is settled, as <a href="classes/message.html#r-class.message.errorcondition.fixed">the rule</a>
 says, where ooRexx writes into it afterwards (<a href="classes/../deviations.html">Deviation 189</a>):
 the trap or CATCH clause that takes the condition of the send, in the code that
-made it or further out, gives it an <code>INSTRUCTION</code> entry. For a send that fails
-with nothing to take its condition in an activity that <code>start</code> began, ooRexx
-gives the message the object that the message of the <code>start</code> answers. On ooRexx
-the example of that rule prints <code>caught CATCH 1</code>, <code>result 42.3 CATCH 0 1 1</code>
-twice and <code>started 1 0</code>, and the example here prints <code>caught 1</code> and
-<code>started 1</code>.</p>
+made it or further out, gives it an <code>INSTRUCTION</code> entry. Where one condition
+ends the sends of several messages, ooRexx gives them all one object: for a
+send that fails with nothing to take its condition in an activity that <code>start</code>
+began, the object that the message of the <code>start</code> answers, and for a send made
+by the method that another message's send runs, whose condition ends that send
+too, the other message's object. On ooRexx the example of that rule prints
+<code>caught CATCH 1</code>, <code>result 42.3 CATCH 0 1 1</code> twice and <code>started 1 0</code>, and the
+example here prints <code>caught 1</code>, <code>started 1</code> and <code>nested 1</code>.</p>
 <pre><code class="language-rexx">m = .message~new(.t~new, 'boom')
 do
   call sender m
@@ -48257,6 +48316,13 @@ m = .message~new(.t~new, 'boom')
 r = .t~new~start('run', m)
 r~wait
 say 'started' (m~errorCondition == r~errorCondition)
+inner = .message~new(.t~new, 'boom')
+outer = .message~new(.t~new, 'run', 'I', inner)
+do
+  outer~send
+catch syntax
+  say 'nested' (outer~errorCondition == inner~errorCondition)
+end
 exit
 sender:
   arg(1)~send
@@ -48270,6 +48336,7 @@ sender:
 </code></pre>
 <pre><code class="language-output">caught 0
 started 0
+nested 0
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="messagenotification"><a class="header" href="#messagenotification">MessageNotification</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; MessageNotification Class; Builtin Classes &gt; Utility Classes &gt; MessageNotification Class &gt; messageComplete (Abstract Method)</p>
@@ -120333,6 +120400,7 @@ after 9
 <pre><code>SockSocket(domain, type, protocol); SockClose(socket); SockSoClose(socket); SockShutDown(socket, how); SockBind(socket, address); SockListen(socket, backlog); SockConnect(socket, address); SockAccept(socket [, address]); SockGetSockName(socket, address); SockGetPeerName(socket, address); SockSend(socket, data [, flags]); SockSendTo(socket, data [, flags], address); SockRecv(socket, variable, length [, flags]); SockRecvFrom(socket, variable, length [, flags], address); SockGetSockOpt(socket, level, option, variable); SockSetSockOpt(socket, level, option, value); SockIoctl(socket, command, value); SockSelect(read, write, except [, timeout]); SockGetHostByName(name, host); SockGetHostByAddr(address, host); SockGetHostName(); SockGetHostId()
 </code></pre>
 <p class="references">rexxref: Rexx Socket Functions Library (rxsock) &gt; Functions</p>
+<p class="deviations">Deviations: D204</p>
 <p>The functions on this page make a socket, give it an address, connect it,
 send and receive, and ask and set its options. What every function of <a href="rxsock/index.html">the
 rxsock library</a> shares holds here too: <a href="rxsock/index.html#r-rxsock.index.available">the availability
@@ -120790,6 +120858,45 @@ or receive lets the interpreter run another activity that can supply the
 connection or data. The exception set of <code>SockSelect</code> reports TCP
 out-of-band data. A receive on a nonblocking socket without data answers
 <code>-1</code> with <code>EWOULDBLOCK</code>.</p>
+<h2 id="deviations-94"><a class="header" href="#deviations-94">Deviations</a></h2>
+<div class="rule" id="r-rxsock.sockets.deviation.204"><a href="rxsock/sockets.html#r-rxsock.sockets.deviation.204">[rxsock.sockets.deviation.204]</a></div>
+<p>A call that waits on a socket, <code>SockAccept</code>, <code>SockConnect</code>, <code>SockRecv</code>,
+<code>SockRecvFrom</code>, <code>SockSend</code>, <code>SockSendTo</code> or <code>SockSelect</code>, lets another activity
+run, and a <code>SockClose</code> or <code>SockSoClose</code> of that socket from another activity
+ends the wait. The call answers without looking at the socket again, since its
+number can name another socket by then: a receive answers <code>0</code> and sets its
+variable to the null string, as at the end of the stream; a send answers the
+count it sent where it sent any, and <code>-1</code> with the error <code>9</code> where not; the
+others answer <code>-1</code> with the error <code>9</code>. ooRexx leaves the call waiting after
+the close: in the example below it prints <code>0 0</code> and goes on waiting
+(<a href="rxsock/../deviations.html">Deviation 204</a>).</p>
+<pre><code class="language-rexx">a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+srv = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockBind srv, 'a.'; call SockListen srv, 5; call SockGetSockName srv, 'a.'
+cli = SockSocket('AF_INET', 'SOCK_STREAM', 0)
+call SockConnect cli, 'a.'
+conn = SockAccept(srv)
+receiving = .waiter~new~start('receive', cli)
+accepting = .waiter~new~start('accept', srv)
+call SysSleep 0.5
+say SockClose(cli) SockClose(srv)
+say 'receive' receiving~result
+say 'accept' accepting~result
+say SockClose(conn)
+::requires 'rxsock' library
+::class waiter
+::method receive
+  use arg socket
+  return SockRecv(socket, 'data', 10) '['data']'
+::method accept
+  use arg socket
+  return SockAccept(socket) errno
+</code></pre>
+<pre><code class="language-output">0 0
+receive 0 []
+accept -1 9
+0
+</code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="built-in-functions"><a class="header" href="#built-in-functions">Built-in functions</a></h1>
 <p class="references">ANSI: 9.2.1; rexxref: Functions &gt; Built-in Functions</p>
 <p class="deviations">Deviations: D4, D98, D99</p>
@@ -122503,7 +122610,7 @@ say abs('-1.235') abs('1.235') abs('-1.2349') abs('9996') abs('-0.9995')
 </code></pre>
 <pre><code class="language-output">1.24 1.24 1.23 1.00E+4 1.00
 </code></pre>
-<h2 id="deviations-94"><a class="header" href="#deviations-94">Deviations</a></h2>
+<h2 id="deviations-95"><a class="header" href="#deviations-95">Deviations</a></h2>
 <div class="rule" id="r-bif.abs.deviation.4"><a href="builtins/abs.html#r-bif.abs.deviation.4">[bif.abs.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of ABS is the same object as
 another string of equal value: as <code>number</code> itself, when the call leaves it
@@ -123140,7 +123247,7 @@ say b2x(101) b2x(1111) b2x(0) b2x(0001)
 </code></pre>
 <pre><code class="language-output">5 F 0 1
 </code></pre>
-<h2 id="deviations-95"><a class="header" href="#deviations-95">Deviations</a></h2>
+<h2 id="deviations-96"><a class="header" href="#deviations-96">Deviations</a></h2>
 <div class="rule" id="r-bif.b2x.deviation.4"><a href="builtins/b2x.html#r-bif.b2x.deviation.4">[bif.b2x.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of B2X is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
@@ -123396,7 +123503,7 @@ say bitand('abc', , 'ff'x) c2x(bitand('abc', , '00'x))
 <pre><code class="language-output">616263 610000
 abc 000000
 </code></pre>
-<h2 id="deviations-96"><a class="header" href="#deviations-96">Deviations</a></h2>
+<h2 id="deviations-97"><a class="header" href="#deviations-97">Deviations</a></h2>
 <div class="rule" id="r-bif.bitand.deviation.4"><a href="builtins/bitand.html#r-bif.bitand.deviation.4">[bif.bitand.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of BITAND is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.bit.deviation.4">the shared
@@ -123456,7 +123563,7 @@ say bitor('abc', , '00'x) c2x(bitor('abc', , 'ff'x))
 <pre><code class="language-output">616263 61FFFF
 abc FFFFFF
 </code></pre>
-<h2 id="deviations-97"><a class="header" href="#deviations-97">Deviations</a></h2>
+<h2 id="deviations-98"><a class="header" href="#deviations-98">Deviations</a></h2>
 <div class="rule" id="r-bif.bitor.deviation.4"><a href="builtins/bitor.html#r-bif.bitor.deviation.4">[bif.bitor.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of BITOR is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.bit.deviation.4">the shared
@@ -123520,7 +123627,7 @@ say c2x(bitxor('a0'x, , 'ff'x)) c2x(bitxor('abc', 'a', 'ff'x))
 <pre><code class="language-output">000000000000 1 1
 5F 009D9C
 </code></pre>
-<h2 id="deviations-98"><a class="header" href="#deviations-98">Deviations</a></h2>
+<h2 id="deviations-99"><a class="header" href="#deviations-99">Deviations</a></h2>
 <div class="rule" id="r-bif.bitxor.deviation.4"><a href="builtins/bitxor.html#r-bif.bitxor.deviation.4">[bif.bitxor.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of BITXOR is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.bit.deviation.4">the shared
@@ -123656,7 +123763,7 @@ c: say condition('o')~code
 40.13
 93.936
 </code></pre>
-<h2 id="deviations-99"><a class="header" href="#deviations-99">Deviations</a></h2>
+<h2 id="deviations-100"><a class="header" href="#deviations-100">Deviations</a></h2>
 <div class="rule" id="r-bif.c2d.deviation.4"><a href="builtins/c2d.html#r-bif.c2d.deviation.4">[bif.c2d.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of C2D is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
@@ -123726,7 +123833,7 @@ say (x2c(c2x(s)) == s) (x2c(c2x('')) == '')
 </code></pre>
 <pre><code class="language-output">1 1
 </code></pre>
-<h2 id="deviations-100"><a class="header" href="#deviations-100">Deviations</a></h2>
+<h2 id="deviations-101"><a class="header" href="#deviations-101">Deviations</a></h2>
 <div class="rule" id="r-bif.c2x.deviation.4"><a href="builtins/c2x.html#r-bif.c2x.deviation.4">[bif.c2x.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of C2X is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
@@ -123857,7 +123964,7 @@ characters and <code>'00'x</code> are characters like any other, in <code>string
 <p><strong>Note.</strong> Whether, when and with which code CENTER fails for a <code>length</code>
 whose result cannot be held in memory is not specified.</p>
 </blockquote>
-<h2 id="deviations-101"><a class="header" href="#deviations-101">Deviations</a></h2>
+<h2 id="deviations-102"><a class="header" href="#deviations-102">Deviations</a></h2>
 <div class="rule" id="r-bif.center.deviation.4"><a href="builtins/center.html#r-bif.center.deviation.4">[bif.center.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of CENTER is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -124027,7 +124134,7 @@ occurrence, searching from the end of the previous one, which gives the
 rules above for the call without <code>count</code>. The <code>count</code> argument and its
 checks follow ooRexx.</p>
 </blockquote>
-<h2 id="deviations-102"><a class="header" href="#deviations-102">Deviations</a></h2>
+<h2 id="deviations-103"><a class="header" href="#deviations-103">Deviations</a></h2>
 <div class="rule" id="r-bif.changestr.deviation.4"><a href="builtins/changestr.html#r-bif.changestr.deviation.4">[bif.changestr.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of CHANGESTR is the same object
 as another string of equal value: as <code>haystack</code> itself, when the call replaces
@@ -124246,7 +124353,7 @@ return
 notready STDIN
 [] [] []
 </code></pre>
-<h2 id="deviations-103"><a class="header" href="#deviations-103">Deviations</a></h2>
+<h2 id="deviations-104"><a class="header" href="#deviations-104">Deviations</a></h2>
 <div class="rule" id="r-bif.charin.deviation.62"><a href="builtins/charin.html#r-bif.charin.deviation.62">[bif.charin.deviation.62]</a></div>
 <p>A CHARIN that reads no character because the data is at its end leaves the
 stream in the state <code>NOTREADY</code>, with the description <code>NOTREADY:EOF</code> (STREAM
@@ -124444,7 +124551,7 @@ say charout('STDERR', 'x')
 93.958
 0
 </code></pre>
-<h2 id="deviations-104"><a class="header" href="#deviations-104">Deviations</a></h2>
+<h2 id="deviations-105"><a class="header" href="#deviations-105">Deviations</a></h2>
 <div class="rule" id="r-bif.charout.deviation.60"><a href="builtins/charout.html#r-bif.charout.deviation.60">[bif.charout.deviation.60]</a></div>
 <p>A <code>'1a'x</code> at the end of a stream is data like any other character: a write
 without a <code>start</code> goes after it, and a write at its position replaces it.
@@ -124541,7 +124648,7 @@ return
 0 1
 0 2
 </code></pre>
-<h2 id="deviations-105"><a class="header" href="#deviations-105">Deviations</a></h2>
+<h2 id="deviations-106"><a class="header" href="#deviations-106">Deviations</a></h2>
 <div class="rule" id="r-bif.chars.deviation.54"><a href="builtins/chars.html#r-bif.chars.deviation.54">[bif.chars.deviation.54]</a></div>
 <p>CHARS of the standard input, or of any other transient stream, answers
 whether characters wait to be read, 0 for none and a positive number
@@ -125073,7 +125180,7 @@ ooRexx adds <code>A</code>, <code>O</code> and <code>R</code>, and interrexx fol
 chapter lists every condition, the information each carries, and the traps
 that catch them.</p>
 </blockquote>
-<h2 id="deviations-106"><a class="header" href="#deviations-106">Deviations</a></h2>
+<h2 id="deviations-107"><a class="header" href="#deviations-107">Deviations</a></h2>
 <div class="rule" id="r-bif.condition.deviation.106"><a href="builtins/condition.html#r-bif.condition.deviation.106">[bif.condition.deviation.106]</a></div>
 <p>In the routine of a CALL trap, the option <code>S</code> of CONDITION answers the state
 of the trap that caught the condition, also after the routine has changed the
@@ -125216,7 +125323,7 @@ whitespace, control characters and <code>'00'x</code> are characters like any ot
 <p><strong>Note.</strong> Whether, when and with which code COPIES fails for a count whose
 result cannot be held in memory is not specified.</p>
 </blockquote>
-<h2 id="deviations-107"><a class="header" href="#deviations-107">Deviations</a></h2>
+<h2 id="deviations-108"><a class="header" href="#deviations-108">Deviations</a></h2>
 <div class="rule" id="r-bif.copies.deviation.4"><a href="builtins/copies.html#r-bif.copies.deviation.4">[bif.copies.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of COPIES is the same object as
 another string of equal value: as <code>string</code> itself, when the call leaves it
@@ -125435,7 +125542,7 @@ say c2d(d2c(127, 1), 1) c2d(d2c(-128, 1), 1) c2d(d2c(128, 1), 1)
 <pre><code class="language-output">300 0 65535 300 -300
 127 -128 -128
 </code></pre>
-<h2 id="deviations-108"><a class="header" href="#deviations-108">Deviations</a></h2>
+<h2 id="deviations-109"><a class="header" href="#deviations-109">Deviations</a></h2>
 <div class="rule" id="r-bif.d2c.deviation.4"><a href="builtins/d2c.html#r-bif.d2c.deviation.4">[bif.d2c.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of D2C is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
@@ -125584,7 +125691,7 @@ say x2d(d2x(7, 1), 1) x2d(d2x(-8, 1), 1) x2d(d2x(8, 1), 1)
 <pre><code class="language-output">300 0 65535 300 -300
 7 -8 -8
 </code></pre>
-<h2 id="deviations-109"><a class="header" href="#deviations-109">Deviations</a></h2>
+<h2 id="deviations-110"><a class="header" href="#deviations-110">Deviations</a></h2>
 <div class="rule" id="r-bif.d2x.deviation.4"><a href="builtins/d2x.html#r-bif.d2x.deviation.4">[bif.d2x.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of D2X is the same object as
 another string of equal value, as
@@ -126411,7 +126518,7 @@ c: say condition('o')~code
 <p><strong>Note.</strong> The ANSI draft (9.8.1) has neither separators nor the options F,
 I, L and T.</p>
 </blockquote>
-<h2 id="deviations-110"><a class="header" href="#deviations-110">Deviations</a></h2>
+<h2 id="deviations-111"><a class="header" href="#deviations-111">Deviations</a></h2>
 <div class="rule" id="r-bif.date.deviation.165"><a href="builtins/date.html#r-bif.date.deviation.165">[bif.date.deviation.165]</a></div>
 <p>A 0 byte as the first character of <code>option</code> or of <code>informat</code> is a character
 that is no letter, like any other: it names nothing, and it is refused as the
@@ -126536,7 +126643,7 @@ copies every byte it keeps unchanged: whitespace, control characters and
 </code></pre>
 <pre><code class="language-output">610962 C3
 </code></pre>
-<h2 id="deviations-111"><a class="header" href="#deviations-111">Deviations</a></h2>
+<h2 id="deviations-112"><a class="header" href="#deviations-112">Deviations</a></h2>
 <div class="rule" id="r-bif.delstr.deviation.4"><a href="builtins/delstr.html#r-bif.delstr.deviation.4">[bif.delstr.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of DELSTR is the same object as
 another string of equal value: as <code>string</code> itself, when the call deletes
@@ -126675,7 +126782,7 @@ the same as the number of them, however large it is.</p>
 </code></pre>
 <pre><code class="language-output">[a d] [a ] [a ]
 </code></pre>
-<h2 id="deviations-112"><a class="header" href="#deviations-112">Deviations</a></h2>
+<h2 id="deviations-113"><a class="header" href="#deviations-113">Deviations</a></h2>
 <div class="rule" id="r-bif.delword.deviation.4"><a href="builtins/delword.html#r-bif.delword.deviation.4">[bif.delword.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of DELWORD is the same object as
 another string of equal value: as <code>string</code> itself, when the call deletes
@@ -128132,7 +128239,7 @@ carry out of the integer part does not make the number scientific:
 point against a fixed limit, as the <a href="builtins/index.html#r-bif.index.num.sci">note on the writing
 rule</a> says.</p>
 </blockquote>
-<h2 id="deviations-113"><a class="header" href="#deviations-113">Deviations</a></h2>
+<h2 id="deviations-114"><a class="header" href="#deviations-114">Deviations</a></h2>
 <div class="rule" id="r-bif.format.deviation.4"><a href="builtins/format.html#r-bif.format.deviation.4">[bif.format.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of FORMAT is the same object as
 another string of equal value: as <code>number</code> itself, when the call leaves it
@@ -128581,7 +128688,7 @@ when <code>n</code> is at least <code>LENGTH(target) + 1</code>; read literally 
 from inside the builtin where this page, like ooRexx, pads (see the note on
 <a href="builtins/substr.html">SUBSTR</a>).</p>
 </blockquote>
-<h2 id="deviations-114"><a class="header" href="#deviations-114">Deviations</a></h2>
+<h2 id="deviations-115"><a class="header" href="#deviations-115">Deviations</a></h2>
 <div class="rule" id="r-bif.insert.deviation.4"><a href="builtins/insert.html#r-bif.insert.deviation.4">[bif.insert.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of INSERT is the same object as
 another string of equal value: as <code>target</code> itself, when the call returns all
@@ -128888,7 +128995,7 @@ a: say condition('o')~code
 <p><strong>Note.</strong> Whether, when and with which code LEFT fails for a <code>length</code>
 whose result cannot be held in memory is not specified.</p>
 </blockquote>
-<h2 id="deviations-115"><a class="header" href="#deviations-115">Deviations</a></h2>
+<h2 id="deviations-116"><a class="header" href="#deviations-116">Deviations</a></h2>
 <div class="rule" id="r-bif.left.deviation.4"><a href="builtins/left.html#r-bif.left.deviation.4">[bif.left.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of LEFT is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -129558,7 +129665,7 @@ charout [aYXdQ   ]
 close [ZYXdQ   ]
 refused 93.907 READY: [abX efgh]
 </code></pre>
-<h2 id="deviations-116"><a class="header" href="#deviations-116">Deviations</a></h2>
+<h2 id="deviations-117"><a class="header" href="#deviations-117">Deviations</a></h2>
 <div class="rule" id="r-bif.lineout.deviation.56"><a href="builtins/lineout.html#r-bif.lineout.deviation.56">[bif.lineout.deviation.56]</a></div>
 <p>A <code>line</code> counts from the start of the data, as <a href="builtins/lineout.html#r-bif.lineout.line">the line
 rule</a> says, by the line ends that are there, whichever
@@ -129740,7 +129847,7 @@ return
 0 3
 0 3
 </code></pre>
-<h2 id="deviations-117"><a class="header" href="#deviations-117">Deviations</a></h2>
+<h2 id="deviations-118"><a class="header" href="#deviations-118">Deviations</a></h2>
 <div class="rule" id="r-bif.lines.deviation.54"><a href="builtins/lines.html#r-bif.lines.deviation.54">[bif.lines.deviation.54]</a></div>
 <p>LINES of the standard input, or of any other transient stream, answers
 whether input waits to be read, 0 for none and otherwise a positive number
@@ -129880,7 +129987,7 @@ for every <code>n</code> that passes its check.</p>
 </code></pre>
 <pre><code class="language-output">[] []
 </code></pre>
-<h2 id="deviations-118"><a class="header" href="#deviations-118">Deviations</a></h2>
+<h2 id="deviations-119"><a class="header" href="#deviations-119">Deviations</a></h2>
 <div class="rule" id="r-bif.lower.deviation.4"><a href="builtins/lower.html#r-bif.lower.deviation.4">[bif.lower.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of LOWER is the same object as
 another string of equal value: as <code>string</code> itself, when no character of it
@@ -130007,7 +130114,7 @@ say max(1.04, 1.01) max(1.01, 1.04)
 1.09 1.09
 1.04 1.04
 </code></pre>
-<h2 id="deviations-119"><a class="header" href="#deviations-119">Deviations</a></h2>
+<h2 id="deviations-120"><a class="header" href="#deviations-120">Deviations</a></h2>
 <div class="rule" id="r-bif.max.deviation.44"><a href="builtins/max.html#r-bif.max.deviation.44">[bif.max.deviation.44]</a></div>
 <p>MAX rounds a whole number to NUMERIC DIGITS digits as it does any other
 number, in the function form and in the method form, with or without
@@ -130144,7 +130251,7 @@ say min(1.04, 1.01) min(1.01, 1.04)
 1.04 1.04
 1.01 1.01
 </code></pre>
-<h2 id="deviations-120"><a class="header" href="#deviations-120">Deviations</a></h2>
+<h2 id="deviations-121"><a class="header" href="#deviations-121">Deviations</a></h2>
 <div class="rule" id="r-bif.min.deviation.44"><a href="builtins/min.html#r-bif.min.deviation.44">[bif.min.deviation.44]</a></div>
 <p>MIN rounds a whole number to NUMERIC DIGITS digits as it does any other
 number, in the function form and in the method form, with or without
@@ -130350,7 +130457,7 @@ negative when <code>n + length</code> is at least <code>LENGTH(target) + 2</code
 it would raise from inside the builtin where this page, like ooRexx, pads
 (see the note on <a href="builtins/substr.html">SUBSTR</a>).</p>
 </blockquote>
-<h2 id="deviations-121"><a class="header" href="#deviations-121">Deviations</a></h2>
+<h2 id="deviations-122"><a class="header" href="#deviations-122">Deviations</a></h2>
 <div class="rule" id="r-bif.overlay.deviation.4"><a href="builtins/overlay.html#r-bif.overlay.deviation.4">[bif.overlay.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of OVERLAY is the same object as
 another string of equal value: as <code>target</code> itself, when the call returns all
@@ -130653,7 +130760,7 @@ say (qualify(' ') == p || ' ') (qualify('  ') == p || '  ')
 <pre><code class="language-output">[] []
 1 1
 </code></pre>
-<h2 id="deviations-122"><a class="header" href="#deviations-122">Deviations</a></h2>
+<h2 id="deviations-123"><a class="header" href="#deviations-123">Deviations</a></h2>
 <div class="rule" id="r-bif.qualify.deviation.34"><a href="builtins/qualify.html#r-bif.qualify.deviation.34">[bif.qualify.deviation.34]</a></div>
 <p>In every name interrexx qualifies, each <code>..</code> removes exactly the one component
 before it, however the component was written. ooRexx removes none after a
@@ -131147,7 +131254,7 @@ say reverse(1/3)
 putting each character in front of those before it, which gives the string
 above.</p>
 </blockquote>
-<h2 id="deviations-123"><a class="header" href="#deviations-123">Deviations</a></h2>
+<h2 id="deviations-124"><a class="header" href="#deviations-124">Deviations</a></h2>
 <div class="rule" id="r-bif.reverse.deviation.4"><a href="builtins/reverse.html#r-bif.reverse.deviation.4">[bif.reverse.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of REVERSE is the same object as
 another string of equal value: as <code>string</code> itself, when the reversal leaves it
@@ -131280,7 +131387,7 @@ a: say condition('o')~code
 <p><strong>Note.</strong> Whether, when and with which code RIGHT fails for a <code>length</code>
 whose result cannot be held in memory is not specified.</p>
 </blockquote>
-<h2 id="deviations-124"><a class="header" href="#deviations-124">Deviations</a></h2>
+<h2 id="deviations-125"><a class="header" href="#deviations-125">Deviations</a></h2>
 <div class="rule" id="r-bif.right.deviation.4"><a href="builtins/right.html#r-bif.right.deviation.4">[bif.right.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of RIGHT is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -132531,7 +132638,7 @@ specify. The ANSI draft (9.3.19) defines SPACE through <code>COPIES</code> and
 <code>SUBWORD</code>, with the same answers, and checks <code>n</code> for a value below 0 under
 the same error 40.13.</p>
 </blockquote>
-<h2 id="deviations-125"><a class="header" href="#deviations-125">Deviations</a></h2>
+<h2 id="deviations-126"><a class="header" href="#deviations-126">Deviations</a></h2>
 <div class="rule" id="r-bif.space.deviation.4"><a href="builtins/space.html#r-bif.space.deviation.4">[bif.space.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of SPACE is the same object as
 another string of equal value: as <code>string</code> itself, when it is already in the
@@ -133687,7 +133794,7 @@ call sysfiledelete f
 READY:
 first
 </code></pre>
-<h2 id="deviations-126"><a class="header" href="#deviations-126">Deviations</a></h2>
+<h2 id="deviations-127"><a class="header" href="#deviations-127">Deviations</a></h2>
 <div class="rule" id="r-bif.stream.deviation.34"><a href="builtins/stream.html#r-bif.stream.deviation.34">[bif.stream.deviation.34]</a></div>
 <p>In a stream's name, as in every name interrexx qualifies, each <code>..</code> removes
 exactly the one component before it, however the component was written, so
@@ -134236,7 +134343,7 @@ the two are independent of each other.</p>
 </code></pre>
 <pre><code class="language-output">[a  ] [a] [a]
 </code></pre>
-<h2 id="deviations-127"><a class="header" href="#deviations-127">Deviations</a></h2>
+<h2 id="deviations-128"><a class="header" href="#deviations-128">Deviations</a></h2>
 <div class="rule" id="r-bif.strip.deviation.4"><a href="builtins/strip.html#r-bif.strip.deviation.4">[bif.strip.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of STRIP is the same object as
 another string of equal value: as <code>string</code> itself, when nothing is stripped,
@@ -134358,7 +134465,7 @@ and copies every byte unchanged: whitespace, control characters and
 </code></pre>
 <pre><code class="language-output">00096200
 </code></pre>
-<h2 id="deviations-128"><a class="header" href="#deviations-128">Deviations</a></h2>
+<h2 id="deviations-129"><a class="header" href="#deviations-129">Deviations</a></h2>
 <div class="rule" id="r-bif.substr.deviation.4"><a href="builtins/substr.html#r-bif.substr.deviation.4">[bif.substr.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of SUBSTR is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -134469,7 +134576,7 @@ of the last selected word.</p>
 </code></pre>
 <pre><code class="language-output">610A62 610D
 </code></pre>
-<h2 id="deviations-129"><a class="header" href="#deviations-129">Deviations</a></h2>
+<h2 id="deviations-130"><a class="header" href="#deviations-130">Deviations</a></h2>
 <div class="rule" id="r-bif.subword.deviation.4"><a href="builtins/subword.html#r-bif.subword.deviation.4">[bif.subword.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of SUBWORD is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -135244,7 +135351,7 @@ f: say condition('o')~code
 1
 40.904
 </code></pre>
-<h2 id="deviations-130"><a class="header" href="#deviations-130">Deviations</a></h2>
+<h2 id="deviations-131"><a class="header" href="#deviations-131">Deviations</a></h2>
 <div class="rule" id="r-bif.time.deviation.165"><a href="builtins/time.html#r-bif.time.deviation.165">[bif.time.deviation.165]</a></div>
 <p>A 0 byte as the first character of <code>option</code> or of <code>informat</code> is a character
 that is no letter, like any other: it names nothing, and it is refused as the
@@ -135679,7 +135786,7 @@ any other character, in <code>string</code>, in both tables and as <code>pad</co
 </code></pre>
 <pre><code class="language-output">610920 6100
 </code></pre>
-<h2 id="deviations-131"><a class="header" href="#deviations-131">Deviations</a></h2>
+<h2 id="deviations-132"><a class="header" href="#deviations-132">Deviations</a></h2>
 <div class="rule" id="r-bif.translate.deviation.4"><a href="builtins/translate.html#r-bif.translate.deviation.4">[bif.translate.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of TRANSLATE is the same object
 as another string of equal value: as <code>string</code> itself, when no character of it
@@ -135821,7 +135928,7 @@ negative zero.</p>
 <p><strong>Note.</strong> The ANSI draft (9.4.6) raises the same <code>SYNTAX 40.13</code> for a
 negative <code>n</code>.</p>
 </blockquote>
-<h2 id="deviations-132"><a class="header" href="#deviations-132">Deviations</a></h2>
+<h2 id="deviations-133"><a class="header" href="#deviations-133">Deviations</a></h2>
 <div class="rule" id="r-bif.trunc.deviation.4"><a href="builtins/trunc.html#r-bif.trunc.deviation.4">[bif.trunc.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of TRUNC is the same object as
 another string of equal value: as <code>number</code> itself, when the call leaves it
@@ -135944,7 +136051,7 @@ for every <code>n</code> that passes its check.</p>
 </code></pre>
 <pre><code class="language-output">[] []
 </code></pre>
-<h2 id="deviations-133"><a class="header" href="#deviations-133">Deviations</a></h2>
+<h2 id="deviations-134"><a class="header" href="#deviations-134">Deviations</a></h2>
 <div class="rule" id="r-bif.upper.deviation.4"><a href="builtins/upper.html#r-bif.upper.deviation.4">[bif.upper.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of UPPER is the same object as
 another string of equal value: as <code>string</code> itself, when no character of it
@@ -136771,7 +136878,7 @@ end of the word as anywhere else in it.</p>
 </code></pre>
 <pre><code class="language-output">780D 710A72
 </code></pre>
-<h2 id="deviations-134"><a class="header" href="#deviations-134">Deviations</a></h2>
+<h2 id="deviations-135"><a class="header" href="#deviations-135">Deviations</a></h2>
 <div class="rule" id="r-bif.word.deviation.4"><a href="builtins/word.html#r-bif.word.deviation.4">[bif.word.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of WORD is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -137204,7 +137311,7 @@ letters in capitals and its whitespace removed.</p>
 </code></pre>
 <pre><code class="language-output">A5F 00FF []
 </code></pre>
-<h2 id="deviations-135"><a class="header" href="#deviations-135">Deviations</a></h2>
+<h2 id="deviations-136"><a class="header" href="#deviations-136">Deviations</a></h2>
 <div class="rule" id="r-bif.x2b.deviation.4"><a href="builtins/x2b.html#r-bif.x2b.deviation.4">[bif.x2b.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of X2B is the same object as
 another string of equal value, as
@@ -137310,7 +137417,7 @@ When the number is odd, it has a <code>0</code> on its left as well.</p>
 </code></pre>
 <pre><code class="language-output">A5F0 00FF 0A5F []
 </code></pre>
-<h2 id="deviations-136"><a class="header" href="#deviations-136">Deviations</a></h2>
+<h2 id="deviations-137"><a class="header" href="#deviations-137">Deviations</a></h2>
 <div class="rule" id="r-bif.x2c.deviation.4"><a href="builtins/x2c.html#r-bif.x2c.deviation.4">[bif.x2c.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of X2C is the same object as
 another string of equal value, as
@@ -137540,7 +137647,7 @@ its leading zeros and its whitespace removed, its letters in capitals, and
 </code></pre>
 <pre><code class="language-output">FF AB12 0 0
 </code></pre>
-<h2 id="deviations-137"><a class="header" href="#deviations-137">Deviations</a></h2>
+<h2 id="deviations-138"><a class="header" href="#deviations-138">Deviations</a></h2>
 <div class="rule" id="r-bif.x2d.deviation.4"><a href="builtins/x2d.html#r-bif.x2d.deviation.4">[bif.x2d.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of X2D is the same object as
 another string of equal value, as
@@ -137780,7 +137887,7 @@ or highest character. It has no class names and no further groups; those are
 ooRexx's, and so is <code>SYNTAX 40.28</code> for an argument that starts a group and
 is neither one character long nor a class name.</p>
 </blockquote>
-<h2 id="deviations-138"><a class="header" href="#deviations-138">Deviations</a></h2>
+<h2 id="deviations-139"><a class="header" href="#deviations-139">Deviations</a></h2>
 <div class="rule" id="r-bif.xrange.deviation.4"><a href="builtins/xrange.html#r-bif.xrange.deviation.4">[bif.xrange.deviation.4]</a></div>
 <p>interrexx does not specify whether the answer of XRANGE is the same object as
 another string of equal value, such as the literal <code>'a'</code> beside the answer of
@@ -137903,7 +138010,7 @@ C3A4
 41U
 41U
 </code></pre>
-<h2 id="deviations-139"><a class="header" href="#deviations-139">Deviations</a></h2>
+<h2 id="deviations-140"><a class="header" href="#deviations-140">Deviations</a></h2>
 <div class="rule" id="r-exp.index.deviation.186"><a href="experimental/index.html#r-exp.index.deviation.186">[exp.index.deviation.186]</a></div>
 <p>On a nightly build, <code>::OPTIONS EXPERIMENTAL</code> with the name of a feature is
 accepted, and the package means what the page of the feature says. ooRexx
@@ -138031,7 +138138,7 @@ D7FF =&gt; ok
 E000 =&gt; ok
 41 110000 =&gt; 15.0
 </code></pre>
-<div style="break-before: page; page-break-before: always;"></div><h1 id="deviations-140"><a class="header" href="#deviations-140">Deviations</a></h1>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="deviations-141"><a class="header" href="#deviations-141">Deviations</a></h1>
 <p>A Deviation is a declared difference between interrexx and ooRexx. Every
 example on which the two answer differently belongs to one; any other
 difference is a defect. Each entry says what interrexx does and how ooRexx
@@ -139299,17 +139406,23 @@ feature like one of them, interrexx follows ooRexx's form and the feature
 leaves this Deviation. Ruled by the owner, who also ruled that the faults of
 a feature use codes ooRexx already defines (25.924, and error 15 for
 <code>UNICODE_LITERALS</code>).</p>
-<h2 id="187-traceback-of-a-halt-or-nomethod-raised-below-a-block-with-finally"><a class="header" href="#187-traceback-of-a-halt-or-nomethod-raised-below-a-block-with-finally">187. Traceback of a HALT or NOMETHOD raised below a block with FINALLY</a></h2>
+<h2 id="187-traceback-and-position-of-a-halt-or-nomethod-raised-below-a-block-with-finally"><a class="header" href="#187-traceback-and-position-of-a-halt-or-nomethod-raised-below-a-block-with-finally">187. Traceback and position of a HALT or NOMETHOD raised below a block with FINALLY</a></h2>
 <p>The SYNTAX error that an untrapped HALT or NOMETHOD becomes, when a RAISE with
 no RETURN raises it in an internal routine or an INTERPRET, has a traceback
-that shows each clause at the indentation of its block, as for any other
-block. ooRexx shows a clause of that traceback that is inside a DO, LOOP or
-SELECT block with a FINALLY clause, in the internal routines and INTERPRET
-text the error leaves, at the indentation of the outermost such block around
-it. A block with CATCH clauses and no FINALLY clause, and the blocks of the
-program, routine or method that the RAISE belongs to, keep their indentation
-on both (<a href="instructions/finally.html#r-instr.finally.deviation.187">rule</a>). Ruled by the owner on
-2026-11-27.</p>
+with a line for each level the error leaves, the level of the RAISE first,
+and its position is the line of the RAISE. Each clause of that traceback shows
+at the indentation of its block, as for any other block. Where the error
+leaves a DO, LOOP or SELECT block with a FINALLY clause in those internal
+routines and that INTERPRET text, ooRexx drops the levels below the level of
+the outermost such block: the traceback starts at the clause of that level
+in the block, and the position of the error, and the
+line its report names, are that clause's. ooRexx also shows a clause of the
+traceback that is inside such a block at the indentation of the outermost
+such block around it. Where the blocks the error leaves have no FINALLY
+clause, and for the blocks of the program, routine or method that the RAISE
+belongs to, the two give the same traceback and position
+(<a href="instructions/finally.html#r-instr.finally.deviation.187">rule</a>). Ruled by the owner on 2026-11-27, and
+for the dropped levels on 2026-12-04 (#1248).</p>
 <h2 id="188-the-finally-clause-after-a-return-exit-or-signal-typed-at-a-pause"><a class="header" href="#188-the-finally-clause-after-a-return-exit-or-signal-typed-at-a-pause">188. The FINALLY clause after a RETURN, EXIT or SIGNAL typed at a pause</a></h2>
 <p>A RETURN, EXIT or SIGNAL typed at an interactive trace pause in a block with a
 FINALLY clause leaves the block as the same instruction in the program does:
@@ -139319,14 +139432,17 @@ itself after a typed RETURN or SIGNAL, and without tracing anything of the
 clause after a typed EXIT
 (<a href="instructions/finally.html#r-instr.finally.deviation.188">rule</a>). Ruled by the owner on 2026-11-27, and
 for EXIT and SIGNAL on 2026-11-28.</p>
-<h2 id="189-a-failed-sends-condition-object-that-oorexx-changes-once-settled-or-shares-with-the-start-message"><a class="header" href="#189-a-failed-sends-condition-object-that-oorexx-changes-once-settled-or-shares-with-the-start-message">189. A failed send's condition object that ooRexx changes once settled, or shares with the <code>start</code> message</a></h2>
+<h2 id="189-a-failed-sends-condition-object-that-oorexx-changes-once-settled-or-shares-with-other-messages"><a class="header" href="#189-a-failed-sends-condition-object-that-oorexx-changes-once-settled-or-shares-with-other-messages">189. A failed send's condition object that ooRexx changes once settled, or shares with other messages</a></h2>
 <p>The condition object <code>errorCondition</code> answers for a failed send is fixed once
 the send is settled (<a href="classes/message.html#r-class.message.errorcondition.fixed">rule</a>), where
 ooRexx writes into it afterwards: the trap or CATCH clause that takes the
-send's condition adds its <code>INSTRUCTION</code>. A send that fails untrapped in an
-activity that <code>start</code> began is given an object of its own, where ooRexx gives
-it the object of the <code>start</code> message (<a href="classes/message.html#r-class.message.deviation.189">rule</a>).
-Ruled by the owner on 2026-12-01.</p>
+send's condition adds its <code>INSTRUCTION</code>. Each message whose send one condition
+ends is given an object of its own, where ooRexx shares one among them: it
+gives a send that fails untrapped in an activity that <code>start</code> began the object
+of the <code>start</code> message, and a send made by the method that another message's
+send runs, whose condition ends that send too, the other message's object
+(<a href="classes/message.html#r-class.message.deviation.189">rule</a>). Ruled by the owner on 2026-12-01, and
+for the sends that share one condition on 2026-12-04 (#1255).</p>
 <h2 id="190-exit-in-a-call-traps-internal-routine-while-a-signal-trap-waits"><a class="header" href="#190-exit-in-a-call-traps-internal-routine-while-a-signal-trap-waits">190. EXIT in a CALL trap's internal routine while a SIGNAL trap waits</a></h2>
 <p>When a clause raised a condition that a <code>SIGNAL ON</code> trap takes and one that a
 <code>CALL ON</code> trap answered, the routine of the CALL trap runs before control goes
@@ -139459,6 +139575,12 @@ select it then fails, interrexx calls a CALL trap that is waiting when the
 LEAVE runs before it reports the error. ooRexx reports the error without
 calling it, as at any LEAVE that fails (<a href="instructions/leave.html#r-instr.leave.deviation.203">rule</a>).
 Ruled by the owner on 2026-12-05.</p>
+<h2 id="204-a-socket-wait-that-a-close-from-another-activity-ends"><a class="header" href="#204-a-socket-wait-that-a-close-from-another-activity-ends">204. A socket wait that a close from another activity ends</a></h2>
+<p>A call of the <code>rxsock</code> library that waits on a socket lets other activities run,
+and a close of that socket from another of them ends the wait: the call answers
+as for a closed socket, a receive as at the end of the stream, without looking
+at the socket's number again. ooRexx leaves the call waiting after the close
+(<a href="rxsock/sockets.html#r-rxsock.sockets.deviation.204">rule</a>). Ruled by the owner on 2026-12-04.</p>
 
                     </main>
 
