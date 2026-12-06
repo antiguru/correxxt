@@ -12,10 +12,10 @@ root=$PWD
     exit 1
 }
 oracle=$root/third_party/oracle
-crate=$root/rust/target/debug
+crate=$root/target/debug
 for binary in rexx bounded-run; do
     [ -x "$crate/$binary" ] || {
-        echo "$crate/$binary is missing: run cargo build -p interrexx -p interrexx-capi in rust/ first" >&2
+        echo "$crate/$binary is missing: run cargo build -p interrexx -p interrexx-capi at the repository root first" >&2
         exit 1
     }
 done
@@ -74,7 +74,7 @@ for which in oracle crate; do
     if [ "$which" = oracle ]; then
         cp "$oracle/bin/rxregexp.cls" "$work/rp/tests/framework/"
     else
-        cp rust/crates/interrexx/packages/rxregexp.cls "$work/rp/tests/framework/"
+        cp src/interrexx/packages/rxregexp.cls "$work/rp/tests/framework/"
     fi
     for suite in "$work"/rp/tests/suites/*.testGroup; do
         name=$(basename "$suite" .testGroup)

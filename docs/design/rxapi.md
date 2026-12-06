@@ -1,7 +1,7 @@
 # The API service
 
 External data queues, the macrospace, and the function, subcommand and exit registries live in a
-per-user service process, `rxapi`, written in Rust (`rust/crates/interrexx-rxapi`). It does not speak
+per-user service process, `rxapi`, written in Rust (`src/rxapi`). It does not speak
 ooRexx's protocol, and an interrexx client never talks to ooRexx's daemon or the reverse.
 
 Return codes below are the `rexxapidefs.h` values. Names of queues, macros, registrations and

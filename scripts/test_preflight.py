@@ -37,7 +37,7 @@ def missing_inputs(root, standalone=False):
 
 
 def pinned_revisions(root):
-    corpus = root / "rust/corpus"
+    corpus = root / "corpus"
     suite = (corpus / "suite-revision.txt").read_text(encoding="utf-8").strip()
     prefix = "# derived-at: oodocs/rexxref/en-US r"
     metadata = (corpus / "docs/hierarchy-edges.txt").read_text(encoding="utf-8")
@@ -66,7 +66,7 @@ USAGE = "usage: test_preflight.py [--standalone] [-- COMMAND ARG ...]"
 
 
 def main(argv):
-    root = Path(__file__).resolve().parents[2]
+    root = Path(__file__).resolve().parents[1]
     standalone = bool(argv) and argv[0] == "--standalone"
     if standalone:
         argv = argv[1:]
@@ -104,7 +104,7 @@ def main(argv):
                   file=sys.stderr)
         option = " --standalone" if standalone else ""
         print(f"Run from the checkout root:\n  scripts/setup-third-party.sh{option}\n"
-              f"Then rerun: python3 rust/scripts/test_preflight.py{option}", file=sys.stderr)
+              f"Then rerun: python3 scripts/test_preflight.py{option}", file=sys.stderr)
     if missing or stale or missing_tools:
         return 1
     if argv:

@@ -4,7 +4,7 @@
 #
 #   build-spec-fixture.sh [--out DIR]
 #
-# --out  where the libraries go. Default: rust/target/spec-fixture.
+# --out  where the libraries go. Default: target/spec-fixture.
 #
 # The products are libspecfixture, libspecclassic, libspecnewer and libspecraising, with the
 # host's suffix (.so, or .dylib on macOS). They link nothing from an interpreter, so the same files
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-out=$root/rust/target/spec-fixture
+out=$root/target/spec-fixture
 while [ $# -gt 0 ]; do
     case $1 in
         --out) out=$2; shift 2 ;;

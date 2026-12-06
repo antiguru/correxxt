@@ -8,7 +8,7 @@ inverted the sign of a 2% change.
 
 1. Build both arms from committed trees into separate target directories, and compare the binaries'
    `sha256sum`. A clean `git status` says nothing about what is in `target/`.
-2. Run `rust/bench-programs/callgrind.sh base=A head=B` (whole-process instruction counts per
+2. Run `bench/programs/callgrind.sh base=A head=B` (whole-process instruction counts per
    program, with and without libc; `-B PCT` fails a delta over PCT), or
    `perf stat -e instructions:u` with one event per run, so nothing is multiplexed.
 3. Read a program the change cannot reach as a control. If it moves, the measurement is noise.
@@ -34,13 +34,13 @@ budget is a small whole-process percentage per program, so cumulative drift is v
   -g`) is close enough to look plausible and is still not comparable. Check `parse version` and the
   build flags before trusting a ratio.
 * Interleave the two interpreters run by run, from a fresh empty directory, with the same memory
-  cap on both. `bench-programs/wallclock.sh -x PROGRAMS` adds an `oracle` arm;
+  cap on both. `bench/programs/wallclock.sh -x PROGRAMS` adds an `oracle` arm;
   `rexx-bench-suite` counts cycles and instructions on the same runs as the wall times.
 * Report a figure with its date, both builds' identities and the ooRexx optimisation level.
 
 ## The bench suite
 
-`rust/bench-programs/` holds one program per dimension: `dispatch`, `dispatchclass`, `sendloop`,
+`bench/programs/` holds one program per dimension: `dispatch`, `dispatchclass`, `sendloop`,
 `varlookup`, `compound`, `strings`, `arith`, `bigdigits` (`NUMERIC DIGITS 1000`), `textnum`,
 `decloop`, `decrender`, `parse`, `alloc`, `alloc4c`, `churn`, `heapshape` (full-GC pause), `nop`
 and `assign` (per-clause cost), `fibcall`,
@@ -48,10 +48,10 @@ and `assign` (per-clause cost), `fibcall`,
 `hashlookup`, `hashchurn`, `hashiter`, `hashdup`, `hashcopy` (the hash store) and `stemchurn` (stem
 tails), `pkglocal`,
 `interpret`, `define`, `listops` (`List` operations at the ends and after a handle), `startup`, and `pingpong/` (message, semaphore and guard handoffs between
-activities). `rust/bench-rexxcps/rexxcps.rex` is REXXCPS with fixed loop counts, so both sides do
+activities). `bench/rexxcps/rexxcps.rex` is REXXCPS with fixed loop counts, so both sides do
 identical work. Each program's output is deterministic, and the README says what each covers.
 
-`rust/crates/interrexx-bench` has the tools: `rexx-bench-suite` (interleaved interrexx against ooRexx
+`src/bench` has the tools: `rexx-bench-suite` (interleaved interrexx against ooRexx
 with counters), `rexx-arms` (two builds of interrexx, instruction counts), `rexx-time` (cold
 start) and `rexx-bench-band` (run-to-run spread of one comparison).
 

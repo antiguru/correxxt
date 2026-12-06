@@ -11,13 +11,13 @@ esac
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 repo="$scratch/inventory checkout"
-mkdir -p "$repo/rust/scripts" "$repo/rust/corpus"
+mkdir -p "$repo/scripts" "$repo/corpus"
 mkdir -m 700 "$scratch/api"
 
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 export REXX_API_DIR="$scratch/api"
-cp "$here/conformance_summary.rex" "$repo/rust/scripts/"
-cd "$repo/rust/corpus"
+cp "$here/conformance_summary.rex" "$repo/scripts/"
+cd "$repo/corpus"
 printf '%s\n' 13624 > suite-revision.txt
 printf '  # included paths\n\nlang/one.rex\n\tlang/two.rex \t\nlang/three.rex\n \xc2\xa0lang/one.rex\n' > differential.txt
 printf '  # excluded paths\n  lang/four.rex\tRecorded\tDeviation  \n' > unfiled.txt
@@ -35,13 +35,13 @@ extensions/platform/windows/ole/OLEObject	TEST_D	NotRun	platform windows
 TSV
 cd "$repo"
 git init -q --object-format=sha1
-git add rust
+git add scripts corpus
 pin=1111111111111111111111111111111111111111
 git update-index --add --cacheinfo "160000,$pin,third_party/ooRexx"
 git -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false commit -qm Inventory
 commit=$(git rev-parse HEAD)
 # The renderer reads the Git snapshot even if its source files are dirty.
-printf '%s\n' 'uncommitted inventory edit' >> rust/corpus/differential.txt
+printf '%s\n' 'uncommitted inventory edit' >> corpus/differential.txt
 
 cd "$scratch"
 cat > 'suite results.tsv' <<'TSV'
@@ -56,14 +56,14 @@ base/class/Stream	TEST_E	-	passed	started
 API/oo/METHOD	TEST_A	-	passed	blocked at load: no summary
 TSV
 shard() {
-    printf 'interrexx differential corpus report -- rust/corpus/differential.txt -- shard %s of 2\n' "$1"
+    printf 'interrexx differential corpus report -- corpus/differential.txt -- shard %s of 2\n' "$1"
     printf 'mode: STRICT (the gate) -- REXX_CORPUS_GATE is set\n%s of %s matching\n' "$2" "$3"
 }
 shard 0 1 2 > 'corpus first.log'
 { cat 'corpus first.log'; shard 1 1 1; } > 'corpus complete.log'
 
 render() {
-    "$rexx" "$repo/rust/scripts/conformance_summary.rex" "$@" > summary.md 2> summary.err
+    "$rexx" "$repo/scripts/conformance_summary.rex" "$@" > summary.md 2> summary.err
 }
 shows() {
     grep -Fqx -- "$1" summary.md
@@ -144,14 +144,14 @@ rejects 'incomplete shard report' --run-commit "$commit" --corpus-log invalid.lo
 rejects 'malformed shard report' --run-commit "$commit" --corpus-log invalid.log
 rejects 'cannot read' --run-commit "$commit" --suite-report missing.tsv
 
-printf '3\tretired\t-\t-\n' >> "$repo/rust/corpus/deviations.tsv"
+printf '3\tretired\t-\t-\n' >> "$repo/corpus/deviations.tsv"
 git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
-    commit -qm 'Invalid deviation' -- rust/corpus/deviations.tsv
+    commit -qm 'Invalid deviation' -- corpus/deviations.tsv
 rejects 'deviations.tsv has an unknown status: retired'
 
-printf 'lang/five.rex is missing its tab\n' >> "$repo/rust/corpus/unfiled.txt"
+printf 'lang/five.rex is missing its tab\n' >> "$repo/corpus/unfiled.txt"
 git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
-    commit -qm 'Invalid unfiled entry' -- rust/corpus/unfiled.txt
+    commit -qm 'Invalid unfiled entry' -- corpus/unfiled.txt
 rejects 'unfiled.txt has a malformed row'
 
 printf '%s\n' 'Conformance summary CLI checks passed.'

@@ -5,9 +5,9 @@
 #   build-extensions.sh [--libs DIR] [--out DIR] [--check-only]
 #
 # --libs        a directory holding librexx.so and librexxapi.so as cargo built them. Default:
-#               build both with `cargo build` and use rust/target/debug (or
+#               build both with `cargo build` and use target/debug (or
 #               $CARGO_TARGET_DIR/debug).
-# --out         where the libraries go. Default: rust/target/extensions.
+# --out         where the libraries go. Default: target/extensions.
 # --check-only  build nothing: run the check below on the products already in --out.
 #
 # hostemu's grammar is the generated cmdparse.cpp beside cmdparse.ypp, as the oracle's own build
@@ -21,7 +21,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 libs=
-out=$root/rust/target/extensions
+out=$root/target/extensions
 check_only=
 while [ $# -gt 0 ]; do
     case $1 in
@@ -38,8 +38,8 @@ api=$root/include
 
 build() {
     if [ -z "$libs" ]; then
-        (cd "$root/rust" && cargo build --locked -p interrexx-capi -p interrexx-capi-rxapi)
-        libs=${CARGO_TARGET_DIR:-$root/rust/target}/debug
+        (cd "$root" && cargo build --locked -p interrexx-capi -p interrexx-capi-rxapi)
+        libs=${CARGO_TARGET_DIR:-$root/target}/debug
     fi
     for library in librexx librexxapi; do
         versioned=$(api_versioned "$library")

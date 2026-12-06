@@ -26,7 +26,7 @@ on the host: `/` separates the parts of a path, `:` separates the entries of
 > `PATH` with `VALUE`, change the current directory with `DIRECTORY`, and put
 > them back. The rules about [the `rexx` command](r:env.search.program) are
 > tested by the recorded runs of the command in
-> `rust/crates/interrexx/tests/rexx_command/cases`, which run interrexx and
+> `src/interrexx/tests/rexx_command/cases`, which run interrexx and
 > ooRexx on the same words from a directory of known programs and compare what
 > they write and their status; each such rule is cited there.
 

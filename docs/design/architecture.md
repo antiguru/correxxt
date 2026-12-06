@@ -6,7 +6,8 @@ scheduler, and value representations a program cannot observe.
 
 ## Crates
 
-All under `rust/crates/`.
+All under `src/`, each in a directory named for the crate without its
+`interrexx-` prefix (`interrexx` itself is in `src/interrexx/`).
 
 | crate | role |
 |---|---|

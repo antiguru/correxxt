@@ -2,7 +2,7 @@
 numeric digits 18
 signal on syntax name failed
 parse source . . script
-root = .file~new(script)~parentFile~parentFile~parent
+root = .file~new(script)~parentFile~parent
 
 options = .table~new
 args = .syscargs~allItems
@@ -186,7 +186,7 @@ failed:
 
 ::routine inventory
   use strict arg commit, name
-  return git('show' commit':rust/corpus/'name)
+  return git('show' commit':corpus/'name)
 
 ::routine gitId
   use strict arg command
@@ -316,7 +316,7 @@ cannotRead:
 
 ::routine corpusResults
   use strict arg lines, programs
-  prefix = 'interrexx differential corpus report -- rust/corpus/differential.txt -- shard '
+  prefix = 'interrexx differential corpus report -- corpus/differential.txt -- shard '
   strict = 'mode: STRICT (the gate) -- REXX_CORPUS_GATE is set'
   report = '*** REPORT MODE -- NOT THE GATE. Set REXX_CORPUS_GATE=1 to run this as the gate. ***'
   seen = .table~new

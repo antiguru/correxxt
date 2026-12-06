@@ -1,9 +1,10 @@
 #!/bin/sh
-# Fails when a tracked file under rust/ cites a source file of ooRexx: a C++
-# or Rexx class-library file name such as `Setup.cpp`, `ClassClass.hpp` or
-# `CoreClasses.orx`. interrexx's text states behaviour; it does not point into
-# the implementation it was checked against. State what the oracle does, or
-# the spec rule that requires it, instead.
+# Fails when a tracked file of the workspace (src/, corpus/, bench/,
+# ci/tsan.supp and the Python and Rexx tooling in scripts/) cites a source file
+# of ooRexx: a C++ or Rexx class-library file name such as `Setup.cpp`,
+# `ClassClass.hpp` or `CoreClasses.orx`. interrexx's text states behaviour; it
+# does not point into the implementation it was checked against. State what the
+# oracle does, or the spec rule that requires it, instead.
 #
 # Not flagged:
 #   * names of files this repository tracks itself (its own C++ probe sources);
@@ -20,25 +21,26 @@ cd "$(git rev-parse --show-toplevel)"
 
 # One path (or path prefix ending in /) per line.
 ALLOW='
-rust/corpus/docs/directive-options.txt
-rust/corpus/refusal-sites.tsv
-rust/corpus/lang/method_introspection.rex
-rust/corpus/lang/package_rexx.rex
-rust/crates/interrexx-parse/tests/sourceline_oracle/method_introspection.txt
-rust/crates/interrexx-parse/tests/sourceline_oracle/package_rexx.txt
-rust/crates/interrexx-classes/tests/
-rust/crates/interrexx-upstream/src/main.rs
-rust/crates/interrexx-extract/src/docs.rs
-rust/crates/interrexx-extract/src/docs/directives.rs
-rust/crates/interrexx-api/tests/
-rust/crates/interrexx/tests/
-rust/crates/interrexx/src/builtin/tests.rs
-rust/crates/interrexx/src/parse_template/tests.rs
+corpus/docs/directive-options.txt
+corpus/refusal-sites.tsv
+corpus/lang/method_introspection.rex
+corpus/lang/package_rexx.rex
+src/parse/tests/sourceline_oracle/method_introspection.txt
+src/parse/tests/sourceline_oracle/package_rexx.txt
+src/classes/tests/
+src/upstream/src/main.rs
+src/extract/src/docs.rs
+src/extract/src/docs/directives.rs
+src/api/tests/
+src/interrexx/tests/
+src/interrexx/src/builtin/tests.rs
+src/interrexx/src/parse_template/tests.rs
 '
 
-own=$(git ls-files -- rust | sed -n 's/.*\.\(cpp\|hpp\|orx\)$/&/p' | sed 's|.*/||' | sort -u)
+scope="src corpus bench ci/tsan.supp scripts/*.py scripts/*.rex scripts/conformance_summary_tests.sh"
+own=$(git ls-files -- $scope | sed -n 's/.*\.\(cpp\|hpp\|orx\)$/&/p' | sed 's|.*/||' | sort -u)
 export OWN="$own" ALLOW
-found=$(git ls-files -z -- rust | perl -0 -ne '
+found=$(git ls-files -z -- $scope | perl -0 -ne '
   chomp;
   BEGIN {
     %own = map { $_ => 1 } split /\n/, $ENV{OWN};

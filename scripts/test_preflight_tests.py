@@ -93,7 +93,7 @@ class Prerequisites(unittest.TestCase):
             root = Path(directory)
             stderr = StringIO()
             with (
-                patch.object(preflight, "__file__", root / "rust/scripts/test_preflight.py"),
+                patch.object(preflight, "__file__", root / "scripts/test_preflight.py"),
                 patch.object(preflight.shutil, "which", side_effect=lambda name: name),
                 redirect_stderr(stderr),
             ):
@@ -107,7 +107,7 @@ class Prerequisites(unittest.TestCase):
             (root / "ootest").mkdir()
             stderr = StringIO()
             with (
-                patch.object(preflight, "__file__", root / "rust/scripts/test_preflight.py"),
+                patch.object(preflight, "__file__", root / "scripts/test_preflight.py"),
                 patch.object(preflight.shutil, "which", side_effect=lambda name: name),
                 redirect_stderr(stderr),
             ):
@@ -125,7 +125,7 @@ class Prerequisites(unittest.TestCase):
                 target.touch()
             stderr = StringIO()
             with (
-                patch.object(preflight, "__file__", root / "rust/scripts/test_preflight.py"),
+                patch.object(preflight, "__file__", root / "scripts/test_preflight.py"),
                 patch.object(preflight.shutil, "which", side_effect=lambda name: name),
                 redirect_stderr(stderr),
             ):
@@ -152,14 +152,14 @@ class Prerequisites(unittest.TestCase):
                 target.touch()
             for path in preflight.SUITE_DIRS:
                 (root / path).mkdir(parents=True, exist_ok=True)
-            metadata = root / "rust/corpus/docs/hierarchy-edges.txt"
+            metadata = root / "corpus/docs/hierarchy-edges.txt"
             metadata.parent.mkdir(parents=True)
             metadata.write_text("# derived-at: oodocs/rexxref/en-US r13624\n", encoding="utf-8")
             (metadata.parent.parent / "suite-revision.txt").write_text("13623\n", encoding="utf-8")
             stderr = StringIO()
             command = ["--standalone", "--", "cargo", "nextest"]
             with (
-                patch.object(preflight, "__file__", root / "rust/scripts/test_preflight.py"),
+                patch.object(preflight, "__file__", root / "scripts/test_preflight.py"),
                 patch.object(preflight.shutil, "which", side_effect=lambda name: name),
                 patch.object(preflight.os, "execvp") as execute,
                 patch.object(preflight.subprocess, "run") as svn,

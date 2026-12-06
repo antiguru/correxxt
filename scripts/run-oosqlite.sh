@@ -32,13 +32,13 @@
 # up to the order of the words on each line of its output instead, and must not match exactly.
 #
 # Environment (all optional):
-#   REXX_RELEASE      directory holding the release rexx. Default: ${CARGO_TARGET_DIR:-rust/target}/release.
+#   REXX_RELEASE      directory holding the release rexx. Default: ${CARGO_TARGET_DIR:-target}/release.
 #   ORACLE            the oracle's build directory, holding bin/rexx and lib/.
 #                     Default: third_party/oracle.
 #   OOSQLITE_SOURCES  the exported ooSQLite and APICommon trees, exported there when absent.
-#                     Default: rust/target/oosqlite/r<revision>.
+#                     Default: target/oosqlite/r<revision>.
 #   OOSQLITE_WORK     the built libraries, the per-run copies and the outputs.
-#                     Default: rust/target/oosqlite/work.
+#                     Default: target/oosqlite/work.
 #   OOSQLITE_TIMEOUT  seconds one program may run. Default: 120.
 set -euo pipefail
 
@@ -71,9 +71,9 @@ die() {
 }
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-sources=${OOSQLITE_SOURCES:-$root/rust/target/oosqlite/r$OOSQLITE_REVISION}
-work=${OOSQLITE_WORK:-$root/rust/target/oosqlite/work}
-release=${REXX_RELEASE:-${CARGO_TARGET_DIR:-$root/rust/target}/release}
+sources=${OOSQLITE_SOURCES:-$root/target/oosqlite/r$OOSQLITE_REVISION}
+work=${OOSQLITE_WORK:-$root/target/oosqlite/work}
+release=${REXX_RELEASE:-${CARGO_TARGET_DIR:-$root/target}/release}
 oracle=${ORACLE:-$root/third_party/oracle}
 timeout_s=${OOSQLITE_TIMEOUT:-120}
 list=$root/ci/oosqlite-examples.txt
