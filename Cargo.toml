@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["src/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,18 +10,18 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/antiguru/interrexx"
 
 [workspace.dependencies]
-interrexx = { path = "crates/interrexx", version = "0.1.0" }
-interrexx-api = { path = "crates/interrexx-api", version = "0.1.0" }
-interrexx-cast = { path = "crates/interrexx-cast", version = "0.1.0" }
-interrexx-classes = { path = "crates/interrexx-classes", version = "0.1.0" }
-interrexx-core = { path = "crates/interrexx-core", version = "0.1.0" }
-interrexx-inventory = { path = "crates/interrexx-inventory", version = "0.1.0" }
-interrexx-lib = { path = "crates/interrexx-lib", version = "0.1.0" }
-interrexx-num = { path = "crates/interrexx-num", version = "0.1.0" }
-interrexx-oracle = { path = "crates/interrexx-oracle", version = "0.1.0" }
-interrexx-parse = { path = "crates/interrexx-parse", version = "0.1.0" }
-interrexx-rxapi = { path = "crates/interrexx-rxapi", version = "0.1.0" }
-interrexx-upstream = { path = "crates/interrexx-upstream", version = "0.1.0" }
+interrexx = { path = "src/interrexx", version = "0.1.0" }
+interrexx-api = { path = "src/api", version = "0.1.0" }
+interrexx-cast = { path = "src/cast", version = "0.1.0" }
+interrexx-classes = { path = "src/classes", version = "0.1.0" }
+interrexx-core = { path = "src/core", version = "0.1.0" }
+interrexx-inventory = { path = "src/inventory", version = "0.1.0" }
+interrexx-lib = { path = "src/lib", version = "0.1.0" }
+interrexx-num = { path = "src/num", version = "0.1.0" }
+interrexx-oracle = { path = "src/oracle", version = "0.1.0" }
+interrexx-parse = { path = "src/parse", version = "0.1.0" }
+interrexx-rxapi = { path = "src/rxapi", version = "0.1.0" }
+interrexx-upstream = { path = "src/upstream", version = "0.1.0" }
 
 [workspace.lints.rust]
 # `deny` and not `forbid`.
@@ -39,11 +39,11 @@ interrexx-upstream = { path = "crates/interrexx-upstream", version = "0.1.0" }
 # approved *module* needs; `deny` can. **The record of every granted site is
 # the set of `#[allow(unsafe_code)]` attributes in the tree**, which names the
 # module rather than the crate and is asserted rather than described --
-# `crates/interrexx-core/tests/unsafe_sites.rs` fails if that set changes.
+# `src/core/tests/unsafe_sites.rs` fails if that set changes.
 unsafe_code = "deny"
 
 # `tests/loom.rs` builds the baton, inbox and timer sources under
-# `--cfg loom` (`interrexx/src/sync.rs`).
+# `--cfg loom` (`src/interrexx/src/sync.rs`).
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(loom)'] }
 
 # Adopted from `TimelyDataflow/timely-dataflow`'s `Cargo.toml`. Levels follow

@@ -6,8 +6,7 @@
 /third_party/oracle
 /third_party/corpus
 
-/rust/target/
-/rust/corpus-l1/
+/target/
 
 # SDD scratch; ledgers are force-added.
 /.superpowers/

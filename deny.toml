@@ -1,6 +1,6 @@
 # cargo deny: only licences compatible with distributing interrexx under
-# MIT OR Apache-2.0 may appear in the dependency graph. Run from rust/:
-# `cargo deny check licenses`.
+# MIT OR Apache-2.0 may appear in the dependency graph. Run from the
+# repository root: `cargo deny check licenses`.
 
 [licenses]
 allow = [
