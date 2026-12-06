@@ -483,7 +483,9 @@ impl Interp {
             // of the blocks open there takes it; any other report is an error
             // of the line, as a thrown condition is
             // (`r[env.debugging.input.raise]`).
-            Err(Failure::Raised(raised))
+            // Raised at the paused clause, the FINALLY clauses run with the
+            // code's traps on, and a trap takes it only after them.
+            Err(Failure::Raised(mut raised))
                 if !raised.delivery.marks.thrown()
                     && (raised.condition != "SYNTAX"
                         || (raised.delivery.marks.uncaught_report()
@@ -494,6 +496,12 @@ impl Interp {
                                 || self
                                     .pause_error_meets_finally(self.activation(), &raised)))) =>
             {
+                if raised.condition == "SYNTAX"
+                    && self.activation().entry != crate::activation::Entry::InternalCall
+                    && self.fragments_within(0) == 0
+                {
+                    raised.delivery.marks.set_stopped_clause();
+                }
                 Err(Failure::Raised(raised))
             }
             Err(Failure::Raised(raised)) => 'failed: {

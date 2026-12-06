@@ -1376,9 +1376,18 @@ routine or ran the INTERPRET, whose CATCH clauses and traps can take it as
 they take any error raised there. Stopped in the code of the program, routine
 or method itself, the error is raised at the clause where the code is stopped
 when a block open there has a FINALLY clause still to run and no CATCH clause
-of the blocks open there takes the error: the FINALLY clauses run as the
-error leaves their blocks, the traps of the code can take it, and nothing
-taking it, it leaves that code as any error does. Otherwise, and whenever the
+of the blocks open there takes the error. The stop ends with the line, and
+the first FINALLY clause that the error leaves runs before a trap of the code
+takes it, so that the code's traps are on while the clause runs: an error
+that the clause raises replaces the line's, and a trap that is on takes it as
+it takes any error. Once that clause has ended, the error goes on as one
+raised there: a trap that is on then takes it before the further FINALLY
+clauses that it leaves run, and is off while they run ([a FINALLY clause's
+conditions](r:instr.finally.replace)); nothing taking it, it leaves that code
+as any error does. Interactive tracing stops in the FINALLY clauses as in any
+traced clause, and a line typed at one of those stops runs there; with none,
+the error goes on as the clause ends and no further line is read before it.
+Otherwise, and whenever the
 RAISE has RETURN, the error is an error of the line: it is shown at the pause
 ([Deviation 205](r:env.debugging.deviation.205)), the pause goes on, and
 neither the CATCH clauses of the blocks that the code is stopped in nor its
@@ -2841,8 +2850,11 @@ two
 r[env.debugging.deviation.205]
 The error that an untrapped HALT or NOMETHOD of a line typed at a pause
 becomes is an error of the line also where a CATCH clause for SYNTAX or ANY
-of a block that the code is stopped in would take it ([a line's
-conditions](r:env.debugging.input.raise)): it is shown at the pause, the
+of a block that the program, routine or method itself is stopped in would
+take it ([a line's conditions](r:env.debugging.input.raise)). Stopped in
+INTERPRET text or an internal routine, the error ends that code, and a CATCH
+clause inside it does not take the error. Stopped in the code itself, the
+error is shown at the pause, the
 CATCH clause does not run, a FINALLY clause runs only when its block ends,
 and the pause goes on. In the example the line `raise halt` is shown as error
 4.1, the next line is read, and the FINALLY clause runs when its block ends.

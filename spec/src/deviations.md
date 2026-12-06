@@ -1882,8 +1882,10 @@ at the socket's number again. ooRexx leaves the call waiting after the close
 
 The SYNTAX error that an untrapped HALT or NOMETHOD raised by a line typed
 at an interactive trace pause becomes is reported at the pause, and the pause
-goes on, also where the code that is stopped is in a block with a CATCH
-clause for SYNTAX or ANY, whose CATCH clause does not run. ooRexx shows no notice
+goes on, also where the program, routine or method itself is stopped in a
+block with a CATCH clause for SYNTAX or ANY, whose CATCH clause does not run.
+This does not cover INTERPRET text or an internal routine that is stopped:
+the error ends that code on both engines. ooRexx shows no notice
 for the line there; the CATCH clause does not run and the pause goes on there
 too ([rule](r:env.debugging.deviation.205)). Ruled by the owner on
 2026-12-05.

@@ -12,8 +12,11 @@
    no CATCH clause that takes the error, the FINALLY clause runs and the
    error is raised at the clause that is stopped, where a trap takes it or
    it leaves the routine or method; a CATCH HALT clause, a FINALLY clause
-   that is running and a FINALLY clause of the caller do not count. A line that calls a routine turns tracing
-   off first, so that the routine does not stop (ooRexx stops in it,
+   that is running and a FINALLY clause of the caller do not count. The
+   first FINALLY clause runs with the traps on, so that a trap takes the
+   error it raises; after it the error goes on as one raised there, so that
+   the trap is taken before an outer FINALLY clause runs. A line that
+   calls a routine turns tracing off first, so that the routine does not stop (ooRexx stops in it,
    interrexx does not). A TRACE set in INTERPRET text that an error ends is
    not kept by ooRexx; the stops that interrexx makes after it read nothing
    and print nothing here. The trace output prints only the codes of the
@@ -62,6 +65,18 @@ end
 call rb2
 .debuginput~destination(.in~new(.array~of('raise nomethod')))
 say 'mf returned' .o~new~mf
+.debuginput~destination(.in~new(.array~of('raise halt')))
+do
+  say 'rx returned' rx()
+catch syntax
+  say 'rx failed' rc
+end
+.debuginput~destination(.in~new(.array~of('raise halt')))
+do
+  say 'rn returned' rn()
+catch syntax
+  say 'rn failed' rc
+end
 .debuginput~destination(.in~new(.array~of('raise halt')))
 do
   interpret "trace ?a; nop; say 'interp not done'"
@@ -132,6 +147,36 @@ hs:
     say 'rb finally goes on'
   end
   return
+::routine rx
+  signal on syntax name hx
+  do
+    trace ?a
+    nop
+    say 'rx not done'
+  finally
+    say 'rx finally'
+    x = 1 + 'a'
+  end
+  return 'rx not trapped'
+hx:
+  return 'rx trapped' rc
+::routine rn
+  signal on syntax name hn
+  do
+    do
+      trace ?a
+      nop
+      say 'rn not done'
+    finally
+      say 'rn inner finally'
+    end
+  finally
+    signal off syntax
+    say 'rn outer finally'
+  end
+  return 'rn not trapped'
+hn:
+  return 'rn trapped' rc
 ::routine ext
   call r
   say 'ext not done'

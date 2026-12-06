@@ -448,9 +448,12 @@ impl Interp {
             Failure::Exited(_) => false,
             _ => return Err(failure),
         };
-        let claimed = match &failure {
-            Failure::Raised(raised) => raised.delivery.marks.claimed(),
-            _ => false,
+        let (claimed, stopped) = match &failure {
+            Failure::Raised(raised) => (
+                raised.delivery.marks.claimed(),
+                raised.delivery.marks.stopped_clause(),
+            ),
+            _ => (false, false),
         };
         let mut found = None;
         let mut owed = None;
@@ -552,10 +555,16 @@ impl Interp {
         }
         // This level's trap that takes the condition is taken now, before
         // the FINALLY clauses run, and is off while they do
-        // (`r[instr.finally.replace]`).
+        // (`r[instr.finally.replace]`). An error a line typed at a pause
+        // raised at the stopped clause is first offered to them once the
+        // first FINALLY clause it reaches has run, and from there goes on as
+        // any error does (`r[env.debugging.input.raise]`).
         let mut failure = failure;
+        if stopped && let Failure::Raised(raised) = &mut failure {
+            raised.delivery.marks.clear_stopped_clause();
+        }
         let claim = match claimed {
-            false if offered => self.claim_trap(&mut failure),
+            false if offered && !stopped => self.claim_trap(&mut failure),
             false => None,
             true => self.claim_in_flight(&failure),
         };
