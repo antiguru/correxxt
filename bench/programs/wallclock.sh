@@ -38,7 +38,7 @@ mkdir -p "$out/stage"
 out=$(cd "$out" && pwd)
 PROGRAMS=${PROGRAMS:-$(sed -n '/^PROGRAMS="/,/"$/p' "$here/callgrind.sh" | tr -d '"' | sed 's/^PROGRAMS=//')}
 prog() {
-    if [ "$1" = rexxcps ]; then echo "$here/../bench-rexxcps/rexxcps.rex"; else echo "$here/$1.rex"; fi
+    if [ "$1" = rexxcps ]; then echo "$here/../rexxcps/rexxcps.rex"; else echo "$here/$1.rex"; fi
 }
 declare -A bin
 names=()

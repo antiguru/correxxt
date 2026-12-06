@@ -1349,7 +1349,7 @@ empty directory:
 A program of the same shape answered 40.922, 3 runs of 3, where this program crashes. This crate holds the stem it resolved for the whole call, and answers as
 the oracle does when it does not collect, collecting or not: pinned by
 `builtin::rexxutil::stems::tests::a_stem_named_by_its_variable_outlives_the_variable`, which reads
-`crates/interrexx/tests/stem_dropped_by_name_cases/crate` and runs each case normally and
+`src/interrexx/tests/stem_dropped_by_name_cases/crate` and runs each case normally and
 collecting at every allocation. No corpus witness can run it. No upstream ticket.
 
 ## 48. `~` with `HOME` unset, as a file name
@@ -1672,7 +1672,7 @@ measurement at r13346 follows.
 Effect: SIGSEGV, rc 139, stdout `h 1 first` and `after first, n = 1`, stderr empty. Measured once under the standard
 wrapper from a fresh directory; not narrowed to one half.
 This crate holds the conditions (rexxref, `condtra.xml`, CALL ON):
-`crates/interrexx/tests/delayed_trap_cases/crate`. No upstream ticket.
+`src/interrexx/tests/delayed_trap_cases/crate`. No upstream ticket.
 
 ## 65. ERROR and FAILURE raised again from their own CALL ON handlers
 
@@ -1709,7 +1709,7 @@ narrowed to an upstream ticket. The measurement at r13346 follows.
 Effect: SIGSEGV, rc 139, after the whole of stdout (`hf FAILURE` to `after error, k = 1`) and the
 command trace lines on stderr. Measured once under the standard
 wrapper from a fresh directory. This crate prints the same
-stdout and stderr at rc 0: `crates/interrexx/tests/delayed_trap_cases/crate`. No upstream ticket.
+stdout and stderr at rc 0: `src/interrexx/tests/delayed_trap_cases/crate`. No upstream ticket.
 
 ## 66. A NOTREADY under a delayed CALL ON ANY trap, then two NOTREADY conditions raised in one clause under CALL ON NOTREADY
 
@@ -1736,7 +1736,7 @@ stdout and stderr at rc 0: `crates/interrexx/tests/delayed_trap_cases/crate`. No
 Dropped at r13532: rc 0, stdout ending `hn 1 NOTREADY no_such_file_zz3.txt`, `hn 2 NOTREADY
 no_such_file_zz4.txt`, `after two, n = 2`, stderr empty (SF #2084, r13366). It was run once, by
 mistake, from a fresh directory without the memory cap of the wrapper above, in the session of
-#856; this crate answers the same: `crates/interrexx/tests/delayed_trap_cases/crate`.
+#856; this crate answers the same: `src/interrexx/tests/delayed_trap_cases/crate`.
 
 The measurement at r13346 was: SIGSEGV, rc 139, stdout `ha 1 NOTREADY no_such_file_zz.txt` to
 `hn 1 NOTREADY no_such_file_zz4.txt`, stderr empty. Measured once under the standard wrapper from a
@@ -1767,7 +1767,7 @@ Effect: SIGSEGV, rc 139, stdout `ha 1 NOTREADY no_such_file_zz.txt` only, stderr
 once under the standard wrapper from a fresh directory; not narrowed.
 The first clause raises USER (a `RAISE ... RETURN` in a function call) and NOTREADY. This crate runs
 the handler for the USER condition and then for the NOTREADY, held as every condition but ERROR and
-FAILURE is (`r[cond.traps.delay]`): `crates/interrexx/tests/delayed_trap_cases/crate`. Not measured
+FAILURE is (`r[cond.traps.delay]`): `src/interrexx/tests/delayed_trap_cases/crate`. Not measured
 at r13532: SF #2084, fixed in r13366, may have fixed this shape as well. No upstream ticket.
 
 ## 68. A mutex semaphore main takes between the worker's last two steps

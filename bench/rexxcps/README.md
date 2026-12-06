@@ -22,13 +22,13 @@ What is dropped is the trial loop and the count arithmetic; what is kept is the 
 The `Averaged:` line no longer carries the elapsed time.
 With the counts fixed that line is the same on both sides and in every run, which is the point: a reader comparing two reports is comparing the work and not the clock.
 
-## Why this is not in `bench-programs/`
+## Why this is not in `bench/programs/`
 
 `rexx-bench-suite` asserts its axis list against that directory **in both directions** -- a program there with no entry in `AXES` fails, and an entry with no program fails.
 A file added there becomes a dimension of the committed baseline, measured as iterations per second read out of an `n = <digits>` line.
 REXXCPS is neither: it is one program reported on its own terms, with its own throughput figure, and it has no such line.
 
-`bench-control/` is next door for a different reason of the same shape, and its README says so.
+`bench/control/` is next door for a different reason of the same shape, and its README says so.
 
 ## Why a copy rather than a path into the C++ tree
 

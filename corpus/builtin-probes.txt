@@ -1,5 +1,5 @@
 # One differential probe per builtin function. Read by
-# `crates/interrexx/tests/builtin_status.rs`, which runs each program through
+# `src/interrexx/tests/builtin_status.rs`, which runs each program through
 # both interpreters and writes the result into `builtin-status.txt`.
 #
 # FORMAT. `NAME<TAB>program`, one row per line; the name is a builtin from

@@ -62,7 +62,7 @@ Loop counts were tuned by timing each program directly under `build/bin/rexx` (n
 criterion harness) and adjusting until each landed between 0.5s and 2s. See
 `docs/design/performance.md`.
 
-## Two things this corpus (see `../corpus/README.md`) learned the hard way, reconfirmed here
+## Two things this corpus (see `../../corpus/README.md`) learned the hard way, reconfirmed here
 
 `say a"|"b` does not concatenate three values — `"|"b` is read as a **binary string literal** (the
 `b` suffix binds to the preceding quote) and the program dies with error 15.4. None of these
@@ -74,7 +74,7 @@ unexposed; `.rexxinfo` is an instance, not a class). None of these programs refe
 ## Instruction counts: `callgrind.sh`
 
 `callgrind.sh NAME=BINARY NAME=BINARY...` runs every program here, `pingpong/*.rex` (named
-`pingmsg`, `pingsem`, `pingguard`) and `../bench-rexxcps/rexxcps.rex` under callgrind on each binary and prints whole-process instruction
+`pingmsg`, `pingsem`, `pingguard`) and `../rexxcps/rexxcps.rex` under callgrind on each binary and prints whole-process instruction
 counts, which the budget judges (`-B PCT`), beside the counts less libc.so.6 and ld-linux
 (`cgsum.py`). `layout-pad.py TREE COUNT` adds never-called functions to a tree's IR driver.
 `wallclock.sh NAME=BINARY...` times the same programs, interleaved, or those `PROGRAMS` names

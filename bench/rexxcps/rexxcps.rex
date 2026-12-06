@@ -1,7 +1,7 @@
 /* REXXCPS 2.2, canonicalised: the loop counts are fixed and the trial loop  */
 /* that scaled them to an elapsed-time target is gone. The 1000-clause timed */
 /* body below is REXXCPS 2.2's, verbatim. See README.md for what changed and */
-/* why this file is not in bench-programs/.                                  */
+/* why this file is not in bench/programs/.                                  */
 
 rexxcps=2.2    /* REXXCPS version; quotable only if code unchanged */
 

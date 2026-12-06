@@ -1,7 +1,7 @@
 # The corpus/lang programs differential.txt deliberately does not name, each
 # with the reason nothing runs it against the oracle; corpus.rs requires every
 # lang/*.rex to be in exactly one of the two.
-# One `path<TAB>reason` per line, relative to rust/corpus/. Lines starting
+# One `path<TAB>reason` per line, relative to corpus/. Lines starting
 # with # are comments; blank lines are ignored.
 #
 # An entry here is a debt, not a category: it says the differential does not

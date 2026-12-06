@@ -1,7 +1,7 @@
 # Why each loud refusal stays.
 #
-# crates/interrexx/tests/refusal_dispositions.rs reads every `Loud` constructor in
-# crates/interrexx/src and requires a row here for each one; it fails on a constructor
+# src/interrexx/tests/refusal_dispositions.rs reads every `Loud` constructor in
+# src/interrexx/src and requires a row here for each one; it fails on a constructor
 # with no row, on a row whose constructor is gone, and on a citation that does not
 # resolve.
 #
@@ -29,9 +29,9 @@ environment_symbol	GUARD	c2_stream_first_clause, c2_address_with_stream_first (.
 expose_receiver	GUARD	EXPOSE from methods of Directory, .local, .environment and a Directory subclass, a borrowed Object RUN row on an instance; all answer, oracle-identical
 expression	GUARD	every NodeKind is handled (tests/coverage.rs: every NODE_TAGS entry is Implemented and witnessed); each site is a match arm for a form its caller routes elsewhere (census d-guard)
 fork_child	DEVIATION	Deviation 42: SysFork, whose forked child cannot continue without the timer thread and the joining main thread; not supported
-frame_without_executable	GUARD	the probes reached this site only on a library routine's frame, which answers its Routine object (rust/corpus/lang/stackframe_library_routine_executable.rex, rust/corpus/lang/stackframe_merged_library_executable.rex) and refused on no other frame
+frame_without_executable	GUARD	the probes reached this site only on a library routine's frame, which answers its Routine object (corpus/lang/stackframe_library_routine_executable.rex, corpus/lang/stackframe_merged_library_executable.rex) and refused on no other frame
 hash_collection_without_store	DEVIATION	oracle-crashes.txt entry 50: the oracle dies on a hash class instance Class~new builds with .Class as the scope; the other hash.rs refusals (the condition object, a subclass whose INIT does not forward, the package tables) answer before this site
-immovable_reply	GUARD	every construct a method body's REPLY can sit in runs on the body's own driver, a DO LABEL group included (crates/interrexx/tests/concurrency_tests.rs a_reply_in_a_labelled_block_moves_and_is_not_counted, corpus/lang/reply_inside_constructs.rex); the refusal names a nested Rust frame, which could not move to a new activity
+immovable_reply	GUARD	every construct a method body's REPLY can sit in runs on the body's own driver, a DO LABEL group included (src/interrexx/tests/concurrency_tests.rs a_reply_in_a_labelled_block_moves_and_is_not_counted, corpus/lang/reply_inside_constructs.rex); the refusal names a nested Rust frame, which could not move to a new activity
 instruction	GUARD	every InstructionKind executes (tests/owners.rs: INSTRUCTION_TAGS are all in scope, EXPECTED_OUT_OF_SCOPE is empty); each site is a match arm for a kind its caller routes elsewhere (census d-guard)
 internal_routine	GUARD	every row of the internal-package routine table has a body: interrexx tests/internal_routines.rs every_internal_routine_row_runs
 inverted_wait	LIMIT	Deviation 14
@@ -41,7 +41,7 @@ library_source	GUARD	interrexx-lib pins each embedded library source by sha256, 
 loop_op_off_its_node	GUARD	compiler invariant: a DO/LOOP op names its own loop (census d-guard)
 metaclass_new_reused_class	DEVIATION	Deviation 32: a metaclass NEW answering a class Class~new did not build or a subclass already took, which the oracle rewires into the new subclass in place
 missing_body	GUARD	every body selector names a directive index the parser fills (refusal-sites.tsv: an instance reading a generated accessor agrees)
-missing_rexx_class	GUARD	invariant: the embedded command library's CommandContext and NativeCommandHandler are the REXX package's public classes, installed at bootstrap, and no program removes a class from the REXX package (Package has no removing method, and its publicClasses answers a copy). rust/corpus/lang/command_classes_survive_environment_removal.rex removes both from .environment and from that copy, then reaches all three sites (.CommandHandler~handler('sh'), ADDRESS to a registered CommandHandler subclass, and a native command forwarded from its CommandContext, succeeding and failing): answers as the oracle does
+missing_rexx_class	GUARD	invariant: the embedded command library's CommandContext and NativeCommandHandler are the REXX package's public classes, installed at bootstrap, and no program removes a class from the REXX package (Package has no removing method, and its publicClasses answers a copy). corpus/lang/command_classes_survive_environment_removal.rex removes both from .environment and from that copy, then reaches all three sites (.CommandHandler~handler('sh'), ADDRESS to a registered CommandHandler subclass, and a native command forwarded from its CommandContext, succeeding and failing): answers as the oracle does
 named_semaphore	DEVIATION	Deviation 43: a named RexxUtil event or mutex semaphore, which the oracle backs with a POSIX sem_open semaphore shared between processes; not supported
 numeric_form_without_expression	GUARD	parser guarantee: NUMERIC FORM VALUE with no expression is 35.917 at parse time
 object_method	GUARD	.object~define, .string~inherit (98.985), SETMETHOD to an Array or String (97.2), setMethod, unsetMethod and setMethod OBJECT from methods of Directory, .local, .environment and a Directory subclass; all answer or raise, oracle-identical
@@ -51,7 +51,7 @@ operator_operand	GUARD	every dyadic and prefix operator on nine left operands, r
 parse_trigger_operand	GUARD	parser guarantee: a PARSE trigger that needs an operand carries one (census d-guard)
 receiver_class	DEVIATION	oracle-crashes.txt entry 8 and Deviation 28: a metaclass NEW answering something that is not a class, which ~subclass casts unchecked; a written .ROUTINES entry that is not a routine, which the oracle casts unchecked (not run on the oracle)
 register_not_logical	GUARD	compiler invariant: a branch reads a register holding a logical (census d-guard)
-retried_send	GUARD	the send answers no one: the thread's SendMessage member runs it again once the guard lock is free (crates/interrexx/tests/attached_threads.rs a_callback_waiting_for_a_guard_the_main_program_holds_runs_after_it, a_callback_that_runs_again_for_a_guard_is_traced_once)
+retried_send	GUARD	the send answers no one: the thread's SendMessage member runs it again once the guard lock is free (src/interrexx/tests/attached_threads.rs a_callback_waiting_for_a_guard_the_main_program_holds_runs_after_it, a_callback_that_runs_again_for_a_guard_is_traced_once)
 scheduler_inconsistency	GUARD	scheduler invariant (refusal-sites.tsv: guarded_getter_waits_for_reply.rex agrees)
 select_op_off_its_node	GUARD	compiler invariant: a SELECT op names its own SELECT (census d-guard)
 setup_method	GUARD	b_define_class_method_setup, b_inherit_instance_methods are 97.1 on both engines

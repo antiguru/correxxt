@@ -3,7 +3,7 @@
 # that table's own order (which is the oracle's builtin table order, not
 # alphabetical). Lines starting with # are comments; blank lines are ignored.
 #
-# NOT HAND-MAINTAINED. `crates/interrexx/tests/builtin_status.rs` derives every
+# NOT HAND-MAINTAINED. `src/interrexx/tests/builtin_status.rs` derives every
 # row by running `builtin-probes.txt`'s program for that name through both
 # interpreters, and asserts the derivation equals this file in both
 # directions. A row that disagrees is red whichever way it disagrees, so this

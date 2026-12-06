@@ -1,6 +1,6 @@
 # Which scope defines each documented collection method, and whether that
 # scope's body is native or Rexx. Derived by
-# crates/interrexx/tests/collection_scopes.rs, which re-derives it on every
+# src/interrexx/tests/collection_scopes.rs, which re-derives it on every
 # run; edit that, never this.
 #
 # class<TAB>method<TAB>arm<TAB>scope<TAB>kind<TAB>arity
@@ -10,7 +10,7 @@
 # HideMethod, which is why no file scan can produce this column.
 #
 # `arity` is the native method table's argument operand
-# (crates/interrexx-classes/data/classes.tsv): a number is a MAXIMUM, `any`
+# (src/classes/data/classes.tsv): a number is a MAXIMUM, `any`
 # stands for a counted argument list with no maximum in the table.
 #
 # RexxQueue is deliberately absent: it is the external data queue.

@@ -62,7 +62,7 @@ if [ -n "$sel" ]; then
 fi
 TIMED="heapshape rexxcps"
 prog() {
-    if [ "$1" = rexxcps ]; then echo "$here/../bench-rexxcps/rexxcps.rex"
+    if [ "$1" = rexxcps ]; then echo "$here/../rexxcps/rexxcps.rex"
     elif [[ " $PINGPONG " == *" $1 "* ]]; then echo "$here/pingpong/$1.rex"
     else echo "$here/$1.rex"; fi
 }

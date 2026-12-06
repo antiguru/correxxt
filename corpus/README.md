@@ -33,7 +33,7 @@ shared-library path. A program that is about that path names `rxmathc`,
 `LD_LIBRARY_PATH` after `{oraclelib}`: the harness's directory of links to the
 oracle's `librxmath.so`, `librxregexp.so`, `librxsock.so` and
 `librxunixsys.so` under those names (`INSTRUMENTS` in
-`crates/interrexx/tests/support/sidecar.rs`), so both sides load the same C
+`src/interrexx/tests/support/sidecar.rs`), so both sides load the same C
 binary. Each such program has a `_rust` copy naming the Rust library.
 
 **Hash iteration order.** interrexx yields a hash collection's entries in the
@@ -60,7 +60,7 @@ has nothing to compare against. A program that prints the order of a collection
 keyed by strings or numbers sorts what it prints, prints something
 order-independent (a count, or a lookup of each index against the table, as
 `lang/do_over_string_table.rex` does), or is listed in `HASH_ORDERED_STDOUT`
-(`crates/interrexx/tests/corpus.rs`), which compares its stdout as a multiset of
+(`src/interrexx/tests/corpus.rs`), which compares its stdout as a multiset of
 lines and so licenses line order and nothing else. Where Deviation 33 changes an
 answer rather than an order, such as which of several entries at one index `at`
 answers, the program keeps that line out of the differential, and a test of
@@ -73,7 +73,7 @@ stored constant, so `.nil` is reproducible too. The collection this reaches is
 the collector's own uninit table, whose iteration order is the order class
 `UNINIT`s run at termination. `lang/uninit_class_sweep_order.rex` prints that
 order and is allowed to; the sequences it and the oracle produce are asserted in
-`crates/interrexx-classes/tests/uninit_sweep_order.rs`. An instance in the same table
+`src/classes/tests/uninit_sweep_order.rs`. An instance in the same table
 is not reproducible (its hash is the inherited `identityHash`): a program whose
 termination sweep mixes an instance `UNINIT` with a class `UNINIT` is the shape
 the rule forbids -- measured, twenty runs of one class at bucket 16 beside one
@@ -107,7 +107,7 @@ list, because no scanner sees it.
 ```sh
 cargo build --release
 ./target/release/rexx-diff \
-    --cpp ../build/bin/rexx --rs ../build/bin/rexx --corpus corpus
+    --cpp build/bin/rexx --rs build/bin/rexx --corpus corpus
 ```
 
 Expect `N programs, 0 divergences` and exit 0, where `N` is whatever the tool
@@ -120,7 +120,7 @@ negative control is what makes a zero meaningful.
 One path per line, relative to this directory; `#` starts a comment.
 
 * `differential.txt` -- every program the differential harnesses run under both
-  interpreters (`crates/interrexx/tests/corpus.rs`, `coverage.rs`,
+  interpreters (`src/interrexx/tests/corpus.rs`, `coverage.rs`,
   `collect_stress.rs`, `ir_recorded.rs`, `trace_oracle.rs`, and the IR shape
   sweep). Every `lang/*.rex` is either listed here or named in `unfiled.txt`
   with a reason; the entries outside `lang/` are pinned by `corpus.rs`'s
@@ -140,11 +140,11 @@ What a listed program may not print, beyond the determinism rule above:
 * **Not `PARSE SOURCE`'s third word**, the program's own absolute path.
   `lang/parse_sources.rex` and `lang/source_arg.rex` project it away.
 * **Not `PARSE VERSION`**: all three fields are the interpreter's own build
-  identity. `crates/interrexx/tests/parse_version_oracle.rs` checks it instead.
+  identity. `src/interrexx/tests/parse_version_oracle.rs` checks it instead.
 
 The command line and a non-empty console are outside every corpus program's
 reach: the harness passes no arguments and an empty stdin. Both are compared
-against the oracle in `crates/interrexx/tests/input_oracle.rs`, which drives the
+against the oracle in `src/interrexx/tests/input_oracle.rs`, which drives the
 `rexx` binary with an `argv` and a fed stdin instead.
 
 ## Directories
@@ -180,7 +180,7 @@ against the oracle in `crates/interrexx/tests/input_oracle.rs`, which drives the
   `rexx-diff`'s walk is recursive and its self-test reads every `.rex` under
   `corpus/`; agreement between the two interpreters does not.
 * `model/` -- the executable numeric and stream models, checked against the
-  native implementations by `crates/interrexx/tests/numeric_model.rs` and
+  native implementations by `src/interrexx/tests/numeric_model.rs` and
   `stream_model.rs`.
 * `docs/` -- tables extracted from the reference documentation (class set,
   class methods, directive options, hierarchy edges, `provide` sections).
@@ -223,7 +223,7 @@ constructs the parser's `Loop::label` field -- see `do_label.rex`).
 
 **Editing a `corpus/lang/*.rex` file invalidates its `sourceline_oracle`
 expectation, even if you only touched a comment.**
-`rust/crates/interrexx-parse/tests/sourceline_oracle/<name>.txt` records the oracle's
+`src/parse/tests/sourceline_oracle/<name>.txt` records the oracle's
 line count and every one of its lines by position, so any edit to the text or the
 line count desyncs it. The only tell is `cargo test -p interrexx-parse` failing a
 `sourceline`-named test. To change a comment, keep the line count and every
@@ -232,13 +232,13 @@ non-comment line, then regenerate with the driver named in
 `srclines.rex`, then from the repository root,
 
 ```bash
-for f in rust/corpus/lang/*.rex; do
+for f in corpus/lang/*.rex; do
   name=$(basename "$f" .rex)
   out=$( ( ulimit -v 1048576; build/bin/rexx SCRATCH/srclines.rex "$f" \
           2>/dev/null ) | grep '^%SRCG%' )
   count=$(printf '%s\n' "$out" | sed -n 's/^%SRCG%COUNT //p')
   { echo "count $count"; printf '%s\n' "$out" | sed -n 's/^%SRCG%L//p'; } \
-    > rust/crates/interrexx-parse/tests/sourceline_oracle/$name.txt
+    > src/parse/tests/sourceline_oracle/$name.txt
 done
 ```
 
