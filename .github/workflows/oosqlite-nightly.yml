@@ -17,10 +17,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-defaults:
-  run:
-    working-directory: .
-
 jobs:
   oosqlite:
     name: ooSQLite examples
@@ -37,7 +33,6 @@ jobs:
           submodules: true
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          cache-workspaces: rust
           # This job's own release build; only main saves it.
           cache-key: oosqlite-release
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -87,7 +82,6 @@ jobs:
           path: ${{ env.OOSQLITE_SOURCES }}
           key: oosqlite-sources-${{ steps.source.outputs.id }}
       - name: Release build
-        working-directory: rust
         # rexx, and the rxapi it starts for the API service, as the BSF4ooRexx job builds them.
         run: cargo build --locked --release -p interrexx -p interrexx-capi -p interrexx-rxapi
       - name: ooSQLite examples

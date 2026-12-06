@@ -6,10 +6,6 @@ on:
   pull_request:
   workflow_dispatch:
 
-defaults:
-  run:
-    working-directory: rust
-
 env:
   # One archive name and one cache key shape shared by every job below.
   ARCHIVE: nextest-archive.tar.zst
@@ -27,7 +23,6 @@ jobs:
         with:
           submodules: true
       - id: key
-        working-directory: .
         run: echo "key=third-party-ubuntu-26.04-$(git rev-parse HEAD:third_party/ooRexx)-${{ hashFiles('scripts/setup-third-party.sh') }}" >> "$GITHUB_OUTPUT"
       - id: cache
         uses: actions/cache@v6
@@ -43,7 +38,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y cmake subversion libxml2-dev libncurses-dev
       - name: Build third-party trees
         if: steps.cache.outputs.cache-hit != 'true'
-        run: ../scripts/setup-third-party.sh
+        run: scripts/setup-third-party.sh
 
   # Compiles every test binary once and packs them for the shards.
   build:
@@ -55,14 +50,12 @@ jobs:
           submodules: false
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          cache-workspaces: rust
           # A cache saved by a job that had the submodule could hold a build script's output for
           # an input that is gone here, so this job keeps its own.
           cache-key: no-submodule
       - name: Assert the upstream tier is absent
         # This job sees no submodule, no oracle build and no `build` link: a build script or a
         # test that reads one fails here instead of passing on a tree only some jobs have.
-        working-directory: .
         run: |
           # The gitlink checks out as an empty directory without the submodule.
           rmdir third_party/ooRexx
@@ -101,7 +94,6 @@ jobs:
         # Each header on its own, with the warnings an embedder's build commonly turns on.
         # `-Wextern-c-compat` flags a C++ handle type declared inside an `extern "C"` block,
         # which the header generator must keep outside it.
-        working-directory: .
         run: |
           for lang in c c++; do
             for header in rexx.h oorexxapi.h; do
@@ -112,7 +104,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: nextest-archive
-          path: rust/${{ env.ARCHIVE }}
+          path: ${{ env.ARCHIVE }}
           compression-level: 0
           retention-days: 1
           if-no-files-found: error
@@ -147,7 +139,6 @@ jobs:
       - name: Remove everything of the upstream tier
         # Only ootest and oodocs are kept from the cache: the regular tier reads them, and
         # nothing of the oracle build or the submodule may be there for a test to find.
-        working-directory: .
         run: |
           rm -rf third_party/oracle build
           # The gitlink checks out as an empty directory without the submodule.
@@ -160,7 +151,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: nextest-archive
-          path: rust
+          path: .
       - name: Install nextest
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
@@ -197,7 +188,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: nextest-archive
-          path: rust
+          path: .
       - name: Install nextest
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
@@ -235,7 +226,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: nextest-archive
-          path: rust
+          path: .
       - name: Install nextest
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
@@ -268,7 +259,6 @@ jobs:
           submodules: false
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          cache-workspaces: rust
           # No other job builds the release profile, so this one keeps its own cache. It holds the
           # compiled dependencies only, not the workspace crates, and only main saves it: pull
           # requests restore main's and add none.
@@ -291,7 +281,6 @@ jobs:
           fail-on-cache-miss: true
       - name: Remove everything of the upstream tier
         # The JNI library compiles against include/ only, so no ooRexx header may be there to find.
-        working-directory: .
         run: |
           rm -rf third_party/oracle build oodocs
           # The gitlink checks out as an empty directory without the submodule.
@@ -310,7 +299,6 @@ jobs:
       - id: source
         name: Pinned BSF4ooRexx sources
         # The pinned branch and revision, which the source cache is keyed by.
-        working-directory: .
         run: |
           id=$(scripts/run-bsf4oorexx.sh --source-id)
           test -n "$id"
@@ -333,7 +321,6 @@ jobs:
       - id: fetch
         name: Export the BSF4ooRexx sources
         if: steps.sources.outputs.cache-hit != 'true'
-        working-directory: .
         run: scripts/run-bsf4oorexx.sh --fetch
       - uses: actions/cache/save@v6
         # Saved as soon as the export succeeds, so a failing run later in the job keeps it.
@@ -360,7 +347,6 @@ jobs:
           test ! -s "$RUNNER_TEMP/out"
           grep -q '25\.924' "$RUNNER_TEMP/err"
       - name: BSF4ooRexx test groups
-        working-directory: .
         run: scripts/run-bsf4oorexx.sh
       - uses: actions/upload-artifact@v7
         # Also when the job is cancelled, as on its timeout.
@@ -380,13 +366,11 @@ jobs:
           submodules: false
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          cache-workspaces: rust
           # A cache saved by a job that had the submodule could hold a build script's output for
           # an input that is gone here, so this job keeps its own.
           cache-key: no-submodule
       - name: Assert the upstream tier is absent
         # See the build job.
-        working-directory: .
         run: |
           rmdir third_party/ooRexx
           rmdir third_party
@@ -415,7 +399,6 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           components: clippy
-          cache-workspaces: rust
       - uses: actions/cache/restore@v6
         with:
           path: |
@@ -449,8 +432,6 @@ jobs:
         with:
           submodules: true
       - uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          cache-workspaces: rust
       - name: Install nextest
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
@@ -476,7 +457,7 @@ jobs:
         # Every header of both trees, as C++ and as C: macros with their expansion from the
         # preprocessor, declarations from clang's syntax tree; the exceptions are listed in the
         # script with their reasons.
-        run: python3 ../scripts/names-diff.py ../third_party/ooRexx/api ../include
+        run: python3 scripts/names-diff.py third_party/ooRexx/api include
 
   # The tests the `standalone` profile holds out: they run the built ooRexx or read the
   # submodule. `not default()` is the complement of that profile's `default-filter`, so the
@@ -506,7 +487,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: nextest-archive
-          path: rust
+          path: .
       - name: Install nextest
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
@@ -553,7 +534,6 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           toolchain: ${{ needs.msrv.outputs.msrv }}
-          cache-workspaces: rust
           # Keyed by toolchain, and saved by this job only: a cache from a job that had the
           # submodule could hold a build script's output for an input that is gone here.
           cache-key: msrv-no-submodule-${{ needs.msrv.outputs.msrv }}
@@ -570,7 +550,6 @@ jobs:
       - name: Remove everything of the upstream tier
         # Only ootest and oodocs are kept from the cache: the regular tier reads them, and
         # nothing of the oracle build or the submodule may be there for a test to find.
-        working-directory: .
         run: |
           rm -rf third_party/oracle build
           # The gitlink checks out as an empty directory without the submodule.
@@ -605,7 +584,6 @@ jobs:
         with:
           submodules: false
       - name: Assert the upstream tier is absent
-        working-directory: .
         run: |
           rmdir third_party/ooRexx
           rmdir third_party
@@ -623,11 +601,9 @@ jobs:
           rustc -vV | grep -qx 'host: i686-unknown-linux-gnu'
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: rust
           # See the build job.
           key: no-submodule-i686-check
       - name: Put the 32-bit compiler wrappers first
-        working-directory: .
         run: echo "$PWD/ci/m32" >> "$GITHUB_PATH"
       - name: Cargo check
         run: cargo check --locked --workspace --all-targets
@@ -660,7 +636,6 @@ jobs:
           fail-on-cache-miss: true
       - name: Remove everything of the upstream tier
         # See msrv-standalone.
-        working-directory: .
         run: |
           rm -rf third_party/oracle build
           # The gitlink checks out as an empty directory without the submodule.
@@ -682,7 +657,6 @@ jobs:
           rustc -vV | grep -qx 'host: i686-unknown-linux-gnu'
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: rust
           # See the build job.
           key: no-submodule-i686
       - name: Install nextest
@@ -690,7 +664,6 @@ jobs:
         with:
           tool: nextest@0.9.150
       - name: Put the 32-bit compiler wrappers first
-        working-directory: .
         run: echo "$PWD/ci/m32" >> "$GITHUB_PATH"
       # Keep unit tests and native ABI/integration coverage on PRs. Main and manual runs
       # retain the full standalone suite, including expensive architecture-independent stress tests.
@@ -716,12 +689,10 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           components: clippy
-          cache-workspaces: rust
           # See the build job.
           cache-key: macos-no-submodule
       - name: Assert the upstream tier is absent
         # See the build job.
-        working-directory: .
         run: |
           rmdir third_party/ooRexx
           rmdir third_party
@@ -743,8 +714,8 @@ jobs:
           cp target/debug/rexx target/debug/rxapi "$prefix/bin/"
           cp target/debug/librexx.dylib "$prefix/lib/librexx.4.dylib"
           cp target/debug/librexxapi.dylib "$prefix/lib/librexxapi.4.dylib"
-          clang++ -dynamiclib -I ../include -I ../include/platform/unix \
-            ../ci/cli-registration.cpp "$prefix/lib/librexxapi.4.dylib" \
+          clang++ -dynamiclib -I include -I include/platform/unix \
+            ci/cli-registration.cpp "$prefix/lib/librexxapi.4.dylib" \
             -Wl,-rpath,@loader_path -o "$prefix/lib/libcli-registration.dylib"
           cd "$prefix/lib"
           ln -s "$prefix/bin/rexx" "$RUNNER_TEMP/rexx-link"
@@ -768,7 +739,6 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Every test job succeeded
-        working-directory: .
         run: |
           echo "shards: ${{ needs.shard.result }}, upstream tier: ${{ needs.upstream-tier.result }}, msrv standalone: ${{ needs.msrv-standalone.result }}, spec oracle: ${{ needs.spec-oracle.result }}, attached stress: ${{ needs.attached-stress.result }}, bsf4oorexx: ${{ needs.bsf4oorexx.result }}, doc tests: ${{ needs.doctest.result }}, pinning: ${{ needs.pinning.result }}, upstream interface: ${{ needs.upstream-interface.result }}, clippy: ${{ needs.clippy.result }}, fmt: ${{ needs.fmt.result }}, jit: ${{ needs.jit.result }}, macOS build: ${{ needs.macos-build.result }}, i686 check: ${{ needs.i686-check.result }}, i686: ${{ needs.i686.result }}"
           test "${{ needs.shard.result }}" = success
@@ -800,12 +770,10 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           components: clippy
-          cache-workspaces: rust
           # See the build job.
           cache-key: no-submodule-jit
       - name: Assert the upstream tier is absent
         # See the build job.
-        working-directory: .
         run: |
           rmdir third_party/ooRexx
           rmdir third_party
@@ -837,12 +805,10 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           components: clippy
-          cache-workspaces: rust
           # See the build job.
           cache-key: no-submodule
       - name: Assert the upstream tier is absent
         # See the build job.
-        working-directory: .
         run: |
           rmdir third_party/ooRexx
           rmdir third_party
