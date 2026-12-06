@@ -70,7 +70,7 @@ jobs:
           test ! -e third_party
           test ! -e build && test ! -L build
       - name: Install nextest
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: nextest@0.9.150
       - name: Archive the test binaries
@@ -162,7 +162,7 @@ jobs:
           name: nextest-archive
           path: rust
       - name: Install nextest
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: nextest@0.9.150
       - name: Install svn
@@ -199,7 +199,7 @@ jobs:
           name: nextest-archive
           path: rust
       - name: Install nextest
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: nextest@0.9.150
       - name: Spec examples against the oracle
@@ -237,7 +237,7 @@ jobs:
           name: nextest-archive
           path: rust
       - name: Install nextest
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: nextest@0.9.150
       - name: Ignored attached-thread tests
@@ -426,7 +426,7 @@ jobs:
           key: ${{ needs.third-party.outputs.key }}
           fail-on-cache-miss: true
       - name: Install nextest
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: nextest@0.9.150
       - name: Install svn
@@ -452,7 +452,7 @@ jobs:
         with:
           cache-workspaces: rust
       - name: Install nextest
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: nextest@0.9.150
       - name: Check the generated tables
@@ -508,7 +508,7 @@ jobs:
           name: nextest-archive
           path: rust
       - name: Install nextest
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: nextest@0.9.150
       - name: Install svn
@@ -581,7 +581,7 @@ jobs:
           test -d ootest
           test -d oodocs
       - name: Install nextest
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: nextest@0.9.150
       - name: Install svn
@@ -686,7 +686,7 @@ jobs:
           # See the build job.
           key: no-submodule-i686
       - name: Install nextest
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: nextest@0.9.150
       - name: Put the 32-bit compiler wrappers first
