@@ -521,7 +521,7 @@ fn build_report(
     writeln!(w, "{banner}").unwrap();
     writeln!(
         w,
-        "interrexx differential corpus report -- rust/corpus/{} -- shard {shard} of \
+        "interrexx differential corpus report -- corpus/{} -- shard {shard} of \
          {DIFFERENTIAL_SHARDS}",
         SUBSET_FILES.join(" + ")
     )

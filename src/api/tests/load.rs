@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 /// The repository root, which is three directories above this crate.
 fn repository_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
+        .join("../..")
         .canonicalize()
         .expect("the repository root is three directories above this crate")
 }
@@ -22,7 +22,9 @@ fn rxregexp() -> PathBuf {
 fn open_rxregexp() -> load::Library {
     load::open_path(&rxregexp(), "rxregexp")
         .expect("the extension asks for 4.0.0, which is below this interpreter")
-        .expect("checkout-local extension missing or invalid: run python3 rust/scripts/test_preflight.py")
+        .expect(
+            "checkout-local extension missing or invalid: run python3 scripts/test_preflight.py",
+        )
 }
 
 /// The style every row of `rxregexp_methods` carries, `METHOD_TYPED_STYLE`.
@@ -105,7 +107,9 @@ fn a_search_directory_resolves_a_name_the_undecorated_attempt_misses() {
     );
     let found = load::open("rxregexp", &[directory], std::path::Path::new("."))
         .expect("the extension asks for 4.0.0, which is below this interpreter")
-        .expect("checkout-local extension missing or invalid: run python3 rust/scripts/test_preflight.py");
+        .expect(
+            "checkout-local extension missing or invalid: run python3 scripts/test_preflight.py",
+        );
     assert_eq!(found.name(), Some(b"rxregexp".as_slice()));
 }
 

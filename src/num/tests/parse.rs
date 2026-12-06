@@ -1,7 +1,7 @@
 use interrexx_num::Number;
 
 /// Every pair here was produced by the oracle: `say "[" || v || "] -> [" || (v + 0) || "]"`
-/// under `NUMERIC DIGITS 9`. See rust/corpus/num/canonical_form.rex.
+/// under `NUMERIC DIGITS 9`. See corpus/num/canonical_form.rex.
 const CANONICAL: &[(&str, &str)] = &[
     ("1", "1"),
     ("1.0", "1.0"),

@@ -23,7 +23,7 @@ pub fn native_arities() -> (
 ) {
     let path = PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../interrexx-classes/data/classes.tsv"
+        "/../classes/data/classes.tsv"
     ));
     let text = fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("cannot read the native table {}: {e}", path.display()));

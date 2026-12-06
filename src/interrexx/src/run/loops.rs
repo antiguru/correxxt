@@ -2715,7 +2715,7 @@ impl Interp {
                     // other arm carries, so the integer arm pays that width
                     // to deliver a tag and an `i64`; per arm, each writes
                     // only the bytes it has. Measured, 10 instructions a pass
-                    // -- 190,000,000 across `bench-programs/varlookup.rex`.
+                    // -- 190,000,000 across `bench/programs/varlookup.rex`.
                     match stepped {
                         Some(sum) => *current = ControlValue::Small(sum),
                         // An object in the control variable: the loop goes on

@@ -212,7 +212,7 @@ thread_local! {
     /// the two compared. Compiled out of every non-test build, which is why
     /// the shortcut can be tested against the path it replaces without that
     /// path being split into a function of its own -- measured, splitting it
-    /// cost 18.9M instructions on `bench-programs/arith.rex`.
+    /// cost 18.9M instructions on `bench/programs/arith.rex`.
     static SHORTCUT_OFF: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 

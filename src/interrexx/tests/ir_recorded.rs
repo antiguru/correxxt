@@ -738,7 +738,7 @@ fn corpus_dir() -> PathBuf {
 
 fn ootest_dir(suite: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../ootest/ooRexx/base")
+        .join("../../ootest/ooRexx/base")
         .join(suite)
 }
 

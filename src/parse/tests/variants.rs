@@ -1,5 +1,5 @@
 //! Every `Instruction` variant and every arena node kind is constructed at
-//! least once by parsing `rust/corpus/lang/` and `samples/` together, asserted
+//! least once by parsing `corpus/lang/` and `samples/` together, asserted
 //! by enumerating the variants rather than by inspection.
 
 mod gate_walk;

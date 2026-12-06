@@ -94,7 +94,7 @@ fn check_witness(name: &str, program_path: &Path) {
 }
 
 /// `>L>`/`>V>`/`>O>`/`>>>`/`>=>`/`*-*`: `TRACE I` over two assignments and an
-/// `IF`/`THEN`/`SAY`, read from `rust/corpus/` rather than duplicated here.
+/// `IF`/`THEN`/`SAY`, read from `corpus/` rather than duplicated here.
 #[test]
 fn trace_output_covers_clause_result_assignment_literal_variable_and_operator() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/lang/trace_output.rex");
@@ -403,7 +403,7 @@ enum Coverage {
     /// byte for byte.
     Witnessed,
     /// A **live corpus** program emits it, named here by its path relative to
-    /// `rust/corpus/`. `tests/corpus.rs` runs that program under both
+    /// `corpus/`. `tests/corpus.rs` runs that program under both
     /// interpreters on every run and compares all three channels, so the
     /// comparison is as strict as `check_witness`'s -- it is the
     /// *expectation* that cannot be committed, not the check.
@@ -481,7 +481,7 @@ fn every_live_witness_emits_its_prefix_and_is_run_by_the_corpus() {
 }
 
 /// A corpus program that witnesses a prefix no committed file can hold,
-/// relative to `rust/corpus/`.
+/// relative to `corpus/`.
 const LIVE_INVOCATION_WITNESS: &str = "lang/routine_dispatch.rex";
 
 /// `+++`'s witness. A command that fails traces itself under the default

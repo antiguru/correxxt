@@ -17,7 +17,7 @@ use interrexx_api::values::rows;
 use std::path::PathBuf;
 
 fn page() -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../spec/src/native/header.md");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../spec/src/native/header.md");
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 

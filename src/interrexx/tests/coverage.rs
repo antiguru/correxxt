@@ -1,6 +1,6 @@
 //! Every `InstructionKind`, `NodeKind`, `LoopKind`, `PrefixOp`, `EndStyle`,
 //! `Trace` and `Operator` variant is either constructed by a program in
-//! `rust/corpus/differential.txt`, or is unreachable. The
+//! `corpus/differential.txt`, or is unreachable. The
 //! differential half -- those programs agree with the oracle -- is
 //! `tests/corpus.rs`.
 

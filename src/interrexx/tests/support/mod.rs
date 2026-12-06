@@ -61,7 +61,7 @@ pub mod memory_cap;
 /// oracle that must not depend on wording.
 pub mod error_text;
 
-/// The Deviations table, `rust/corpus/deviations.tsv`, and the chapter
+/// The Deviations table, `corpus/deviations.tsv`, and the chapter
 /// headings it is held equal to.
 pub mod deviations;
 

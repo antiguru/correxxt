@@ -49,7 +49,7 @@ fn gate_mode() -> bool {
 }
 
 fn suite_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../ootest/ooRexx/base/bif")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ootest/ooRexx/base/bif")
 }
 
 fn exempt_path() -> PathBuf {

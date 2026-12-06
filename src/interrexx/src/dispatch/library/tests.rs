@@ -14,9 +14,9 @@ use crate::{Failure, Interp, LibraryLoad};
 /// Its libraries are loaded, never rebuilt.
 fn worktree_library_directory() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../build/lib")
+        .join("../../build/lib")
         .canonicalize()
-        .expect("checkout-local build/lib missing: run python3 rust/scripts/test_preflight.py")
+        .expect("checkout-local build/lib missing: run python3 scripts/test_preflight.py")
 }
 
 /// The checkout-local `librxregexp.so`, opened by path.
@@ -26,9 +26,7 @@ fn open_rxregexp() -> interrexx_api::load::Library {
         "rxregexp",
     )
     .expect("the extension asks for 4.0.0, which is below this interpreter")
-    .expect(
-        "checkout-local extension missing or invalid: run python3 rust/scripts/test_preflight.py",
-    )
+    .expect("checkout-local extension missing or invalid: run python3 scripts/test_preflight.py")
 }
 
 /// An interpreter started with an `LD_LIBRARY_PATH` naming that

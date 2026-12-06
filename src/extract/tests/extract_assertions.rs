@@ -382,8 +382,7 @@ fn rows_and_blocked_entries_carry_the_supplied_group_label() {
 /// a bug in the extractor, never a rounding error to wave off.
 #[test]
 fn every_assert_same_in_base_expressions_is_a_row_or_an_accounted_for_drop() {
-    let suite =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../ootest/ooRexx/base/expressions");
+    let suite = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ootest/ooRexx/base/expressions");
     let groups = find_test_groups(&suite);
     assert!(
         !groups.is_empty(),
@@ -421,8 +420,7 @@ fn every_assert_same_in_base_expressions_is_a_row_or_an_accounted_for_drop() {
 /// by name, rather than as a silent drift in a percentage.
 #[test]
 fn base_expressions_yields_the_measured_row_and_blocked_counts() {
-    let suite =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../ootest/ooRexx/base/expressions");
+    let suite = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ootest/ooRexx/base/expressions");
     let groups = find_test_groups(&suite);
     let mut rows_by_group = std::collections::HashMap::new();
     let mut total_rows = 0usize;
@@ -466,8 +464,7 @@ fn base_expressions_yields_the_measured_row_and_blocked_counts() {
 /// too makes it explicit that this is not a second, competing count.
 #[test]
 fn base_expressions_expect_syntax_conversion_counts() {
-    let suite =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../ootest/ooRexx/base/expressions");
+    let suite = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ootest/ooRexx/base/expressions");
     let groups = find_test_groups(&suite);
     let mut raising_by_group = std::collections::HashMap::new();
     let mut total_rows = 0usize;

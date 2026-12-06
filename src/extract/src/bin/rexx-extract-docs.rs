@@ -1,6 +1,6 @@
 //! Derives the gate tables' row sets from `oodocs/` and from
 //! the oracle's directive parser source, and writes them to
-//! `rust/corpus/docs/`.
+//! `corpus/docs/`.
 //! ```text
 //! cargo run -p interrexx-extract --bin rexx-extract-docs -- \
 //!     --oodocs ../oodocs --interpreter ../interpreter --out corpus/docs

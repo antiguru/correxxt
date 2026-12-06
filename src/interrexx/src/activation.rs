@@ -127,7 +127,7 @@ pub(crate) struct DebugState {
     /// The setting a negative skip count is suppressing, put back when the
     /// count runs out. Suppression replaces the setting outright rather than
     /// riding a flag the sink would have to test: measured, testing one cost
-    /// `bench-programs/varlookup.rex` 4.4% in `instructions:u`.
+    /// `bench/programs/varlookup.rex` 4.4% in `instructions:u`.
     pub(crate) saved: Option<TraceMode>,
 }
 

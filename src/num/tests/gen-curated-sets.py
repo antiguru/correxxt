@@ -20,7 +20,7 @@ Usage:  python3 gen-curated-sets.py <name> > cases.txt
         names: addsub addsub2 muldiv md2 pow cmp fmt fmt2
 
 Then, from the repo root:
-    build/bin/rexx rust/crates/interrexx-num/tests/data-addsub-oracle.rex cases.txt
+    build/bin/rexx src/num/tests/data-addsub-oracle.rex cases.txt
 for arithmetic and comparison, or data-format-oracle.rex for fmt/fmt2.
 """
 import sys

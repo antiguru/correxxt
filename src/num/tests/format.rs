@@ -62,7 +62,7 @@ fn format_form_scientific_matches_number_format_exactly() {
 
 #[test]
 fn engineering_forces_the_exponent_to_a_multiple_of_three() {
-    // rust/corpus/num/form_notation.rex
+    // corpus/num/form_notation.rex
     assert_eq!(form("12345678901", 9, Form::Engineering), "12.3456789E+9");
     // Adjusted exponent -7, raw exponent -11: neither trigger condition
     // fires at DIGITS 9, so this one stays plain in *both* forms -- ENGINEERING
@@ -714,7 +714,7 @@ fn exponent_oversize_is_still_reported_when_only_the_post_carry_exponent_overflo
     // couldn't have known about. 9.996E+99's pre-carry exponent (99, two digits)
     // fits `expp` 2, but rounding to 0 decimals carries it to 100 (three
     // digits), which does not -- confirmed against the interpreter, and by
-    // `crates/interrexx-num/tests/gen-curated-sets.py fmtcarry` (15,840 cases
+    // `src/num/tests/gen-curated-sets.py fmtcarry` (15,840 cases
     // built specifically for this, 0 divergences after the fix, 148 before it).
     let err = fmt(
         "9.996e99",

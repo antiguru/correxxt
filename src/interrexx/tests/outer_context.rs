@@ -28,7 +28,7 @@ fn gate_mode() -> bool {
 }
 
 fn worktree() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 fn probes() -> PathBuf {

@@ -1,4 +1,4 @@
-//! Every `rust/corpus/lang/` program tiles.
+//! Every `corpus/lang/` program tiles.
 
 mod gate_walk;
 

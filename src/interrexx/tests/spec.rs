@@ -17,8 +17,9 @@ use support::oracle::{Oracle, Termination};
 /// Where a rule ID is cited from: the file and 1-based line of each citation.
 type Citations = BTreeMap<String, Vec<(PathBuf, usize)>>;
 
-/// Every rule ID cited in tracked files under `rust/` of the repository at
-/// `repo`.
+/// Every rule ID cited in tracked files under `src/`, `corpus/`, `bench/` or
+/// `scripts/` of the repository at `repo`: the files the Rust workspace's tree held
+/// before it moved to the root.
 ///
 /// A citation is `spec:` followed by rule IDs, inside a `//` or `/* */`
 /// comment in a `.rs` or `.rex` file, or on a `#` comment line in any other
@@ -31,7 +32,7 @@ fn citations(repo: &Path) -> Citations {
     let listing = Command::new("git")
         .arg("-C")
         .arg(repo)
-        .args(["ls-files", "-z", "--", "rust"])
+        .args(["ls-files", "-z", "--", "src", "corpus", "bench", "scripts"])
         .output()
         .expect("running git ls-files");
     assert!(
@@ -741,7 +742,7 @@ impl Drop for Scratch {
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
+        .join("../..")
         .canonicalize()
         .expect("the repository root exists")
 }
@@ -889,7 +890,7 @@ fn citations_are_comments_in_tracked_files() {
     let repo = &scratch.0;
     git(repo, &["init", "-q"]);
     write(
-        &repo.join("rust/crates/a/src/lib.rs"),
+        &repo.join("src/a/src/lib.rs"),
         "// spec: bif.x.line-comment\n\
          /* spec: bif.x.block, bif.x.second */\n\
          /// spec: bif.x.doc\n\
@@ -898,22 +899,22 @@ fn citations_are_comments_in_tracked_files() {
          fn h() {} // spec: bif.x.trailing.\n",
     );
     write(
-        &repo.join("rust/crates/a/tests/cases/k.txt"),
+        &repo.join("src/a/tests/cases/k.txt"),
         "# spec: bif.x.hash\nspec: bif.x.not-comment\n",
     );
     write(
-        &repo.join("rust/crates/a/tests/other/k.txt"),
+        &repo.join("src/a/tests/other/k.txt"),
         "# spec: bif.x.wrong-dir\n",
     );
     write(
-        &repo.join("rust/crates/a/tests/t.rex"),
+        &repo.join("src/a/tests/t.rex"),
         "/* spec: bif.x.rex */\nsay 1\n",
     );
     write(&repo.join("docs/notes.rs"), "// spec: bif.x.outside-rust\n");
     git(repo, &["add", "."]);
     git(repo, &["commit", "-q", "-m", "tracked"]);
     write(
-        &repo.join("rust/crates/a/src/untracked.rs"),
+        &repo.join("src/a/src/untracked.rs"),
         "// spec: bif.x.untracked\n",
     );
 
@@ -933,7 +934,7 @@ fn citations_are_comments_in_tracked_files() {
         "{found:?}"
     );
     let at = found.get("bif.x.line-comment").expect("cited");
-    assert_eq!(at, &[(repo.join("rust/crates/a/src/lib.rs"), 1)]);
+    assert_eq!(at, &[(repo.join("src/a/src/lib.rs"), 1)]);
 }
 
 #[test]
@@ -955,7 +956,7 @@ fn comment_markers_inside_literals_are_not_comments() {
 #[test]
 fn the_checker_s_own_fixtures_cite_nothing() {
     let found = citations(&repo_root());
-    let own = repo_root().join("rust/crates/interrexx/tests/spec.rs");
+    let own = repo_root().join("src/interrexx/tests/spec.rs");
     let from_here: Vec<_> = found
         .iter()
         .filter(|(_, places)| places.iter().any(|(p, _)| *p == own))

@@ -483,7 +483,7 @@ pub(super) fn write_axes(report: &mut String, rows: &[AxisRow], offset: &Paired)
 pub(super) fn write_rexxcps(report: &mut String, paired: &Paired) {
     let oracle_wall = Stats::of(&mut seconds(&paired.oracle));
     let rust_wall = Stats::of(&mut seconds(&paired.rust));
-    let _ = writeln!(report, "### `bench-rexxcps/rexxcps.rex`\n");
+    let _ = writeln!(report, "### `bench/rexxcps/rexxcps.rex`\n");
     let _ = writeln!(
         report,
         "REXXCPS 2.2 with its loop counts fixed, so **both sides do identical work** and the wall \
@@ -492,7 +492,7 @@ pub(super) fn write_rexxcps(report: &mut String, paired: &Paired) {
          so that identity is visible rather than assumed: the two must read the same, and a report \
          where they do not is one where something rewrote the counts. The stock \
          `samples/rexxcps.rex` scales its own count until a trial takes about a second, which is \
-         what this file exists to remove -- see `bench-rexxcps/README.md`.\n"
+         what this file exists to remove -- see `bench/rexxcps/README.md`.\n"
     );
     let _ = writeln!(
         report,

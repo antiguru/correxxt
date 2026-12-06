@@ -1,4 +1,4 @@
-//! The differential corpus and the ruled programs in `rust/corpus/collect-stress.txt`
+//! The differential corpus and the ruled programs in `corpus/collect-stress.txt`
 //! pass again under collect-on-every-allocation, and the mode is proved to do
 //! something before its pass is believed.
 

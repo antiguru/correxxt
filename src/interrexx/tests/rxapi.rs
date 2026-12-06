@@ -599,7 +599,7 @@ fn a_registered_routine_that_fails_leaves_no_registration() {
 /// `scripts/build-spec-fixture.sh` where the spec tests build them; the script leaves an
 /// up-to-date build alone.
 fn spec_fixture() -> PathBuf {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let out = Path::new(env!("CARGO_TARGET_TMPDIR")).join("spec-fixture");
     let output = Command::new(root.join("scripts/build-spec-fixture.sh"))
         .arg("--out")

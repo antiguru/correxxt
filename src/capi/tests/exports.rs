@@ -1,8 +1,8 @@
 //! `librexx`'s recorded name, dependencies and exported names.
 
-#[path = "../../interrexx-capi-rxapi/tests/support/cdylibs.rs"]
+#[path = "../../capi-rxapi/tests/support/cdylibs.rs"]
 mod cdylibs;
-#[path = "../../interrexx-capi-rxapi/tests/support/names.rs"]
+#[path = "../../capi-rxapi/tests/support/names.rs"]
 mod names;
 
 use interrexx_api::library_names::host_api_libraries;

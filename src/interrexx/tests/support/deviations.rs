@@ -1,4 +1,4 @@
-//! `rust/corpus/deviations.tsv`, the machine-readable half of the
+//! `corpus/deviations.tsv`, the machine-readable half of the
 //! specification's Deviations chapter.
 
 #![allow(dead_code)]
@@ -19,14 +19,14 @@ pub struct Deviation {
 }
 
 /// The table's path, relative to the repository.
-pub const TABLE: &str = "rust/corpus/deviations.tsv";
+pub const TABLE: &str = "corpus/deviations.tsv";
 
 /// The chapter's path, relative to the repository.
 pub const CHAPTER: &str = "spec/src/deviations.md";
 
 /// The repository root.
 pub fn repository() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 /// The table at `repo`, by number.

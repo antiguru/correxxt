@@ -1,5 +1,5 @@
 //! The `oodocs/` extractors, and the row sets they emit into
-//! `rust/corpus/docs/`.
+//! `corpus/docs/`.
 
 pub mod classes;
 pub mod directives;

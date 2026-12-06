@@ -26,7 +26,7 @@ const INCORRECT_METHOD: usize = 93000;
 /// The repository root, which is three directories above this crate.
 fn repository_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
+        .join("../..")
         .canonicalize()
         .expect("the repository root is three directories above this crate")
 }
@@ -37,7 +37,9 @@ fn rxregexp() -> load::Library {
     let path = repository_root().join("build/lib/librxregexp.so");
     load::open_path(&path, "rxregexp")
         .expect("the extension asks for 4.0.0, which is below this interpreter")
-        .expect("checkout-local extension missing or invalid: run python3 rust/scripts/test_preflight.py")
+        .expect(
+            "checkout-local extension missing or invalid: run python3 scripts/test_preflight.py",
+        )
 }
 
 /// The checkout-local `rxmath` extension, whose routines are all
@@ -46,7 +48,9 @@ fn rxmath() -> load::Library {
     let path = repository_root().join("build/lib/librxmath.so");
     load::open_path(&path, "rxmath")
         .expect("the extension asks for 4.0.0, which is below this interpreter")
-        .expect("checkout-local extension missing or invalid: run python3 rust/scripts/test_preflight.py")
+        .expect(
+            "checkout-local extension missing or invalid: run python3 scripts/test_preflight.py",
+        )
 }
 
 // ------------------------------------------- what the extension called back

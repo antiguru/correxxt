@@ -30,7 +30,7 @@ const APPLICATION_DATA: usize = 0x2000;
 
 /// The repository's `include/` directory and this platform's directory below it.
 fn include_dirs() -> [PathBuf; 2] {
-    let include = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../include");
+    let include = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../include");
     [include.join("platform/unix"), include]
 }
 

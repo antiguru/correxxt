@@ -843,7 +843,7 @@ impl Interp {
                                     // and operator. Measured over this arm and
                                     // the other value-echo arms carrying the
                                     // same gate, with the read moved behind it:
-                                    // `bench-programs/varlookup.rex` 23.751 to
+                                    // `bench/programs/varlookup.rex` 23.751 to
                                     // 21.737 billion user instructions and the
                                     // pinned `rexxcps` 11.427 to 11.060
                                     // billion.
@@ -1999,7 +1999,7 @@ macro_rules! open_clause {
         // what makes a compiled-in emission decision safe.
         // **One read of the setting answers both questions.**
         // Asking `self` again after the clause for the debug flag
-        // cost `bench-programs/emptyloop.rex` 1.52% and
+        // cost `bench/programs/emptyloop.rex` 1.52% and
         // `dispatch.rex` 1.14% in `instructions:u`, measured.
         let sink = $self.chunk_trace();
         // **The analysis, checked at the clause it answered for.**
@@ -4721,7 +4721,7 @@ impl Interp {
     // Bundling the range-invariant arguments into a struct was tried and
     // rejected (58fa69950). It does what it promises to `instructions:u` -- 6
     // fewer per range entry, 1 fewer per `Op::Generic` clause -- and on
-    // `cycles:u` it moved `bench-programs/emptyloop.rex` the wrong way: the
+    // `cycles:u` it moved `bench/programs/emptyloop.rex` the wrong way: the
     // compiled arm from 8.63 to 9.12 billion cycles, while the tree-walking arm
     // then beside it, which never entered this function, went from 8.61 to 7.96.
     // Reproduced across two sittings and two builds, with branch misses at
@@ -4818,7 +4818,7 @@ impl Interp {
 
     /// [`Interp::ops_loop`]'s instance for a body [`Interp::drive`] runs.
     /// Its own function rather than inlined into `drive`: measured,
-    /// `bench-programs/nop.rex` retires 5.2% fewer instructions this way.
+    /// `bench/programs/nop.rex` retires 5.2% fewer instructions this way.
     #[expect(
         clippy::too_many_arguments,
         reason = "every argument is a value each caller already holds"

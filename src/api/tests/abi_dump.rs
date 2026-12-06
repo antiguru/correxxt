@@ -93,7 +93,7 @@ impl Headers {
     /// The directories to put on the include path: the headers and this platform's headers.
     fn dirs(self) -> [PathBuf; 2] {
         let api = match self {
-            Headers::Ours => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../include"),
+            Headers::Ours => PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../include"),
             Headers::Upstream => {
                 let upstream = std::env::var_os("REXX_UPSTREAM").expect(
                     "REXX_UPSTREAM names the upstream tree whose api/ directory the dump \
@@ -721,8 +721,7 @@ fn type_checks() -> Vec<TypeCheck> {
 
 /// The error table, `interrexx-inventory/data/errors.tsv`.
 fn error_table() -> ErrorTable {
-    let path =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../interrexx-inventory/data/errors.tsv");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../inventory/data/errors.tsv");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     ErrorTable::from_tsv(&text)
 }

@@ -1,4 +1,4 @@
-//! Times each `bench-programs/*.rex` file under the interpreter named by
+//! Times each `bench/programs/*.rex` file under the interpreter named by
 //! `REXX_BENCH_BINARY`. It asserts nothing and gates
 //! nothing -- it only establishes the numbers a performance gate compares
 //! against.

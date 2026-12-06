@@ -11,7 +11,7 @@ const REXX: &str = env!("CARGO_BIN_EXE_rexx");
 
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
+        .join("../..")
         .canonicalize()
         .expect("the repository root")
 }

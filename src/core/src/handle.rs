@@ -175,7 +175,7 @@ impl ObjRef {
     /// `codegen-units = 1`, a plain `#[inline]` left the out-of-line symbol
     /// in the binary and moved `instructions:u` on every benchmark program
     /// by 0.000%; the callers this matters in are large enough that LLVM's
-    /// cost model declines them. With `always`, `bench-programs/emptyloop.
+    /// cost model declines them. With `always`, `bench/programs/emptyloop.
     /// rex` is -3.23% and `varlookup.rex` -1.43%, and `.text` does not grow.
     #[inline(always)]
     pub const fn decode(self) -> Decoded {

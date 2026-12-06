@@ -20,7 +20,7 @@ use support::oracle::{CppOutcome, did_not_finish, locate, wrapped_exit_code};
 
 /// One licensed divergence: the program, and what each side answers.
 struct LicensedDivergence {
-    /// The name the licensing Deviation lists in `rust/corpus/deviations.tsv`,
+    /// The name the licensing Deviation lists in `corpus/deviations.tsv`,
     /// held equal to this set by
     /// [`the_deviations_table_and_this_table_name_the_same_divergences`].
     name: &'static str,

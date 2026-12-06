@@ -8,7 +8,7 @@ use std::process::{Command, ExitCode};
 
 use interrexx_upstream::{builtins, classes, difference, errors};
 
-/// One checked-in table: where it lives (relative to the `crates` directory)
+/// One checked-in table: where it lives (relative to the `src` directory)
 /// and how to derive its text from the source tree.
 struct Table {
     path: &'static str,
@@ -17,19 +17,19 @@ struct Table {
 
 const TABLES: &[Table] = &[
     Table {
-        path: "interrexx-classes/data/classes.tsv",
+        path: "classes/data/classes.tsv",
         derive: |upstream, sha| {
             classes::Table::parse(&read(upstream, "interpreter/memory/Setup.cpp")).to_tsv(sha)
         },
     },
     Table {
-        path: "interrexx-inventory/data/errors.tsv",
+        path: "inventory/data/errors.tsv",
         derive: |upstream, sha| {
             errors::Table::parse(&read(upstream, "interpreter/messages/rexxmsg.xml")).to_tsv(sha)
         },
     },
     Table {
-        path: "interrexx-inventory/data/builtins.txt",
+        path: "inventory/data/builtins.txt",
         derive: |upstream, sha| {
             let names = builtins::parse(&read(
                 upstream,

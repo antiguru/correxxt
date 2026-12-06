@@ -974,14 +974,14 @@ mod sim_gate {
         copy, failing, key, left_out_of, refusal, relative, split, started,
     };
 
-    /// The gate's parts, relative to `rust/`.
+    /// The gate's parts, relative to the repository root.
     const TABLE: &str = "corpus/sim-gate.tsv";
 
-    /// The reds ruled not to be defects, relative to `rust/`.
+    /// The reds ruled not to be defects, relative to the repository root.
     const EXEMPT: &str = "corpus/sim-exempt.tsv";
 
     /// The committed oracle outcome sets, one file per part, relative
-    /// to `rust/`.
+    /// to the repository root.
     const ORACLE_DIR: &str = "corpus/sim-oracle";
 
     /// The seed count of every row, in place of the table's.
@@ -1031,8 +1031,9 @@ mod sim_gate {
     /// How a gate program's assertion line starts.
     const ASSERTION: &str = "FAIL";
 
-    /// The directory of the gate's own programs, relative to `rust/`.
-    const PROGRAMS: &str = "crates/interrexx/tests/sim_gate/";
+    /// The directory of the gate's own programs, relative to the
+    /// repository root.
+    const PROGRAMS: &str = "src/interrexx/tests/sim_gate/";
 
     /// The refusals naming a broken invariant of the scheduler.
     const INVARIANT: &str = "interrexx: the scheduler found ";
@@ -1063,7 +1064,7 @@ mod sim_gate {
         }
     }
 
-    fn rust_root() -> PathBuf {
+    fn repo_root() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
     }
 
@@ -1101,7 +1102,7 @@ mod sim_gate {
     #[derive(Clone, Debug)]
     struct Row {
         /// An ooTest group file below `ootest/ooRexx`, or a program
-        /// relative to `rust/`.
+        /// relative to the repository root.
         group: String,
         /// `whole`, `derived`, `rest`, `single` (the one test `left_out`
         /// names, alone) or `program`.
@@ -1182,7 +1183,7 @@ mod sim_gate {
         }
 
         fn oracle_file(&self) -> PathBuf {
-            rust_root().join(ORACLE_DIR).join(format!(
+            repo_root().join(ORACLE_DIR).join(format!(
                 "{}.{}.tsv",
                 self.group.replace('/', "__"),
                 self.part
@@ -1191,7 +1192,7 @@ mod sim_gate {
     }
 
     fn read_table() -> Vec<Row> {
-        let path = rust_root().join(TABLE);
+        let path = repo_root().join(TABLE);
         let text = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
         text.lines()
@@ -1352,14 +1353,14 @@ mod sim_gate {
         row: &Row,
         scratch: &Path,
     ) -> (PathBuf, PathBuf, sidecar::Sidecar, Vec<(String, String)>) {
-        let path = rust_root()
+        let path = repo_root()
             .join(&row.group)
             .canonicalize()
             .unwrap_or_else(|e| panic!("{}: {e}", row.group));
         let side = row
             .group
             .strip_prefix("corpus/")
-            .map(|rel| sidecar::sidecar_for(&rust_root().join("corpus"), rel))
+            .map(|rel| sidecar::sidecar_for(&repo_root().join("corpus"), rel))
             .unwrap_or_default();
         let dir = scratch.join("p");
         let overrides = sidecar::resolved_environment(&side, &dir);
@@ -1795,7 +1796,7 @@ mod sim_gate {
     }
 
     fn read_exempt() -> Vec<Exempt> {
-        let path = rust_root().join(EXEMPT);
+        let path = repo_root().join(EXEMPT);
         let text = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
         text.lines()
@@ -2438,7 +2439,7 @@ mod sim_gate {
         // A program's status is judged against its oracle set's.
         let program = Row {
             part: "program".to_string(),
-            ..group_row("crates/interrexx/tests/sim_gate/x.rex")
+            ..group_row("src/interrexx/tests/sim_gate/x.rex")
         };
         let seen_program = [Seen {
             count: 5,
@@ -2531,7 +2532,7 @@ mod sim_gate {
             want.insert((group.clone(), "whole".to_string()));
             want.insert((group.clone(), "derived".to_string()));
         }
-        let list = rust_root().join("corpus/concurrency.txt");
+        let list = repo_root().join("corpus/concurrency.txt");
         for line in std::fs::read_to_string(&list)
             .expect("concurrency.txt")
             .lines()

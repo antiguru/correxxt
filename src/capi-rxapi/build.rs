@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[allow(dead_code, reason = "the build script reads only some of the names")]
-#[path = "../interrexx-api/src/library_names.rs"]
+#[path = "../api/src/library_names.rs"]
 mod library_names;
 
 fn main() {

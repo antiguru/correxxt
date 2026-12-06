@@ -8,7 +8,7 @@ const REMOVED: &str = r"docs/superpowers|\.superpowers/|phase-4-exclusions|rust/
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
+        .join("../..")
         .canonicalize()
         .expect("the repository root exists")
 }
@@ -18,10 +18,7 @@ fn tracked_files_matching(pattern: &str) -> Vec<String> {
     let out = Command::new("git")
         .current_dir(repo_root())
         .args(["grep", "-l", "-I", "-E", pattern, "--", "."])
-        .args([
-            ":!.gitignore",
-            ":!rust/crates/interrexx/tests/repo_hygiene.rs",
-        ])
+        .args([":!.gitignore", ":!src/interrexx/tests/repo_hygiene.rs"])
         .output()
         .expect("running git grep");
     // git grep exits 1 when nothing matches and 2 or more on an error.

@@ -28,16 +28,16 @@ struct Row {
     record: String,
 }
 
-fn rust_root() -> PathBuf {
+fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .and_then(Path::parent)
-        .expect("the crate sits two levels below `rust/`")
+        .expect("the crate sits two levels below the repository root")
         .to_path_buf()
 }
 
 fn table_path() -> PathBuf {
-    rust_root().join("corpus/refusal-dispositions.tsv")
+    repo_root().join("corpus/refusal-dispositions.tsv")
 }
 
 fn parse_table(text: &str) -> Vec<Row> {
@@ -78,8 +78,8 @@ fn sources() -> Vec<(String, Vec<(usize, String)>)> {
             {
                 let text = fs::read_to_string(&path).expect("a source file this crate compiles");
                 let relative = path
-                    .strip_prefix(rust_root())
-                    .expect("a path under rust/")
+                    .strip_prefix(repo_root())
+                    .expect("a path under the repository")
                     .display()
                     .to_string();
                 found.push((relative, code_lines(&text)));
@@ -299,13 +299,17 @@ fn citations(record: &str, marker: &str, exists: impl Fn(&str) -> bool) -> (bool
     (any, missing)
 }
 
-/// The repository paths `record` names (`docs/...`, `rust/...`), each with
+/// The repository paths `record` names (`docs/...`, `src/...`, `corpus/...`,
+/// `bench/...`, `scripts/...`), each with
 /// any `:line` suffix dropped, that do not exist.
 fn missing_paths(record: &str, repository: &Path) -> (bool, Vec<String>) {
     let mut any = false;
     let mut missing = Vec::new();
     for word in record.split(|c: char| c.is_whitespace() || c == ',' || c == ';' || c == '`') {
-        if !(word.starts_with("docs/") || word.starts_with("rust/")) {
+        if !["docs/", "src/", "corpus/", "bench/", "scripts/"]
+            .iter()
+            .any(|prefix| word.starts_with(prefix))
+        {
             continue;
         }
         let path = word
@@ -403,15 +407,12 @@ struct Documents {
 }
 
 fn documents() -> Documents {
-    let repository = rust_root()
-        .parent()
-        .expect("rust/ sits in the repository")
-        .to_path_buf();
+    let repository = repo_root();
     let read = |path: &str| {
         fs::read_to_string(repository.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
     };
     Documents {
-        crashes: read("rust/corpus/oracle-crashes.txt"),
+        crashes: read("corpus/oracle-crashes.txt"),
         deviations: active_deviations(&read(deviations::TABLE)),
         repository,
     }
@@ -560,7 +561,7 @@ fn hostemu() -> Loud {
     let documents = Documents {
         crashes: "\n## 6. An array\n".to_string(),
         deviations: active_deviations("20\tactive\t-\t-\n21\twithdrawn\t-\t-\n"),
-        repository: rust_root().parent().expect("the repository").to_path_buf(),
+        repository: repo_root().parent().expect("the repository").to_path_buf(),
     };
     let table = "\
 plain\tGUARD\tprobe p1

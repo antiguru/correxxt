@@ -741,7 +741,7 @@ impl Interp {
         // The directory model is built here even when the REXX package
         // answers, so that the bootstrap's first directive builds it. Built at
         // a later read, its allocations shift the heap for the rest of the
-        // run: measured, `bench-programs/interpret.rex` +0.06% whole process,
+        // run: measured, `bench/programs/interpret.rex` +0.06% whole process,
         // all of it in malloc.
         let _ = self.environment_model();
         if let Some(found) = self.rexx_package_class_uncached(upper) {

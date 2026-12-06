@@ -64,13 +64,13 @@ enum Role {
     SelfTimed,
 }
 
-/// One benchmark axis: the stem of a file in `rust/bench-programs/`.
+/// One benchmark axis: the stem of a file in `bench/programs/`.
 struct Axis {
     name: &'static str,
     role: Role,
 }
 
-/// Every program in `rust/bench-programs/`, in sorted order.
+/// Every program in `bench/programs/`, in sorted order.
 const AXES: &[Axis] = &[
     Axis {
         name: "alloc",
@@ -562,7 +562,7 @@ fn flag_value(arguments: &[String], name: &str) -> Option<String> {
     arguments.get(at + 1).cloned()
 }
 
-/// The `.rex` stems present in `rust/bench-programs/`, sorted.
+/// The `.rex` stems present in `bench/programs/`, sorted.
 fn axis_names_on_disk() -> Vec<String> {
     let dir = interrexx_bench::programs_dir();
     let entries =
@@ -582,7 +582,7 @@ fn verify_axis_list() {
     assert_eq!(
         declared,
         axis_names_on_disk(),
-        "the axis list and rust/bench-programs/ disagree. A program missing \
+        "the axis list and bench/programs/ disagree. A program missing \
          from AXES is a dimension this suite never measures, and the report \
          stays green over whatever is left; a name in AXES with no program \
          is an axis that cannot run"

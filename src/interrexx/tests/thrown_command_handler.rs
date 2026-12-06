@@ -17,7 +17,7 @@ use std::time::Duration;
 use interrexx::{Invocation, Outcome, run_program};
 
 fn worktree() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 /// Builds `thrown_command_handler/probe.cpp` into `dir` as `libprobe.so`.

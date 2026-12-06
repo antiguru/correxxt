@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 const DOCS_LESS: &str = "REXX_DOCS_LESS";
 
 fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 fn corpus_docs() -> PathBuf {

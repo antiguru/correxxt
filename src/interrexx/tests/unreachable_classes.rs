@@ -78,7 +78,7 @@ fn a_class_marked_unreachable_still_has_no_route_to_an_instance() {
         let text = format!(
             "/* {name} is `{UNREACHABLE_STATUS}` in corpus/docs/class-set.txt, so its\n\
              \x20  documented construction route must not answer an instance. Derived by\n\
-             \x20  crates/interrexx/tests/unreachable_classes.rs on every run. */\n\
+             \x20  src/interrexx/tests/unreachable_classes.rs on every run. */\n\
              o = {route}\n\
              say o\n"
         );

@@ -129,7 +129,7 @@ cranelift-native = { version = "=0.137.3", optional = true }
 name = "bounded-run"
 path = "tests/support/bounded_run.rs"
 
-# The Debian package `cargo deb -p interrexx` builds, run from `rust/`.
+# The Debian package `cargo deb -p interrexx` builds, run from the repository root.
 #
 # Assets name `target/release/` whatever the real target directory is: cargo-deb
 # rewrites the prefix, and an asset built by another workspace member makes it
@@ -175,10 +175,10 @@ assets = [
     ["target/release/librexxapi.so", "usr/lib/", "644"],
     { dest = "usr/lib/librexx.so.4", link_name = "librexx.so" },
     { dest = "usr/lib/librexxapi.so.4", link_name = "librexxapi.so" },
-    ["../../../README.md", "usr/share/doc/interrexx/", "644"],
-    ["../../../NOTICE", "usr/share/doc/interrexx/", "644"],
-    ["../../../LICENSE-MIT", "usr/share/doc/interrexx/", "644"],
-    ["../../../LICENSE-APACHE", "usr/share/doc/interrexx/", "644"],
+    ["../../README.md", "usr/share/doc/interrexx/", "644"],
+    ["../../NOTICE", "usr/share/doc/interrexx/", "644"],
+    ["../../LICENSE-MIT", "usr/share/doc/interrexx/", "644"],
+    ["../../LICENSE-APACHE", "usr/share/doc/interrexx/", "644"],
 ]
 
 [features]
@@ -195,17 +195,17 @@ jit = ["interrexx-core/jit", "dep:cranelift-codegen", "dep:cranelift-frontend", 
 windows-sys = { version = "0.61.2", features = ["Wdk_System_SystemServices", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_Networking_WinSock", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Shutdown", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
-interrexx-oracle = { path = "../interrexx-oracle" }
+interrexx-oracle = { path = "../oracle" }
 # Path-only dev-dependencies on workspace crates carry no version: cargo drops them
 # when packaging, which keeps the interrexx-capi cycle and unpublished crates out.
 # `librexx.so` and `librexxapi.so`, which `tests/classic_api.rs` compiles the ooTest native
 # libraries against. The CLI loads the interpreter library at run time.
-interrexx-capi = { path = "../interrexx-capi" }
-interrexx-capi-rxapi = { path = "../interrexx-capi-rxapi" }
+interrexx-capi = { path = "../capi" }
+interrexx-capi-rxapi = { path = "../capi-rxapi" }
 
 # The native class table's reader, which `tests/support/native_table.rs` joins onto the oracle's
 # scope answers. Test-only.
-interrexx-upstream = { path = "../interrexx-upstream" }
+interrexx-upstream = { path = "../upstream" }
 
 # Case tables as data files rather than `const` arrays in Rust sources, for
 # tables. Test-only.
@@ -216,7 +216,7 @@ datadriven = { version = "0.9.0", default-features = false }
 # `extract_assertions`, the row extractor `tests/assertions.rs` runs against
 # `ootest/ooRexx/base/expressions/`. Test-only: nothing in `src/` produces or
 # consumes an `AssertionRow`.
-interrexx-extract = { path = "../interrexx-extract" }
+interrexx-extract = { path = "../extract" }
 
 # Work-stealing for the three sweeps below, whose per-case costs are very
 # uneven. Test-only: nothing in `src/` is parallel, and the interpreter's own
@@ -230,7 +230,7 @@ rayon = "1.12.0"
 rustix = { version = "1.1.4", features = ["pty"] }
 
 # The specification parser, which `tests/spec.rs` checks `spec/` with. Test-only.
-interrexx-spec = { path = "../interrexx-spec" }
+interrexx-spec = { path = "../spec" }
 
 # Model checking of the baton, the inbox and the timer: `tests/loom.rs`
 # compiles their sources against `loom`'s primitives under `--cfg loom`.

@@ -2127,7 +2127,7 @@ impl MethodBodies {
 /// An equality rather than a bound, for the reason `crate::ir::Op`'s own
 /// width assertion is one: every send to a `::METHOD` body copies one of
 /// these out of [`Interp::method_bodies`], and a field added here costs that
-/// path -- measured, `bench-programs/dispatchclass.rex` at +1.88% and 121
+/// path -- measured, `bench/programs/dispatchclass.rex` at +1.88% and 121
 /// `instructions:u` per send when a [`GeneratedKind`] discriminant sat
 /// beside `program` and `directive` (see [`GeneratedMethod`]).
 #[cfg(target_pointer_width = "64")]

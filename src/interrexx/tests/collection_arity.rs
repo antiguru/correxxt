@@ -8,7 +8,7 @@ use support::arity;
 const HEADER: &str = "\
 # What each documented collection method does when sent an argument list it
 # could accept. Derived by
-# crates/interrexx/tests/collection_arity.rs; edit that, never this.
+# src/interrexx/tests/collection_arity.rs; edit that, never this.
 #
 # class<TAB>method<TAB>verdict<TAB>evidence
 #

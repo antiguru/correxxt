@@ -1,5 +1,5 @@
 //! Where the builtin implemented/not-implemented boundary sits, measured
-//! rather than described, and committed as `rust/corpus/builtin-status.txt`.
+//! rather than described, and committed as `corpus/builtin-status.txt`.
 
 #![expect(
     clippy::disallowed_methods,

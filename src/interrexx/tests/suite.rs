@@ -13,7 +13,7 @@
 //! refusal, a crash, a timeout or the memory cap ends has its last started test
 //! renamed out, and runs again.
 
-#[path = "../../interrexx-capi-rxapi/tests/support/cdylibs.rs"]
+#[path = "../../capi-rxapi/tests/support/cdylibs.rs"]
 mod cdylibs;
 #[path = "support/host_process.rs"]
 mod host_process;
@@ -95,7 +95,7 @@ pub const SYSTEM_PATH: &[&str] = &["/usr/local/bin", "/usr/bin", "/bin"];
 pub const CRATE_MEMORY_LIMIT_KIB: u64 = 4_194_304;
 
 /// The file the ootest checkout's svn revision is recorded in, relative to
-/// `rust/`.
+/// the repository root.
 pub const REVISION_FILE: &str = "corpus/suite-revision.txt";
 
 /// Files outside a group's directory that its tests open by a path relative
@@ -111,7 +111,7 @@ pub const NEIGHBOURS: &[(&str, &[&str])] = &[
 
 /// The groups that run one at a time, after the others and beside none: each
 /// binds a fixed port, so two at once fail with `EADDRINUSE` on the oracle
-/// (`rust/corpus/suite-oracle-runs/samples-*.txt`), and each passes alone.
+/// (`corpus/suite-oracle-runs/samples-*.txt`), and each passes alone.
 pub const ALONE: &[&str] = &[
     "samples/scclient",
     "samples/scserver",
@@ -471,8 +471,8 @@ pub fn suite_revision() -> String {
         .expect("cannot run svn");
     assert!(output.status.success(), "svn info: {output:?}");
     let revision = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    let recorded = fs::read_to_string(worktree().join("rust").join(REVISION_FILE))
-        .expect("the recorded suite revision");
+    let recorded =
+        fs::read_to_string(worktree().join(REVISION_FILE)).expect("the recorded suite revision");
     assert_eq!(
         revision,
         recorded.trim(),
@@ -1015,7 +1015,7 @@ mod rexxutil_groups {
     use super::{group_path, groups_root, worktree};
 
     /// The file, relative to the worktree.
-    const FILE: &str = "rust/corpus/suite-rexxutil-groups.txt";
+    const FILE: &str = "corpus/suite-rexxutil-groups.txt";
 
     /// The RexxUtil routines whose ooTest groups the file lists.
     const ROUTINES: &[&str] = &[
@@ -1405,7 +1405,7 @@ mod row_checks {
         ),
         (
             LICENCES,
-            "samples/sfserver\tTEST_04_SFSERVER.REX\tEnvironment\trecord: rust/corpus/suite-oracle-runs/samples-sfserver.txt",
+            "samples/sfserver\tTEST_04_SFSERVER.REX\tEnvironment\trecord: corpus/suite-oracle-runs/samples-sfserver.txt",
         ),
         (
             NOT_RUN,
@@ -1521,15 +1521,15 @@ mod row_checks {
         ),
         (
             LICENCES,
-            "base/bif/CHAROUT\tTEST_STDOUT_START\tEnvironment\trecord: rust/corpus/suite-oracle-runs/none.txt",
+            "base/bif/CHAROUT\tTEST_STDOUT_START\tEnvironment\trecord: corpus/suite-oracle-runs/none.txt",
         ),
         (
             LICENCES,
-            "base/bif/CHAROUT\tTEST_STDOUT_START\tEnvironment\trecord: rust/corpus/suite-revision.txt",
+            "base/bif/CHAROUT\tTEST_STDOUT_START\tEnvironment\trecord: corpus/suite-revision.txt",
         ),
         (
             LICENCES,
-            "samples/sfserver\tTEST_04_SFSERVER.REX\tEnvironment\trecord: rust/corpus/suite-oracle-runs/samples-scclient.txt",
+            "samples/sfserver\tTEST_04_SFSERVER.REX\tEnvironment\trecord: corpus/suite-oracle-runs/samples-scclient.txt",
         ),
         (
             LICENCES,

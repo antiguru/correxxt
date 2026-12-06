@@ -17,17 +17,17 @@ use crate::group_runner::{
 };
 
 /// The Deviation, Environment, Flaky and Unspecified rows.
-pub const LICENCES: &str = "rust/corpus/suite-licences.txt";
+pub const LICENCES: &str = "corpus/suite-licences.txt";
 /// The tests the framework does not run on this host.
-pub const NOT_RUN: &str = "rust/corpus/suite-not-run.txt";
+pub const NOT_RUN: &str = "corpus/suite-not-run.txt";
 pub const FILES: [&str; 2] = [LICENCES, NOT_RUN];
 
 /// The ootest revision the files must name, relative to the worktree.
-pub const REVISION: &str = "rust/corpus/suite-revision.txt";
+pub const REVISION: &str = "corpus/suite-revision.txt";
 
 /// Where an Environment row's oracle run record lives, relative to the
 /// worktree.
-pub const ORACLE_RUNS: &str = "rust/corpus/suite-oracle-runs/";
+pub const ORACLE_RUNS: &str = "corpus/suite-oracle-runs/";
 
 /// The file of tests that fail on every CI platform, which a Flaky row cites.
 pub const COMMON_FAILURES: &str = ".github/known-test-failures/common.txt";

@@ -526,7 +526,7 @@ impl Interp {
     /// ```
     /// ```text
     /// error[E0502]: cannot borrow `*self` as mutable because it is also borrowed as immutable
-    ///    --> crates/interrexx/src/lib.rs:851:13
+    ///    --> src/interrexx/src/lib.rs:851:13
     ///     |
     /// 849 |         let body = &self.activations.last().expect("a live activation").program.main;
     ///     |                     ---------------- immutable borrow occurs here
@@ -590,7 +590,7 @@ impl Interp {
         // **The name is shared only where nothing else records it.** A
         // method activation already carries the message name it was entered
         // under on `Activation::method_identity`, and that is the hot path:
-        // measured, `instructions:u` on `bench-programs/dispatch.rex`, one
+        // measured, `instructions:u` on `bench/programs/dispatch.rex`, one
         // no-argument send per iteration, +1.732% against BASE with an
         // `Rc<[u8]>` built here for every send and +0.093% with this test in
         // front of it.
@@ -1040,7 +1040,7 @@ impl Interp {
     }
 
     /// `PROCEDURE`, with or without an `EXPOSE` list (D9r). Out of line:
-    /// measured, inlined into `exec_flow` it costs `bench-programs/fibcall.rex`
+    /// measured, inlined into `exec_flow` it costs `bench/programs/fibcall.rex`
     /// 2.4% in instructions.
     #[inline(never)]
     fn exec_procedure(

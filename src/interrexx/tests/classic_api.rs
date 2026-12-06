@@ -14,14 +14,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 #[path = "support/api_socket.rs"]
 mod api_socket;
-#[path = "../../interrexx-capi-rxapi/tests/support/cdylibs.rs"]
+#[path = "../../capi-rxapi/tests/support/cdylibs.rs"]
 mod cdylibs;
 
 const REXX: &str = env!("CARGO_BIN_EXE_rexx");
 
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
+        .join("../..")
         .canonicalize()
         .expect("the repository root")
 }

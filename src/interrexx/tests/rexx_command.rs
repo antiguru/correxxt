@@ -534,7 +534,7 @@ fn unbuffered_output_lands_in_the_order_it_is_written() {
 fn a_native_routines_c_output_keeps_its_place_under_rexx() {
     let ours = Path::new(env!("CARGO_BIN_EXE_rexx"));
     let dir = fixture("c-output");
-    let api = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../include");
+    let api = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../include");
     let built = Command::new("c++")
         .args(["-shared", "-fPIC", "-Wall", "-Werror"])
         .arg(format!("-I{}", api.display()))

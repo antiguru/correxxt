@@ -2,7 +2,7 @@
 //! the cold-start timer (`src/bin/rexx-time.rs`), the interleaved
 //! two-interpreter suite (`src/bin/rexx-bench-suite.rs`) and the between-run
 //! band tool (`src/bin/rexx-bench-band.rs`): resolving `REXX_BENCH_BINARY`
-//! into a runnable `Interpreter`, locating `bench-programs/`, the subprocess
+//! into a runnable `Interpreter`, locating `bench/programs/`, the subprocess
 //! timing core in [`timing`], the one capped, directory-pinned way of
 //! launching either interpreter in [`child`], and the in-phase arm-against-arm
 //! measurement in [`arms`].
@@ -20,7 +20,7 @@ pub const BINARY_VAR: &str = "REXX_BENCH_BINARY";
 
 /// The programs the criterion harness (`benches/interpreter.rs`) benchmarks,
 /// in report order. `startup` is listed first because it is the one program
-/// this suite is not sizing for 0.5-2s -- see `bench-programs/startup.rex`.
+/// this suite is not sizing for 0.5-2s -- see `bench/programs/startup.rex`.
 pub static PROGRAMS: &[&str] = &[
     "startup",
     "dispatch",
@@ -97,7 +97,7 @@ pub static PROGRAMS: &[&str] = &[
     "bigdigits",
 ];
 
-/// Programs in `bench-programs/` that the criterion harness deliberately does
+/// Programs in `bench/programs/` that the criterion harness deliberately does
 /// not benchmark.
 pub static NOT_BENCHMARKED: &[&str] = &["heapshape"];
 
@@ -123,7 +123,7 @@ pub fn interpreter_under_test() -> Interpreter {
 /// Directory holding the benchmark programs, resolved relative to this
 /// crate's own manifest so it does not depend on the caller's cwd.
 pub fn programs_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bench-programs")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bench/programs")
 }
 
 /// Full path to one benchmark program, e.g. `program_path("compound")`.
@@ -133,19 +133,19 @@ pub fn program_path(name: &str) -> PathBuf {
 
 /// Directory holding the control programs, resolved the same way.
 pub fn controls_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bench-control")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bench/control")
 }
 
 /// REXXCPS 2.2 with its loop counts fixed, resolved the same way.
 pub fn rexxcps_path() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bench-rexxcps/rexxcps.rex")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../bench/rexxcps/rexxcps.rex")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// Every program in `bench-programs/` is either benchmarked or exempted.
+    /// Every program in `bench/programs/` is either benchmarked or exempted.
     #[test]
     fn the_benchmark_list_accounts_for_every_program() {
         let mut accounted: Vec<String> = PROGRAMS
@@ -174,7 +174,7 @@ mod tests {
 
         assert_eq!(
             accounted, on_disk,
-            "PROGRAMS plus NOT_BENCHMARKED does not match bench-programs/. A program on \
+            "PROGRAMS plus NOT_BENCHMARKED does not match bench/programs/. A program on \
              disk and in neither list is a dimension the criterion harness has stopped \
              covering, with nothing to notice; a name in a list and not on disk cannot run"
         );

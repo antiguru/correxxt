@@ -7,10 +7,10 @@
 use std::collections::BTreeSet;
 use std::fs;
 
-const NATIVE_FUNCTIONS: &str = "../../../third_party/ooRexx/interpreter/runtime/NativeFunctions.h";
-const REXXUTIL_COMMON: &str = "../../../third_party/ooRexx/interpreter/runtime/RexxUtilCommon.cpp";
+const NATIVE_FUNCTIONS: &str = "../../third_party/ooRexx/interpreter/runtime/NativeFunctions.h";
+const REXXUTIL_COMMON: &str = "../../third_party/ooRexx/interpreter/runtime/RexxUtilCommon.cpp";
 const REXXUTIL_UNIX: &str =
-    "../../../third_party/ooRexx/interpreter/platform/unix/SysRexxUtilFunctions.h";
+    "../../third_party/ooRexx/interpreter/platform/unix/SysRexxUtilFunctions.h";
 
 /// Every `MACRO(Name, entry)` first argument in `text`, for the macro named.
 fn first_arguments(text: &str, macro_name: &str) -> BTreeSet<String> {

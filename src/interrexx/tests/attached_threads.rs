@@ -10,7 +10,7 @@
 
 mod support;
 
-#[path = "../../interrexx-capi-rxapi/tests/support/cdylibs.rs"]
+#[path = "../../capi-rxapi/tests/support/cdylibs.rs"]
 mod cdylibs;
 
 use std::fs;
@@ -104,7 +104,7 @@ fn gate_mode() -> bool {
 }
 
 fn worktree() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 fn fixture(name: &str) -> PathBuf {

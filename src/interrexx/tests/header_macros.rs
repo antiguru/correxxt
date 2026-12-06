@@ -82,7 +82,7 @@ fn sources() -> PathBuf {
 
 /// Compiles `macros.c` as `language` against `include/` into `dir/lib<name>.so`.
 fn build_library(language: Language, dir: &Path, name: &str) {
-    let include = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../include");
+    let include = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../include");
     let (compiler, flag) = match language {
         Language::C => ("cc", "c"),
         Language::Cxx => ("c++", "c++"),
@@ -165,7 +165,7 @@ fn the_macros_compiled_as_cxx_declare_what_the_interpreter_calls() {
 #[test]
 fn a_prototype_macro_use_compiles_with_and_without_its_own_semicolon() {
     let dir = scratch("prototype-semicolon");
-    let include = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../include");
+    let include = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../include");
     for (flag, standard) in [("c", "-std=c11"), ("c++", "-std=c++17")] {
         let compiler = if flag == "c" { "cc" } else { "c++" };
         for (case, terminator) in [("bare", ""), ("semicolon", ";")] {

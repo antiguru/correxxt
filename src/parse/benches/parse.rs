@@ -19,10 +19,10 @@ fn body_len(kind: &DirectiveKind) -> usize {
 
 fn parse(c: &mut Criterion) {
     let mut group = c.benchmark_group("parse");
-    // Matches the settings `interrexx-bench` and `interrexx-num` use (`rust/crates
-    // /interrexx-bench/benches/interpreter.rs`, `rust/crates/interrexx-num/benches
-    // /arith.rs`), and for the same reason: criterion's defaults (sample_size
-    // 100, 5s measurement) cost more time than this measurement is worth.
+    // Matches the settings `interrexx-bench` and `interrexx-num` use
+    // (`src/bench/benches/interpreter.rs`, `src/num/benches/arith.rs`), and
+    // for the same reason: criterion's defaults (sample_size 100, 5s
+    // measurement) cost more time than this measurement is worth.
     // Matching them keeps this run's methodology comparable with the other
     // benchmarks' -- `perf-baseline.md` has no row for `interrexx-parse`, so
     // "comparable" means the settings agree, not that this number is checked

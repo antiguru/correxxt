@@ -9,7 +9,7 @@ use support::arity;
 const HEADER: &str = "\
 # What each documented introspection method does when sent an argument list it
 # could accept. Derived by
-# crates/interrexx/tests/introspection_arity.rs; edit that, never this.
+# src/interrexx/tests/introspection_arity.rs; edit that, never this.
 #
 # class<TAB>method<TAB>arm<TAB>verdict<TAB>evidence
 #

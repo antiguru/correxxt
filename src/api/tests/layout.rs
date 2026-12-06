@@ -21,8 +21,8 @@ use std::path::PathBuf;
 
 /// The frozen header (D5), which `api/` holds read-only.
 fn header() -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../third_party/ooRexx/api/oorexxapi.h");
+    let path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../third_party/ooRexx/api/oorexxapi.h");
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
@@ -651,7 +651,7 @@ fn identifier_at(text: &str) -> String {
 fn members_the_test_extensions_call() -> BTreeSet<String> {
     let header = header();
     let root =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../third_party/ooRexx/testbinaries");
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../third_party/ooRexx/testbinaries");
     let mut called = BTreeSet::new();
     for file in ["orxmethod.cpp", "orxfunction.cpp"] {
         let path = root.join(file);

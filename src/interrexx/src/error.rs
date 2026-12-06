@@ -2135,7 +2135,7 @@ pub(crate) enum Failure {
     /// `Result<ObjRef, Failure>`, the shape an expression answers in. Unboxed,
     /// `Loud` is 24 bytes and that `Result` is 24, which travels through a
     /// stack slot; boxed, both are 16, which is two registers. Measured with
-    /// `perf stat -e instructions:u` over `bench-programs`: `strings` -1.00%,
+    /// `perf stat -e instructions:u` over `bench/programs`: `strings` -1.00%,
     /// `varlookup` -0.77%, `emptyloop` -0.62%, the pinned `rexxcps` -0.58%,
     /// `compound` -0.54%, `arith` -0.18% -- one direction on every axis, which
     /// is what separates this from the +-0.5% a relayout moves things by.

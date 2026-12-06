@@ -1140,7 +1140,7 @@ fn fresh_buffer(len: usize) -> Result<Vec<u8>, Failure> {
 /// point of lending the buffer.** An exact reservation resizes the shared
 /// buffer to precisely one call's need, so two callers wanting different
 /// lengths reallocate on every alternation and the lending buys nothing:
-/// measured on `bench-programs/strings.rex`, whose loop asks `changestr` for
+/// measured on `bench/programs/strings.rex`, whose loop asks `changestr` for
 /// 43 bytes and then joins 46, the buffer was reallocated twice per iteration
 /// and that was the whole of what the program still allocated. Growing
 /// amortised lets the capacity settle at the longest result a program asks

@@ -39,7 +39,7 @@ fn gate_mode() -> bool {
 
 /// `ootest/ooRexx/base/expressions/`, hardcoded relative to this crate.
 fn suite_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../ootest/ooRexx/base/expressions")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ootest/ooRexx/base/expressions")
 }
 
 /// Every `AssertionRow` and `BlockedMethod` in the suite, group by group in

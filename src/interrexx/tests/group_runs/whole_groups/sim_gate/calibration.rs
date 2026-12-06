@@ -28,7 +28,7 @@ fn calibration() {
         rows.push(blank(group, "whole", None));
         rows.push(blank(group, "derived", None));
     }
-    let list = rust_root().join("corpus/concurrency.txt");
+    let list = repo_root().join("corpus/concurrency.txt");
     for line in std::fs::read_to_string(&list)
         .expect("concurrency.txt")
         .lines()

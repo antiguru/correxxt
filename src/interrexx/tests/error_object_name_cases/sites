@@ -1,7 +1,7 @@
 # spec: conv.string.answer.raised
 # One case for each place a message names an object, among those a program
 # can reach with an object whose OBJECTNAME raises. Each `# Sites:` line names
-# the functions, under crates/interrexx/src, whose error the case raises. The
+# the functions, under src/interrexx/src, whose error the case raises. The
 # trapped error has its own code at the INTERPRET's clause, as in `raised`,
 # except the propagated NOMETHOD, reported at the RAISE PROPAGATE.
 # Each code was checked on the oracle with an object whose OBJECTNAME does not

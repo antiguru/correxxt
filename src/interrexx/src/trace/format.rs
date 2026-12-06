@@ -190,7 +190,7 @@ impl ChunkTrace {
         // **One byte and not three `bool` fields, which is a measurement.**
         // `Interp::run_ops`'s staleness check compares a whole `ChunkTrace`
         // once per promoted clause, so the type's width is on that path: as
-        // three fields the comparison cost `bench-programs/emptyloop.rex`
+        // three fields the comparison cost `bench/programs/emptyloop.rex`
         // 0.723% and the pinned `rexxcps` 0.372% against two, where packed it
         // costs neither.
         ChunkTrace(

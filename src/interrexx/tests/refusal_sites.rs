@@ -23,7 +23,7 @@ fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .and_then(Path::parent)
-        .expect("the crate sits two levels below `rust/`")
+        .expect("the crate sits two levels below the repository root")
         .to_path_buf()
 }
 
@@ -250,7 +250,7 @@ fn the_table_holds_every_constructor_the_source_defines() {
         .collect();
     assert!(
         only_derived.is_empty() && only_committed.is_empty(),
-        "corpus/refusal-sites.tsv disagrees with crates/interrexx/src; re-derive it rather \
+        "corpus/refusal-sites.tsv disagrees with src/interrexx/src; re-derive it rather \
          than editing the disagreeing row.\n  in the source, not the table: {only_derived:#?}\
          \n  in the table, not the source: {only_committed:#?}"
     );

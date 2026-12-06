@@ -71,9 +71,9 @@ fn counted_watch(
     watch_result: Option<bool>,
 ) -> Counted {
     let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../build/lib")
+        .join("../../build/lib")
         .canonicalize()
-        .expect("checkout-local build/lib missing: run python3 rust/scripts/test_preflight.py");
+        .expect("checkout-local build/lib missing: run python3 scripts/test_preflight.py");
     let instruments = c_rxsock_directory(&directory);
     let path = std::env::join_paths([directory, instruments]).expect("a library path");
     let invocation = invocation.with_environment(vec![(

@@ -19,7 +19,7 @@ use interrexx::{Invocation, Outcome, run_program, run_program_collect_every_allo
 const MEMORY_LIMIT_KIB: &str = "4194304";
 
 fn worktree() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 /// Builds the extension `release_local_reference/<name>.cpp` into `dir` as

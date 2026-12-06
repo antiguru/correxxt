@@ -2,7 +2,7 @@
 
 #![cfg(unix)]
 
-#[path = "../../interrexx-capi-rxapi/tests/support/names.rs"]
+#[path = "../../capi-rxapi/tests/support/names.rs"]
 mod names;
 
 #[test]
@@ -34,16 +34,12 @@ fn cargo_layouts_ignore_the_old_library_after_a_source_edit() {
         Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("cli-build-{}", std::process::id())),
     );
     let root = &fixture.0;
-    let engine = root.join("workspace/crates/interrexx");
+    let engine = root.join("workspace/src/interrexx");
     let source = engine.join("src/lib.rs");
     fs::create_dir_all(source.parent().unwrap()).unwrap();
     let unit = OsStr::new("same-cargo-unit");
     fs::write(&source, "pub const VALUE: u8 = 1;").unwrap();
-    let companions = [
-        ("interrexx-capi", "exports.rs"),
-        ("interrexx-upstream", "lib.rs"),
-    ]
-    .map(|(name, file)| {
+    let companions = [("capi", "exports.rs"), ("upstream", "lib.rs")].map(|(name, file)| {
         let path = engine.with_file_name(name).join("src").join(file);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, "// Original library source").unwrap();

@@ -1,4 +1,4 @@
-//! D9 arithmetic dimension: replays `rust/bench-programs/arith.rex` directly
+//! D9 arithmetic dimension: replays `bench/programs/arith.rex` directly
 //! against `Number`, rather than through an interpreter.
 //! ```text
 //! numeric digits 9
@@ -20,7 +20,7 @@ const ITERATIONS: u64 = 500_000;
 fn arith(c: &mut Criterion) {
     let mut group = c.benchmark_group("arith");
     // Matches the settings `interrexx-bench`'s `interpreter` benchmarks use
-    // (`rust/crates/interrexx-bench/benches/interpreter.rs`), and for the same
+    // (`src/bench/benches/interpreter.rs`), and for the same
     // reason recorded in `perf-baseline.md`: criterion's defaults
     // (sample_size 100, 5s measurement) cost minutes at this program's size.
     // Matching them is also what makes this run's numbers comparable with

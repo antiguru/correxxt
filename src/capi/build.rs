@@ -3,7 +3,7 @@
 //! `librexxapi`'s names itself.
 
 #[allow(dead_code, reason = "the build script reads only some of the names")]
-#[path = "../interrexx-api/src/library_names.rs"]
+#[path = "../api/src/library_names.rs"]
 mod library_names;
 
 fn main() {

@@ -648,7 +648,7 @@ impl Interp {
     ///
     /// The carving repeats [`Interp::take_piece`]'s rather than calling it:
     /// a second caller stops that helper being inlined into the general walk,
-    /// and `bench-programs/parse.rex` measured +4.6% instructions for it.
+    /// and `bench/programs/parse.rex` measured +4.6% instructions for it.
     #[inline(never)]
     fn parse_var_words(
         &mut self,

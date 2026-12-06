@@ -580,7 +580,7 @@ pub fn measure(
 mod tests {
     use super::*;
 
-    /// Every program in `bench-programs/` classifies, and a scaled one really
+    /// Every program in `bench/programs/` classifies, and a scaled one really
     /// does differ from its own source in nothing but the bound.
     #[test]
     fn the_benchmark_programs_all_classify() {

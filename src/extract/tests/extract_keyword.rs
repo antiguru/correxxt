@@ -24,7 +24,7 @@ fn provenance() -> String {
 }
 
 fn suite_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../ootest/ooRexx/base/keyword")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ootest/ooRexx/base/keyword")
 }
 
 /// The committed list of `.testGroup` files the extractor scans.
@@ -283,7 +283,7 @@ fn the_committed_group_list_matches_the_checkout() {
     assert_eq!(
         found,
         committed,
-        "the .testGroup files under {} no longer match rust/corpus/keyword-groups.txt{}",
+        "the .testGroup files under {} no longer match corpus/keyword-groups.txt{}",
         suite_root().display(),
         provenance()
     );

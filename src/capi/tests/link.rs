@@ -9,9 +9,9 @@
 //! do not declare (`Declared::Nowhere`) is declared by the program itself, from the same table,
 //! and found by its symbol alone.
 
-#[path = "../../interrexx-capi-rxapi/tests/support/cdylibs.rs"]
+#[path = "../../capi-rxapi/tests/support/cdylibs.rs"]
 mod cdylibs;
-#[path = "../../interrexx-capi-rxapi/tests/support/names.rs"]
+#[path = "../../capi-rxapi/tests/support/names.rs"]
 mod names;
 
 use interrexx_api::exports::{Declared, EXPORTS};
@@ -31,7 +31,7 @@ fn scratch(name: &str) -> PathBuf {
 
 /// The repository's `include/` directory.
 fn include_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../include")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../include")
 }
 
 /// Both libraries in `dir` under their run-time names (`lib<name>.so.4`, or `lib<name>.4.dylib`

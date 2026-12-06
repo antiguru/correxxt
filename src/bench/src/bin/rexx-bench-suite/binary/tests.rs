@@ -6,7 +6,7 @@ use std::os::unix::ffi::OsStringExt as _;
 fn explicit_target_directories_do_not_fall_back_to_workspace_artifacts() {
     let cwd = Path::new("/invoke");
     let exe = Path::new("/old/target/release/rexx-bench-suite");
-    let manifest = Path::new("/workspace/crates/interrexx-bench");
+    let manifest = Path::new("/workspace/src/bench");
     assert_eq!(
         rust_binary_candidates_for(Some(OsStr::new("/custom")), cwd, exe, manifest),
         [
@@ -31,7 +31,7 @@ fn explicit_target_directories_do_not_fall_back_to_workspace_artifacts() {
 
 #[test]
 fn executable_location_preserves_alternate_targets_and_deps() {
-    let manifest = Path::new("/workspace/crates/interrexx-bench");
+    let manifest = Path::new("/workspace/src/bench");
     for exe in [
         "/custom/release/rexx-bench-suite",
         "/custom/debug/deps/rexx-bench-suite-hash",
@@ -66,11 +66,11 @@ fn unrecognized_executable_uses_the_workspace_target() {
             None,
             Path::new("/invoke"),
             Path::new("/installed/rexx-bench-suite"),
-            Path::new("/workspace/crates/interrexx-bench")
+            Path::new("/workspace/src/bench")
         ),
         [
-            PathBuf::from("/workspace/crates/interrexx-bench/../../target/release/rexx"),
-            PathBuf::from("/workspace/crates/interrexx-bench/../../target/debug/rexx")
+            PathBuf::from("/workspace/src/bench/../../target/release/rexx"),
+            PathBuf::from("/workspace/src/bench/../../target/debug/rexx")
         ]
     );
 }
@@ -100,7 +100,7 @@ fn runtime_candidates_use_this_build_target() {
 
 #[test]
 fn relative_target_under_cargo_tests_uses_the_actual_executable_target() {
-    let manifest = Path::new("/workspace/crates/interrexx-bench");
+    let manifest = Path::new("/workspace/src/bench");
     let exe = Path::new("/actual/target/release/deps/rexx-bench-suite-hash");
     assert_eq!(
         rust_binary_candidates_for(Some(OsStr::new("custom")), manifest, exe, manifest),

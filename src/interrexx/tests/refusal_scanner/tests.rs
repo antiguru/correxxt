@@ -44,7 +44,7 @@ fn separate_test_modules_and_their_descendants_are_not_production() {
 fn constructor_ownership_is_independent_of_production_filename() {
     let mut results = Vec::new();
     for filename in ["lib.rs", "error.rs", "refusal.rs"] {
-        let root = repo_root().join("crates/interrexx/src");
+        let root = repo_root().join("src/interrexx/src");
         let files = BTreeMap::from([
             (
                 root.join(filename),

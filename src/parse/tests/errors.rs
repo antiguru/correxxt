@@ -897,7 +897,7 @@ fn every_unreached_reason_still_holds() {
 
 /// Every `.rex` file under `samples/`, found with a recursive walk.
 fn sample_programs() -> Vec<PathBuf> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../third_party/ooRexx/samples");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../third_party/ooRexx/samples");
     let mut found = Vec::new();
     let mut stack = vec![root];
     while let Some(dir) = stack.pop() {

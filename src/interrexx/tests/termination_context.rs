@@ -22,7 +22,7 @@ use std::process::{Command, Stdio};
 const MEMORY_LIMIT_KIB: &str = "4194304";
 
 fn worktree() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 /// Builds the forge as `libforgea.so` in `dir`.

@@ -5,23 +5,23 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::Path;
 
 pub fn fingerprint(crate_dir: &Path, unit: &std::ffi::OsStr, epoch: i64) -> u64 {
-    let crates = crate_dir.parent().expect("the crate is inside crates");
-    let workspace = crates.parent().expect("crates is inside the workspace");
+    let crates = crate_dir.parent().expect("the crate is inside src");
+    let workspace = crates.parent().expect("src is inside the workspace");
     let mut hash = DefaultHasher::new();
     (unit, epoch).hash(&mut hash);
     for name in [
         "interrexx",
-        "interrexx-api",
-        "interrexx-capi",
-        "interrexx-cast",
-        "interrexx-classes",
-        "interrexx-core",
-        "interrexx-inventory",
-        "interrexx-lib",
-        "interrexx-num",
-        "interrexx-parse",
-        "interrexx-rxapi",
-        "interrexx-upstream",
+        "api",
+        "capi",
+        "cast",
+        "classes",
+        "core",
+        "inventory",
+        "lib",
+        "num",
+        "parse",
+        "rxapi",
+        "upstream",
     ] {
         for part in [
             "Cargo.toml",

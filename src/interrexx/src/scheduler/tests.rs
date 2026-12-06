@@ -288,7 +288,7 @@ fn a_started_wait_nothing_can_end_is_refused_at_the_programs_end() {
 /// oracle's test sources.
 fn build_libraries() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../build/lib")
+        .join("../../build/lib")
         .canonicalize()
         .expect("the worktree's build/lib is three directories above this crate")
 }
@@ -537,7 +537,7 @@ fn a_library_a_host_registers_turns_the_switch_off() {
 #[test]
 fn an_ended_activitys_thread_context_is_kept() {
     let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../build/lib")
+        .join("../../build/lib")
         .canonicalize()
         .expect("the worktree's build/lib is three directories above this crate");
     let source = b"m = .k~new~start('V')\nsay m~result\n::class k\n\

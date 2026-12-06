@@ -115,7 +115,7 @@ pub(crate) fn find_forward(haystack: &[u8], needle: &[u8], start: usize, range: 
     // **The ends are compared before the whole**, and that is what the naive
     // form costs: `candidate == needle` on byte slices is a `memcmp` call, and
     // without a guard it is made at every position the needle could start at.
-    // Measured with `perf` on `bench-programs/strings.rex`, whose loop runs
+    // Measured with `perf` on `bench/programs/strings.rex`, whose loop runs
     // `pos` and `changestr` over a 43-byte haystack for a 3-byte needle,
     // `__memcmp_evex_movbe` was 4.98% of samples -- more than `pos` itself.
     let first = needle[0];
@@ -994,7 +994,7 @@ fn changestr_with(
     // before writing it means counting the occurrences first, and counting
     // runs `find_forward` from each occurrence to the next exactly as writing
     // does -- so the haystack is searched twice for one answer. Measured on
-    // `bench-programs/strings.rex`, whose loop changes a 43-byte haystack
+    // `bench/programs/strings.rex`, whose loop changes a 43-byte haystack
     // three million times, that second search is 2.4% of the whole program's
     // `instructions:u`.
     reserve(out, haystack.len())?;
@@ -1048,7 +1048,7 @@ pub(crate) fn changestr(
     // whatever it is given back to the pool, so a fresh one *replaced* the
     // shared buffer with a tighter one on every call, and the next caller
     // wanting a byte more grew it again. Measured on
-    // `bench-programs/strings.rex`, that pair was the whole of what the
+    // `bench/programs/strings.rex`, that pair was the whole of what the
     // program still allocated.
     let mut out = interp.take_result_buffer();
     changestr_bytes(

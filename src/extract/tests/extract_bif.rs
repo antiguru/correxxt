@@ -25,7 +25,7 @@ fn provenance() -> String {
 }
 
 fn suite_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../ootest/ooRexx/base/bif")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ootest/ooRexx/base/bif")
 }
 
 /// Every group's `(name, calls, rows, raises)`, in `find_test_groups` order.

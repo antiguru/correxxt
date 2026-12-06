@@ -1,16 +1,16 @@
 //! Refusal text that names a representation instead of a language rule
-//! Every string literal in `crates/*/src` containing one of
+//! Every string literal in `src/*/src` containing one of
 //! [`PHRASES`] must be on [`ALLOWED`], and every row of [`ALLOWED`] must still
 //! match a literal. Test code (`tests.rs` and `tests/` under `src`) and
 //! comments are not refusal text.
 //!
-//! `ALLOWED` was filled from this command, run from `rust/`, keeping the lines
+//! `ALLOWED` was filled from this command, run from the repository root, keeping the lines
 //! whose match is inside a string literal:
 //!
 //! ```text
 //! grep -rnE --include=*.rs \
 //!     'did not build|does not keep|is no longer live|is value-based|this crate did not|this crate does not|this crate built|whose program was freed' \
-//!     crates/*/src | grep -vE '/tests(\.rs:|/)'
+//!     src/*/src | grep -vE '/tests(\.rs:|/)'
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -28,7 +28,7 @@ const PHRASES: &[&str] = &[
     "whose program was freed",
 ];
 
-/// `(file:substring, owner)`: a literal in `file` (relative to `crates/`)
+/// `(file:substring, owner)`: a literal in `file` (relative to `src/`)
 /// containing `substring` is allowed. The owner is a permanent Deviation, or
 /// "internal guard" for a refusal no Rexx program reaches, with the reason
 /// beside the row.
@@ -129,7 +129,7 @@ const OWNERS: &[&str] = &[
 fn crates_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .expect("the crate sits in `crates/`")
+        .expect("the crate sits in `src/`")
         .to_path_buf()
 }
 
@@ -226,12 +226,12 @@ fn string_literals(text: &str) -> Vec<String> {
     literals
 }
 
-/// `(file relative to crates/, literal)` for every literal containing a phrase.
+/// `(file relative to src/, literal)` for every literal containing a phrase.
 fn matches() -> Vec<(String, String)> {
     let crates = crates_dir();
     let mut files = Vec::new();
     let mut crate_dirs: Vec<PathBuf> = std::fs::read_dir(&crates)
-        .expect("crates/ is readable")
+        .expect("src/ is readable")
         .map(|entry| entry.expect("a directory entry").path().join("src"))
         .filter(|src| src.is_dir())
         .collect();
@@ -244,7 +244,7 @@ fn matches() -> Vec<(String, String)> {
         let text = std::fs::read_to_string(&file).expect("a source file");
         let relative = file
             .strip_prefix(&crates)
-            .expect("under crates/")
+            .expect("under src/")
             .to_string_lossy()
             .into_owned();
         for literal in string_literals(&text) {

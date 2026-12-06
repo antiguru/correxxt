@@ -16,7 +16,7 @@ use std::time::Duration;
 use interrexx::{Invocation, Outcome, run_program, run_program_collect_every_alloc};
 
 fn worktree() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 /// Builds `kept_local_reference/kept.cpp` into `dir` as `libkept.so`.

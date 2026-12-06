@@ -451,7 +451,7 @@ fn probe_text_to(class: &ClassRow, row: &MethodRow, receiver: &str) -> String {
     let mut text = format!(
         "/* Method-body row: {} {} ({} arm). The documented name is sent with no\n\
          \x20  arguments to `{receiver}`. Derived by\n\
-         \x20  crates/interrexx/tests/method_bodies.rs on every run. */\n",
+         \x20  src/interrexx/tests/method_bodies.rs on every run. */\n",
         class.name, row.method, row.arm
     );
     text.push_str(&format!("o = {receiver}\n"));
@@ -796,7 +796,7 @@ const TABLE_HEADER: &str = "\
 # THE GATE IS ONE RULE, and it is red in every mode: a row that was not
 # diverging may not start, and a row that was answering may not stop. A count
 # of implemented bodies is not a criterion.
-# crates/interrexx/tests/method_bodies.rs is the derivation; refresh with
+# src/interrexx/tests/method_bodies.rs is the derivation; refresh with
 #   REXX_METHOD_BODIES_REFRESH=1 cargo test --release -p interrexx \\
 #       --test method_bodies
 # which refuses to write a regression rather than laundering one.

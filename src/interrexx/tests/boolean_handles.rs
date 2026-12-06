@@ -29,7 +29,7 @@ fn probes() -> PathBuf {
 }
 
 fn build_library(source: &Path, library: &Path) {
-    let api = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../include");
+    let api = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../include");
     let built = Command::new("c++")
         .args([
             "-shared",

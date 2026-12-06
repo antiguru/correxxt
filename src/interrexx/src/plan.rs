@@ -575,7 +575,7 @@ impl Plan {
         // the name in `Activation::extra` -- so a method body that never
         // mentions either name paid two boxed keys and two map inserts per
         // send, which is exactly the cost the paragraph above describes for
-        // `RESULT`. Measured on `bench-programs/dispatch.rex`, `slot_of`
+        // `RESULT`. Measured on `bench/programs/dispatch.rex`, `slot_of`
         // reached from that binding was the largest single caller of `extra`.
         if kind == BodyKind::Method {
             plan.self_slot = Some(plan.slot_for(b"SELF"));

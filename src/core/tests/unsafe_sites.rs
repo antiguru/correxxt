@@ -10,13 +10,13 @@ fn workspace_root() -> PathBuf {
         .expect("the workspace root is two directories above this crate")
 }
 
-/// Every `.rs` file under `crates/`, workspace-relative and sorted.
+/// Every `.rs` file under `src/`, workspace-relative and sorted.
 fn rust_files() -> Vec<PathBuf> {
     let root = workspace_root();
     let mut found = Vec::new();
-    let mut stack = vec![root.join("crates")];
+    let mut stack = vec![root.join("src")];
     while let Some(dir) = stack.pop() {
-        for entry in std::fs::read_dir(&dir).expect("a readable directory under crates/") {
+        for entry in std::fs::read_dir(&dir).expect("a readable directory under src/") {
             let path = entry.expect("a readable directory entry").path();
             if path.is_dir() {
                 // `target` directories hold generated sources that no policy
@@ -74,23 +74,23 @@ fn only_the_granted_module_may_say_unsafe() {
     assert_eq!(
         granted,
         vec![
-            "crates/interrexx/src/builtin/rxsock_sys.rs".to_string(),
-            "crates/interrexx/src/host/sys.rs".to_string(),
-            "crates/interrexx/src/host_windows.rs".to_string(),
-            "crates/interrexx/src/island.rs".to_string(),
-            "crates/interrexx/src/jit.rs".to_string(),
-            "crates/interrexx/src/signal.rs".to_string(),
-            "crates/interrexx/src/signal_windows.rs".to_string(),
-            "crates/interrexx-api/src/ffi.rs".to_string(),
-            "crates/interrexx-api/src/load.rs".to_string(),
-            "crates/interrexx-capi/src/exports.rs".to_string(),
-            "crates/interrexx-capi/src/rexxapi_exports.rs".to_string(),
-            "crates/interrexx-capi-rxapi/src/exports.rs".to_string(),
-            "crates/interrexx-core/src/frame.rs".to_string(),
-            "crates/interrexx-core/src/lib.rs".to_string(),
-            "crates/interrexx-rxapi/src/descriptors.rs".to_string(),
-            "crates/interrexx-rxapi/src/signals.rs".to_string(),
-            "crates/interrexx-rxapi/src/transport/windows_handles.rs".to_string(),
+            "src/interrexx/src/builtin/rxsock_sys.rs".to_string(),
+            "src/interrexx/src/host/sys.rs".to_string(),
+            "src/interrexx/src/host_windows.rs".to_string(),
+            "src/interrexx/src/island.rs".to_string(),
+            "src/interrexx/src/jit.rs".to_string(),
+            "src/interrexx/src/signal.rs".to_string(),
+            "src/interrexx/src/signal_windows.rs".to_string(),
+            "src/api/src/ffi.rs".to_string(),
+            "src/api/src/load.rs".to_string(),
+            "src/capi/src/exports.rs".to_string(),
+            "src/capi/src/rexxapi_exports.rs".to_string(),
+            "src/capi-rxapi/src/exports.rs".to_string(),
+            "src/core/src/frame.rs".to_string(),
+            "src/core/src/lib.rs".to_string(),
+            "src/rxapi/src/descriptors.rs".to_string(),
+            "src/rxapi/src/signals.rs".to_string(),
+            "src/rxapi/src/transport/windows_handles.rs".to_string(),
         ],
         "the set of `unsafe_code` opt-ins in this workspace has changed. Each \
          one is a decision taken per site; adding one here without that is what \
@@ -106,24 +106,24 @@ fn only_the_granted_module_may_say_unsafe() {
     assert_eq!(
         uses,
         vec![
-            "crates/interrexx/src/builtin/rxsock/windows.rs".to_string(),
-            "crates/interrexx/src/builtin/rxsock_sys.rs".to_string(),
-            "crates/interrexx/src/host/sys.rs".to_string(),
-            "crates/interrexx/src/host_windows.rs".to_string(),
-            "crates/interrexx/src/island.rs".to_string(),
-            "crates/interrexx/src/jit.rs".to_string(),
-            "crates/interrexx/src/signal.rs".to_string(),
-            "crates/interrexx/src/signal_windows.rs".to_string(),
-            "crates/interrexx-api/src/ffi.rs".to_string(),
-            "crates/interrexx-api/src/load.rs".to_string(),
-            "crates/interrexx-capi/src/exports.rs".to_string(),
-            "crates/interrexx-capi/src/rexxapi_exports.rs".to_string(),
-            "crates/interrexx-capi-rxapi/src/exports.rs".to_string(),
-            "crates/interrexx-core/src/bytes.rs".to_string(),
-            "crates/interrexx-core/src/frame.rs".to_string(),
-            "crates/interrexx-rxapi/src/descriptors.rs".to_string(),
-            "crates/interrexx-rxapi/src/signals.rs".to_string(),
-            "crates/interrexx-rxapi/src/transport/windows_handles.rs".to_string(),
+            "src/interrexx/src/builtin/rxsock/windows.rs".to_string(),
+            "src/interrexx/src/builtin/rxsock_sys.rs".to_string(),
+            "src/interrexx/src/host/sys.rs".to_string(),
+            "src/interrexx/src/host_windows.rs".to_string(),
+            "src/interrexx/src/island.rs".to_string(),
+            "src/interrexx/src/jit.rs".to_string(),
+            "src/interrexx/src/signal.rs".to_string(),
+            "src/interrexx/src/signal_windows.rs".to_string(),
+            "src/api/src/ffi.rs".to_string(),
+            "src/api/src/load.rs".to_string(),
+            "src/capi/src/exports.rs".to_string(),
+            "src/capi/src/rexxapi_exports.rs".to_string(),
+            "src/capi-rxapi/src/exports.rs".to_string(),
+            "src/core/src/bytes.rs".to_string(),
+            "src/core/src/frame.rs".to_string(),
+            "src/rxapi/src/descriptors.rs".to_string(),
+            "src/rxapi/src/signals.rs".to_string(),
+            "src/rxapi/src/transport/windows_handles.rs".to_string(),
         ],
         "an `unsafe` block appeared outside the modules granted permission for \
          it"
@@ -142,10 +142,10 @@ fn the_scan_reaches_the_whole_workspace() {
         files.len()
     );
     for expected in [
-        "crates/interrexx-core/src/bytes.rs",
-        "crates/interrexx/src/run.rs",
-        "crates/interrexx-num/src/lib.rs",
-        "crates/interrexx-parse/src/lib.rs",
+        "src/core/src/bytes.rs",
+        "src/interrexx/src/run.rs",
+        "src/num/src/lib.rs",
+        "src/parse/src/lib.rs",
     ] {
         assert!(
             files.iter().any(|path| path.to_string_lossy() == expected),

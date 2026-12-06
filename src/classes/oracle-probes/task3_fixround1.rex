@@ -1,6 +1,6 @@
 /* Every fact this program prints for Part A/B/D/E is
  * asserted verbatim (as the recorded value, not re-derived) by
- * crates/interrexx-classes/tests/native_classes_wiring.rs -- except Set, Bag,
+ * src/classes/tests/native_classes_wiring.rs -- except Set, Bag,
  * Relation and Supplier's own `OWN_INSTANCE` lines in Part A, which
  * `~inheritInstanceMethods` rescoping (see those four classes' own tests)
  * makes the wrong comparison for their pre-prologue derivation; that file's

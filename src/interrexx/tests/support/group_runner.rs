@@ -125,7 +125,7 @@ pub struct TestResult {
 }
 
 pub fn worktree() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
 /// The directory of the ooTest sources the groups are under.
@@ -308,7 +308,7 @@ pub fn fresh_copy_from(run: &Path, root: &Path, dir: &str) {
     }
     without_rxfuncquery(&run.join("ooTest.frm"));
     fs::copy(
-        worktree().join("rust/crates/interrexx/packages/rxregexp.cls"),
+        worktree().join("src/interrexx/packages/rxregexp.cls"),
         run.join("rxregexp.cls"),
     )
     .expect("cannot copy rxregexp.cls");

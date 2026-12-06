@@ -1,5 +1,5 @@
 //! `SOURCELINE(n)` matches the interpreter for every line of
-//! every `rust/corpus/lang/` program, including the last line of a file
+//! every `corpus/lang/` program, including the last line of a file
 //! without a trailing newline (`no_trailing_newline.rex`, which the oracle
 //! counts as a full line).
 //! ```rexx
@@ -27,13 +27,13 @@
 //!   return
 //! ```
 //! ```bash
-//! for f in rust/corpus/lang/*.rex; do
+//! for f in corpus/lang/*.rex; do
 //!   name=$(basename "$f" .rex)
 //!   out=$( ( ulimit -v 1048576; build/bin/rexx SCRATCH/srclines.rex "$f" \
 //!             </dev/null ) 2>/dev/null | grep '^%SRCG%' )
 //!   count=$(printf '%s\n' "$out" | sed -n 's/^%SRCG%COUNT //p')
 //!   { echo "count $count"; printf '%s\n' "$out" | sed -n 's/^%SRCG%L//p'; } \
-//!     > rust/crates/interrexx-parse/tests/sourceline_oracle/$name.txt
+//!     > src/parse/tests/sourceline_oracle/$name.txt
 //! done
 //! ```
 

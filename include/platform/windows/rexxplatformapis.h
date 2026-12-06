@@ -6,7 +6,7 @@
  * declared the types the signatures name.
  *
  * The section between the BEGIN GENERATED and END GENERATED lines is written
- * from interrexx's Rust definitions by rust/crates/interrexx-api/src/header.rs:
+ * from interrexx's Rust definitions by src/api/src/header.rs:
  * change those, then run the headers_are_current test of interrexx-api with
  * REXX_HEADERS_REFRESH=1.
  */
