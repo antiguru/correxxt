@@ -1217,16 +1217,19 @@ method, and so does a `CALL ON` handler that such a `RAISE` clause runs: a
 close that fails replaces those errors, as the second, third and tenth calls
 show. A `RAISE` with `RETURN` in an internal routine or an `INTERPRET` string
 raises its condition as that code returns, and the error comes back and stands,
-as the eleventh call shows. An error that `RAISE PROPAGATE` passes on stands,
-as the fourth call shows, also where a `RAISE` of the method raised it and the
-`RAISE PROPAGATE` is in an `INTERPRET` string, as the twelfth and thirteenth
-calls show, and so does one that a `RAISE` in another method raised, as the
-sixth call shows. An error from evaluating the expressions of a `RAISE` clause
-comes back as any other does, and stands, as the seventh call shows. A
-condition that a `FINALLY` clause of the method held goes on from the block's
-`END` as one that came back, and stands, as the eighth call shows; one that a
-`FINALLY` clause of an internal routine or an `INTERPRET` string held goes on
-as it was raised, as the ninth call shows.
+as the eleventh call shows. An error that `RAISE PROPAGATE` or `THROW
+PROPAGATE` passes on stands, as the fourth and sixteenth calls show, also where
+a `RAISE` of the method raised it and the `RAISE PROPAGATE` is in an
+`INTERPRET` string, as the twelfth and thirteenth calls show, and so does one
+that a `RAISE` in another method raised, as the sixth call shows. Where no
+condition is there to pass on, the error that `RAISE PROPAGATE` or `THROW
+PROPAGATE` raises is its own, and a close that fails replaces it, as the
+fourteenth and fifteenth calls show. An error from evaluating the expressions
+of a `RAISE` clause comes back as any other does, and stands, as the seventh
+call shows. A condition that a `FINALLY` clause of the method held goes on from
+the block's `END` as one that came back, and stands, as the eighth call shows;
+one that a `FINALLY` clause of an internal routine or an `INTERPRET` string
+held goes on as it was raised, as the ninth call shows.
 
 ```rexx
 line = 'call lineout "envsec_kept.tmp", "a line"'
@@ -1253,6 +1256,10 @@ call try .array~of('signal on syntax name caught', line, 'call inner', 'exit', -
 call try .array~of('signal on syntax name caught', line, -
   'raise syntax 41.1 array(''a'')', 'exit', -
   'caught: interpret "raise propagate"')
+call try .array~of(line, 'raise propagate')
+call try .array~of(line, 'throw propagate')
+call try .array~of('signal on syntax name caught', line, 'say 1 + "a"', 'exit', -
+  'caught: throw propagate')
 exit
 try: procedure
   use arg src
@@ -1314,6 +1321,12 @@ close failed
 caller caught 41.1
 close failed
 caller caught 41.1
+close failed
+caller caught 41.1
+close failed
+caller caught 40.1
+close failed
+caller caught 40.1
 close failed
 caller caught 41.1
 ```
