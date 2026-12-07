@@ -2254,6 +2254,7 @@ impl Interp {
                     arity: Arity::Fixed(0),
                     body: super::NativeBody::Run(body),
                     string_only: false,
+                    home: ObjRef::NIL,
                 },
             );
             self.method_objects

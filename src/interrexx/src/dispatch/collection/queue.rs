@@ -125,7 +125,7 @@ fn native_queue_put(
             slots.set(position - 1, Some(item));
             Ok(None)
         }
-        _ => Err(crate::Raised::receiver_kind("Array").into()),
+        _ => Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
     }
 }
 

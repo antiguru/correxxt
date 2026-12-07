@@ -258,6 +258,11 @@ struct NativeEntry {
     /// string and so refuses a receiver that is none
     /// (r[class.object.borrowed-native]).
     string_only: bool,
+    /// For an identity `define`, `setMethod`, `enhanced` or `run` minted from
+    /// a `Method` object a class answered, that class, which a receiver the
+    /// method refuses is told to be ([`Interp::receiver_kind_name`]); `.NIL`
+    /// for a class's own row, which other classes may share.
+    home: ObjRef,
 }
 
 /// A primitive `UNKNOWN`'s work run without a send.
@@ -1605,6 +1610,7 @@ impl ObjectModel {
                     // The class that defines the method, whichever table
                     // its row sits in and whatever name the row gives.
                     string_only: definer == string,
+                    home: ObjRef::NIL,
                 },
             );
         }
@@ -1671,6 +1677,7 @@ impl ObjectModel {
                     arity: *arity,
                     body,
                     string_only: false,
+                    home: ObjRef::NIL,
                 },
             );
         }
@@ -2946,6 +2953,15 @@ impl Interp {
         }
     }
 
+    /// Records `home` as the class a primitive identity `method` was borrowed
+    /// from ([`NativeEntry::home`]). Nothing for an identity that is no
+    /// primitive.
+    pub(crate) fn set_native_home(&mut self, method: MethodId, home: ObjRef) {
+        if let Some(entry) = self.object_model().natives.get_mut(method) {
+            entry.home = home;
+        }
+    }
+
     /// Mints a method identity that runs what `template` runs, with its
     /// access scope and guard: the identity a copy made by `Method~newScope`
     /// is installed under, so the copy's own flags stay its own.
@@ -3017,6 +3033,26 @@ impl Interp {
     pub(crate) fn scope_id(&mut self, scope: ObjRef) -> String {
         self.object_model();
         self.class_id_text(scope).to_string()
+    }
+
+    /// The class [`Raised::receiver_kind`] names when a primitive method is
+    /// run on a receiver it cannot work on (r[class.object.borrowed-native]):
+    /// the class the running method was borrowed from by `define`,
+    /// `setMethod`, `enhanced` or `run`. For example `.Table~method('ITEMS')`
+    /// run on a `Stem`, which is a `MapCollection` too, names `Table`.
+    /// `fallback` where no borrowed primitive is running: the class the
+    /// refusing code serves.
+    pub(crate) fn receiver_kind_name(&mut self, fallback: &str) -> String {
+        let home = self
+            .activity
+            .native_method
+            .and_then(|method| self.object_model().natives.get(method))
+            .map(|entry| entry.home)
+            .filter(|home| *home != ObjRef::NIL);
+        match home {
+            Some(class) => self.scope_id(class),
+            None => fallback.to_owned(),
+        }
     }
 
     /// `isOfClassType(Class, value)`: whether the value is a class object.
@@ -3173,6 +3209,7 @@ impl Interp {
         let outcome = match invocable {
             // A leveled primitive is run by `run_other`, off this path.
             Invocable::Native(entry) if !matches!(entry.body, NativeBody::Leveled(_)) => {
+                let outer = self.activity.native_method.replace(resolution.method);
                 let outcome = match (entry.arity, entry.body) {
                     // A `String` method given to an object of another class
                     // and run on it (r[class.object.borrowed-native]).
@@ -3219,6 +3256,7 @@ impl Interp {
                     }
                     (_, NativeBody::Begin(begin)) => begin(self, cleared, receiver, args),
                 };
+                self.activity.native_method = outer;
                 match outcome {
                     Ok(NativeStarted::Ran(value)) => Ok(value),
                     Ok(NativeStarted::Entered(then)) => {
@@ -3577,7 +3615,12 @@ impl Interp {
                     Arity::Fixed(arity) if args.len() > arity => {
                         Err(Raised::too_many_method_arguments(arity).into())
                     }
-                    _ => self.run_leveled(run, cleared, resolution, receiver, name, args),
+                    _ => {
+                        let outer = self.activity.native_method.replace(resolution.method);
+                        let ran = self.run_leveled(run, cleared, resolution, receiver, name, args);
+                        self.activity.native_method = outer;
+                        ran
+                    }
                 };
                 if ran.is_err() {
                     let scope = self.scope_id(resolution.scope);

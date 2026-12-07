@@ -2017,8 +2017,8 @@ say (n == 12) (n~hashCode == 12~hashCode)
 r[class.object.borrowed-native]
 A native method of a built-in class, given to an object of another class by
 `define`, `setMethod`, `enhanced` or `run`, and run on a receiver of a kind it
-cannot work on, raises `SYNTAX 98.907`, a condition a program can trap, whose
-text names the class the receiver has to be. The rule holds for every native
+cannot work on, raises `SYNTAX 98.907`, a condition a program can trap. Its
+message names the class the method came from. The rule holds for every native
 method alike, `SORTWITH` and `ITEMS` of an Array,
 the methods of a Directory, a Package, a Supplier, a String and the rest. The check
 happens when the method is run, so `define` and `setMethod` themselves

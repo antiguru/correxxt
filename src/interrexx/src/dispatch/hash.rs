@@ -230,7 +230,7 @@ fn refusal_outside(
     kind: &str,
 ) -> Failure {
     if !class_is_one_of(interp, receiver, classes) {
-        return crate::Raised::receiver_kind(kind).into();
+        return Raised::receiver_kind(&interp.receiver_kind_name(kind)).into();
     }
     match interp.receiver_class_id(receiver) {
         Some(id) => Loud::hash_collection_without_store(method, &id).into(),

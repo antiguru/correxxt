@@ -680,25 +680,63 @@ fn a_native_row_on_a_receiver_of_another_class_refuses_its_type() {
         ))
     };
     for (class, method, kind) in [
-        ("directory", "ITEMS", "MapCollection"),
-        ("stringtable", "ITEMS", "MapCollection"),
-        ("set", "ITEMS", "MapCollection"),
-        ("bag", "ITEMS", "MapCollection"),
-        ("relation", "ITEMS", "MapCollection"),
-        ("table", "ITEMS", "MapCollection"),
+        ("directory", "ITEMS", "Directory"),
+        ("directory", "SETENTRY", "Directory"),
+        ("stringtable", "ITEMS", "StringTable"),
+        ("set", "ITEMS", "Set"),
+        ("bag", "ITEMS", "Bag"),
+        ("relation", "ITEMS", "Relation"),
+        ("table", "ITEMS", "Table"),
+        ("identitytable", "ITEMS", "IdentityTable"),
         ("stem", "ITEMS", "Stem"),
+        ("queue", "ITEMS", "Queue"),
+        ("queue", "AT", "Queue"),
+        ("array", "ITEMS", "Array"),
+        ("list", "ITEMS", "List"),
         ("mutablebuffer", "LENGTH", "MutableBuffer"),
         ("message", "SEND", "Message"),
         ("message", "START", "Message"),
         ("message", "REPLY", "Message"),
         ("stackframe", "NAME", "StackFrame"),
         ("stackframe", "EXECUTABLE", "StackFrame"),
+        ("method", "ANNOTATIONS", "Method"),
+        ("package", "ANNOTATIONS", "Package"),
     ] {
         let (code, stdout, stderr) = run(class, method);
         assert_eq!((code, stdout.as_str()), (158, ""), "{class}~{method}");
         assert!(
             stderr.ends_with(&expand(&format!("Error 98.907:  ⟨98.907¦{kind}⟩\n"))),
             "{class}~{method}: {stderr}"
+        );
+    }
+    // A `Stem` is a `MapCollection`, and a class `define` installs on is the
+    // receiver's own, so the message names the class the method came from,
+    // through `run`, `setMethod`, `enhanced` and `define` alike.
+    for (source, kind) in [
+        (
+            "c = .object~subclass('K')\nc~define('X', .queue~method('ITEMS'))\nsay c~new~x\n",
+            "Queue",
+        ),
+        (
+            "say .s~new~go(.table~method('ITEMS'))\n::class s subclass stem\n::method go\n\
+             use arg m\nreturn self~run(m)\n",
+            "Table",
+        ),
+        (
+            "o = .s~new\no~go(.relation~method('ALLAT'))\nsay o~x(1)\n::class s subclass stem\n\
+             ::method go\nself~setMethod('X', arg(1))\n",
+            "Relation",
+        ),
+        (
+            "d = .table~new\nd['X'] = .set~method('ITEMS')\nsay .stem~enhanced(d)~x\n",
+            "Set",
+        ),
+    ] {
+        let (code, stdout, stderr) = run_source(source);
+        assert_eq!((code, stdout.as_str()), (158, ""), "{kind}");
+        assert!(
+            stderr.ends_with(&expand(&format!("Error 98.907:  ⟨98.907¦{kind}⟩\n"))),
+            "{kind}: {stderr}"
         );
     }
     assert_eq!(
