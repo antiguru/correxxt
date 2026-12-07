@@ -1151,8 +1151,8 @@ clauses after the label are shown without their indent. After a SIGNAL they
 start from the left margin, and after a CALL one level in from the CALL, as for
 any internal routine. A block that a later clause opens adds its level as
 usual. A clause there that raises an error is shown at the same indent in the
-condition's traceback, as the third example shows, and in the error report,
-which is written to stderr, out of an example's reach.
+condition's traceback and in the error report, as the third and fourth
+examples show.
 
 ```rexx
 .traceoutput~destination(.output)
@@ -1236,6 +1236,27 @@ syntax: say condition('o')~traceback~firstItem
 ```
 
 ```output
+     8 *-* y = 2 + 'a'
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+signal there
+exit
+do
+  do
+    if 0 then nop
+    there: x = 1
+    y = 2 + 'a'
+  end
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+```
+
+```output rc=215
      8 *-* y = 2 + 'a'
 ```
 
