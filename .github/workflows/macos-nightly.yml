@@ -22,10 +22,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-defaults:
-  run:
-    working-directory: rust
-
 jobs:
   # The nightly is skipped when the last successful scheduled run tested the same commit
   # (`scripts/nightly-changed.sh`); a dispatch or a pull request always runs. On Linux, so a
@@ -45,7 +41,6 @@ jobs:
         with:
           submodules: false
       - id: decide
-        working-directory: .
         env:
           EVENT: ${{ github.event_name }}
           GH_TOKEN: ${{ github.token }}
@@ -70,13 +65,11 @@ jobs:
           submodules: false
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          cache-workspaces: rust
           # This job's own: `cache-key` is added to the job's key, so `macos-build`'s cache, under
           # the same name, is a different one. Both are saved from a checkout without the submodule.
           cache-key: macos-no-submodule
       - name: Assert the upstream tier is absent
         # See the build job of `test.yml`.
-        working-directory: .
         run: |
           rmdir third_party/ooRexx
           rmdir third_party
@@ -84,7 +77,6 @@ jobs:
           test ! -e build && test ! -L build
       - id: revisions
         name: Read the pinned revisions
-        working-directory: .
         run: |
           ootest=$(sed -n 's/^OOTEST_REVISION=//p' scripts/setup-third-party.sh)
           oodocs=$(sed -n 's/^OODOCS_REVISION=//p' scripts/setup-third-party.sh)
@@ -104,7 +96,6 @@ jobs:
         run: brew install subversion
       - name: Fetch the ooTest and documentation checkouts
         if: steps.checkouts.outputs.cache-hit != 'true'
-        working-directory: .
         env:
           SVN: https://svn.code.sf.net/p/oorexx/code-0
         run: |
@@ -120,8 +111,7 @@ jobs:
             oodocs/rexxref
           key: ${{ steps.checkouts.outputs.cache-primary-key }}
       - name: Check the standalone inputs
-        working-directory: .
-        run: python3 rust/scripts/test_preflight.py --standalone
+        run: python3 scripts/test_preflight.py --standalone
       - name: Install nextest
         uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:

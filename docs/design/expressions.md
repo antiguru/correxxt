@@ -1,6 +1,6 @@
 # Expressions as a term graph
 
-This note designs the replacement of the boxed `Expr` tree (`interrexx-parse/src/ast.rs`) with a
+This note designs the replacement of the boxed `Expr` tree (`src/parse/src/ast.rs`) with a
 flat arena of nodes in post-order, built by an operator-precedence parser and run only by the
 compiled engine, for #609 and #69. [Landing it](#landing-it) orders the steps that build it.
 
@@ -567,7 +567,7 @@ evaluation order the tree had.
 ### The image
 
 The image writes a body's arena as its vectors, each a loop, and `FORMAT` in
-`interrexx-parse/src/image.rs`, the version of the `RXPARSED` layout, moves from 3 to 4. That is
+`src/parse/src/image.rs`, the version of the `RXPARSED` layout, moves from 3 to 4. That is
 the parser's image, which the interpreter's build writes for the built-in library and which
 `program_from_image` reads for a library caller. `rexxc`'s compiled program file (`compiled.rs`)
 holds the program's source, not a parsed image, has a format version of its own, and does not
@@ -864,7 +864,7 @@ on main and fails under the mistake named with it.
 The differential test covers well-formed expressions: their shape and their value. What a
 malformed one raises is pinned today in several places, each against one code and subcode:
 
-* `interrexx-parse/tests/errors.rs` over `corpus/errors/parse-errors.tsv`, whose translation rows
+* `src/parse/tests/errors.rs` over `corpus/errors/parse-errors.tsv`, whose translation rows
   must reproduce ooRexx's code, subcode and line, with two named exceptions (the label colon and the
   `DO` sub-keyword rules). The test
   `every_message_the_parser_names_is_raised_by_a_corpus_row_or_recorded_as_unreached` counts a

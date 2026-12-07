@@ -5,9 +5,9 @@
 #   build-testbinaries.sh [--libs DIR] [--out DIR] [--stage-only]
 #
 # --libs        a directory holding librexx.so and librexxapi.so as cargo built them. Default:
-#               build both with `cargo build` and use rust/target/debug (or
+#               build both with `cargo build` and use target/debug (or
 #               $CARGO_TARGET_DIR/debug).
-# --out         where the libraries and binaries go. Default: rust/target/testbinaries.
+# --out         where the libraries and binaries go. Default: target/testbinaries.
 # --stage-only  put only librexx.so.4 and librexxapi.so.4 into --out and stop: no upstream
 #               source is read, so the mode runs in a checkout without the submodule. Drivers
 #               this repository owns link against that directory.
@@ -20,7 +20,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 libs=
-out=$root/rust/target/testbinaries
+out=$root/target/testbinaries
 stage_only=
 while [ $# -gt 0 ]; do
     case $1 in
@@ -32,8 +32,8 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$libs" ]; then
-    (cd "$root/rust" && cargo build --locked -p interrexx-capi -p interrexx-capi-rxapi)
-    libs=${CARGO_TARGET_DIR:-$root/rust/target}/debug
+    (cd "$root" && cargo build --locked -p interrexx-capi -p interrexx-capi-rxapi)
+    libs=${CARGO_TARGET_DIR:-$root/target}/debug
 fi
 
 src=$root/third_party/ooRexx/testbinaries

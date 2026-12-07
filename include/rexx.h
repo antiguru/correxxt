@@ -7,7 +7,7 @@
  * interpreter and the API libraries export.
  *
  * Each section between a BEGIN GENERATED and an END GENERATED line is written
- * from interrexx's Rust definitions by rust/crates/interrexx-api/src/header.rs:
+ * from interrexx's Rust definitions by src/api/src/header.rs:
  * change those, then run the headers_are_current test of interrexx-api with
  * REXX_HEADERS_REFRESH=1. The rest of this file is written by hand.
  */

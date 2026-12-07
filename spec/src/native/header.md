@@ -264,7 +264,7 @@ r[native.header.error-codes]
 `oorexxerrors.h` defines a name for every error number `m.n` whose major
 number `m` is below 100: `Rexx_` followed by the error's symbolic name, the
 `symbol` column of the table of error numbers in this repository
-(`rust/crates/interrexx-inventory/data/errors.tsv`), with the value
+(`src/inventory/data/errors.tsv`), with the value
 `m * 1000 + n`. A minor number 0 stands for the major error itself.
 
 ### Classic invocation and result storage

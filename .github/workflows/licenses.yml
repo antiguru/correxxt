@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: scripts/check-licence-text.sh
 
-  # No file under rust/ may cite an ooRexx source file
+  # No file of the workspace may cite an ooRexx source file
   # (scripts/check-oorexx-citations.sh).
   oorexx-citations:
     name: no ooRexx source citations
@@ -24,13 +24,10 @@ jobs:
       - uses: actions/checkout@v7
       - run: scripts/check-oorexx-citations.sh
 
-  # Every dependency's licence must be one rust/deny.toml allows.
+  # Every dependency's licence must be one deny.toml allows.
   dependencies:
     name: dependency licences
     runs-on: ubuntu-26.04
-    defaults:
-      run:
-        working-directory: rust
     steps:
       - uses: actions/checkout@v7
       - name: Install cargo-deny

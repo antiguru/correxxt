@@ -8,11 +8,11 @@ on:
       - ci/windows-*
       - ci/windows-*/**
       - include/**
-      - rust/.cargo/**
-      - rust/Cargo.lock
-      - rust/Cargo.toml
-      - rust/crates/**
-      - rust/rust-toolchain.toml
+      - .cargo/**
+      - Cargo.lock
+      - Cargo.toml
+      - src/**
+      - rust-toolchain.toml
       - third_party/ooRexx
   workflow_dispatch:
 
@@ -22,10 +22,6 @@ permissions:
 concurrency:
   group: windows-cargo-check
   cancel-in-progress: false
-
-defaults:
-  run:
-    working-directory: rust
 
 jobs:
   api-libraries:
@@ -42,9 +38,9 @@ jobs:
         shell: pwsh
         run: |
           @'
-          #[path = "crates/interrexx/src/paths.rs"]
+          #[path = "src/interrexx/src/paths.rs"]
           mod paths;
-          #[path = "crates/interrexx/src/require.rs"]
+          #[path = "src/interrexx/src/require.rs"]
           mod require;
           '@ | Set-Content -Encoding utf8 windows-path-tests.rs
           rustc --edition=2024 --test windows-path-tests.rs -o windows-path-tests.exe
@@ -57,7 +53,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path sdk/bin, sdk/lib | Out-Null
-          Copy-Item -Recurse ../include sdk/include
+          Copy-Item -Recurse include sdk/include
           Copy-Item target/debug/rexx.exe,target/debug/rxapi.exe sdk/bin
           foreach ($name in 'rexx', 'rexxapi') {
             Copy-Item "target/debug/$name.dll" sdk/bin
@@ -97,7 +93,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: rexx-windows-x64
-          path: rust/sdk/bin/
+          path: sdk/bin/
           if-no-files-found: error
           retention-days: 7
 
@@ -106,36 +102,36 @@ jobs:
         run: |
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
           call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
-          cl /nologo /W4 /WX /TP /c /I sdk\include /I sdk\include\platform\windows ..\ci\windows-sdk-smoke.cpp /Fo:sdk-smoke.obj || exit /b 1
-          cl /nologo /W4 /WX /TC /c /I sdk\include /I sdk\include\platform\windows ..\ci\windows-rxapi-smoke.c /Fo:rxapi-smoke.obj || exit /b 1
+          cl /nologo /W4 /WX /TP /c /I sdk\include /I sdk\include\platform\windows ci\windows-sdk-smoke.cpp /Fo:sdk-smoke.obj || exit /b 1
+          cl /nologo /W4 /WX /TC /c /I sdk\include /I sdk\include\platform\windows ci\windows-rxapi-smoke.c /Fo:rxapi-smoke.obj || exit /b 1
           link /nologo /OUT:sdk\bin\sdk-smoke.exe sdk-smoke.obj sdk\lib\rexx.lib || exit /b 1
           link /nologo /OUT:target\debug\rxapi-smoke.exe rxapi-smoke.obj sdk\lib\rexxapi.lib || exit /b 1
           sdk\bin\sdk-smoke.exe || exit /b 1
           target\debug\rxapi-smoke.exe || exit /b 1
-          cl /nologo /W4 /WX /LD /I sdk\include /I sdk\include\platform\windows ..\ci\cli-registration.cpp sdk\lib\rexxapi.lib /link /OUT:sdk\bin\cli-registration.dll || exit /b 1
+          cl /nologo /W4 /WX /LD /I sdk\include /I sdk\include\platform\windows ci\cli-registration.cpp sdk\lib\rexxapi.lib /link /OUT:sdk\bin\cli-registration.dll || exit /b 1
           pushd sdk\bin
-          rexx.exe ..\..\..\ci\cli-registration.rex || exit /b 1
+          rexx.exe ..\..\ci\cli-registration.rex || exit /b 1
           popd
           del sdk\bin\cli-registration.dll
           del sdk\bin\sdk-smoke.exe
-          cl /nologo /W4 /WX /TC ..\ci\windows-rexxutil-console.c /Fe:target\debug\rexxutil-console.exe /link user32.lib || exit /b 1
-          target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\crates\interrexx\tests\windows-rexxutil-console.rex"
+          cl /nologo /W4 /WX /TC ci\windows-rexxutil-console.c /Fe:target\debug\rexxutil-console.exe /link user32.lib || exit /b 1
+          target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\interrexx\tests\windows-rexxutil-console.rex"
           if errorlevel 1 (
             echo RexxUtil console fixture failed at check %ERRORLEVEL%
             exit /b 1
           )
           for %%p in (1252 437) do (
-            target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\crates\interrexx\tests\windows-sysgetkey-bytes.rex" %%p || exit /b 1
+            target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\interrexx\tests\windows-sysgetkey-bytes.rex" %%p || exit /b 1
           )
-          target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\crates\interrexx\tests\windows-sysgetkey-utf8.rex" 65001 || exit /b 1
-          rustc --edition=2024 --test crates\interrexx\src\host_windows\console_input.rs -o target\debug\console-input-tests.exe || exit /b 1
+          target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\interrexx\tests\windows-sysgetkey-utf8.rex" 65001 || exit /b 1
+          rustc --edition=2024 --test src\interrexx\src\host_windows\console_input.rs -o target\debug\console-input-tests.exe || exit /b 1
           target\debug\console-input-tests.exe || exit /b 1
           echo RexxUtil console and key byte checks passed.
 
       - uses: actions/upload-artifact@v7
         with:
           name: interrexx-sdk-windows-x64
-          path: rust/sdk/
+          path: sdk/
           if-no-files-found: error
           retention-days: 7
 
@@ -168,7 +164,7 @@ jobs:
         shell: pwsh
         run: |
           $rexx = Resolve-Path target/debug/rexx.exe
-          $smoke = Start-Process $rexx -NoNewWindow -PassThru -ArgumentList 'crates/interrexx/tests/windows-rxsock-smoke.rex'
+          $smoke = Start-Process $rexx -NoNewWindow -PassThru -ArgumentList 'src/interrexx/tests/windows-rxsock-smoke.rex'
           if (-not $smoke.WaitForExit(30000)) {
             $smoke.Kill()
             throw 'RxSock smoke timed out'
@@ -214,7 +210,7 @@ jobs:
             } else {
               Write-Host "The runner cannot enable case sensitivity for the live fixture: $caseStatus"
             }
-            & ./target/debug/rexx.exe crates/interrexx/tests/windows-rexxutil-smoke.rex $env:RUNNER_TEMP
+            & ./target/debug/rexx.exe src/interrexx/tests/windows-rexxutil-smoke.rex $env:RUNNER_TEMP
             if ($LASTEXITCODE -ne 0) { throw "RexxUtil smoke failed at check $LASTEXITCODE" }
             if ($env:REXX_TEST_CASE_PARENT) { Write-Host 'The case-sensitive NTFS sibling check passed.' }
           } finally {
@@ -226,7 +222,7 @@ jobs:
       - name: Exercise RexxUtil with a Windows print queue
         shell: pwsh
         timeout-minutes: 2
-        run: ../ci/windows-rexxutil-printers.ps1
+        run: ci/windows-rexxutil-printers.ps1
 
       - name: Verify Windows file timestamps across daylight saving time
         shell: pwsh
@@ -247,7 +243,7 @@ jobs:
               partial = '2024-01-15T17:00:00Z'
             }
             [IO.File]::SetLastWriteTimeUtc((Join-Path $dir 'partial'), [DateTimeOffset]::Parse($expected.summer).UtcDateTime)
-            & ./target/debug/rexx.exe crates/interrexx/tests/windows-rexxutil-timezone-smoke.rex $dir
+            & ./target/debug/rexx.exe src/interrexx/tests/windows-rexxutil-timezone-smoke.rex $dir
             if ($LASTEXITCODE -ne 0) { throw "RexxUtil timezone smoke failed at check $LASTEXITCODE" }
             foreach ($name in $expected.Keys) {
               $actual = [IO.File]::GetLastWriteTimeUtc((Join-Path $dir $name))
@@ -262,14 +258,13 @@ jobs:
           }
 
       - name: Check out the pinned ooRexx sources
-        working-directory: .
         run: git submodule update --init --depth 1 -- third_party/ooRexx
       - name: Build the pinned ooDialog packages and launchers
         shell: cmd
         run: |
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
           call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
-          cmake -S ..\ci\windows-oodialog -B oodialog-build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DINTERREXX_SDK=%CD%\sdk" "-DOOREXX_SOURCE=%CD%\..\third_party\ooRexx" || exit /b 1
+          cmake -S ci\windows-oodialog -B oodialog-build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DINTERREXX_SDK=%CD%\sdk" "-DOOREXX_SOURCE=%CD%\third_party\ooRexx" || exit /b 1
           cmake --build oodialog-build --parallel 2 || exit /b 1
           for %%p in (oodialog ooshapes) do (
             dumpbin /exports sdk\bin\%%p.dll | findstr /r /c:" RexxGetPackage$" || exit /b 1
@@ -283,9 +278,9 @@ jobs:
         timeout-minutes: 2
         run: |
           $bin = (Resolve-Path sdk/bin).Path
-          $source = (Resolve-Path ../third_party/ooRexx/extensions/platform/windows/oodialog).Path
+          $source = (Resolve-Path third_party/ooRexx/extensions/platform/windows/oodialog).Path
           Copy-Item "$source/ooShapes.cls" $bin
-          Copy-Item ../ci/windows-oodialog/smoke.rex $bin
+          Copy-Item ci/windows-oodialog/smoke.rex $bin
           Push-Location $source
           try {
             & "$bin/rexx.exe" build_ooDialog_cls.rex $bin
@@ -297,7 +292,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: interrexx-oodialog-windows-x64
-          path: rust/sdk/bin/
+          path: sdk/bin/
           if-no-files-found: error
           retention-days: 7
 
@@ -311,5 +306,5 @@ jobs:
             if ($LASTEXITCODE -ne 0 -or ($version -join ' ') -notmatch 'ooDialog') {
               throw "ooDialog launcher failed ($LASTEXITCODE): $($version -join '|')"
             }
-            & ../../../ci/windows-oodialog/smoke.ps1
+            & ../../ci/windows-oodialog/smoke.ps1
           } finally { Pop-Location }

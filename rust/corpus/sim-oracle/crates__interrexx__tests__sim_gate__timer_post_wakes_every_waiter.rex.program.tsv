@@ -1,3 +1,0 @@
-# The oracle's outcomes of crates/interrexx/tests/sim_gate/timer_post_wakes_every_waiter.rex program, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
-# count, status, digest of the compared descriptors, key.
-5	0	787431595798a77a	rc 0, stdout 1 lines, stderr 0 lines

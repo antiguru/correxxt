@@ -1,0 +1,360 @@
+# Every constructor in src/interrexx/src whose return type is Loud or Raised,
+# with the surface its construction sites are on and, for the ones a message send
+# itself can produce, whether an instance-receiver probe reached that site and how
+# it read against the oracle.
+#
+# Derived, not written: src/interrexx/tests/refusal_sites.rs re-derives columns
+# 1 to 4 from the source on every run and fails if this file disagrees, so a
+# constructor added later is red here rather than silently unwalked. That test also
+# holds the `answer` column against the constructor's own source, in both
+# directions -- see `reached` below.
+#
+# definition -- the file the constructor is defined in. Its line is left out, so an
+# edit above a constructor does not move the row; the name identifies it.
+#
+# surface -- which files the construction sites are in. `send` is dispatch.rs
+# (outside an inline #[cfg(test)] mod) and every file under dispatch/, the test
+# module dispatch/tests.rs among them; Interp::send_message and
+# Interp::begin_method are both in dispatch.rs. `ir` is ir.rs and ir/;
+# `body` is everything else.
+#
+# verdict, for the `send` rows only -- about the program in the witness column:
+#   agrees    probed against the oracle on both engines, three descriptors and
+#             exit status identical.
+#   diverges  probed and does not agree.
+#   recorded  a divergence recorded as a Deviation, not to be built.
+#   not-run   the shape is in corpus/oracle-crashes.txt and must never be run.
+#   off-send-surface  no construction site the send machinery reaches.
+#
+# reached -- whether the probe reached THIS constructor rather than a check that
+# fires first. `yes` requires `answer` to be an identifier the constructor itself
+# can produce: an "M.N" it builds with syntax(M, N), or text at its own definition
+# or at one of its construction sites. `no` requires `answer` to be none of those,
+# and to say why there is no route. The test enforces both directions, so a row
+# cannot be marked reached without its own identifier or unreached while carrying
+# one.
+#
+# witness -- the program, spelled the way it has to be spelled. Where a nearby
+# spelling agrees, the row says so: a reader who tries the obvious one, sees
+# byte-identical output and deletes the row is the failure this column exists to
+# stop.
+#
+# The test does not re-run a probe: the `witness` column is prose rather than a
+# runnable program, and re-running one would need it to be a program.
+# (Integration-test binaries under src/interrexx/tests/ do reach the oracle
+# through support::oracle -- licensed_divergences.rs among them -- so the
+# obstacle is this column's medium and not the tooling.) `answer` therefore
+# ties the row to the source, not to the transcript.
+#
+# Two constructors may share an "M.N", and where they do this check cannot tell
+# their rows apart: transposing both the `answer` and the `witness` of any two
+# of argument_needs_a_string_value, named_argument_needs_a_string_value and
+# native_argument_needs_a_string_value (88.909), or of any two of
+# argument_not_a_class, argument_not_an_instance and
+# native_argument_not_an_instance (88.914), or
+# of any two of missing_internal_argument, missing_named_argument and
+# missing_native_argument (88.901), or of missing_argument_named with
+# missing_method_argument (93.903), or of native_argument_not_logical with
+# not_logical (34.901), or of any two of native_argument_out_of_range,
+# native_argument_out_of_range_unsigned and native_argument_outside_range
+# (88.907), or of native_argument_not_an_array
+# with object_not_single_dimensional (98.913), leaves every test in
+# refusal_sites.rs green. Measured. The groups
+# are enumerated by `the_answers_more_than_one_row_shares_are_the_recorded_ones`,
+# which is what keeps this paragraph true rather than merely written down.
+#
+# To re-derive columns 1 to 4 after a constructor is added, removed, renamed or
+# moved to another file, run
+# `REXX_REFUSAL_SITES_REFRESH=1 cargo test -p interrexx --test refusal_sites --
+# --test-threads=1`. It carries every measured column forward by name, drops a
+# constructor the source no longer defines, and leaves a new send-surface row's
+# measured columns empty for the next run to reject by name. A refresh run's own
+# green is meaningless: the other tests in the binary read the file before it is
+# written, so what the refresh found shows up on the run after it.
+#
+# kind	name	surface	definition	verdict	reached	answer	witness
+Raised	abstract_class	send	src/interrexx/src/error.rs	agrees	yes	98.989	say .K~new over ::class K abstract
+Raised	abstract_metaclass	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	abstract_method	send	src/interrexx/src/error.rs	agrees	yes	93.965	.K~new~m over ::method m abstract
+Raised	address_input_source	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	address_output_target	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	argument_needs_a_string_value	body+send	src/interrexx/src/error.rs	agrees	yes	88.909	o~hasMethod(o)
+Raised	argument_not_a_class	send	src/interrexx/src/error.rs	agrees	yes	88.914	o~isA(5)
+Raised	argument_not_a_number	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	argument_not_a_pad	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	argument_not_a_pad_or_class_name	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	argument_not_a_symbol	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	argument_not_an_array	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	argument_not_an_error_code	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	argument_not_an_instance	send	src/interrexx/src/error.rs	agrees	yes	88.914	p~addRoutine('X', 5) over p = .context~package -- the pair with argument_not_a_class is the class name substituted, and Routine is the one this row raises
+Raised	argument_not_convertible	send	src/interrexx/src/error.rs	agrees	yes	93.953	.Package~new('X', 'Y', 'Z') -- the third argument is a parent context and anything that is not a Method, a Routine or a Package reaches this
+Raised	argument_not_in_list	body+send	src/interrexx/src/error.rs	agrees	yes	40.904	say .Method~newFile('nofile.rex', 5)
+Raised	argument_not_in_range	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	argument_not_non_negative	send	src/interrexx/src/error.rs	agrees	yes	93.906	.array~new(-1)
+Raised	argument_not_non_negative_call	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	argument_not_positive	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	argument_not_single_dimensional	send	src/interrexx/src/error.rs	agrees	yes	88.913	o~sendWith('M', .array~new(2,2)) -- ~run's A style is the same raise under the name "argument array", and .array~new(2) answers on both sides
+Raised	argument_not_whole	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	argument_out_of_range	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	arguments_out_of_order	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	array_too_big	send	src/interrexx/src/error.rs	agrees	yes	93.959	.array~new(100000000000000001)
+Raised	authorization_not_logical	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	bad_external_specification	send	src/interrexx/src/error.rs	agrees	yes	99.917	say .Method~loadExternalMethod('M9', 'garbage') -- and the same for a one-word descriptor and for the empty string; oracle rc 157
+Raised	bad_metaclass	body+send	src/interrexx/src/error.rs	agrees	yes	99.927	.Object~subclass('K', 5)
+Loud	binary_operator	body	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	c2d_result_too_large	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	call_op_off_its_node	ir	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Loud	chunk_map_too_short	ir	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Loud	chunk_refused	body	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	circular_requires	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	class_not_found	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	classic_style_routine	send	src/interrexx/src/lib.rs	agrees	no	no route: no routine table this crate loads on Linux has a ROUTINE_CLASSIC_STYLE row; git grep --no-index over ootest, testbinaries, extensions and samples finds one only in the Windows rxwinsys	say RxCalcSqrt(4) over ::requires 'rxmath' library, a typed row: 2, rc 0 on both
+Raised	compare_result_not_whole	send	src/interrexx/src/error.rs	agrees	yes	26.903	.Array~of('b','a')~sortWith(c) over a Comparator whose compare returns 'abc' -- a comparator answering '1.0' also sorts, so the refusal needs a result that is not a number at all
+Raised	compare_to_result_not_whole	send	src/interrexx/src/error.rs	agrees	yes	26.902	.Array~of(.K~new,.K~new)~sort over ::method compareTo returning 'zzz' -- sortWith on the same objects reaches 26.903 instead, so the default order is the only route
+Raised	condition	body+send	src/interrexx/src/error.rs	agrees	yes	from_utf8_lossy(&name)	t~rc('USER BAZ', , .array~of('a'), 'r3') under signal on user baz, over ::method rc external "LIBRARY orxmethod TestRaiseCondition" -- the name is the one the extension passed RaiseCondition; RaiseCondition upper-cases the name first
+Raised	constant_not_initialized	send	src/interrexx/src/error.rs	agrees	yes	97.4	a class-side INIT reading ::constant c (2+3)
+Loud	constant_out_of_range	ir	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	context_not_active	send	src/interrexx/src/error.rs	agrees	yes	98.981	a `.context` returned out of a ::routine and read after the return
+Loud	conversion_raised	send	src/interrexx/src/lib.rs	agrees	no	no route: both callers of Interp::refusal answer a conversion that raised before reaching it, so the callee's condition is what a program sees	RxCalcSqrt(o) with o an object whose STRING raises 93.900 (c_native_raised): rc 163 on both engines
+Raised	copy_not_supported	send	src/interrexx/src/error.rs	agrees	yes	93.970	.K~copy
+Raised	cyclic_inheritance	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	d2c_value_not_whole	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	d2x_value_not_whole	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	date_format_invalid	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	deadlock	body+send	src/interrexx/src/error.rs	agrees	yes	98.905	m~wait inside a guarded method whose started send m waits for that method's lock (message_wait_deadlock.rex); two activities each holding a lock and sending to the other's (guard_deadlock_two_activities.rex)
+Loud	entry_method_without_a_value	send	src/interrexx/src/lib.rs	recorded	yes	an entry-method assignment to	.local~sendWith('ZZZ=', .array~new(1))
+Loud	environment_entry	body+send	src/interrexx/src/lib.rs	diverges	yes	directory entry	.local['STDQUE'] or .context~package~findClass('STDQUE'), before STDQUE is replaced
+Raised	environment_name_too_long	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	environment_symbol	body+send	src/interrexx/src/lib.rs	agrees	no	no route: the send sites ask for .MESSAGENOTIFICATION and .FILE, REXX package classes the library bootstrap installs before any program runs	m~notify(.w~new) over ::class w inherit MessageNotification, after .environment~remove('MESSAGENOTIFICATION') and .local~remove('MESSAGENOTIFICATION') and .rexxinfo~executable: rc 0 on both
+Raised	error_syntax	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	escalated	body+send	src/interrexx/src/command.rs	agrees	yes	98.970	tester~TestRaiseConditionObject(c) in a routine under ::options error syntax, c an ERROR condition object (raise error 127 description 'a command') over METHODPackage.cls: Error 98.970, rc 158 (classic_api/raise_condition.rex opt1 holds the trapped form)
+Raised	executable_file_unreadable	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	execution_user_defined	body+send	src/interrexx/src/error.rs	agrees	yes	this CommandContext belongs to a command that has ended	.CommandContext~new(.object~new, 'z')~getVar('a') -- a context its own CSELF names no running command of
+Raised	exit_after_reply	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	expose_outside_method	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	expose_receiver	body	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Loud	expression	body	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	external_method_not_found	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	external_routine_not_found	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	failure_syntax	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	fork_child	body	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	format_incompatible_separator	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	forward_arguments	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	forward_outside_method	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	frame_without_executable	send	src/interrexx/src/lib.rs	agrees	no	no route: every frame is built with its executable but a package hook's and one from a failure site that names none, and no probe reached either	corpus/lang/stackframe_library_routine_executable.rex and stackframe_merged_library_executable.rex: each library routine frame answers its Routine object, identical on both
+Raised	from	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	guard_outside_method	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	halt	body+send	src/interrexx/src/error.rs	agrees	yes	4.1	t~rc('HALT', 'stop') untrapped, over ::method rc external "LIBRARY orxmethod TestRaiseCondition": rc 252, the native level a routine's and the major line naming the package with no line (corpus/lang/library_condition_reported_on_return.rex)
+Loud	hash_collection_without_store	send	src/interrexx/src/lib.rs	not-run	no	oracle-crashes.txt entry 50: never run	-
+Loud	immovable_reply	body	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	incorrect_list_index	send	src/interrexx/src/error.rs	agrees	yes	93.918	q=.Queue~new;q~queue('a');q~put('Y',99)
+Raised	incorrect_native_signature	send	src/interrexx/src/error.rs	agrees	yes	40.918	ForgeSelf() over ::requires 'forgesig' LIBRARY in a required package, a forged routine library declaring CSELF; a method over a forged procedure declaring parameter code 9 is 93.968 -- no oracle-built extension declares either, so neither program can be a corpus witness
+Raised	incorrect_pad	send	src/interrexx/src/error.rs	agrees	yes	93.922	.MutableBuffer~new('abcabc')~substr(1, 2, 'xx')
+Raised	incorrect_queue_index	send	src/interrexx/src/error.rs	agrees	yes	93.966	q=.Queue~new;q~queue('a');q~queue('b');q~put('n',4)
+Raised	index_does_not_match	send	src/interrexx/src/error.rs	agrees	yes	93.949	.Set~new~put('c','d') -- put with one argument is accepted and put('b','b') is too, so the refusal needs an index that is not the value
+Raised	index_list_not_single_dimensional	send	src/interrexx/src/error.rs	agrees	yes	93.939	(1,2)~at(.array~new(2,2))
+Raised	inherit_base_class	body+send	src/interrexx/src/error.rs	agrees	yes	98.943	.K~inherit(.M) with M a mixin of an unrelated base
+Raised	inherit_needs_a_mixinclass	body+send	src/interrexx/src/error.rs	agrees	yes	98.942	.K~inherit(.Array)
+Loud	instruction	body+ir	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	insufficient_stack	body+send	src/interrexx/src/error.rs	agrees	yes	11.1	signal on syntax / say .K~new~m over ::method m / forward, the handler printing condition('o')~code; untrapped, the same 11.1 at rc 245 with a traceback whose length is each interpreter's own depth
+Loud	internal_routine	body	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	invalid_base64	send	src/interrexx/src/error.rs	agrees	yes	93.962	'YW==YWJj'~decodeBase64
+Raised	invalid_conversion	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	invalid_digit	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	invalid_grouping	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	invalid_length	send	src/interrexx/src/error.rs	agrees	yes	93.923	.stringtable~new('abc')
+Raised	invalid_position	send	src/interrexx/src/error.rs	agrees	yes	93.924	m = .array~new(2,3) then m[1.5,1]
+Raised	invalid_routine_option	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	invalid_stream_name	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	inverted_wait	body	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Loud	jump_out_of_range	ir	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	label_not_found	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	length_required_for_negative	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	library_not_loaded	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	library_procedure_gone	send	src/interrexx/src/lib.rs	agrees	no	no route: Libraries holds every library that loaded until the interpreter ends, so a row found at binding is found at every call	r~doparse() over a ::method doparse external in re.cls (library_method_package_blame.rex), and RxCalcSqrt(1, 2, 3) over a required package's ::routine sq external (library_routine_package_blame.rex)
+Loud	library_source	body	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	library_version	body+send	src/interrexx/src/error.rs	agrees	yes	98.982	.context~package~loadLibrary('forgever') over a forged extension whose package entry asks for 6.0.0 -- no oracle-built extension asks for a newer interpreter, so the program cannot be a corpus witness
+Raised	logical_list_element	body+ir	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	loop_op_off_its_node	body+ir	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	lostdigits	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	message_array_shape	send	src/interrexx/src/error.rs	agrees	yes	93.946	say o~sendWith(.array~new(2,2)) -- the message-NAME array; the argument array's own multidimensional case is a separate silent divergence
+Raised	message_name_shape	send	src/interrexx/src/error.rs	agrees	yes	93.972	o~sendWith(o, (1))
+Raised	message_reuse	send	src/interrexx/src/error.rs	agrees	yes	98.915	m~send over m = .message~new(o, 'N'); m~start -- corpus/lang/message_reuse.rex, which also sends ~start and ~sendWith to started messages
+Loud	metaclass_new_reused_class	send	src/interrexx/src/lib.rs	recorded	yes	a metaclass NEW answering a class	say 'id' .object~subclass("k", .MyMeta)~id over ::CLASS MyMeta SUBCLASS Class / ::METHOD new CLASS / return .array the oracle id Array, recorded as Deviation 32
+Raised	metaclass_not_found	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	method_argument_not_a_number	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	method_argument_not_in_list	send	src/interrexx/src/error.rs	agrees	yes	93.914	.Package~defaultOptions('FORM')
+Raised	method_argument_not_positive	send	src/interrexx/src/error.rs	agrees	yes	93.907	(1,2,3)~at(0)
+Raised	method_argument_not_whole	send	src/interrexx/src/error.rs	agrees	yes	93.905	.Package~defaultOptions('C', 'x')
+Raised	method_option_not_recognised	send	src/interrexx/src/error.rs	agrees	yes	93.915	(1,2)~makeString('X')
+Raised	method_source_not_all_strings	send	src/interrexx/src/error.rs	agrees	yes	93.952	self~setMethod('Z', (1, .nil))
+Raised	method_target_not_a_number	send	src/interrexx/src/error.rs	agrees	yes	93.943	'abc'~sign
+Raised	method_target_not_whole	send	src/interrexx/src/error.rs	agrees	yes	93.940	'1.5'~modulo(3)
+Raised	method_user_defined	body+send	src/interrexx/src/error.rs	agrees	yes	argument 2 must not be empty	.context~package~options('DIGITS', '') -- the message is the whole of what this raise substitutes, so the row's answer is that text rather than an M.N
+Raised	misplaced_whitespace	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	missing_annotation_target	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	missing_argument	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	missing_argument_named	send	src/interrexx/src/error.rs	agrees	yes	93.903	s~seek('write') over a stream opened read
+Raised	missing_array_element	send	src/interrexx/src/error.rs	agrees	yes	98.975	a=.Array~new;a[1]='c';a[3]='a';a~sort
+Loud	missing_body	body+ir+send	src/interrexx/src/lib.rs	agrees	no	no route: every arm guards a directive index the parser fills	an instance reading a generated accessor
+Raised	missing_internal_argument	body+send	src/interrexx/src/error.rs	agrees	yes	88.901	say .Stream~new('/dev/null')~position
+Raised	missing_method_argument	body+send	src/interrexx/src/error.rs	agrees	yes	93.903	o~hasMethod
+Raised	missing_named_argument	body+send	src/interrexx/src/error.rs	agrees	yes	88.901	self~setMethod with no arguments
+Raised	missing_native_argument	body+send	src/interrexx/src/error.rs	agrees	yes	88.901	r~parse() over ::requires rxregexp.cls
+Loud	missing_rexx_class	body+send	src/interrexx/src/lib.rs	agrees	no	no route: the embedded command library installs CommandContext and NativeCommandHandler with the REXX package	.CommandHandler~handler('sh')~kind
+Raised	named_argument_invalid_length	send	src/interrexx/src/error.rs	agrees	yes	88.911	.MutableBuffer~new('abcdef')~replaceAt('a', 1, -1) -- ~'[]='('a', 1, -1) is the same message
+Raised	named_argument_invalid_pad	send	src/interrexx/src/error.rs	agrees	yes	88.910	.MutableBuffer~new('abcdef')~replaceAt('a', 1, 3, 'xx') -- []= passes no pad and cannot reach it
+Raised	named_argument_invalid_position	send	src/interrexx/src/error.rs	agrees	yes	88.912	.MutableBuffer~new('abcdef')~replaceAt('a', 0) -- buf['x'] = 'a' is the same message
+Raised	named_argument_needs_a_string_value	send	src/interrexx/src/error.rs	agrees	yes	88.909	self~setMethod('Z', "return 1", self)
+Loud	named_semaphore	body	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	namespace_class_not_found	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	namespace_not_found	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	namespace_routine_not_found	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	native_argument_needs_a_string_value	body+send	src/interrexx/src/error.rs	agrees	yes	88.909	r~does(.object~new) over ::requires 're.cls' declaring does external "LIBRARY rxregexpc RegExp_Match" (library_method_no_string_value.rex)
+Raised	native_argument_not_a_double	body+send	src/interrexx/src/error.rs	agrees	yes	88.921	RxCalcSqrt('abc') over ::requires 'rxmathc' LIBRARY in a required package (library_routine_argument_errors.rex)
+Raised	native_argument_not_a_number	body+send	src/interrexx/src/error.rs	agrees	yes	88.902	e~wait('abc') over e = .EventSemaphore~new (event_semaphore_wait_not_a_number.rex); m~acquire('x') is the same raise from ACQUIRE
+Raised	native_argument_not_a_pointer	send	src/interrexx/src/error.rs	agrees	yes	88.919	t~pointerstring('zz') over a required pk.cls declaring pointerstring external "LIBRARY orxmethod TestPointerStringArg" (library_native_refusal_pointer_string.rex)
+Raised	native_argument_not_a_stem	body+send	src/interrexx/src/error.rs	agrees	yes	93.969	t~stem('zz') over a required pk.cls declaring stem external "LIBRARY orxmethod TestStemArg" (library_native_refusal_stem.rex); the routine form, st('a.b') over ::routine st external "LIBRARY orxfunction TestStemArg", is 40.919 (library_native_refusal_stem_routine.rex)
+Raised	native_argument_not_an_array	body+send	src/interrexx/src/error.rs	agrees	yes	98.913	t~array(.object~new) over a required pk.cls declaring array external "LIBRARY orxmethod TestArrayArg" (library_native_refusal_array.rex)
+Raised	native_argument_not_an_instance	send	src/interrexx/src/error.rs	agrees	yes	88.914	t~classarg(1) over a required pk.cls declaring classarg external "LIBRARY orxmethod TestClassArg" (library_native_refusal_instance.rex) -- the Pointer, MutableBuffer and VariableReference rows are the same raise naming their class
+Raised	native_argument_not_logical	send	src/interrexx/src/error.rs	agrees	yes	34.901	t~logical(3) over a required pk.cls declaring logical external "LIBRARY orxmethod TestLogicalArg" (library_native_refusal_logical.rex)
+Raised	native_argument_not_nonnegative	body+send	src/interrexx/src/error.rs	agrees	yes	88.904	t~nonneg(-1) over a required pk.cls declaring nonneg external "LIBRARY orxmethod TestNonnegativeWholeNumberArg" (library_native_refusal_nonnegative.rex)
+Raised	native_argument_not_positive	body+send	src/interrexx/src/error.rs	agrees	yes	88.905	RxCalcSqrt(2, 'x') inside a required package's routine (library_routine_caller_blame.rex)
+Raised	native_argument_out_of_range	body+send	src/interrexx/src/error.rs	agrees	yes	88.907	s = .Stream~new('f.txt'); s~lineIn(.nil) -- reported against REXX with no line, as the oracle's native argument marshalling is (stream_position_arguments.rex traps it)
+Raised	native_argument_out_of_range_unsigned	send	src/interrexx/src/error.rs	agrees	yes	88.907	s = .Stream~new('f.txt'); s~charin(1, -1) -- reported against REXX with no line, as the oracle's native argument marshalling is
+Raised	native_argument_outside_range	body+send	src/interrexx/src/error.rs	agrees	yes	88.907	t~int8(128) over a required pk.cls declaring int8 external "LIBRARY orxmethod TestInt8Arg" (library_native_refusal_range.rex)
+Raised	no_data_returned	body+ir	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	no_method	body+send	src/interrexx/src/error.rs	diverges	yes	97.1	.DN~new~zzz under a ::method defaultName
+Raised	no_more_supplier_items	send	src/interrexx/src/error.rs	agrees	yes	93.937	.Supplier~new(.Array~new,.Array~new)~item
+Raised	no_result	body+ir+send	src/interrexx/src/error.rs	agrees	yes	91.999	.Array~of(2,1)~sortWith(a Comparator whose compare returns nothing)
+Raised	no_supplier	send	src/interrexx/src/error.rs	agrees	yes	98.994	.K~defineMethods(.H~new) over ::class H / ::method supplier; return 'x' -- trapped, saying the code; any non-Supplier answer reaches it, .nil and an object answering AVAILABLE among them
+Raised	nomethod	send	src/interrexx/src/error.rs	agrees	yes	NOMETHOD	signal on nomethod over o~zzz
+Raised	nonnumeric	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	nostring	send	src/interrexx/src/error.rs	agrees	yes	NOSTRING	substr('abcdef', o)
+Raised	nostring_syntax	body+send	src/interrexx/src/error.rs	agrees	yes	98.973	say .array over ::options nostring syntax -- the same program without the directive is rc 0 printing the rendering
+Raised	not_a_method_or_source	send	src/interrexx/src/error.rs	agrees	yes	93.974	self~setMethod('m', .object~new) inside a ::METHOD (corpus/lang/setmethod_object_source.rex); run and define the same
+Raised	not_a_simple_variable_reference	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	not_a_stem_variable_reference	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	not_a_valid_class	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	not_a_variable_reference	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	not_an_array_or_stem	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	not_enough_arguments	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	not_enough_method_arguments	body+send	src/interrexx/src/error.rs	agrees	yes	93.901	(1,2,3)~at()
+Raised	not_enough_subscripts	send	src/interrexx/src/error.rs	agrees	yes	93.925	.array~new(2,2)~at(1)
+Raised	not_inherited	body+send	src/interrexx/src/error.rs	agrees	yes	98.945	.K~uninherit(.Comparable)
+Raised	not_logical	body+send	src/interrexx/src/error.rs	agrees	yes	34.901	.String~new("abc")~"?"("y", "n") -- it has to be the ? method: say \'abc' is the identical 34.901 from the body site in eval.rs and reaches nothing here
+Raised	not_one_of	body+send	src/interrexx/src/error.rs	agrees	yes	88.916	self~setMethod('Z', "return 1", 'BOGUS')
+Raised	notready_syntax	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	numeric_form_without_expression	body	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Loud	object_method	send	src/interrexx/src/lib.rs	agrees	no	no route: SETMETHOD and UNSETMETHOD are private, so a receiver sends them to itself from one of its own methods, and every receiver a program's method runs on is an instance or a class object, which hold methods of their own	'abc'~setMethod('m', 'return 1') is 97.2 on both engines; a class method's self~setMethod('m2', 'return 42') answers 42 (corpus/lang/class_setmethod.rex)
+Loud	object_name_of_a_value	send	src/interrexx/src/lib.rs	recorded	yes	OBJECTNAME= on a String	longs = 'a longer string than seven' / longs~objectName = 'long' recorded as Deviation 36
+Raised	object_not_single_dimensional	body+send	src/interrexx/src/error.rs	agrees	yes	98.913	o~startWith('M', .array~new(2,2)) -- the same call shape ~sendWith reports 88.913 for
+Loud	op_not_driven	body+ir	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Loud	operator_operand	body	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	package_scope_method	send	src/interrexx/src/error.rs	agrees	yes	97.3	o~m over a ::method m package in a required file, whose ::REQUIRES the program names
+Loud	parse_trigger_operand	body	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	power_exponent_not_whole	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	power_overflow	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	private_method	send	src/interrexx/src/error.rs	agrees	yes	97.2	.K~new~p over ::method p private
+Raised	procedure_out_of_place	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	queue_failure	body+send	src/interrexx/src/dispatch/queue_methods.rs	agrees	yes	48.1	queue 'x' after the API service was killed under the program (rxapi.rs a_killed_daemon_gives_a_clean_error): 48.1 SYSTEM QUEUE (RXAPI_NORXAPI) on both
+Raised	queue_target_option	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	raise_syntax_condition	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_available_not_logical	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_digit_led	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_dot_led	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_for_code	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_for_count_not_whole	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_from_settings	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_guard_not_logical	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_if_not_logical	body+ir	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_invalid_trace_letter	body	src/interrexx/src/trace/format.rs	off-send-surface	-	-	-
+Raised	raised_iterate_no_loop	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_iterate_no_match	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_iterate_wrong_kind	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_leave_no_loop	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_leave_no_match	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_naming_the_operand	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_numeric_trace_interactive_only	body	src/interrexx/src/trace/format.rs	off-send-surface	-	-	-
+Raised	raised_repetition_count_not_whole	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_select_no_when	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_symbol_expected	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_until_not_logical	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_when_case_not_logical	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_when_not_logical	body+ir	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	raised_while_not_logical	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	random_bounds_reversed	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	random_range_too_wide	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	receiver_class	body+send	src/interrexx/src/lib.rs	recorded	yes	a message send to	Deviation 28: a metaclass whose NEW answers something other than a class
+Raised	receiver_kind	body+send	src/interrexx/src/error.rs	not-run	yes	the receiver is	oracle-crashes.txt entry 62: never run
+Raised	recursive_inherit	body+send	src/interrexx/src/error.rs	agrees	yes	98.944	.M~inherit(.M) with M a mixinclass
+Raised	redirection_failed	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	redirection_not_supported	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	register_not_logical	ir	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	reply_outside_method	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	reply_twice	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	requires_file_not_found	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	restricted_method	send	src/interrexx/src/error.rs	agrees	yes	98.991	'abc'~setMethod('Z', "return 1") from a ::method body
+Loud	retried_send	body+send	src/interrexx/src/lib.rs	agrees	no	no route: the thread's SendMessage member runs the failed send again once the lock is free, so the failure reaches no program	tests/attached_threads/guard.rex, a callback's SendMessage waiting for an entry guard the main program holds: stdout ticked 1, rc 0 on both (attached_threads.rs a_callback_waiting_for_a_guard_the_main_program_holds_runs_after_it)
+Raised	return_after_reply	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	rexx_defined_class	send	src/interrexx/src/error.rs	agrees	yes	98.985	.Array~define('ZZZ', "return 1")
+Raised	rexx_package_addition	send	src/interrexx/src/error.rs	agrees	yes	98.984	.Array~package~addClass('ZZZ', .Object)
+Raised	routine_argument_not_a_character	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	routine_failed	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	routine_not_found	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	routine_null_argument	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	routine_user_defined	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	scheduler_inconsistency	body+ir+send	src/interrexx/src/lib.rs	agrees	no	no route: a guard wait's send is kept until its resume takes it, and a guarded method whose body parks is unguarded in the library	t~v over ::attribute v while a REPLY continuation holds the lock (guarded_getter_waits_for_reply.rex)
+Raised	scope_override_not_a_class	body+ir	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	scope_override_not_a_scope	send	src/interrexx/src/error.rs	agrees	yes	93.957	o~m:.Array
+Loud	select_op_off_its_node	ir	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	separator_not_a_char	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	setup_method	send	src/interrexx/src/lib.rs	agrees	no	no route: the oracle removes both before an image ships	.Class~defineClassMethod('Z', .nil)
+Loud	signal_op_off_its_node	ir	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Loud	sim_blocked_command	body	src/interrexx/src/sim.rs	off-send-surface	-	-	-
+Loud	sim_blocked_native	body	src/interrexx/src/sim.rs	off-send-surface	-	-	-
+Loud	sim_endless_wait	body	src/interrexx/src/sim.rs	off-send-surface	-	-	-
+Loud	sim_foreign_attach	body	src/interrexx/src/sim.rs	off-send-surface	-	-	-
+Loud	sim_foreign_post	body	src/interrexx/src/sim.rs	off-send-surface	-	-	-
+Loud	sim_replay_diverged	body	src/interrexx/src/sim.rs	off-send-surface	-	-	-
+Loud	sim_trace_unwritten	body	src/interrexx/src/sim.rs	off-send-surface	-	-	-
+Raised	single_dimension_only	send	src/interrexx/src/error.rs	agrees	yes	93.954	.Array~new(2,3)~delete(1)
+Raised	source_not_string_or_array	send	src/interrexx/src/error.rs	agrees	yes	93.961	.method~new('m', .object~new) (corpus/lang/method_new_object_source.rex); Routine~new the same
+Raised	sourceline_out_of_range	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	stale_handle	send	src/interrexx/src/lib.rs	recorded	yes	a handle naming no live object	kept_local_reference.rs: KeepMake then KeepLoose under a collection at every allocation, the kept string collected in between
+Raised	stem_argument_unresolved	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	stem_count_invalid	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	stem_element_unset	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	stem_range	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	stem_size_not_whole	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	stem_without_a_size	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	store_op_off_its_node	ir	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	stream_not_readable	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	stream_not_writeable	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	stream_target_option	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	syntax	body+ir+send	src/interrexx/src/error.rs	agrees	yes	Stream not initialized	s = .Stream~new('t.txt'); s~uninit; s~flush -- flush is the guarded half of oracle-crashes.txt entry 12b, so both sides raise 48.1 at rc 208 rather than the segfault the unguarded half gives
+Raised	syntax_additional	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	system_resources	body+ir+send	src/interrexx/src/error.rs	agrees	yes	5.0	.array~new(999999999999999)
+Raised	throw_syntax_condition	body	src/interrexx/src/run/raised.rs	off-send-surface	-	-	-
+Raised	too_many_arguments	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	too_many_external_arguments	body+send	src/interrexx/src/error.rs	agrees	yes	88.922	.K~sep(1) on a class method bound to file_separator
+Raised	too_many_internal_arguments	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	too_many_method_arguments	body+send	src/interrexx/src/error.rs	agrees	yes	93.902	o~hasMethod('M', 1, 2, 3)
+Raised	too_many_subscripts	send	src/interrexx/src/error.rs	agrees	yes	93.926	.array~new(2,2)~at(1,2,3)
+Raised	transient_positioning	send	src/interrexx/src/error.rs	agrees	yes	93.958	.Stream~new('/dev/null')~open('write') then ~seek('=1')
+Raised	unassigned_variable	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	unbound_method	send	src/interrexx/src/lib.rs	agrees	no	no route: Interp::invocable finds every resolved MethodId in natives, method_bodies, generated_methods, native_externals or library_externals	every documented send with its required arguments and every scope-override send
+Loud	unfilled_slot	send	src/interrexx/src/lib.rs	agrees	no	no route: interrexx-api's no_populated_table_member_refuses compares every member of every populated interface table with its stub and finds none still refusing	say RxCalcSqrt(4) over ::requires 'rxmath' library, which calls GetContextDigits and DoubleToObjectWithPrecision through the populated call-context and thread tables (rxmath.cpp:122, :139): 2, rc 0 on both (the classic_style_routine row's probe)
+Loud	unknown_receiver	body+send	src/interrexx/src/lib.rs	agrees	no	no route: every receiver a send reaches is live and of a kind receiver_kind answers	w = .WeakReference~new(.object~new) then w~hasMethod('VALUE'), w~isA(.WeakReference), w~defaultName, w~objectName and w~instanceMethods, identical on both engines
+Loud	unreadable_collection	send	src/interrexx/src/lib.rs	diverges	yes	a directory whose entries this crate does not fill	.K~defineMethods(.local) from a method body
+Loud	unrecorded_executable	send	src/interrexx/src/lib.rs	agrees	no	no route: every Method and Routine object is recorded where it is built, and its record is dropped only with the object	m~copy~isGuarded, a Method subclass instance's isPrivate and copy, a Routine subclass instance's call and copy~call, setMethod and define with a method object, define and defineMethods with .object~method(...): identical on both, the subclass instances refused with 93.974 by both
+Loud	unresolved_call	body	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Loud	unsatisfiable_wait	body+send	src/interrexx/src/lib.rs	recorded	yes	a wait that nothing left to run can end	say .RexxQueue~new~lineIn with no other activity: the oracle blocks for ever, recorded as Deviation 20 (dispatch/tests.rs a_line_in_nothing_can_satisfy_is_an_unsatisfiable_wait)
+Raised	unsupported_new_method	send	src/interrexx/src/error.rs	agrees	yes	93.967	.Pointer~new
+Raised	use_local_not_first	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	use_local_outside_method	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Loud	value_region_missing	ir	src/interrexx/src/lib.rs	off-send-surface	-	-	-
+Raised	variable_reference_not_uninitialised	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	variable_reference_omitted	body	src/interrexx/src/error.rs	off-send-surface	-	-	-
+Raised	whole_number_user_defined	send	src/interrexx/src/error.rs	agrees	yes	26.900	.context~package~options('FUZZ', 9) at DIGITS 9 (lang/package_option_writes.rex)
+Raised	x2d_result_too_large	body	src/interrexx/src/error.rs	off-send-surface	-	-	-

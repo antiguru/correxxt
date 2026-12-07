@@ -1,0 +1,2387 @@
+//! ooTest's classic-API groups on `rexx`, through the `testbinaries/` libraries compiled by
+//! `scripts/build-testbinaries.sh` against this workspace's `librexx.so.4` and
+//! `librexxapi.so.4`. Each run has a private `REXX_API_DIR` and stops its daemon after. `rxapi`
+//! and `rxsubcom` are the `interrexx-rxapi` binaries beside `rexx`, which a workspace build makes.
+
+use interrexx_inventory::errors::expand;
+use std::collections::BTreeSet;
+use std::ffi::OsString;
+use std::os::unix::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+#[path = "support/api_socket.rs"]
+mod api_socket;
+#[path = "../../capi-rxapi/tests/support/cdylibs.rs"]
+mod cdylibs;
+
+const REXX: &str = env!("CARGO_BIN_EXE_rexx");
+
+fn repository() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("the repository root")
+}
+
+/// This test's directory under cargo's target, which each run overwrites.
+fn scratch() -> &'static Path {
+    static SCRATCH: OnceLock<PathBuf> = OnceLock::new();
+    SCRATCH.get_or_init(|| {
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("classic-api");
+        std::fs::create_dir_all(&dir).expect("a scratch directory");
+        dir
+    })
+}
+
+#[test]
+fn concurrent_library_staging_preserves_the_source() {
+    let dir = scratch().join(format!("stage-fixture-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("the fixture directory");
+    let source = dir.join("source");
+    let destination = dir.join("destination");
+    let bytes = b"library fixture bytes";
+    std::fs::write(&source, bytes).expect("the fixture source");
+
+    let start = std::sync::Barrier::new(8);
+    std::thread::scope(|scope| {
+        for _ in 0..8 {
+            let (start, source, destination) = (&start, &source, &destination);
+            scope.spawn(move || {
+                start.wait();
+                for _ in 0..8 {
+                    cdylibs::stage_library(source, destination).expect("the fixture stages");
+                }
+            });
+        }
+    });
+    assert_eq!(std::fs::read(&source).expect("the source exists"), bytes);
+    assert_eq!(
+        std::fs::read(&destination).expect("the staged file exists"),
+        bytes
+    );
+    assert_eq!(
+        std::fs::read_dir(&dir)
+            .expect("the fixture directory")
+            .count(),
+        2
+    );
+    std::fs::remove_dir_all(dir).expect("the fixture directory is removable");
+}
+
+/// The directory holding `rexx`, `rxapi` and `rxsubcom`.
+fn bin_dir() -> PathBuf {
+    let dir = Path::new(REXX).parent().expect("rexx has a directory");
+    for name in ["rxapi", "rxsubcom"] {
+        assert!(
+            dir.join(name).is_file(),
+            "{name} is not beside rexx; build the workspace's binaries first"
+        );
+    }
+    dir.to_path_buf()
+}
+
+/// Runs `scripts/build-testbinaries.sh` with the shared objects cargo built, into `out`, with
+/// `extra` arguments, and fails the test when it does.
+fn run_build_testbinaries(out: &Path, extra: &[&str]) {
+    let deps = cdylibs::libs_dir(scratch());
+    let output = Command::new(repository().join("scripts/build-testbinaries.sh"))
+        .arg("--libs")
+        .arg(&deps)
+        .arg("--out")
+        .arg(out)
+        .args(extra)
+        .output()
+        .expect("the build script runs");
+    assert!(
+        output.status.success(),
+        "build-testbinaries.sh failed:\n{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// A directory holding only this workspace's `librexx.so.4` and `librexxapi.so.4`, staged once
+/// from the shared objects cargo built. It needs no upstream source, so the drivers this
+/// repository owns link against it.
+fn staged() -> &'static Path {
+    static STAGED: OnceLock<PathBuf> = OnceLock::new();
+    STAGED.get_or_init(|| {
+        let out = scratch().join("staged");
+        run_build_testbinaries(&out, &["--stage-only"]);
+        out
+    })
+}
+
+/// The compiled upstream test libraries, built once from the shared objects cargo built.
+/// Needs the `third_party/ooRexx` sources.
+fn testbinaries() -> &'static Path {
+    static BUILT: OnceLock<PathBuf> = OnceLock::new();
+    BUILT.get_or_init(|| {
+        let out = scratch().join("testbinaries");
+        run_build_testbinaries(&out, &[]);
+        out
+    })
+}
+
+/// `hostemu` and `orxncurses`, built once by `scripts/build-extensions.sh` from the shared
+/// objects cargo built.
+fn extensions() -> &'static Path {
+    static BUILT: OnceLock<PathBuf> = OnceLock::new();
+    BUILT.get_or_init(|| {
+        let deps = cdylibs::libs_dir(scratch());
+        let out = scratch().join("extensions");
+        let output = Command::new(repository().join("scripts/build-extensions.sh"))
+            .arg("--libs")
+            .arg(&deps)
+            .arg("--out")
+            .arg(&out)
+            .output()
+            .expect("the build script runs");
+        assert!(
+            output.status.success(),
+            "build-extensions.sh failed:\n{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        out
+    })
+}
+
+/// The library search path a run gets: the compiled test libraries where `with_testbinaries`,
+/// and otherwise none. The framework's own `rxregexp.cls` and `rxregexp` are this crate's.
+fn library_path(with_testbinaries: bool) -> OsString {
+    let mut directories = Vec::new();
+    if with_testbinaries {
+        directories.push(testbinaries().to_path_buf());
+    }
+    std::env::join_paths(directories).expect("a library path")
+}
+
+/// `rexx` running `arguments` from `cwd` against the service in `api`, with `library_path`.
+fn rexx(arguments: &[&str], cwd: &Path, api: &Path, library_path: OsString) -> Command {
+    // The test drivers (`rexxinstance`) after `rexx`'s own directory.
+    let path = std::env::join_paths([bin_dir(), testbinaries().to_path_buf()].into_iter().chain(
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
+    ))
+    .expect("a PATH");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_bounded-run"));
+    command
+        .args(["-k", "5", "600"])
+        .arg(REXX)
+        .args(arguments)
+        .current_dir(cwd)
+        .env("REXX_API_DIR", api)
+        .env("LD_LIBRARY_PATH", library_path)
+        .env("PATH", path)
+        .env_remove("RXQUEUESESSION")
+        .env_remove("RXQUEUE")
+        .stdin(Stdio::null());
+    command
+}
+
+fn stop_service(api: &Path) {
+    let _ = Command::new(bin_dir().join("rxapi"))
+        .arg("--stop")
+        .env("REXX_API_DIR", api)
+        .output();
+}
+
+/// A group's outcome: how many tests ran, how many assertions they made, and which failed or
+/// errored.
+struct Outcome {
+    ran: usize,
+    assertions: usize,
+    failed: BTreeSet<String>,
+    stdout: String,
+}
+
+fn count(stdout: &str, label: &str) -> usize {
+    stdout
+        .lines()
+        .find_map(|line| line.strip_prefix(label))
+        .and_then(|count| count.trim().parse().ok())
+        .unwrap_or_else(|| panic!("no {label} line:\n{stdout}"))
+}
+
+/// The tests a group run leaves out, as the group, the test and the reason.
+const NOT_RUN: &[(&str, &str, &str)] = &[];
+
+/// Renames the method `test` in the copied group file `group_file`, so the framework does not
+/// count it a test; it must be defined there once.
+fn leave_out(group_file: &Path, test: &str, reason: &str) {
+    let text = std::fs::read_to_string(group_file).expect("the copied group file");
+    let method = format!("::method {test}");
+    let mut found = 0;
+    let lines: Vec<String> = text
+        .split('\n')
+        .map(|line| {
+            if line.trim().eq_ignore_ascii_case(&method) {
+                found += 1;
+                format!("::method SKIPPED_{test}")
+            } else {
+                line.to_owned()
+            }
+        })
+        .collect();
+    assert_eq!(
+        found,
+        1,
+        "{test}, left out for {reason}, is not defined once in {}",
+        group_file.display()
+    );
+    std::fs::write(group_file, lines.join("\n")).expect("the copied group file is writable");
+}
+
+/// Runs `group` of `dir` through `testOORexx.rex`, from a fresh copy of the framework and the
+/// group's directory, with `library_path`, leaving out the tests [`NOT_RUN`] names.
+fn run_group(dir: &str, group: &str, library_path: OsString) -> Outcome {
+    run_group_in(dir, group, library_path, &[])
+}
+
+/// One work directory per group invocation and a separate, short service path.
+fn group_directories(root: &Path, group: &str) -> (PathBuf, PathBuf) {
+    static RUNS: AtomicUsize = AtomicUsize::new(0);
+    let run = loop {
+        let seq = RUNS.fetch_add(1, Ordering::Relaxed);
+        let run = root.join(format!("run-{group}-{}-{seq}", std::process::id()));
+        match std::fs::create_dir(&run) {
+            Ok(()) => break run,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("creating {}: {error}", run.display()),
+        }
+    };
+    // An overlong socket path makes rxapi fall back to the shared service.
+    let api = api_socket::api_dir(&run);
+    (run, api)
+}
+
+#[test]
+fn repeated_group_runs_get_distinct_work_and_service_directories() {
+    use std::os::unix::net::SocketAddr;
+
+    let root = scratch().join(format!(
+        "{}-{}",
+        "long-scratch-path-".repeat(8),
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&root).expect("long scratch root");
+    let (first_run, first_api) = group_directories(&root, "ProcessInvocation");
+    let (second_run, second_api) = group_directories(&root, "ProcessInvocation");
+    assert_ne!(first_run, second_run);
+    assert_ne!(first_api, second_api);
+    for (run, api) in [(first_run, first_api), (second_run, second_api)] {
+        assert!(run.is_dir());
+        assert!(SocketAddr::from_pathname(api.join("rxapi.2.sock")).is_ok());
+        api_socket::end_api_dir(&run);
+    }
+    std::fs::remove_dir_all(root).expect("remove group test fixture");
+}
+
+/// [`run_group`] with `env` added to the run's environment.
+fn run_group_in(dir: &str, group: &str, library_path: OsString, env: &[(&str, &Path)]) -> Outcome {
+    let ootest = repository().join("ootest");
+    let (run, api) = group_directories(scratch(), group);
+    std::fs::create_dir_all(run.join("ooRexx").join(dir)).expect("the run directory");
+    let copy = |from: &Path, to: &Path| {
+        let status = Command::new("cp")
+            .arg("-r")
+            .arg(from)
+            .arg(to)
+            .status()
+            .expect("cp runs");
+        assert!(status.success(), "cp {} {}", from.display(), to.display());
+    };
+    copy(&ootest.join("framework"), &run.join("framework"));
+    copy(
+        &ootest.join("ooRexx").join(dir),
+        &run.join("ooRexx").join(dir).join(".."),
+    );
+    for file in ["testOORexx.rex", "worker.rex", "ooTest.frm"] {
+        copy(&ootest.join(file), &run);
+    }
+    let group_file = format!("ooRexx/{dir}/{group}.testGroup");
+    for (_, test, reason) in NOT_RUN.iter().filter(|(of, ..)| *of == group) {
+        leave_out(&run.join(&group_file), test, reason);
+    }
+    let mut command = rexx(
+        &["testOORexx.rex", "-f", &group_file, "-U", "-V", "2"],
+        &run,
+        &api,
+        library_path,
+    );
+    command.envs(env.iter().copied());
+    let output = command.output();
+    stop_service(&api);
+    api_socket::end_api_dir(&run);
+    let _ = std::fs::remove_dir_all(&run);
+    let output = output.expect("rexx runs");
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(
+        stdout.contains("Tests ran:"),
+        "no summary:\n{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let mut failed = BTreeSet::new();
+    let mut in_detail = false;
+    for line in stdout.lines() {
+        if line.starts_with("[failure]") || line.starts_with("[error]") {
+            in_detail = true;
+        } else if in_detail && let Some(test) = line.trim().strip_prefix("Test:") {
+            failed.insert(test.trim().to_owned());
+            in_detail = false;
+        }
+    }
+    Outcome {
+        ran: count(&stdout, "Tests ran:"),
+        assertions: count(&stdout, "Assertions:"),
+        failed,
+        stdout,
+    }
+}
+
+/// One run of the CLASSIC group, which every check below reads.
+#[test]
+fn the_classic_group_passes() {
+    let classic = run_group("API/classic", "CLASSIC", library_path(true));
+    the_classic_queue_memory_and_macrospace_tests_pass(&classic);
+    the_classic_function_and_subcommand_tests_pass(&classic);
+    the_whole_classic_group_passes(&classic);
+}
+
+fn assert_pass(outcome: &Outcome, tests: &[&str]) {
+    let failing: Vec<&&str> = tests
+        .iter()
+        .filter(|test| outcome.failed.contains(**test))
+        .collect();
+    assert!(
+        failing.is_empty() && outcome.ran >= tests.len(),
+        "{failing:?} failed of {} run:\n{}",
+        outcome.ran,
+        outcome.stdout
+    );
+}
+
+/// Queues, memory and the macrospace through `orxclassic`'s methods, which call `librexxapi`.
+fn the_classic_queue_memory_and_macrospace_tests_pass(classic: &Outcome) {
+    assert_pass(
+        classic,
+        &[
+            "TEST_01_CREATE_QUEUE",
+            "TEST_02_OPEN_QUEUE",
+            "TEST_03_QUEUE_EXISTS",
+            "TEST_04_DELETE_QUEUE",
+            "TEST_05_QUERY_QUEUE",
+            "TEST_06_ADD_QUEUE_1",
+            "TEST_07_QUERY_QUEUE_2",
+            "TEST_08_PULLFROM_QUEUE_1",
+            "TEST_09_CLEAR_QUEUE",
+            "TEST_10_PULLFROM_QUEUE_2",
+            "TEST_11_DELETE_QUEUE",
+            "TEST_20_ALLOCATEFREE_MEMORY",
+            "TEST_70_MACROSPACE",
+            "TEST_71_MACROSPACE",
+            "TEST_72_MACROSPACE",
+            "TEST_73_MACROSPACE",
+            "TEST_74_MACROSPACE",
+            "TEST_75_MACROSPACE",
+            "TEST_76_MACROSPACE",
+        ],
+    );
+}
+
+/// `RxFuncAdd` of a C library, a classic function calling the registration API from inside the
+/// interpreter, an entry point registered from C and called from Rexx, and registered `Dll` and
+/// `Exe` subcommand environments.
+fn the_classic_function_and_subcommand_tests_pass(classic: &Outcome) {
+    assert_pass(
+        classic,
+        &[
+            "TEST_50_EXTERNALFUNCTION",
+            "TEST_51_EXTERNALFUNCTION",
+            "TEST_52_EXTERNALFUNCTION",
+            "TEST_53_EXTERNALFUNCTION",
+            "TEST_54_EXTERNALFUNCTION",
+            "TEST_56_EXTERNALFUNCTION",
+            "TEST_60_SUBCOM",
+            "TEST_61_SUBCOM",
+            "TEST_62_SUBCOM",
+            "TEST_63_SUBCOM",
+            "TEST_77_FUNCTION",
+        ],
+    );
+}
+
+/// The whole CLASSIC group, its variable-pool tests included: `RexxVariablePool` from a routine
+/// reaches its caller's variables (set, fetch and drop, direct and symbolic, the private names
+/// and `RXSHV_NEXTV`), and from a method answers `RXSHV_NOAVL`.
+fn the_whole_classic_group_passes(outcome: &Outcome) {
+    assert!(
+        outcome.failed.is_empty() && outcome.ran == 77,
+        "{:?} failed of {} run:\n{}",
+        outcome.failed,
+        outcome.ran,
+        outcome.stdout
+    );
+}
+
+/// `RexxCallBack` from a classic function runs a label of its caller as an internal function:
+/// results, arguments, shared variables, `SIGL`, nesting, and a condition or `EXIT` in the
+/// label ending the external function.
+#[test]
+fn the_rexx_call_back_group_passes() {
+    let outcome = run_group("API/classic", "RexxCallBack", library_path(true));
+    assert!(
+        outcome.failed.is_empty() && outcome.ran == 19,
+        "{:?} failed of {} run:\n{}",
+        outcome.failed,
+        outcome.ran,
+        outcome.stdout
+    );
+}
+
+/// `rxsubcom LOAD` loads `orxclassic1` and finds its handler, so the group's `haveLibrary` tests
+/// run their bodies: more assertions than the same group makes without the library to load.
+#[test]
+fn the_rxsubcom_group_runs_its_library_tests() {
+    let with = run_group("utilities/rxsubcom", "rxsubcom", library_path(true));
+    assert!(
+        with.failed.is_empty(),
+        "{:?}:\n{}",
+        with.failed,
+        with.stdout
+    );
+    let without = run_group("utilities/rxsubcom", "rxsubcom", library_path(false));
+    assert!(
+        without.failed.is_empty(),
+        "{:?}:\n{}",
+        without.failed,
+        without.stdout
+    );
+    assert!(
+        with.assertions > without.assertions,
+        "{} assertions with the library, {} without",
+        with.assertions,
+        without.assertions
+    );
+}
+
+/// Review Focus 3: a classic function answering non-zero raises 40.1, blaming the routine as the
+/// oracle does.
+#[test]
+fn a_failing_classic_function_raises_40_1() {
+    let work = scratch().join("failing");
+    std::fs::create_dir_all(&work).expect("a work directory");
+    std::fs::write(
+        work.join("program.rex"),
+        "say rxfuncadd('TestCallBack', 'orxclassic1', 'TestCallBack')\n\
+         x = TestCallBack()\n",
+    )
+    .expect("the program is written");
+    let api = scratch().join("api-failing");
+    let output = rexx(&["program.rex"], &work, &api, library_path(true))
+        .output()
+        .expect("rexx runs");
+    stop_service(&api);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "0\n");
+    assert_eq!(output.status.code(), Some(216), "{stderr}");
+    assert_eq!(
+        stderr.lines().next(),
+        Some(expand("       *-* ⟨101.21¦TESTCALLBACK⟩").as_str()),
+        "{stderr}"
+    );
+    assert!(
+        stderr.ends_with(&expand("Error 40.1:  ⟨40.1¦TESTCALLBACK⟩\n")),
+        "{stderr}"
+    );
+}
+
+/// A classic function called while another activity runs, from that activity and from the
+/// first: each call reads the queue name through `.local`'s `STDQUE`, Rexx that runs nested in
+/// the call, and both answer. A `REPLY` thread that calls one before `Terminate` is case 2 of
+/// `detach_root_terminate`.
+#[test]
+fn a_classic_function_answers_while_another_activity_runs() {
+    let stdout = run_program(
+        "classic-beside-reply",
+        "call rxfuncadd 'MyTestExtFunc', 'orxclassic1', 'MyTestExtFunc'\n\
+         .s~new~go\n\
+         say 'first' MyTestExtFunc()\n\
+         call syssleep 0.3\n\
+         exit\n\
+         ::class s\n\
+         ::method go\n\
+         reply\n\
+         call syssleep 0.1\n\
+         say 'replied' MyTestExtFunc()\n",
+        &[],
+    );
+    assert_eq!(stdout, "first 0\nreplied 0\n");
+}
+
+/// Runs `program` as `program.rex` in a fresh directory `name` holding `files`, with the
+/// compiled test libraries, against a private service it stops after. Its stdout.
+fn run_program(name: &str, program: &str, files: &[(&str, &str)]) -> String {
+    let work = scratch().join(name);
+    let _ = std::fs::remove_dir_all(&work);
+    std::fs::create_dir_all(&work).expect("a work directory");
+    std::fs::write(work.join("program.rex"), program).expect("the program is written");
+    for (file, text) in files {
+        std::fs::write(work.join(file), text).expect("a file is written");
+    }
+    let api = scratch().join(format!("api-{name}"));
+    let output = rexx(&["program.rex"], &work, &api, library_path(true))
+        .output()
+        .expect("rexx runs");
+    stop_service(&api);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+/// The two programs of the group-signal tests and the tester class `main.rex` requires, written
+/// into `work`: `main.rex ID` starts `inner.rex ID` through `RexxStart` on an activity of its own
+/// and runs `main_command` (each `ID` substituted); `inner.rex` runs `touch inner.ID; sleep 30`.
+/// Each traps `HALT`, and `main.rex` says how its command and the inner program ended.
+fn write_group_signal_programs(work: &Path, before_command: &str, main_command: &str) {
+    let tester =
+        std::fs::read_to_string(repository().join("ootest/ooRexx/API/oo/INVOCATIONTester.cls"))
+            .expect("INVOCATIONTester.cls");
+    let _ = std::fs::remove_dir_all(work);
+    std::fs::create_dir_all(work).expect("a work directory");
+    let main = format!(
+        "signal on halt\nparse arg id\n\
+         a = .InvocationTester~new~start('callRexxStart', 'inner.rex', .array~of(id))\n\
+         {before_command}'{main_command}'\nsay 'outer missed' rc a~result\nexit\n\
+         halt: say 'outer halted' a~result\n::requires 'INVOCATIONTester.cls'\n"
+    );
+    for (file, text) in [
+        ("main.rex", main.as_str()),
+        (
+            "inner.rex",
+            "signal on halt\nparse arg id\n'touch inner.'id'; sleep 30'\n\
+             return 'inner missed' rc\nhalt: return 'inner halted'\n",
+        ),
+        ("INVOCATIONTester.cls", &tester),
+    ] {
+        std::fs::write(work.join(file), text).expect("a file is written");
+    }
+}
+
+/// `rexx main.rex id` in `work`, a process group of its own, its standard output in `out`.
+fn start_group_signal_run(work: &Path, api: &Path, id: &str, out: &Path) -> std::process::Child {
+    Command::new(REXX)
+        .args(["main.rex", id])
+        .current_dir(work)
+        .env("REXX_API_DIR", api)
+        .env("LD_LIBRARY_PATH", library_path(true))
+        .stdin(Stdio::null())
+        .stdout(std::fs::File::create(out).expect("the output file"))
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()
+        .expect("rexx starts")
+}
+
+/// Waits until every one of `files` exists, or `deadline` has passed since `began`.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "this waits on real processes' marker files"
+)]
+fn wait_for_files(files: &[PathBuf], began: std::time::Instant, deadline: std::time::Duration) {
+    while !files.iter().all(|file| file.exists()) && began.elapsed() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+/// SIGINT to `child`'s process group, as a terminal's Ctrl-C sends it; a kill where it fails.
+fn interrupt_group(child: &mut std::process::Child) {
+    let group = format!("-{}", child.id());
+    let sent = Command::new("kill")
+        .args(["-INT", "--", &group])
+        .status()
+        .is_ok_and(|status| status.success());
+    if !sent {
+        let _ = child.kill();
+    }
+}
+
+/// Waits for `child` to end, killing it after `deadline`.
+#[expect(clippy::disallowed_methods, reason = "this waits on a real process")]
+fn finish(child: &mut std::process::Child, deadline: std::time::Duration) {
+    let began = std::time::Instant::now();
+    while child.try_wait().ok().flatten().is_none() && began.elapsed() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
+/// Queue item 4: two interpreters in one process, `rexx` and one an extension starts with
+/// `RexxStart`, each wait on a command when the process group takes a SIGINT, as a terminal's
+/// Ctrl-C sends it. The kernel hands the process's signal to one of its threads, often not the
+/// one waiting on the inner command, and that command's child ends at once; the inner command's
+/// clause is halted all the same, never run on past. The miss is a race the thread the signal
+/// went to loses when it is slow to run its handler, so the runs go in batches beside threads
+/// that keep every CPU busy.
+///
+/// Each command writes a marker before it sleeps, and a run's signal is sent once both of its
+/// markers exist. The earlier form sent the signals one after another with a fixed 300 ms pause
+/// each, so under load a batch's last runs were signalled after their 10-second `sleep` had
+/// ended; traced, the halt was posted to both interpreters 10.1 s after the outer command's spawn,
+/// which then reads as `outer missed 0`.
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "this test times and loads real runs"
+)]
+fn a_group_signal_halts_both_interpreters_waiting_on_commands() {
+    const BATCHES: usize = 4;
+    const AT_ONCE: usize = 30;
+    let work = scratch().join("group-signal");
+    write_group_signal_programs(&work, "", "touch outer.'id'; sleep 30");
+    let api = scratch().join("api-group-signal");
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let cpus = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
+    let busy: Vec<_> = (0..cpus + cpus / 2)
+        .map(|_| {
+            let stop = std::sync::Arc::clone(&stop);
+            std::thread::spawn(move || {
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    std::hint::spin_loop();
+                }
+            })
+        })
+        .collect();
+    let deadline = std::time::Duration::from_secs(60);
+    let mut wrong = Vec::new();
+    for batch in 0..BATCHES {
+        let runs: Vec<_> = (0..AT_ONCE)
+            .map(|at| {
+                let id = format!("{batch}-{at}");
+                let out = work.join(format!("out.{id}"));
+                let child = start_group_signal_run(&work, &api, &id, &out);
+                (id, out, child, std::time::Instant::now())
+            })
+            .collect();
+        let signalled: Vec<_> = runs
+            .into_iter()
+            .map(|(id, out, mut child, began)| {
+                let markers = [
+                    work.join(format!("inner.{id}")),
+                    work.join(format!("outer.{id}")),
+                ];
+                wait_for_files(&markers, began, deadline);
+                interrupt_group(&mut child);
+                (id, out, child)
+            })
+            .collect();
+        for (id, out, mut child) in signalled {
+            finish(&mut child, deadline);
+            let stdout = std::fs::read_to_string(&out).unwrap_or_default();
+            if stdout != "outer halted inner halted\n" {
+                wrong.push(format!("{id}: {stdout:?}"));
+            }
+        }
+    }
+    stop.store(true, std::sync::atomic::Ordering::Relaxed);
+    for thread in busy {
+        thread.join().expect("a busy thread");
+    }
+    stop_service(&api);
+    assert!(
+        wrong.is_empty(),
+        "{} of {}:\n{wrong:#?}",
+        wrong.len(),
+        BATCHES * AT_ONCE
+    );
+}
+
+/// A group SIGINT that arrives while the inner interpreter waits on its command and the outer
+/// one runs clauses before issuing its own: the halt reaches the outer interpreter at its next
+/// clause, before any command is spawned, and the inner command's clause is halted. The outer
+/// program loops until halted, so the order is fixed: no marker of an outer command may exist.
+#[test]
+#[expect(clippy::disallowed_methods, reason = "this test times real runs")]
+fn a_group_signal_before_the_outer_command_halts_both_interpreters() {
+    let work = scratch().join("group-signal-before");
+    write_group_signal_programs(
+        &work,
+        "do while \\ SysFileExists('inner.'id); call SysSleep 0.01; end\n\
+         call lineout 'ready.'id, 'x'; call lineout 'ready.'id\n\
+         do forever; nop; end\n",
+        "touch outer.'id'; sleep 30",
+    );
+    let api = scratch().join("api-group-signal-before");
+    let deadline = std::time::Duration::from_secs(60);
+    for id in ["a", "b", "c"] {
+        let out = work.join(format!("out.{id}"));
+        let mut child = start_group_signal_run(&work, &api, id, &out);
+        wait_for_files(
+            &[work.join(format!("ready.{id}"))],
+            std::time::Instant::now(),
+            deadline,
+        );
+        interrupt_group(&mut child);
+        finish(&mut child, deadline);
+        assert_eq!(
+            std::fs::read_to_string(&out).unwrap_or_default(),
+            "outer halted inner halted\n",
+            "{id}"
+        );
+        assert!(!work.join(format!("outer.{id}")).exists(), "{id}");
+    }
+    stop_service(&api);
+}
+
+/// A macro an extension adds or drops through the C API reaches a call site that resolved the
+/// name before: the site does not keep its earlier resolution. Matches the oracle.
+#[test]
+fn a_macrospace_change_through_the_c_api_reaches_a_resolved_call_site() {
+    let stdout = run_program(
+        "macro-generation",
+        "m = .M~new\n\
+         do i = 1 to 3\n\
+         \x20 if i = 2 then say 'add' m~add('FOO', 'macro.rex', 1)\n\
+         \x20 if i = 3 then say 'drop' m~drop('FOO')\n\
+         \x20 say foo()\n\
+         end\n\
+         ::class M\n\
+         ::method add external \"LIBRARY orxclassic TestAddMacro\"\n\
+         ::method drop external \"LIBRARY orxclassic TestDropMacro\"\n",
+        &[
+            ("foo.rex", "return 'file'\n"),
+            ("macro.rex", "return 'macro'\n"),
+        ],
+    );
+    assert_eq!(stdout, "file\nadd 0\nmacro\ndrop 0\nfile\n");
+}
+
+/// The C API and the program see one session queue: an extension's query and pull find a line
+/// the program queued while the interpreter held the queue in process, and the program pulls a
+/// line the extension added. Matches the oracle.
+#[test]
+fn the_c_api_and_the_program_share_the_session_queue() {
+    let stdout = run_program(
+        "session-queue",
+        "q = .Q~new\n\
+         queue 'from rexx'\n\
+         say 'count' q~count('SESSION') q~flag\n\
+         say 'pull' q~pull('SESSION') q~flag\n\
+         say 'add' q~add('SESSION', 'from c', 0) queued()\n\
+         parse pull line; say 'line' line\n\
+         ::class Q\n\
+         ::attribute flag get\n\
+         ::method count external \"LIBRARY orxclassic TestQueryQueue\"\n\
+         ::method pull external \"LIBRARY orxclassic TestPullFromQueue\"\n\
+         ::method add external \"LIBRARY orxclassic TestAddQueue\"\n",
+        &[],
+    );
+    assert_eq!(
+        stdout,
+        "count 0 1\npull 0 from rexx\nadd 0 1\nline from c\n"
+    );
+}
+
+/// `RexxStart` in process (`RexxStart`, an extension's native method calling it) and from the
+/// `rexxinstance` driver (`ProcessRexxStart`): arguments, an omitted one, the call type, the
+/// initial environment, a classic subcommand handler using the variable pool, a syntax
+/// error's negated number, and every system exit, registered in the process or from a library.
+/// The oracle's counts: `RexxStart` 20 tests and 60 assertions, `ProcessRexxStart` 20 and 59,
+/// none failing.
+#[test]
+fn rexx_start_runs_programs_in_process_and_from_a_driver() {
+    for (group, assertions) in [("RexxStart", 60), ("ProcessRexxStart", 59)] {
+        let outcome = run_group("API/oo", group, library_path(true));
+        assert!(
+            outcome.failed.is_empty() && outcome.ran == 20 && outcome.assertions == assertions,
+            "{group}: {:?} failed, {} ran, {} assertions:\n{}",
+            outcome.failed,
+            outcome.ran,
+            outcome.assertions,
+            outcome.stdout
+        );
+    }
+}
+
+/// Review Focus 2: `RexxStart` called twice in one process, then from two activities at once,
+/// each in an interpreter of its own. Matches the oracle.
+#[test]
+fn rexx_start_runs_twice_and_from_two_activities_at_once() {
+    let tester =
+        std::fs::read_to_string(repository().join("ootest/ooRexx/API/oo/INVOCATIONTester.cls"))
+            .expect("INVOCATIONTester.cls");
+    let stdout = run_program(
+        "rexx-start-twice",
+        "say .InvocationTester~new~callRexxStart('calc.rex', .array~of(5))\n\
+         say .InvocationTester~new~callRexxStart('calc.rex', .array~of(6))\n\
+         a = .InvocationTester~new~start('callRexxStart', 'calc.rex', .array~of(3))\n\
+         b = .InvocationTester~new~start('callRexxStart', 'calc.rex', .array~of(4))\n\
+         say a~result b~result\n\
+         ::requires 'INVOCATIONTester.cls'\n",
+        &[
+            ("calc.rex", "do 100000; end\nreturn arg(1) * 2 arg()\n"),
+            ("INVOCATIONTester.cls", &tester),
+        ],
+    );
+    assert_eq!(stdout, "10 1\n12 1\n6 1 8 1\n");
+}
+
+/// The instance API from an extension's native method (`INVOCATION`, a second instance nested in
+/// the running one) and from the `rexxinstance` driver (`ProcessInvocation`): an instance
+/// created, a program called through its thread context with arguments, its result or its
+/// condition decoded, and the instance terminated; the call type, the initial environment,
+/// direct, redirecting and registered command environments, a classic subcommand handler, the
+/// instance's own search path and extensions, and every system exit, as context exits and as
+/// registered ones; and `Terminate` after the creating thread detached, from that thread or from
+/// one never attached (`detach_root_terminate`), and a context exit's `Throw`
+/// (`TestContextExitThrow`, spec: native.calls.throw.exit). The oracle's counts: `INVOCATION` 56 tests and 309 assertions,
+/// `ProcessInvocation` 61 and 298, with no failure. `TestLoadLibrary` loads
+/// `rxmath`, which this crate runs in Rust. `TestTerminateOnOtherThreadUninitWaitsForGuard` fails
+/// here and makes neither of its two assertions: the uninit method it waits for sends to an
+/// object of another instance, which this crate refuses (Deviation 85), so that object is never
+/// marked.
+#[test]
+fn the_invocation_group_runs_programs_in_instances() {
+    an_invocation_group_runs_programs_in_instances("INVOCATION", 56, 309, &[]);
+}
+
+#[test]
+fn the_process_invocation_group_runs_programs_in_instances() {
+    an_invocation_group_runs_programs_in_instances(
+        "ProcessInvocation",
+        61,
+        296,
+        &["TESTTERMINATEONOTHERTHREADUNINITWAITSFORGUARD"],
+    );
+}
+
+/// `group` runs `ran` tests making `assertions` assertions, and exactly the tests `refused` fail.
+fn an_invocation_group_runs_programs_in_instances(
+    group: &str,
+    ran: usize,
+    assertions: usize,
+    refused: &[&str],
+) {
+    let outcome = run_group("API/oo", group, library_path(true));
+    let failed: Vec<&str> = outcome.failed.iter().map(String::as_str).collect();
+    assert!(
+        failed == refused && outcome.ran == ran && outcome.assertions == assertions,
+        "{group}: {failed:?} failed, {} ran, {} assertions:\n{}",
+        outcome.ran,
+        outcome.assertions,
+        outcome.stdout
+    );
+}
+
+/// `provoke_locks`: eight threads create an instance at once, each runs a program that leaves
+/// reply activities running, and terminates it, ten rounds over: every instance starts, nothing
+/// hangs (the driver's watchdog exits 99) and nothing crashes.
+#[test]
+fn concurrent_instances_start_run_and_terminate() {
+    let api = scratch().join("api-provoke-locks");
+    let output = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
+        .args(["-k", "5", "300"])
+        .arg(testbinaries().join("provoke_locks"))
+        .arg(testbinaries().join("provoke_locks.rex"))
+        .args(["8", "10", "240"])
+        .current_dir(scratch())
+        .env("REXX_API_DIR", &api)
+        .stdin(Stdio::null())
+        .output()
+        .expect("provoke_locks runs");
+    stop_service(&api);
+    assert!(
+        output.status.success(),
+        "{:?}\n{}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// A driver from `tests/classic_api/`, compiled against the staged `librexx.so.4`.
+fn driver(name: &str) -> PathBuf {
+    driver_linked(name, name, &["-lrexx", "-lrexxapi"])
+}
+
+/// The driver `name` from `tests/classic_api/`, built as `out` with `flags` ending the command
+/// line (`-l` options in that order), against the staged libraries and this repository's
+/// `include/`, with warnings fatal.
+fn driver_linked(name: &str, out: &str, flags: &[&str]) -> PathBuf {
+    let source =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("tests/classic_api/{name}.cpp"));
+    let out = staged().join(out);
+    let api = repository().join("include");
+    let output = Command::new("c++")
+        .arg("-o")
+        .arg(&out)
+        .arg(&source)
+        .arg(format!("-I{}", api.display()))
+        .arg(format!("-I{}", api.join("platform/unix").display()))
+        .arg(format!("-L{}", staged().display()))
+        .arg(format!("-Wl,-rpath,{}", staged().display()))
+        .args(["-Wall", "-Werror", "-pthread"])
+        .args(flags)
+        .output()
+        .expect("c++ runs");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    out
+}
+
+/// Runs the driver `name` from a directory holding `files`, with `arguments`.
+fn run_driver(name: &str, files: &[(&str, &str)], arguments: &[&str]) -> std::process::Output {
+    run_binary(&driver(name), name, files, arguments)
+}
+
+/// Runs `binary`, a driver, as `name` from a directory holding `files`, with `arguments`.
+/// glibc's allocator fills freed blocks with a pattern (`MALLOC_PERTURB_`), so a driver reading
+/// memory the interpreter freed reads that pattern rather than whatever was there before.
+fn run_binary(
+    binary: &Path,
+    name: &str,
+    files: &[(&str, &str)],
+    arguments: &[&str],
+) -> std::process::Output {
+    run_binary_with(binary, name, files, arguments, &[], |_| {})
+}
+
+/// [`run_binary`], with `env` set, `prepare` run on the driver's directory once `files` are in
+/// it, and that directory on `LD_LIBRARY_PATH`, so a library `prepare` builds there is found.
+fn run_binary_with(
+    binary: &Path,
+    name: &str,
+    files: &[(&str, &str)],
+    arguments: &[&str],
+    env: &[(&str, &str)],
+    prepare: impl FnOnce(&Path),
+) -> std::process::Output {
+    let dir = scratch().join(format!("driver-{name}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the driver's directory");
+    for (file, text) in files {
+        std::fs::write(dir.join(file), text).expect("a program written");
+    }
+    prepare(&dir);
+    let api = scratch().join(format!("api-{name}"));
+    let output = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
+        .args(["-k", "5", "60"])
+        .arg(binary)
+        .args(arguments)
+        .current_dir(&dir)
+        .env("LD_LIBRARY_PATH", &dir)
+        .envs(env.iter().copied())
+        .env("REXX_API_DIR", &api)
+        .env("MALLOC_PERTURB_", "165")
+        .stdin(Stdio::null())
+        .output()
+        .expect("the driver runs");
+    stop_service(&api);
+    output
+}
+
+/// A program linked against `librexxapi.so.4` before `librexx.so.4`, after it, against
+/// `librexx.so.4` alone, or against `librexxapi.so.4` alone (finding `RexxStart` in the
+/// `librexx.so.4` loaded as its dependency) registers a function with `RexxRegisterFunctionExe`
+/// and calls it from a program `RexxStart` runs: `librexx.so.4` owns the one API state and
+/// `librexxapi.so.4` forwards to it. The oracle answers as here in both two-library orders; it links neither
+/// single-library form (its `librexx.so.4` exports no registration, its `librexxapi.so.4` no
+/// `RexxStart`).
+#[test]
+fn a_registration_reaches_rexx_start_in_every_link_order() {
+    for (out, libraries) in [
+        ("order-rexx-first", &["-lrexx", "-lrexxapi"][..]),
+        ("order-rexxapi-first", &["-lrexxapi", "-lrexx"][..]),
+        ("order-rexx-alone", &["-lrexx"][..]),
+        (
+            "order-rexxapi-alone",
+            &["-DFIND_REXXSTART", "-lrexxapi", "-ldl"][..],
+        ),
+    ] {
+        let binary = driver_linked("order", out, libraries);
+        let output = run_binary(&binary, out, &[], &[]);
+        assert!(output.status.success(), "{out}: {output:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout),
+            "register 0 query 0\ncode 0 result fromC\nderegister 0\n",
+            "{out}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
+
+/// `RexxCreateInterpreter`'s `REGISTER_LIBRARY` option: the embedder's package table serves a
+/// program's `::requires 'mylib' LIBRARY`, and then a program without the directive. An unknown
+/// option name ends the list, so an `INITIAL_ADDRESS_ENVIRONMENT` after it is not read, where
+/// alone it is. Measured on the oracle with the same driver; ours dropped the library option and
+/// raised Error 43.1, and read options past an unknown one.
+#[test]
+fn an_embedders_registered_library_serves_its_programs() {
+    let output = run_driver("reglib", &[("address.rex", "return address()\n")], &[]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "requires: fromlib\nplain: fromlib\nafter unknown: sh\nknown: ELSEWHERE\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+// spec: env.invocation.heap-limit, env.invocation.heap-limit.raise
+/// The C API reads the host's limit. In a later program, the halt exit sees
+/// the array assigned by the clause whose collection leaves a 5.0 pending.
+#[test]
+fn an_embedded_heap_limit_runs_the_halt_exit_before_raising() {
+    let output = run_binary_with(
+        &driver("heap_limit"),
+        "heap_limit",
+        &[
+            (
+                "request.rex",
+                "return copies('x', 17 * 1024 * 1024)~length\n",
+            ),
+            (
+                "collect.rex",
+                "step = 6 * 1024 * 1024\n\
+                 held = .array~of(copies('x', step), copies('y', step), \
+                 copies('z', step), gc('force'))\nreturn 0\n",
+            ),
+        ],
+        &[],
+        &[(interrexx::HEAP_LIMIT_ENV, "16M")],
+        |_| {},
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "request condition 5.0\ncollect condition 5.0\nexit saw assignment 1\n"
+    );
+}
+
+// spec: native.calls.condition-object
+/// A context `SAY` exit that raises `ERROR` from a condition object whose `RC` is an array: a
+/// `CALL ON` trap and a `SIGNAL ON` trap each get that array as the condition object's `RC` and
+/// as the `RC` variable, and with no trap the array goes to no later condition. Measured on the
+/// oracle with the same driver and program.
+#[test]
+fn an_exit_raises_a_condition_object_with_its_rc_object() {
+    let output = run_driver(
+        "exit_rc",
+        &[(
+            "exit_rc.rex",
+            "call on error name h\n\
+             say 'raise'\n\
+             call off error\n\
+             say 'raise'\n\
+             signal on syntax name t\n\
+             x = 1 / 0\n\
+             t: say condition('o')~code condition('o')~rc~class~id\n\
+             signal on error name s\n\
+             say 'raise'\n\
+             exit\n\
+             h: say 'handler' condition('o')~rc~class~id rc~class~id\n\
+             return\n\
+             s: say 'signal' condition('o')~rc~class~id rc~class~id\n",
+        )],
+        &[],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "handler Array Array\n42.3 String\nsignal Array Array\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// A native `+` that assigns its receiver's object variable `K` with `SetObjectVariable`, sent
+/// from `t.k = t.k + 1` in a method of the same class that exposes `k`: the write takes its tail
+/// from `k` as the native left it, so it lands on `t.B` and `t.A` keeps the stem's default.
+/// Measured on the oracle with the same driver.
+#[test]
+fn a_native_operator_that_assigns_the_tail_variable_moves_the_write() {
+    let output = run_driver("tailvar", &[], &[]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "ADDER 1 B\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// A C program's stdio output and the output of the programs it runs with `RexxStart` land in
+/// the order they were written, with standard output and error sent to files, where stdio holds
+/// the C program's lines back until something flushes them. Measured on the oracle with the same
+/// driver; ours wrote every C line on standard output after all of Rexx's. (Sent to one file, the
+/// oracle also puts a program's `SAY` before its later `.STDERR` line; ours hands a redirected
+/// standard output over in blocks, Deviation 40.)
+#[test]
+fn c_stdio_and_rexx_output_keep_their_order_in_files() {
+    let binary = driver("stdio");
+    let dir = scratch().join("driver-stdio");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the driver's directory");
+    let (out, err) = (dir.join("out.txt"), dir.join("err.txt"));
+    let api = scratch().join("api-stdio");
+    let status = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
+        .args(["-k", "5", "60"])
+        .arg(binary)
+        .current_dir(&dir)
+        .env("REXX_API_DIR", &api)
+        .stdin(Stdio::null())
+        .stdout(std::fs::File::create(&out).expect("the output file"))
+        .stderr(std::fs::File::create(&err).expect("the error file"))
+        .status()
+        .expect("the driver runs");
+    stop_service(&api);
+    assert!(status.success(), "{status:?}");
+    assert_eq!(
+        std::fs::read_to_string(&out).expect("the output"),
+        "c one\nrexx one\nc two\nrexx two\nrexx three\nc three\nc four\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&err).expect("the error output"),
+        "c err one\nrexx err one\nrexx err two\n"
+    );
+}
+
+// spec: instr.say.deviation.40
+/// With `REXX_UNBUFFERED` set and standard output not a terminal, what a program wrote lands
+/// before what native code writes next, as ooRexx writes it: after `CallProgram`,
+/// `SendMessage`, `LoadPackage`, `LoadPackageFromData` and `RexxCallBack` return, and in a
+/// native routine, a classic function, a context command handler, a termination exit and a
+/// package's loader. A partial line on standard error lands before a classic function's error
+/// line. Measured on the oracle with the same driver.
+#[test]
+fn rexx_output_lands_before_the_native_code_that_follows() {
+    let output = run_binary_with(
+        &driver("callprogram_stdio"),
+        "callprogram_stdio",
+        &[
+            ("p.rex", "say 'rexx p'\n"),
+            (
+                "q.rex",
+                "say 'rexx before'\ncall cprint\nsay 'rexx after'\n::requires 'clib' LIBRARY\n",
+            ),
+            (
+                "s.rex",
+                "say 'rexx classic'\ncall cfunc\nsay 'rexx command'\naddress CENV 'x'\n\
+                 call charout 'STDERR', 'e '\ncall cerr\nsay 'rexx hook'\n\
+                 p = .package~new('hp', \"::requires 'hooklib' LIBRARY\")\ncall cback\n\
+                 say 'rexx end'\nexit\nlbl: say 'rexx callback'; return 0\n",
+            ),
+            ("lp.rex", "say 'rexx prologue'\n"),
+        ],
+        &[],
+        &[(interrexx::UNBUFFERED_ENV, "1")],
+        |dir| {
+            let source =
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/classic_api/hooklib.cpp");
+            let api = repository().join("include");
+            let built = Command::new("c++")
+                .args(["-shared", "-fPIC", "-Wall", "-Werror"])
+                .arg(format!("-I{}", api.display()))
+                .arg(format!("-I{}", api.join("platform/unix").display()))
+                .arg(&source)
+                .arg("-o")
+                .arg(dir.join(format!("libhooklib{}", std::env::consts::DLL_SUFFIX)))
+                .output()
+                .expect("c++ runs");
+            assert!(
+                built.status.success(),
+                "{}",
+                String::from_utf8_lossy(&built.stderr)
+            );
+        },
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "c one\nrexx p\nc two\nrexx before\nc inside\nrexx after\nc three\nrexx send\nc send\n\
+         rexx prologue\nc after load\nrexx data prologue\nc after data\nc four\nrexx classic\n\
+         c classic\nrexx command\nc command\nrexx hook\nc loader\nc exit\nrexx callback\n\
+         c after callback\nrexx end\nc exit\nc after program\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "e c err\n");
+}
+
+/// `RexxStart`'s result into a caller's buffer: one exactly the result's length gets a new block
+/// and is left untouched, one a byte longer takes the result and its NUL and nothing past them,
+/// a shorter one gets a new block. The bytes after each buffer are checked. Measured on the
+/// oracle with the same driver.
+#[test]
+fn rexx_start_writes_a_result_buffer_only_where_it_has_room_for_the_nul() {
+    let output = run_driver("resultbuf", &[], &[]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "size 3: new block length 3 value abc block XXXXXXXX\n\
+         size 4: in buffer length 3 value abc block abc0XXXX\n\
+         size 2: new block length 3 value abc block XXXXXXXX\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// Review Focus 4: a thread the instance never saw attaches, calls a program through the
+/// context it is given, and detaches; `Terminate`, called while that thread is attached but
+/// idle, returns without waiting for it, and its later `DetachThread` is harmless. The order
+/// is the oracle's.
+#[test]
+fn a_foreign_thread_attaches_and_terminate_does_not_wait_for_it() {
+    let output = run_driver(
+        "attach",
+        &[("double.rex", "parse arg n\nreturn n * 2\n")],
+        &["double.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "attach 1 result 42\nterminating\nterminated\ndetaching\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+/// A thread still attached when its instance terminates detaches afterwards, then calls through
+/// the instance it was handed, and the creating thread terminates the instance again: the thread
+/// context, the instance and the tables they link outlive `Terminate`, with the heap churned
+/// between. Before, `Terminate` freed the root context's allocation and its function table, and
+/// the late `DetachThread` called through freed memory (SIGSEGV). The output is the oracle's,
+/// measured with the same driver.
+#[test]
+fn an_attached_threads_context_and_instance_outlive_terminate() {
+    let output = run_driver(
+        "attach_after",
+        &[("double.rex", "parse arg n\nreturn n * 2\n")],
+        &["double.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "attach 1 result 42\nterminating\nterminated\ndetaching\ndetached\n\
+         version through the instance ok\nterminated again\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+// spec: instr.trace.setting.labels
+/// A program `CallProgram` runs is not announced under `TRACE R`, as a program the `rexx` command
+/// runs is not: no `>I>` line before its first clause and no `<I<` line after its `EXIT`. A
+/// `::ROUTINE` it calls still is. Measured on the oracle with the same driver and programs.
+#[test]
+fn a_program_callprogram_runs_announces_no_entry() {
+    let output = run_driver(
+        "callprogram_trace",
+        &[
+            ("p.rex", "trace r\nsay 'x'\nexit 3\n"),
+            (
+                "q.rex",
+                "trace r\ncall r\nexit\n::routine r\ntrace r\nsay 'in r'\n",
+            ),
+        ],
+        &["p.rex", "q.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "x\nin r\n");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let lines: Vec<&str> = stderr.lines().map(str::trim_start).collect();
+    assert_eq!(
+        lines[..4],
+        [
+            "2 *-* say 'x'",
+            ">>>   \"x\"",
+            "3 *-* exit 3",
+            ">>>   \"3\""
+        ],
+        "{stderr}"
+    );
+    assert_eq!(lines[4], "2 *-* call r", "{stderr}");
+    assert!(lines[5].starts_with(">I> Routine \"R\""), "{stderr}");
+    assert_eq!(
+        lines[6..8],
+        ["6 *-* say 'in r'", ">>>   \"in r\""],
+        "{stderr}"
+    );
+    assert!(lines[8].starts_with("<I< Routine \"R\""), "{stderr}");
+    assert_eq!(lines[9..], ["3 *-* exit"], "{stderr}");
+}
+
+/// Under `TRACE R`, a program `RexxStart` runs announces no entry whatever call type the
+/// embedding passes, `RXSUBROUTINE` and `RXFUNCTION` as much as `RXCOMMAND`; a `::ROUTINE` it
+/// calls still does. Measured on the oracle with the same driver and programs (#1325).
+#[test]
+fn a_program_rexxstart_runs_announces_no_entry_for_any_call_type() {
+    let output = run_driver(
+        "rexxstart_trace",
+        &[
+            ("p.rex", "trace r\nsay 'x'\nexit 3\n"),
+            (
+                "q.rex",
+                "trace r\ncall r\nexit\n::routine r\ntrace r\nsay 'in r'\n",
+            ),
+        ],
+        &["p.rex", "q.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "x\nx\nx\nin r\nin r\nin r\n"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let lines: Vec<&str> = stderr.lines().map(str::trim_start).collect();
+    let runs: Vec<&[&str]> = lines
+        .split(|line| line.starts_with("-- "))
+        .skip(1)
+        .collect();
+    assert_eq!(runs.len(), 6, "{stderr}");
+    for run in &runs[..3] {
+        assert_eq!(
+            **run,
+            [
+                "2 *-* say 'x'",
+                ">>>   \"x\"",
+                "3 *-* exit 3",
+                ">>>   \"3\""
+            ],
+            "{stderr}"
+        );
+    }
+    for run in &runs[3..] {
+        assert_eq!(run.len(), 6, "{stderr}");
+        assert_eq!(run[0], "2 *-* call r", "{stderr}");
+        assert!(run[1].starts_with(">I> Routine \"R\""), "{stderr}");
+        assert_eq!(
+            run[2..4],
+            ["6 *-* say 'in r'", ">>>   \"in r\""],
+            "{stderr}"
+        );
+        assert!(run[4].starts_with("<I< Routine \"R\""), "{stderr}");
+        assert_eq!(run[5], "3 *-* exit", "{stderr}");
+    }
+}
+
+/// Review Focus 5: two instances in one process. `.local` is each instance's own, and so is
+/// `.environment` (Deviation 85; the oracle's second instance sees the first's entry), and a
+/// SIGINT to the process halts a program running in each.
+#[test]
+fn two_instances_keep_their_environments_and_both_take_a_halt() {
+    let output = run_driver(
+        "two",
+        &[
+            (
+                "set.rex",
+                ".environment~setEntry('RF5ENV', 'one')\n.local~setEntry('RF5LOCAL', 'one')\n\
+                 return .environment~hasEntry('RF5ENV') .local~hasEntry('RF5LOCAL')\n",
+            ),
+            (
+                "see.rex",
+                "return .environment~hasEntry('RF5ENV') .local~hasEntry('RF5LOCAL')\n",
+            ),
+            ("loop.rex", "do forever\n  call SysSleep 0.01\nend\n"),
+        ],
+        &["set.rex", "see.rex", "loop.rex"],
+    );
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let mut lines: Vec<&str> = stdout.lines().collect();
+    assert_eq!(
+        lines[..3],
+        ["first 1 1", "second 0 0", "first again 1 1"],
+        "{stdout}"
+    );
+    assert_eq!(lines.pop(), Some("done"), "{stdout}");
+    let mut loops = lines.split_off(3);
+    loops.sort_unstable();
+    assert_eq!(
+        loops,
+        [
+            "first loop condition SYNTAX",
+            "second loop condition SYNTAX"
+        ],
+        "{stdout}"
+    );
+}
+
+/// The rest of the classic family, from a driver: `RexxGetErrorMessage`,
+/// `RexxGetErrorMessageByNumber` and `RexxGetVersionInformation`; `RexxStart`'s leading-blank
+/// argument, its emptied result, its `//T` translation, an in-store source's image reused and
+/// the macrospace an empty pair names; `RexxTranslateInstoreProgram`, `RexxTranslateProgram`
+/// and `RexxCompileProgram` and the images they write run; `RexxSetHalt`, `RexxSetTrace` and
+/// `RexxResetTrace` naming the thread a program runs on, from another thread and from a
+/// function the program calls. Standard output and error are the oracle's, measured with the
+/// same driver built against it.
+#[test]
+fn the_classic_family_answers_as_the_oracle_does() {
+    let output = run_driver(
+        "family",
+        &[
+            (
+                "good.rex",
+                "say \"good ran\" arg(1)\nreturn \"res\" arg(1)\n",
+            ),
+            ("bad.rex", "say \"bad\"\nif then\n"),
+            ("nores.rex", "say \"noresult\"\n"),
+            (
+                "loop.rex",
+                "signal on halt\ndo forever\n  if time(\"E\") > 5 then return \"not halted\"\nend\n\
+                 halt: return \"halted at\" condition(\"D\")\n",
+            ),
+            (
+                "self.rex",
+                "signal on halt\nx = selfhalt()\nsay \"after selfhalt\" x\nreturn \"not halted\"\n\
+                 halt: return \"halted\" x\n",
+            ),
+            (
+                "trace.rex",
+                "x = selftrace()\na = 1 + 1\ny = selftrace(1)\nb = trace()\nreturn x y b\n",
+            ),
+        ],
+        &[],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        expand(FAMILY_STDOUT)
+            .replace("<version>", env!("CARGO_PKG_VERSION"))
+            .replace(
+                "5.3.0 compatible)",
+                if interrexx::NIGHTLY {
+                    "5.3.0 compatible) (nightly)"
+                } else {
+                    "5.3.0 compatible)"
+                }
+            )
+    );
+    let dir = scratch().join("driver-family");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stderr),
+        expand(&FAMILY_STDERR.replace("{dir}", &dir.display().to_string()))
+    );
+}
+
+/// `RexxSetHalt` naming the thread a native function runs on, from a thread the function starts
+/// and joins, in a program `CallProgram` runs (no `RexxStart`): it answers 0 and the function's
+/// activity is halted at its next clause (PR 4 review M6). Before, only a halt naming the calling
+/// thread reached a native call, and this one answered 1 and halted nothing. Standard output is
+/// the oracle's, measured with the same driver built against it.
+#[test]
+fn a_halt_from_another_thread_reaches_a_native_calls_activity() {
+    let output = run_driver(
+        "otherhalt",
+        &[(
+            "other.rex",
+            "signal on halt\nx = otherhalt()\nsay 'after' x\nreturn 'not halted'\n\
+             halt: return 'halted' x\n",
+        )],
+        &[],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "halt from another thread=0\nresult halted back\n"
+    );
+}
+
+/// The `haltclear` driver, built as `out` (a name no other test builds, so that one test does
+/// not write it while another runs it), run once for each of `files`: what a program says can
+/// reach standard output after the driver's line for the next program. The runs' standard
+/// output, in order.
+fn halt_clear_runs(out: &str, files: &[(&str, &str)]) -> String {
+    let binary = driver_linked("haltclear", out, &["-lrexx", "-lrexxapi"]);
+    let mut stdout = String::new();
+    for file in files {
+        // Unbuffered, so the program's lines and the driver's `clear` come out in the order they
+        // happen (Deviation 40), as the oracle's do.
+        let output = run_binary_with(
+            &binary,
+            out,
+            &[*file],
+            &[file.0],
+            &[("REXX_UNBUFFERED", "1")],
+            |_| {},
+        );
+        assert!(output.status.success(), "{output:?}");
+        stdout.push_str(&String::from_utf8_lossy(&output.stdout));
+    }
+    stdout
+}
+
+/// A halt the RXHLT exit holds, set once the program assigns `ARM` and held until the exit's
+/// clear is called (`haltclear`): a CATCH HALT clause taking it calls the clear, as a trap
+/// taking it does, so the clause runs to its end and the program goes on. Standard output is the
+/// oracle's (r13624), measured with the same driver built against it.
+#[test]
+fn a_catch_taking_a_halt_calls_the_halt_exits_clear() {
+    // spec: native.calls.halt.clear
+    let caught = "do\n  arm = 1\n  do i = 1 to 3; nop; end\n  say 'not halted'\n\
+                  catch halt\n  say 'caught' condition('c')\n  do i = 1 to 2; nop; end\nend\n\
+                  say 'after'\n";
+    let trapped =
+        format!("call on halt name trapped\n{caught}exit\ntrapped: say 'trapped'; return\n");
+    let stdout = halt_clear_runs(
+        "haltclear-catch",
+        &[("caught.rex", caught), ("trapped.rex", &trapped)],
+    );
+    assert_eq!(
+        stdout,
+        "-- caught.rex\nclear\ncaught HALT\nafter\n-- trapped.rex\nclear\ncaught HALT\nafter\n"
+    );
+}
+
+/// A halt the RXHLT exit answers at the end of a clause that also queued a `CALL ON` handler
+/// (`haltclear`, armed by the clause): where the handler is an internal routine, the halt is
+/// raised as the routine starts, at its label, so none of the routine runs untrapped, a
+/// `SIGNAL ON HALT` label sees the label's line in `SIGL`, and a `CALL ON HALT` handler runs
+/// after the routine's first clause. A handler that is a `::routine` runs whole first. Standard
+/// output is the oracle's (r13624), measured with the same driver built against it, apart from
+/// `caught.rex`, where ooRexx calls the clear and goes on with the block's next clause without
+/// running the CATCH clause (Deviation 193).
+#[test]
+fn a_halt_after_a_clause_that_queued_a_handler_is_raised_as_the_handler_starts() {
+    // spec: cond.halt.raise.handlers
+    // spec: cond.halt.deviation.193
+    let clause = "x = linein('/nonexistent/zz') || value('ARM', 1)\n";
+    let handler = "notready:\n  say 'h1'\n  say 'h2'\n  return\n";
+    let untrapped = format!("call on notready\n{clause}say 'after'\nexit\n{handler}");
+    let signalled = format!(
+        "call on notready\nsignal on halt\n{clause}say 'after'\nexit\n\
+         halt: say 'halt label' sigl condition('c'); exit\n{handler}"
+    );
+    let called = format!(
+        "call on notready\ncall on halt name hh\n{clause}say 'after'\nexit\n\
+         hh: say 'hh' sigl; return\n{handler}"
+    );
+    let routine = format!(
+        "call on notready name r\n{clause}say 'after'\nexit\n\
+         ::routine r\n  say 'r1'\n  say 'r2'\n  return\n"
+    );
+    let caught = format!(
+        "call on notready\ndo\n  {clause}  say 'next in block'\ncatch halt\n\
+         say 'caught' condition('c')\nend\nsay 'after'\nexit\n{handler}"
+    );
+    let stdout = halt_clear_runs(
+        "haltclear-handler",
+        &[
+            ("untrapped.rex", &untrapped),
+            ("signalled.rex", &signalled),
+            ("called.rex", &called),
+            ("routine.rex", &routine),
+            ("caught.rex", &caught),
+        ],
+    );
+    assert_eq!(
+        stdout,
+        "-- untrapped.rex\ncondition 4.1\n\
+         -- signalled.rex\nclear\nhalt label 7 HALT\n\
+         -- called.rex\nclear\nh1\nhh 8\nh2\nafter\n\
+         -- routine.rex\nr1\nr2\ncondition 4.1\n\
+         -- caught.rex\nclear\ncaught HALT\nafter\n"
+    );
+}
+
+/// A halt the RXHLT exit holds (`haltclear`), set by the only clause of an `INTERPRET`'s text:
+/// the exit's clear is called as the `CALL ON HALT` trap takes it at that clause's end, and the
+/// condition it leaves waiting when the text ends is delivered at the `INTERPRET` clause's end,
+/// with `SIGL` that clause's line (Deviation 199). Standard output is the oracle's (r13624),
+/// measured with the same driver built against it.
+#[test]
+fn a_halt_left_waiting_when_an_interpret_ends_is_delivered_at_the_clause() {
+    // spec: instr.interpret.deviation.199
+    let program = "call on halt name hh\ninterpret \"x = value('ARM', 1)\"\nsay 'after'\nexit\n\
+                   hh: say 'hh' sigl; return\n";
+    let stdout = halt_clear_runs("haltclear-interpret", &[("left.rex", program)]);
+    assert_eq!(stdout, "-- left.rex\nclear\nhh 2\nafter\n");
+}
+
+/// A `HALT` that a `RAISE` in a `::routine` or a method offers its caller, taken there by a
+/// trap or a CATCH clause, calls the halt exit's clear once, with no halt request pending
+/// (`haltclear`, whose flag these programs never arm but one). So does a `RAISE PROPAGATE` of a
+/// halt a routine's trap took, a `RAISE` in the routine it called or a halt request, after the
+/// clear that trap's taking called. A `HALT` that
+/// nothing in the caller takes, a `RAISE` in an internal routine, one two levels down and one the
+/// caller's CATCH SYNTAX meets only as error 4.1 call no clear. Standard output is the oracle's
+/// (r13624), measured with the same driver built against it.
+#[test]
+fn a_raised_halt_the_caller_takes_calls_the_halt_exits_clear() {
+    // spec: native.calls.halt.clear
+    let files: &[(&str, &str)] = &[
+        (
+            "rcatch.rex",
+            "do\n  call r\n  say 'not caught'\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\nexit\n::routine r\n  raise halt\n  say 'not here'\n",
+        ),
+        (
+            "rsignal.rex",
+            "signal on halt\ncall r\nsay 'no'\nexit\nhalt: say 'signal trap' sigl; exit\n::routine r\n  raise halt\n",
+        ),
+        (
+            "rret.rex",
+            "call on halt\nsay r()\nsay 'after'\nexit\nhalt: say 'call trap'; return\n::routine r\n  raise halt return 'RV'\n",
+        ),
+        (
+            "rmethod.rex",
+            "do\n  .o~m\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\n::class o\n::method m class\n  raise halt\n",
+        ),
+        (
+            "rany.rex",
+            "do\n  call r\ncatch any\n  say 'caught' condition('c')\nend\nsay 'after'\nexit\n::routine r\n  raise halt\n",
+        ),
+        (
+            "rintcaller.rex",
+            "signal on halt\ncall i\nsay 'no'\nexit\ni: call r; say 'no2'; return\nhalt: say 'signal trap'; exit\n::routine r\n  raise halt\n",
+        ),
+        (
+            "rprop.rex",
+            "do\n  call r\ncatch halt\n  say 'caught' condition('c') .taken\nend\nsay 'after'\nexit\n::routine r\n  signal on halt\n  call s\n  exit\nhalt: .local~taken = 'by r'; raise propagate\n::routine s\n  raise halt\n",
+        ),
+        (
+            "rpropreq.rex",
+            "do\n  call r\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\nexit\n::routine r\n  signal on halt\n  arm = 1\n  do i = 1 to 3; nop; end\n  exit\nhalt: raise propagate\n",
+        ),
+        (
+            "rnone.rex",
+            "call r\nsay 'after'\nexit\n::routine r\n  raise halt\n",
+        ),
+        (
+            "rinternal.rex",
+            "do\n  call r\ncatch halt\n  say 'caught'\nend\nsay 'after'\nexit\nr: raise halt\n",
+        ),
+        (
+            "rnested.rex",
+            "do\n  call r\ncatch halt\n  say 'caught'\nend\nexit\n::routine r\n  call s\n::routine s\n  raise halt\n",
+        ),
+        (
+            "rsyn.rex",
+            "do\n  call r\ncatch syntax\n  say 'caught syntax'\nend\nsay 'after'\nexit\n::routine r\n  raise halt\n",
+        ),
+    ];
+    assert_eq!(
+        halt_clear_runs("haltclear-raise", files),
+        "-- rcatch.rex\nclear\ncaught HALT\nafter\n-- rsignal.rex\nclear\nsignal trap 2\n-- rret.rex\nclear\nRV\ncall trap\nafter\n-- rmethod.rex\nclear\ncaught HALT\nafter\n-- rany.rex\nclear\ncaught HALT\nafter\n-- rintcaller.rex\nclear\nsignal trap\n-- rprop.rex\nclear\nclear\ncaught HALT by r\nafter\n-- rpropreq.rex\nclear\nclear\ncaught HALT\nafter\n-- rnone.rex\ncondition 4.1\n-- rinternal.rex\ncondition 4.1\n-- rnested.rex\ncondition 4.1\n-- rsyn.rex\ncaught syntax\nafter\n"
+    );
+}
+
+/// A thrown `HALT` calls the halt exit's clear at each level that takes it, a trap or a CATCH
+/// clause: in the same activation, in the caller of an internal routine, a `::routine` or a
+/// method, two levels up, and again at the level a `THROW PROPAGATE` or a trap's
+/// `RAISE PROPAGATE` passes it to (`haltclear`, whose flag these programs never arm). One that
+/// only a `CALL ON HALT` trap or a CATCH SYNTAX clause meets, or that nothing takes, calls none,
+/// and the driver sees no condition. One that meets a `SIGNAL ON HALT NAME` trap whose label is
+/// missing calls it before the 16.1. Where a program sets `.TAKEN`, it says so after the last
+/// clear. Standard output is the oracle's (r13624), measured with the same driver built against
+/// it.
+#[test]
+fn a_thrown_halt_calls_the_halt_exits_clear_where_it_is_taken() {
+    // spec: native.calls.halt.clear
+    let files: &[(&str, &str)] = &[
+        (
+            "tcatch.rex",
+            "do\n  call r\n  say 'not caught'\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\nexit\n::routine r\n  throw halt\n  say 'not here'\n",
+        ),
+        (
+            "tsignal.rex",
+            "signal on halt\ncall r\nsay 'no'\nexit\nhalt: say 'signal trap' sigl; exit\n::routine r\n  throw halt\n",
+        ),
+        (
+            "tsame.rex",
+            "do\n  throw halt\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\n",
+        ),
+        (
+            "tsamesig.rex",
+            "signal on halt\nthrow halt\nsay 'no'\nexit\nhalt: say 'signal trap' sigl; exit\n",
+        ),
+        (
+            "tinternal.rex",
+            "do\n  call i\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\nexit\ni: throw halt\n",
+        ),
+        (
+            "tnested.rex",
+            "do\n  call r\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\nexit\n::routine r\n  call s\n::routine s\n  throw halt\n",
+        ),
+        (
+            "tmethod.rex",
+            "do\n  .o~m\ncatch halt\n  say 'caught' condition('c')\nend\nsay 'after'\n::class o\n::method m class\n  throw halt\n",
+        ),
+        (
+            "tany.rex",
+            "do\n  call r\ncatch any\n  say 'caught' condition('c')\nend\nsay 'after'\nexit\n::routine r\n  throw halt\n",
+        ),
+        (
+            "tprop.rex",
+            "do\n  call r\ncatch halt\n  say 'caught' condition('c') .taken\nend\nsay 'after'\nexit\n::routine r\n  do\n    throw halt\n  catch halt\n    .local~taken = 'by r'\n    throw propagate\n  end\n",
+        ),
+        (
+            "tsameprop.rex",
+            "do\n  do\n    throw halt\n  catch halt\n    .local~taken = 'inner'\n    throw propagate\n  end\ncatch halt\n  say 'caught' condition('c') .taken\nend\nsay 'after'\n",
+        ),
+        (
+            "tsigprop.rex",
+            "do\n  call r\ncatch halt\n  say 'caught' condition('c') .taken\nend\nsay 'after'\nexit\n::routine r\n  signal on halt\n  throw halt\n  exit\nhalt: .local~taken = 'by r'; raise propagate\n",
+        ),
+        (
+            "tcallon.rex",
+            "call on halt\ncall r\nsay 'after'\nexit\nhalt: say 'call trap'; return\n::routine r\n  throw halt\n",
+        ),
+        (
+            "tsamecall.rex",
+            "call on halt\nthrow halt\nsay 'after'\nexit\nhalt: say 'call trap'; return\n",
+        ),
+        (
+            "tsyn.rex",
+            "do\n  throw halt\ncatch syntax\n  say 'caught syntax'\nend\nsay 'after'\n",
+        ),
+        (
+            "tnone.rex",
+            "call r\nsay 'after'\nexit\n::routine r\n  throw halt\n",
+        ),
+        (
+            "tnolab.rex",
+            "signal on halt name nolab\nthrow halt\nsay 'no'\n",
+        ),
+        (
+            "tnolabr.rex",
+            "signal on halt name nolab\ncall r\nsay 'no'\nexit\n::routine r\n  throw halt\n",
+        ),
+        (
+            "tnolabsyn.rex",
+            "signal on syntax\nsignal on halt name nolab\nthrow halt\nsay 'no'\nexit\nsyntax: say 'syntax trap' condition('c') rc; exit\n",
+        ),
+    ];
+    assert_eq!(
+        halt_clear_runs("haltclear-throw", files),
+        "-- tcatch.rex\nclear\ncaught HALT\nafter\n-- tsignal.rex\nclear\nsignal trap 2\n\
+         -- tsame.rex\nclear\ncaught HALT\nafter\n-- tsamesig.rex\nclear\nsignal trap 2\n\
+         -- tinternal.rex\nclear\ncaught HALT\nafter\n-- tnested.rex\nclear\ncaught HALT\nafter\n\
+         -- tmethod.rex\nclear\ncaught HALT\nafter\n-- tany.rex\nclear\ncaught HALT\nafter\n\
+         -- tprop.rex\nclear\nclear\ncaught HALT by r\nafter\n\
+         -- tsameprop.rex\nclear\nclear\ncaught HALT inner\nafter\n\
+         -- tsigprop.rex\nclear\nclear\ncaught HALT by r\nafter\n\
+         -- tcallon.rex\ncondition 0.0\n-- tsamecall.rex\ncondition 0.0\n\
+         -- tsyn.rex\ncondition 0.0\n-- tnone.rex\ncondition 0.0\n\
+         -- tnolab.rex\nclear\ncondition 16.1\n-- tnolabr.rex\nclear\ncondition 16.1\n\
+         -- tnolabsyn.rex\nclear\nsyntax trap SYNTAX 16\n"
+    );
+}
+
+/// `callrexx1`, the classic sample (`samples/api/classic/unix/callrexx`), built against our
+/// libraries and run from a copy of its directory with every prompt answered: each `RexxStart`
+/// answers as on the oracle -- results the program returns into a null, a large enough and a
+/// too-small buffer, arguments, an in-store source and then its image alone -- through the
+/// eighth call, which loads a macro. The oracle then ends with SIGSEGV running that macro from
+/// the macrospace, where ours runs it and goes on to delete it.
+#[test]
+fn callrexx1_runs_as_on_the_oracle() {
+    let sample = repository().join("third_party/ooRexx/samples/api/classic/unix/callrexx");
+    let dir = scratch().join("callrexx1");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the sample's directory");
+    for entry in std::fs::read_dir(&sample).expect("the sample's sources") {
+        let path = entry.expect("an entry").path();
+        if path.extension().is_some_and(|extension| extension == "rex") {
+            std::fs::copy(&path, dir.join(path.file_name().expect("a name"))).expect("a copy");
+        }
+    }
+    let api = scratch().join("api-callrexx1");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_bounded-run"))
+        .args(["-k", "5", "120"])
+        .arg(testbinaries().join("callrexx1"))
+        .current_dir(&dir)
+        .env("REXX_API_DIR", &api)
+        .env("TERM", "dumb")
+        .env(
+            "PATH",
+            std::env::join_paths([bin_dir(), "/usr/bin".into(), "/bin".into()]).expect("a PATH"),
+        )
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("callrexx1 runs");
+    {
+        use std::io::Write as _;
+        let mut stdin = child.stdin.take().expect("its input");
+        let _ = stdin.write_all(&[b'\n'; 20]);
+    }
+    let output = child.wait_with_output().expect("callrexx1 ends");
+    stop_service(&api);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let returned: Vec<&str> = stdout
+        .lines()
+        .filter(|line| line.starts_with("CALLREXX1 - "))
+        .collect();
+    let oracle: Vec<&str> = CALLREXX1_RETURNS.lines().collect();
+    assert_eq!(returned.get(..oracle.len()), Some(&oracle[..]), "{stdout}");
+    assert_eq!(returned.len(), oracle.len() + 9, "{stdout}");
+    assert!(
+        stdout.contains("Now inside the file macros.rex which is located in the REXX Macrospace"),
+        "{stdout}"
+    );
+}
+
+/// `callrexx1`'s report of each of its first eight `RexxStart` calls on the oracle.
+const CALLREXX1_RETURNS: &str = "\
+CALLREXX1 - Back from REXXSTART:  Return Code: 0
+CALLREXX1 - RESULT-LENGTH:           8
+CALLREXX1 - RESULT-Value:            99999999
+CALLREXX1 - Back from REXXSTART:  Return Code: 0
+CALLREXX1 - RESULT-LENGTH:           8
+CALLREXX1 - RESULT-Value:            99999999
+CALLREXX1 - Back from REXXSTART:  Return Code: 0
+CALLREXX1 - RESULT-LENGTH:           8
+CALLREXX1 - RESULT-Value:            99999999
+CALLREXX1 - Back from REXXSTART:  Return Code: 0
+CALLREXX1 - RESULT-LENGTH:           1
+CALLREXX1 - RESULT-Value:            0
+CALLREXX1 - Back from REXXSTART:  Return Code: 0
+CALLREXX1 - RESULT-LENGTH:           1
+CALLREXX1 - RESULT-Value:            0
+CALLREXX1 - Back from REXXSTART:  Return Code: 0
+CALLREXX1 - RESULT-LENGTH:           0
+CALLREXX1 - RESULT-Value:            
+CALLREXX1 - Back from REXXSTART:  Return Code: 0
+CALLREXX1 - RESULT-LENGTH:           0
+CALLREXX1 - RESULT-Value:            (null)
+CALLREXX1 - Back from REXXSTART:  Return Code: 0
+CALLREXX1 - RESULT-LENGTH:           0
+CALLREXX1 - RESULT-Value:            (null)
+";
+
+/// A SIGINT while a classic `RexxStart` runs halts the program and leaves the process running,
+/// the handler installed afterwards: an untrapped halt is reported as Error 4.1 and answers -4,
+/// a trapped one returns its value. Measured on the oracle with the same driver; ours ended the
+/// process (status 130) before `RexxStart` installed the handlers.
+#[test]
+fn a_sigint_during_rexx_start_halts_the_program_not_the_process() {
+    let files = [
+        (
+            "sleep.rex",
+            "say \"sleeping\"\ncall SysSleep 5\nsay \"woke\"\nreturn \"done\"\n",
+        ),
+        (
+            "sleeph.rex",
+            "signal on halt\nsay \"sleeping\"\ncall SysSleep 5\nsay \"woke\"\nreturn \"done\"\n\
+             halt: return \"halted\"\n",
+        ),
+    ];
+    let output = run_driver("sigint", &files, &["sleep.rex"]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "before\nsleeping\nafter rc=-4 short=-4 result=(null)\nhandler afterwards: installed\n"
+    );
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.ends_with(&expand("Error 4.1:  ⟨4.1¦HALT⟩\n")),
+        "{stderr}"
+    );
+    let output = run_driver("sigint", &files, &["sleeph.rex"]);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "before\nsleeping\nafter rc=0 short=0 result=halted\nhandler afterwards: installed\n"
+    );
+}
+
+/// The family driver's standard output. The version line is the first line of interrexx's own banner (Deviation 96).
+const FAMILY_STDOUT: &str = r#"version interrexx <version> (Open Object Rexx 5.3.0 compatible)
+code 3001: ⟨3.1¦&1⟩
+code 35929: ⟨35.929⟩
+code 40001: ⟨40.1¦&1⟩
+code 0: (null)
+code 3: (null)
+code 99999: (null)
+code 999013: ⟨999.13⟩
+number 1: (null)
+number 200: ⟨3.1¦&1⟩
+number 534: ⟨3.901¦&1⟩
+number 0: (null)
+number 99999: (null)
+terminated 1
+good ran x
+good: rc=0 short=0 result=res x len=5
+good ran lead
+leading blank: rc=0 short=0 result=res lead len=8
+noresult
+no result: rc=0 short=0 result=(null) len=0
+missing: rc=-3 short=-3 result=preset len=16
+//T good: rc=0 short=-99 result=preset len=16
+//t bad: rc=-35 short=-99 result=preset len=16
+bad: rc=-35 short=-35 result=preset len=16
+instore ran a
+instore source: rc=0 short=0 result=is a len=4
+image filled: yes
+instore ran b
+instore image: rc=0 short=0 result=is b len=4
+macrospace missing: rc=-3 short=-3 result=preset len=16
+instore bad: rc=-35 short=-35 result=preset len=16
+translate instore rc=0 image=yes
+instore ran c
+translated image: rc=0 short=0 result=is c len=4
+translate instore bad rc=-35 image=no
+translate rc=0
+good ran t
+run translated: rc=0 short=0 result=res t len=5
+compile encoded rc=0
+good ran e
+run encoded: rc=0 short=0 result=res e len=5
+translate bad rc=-35 exists=0
+translate missing rc=-3
+translate no output rc=0
+idle halt=1 trace=1 reset=1
+halt from another thread=0
+runner loop.rex: rc=0 short=0 result=halted at 
+after the run=1
+runner self.rex: rc=0 short=0 result=halted 0
+runner trace.rex: rc=0 short=0 result=0 0 O
+"#;
+
+/// The family driver's standard error on the oracle, `{dir}` the directory it ran in.
+const FAMILY_STDERR: &str = r#"Error 3:  ⟨3⟩
+Error 3.901:  ⟨3.901¦nothere.rex⟩
+     2 *-* if then
+Error 35 running {dir}/bad.rex line 2:  ⟨35⟩
+Error 35.929:  ⟨35.929⟩
+     2 *-* if then
+Error 35 running {dir}/bad.rex line 2:  ⟨35⟩
+Error 35.929:  ⟨35.929⟩
+Error 3:  ⟨3⟩
+Error 3.1:  ⟨3.1¦nores.rex⟩
+     1 *-* if then
+Error 35 running ibad line 1:  ⟨35⟩
+Error 35.929:  ⟨35.929⟩
+     2 *-* if then
+Error 35 running {dir}/bad.rex line 2:  ⟨35⟩
+Error 35.929:  ⟨35.929⟩
+Error 3:  ⟨3⟩
+Error 3.901:  ⟨3.901¦nothere.rex⟩
+       +++ "LINUX COMMAND {dir}/trace.rex"
+     2 *-* a = 1 + 1
+       >>>   "2"
+⟨101.5⟩
+     3 *-* y = selftrace(1)
+       >>>   "0"
+"#;
+
+/// The `rxmath` and `rxregexp` extension groups, on this crate's Rust libraries and its own
+/// `rxregexp.cls`, with nothing on the library path: the oracle's counts, recorded from the full
+/// checkout.
+#[test]
+fn the_rust_extension_library_groups_match_the_oracles_counts() {
+    for (dir, group, ran, assertions) in [
+        ("extensions/rxmath", "RxMath", 289, 478),
+        ("extensions/rxregexp", "rxregexp", 37, 16520),
+    ] {
+        let outcome = run_group(dir, group, library_path(false));
+        assert_eq!(
+            (outcome.ran, outcome.assertions, outcome.failed.len()),
+            (ran, assertions, 0),
+            "{group}:\n{}",
+            outcome.stdout
+        );
+    }
+}
+
+/// The `rxsock` group on this crate's Rust library and its own `socket.cls`: the oracle's
+/// counts, recorded from the full checkout. Its
+/// client and server activities talk over loopback port 8083.
+#[test]
+fn the_rxsock_group_matches_the_oracles_counts() {
+    let outcome = run_group("extensions/rxsock", "socketClass", library_path(false));
+    assert_eq!(
+        (outcome.ran, outcome.assertions, outcome.failed.len()),
+        (30, 172, 0),
+        "{}",
+        outcome.stdout
+    );
+}
+
+/// The `streamSocketClass` group on this crate's own `streamsocket.cls` and `smtp.cls`: the
+/// oracle's counts, recorded from the full checkout. Its sockets are loopback pairs on ports the
+/// system gives; a long write meets a receive in another activity.
+#[test]
+fn the_streamsocket_group_matches_the_oracles_counts() {
+    let outcome = run_group(
+        "extensions/rxsock",
+        "streamSocketClass",
+        library_path(false),
+    );
+    assert_eq!(
+        (outcome.ran, outcome.assertions, outcome.failed.len()),
+        (8, 63, 0),
+        "{}",
+        outcome.stdout
+    );
+}
+
+/// `PATH` for a run of an extension group: `rexx`'s directory, then `packages`, then the
+/// system's.
+fn path_with(packages: &[&str]) -> PathBuf {
+    let extensions = repository().join("third_party/ooRexx/extensions");
+    std::env::join_paths(
+        [bin_dir()]
+            .into_iter()
+            .chain(packages.iter().map(|dir| extensions.join(dir)))
+            .chain(std::env::split_paths(
+                &std::env::var_os("PATH").unwrap_or_default(),
+            )),
+    )
+    .expect("a PATH")
+    .into()
+}
+
+/// The groups of the two C++ extensions `scripts/build-extensions.sh` compiles from their own
+/// sources against this workspace's libraries, and of the pure-Rexx `logicalwrapper.cls`: the
+/// oracle's counts, recorded from the full checkout. The packages they require (`ncurses.cls`, `logicalwrapper.cls`, `json.cls`,
+/// `yaml.cls`) are read from their source directories, the files the oracle installs.
+/// `hostemu`'s `TEST_HI` halts the program from the `HostEmu` handler through `RexxSetHalt` on
+/// its own thread.
+#[test]
+fn the_built_extension_groups_match_the_oracles_counts() {
+    let libraries = std::env::join_paths([extensions()]).expect("a library path");
+    assert!(
+        extensions().join("liborxncurses.so").is_file(),
+        "orxncurses was not built: this host has no ncurses headers"
+    );
+    for (dir, group, packages, ran, assertions) in [
+        ("extensions/hostemu", "hostemu", &[][..], 16, 33),
+        (
+            "extensions/platform/unix/ncurses",
+            "ncurses",
+            &["orxncurses"][..],
+            1,
+            4,
+        ),
+        (
+            "extensions/logicalwrapper",
+            "LogicalWrapper",
+            &["logicalwrapper", "json", "yaml"][..],
+            16,
+            50,
+        ),
+    ] {
+        let path = path_with(packages);
+        let outcome = run_group_in(dir, group, libraries.clone(), &[("PATH", &path)]);
+        assert_eq!(
+            (outcome.ran, outcome.assertions, outcome.failed.len()),
+            (ran, assertions, 0),
+            "{group}:\n{}",
+            outcome.stdout
+        );
+    }
+}
+
+/// Review Focus 5: the build's check refuses an extension whose `librexx.so.4` the loader finds
+/// in the oracle's `lib` directory, first on `LD_LIBRARY_PATH`, rather than passing against
+/// C++. A build of its own has its `librexx.so.4` removed after, so the loader, finding nothing
+/// on the recorded search path, goes on to `LD_LIBRARY_PATH`; the same check of the intact
+/// build under the same environment passes, the recorded search path winning.
+#[test]
+fn the_extension_check_refuses_the_oracles_librexx() {
+    let oracle_lib = repository().join("third_party/oracle/lib");
+    let script = |arguments: &[&std::ffi::OsStr]| {
+        Command::new(repository().join("scripts/build-extensions.sh"))
+            .args(arguments)
+            .env("LD_LIBRARY_PATH", &oracle_lib)
+            .output()
+            .expect("the build script runs")
+    };
+    let passing = script(&[
+        "--check-only".as_ref(),
+        "--out".as_ref(),
+        extensions().as_os_str(),
+    ]);
+    assert!(passing.status.success(), "{passing:?}");
+    let deps = cdylibs::libs_dir(scratch());
+    let out = scratch().join("extensions-without-librexx");
+    let _ = std::fs::remove_dir_all(&out);
+    let built = script(&[
+        "--libs".as_ref(),
+        deps.as_os_str(),
+        "--out".as_ref(),
+        out.as_os_str(),
+    ]);
+    assert!(built.status.success(), "{built:?}");
+    for name in ["librexx.so.4", "librexx.so"] {
+        std::fs::remove_file(out.join(name)).expect("the library is removed");
+    }
+    let refused = script(&["--check-only".as_ref(), "--out".as_ref(), out.as_os_str()]);
+    let _ = std::fs::remove_dir_all(&out);
+    let stderr = String::from_utf8_lossy(&refused.stderr);
+    assert!(!refused.status.success(), "{refused:?}");
+    assert!(
+        stderr.contains("resolves librexx.so.4 outside")
+            && stderr.contains(&oracle_lib.join("librexx.so.4").display().to_string()),
+        "{stderr}"
+    );
+}
+
+/// The `rxunixsys` group on this crate's Rust library: the oracle's counts and failing tests,
+/// recorded from the full checkout. `TEST_SYSCRYPT`
+/// fails on both, which provide no `SysCrypt`. The six `TEST_SYSSTAT_*` failures are
+/// the group's `socket` constant, `$XDG_RUNTIME_DIR/.ooRexx-...service`: the oracle's `rxapi`
+/// socket, which this crate's service, under `REXX_API_DIR`, does not create. The run is given
+/// an empty `XDG_RUNTIME_DIR` so that the path is absent whatever the host runs; measured, with
+/// a socket there both engines pass those six, 30 / 176 / 0 + 1. `TEST_WORDEXP` passes on the
+/// oracle and fails here, where `SysWordexp("*")` is refused (Deviation 90): 30 / 139 / 8
+/// here at r13532.
+#[test]
+fn the_rxunixsys_group_matches_the_oracle_but_for_the_refused_wordexp() {
+    let runtime = scratch().join("rxunixsys-runtime");
+    let _ = std::fs::remove_dir_all(&runtime);
+    std::fs::create_dir_all(&runtime).expect("a runtime directory");
+    let outcome = run_group_in(
+        "extensions/platform/unix/rxunixsys",
+        "SysUnix",
+        library_path(false),
+        &[("XDG_RUNTIME_DIR", &runtime)],
+    );
+    let failed: Vec<&str> = outcome.failed.iter().map(String::as_str).collect();
+    assert_eq!(
+        (outcome.ran, outcome.assertions, failed),
+        (
+            30,
+            139,
+            vec![
+                "TEST_SYSCRYPT",
+                "TEST_SYSSTAT_DEVICE",
+                "TEST_SYSSTAT_IDS",
+                "TEST_SYSSTAT_INODE",
+                "TEST_SYSSTAT_NUMBERLINKS",
+                "TEST_SYSSTAT_PERMISSIONS",
+                "TEST_SYSSTAT_SIZE",
+                "TEST_WORDEXP",
+            ]
+        ),
+        "{}",
+        outcome.stdout
+    );
+}
+
+/// `METHODPackage.cls`, the class ooTest's `API/oo/METHOD` group binds `orxmethod`'s methods in.
+fn method_package() -> String {
+    std::fs::read_to_string(repository().join("ootest/ooRexx/API/oo/METHODPackage.cls"))
+        .expect("METHODPackage.cls is readable")
+}
+
+/// `CallRoutine` runs its routine on a fresh activation stack, as the oracle does for a
+/// dispatcher: the routine has no Rexx caller. A non-SYNTAX condition it `RAISE`s untrapped is
+/// kept for the native caller's `CheckCondition` and `GetConditionInfo` and goes no further; a
+/// native routine's frame has no context and its caller's variables do not exist; a condition
+/// object `GetConditionInfo` answers has the frames of the levels it left, which a later error
+/// does not inherit. The expected output is the oracle's.
+#[test]
+fn call_routine_runs_without_a_rexx_caller() {
+    let stdout = run_program(
+        "call-routine",
+        include_str!("classic_api/call_routine.rex"),
+        &[("METHODPackage.cls", &method_package())],
+    );
+    assert_eq!(
+        stdout,
+        "condition: r1 1 USER BOOM d1 a1\n\
+         condition: The NIL object 1 USER BOOM d2 The NIL object\n\
+         condition: The NIL object 1 USER BOOM d3 The NIL object\n\
+         condition: e4 1 USER BOOM d4 The NIL object\n\
+         condition: The NIL object 1 USER BOOM d5 The NIL object\n\
+         native: SYNTAX 88.907 3\n\
+         \x20 frame: ROUTINE 1 1\n\
+         \x20 frame: METHOD 0 1\n\
+         \x20 frame: PROGRAM 0 0\n\
+         rexx: SYNTAX 41.1 2 rr 3\n\
+         \x20 frame: ROUTINE 2 0\n\
+         \x20 frame: METHOD The NIL object 1\n\
+         \x20 frame: PROGRAM 20 0\n\
+         variables: The NIL object The NIL object The NIL object 0 0 0 144 mine\n\
+         syntax: 30 1\n"
+    );
+}
+
+/// `DecodeConditionInfo` as the oracle decodes it: only a `SYNTAX` condition has a code, the
+/// `RC` of `ERROR` and `FAILURE` is given where it is a whole number, and the description and
+/// additional information only where they are a string and an array; the condition object has
+/// the string value of `RAISE`'s description (r[instr.raise.description]), so an Array
+/// description is reported as its items. The expected output is the oracle's.
+#[test]
+fn decode_condition_info_gives_what_the_structure_declares() {
+    let stdout = run_program(
+        "decode-condition",
+        include_str!("classic_api/decode_condition.rex"),
+        &[("METHODPackage.cls", &method_package())],
+    );
+    assert_eq!(
+        stdout,
+        "USER BOOM | 0 | 0 | d | The NIL object | 0\n\
+         NOTREADY | 0 | 0 | n | The NIL object | 0\n\
+         ERROR | 0 | 5 |  | The NIL object | 0\n\
+         ERROR | 0 | 0 |  | The NIL object | 0\n\
+         ERROR | 0 | -3 |  | The NIL object | 0\n\
+         ERROR | 0 | 127 |  | The NIL object | 0\n\
+         ERROR | 0 | 0 |  | The NIL object | 0\n\
+         FAILURE | 0 | -1 |  | The NIL object | 0\n\
+         USER BOOM | 0 | 0 |  | array of 2 | 0\n\
+         USER BOOM | 0 | 0 | 5 | The NIL object | 0\n\
+         USER BOOM | 0 | 0 | 1 | The NIL object | 0\n\
+         SYNTAX | 41001 | 41 |  | array of 1 | 0\n"
+    );
+}
+
+/// `DecodeConditionInfo` over a directory whose DESCRIPTION is a number (Deviation 173,
+/// r[native.calls.deviation.173]): a number an operator made and the literal `12` are reported
+/// here and not by the oracle, which reports none (`The NIL object`) for those two. The other
+/// rows are the oracle's.
+#[test]
+fn decode_condition_info_reports_a_number_description_the_oracle_leaves_out() {
+    let stdout = run_program(
+        "decode-number-description",
+        include_str!("classic_api/decode_number_description.rex"),
+        &[("METHODPackage.cls", &method_package())],
+    );
+    assert_eq!(
+        stdout,
+        "1 | USER | 5 | 0\n\
+         2 | USER | 12 | 0\n\
+         3 | USER | abc | 0\n\
+         4 | USER | 3.5 | 0\n\
+         5 | USER | The NIL object | 0\n"
+    );
+}
+
+/// `RaiseCondition` and `RaiseConditionObject` as the oracle raises them: an untrapped `HALT`
+/// or `NOMETHOD` is an error, `SYNTAX` cannot be raised by name, the call answers the
+/// condition's `RESULT` or else its own return value, the object raised is a copy of the one
+/// given with its `RC` and what a `SYNTAX` code implies, the caller's `::OPTIONS ERROR SYNTAX`
+/// applies, and an object that describes no condition is 93.900. The expected output is the
+/// oracle's.
+#[test]
+fn raise_condition_and_raise_condition_object_raise_as_the_oracle_does() {
+    let stdout = run_program(
+        "raise-condition",
+        include_str!("classic_api/raise_condition.rex"),
+        &[("METHODPackage.cls", &method_package())],
+    );
+    assert_eq!(
+        stdout,
+        expand(
+            "haltX HALT | The NIL object | The NIL object | halt description | The NIL object | The NIL object | 1 | The NIL object | The NIL object\n\
+         nomX NOMETHOD | The NIL object | The NIL object |  | The NIL object | The NIL object | 1 | The NIL object | The NIL object\n\
+         haltS SYNTAX | 4.1 | 4 |  | array 1 HALT | The NIL object | 1 | ⟨4⟩ | ⟨4.1¦HALT⟩\n\
+         nomS SYNTAX | 97.5 | 97 |  | array 0 The NIL object | The NIL object | 1 | ⟨97⟩ | ⟨97.5⟩\n\
+         nomS2 SYNTAX | 97.1 | 97 |  | array 2 receiver | The NIL object | 1 | ⟨97⟩ | ⟨97.1¦an Array¦FOO⟩\n\
+         userS NIL\n\
+         continue 1\n\
+         syntaxX SYNTAX | 93.900 | 93 |  | array 1 RaiseCondition cannot raise a SYNTAX condition; use RaiseException or RaiseConditionObject | The NIL object | 1 | ⟨93⟩ | ⟨93.900¦RaiseCondition cannot raise a SYNTAX condition; use RaiseException or RaiseConditionObject⟩\n\
+         ret1 0\n\
+         ret2 7\n\
+         ret3 0\n\
+         \x20 handler ran\n\
+         ret4 7\n\
+         \x20 handler ran\n\
+         rcoSyntax SYNTAX | 40.1 | 40 | the description | array 1 XYZ | The NIL object | 1 | ⟨40⟩ | ⟨40.1¦XYZ⟩\n\
+         same 0 1\n\
+         rcoErr ERROR | The NIL object | 127 | a command | The NIL object | The NIL object | 1 | The NIL object | The NIL object\n\
+         rcErr ERROR | The NIL object | The NIL object | a command | The NIL object | The NIL object | 1 | The NIL object | The NIL object\n\
+         hand1 USER MINE | The NIL object | The NIL object | hand made | The NIL object | The NIL object | 1 | The NIL object | The NIL object\n\
+         hand2 SYNTAX | 40.1 | 40 |  | array 1 HAND | The NIL object | 1 | ⟨40⟩ | ⟨40.1¦HAND⟩\n\
+         rcoHalt HALT | The NIL object | The NIL object | halt description | The NIL object | The NIL object | 1 | The NIL object | The NIL object\n\
+         rcoHaltS SYNTAX | 4.1 | 4 |  | array 1 HALT | The NIL object | 1 | ⟨4⟩ | ⟨4.1¦HALT⟩\n\
+         rcoNom NOMETHOD | The NIL object | The NIL object | NOSUCHMETHOD | an Object | The NIL object | 1 | The NIL object | The NIL object\n\
+         rcoNomS SYNTAX | 97.1 | 97 |  | array 2 an Object | The NIL object | 1 | ⟨97⟩ | ⟨97.1¦an Object¦NOSUCHMETHOD⟩\n\
+         opt1 SYNTAX | 98.970 | 98 |  | array 2 a command | The NIL object | 1 | ⟨98⟩ | ⟨98.970¦a command¦⟩\n\
+         opt2 NIL\n\
+         err1 SYNTAX | 93.911 | 93 |  | array 1 1 | The NIL object | 1 | ⟨93⟩ | ⟨93.911¦1⟩\n\
+         err2 SYNTAX | 93.948 | 93 |  | array 2 1 | The NIL object | 1 | ⟨93⟩ | ⟨93.948¦1¦Directory⟩\n\
+         err3 SYNTAX | 93.900 | 93 |  | array 1 the condition object has no CONDITION name | The NIL object | 1 | ⟨93⟩ | ⟨93.900¦the condition object has no CONDITION name⟩\n\
+         err4 SYNTAX | 93.900 | 93 |  | array 1 the CODE of a SYNTAX condition object must be a valid error number | The NIL object | 1 | ⟨93⟩ | ⟨93.900¦the CODE of a SYNTAX condition object must be a valid error number⟩\n\
+         err5 SYNTAX | 93.900 | 93 |  | array 1 the CODE of a SYNTAX condition object must be a valid error number | The NIL object | 1 | ⟨93⟩ | ⟨93.900¦the CODE of a SYNTAX condition object must be a valid error number⟩\n\
+         err6 SYNTAX | 93.900 | 93 |  | array 1 the ADDITIONAL of a SYNTAX condition object must be an array | The NIL object | 1 | ⟨93⟩ | ⟨93.900¦the ADDITIONAL of a SYNTAX condition object must be an array⟩\n"
+        )
+    );
+}
+
+/// `NewArray` with a size above the largest array is 93.959, as `new_array` raises it, where
+/// it sent `NEW` to `Array` and raised what that raises for the size. The expected output is
+/// the oracle's.
+#[test]
+fn new_array_refuses_a_size_above_the_largest_array() {
+    let stdout = run_program(
+        "new-array",
+        include_str!("classic_api/new_array.rex"),
+        &[("METHODPackage.cls", &method_package())],
+    );
+    assert_eq!(
+        stdout,
+        expand(
+            "2305843009213693953 93.959 ⟨93.959¦100000000000000000⟩\n\
+         2305843009213693952 93.959 ⟨93.959¦100000000000000000⟩\n\
+         18446744073709551615 93.959 ⟨93.959¦100000000000000000⟩\n\
+         5 ok 5\n"
+        )
+    );
+}
+
+/// A package `LoadPackageFromData` loads is in the instance's `::REQUIRES` cache under its
+/// name, as the oracle adds it: a `::REQUIRES` of the name finds it with no file of that
+/// name, and a second load answers it without running anything. The expected output is the
+/// oracle's.
+#[test]
+fn load_package_from_data_is_found_by_requires() {
+    let stdout = run_program(
+        "package-from-data",
+        include_str!("classic_api/package_from_data.rex"),
+        &[("METHODPackage.cls", &method_package())],
+    );
+    assert_eq!(
+        stdout,
+        "1 bug2108-package-from-data.cls\n\
+         hi\n\
+         hi\n\
+         bug2108-package-from-data.cls 1\n\
+         other prologue\n\
+         other.cls\n"
+    );
+}
+
+fn function_package() -> String {
+    std::fs::read_to_string(repository().join("ootest/ooRexx/API/oo/FUNCTIONPackage.cls"))
+        .expect("FUNCTIONPackage.cls is readable")
+}
+
+/// `::OPTIONS ERROR SYNTAX` turns only an `ERROR` a command handler raises into 98.970, as the
+/// oracle tests it: any other condition the handler raises is raised as itself, trapped or
+/// ignored, and meets only its own `::OPTIONS` -- `NOTREADY SYNTAX` makes a handler's
+/// `NOTREADY` 98.974. The expected output is the oracle's.
+#[test]
+fn error_syntax_escalates_only_a_handler_error() {
+    let stdout = run_program(
+        "handler-condition-options",
+        include_str!("classic_api/handler_condition_options.rex"),
+        &[("FUNCTIONPackage.cls", &function_package())],
+    );
+    assert_eq!(
+        stdout,
+        "1 USER FOO 7\n\
+         \x20 handler USER FOO\n\
+         2 after 7\n\
+         3 7\n\
+         4 7\n\
+         5 7\n\
+         6 SYNTAX 98.974\n\
+         7 SYNTAX 98.970\n\
+         8 7\n"
+    );
+}

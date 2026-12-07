@@ -28,7 +28,7 @@ row that cites `r[conv.error.precedence]` in place of a Deviation, or its progra
 one fault. A differential program may assert a two-fault outcome on which both agree.
 
 Where ooRexx is defective (a crash, an unbounded loop, an answer that depends on memory layout),
-interrexx does not reproduce the defect. `rust/corpus/oracle-crashes.txt` lists the programs that
+interrexx does not reproduce the defect. `corpus/oracle-crashes.txt` lists the programs that
 crash ooRexx; no differential case may run one.
 
 Checks against the ANSI X3.274 standard record three values per finding: what ANSI says, what
@@ -37,7 +37,7 @@ two-way comparison against ANSI would report deliberate choices as defects.
 
 ## The differential corpus
 
-`rust/corpus/` holds deterministic programs: `lang/` (language features), `errors/` (parse errors
+`corpus/` holds deterministic programs: `lang/` (language features), `errors/` (parse errors
 through `rexxc`), `expr/`, `num/`, `model/` and `gate-tables/`. `differential.txt` names
 the programs `tests/corpus.rs` runs under both interpreters. stdout and exit status compare byte for
 byte; stderr does too, apart from a narrow trace-indent normalisation that a program can opt out of.
@@ -58,11 +58,11 @@ A program that needs files runs in a directory of its own at the same absolute p
 emptied between runs. A `<name>.env` sidecar sets `PATH`, `REXX_PATH`, `CWD` or `LD_LIBRARY_PATH`
 for both sides, and a `<name>.d/` directory holds fixtures.
 
-Each `rust/corpus/lang/*.rex` has a recorded copy of its source lines under
-`rust/crates/interrexx-parse/tests/sourceline_oracle/`, and `SOURCELINE` is checked against it; editing
+Each `corpus/lang/*.rex` has a recorded copy of its source lines under
+`src/parse/tests/sourceline_oracle/`, and `SOURCELINE` is checked against it; editing
 a corpus program means regenerating that file as the test's module comment describes.
 
-Other tables in `rust/corpus/` are derived from ooRexx, ooTest or `oodocs` and committed with the
+Other tables in `corpus/` are derived from ooRexx, ooTest or `oodocs` and committed with the
 revision they were derived at: builtin and keyword exemptions, method bodies, collection and
 introspection argument tables, refusal sites and their dispositions.
 
@@ -74,9 +74,9 @@ fresh copy with its own API service.
 
 * A group passes when every test in its expected set started and passed, every test that ran is
   expected or listed, and the run ended normally. The expected set is the group's test methods,
-  enumerated from source, less its rows in `rust/corpus/suite-licences.txt` (Deviation,
+  enumerated from source, less its rows in `corpus/suite-licences.txt` (Deviation,
   environment and known-flaky rows, each with a checked reason) and
-  `rust/corpus/suite-not-run.txt` (tests the framework does not run on this host).
+  `corpus/suite-not-run.txt` (tests the framework does not run on this host).
 * An unspecified row in `suite-licences.txt` leaves its test in the expected set and names, by
   line in the group file, the assertions that check what a cited rule leaves unspecified, such as
   a message's wording. In each side's copy a guard in front of each named line keeps that
@@ -95,13 +95,13 @@ fresh copy with its own API service.
 * A crash, refusal, timeout or memory kill on interrexx renames the last started test out and runs
   the group again, so one failure does not hide the rest.
 * Runs are bounded: ooRexx 300 s, interrexx four times ooRexx's time and at least 60 s, under a
-  memory cap. The suite revision is pinned in `rust/corpus/suite-revision.txt` and asserted.
+  memory cap. The suite revision is pinned in `corpus/suite-revision.txt` and asserted.
 * ooRexx's results are reported beside interrexx's and never gate.
 
 ## Generate a conformance summary
 
 From the checkout root, render the inventories at the current commit with
-`rexx rust/scripts/conformance_summary.rex > conformance.md`. Use a built
+`rexx scripts/conformance_summary.rex > conformance.md`. Use a built
 interrexx `rexx` and Git. The report includes the ooRexx gitlink, ooTest
 revision, recorded built-in probe statuses, and the reasons for suite
 exclusions and corpus programs outside the differential.
@@ -116,7 +116,7 @@ of shards describe only that subset. For `--suite-report`, use the
 restricted suite run is reported as selected groups.
 
 ```sh
-rexx rust/scripts/conformance_summary.rex \
+rexx scripts/conformance_summary.rex \
     --run-commit "$(cat results/commit)" \
     --corpus-log results/corpus.log \
     --suite-report results/tests.tsv > conformance.md
@@ -127,7 +127,7 @@ by the caller because the gate records do not contain it. The renderer checks
 it against the inventory commit, checks the suite revision when supplied, and
 prints the tracked inventory separately from observed results.
 
-Run `bash rust/scripts/conformance_summary_tests.sh` under the same memory
+Run `bash scripts/conformance_summary_tests.sh` under the same memory
 cap as the interpreter tests. Set `REXX` to select a specific built
 interpreter.
 
@@ -171,11 +171,11 @@ concept and class rows (`gate_tables/`).
 
 The simulation mode (see `architecture.md`) has its own gate in `tests/group_runs/whole_groups.rs`:
 the concurrency test groups and corpus programs, run under seeds derived by rule and a fixed mix of
-policies (`rust/corpus/sim-gate.tsv`). It fails on a panic, a scheduler invariant breach, a
+policies (`corpus/sim-gate.tsv`). It fails on a panic, a scheduler invariant breach, a
 determinism breach, a hang, a design-limit refusal where ooRexx does not deadlock, or a failed
 check of the program's own that no recorded ooRexx outcome shares. Known exceptions are rows in
-`rust/corpus/sim-exempt.tsv`. ooRexx outcomes per group part are committed under
-`rust/corpus/sim-oracle/`, and differences from them are reported, never gating. A program row
+`corpus/sim-exempt.tsv`. ooRexx outcomes per group part are committed under
+`corpus/sim-oracle/`, and differences from them are reported, never gating. A program row
 compares its stdout whole and its stderr after the structural cut of `tests/support/error_text.rs`;
 a group part's stdout is cut like the group runner's (error-report and built-in traceback lines
 only). A change to what a row compares changes the digests of its recorded outcomes, so the sets
@@ -213,7 +213,7 @@ The one exception is a test that compares against the oracle only in gate mode: 
 `a_program_that_never_finishes_reddens_at_the_deadline_instead_of_hanging`) print `*** SKIPPED`
 and return when their gate variable is unset. The
 `standalone` profile's `default-filter` keeps it out of the regular run, and a comment beside the
-filter in `rust/.config/nextest.toml` records each entry's tier and the path it needs.
+filter in `.config/nextest.toml` records each entry's tier and the path it needs.
 
 ## Test runners
 
@@ -223,7 +223,7 @@ runs one binary at a time; a binary of a few long tests bounds the wall-clock ti
 are supported, so a test may not assume the process it runs in is shared with the rest of its
 binary, or that it is alone.
 
-`rust/.config/nextest.toml` holds the configuration:
+`.config/nextest.toml` holds the configuration:
 
 * The `wall-clock` test group holds the tests whose assertion is a time boundary: a signal inside
   a sleep, a halt, a prompt before a read, a watchdog deadline. They run one at a time and claim
@@ -246,9 +246,9 @@ Use the same interpreter build, working directory and program arguments that rec
 trace. Start from the repository root under the usual test memory cap.
 
 ```sh
-REXX_SWITCH_MODE=sim:7,uniform:0.3,trace=failed.trace rust/target/debug/rexx example.rex
+REXX_SWITCH_MODE=sim:7,uniform:0.3,trace=failed.trace target/debug/rexx example.rex
 python3 scripts/shrink-sim-trace.py failed.trace smaller.trace -- example.rex
-REXX_SWITCH_MODE=sim:replay=smaller.trace rust/target/debug/rexx example.rex
+REXX_SWITCH_MODE=sim:replay=smaller.trace target/debug/rexx example.rex
 ```
 
 The shrinker checks for a repeatable nonzero exit with the same stdout and stderr, excluding the
@@ -291,5 +291,5 @@ Unset, the gate switches below report and exit 0; set to `1`, a mismatch fails t
 | `REXX_SWITCH_MODE` | read by `rexx`: the switch mode, including `sim:...` |
 | `REXX_HEAP_LIMIT` | decimal digits, optionally followed by `K`, `M` or `G`, bounding the memory a run's objects may hold (`r[env.invocation.heap-limit]`); empty is the same as unset, which leaves it unbounded. `rexx` refuses any other value, and an embedded run warns of it on standard error and runs unbounded. The in-process corpus runs set their own bound through the invocation |
 | `REXX_HASH_SEED` | decimal digits, with no sign, naming a number below 2**64, which fix the seed of the keyed string hash; otherwise the seed is drawn for each run, or in the simulation mode from the simulation seed. Empty is the same as unset. `rexx` refuses any other value, and an embedded run warns of it on standard error and draws the seed |
-| `REXX_API_DIR`, `XDG_RUNTIME_DIR` | set by `rust/.cargo/config.toml` so tests reach private API services, interrexx's and ooRexx's, never the user's |
-| `REXX_UPSTREAM`, `REXX_ORACLE_ROOT` | set by `rust/.cargo/config.toml`: the ooRexx source tree and its build |
+| `REXX_API_DIR`, `XDG_RUNTIME_DIR` | set by `.cargo/config.toml` so tests reach private API services, interrexx's and ooRexx's, never the user's |
+| `REXX_UPSTREAM`, `REXX_ORACLE_ROOT` | set by `.cargo/config.toml`: the ooRexx source tree and its build |
