@@ -865,7 +865,11 @@ trap is reported at the clause that ended the owner: the `EXIT` or `RETURN`,
 or the clause that called the routine or ran the `INTERPRET` holding it. Its
 traceback line has the indent of the outermost loop, labelled `DO` or `SELECT`
 holding that clause, or the clause's own indent where none does, as the
-second and third examples show. Where the code ran off its end, the error is
+second, third and tenth examples show. Where FINALLY clauses ran as the
+`EXIT` or `RETURN` left their blocks, the clause named is still the one that
+ended the owner, and its indent is worked out in the same way from the `END`
+of the outermost block with a FINALLY clause holding it, the last clause the
+owner ran, as the ninth example shows. Where the code ran off its end, the error is
 reported at the last clause it ran, with no indent, as every block has been
 left. That clause is the `END` of the outermost `DO` or `LOOP` holding the
 last clause the code reached, as each such block ran its `END` on the way
@@ -1202,6 +1206,82 @@ end
 ```output rc=159
 write a line
      9 *-* end
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+do
+  do
+    do
+      exit 4
+    end
+  finally
+    say "finally ran"
+  end
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+```
+
+```output rc=159
+write a line
+finally ran
+     9 *-*   exit 4
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.noClose~new))
+r~call
+do
+  do i = 1 to 1
+    x = f()
+  end
+end
+f: exit 4
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class noClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+```
+
+```output rc=159
+write a line
+     8 *-*   x = f()
 ```
 
 r[env.security.stream.deviation.202]

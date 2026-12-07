@@ -25,6 +25,12 @@ pub(crate) struct Finally {
     /// on the caller's side, and the split it owes is not made while the
     /// clause runs ([`Interp::ending_before_split`]).
     ends_replier: bool,
+    /// The clause running when the block was left: the `EXIT` or `RETURN`,
+    /// or the clause whose `CALL ON` handler exited. A flow or an exit the
+    /// clause holds ends the level at that clause once the `END` releases
+    /// it, so a stream table that fails to close then names it rather than
+    /// the `END` (`r[env.security.stream.close]`).
+    pub(super) clause: usize,
 }
 
 /// What a FINALLY clause holds while it runs (`r[instr.finally.resume]`).
@@ -43,6 +49,19 @@ pub(crate) enum Pending {
     /// A condition that left the block, or an `EXIT` from a function call,
     /// raised again once the clause ends.
     Failure(Box<HeldFailure>),
+}
+
+impl Pending {
+    /// Whether the `END` that releases what the clause holds ends the level
+    /// as an `EXIT` or `RETURN` does: one the block ran, or one from a
+    /// routine it called or a `CALL ON` handler it ran.
+    pub(super) fn ends_level(&self) -> bool {
+        match self {
+            Pending::Flow(Flow::Exit(_) | Flow::Return(_)) => true,
+            Pending::Failure(held) => matches!(held.failure, Failure::Exited(_)),
+            _ => false,
+        }
+    }
 }
 
 /// A failure held while a FINALLY clause runs, with the state of the
@@ -248,6 +267,7 @@ impl Interp {
             .unwrap_or(0);
         let ends_replier = matches!(pending, Pending::Failure(_) | Pending::Flow(Flow::Exit(_)))
             && self.split_owed();
+        let clause = self.activity.clause_state.current_clause_index;
         let Some(frame) = self.activity.frames.last_mut() else {
             unreachable!("the guard was observed on top just above")
         };
@@ -260,6 +280,7 @@ impl Interp {
                 pending,
                 line,
                 ends_replier,
+                clause,
             });
         }
         Ok(entry)

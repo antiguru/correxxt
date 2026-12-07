@@ -19,8 +19,8 @@ use crate::run::interpret::Pause;
 use crate::run::{
     Absorbed, ConditionTrace, Ended, Flow, LoopHeaderValues, QueueKeyword, Resolved, ReturnKeyword,
     SelectEscape, SelectResume, SiteCall, SiteKeep, Started, SteppedClause, absorb,
-    clause_run_last, close_indent_clause, escape_finds_no_target, otherwise_range,
-    otherwise_resume, select_escape, select_parts, when_resume, when_targets,
+    clause_run_last, close_indent_clause, escape_finds_no_target, finally_block_end,
+    otherwise_range, otherwise_resume, select_escape, select_parts, when_resume, when_targets,
 };
 use crate::scheduler::{ExecOutcome, Scheduler};
 use crate::{Code, Failure, Interp, Loud, Raised};
@@ -4174,12 +4174,27 @@ impl Interp {
                         // of the outermost loop, labelled block or `SELECT`
                         // holding it, as ooRexx gives it; or, where the body
                         // ran off its end, the last clause it ran, at no
-                        // indent, as every block has been left
+                        // indent, as every block has been left. Where a
+                        // FINALLY clause held the `EXIT` or `RETURN`, the
+                        // level ends at the `END` of the outermost block with
+                        // one, and the indent is worked out from that `END`
                         // (`r[env.security.stream.close]`).
                         let mut index = self.activity.clause_state.current_clause_index;
+                        if matches!(ended, Err(Failure::Exited(_))) {
+                            // The `EXIT` came back through the clause that
+                            // called it, which recorded itself at its own
+                            // indent as the exit passed; the close names that
+                            // clause at the indent worked out here instead.
+                            self.activity.failure_site = None;
+                        }
                         let indent = if ran_off {
                             index = clause_run_last(code, index);
                             0
+                        } else if self.activation().flags.left_finally()
+                            && matches!(ended, Ok(_) | Err(Failure::Exited(_)))
+                            && let Some(end) = finally_block_end(code, index)
+                        {
+                            self.printed_indent(code, close_indent_clause(code, end))
                         } else {
                             self.printed_indent(code, close_indent_clause(code, index))
                         };
