@@ -611,7 +611,7 @@ impl Loud {
     /// A native method meeting an object of a class it does not read: a
     /// metaclass `NEW` answer that is not a class, or a `.ROUTINES` entry that
     /// is not a routine (Deviation 28). A receiver of the wrong kind raises
-    /// `SYNTAX 93.900` instead ([`Raised::receiver_kind`]).
+    /// `SYNTAX 98.907` instead ([`Raised::receiver_kind`]).
     #[cold]
     fn receiver_class(kind: &str) -> Loud {
         Loud {

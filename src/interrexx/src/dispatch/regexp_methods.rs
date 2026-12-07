@@ -52,33 +52,48 @@ fn state(interp: &Interp, receiver: ObjRef) -> Option<&RegExpState> {
     }
 }
 
-/// Stores `state` as the receiver's. A receiver that cannot hold one raises
-/// 93.900, as the methods used without one do.
-fn store(interp: &mut Interp, receiver: ObjRef, state: RegExpState) -> Result<(), Failure> {
-    let Some(object) = interp.heap.get_mut(receiver) else {
-        unreachable!("a live receiver")
-    };
-    let Body::Instance { native, .. } = &mut object.body else {
-        return Err(Raised::method_user_defined(UNUSABLE).into());
-    };
-    if native
-        .as_deref()
-        .is_some_and(|held| !matches!(held, NativeState::Extension(_)))
-    {
-        return Err(Raised::method_user_defined(UNUSABLE).into());
+/// Whether the receiver can hold a [`RegExpState`]: an instance whose body
+/// holds no native state of another kind.
+fn can_hold(interp: &Interp, receiver: ObjRef) -> bool {
+    match interp.heap.get(receiver).map(|object| &object.body) {
+        Some(Body::Instance { native, .. }) => native
+            .as_deref()
+            .is_none_or(|held| matches!(held, NativeState::Extension(_))),
+        _ => false,
     }
+}
+
+/// Stores `state` as the receiver's. A receiver that cannot hold one raises
+/// 98.907, as for any native method run on a receiver of another kind.
+fn store(interp: &mut Interp, receiver: ObjRef, state: RegExpState) -> Result<(), Failure> {
+    if !can_hold(interp, receiver) {
+        return Err(Raised::receiver_kind(&interp.receiver_kind_name(UNUSABLE)).into());
+    }
+    let Some(Body::Instance { native, .. }) =
+        interp.heap.get_mut(receiver).map(|object| &mut object.body)
+    else {
+        unreachable!("can_hold read an instance")
+    };
     *native = Some(Box::new(NativeState::Extension(ExtensionState::new(
         Box::new(state),
     ))));
     Ok(())
 }
 
-/// Deviation 88's message for an instance no pattern was ever compiled for.
-const NO_PATTERN: &str = "RegularExpression has no pattern; give one to new or parse";
-/// Deviation 88's message for an instance after `uninit`.
-const UNINITIALIZED: &str = "RegularExpression has been uninitialized";
-/// The message for a receiver whose body has another native state.
-const UNUSABLE: &str = "RegularExpression methods cannot run on this receiver";
+/// Deviation 88's 98.901 for an instance no pattern was ever compiled for, or
+/// one after `uninit`: the object is not set up to match. A receiver that
+/// could never hold a pattern raises 98.907, as [`store`] does.
+fn not_set_up(interp: &mut Interp, receiver: ObjRef) -> Failure {
+    if !can_hold(interp, receiver) {
+        return Raised::receiver_kind(&interp.receiver_kind_name(UNUSABLE)).into();
+    }
+    match interp.error_name_text(receiver) {
+        Ok(shown) => Raised::syntax(98, 901, vec![shown]).into(),
+        Err(failure) => failure,
+    }
+}
+/// The class a receiver whose body has another native state has to be.
+const UNUSABLE: &str = "RegularExpression";
 
 /// Sets the receiver's `!POS` in `scope`.
 fn set_position(
@@ -221,7 +236,7 @@ pub(crate) fn parse(
         held.as_ref().map(|held| &held.compiled),
         Some(Compiled::Freed)
     ) {
-        return Err(Raised::method_user_defined(UNINITIALIZED).into());
+        return Err(not_set_up(interp, receiver));
     }
     let mut minimal = held.as_ref().is_some_and(|held| held.minimal);
     if let Some(text) = &texts[1] {
@@ -243,17 +258,14 @@ pub(crate) fn parse(
     Ok(Some(interp.counted(code)))
 }
 
-/// The receiver's pattern for `match` and `pos`, 93.900 where there is none.
-fn pattern_of(interp: &Interp, receiver: ObjRef) -> Result<(Option<Rc<Regex>>, bool), Failure> {
-    let Some(held) = state(interp, receiver) else {
-        return Err(Raised::method_user_defined(NO_PATTERN).into());
-    };
-    match &held.compiled {
-        Compiled::Pattern(regex) => Ok((Some(Rc::clone(regex)), held.minimal)),
-        Compiled::Failed => Ok((None, held.minimal)),
-        Compiled::Absent => Err(Raised::method_user_defined(NO_PATTERN).into()),
-        Compiled::Freed => Err(Raised::method_user_defined(UNINITIALIZED).into()),
-    }
+/// The receiver's pattern for `match` and `pos`, 98.901 where there is none.
+fn pattern_of(interp: &mut Interp, receiver: ObjRef) -> Result<(Option<Rc<Regex>>, bool), Failure> {
+    let found = state(interp, receiver).and_then(|held| match &held.compiled {
+        Compiled::Pattern(regex) => Some((Some(Rc::clone(regex)), held.minimal)),
+        Compiled::Failed => Some((None, held.minimal)),
+        Compiled::Absent | Compiled::Freed => None,
+    });
+    found.ok_or_else(|| not_set_up(interp, receiver))
 }
 
 /// The subject argument of `match` and `pos`, 88.901 where it is omitted.

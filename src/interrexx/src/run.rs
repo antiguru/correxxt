@@ -569,8 +569,13 @@ impl Interp {
     /// }
     /// ```
     pub(crate) fn run_activation(&mut self) -> Result<Ended, Failure> {
-        let level = self.prepare_level()?;
-        self.drive(level)
+        // A primitive that runs Rexx code, such as a `hashCode` a `PUT`
+        // sends, is not the one running inside that code: a refusal there
+        // names its own class (r[class.object.borrowed-native]).
+        let outer = self.activity.native_method.take();
+        let ended = self.prepare_level().and_then(|level| self.drive(level));
+        self.activity.native_method = outer;
+        ended
     }
 
     /// Everything [`Interp::run_activation`] does before its body runs: the

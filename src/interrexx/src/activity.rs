@@ -94,6 +94,11 @@ pub(crate) struct Activity {
     /// body, until Rexx code starts and pushes it onto
     /// [`Activity::method_levels`].
     pub(crate) deferred_level: Option<DeferredLevel>,
+    /// The identity of the primitive method running on this Rust stack,
+    /// innermost, while its code runs: the class it was borrowed from is
+    /// what a refusal of a receiver of another class names
+    /// ([`crate::Interp::receiver_kind_name`]).
+    pub(crate) native_method: Option<interrexx_core::MethodId>,
     /// The thread context every native call and package hook is handed,
     /// which an extension may keep for as long as this interpreter runs;
     /// made by the first ([`crate::Interp::thread_context`]).
@@ -606,6 +611,8 @@ impl Activity {
             catch_echoed: _,
             catch_paused: _,
             builtin_answered_nothing: _,
+            // Read only by a refusal a running primitive raises.
+            native_method: _,
             value_buffer: _,
             running: _,
             trace_cache: _,
@@ -784,6 +791,7 @@ impl Activity {
             internal_depth: 0,
             method_levels: Vec::new(),
             deferred_level: None,
+            native_method: None,
             clause_state: ClauseState::new(),
             flat_loops: Vec::new(),
             flat_top: None,
@@ -981,6 +989,8 @@ impl Activity {
             internal_depth,
             method_levels,
             deferred_level,
+            // An identity, which holds no object.
+            native_method: _,
             clause_state: _,
             // The `DO OVER` snapshot sits in a register held for the loop's
             // lifetime, and `RootSet` reaches a register as a temp.

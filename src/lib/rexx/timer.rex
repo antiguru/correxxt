@@ -64,7 +64,7 @@
   -- The count of its arguments is checked before that, so a send with a
   -- wrong count raises the count's error as for any other init.
   if armed == 1 then
-    raise syntax 98.900 array('init was sent to an alarm that is already set up')
+    raise syntax 93.963
   numeric digits 18
   if \tgt~isA(.AlarmNotification) then
     raise syntax 88.914 array(2, 'AlarmNotification')
@@ -220,7 +220,7 @@
   -- The count of its arguments is checked before that, so a send with a
   -- wrong count raises the count's error as for any other init.
   if armed == 1 then
-    raise syntax 98.900 array('init was sent to a ticker that is already set up')
+    raise syntax 93.963
   numeric digits 18
   if \tgt~isA(.AlarmNotification) then
     raise syntax 88.914 array(2, 'AlarmNotification')

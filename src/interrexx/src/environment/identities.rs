@@ -750,11 +750,20 @@ impl Interp {
         scope: ObjRef,
     ) -> Option<(ObjRef, interrexx_classes::MethodId)> {
         let template = self.executable_sources.get(&method)?.installed?;
+        let home = match self.heap.get(method).map(|held| &held.body) {
+            Some(Body::Native(native)) => native.scope(),
+            _ => None,
+        };
         let object = self.method_new_scope(method, scope)?;
         if object == method {
             return Some((object, template));
         }
         let copy = self.copy_method_identity(template);
+        // The class a primitive borrowed this way was answered by, which
+        // the copy's resolution under `scope` no longer names.
+        if let Some(home) = home.filter(|home| self.heap.is_class(*home)) {
+            self.set_native_home(copy, home);
+        }
         if let Some(record) = self.executable_sources.get_mut(&object) {
             record.installed = Some(copy);
             record.owns_installed = true;
@@ -940,7 +949,9 @@ impl Interp {
             Some(Body::Instance { pools, .. }) => self.subclass_annotations(pools),
             _ => None,
         }
-        .ok_or_else(|| crate::Raised::receiver_kind("a value that carries no annotations").into())
+        // Only a borrowed `ANNOTATIONS` gets here, so the class it came from
+        // is the one named.
+        .ok_or_else(|| crate::Raised::receiver_kind(&self.receiver_kind_name("Method")).into())
     }
 
     /// `Method~scope`: the class the method object was defined at, and `.nil`
@@ -955,7 +966,7 @@ impl Interp {
             {
                 Ok(ObjRef::NIL)
             }
-            _ => Err(crate::Raised::receiver_kind("a value that carries no method scope").into()),
+            _ => Err(crate::Raised::receiver_kind("Method").into()),
         }
     }
 
@@ -1066,7 +1077,7 @@ impl Interp {
     fn is_rexx_package(&self, package: ObjRef) -> Result<bool, Failure> {
         match self.package_data(package) {
             Some(data) => Ok(data.program.is_none()),
-            None => Err(crate::Raised::receiver_kind("a value that is not a package").into()),
+            None => Err(crate::Raised::receiver_kind("Package").into()),
         }
     }
 

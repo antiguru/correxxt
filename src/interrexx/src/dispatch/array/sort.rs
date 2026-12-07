@@ -256,7 +256,7 @@ fn write_back(interp: &mut Interp, receiver: ObjRef, items: Vec<ObjRef>) -> Resu
             slots.overwrite(items);
             Ok(())
         }
-        _ => Err(crate::Raised::receiver_kind("a value that is not an array").into()),
+        _ => Err(crate::Raised::receiver_kind("Array").into()),
     }
 }
 

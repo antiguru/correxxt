@@ -185,13 +185,7 @@ fn stem_of(interp: &mut Interp, receiver: ObjRef, method: &[u8]) -> Result<ObjRe
 }
 
 fn stem_refusal(interp: &mut Interp, receiver: ObjRef, method: &[u8]) -> Failure {
-    refusal_outside(
-        interp,
-        receiver,
-        method,
-        &["Stem"],
-        "a value that is not a stem",
-    )
+    refusal_outside(interp, receiver, method, &["Stem"], "Stem")
 }
 
 /// Every tail that holds something, which is what `items` counts and

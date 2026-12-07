@@ -215,19 +215,13 @@ fn class_is_one_of(interp: &mut Interp, receiver: ObjRef, names: &[&str]) -> boo
 
 /// The refusal for a receiver [`owns`] declines: a collection of one of
 /// `classes` with no store is the class's own unbuilt method, and any other
-/// receiver is of the wrong type, which raises `SYNTAX 93.900`.
+/// receiver is of the wrong type, which raises `SYNTAX 98.907`.
 fn not_this_task(interp: &mut Interp, receiver: ObjRef, method: &[u8]) -> Failure {
-    refusal_outside(
-        interp,
-        receiver,
-        method,
-        OWNED,
-        "a value that is not a hash collection",
-    )
+    refusal_outside(interp, receiver, method, OWNED, "MapCollection")
 }
 
-/// [`not_this_task`] for the classes `classes`, with `kind` naming what a
-/// wrong-type receiver is not.
+/// [`not_this_task`] for the classes `classes`, with `kind` naming the class
+/// a wrong-type receiver has to be.
 fn refusal_outside(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -236,7 +230,7 @@ fn refusal_outside(
     kind: &str,
 ) -> Failure {
     if !class_is_one_of(interp, receiver, classes) {
-        return crate::Raised::receiver_kind(kind).into();
+        return Raised::receiver_kind(&interp.receiver_kind_name(kind)).into();
     }
     match interp.receiver_class_id(receiver) {
         Some(id) => Loud::hash_collection_without_store(method, &id).into(),

@@ -785,8 +785,8 @@ exit
 ```
 
 r[class.regularexpression.deviation.88]
-`match` or `pos` on an expression that
-has never been given a pattern raises `SYNTAX 93.900`, and so do `match`,
+`match` or `pos` on an expression that has never been given a pattern raises
+`SYNTAX 98.901`, the error for an object that is not set up, and so do `match`,
 `pos` and `parse` sent to an expression after `uninit` has been sent to it; a
 second `uninit` answers no value. ooRexx crashes on `match`, `pos` and `parse`
 after `uninit`. The example is not run on ooRexx.
@@ -813,11 +813,11 @@ bad: say arg(1) '=>' condition('o')~code
 ```
 
 ```output
-re~match('abc') => 93.900
-re~pos('abc') => 93.900
-gone~match('ab') => 93.900
-gone~pos('ab') => 93.900
-gone~parse('ab') => 93.900
+re~match('abc') => 98.901
+re~pos('abc') => 98.901
+gone~match('ab') => 98.901
+gone~pos('ab') => 98.901
+gone~parse('ab') => 98.901
 gone~uninit => 91.999
 ```
 

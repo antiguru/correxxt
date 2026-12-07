@@ -2017,10 +2017,10 @@ say (n == 12) (n~hashCode == 12~hashCode)
 r[class.object.borrowed-native]
 A native method of a built-in class, given to an object of another class by
 `define`, `setMethod`, `enhanced` or `run`, and run on a receiver of a kind it
-cannot work on, raises `SYNTAX 93.900`, a condition a program can trap. The
+cannot work on, raises `SYNTAX 98.907`, a condition a program can trap. The
 rule holds for every native method alike, `SORTWITH` and `ITEMS` of an Array,
-the methods of a Directory, a Package, a Supplier, a String and the rest. The check
-happens when the method is run, so `define` and `setMethod` themselves
+the methods of a Directory, a Package, a Supplier, a String and the rest. The
+check happens when the method is run, so `define` and `setMethod` themselves
 succeed. ooRexx reads such a receiver with the layout of the other class and
 answers garbage or crashes.
 
@@ -2035,7 +2035,7 @@ bad: say 'SYNTAX' condition('o')~code
 ```
 
 ```output no-oracle
-SYNTAX 93.900
+SYNTAX 98.907
 ```
 
 ```rexx
@@ -2056,11 +2056,11 @@ bad: say 'SYNTAX' condition('o')~code
 ```output no-oracle
 before
 after
-SYNTAX 93.900
+SYNTAX 98.907
 ```
 
 > **Note.** A `String` method is one of these: run on an object that is no
-> string, it raises `SYNTAX 93.900` too, and does not work on the object's
+> string, it raises `SYNTAX 98.907` too, and does not work on the object's
 > string value.
 
 ```rexx
@@ -2078,7 +2078,7 @@ bad: say 'SYNTAX' condition('o')~code
 ```
 
 ```output no-oracle
-SYNTAX 93.900
+SYNTAX 98.907
 ```
 
 r[class.object.deviation.28]

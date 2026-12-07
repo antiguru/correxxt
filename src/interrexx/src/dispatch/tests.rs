@@ -668,7 +668,7 @@ fn a_compiled_sources_package_finds_through_its_parent() {
 }
 
 /// A primitive's native method run on an instance of a plain class raises
-/// `SYNTAX 93.900` for a receiver of the wrong type, where a
+/// `SYNTAX 98.907` for a receiver of the wrong type, where a
 /// `Directory` with no store keeps its own method's refusal and a
 /// `MutableBuffer` subclass whose `INIT` does not forward still answers.
 #[test]
@@ -680,29 +680,94 @@ fn a_native_row_on_a_receiver_of_another_class_refuses_its_type() {
         ))
     };
     for (class, method, kind) in [
-        ("directory", "ITEMS", "a hash collection"),
-        ("stringtable", "ITEMS", "a hash collection"),
-        ("set", "ITEMS", "a hash collection"),
-        ("bag", "ITEMS", "a hash collection"),
-        ("relation", "ITEMS", "a hash collection"),
-        ("table", "ITEMS", "a hash collection"),
-        ("stem", "ITEMS", "a stem"),
-        ("mutablebuffer", "LENGTH", "a mutable buffer"),
-        ("message", "SEND", "a message"),
-        ("message", "START", "a message"),
-        ("message", "REPLY", "a message"),
-        ("stackframe", "NAME", "a stack frame"),
-        ("stackframe", "EXECUTABLE", "a stack frame"),
+        ("directory", "ITEMS", "Directory"),
+        ("directory", "SETENTRY", "Directory"),
+        ("stringtable", "ITEMS", "StringTable"),
+        ("set", "ITEMS", "Set"),
+        ("bag", "ITEMS", "Bag"),
+        ("relation", "ITEMS", "Relation"),
+        ("table", "ITEMS", "Table"),
+        ("identitytable", "ITEMS", "IdentityTable"),
+        ("stem", "ITEMS", "Stem"),
+        ("queue", "ITEMS", "Queue"),
+        ("queue", "AT", "Queue"),
+        ("array", "ITEMS", "Array"),
+        ("list", "ITEMS", "List"),
+        ("mutablebuffer", "LENGTH", "MutableBuffer"),
+        ("message", "SEND", "Message"),
+        ("message", "START", "Message"),
+        ("message", "REPLY", "Message"),
+        ("stackframe", "NAME", "StackFrame"),
+        ("stackframe", "EXECUTABLE", "StackFrame"),
+        ("method", "ANNOTATIONS", "Method"),
+        ("package", "ANNOTATIONS", "Package"),
     ] {
         let (code, stdout, stderr) = run(class, method);
-        assert_eq!((code, stdout.as_str()), (163, ""), "{class}~{method}");
+        assert_eq!((code, stdout.as_str()), (158, ""), "{class}~{method}");
         assert!(
-            stderr.ends_with(&expand(&format!(
-                "Error 93.900:  ⟨93.900¦the receiver is a value that is not {kind}⟩\n"
-            ))),
+            stderr.ends_with(&expand(&format!("Error 98.907:  ⟨98.907¦{kind}⟩\n"))),
             "{class}~{method}: {stderr}"
         );
     }
+    // A `Stem` is a `MapCollection`, and a class `define` installs on is the
+    // receiver's own, so the message names the class the method came from,
+    // through `run`, `setMethod`, `enhanced` and `define` alike.
+    for (source, kind) in [
+        (
+            "c = .object~subclass('K')\nc~define('X', .queue~method('ITEMS'))\nsay c~new~x\n",
+            "Queue",
+        ),
+        (
+            "say .s~new~go(.table~method('ITEMS'))\n::class s subclass stem\n::method go\n\
+             use arg m\nreturn self~run(m)\n",
+            "Table",
+        ),
+        (
+            "o = .s~new\no~go(.relation~method('ALLAT'))\nsay o~x(1)\n::class s subclass stem\n\
+             ::method go\nself~setMethod('X', arg(1))\n",
+            "Relation",
+        ),
+        (
+            "d = .table~new\nd['X'] = .set~method('ITEMS')\nsay .stem~enhanced(d)~x\n",
+            "Set",
+        ),
+        // A write to a `Stem`'s entries, as `PUT` makes.
+        (
+            "say .s~new~go(.table~method('PUT'))\n::class s subclass stem\n::method go\n\
+             return self~run(arg(1), 'I', 1, 'a')\n",
+            "Table",
+        ),
+        // A method borrowed twice keeps the class it was first borrowed from.
+        (
+            ".s~define('ITEMS2', .table~method('ITEMS'))\nsay .s~new~go(.s~method('ITEMS2'))\n\
+             ::class s subclass stem\n::method go\nreturn self~run(arg(1))\n",
+            "Table",
+        ),
+    ] {
+        let (code, stdout, stderr) = run_source(source);
+        assert_eq!((code, stdout.as_str()), (158, ""), "{kind}");
+        assert!(
+            stderr.ends_with(&expand(&format!("Error 98.907:  ⟨98.907¦{kind}⟩\n"))),
+            "{kind}: {stderr}"
+        );
+    }
+    // Rexx code a borrowed primitive runs sets the primitive's class aside
+    // and gives it back: the inner refusal names `Queue`, the outer `Table`.
+    let (code, stdout, stderr) = run_source(
+        "say .rs~new~go(.table~method('PUT'), 'v', .u~new)\n::class rs subclass stem\n\
+         ::method go\nreturn self~run(arg(1), 'I', arg(2), arg(3))\n::class p\n::method go\n\
+         return self~run(arg(1))\n::class u\n::method makestring\nsignal on syntax\n\
+         say .p~new~go(.queue~method('ITEMS'))\nsyntax:\n\
+         say 'inner' condition('o')~message\nreturn 'ab'\n",
+    );
+    assert_eq!(
+        (code, stdout.as_str()),
+        (158, "inner Object must be of type \"Queue\".\n")
+    );
+    assert!(
+        stderr.ends_with(&expand("Error 98.907:  ⟨98.907¦Table⟩\n")),
+        "{stderr}"
+    );
     assert_eq!(
         run_source("say .context~package~local~items\n"),
         (0, "0\n".to_owned(), String::new())

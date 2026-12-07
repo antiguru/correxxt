@@ -236,7 +236,7 @@ it is called, exit code 120. ooRexx casts the object unchecked and crashes.
 Not covered: a metaclass `NEW` that answers something other than a class
 raises `SYNTAX 99.927` ([its rule](r:class.class.metaclass-new)), and a
 native method run on a receiver of the wrong kind raises a trappable
-`SYNTAX 93.900`, as [the rule](r:class.object.borrowed-native) says.
+`SYNTAX 98.907`, as [the rule](r:class.object.borrowed-native) says.
 
 ## 29. An entry assignment with no value
 
@@ -676,7 +676,8 @@ it is killed. Narrowed by the owner on 2026-11-24 (ooRexx r13624, upstream
 RegularExpression `match` or `pos` with no pattern, and `match`, `pos` or
 `parse` after `uninit`, SysGetgrnam or SysGetgrgid of a missing group,
 SockSelect with a non-numeric entry and SysWordexp of a word list it rejects
-raise a condition. ooRexx crashes.
+raise a condition. ooRexx crashes. The RegularExpression cases raise
+`SYNTAX 98.901`, ruled by the owner on 2026-12-07.
 
 ## 89. Line numbers of rewritten extension packages
 
@@ -1326,10 +1327,11 @@ the range check.
 
 An `init` sent to an `Alarm` or a `Ticker` after the one that `new` sent,
 with a number of arguments that `init` accepts, whatever their values, raises
-`SYNTAX 98.900` and leaves the object as it
-was: still set or still cancelled, with its first time, interval, target and
-attachment. ooRexx sets the object up again, without stopping the first
-setting, and crashes when a ticker that runs is set up again.
+`SYNTAX 93.963` and leaves the object as it was: still set or still
+cancelled, with its first time, interval, target and attachment. ooRexx sets
+the object up again, without stopping the first setting, and crashes when a
+ticker that runs is set up again. The code was ruled by the owner on
+2026-12-07.
 
 ## 163. A failed init of a DateTime or a TimeSpan
 

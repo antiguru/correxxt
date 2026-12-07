@@ -135,7 +135,7 @@ pub(super) fn store_of(interp: &mut Interp, receiver: ObjRef) -> Result<ObjRef, 
     // -- both of which this crate refused with `a value that is not an array`
     // when the store was `INIT`'s to make.
     if !holds_array_store(interp, receiver) {
-        return Err(crate::Raised::receiver_kind("a value that is not an array").into());
+        return Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into());
     }
     let store = interp.alloc_charged(BehaviourId::ARRAY, Body::array(Vec::new()));
     interp.roots.activity_mut().push_temp(store);
@@ -302,7 +302,7 @@ pub(super) fn append_slot(
     // `Array~append` puts at `lastItem + 1`, which the slots keep.
     let (at, length) = match interp.heap.get(store).map(|object| &object.body) {
         Some(Body::Array { slots, .. }) => (slots.last_item(), slots.len()),
-        _ => return Err(crate::Raised::receiver_kind("a value that is not an array").into()),
+        _ => return Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
     };
     // The store and not the receiver, which each of these would only look
     // the same store up for again.
@@ -362,7 +362,7 @@ pub(super) fn array_splice(
                 }
                 Ok(())
             }
-            _ => Err(crate::Raised::receiver_kind("a value that is not an array").into()),
+            _ => Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
         },
     }
 }
@@ -399,7 +399,7 @@ pub(super) fn array_splice_slot(
             slots.insert(at, item);
             slots.capacity() - before
         }
-        _ => return Err(crate::Raised::receiver_kind("a value that is not an array").into()),
+        _ => return Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
     };
     interp.charge_growth(grown * interrexx_core::SLOT_BYTES);
     Ok(())
@@ -421,7 +421,7 @@ fn write_slot(
             slots.set_within(at, item);
             Ok(())
         }
-        _ => Err(crate::Raised::receiver_kind("a value that is not an array").into()),
+        _ => Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
     }
 }
 
@@ -446,7 +446,7 @@ pub(super) fn array_grow(
             slots.resize(length);
             slots.capacity().saturating_sub(before)
         }
-        _ => return Err(crate::Raised::receiver_kind("a value that is not an array").into()),
+        _ => return Err(Raised::receiver_kind(&interp.receiver_kind_name("Array")).into()),
     };
     interp.charge_growth(grown * interrexx_core::SLOT_BYTES);
     Ok(())

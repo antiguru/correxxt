@@ -358,7 +358,7 @@ max	a{99999999999}	a
 ----
 5@1 1@0 1@0
 
-# Deviation 88: a method with no pattern compiled, or after uninit, raises 93.900 where the oracle crashes. Oracle: SIGSEGV.
+# Deviation 88: with no pattern, or after uninit, a method raises 98.901 where the oracle crashes; on another class's object, 98.907. Oracle: SIGSEGV.
 ours
 r = .RegularExpression~new
 say r~position
@@ -371,6 +371,16 @@ p~uninit
 call try p, 'match', 'a'
 call try p, 'pos', 'a'
 call try p, 'parse', 'a'
+d = .table~new
+do name over 'MATCH', 'POS', 'PARSE'
+  d[name] = .RegularExpression~method(name)
+end
+b = .MutableBuffer~enhanced(d)
+call try b, 'match', 'a'
+call try b, 'pos', 'a'
+call try b, 'parse', 'a'
+.local~b = b
+.tt~new~go(.table~method('PUT'))
 exit
 try: procedure
   use arg object, message, argument
@@ -378,19 +388,33 @@ try: procedure
   say object~send(message, argument)
   return
 syntax:
-  say message condition('o')~code
+  say message condition('o')~code condition('o')~message
   return
 ::requires 'rxregexp.cls'
+::class tt subclass table
+::method go
+  self~run(arg(1), 'I', 'x', .u~new)
+::class u
+::method hashCode
+  signal on syntax
+  .b~match('a')
+syntax:
+  say 'hashCode' condition('o')~code condition('o')~message
+  return 'ab'
 ----
 rc 0
 [stdout]
 !POS
-match 93.900
-pos 93.900
+match 98.901 Initialization of object "a RegularExpression" is incomplete.
+pos 98.901 Initialization of object "a RegularExpression" is incomplete.
 0 1 2
-match 93.900
-pos 93.900
-parse 93.900
+match 98.901 Initialization of object "a RegularExpression" is incomplete.
+pos 98.901 Initialization of object "a RegularExpression" is incomplete.
+parse 98.901 Initialization of object "a RegularExpression" is incomplete.
+match 98.907 Object must be of type "RegularExpression".
+pos 98.907 Object must be of type "RegularExpression".
+parse 98.907 Object must be of type "RegularExpression".
+hashCode 98.907 Object must be of type "RegularExpression".
 [stderr]
 
 # The methods' argument rules, as condition code.
