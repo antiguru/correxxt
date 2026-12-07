@@ -437,22 +437,23 @@ impl Interp {
         // The report of an untrapped HALT or NOMETHOD that a RAISE below
         // this level raised passes the CATCH clauses of the INTERPRET text it
         // leaves; those of the level's own code take it
-        // (`r[instr.catch.covers]`), unless it left a line typed at a pause
-        // of that code (`r[env.debugging.input.raise]`).
+        // (`r[instr.catch.covers]`).
         let offered = match &failure {
             Failure::Raised(raised) => {
-                let marks = raised.delivery.marks;
-                let passes = marks.uncaught_report()
+                let passes = raised.delivery.marks.uncaught_report()
                     && raised.delivery.search == Search::Top
-                    && (self.fragments_within(0) > 0 || marks.pause_line_report());
+                    && self.fragments_within(0) > 0;
                 !passes && self.offered_here(raised)
             }
             Failure::Exited(_) => false,
             _ => return Err(failure),
         };
-        let claimed = match &failure {
-            Failure::Raised(raised) => raised.delivery.marks.claimed(),
-            _ => false,
+        let (claimed, stopped) = match &failure {
+            Failure::Raised(raised) => (
+                raised.delivery.marks.claimed(),
+                raised.delivery.marks.stopped_clause(),
+            ),
+            _ => (false, false),
         };
         let mut found = None;
         let mut owed = None;
@@ -554,10 +555,16 @@ impl Interp {
         }
         // This level's trap that takes the condition is taken now, before
         // the FINALLY clauses run, and is off while they do
-        // (`r[instr.finally.replace]`).
+        // (`r[instr.finally.replace]`). An error a line typed at a pause
+        // raised at the stopped clause is first offered to them once the
+        // first FINALLY clause it reaches has run, and from there goes on as
+        // any error does (`r[env.debugging.input.raise]`).
         let mut failure = failure;
+        if stopped && let Failure::Raised(raised) = &mut failure {
+            raised.delivery.marks.clear_stopped_clause();
+        }
         let claim = match claimed {
-            false if offered => self.claim_trap(&mut failure),
+            false if offered && !stopped => self.claim_trap(&mut failure),
             false => None,
             true => self.claim_in_flight(&failure),
         };
@@ -667,6 +674,28 @@ impl Interp {
             .fragments
             .last()
             .is_some_and(|level| level.pause && level.owner == activation.id)
+    }
+
+    /// Whether `raised`, raised at the clause where `activation` is stopped,
+    /// leaves a block of it through a FINALLY clause with no CATCH clause of
+    /// its open blocks taking it (`r[env.debugging.input.raise]`).
+    pub(crate) fn pause_error_meets_finally(
+        &self,
+        activation: &Activation,
+        raised: &Raised,
+    ) -> bool {
+        let code = RaisedCode::of(raised);
+        if self.guards_take(activation, raised.condition.as_bytes(), code) {
+            return false;
+        }
+        self.activity.frames.iter().any(|frame| match &frame.kind {
+            FrameKind::Guard(guard) => {
+                guard.activation == activation.id
+                    && guard.info.finally.is_some()
+                    && !matches!(guard.state, GuardState::Finally(_))
+            }
+            _ => false,
+        })
     }
 
     /// The running activation's code variable `name`, as text.

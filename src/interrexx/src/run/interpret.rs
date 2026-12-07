@@ -473,17 +473,34 @@ impl Interp {
             Ok(flow @ (Flow::Exit(_) | Flow::Return(_) | Flow::Signal(_))) => Ok(Some(flow)),
             Ok(_) => Ok(None),
             // A `RAISE` in the line of a condition other than SYNTAX that the
-            // line does not take itself, and the report of an untrapped
-            // `HALT` or `NOMETHOD` it made, act where the program is stopped,
-            // as the paused clause would raise them. A thrown condition is
-            // an error of the line (`r[env.debugging.input.raise]`).
+            // line does not take itself acts where the program is stopped,
+            // as the paused clause would raise it. The report of an untrapped
+            // `HALT` or `NOMETHOD` is raised in the program, routine or
+            // method that holds the `RAISE`: still on its way there from an
+            // internal routine or `INTERPRET` text that is stopped, it leaves
+            // that code. Raised at the paused clause, it is raised there when
+            // it leaves a block through a FINALLY clause and no CATCH clause
+            // of the blocks open there takes it; any other report is an error
+            // of the line, as a thrown condition is
+            // (`r[env.debugging.input.raise]`).
+            // Raised at the paused clause, the FINALLY clauses run with the
+            // code's traps on, and a trap takes it only after them.
             Err(Failure::Raised(mut raised))
                 if !raised.delivery.marks.thrown()
                     && (raised.condition != "SYNTAX"
-                        || raised.delivery.marks.uncaught_report()) =>
+                        || (raised.delivery.marks.uncaught_report()
+                            && raised.delivery.search == crate::error::Search::Top
+                            && (self.activation().entry
+                                == crate::activation::Entry::InternalCall
+                                || self.fragments_within(0) > 0
+                                || self
+                                    .pause_error_meets_finally(self.activation(), &raised)))) =>
             {
-                if raised.delivery.marks.uncaught_report() {
-                    raised.delivery.marks.set_pause_line_report();
+                if raised.condition == "SYNTAX"
+                    && self.activation().entry != crate::activation::Entry::InternalCall
+                    && self.fragments_within(0) == 0
+                {
+                    raised.delivery.marks.set_stopped_clause();
                 }
                 Err(Failure::Raised(raised))
             }

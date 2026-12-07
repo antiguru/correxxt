@@ -738,6 +738,7 @@ lang/debug_pause_command_error.rex
 lang/debug_pause_before_trap.rex
 lang/debug_pause_raise.rex
 lang/debug_pause_raise_halt.rex
+lang/debug_pause_halt_line.rex
 lang/debug_pause_catch.rex
 lang/debug_call_pause_caller.rex
 lang/debug_reexecute.rex
