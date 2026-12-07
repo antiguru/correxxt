@@ -2954,10 +2954,15 @@ impl Interp {
     }
 
     /// Records `home` as the class a primitive identity `method` was borrowed
-    /// from ([`NativeEntry::home`]). Nothing for an identity that is no
+    /// from ([`NativeEntry::home`]), where it records none yet: a copy of an
+    /// identity borrowed before keeps the class it was first borrowed from,
+    /// so `.S~define('X', .Table~method('ITEMS'))` then `.S~method('X')` run
+    /// elsewhere still names `Table`. Nothing for an identity that is no
     /// primitive.
     pub(crate) fn set_native_home(&mut self, method: MethodId, home: ObjRef) {
-        if let Some(entry) = self.object_model().natives.get_mut(method) {
+        if let Some(entry) = self.object_model().natives.get_mut(method)
+            && entry.home == ObjRef::NIL
+        {
             entry.home = home;
         }
     }

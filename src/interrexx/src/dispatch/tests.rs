@@ -731,6 +731,18 @@ fn a_native_row_on_a_receiver_of_another_class_refuses_its_type() {
             "d = .table~new\nd['X'] = .set~method('ITEMS')\nsay .stem~enhanced(d)~x\n",
             "Set",
         ),
+        // A write to a `Stem`'s entries, as `PUT` makes.
+        (
+            "say .s~new~go(.table~method('PUT'))\n::class s subclass stem\n::method go\n\
+             return self~run(arg(1), 'I', 1, 'a')\n",
+            "Table",
+        ),
+        // A method borrowed twice keeps the class it was first borrowed from.
+        (
+            ".s~define('ITEMS2', .table~method('ITEMS'))\nsay .s~new~go(.s~method('ITEMS2'))\n\
+             ::class s subclass stem\n::method go\nreturn self~run(arg(1))\n",
+            "Table",
+        ),
     ] {
         let (code, stdout, stderr) = run_source(source);
         assert_eq!((code, stdout.as_str()), (158, ""), "{kind}");
