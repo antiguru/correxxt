@@ -2084,10 +2084,10 @@ SYNTAX 98.907
 r[class.object.native-recursion]
 A native method that sends a message which runs the same native method
 again, with no Rexx code in between, raises `SYNTAX 11.1` once the
-interpreter's stack is used up, as recursion through Rexx code does. Table's
-`supplier`, given to a Directory by `setMethod`, is one: a Directory's
-`supplier` runs each method `setMethod` associated to answer its item, that
-method among them. ooRexx crashes (`corpus/oracle-crashes.txt` entry 73).
+interpreter's stack is used up. Table's `supplier`, given to a Directory by
+`setMethod`, is one: a Directory's `supplier` runs each method that
+`setMethod` added, to answer its item, and that method is among them. ooRexx
+crashes (`corpus/oracle-crashes.txt` entry 73).
 
 ```rexx
 d = .directory~new

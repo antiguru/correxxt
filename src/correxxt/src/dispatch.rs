@@ -3221,7 +3221,7 @@ impl Interp {
                     // between, such as Table's `SUPPLIER` run as a Directory's
                     // method entry, recurses on the Rust stack alone, which no
                     // activation count bounds (r[class.object.native-recursion]).
-                    _ if self.stack_exhausted(&raw const probe) => {
+                    _ if self.primitive_stack_exhausted(&raw const probe) => {
                         Err(Raised::insufficient_stack().into())
                     }
                     // A `String` method given to an object of another class
