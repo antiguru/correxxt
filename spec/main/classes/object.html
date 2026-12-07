@@ -2040,6 +2040,40 @@ bad: say 'SYNTAX' condition('o')~code
 <pre><code class="language-output no-oracle">SYNTAX 98.907
 </code></pre>
 <p class="example-status">Not run on the oracle.</p>
+<div class="rule" id="r-class.object.native-recursion"><a href="#r-class.object.native-recursion">[class.object.native-recursion]</a></div>
+<p>A native method that sends a message which runs the same native method
+again, with no Rexx code in between, raises <code>SYNTAX 11.1</code> once the
+interpreter's stack is used up. Table's <code>supplier</code>, given to a Directory by
+<code>setMethod</code>, is one: a Directory's <code>supplier</code> runs each method that
+<code>setMethod</code> added, to answer its item, and that method is among them; ooRexx
+crashes on that one, the first example (<code>corpus/oracle-crashes.txt</code> entry 73).
+Object's <code>string</code>, set as an object's <code>objectName</code> method, is another: it
+sends <code>objectName</code> to answer its string, and ooRexx raises <code>SYNTAX 11.1</code> there
+too, as the second example shows.</p>
+<pre><code class="language-rexx">d = .directory~new
+d['A'] = 1
+d~setMethod('ALL', .table~method('SUPPLIER'))
+signal on syntax name bad
+s = d~all
+say 'no error'
+exit
+bad: say 'SYNTAX' condition('o')~code
+</code></pre>
+<pre><code class="language-output no-oracle">SYNTAX 11.1
+</code></pre>
+<p class="example-status">Not run on the oracle.</p>
+<pre><code class="language-rexx">o = .w~new
+o~sm('OBJECTNAME', .object~method('STRING'))
+signal on syntax name bad
+say o~string
+exit
+bad: say 'SYNTAX' condition('o')~code
+::class w
+::method sm
+  self~setMethod(arg(1), arg(2))
+</code></pre>
+<pre><code class="language-output">SYNTAX 11.1
+</code></pre>
 <div class="rule" id="r-class.object.deviation.28"><a href="#r-class.object.deviation.28">[class.object.deviation.28]</a></div>
 <p>A <code>.ROUTINES</code> entry that is not a routine is refused when it is called: the
 program ends with exit code 120. ooRexx casts the entry unchecked and crashes.
