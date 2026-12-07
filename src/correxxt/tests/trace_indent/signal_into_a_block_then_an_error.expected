@@ -1,0 +1,9 @@
+RC 214
+===STDOUT===
+===STDERR===
+     2 *-* signal there
+     7 *-* there:
+     7 *-* x = 1 / 0
+     7 *-* x = 1 / 0
+Error 42 running /nonexistent/trace-indent-case.rex line 7:  Arithmetic overflow/underflow.
+Error 42.3:  Arithmetic overflow; divisor must not be zero.

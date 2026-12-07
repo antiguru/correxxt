@@ -1145,11 +1145,13 @@ trap:
 ```
 
 r[instr.trace.indent.landing]
-A SIGNAL or a CALL to a label inside a DO group or a loop does not open the
-blocks the label stands in, so the clauses after the label are shown without
-their indent. After a SIGNAL they start from the left margin, and after a CALL
-one level in from the CALL, as for any internal routine. A block that a later
-clause opens adds its level as usual.
+A SIGNAL or a CALL to a label inside a DO group, a loop, or an OTHERWISE,
+CATCH or FINALLY body does not open the blocks the label stands in, so the
+clauses after the label are shown without their indent. After a SIGNAL they
+start from the left margin, and after a CALL one level in from the CALL, as for
+any internal routine. A block that a later clause opens adds its level as
+usual. A clause there that raises an error is shown at the same indent in the
+error report and in the condition's traceback, as the third example shows.
 
 ```rexx
 .traceoutput~destination(.output)
@@ -1216,6 +1218,24 @@ called
     12 *-* say condition('o')~code
        >>>   "10.1"
 10.1
+```
+
+```rexx
+signal on syntax
+signal there
+exit
+do
+  do
+    if 0 then nop
+    there: x = 1
+    y = 2 + 'a'
+  end
+end
+syntax: say condition('o')~traceback~firstItem
+```
+
+```output
+     8 *-* y = 2 + 'a'
 ```
 
 ## Concurrent activities
@@ -1694,7 +1714,9 @@ nest: procedure
 
 r[instr.trace.deviation.0]
 correxxt indents by the block structure alone, as [the indentation
-rule](r:instr.trace.indent) says. ooRexx drops one level too many when a loop
+rule](r:instr.trace.indent) says, leaving out the blocks a SIGNAL or a CALL to
+a label inside them did not open, as [the landing
+rule](r:instr.trace.indent.landing) says. ooRexx drops one level too many when a loop
 ends because its test failed, and the lines after the loop stand one level
 short until a construct around it restores the level. The example shows the
 correxxt output; ooRexx shows the clause `x = 1` at the left margin.
