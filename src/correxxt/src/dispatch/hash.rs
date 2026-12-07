@@ -975,20 +975,19 @@ pub(super) fn initialize_store(
         _ => return Ok(()),
     };
     if kind_of_class(interp, class).has(HashKind::STORE_HOLDER) {
-        // A store larger than the default is built now, so that a size no
-        // heap can hold raises 5.0 at `new`, as it does in ooRexx
-        // (r[class.mapcollection.new.resources]). Otherwise only the capacity
-        // is kept: [`store_of`] builds the store at that size when something
-        // first needs one, and a read that finds nothing answers the same
-        // without it.
+        // Only the capacity is kept: [`store_of`] builds the store at that
+        // size when something first needs one, and a read that finds nothing
+        // answers the same without it. A size past the default is checked
+        // now against the heap bound and the host, without building the
+        // store, so that one neither grants raises 5.0 at `new`
+        // (r[class.mapcollection.new.resources]).
         if capacity > store::DEFAULT_CAPACITY {
             interp.admit_bytes(
                 store_slot_count(capacity).saturating_mul(correxxt_core::SLOT_BYTES),
             )?;
-            install_store(interp, receiver, CONTENTS, capacity)?;
-        } else {
-            keep_capacity(interp, receiver, capacity);
+            store::reserve_store(capacity)?;
         }
+        keep_capacity(interp, receiver, capacity);
     }
     Ok(())
 }

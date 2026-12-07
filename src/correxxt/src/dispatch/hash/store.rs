@@ -512,6 +512,16 @@ pub(super) fn store_slot_count(capacity: usize) -> usize {
         .saturating_add(slot_count)
 }
 
+/// Asks the host for the slots of a store sized for `capacity` entries, and
+/// gives them back unused: the 5.0 raised when it refuses them
+/// (r[class.mapcollection.new.resources]). Nothing is written to them, so a
+/// host that grants storage only as it is written commits none of it here.
+pub(super) fn reserve_store(capacity: usize) -> Result<(), Failure> {
+    Vec::<Option<ObjRef>>::new()
+        .try_reserve_exact(store_slot_count(capacity))
+        .map_err(|_| Failure::from(crate::Raised::system_resources()))
+}
+
 /// `len` slots each holding `value`, or the 5.0 raised when the allocator
 /// refuses them (r[class.mapcollection.new.resources]). The heap limit is
 /// asked where a size the program gives is taken ([`initialize_store`]), not
