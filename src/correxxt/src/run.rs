@@ -464,6 +464,18 @@ pub(crate) struct FailureLevels {
 pub(crate) type ThrownObjects = [Option<ObjRef>; 3];
 
 impl FailureLevels {
+    /// Keeps the levels of `replaced`, the error a failed stream close
+    /// replaces, below these, the close's own: its sites and frames go on
+    /// after these, and the owner's site, which a close that fails in native
+    /// code leaves unset, is its (`r[env.security.stream.close]`).
+    fn keep_replaced(&mut self, replaced: FailureLevels) {
+        self.sites.extend(replaced.sites);
+        self.frames.extend(replaced.frames);
+        if self.site.is_none() {
+            self.site = replaced.site;
+        }
+    }
+
     /// Puts the condition's thrown objects back on `activity` for the
     /// condition object built from them, where it was thrown with any.
     pub(crate) fn thrown_objects_pending(&self, activity: &mut crate::activity::Activity) {
@@ -3331,10 +3343,20 @@ impl Interp {
                 text,
                 name: name.to_vec(),
             },
-            None => FailureSite::Clause {
-                line,
-                text,
-                indent: 0,
+            // An `INTERPRET` string's clause, reported as a level of the
+            // code running it: a method built from strings or a package a
+            // `::REQUIRES` loaded is named on the major line as the clause's
+            // own level is.
+            None => match self
+                .compiled_method_site(line, &text, 0)
+                .or_else(|| self.required_package_site(line, &text, 0))
+            {
+                Some(site) => site,
+                None => FailureSite::Clause {
+                    line,
+                    text,
+                    indent: 0,
+                },
             },
         };
         let program = match name {
@@ -4281,8 +4303,17 @@ impl Interp {
                 }
             }
         }
+        // A close that fails replaces the error the owner was ending on, and
+        // keeps that error's levels under its own: the clauses it was raised
+        // at, in a routine or an `INTERPRET` string of the owner, and the
+        // owner's clause, at their own indents.
         let (failure, condition) = match first {
-            Some((failure, condition)) => (Some(failure), Some(condition)),
+            Some((failure, (mut levels, pending))) => {
+                if let Some((replaced, _)) = previous {
+                    levels.keep_replaced(replaced);
+                }
+                (Some(failure), Some((levels, pending)))
+            }
             None => (None, previous),
         };
         if let Some((levels, [additional, result, description, rc, entries])) = condition {

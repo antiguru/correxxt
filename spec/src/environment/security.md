@@ -872,19 +872,23 @@ ended the owner, and its indent is worked out in the same way from the `END`
 of the outermost block with a FINALLY clause holding it, the last clause the
 owner ran, as the ninth example shows. Where the `CLOSE` method is Rexx code
 that fails, its own lines come first in the traceback, above the owner's, as
-the ninth and tenth examples show. Where the code ran off its end, the error is
-reported at the last clause it ran, with no indent, as every block has been
-left. That clause is the `END` of the outermost `DO` or `LOOP` holding the
-last clause the code reached, as each such block ran its `END` on the way
-out, or that clause itself where none holds it, as the fourth and fifth
-examples show. A `LEAVE` skips the `END` of the block it leaves and of every
-block inside that one, so only the blocks holding the block it leaves count,
-as the sixth example shows. An `ITERATE` whose loop then ends counts the same
-way, with the loop it iterates in place of that block, as the seventh example
-shows. A `SELECT` runs its `END` only where its `OTHERWISE` ran, so only then
-can that `END` be the clause named, as the eighth example shows; after a
-`WHEN` branch it is the last clause of the branch. The clause named is always
-one that ran ([the deviation](r:env.security.stream.deviation.202)).
+the ninth and tenth examples show. Where the close replaces an error the owner
+was ending on, the report, the condition's traceback and its stack frames keep
+that error's levels below the close's own: the clauses it was raised at in an
+internal routine or an `INTERPRET` string of the owner, and then the owner's
+clause, at its own indent, as the eleventh example shows. Where the code ran
+off its end, the error is reported at the last clause it ran, with no indent,
+as every block has been left. That clause is the `END` of the outermost `DO`
+or `LOOP` holding the last clause the code reached, as each such block ran its
+`END` on the way out, or that clause itself where none holds it, as the fourth
+and fifth examples show. A `LEAVE` skips the `END` of the block it leaves and
+of every block inside that one, so only the blocks holding the block it leaves
+count, as the sixth example shows. An `ITERATE` whose loop then ends counts
+the same way, with the loop it iterates in place of that block, as the seventh
+example shows. A `SELECT` runs its `END` only where its `OTHERWISE` ran, so
+only then can that `END` be the clause named, as the eighth example shows;
+after a `WHEN` branch it is the last clause of the branch. The clause named is
+always one that ran ([the deviation](r:env.security.stream.deviation.202)).
 
 ```rexx
 src = 'call lineout "envsec_cleanup.tmp", "a line"'
@@ -1291,6 +1295,70 @@ f: exit 4
 write a line
     30 *-* raise syntax 98.900 array('no close')
      8 *-*   x = f()
+```
+
+```rexx
+line = 'call lineout "envsec_replaced.tmp", "a line"'
+call try .array~of(line, 'call inner', 'exit', 'inner: raise syntax 98.900 array("raised")')
+call try .array~of(line, 'do i = 1 to 1', 'do', 'raise syntax 98.900 array("raised")', 'end', 'end')
+call try .array~of(line, 'interpret "reply 5"')
+exit
+try: procedure
+  use arg src
+  r = .method~new('run', src)
+  r~setSecurityManager(.manager~new)
+  signal on syntax name failed
+  .worker~new(r)~run
+  return
+failed:
+  say condition('o')~code
+  do line over condition('o')~traceback
+    say line
+  end
+  do frame over condition('o')~stackFrames
+    say frame~type frame~line
+  end
+  return
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+::class manager
+::method stream
+  use arg info
+  info~stream = .noClose~new
+  return 1
+::class noClose
+::method lineOut
+  return 0
+```
+
+```output
+97.1
+     4 *-*   raise syntax 98.900 array("raised")
+     2 *-* call inner
+    11 *-*   .worker~new(r)~run
+     2 *-* call try .array~of(line, 'call inner', 'exit', 'inner: raise syntax 98.900 array("raised")')
+INTERNALCALL 4
+METHOD 2
+INTERNALCALL 11
+PROGRAM 2
+97.1
+     4 *-*     raise syntax 98.900 array("raised")
+    11 *-*   .worker~new(r)~run
+     3 *-* call try .array~of(line, 'do i = 1 to 1', 'do', 'raise syntax 98.900 array("raised")', 'end', 'end')
+METHOD 4
+INTERNALCALL 11
+PROGRAM 3
+97.1
+     2 *-* reply 5
+     2 *-* interpret "reply 5"
+    11 *-*   .worker~new(r)~run
+     4 *-* call try .array~of(line, 'interpret "reply 5"')
+COMPILE 2
+METHOD 2
+INTERNALCALL 11
+PROGRAM 4
 ```
 
 r[env.security.stream.close.kept]
