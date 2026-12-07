@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>TRANSLATE - The interrexx Language Specification</title>
+        <title>TRANSLATE - The correxxt Language Specification</title>
 
 
         <!-- Custom HTML head -->
@@ -141,7 +141,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="../print.html" title="Print this book" aria-label="Print this book">
@@ -366,13 +366,13 @@ any other character, in <code>string</code>, in both tables and as <code>pad</co
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-bif.translate.deviation.4"><a href="#r-bif.translate.deviation.4">[bif.translate.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of TRANSLATE is the same object
+<p>correxxt does not specify whether the answer of TRANSLATE is the same object
 as another string of equal value: as <code>string</code> itself, when no character of it
 changes, as in <code>translate(s, '', '')</code>, or as an equal string produced some
 other way, such as the literal <code>'MNOP'</code> beside <code>translate('mn' || 'op')</code>.
 Through <code>identityHash</code>, or as a key of an <code>IdentityTable</code>, the answer may be
 either, and a program can rely only on the value, which is equal under <code>==</code>.
-ooRexx differs: it often answers a new object where interrexx answers the
+ooRexx differs: it often answers a new object where correxxt answers the
 existing one.</p>
 <pre><code class="language-rexx">s = 'mn' || 'op'
 say (translate(s, '', '') == s) (translate('mn' || 'op') == 'MNOP')

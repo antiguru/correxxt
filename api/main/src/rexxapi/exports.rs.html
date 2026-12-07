@@ -9,7 +9,7 @@
 <a href=#9 id=9 data-nosnippet>9</a></span><span class="kw">use </span>std::ffi::{CStr, c_char, c_void};
 <a href=#10 id=10 data-nosnippet>10</a><span class="kw">use </span>std::sync::OnceLock;
 <a href=#11 id=11 data-nosnippet>11</a>
-<a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span>interrexx_api::layout::{
+<a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span>correxxt_api::layout::{
 <a href=#13 id=13 data-nosnippet>13</a>    CONSTRXSTRING, REXXPFN, RXSTRING, RexxLegacyQueueTime, RexxQueueTime, RexxReturnCode,
 <a href=#14 id=14 data-nosnippet>14</a>};
 <a href=#15 id=15 data-nosnippet>15</a>
@@ -86,7 +86,7 @@
 <a href=#86 id=86 data-nosnippet>86</a>    <span class="kw">use </span>std::os::windows::ffi::{OsStrExt, OsStringExt};
 <a href=#87 id=87 data-nosnippet>87</a>    <span class="kw">use </span>std::path::PathBuf;
 <a href=#88 id=88 data-nosnippet>88</a>
-<a href=#89 id=89 data-nosnippet>89</a>    <span class="kw">use </span>interrexx_cast::CastFrom;
+<a href=#89 id=89 data-nosnippet>89</a>    <span class="kw">use </span>correxxt_cast::CastFrom;
 <a href=#90 id=90 data-nosnippet>90</a>    <span class="kw">use </span>windows_sys::Win32::System::LibraryLoader::{
 <a href=#91 id=91 data-nosnippet>91</a>        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
 <a href=#92 id=92 data-nosnippet>92</a>        GetModuleFileNameW, GetModuleHandleExW, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS,
@@ -839,10 +839,10 @@
 <a href=#839 id=839 data-nosnippet>839</a>    </span><span class="kw">unsafe </span>{ forward(block) }
 <a href=#840 id=840 data-nosnippet>840</a>}
 <a href=#841 id=841 data-nosnippet>841</a>
-<a href=#842 id=842 data-nosnippet>842</a><span class="comment">// Each export has the type `interrexx_api::exports` declares it with, which is what the
+<a href=#842 id=842 data-nosnippet>842</a><span class="comment">// Each export has the type `correxxt_api::exports` declares it with, which is what the
 <a href=#843 id=843 data-nosnippet>843</a>// headers in `include/` declare.
 <a href=#844 id=844 data-nosnippet>844</a></span><span class="kw">const _</span>: () = {
-<a href=#845 id=845 data-nosnippet>845</a>    <span class="kw">use </span>interrexx_api::exports::signatures <span class="kw">as </span>declared;
+<a href=#845 id=845 data-nosnippet>845</a>    <span class="kw">use </span>correxxt_api::exports::signatures <span class="kw">as </span>declared;
 <a href=#846 id=846 data-nosnippet>846</a>    <span class="kw">let _</span>: declared::RexxRegisterSubcomDll = RexxRegisterSubcomDll;
 <a href=#847 id=847 data-nosnippet>847</a>    <span class="kw">let _</span>: declared::RexxRegisterSubcomExe = RexxRegisterSubcomExe;
 <a href=#848 id=848 data-nosnippet>848</a>    <span class="kw">let _</span>: declared::RexxQuerySubcom = RexxQuerySubcom;

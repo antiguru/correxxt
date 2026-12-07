@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>FORMAT - The interrexx Language Specification</title>
+        <title>FORMAT - The correxxt Language Specification</title>
 
 
         <!-- Custom HTML head -->
@@ -141,7 +141,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="../print.html" title="Print this book" aria-label="Print this book">
@@ -444,12 +444,12 @@ rule</a> says.</p>
 </blockquote>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-bif.format.deviation.4"><a href="#r-bif.format.deviation.4">[bif.format.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of FORMAT is the same object as
+<p>correxxt does not specify whether the answer of FORMAT is the same object as
 another string of equal value: as <code>number</code> itself, when the call leaves it
 unchanged, or as an equal string produced some other way. Through
 <code>identityHash</code>, or as a key of an <code>IdentityTable</code>, the answer may be either,
 and a program can rely only on the value, which is equal under <code>==</code>. ooRexx
-differs: it answers the argument itself in a case where interrexx may answer
+differs: it answers the argument itself in a case where correxxt may answer
 an equal new string.</p>
 <pre><code class="language-rexx">s = '12' || '5'
 say (format(s) == s) (format('125') == '125') (format(s, 5) == '  125')

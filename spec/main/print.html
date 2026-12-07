@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>The interrexx Language Specification</title>
+        <title>The correxxt Language Specification</title>
         <meta name="robots" content="noindex">
 
 
@@ -142,7 +142,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="print.html" title="Print this book" aria-label="Print this book">
@@ -175,7 +175,7 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="introduction"><a class="header" href="#introduction">Introduction</a></h1>
-<p>This book specifies the language that interrexx implements: the Rexx
+<p>This book specifies the language that correxxt implements: the Rexx
 language as ooRexx extends it. It describes what a program means, and what
 the interpreter must do when it runs one.</p>
 <h2 id="who-it-is-for"><a class="header" href="#who-it-is-for">Who it is for</a></h2>
@@ -186,7 +186,7 @@ history behind it; and a reviewer judging whether a change is correct. It
 assumes you can read Rexx, and it does not teach the language.</p>
 <h2 id="authority"><a class="header" href="#authority">Authority</a></h2>
 <p>This book is normative in its own right: its rules define the language
-interrexx implements, and no other document or implementation does. When
+correxxt implements, and no other document or implementation does. When
 the interpreter and a rule disagree, one of them has a defect, and the
 disagreement is settled here before it is settled in code. Behavior the book
 does not state is not promised, and where a reader might expect a promise
@@ -204,18 +204,18 @@ interface</a> report it, and a compiled image records
 the level its program needs (<a href="environment/invocation.html#r-env.invocation.rexxc.required-level">the required-level
 rule</a>).</p>
 <blockquote>
-<p><strong>Note.</strong> interrexx implements level 6.07, the level of the ooRexx it is
+<p><strong>Note.</strong> correxxt implements level 6.07, the level of the ooRexx it is
 compared with.</p>
 </blockquote>
 <h2 id="terms"><a class="header" href="#terms">Terms</a></h2>
 <p><strong>ooRexx.</strong> The open-source C++ implementation of Object Rexx, version 5.
-interrexx is written to run ooRexx programs, and the book's examples are also
+correxxt is written to run ooRexx programs, and the book's examples are also
 run on ooRexx to measure where the two agree.</p>
-<p><strong>Deviation.</strong> A declared difference between interrexx and ooRexx, numbered in
+<p><strong>Deviation.</strong> A declared difference between correxxt and ooRexx, numbered in
 <a href="deviations.html">the Deviations chapter</a>. A page lists in its front matter the
 deviations that touch its element, and states each as a rule whose identifier
 ends <code>deviation.N</code>; a builtin's page puts these rules under a Deviations
-heading at its end. Every example on which interrexx and ooRexx answer
+heading at its end. Every example on which correxxt and ooRexx answer
 differently belongs to such a rule; any other difference is a defect.</p>
 <p><strong>String method.</strong> A method of the <code>String</code> class. Many builtins run as one, as
 <a href="conventions.html#r-conv.method">the conventions</a> define.</p>
@@ -250,10 +250,10 @@ exit code N is not zero, and a sentence for each of the markers below. The check
 standard input and compares the output byte for byte, so an example is
 evidence, not decoration. An example belongs to the rule above it.</p>
 <p>An output marked <code>defect=#N</code> (combinable with the exit code, as in
-<code>output defect=#12 rc=1</code>) is an example interrexx fails today because of open
-issue N; the line under it reads "interrexx fails this example today: #N."
+<code>output defect=#12 rc=1</code>) is an example correxxt fails today because of open
+issue N; the line under it reads "correxxt fails this example today: #N."
 The output shown is still the specified one, and the checker accepts
-the mismatch on interrexx; when the example starts to pass, it reports that
+the mismatch on correxxt; when the example starts to pass, it reports that
 the marker is to be removed.</p>
 <p>An output marked <code>no-oracle</code> (combinable with the other markers) is an example
 the oracle crashes on, answers with an accident of memory, or answers
@@ -651,7 +651,7 @@ d: say condition('o')~code
 40.12
 </code></pre>
 <div class="rule" id="r-conv.whole.digits"><a href="conventions.html#r-conv.whole.digits">[conv.whole.digits]</a></div>
-<p>On a 64-bit host, which is what interrexx targets, the value of a
+<p>On a 64-bit host, which is what correxxt targets, the value of a
 whole-number argument is its number rounded to 18 significant digits; when
 the first digit dropped is 5 or more, the magnitude rounds up, otherwise
 down. The caller's NUMERIC DIGITS setting plays no part. If the rounded
@@ -933,7 +933,7 @@ g: say wordpos(condition('o')~code, '40.12 40.13 40.23') &gt; 0
 <blockquote>
 <p><strong>Note.</strong> ANSI (9.2.1) checks each argument's form and range together, one
 argument at a time, and gives which fault of several a call raises. ooRexx
-departs from that order, and interrexx keeps ooRexx's where they differ, so
+departs from that order, and correxxt keeps ooRexx's where they differ, so
 neither is part of this book.</p>
 </blockquote>
 <h2 id="errors-and-results"><a class="header" href="#errors-and-results">Errors and results</a></h2>
@@ -6352,7 +6352,7 @@ F 1 back
 <code>APPEND</code> to a collection or <code>LINEOUT</code> to a stream object may, the condition is
 raised whatever return code the command answered.
 ooRexx raises it only when the command answered 0, and ends the clause with
-the return code otherwise. The example shows the interrexx output; ooRexx
+the return code otherwise. The example shows the correxxt output; ooRexx
 shows <code>ok 1</code>.</p>
 <pre><code class="language-rexx">signal on syntax name e
 address system 'echo x; exit 1' with output using (.bad~new)
@@ -9553,9 +9553,9 @@ answer <code>1</code> ends the loop, <code>0</code> lets it go on, and any other
 object itself, and goes on for every other answer, a computed <code>1</code> included, so
 a loop that ends here can run for ever there. The direction test is the
 message <code>&lt;</code> that the loop sends to the step, and a computed <code>1</code> there marks a
-negative step for interrexx and a positive one for ooRexx. The first example
+negative step for correxxt and a positive one for ooRexx. The first example
 shows the TO test, the second the answer <code>x</code>, and the third the direction
-test, where interrexx ends the loop before the first pass and ooRexx runs four
+test, where correxxt ends the loop before the first pass and ooRexx runs four
 passes.</p>
 <pre><code class="language-rexx">do i = .num~new(1) to 3
   say 'pass' i~v
@@ -12589,7 +12589,7 @@ expose (lst); guard on when lst =&gt; 99.913
 </code></pre>
 <blockquote>
 <p><strong>Note.</strong> A WHEN condition that stays false, while no other activity is able
-to change an object variable, never ends. interrexx refuses it while no
+to change an object variable, never ends. correxxt refuses it while no
 native code from outside the interpreter can run, and the program ends with
 exit code 120, as <a href="instructions/../concurrency/locks.html#r-conc.locks.deviation.20">the Deviation 20 rule</a> says;
 ooRexx waits for ever.</p>
@@ -14983,7 +14983,7 @@ numeric fuzz 9 =&gt; 33.1
 </code></pre>
 <p class="references">ANSI: 6.3.2.70, 8.3.16; rexxref: Keyword Instructions &gt; OPTIONS</p>
 <p>OPTIONS passes requests to the language processor. It evaluates an expression,
-reads the words of the result and obeys those it knows. interrexx knows none:
+reads the words of the result and obeys those it knows. correxxt knows none:
 the instruction evaluates its operand, so that the operand can raise errors,
 and then it does nothing with the words. This page states that, and states
 what the operand must be. The book specifies no option word, so a program
@@ -15383,7 +15383,7 @@ ns: say 'nostring' condition('d')
 <pre><code class="language-output">parsed [T.][]
 </code></pre>
 <div class="rule" id="r-instr.parse.version.level"><a href="instructions/parse.html#r-instr.parse.version.level">[instr.parse.version.level]</a></div>
-<p>The language level that PARSE VERSION reads is <code>6.07</code>, the level interrexx
+<p>The language level that PARSE VERSION reads is <code>6.07</code>, the level correxxt
 implements.</p>
 <pre><code class="language-rexx">parse version . level .
 say level
@@ -21482,11 +21482,11 @@ nest: procedure
 </code></pre>
 <h2 id="deviations-21"><a class="header" href="#deviations-21">Deviations</a></h2>
 <div class="rule" id="r-instr.trace.deviation.0"><a href="instructions/trace.html#r-instr.trace.deviation.0">[instr.trace.deviation.0]</a></div>
-<p>interrexx indents by the block structure alone, as <a href="instructions/trace.html#r-instr.trace.indent">the indentation
+<p>correxxt indents by the block structure alone, as <a href="instructions/trace.html#r-instr.trace.indent">the indentation
 rule</a> says. ooRexx drops one level too many when a loop
 ends because its test failed, and the lines after the loop stand one level
 short until a construct around it restores the level. The example shows the
-interrexx output; ooRexx shows the clause <code>x = 1</code> at the left margin.</p>
+correxxt output; ooRexx shows the clause <code>x = 1</code> at the left margin.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.output)
 trace r
 do
@@ -21518,7 +21518,7 @@ y = 2
 </code></pre>
 <div class="rule" id="r-instr.trace.deviation.7"><a href="instructions/trace.html#r-instr.trace.deviation.7">[instr.trace.deviation.7]</a></div>
 <p>The order in which the lines of two activities that trace at once reach the
-destination is not specified; interrexx gives one of the orders ooRexx can
+destination is not specified; correxxt gives one of the orders ooRexx can
 give. <a href="instructions/trace.html#r-instr.trace.concurrent">The rule above</a> is what a program may rely
 on, together with the count of the lines, which does not depend on the order.</p>
 <pre><code class="language-rexx">sink = .sink~new
@@ -21583,7 +21583,7 @@ caught 93.900 old
 </code></pre>
 <div class="rule" id="r-instr.trace.deviation.50"><a href="instructions/trace.html#r-instr.trace.deviation.50">[instr.trace.deviation.50]</a></div>
 <p>Some trace lines still raise the destination's condition after the clause has
-applied the effect the line describes. For example, interrexx binds the
+applied the effect the line describes. For example, correxxt binds the
 variable of a controlled <code>DO</code> before raising a refusal of its <code>TO</code> line.
 ooRexx leaves the variable unchanged.</p>
 <pre><code class="language-rexx">x = 'old'
@@ -23906,7 +23906,7 @@ read, so the program writes nothing, as
 <h2 id="deviations-23"><a class="header" href="#deviations-23">Deviations</a></h2>
 <div class="rule" id="r-dir.class.deviation.32"><a href="directives/class.html#r-dir.class.deviation.32">[dir.class.deviation.32]</a></div>
 <p>When the <code>new</code> of the METACLASS answers a class that <code>Class</code> did not build,
-interrexx ends the program with exit code 120 while the directive is read, so
+correxxt ends the program with exit code 120 while the directive is read, so
 that the program writes nothing, as
 <a href="directives/../classes/index.html#r-class.index.deviation.32">the chapter rule</a> states for <code>subclass</code>,
 <code>mixinclass</code> and the directive; ooRexx rewires the existing class in place and
@@ -25854,7 +25854,7 @@ declaration that finds no routine does. The entry <code>RxCalcTan</code> of the 
 raises nothing when the package is loaded; the process ends when the routine
 is called. For other such entries, <code>SysSleep</code> of <code>rexxutil</code> among them,
 ooRexx raises the same error.
-interrexx raises the error where the directive is, so a package with the
+correxxt raises the error where the directive is, so a package with the
 declaration never loads. The examples are not run against ooRexx: the
 process would end in the first, and in the second ooRexx installs the
 directive and prints <code>installed</code>.
@@ -28796,7 +28796,7 @@ undelivered. An explicit ERROR raised again by its own handler can call the
 ooRexx handler again. Where the handler calls a <code>::routine</code> that raises a
 USER or HALT condition again with RAISE, or an internal routine that does so
 with RAISE ... RETURN, ooRexx drops it, so its handler is called once where the
-interrexx one is called again each time the routine returns; below, ooRexx
+correxxt one is called again each time the routine returns; below, ooRexx
 prints <code>handler 1</code>, <code>handler end 1</code> and <code>after 1</code>. ERROR, FAILURE and NOTREADY
 raised that way are ignored by both, as the rule above says.</p>
 <pre><code class="language-rexx">call on user foo name h
@@ -30058,7 +30058,7 @@ call on error name e
 'exit 127'
 address sh 'exit 127'
 address command 'exit 127'
-address path 'nosuchprogram_interrexx_spec'
+address path 'nosuchprogram_correxxt_spec'
 'kill -9 $$'
 exit
 f: say 'F' rc .rs; return
@@ -30829,9 +30829,9 @@ NOSTRING [a PLAIN] The Stem class
 </code></pre>
 <blockquote>
 <p>Where NOSTRING is not trapped, ooRexx uses the stem's <code>STRING</code>, which is the
-default's name (<a href="conditions/../classes/stem.html#r-class.stem.deviation.81">Deviation 81</a>). interrexx uses
+default's name (<a href="conditions/../classes/stem.html#r-class.stem.deviation.81">Deviation 81</a>). correxxt uses
 the default's string value, so the two differ for a default whose string
-value is not its name, such as an Array: here interrexx reads the Array's
+value is not its name, such as an Array: here correxxt reads the Array's
 string value, its one item, where ooRexx reads <code>an Array</code>.</p>
 </blockquote>
 <pre><code class="language-rexx">s. = .array~of(1)
@@ -32914,16 +32914,16 @@ e: say arg(1) '=&gt;' condition('o')~code
 <h2 id="deviations-30"><a class="header" href="#deviations-30">Deviations</a></h2>
 <div class="rule" id="r-class.index.deviation.32"><a href="classes/index.html#r-class.index.deviation.32">[class.index.deviation.32]</a></div>
 <p>When a class-side <code>new</code> reached through <code>enhanced</code> answers an object it did
-not build, interrexx answers that object unchanged; ooRexx marks it enhanced,
+not build, correxxt answers that object unchanged; ooRexx marks it enhanced,
 which changes every object of its class. When a metaclass <code>new</code> answers a
 class that <code>subclass</code>, <code>mixinclass</code> or a <code>::CLASS</code> directive has already
 completed, or a class of the library such as <code>Array</code>, while a class with
 that metaclass is made, by <code>subclass</code>, by <code>mixinclass</code> or by a <code>::CLASS</code>
-directive with METACLASS, interrexx ends the program with exit code 120;
+directive with METACLASS, correxxt ends the program with exit code 120;
 ooRexx rewires the existing class in place, so that <code>y~id</code> in the first
 example answers <code>Array</code>. A directive is read before
 the program runs, so the program of the third example writes nothing. In the
-last example, interrexx answers <code>String</code> for both strings, where ooRexx marks
+last example, correxxt answers <code>String</code> for both strings, where ooRexx marks
 every string as enhanced and answers <code>ODD</code>. See
 <a href="classes/../deviations.html">Deviation 32</a>.</p>
 <pre><code class="language-rexx">say 'before'
@@ -34562,7 +34562,7 @@ e: say condition('o')~code
 <h2 id="deviations-31"><a class="header" href="#deviations-31">Deviations</a></h2>
 <div class="rule" id="r-class.methods.deviation.32"><a href="classes/methods.html#r-class.methods.deviation.32">[class.methods.deviation.32]</a></div>
 <p>When the <code>new</code> that <code>enhanced</code> sends answers an object the class did not
-build, interrexx answers that object unchanged, as
+build, correxxt answers that object unchanged, as
 <a href="classes/index.html#r-class.index.deviation.32">the Deviation 32 rule</a> states; ooRexx marks the
 object enhanced, which changes every object of its class. No method is added
 to the object, and the search for the messages to it is the search of its own
@@ -36660,7 +36660,7 @@ from string
 is not specified, and shows only through <code>identityHash</code> and the identity
 collections (<a href="classes/../deviations.html">Deviation 4</a>). The <code>hashCode</code> of equal strings
 is equal, and so is any value comparison; ooRexx often answers a new object
-where interrexx answers the existing one.</p>
+where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">a = 'ab' || 'c'
 b = 'a' || 'bc'
 say (a == b) (a~hashCode == b~hashCode)
@@ -36917,7 +36917,7 @@ o~start(n, 3)~result =&gt; count got 1
 <div class="rule" id="r-class.object.deviation.110"><a href="classes/object.html#r-class.object.deviation.110">[class.object.deviation.110]</a></div>
 <p>An object that has a method of its own from <code>setMethod</code> sees no change to its
 class or to the classes behind it that is made afterwards in ooRexx, and sees
-every change in interrexx, as
+every change in correxxt, as
 <a href="classes/methods.html#r-class.methods.deviation.110">the Deviation 110 rule of the search page</a>
 states for the objects that exist already; in ooRexx the object keeps missing
 later changes after <code>unsetMethod</code> too. The listing of
@@ -38841,12 +38841,12 @@ mixinclass 99.927 The META class
 <p>When the <code>new</code> of a metaclass answers a class that <code>subclass</code>,
 <code>mixinclass</code> or a <code>::CLASS</code> directive has already completed, or a class of the
 library such as <code>Array</code>, while <code>subclass</code> or
-<code>mixinclass</code> makes a class with that metaclass, interrexx ends the program
+<code>mixinclass</code> makes a class with that metaclass, correxxt ends the program
 with exit code 120; ooRexx rewires the existing class in place, so that <code>y~id</code>
 in the examples answers <code>Array</code>. A <code>::CLASS</code> directive with METACLASS is
 treated alike, as <a href="classes/index.html#r-class.index.deviation.32">the chapter rule</a> says. When a
 class method <code>new</code> that <code>enhanced</code> reaches answers an object it did not build,
-interrexx answers that object unchanged; ooRexx marks it enhanced, which
+correxxt answers that object unchanged; ooRexx marks it enhanced, which
 changes every object of its class, as <a href="classes/index.html#r-class.index.deviation.32">the chapter
 rule</a> says. <a href="classes/object.html#r-class.object.deviation.32">The Object page
 rule</a> has the example for that case.</p>
@@ -40555,7 +40555,7 @@ the receiver or a new string, and whether a number and a string with its
 digits are one object, are not specified, and show only through <code>identityHash</code>
 and the identity collections (<a href="classes/../deviations.html">Deviation 4</a>). The characters
 and the value comparisons are specified, and the hash codes of equal strings
-are equal. ooRexx answers a new object in many cases where interrexx answers
+are equal. ooRexx answers a new object in many cases where correxxt answers
 the existing one.</p>
 <pre><code class="language-rexx">a = 'ab' || 'c'
 b = 'a' || 'bc'
@@ -47253,7 +47253,7 @@ unasked rule</a>), and the line that the report
 names is the case of <a href="classes/../deviations.html#67-the-line-a-started-messages-error-names">Deviation
 67</a>: ooRexx's
 report often names the line of the activity that waits for the message, and
-the report of interrexx names the line that raised the error.</p>
+the report of correxxt names the line that raised the error.</p>
 </blockquote>
 <div class="rule" id="r-class.message.startwith"><a href="classes/message.html#r-class.message.startwith">[class.message.startwith]</a></div>
 <p><code>startWith(target, array)</code> is <code>start</code> with the arguments in an array, as
@@ -59663,7 +59663,7 @@ say n 'calls,' extra 'sent more than one message to the receiver'
 <h2 id="deviations-46"><a class="header" href="#deviations-46">Deviations</a></h2>
 <div class="rule" id="r-class.directory.deviation.29"><a href="classes/directory.html#r-class.directory.deviation.29">[class.directory.deviation.29]</a></div>
 <p>An assignment to a name that gives no value, <code>d~"A="()</code>, or the same through
-<code>sendWith</code>, is refused: interrexx ends the program with exit code 120. ooRexx
+<code>sendWith</code>, is refused: correxxt ends the program with exit code 120. ooRexx
 stores an unrelated leftover object at the entry. A direct call of
 <a href="classes/directory.html#r-class.directory.unknown"><code>unknown</code></a> with a name that ends in <code>=</code> and an
 argument array that holds no item, <code>d~unknown('A=', .array~new(3))</code>, is
@@ -60591,7 +60591,7 @@ say n 'calls,' extra 'sent more than one message to the receiver'
 <h2 id="deviations-47"><a class="header" href="#deviations-47">Deviations</a></h2>
 <div class="rule" id="r-class.stringtable.deviation.29"><a href="classes/stringtable.html#r-class.stringtable.deviation.29">[class.stringtable.deviation.29]</a></div>
 <p>An assignment to a name that gives no value, <code>t~"A="()</code>, or the same through
-<code>sendWith</code>, is refused: interrexx ends the program with exit code 120. ooRexx
+<code>sendWith</code>, is refused: correxxt ends the program with exit code 120. ooRexx
 stores an unrelated leftover object at the entry. A direct call of
 <a href="classes/stringtable.html#r-class.stringtable.unknown"><code>unknown</code></a> with a name that ends in <code>=</code> and an
 argument array that holds no item, <code>t~unknown('A=', .array~new(3))</code>, is
@@ -61807,7 +61807,7 @@ two
 <div class="rule" id="r-class.properties.deviation.29"><a href="classes/properties.html#r-class.properties.deviation.29">[class.properties.deviation.29]</a></div>
 <p>An assignment through <code>unknown</code> that gives no value, by message or by a direct
 call, is refused as it is for a directory (<a href="classes/directory.html#r-class.directory.deviation.29">the Directory
-rule</a>): interrexx ends the program with exit
+rule</a>): correxxt ends the program with exit
 code 120, and ooRexx stores an unrelated leftover object for the message and
 removes the entry for the direct call. See <a href="classes/../deviations.html">Deviation 29</a>.</p>
 <pre><code class="language-rexx">say 'before'
@@ -75777,7 +75777,7 @@ say b~string '|' .local~log
 two is not specified, and shows only through <code>identityHash</code> and the identity
 collections (<a href="classes/../deviations.html">Deviation 4</a>). The characters are specified,
 and a string taken from a buffer never follows the buffer's later changes.
-ooRexx answers a new string at each call of <code>makeString</code>, where interrexx
+ooRexx answers a new string at each call of <code>makeString</code>, where correxxt
 answers the same one.</p>
 <pre><code class="language-rexx">b = .mutablebuffer~new('abc')
 x = b~makeString
@@ -76186,7 +76186,7 @@ w~copy(1) =&gt; 93.902
 <div class="rule" id="r-class.weakreference.deviation.6"><a href="classes/weakreference.html#r-class.weakreference.deviation.6">[class.weakreference.deviation.6]</a></div>
 <p>At which point of the program a reference to a dropped object starts to answer
 <code>.nil</code> is not specified. A forced collection can reclaim an object dropped
-just after it was made, so interrexx can clear the reference earlier than
+just after it was made, so correxxt can clear the reference earlier than
 ooRexx, which keeps its most recent allocations alive through a forced
 collection (<a href="classes/../deviations.html">Deviation 6</a>). The difference is only the
 moment; a reference answers its object for as long as the program holds it,
@@ -78749,7 +78749,7 @@ isA OrderedCollection
 </code></pre>
 <h2 id="deviations-61"><a class="header" href="#deviations-61">Deviations</a></h2>
 <div class="rule" id="r-class.file.deviation.34"><a href="classes/file.html#r-class.file.deviation.34">[class.file.deviation.34]</a></div>
-<p>In a path that holds <code>..</code>, interrexx removes the component before each one, as
+<p>In a path that holds <code>..</code>, correxxt removes the component before each one, as
 <a href="classes/file.html#r-class.file.absolute">the absolute rule</a> says, however that component was
 written. ooRexx removes no component after a doubled slash and two after one
 that starts with a period, so the absolute path, the name and the parent it
@@ -80377,14 +80377,14 @@ bad: say arg(1) '=&gt;' condition('o')~code
 .rexxinfo~send(.array~of("copy", .object)) =&gt; 93.970
 </code></pre>
 <div class="rule" id="r-class.rexxinfo.version.level"><a href="classes/rexxinfo.html#r-class.rexxinfo.version.level">[class.rexxinfo.version.level]</a></div>
-<p><code>languageLevel</code> is <code>6.07</code>, the level interrexx implements, and so is the
+<p><code>languageLevel</code> is <code>6.07</code>, the level correxxt implements, and so is the
 second word of <code>name</code>.</p>
 <pre><code class="language-rexx">say .rexxinfo~languageLevel .rexxinfo~name~word(2)
 </code></pre>
 <pre><code class="language-output">6.07 6.07
 </code></pre>
 <blockquote>
-<p><strong>Note.</strong> <a href="classes/../deviations.html">Deviation 96</a> changes the banners of interrexx,
+<p><strong>Note.</strong> <a href="classes/../deviations.html">Deviation 96</a> changes the banners of correxxt,
 <code>rexx -v</code> and the version information of the C API, but not the answers of
 <code>RexxInfo</code> or the string of <code>PARSE VERSION</code>, which are the ones the rules
 above give.</p>
@@ -81685,7 +81685,7 @@ lines rule</a> says. When the destination refuses it by
 raising a condition, the clause may have done its own work before the line is
 written, as <a href="classes/../instructions/trace.html#r-instr.trace.deviation.50">Deviation 50</a> states; ooRexx raises
 the condition before applying that effect. In the example the destination
-refuses the <code>TO</code> line of a controlled <code>DO</code>. Interrexx has bound the variable
+refuses the <code>TO</code> line of a controlled <code>DO</code>. Correxxt has bound the variable
 by then and ooRexx keeps its old value. Both collect the refused line.</p>
 <pre><code class="language-rexx">c = .array~new
 .traceobject~collector = c
@@ -89736,7 +89736,7 @@ SPEC_RQ_SET_SENDS_B
 convert the characters to upper case before <code>init</code> opens the queue or
 <code>set</code> switches to it. ooRexx sends <code>upper</code> to the argument itself, so an
 object with <code>makeString</code> alone raises <code>SYNTAX 97.1</code> there. A failure to
-supply a string raises <code>SYNTAX 88.909</code> in interrexx. The explicit <code>.nil</code>
+supply a string raises <code>SYNTAX 88.909</code> in correxxt. The explicit <code>.nil</code>
 accepted by <code>init</code> requests a service-generated name.</p>
 <pre><code class="language-rexx">q = .spy~new
 call try '.spy~new(.named~new("spec_rq_converted_init"))~get'
@@ -91203,7 +91203,7 @@ characters, a single-character wildcard, repetition, alternatives, groups and
 sets of characters. The class is not preloaded. A program makes it available
 with <code>::requires "rxregexp.cls"</code>, and the package that file names is part of
 every installation; every example on this page does so. A traceback that runs
-through that file shows interrexx's own lines of it, their numbers and their
+through that file shows correxxt's own lines of it, their numbers and their
 text, not ooRexx's, and an error the package raises may be reported from
 another clause of it or from the caller (<a href="classes/regularexpression.html#r-class.regularexpression.deviation.89">Deviation
 89</a>).</p>
@@ -91927,9 +91927,9 @@ gone~uninit =&gt; 91.999
 </code></pre>
 <div class="rule" id="r-class.regularexpression.deviation.89"><a href="classes/regularexpression.html#r-class.regularexpression.deviation.89">[class.regularexpression.deviation.89]</a></div>
 <p><code>rxregexp.cls</code> is written for
-interrexx, so a traceback that runs through it names interrexx's line numbers
-and shows interrexx's text of those lines: the <code>position</code> method raises its
-error from a line that interrexx numbers 20 and ooRexx numbers 56. An error
+correxxt, so a traceback that runs through it names correxxt's line numbers
+and shows correxxt's text of those lines: the <code>position</code> method raises its
+error from a line that correxxt numbers 20 and ooRexx numbers 56. An error
 that the package raises may be reported from another clause of it or from the
 caller, so that the program and position of the condition differ; its code and
 every result match ooRexx. The example is not run on ooRexx.</p>
@@ -96392,7 +96392,7 @@ that holds no source</a>, which <code>rexx</code> then runs.</p>
 <p><strong>Note.</strong> The test harness starts each example's program without any words
 of its own, so an example cannot show the words of the command. The rules
 about them are tested by the recorded runs of the command in
-<code>src/interrexx/tests/rexx_command/cases</code>, which run interrexx and
+<code>src/correxxt/tests/rexx_command/cases</code>, which run correxxt and
 ooRexx on the same words and compare what they write and their status; each
 such rule is cited there. The examples of this page show what a program sees
 when it was started without words, and what happens when it ends.</p>
@@ -96722,11 +96722,11 @@ it is refused for.</p>
 <p>A program that the test harness starts cannot run <code>rexxc</code>, so the
 rules of this section have no examples. Each is tested by recorded runs of
 <code>rexxc</code> and of <code>rexx</code> on both interpreters, in
-<code>src/interrexx/tests/rexxc/cases</code> and
-<code>src/interrexx/tests/compiled/cases</code>, and by the tests of <code>rexxc.rs</code>
+<code>src/correxxt/tests/rexxc/cases</code> and
+<code>src/correxxt/tests/compiled/cases</code>, and by the tests of <code>rexxc.rs</code>
 and <code>compiled.rs</code>, which run both interpreters on copies of their images
 whose base64 text is laid out anew or holds a character that is not base64,
-and interrexx alone on images that are cut, extended or changed (<a href="environment/invocation.html#r-env.invocation.deviation.153">Deviation
+and correxxt alone on images that are cut, extended or changed (<a href="environment/invocation.html#r-env.invocation.deviation.153">Deviation
 153</a>); each rule is cited there.</p>
 </blockquote>
 <h3 id="what-rexxc-takes"><a class="header" href="#what-rexxc-takes">What rexxc takes</a></h3>
@@ -96920,7 +96920,7 @@ decoded, are refused with the error <code>3.903</code> and the status 253, befor
 its code runs (<a href="environment/invocation.html#r-env.invocation.deviation.153">Deviation 153</a>).</p>
 <h2 id="deviations-79"><a class="header" href="#deviations-79">Deviations</a></h2>
 <div class="rule" id="r-env.invocation.deviation.96"><a href="environment/invocation.html#r-env.invocation.deviation.96">[env.invocation.deviation.96]</a></div>
-<p>The version banner that <code>-v</code> prints names interrexx, its version, the ooRexx
+<p>The version banner that <code>-v</code> prints names correxxt, its version, the ooRexx
 version it follows and its licence, and none of ooRexx's product, copyright
 or licence lines (<a href="environment/../deviations.html#96-version-and-library-banners">Deviation
 96</a>). Its other two lines,
@@ -96973,7 +96973,7 @@ on the host: <code>/</code> separates the parts of a path, <code>:</code> separa
 <code>REXX_PATH</code> and <code>PATH</code>, and a file name is case sensitive.</p>
 <blockquote>
 <p><strong>Note.</strong> The test harness runs each example from one working directory.
-interrexx runs it without a program file. ooRexx runs it as a file with the
+correxxt runs it without a program file. ooRexx runs it as a file with the
 extension <code>.rex</code> in that directory. So no example depends on the directory
 or the extension of its own program: where one matters, the example writes a
 calling file of its own. An example that needs a directory builds one, and
@@ -96981,7 +96981,7 @@ uses names that no host has. The examples set <code>REXX_PATH</code> and
 <code>PATH</code> with <code>VALUE</code>, change the current directory with <code>DIRECTORY</code>, and put
 them back. The rules about <a href="environment/search.html#r-env.search.program">the <code>rexx</code> command</a> are
 tested by the recorded runs of the command in
-<code>src/interrexx/tests/rexx_command/cases</code>, which run interrexx and
+<code>src/correxxt/tests/rexx_command/cases</code>, which run correxxt and
 ooRexx on the same words from a directory of known programs and compare what
 they write and their status; each such rule is cited there.</p>
 </blockquote>
@@ -99883,13 +99883,13 @@ end
 ran, with no indent. ooRexx can name a clause that did not run
 (<a href="environment/../deviations.html">Deviation 202</a>): the <code>END</code> of a <code>SELECT</code> that is the
 instruction of a <code>THEN</code>, an <code>ELSE</code> or a <code>WHEN</code> and whose <code>WHEN</code> ran, where
-interrexx names the last clause of that <code>WHEN</code>, as in the first example; the <code>END</code> of a
+correxxt names the last clause of that <code>WHEN</code>, as in the first example; the <code>END</code> of a
 <code>SELECT</code> whose <code>WHEN</code> instruction is an <code>IF</code> whose <code>THEN</code> did not run, where
-interrexx names that <code>IF</code>; the <code>END</code> of a <code>DO</code> that is the instruction of a
-<code>THEN</code>, an <code>ELSE</code> or a <code>WHEN</code> and whose body did not run, where interrexx
+correxxt names that <code>IF</code>; the <code>END</code> of a <code>DO</code> that is the instruction of a
+<code>THEN</code>, an <code>ELSE</code> or a <code>WHEN</code> and whose body did not run, where correxxt
 names the <code>DO</code>, as in the second example; the last clause of a
 skipped <code>ELSE</code>, its instruction or the <code>END</code> of its <code>DO</code>, where the <code>IF</code> is
-the instruction of a <code>THEN</code>, an <code>ELSE</code> or a <code>WHEN</code>, and interrexx names the
+the instruction of a <code>THEN</code>, an <code>ELSE</code> or a <code>WHEN</code>, and correxxt names the
 last clause of the branch that ran; and the program's first directive. Where
 a loop whose body ran ended on its test under <code>IF ... THEN</code> or <code>ELSE</code>, ooRexx
 also shows that loop's <code>END</code>, or a line it names after the loop, a level
@@ -102927,7 +102927,7 @@ runs: they are not traced and no stop follows them, so that the line
 <code>interpret 'say 7'</code> writes 7 and the interpreter then reads the next line.
 ooRexx traces the clauses of the string: it writes the line of <code>say 7</code> and
 then stops once more before it reads the next line, so that it reads one line
-more than interrexx does; a string of several clauses causes a stop after
+more than correxxt does; a string of several clauses causes a stop after
 each. The example is not run against it.</p>
 <pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of("interpret 'say 7'", '', '', '', '')))
 .traceoutput~destination(.show~new)
@@ -104070,7 +104070,7 @@ registers. Once such code is present, every such wait goes on, as in ooRexx,
 for the rest of the run, also after a library has been dropped. Neither SIGINT
 nor SIGTERM ends such a wait for the result of a message never sent, as <a href="concurrency/halt.html#r-conc.halt.deviation.10">the
 signal rule</a> says of a wait for a message. The libraries
-that come with interrexx, such as RexxUtil, do not count, and the <code>rexx</code>
+that come with correxxt, such as RexxUtil, do not count, and the <code>rexx</code>
 command runs a program with no host. This holds for each interpreter on its
 own: a host's instance does not turn the refusal off for another interpreter
 in the same process.
@@ -104994,7 +104994,7 @@ waits to be known to the interpreter: locks and results of messages are. A
 wait on a semaphore, on a condition of <code>GUARD WHEN</code>, on a message that is
 not sent, or in a loop that polls a variable is not one, and a ring that
 goes through such a wait is not refused: what a program does then is not
-specified, and <a href="concurrency/locks.html#r-conc.locks.deviation.20">Deviation 20</a> says what interrexx
+specified, and <a href="concurrency/locks.html#r-conc.locks.deviation.20">Deviation 20</a> says what correxxt
 does with a wait that nothing can end.</p>
 </blockquote>
 <h2 id="deviations-82"><a class="header" href="#deviations-82">Deviations</a></h2>
@@ -105263,7 +105263,7 @@ offStem: woke
 that busy-wait on each other inside nested constructs never end, where
 ooRexx preempts both. <a href="concurrency/../deviations.html#22-one-schedule-for-racing-activities">Deviation
 22</a> says that
-interrexx gives racing activities one fixed order, which ooRexx may give
+correxxt gives racing activities one fixed order, which ooRexx may give
 rarely or not at all.</p>
 </blockquote>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="halt-and-program-end"><a class="header" href="#halt-and-program-end">Halt and program end</a></h1>
@@ -105307,7 +105307,7 @@ target is the first to see a HALT that is sent while the target runs is not
 specified (<a href="concurrency/../deviations.html#22-one-schedule-for-racing-activities">Deviation
 22</a>). <a href="concurrency/../deviations.html#17-halt-of-an-activity-with-a-nested-region">Deviation
 17</a> names a case
-in which interrexx takes such a HALT only when a nested region that runs
+in which correxxt takes such a HALT only when a nested region that runs
 beneath the activity has ended; no example here shows it.</p>
 <pre><code class="language-rexx">g = .gate~new
 m1 = g~start('own')
@@ -105787,7 +105787,7 @@ On Linux, SIGINT and SIGTERM make this request, and a program can send one to
 itself with a command: <code>kill</code> of the shell's parent, which is the
 interpreter. <a href="concurrency/../deviations.html#10-signals-halt-and-wake">Deviation 10</a> says
 how the waits of the activities are treated. While one activity reads the
-default input stream, interrexx runs no other, so that a request made then
+default input stream, correxxt runs no other, so that a request made then
 can miss an activity that has not begun to run
 (<a href="concurrency/../deviations.html#13-reading-the-default-input-stream">Deviation 13</a>).</p>
 <pre><code class="language-rexx">f = SysTempFileName('conc-halt-????.rex')
@@ -105927,11 +105927,11 @@ cancelled, and a ticker that an error in its target's <code>triggered</code> sto
 (<a href="concurrency/activities.html#r-conc.activities.timers">the timers rule</a>) do not keep the program, so a
 cancelled alarm or ticker with a delay of a minute does not make the program
 last a minute. An activity that waits for something that nothing can bring
-about any more keeps the program for ever. interrexx refuses such a wait
+about any more keeps the program for ever. correxxt refuses such a wait
 while no native code from outside the interpreter can run (<a href="concurrency/activities.html#r-conc.activities.deviation.20">Deviation
 20</a>), also once the main program has ended:
 the program ends with exit code 120 and does not wait for the other
-activities, where ooRexx hangs. A main program that interrexx ends with a refusal does not
+activities, where ooRexx hangs. A main program that correxxt ends with a refusal does not
 wait for any of them (<a href="concurrency/halt.html#r-conc.halt.deviation.21">the Deviation 21 rule</a>). The
 status of the command is the main program's (<a href="concurrency/halt.html#r-conc.halt.end.status">the next
 rule</a>).</p>
@@ -106468,20 +106468,20 @@ result of the first message.</p>
 the interpreter sends it at the end of the main program: a message that the
 method starts, and the rest of a method that replies after <code>UNINIT</code> called it,
 are not waited for, and the lines of the example that they would write are not
-written. The first example relies on interrexx sending <code>UNINIT</code> at that end,
+written. The first example relies on correxxt sending <code>UNINIT</code> at that end,
 which the invocation rule does not promise. ooRexx does not cut them off, and
 often runs them, in an order that varies (<a href="concurrency/../deviations.html#21-activities-at-program-end">Deviation
 21</a>). The case is that of the
 interpreter's own end of the program, for which <code>UNINIT</code> is not specified
 (<a href="concurrency/../environment/invocation.html#r-env.invocation.end">the invocation rule</a>); <a href="concurrency/halt.html#r-conc.halt.uninit.started">the rule
 above</a> holds for an <code>UNINIT</code> sent during the run.
-Nor does interrexx wait for the other activities when the main program ends
+Nor does correxxt wait for the other activities when the main program ends
 with a refusal of one of the Deviations, exit code 120: they are cut off. In
 the second example a started message waits for a gate that the program opens
 just before the refusal (<a href="concurrency/../deviations.html#29-an-entry-assignment-with-no-value">Deviation
 29</a>), and never
 writes its line. A native call that an activity, the main program's included,
-is in when a refusal ends the program is not ended with it: interrexx cannot
+is in when a refusal ends the program is not ended with it: correxxt cannot
 end the call, which runs on. A host's <code>RexxStart</code> returns meanwhile, and the
 program's interpreter, with a thread that waits for the call, stays in memory
 until the call returns; a call that never returns keeps them, and its own
@@ -106995,7 +106995,7 @@ interpreter runs is the only instance of its process, as it is unless an
 extension creates another, the unloaders of its libraries run when it ends.
 An unloader runs as part of that last instance's termination, so what it writes
 goes to that instance's output and error streams. A host that runs several
-programs in one process through the <code>interrexx</code> Rust crate runs each as an
+programs in one process through the <code>correxxt</code> Rust crate runs each as an
 instance of the process, and they share one round of loads. The process holds
 one copy of a library and of its static storage, as <a href="native/loading.html#r-native.loading.shared">the shared-load
 rule</a> says, so a library is loaded once for all of
@@ -116095,7 +116095,7 @@ call SysFileDelete 'c4zqsp.rex'
 the file as it was, with its bytes and its permission. ooRexx also answers
 <code>5</code>, but whether the file is still there afterwards depends on the calls the
 program made earlier: it keeps the file in some histories and removes it in
-others. interrexx always keeps it, so the example is not run against ooRexx.</p>
+others. correxxt always keeps it, so the example is not run against ooRexx.</p>
 <blockquote>
 <p><strong>Note.</strong> The example shows that the file is still there, with its bytes,
 after the answer. A program that runs as the superuser may write the file,
@@ -116349,7 +116349,7 @@ got second
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysFork (Unix-like systems only)</p>
 <p class="deviations">Deviations: D42</p>
 <p>SysFork asks for a copy of the running program. ooRexx makes one, and
-interrexx refuses the call (<a href="rexxutil/sysfork.html#r-util.sysfork.deviation.42">Deviation 42</a>).</p>
+correxxt refuses the call (<a href="rexxutil/sysfork.html#r-util.sysfork.deviation.42">Deviation 42</a>).</p>
 <h2 id="arguments-31"><a class="header" href="#arguments-31">Arguments</a></h2>
 <div class="rule" id="r-util.sysfork.args"><a href="rexxutil/sysfork.html#r-util.sysfork.args">[util.sysfork.args]</a></div>
 <p>SysFork takes no argument. Any argument raises <code>SYNTAX 88.922</code>, and the call
@@ -116382,7 +116382,7 @@ follows the call runs. ooRexx makes a copy of the process, in which both
 programs go on after the call. The call answers <code>0</code> in the copy and the number
 of the new process in the original, and <a href="rexxutil/syswait.html">SysWait</a> in the original
 answers, for a copy that ended with EXIT and a whole number from <code>0</code> to <code>255</code>,
-256 times that number. interrexx can show none of this: the example shows the
+256 times that number. correxxt can show none of this: the example shows the
 program that the refusal ends.</p>
 <pre><code class="language-rexx">say 'before'
 pid = SysFork()
@@ -118958,7 +118958,7 @@ say ('SYSVERSION'() == uname.1) (sysversion() == uname.1)
 <p>The Rexx Utilities of Windows include functions that make no sense on a
 Unix-like system: they work with drives, volumes, printers, the console
 screen, code pages and the attributes of files on Windows file systems.
-interrexx does not provide them on a Unix-like system, and this page lists
+correxxt does not provide them on a Unix-like system, and this page lists
 them and says what a call of one of them does there. The Windows port is
 tracked in issue #215.</p>
 <p>The Windows-only functions are these:</p>
@@ -121703,13 +121703,13 @@ say verify(copies('a', 1200) || 'b', 'a') verify(copies('a', 1300), '', 'N', 123
 whether NUMERIC DIGITS applies to them; this rule matches ooRexx.</p>
 </blockquote>
 <div class="rule" id="r-bif.index.count.answer.deviation.4"><a href="builtins/index.html#r-bif.index.count.answer.deviation.4">[bif.index.count.answer.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of a builtin that answers a
+<p>correxxt does not specify whether the answer of a builtin that answers a
 count is the same object as another string of equal value: as an equal number
 the program already holds, such as the <code>start</code> argument of a call that answers
 it, or a literal such as <code>'1201'</code>, or the equal answer of another call.
 Through <code>identityHash</code>, or as a key of an <code>IdentityTable</code>, the answer may be
 either, and a program can rely only on the value, which is equal under <code>==</code>.
-ooRexx differs: it often answers a new object where interrexx answers the
+ooRexx differs: it often answers a new object where correxxt answers the
 existing one.</p>
 <pre><code class="language-rexx">w = copies('x ', 1200) || 'y'
 n = 1200 + 1
@@ -121827,13 +121827,13 @@ say (bitxor('abc', 'z', 'q') == bitxor('z', 'abc', 'q')) (bitxor('', 'z') == bit
 1 1
 </code></pre>
 <div class="rule" id="r-bif.index.bit.deviation.4"><a href="builtins/index.html#r-bif.index.bit.deviation.4">[bif.index.bit.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of a bit-by-bit function is the
+<p>correxxt does not specify whether the answer of a bit-by-bit function is the
 same object as another string of equal value: as <code>string1</code> itself when the
 answer equals it, as in <code>bitor(s)</code>, or as an equal string produced some other
 way, such as a literal. Through <code>identityHash</code>, or as a key of an
 <code>IdentityTable</code>, the answer may be either, and a program can rely only on the
 value, which is equal under <code>==</code>. ooRexx differs: it often answers a new
-object where interrexx answers the existing one.</p>
+object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'ab' || 'cd'
 say (bitor(s) == s) (bitand('', s) == 'abcd') (bitand('a', 'a') == 'a')
 </code></pre>
@@ -122145,12 +122145,12 @@ raises an error there for a string with a bad character; this book
 answers 0 without examining the string.</p>
 </blockquote>
 <div class="rule" id="r-bif.index.conv.deviation.4"><a href="builtins/index.html#r-bif.index.conv.deviation.4">[bif.index.conv.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of a conversion function is the
+<p>correxxt does not specify whether the answer of a conversion function is the
 same object as another string of equal value, such as a literal, the argument
 itself when the answer equals it, or the equal answer of another call. Through
 <code>identityHash</code>, or as a key of an <code>IdentityTable</code>, the answer may be either,
 and a program can rely only on the value, which is equal under <code>==</code>. ooRexx
-differs: it often answers a new object where interrexx answers the existing
+differs: it often answers a new object where correxxt answers the existing
 one.</p>
 <pre><code class="language-rexx">s = '6' || '1'
 say (b2x('10000') == '10') (c2x('a') == s) (x2c(s) == 'a')
@@ -123182,12 +123182,12 @@ say abs('-1.235') abs('1.235') abs('-1.2349') abs('9996') abs('-0.9995')
 </code></pre>
 <h2 id="deviations-95"><a class="header" href="#deviations-95">Deviations</a></h2>
 <div class="rule" id="r-bif.abs.deviation.4"><a href="builtins/abs.html#r-bif.abs.deviation.4">[bif.abs.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of ABS is the same object as
+<p>correxxt does not specify whether the answer of ABS is the same object as
 another string of equal value: as <code>number</code> itself, when the call leaves it
 unchanged, or as an equal string produced some other way. Through
 <code>identityHash</code>, or as a key of an <code>IdentityTable</code>, the answer may be either,
 and a program can rely only on the value, which is equal under <code>==</code>. ooRexx
-differs: it answers the argument itself in a case where interrexx may answer
+differs: it answers the argument itself in a case where correxxt may answer
 an equal new string.</p>
 <pre><code class="language-rexx">s = '12' || '5'
 say (abs(s) == s) (abs('125') == '125') (abs(-s) == s)
@@ -123292,7 +123292,7 @@ say '['address()']'
 </code></pre>
 <blockquote>
 <p><strong>Note.</strong> The reference manual says trailing whitespace is removed from the
-result. Neither interrexx nor ooRexx does so, and this rule matches them.</p>
+result. Neither correxxt nor ooRexx does so, and this rule matches them.</p>
 </blockquote>
 <div class="rule" id="r-bif.address.swap"><a href="builtins/address.html#r-bif.address.swap">[bif.address.swap]</a></div>
 <p>The <a href="builtins/../instructions/address.html#r-instr.address.form.bare">ADDRESS instruction</a> with no operand makes the
@@ -123727,7 +123727,7 @@ say r~callWith(a)
 <blockquote>
 <p><strong>Note.</strong> The ANSI draft (9.5.2) defines ARG over the arguments of the
 current level, with the options <code>E</code>, <code>N</code> and <code>O</code>. ooRexx adds the option
-<code>A</code>, and interrexx follows ooRexx.</p>
+<code>A</code>, and correxxt follows ooRexx.</p>
 </blockquote>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="b2x"><a class="header" href="#b2x">B2X</a></h1>
 <pre><code>B2X(binary_string)
@@ -123819,7 +123819,7 @@ say b2x(101) b2x(1111) b2x(0) b2x(0001)
 </code></pre>
 <h2 id="deviations-96"><a class="header" href="#deviations-96">Deviations</a></h2>
 <div class="rule" id="r-bif.b2x.deviation.4"><a href="builtins/b2x.html#r-bif.b2x.deviation.4">[bif.b2x.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of B2X is the same object as
+<p>correxxt does not specify whether the answer of B2X is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
 rule</a> says for every conversion function. A
 program can rely only on the value, which is equal under <code>==</code>.</p>
@@ -124075,7 +124075,7 @@ abc 000000
 </code></pre>
 <h2 id="deviations-97"><a class="header" href="#deviations-97">Deviations</a></h2>
 <div class="rule" id="r-bif.bitand.deviation.4"><a href="builtins/bitand.html#r-bif.bitand.deviation.4">[bif.bitand.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of BITAND is the same object as
+<p>correxxt does not specify whether the answer of BITAND is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.bit.deviation.4">the shared
 rule</a> says for every bit-by-bit function. A
 program can rely only on the value, which is equal under <code>==</code>.</p>
@@ -124135,7 +124135,7 @@ abc FFFFFF
 </code></pre>
 <h2 id="deviations-98"><a class="header" href="#deviations-98">Deviations</a></h2>
 <div class="rule" id="r-bif.bitor.deviation.4"><a href="builtins/bitor.html#r-bif.bitor.deviation.4">[bif.bitor.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of BITOR is the same object as
+<p>correxxt does not specify whether the answer of BITOR is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.bit.deviation.4">the shared
 rule</a> says for every bit-by-bit function. A
 program can rely only on the value, which is equal under <code>==</code>.</p>
@@ -124199,7 +124199,7 @@ say c2x(bitxor('a0'x, , 'ff'x)) c2x(bitxor('abc', 'a', 'ff'x))
 </code></pre>
 <h2 id="deviations-99"><a class="header" href="#deviations-99">Deviations</a></h2>
 <div class="rule" id="r-bif.bitxor.deviation.4"><a href="builtins/bitxor.html#r-bif.bitxor.deviation.4">[bif.bitxor.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of BITXOR is the same object as
+<p>correxxt does not specify whether the answer of BITXOR is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.bit.deviation.4">the shared
 rule</a> says for every bit-by-bit function. A
 program can rely only on the value, which is equal under <code>==</code>.</p>
@@ -124335,7 +124335,7 @@ c: say condition('o')~code
 </code></pre>
 <h2 id="deviations-100"><a class="header" href="#deviations-100">Deviations</a></h2>
 <div class="rule" id="r-bif.c2d.deviation.4"><a href="builtins/c2d.html#r-bif.c2d.deviation.4">[bif.c2d.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of C2D is the same object as
+<p>correxxt does not specify whether the answer of C2D is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
 rule</a> says for every conversion function. A
 program can rely only on the value, which is equal under <code>==</code>.</p>
@@ -124405,7 +124405,7 @@ say (x2c(c2x(s)) == s) (x2c(c2x('')) == '')
 </code></pre>
 <h2 id="deviations-101"><a class="header" href="#deviations-101">Deviations</a></h2>
 <div class="rule" id="r-bif.c2x.deviation.4"><a href="builtins/c2x.html#r-bif.c2x.deviation.4">[bif.c2x.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of C2X is the same object as
+<p>correxxt does not specify whether the answer of C2X is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
 rule</a> says for every conversion function. A
 program can rely only on the value, which is equal under <code>==</code>.</p>
@@ -124536,13 +124536,13 @@ whose result cannot be held in memory is not specified.</p>
 </blockquote>
 <h2 id="deviations-102"><a class="header" href="#deviations-102">Deviations</a></h2>
 <div class="rule" id="r-bif.center.deviation.4"><a href="builtins/center.html#r-bif.center.deviation.4">[bif.center.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of CENTER is the same object as
+<p>correxxt does not specify whether the answer of CENTER is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
 of it unchanged as <code>center(s, length(s))</code> does, or as an equal string produced
 some other way, such as the literal <code>'abc'</code>. Through <code>identityHash</code>, or as a
 key of an <code>IdentityTable</code>, the answer may be either, and a program can rely
 only on the value, which is equal under <code>==</code>. ooRexx differs: it often answers
-a new object where interrexx answers the existing one.</p>
+a new object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'ab' || 'c'
 say (center(s, 3) == s) (center('xabcx', 3) == 'abc')
 </code></pre>
@@ -124706,12 +124706,12 @@ checks follow ooRexx.</p>
 </blockquote>
 <h2 id="deviations-103"><a class="header" href="#deviations-103">Deviations</a></h2>
 <div class="rule" id="r-bif.changestr.deviation.4"><a href="builtins/changestr.html#r-bif.changestr.deviation.4">[bif.changestr.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of CHANGESTR is the same object
+<p>correxxt does not specify whether the answer of CHANGESTR is the same object
 as another string of equal value: as <code>haystack</code> itself, when the call replaces
 nothing, or as an equal string produced some other way, such as the literal
 <code>'banana'</code>. Through <code>identityHash</code>, or as a key of an <code>IdentityTable</code>, the
 answer may be either, and a program can rely only on the value, which is equal
-under <code>==</code>. ooRexx differs: it often answers a new object where interrexx
+under <code>==</code>. ooRexx differs: it often answers a new object where correxxt
 answers the existing one.</p>
 <pre><code class="language-rexx">s = 'ban' || 'ana'
 say (changestr('x', s, 'y') == s) (changestr('', s, 'y') == 'banana')
@@ -125746,7 +125746,7 @@ caller USER FOO
 <blockquote>
 <p><strong>Note.</strong> The ANSI draft (9.5.3) has the options <code>C</code>, <code>D</code>, <code>E</code>, <code>I</code> and <code>S</code>
 only, and says every answer is null when no condition has been trapped.
-ooRexx adds <code>A</code>, <code>O</code> and <code>R</code>, and interrexx follows ooRexx. The conditions
+ooRexx adds <code>A</code>, <code>O</code> and <code>R</code>, and correxxt follows ooRexx. The conditions
 chapter lists every condition, the information each carries, and the traps
 that catch them.</p>
 </blockquote>
@@ -125895,14 +125895,14 @@ result cannot be held in memory is not specified.</p>
 </blockquote>
 <h2 id="deviations-108"><a class="header" href="#deviations-108">Deviations</a></h2>
 <div class="rule" id="r-bif.copies.deviation.4"><a href="builtins/copies.html#r-bif.copies.deviation.4">[bif.copies.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of COPIES is the same object as
+<p>correxxt does not specify whether the answer of COPIES is the same object as
 another string of equal value: as <code>string</code> itself, when the call leaves it
 unchanged as <code>copies(s, 1)</code> does, or as an equal string produced some other
 way, such as the literal <code>'abab'</code> beside <code>copies('ab', 2)</code>, or the null string
 answered when <code>n</code> is 0 or <code>string</code> is null. Through <code>identityHash</code>, or as a
 key of an <code>IdentityTable</code>, the answer may be either, and a program can rely
 only on the value, which is equal under <code>==</code>. ooRexx differs: it often answers
-a new object where interrexx answers the existing one.</p>
+a new object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'ab' || 'cd'
 say (copies(s, 1) == s) (copies('ab', 2) == 'abab') (copies(s, 0) == '')
 </code></pre>
@@ -126114,7 +126114,7 @@ say c2d(d2c(127, 1), 1) c2d(d2c(-128, 1), 1) c2d(d2c(128, 1), 1)
 </code></pre>
 <h2 id="deviations-109"><a class="header" href="#deviations-109">Deviations</a></h2>
 <div class="rule" id="r-bif.d2c.deviation.4"><a href="builtins/d2c.html#r-bif.d2c.deviation.4">[bif.d2c.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of D2C is the same object as
+<p>correxxt does not specify whether the answer of D2C is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
 rule</a> says for every conversion function. A
 program can rely only on the value, which is equal under <code>==</code>.</p>
@@ -126263,7 +126263,7 @@ say x2d(d2x(7, 1), 1) x2d(d2x(-8, 1), 1) x2d(d2x(8, 1), 1)
 </code></pre>
 <h2 id="deviations-110"><a class="header" href="#deviations-110">Deviations</a></h2>
 <div class="rule" id="r-bif.d2x.deviation.4"><a href="builtins/d2x.html#r-bif.d2x.deviation.4">[bif.d2x.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of D2X is the same object as
+<p>correxxt does not specify whether the answer of D2X is the same object as
 another string of equal value, as
 <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared rule</a> says for every conversion
 function. A program can rely only on the value,
@@ -127215,13 +127215,13 @@ copies every byte it keeps unchanged: whitespace, control characters and
 </code></pre>
 <h2 id="deviations-112"><a class="header" href="#deviations-112">Deviations</a></h2>
 <div class="rule" id="r-bif.delstr.deviation.4"><a href="builtins/delstr.html#r-bif.delstr.deviation.4">[bif.delstr.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of DELSTR is the same object as
+<p>correxxt does not specify whether the answer of DELSTR is the same object as
 another string of equal value: as <code>string</code> itself, when the call deletes
 nothing, as <code>delstr(s, length(s) + 1)</code> does, or as an equal string produced
 some other way, such as the literal <code>'abc'</code>. Through <code>identityHash</code>, or as a
 key of an <code>IdentityTable</code>, the answer may be either, and a program can rely
 only on the value, which is equal under <code>==</code>. ooRexx differs: it often answers
-a new object where interrexx answers the existing one.</p>
+a new object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'ab' || 'c'
 say (delstr(s, 4) == s) (delstr('abcde', 4) == 'abc')
 </code></pre>
@@ -127354,13 +127354,13 @@ the same as the number of them, however large it is.</p>
 </code></pre>
 <h2 id="deviations-113"><a class="header" href="#deviations-113">Deviations</a></h2>
 <div class="rule" id="r-bif.delword.deviation.4"><a href="builtins/delword.html#r-bif.delword.deviation.4">[bif.delword.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of DELWORD is the same object as
+<p>correxxt does not specify whether the answer of DELWORD is the same object as
 another string of equal value: as <code>string</code> itself, when the call deletes
 nothing, as <code>delword(s, 99)</code> does, or as an equal string produced some other
 way, such as the literal <code>'a b'</code>. Through <code>identityHash</code>, or as a key of an
 <code>IdentityTable</code>, the answer may be either, and a program can rely only on the
 value, which is equal under <code>==</code>. ooRexx differs: it often answers a new
-object where interrexx answers the existing one.</p>
+object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'a ' || 'b'
 say (delword(s, 3) == s) (delword('a b c', 3) == 'a b ')
 </code></pre>
@@ -127724,7 +127724,7 @@ back, counting the one that the reference implementation puts back at the
 end of a <a href="builtins/../directives/routine.html#r-dir.routine.create"><code>::routine</code></a>, a method or the program,
 because that implementation can fail in a program that takes a save back a
 second time. The rule on nested saves therefore has no example; a test of
-interrexx backs it.</p>
+correxxt backs it.</p>
 </blockquote>
 <h2 id="arguments-76"><a class="header" href="#arguments-76">Arguments</a></h2>
 <div class="rule" id="r-bif.endlocal.args"><a href="builtins/endlocal.html#r-bif.endlocal.args">[bif.endlocal.args]</a></div>
@@ -128210,8 +128210,8 @@ say c~code (errortext(c~code, c~additional) == c~message)
 <blockquote>
 <p><strong>Note.</strong> The ANSI draft (9.5.5) gives ERRORTEXT a second argument, <code>S</code>,
 that selects the standard English text. ooRexx's second argument is the one
-of values above, and interrexx takes that one: <code>S</code> is a string, so it stands
-for one value. The texts are interrexx's own and are not specified.</p>
+of values above, and correxxt takes that one: <code>S</code> is a string, so it stands
+for one value. The texts are correxxt's own and are not specified.</p>
 </blockquote>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="filespec"><a class="header" href="#filespec">FILESPEC</a></h1>
 <pre><code>FILESPEC(option, filespec)
@@ -128811,12 +128811,12 @@ rule</a> says.</p>
 </blockquote>
 <h2 id="deviations-114"><a class="header" href="#deviations-114">Deviations</a></h2>
 <div class="rule" id="r-bif.format.deviation.4"><a href="builtins/format.html#r-bif.format.deviation.4">[bif.format.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of FORMAT is the same object as
+<p>correxxt does not specify whether the answer of FORMAT is the same object as
 another string of equal value: as <code>number</code> itself, when the call leaves it
 unchanged, or as an equal string produced some other way. Through
 <code>identityHash</code>, or as a key of an <code>IdentityTable</code>, the answer may be either,
 and a program can rely only on the value, which is equal under <code>==</code>. ooRexx
-differs: it answers the argument itself in a case where interrexx may answer
+differs: it answers the argument itself in a case where correxxt may answer
 an equal new string.</p>
 <pre><code class="language-rexx">s = '12' || '5'
 say (format(s) == s) (format('125') == '125') (format(s, 5) == '  125')
@@ -129260,13 +129260,13 @@ from inside the builtin where this page, like ooRexx, pads (see the note on
 </blockquote>
 <h2 id="deviations-115"><a class="header" href="#deviations-115">Deviations</a></h2>
 <div class="rule" id="r-bif.insert.deviation.4"><a href="builtins/insert.html#r-bif.insert.deviation.4">[bif.insert.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of INSERT is the same object as
+<p>correxxt does not specify whether the answer of INSERT is the same object as
 another string of equal value: as <code>target</code> itself, when the call returns all
 of it unchanged as <code>insert('', s)</code> does, or as an equal string produced some
 other way, such as the literal <code>'abc'</code>. Through <code>identityHash</code>, or as a key of
 an <code>IdentityTable</code>, the answer may be either, and a program can rely only on
 the value, which is equal under <code>==</code>. ooRexx differs: it often answers a new
-object where interrexx answers the existing one.</p>
+object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'ab' || 'c'
 say (insert('', s) == s) (insert('', s, 3, 0) == 'abc')
 </code></pre>
@@ -129567,13 +129567,13 @@ whose result cannot be held in memory is not specified.</p>
 </blockquote>
 <h2 id="deviations-116"><a class="header" href="#deviations-116">Deviations</a></h2>
 <div class="rule" id="r-bif.left.deviation.4"><a href="builtins/left.html#r-bif.left.deviation.4">[bif.left.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of LEFT is the same object as
+<p>correxxt does not specify whether the answer of LEFT is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
 of it unchanged as <code>left(s, length(s))</code> does, or as an equal string produced
 some other way, such as the literal <code>'abc'</code>. Through <code>identityHash</code>, or as a
 key of an <code>IdentityTable</code>, the answer may be either, and a program can rely
 only on the value, which is equal under <code>==</code>. ooRexx differs: it often answers
-a new object where interrexx answers the existing one.</p>
+a new object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'ab' || 'c'
 say (left(s, 3) == s) (left('abcde', 3) == 'abc')
 </code></pre>
@@ -130559,14 +130559,14 @@ for every <code>n</code> that passes its check.</p>
 </code></pre>
 <h2 id="deviations-119"><a class="header" href="#deviations-119">Deviations</a></h2>
 <div class="rule" id="r-bif.lower.deviation.4"><a href="builtins/lower.html#r-bif.lower.deviation.4">[bif.lower.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of LOWER is the same object as
+<p>correxxt does not specify whether the answer of LOWER is the same object as
 another string of equal value: as <code>string</code> itself, when no character of it
 changes, as in <code>lower(s)</code> for an <code>s</code> with no uppercase letter, or as an equal
 string produced some other way, such as the literal <code>'ghij'</code> beside
 <code>lower('GH' || 'IJ')</code>. Through <code>identityHash</code>, or as a key of an
 <code>IdentityTable</code>, the answer may be either, and a program can rely only on the
 value, which is equal under <code>==</code>. ooRexx differs: it often answers a new
-object where interrexx answers the existing one.</p>
+object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'pq' || 'rs'
 say (lower(s) == s) (lower('GH' || 'IJ') == 'ghij')
 </code></pre>
@@ -131029,13 +131029,13 @@ it would raise from inside the builtin where this page, like ooRexx, pads
 </blockquote>
 <h2 id="deviations-122"><a class="header" href="#deviations-122">Deviations</a></h2>
 <div class="rule" id="r-bif.overlay.deviation.4"><a href="builtins/overlay.html#r-bif.overlay.deviation.4">[bif.overlay.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of OVERLAY is the same object as
+<p>correxxt does not specify whether the answer of OVERLAY is the same object as
 another string of equal value: as <code>target</code> itself, when the call returns all
 of it unchanged as <code>overlay('', s)</code> does, or as an equal string produced some
 other way, such as the literal <code>'abc'</code>. Through <code>identityHash</code>, or as a key of
 an <code>IdentityTable</code>, the answer may be either, and a program can rely only on
 the value, which is equal under <code>==</code>. ooRexx differs: it often answers a new
-object where interrexx answers the existing one.</p>
+object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'ab' || 'c'
 say (overlay('', s) == s) (overlay('', s, 1, 0) == 'abc')
 </code></pre>
@@ -131332,7 +131332,7 @@ say (qualify(' ') == p || ' ') (qualify('  ') == p || '  ')
 </code></pre>
 <h2 id="deviations-123"><a class="header" href="#deviations-123">Deviations</a></h2>
 <div class="rule" id="r-bif.qualify.deviation.34"><a href="builtins/qualify.html#r-bif.qualify.deviation.34">[bif.qualify.deviation.34]</a></div>
-<p>In every name interrexx qualifies, each <code>..</code> removes exactly the one component
+<p>In every name correxxt qualifies, each <code>..</code> removes exactly the one component
 before it, however the component was written. ooRexx removes none after a
 doubled slash and two after a component that starts with a period, so its
 answer can name a different file.</p>
@@ -131826,13 +131826,13 @@ above.</p>
 </blockquote>
 <h2 id="deviations-124"><a class="header" href="#deviations-124">Deviations</a></h2>
 <div class="rule" id="r-bif.reverse.deviation.4"><a href="builtins/reverse.html#r-bif.reverse.deviation.4">[bif.reverse.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of REVERSE is the same object as
+<p>correxxt does not specify whether the answer of REVERSE is the same object as
 another string of equal value: as <code>string</code> itself, when the reversal leaves it
 unchanged as it does for the null string, or as an equal string produced some
 other way, such as the literal <code>'cba'</code>. Through <code>identityHash</code>, or as a key of
 an <code>IdentityTable</code>, the answer may be either, and a program can rely only on
 the value, which is equal under <code>==</code>. ooRexx differs: it often answers a new
-object where interrexx answers the existing one.</p>
+object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'a' || 'bc'
 say (reverse(s) == 'cba') (reverse(reverse(s)) == s) (reverse('') == '')
 </code></pre>
@@ -131959,13 +131959,13 @@ whose result cannot be held in memory is not specified.</p>
 </blockquote>
 <h2 id="deviations-125"><a class="header" href="#deviations-125">Deviations</a></h2>
 <div class="rule" id="r-bif.right.deviation.4"><a href="builtins/right.html#r-bif.right.deviation.4">[bif.right.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of RIGHT is the same object as
+<p>correxxt does not specify whether the answer of RIGHT is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
 of it unchanged as <code>right(s, length(s))</code> does, or as an equal string produced
 some other way, such as the literal <code>'abc'</code>. Through <code>identityHash</code>, or as a
 key of an <code>IdentityTable</code>, the answer may be either, and a program can rely
 only on the value, which is equal under <code>==</code>. ooRexx differs: it often answers
-a new object where interrexx answers the existing one.</p>
+a new object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'ab' || 'c'
 say (right(s, 3) == s) (right('xabc', 3) == 'abc')
 </code></pre>
@@ -133210,14 +133210,14 @@ the same error 40.13.</p>
 </blockquote>
 <h2 id="deviations-126"><a class="header" href="#deviations-126">Deviations</a></h2>
 <div class="rule" id="r-bif.space.deviation.4"><a href="builtins/space.html#r-bif.space.deviation.4">[bif.space.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of SPACE is the same object as
+<p>correxxt does not specify whether the answer of SPACE is the same object as
 another string of equal value: as <code>string</code> itself, when it is already in the
 form SPACE gives it, as in <code>space(s)</code> for an <code>s</code> of one blank between each
 word and none outside, or as an equal string produced some other way, such as
 the literal <code>'x y'</code> beside <code>space('x y')</code>. Through <code>identityHash</code>, or as a key
 of an <code>IdentityTable</code>, the answer may be either, and a program can rely only
 on the value, which is equal under <code>==</code>. ooRexx differs: it often answers a
-new object where interrexx answers the existing one.</p>
+new object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'p' || ' ' || 'q'
 say (space(s) == s) (space('x  y') == 'x y')
 </code></pre>
@@ -134366,7 +134366,7 @@ first
 </code></pre>
 <h2 id="deviations-127"><a class="header" href="#deviations-127">Deviations</a></h2>
 <div class="rule" id="r-bif.stream.deviation.34"><a href="builtins/stream.html#r-bif.stream.deviation.34">[bif.stream.deviation.34]</a></div>
-<p>In a stream's name, as in every name interrexx qualifies, each <code>..</code> removes
+<p>In a stream's name, as in every name correxxt qualifies, each <code>..</code> removes
 exactly the one component before it, however the component was written, so
 <code>.b/../c</code> names the file <code>c</code> beside the directory <code>.b</code>. ooRexx removes none
 after a doubled slash and two after a component that starts with a period, so
@@ -134915,13 +134915,13 @@ the two are independent of each other.</p>
 </code></pre>
 <h2 id="deviations-128"><a class="header" href="#deviations-128">Deviations</a></h2>
 <div class="rule" id="r-bif.strip.deviation.4"><a href="builtins/strip.html#r-bif.strip.deviation.4">[bif.strip.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of STRIP is the same object as
+<p>correxxt does not specify whether the answer of STRIP is the same object as
 another string of equal value: as <code>string</code> itself, when nothing is stripped,
 as in <code>strip(s)</code> for an <code>s</code> with no whitespace at either end, or as an equal
 string produced some other way, such as the literal <code>'ab'</code> beside
 <code>strip(' ab')</code>. Through <code>identityHash</code>, or as a key of an <code>IdentityTable</code>, the
 answer may be either, and a program can rely only on the value, which is equal
-under <code>==</code>. ooRexx differs: it often answers a new object where interrexx
+under <code>==</code>. ooRexx differs: it often answers a new object where correxxt
 answers the existing one.</p>
 <pre><code class="language-rexx">s = 'p' || 'q'
 say (strip(s) == s) (strip('  ab') == 'ab')
@@ -135037,13 +135037,13 @@ and copies every byte unchanged: whitespace, control characters and
 </code></pre>
 <h2 id="deviations-129"><a class="header" href="#deviations-129">Deviations</a></h2>
 <div class="rule" id="r-bif.substr.deviation.4"><a href="builtins/substr.html#r-bif.substr.deviation.4">[bif.substr.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of SUBSTR is the same object as
+<p>correxxt does not specify whether the answer of SUBSTR is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
 of it unchanged as <code>substr(s, 1)</code> does, or as an equal string produced some
 other way, such as the literal <code>'abc'</code> beside <code>substr('abcdef', 1, 3)</code>.
 Through <code>identityHash</code>, or as a key of an <code>IdentityTable</code>, the answer may be
 either, and a program can rely only on the value, which is equal under <code>==</code>.
-ooRexx differs: it often answers a new object where interrexx answers the
+ooRexx differs: it often answers a new object where correxxt answers the
 existing one.</p>
 <pre><code class="language-rexx">s = 'abc' || 'def'
 say (substr(s, 1) == s) (substr('abcdef', 1, 3) == 'abc')
@@ -135148,14 +135148,14 @@ of the last selected word.</p>
 </code></pre>
 <h2 id="deviations-130"><a class="header" href="#deviations-130">Deviations</a></h2>
 <div class="rule" id="r-bif.subword.deviation.4"><a href="builtins/subword.html#r-bif.subword.deviation.4">[bif.subword.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of SUBWORD is the same object as
+<p>correxxt does not specify whether the answer of SUBWORD is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
 of it unchanged as <code>subword(w, 1)</code> does for a <code>w</code> with no whitespace around
 its words, or as an equal string produced some other way, such as the literal
 <code>'a b'</code> beside <code>subword('a b c', 1, 2)</code>. Through <code>identityHash</code>, or as a key
 of an <code>IdentityTable</code>, the answer may be either, and a program can rely only
 on the value, which is equal under <code>==</code>. ooRexx differs: it often answers a
-new object where interrexx answers the existing one.</p>
+new object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">w = 'a' || ' b'
 say (subword(w, 1) == w) (subword('a b c', 1, 2) == 'a b')
 </code></pre>
@@ -135928,7 +135928,7 @@ that is no letter, like any other: it names nothing, and it is refused as the
 <a href="builtins/index.html#r-bif.index.dt.letter">letter rule</a> says, with <code>SYNTAX 40.904</code>. ooRexx tests
 the letter against the set of letters as a search of a C string does, which
 finds a 0 byte in every set; its answers to these calls are the same
-as interrexx's, and <a href="builtins/date.html#r-bif.date.deviation.165">DATE</a> is where the two differ.</p>
+as correxxt's, and <a href="builtins/date.html#r-bif.date.deviation.165">DATE</a> is where the two differ.</p>
 <pre><code class="language-rexx">signal on syntax name a
 say time('00'x)
 a: say condition('o')~code
@@ -136358,13 +136358,13 @@ any other character, in <code>string</code>, in both tables and as <code>pad</co
 </code></pre>
 <h2 id="deviations-132"><a class="header" href="#deviations-132">Deviations</a></h2>
 <div class="rule" id="r-bif.translate.deviation.4"><a href="builtins/translate.html#r-bif.translate.deviation.4">[bif.translate.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of TRANSLATE is the same object
+<p>correxxt does not specify whether the answer of TRANSLATE is the same object
 as another string of equal value: as <code>string</code> itself, when no character of it
 changes, as in <code>translate(s, '', '')</code>, or as an equal string produced some
 other way, such as the literal <code>'MNOP'</code> beside <code>translate('mn' || 'op')</code>.
 Through <code>identityHash</code>, or as a key of an <code>IdentityTable</code>, the answer may be
 either, and a program can rely only on the value, which is equal under <code>==</code>.
-ooRexx differs: it often answers a new object where interrexx answers the
+ooRexx differs: it often answers a new object where correxxt answers the
 existing one.</p>
 <pre><code class="language-rexx">s = 'mn' || 'op'
 say (translate(s, '', '') == s) (translate('mn' || 'op') == 'MNOP')
@@ -136500,12 +136500,12 @@ negative <code>n</code>.</p>
 </blockquote>
 <h2 id="deviations-133"><a class="header" href="#deviations-133">Deviations</a></h2>
 <div class="rule" id="r-bif.trunc.deviation.4"><a href="builtins/trunc.html#r-bif.trunc.deviation.4">[bif.trunc.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of TRUNC is the same object as
+<p>correxxt does not specify whether the answer of TRUNC is the same object as
 another string of equal value: as <code>number</code> itself, when the call leaves it
 unchanged, or as an equal string produced some other way. Through
 <code>identityHash</code>, or as a key of an <code>IdentityTable</code>, the answer may be either,
 and a program can rely only on the value, which is equal under <code>==</code>. ooRexx
-differs: it answers the argument itself in a case where interrexx may answer
+differs: it answers the argument itself in a case where correxxt may answer
 an equal new string.</p>
 <pre><code class="language-rexx">s = '12' || '5'
 say (trunc(s) == s) (trunc('125') == '125') (trunc(s, 1) == '125.0')
@@ -136623,14 +136623,14 @@ for every <code>n</code> that passes its check.</p>
 </code></pre>
 <h2 id="deviations-134"><a class="header" href="#deviations-134">Deviations</a></h2>
 <div class="rule" id="r-bif.upper.deviation.4"><a href="builtins/upper.html#r-bif.upper.deviation.4">[bif.upper.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of UPPER is the same object as
+<p>correxxt does not specify whether the answer of UPPER is the same object as
 another string of equal value: as <code>string</code> itself, when no character of it
 changes, as in <code>upper(s)</code> for an <code>s</code> with no lowercase letter, or as an equal
 string produced some other way, such as the literal <code>'GHIJ'</code> beside
 <code>upper('gh' || 'ij')</code>. Through <code>identityHash</code>, or as a key of an
 <code>IdentityTable</code>, the answer may be either, and a program can rely only on the
 value, which is equal under <code>==</code>. ooRexx differs: it often answers a new
-object where interrexx answers the existing one.</p>
+object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'PQ' || 'RS'
 say (upper(s) == s) (upper('gh' || 'ij') == 'GHIJ')
 </code></pre>
@@ -137450,14 +137450,14 @@ end of the word as anywhere else in it.</p>
 </code></pre>
 <h2 id="deviations-135"><a class="header" href="#deviations-135">Deviations</a></h2>
 <div class="rule" id="r-bif.word.deviation.4"><a href="builtins/word.html#r-bif.word.deviation.4">[bif.word.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of WORD is the same object as
+<p>correxxt does not specify whether the answer of WORD is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
 of it unchanged as <code>word(s, 1)</code> does for an <code>s</code> that is one word with no
 whitespace around it, or as an equal string produced some other way, such as
 the literal <code>'abc'</code> beside <code>word('abc def', 1)</code>. Through <code>identityHash</code>, or as
 a key of an <code>IdentityTable</code>, the answer may be either, and a program can rely
 only on the value, which is equal under <code>==</code>. ooRexx differs: it often answers
-a new object where interrexx answers the existing one.</p>
+a new object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'ab' || 'c'
 say (word(s, 1) == s) (word('abc def', 1) == 'abc')
 </code></pre>
@@ -137883,7 +137883,7 @@ letters in capitals and its whitespace removed.</p>
 </code></pre>
 <h2 id="deviations-136"><a class="header" href="#deviations-136">Deviations</a></h2>
 <div class="rule" id="r-bif.x2b.deviation.4"><a href="builtins/x2b.html#r-bif.x2b.deviation.4">[bif.x2b.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of X2B is the same object as
+<p>correxxt does not specify whether the answer of X2B is the same object as
 another string of equal value, as
 <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared rule</a> says for every conversion
 function. A program can rely only on the value,
@@ -137989,7 +137989,7 @@ When the number is odd, it has a <code>0</code> on its left as well.</p>
 </code></pre>
 <h2 id="deviations-137"><a class="header" href="#deviations-137">Deviations</a></h2>
 <div class="rule" id="r-bif.x2c.deviation.4"><a href="builtins/x2c.html#r-bif.x2c.deviation.4">[bif.x2c.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of X2C is the same object as
+<p>correxxt does not specify whether the answer of X2C is the same object as
 another string of equal value, as
 <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared rule</a> says for every conversion
 function. A program can rely only on the value,
@@ -138219,7 +138219,7 @@ its leading zeros and its whitespace removed, its letters in capitals, and
 </code></pre>
 <h2 id="deviations-138"><a class="header" href="#deviations-138">Deviations</a></h2>
 <div class="rule" id="r-bif.x2d.deviation.4"><a href="builtins/x2d.html#r-bif.x2d.deviation.4">[bif.x2d.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of X2D is the same object as
+<p>correxxt does not specify whether the answer of X2D is the same object as
 another string of equal value, as
 <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared rule</a> says for every conversion
 function. A program can rely only on the value,
@@ -138459,12 +138459,12 @@ is neither one character long nor a class name.</p>
 </blockquote>
 <h2 id="deviations-139"><a class="header" href="#deviations-139">Deviations</a></h2>
 <div class="rule" id="r-bif.xrange.deviation.4"><a href="builtins/xrange.html#r-bif.xrange.deviation.4">[bif.xrange.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of XRANGE is the same object as
+<p>correxxt does not specify whether the answer of XRANGE is the same object as
 another string of equal value, such as the literal <code>'a'</code> beside the answer of
 <code>xrange('a', 'a')</code>, or the equal answer of another call. Through
 <code>identityHash</code>, or as a key of an <code>IdentityTable</code>, the answer may be either,
 and a program can rely only on the value, which is equal under <code>==</code>. ooRexx
-differs: it often answers a new object where interrexx answers the existing
+differs: it often answers a new object where correxxt answers the existing
 one.</p>
 <pre><code class="language-rexx">say (xrange('a', 'a') == 'a') (xrange('a', 'b') == 'ab') (xrange('digit') == xrange('0', '9'))
 </code></pre>
@@ -138474,7 +138474,7 @@ one.</p>
 <p class="deviations">Deviations: D186</p>
 <p>An experimental feature is a part of the language that is still being
 designed. A package opts in to it with <code>::OPTIONS EXPERIMENTAL</code> and a feature
-name, and only a nightly build of interrexx accepts the option. A package that
+name, and only a nightly build of correxxt accepts the option. A package that
 does not opt in means what the rest of this book says, on every build. A
 feature may change or be removed between any two versions, so the pages of this
 chapter describe the current form and promise nothing beyond it.</p>
@@ -138709,15 +138709,15 @@ E000 =&gt; ok
 41 110000 =&gt; 15.0
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="deviations-141"><a class="header" href="#deviations-141">Deviations</a></h1>
-<p>A Deviation is a declared difference between interrexx and ooRexx. Every
+<p>A Deviation is a declared difference between correxxt and ooRexx. Every
 example on which the two answer differently belongs to one; any other
-difference is a defect. Each entry says what interrexx does and how ooRexx
+difference is a defect. Each entry says what correxxt does and how ooRexx
 differs. A number is never reused: a withdrawn Deviation keeps its number
 and says what replaced it. This chapter is informative; where a Deviation
 touches a page of this book, that page states it as a rule whose identifier
 ends <code>deviation.N</code>.</p>
 <h2 id="0-trace-indentation"><a class="header" href="#0-trace-indentation">0. Trace indentation</a></h2>
-<p>interrexx indents trace lines, and the indentation a program reads back
+<p>correxxt indents trace lines, and the indentation a program reads back
 through <code>~traceLine</code> or a condition's traceback, by block structure alone.
 ooRexx keeps the indent in a counter that drops a level too far when a loop
 ends on a failing control test, so its later lines sit one level short until
@@ -138732,9 +138732,9 @@ assigned again counting from its new assignment. A dropped tail is not listed.
 them in an order fixed by its internal storage, which is neither insertion nor
 sorted order.</p>
 <h2 id="2-withdrawn"><a class="header" href="#2-withdrawn">2. Withdrawn</a></h2>
-<p>interrexx evaluates an expression of any number of terms at one level.</p>
+<p>correxxt evaluates an expression of any number of terms at one level.</p>
 <h2 id="3-withdrawn"><a class="header" href="#3-withdrawn">3. Withdrawn</a></h2>
-<p>POS past the end of the haystack: current ooRexx agrees with interrexx.</p>
+<p>POS past the end of the haystack: current ooRexx agrees with correxxt.</p>
 <h2 id="4-identity-of-equal-values"><a class="header" href="#4-identity-of-equal-values">4. Identity of equal values</a></h2>
 <p>Whether two equal strings or numbers produced separately are one object, and
 whether an operation that leaves a value unchanged answers the same object, is
@@ -138743,7 +138743,7 @@ collection <code>IdentityTable</code>. ooRexx's answers follow how each value wa
 An empty stem's name in <code>USE ARG</code> is compared by its characters, where ooRexx
 compares identity.</p>
 <h2 id="5-withdrawn"><a class="header" href="#5-withdrawn">5. Withdrawn</a></h2>
-<p>interrexx now runs a class object's UNINIT at the collection that reclaims
+<p>correxxt now runs a class object's UNINIT at the collection that reclaims
 it, as ooRexx does.</p>
 <h2 id="6-finalizer-timing-after-a-forced-collection"><a class="header" href="#6-finalizer-timing-after-a-forced-collection">6. Finalizer timing after a forced collection</a></h2>
 <p>A forced collection can reclaim an object dropped just after it was made, so
@@ -138754,7 +138754,7 @@ a <code>~subclasses</code> count and a <code>WeakReference</code>.</p>
 <h2 id="7-order-of-concurrent-trace-lines"><a class="header" href="#7-order-of-concurrent-trace-lines">7. Order of concurrent trace lines</a></h2>
 <p>When two activities trace at once, the order in which their lines reach
 standard error is not specified. ooRexx's order varies from run to run;
-interrexx gives one of the orders ooRexx can give.</p>
+correxxt gives one of the orders ooRexx can give.</p>
 <h2 id="8-withdrawn"><a class="header" href="#8-withdrawn">8. Withdrawn</a></h2>
 <p>The order in which output lists a hash collection is <a href="deviations.html#33-hash-iteration-order">Deviation
 33</a>.</p>
@@ -138777,7 +138777,7 @@ ooRexx the child inherits SIGPIPE ignored, so a pipeline such as
 <p>A halt ends the wait for a command and for a read of the default input
 stream, but not a read of another stream; the halt is taken when that read
 returns. For a redirected command interrupted by a signal, ooRexx raises
-<code>98.923</code>, while interrexx keeps the output so far and raises <code>4.1</code>.</p>
+<code>98.923</code>, while correxxt keeps the output so far and raises <code>4.1</code>.</p>
 <h2 id="13-reading-the-default-input-stream"><a class="header" href="#13-reading-the-default-input-stream">13. Reading the default input stream</a></h2>
 <p>While one activity reads the default input stream, every other activity
 waits; in ooRexx they keep running. A halt during the read therefore misses an
@@ -138812,7 +138812,7 @@ clause.</p>
 <p>Two activities that busy-wait on each other inside nested constructs never
 end. ooRexx preempts both and they complete.</p>
 <h2 id="19-callback-from-a-foreign-thread"><a class="header" href="#19-callback-from-a-foreign-thread">19. Callback from a foreign thread</a></h2>
-<p>interrexx refuses callbacks through a call context from a thread that is
+<p>correxxt refuses callbacks through a call context from a thread that is
 running no native call of the interpreter. It also refuses callbacks through
 an attached context after its thread detaches. <a href="native/threads.html#r-native.threads.context.deviation.19">The foreign-thread callback
 rule</a> specifies the result and when
@@ -138828,10 +138828,10 @@ the API service, or behind a registered subcommand environment or a registered
 exit, and it is the host of an embedding, which runs the program through
 <code>RexxStart</code> or <code>RexxCreateInterpreter</code>, together with the libraries it
 registers. Each may start a thread that attaches later and ends the wait, so
-once one is present, interrexx waits as ooRexx does, for the rest of the run,
+once one is present, correxxt waits as ooRexx does, for the rest of the run,
 also after a library is dropped. Neither SIGINT nor SIGTERM ends such a wait
 for the result of a message never sent, as Deviation 10 says of a wait for a
-message. The libraries that come with interrexx, such
+message. The libraries that come with correxxt, such
 as RexxUtil, start no such thread and do not count, and the <code>rexx</code> command
 runs a program with no host. A wait for the result or the completion of a
 message whose method the waiting activity itself runs, and has not yet
@@ -138889,7 +138889,7 @@ is refused, exit code 120, and so is <code>d~unknown('A=', args)</code> sent dir
 with an argument array that holds no item. ooRexx stores an unrelated leftover
 value for the first and removes the entry for the second.</p>
 <h2 id="30-withdrawn"><a class="header" href="#30-withdrawn">30. Withdrawn</a></h2>
-<p>A <code>STRING</code> method that answers an object with no string value: interrexx
+<p>A <code>STRING</code> method that answers an object with no string value: correxxt
 reads the object as its default string value, as ooRexx does since r13624
 (<a href="conventions.html#r-conv.string.answer">the answer rule</a>). Withdrawn by the owner on
 2026-11-24 (ooRexx r13624, upstream #1743).</p>
@@ -138930,7 +138930,7 @@ stay. The order is not specified for the methods that <code>methods</code> and
 in <code>.environment</code> and <code>.local</code>; the entries that a program puts there follow
 the order above.</p>
 <h2 id="34--in-a-file-name"><a class="header" href="#34--in-a-file-name">34. <code>..</code> in a file name</a></h2>
-<p>In every name interrexx qualifies (QUALIFY, streams, <code>.File</code> and the
+<p>In every name correxxt qualifies (QUALIFY, streams, <code>.File</code> and the
 RexxUtil path arguments), each <code>..</code> removes exactly the one component before
 it. ooRexx removes none after a doubled slash and two after a component that
 starts with a period, so its answer can name a different file.</p>
@@ -139021,7 +139021,7 @@ when there has been none since the stream was opened.</p>
 <h2 id="50-a-trace-line-that-cannot-be-delivered"><a class="header" href="#50-a-trace-line-that-cannot-be-delivered">50. A trace line that cannot be delivered</a></h2>
 <p>When the trace destination refuses a line, the same condition as ooRexx's is
 raised. Some clauses still apply the effect described by a refused line
-before raising the condition. For example, interrexx assigns the target
+before raising the condition. For example, correxxt assigns the target
 of <code>PARSE VALUE</code> if the destination refuses its <code>VALUE</code> line. ooRexx leaves
 the target unchanged.</p>
 <h2 id="51-contextrs-inside-interpret"><a class="header" href="#51-contextrs-inside-interpret">51. <code>.context~rs</code> inside INTERPRET</a></h2>
@@ -139041,8 +139041,8 @@ these.</p>
 <h2 id="54-chars-and-lines-on-a-transient-stream"><a class="header" href="#54-chars-and-lines-on-a-transient-stream">54. CHARS and LINES on a transient stream</a></h2>
 <p>CHARS and LINES on a transient stream ask how much input waits and consume
 none. With <code>/dev/null</code> as standard input, which holds nothing, ooRexx answers
-1 to some of these questions where interrexx answers 0. With an empty pipe, a
-pipe that holds data, or a file as standard input it answers as interrexx does,
+1 to some of these questions where correxxt answers 0. With an empty pipe, a
+pipe that holds data, or a file as standard input it answers as correxxt does,
 and no character is lost.</p>
 <h2 id="55-a-stream-opened-write"><a class="header" href="#55-a-stream-opened-write">55. A stream opened WRITE</a></h2>
 <p>A stream opened WRITE reads nothing: reads fail with ERROR, CHARS and LINES
@@ -139119,13 +139119,13 @@ name unless one was set, and raises NOSTRING for it in most positions.</p>
 file's current end. ooRexx writes at the end as it was when opened,
 overwriting what another writer appended meanwhile.</p>
 <h2 id="75-a-condition-raised-while-its-call-trap-is-delayed"><a class="header" href="#75-a-condition-raised-while-its-call-trap-is-delayed">75. A condition raised while its CALL trap is delayed</a></h2>
-<p>An interrexx CALL ON trap <a href="conditions/traps.html#r-cond.traps.delay">holds and delivers conditions</a>
+<p>An correxxt CALL ON trap <a href="conditions/traps.html#r-cond.traps.delay">holds and delivers conditions</a>
 as the reference manual describes. ooRexx can deliver a re-raised USER
 condition after the next clause, and a SIGNAL ON in the handler can leave the
 held condition undelivered. ooRexx can also deliver an explicit ERROR raised
-again by its own handler, where interrexx ignores it. ooRexx drops a
+again by its own handler, where correxxt ignores it. ooRexx drops a
 USER or HALT condition that a <code>::routine</code> the handler calls raises again with
-RAISE, or an internal routine with RAISE ... RETURN, where interrexx calls the
+RAISE, or an internal routine with RAISE ... RETURN, where correxxt calls the
 handler again when it returns; ruled by the owner on 2026-12-04.</p>
 <h2 id="76-package-of-an-interpret-translation-failure"><a class="header" href="#76-package-of-an-interpret-translation-failure">76. Package of an INTERPRET translation failure</a></h2>
 <p>The condition object of an INTERPRET that fails to translate names the
@@ -139135,7 +139135,7 @@ running package. ooRexx names another package object.</p>
 default value's, and NOSTRING is raised, with the default's description, only
 when the default has no string value. ooRexx raises NOSTRING for every stem
 there. Where NOSTRING is not trapped, ooRexx uses the default's name, so a stem
-whose default is an Array reads as its items, one to a line, on interrexx and
+whose default is an Array reads as its items, one to a line, on correxxt and
 as <code>an Array</code> on ooRexx.</p>
 <h2 id="78-withdrawn"><a class="header" href="#78-withdrawn">78. Withdrawn</a></h2>
 <p>A collection finds the very object it stores without sending it <code>==</code>, as ooRexx
@@ -139192,7 +139192,7 @@ macrospace, writes a line to standard error that says so
 (<a href="rexxutil/macrospace.html#r-util.macrospace.deviation.86">the rule</a>). ooRexx accepts such a directory.</p>
 <h2 id="87-rxregexp-refuses-a-pattern-too-large-to-compile"><a class="header" href="#87-rxregexp-refuses-a-pattern-too-large-to-compile">87. rxregexp refuses a pattern too large to compile</a></h2>
 <p>A pattern whose counts are too large for its automaton to be built, such as
-<code>a{99999999999}</code>, is compile error 5 in interrexx. ooRexx uses memory until
+<code>a{99999999999}</code>, is compile error 5 in correxxt. ooRexx uses memory until
 it is killed. Narrowed by the owner on 2026-11-24 (ooRexx r13624, upstream
 #2183 and #2184).</p>
 <h2 id="88-extension-calls-that-crash-oorexx"><a class="header" href="#88-extension-calls-that-crash-oorexx">88. Extension calls that crash ooRexx</a></h2>
@@ -139203,7 +139203,7 @@ raise a condition. ooRexx crashes. The RegularExpression cases raise
 <code>SYNTAX 98.901</code>, ruled by the owner on 2026-12-07.</p>
 <h2 id="89-line-numbers-of-rewritten-extension-packages"><a class="header" href="#89-line-numbers-of-rewritten-extension-packages">89. Line numbers of rewritten extension packages</a></h2>
 <p><code>rxregexp.cls</code>, <code>socket.cls</code>, <code>streamsocket.cls</code>, <code>mime.cls</code> and <code>smtp.cls</code>
-are written for interrexx, so a traceback through them names interrexx's
+are written for correxxt, so a traceback through them names correxxt's
 lines of them, their numbers and text, and an error the package raises may be
 reported from another clause of it or from the caller. Codes and results match
 ooRexx.</p>
@@ -139247,8 +139247,8 @@ replaced it. An address that is no reference at all may read as such a carried
 value rather than be refused; ooRexx does not define that use either.</p>
 <h2 id="96-version-and-library-banners"><a class="header" href="#96-version-and-library-banners">96. Version and library banners</a></h2>
 <p>The version banner (<code>rexx -v</code>, <code>rexxc</code>, and what <code>RexxGetVersionInformation</code>
-returns) names interrexx, its version, the ooRexx version it follows and its
-licence. The <code>MathLoadFuncs</code> banner names the library and interrexx's version.
+returns) names correxxt, its version, the ooRexx version it follows and its
+licence. The <code>MathLoadFuncs</code> banner names the library and correxxt's version.
 Neither prints ooRexx's product line, copyright or licence lines.
 <code>PARSE VERSION</code> and <code>RexxInfo</code> are unchanged.</p>
 <h2 id="97-abs-under-a-changed-numeric-form"><a class="header" href="#97-abs-under-a-changed-numeric-form">97. ABS under a changed NUMERIC FORM</a></h2>
@@ -139256,7 +139256,7 @@ Neither prints ooRexx's product line, copyright or licence lines.
 when the same string was converted to a number before. ooRexx may answer such
 a string as it was written: under NUMERIC DIGITS 3, <code>abs('0.0000001')</code>
 answers <code>1E-7</code>, and after a change to NUMERIC FORM ENGINEERING it answers
-<code>0.0000001</code> where interrexx answers <code>100E-9</code>.</p>
+<code>0.0000001</code> where correxxt answers <code>100E-9</code>.</p>
 <h2 id="98-closing-a-standard-stream"><a class="header" href="#98-closing-a-standard-stream">98. Closing a standard stream</a></h2>
 <p>A close of the standard input, output or error is a logical close, as for a
 file, whether it is a <code>CLOSE</code> command of STREAM or a call of CHAROUT or
@@ -139323,7 +139323,7 @@ storage shows where a string is read as text: an item of an <code>Array</code> w
 <code>objectName</code> answers such a number is written by <code>makeString</code> and <code>toString</code>
 as the digits; ooRexx writes bytes of its stored form.</p>
 <h2 id="108-withdrawn"><a class="header" href="#108-withdrawn">108. Withdrawn</a></h2>
-<p>A supplier that is not a Supplier: interrexx raises <code>SYNTAX 98.994</code> as ooRexx
+<p>A supplier that is not a Supplier: correxxt raises <code>SYNTAX 98.994</code> as ooRexx
 does since upstream bug #2152, ruled by the owner on 2026-11-20 (#855).</p>
 <h2 id="109-string-subclass-instances-are-their-characters"><a class="header" href="#109-string-subclass-instances-are-their-characters">109. String subclass instances are their characters</a></h2>
 <p>An instance of a subclass of <code>String</code> is read by its own characters wherever a
@@ -139382,11 +139382,11 @@ take is copied and counted the same way. ooRexx keeps the caller's array
 itself and passes its size as the number of arguments, trailing empty
 positions included, in all four.</p>
 <h2 id="114-withdrawn"><a class="header" href="#114-withdrawn">114. Withdrawn</a></h2>
-<p>A metaclass NEW that answers an object that is not a class: interrexx raises
+<p>A metaclass NEW that answers an object that is not a class: correxxt raises
 <code>SYNTAX 99.927</code> as ooRexx does since upstream bug #2164, ruled by the owner on
 2026-11-20 (#855).</p>
 <h2 id="115-withdrawn"><a class="header" href="#115-withdrawn">115. Withdrawn</a></h2>
-<p>A request('ARRAY') answer that is neither an array nor .nil: interrexx raises
+<p>A request('ARRAY') answer that is neither an array nor .nil: correxxt raises
 <code>SYNTAX 93.961</code> as ooRexx does since upstream bug #2150, ruled by the owner on
 2026-11-20 (#855).</p>
 <h2 id="116-a-failing-notification-target-is-sent-messagecomplete-once"><a class="header" href="#116-a-failing-notification-target-is-sent-messagecomplete-once">116. A failing notification target is sent messageComplete once</a></h2>
@@ -139689,7 +139689,7 @@ or removes the file depending on the calls the program made earlier.</p>
 <h2 id="160-withdrawn"><a class="header" href="#160-withdrawn">160. Withdrawn</a></h2>
 <p>A GUARD WHEN on a compound variable or a stem: ooRexx r13532 evaluates the
 condition again when another activity assigns to or drops a tail it names (SF
-#2167), so the wait ends there as it does in interrexx.</p>
+#2167), so the wait ends there as it does in correxxt.</p>
 <h2 id="161-syssleep-and-whitespace-after-the-sign"><a class="header" href="#161-syssleep-and-whitespace-after-the-sign">161. SysSleep and whitespace after the sign</a></h2>
 <p>SysSleep reads its delay as a Rexx number, so that whitespace (a blank or a
 tab) may follow the sign: <code>'+ 0.5'</code> pauses for at least half a second, and <code>'- 1'</code> is a negative delay, which raises <code>SYNTAX 88.907</code>. ooRexx answers <code>0</code> at
@@ -139709,7 +139709,7 @@ receiver as it was: every argument is checked before anything is stored.
 ooRexx stores part of the arguments first. A <code>DateTime</code> keeps the new date
 when its offset is out of range, with the offset stored as given, and a
 <code>TimeSpan</code> keeps an argument that is not a number as its span, so that the
-span then raises errors of its own. interrexx's <code>TimeSpan</code> does the same
+span then raises errors of its own. correxxt's <code>TimeSpan</code> does the same
 until #47's <code>TimeSpan</code> task lands (#441).</p>
 <h2 id="164-the-error-number-of-sysgeterrno-and-socksock_errno"><a class="header" href="#164-the-error-number-of-sysgeterrno-and-socksock_errno">164. The error number of SysGeterrno and SockSock_Errno</a></h2>
 <p>The error number that <code>SysGeterrno</code> and <code>SockSock_Errno</code> answer belongs to
@@ -139771,7 +139771,7 @@ anything is read or positioned, answers 0, the host's offset when nothing has
 been consumed. ooRexx answers the size of the file.</p>
 <h2 id="172-withdrawn"><a class="header" href="#172-withdrawn">172. Withdrawn</a></h2>
 <p>A list entry that holds nothing: current ooRexx refuses an omitted item to
-<code>put</code> and <code>insert</code>, as interrexx does, so no such entry exists.</p>
+<code>put</code> and <code>insert</code>, as correxxt does, so no such entry exists.</p>
 <h2 id="173-isstring-answers-true-for-every-string"><a class="header" href="#173-isstring-answers-true-for-every-string">173. IsString answers true for every String</a></h2>
 <p>The native API's <code>IsString</code> answers true for every instance of String, a number
 that an operator made included, so equal strings get the same answer however
@@ -139781,20 +139781,20 @@ internal form is a number object rather than a string, and true for others,
 such as <code>3.5</code> and <code>'0'</code>. The same test decides whether the native API's
 <code>DecodeConditionInfo</code> reports the description of a condition object whose
 <code>DESCRIPTION</code> entry was set to a number, as a program may set it in a condition
-directory: interrexx reports it for any instance of String, where ooRexx
+directory: correxxt reports it for any instance of String, where ooRexx
 reports none for a number such as <code>2 + 3</code> or <code>12</code>. So does whether <code>Message~result</code> takes
-the <code>CODE</code> of a changed SYNTAX condition object: interrexx takes any instance of String
+the <code>CODE</code> of a changed SYNTAX condition object: correxxt takes any instance of String
 that names an error number, where ooRexx raises <code>SYNTAX 93.900</code> for a number an
 operator made, such as <code>40.1 + 0</code>. So does whether a condition object that the
 native API's <code>ThrowObject</code> throws, and that nothing takes, is reported as
-<code>SYNTAX 4.901</code> with its description: interrexx does so for a description that is
+<code>SYNTAX 4.901</code> with its description: correxxt does so for a description that is
 an instance of String and not null, a number an operator made and a number
 written as a literal such as <code>12</code> included, where ooRexx reports <code>SYNTAX 4.1</code>
 for such a number, as <code>ThrowObject</code> does not convert the description. An
 instance of a subclass of String, which <code>IsString</code> refuses, is <code>SYNTAX 4.1</code> on
 both. <code>THROW</code> converts its description, and reports <code>4.901</code> on both. So does
 whether the native API's <code>Throw</code> takes
-a number as its description: interrexx takes one, where ooRexx raises
+a number as its description: correxxt takes one, where ooRexx raises
 <code>SYNTAX 93.900</code> for a number such as <code>1 + 2</code>. Ruled by the
 owner on 2026-11-21 (#891), and for THROW on 2026-11-29, narrowed to <code>ThrowObject</code>
 on 2026-12-03 (#1241).</p>
@@ -139870,11 +139870,11 @@ nothing is said. ooRexx runs each attached thread's messages on that thread,
 alongside the other activities, and each such program completes. Issue #681
 tracks doing the same.</p>
 <h2 id="179-withdrawn"><a class="header" href="#179-withdrawn">179. Withdrawn</a></h2>
-<p>The language level: interrexx implements level 6.07, the level of ooRexx, and
+<p>The language level: correxxt implements level 6.07, the level of ooRexx, and
 reads 6.07 where ooRexx does, the required level of a compiled image included.
 Ruled by the owner on 2026-11-27 (#804).</p>
 <h2 id="180-withdrawn"><a class="header" href="#180-withdrawn">180. Withdrawn</a></h2>
-<p>ERRORTEXT's argument: interrexx takes an error code <code>nn.nnn</code> as ooRexx does,
+<p>ERRORTEXT's argument: correxxt takes an error code <code>nn.nnn</code> as ooRexx does,
 ruled by the owner on 2026-11-19 (#796).</p>
 <h2 id="181-a-trace-in-a-string-that-an-interpret-in-a-typed-line-runs"><a class="header" href="#181-a-trace-in-a-string-that-an-interpret-in-a-typed-line-runs">181. A TRACE in a string that an INTERPRET in a typed line runs</a></h2>
 <p>A TRACE instruction or a call of the TRACE function with an argument in a
@@ -139939,7 +139939,7 @@ that method raises <code>SYNTAX 97.1</code> even if it can supply valid mode tex
 <p><code>Properties</code> reads the string value of logical and whole-number arguments.
 ooRexx sends datatype or comparison messages to the objects themselves,
 and <code>getWhole</code> can return the original default object. When loading or
-saving, interrexx also accepts a filename through the string request of an
+saving, correxxt also accepts a filename through the string request of an
 object without the corresponding line method, where ooRexx sends the line
 message
 (<a href="classes/properties.html#r-class.properties.deviation.183">examples</a>).</p>
@@ -139970,11 +139970,11 @@ reported as present but no call finds it. The RexxUtil functions take <code>B</c
 <p>On a nightly build, <code>::OPTIONS EXPERIMENTAL</code> with the name of an experimental
 language feature is accepted, and the package means what the feature's page in
 the chapter on experimental features says. ooRexx raises <code>SYNTAX 25.924</code> for
-the word <code>EXPERIMENTAL</code>, and a stable build of interrexx does so too. A name
+the word <code>EXPERIMENTAL</code>, and a stable build of correxxt does so too. A name
 that is no feature raises <code>25.924</code> on both builds. One entry covers every
 feature of the chapter, whose examples run on a nightly build and are not
 compared with ooRexx (<a href="directives/options.html#r-dir.options.deviation.186">rule</a>). If ooRexx adopts a
-feature like one of them, interrexx follows ooRexx's form and the feature
+feature like one of them, correxxt follows ooRexx's form and the feature
 leaves this Deviation. Ruled by the owner, who also ruled that the faults of
 a feature use codes ooRexx already defines (25.924, and error 15 for
 <code>UNICODE_LITERALS</code>).</p>
@@ -140079,7 +140079,7 @@ program's next EXIT, with the <code>SIGL</code> and code of the first answer
 raises <code>SYNTAX 16.1</code> wherever the clause is. ooRexx drops that error where a
 block around the clause has a CATCH clause that would take <code>SYNTAX 16.1</code>, and
 goes on with the next clause; where no CATCH clause around the clause would take
-it, ooRexx raises the error as interrexx does
+it, ooRexx raises the error as correxxt does
 (<a href="instructions/catch.html#r-instr.catch.deviation.196">rule</a>). Ruled by the owner on 2026-12-04.</p>
 <h2 id="197-the-call-trap-handlers-after-an-exit-typed-at-a-catch-clauses-pause"><a class="header" href="#197-the-call-trap-handlers-after-an-exit-typed-at-a-catch-clauses-pause">197. The CALL trap handlers after an EXIT typed at a CATCH clause's pause</a></h2>
 <p>An EXIT typed at the interactive pause after a CATCH clause, where the clause
@@ -140128,7 +140128,7 @@ and reports its line in <code>SIGL</code> (<a href="instructions/raise.html#r-in
 the owner on 2026-12-04.</p>
 <h2 id="202-the-clause-a-close-error-names-after-the-code-ran-off-its-end"><a class="header" href="#202-the-clause-a-close-error-names-after-the-code-ran-off-its-end">202. The clause a close error names after the code ran off its end</a></h2>
 <p>Where a stream replacement's close error that the owner does not trap is
-reported after the code ran off its end, interrexx names the last clause that
+reported after the code ran off its end, correxxt names the last clause that
 ran, with no indent. ooRexx can name a clause that did not run: the <code>END</code> of a
 <code>SELECT</code> that is the instruction of a <code>THEN</code>, <code>ELSE</code> or <code>WHEN</code> and whose
 <code>WHEN</code> ran, or whose <code>WHEN</code> instruction is an <code>IF</code> whose <code>THEN</code> did not run;
@@ -140143,7 +140143,7 @@ Deviation 0, which there leaves lines a level short
 <h2 id="203-a-leave-after-a-signal-into-its-block-with-a-call-trap-waiting"><a class="header" href="#203-a-leave-after-a-signal-into-its-block-with-a-call-trap-waiting">203. A LEAVE after a SIGNAL into its block, with a CALL trap waiting</a></h2>
 <p>Where a SIGNAL went to a label inside a loop, a labelled DO or a labelled
 SELECT, so that the block no longer runs, and a LEAVE inside it that would
-select it then fails, interrexx calls a CALL trap that is waiting when the
+select it then fails, correxxt calls a CALL trap that is waiting when the
 LEAVE runs before it reports the error. ooRexx reports the error without
 calling it, as at any LEAVE that fails (<a href="instructions/leave.html#r-instr.leave.deviation.203">rule</a>).
 Ruled by the owner on 2026-12-05.</p>

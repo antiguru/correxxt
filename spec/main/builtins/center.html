@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>CENTER - The interrexx Language Specification</title>
+        <title>CENTER - The correxxt Language Specification</title>
 
 
         <!-- Custom HTML head -->
@@ -141,7 +141,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="../print.html" title="Print this book" aria-label="Print this book">
@@ -296,13 +296,13 @@ whose result cannot be held in memory is not specified.</p>
 </blockquote>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-bif.center.deviation.4"><a href="#r-bif.center.deviation.4">[bif.center.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of CENTER is the same object as
+<p>correxxt does not specify whether the answer of CENTER is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
 of it unchanged as <code>center(s, length(s))</code> does, or as an equal string produced
 some other way, such as the literal <code>'abc'</code>. Through <code>identityHash</code>, or as a
 key of an <code>IdentityTable</code>, the answer may be either, and a program can rely
 only on the value, which is equal under <code>==</code>. ooRexx differs: it often answers
-a new object where interrexx answers the existing one.</p>
+a new object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'ab' || 'c'
 say (center(s, 3) == s) (center('xabcx', 3) == 'abc')
 </code></pre>

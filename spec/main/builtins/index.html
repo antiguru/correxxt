@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Built-in functions - The interrexx Language Specification</title>
+        <title>Built-in functions - The correxxt Language Specification</title>
 
 
         <!-- Custom HTML head -->
@@ -141,7 +141,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="../print.html" title="Print this book" aria-label="Print this book">
@@ -409,13 +409,13 @@ say verify(copies('a', 1200) || 'b', 'a') verify(copies('a', 1300), '', 'N', 123
 whether NUMERIC DIGITS applies to them; this rule matches ooRexx.</p>
 </blockquote>
 <div class="rule" id="r-bif.index.count.answer.deviation.4"><a href="#r-bif.index.count.answer.deviation.4">[bif.index.count.answer.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of a builtin that answers a
+<p>correxxt does not specify whether the answer of a builtin that answers a
 count is the same object as another string of equal value: as an equal number
 the program already holds, such as the <code>start</code> argument of a call that answers
 it, or a literal such as <code>'1201'</code>, or the equal answer of another call.
 Through <code>identityHash</code>, or as a key of an <code>IdentityTable</code>, the answer may be
 either, and a program can rely only on the value, which is equal under <code>==</code>.
-ooRexx differs: it often answers a new object where interrexx answers the
+ooRexx differs: it often answers a new object where correxxt answers the
 existing one.</p>
 <pre><code class="language-rexx">w = copies('x ', 1200) || 'y'
 n = 1200 + 1
@@ -533,13 +533,13 @@ say (bitxor('abc', 'z', 'q') == bitxor('z', 'abc', 'q')) (bitxor('', 'z') == bit
 1 1
 </code></pre>
 <div class="rule" id="r-bif.index.bit.deviation.4"><a href="#r-bif.index.bit.deviation.4">[bif.index.bit.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of a bit-by-bit function is the
+<p>correxxt does not specify whether the answer of a bit-by-bit function is the
 same object as another string of equal value: as <code>string1</code> itself when the
 answer equals it, as in <code>bitor(s)</code>, or as an equal string produced some other
 way, such as a literal. Through <code>identityHash</code>, or as a key of an
 <code>IdentityTable</code>, the answer may be either, and a program can rely only on the
 value, which is equal under <code>==</code>. ooRexx differs: it often answers a new
-object where interrexx answers the existing one.</p>
+object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'ab' || 'cd'
 say (bitor(s) == s) (bitand('', s) == 'abcd') (bitand('a', 'a') == 'a')
 </code></pre>
@@ -851,12 +851,12 @@ raises an error there for a string with a bad character; this book
 answers 0 without examining the string.</p>
 </blockquote>
 <div class="rule" id="r-bif.index.conv.deviation.4"><a href="#r-bif.index.conv.deviation.4">[bif.index.conv.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of a conversion function is the
+<p>correxxt does not specify whether the answer of a conversion function is the
 same object as another string of equal value, such as a literal, the argument
 itself when the answer equals it, or the equal answer of another call. Through
 <code>identityHash</code>, or as a key of an <code>IdentityTable</code>, the answer may be either,
 and a program can rely only on the value, which is equal under <code>==</code>. ooRexx
-differs: it often answers a new object where interrexx answers the existing
+differs: it often answers a new object where correxxt answers the existing
 one.</p>
 <pre><code class="language-rexx">s = '6' || '1'
 say (b2x('10000') == '10') (c2x('a') == s) (x2c(s) == 'a')

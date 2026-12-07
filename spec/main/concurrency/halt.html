@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Halt and program end - The interrexx Language Specification</title>
+        <title>Halt and program end - The correxxt Language Specification</title>
 
 
         <!-- Custom HTML head -->
@@ -141,7 +141,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="../print.html" title="Print this book" aria-label="Print this book">
@@ -214,7 +214,7 @@ target is the first to see a HALT that is sent while the target runs is not
 specified (<a href="../deviations.html#22-one-schedule-for-racing-activities">Deviation
 22</a>). <a href="../deviations.html#17-halt-of-an-activity-with-a-nested-region">Deviation
 17</a> names a case
-in which interrexx takes such a HALT only when a nested region that runs
+in which correxxt takes such a HALT only when a nested region that runs
 beneath the activity has ended; no example here shows it.</p>
 <pre><code class="language-rexx">g = .gate~new
 m1 = g~start('own')
@@ -694,7 +694,7 @@ On Linux, SIGINT and SIGTERM make this request, and a program can send one to
 itself with a command: <code>kill</code> of the shell's parent, which is the
 interpreter. <a href="../deviations.html#10-signals-halt-and-wake">Deviation 10</a> says
 how the waits of the activities are treated. While one activity reads the
-default input stream, interrexx runs no other, so that a request made then
+default input stream, correxxt runs no other, so that a request made then
 can miss an activity that has not begun to run
 (<a href="../deviations.html#13-reading-the-default-input-stream">Deviation 13</a>).</p>
 <pre><code class="language-rexx">f = SysTempFileName('conc-halt-????.rex')
@@ -834,11 +834,11 @@ cancelled, and a ticker that an error in its target's <code>triggered</code> sto
 (<a href="activities.html#r-conc.activities.timers">the timers rule</a>) do not keep the program, so a
 cancelled alarm or ticker with a delay of a minute does not make the program
 last a minute. An activity that waits for something that nothing can bring
-about any more keeps the program for ever. interrexx refuses such a wait
+about any more keeps the program for ever. correxxt refuses such a wait
 while no native code from outside the interpreter can run (<a href="activities.html#r-conc.activities.deviation.20">Deviation
 20</a>), also once the main program has ended:
 the program ends with exit code 120 and does not wait for the other
-activities, where ooRexx hangs. A main program that interrexx ends with a refusal does not
+activities, where ooRexx hangs. A main program that correxxt ends with a refusal does not
 wait for any of them (<a href="#r-conc.halt.deviation.21">the Deviation 21 rule</a>). The
 status of the command is the main program's (<a href="#r-conc.halt.end.status">the next
 rule</a>).</p>
@@ -1375,20 +1375,20 @@ result of the first message.</p>
 the interpreter sends it at the end of the main program: a message that the
 method starts, and the rest of a method that replies after <code>UNINIT</code> called it,
 are not waited for, and the lines of the example that they would write are not
-written. The first example relies on interrexx sending <code>UNINIT</code> at that end,
+written. The first example relies on correxxt sending <code>UNINIT</code> at that end,
 which the invocation rule does not promise. ooRexx does not cut them off, and
 often runs them, in an order that varies (<a href="../deviations.html#21-activities-at-program-end">Deviation
 21</a>). The case is that of the
 interpreter's own end of the program, for which <code>UNINIT</code> is not specified
 (<a href="../environment/invocation.html#r-env.invocation.end">the invocation rule</a>); <a href="#r-conc.halt.uninit.started">the rule
 above</a> holds for an <code>UNINIT</code> sent during the run.
-Nor does interrexx wait for the other activities when the main program ends
+Nor does correxxt wait for the other activities when the main program ends
 with a refusal of one of the Deviations, exit code 120: they are cut off. In
 the second example a started message waits for a gate that the program opens
 just before the refusal (<a href="../deviations.html#29-an-entry-assignment-with-no-value">Deviation
 29</a>), and never
 writes its line. A native call that an activity, the main program's included,
-is in when a refusal ends the program is not ended with it: interrexx cannot
+is in when a refusal ends the program is not ended with it: correxxt cannot
 end the call, which runs on. A host's <code>RexxStart</code> returns meanwhile, and the
 program's interpreter, with a thread that waits for the call, stays in memory
 until the call returns; a call that never returns keeps them, and its own

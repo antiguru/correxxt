@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Classes - The interrexx Language Specification</title>
+        <title>Classes - The correxxt Language Specification</title>
 
 
         <!-- Custom HTML head -->
@@ -141,7 +141,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="../print.html" title="Print this book" aria-label="Print this book">
@@ -1134,16 +1134,16 @@ e: say arg(1) '=&gt;' condition('o')~code
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-class.index.deviation.32"><a href="#r-class.index.deviation.32">[class.index.deviation.32]</a></div>
 <p>When a class-side <code>new</code> reached through <code>enhanced</code> answers an object it did
-not build, interrexx answers that object unchanged; ooRexx marks it enhanced,
+not build, correxxt answers that object unchanged; ooRexx marks it enhanced,
 which changes every object of its class. When a metaclass <code>new</code> answers a
 class that <code>subclass</code>, <code>mixinclass</code> or a <code>::CLASS</code> directive has already
 completed, or a class of the library such as <code>Array</code>, while a class with
 that metaclass is made, by <code>subclass</code>, by <code>mixinclass</code> or by a <code>::CLASS</code>
-directive with METACLASS, interrexx ends the program with exit code 120;
+directive with METACLASS, correxxt ends the program with exit code 120;
 ooRexx rewires the existing class in place, so that <code>y~id</code> in the first
 example answers <code>Array</code>. A directive is read before
 the program runs, so the program of the third example writes nothing. In the
-last example, interrexx answers <code>String</code> for both strings, where ooRexx marks
+last example, correxxt answers <code>String</code> for both strings, where ooRexx marks
 every string as enhanced and answers <code>ODD</code>. See
 <a href="../deviations.html">Deviation 32</a>.</p>
 <pre><code class="language-rexx">say 'before'

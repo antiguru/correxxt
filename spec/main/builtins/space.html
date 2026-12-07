@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>SPACE - The interrexx Language Specification</title>
+        <title>SPACE - The correxxt Language Specification</title>
 
 
         <!-- Custom HTML head -->
@@ -141,7 +141,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="../print.html" title="Print this book" aria-label="Print this book">
@@ -317,14 +317,14 @@ the same error 40.13.</p>
 </blockquote>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-bif.space.deviation.4"><a href="#r-bif.space.deviation.4">[bif.space.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of SPACE is the same object as
+<p>correxxt does not specify whether the answer of SPACE is the same object as
 another string of equal value: as <code>string</code> itself, when it is already in the
 form SPACE gives it, as in <code>space(s)</code> for an <code>s</code> of one blank between each
 word and none outside, or as an equal string produced some other way, such as
 the literal <code>'x y'</code> beside <code>space('x y')</code>. Through <code>identityHash</code>, or as a key
 of an <code>IdentityTable</code>, the answer may be either, and a program can rely only
 on the value, which is equal under <code>==</code>. ooRexx differs: it often answers a
-new object where interrexx answers the existing one.</p>
+new object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'p' || ' ' || 'q'
 say (space(s) == s) (space('x  y') == 'x y')
 </code></pre>

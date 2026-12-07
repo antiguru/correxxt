@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Loading - The interrexx Language Specification</title>
+        <title>Loading - The correxxt Language Specification</title>
 
 
         <!-- Custom HTML head -->
@@ -141,7 +141,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="../print.html" title="Print this book" aria-label="Print this book">
@@ -449,7 +449,7 @@ interpreter runs is the only instance of its process, as it is unless an
 extension creates another, the unloaders of its libraries run when it ends.
 An unloader runs as part of that last instance's termination, so what it writes
 goes to that instance's output and error streams. A host that runs several
-programs in one process through the <code>interrexx</code> Rust crate runs each as an
+programs in one process through the <code>correxxt</code> Rust crate runs each as an
 instance of the process, and they share one round of loads. The process holds
 one copy of a library and of its static storage, as <a href="#r-native.loading.shared">the shared-load
 rule</a> says, so a library is loaded once for all of

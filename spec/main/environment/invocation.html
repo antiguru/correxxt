@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Invocation - The interrexx Language Specification</title>
+        <title>Invocation - The correxxt Language Specification</title>
 
 
         <!-- Custom HTML head -->
@@ -141,7 +141,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="../print.html" title="Print this book" aria-label="Print this book">
@@ -190,7 +190,7 @@ that holds no source</a>, which <code>rexx</code> then runs.</p>
 <p><strong>Note.</strong> The test harness starts each example's program without any words
 of its own, so an example cannot show the words of the command. The rules
 about them are tested by the recorded runs of the command in
-<code>src/interrexx/tests/rexx_command/cases</code>, which run interrexx and
+<code>src/correxxt/tests/rexx_command/cases</code>, which run correxxt and
 ooRexx on the same words and compare what they write and their status; each
 such rule is cited there. The examples of this page show what a program sees
 when it was started without words, and what happens when it ends.</p>
@@ -520,11 +520,11 @@ it is refused for.</p>
 <p>A program that the test harness starts cannot run <code>rexxc</code>, so the
 rules of this section have no examples. Each is tested by recorded runs of
 <code>rexxc</code> and of <code>rexx</code> on both interpreters, in
-<code>src/interrexx/tests/rexxc/cases</code> and
-<code>src/interrexx/tests/compiled/cases</code>, and by the tests of <code>rexxc.rs</code>
+<code>src/correxxt/tests/rexxc/cases</code> and
+<code>src/correxxt/tests/compiled/cases</code>, and by the tests of <code>rexxc.rs</code>
 and <code>compiled.rs</code>, which run both interpreters on copies of their images
 whose base64 text is laid out anew or holds a character that is not base64,
-and interrexx alone on images that are cut, extended or changed (<a href="#r-env.invocation.deviation.153">Deviation
+and correxxt alone on images that are cut, extended or changed (<a href="#r-env.invocation.deviation.153">Deviation
 153</a>); each rule is cited there.</p>
 </blockquote>
 <h3 id="what-rexxc-takes"><a class="header" href="#what-rexxc-takes">What rexxc takes</a></h3>
@@ -718,7 +718,7 @@ decoded, are refused with the error <code>3.903</code> and the status 253, befor
 its code runs (<a href="#r-env.invocation.deviation.153">Deviation 153</a>).</p>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-env.invocation.deviation.96"><a href="#r-env.invocation.deviation.96">[env.invocation.deviation.96]</a></div>
-<p>The version banner that <code>-v</code> prints names interrexx, its version, the ooRexx
+<p>The version banner that <code>-v</code> prints names correxxt, its version, the ooRexx
 version it follows and its licence, and none of ooRexx's product, copyright
 or licence lines (<a href="../deviations.html#96-version-and-library-banners">Deviation
 96</a>). Its other two lines,

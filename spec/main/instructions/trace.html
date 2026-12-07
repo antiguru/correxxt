@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>TRACE - The interrexx Language Specification</title>
+        <title>TRACE - The correxxt Language Specification</title>
 
 
         <!-- Custom HTML head -->
@@ -141,7 +141,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="../print.html" title="Print this book" aria-label="Print this book">
@@ -1555,11 +1555,11 @@ nest: procedure
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-instr.trace.deviation.0"><a href="#r-instr.trace.deviation.0">[instr.trace.deviation.0]</a></div>
-<p>interrexx indents by the block structure alone, as <a href="#r-instr.trace.indent">the indentation
+<p>correxxt indents by the block structure alone, as <a href="#r-instr.trace.indent">the indentation
 rule</a> says. ooRexx drops one level too many when a loop
 ends because its test failed, and the lines after the loop stand one level
 short until a construct around it restores the level. The example shows the
-interrexx output; ooRexx shows the clause <code>x = 1</code> at the left margin.</p>
+correxxt output; ooRexx shows the clause <code>x = 1</code> at the left margin.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.output)
 trace r
 do
@@ -1591,7 +1591,7 @@ y = 2
 </code></pre>
 <div class="rule" id="r-instr.trace.deviation.7"><a href="#r-instr.trace.deviation.7">[instr.trace.deviation.7]</a></div>
 <p>The order in which the lines of two activities that trace at once reach the
-destination is not specified; interrexx gives one of the orders ooRexx can
+destination is not specified; correxxt gives one of the orders ooRexx can
 give. <a href="#r-instr.trace.concurrent">The rule above</a> is what a program may rely
 on, together with the count of the lines, which does not depend on the order.</p>
 <pre><code class="language-rexx">sink = .sink~new
@@ -1656,7 +1656,7 @@ caught 93.900 old
 </code></pre>
 <div class="rule" id="r-instr.trace.deviation.50"><a href="#r-instr.trace.deviation.50">[instr.trace.deviation.50]</a></div>
 <p>Some trace lines still raise the destination's condition after the clause has
-applied the effect the line describes. For example, interrexx binds the
+applied the effect the line describes. For example, correxxt binds the
 variable of a controlled <code>DO</code> before raising a refusal of its <code>TO</code> line.
 ooRexx leaves the variable unchanged.</p>
 <pre><code class="language-rexx">x = 'old'

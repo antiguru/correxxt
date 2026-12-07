@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>STRIP - The interrexx Language Specification</title>
+        <title>STRIP - The correxxt Language Specification</title>
 
 
         <!-- Custom HTML head -->
@@ -141,7 +141,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="../print.html" title="Print this book" aria-label="Print this book">
@@ -326,13 +326,13 @@ the two are independent of each other.</p>
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-bif.strip.deviation.4"><a href="#r-bif.strip.deviation.4">[bif.strip.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of STRIP is the same object as
+<p>correxxt does not specify whether the answer of STRIP is the same object as
 another string of equal value: as <code>string</code> itself, when nothing is stripped,
 as in <code>strip(s)</code> for an <code>s</code> with no whitespace at either end, or as an equal
 string produced some other way, such as the literal <code>'ab'</code> beside
 <code>strip(' ab')</code>. Through <code>identityHash</code>, or as a key of an <code>IdentityTable</code>, the
 answer may be either, and a program can rely only on the value, which is equal
-under <code>==</code>. ooRexx differs: it often answers a new object where interrexx
+under <code>==</code>. ooRexx differs: it often answers a new object where correxxt
 answers the existing one.</p>
 <pre><code class="language-rexx">s = 'p' || 'q'
 say (strip(s) == s) (strip('  ab') == 'ab')

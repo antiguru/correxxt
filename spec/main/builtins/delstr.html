@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>DELSTR - The interrexx Language Specification</title>
+        <title>DELSTR - The correxxt Language Specification</title>
 
 
         <!-- Custom HTML head -->
@@ -141,7 +141,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="../print.html" title="Print this book" aria-label="Print this book">
@@ -280,13 +280,13 @@ copies every byte it keeps unchanged: whitespace, control characters and
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-bif.delstr.deviation.4"><a href="#r-bif.delstr.deviation.4">[bif.delstr.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of DELSTR is the same object as
+<p>correxxt does not specify whether the answer of DELSTR is the same object as
 another string of equal value: as <code>string</code> itself, when the call deletes
 nothing, as <code>delstr(s, length(s) + 1)</code> does, or as an equal string produced
 some other way, such as the literal <code>'abc'</code>. Through <code>identityHash</code>, or as a
 key of an <code>IdentityTable</code>, the answer may be either, and a program can rely
 only on the value, which is equal under <code>==</code>. ooRexx differs: it often answers
-a new object where interrexx answers the existing one.</p>
+a new object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'ab' || 'c'
 say (delstr(s, 4) == s) (delstr('abcde', 4) == 'abc')
 </code></pre>

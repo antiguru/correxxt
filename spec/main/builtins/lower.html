@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>LOWER - The interrexx Language Specification</title>
+        <title>LOWER - The correxxt Language Specification</title>
 
 
         <!-- Custom HTML head -->
@@ -141,7 +141,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="../print.html" title="Print this book" aria-label="Print this book">
@@ -284,14 +284,14 @@ for every <code>n</code> that passes its check.</p>
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-bif.lower.deviation.4"><a href="#r-bif.lower.deviation.4">[bif.lower.deviation.4]</a></div>
-<p>interrexx does not specify whether the answer of LOWER is the same object as
+<p>correxxt does not specify whether the answer of LOWER is the same object as
 another string of equal value: as <code>string</code> itself, when no character of it
 changes, as in <code>lower(s)</code> for an <code>s</code> with no uppercase letter, or as an equal
 string produced some other way, such as the literal <code>'ghij'</code> beside
 <code>lower('GH' || 'IJ')</code>. Through <code>identityHash</code>, or as a key of an
 <code>IdentityTable</code>, the answer may be either, and a program can rely only on the
 value, which is equal under <code>==</code>. ooRexx differs: it often answers a new
-object where interrexx answers the existing one.</p>
+object where correxxt answers the existing one.</p>
 <pre><code class="language-rexx">s = 'pq' || 'rs'
 say (lower(s) == s) (lower('GH' || 'IJ') == 'ghij')
 </code></pre>

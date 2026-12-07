@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>Condition traps - The interrexx Language Specification</title>
+        <title>Condition traps - The correxxt Language Specification</title>
 
 
         <!-- Custom HTML head -->
@@ -141,7 +141,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="../print.html" title="Print this book" aria-label="Print this book">
@@ -1103,7 +1103,7 @@ undelivered. An explicit ERROR raised again by its own handler can call the
 ooRexx handler again. Where the handler calls a <code>::routine</code> that raises a
 USER or HALT condition again with RAISE, or an internal routine that does so
 with RAISE ... RETURN, ooRexx drops it, so its handler is called once where the
-interrexx one is called again each time the routine returns; below, ooRexx
+correxxt one is called again each time the routine returns; below, ooRexx
 prints <code>handler 1</code>, <code>handler end 1</code> and <code>after 1</code>. ERROR, FAILURE and NOTREADY
 raised that way are ignored by both, as the rule above says.</p>
 <pre><code class="language-rexx">call on user foo name h

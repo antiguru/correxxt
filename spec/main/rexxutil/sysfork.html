@@ -3,7 +3,7 @@
     <head>
         <!-- Book generated using mdBook -->
         <meta charset="UTF-8">
-        <title>SysFork - The interrexx Language Specification</title>
+        <title>SysFork - The correxxt Language Specification</title>
 
 
         <!-- Custom HTML head -->
@@ -141,7 +141,7 @@
                         </button>
                     </div>
 
-                    <h1 class="menu-title">The interrexx Language Specification</h1>
+                    <h1 class="menu-title">The correxxt Language Specification</h1>
 
                     <div class="right-buttons">
                         <a href="../print.html" title="Print this book" aria-label="Print this book">
@@ -179,7 +179,7 @@
 <p class="references">rexxref: Rexx Utilities (RexxUtil) &gt; SysFork (Unix-like systems only)</p>
 <p class="deviations">Deviations: D42</p>
 <p>SysFork asks for a copy of the running program. ooRexx makes one, and
-interrexx refuses the call (<a href="#r-util.sysfork.deviation.42">Deviation 42</a>).</p>
+correxxt refuses the call (<a href="#r-util.sysfork.deviation.42">Deviation 42</a>).</p>
 <h2 id="arguments"><a class="header" href="#arguments">Arguments</a></h2>
 <div class="rule" id="r-util.sysfork.args"><a href="#r-util.sysfork.args">[util.sysfork.args]</a></div>
 <p>SysFork takes no argument. Any argument raises <code>SYNTAX 88.922</code>, and the call
@@ -212,7 +212,7 @@ follows the call runs. ooRexx makes a copy of the process, in which both
 programs go on after the call. The call answers <code>0</code> in the copy and the number
 of the new process in the original, and <a href="syswait.html">SysWait</a> in the original
 answers, for a copy that ended with EXIT and a whole number from <code>0</code> to <code>255</code>,
-256 times that number. interrexx can show none of this: the example shows the
+256 times that number. correxxt can show none of this: the example shows the
 program that the refusal ends.</p>
 <pre><code class="language-rexx">say 'before'
 pid = SysFork()
