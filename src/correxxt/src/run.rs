@@ -4364,27 +4364,6 @@ fn block_holds(opener: usize, end: Option<usize>, index: usize) -> bool {
     opener < index && end.is_none_or(|end| end > index)
 }
 
-/// Marks `failure` as it leaves the clause at `index`: where that clause is a
-/// `RAISE PROPAGATE`, the condition it passes on to the caller has come back
-/// ([`Marks::came_back`](crate::error::Marks::came_back),
-/// `r[env.security.stream.close.kept]`), even where a `RAISE` of the
-/// method's own code raised it. Any other clause leaves it as it came.
-pub(crate) fn mark_clause_left(code: &Code<'_>, index: usize, failure: &mut Failure) {
-    let Failure::Raised(raised) = failure else {
-        return;
-    };
-    if let Some(InstructionKind::Raise(raise)) = code
-        .body
-        .instructions
-        .get(index)
-        .map(|instruction| &instruction.kind)
-        && raise.propagate
-    {
-        raised.delivery.marks.set_came_back();
-        raised.delivery.marks.set_raise_owned(false);
-    }
-}
-
 /// Marks `failure` as it leaves a level: it has come back from Rexx code
 /// below the level it unwinds into, and where the level it leaves is a
 /// method, a routine or a program, rather than an internal routine or a
