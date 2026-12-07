@@ -13,6 +13,9 @@
 /corpus/downloads/
 
 /target/
+# The workspace was under rust/ until #1352. A checkout from before keeps rust/target (and
+# perhaps rust/corpus-l1) there; ignored for a while so `git add` cannot stage it.
+/rust/
 
 # SDD scratch; ledgers are force-added.
 /.superpowers/
