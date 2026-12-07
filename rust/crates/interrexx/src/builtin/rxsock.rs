@@ -1741,7 +1741,7 @@ fn sent_in_all(sent: usize, result: Os<i64>) -> Os<i64> {
 }
 
 /// One send that does not wait.
-#[cfg(unix)]
+#[cfg(all(unix, not(target_vendor = "apple")))]
 fn send_now(
     socket: BorrowedFd<'_>,
     bytes: &[u8],
@@ -1749,6 +1749,28 @@ fn send_now(
     target: Option<&Target>,
 ) -> Os<i64> {
     send_on_socket(socket, bytes, flags | SendFlags::DONTWAIT, target)
+}
+
+/// One send that does not wait. Apple's kernel takes `MSG_DONTWAIT` on a
+/// send only for the wait on the send buffer's lock: a send on a blocking
+/// socket whose buffer is full still sleeps until there is room, holding up
+/// every activity, the reader of that room among them. So the descriptor is
+/// made non-blocking around the one call instead, as [`start_connect`] does.
+#[cfg(target_vendor = "apple")]
+fn send_now(
+    socket: BorrowedFd<'_>,
+    bytes: &[u8],
+    flags: SendFlags,
+    target: Option<&Target>,
+) -> Os<i64> {
+    let mode = rustix::fs::fcntl_getfl(socket).map_err(os)?;
+    if mode.contains(rustix::fs::OFlags::NONBLOCK) {
+        return send_on_socket(socket, bytes, flags, target);
+    }
+    rustix::fs::fcntl_setfl(socket, mode | rustix::fs::OFlags::NONBLOCK).map_err(os)?;
+    let sent = send_on_socket(socket, bytes, flags, target);
+    let _ = rustix::fs::fcntl_setfl(socket, mode);
+    sent
 }
 
 #[cfg(windows)]
