@@ -4229,6 +4229,14 @@ impl Interp {
         &mut self,
         ended: &Result<Ended, Failure>,
     ) -> Option<Failure> {
+        // An error that came back from Rexx code the owner ran stands, and a
+        // close that fails is dropped, unless a `RAISE` of the owner's own
+        // code raised it.
+        let kept = matches!(
+            ended,
+            Err(Failure::Raised(raised))
+                if raised.delivery.marks.came_back() && !raised.delivery.marks.raise_owned()
+        );
         let table = self.activation_mut().streams.as_deref_mut()?;
         let mut replacements = Vec::new();
         table.retain(|_, entry| match *entry {
@@ -4251,8 +4259,9 @@ impl Interp {
         for object in replacements.iter().copied().chain(returned) {
             self.roots.activity_mut().push_temp(object);
         }
-        let program_failed = self.activation().entry == Entry::TopLevel
-            && matches!(ended, Err(failure) if !matches!(failure, Failure::Exited(_)));
+        let failure_stands = kept
+            || self.activation().entry == Entry::TopLevel
+                && matches!(ended, Err(failure) if !matches!(failure, Failure::Exited(_)));
         let previous = match ended {
             Ok(_) | Err(Failure::Exited(_)) => None,
             Err(_) => Some(self.take_stream_close_condition()),
@@ -4267,7 +4276,7 @@ impl Interp {
             );
             if let Err(failure) = closed {
                 let condition = self.take_stream_close_condition();
-                if first.is_none() && !program_failed {
+                if first.is_none() && !failure_stands {
                     first = Some((failure, condition));
                 }
             }
@@ -4353,6 +4362,43 @@ fn simple_slot(code: &Code<'_>, id: SymbolId) -> Option<usize> {
 /// instruction at `index`.
 fn block_holds(opener: usize, end: Option<usize>, index: usize) -> bool {
     opener < index && end.is_none_or(|end| end > index)
+}
+
+/// Marks `failure` with what the clause at `index` it is leaving says about
+/// where it was raised: a `RAISE PROPAGATE` passes it on to the caller, which
+/// makes it [`Marks::came_back`](crate::error::Marks::came_back)
+/// (`r[env.security.stream.close.kept]`). A plain `RAISE` marks its own
+/// condition, and the error of a `CALL ON` handler it runs, where it raises
+/// the condition, and an error from
+/// evaluating its expressions is left as it came.
+pub(crate) fn mark_clause_left(code: &Code<'_>, index: usize, failure: &mut Failure) {
+    let Failure::Raised(raised) = failure else {
+        return;
+    };
+    if let Some(InstructionKind::Raise(raise)) = code
+        .body
+        .instructions
+        .get(index)
+        .map(|instruction| &instruction.kind)
+        && raise.propagate
+    {
+        raised.delivery.marks.set_came_back();
+    }
+}
+
+/// Marks `failure` as it leaves a level: it has come back from Rexx code
+/// below the level it unwinds into, and where the level it leaves is a
+/// method, a routine or a program, rather than an internal routine or a
+/// `CALL ON` handler, a `RAISE` it left there no longer counts
+/// (`r[env.security.stream.close.kept]`).
+pub(crate) fn mark_level_left(failure: &mut Failure, internal: bool) {
+    let Failure::Raised(raised) = failure else {
+        return;
+    };
+    raised.delivery.marks.set_came_back();
+    if !internal {
+        raised.delivery.marks.set_raise_owned(false);
+    }
 }
 
 /// The clause an activation that ran off the end of its body last ran, when
