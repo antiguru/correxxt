@@ -1881,8 +1881,8 @@ impl Interp {
     /// [`Interp::stack_exhausted`] for a primitive about to run, which runs
     /// all the same where the stack is not known: a thread lent the baton while
     /// it runs no native call of this interpreter's has no room for Rexx code,
-    /// but its primitives ran before this check existed and must still run
-    /// there, as a dialog's callbacks on Windows do.
+    /// and its primitives still run unchecked there, as a dialog's callbacks
+    /// on Windows do.
     #[inline(always)]
     pub(crate) fn primitive_stack_exhausted<T>(&self, here: *const T) -> bool {
         self.stack_room != 0 && self.stack_exhausted(here)

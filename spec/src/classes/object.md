@@ -2086,8 +2086,11 @@ A native method that sends a message which runs the same native method
 again, with no Rexx code in between, raises `SYNTAX 11.1` once the
 interpreter's stack is used up. Table's `supplier`, given to a Directory by
 `setMethod`, is one: a Directory's `supplier` runs each method that
-`setMethod` added, to answer its item, and that method is among them. ooRexx
-crashes (`corpus/oracle-crashes.txt` entry 73).
+`setMethod` added, to answer its item, and that method is among them; ooRexx
+crashes on that one, the first example (`corpus/oracle-crashes.txt` entry 73).
+Object's `string`, set as an object's `objectName` method, is another: it
+sends `objectName` to answer its string, and ooRexx raises `SYNTAX 11.1` there
+too, as the second example shows.
 
 ```rexx
 d = .directory~new
@@ -2101,6 +2104,22 @@ bad: say 'SYNTAX' condition('o')~code
 ```
 
 ```output no-oracle
+SYNTAX 11.1
+```
+
+```rexx
+o = .w~new
+o~sm('OBJECTNAME', .object~method('STRING'))
+signal on syntax name bad
+say o~string
+exit
+bad: say 'SYNTAX' condition('o')~code
+::class w
+::method sm
+  self~setMethod(arg(1), arg(2))
+```
+
+```output
 SYNTAX 11.1
 ```
 
