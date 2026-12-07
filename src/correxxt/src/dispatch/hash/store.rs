@@ -179,9 +179,10 @@ fn stored_count(value: i64) -> usize {
 
 /// The entry capacity of a store of `slots` slots: two thirds, so that the
 /// slots, which hold at most one mark per used entry position, never fill
-/// and every probe ends at an empty one.
+/// and every probe ends at an empty one. Taken a third at a time, so that
+/// [`MAXIMUM_SLOTS`] does not overflow a 32-bit `usize` on its way there.
 fn capacity_of(slots: usize) -> usize {
-    slots * 2 / 3
+    slots / 3 * 2 + slots % 3 * 2 / 3
 }
 
 /// The slot count of a store sized to hold `entries` entries.

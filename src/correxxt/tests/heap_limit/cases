@@ -69,6 +69,9 @@ call try ".Table~new(10000000)"
 call try ".StringTable~new(10000000)"
 call try ".Set~new(10000000)"
 call try ".Relation~new(10000000)"
+call try ".IdentityTable~new(10000000)"
+call try ".Bag~new(10000000)"
+call try ".Properties~new(10000000)"
 exit
 try:
   parse arg expression
@@ -95,6 +98,9 @@ s = copies('x', 100000000) 5.0
 .StringTable~new(10000000) 5.0
 .Set~new(10000000) 5.0
 .Relation~new(10000000) 5.0
+.IdentityTable~new(10000000) 5.0
+.Bag~new(10000000) 5.0
+.Properties~new(10000000) 5.0
 rc=0
 
 # The same requests within a limit are made.
