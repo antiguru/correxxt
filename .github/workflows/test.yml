@@ -12,7 +12,10 @@ env:
 
 jobs:
   # The unmodified third-party trees the tests compare against. Built once per script or
-  # submodule revision and restored from the cache by every job that runs tests.
+  # submodule revision and restored from the cache by every job that runs tests. The oracle's
+  # build tree records the absolute directory it was built in as its libraries' search path, so
+  # the key names the checkout's directory too: a tree built elsewhere cannot find its own
+  # librexx.so.4.
   third-party:
     name: third-party trees
     runs-on: ubuntu-26.04
@@ -23,7 +26,7 @@ jobs:
         with:
           submodules: true
       - id: key
-        run: echo "key=third-party-ubuntu-26.04-$(git rev-parse HEAD:third_party/ooRexx)-${{ hashFiles('scripts/setup-third-party.sh') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=third-party-ubuntu-26.04-$(git rev-parse HEAD:third_party/ooRexx)-${{ hashFiles('scripts/setup-third-party.sh') }}-$(printf %s "$GITHUB_WORKSPACE" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - id: cache
         uses: actions/cache@v6
         with:

@@ -38,7 +38,7 @@ jobs:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - id: key
         # The key `test.yml`'s third-party job saves the oracle under.
-        run: echo "key=third-party-ubuntu-26.04-$(git rev-parse HEAD:third_party/ooRexx)-${{ hashFiles('scripts/setup-third-party.sh') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=third-party-ubuntu-26.04-$(git rev-parse HEAD:third_party/ooRexx)-${{ hashFiles('scripts/setup-third-party.sh') }}-$(printf %s "$GITHUB_WORKSPACE" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - id: oracle
         uses: actions/cache/restore@v6
         with:
