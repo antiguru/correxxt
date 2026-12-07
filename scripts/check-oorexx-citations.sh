@@ -1,6 +1,7 @@
 #!/bin/sh
 # Fails when a tracked file of the workspace (src/, corpus/, bench/,
-# ci/tsan.supp and the Python and Rexx tooling in scripts/) cites a source file
+# ci/tsan.supp, the Python and Rexx tooling in scripts/, and the root Cargo
+# and tool configuration) cites a source file
 # of ooRexx: a C++ or Rexx class-library file name such as `Setup.cpp`,
 # `ClassClass.hpp` or `CoreClasses.orx`. interrexx's text states behaviour; it
 # does not point into the implementation it was checked against. State what the
@@ -37,7 +38,7 @@ src/interrexx/src/builtin/tests.rs
 src/interrexx/src/parse_template/tests.rs
 '
 
-scope="src corpus bench ci/tsan.supp scripts/*.py scripts/*.rex scripts/conformance_summary_tests.sh"
+scope="src corpus bench ci/tsan.supp scripts/*.py scripts/*.rex scripts/conformance_summary_tests.sh .cargo .config Cargo.toml Cargo.lock clippy.toml deny.toml rust-toolchain.toml"
 own=$(git ls-files -- $scope | sed -n 's/.*\.\(cpp\|hpp\|orx\)$/&/p' | sed 's|.*/||' | sort -u)
 export OWN="$own" ALLOW
 found=$(git ls-files -z -- $scope | perl -0 -ne '
