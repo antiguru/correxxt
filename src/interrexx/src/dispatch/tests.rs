@@ -751,6 +751,23 @@ fn a_native_row_on_a_receiver_of_another_class_refuses_its_type() {
             "{kind}: {stderr}"
         );
     }
+    // Rexx code a borrowed primitive runs sets the primitive's class aside
+    // and gives it back: the inner refusal names `Queue`, the outer `Table`.
+    let (code, stdout, stderr) = run_source(
+        "say .rs~new~go(.table~method('PUT'), 'v', .u~new)\n::class rs subclass stem\n\
+         ::method go\nreturn self~run(arg(1), 'I', arg(2), arg(3))\n::class p\n::method go\n\
+         return self~run(arg(1))\n::class u\n::method makestring\nsignal on syntax\n\
+         say .p~new~go(.queue~method('ITEMS'))\nsyntax:\n\
+         say 'inner' condition('o')~message\nreturn 'ab'\n",
+    );
+    assert_eq!(
+        (code, stdout.as_str()),
+        (158, "inner Object must be of type \"Queue\".\n")
+    );
+    assert!(
+        stderr.ends_with(&expand("Error 98.907:  ⟨98.907¦Table⟩\n")),
+        "{stderr}"
+    );
     assert_eq!(
         run_source("say .context~package~local~items\n"),
         (0, "0\n".to_owned(), String::new())

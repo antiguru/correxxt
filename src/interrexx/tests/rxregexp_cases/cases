@@ -358,7 +358,7 @@ max	a{99999999999}	a
 ----
 5@1 1@0 1@0
 
-# Deviation 88: a method with no pattern compiled, or after uninit, raises 98.901 where the oracle crashes, and one run on a receiver of another class raises 98.907, naming RegularExpression even inside a borrowed Table PUT. Oracle: SIGSEGV.
+# Deviation 88: with no pattern, or after uninit, a method raises 98.901 where the oracle crashes; on another class's object, 98.907. Oracle: SIGSEGV.
 ours
 r = .RegularExpression~new
 say r~position

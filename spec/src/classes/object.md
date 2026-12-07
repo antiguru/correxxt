@@ -2018,10 +2018,9 @@ r[class.object.borrowed-native]
 A native method of a built-in class, given to an object of another class by
 `define`, `setMethod`, `enhanced` or `run`, and run on a receiver of a kind it
 cannot work on, raises `SYNTAX 98.907`, a condition a program can trap. The
-rule holds for every native
-method alike, `SORTWITH` and `ITEMS` of an Array,
-the methods of a Directory, a Package, a Supplier, a String and the rest. The check
-happens when the method is run, so `define` and `setMethod` themselves
+rule holds for every native method alike, `SORTWITH` and `ITEMS` of an Array,
+the methods of a Directory, a Package, a Supplier, a String and the rest. The
+check happens when the method is run, so `define` and `setMethod` themselves
 succeed. ooRexx reads such a receiver with the layout of the other class and
 answers garbage or crashes.
 
