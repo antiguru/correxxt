@@ -1,6 +1,7 @@
 //! Each clause's static nesting indent, and the printed indent built on it.
 
 use super::{Code, Instruction, InstructionKind, Interp, block_body_end, first_handler};
+use crate::activation::body_of;
 use correxxt_parse::Handlers;
 
 impl Interp {
@@ -15,7 +16,28 @@ impl Interp {
             Some(plan) => plan.indent_of(&code.body.instructions, target),
             None => static_indent(&code.body.instructions, target),
         };
-        base + self.activity.activation_indent
+        base.saturating_sub(self.landed_indent(code)) + self.activity.activation_indent
+    }
+
+    /// The part of a clause's static indent that belongs to blocks this
+    /// activation's run never opened: the static indent of the clause it
+    /// landed on, when a `SIGNAL` or a `CALL` started it inside a block
+    /// (`r[instr.trace.indent.signal]`), and zero otherwise. The run goes on
+    /// in that clause's own block until an `END` or a handler clause that
+    /// closes it raises (`r[instr.signal.ends]`), so every clause it reaches
+    /// before then has at least that indent.
+    #[inline]
+    pub(crate) fn landed_indent(&self, code: &Code<'_>) -> usize {
+        let activation = self.activation();
+        match activation.landed_at() {
+            Some(landed)
+                if body_of(&activation.program, activation.body)
+                    .is_some_and(|body| std::ptr::eq(body, code.body)) =>
+            {
+                activation.plan.indents.get(landed).copied().unwrap_or(0)
+            }
+            _ => 0,
+        }
     }
 }
 

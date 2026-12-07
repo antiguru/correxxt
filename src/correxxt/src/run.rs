@@ -2353,7 +2353,8 @@ impl Interp {
         let indent = if let Some(indent) = rerun {
             indent
         } else if shortcut {
-            usize::cast_from(position.indent) + self.activity.activation_indent
+            usize::cast_from(position.indent).saturating_sub(self.landed_indent(code))
+                + self.activity.activation_indent
         } else {
             self.printed_indent(code, index)
         };

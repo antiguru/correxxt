@@ -1144,6 +1144,80 @@ trap:
        >>>   "1"
 ```
 
+r[instr.trace.indent.landing]
+A SIGNAL or a CALL to a label inside a DO group or a loop does not open the
+blocks the label stands in, so the clauses after the label are shown without
+their indent. After a SIGNAL they start from the left margin, and after a CALL
+one level in from the CALL, as for any internal routine. A block that a later
+clause opens adds its level as usual.
+
+```rexx
+.traceoutput~destination(.output)
+trace r
+signal on syntax
+signal there
+exit
+do
+  do
+    if 0 then nop
+    there: x = 1
+    if x then do
+      y = 2
+    end
+  end
+end
+syntax: say condition('o')~code
+```
+
+```output
+     3 *-* signal on syntax
+     4 *-* signal there
+     9 *-* there:
+     9 *-* x = 1
+       >>>   "1"
+    10 *-* if x 
+       >>>   "1"
+    10 *-*   then
+    10 *-*     do
+    11 *-*       y = 2
+       >>>         "2"
+    12 *-*     end
+    13 *-* end
+    15 *-* syntax:
+    15 *-* say condition('o')~code
+       >>>   "10.1"
+10.1
+```
+
+```rexx
+.traceoutput~destination(.output)
+trace r
+signal on syntax
+call there
+exit
+do
+  do
+    if 0 then nop
+    there: say 'called'
+  end
+end
+syntax: say condition('o')~code
+```
+
+```output
+     3 *-* signal on syntax
+     4 *-* call there
+     9 *-*   there:
+     9 *-*   say 'called'
+       >>>     "called"
+called
+    10 *-*   end
+    12 *-* syntax:
+    12 *-* say condition('o')~code
+       >>>   "10.1"
+10.1
+```
+
 ## Concurrent activities
 
 r[instr.trace.concurrent]
