@@ -4169,6 +4169,23 @@ impl Interp {
                     {
                         self.activity.failure_site = None;
                     }
+                    // A FINALLY clause that held the `EXIT` or `RETURN` left
+                    // the running clause at its block's `END`. The level
+                    // ended at the `EXIT` or `RETURN`, so a close that fails
+                    // has that clause's line as its position and its frame's
+                    // (`r[env.security.stream.close]`).
+                    if self.activation().streams.is_some()
+                        && self.activation().flags.left_finally()
+                        && matches!(ended, Ok(_) | Err(Failure::Exited(_)))
+                        && let Some(code) = code.as_ref()
+                        && let Some(instruction) = code
+                            .body
+                            .instructions
+                            .get(self.activity.clause_state.current_clause_index)
+                        && let Some((line, _)) = self.clause_site(source, instruction)
+                    {
+                        self.activity.clause_state.relocate(line);
+                    }
                     let mut ended = if self.activation().streams.is_some()
                         && !self
                             .activation()
