@@ -20,8 +20,8 @@ use crate::run::{
     Absorbed, ConditionTrace, Ended, Flow, LoopHeaderValues, QueueKeyword, Resolved, ReturnKeyword,
     SelectEscape, SelectResume, SiteCall, SiteKeep, Started, SteppedClause, absorb,
     clause_run_last, close_indent_clause, escape_finds_no_target, finally_block_end,
-    mark_clause_left, mark_level_left, otherwise_range, otherwise_resume, select_escape,
-    select_parts, when_resume, when_targets,
+    mark_level_left, otherwise_range, otherwise_resume, select_escape, select_parts, when_resume,
+    when_targets,
 };
 use crate::scheduler::{ExecOutcome, Scheduler};
 use crate::{Code, Failure, Interp, Loud, Raised};
@@ -4159,16 +4159,6 @@ impl Interp {
                     // method before its split, and the table is closed here,
                     // after any FINALLY clause it left, which makes no split
                     // ([`Interp::ending_before_split`]).
-                    // What the clause the failure leaves says about where it
-                    // was raised, which the close below reads.
-                    let mut ended = ended;
-                    if let (Err(failure), Some(code)) = (&mut ended, code.as_ref()) {
-                        mark_clause_left(
-                            code,
-                            self.activity.clause_state.current_clause_index,
-                            failure,
-                        );
-                    }
                     // An `EXIT` that came back through the clause that called
                     // it recorded that clause at its own indent as it passed.
                     // The record is dropped before the close, so a close that

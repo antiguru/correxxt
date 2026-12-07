@@ -461,12 +461,16 @@ impl Interp {
         thrown: bool,
     ) -> Result<Flow, Failure> {
         let mut raised = self.raise_held_unmarked(raise, held, thrown);
-        if !thrown
-            && !raise.propagate
-            && raise.result.as_ref().is_none_or(|result| result.exit)
-            && let Err(Failure::Raised(failure)) = &mut raised
-        {
-            failure.delivery.marks.set_raise_owned(true);
+        if let Err(Failure::Raised(failure)) = &mut raised {
+            if raise.propagate {
+                // Passed on to the caller: it has come back, even where a
+                // `RAISE` of the method's own code raised it, and from the
+                // drive loop and an `INTERPRET` string alike.
+                failure.delivery.marks.set_came_back();
+                failure.delivery.marks.set_raise_owned(false);
+            } else if !thrown && raise.result.as_ref().is_none_or(|result| result.exit) {
+                failure.delivery.marks.set_raise_owned(true);
+            }
         }
         raised
     }
