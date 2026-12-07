@@ -1741,7 +1741,7 @@
 <a href=#1741 id=1741 data-nosnippet>1741</a>}
 <a href=#1742 id=1742 data-nosnippet>1742</a>
 <a href=#1743 id=1743 data-nosnippet>1743</a><span class="doccomment">/// One send that does not wait.
-<a href=#1744 id=1744 data-nosnippet>1744</a></span><span class="attr">#[cfg(unix)]
+<a href=#1744 id=1744 data-nosnippet>1744</a></span><span class="attr">#[cfg(all(unix, not(target_vendor = <span class="string">"apple"</span>)))]
 <a href=#1745 id=1745 data-nosnippet>1745</a></span><span class="kw">fn </span>send_now(
 <a href=#1746 id=1746 data-nosnippet>1746</a>    socket: BorrowedFd&lt;<span class="lifetime">'_</span>&gt;,
 <a href=#1747 id=1747 data-nosnippet>1747</a>    bytes: <span class="kw-2">&amp;</span>[u8],
@@ -1751,531 +1751,553 @@
 <a href=#1751 id=1751 data-nosnippet>1751</a>    send_on_socket(socket, bytes, flags | SendFlags::DONTWAIT, target)
 <a href=#1752 id=1752 data-nosnippet>1752</a>}
 <a href=#1753 id=1753 data-nosnippet>1753</a>
-<a href=#1754 id=1754 data-nosnippet>1754</a><span class="attr">#[cfg(windows)]
-<a href=#1755 id=1755 data-nosnippet>1755</a></span><span class="kw">fn </span>send_now(
-<a href=#1756 id=1756 data-nosnippet>1756</a>    socket: BorrowedFd&lt;<span class="lifetime">'_</span>&gt;,
-<a href=#1757 id=1757 data-nosnippet>1757</a>    bytes: <span class="kw-2">&amp;</span>[u8],
-<a href=#1758 id=1758 data-nosnippet>1758</a>    flags: SendFlags,
-<a href=#1759 id=1759 data-nosnippet>1759</a>    target: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Target&gt;,
-<a href=#1760 id=1760 data-nosnippet>1760</a>) -&gt; Os&lt;i64&gt; {
-<a href=#1761 id=1761 data-nosnippet>1761</a>    try_without_blocking(socket, || send_on_socket(socket, bytes, flags, target))
-<a href=#1762 id=1762 data-nosnippet>1762</a>}
-<a href=#1763 id=1763 data-nosnippet>1763</a>
-<a href=#1764 id=1764 data-nosnippet>1764</a><span class="doccomment">/// Winsock has no per-call `MSG_DONTWAIT`. Keep the current mode when it is
-<a href=#1765 id=1765 data-nosnippet>1765</a>/// already nonblocking and otherwise toggle it around the single I/O call.
-<a href=#1766 id=1766 data-nosnippet>1766</a></span><span class="attr">#[cfg(windows)]
-<a href=#1767 id=1767 data-nosnippet>1767</a></span><span class="kw">fn </span>try_without_blocking&lt;T&gt;(socket: BorrowedFd&lt;<span class="lifetime">'_</span>&gt;, call: <span class="kw">impl </span>FnOnce() -&gt; Os&lt;T&gt;) -&gt; Os&lt;T&gt; {
-<a href=#1768 id=1768 data-nosnippet>1768</a>    <span class="kw">if </span>!blocks(socket) {
-<a href=#1769 id=1769 data-nosnippet>1769</a>        <span class="kw">return </span>call();
-<a href=#1770 id=1770 data-nosnippet>1770</a>    }
-<a href=#1771 id=1771 data-nosnippet>1771</a>    rustix::io::ioctl_fionbio(socket, <span class="bool-val">true</span>).map_err(os)<span class="question-mark">?</span>;
-<a href=#1772 id=1772 data-nosnippet>1772</a>    <span class="kw">let </span>result = call();
-<a href=#1773 id=1773 data-nosnippet>1773</a>    rustix::io::ioctl_fionbio(socket, <span class="bool-val">false</span>).map_err(os)<span class="question-mark">?</span>;
-<a href=#1774 id=1774 data-nosnippet>1774</a>    result
-<a href=#1775 id=1775 data-nosnippet>1775</a>}
-<a href=#1776 id=1776 data-nosnippet>1776</a>
-<a href=#1777 id=1777 data-nosnippet>1777</a><span class="kw">fn </span>send_on_socket(
+<a href=#1754 id=1754 data-nosnippet>1754</a><span class="doccomment">/// One send that does not wait. Apple's kernel takes `MSG_DONTWAIT` on a
+<a href=#1755 id=1755 data-nosnippet>1755</a>/// send only for the wait on the send buffer's lock: a send on a blocking
+<a href=#1756 id=1756 data-nosnippet>1756</a>/// socket whose buffer is full still sleeps until there is room, holding up
+<a href=#1757 id=1757 data-nosnippet>1757</a>/// every activity, the reader of that room among them. So the descriptor is
+<a href=#1758 id=1758 data-nosnippet>1758</a>/// made non-blocking around the one call instead, as [`start_connect`] does.
+<a href=#1759 id=1759 data-nosnippet>1759</a></span><span class="attr">#[cfg(target_vendor = <span class="string">"apple"</span>)]
+<a href=#1760 id=1760 data-nosnippet>1760</a></span><span class="kw">fn </span>send_now(
+<a href=#1761 id=1761 data-nosnippet>1761</a>    socket: BorrowedFd&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#1762 id=1762 data-nosnippet>1762</a>    bytes: <span class="kw-2">&amp;</span>[u8],
+<a href=#1763 id=1763 data-nosnippet>1763</a>    flags: SendFlags,
+<a href=#1764 id=1764 data-nosnippet>1764</a>    target: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Target&gt;,
+<a href=#1765 id=1765 data-nosnippet>1765</a>) -&gt; Os&lt;i64&gt; {
+<a href=#1766 id=1766 data-nosnippet>1766</a>    <span class="kw">let </span>mode = rustix::fs::fcntl_getfl(socket).map_err(os)<span class="question-mark">?</span>;
+<a href=#1767 id=1767 data-nosnippet>1767</a>    <span class="kw">if </span>mode.contains(rustix::fs::OFlags::NONBLOCK) {
+<a href=#1768 id=1768 data-nosnippet>1768</a>        <span class="kw">return </span>send_on_socket(socket, bytes, flags, target);
+<a href=#1769 id=1769 data-nosnippet>1769</a>    }
+<a href=#1770 id=1770 data-nosnippet>1770</a>    rustix::fs::fcntl_setfl(socket, mode | rustix::fs::OFlags::NONBLOCK).map_err(os)<span class="question-mark">?</span>;
+<a href=#1771 id=1771 data-nosnippet>1771</a>    <span class="kw">let </span>sent = send_on_socket(socket, bytes, flags, target);
+<a href=#1772 id=1772 data-nosnippet>1772</a>    <span class="kw">let _ </span>= rustix::fs::fcntl_setfl(socket, mode);
+<a href=#1773 id=1773 data-nosnippet>1773</a>    sent
+<a href=#1774 id=1774 data-nosnippet>1774</a>}
+<a href=#1775 id=1775 data-nosnippet>1775</a>
+<a href=#1776 id=1776 data-nosnippet>1776</a><span class="attr">#[cfg(windows)]
+<a href=#1777 id=1777 data-nosnippet>1777</a></span><span class="kw">fn </span>send_now(
 <a href=#1778 id=1778 data-nosnippet>1778</a>    socket: BorrowedFd&lt;<span class="lifetime">'_</span>&gt;,
 <a href=#1779 id=1779 data-nosnippet>1779</a>    bytes: <span class="kw-2">&amp;</span>[u8],
 <a href=#1780 id=1780 data-nosnippet>1780</a>    flags: SendFlags,
 <a href=#1781 id=1781 data-nosnippet>1781</a>    target: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Target&gt;,
 <a href=#1782 id=1782 data-nosnippet>1782</a>) -&gt; Os&lt;i64&gt; {
-<a href=#1783 id=1783 data-nosnippet>1783</a>    <span class="kw">let </span>flags = flags | rxsock_sys::no_sigpipe_flags(socket);
-<a href=#1784 id=1784 data-nosnippet>1784</a>    <span class="kw">let </span>count = <span class="kw">match </span>target {
-<a href=#1785 id=1785 data-nosnippet>1785</a>        <span class="prelude-val">None </span>=&gt; rustix::net::send(socket, bytes, flags),
-<a href=#1786 id=1786 data-nosnippet>1786</a>        <span class="prelude-val">Some</span>(Target::Inet(v4) | Target::Unspec(v4)) =&gt; {
-<a href=#1787 id=1787 data-nosnippet>1787</a>            rustix::net::sendto(socket, bytes, flags, v4)
-<a href=#1788 id=1788 data-nosnippet>1788</a>        }
-<a href=#1789 id=1789 data-nosnippet>1789</a>        <span class="prelude-val">Some</span>(Target::Other)
-<a href=#1790 id=1790 data-nosnippet>1790</a>            <span class="kw">if </span>rustix::net::sockopt::socket_type(socket) == <span class="prelude-val">Ok</span>(rustix::net::SocketType::STREAM) =&gt;
-<a href=#1791 id=1791 data-nosnippet>1791</a>        {
-<a href=#1792 id=1792 data-nosnippet>1792</a>            rustix::net::send(socket, bytes, flags)
-<a href=#1793 id=1793 data-nosnippet>1793</a>        }
-<a href=#1794 id=1794 data-nosnippet>1794</a>        <span class="prelude-val">Some</span>(Target::Other) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(EAFNOSUPPORT),
-<a href=#1795 id=1795 data-nosnippet>1795</a>    };
-<a href=#1796 id=1796 data-nosnippet>1796</a>    count
-<a href=#1797 id=1797 data-nosnippet>1797</a>        .map(|count| i64::try_from(count).unwrap_or(i64::MAX))
-<a href=#1798 id=1798 data-nosnippet>1798</a>        .map_err(os)
-<a href=#1799 id=1799 data-nosnippet>1799</a>}
-<a href=#1800 id=1800 data-nosnippet>1800</a>
-<a href=#1801 id=1801 data-nosnippet>1801</a><span class="doccomment">/// The most a receive reads in one call, whatever length it asks for.
-<a href=#1802 id=1802 data-nosnippet>1802</a></span><span class="kw">const </span>RECV_MOST: usize = <span class="number">16 </span>&lt;&lt; <span class="number">20</span>;
-<a href=#1803 id=1803 data-nosnippet>1803</a>
-<a href=#1804 id=1804 data-nosnippet>1804</a><span class="doccomment">/// `SockRecv(s, var, len [, flags])`.
-<a href=#1805 id=1805 data-nosnippet>1805</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>recv(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#1806 id=1806 data-nosnippet>1806</a>    check_arity(args, <span class="number">4</span>)<span class="question-mark">?</span>;
-<a href=#1807 id=1807 data-nosnippet>1807</a>    receive(interp, args, <span class="bool-val">false</span>)
-<a href=#1808 id=1808 data-nosnippet>1808</a>}
-<a href=#1809 id=1809 data-nosnippet>1809</a>
-<a href=#1810 id=1810 data-nosnippet>1810</a><span class="doccomment">/// `SockRecvFrom(s, var, len, addrstem)` or
-<a href=#1811 id=1811 data-nosnippet>1811</a>/// `SockRecvFrom(s, var, len, flags, addrstem)`.
-<a href=#1812 id=1812 data-nosnippet>1812</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>recv_from(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#1813 id=1813 data-nosnippet>1813</a>    check_arity(args, <span class="number">5</span>)<span class="question-mark">?</span>;
-<a href=#1814 id=1814 data-nosnippet>1814</a>    receive(interp, args, <span class="bool-val">true</span>)
-<a href=#1815 id=1815 data-nosnippet>1815</a>}
-<a href=#1816 id=1816 data-nosnippet>1816</a>
-<a href=#1817 id=1817 data-nosnippet>1817</a><span class="kw">fn </span>receive(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;], from: bool) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#1818 id=1818 data-nosnippet>1818</a>    <span class="kw">let </span>fd = socket_arg(interp, args)<span class="question-mark">?</span>;
-<a href=#1819 id=1819 data-nosnippet>1819</a>    <span class="kw">let </span>var = c_string(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
-<a href=#1820 id=1820 data-nosnippet>1820</a>    <span class="kw">let </span>len = int(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
-<a href=#1821 id=1821 data-nosnippet>1821</a>    <span class="kw">let </span>(flags, stem) = <span class="kw">if </span>from {
-<a href=#1822 id=1822 data-nosnippet>1822</a>        required(args, <span class="number">4</span>)<span class="question-mark">?</span>;
-<a href=#1823 id=1823 data-nosnippet>1823</a>        <span class="kw">match </span>args.get(<span class="number">4</span>).copied().flatten() {
-<a href=#1824 id=1824 data-nosnippet>1824</a>            <span class="prelude-val">Some</span>(value) =&gt; {
-<a href=#1825 id=1825 data-nosnippet>1825</a>                <span class="kw">let </span>flags = c_string(interp, args, <span class="number">4</span>)<span class="question-mark">?</span>;
-<a href=#1826 id=1826 data-nosnippet>1826</a>                (flags, stem_of(interp, value, <span class="number">5</span>)<span class="question-mark">?</span>)
-<a href=#1827 id=1827 data-nosnippet>1827</a>            }
-<a href=#1828 id=1828 data-nosnippet>1828</a>            <span class="prelude-val">None </span>=&gt; (Vec::new(), stem_argument(interp, args, <span class="number">4</span>)<span class="question-mark">?</span>),
-<a href=#1829 id=1829 data-nosnippet>1829</a>        }
-<a href=#1830 id=1830 data-nosnippet>1830</a>    } <span class="kw">else </span>{
-<a href=#1831 id=1831 data-nosnippet>1831</a>        (optional_string(interp, args, <span class="number">4</span>)<span class="question-mark">?</span>.unwrap_or_default(), <span class="prelude-val">None</span>)
-<a href=#1832 id=1832 data-nosnippet>1832</a>    };
-<a href=#1833 id=1833 data-nosnippet>1833</a>    <span class="kw">let </span><span class="prelude-val">Ok</span>(len) = usize::try_from(len) <span class="kw">else </span>{
-<a href=#1834 id=1834 data-nosnippet>1834</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(failed(interp));
-<a href=#1835 id=1835 data-nosnippet>1835</a>    };
-<a href=#1836 id=1836 data-nosnippet>1836</a>    <span class="kw">if </span>from &amp;&amp; stem.is_none() {
-<a href=#1837 id=1837 data-nosnippet>1837</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(number(interp, <span class="number">0</span>));
-<a href=#1838 id=1838 data-nosnippet>1838</a>    }
-<a href=#1839 id=1839 data-nosnippet>1839</a>    <span class="kw">let </span>flags = recv_flags(<span class="kw-2">&amp;</span>flags);
-<a href=#1840 id=1840 data-nosnippet>1840</a>    <span class="comment">// A stream socket that is not connected, a listening one included, fails
-<a href=#1841 id=1841 data-nosnippet>1841</a>    // at once with ENOTCONN (r[rxsock.sockets.stream]) instead of waiting for
-<a href=#1842 id=1842 data-nosnippet>1842</a>    // data that can never come. Linux's poll reports a socket never connected
-<a href=#1843 id=1843 data-nosnippet>1843</a>    // as hung up, which ends its wait at once; Apple's does not, so there it
-<a href=#1844 id=1844 data-nosnippet>1844</a>    // is asked here.
-<a href=#1845 id=1845 data-nosnippet>1845</a>    </span><span class="kw">let </span>waits = !flags.contains(RecvFlags::OOB)
-<a href=#1846 id=1846 data-nosnippet>1846</a>        &amp;&amp; with_socket(fd, |socket| {
-<a href=#1847 id=1847 data-nosnippet>1847</a>            <span class="prelude-val">Ok</span>(blocks(socket) &amp;&amp; !unconnected_stream(socket))
-<a href=#1848 id=1848 data-nosnippet>1848</a>        })
-<a href=#1849 id=1849 data-nosnippet>1849</a>        .unwrap_or(<span class="bool-val">false</span>)
-<a href=#1850 id=1850 data-nosnippet>1850</a>        &amp;&amp; !any_ready(<span class="kw-2">&amp;</span>[(fd, PollFlags::IN)]);
-<a href=#1851 id=1851 data-nosnippet>1851</a>    <span class="kw">if </span>waits {
-<a href=#1852 id=1852 data-nosnippet>1852</a>        <span class="kw">let </span>deadline = socket_deadline(interp, fd, rustix::net::sockopt::Timeout::Recv);
-<a href=#1853 id=1853 data-nosnippet>1853</a>        <span class="kw">let </span>wait = SocketWait {
-<a href=#1854 id=1854 data-nosnippet>1854</a>            closed: <span class="bool-val">false</span>,
-<a href=#1855 id=1855 data-nosnippet>1855</a>            polls: <span class="macro">vec!</span>[(fd, PollFlags::IN)],
-<a href=#1856 id=1856 data-nosnippet>1856</a>            deadline,
-<a href=#1857 id=1857 data-nosnippet>1857</a>            helper: <span class="prelude-val">None</span>,
-<a href=#1858 id=1858 data-nosnippet>1858</a>            op: Pending::Recv {
-<a href=#1859 id=1859 data-nosnippet>1859</a>                fd,
-<a href=#1860 id=1860 data-nosnippet>1860</a>                var,
-<a href=#1861 id=1861 data-nosnippet>1861</a>                len,
-<a href=#1862 id=1862 data-nosnippet>1862</a>                flags,
-<a href=#1863 id=1863 data-nosnippet>1863</a>                from: stem.as_ref().map(|stem| stem.prefix.clone()),
-<a href=#1864 id=1864 data-nosnippet>1864</a>            },
-<a href=#1865 id=1865 data-nosnippet>1865</a>        };
-<a href=#1866 id=1866 data-nosnippet>1866</a>        <span class="kw">let </span>kept = [stem.as_ref().map(|stem| stem.object)];
-<a href=#1867 id=1867 data-nosnippet>1867</a>        <span class="kw">return </span>park(interp, wait, <span class="kw-2">&amp;</span>kept);
-<a href=#1868 id=1868 data-nosnippet>1868</a>    }
-<a href=#1869 id=1869 data-nosnippet>1869</a>    <span class="prelude-val">Ok</span>(finish_recv(interp, fd, <span class="kw-2">&amp;</span>var, len, flags, stem.as_ref()))
-<a href=#1870 id=1870 data-nosnippet>1870</a>}
-<a href=#1871 id=1871 data-nosnippet>1871</a>
-<a href=#1872 id=1872 data-nosnippet>1872</a><span class="kw">fn </span>finish_recv(
-<a href=#1873 id=1873 data-nosnippet>1873</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#1874 id=1874 data-nosnippet>1874</a>    fd: SocketId,
-<a href=#1875 id=1875 data-nosnippet>1875</a>    var: <span class="kw-2">&amp;</span>[u8],
-<a href=#1876 id=1876 data-nosnippet>1876</a>    len: usize,
-<a href=#1877 id=1877 data-nosnippet>1877</a>    flags: RecvFlags,
-<a href=#1878 id=1878 data-nosnippet>1878</a>    from: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Stem&gt;,
-<a href=#1879 id=1879 data-nosnippet>1879</a>) -&gt; ObjRef {
-<a href=#1880 id=1880 data-nosnippet>1880</a>    <span class="kw">let </span><span class="kw-2">mut </span>buffer = <span class="macro">vec!</span>[<span class="number">0</span>; len.min(RECV_MOST)];
-<a href=#1881 id=1881 data-nosnippet>1881</a>    <span class="kw">let </span>received = with_socket(fd, |socket| {
-<a href=#1882 id=1882 data-nosnippet>1882</a>        <span class="kw">let </span>receive = || <span class="kw">match </span>from {
-<a href=#1883 id=1883 data-nosnippet>1883</a>            <span class="prelude-val">Some</span>(<span class="kw">_</span>) =&gt; rustix::net::recvfrom(socket, <span class="kw-2">&amp;mut </span>buffer[..], flags)
-<a href=#1884 id=1884 data-nosnippet>1884</a>                .map(|(<span class="kw">_</span>, count, address)| (count, address))
-<a href=#1885 id=1885 data-nosnippet>1885</a>                .map_err(os),
-<a href=#1886 id=1886 data-nosnippet>1886</a>            <span class="prelude-val">None </span>=&gt; rustix::net::recv(socket, <span class="kw-2">&amp;mut </span>buffer[..], flags)
-<a href=#1887 id=1887 data-nosnippet>1887</a>                .map(|(<span class="kw">_</span>, count)| (count, <span class="prelude-val">None</span>))
-<a href=#1888 id=1888 data-nosnippet>1888</a>                .map_err(os),
-<a href=#1889 id=1889 data-nosnippet>1889</a>        };
-<a href=#1890 id=1890 data-nosnippet>1890</a>        <span class="attr">#[cfg(windows)]
-<a href=#1891 id=1891 data-nosnippet>1891</a>        </span>{
-<a href=#1892 id=1892 data-nosnippet>1892</a>            try_without_blocking(socket, receive)
-<a href=#1893 id=1893 data-nosnippet>1893</a>        }
-<a href=#1894 id=1894 data-nosnippet>1894</a>        <span class="attr">#[cfg(unix)]
-<a href=#1895 id=1895 data-nosnippet>1895</a>        </span>{
-<a href=#1896 id=1896 data-nosnippet>1896</a>            <span class="kw">let </span><span class="kw-2">mut </span>receive = receive;
-<a href=#1897 id=1897 data-nosnippet>1897</a>            receive()
-<a href=#1898 id=1898 data-nosnippet>1898</a>        }
-<a href=#1899 id=1899 data-nosnippet>1899</a>    });
-<a href=#1900 id=1900 data-nosnippet>1900</a>    <span class="kw">let </span>(result, address) = <span class="kw">match </span>received {
-<a href=#1901 id=1901 data-nosnippet>1901</a>        <span class="prelude-val">Ok</span>((count, address)) =&gt; {
-<a href=#1902 id=1902 data-nosnippet>1902</a>            buffer.truncate(count.min(buffer.len()));
-<a href=#1903 id=1903 data-nosnippet>1903</a>            (<span class="prelude-val">Ok</span>(i64::try_from(count).unwrap_or(i64::MAX)), address)
-<a href=#1904 id=1904 data-nosnippet>1904</a>        }
-<a href=#1905 id=1905 data-nosnippet>1905</a>        <span class="prelude-val">Err</span>(errno) =&gt; {
-<a href=#1906 id=1906 data-nosnippet>1906</a>            buffer.clear();
-<a href=#1907 id=1907 data-nosnippet>1907</a>            (<span class="prelude-val">Err</span>(errno), <span class="prelude-val">None</span>)
-<a href=#1908 id=1908 data-nosnippet>1908</a>        }
-<a href=#1909 id=1909 data-nosnippet>1909</a>    };
-<a href=#1910 id=1910 data-nosnippet>1910</a>    <span class="kw">let </span>value = interp.text_built(buffer);
-<a href=#1911 id=1911 data-nosnippet>1911</a>    interp.roots.activity_mut().push_temp(value);
-<a href=#1912 id=1912 data-nosnippet>1912</a>    interp.set_context_variable(var, value);
-<a href=#1913 id=1913 data-nosnippet>1913</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(stem) = from
-<a href=#1914 id=1914 data-nosnippet>1914</a>        &amp;&amp; result.is_ok()
-<a href=#1915 id=1915 data-nosnippet>1915</a>    {
-<a href=#1916 id=1916 data-nosnippet>1916</a>        write_socket_address(interp, stem, address);
-<a href=#1917 id=1917 data-nosnippet>1917</a>    }
-<a href=#1918 id=1918 data-nosnippet>1918</a>    answer(interp, result)
-<a href=#1919 id=1919 data-nosnippet>1919</a>}
-<a href=#1920 id=1920 data-nosnippet>1920</a>
-<a href=#1921 id=1921 data-nosnippet>1921</a><span class="comment">// --- Options and control ----------------------------------------------------
-<a href=#1922 id=1922 data-nosnippet>1922</a>
-<a href=#1923 id=1923 data-nosnippet>1923</a></span><span class="doccomment">/// The option names and the numbers that identify them here, which are
-<a href=#1924 id=1924 data-nosnippet>1924</a>/// Linux's; an option passed to the kernel by number takes the host's
-<a href=#1925 id=1925 data-nosnippet>1925</a>/// ([`raw_option`]).
-<a href=#1926 id=1926 data-nosnippet>1926</a></span><span class="kw">const </span>OPTIONS: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, i32)] = <span class="kw-2">&amp;</span>[
-<a href=#1927 id=1927 data-nosnippet>1927</a>    (<span class="string">"SO_DEBUG"</span>, <span class="number">1</span>),
-<a href=#1928 id=1928 data-nosnippet>1928</a>    (<span class="string">"SO_REUSEADDR"</span>, <span class="number">2</span>),
-<a href=#1929 id=1929 data-nosnippet>1929</a>    (<span class="string">"SO_TYPE"</span>, <span class="number">3</span>),
-<a href=#1930 id=1930 data-nosnippet>1930</a>    (<span class="string">"SO_ERROR"</span>, <span class="number">4</span>),
-<a href=#1931 id=1931 data-nosnippet>1931</a>    (<span class="string">"SO_DONTROUTE"</span>, <span class="number">5</span>),
-<a href=#1932 id=1932 data-nosnippet>1932</a>    (<span class="string">"SO_BROADCAST"</span>, <span class="number">6</span>),
-<a href=#1933 id=1933 data-nosnippet>1933</a>    (<span class="string">"SO_SNDBUF"</span>, <span class="number">7</span>),
-<a href=#1934 id=1934 data-nosnippet>1934</a>    (<span class="string">"SO_RCVBUF"</span>, <span class="number">8</span>),
-<a href=#1935 id=1935 data-nosnippet>1935</a>    (<span class="string">"SO_KEEPALIVE"</span>, <span class="number">9</span>),
-<a href=#1936 id=1936 data-nosnippet>1936</a>    (<span class="string">"SO_OOBINLINE"</span>, <span class="number">10</span>),
-<a href=#1937 id=1937 data-nosnippet>1937</a>    (<span class="string">"SO_LINGER"</span>, <span class="number">13</span>),
-<a href=#1938 id=1938 data-nosnippet>1938</a>    (<span class="string">"SO_RCVLOWAT"</span>, <span class="number">18</span>),
-<a href=#1939 id=1939 data-nosnippet>1939</a>    (<span class="string">"SO_SNDLOWAT"</span>, <span class="number">19</span>),
-<a href=#1940 id=1940 data-nosnippet>1940</a>    (<span class="string">"SO_RCVTIMEO"</span>, <span class="number">20</span>),
-<a href=#1941 id=1941 data-nosnippet>1941</a>    (<span class="string">"SO_SNDTIMEO"</span>, <span class="number">21</span>),
-<a href=#1942 id=1942 data-nosnippet>1942</a>    (<span class="string">"SO_USELOOPBACK"</span>, <span class="number">64</span>),
-<a href=#1943 id=1943 data-nosnippet>1943</a>];
+<a href=#1783 id=1783 data-nosnippet>1783</a>    try_without_blocking(socket, || send_on_socket(socket, bytes, flags, target))
+<a href=#1784 id=1784 data-nosnippet>1784</a>}
+<a href=#1785 id=1785 data-nosnippet>1785</a>
+<a href=#1786 id=1786 data-nosnippet>1786</a><span class="doccomment">/// Winsock has no per-call `MSG_DONTWAIT`. Keep the current mode when it is
+<a href=#1787 id=1787 data-nosnippet>1787</a>/// already nonblocking and otherwise toggle it around the single I/O call.
+<a href=#1788 id=1788 data-nosnippet>1788</a></span><span class="attr">#[cfg(windows)]
+<a href=#1789 id=1789 data-nosnippet>1789</a></span><span class="kw">fn </span>try_without_blocking&lt;T&gt;(socket: BorrowedFd&lt;<span class="lifetime">'_</span>&gt;, call: <span class="kw">impl </span>FnOnce() -&gt; Os&lt;T&gt;) -&gt; Os&lt;T&gt; {
+<a href=#1790 id=1790 data-nosnippet>1790</a>    <span class="kw">if </span>!blocks(socket) {
+<a href=#1791 id=1791 data-nosnippet>1791</a>        <span class="kw">return </span>call();
+<a href=#1792 id=1792 data-nosnippet>1792</a>    }
+<a href=#1793 id=1793 data-nosnippet>1793</a>    rustix::io::ioctl_fionbio(socket, <span class="bool-val">true</span>).map_err(os)<span class="question-mark">?</span>;
+<a href=#1794 id=1794 data-nosnippet>1794</a>    <span class="kw">let </span>result = call();
+<a href=#1795 id=1795 data-nosnippet>1795</a>    rustix::io::ioctl_fionbio(socket, <span class="bool-val">false</span>).map_err(os)<span class="question-mark">?</span>;
+<a href=#1796 id=1796 data-nosnippet>1796</a>    result
+<a href=#1797 id=1797 data-nosnippet>1797</a>}
+<a href=#1798 id=1798 data-nosnippet>1798</a>
+<a href=#1799 id=1799 data-nosnippet>1799</a><span class="kw">fn </span>send_on_socket(
+<a href=#1800 id=1800 data-nosnippet>1800</a>    socket: BorrowedFd&lt;<span class="lifetime">'_</span>&gt;,
+<a href=#1801 id=1801 data-nosnippet>1801</a>    bytes: <span class="kw-2">&amp;</span>[u8],
+<a href=#1802 id=1802 data-nosnippet>1802</a>    flags: SendFlags,
+<a href=#1803 id=1803 data-nosnippet>1803</a>    target: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Target&gt;,
+<a href=#1804 id=1804 data-nosnippet>1804</a>) -&gt; Os&lt;i64&gt; {
+<a href=#1805 id=1805 data-nosnippet>1805</a>    <span class="kw">let </span>flags = flags | rxsock_sys::no_sigpipe_flags(socket);
+<a href=#1806 id=1806 data-nosnippet>1806</a>    <span class="kw">let </span>count = <span class="kw">match </span>target {
+<a href=#1807 id=1807 data-nosnippet>1807</a>        <span class="prelude-val">None </span>=&gt; rustix::net::send(socket, bytes, flags),
+<a href=#1808 id=1808 data-nosnippet>1808</a>        <span class="prelude-val">Some</span>(Target::Inet(v4) | Target::Unspec(v4)) =&gt; {
+<a href=#1809 id=1809 data-nosnippet>1809</a>            rustix::net::sendto(socket, bytes, flags, v4)
+<a href=#1810 id=1810 data-nosnippet>1810</a>        }
+<a href=#1811 id=1811 data-nosnippet>1811</a>        <span class="prelude-val">Some</span>(Target::Other)
+<a href=#1812 id=1812 data-nosnippet>1812</a>            <span class="kw">if </span>rustix::net::sockopt::socket_type(socket) == <span class="prelude-val">Ok</span>(rustix::net::SocketType::STREAM) =&gt;
+<a href=#1813 id=1813 data-nosnippet>1813</a>        {
+<a href=#1814 id=1814 data-nosnippet>1814</a>            rustix::net::send(socket, bytes, flags)
+<a href=#1815 id=1815 data-nosnippet>1815</a>        }
+<a href=#1816 id=1816 data-nosnippet>1816</a>        <span class="prelude-val">Some</span>(Target::Other) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(EAFNOSUPPORT),
+<a href=#1817 id=1817 data-nosnippet>1817</a>    };
+<a href=#1818 id=1818 data-nosnippet>1818</a>    count
+<a href=#1819 id=1819 data-nosnippet>1819</a>        .map(|count| i64::try_from(count).unwrap_or(i64::MAX))
+<a href=#1820 id=1820 data-nosnippet>1820</a>        .map_err(os)
+<a href=#1821 id=1821 data-nosnippet>1821</a>}
+<a href=#1822 id=1822 data-nosnippet>1822</a>
+<a href=#1823 id=1823 data-nosnippet>1823</a><span class="doccomment">/// The most a receive reads in one call, whatever length it asks for.
+<a href=#1824 id=1824 data-nosnippet>1824</a></span><span class="kw">const </span>RECV_MOST: usize = <span class="number">16 </span>&lt;&lt; <span class="number">20</span>;
+<a href=#1825 id=1825 data-nosnippet>1825</a>
+<a href=#1826 id=1826 data-nosnippet>1826</a><span class="doccomment">/// `SockRecv(s, var, len [, flags])`.
+<a href=#1827 id=1827 data-nosnippet>1827</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>recv(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#1828 id=1828 data-nosnippet>1828</a>    check_arity(args, <span class="number">4</span>)<span class="question-mark">?</span>;
+<a href=#1829 id=1829 data-nosnippet>1829</a>    receive(interp, args, <span class="bool-val">false</span>)
+<a href=#1830 id=1830 data-nosnippet>1830</a>}
+<a href=#1831 id=1831 data-nosnippet>1831</a>
+<a href=#1832 id=1832 data-nosnippet>1832</a><span class="doccomment">/// `SockRecvFrom(s, var, len, addrstem)` or
+<a href=#1833 id=1833 data-nosnippet>1833</a>/// `SockRecvFrom(s, var, len, flags, addrstem)`.
+<a href=#1834 id=1834 data-nosnippet>1834</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>recv_from(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#1835 id=1835 data-nosnippet>1835</a>    check_arity(args, <span class="number">5</span>)<span class="question-mark">?</span>;
+<a href=#1836 id=1836 data-nosnippet>1836</a>    receive(interp, args, <span class="bool-val">true</span>)
+<a href=#1837 id=1837 data-nosnippet>1837</a>}
+<a href=#1838 id=1838 data-nosnippet>1838</a>
+<a href=#1839 id=1839 data-nosnippet>1839</a><span class="kw">fn </span>receive(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;], from: bool) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#1840 id=1840 data-nosnippet>1840</a>    <span class="kw">let </span>fd = socket_arg(interp, args)<span class="question-mark">?</span>;
+<a href=#1841 id=1841 data-nosnippet>1841</a>    <span class="kw">let </span>var = c_string(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
+<a href=#1842 id=1842 data-nosnippet>1842</a>    <span class="kw">let </span>len = int(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
+<a href=#1843 id=1843 data-nosnippet>1843</a>    <span class="kw">let </span>(flags, stem) = <span class="kw">if </span>from {
+<a href=#1844 id=1844 data-nosnippet>1844</a>        required(args, <span class="number">4</span>)<span class="question-mark">?</span>;
+<a href=#1845 id=1845 data-nosnippet>1845</a>        <span class="kw">match </span>args.get(<span class="number">4</span>).copied().flatten() {
+<a href=#1846 id=1846 data-nosnippet>1846</a>            <span class="prelude-val">Some</span>(value) =&gt; {
+<a href=#1847 id=1847 data-nosnippet>1847</a>                <span class="kw">let </span>flags = c_string(interp, args, <span class="number">4</span>)<span class="question-mark">?</span>;
+<a href=#1848 id=1848 data-nosnippet>1848</a>                (flags, stem_of(interp, value, <span class="number">5</span>)<span class="question-mark">?</span>)
+<a href=#1849 id=1849 data-nosnippet>1849</a>            }
+<a href=#1850 id=1850 data-nosnippet>1850</a>            <span class="prelude-val">None </span>=&gt; (Vec::new(), stem_argument(interp, args, <span class="number">4</span>)<span class="question-mark">?</span>),
+<a href=#1851 id=1851 data-nosnippet>1851</a>        }
+<a href=#1852 id=1852 data-nosnippet>1852</a>    } <span class="kw">else </span>{
+<a href=#1853 id=1853 data-nosnippet>1853</a>        (optional_string(interp, args, <span class="number">4</span>)<span class="question-mark">?</span>.unwrap_or_default(), <span class="prelude-val">None</span>)
+<a href=#1854 id=1854 data-nosnippet>1854</a>    };
+<a href=#1855 id=1855 data-nosnippet>1855</a>    <span class="kw">let </span><span class="prelude-val">Ok</span>(len) = usize::try_from(len) <span class="kw">else </span>{
+<a href=#1856 id=1856 data-nosnippet>1856</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(failed(interp));
+<a href=#1857 id=1857 data-nosnippet>1857</a>    };
+<a href=#1858 id=1858 data-nosnippet>1858</a>    <span class="kw">if </span>from &amp;&amp; stem.is_none() {
+<a href=#1859 id=1859 data-nosnippet>1859</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(number(interp, <span class="number">0</span>));
+<a href=#1860 id=1860 data-nosnippet>1860</a>    }
+<a href=#1861 id=1861 data-nosnippet>1861</a>    <span class="kw">let </span>flags = recv_flags(<span class="kw-2">&amp;</span>flags);
+<a href=#1862 id=1862 data-nosnippet>1862</a>    <span class="comment">// A stream socket that is not connected, a listening one included, fails
+<a href=#1863 id=1863 data-nosnippet>1863</a>    // at once with ENOTCONN (r[rxsock.sockets.stream]) instead of waiting for
+<a href=#1864 id=1864 data-nosnippet>1864</a>    // data that can never come. Linux's poll reports a socket never connected
+<a href=#1865 id=1865 data-nosnippet>1865</a>    // as hung up, which ends its wait at once; Apple's does not, so there it
+<a href=#1866 id=1866 data-nosnippet>1866</a>    // is asked here.
+<a href=#1867 id=1867 data-nosnippet>1867</a>    </span><span class="kw">let </span>waits = !flags.contains(RecvFlags::OOB)
+<a href=#1868 id=1868 data-nosnippet>1868</a>        &amp;&amp; with_socket(fd, |socket| {
+<a href=#1869 id=1869 data-nosnippet>1869</a>            <span class="prelude-val">Ok</span>(blocks(socket) &amp;&amp; !unconnected_stream(socket))
+<a href=#1870 id=1870 data-nosnippet>1870</a>        })
+<a href=#1871 id=1871 data-nosnippet>1871</a>        .unwrap_or(<span class="bool-val">false</span>)
+<a href=#1872 id=1872 data-nosnippet>1872</a>        &amp;&amp; !any_ready(<span class="kw-2">&amp;</span>[(fd, PollFlags::IN)]);
+<a href=#1873 id=1873 data-nosnippet>1873</a>    <span class="kw">if </span>waits {
+<a href=#1874 id=1874 data-nosnippet>1874</a>        <span class="kw">let </span>deadline = socket_deadline(interp, fd, rustix::net::sockopt::Timeout::Recv);
+<a href=#1875 id=1875 data-nosnippet>1875</a>        <span class="kw">let </span>wait = SocketWait {
+<a href=#1876 id=1876 data-nosnippet>1876</a>            closed: <span class="bool-val">false</span>,
+<a href=#1877 id=1877 data-nosnippet>1877</a>            polls: <span class="macro">vec!</span>[(fd, PollFlags::IN)],
+<a href=#1878 id=1878 data-nosnippet>1878</a>            deadline,
+<a href=#1879 id=1879 data-nosnippet>1879</a>            helper: <span class="prelude-val">None</span>,
+<a href=#1880 id=1880 data-nosnippet>1880</a>            op: Pending::Recv {
+<a href=#1881 id=1881 data-nosnippet>1881</a>                fd,
+<a href=#1882 id=1882 data-nosnippet>1882</a>                var,
+<a href=#1883 id=1883 data-nosnippet>1883</a>                len,
+<a href=#1884 id=1884 data-nosnippet>1884</a>                flags,
+<a href=#1885 id=1885 data-nosnippet>1885</a>                from: stem.as_ref().map(|stem| stem.prefix.clone()),
+<a href=#1886 id=1886 data-nosnippet>1886</a>            },
+<a href=#1887 id=1887 data-nosnippet>1887</a>        };
+<a href=#1888 id=1888 data-nosnippet>1888</a>        <span class="kw">let </span>kept = [stem.as_ref().map(|stem| stem.object)];
+<a href=#1889 id=1889 data-nosnippet>1889</a>        <span class="kw">return </span>park(interp, wait, <span class="kw-2">&amp;</span>kept);
+<a href=#1890 id=1890 data-nosnippet>1890</a>    }
+<a href=#1891 id=1891 data-nosnippet>1891</a>    <span class="prelude-val">Ok</span>(finish_recv(interp, fd, <span class="kw-2">&amp;</span>var, len, flags, stem.as_ref()))
+<a href=#1892 id=1892 data-nosnippet>1892</a>}
+<a href=#1893 id=1893 data-nosnippet>1893</a>
+<a href=#1894 id=1894 data-nosnippet>1894</a><span class="kw">fn </span>finish_recv(
+<a href=#1895 id=1895 data-nosnippet>1895</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#1896 id=1896 data-nosnippet>1896</a>    fd: SocketId,
+<a href=#1897 id=1897 data-nosnippet>1897</a>    var: <span class="kw-2">&amp;</span>[u8],
+<a href=#1898 id=1898 data-nosnippet>1898</a>    len: usize,
+<a href=#1899 id=1899 data-nosnippet>1899</a>    flags: RecvFlags,
+<a href=#1900 id=1900 data-nosnippet>1900</a>    from: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Stem&gt;,
+<a href=#1901 id=1901 data-nosnippet>1901</a>) -&gt; ObjRef {
+<a href=#1902 id=1902 data-nosnippet>1902</a>    <span class="kw">let </span><span class="kw-2">mut </span>buffer = <span class="macro">vec!</span>[<span class="number">0</span>; len.min(RECV_MOST)];
+<a href=#1903 id=1903 data-nosnippet>1903</a>    <span class="kw">let </span>received = with_socket(fd, |socket| {
+<a href=#1904 id=1904 data-nosnippet>1904</a>        <span class="kw">let </span>receive = || <span class="kw">match </span>from {
+<a href=#1905 id=1905 data-nosnippet>1905</a>            <span class="prelude-val">Some</span>(<span class="kw">_</span>) =&gt; rustix::net::recvfrom(socket, <span class="kw-2">&amp;mut </span>buffer[..], flags)
+<a href=#1906 id=1906 data-nosnippet>1906</a>                .map(|(<span class="kw">_</span>, count, address)| (count, address))
+<a href=#1907 id=1907 data-nosnippet>1907</a>                .map_err(os),
+<a href=#1908 id=1908 data-nosnippet>1908</a>            <span class="prelude-val">None </span>=&gt; rustix::net::recv(socket, <span class="kw-2">&amp;mut </span>buffer[..], flags)
+<a href=#1909 id=1909 data-nosnippet>1909</a>                .map(|(<span class="kw">_</span>, count)| (count, <span class="prelude-val">None</span>))
+<a href=#1910 id=1910 data-nosnippet>1910</a>                .map_err(os),
+<a href=#1911 id=1911 data-nosnippet>1911</a>        };
+<a href=#1912 id=1912 data-nosnippet>1912</a>        <span class="attr">#[cfg(windows)]
+<a href=#1913 id=1913 data-nosnippet>1913</a>        </span>{
+<a href=#1914 id=1914 data-nosnippet>1914</a>            try_without_blocking(socket, receive)
+<a href=#1915 id=1915 data-nosnippet>1915</a>        }
+<a href=#1916 id=1916 data-nosnippet>1916</a>        <span class="attr">#[cfg(unix)]
+<a href=#1917 id=1917 data-nosnippet>1917</a>        </span>{
+<a href=#1918 id=1918 data-nosnippet>1918</a>            <span class="kw">let </span><span class="kw-2">mut </span>receive = receive;
+<a href=#1919 id=1919 data-nosnippet>1919</a>            receive()
+<a href=#1920 id=1920 data-nosnippet>1920</a>        }
+<a href=#1921 id=1921 data-nosnippet>1921</a>    });
+<a href=#1922 id=1922 data-nosnippet>1922</a>    <span class="kw">let </span>(result, address) = <span class="kw">match </span>received {
+<a href=#1923 id=1923 data-nosnippet>1923</a>        <span class="prelude-val">Ok</span>((count, address)) =&gt; {
+<a href=#1924 id=1924 data-nosnippet>1924</a>            buffer.truncate(count.min(buffer.len()));
+<a href=#1925 id=1925 data-nosnippet>1925</a>            (<span class="prelude-val">Ok</span>(i64::try_from(count).unwrap_or(i64::MAX)), address)
+<a href=#1926 id=1926 data-nosnippet>1926</a>        }
+<a href=#1927 id=1927 data-nosnippet>1927</a>        <span class="prelude-val">Err</span>(errno) =&gt; {
+<a href=#1928 id=1928 data-nosnippet>1928</a>            buffer.clear();
+<a href=#1929 id=1929 data-nosnippet>1929</a>            (<span class="prelude-val">Err</span>(errno), <span class="prelude-val">None</span>)
+<a href=#1930 id=1930 data-nosnippet>1930</a>        }
+<a href=#1931 id=1931 data-nosnippet>1931</a>    };
+<a href=#1932 id=1932 data-nosnippet>1932</a>    <span class="kw">let </span>value = interp.text_built(buffer);
+<a href=#1933 id=1933 data-nosnippet>1933</a>    interp.roots.activity_mut().push_temp(value);
+<a href=#1934 id=1934 data-nosnippet>1934</a>    interp.set_context_variable(var, value);
+<a href=#1935 id=1935 data-nosnippet>1935</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(stem) = from
+<a href=#1936 id=1936 data-nosnippet>1936</a>        &amp;&amp; result.is_ok()
+<a href=#1937 id=1937 data-nosnippet>1937</a>    {
+<a href=#1938 id=1938 data-nosnippet>1938</a>        write_socket_address(interp, stem, address);
+<a href=#1939 id=1939 data-nosnippet>1939</a>    }
+<a href=#1940 id=1940 data-nosnippet>1940</a>    answer(interp, result)
+<a href=#1941 id=1941 data-nosnippet>1941</a>}
+<a href=#1942 id=1942 data-nosnippet>1942</a>
+<a href=#1943 id=1943 data-nosnippet>1943</a><span class="comment">// --- Options and control ----------------------------------------------------
 <a href=#1944 id=1944 data-nosnippet>1944</a>
-<a href=#1945 id=1945 data-nosnippet>1945</a><span class="doccomment">/// The option `name` names caselessly, `None` for an unknown one.
-<a href=#1946 id=1946 data-nosnippet>1946</a></span><span class="kw">fn </span>option_number(name: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;i32&gt; {
-<a href=#1947 id=1947 data-nosnippet>1947</a>    OPTIONS
-<a href=#1948 id=1948 data-nosnippet>1948</a>        .iter()
-<a href=#1949 id=1949 data-nosnippet>1949</a>        .find(|(known, <span class="kw">_</span>)| name.eq_ignore_ascii_case(known.as_bytes()))
-<a href=#1950 id=1950 data-nosnippet>1950</a>        .map(|(<span class="kw">_</span>, number)| <span class="kw-2">*</span>number)
-<a href=#1951 id=1951 data-nosnippet>1951</a>}
-<a href=#1952 id=1952 data-nosnippet>1952</a>
-<a href=#1953 id=1953 data-nosnippet>1953</a><span class="doccomment">/// Raises 40.1 unless `level` is `SOL_SOCKET`, caselessly.
-<a href=#1954 id=1954 data-nosnippet>1954</a></span><span class="kw">fn </span>check_level(interp: <span class="kw-2">&amp;</span>Interp, level: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Result</span>&lt;()&gt; {
-<a href=#1955 id=1955 data-nosnippet>1955</a>    <span class="kw">match </span>level.eq_ignore_ascii_case(<span class="string">b"SOL_SOCKET"</span>) {
-<a href=#1956 id=1956 data-nosnippet>1956</a>        <span class="bool-val">true </span>=&gt; <span class="prelude-val">Ok</span>(()),
-<a href=#1957 id=1957 data-nosnippet>1957</a>        <span class="bool-val">false </span>=&gt; <span class="prelude-val">Err</span>(failed(interp)),
-<a href=#1958 id=1958 data-nosnippet>1958</a>    }
-<a href=#1959 id=1959 data-nosnippet>1959</a>}
-<a href=#1960 id=1960 data-nosnippet>1960</a>
-<a href=#1961 id=1961 data-nosnippet>1961</a><span class="doccomment">/// `SockGetSockOpt(s, level, option, var)`.
-<a href=#1962 id=1962 data-nosnippet>1962</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>get_sock_opt(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#1963 id=1963 data-nosnippet>1963</a>    check_arity(args, <span class="number">4</span>)<span class="question-mark">?</span>;
-<a href=#1964 id=1964 data-nosnippet>1964</a>    <span class="kw">let </span>fd = socket_arg(interp, args)<span class="question-mark">?</span>;
-<a href=#1965 id=1965 data-nosnippet>1965</a>    <span class="kw">let </span>level = c_string(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
-<a href=#1966 id=1966 data-nosnippet>1966</a>    <span class="kw">let </span>option = c_string(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
-<a href=#1967 id=1967 data-nosnippet>1967</a>    <span class="kw">let </span>var = c_string(interp, args, <span class="number">4</span>)<span class="question-mark">?</span>;
-<a href=#1968 id=1968 data-nosnippet>1968</a>    check_level(interp, <span class="kw-2">&amp;</span>level)<span class="question-mark">?</span>;
-<a href=#1969 id=1969 data-nosnippet>1969</a>    <span class="kw">let </span>option = option_number(<span class="kw-2">&amp;</span>option);
-<a href=#1970 id=1970 data-nosnippet>1970</a>    <span class="kw">let </span>read = rxsock_sys::get_option(fd, option);
-<a href=#1971 id=1971 data-nosnippet>1971</a>    <span class="kw">let </span>(text, result) = <span class="kw">match </span>read {
-<a href=#1972 id=1972 data-nosnippet>1972</a>        <span class="prelude-val">Ok</span>(text) =&gt; (text, <span class="prelude-val">Ok</span>(())),
-<a href=#1973 id=1973 data-nosnippet>1973</a>        <span class="prelude-val">Err</span>(errno) =&gt; {
-<a href=#1974 id=1974 data-nosnippet>1974</a>            <span class="kw">let </span>text = <span class="kw">match </span>option {
-<a href=#1975 id=1975 data-nosnippet>1975</a>                <span class="prelude-val">Some</span>(<span class="number">3</span>) =&gt; <span class="string">"UNKNOWN"</span>,
-<a href=#1976 id=1976 data-nosnippet>1976</a>                <span class="prelude-val">Some</span>(<span class="number">13</span>) =&gt; <span class="string">"0 0"</span>,
-<a href=#1977 id=1977 data-nosnippet>1977</a>                <span class="kw">_ </span>=&gt; <span class="string">"0"</span>,
-<a href=#1978 id=1978 data-nosnippet>1978</a>            };
-<a href=#1979 id=1979 data-nosnippet>1979</a>            (text.to_owned(), <span class="prelude-val">Err</span>(errno))
-<a href=#1980 id=1980 data-nosnippet>1980</a>        }
-<a href=#1981 id=1981 data-nosnippet>1981</a>    };
-<a href=#1982 id=1982 data-nosnippet>1982</a>    <span class="kw">let </span>value = interp.text_built(text.into_bytes());
-<a href=#1983 id=1983 data-nosnippet>1983</a>    interp.roots.activity_mut().push_temp(value);
-<a href=#1984 id=1984 data-nosnippet>1984</a>    interp.set_context_variable(<span class="kw-2">&amp;</span>var, value);
-<a href=#1985 id=1985 data-nosnippet>1985</a>    <span class="prelude-val">Ok</span>(code(interp, result))
-<a href=#1986 id=1986 data-nosnippet>1986</a>}
-<a href=#1987 id=1987 data-nosnippet>1987</a>
-<a href=#1988 id=1988 data-nosnippet>1988</a><span class="doccomment">/// `SockSetSockOpt(s, level, option, value)`.
-<a href=#1989 id=1989 data-nosnippet>1989</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>set_sock_opt(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#1990 id=1990 data-nosnippet>1990</a>    check_arity(args, <span class="number">4</span>)<span class="question-mark">?</span>;
-<a href=#1991 id=1991 data-nosnippet>1991</a>    <span class="kw">let </span>fd = socket_arg(interp, args)<span class="question-mark">?</span>;
-<a href=#1992 id=1992 data-nosnippet>1992</a>    <span class="kw">let </span>level = c_string(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
-<a href=#1993 id=1993 data-nosnippet>1993</a>    <span class="kw">let </span>option = c_string(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
-<a href=#1994 id=1994 data-nosnippet>1994</a>    <span class="kw">let </span>value = c_string(interp, args, <span class="number">4</span>)<span class="question-mark">?</span>;
-<a href=#1995 id=1995 data-nosnippet>1995</a>    check_level(interp, <span class="kw-2">&amp;</span>level)<span class="question-mark">?</span>;
-<a href=#1996 id=1996 data-nosnippet>1996</a>    <span class="kw">let </span>option = <span class="kw">match </span>option_number(<span class="kw-2">&amp;</span>option) {
-<a href=#1997 id=1997 data-nosnippet>1997</a>        <span class="prelude-val">None </span>=&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>(answer(interp, <span class="prelude-val">Err</span>(ENOPROTOOPT))),
-<a href=#1998 id=1998 data-nosnippet>1998</a>        <span class="prelude-val">Some</span>(<span class="number">3 </span>| <span class="number">4</span>) =&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>(number(interp, -<span class="number">1</span>)),
-<a href=#1999 id=1999 data-nosnippet>1999</a>        <span class="prelude-val">Some</span>(option) =&gt; option,
-<a href=#2000 id=2000 data-nosnippet>2000</a>    };
-<a href=#2001 id=2001 data-nosnippet>2001</a>    <span class="kw">let </span>numeric = atoi(<span class="kw-2">&amp;</span>value);
-<a href=#2002 id=2002 data-nosnippet>2002</a>    <span class="kw">let </span>linger = <span class="kw">if </span>option == <span class="number">13 </span>{
-<a href=#2003 id=2003 data-nosnippet>2003</a>        <span class="kw">let </span><span class="kw-2">mut </span>words = value
-<a href=#2004 id=2004 data-nosnippet>2004</a>            .split(u8::is_ascii_whitespace)
-<a href=#2005 id=2005 data-nosnippet>2005</a>            .filter(|word| !word.is_empty());
-<a href=#2006 id=2006 data-nosnippet>2006</a>        <span class="comment">// Each is a 16-bit field.
-<a href=#2007 id=2007 data-nosnippet>2007</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>half =
-<a href=#2008 id=2008 data-nosnippet>2008</a>            || u16::cast_truncate(atoi(words.next().unwrap_or_default()).cast_unsigned());
-<a href=#2009 id=2009 data-nosnippet>2009</a>        (half(), half())
-<a href=#2010 id=2010 data-nosnippet>2010</a>    } <span class="kw">else </span>{
-<a href=#2011 id=2011 data-nosnippet>2011</a>        (<span class="number">0</span>, <span class="number">0</span>)
-<a href=#2012 id=2012 data-nosnippet>2012</a>    };
-<a href=#2013 id=2013 data-nosnippet>2013</a>    <span class="kw">let </span>result = rxsock_sys::set_option(fd, option, numeric, linger);
-<a href=#2014 id=2014 data-nosnippet>2014</a>    <span class="prelude-val">Ok</span>(code(interp, result))
-<a href=#2015 id=2015 data-nosnippet>2015</a>}
-<a href=#2016 id=2016 data-nosnippet>2016</a>
-<a href=#2017 id=2017 data-nosnippet>2017</a><span class="doccomment">/// `SockIoctl(s, cmd, arg)`.
-<a href=#2018 id=2018 data-nosnippet>2018</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>ioctl(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#2019 id=2019 data-nosnippet>2019</a>    check_arity(args, <span class="number">3</span>)<span class="question-mark">?</span>;
-<a href=#2020 id=2020 data-nosnippet>2020</a>    <span class="kw">let </span>fd = socket_arg(interp, args)<span class="question-mark">?</span>;
-<a href=#2021 id=2021 data-nosnippet>2021</a>    <span class="kw">let </span>command = c_string(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
-<a href=#2022 id=2022 data-nosnippet>2022</a>    <span class="kw">let </span>value = required(args, <span class="number">3</span>)<span class="question-mark">?</span>;
-<a href=#2023 id=2023 data-nosnippet>2023</a>    <span class="kw">if </span>command.eq_ignore_ascii_case(<span class="string">b"FIONBIO"</span>) {
-<a href=#2024 id=2024 data-nosnippet>2024</a>        <span class="kw">let </span>on = <span class="kw">match </span>value.decode() {
-<a href=#2025 id=2025 data-nosnippet>2025</a>            Decoded::SmallInt(number) =&gt; i32::try_from(number).ok(),
-<a href=#2026 id=2026 data-nosnippet>2026</a>            <span class="kw">_ </span>=&gt; {
-<a href=#2027 id=2027 data-nosnippet>2027</a>                <span class="kw">let </span>text = c_string(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
-<a href=#2028 id=2028 data-nosnippet>2028</a>                whole(<span class="kw-2">&amp;</span>text).and_then(|number| i32::try_from(number).ok())
-<a href=#2029 id=2029 data-nosnippet>2029</a>            }
-<a href=#2030 id=2030 data-nosnippet>2030</a>        };
-<a href=#2031 id=2031 data-nosnippet>2031</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(on) = on <span class="kw">else </span>{
-<a href=#2032 id=2032 data-nosnippet>2032</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(failed(interp));
-<a href=#2033 id=2033 data-nosnippet>2033</a>        };
-<a href=#2034 id=2034 data-nosnippet>2034</a>        <span class="kw">let </span>result = rxsock_sys::set_nonblocking(fd, on != <span class="number">0</span>);
-<a href=#2035 id=2035 data-nosnippet>2035</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(code(interp, result));
-<a href=#2036 id=2036 data-nosnippet>2036</a>    }
-<a href=#2037 id=2037 data-nosnippet>2037</a>    <span class="kw">if </span>command.eq_ignore_ascii_case(<span class="string">b"FIONREAD"</span>) {
-<a href=#2038 id=2038 data-nosnippet>2038</a>        <span class="kw">let </span>var = c_string(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
-<a href=#2039 id=2039 data-nosnippet>2039</a>        <span class="kw">let </span>read = rxsock_sys::available_bytes(fd);
-<a href=#2040 id=2040 data-nosnippet>2040</a>        <span class="kw">let </span>count = <span class="kw-2">*</span>read.as_ref().unwrap_or(<span class="kw-2">&amp;</span><span class="number">0</span>);
-<a href=#2041 id=2041 data-nosnippet>2041</a>        <span class="kw">let </span>count = number(interp, i128::from(count));
-<a href=#2042 id=2042 data-nosnippet>2042</a>        interp.roots.activity_mut().push_temp(count);
-<a href=#2043 id=2043 data-nosnippet>2043</a>        interp.set_context_variable(<span class="kw-2">&amp;</span>var, count);
-<a href=#2044 id=2044 data-nosnippet>2044</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(code(interp, read.map(|<span class="kw">_</span>| ())));
-<a href=#2045 id=2045 data-nosnippet>2045</a>    }
-<a href=#2046 id=2046 data-nosnippet>2046</a>    <span class="prelude-val">Ok</span>(number(interp, -<span class="number">1</span>))
-<a href=#2047 id=2047 data-nosnippet>2047</a>}
-<a href=#2048 id=2048 data-nosnippet>2048</a>
-<a href=#2049 id=2049 data-nosnippet>2049</a><span class="comment">// --- Select -----------------------------------------------------------------
-<a href=#2050 id=2050 data-nosnippet>2050</a>
-<a href=#2051 id=2051 data-nosnippet>2051</a></span><span class="doccomment">/// One of `SockSelect`'s sets: its stem and the sockets it lists.
-<a href=#2052 id=2052 data-nosnippet>2052</a></span><span class="attr">#[derive(Clone)]
-<a href=#2053 id=2053 data-nosnippet>2053</a></span><span class="kw">struct </span>Set {
-<a href=#2054 id=2054 data-nosnippet>2054</a>    stem: Stem,
-<a href=#2055 id=2055 data-nosnippet>2055</a>    sockets: Vec&lt;SocketId&gt;,
-<a href=#2056 id=2056 data-nosnippet>2056</a>}
-<a href=#2057 id=2057 data-nosnippet>2057</a>
-<a href=#2058 id=2058 data-nosnippet>2058</a><span class="doccomment">/// The set an argument names, `None` where it takes no part: omitted,
-<a href=#2059 id=2059 data-nosnippet>2059</a>/// naming no stem, or with a count that is not a whole number. 40.1 for an
-<a href=#2060 id=2060 data-nosnippet>2060</a>/// entry that is not a whole number (Deviation 88).
-<a href=#2061 id=2061 data-nosnippet>2061</a></span><span class="kw">fn </span>set_of(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;], position: usize) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;Set&gt;&gt; {
-<a href=#2062 id=2062 data-nosnippet>2062</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(value) = args.get(position - <span class="number">1</span>).copied().flatten() <span class="kw">else </span>{
-<a href=#2063 id=2063 data-nosnippet>2063</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
-<a href=#2064 id=2064 data-nosnippet>2064</a>    };
-<a href=#2065 id=2065 data-nosnippet>2065</a>    <span class="comment">// For example, a name with a tail (`'q.x'`) takes no part, whatever `Q.0`
-<a href=#2066 id=2066 data-nosnippet>2066</a>    // or `Q.X0` hold.
-<a href=#2067 id=2067 data-nosnippet>2067</a>    </span><span class="kw">let </span><span class="prelude-val">Some</span>(stem) = stem_of(interp, value, position)<span class="question-mark">?</span>.filter(|stem| stem.prefix.is_empty()) <span class="kw">else </span>{
-<a href=#2068 id=2068 data-nosnippet>2068</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
-<a href=#2069 id=2069 data-nosnippet>2069</a>    };
-<a href=#2070 id=2070 data-nosnippet>2070</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(count) = stem.get(interp, <span class="string">b"0"</span>).and_then(|count| whole(<span class="kw-2">&amp;</span>count)) <span class="kw">else </span>{
-<a href=#2071 id=2071 data-nosnippet>2071</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
-<a href=#2072 id=2072 data-nosnippet>2072</a>    };
-<a href=#2073 id=2073 data-nosnippet>2073</a>    <span class="kw">let </span><span class="kw-2">mut </span>sockets = Vec::new();
-<a href=#2074 id=2074 data-nosnippet>2074</a>    <span class="kw">for </span>index <span class="kw">in </span><span class="number">1</span>..=count.max(<span class="number">0</span>) {
-<a href=#2075 id=2075 data-nosnippet>2075</a>        <span class="kw">let </span>entry = stem.get(interp, index.to_string().as_bytes());
-<a href=#2076 id=2076 data-nosnippet>2076</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(fd) = entry.as_deref().and_then(parse_socket) <span class="kw">else </span>{
-<a href=#2077 id=2077 data-nosnippet>2077</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(failed(interp));
-<a href=#2078 id=2078 data-nosnippet>2078</a>        };
-<a href=#2079 id=2079 data-nosnippet>2079</a>        sockets.push(fd);
-<a href=#2080 id=2080 data-nosnippet>2080</a>    }
-<a href=#2081 id=2081 data-nosnippet>2081</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(Set { stem, sockets }))
-<a href=#2082 id=2082 data-nosnippet>2082</a>}
-<a href=#2083 id=2083 data-nosnippet>2083</a>
-<a href=#2084 id=2084 data-nosnippet>2084</a><span class="kw">const </span>SET_EVENTS: [PollFlags; <span class="number">3</span>] = [PollFlags::IN, PollFlags::OUT, PollFlags::PRI];
-<a href=#2085 id=2085 data-nosnippet>2085</a>
-<a href=#2086 id=2086 data-nosnippet>2086</a><span class="doccomment">/// Whether `select` looks at each entry of `sets`, per set
-<a href=#2087 id=2087 data-nosnippet>2087</a>/// ([`crate::host::SelectTable`]): a negative entry or one past the
-<a href=#2088 id=2088 data-nosnippet>2088</a>/// descriptor table is never ready and no error, while a closed one inside it
-<a href=#2089 id=2089 data-nosnippet>2089</a>/// answers -1 with `EBADF`. Taken once per call, so the polls and the walk of
-<a href=#2090 id=2090 data-nosnippet>2090</a>/// their answers agree on every entry.
-<a href=#2091 id=2091 data-nosnippet>2091</a></span><span class="attr">#[cfg(unix)]
-<a href=#2092 id=2092 data-nosnippet>2092</a></span><span class="kw">fn </span>reached(sets: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;Set&gt;; <span class="number">3</span>]) -&gt; [Vec&lt;bool&gt;; <span class="number">3</span>] {
-<a href=#2093 id=2093 data-nosnippet>2093</a>    <span class="kw">let </span>table = <span class="kw">crate</span>::host::SelectTable::now();
-<a href=#2094 id=2094 data-nosnippet>2094</a>    sets.each_ref().map(|set| {
-<a href=#2095 id=2095 data-nosnippet>2095</a>        set.as_ref().map_or_else(Vec::new, |set| {
-<a href=#2096 id=2096 data-nosnippet>2096</a>            set.sockets.iter().map(|fd| table.reaches(<span class="kw-2">*</span>fd)).collect()
-<a href=#2097 id=2097 data-nosnippet>2097</a>        })
-<a href=#2098 id=2098 data-nosnippet>2098</a>    })
-<a href=#2099 id=2099 data-nosnippet>2099</a>}
-<a href=#2100 id=2100 data-nosnippet>2100</a>
-<a href=#2101 id=2101 data-nosnippet>2101</a><span class="attr">#[cfg(windows)]
-<a href=#2102 id=2102 data-nosnippet>2102</a></span><span class="kw">fn </span>reached(sets: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;Set&gt;; <span class="number">3</span>]) -&gt; [Vec&lt;bool&gt;; <span class="number">3</span>] {
-<a href=#2103 id=2103 data-nosnippet>2103</a>    sets.each_ref().map(|set| {
-<a href=#2104 id=2104 data-nosnippet>2104</a>        set.as_ref()
-<a href=#2105 id=2105 data-nosnippet>2105</a>            .map_or_else(Vec::new, |set| <span class="macro">vec!</span>[<span class="bool-val">true</span>; set.sockets.len()])
-<a href=#2106 id=2106 data-nosnippet>2106</a>    })
-<a href=#2107 id=2107 data-nosnippet>2107</a>}
-<a href=#2108 id=2108 data-nosnippet>2108</a>
-<a href=#2109 id=2109 data-nosnippet>2109</a><span class="doccomment">/// The polls for the entries of `sets` that `reached` says `select` looks at.
-<a href=#2110 id=2110 data-nosnippet>2110</a></span><span class="kw">fn </span>select_polls(sets: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;Set&gt;; <span class="number">3</span>], reached: <span class="kw-2">&amp;</span>[Vec&lt;bool&gt;; <span class="number">3</span>]) -&gt; Vec&lt;PollRequest&gt; {
-<a href=#2111 id=2111 data-nosnippet>2111</a>    sets.iter()
-<a href=#2112 id=2112 data-nosnippet>2112</a>        .zip(SET_EVENTS)
-<a href=#2113 id=2113 data-nosnippet>2113</a>        .zip(reached)
-<a href=#2114 id=2114 data-nosnippet>2114</a>        .filter_map(|((set, events), reached)| set.as_ref().map(|set| (set, events, reached)))
-<a href=#2115 id=2115 data-nosnippet>2115</a>        .flat_map(|(set, events, reached)| {
-<a href=#2116 id=2116 data-nosnippet>2116</a>            set.sockets
-<a href=#2117 id=2117 data-nosnippet>2117</a>                .iter()
-<a href=#2118 id=2118 data-nosnippet>2118</a>                .zip(reached)
-<a href=#2119 id=2119 data-nosnippet>2119</a>                .filter(|(<span class="kw">_</span>, reached)| <span class="kw-2">**</span>reached)
-<a href=#2120 id=2120 data-nosnippet>2120</a>                .map(<span class="kw">move </span>|(fd, <span class="kw">_</span>)| (<span class="kw-2">*</span>fd, events))
-<a href=#2121 id=2121 data-nosnippet>2121</a>        })
-<a href=#2122 id=2122 data-nosnippet>2122</a>        .collect()
-<a href=#2123 id=2123 data-nosnippet>2123</a>}
-<a href=#2124 id=2124 data-nosnippet>2124</a>
-<a href=#2125 id=2125 data-nosnippet>2125</a><span class="doccomment">/// `SockSelect([reads], [writes], [excepts] [, timeout])`.
-<a href=#2126 id=2126 data-nosnippet>2126</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>select(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#2127 id=2127 data-nosnippet>2127</a>    check_arity(args, <span class="number">4</span>)<span class="question-mark">?</span>;
-<a href=#2128 id=2128 data-nosnippet>2128</a>    <span class="kw">let </span>reads = set_of(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#2129 id=2129 data-nosnippet>2129</a>    <span class="kw">let </span>writes = set_of(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
-<a href=#2130 id=2130 data-nosnippet>2130</a>    <span class="kw">let </span>excepts = set_of(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
-<a href=#2131 id=2131 data-nosnippet>2131</a>    <span class="kw">let </span>timeout = <span class="kw">match </span>args.get(<span class="number">3</span>).copied().flatten() {
-<a href=#2132 id=2132 data-nosnippet>2132</a>        <span class="prelude-val">Some</span>(<span class="kw">_</span>) =&gt; <span class="prelude-val">Some</span>(double_argument(interp, args, <span class="number">4</span>)<span class="question-mark">?</span>),
-<a href=#2133 id=2133 data-nosnippet>2133</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#2134 id=2134 data-nosnippet>2134</a>    };
-<a href=#2135 id=2135 data-nosnippet>2135</a>    <span class="kw">let </span>sets = [reads, writes, excepts];
-<a href=#2136 id=2136 data-nosnippet>2136</a>    <span class="kw">let </span>polls = select_polls(<span class="kw-2">&amp;</span>sets, <span class="kw-2">&amp;</span>reached(<span class="kw-2">&amp;</span>sets));
-<a href=#2137 id=2137 data-nosnippet>2137</a>    <span class="kw">let </span>ready = any_ready(<span class="kw-2">&amp;</span>polls);
-<a href=#2138 id=2138 data-nosnippet>2138</a>    <span class="kw">if </span>ready || timeout.is_some_and(|seconds| seconds &lt;= <span class="number">0.0</span>) {
-<a href=#2139 id=2139 data-nosnippet>2139</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(finish_select(interp, <span class="kw-2">&amp;</span>sets));
-<a href=#2140 id=2140 data-nosnippet>2140</a>    }
-<a href=#2141 id=2141 data-nosnippet>2141</a>    <span class="kw">let </span>deadline = timeout.map(|seconds| {
-<a href=#2142 id=2142 data-nosnippet>2142</a>        interp.now() + Duration::try_from_secs_f64(seconds).unwrap_or(Duration::MAX / <span class="number">4</span>)
-<a href=#2143 id=2143 data-nosnippet>2143</a>    });
-<a href=#2144 id=2144 data-nosnippet>2144</a>    <span class="kw">let </span>kept: Vec&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;&gt; = sets
-<a href=#2145 id=2145 data-nosnippet>2145</a>        .iter()
-<a href=#2146 id=2146 data-nosnippet>2146</a>        .map(|set| set.as_ref().map(|set| set.stem.object))
-<a href=#2147 id=2147 data-nosnippet>2147</a>        .collect();
-<a href=#2148 id=2148 data-nosnippet>2148</a>    <span class="kw">let </span>wait = SocketWait {
-<a href=#2149 id=2149 data-nosnippet>2149</a>        closed: <span class="bool-val">false</span>,
-<a href=#2150 id=2150 data-nosnippet>2150</a>        polls,
-<a href=#2151 id=2151 data-nosnippet>2151</a>        deadline,
-<a href=#2152 id=2152 data-nosnippet>2152</a>        helper: <span class="prelude-val">None</span>,
-<a href=#2153 id=2153 data-nosnippet>2153</a>        op: Pending::Select { sets },
-<a href=#2154 id=2154 data-nosnippet>2154</a>    };
-<a href=#2155 id=2155 data-nosnippet>2155</a>    park(interp, wait, <span class="kw-2">&amp;</span>kept)
-<a href=#2156 id=2156 data-nosnippet>2156</a>}
-<a href=#2157 id=2157 data-nosnippet>2157</a>
-<a href=#2158 id=2158 data-nosnippet>2158</a><span class="kw">fn </span>finish_select(interp: <span class="kw-2">&amp;mut </span>Interp, sets: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;Set&gt;; <span class="number">3</span>]) -&gt; ObjRef {
-<a href=#2159 id=2159 data-nosnippet>2159</a>    <span class="kw">let </span>reached = reached(sets);
-<a href=#2160 id=2160 data-nosnippet>2160</a>    <span class="kw">let </span>polls = select_polls(sets, <span class="kw-2">&amp;</span>reached);
-<a href=#2161 id=2161 data-nosnippet>2161</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(revents) = poll_now(<span class="kw-2">&amp;</span>polls) <span class="kw">else </span>{
-<a href=#2162 id=2162 data-nosnippet>2162</a>        <span class="kw">return </span>answer(interp, <span class="prelude-val">Err</span>(EBADF));
-<a href=#2163 id=2163 data-nosnippet>2163</a>    };
-<a href=#2164 id=2164 data-nosnippet>2164</a>    <span class="kw">let </span><span class="kw-2">mut </span>revents = revents.into_iter();
-<a href=#2165 id=2165 data-nosnippet>2165</a>    <span class="kw">let </span><span class="kw-2">mut </span>count = <span class="number">0</span>;
-<a href=#2166 id=2166 data-nosnippet>2166</a>    <span class="kw">let </span><span class="kw-2">mut </span>kept: Vec&lt;<span class="prelude-ty">Option</span>&lt;Vec&lt;SocketId&gt;&gt;&gt; = Vec::new();
-<a href=#2167 id=2167 data-nosnippet>2167</a>    <span class="kw">for </span>((set, events), reached) <span class="kw">in </span>sets.iter().zip(SET_EVENTS).zip(<span class="kw-2">&amp;</span>reached) {
-<a href=#2168 id=2168 data-nosnippet>2168</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(set) = set <span class="kw">else </span>{
-<a href=#2169 id=2169 data-nosnippet>2169</a>            kept.push(<span class="prelude-val">None</span>);
-<a href=#2170 id=2170 data-nosnippet>2170</a>            <span class="kw">continue</span>;
-<a href=#2171 id=2171 data-nosnippet>2171</a>        };
-<a href=#2172 id=2172 data-nosnippet>2172</a>        <span class="kw">let </span><span class="kw-2">mut </span>ready = Vec::new();
-<a href=#2173 id=2173 data-nosnippet>2173</a>        <span class="kw">let </span><span class="kw-2">mut </span>counted = Vec::new();
-<a href=#2174 id=2174 data-nosnippet>2174</a>        <span class="kw">for </span>(fd, reached) <span class="kw">in </span>set.sockets.iter().copied().zip(reached) {
-<a href=#2175 id=2175 data-nosnippet>2175</a>            <span class="kw">if </span>!reached {
-<a href=#2176 id=2176 data-nosnippet>2176</a>                <span class="kw">continue</span>;
-<a href=#2177 id=2177 data-nosnippet>2177</a>            }
-<a href=#2178 id=2178 data-nosnippet>2178</a>            <span class="kw">let </span>revents = revents.next().unwrap_or_else(PollFlags::empty);
-<a href=#2179 id=2179 data-nosnippet>2179</a>            <span class="kw">if </span>answers(events, revents) {
-<a href=#2180 id=2180 data-nosnippet>2180</a>                ready.push(fd);
-<a href=#2181 id=2181 data-nosnippet>2181</a>                <span class="kw">if </span>!counted.contains(<span class="kw-2">&amp;</span>fd) {
-<a href=#2182 id=2182 data-nosnippet>2182</a>                    counted.push(fd);
-<a href=#2183 id=2183 data-nosnippet>2183</a>                }
-<a href=#2184 id=2184 data-nosnippet>2184</a>            }
-<a href=#2185 id=2185 data-nosnippet>2185</a>        }
-<a href=#2186 id=2186 data-nosnippet>2186</a>        count += counted.len();
-<a href=#2187 id=2187 data-nosnippet>2187</a>        kept.push(<span class="prelude-val">Some</span>(ready));
-<a href=#2188 id=2188 data-nosnippet>2188</a>    }
-<a href=#2189 id=2189 data-nosnippet>2189</a>    <span class="kw">if </span>count &gt; <span class="number">0 </span>{
-<a href=#2190 id=2190 data-nosnippet>2190</a>        <span class="kw">for </span>(set, ready) <span class="kw">in </span>sets.iter().zip(kept) {
-<a href=#2191 id=2191 data-nosnippet>2191</a>            <span class="kw">let </span>(<span class="prelude-val">Some</span>(set), <span class="prelude-val">Some</span>(ready)) = (set, ready) <span class="kw">else </span>{
-<a href=#2192 id=2192 data-nosnippet>2192</a>                <span class="kw">continue</span>;
-<a href=#2193 id=2193 data-nosnippet>2193</a>            };
-<a href=#2194 id=2194 data-nosnippet>2194</a>            <span class="kw">let </span>total = i64::try_from(ready.len()).unwrap_or(i64::MAX);
-<a href=#2195 id=2195 data-nosnippet>2195</a>            set.stem.set_number(interp, <span class="string">b"0"</span>, total);
-<a href=#2196 id=2196 data-nosnippet>2196</a>            <span class="kw">for </span>(index, fd) <span class="kw">in </span>ready.into_iter().enumerate() {
-<a href=#2197 id=2197 data-nosnippet>2197</a>                set.stem
-<a href=#2198 id=2198 data-nosnippet>2198</a>                    .set_number(interp, (index + <span class="number">1</span>).to_string().as_bytes(), i128::from(fd));
+<a href=#1945 id=1945 data-nosnippet>1945</a></span><span class="doccomment">/// The option names and the numbers that identify them here, which are
+<a href=#1946 id=1946 data-nosnippet>1946</a>/// Linux's; an option passed to the kernel by number takes the host's
+<a href=#1947 id=1947 data-nosnippet>1947</a>/// ([`raw_option`]).
+<a href=#1948 id=1948 data-nosnippet>1948</a></span><span class="kw">const </span>OPTIONS: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>str, i32)] = <span class="kw-2">&amp;</span>[
+<a href=#1949 id=1949 data-nosnippet>1949</a>    (<span class="string">"SO_DEBUG"</span>, <span class="number">1</span>),
+<a href=#1950 id=1950 data-nosnippet>1950</a>    (<span class="string">"SO_REUSEADDR"</span>, <span class="number">2</span>),
+<a href=#1951 id=1951 data-nosnippet>1951</a>    (<span class="string">"SO_TYPE"</span>, <span class="number">3</span>),
+<a href=#1952 id=1952 data-nosnippet>1952</a>    (<span class="string">"SO_ERROR"</span>, <span class="number">4</span>),
+<a href=#1953 id=1953 data-nosnippet>1953</a>    (<span class="string">"SO_DONTROUTE"</span>, <span class="number">5</span>),
+<a href=#1954 id=1954 data-nosnippet>1954</a>    (<span class="string">"SO_BROADCAST"</span>, <span class="number">6</span>),
+<a href=#1955 id=1955 data-nosnippet>1955</a>    (<span class="string">"SO_SNDBUF"</span>, <span class="number">7</span>),
+<a href=#1956 id=1956 data-nosnippet>1956</a>    (<span class="string">"SO_RCVBUF"</span>, <span class="number">8</span>),
+<a href=#1957 id=1957 data-nosnippet>1957</a>    (<span class="string">"SO_KEEPALIVE"</span>, <span class="number">9</span>),
+<a href=#1958 id=1958 data-nosnippet>1958</a>    (<span class="string">"SO_OOBINLINE"</span>, <span class="number">10</span>),
+<a href=#1959 id=1959 data-nosnippet>1959</a>    (<span class="string">"SO_LINGER"</span>, <span class="number">13</span>),
+<a href=#1960 id=1960 data-nosnippet>1960</a>    (<span class="string">"SO_RCVLOWAT"</span>, <span class="number">18</span>),
+<a href=#1961 id=1961 data-nosnippet>1961</a>    (<span class="string">"SO_SNDLOWAT"</span>, <span class="number">19</span>),
+<a href=#1962 id=1962 data-nosnippet>1962</a>    (<span class="string">"SO_RCVTIMEO"</span>, <span class="number">20</span>),
+<a href=#1963 id=1963 data-nosnippet>1963</a>    (<span class="string">"SO_SNDTIMEO"</span>, <span class="number">21</span>),
+<a href=#1964 id=1964 data-nosnippet>1964</a>    (<span class="string">"SO_USELOOPBACK"</span>, <span class="number">64</span>),
+<a href=#1965 id=1965 data-nosnippet>1965</a>];
+<a href=#1966 id=1966 data-nosnippet>1966</a>
+<a href=#1967 id=1967 data-nosnippet>1967</a><span class="doccomment">/// The option `name` names caselessly, `None` for an unknown one.
+<a href=#1968 id=1968 data-nosnippet>1968</a></span><span class="kw">fn </span>option_number(name: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;i32&gt; {
+<a href=#1969 id=1969 data-nosnippet>1969</a>    OPTIONS
+<a href=#1970 id=1970 data-nosnippet>1970</a>        .iter()
+<a href=#1971 id=1971 data-nosnippet>1971</a>        .find(|(known, <span class="kw">_</span>)| name.eq_ignore_ascii_case(known.as_bytes()))
+<a href=#1972 id=1972 data-nosnippet>1972</a>        .map(|(<span class="kw">_</span>, number)| <span class="kw-2">*</span>number)
+<a href=#1973 id=1973 data-nosnippet>1973</a>}
+<a href=#1974 id=1974 data-nosnippet>1974</a>
+<a href=#1975 id=1975 data-nosnippet>1975</a><span class="doccomment">/// Raises 40.1 unless `level` is `SOL_SOCKET`, caselessly.
+<a href=#1976 id=1976 data-nosnippet>1976</a></span><span class="kw">fn </span>check_level(interp: <span class="kw-2">&amp;</span>Interp, level: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Result</span>&lt;()&gt; {
+<a href=#1977 id=1977 data-nosnippet>1977</a>    <span class="kw">match </span>level.eq_ignore_ascii_case(<span class="string">b"SOL_SOCKET"</span>) {
+<a href=#1978 id=1978 data-nosnippet>1978</a>        <span class="bool-val">true </span>=&gt; <span class="prelude-val">Ok</span>(()),
+<a href=#1979 id=1979 data-nosnippet>1979</a>        <span class="bool-val">false </span>=&gt; <span class="prelude-val">Err</span>(failed(interp)),
+<a href=#1980 id=1980 data-nosnippet>1980</a>    }
+<a href=#1981 id=1981 data-nosnippet>1981</a>}
+<a href=#1982 id=1982 data-nosnippet>1982</a>
+<a href=#1983 id=1983 data-nosnippet>1983</a><span class="doccomment">/// `SockGetSockOpt(s, level, option, var)`.
+<a href=#1984 id=1984 data-nosnippet>1984</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>get_sock_opt(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#1985 id=1985 data-nosnippet>1985</a>    check_arity(args, <span class="number">4</span>)<span class="question-mark">?</span>;
+<a href=#1986 id=1986 data-nosnippet>1986</a>    <span class="kw">let </span>fd = socket_arg(interp, args)<span class="question-mark">?</span>;
+<a href=#1987 id=1987 data-nosnippet>1987</a>    <span class="kw">let </span>level = c_string(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
+<a href=#1988 id=1988 data-nosnippet>1988</a>    <span class="kw">let </span>option = c_string(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
+<a href=#1989 id=1989 data-nosnippet>1989</a>    <span class="kw">let </span>var = c_string(interp, args, <span class="number">4</span>)<span class="question-mark">?</span>;
+<a href=#1990 id=1990 data-nosnippet>1990</a>    check_level(interp, <span class="kw-2">&amp;</span>level)<span class="question-mark">?</span>;
+<a href=#1991 id=1991 data-nosnippet>1991</a>    <span class="kw">let </span>option = option_number(<span class="kw-2">&amp;</span>option);
+<a href=#1992 id=1992 data-nosnippet>1992</a>    <span class="kw">let </span>read = rxsock_sys::get_option(fd, option);
+<a href=#1993 id=1993 data-nosnippet>1993</a>    <span class="kw">let </span>(text, result) = <span class="kw">match </span>read {
+<a href=#1994 id=1994 data-nosnippet>1994</a>        <span class="prelude-val">Ok</span>(text) =&gt; (text, <span class="prelude-val">Ok</span>(())),
+<a href=#1995 id=1995 data-nosnippet>1995</a>        <span class="prelude-val">Err</span>(errno) =&gt; {
+<a href=#1996 id=1996 data-nosnippet>1996</a>            <span class="kw">let </span>text = <span class="kw">match </span>option {
+<a href=#1997 id=1997 data-nosnippet>1997</a>                <span class="prelude-val">Some</span>(<span class="number">3</span>) =&gt; <span class="string">"UNKNOWN"</span>,
+<a href=#1998 id=1998 data-nosnippet>1998</a>                <span class="prelude-val">Some</span>(<span class="number">13</span>) =&gt; <span class="string">"0 0"</span>,
+<a href=#1999 id=1999 data-nosnippet>1999</a>                <span class="kw">_ </span>=&gt; <span class="string">"0"</span>,
+<a href=#2000 id=2000 data-nosnippet>2000</a>            };
+<a href=#2001 id=2001 data-nosnippet>2001</a>            (text.to_owned(), <span class="prelude-val">Err</span>(errno))
+<a href=#2002 id=2002 data-nosnippet>2002</a>        }
+<a href=#2003 id=2003 data-nosnippet>2003</a>    };
+<a href=#2004 id=2004 data-nosnippet>2004</a>    <span class="kw">let </span>value = interp.text_built(text.into_bytes());
+<a href=#2005 id=2005 data-nosnippet>2005</a>    interp.roots.activity_mut().push_temp(value);
+<a href=#2006 id=2006 data-nosnippet>2006</a>    interp.set_context_variable(<span class="kw-2">&amp;</span>var, value);
+<a href=#2007 id=2007 data-nosnippet>2007</a>    <span class="prelude-val">Ok</span>(code(interp, result))
+<a href=#2008 id=2008 data-nosnippet>2008</a>}
+<a href=#2009 id=2009 data-nosnippet>2009</a>
+<a href=#2010 id=2010 data-nosnippet>2010</a><span class="doccomment">/// `SockSetSockOpt(s, level, option, value)`.
+<a href=#2011 id=2011 data-nosnippet>2011</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>set_sock_opt(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#2012 id=2012 data-nosnippet>2012</a>    check_arity(args, <span class="number">4</span>)<span class="question-mark">?</span>;
+<a href=#2013 id=2013 data-nosnippet>2013</a>    <span class="kw">let </span>fd = socket_arg(interp, args)<span class="question-mark">?</span>;
+<a href=#2014 id=2014 data-nosnippet>2014</a>    <span class="kw">let </span>level = c_string(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
+<a href=#2015 id=2015 data-nosnippet>2015</a>    <span class="kw">let </span>option = c_string(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
+<a href=#2016 id=2016 data-nosnippet>2016</a>    <span class="kw">let </span>value = c_string(interp, args, <span class="number">4</span>)<span class="question-mark">?</span>;
+<a href=#2017 id=2017 data-nosnippet>2017</a>    check_level(interp, <span class="kw-2">&amp;</span>level)<span class="question-mark">?</span>;
+<a href=#2018 id=2018 data-nosnippet>2018</a>    <span class="kw">let </span>option = <span class="kw">match </span>option_number(<span class="kw-2">&amp;</span>option) {
+<a href=#2019 id=2019 data-nosnippet>2019</a>        <span class="prelude-val">None </span>=&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>(answer(interp, <span class="prelude-val">Err</span>(ENOPROTOOPT))),
+<a href=#2020 id=2020 data-nosnippet>2020</a>        <span class="prelude-val">Some</span>(<span class="number">3 </span>| <span class="number">4</span>) =&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>(number(interp, -<span class="number">1</span>)),
+<a href=#2021 id=2021 data-nosnippet>2021</a>        <span class="prelude-val">Some</span>(option) =&gt; option,
+<a href=#2022 id=2022 data-nosnippet>2022</a>    };
+<a href=#2023 id=2023 data-nosnippet>2023</a>    <span class="kw">let </span>numeric = atoi(<span class="kw-2">&amp;</span>value);
+<a href=#2024 id=2024 data-nosnippet>2024</a>    <span class="kw">let </span>linger = <span class="kw">if </span>option == <span class="number">13 </span>{
+<a href=#2025 id=2025 data-nosnippet>2025</a>        <span class="kw">let </span><span class="kw-2">mut </span>words = value
+<a href=#2026 id=2026 data-nosnippet>2026</a>            .split(u8::is_ascii_whitespace)
+<a href=#2027 id=2027 data-nosnippet>2027</a>            .filter(|word| !word.is_empty());
+<a href=#2028 id=2028 data-nosnippet>2028</a>        <span class="comment">// Each is a 16-bit field.
+<a href=#2029 id=2029 data-nosnippet>2029</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>half =
+<a href=#2030 id=2030 data-nosnippet>2030</a>            || u16::cast_truncate(atoi(words.next().unwrap_or_default()).cast_unsigned());
+<a href=#2031 id=2031 data-nosnippet>2031</a>        (half(), half())
+<a href=#2032 id=2032 data-nosnippet>2032</a>    } <span class="kw">else </span>{
+<a href=#2033 id=2033 data-nosnippet>2033</a>        (<span class="number">0</span>, <span class="number">0</span>)
+<a href=#2034 id=2034 data-nosnippet>2034</a>    };
+<a href=#2035 id=2035 data-nosnippet>2035</a>    <span class="kw">let </span>result = rxsock_sys::set_option(fd, option, numeric, linger);
+<a href=#2036 id=2036 data-nosnippet>2036</a>    <span class="prelude-val">Ok</span>(code(interp, result))
+<a href=#2037 id=2037 data-nosnippet>2037</a>}
+<a href=#2038 id=2038 data-nosnippet>2038</a>
+<a href=#2039 id=2039 data-nosnippet>2039</a><span class="doccomment">/// `SockIoctl(s, cmd, arg)`.
+<a href=#2040 id=2040 data-nosnippet>2040</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>ioctl(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#2041 id=2041 data-nosnippet>2041</a>    check_arity(args, <span class="number">3</span>)<span class="question-mark">?</span>;
+<a href=#2042 id=2042 data-nosnippet>2042</a>    <span class="kw">let </span>fd = socket_arg(interp, args)<span class="question-mark">?</span>;
+<a href=#2043 id=2043 data-nosnippet>2043</a>    <span class="kw">let </span>command = c_string(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
+<a href=#2044 id=2044 data-nosnippet>2044</a>    <span class="kw">let </span>value = required(args, <span class="number">3</span>)<span class="question-mark">?</span>;
+<a href=#2045 id=2045 data-nosnippet>2045</a>    <span class="kw">if </span>command.eq_ignore_ascii_case(<span class="string">b"FIONBIO"</span>) {
+<a href=#2046 id=2046 data-nosnippet>2046</a>        <span class="kw">let </span>on = <span class="kw">match </span>value.decode() {
+<a href=#2047 id=2047 data-nosnippet>2047</a>            Decoded::SmallInt(number) =&gt; i32::try_from(number).ok(),
+<a href=#2048 id=2048 data-nosnippet>2048</a>            <span class="kw">_ </span>=&gt; {
+<a href=#2049 id=2049 data-nosnippet>2049</a>                <span class="kw">let </span>text = c_string(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
+<a href=#2050 id=2050 data-nosnippet>2050</a>                whole(<span class="kw-2">&amp;</span>text).and_then(|number| i32::try_from(number).ok())
+<a href=#2051 id=2051 data-nosnippet>2051</a>            }
+<a href=#2052 id=2052 data-nosnippet>2052</a>        };
+<a href=#2053 id=2053 data-nosnippet>2053</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(on) = on <span class="kw">else </span>{
+<a href=#2054 id=2054 data-nosnippet>2054</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(failed(interp));
+<a href=#2055 id=2055 data-nosnippet>2055</a>        };
+<a href=#2056 id=2056 data-nosnippet>2056</a>        <span class="kw">let </span>result = rxsock_sys::set_nonblocking(fd, on != <span class="number">0</span>);
+<a href=#2057 id=2057 data-nosnippet>2057</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(code(interp, result));
+<a href=#2058 id=2058 data-nosnippet>2058</a>    }
+<a href=#2059 id=2059 data-nosnippet>2059</a>    <span class="kw">if </span>command.eq_ignore_ascii_case(<span class="string">b"FIONREAD"</span>) {
+<a href=#2060 id=2060 data-nosnippet>2060</a>        <span class="kw">let </span>var = c_string(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
+<a href=#2061 id=2061 data-nosnippet>2061</a>        <span class="kw">let </span>read = rxsock_sys::available_bytes(fd);
+<a href=#2062 id=2062 data-nosnippet>2062</a>        <span class="kw">let </span>count = <span class="kw-2">*</span>read.as_ref().unwrap_or(<span class="kw-2">&amp;</span><span class="number">0</span>);
+<a href=#2063 id=2063 data-nosnippet>2063</a>        <span class="kw">let </span>count = number(interp, i128::from(count));
+<a href=#2064 id=2064 data-nosnippet>2064</a>        interp.roots.activity_mut().push_temp(count);
+<a href=#2065 id=2065 data-nosnippet>2065</a>        interp.set_context_variable(<span class="kw-2">&amp;</span>var, count);
+<a href=#2066 id=2066 data-nosnippet>2066</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(code(interp, read.map(|<span class="kw">_</span>| ())));
+<a href=#2067 id=2067 data-nosnippet>2067</a>    }
+<a href=#2068 id=2068 data-nosnippet>2068</a>    <span class="prelude-val">Ok</span>(number(interp, -<span class="number">1</span>))
+<a href=#2069 id=2069 data-nosnippet>2069</a>}
+<a href=#2070 id=2070 data-nosnippet>2070</a>
+<a href=#2071 id=2071 data-nosnippet>2071</a><span class="comment">// --- Select -----------------------------------------------------------------
+<a href=#2072 id=2072 data-nosnippet>2072</a>
+<a href=#2073 id=2073 data-nosnippet>2073</a></span><span class="doccomment">/// One of `SockSelect`'s sets: its stem and the sockets it lists.
+<a href=#2074 id=2074 data-nosnippet>2074</a></span><span class="attr">#[derive(Clone)]
+<a href=#2075 id=2075 data-nosnippet>2075</a></span><span class="kw">struct </span>Set {
+<a href=#2076 id=2076 data-nosnippet>2076</a>    stem: Stem,
+<a href=#2077 id=2077 data-nosnippet>2077</a>    sockets: Vec&lt;SocketId&gt;,
+<a href=#2078 id=2078 data-nosnippet>2078</a>}
+<a href=#2079 id=2079 data-nosnippet>2079</a>
+<a href=#2080 id=2080 data-nosnippet>2080</a><span class="doccomment">/// The set an argument names, `None` where it takes no part: omitted,
+<a href=#2081 id=2081 data-nosnippet>2081</a>/// naming no stem, or with a count that is not a whole number. 40.1 for an
+<a href=#2082 id=2082 data-nosnippet>2082</a>/// entry that is not a whole number (Deviation 88).
+<a href=#2083 id=2083 data-nosnippet>2083</a></span><span class="kw">fn </span>set_of(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;], position: usize) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;Set&gt;&gt; {
+<a href=#2084 id=2084 data-nosnippet>2084</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(value) = args.get(position - <span class="number">1</span>).copied().flatten() <span class="kw">else </span>{
+<a href=#2085 id=2085 data-nosnippet>2085</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
+<a href=#2086 id=2086 data-nosnippet>2086</a>    };
+<a href=#2087 id=2087 data-nosnippet>2087</a>    <span class="comment">// For example, a name with a tail (`'q.x'`) takes no part, whatever `Q.0`
+<a href=#2088 id=2088 data-nosnippet>2088</a>    // or `Q.X0` hold.
+<a href=#2089 id=2089 data-nosnippet>2089</a>    </span><span class="kw">let </span><span class="prelude-val">Some</span>(stem) = stem_of(interp, value, position)<span class="question-mark">?</span>.filter(|stem| stem.prefix.is_empty()) <span class="kw">else </span>{
+<a href=#2090 id=2090 data-nosnippet>2090</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
+<a href=#2091 id=2091 data-nosnippet>2091</a>    };
+<a href=#2092 id=2092 data-nosnippet>2092</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(count) = stem.get(interp, <span class="string">b"0"</span>).and_then(|count| whole(<span class="kw-2">&amp;</span>count)) <span class="kw">else </span>{
+<a href=#2093 id=2093 data-nosnippet>2093</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
+<a href=#2094 id=2094 data-nosnippet>2094</a>    };
+<a href=#2095 id=2095 data-nosnippet>2095</a>    <span class="kw">let </span><span class="kw-2">mut </span>sockets = Vec::new();
+<a href=#2096 id=2096 data-nosnippet>2096</a>    <span class="kw">for </span>index <span class="kw">in </span><span class="number">1</span>..=count.max(<span class="number">0</span>) {
+<a href=#2097 id=2097 data-nosnippet>2097</a>        <span class="kw">let </span>entry = stem.get(interp, index.to_string().as_bytes());
+<a href=#2098 id=2098 data-nosnippet>2098</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(fd) = entry.as_deref().and_then(parse_socket) <span class="kw">else </span>{
+<a href=#2099 id=2099 data-nosnippet>2099</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(failed(interp));
+<a href=#2100 id=2100 data-nosnippet>2100</a>        };
+<a href=#2101 id=2101 data-nosnippet>2101</a>        sockets.push(fd);
+<a href=#2102 id=2102 data-nosnippet>2102</a>    }
+<a href=#2103 id=2103 data-nosnippet>2103</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(Set { stem, sockets }))
+<a href=#2104 id=2104 data-nosnippet>2104</a>}
+<a href=#2105 id=2105 data-nosnippet>2105</a>
+<a href=#2106 id=2106 data-nosnippet>2106</a><span class="kw">const </span>SET_EVENTS: [PollFlags; <span class="number">3</span>] = [PollFlags::IN, PollFlags::OUT, PollFlags::PRI];
+<a href=#2107 id=2107 data-nosnippet>2107</a>
+<a href=#2108 id=2108 data-nosnippet>2108</a><span class="doccomment">/// Whether `select` looks at each entry of `sets`, per set
+<a href=#2109 id=2109 data-nosnippet>2109</a>/// ([`crate::host::SelectTable`]): a negative entry or one past the
+<a href=#2110 id=2110 data-nosnippet>2110</a>/// descriptor table is never ready and no error, while a closed one inside it
+<a href=#2111 id=2111 data-nosnippet>2111</a>/// answers -1 with `EBADF`. Taken once per call, so the polls and the walk of
+<a href=#2112 id=2112 data-nosnippet>2112</a>/// their answers agree on every entry.
+<a href=#2113 id=2113 data-nosnippet>2113</a></span><span class="attr">#[cfg(unix)]
+<a href=#2114 id=2114 data-nosnippet>2114</a></span><span class="kw">fn </span>reached(sets: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;Set&gt;; <span class="number">3</span>]) -&gt; [Vec&lt;bool&gt;; <span class="number">3</span>] {
+<a href=#2115 id=2115 data-nosnippet>2115</a>    <span class="kw">let </span>table = <span class="kw">crate</span>::host::SelectTable::now();
+<a href=#2116 id=2116 data-nosnippet>2116</a>    sets.each_ref().map(|set| {
+<a href=#2117 id=2117 data-nosnippet>2117</a>        set.as_ref().map_or_else(Vec::new, |set| {
+<a href=#2118 id=2118 data-nosnippet>2118</a>            set.sockets.iter().map(|fd| table.reaches(<span class="kw-2">*</span>fd)).collect()
+<a href=#2119 id=2119 data-nosnippet>2119</a>        })
+<a href=#2120 id=2120 data-nosnippet>2120</a>    })
+<a href=#2121 id=2121 data-nosnippet>2121</a>}
+<a href=#2122 id=2122 data-nosnippet>2122</a>
+<a href=#2123 id=2123 data-nosnippet>2123</a><span class="attr">#[cfg(windows)]
+<a href=#2124 id=2124 data-nosnippet>2124</a></span><span class="kw">fn </span>reached(sets: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;Set&gt;; <span class="number">3</span>]) -&gt; [Vec&lt;bool&gt;; <span class="number">3</span>] {
+<a href=#2125 id=2125 data-nosnippet>2125</a>    sets.each_ref().map(|set| {
+<a href=#2126 id=2126 data-nosnippet>2126</a>        set.as_ref()
+<a href=#2127 id=2127 data-nosnippet>2127</a>            .map_or_else(Vec::new, |set| <span class="macro">vec!</span>[<span class="bool-val">true</span>; set.sockets.len()])
+<a href=#2128 id=2128 data-nosnippet>2128</a>    })
+<a href=#2129 id=2129 data-nosnippet>2129</a>}
+<a href=#2130 id=2130 data-nosnippet>2130</a>
+<a href=#2131 id=2131 data-nosnippet>2131</a><span class="doccomment">/// The polls for the entries of `sets` that `reached` says `select` looks at.
+<a href=#2132 id=2132 data-nosnippet>2132</a></span><span class="kw">fn </span>select_polls(sets: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;Set&gt;; <span class="number">3</span>], reached: <span class="kw-2">&amp;</span>[Vec&lt;bool&gt;; <span class="number">3</span>]) -&gt; Vec&lt;PollRequest&gt; {
+<a href=#2133 id=2133 data-nosnippet>2133</a>    sets.iter()
+<a href=#2134 id=2134 data-nosnippet>2134</a>        .zip(SET_EVENTS)
+<a href=#2135 id=2135 data-nosnippet>2135</a>        .zip(reached)
+<a href=#2136 id=2136 data-nosnippet>2136</a>        .filter_map(|((set, events), reached)| set.as_ref().map(|set| (set, events, reached)))
+<a href=#2137 id=2137 data-nosnippet>2137</a>        .flat_map(|(set, events, reached)| {
+<a href=#2138 id=2138 data-nosnippet>2138</a>            set.sockets
+<a href=#2139 id=2139 data-nosnippet>2139</a>                .iter()
+<a href=#2140 id=2140 data-nosnippet>2140</a>                .zip(reached)
+<a href=#2141 id=2141 data-nosnippet>2141</a>                .filter(|(<span class="kw">_</span>, reached)| <span class="kw-2">**</span>reached)
+<a href=#2142 id=2142 data-nosnippet>2142</a>                .map(<span class="kw">move </span>|(fd, <span class="kw">_</span>)| (<span class="kw-2">*</span>fd, events))
+<a href=#2143 id=2143 data-nosnippet>2143</a>        })
+<a href=#2144 id=2144 data-nosnippet>2144</a>        .collect()
+<a href=#2145 id=2145 data-nosnippet>2145</a>}
+<a href=#2146 id=2146 data-nosnippet>2146</a>
+<a href=#2147 id=2147 data-nosnippet>2147</a><span class="doccomment">/// `SockSelect([reads], [writes], [excepts] [, timeout])`.
+<a href=#2148 id=2148 data-nosnippet>2148</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>select(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#2149 id=2149 data-nosnippet>2149</a>    check_arity(args, <span class="number">4</span>)<span class="question-mark">?</span>;
+<a href=#2150 id=2150 data-nosnippet>2150</a>    <span class="kw">let </span>reads = set_of(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#2151 id=2151 data-nosnippet>2151</a>    <span class="kw">let </span>writes = set_of(interp, args, <span class="number">2</span>)<span class="question-mark">?</span>;
+<a href=#2152 id=2152 data-nosnippet>2152</a>    <span class="kw">let </span>excepts = set_of(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
+<a href=#2153 id=2153 data-nosnippet>2153</a>    <span class="kw">let </span>timeout = <span class="kw">match </span>args.get(<span class="number">3</span>).copied().flatten() {
+<a href=#2154 id=2154 data-nosnippet>2154</a>        <span class="prelude-val">Some</span>(<span class="kw">_</span>) =&gt; <span class="prelude-val">Some</span>(double_argument(interp, args, <span class="number">4</span>)<span class="question-mark">?</span>),
+<a href=#2155 id=2155 data-nosnippet>2155</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#2156 id=2156 data-nosnippet>2156</a>    };
+<a href=#2157 id=2157 data-nosnippet>2157</a>    <span class="kw">let </span>sets = [reads, writes, excepts];
+<a href=#2158 id=2158 data-nosnippet>2158</a>    <span class="kw">let </span>polls = select_polls(<span class="kw-2">&amp;</span>sets, <span class="kw-2">&amp;</span>reached(<span class="kw-2">&amp;</span>sets));
+<a href=#2159 id=2159 data-nosnippet>2159</a>    <span class="kw">let </span>ready = any_ready(<span class="kw-2">&amp;</span>polls);
+<a href=#2160 id=2160 data-nosnippet>2160</a>    <span class="kw">if </span>ready || timeout.is_some_and(|seconds| seconds &lt;= <span class="number">0.0</span>) {
+<a href=#2161 id=2161 data-nosnippet>2161</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(finish_select(interp, <span class="kw-2">&amp;</span>sets));
+<a href=#2162 id=2162 data-nosnippet>2162</a>    }
+<a href=#2163 id=2163 data-nosnippet>2163</a>    <span class="kw">let </span>deadline = timeout.map(|seconds| {
+<a href=#2164 id=2164 data-nosnippet>2164</a>        interp.now() + Duration::try_from_secs_f64(seconds).unwrap_or(Duration::MAX / <span class="number">4</span>)
+<a href=#2165 id=2165 data-nosnippet>2165</a>    });
+<a href=#2166 id=2166 data-nosnippet>2166</a>    <span class="kw">let </span>kept: Vec&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;&gt; = sets
+<a href=#2167 id=2167 data-nosnippet>2167</a>        .iter()
+<a href=#2168 id=2168 data-nosnippet>2168</a>        .map(|set| set.as_ref().map(|set| set.stem.object))
+<a href=#2169 id=2169 data-nosnippet>2169</a>        .collect();
+<a href=#2170 id=2170 data-nosnippet>2170</a>    <span class="kw">let </span>wait = SocketWait {
+<a href=#2171 id=2171 data-nosnippet>2171</a>        closed: <span class="bool-val">false</span>,
+<a href=#2172 id=2172 data-nosnippet>2172</a>        polls,
+<a href=#2173 id=2173 data-nosnippet>2173</a>        deadline,
+<a href=#2174 id=2174 data-nosnippet>2174</a>        helper: <span class="prelude-val">None</span>,
+<a href=#2175 id=2175 data-nosnippet>2175</a>        op: Pending::Select { sets },
+<a href=#2176 id=2176 data-nosnippet>2176</a>    };
+<a href=#2177 id=2177 data-nosnippet>2177</a>    park(interp, wait, <span class="kw-2">&amp;</span>kept)
+<a href=#2178 id=2178 data-nosnippet>2178</a>}
+<a href=#2179 id=2179 data-nosnippet>2179</a>
+<a href=#2180 id=2180 data-nosnippet>2180</a><span class="kw">fn </span>finish_select(interp: <span class="kw-2">&amp;mut </span>Interp, sets: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;Set&gt;; <span class="number">3</span>]) -&gt; ObjRef {
+<a href=#2181 id=2181 data-nosnippet>2181</a>    <span class="kw">let </span>reached = reached(sets);
+<a href=#2182 id=2182 data-nosnippet>2182</a>    <span class="kw">let </span>polls = select_polls(sets, <span class="kw-2">&amp;</span>reached);
+<a href=#2183 id=2183 data-nosnippet>2183</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(revents) = poll_now(<span class="kw-2">&amp;</span>polls) <span class="kw">else </span>{
+<a href=#2184 id=2184 data-nosnippet>2184</a>        <span class="kw">return </span>answer(interp, <span class="prelude-val">Err</span>(EBADF));
+<a href=#2185 id=2185 data-nosnippet>2185</a>    };
+<a href=#2186 id=2186 data-nosnippet>2186</a>    <span class="kw">let </span><span class="kw-2">mut </span>revents = revents.into_iter();
+<a href=#2187 id=2187 data-nosnippet>2187</a>    <span class="kw">let </span><span class="kw-2">mut </span>count = <span class="number">0</span>;
+<a href=#2188 id=2188 data-nosnippet>2188</a>    <span class="kw">let </span><span class="kw-2">mut </span>kept: Vec&lt;<span class="prelude-ty">Option</span>&lt;Vec&lt;SocketId&gt;&gt;&gt; = Vec::new();
+<a href=#2189 id=2189 data-nosnippet>2189</a>    <span class="kw">for </span>((set, events), reached) <span class="kw">in </span>sets.iter().zip(SET_EVENTS).zip(<span class="kw-2">&amp;</span>reached) {
+<a href=#2190 id=2190 data-nosnippet>2190</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(set) = set <span class="kw">else </span>{
+<a href=#2191 id=2191 data-nosnippet>2191</a>            kept.push(<span class="prelude-val">None</span>);
+<a href=#2192 id=2192 data-nosnippet>2192</a>            <span class="kw">continue</span>;
+<a href=#2193 id=2193 data-nosnippet>2193</a>        };
+<a href=#2194 id=2194 data-nosnippet>2194</a>        <span class="kw">let </span><span class="kw-2">mut </span>ready = Vec::new();
+<a href=#2195 id=2195 data-nosnippet>2195</a>        <span class="kw">let </span><span class="kw-2">mut </span>counted = Vec::new();
+<a href=#2196 id=2196 data-nosnippet>2196</a>        <span class="kw">for </span>(fd, reached) <span class="kw">in </span>set.sockets.iter().copied().zip(reached) {
+<a href=#2197 id=2197 data-nosnippet>2197</a>            <span class="kw">if </span>!reached {
+<a href=#2198 id=2198 data-nosnippet>2198</a>                <span class="kw">continue</span>;
 <a href=#2199 id=2199 data-nosnippet>2199</a>            }
-<a href=#2200 id=2200 data-nosnippet>2200</a>        }
-<a href=#2201 id=2201 data-nosnippet>2201</a>    }
-<a href=#2202 id=2202 data-nosnippet>2202</a>    answer(interp, <span class="prelude-val">Ok</span>(i64::try_from(count).unwrap_or(i64::MAX)))
-<a href=#2203 id=2203 data-nosnippet>2203</a>}
-<a href=#2204 id=2204 data-nosnippet>2204</a>
-<a href=#2205 id=2205 data-nosnippet>2205</a><span class="attr">#[cfg(all(test, unix))]
-<a href=#2206 id=2206 data-nosnippet>2206</a></span><span class="kw">mod </span>tests {
-<a href=#2207 id=2207 data-nosnippet>2207</a>    <span class="kw">use </span>std::os::fd::AsRawFd <span class="kw">as _</span>;
-<a href=#2208 id=2208 data-nosnippet>2208</a>
-<a href=#2209 id=2209 data-nosnippet>2209</a>    <span class="kw">use </span>std::net::Ipv4Addr;
-<a href=#2210 id=2210 data-nosnippet>2210</a>
-<a href=#2211 id=2211 data-nosnippet>2211</a>    <span class="kw">use </span>rustix::event::{PollFd, PollFlags};
-<a href=#2212 id=2212 data-nosnippet>2212</a>
-<a href=#2213 id=2213 data-nosnippet>2213</a>    <span class="kw">use super</span>::{EAGAIN, blocks, host_id, try_accept, with_socket};
-<a href=#2214 id=2214 data-nosnippet>2214</a>
-<a href=#2215 id=2215 data-nosnippet>2215</a>    <span class="doccomment">/// `SockGetHostId` answers the first address not beginning `127`, and
-<a href=#2216 id=2216 data-nosnippet>2216</a>    /// never examines the last interface, so an address there alone is not
-<a href=#2217 id=2217 data-nosnippet>2217</a>    /// found.
-<a href=#2218 id=2218 data-nosnippet>2218</a>    </span><span class="attr">#[test]
-<a href=#2219 id=2219 data-nosnippet>2219</a>    </span><span class="kw">fn </span>the_host_id_skips_loopback_and_never_examines_the_last_interface() {
-<a href=#2220 id=2220 data-nosnippet>2220</a>        <span class="kw">let </span>lo = Ipv4Addr::new(<span class="number">127</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">1</span>);
-<a href=#2221 id=2221 data-nosnippet>2221</a>        <span class="kw">let </span>a = Ipv4Addr::new(<span class="number">10</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">5</span>);
-<a href=#2222 id=2222 data-nosnippet>2222</a>        <span class="kw">let </span>b = Ipv4Addr::new(<span class="number">192</span>, <span class="number">168</span>, <span class="number">1</span>, <span class="number">2</span>);
-<a href=#2223 id=2223 data-nosnippet>2223</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[lo, a, b]).as_deref(), <span class="prelude-val">Some</span>(<span class="string">"10.0.0.5"</span>));
-<a href=#2224 id=2224 data-nosnippet>2224</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[a, b]).as_deref(), <span class="prelude-val">Some</span>(<span class="string">"10.0.0.5"</span>));
-<a href=#2225 id=2225 data-nosnippet>2225</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[lo, a]), <span class="prelude-val">None</span>);
-<a href=#2226 id=2226 data-nosnippet>2226</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[a]), <span class="prelude-val">None</span>);
-<a href=#2227 id=2227 data-nosnippet>2227</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[]), <span class="prelude-val">None</span>);
-<a href=#2228 id=2228 data-nosnippet>2228</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[lo, Ipv4Addr::new(<span class="number">127</span>, <span class="number">9</span>, <span class="number">9</span>, <span class="number">9</span>), a]), <span class="prelude-val">None</span>);
-<a href=#2229 id=2229 data-nosnippet>2229</a>    }
+<a href=#2200 id=2200 data-nosnippet>2200</a>            <span class="kw">let </span>revents = revents.next().unwrap_or_else(PollFlags::empty);
+<a href=#2201 id=2201 data-nosnippet>2201</a>            <span class="kw">if </span>answers(events, revents) {
+<a href=#2202 id=2202 data-nosnippet>2202</a>                ready.push(fd);
+<a href=#2203 id=2203 data-nosnippet>2203</a>                <span class="kw">if </span>!counted.contains(<span class="kw-2">&amp;</span>fd) {
+<a href=#2204 id=2204 data-nosnippet>2204</a>                    counted.push(fd);
+<a href=#2205 id=2205 data-nosnippet>2205</a>                }
+<a href=#2206 id=2206 data-nosnippet>2206</a>            }
+<a href=#2207 id=2207 data-nosnippet>2207</a>        }
+<a href=#2208 id=2208 data-nosnippet>2208</a>        count += counted.len();
+<a href=#2209 id=2209 data-nosnippet>2209</a>        kept.push(<span class="prelude-val">Some</span>(ready));
+<a href=#2210 id=2210 data-nosnippet>2210</a>    }
+<a href=#2211 id=2211 data-nosnippet>2211</a>    <span class="kw">if </span>count &gt; <span class="number">0 </span>{
+<a href=#2212 id=2212 data-nosnippet>2212</a>        <span class="kw">for </span>(set, ready) <span class="kw">in </span>sets.iter().zip(kept) {
+<a href=#2213 id=2213 data-nosnippet>2213</a>            <span class="kw">let </span>(<span class="prelude-val">Some</span>(set), <span class="prelude-val">Some</span>(ready)) = (set, ready) <span class="kw">else </span>{
+<a href=#2214 id=2214 data-nosnippet>2214</a>                <span class="kw">continue</span>;
+<a href=#2215 id=2215 data-nosnippet>2215</a>            };
+<a href=#2216 id=2216 data-nosnippet>2216</a>            <span class="kw">let </span>total = i64::try_from(ready.len()).unwrap_or(i64::MAX);
+<a href=#2217 id=2217 data-nosnippet>2217</a>            set.stem.set_number(interp, <span class="string">b"0"</span>, total);
+<a href=#2218 id=2218 data-nosnippet>2218</a>            <span class="kw">for </span>(index, fd) <span class="kw">in </span>ready.into_iter().enumerate() {
+<a href=#2219 id=2219 data-nosnippet>2219</a>                set.stem
+<a href=#2220 id=2220 data-nosnippet>2220</a>                    .set_number(interp, (index + <span class="number">1</span>).to_string().as_bytes(), i128::from(fd));
+<a href=#2221 id=2221 data-nosnippet>2221</a>            }
+<a href=#2222 id=2222 data-nosnippet>2222</a>        }
+<a href=#2223 id=2223 data-nosnippet>2223</a>    }
+<a href=#2224 id=2224 data-nosnippet>2224</a>    answer(interp, <span class="prelude-val">Ok</span>(i64::try_from(count).unwrap_or(i64::MAX)))
+<a href=#2225 id=2225 data-nosnippet>2225</a>}
+<a href=#2226 id=2226 data-nosnippet>2226</a>
+<a href=#2227 id=2227 data-nosnippet>2227</a><span class="attr">#[cfg(all(test, unix))]
+<a href=#2228 id=2228 data-nosnippet>2228</a></span><span class="kw">mod </span>tests {
+<a href=#2229 id=2229 data-nosnippet>2229</a>    <span class="kw">use </span>std::os::fd::AsRawFd <span class="kw">as _</span>;
 <a href=#2230 id=2230 data-nosnippet>2230</a>
-<a href=#2231 id=2231 data-nosnippet>2231</a>    <span class="doccomment">/// A blocking listening socket whose connection another accept took is
-<a href=#2232 id=2232 data-nosnippet>2232</a>    /// tried without blocking (PR 4 review M3): `EAGAIN` at once, the socket
-<a href=#2233 id=2233 data-nosnippet>2233</a>    /// left blocking, and a later connection accepted.
-<a href=#2234 id=2234 data-nosnippet>2234</a>    </span><span class="attr">#[test]
-<a href=#2235 id=2235 data-nosnippet>2235</a>    </span><span class="kw">fn </span>an_accept_that_finds_no_connection_does_not_block() {
-<a href=#2236 id=2236 data-nosnippet>2236</a>        <span class="kw">let </span>listener = std::net::TcpListener::bind(<span class="string">"127.0.0.1:0"</span>).expect(<span class="string">"a listener"</span>);
-<a href=#2237 id=2237 data-nosnippet>2237</a>        <span class="kw">let </span>fd = listener.as_raw_fd();
-<a href=#2238 id=2238 data-nosnippet>2238</a>        <span class="macro">assert_eq!</span>(try_accept(fd).err(), <span class="prelude-val">Some</span>(EAGAIN));
-<a href=#2239 id=2239 data-nosnippet>2239</a>        <span class="macro">assert_eq!</span>(with_socket(fd, |socket| <span class="prelude-val">Ok</span>(blocks(socket))), <span class="prelude-val">Ok</span>(<span class="bool-val">true</span>));
-<a href=#2240 id=2240 data-nosnippet>2240</a>        <span class="kw">let </span>_client = connected(<span class="kw-2">&amp;</span>listener);
-<a href=#2241 id=2241 data-nosnippet>2241</a>        <span class="macro">assert!</span>(try_accept(fd).is_ok());
-<a href=#2242 id=2242 data-nosnippet>2242</a>    }
-<a href=#2243 id=2243 data-nosnippet>2243</a>
-<a href=#2244 id=2244 data-nosnippet>2244</a>    <span class="doccomment">/// A client connected to `listener`, once the connection is in its accept
-<a href=#2245 id=2245 data-nosnippet>2245</a>    /// queue: it may reach the queue after `connect` returns.
-<a href=#2246 id=2246 data-nosnippet>2246</a>    </span><span class="kw">fn </span>connected(listener: <span class="kw-2">&amp;</span>std::net::TcpListener) -&gt; std::net::TcpStream {
-<a href=#2247 id=2247 data-nosnippet>2247</a>        <span class="kw">let </span>client = std::net::TcpStream::connect(listener.local_addr().expect(<span class="string">"an address"</span>))
-<a href=#2248 id=2248 data-nosnippet>2248</a>            .expect(<span class="string">"a connection"</span>);
-<a href=#2249 id=2249 data-nosnippet>2249</a>        <span class="kw">let </span><span class="kw-2">mut </span>ready = [PollFd::new(listener, PollFlags::IN)];
-<a href=#2250 id=2250 data-nosnippet>2250</a>        <span class="kw">let </span>five_seconds = rustix::event::Timespec {
-<a href=#2251 id=2251 data-nosnippet>2251</a>            tv_sec: <span class="number">5</span>,
-<a href=#2252 id=2252 data-nosnippet>2252</a>            tv_nsec: <span class="number">0</span>,
-<a href=#2253 id=2253 data-nosnippet>2253</a>        };
-<a href=#2254 id=2254 data-nosnippet>2254</a>        rustix::event::poll(<span class="kw-2">&amp;mut </span>ready, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>five_seconds)).expect(<span class="string">"a poll"</span>);
-<a href=#2255 id=2255 data-nosnippet>2255</a>        client
-<a href=#2256 id=2256 data-nosnippet>2256</a>    }
-<a href=#2257 id=2257 data-nosnippet>2257</a>
-<a href=#2258 id=2258 data-nosnippet>2258</a>    <span class="doccomment">/// A blocking listening socket's connection is accepted blocking on every
-<a href=#2259 id=2259 data-nosnippet>2259</a>    /// host, the toggle that tried it without blocking undone. A non-blocking
-<a href=#2260 id=2260 data-nosnippet>2260</a>    /// one's, the program's own choice, is accepted as the host's `accept`
-<a href=#2261 id=2261 data-nosnippet>2261</a>    /// gives it: blocking on Linux, non-blocking where the mode is inherited.
-<a href=#2262 id=2262 data-nosnippet>2262</a>    </span><span class="attr">#[test]
-<a href=#2263 id=2263 data-nosnippet>2263</a>    </span><span class="kw">fn </span>an_accepted_socket_has_the_mode_the_host_gives_it() {
-<a href=#2264 id=2264 data-nosnippet>2264</a>        <span class="kw">use </span>std::os::fd::AsFd <span class="kw">as _</span>;
-<a href=#2265 id=2265 data-nosnippet>2265</a>        <span class="kw">for </span>listener_blocks <span class="kw">in </span>[<span class="bool-val">true</span>, <span class="bool-val">false</span>] {
-<a href=#2266 id=2266 data-nosnippet>2266</a>            <span class="kw">let </span>listener = std::net::TcpListener::bind(<span class="string">"127.0.0.1:0"</span>).expect(<span class="string">"a listener"</span>);
-<a href=#2267 id=2267 data-nosnippet>2267</a>            listener
-<a href=#2268 id=2268 data-nosnippet>2268</a>                .set_nonblocking(!listener_blocks)
-<a href=#2269 id=2269 data-nosnippet>2269</a>                .expect(<span class="string">"the listener's mode"</span>);
-<a href=#2270 id=2270 data-nosnippet>2270</a>            <span class="kw">let </span>_client = connected(<span class="kw-2">&amp;</span>listener);
-<a href=#2271 id=2271 data-nosnippet>2271</a>            <span class="kw">let </span>accepted = try_accept(listener.as_raw_fd()).expect(<span class="string">"the connection"</span>);
-<a href=#2272 id=2272 data-nosnippet>2272</a>            <span class="kw">let </span>expected = listener_blocks || !<span class="kw">crate</span>::host::ACCEPT_INHERITS_NONBLOCK;
-<a href=#2273 id=2273 data-nosnippet>2273</a>            <span class="macro">assert_eq!</span>(
-<a href=#2274 id=2274 data-nosnippet>2274</a>                blocks(accepted.socket.as_fd()),
-<a href=#2275 id=2275 data-nosnippet>2275</a>                expected,
-<a href=#2276 id=2276 data-nosnippet>2276</a>                <span class="string">"listener blocking: {listener_blocks}"
-<a href=#2277 id=2277 data-nosnippet>2277</a>            </span>);
-<a href=#2278 id=2278 data-nosnippet>2278</a>        }
-<a href=#2279 id=2279 data-nosnippet>2279</a>    }
-<a href=#2280 id=2280 data-nosnippet>2280</a>}
+<a href=#2231 id=2231 data-nosnippet>2231</a>    <span class="kw">use </span>std::net::Ipv4Addr;
+<a href=#2232 id=2232 data-nosnippet>2232</a>
+<a href=#2233 id=2233 data-nosnippet>2233</a>    <span class="kw">use </span>rustix::event::{PollFd, PollFlags};
+<a href=#2234 id=2234 data-nosnippet>2234</a>
+<a href=#2235 id=2235 data-nosnippet>2235</a>    <span class="kw">use super</span>::{EAGAIN, blocks, host_id, try_accept, with_socket};
+<a href=#2236 id=2236 data-nosnippet>2236</a>
+<a href=#2237 id=2237 data-nosnippet>2237</a>    <span class="doccomment">/// `SockGetHostId` answers the first address not beginning `127`, and
+<a href=#2238 id=2238 data-nosnippet>2238</a>    /// never examines the last interface, so an address there alone is not
+<a href=#2239 id=2239 data-nosnippet>2239</a>    /// found.
+<a href=#2240 id=2240 data-nosnippet>2240</a>    </span><span class="attr">#[test]
+<a href=#2241 id=2241 data-nosnippet>2241</a>    </span><span class="kw">fn </span>the_host_id_skips_loopback_and_never_examines_the_last_interface() {
+<a href=#2242 id=2242 data-nosnippet>2242</a>        <span class="kw">let </span>lo = Ipv4Addr::new(<span class="number">127</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">1</span>);
+<a href=#2243 id=2243 data-nosnippet>2243</a>        <span class="kw">let </span>a = Ipv4Addr::new(<span class="number">10</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">5</span>);
+<a href=#2244 id=2244 data-nosnippet>2244</a>        <span class="kw">let </span>b = Ipv4Addr::new(<span class="number">192</span>, <span class="number">168</span>, <span class="number">1</span>, <span class="number">2</span>);
+<a href=#2245 id=2245 data-nosnippet>2245</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[lo, a, b]).as_deref(), <span class="prelude-val">Some</span>(<span class="string">"10.0.0.5"</span>));
+<a href=#2246 id=2246 data-nosnippet>2246</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[a, b]).as_deref(), <span class="prelude-val">Some</span>(<span class="string">"10.0.0.5"</span>));
+<a href=#2247 id=2247 data-nosnippet>2247</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[lo, a]), <span class="prelude-val">None</span>);
+<a href=#2248 id=2248 data-nosnippet>2248</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[a]), <span class="prelude-val">None</span>);
+<a href=#2249 id=2249 data-nosnippet>2249</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[]), <span class="prelude-val">None</span>);
+<a href=#2250 id=2250 data-nosnippet>2250</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[lo, Ipv4Addr::new(<span class="number">127</span>, <span class="number">9</span>, <span class="number">9</span>, <span class="number">9</span>), a]), <span class="prelude-val">None</span>);
+<a href=#2251 id=2251 data-nosnippet>2251</a>    }
+<a href=#2252 id=2252 data-nosnippet>2252</a>
+<a href=#2253 id=2253 data-nosnippet>2253</a>    <span class="doccomment">/// A blocking listening socket whose connection another accept took is
+<a href=#2254 id=2254 data-nosnippet>2254</a>    /// tried without blocking (PR 4 review M3): `EAGAIN` at once, the socket
+<a href=#2255 id=2255 data-nosnippet>2255</a>    /// left blocking, and a later connection accepted.
+<a href=#2256 id=2256 data-nosnippet>2256</a>    </span><span class="attr">#[test]
+<a href=#2257 id=2257 data-nosnippet>2257</a>    </span><span class="kw">fn </span>an_accept_that_finds_no_connection_does_not_block() {
+<a href=#2258 id=2258 data-nosnippet>2258</a>        <span class="kw">let </span>listener = std::net::TcpListener::bind(<span class="string">"127.0.0.1:0"</span>).expect(<span class="string">"a listener"</span>);
+<a href=#2259 id=2259 data-nosnippet>2259</a>        <span class="kw">let </span>fd = listener.as_raw_fd();
+<a href=#2260 id=2260 data-nosnippet>2260</a>        <span class="macro">assert_eq!</span>(try_accept(fd).err(), <span class="prelude-val">Some</span>(EAGAIN));
+<a href=#2261 id=2261 data-nosnippet>2261</a>        <span class="macro">assert_eq!</span>(with_socket(fd, |socket| <span class="prelude-val">Ok</span>(blocks(socket))), <span class="prelude-val">Ok</span>(<span class="bool-val">true</span>));
+<a href=#2262 id=2262 data-nosnippet>2262</a>        <span class="kw">let </span>_client = connected(<span class="kw-2">&amp;</span>listener);
+<a href=#2263 id=2263 data-nosnippet>2263</a>        <span class="macro">assert!</span>(try_accept(fd).is_ok());
+<a href=#2264 id=2264 data-nosnippet>2264</a>    }
+<a href=#2265 id=2265 data-nosnippet>2265</a>
+<a href=#2266 id=2266 data-nosnippet>2266</a>    <span class="doccomment">/// A client connected to `listener`, once the connection is in its accept
+<a href=#2267 id=2267 data-nosnippet>2267</a>    /// queue: it may reach the queue after `connect` returns.
+<a href=#2268 id=2268 data-nosnippet>2268</a>    </span><span class="kw">fn </span>connected(listener: <span class="kw-2">&amp;</span>std::net::TcpListener) -&gt; std::net::TcpStream {
+<a href=#2269 id=2269 data-nosnippet>2269</a>        <span class="kw">let </span>client = std::net::TcpStream::connect(listener.local_addr().expect(<span class="string">"an address"</span>))
+<a href=#2270 id=2270 data-nosnippet>2270</a>            .expect(<span class="string">"a connection"</span>);
+<a href=#2271 id=2271 data-nosnippet>2271</a>        <span class="kw">let </span><span class="kw-2">mut </span>ready = [PollFd::new(listener, PollFlags::IN)];
+<a href=#2272 id=2272 data-nosnippet>2272</a>        <span class="kw">let </span>five_seconds = rustix::event::Timespec {
+<a href=#2273 id=2273 data-nosnippet>2273</a>            tv_sec: <span class="number">5</span>,
+<a href=#2274 id=2274 data-nosnippet>2274</a>            tv_nsec: <span class="number">0</span>,
+<a href=#2275 id=2275 data-nosnippet>2275</a>        };
+<a href=#2276 id=2276 data-nosnippet>2276</a>        rustix::event::poll(<span class="kw-2">&amp;mut </span>ready, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>five_seconds)).expect(<span class="string">"a poll"</span>);
+<a href=#2277 id=2277 data-nosnippet>2277</a>        client
+<a href=#2278 id=2278 data-nosnippet>2278</a>    }
+<a href=#2279 id=2279 data-nosnippet>2279</a>
+<a href=#2280 id=2280 data-nosnippet>2280</a>    <span class="doccomment">/// A blocking listening socket's connection is accepted blocking on every
+<a href=#2281 id=2281 data-nosnippet>2281</a>    /// host, the toggle that tried it without blocking undone. A non-blocking
+<a href=#2282 id=2282 data-nosnippet>2282</a>    /// one's, the program's own choice, is accepted as the host's `accept`
+<a href=#2283 id=2283 data-nosnippet>2283</a>    /// gives it: blocking on Linux, non-blocking where the mode is inherited.
+<a href=#2284 id=2284 data-nosnippet>2284</a>    </span><span class="attr">#[test]
+<a href=#2285 id=2285 data-nosnippet>2285</a>    </span><span class="kw">fn </span>an_accepted_socket_has_the_mode_the_host_gives_it() {
+<a href=#2286 id=2286 data-nosnippet>2286</a>        <span class="kw">use </span>std::os::fd::AsFd <span class="kw">as _</span>;
+<a href=#2287 id=2287 data-nosnippet>2287</a>        <span class="kw">for </span>listener_blocks <span class="kw">in </span>[<span class="bool-val">true</span>, <span class="bool-val">false</span>] {
+<a href=#2288 id=2288 data-nosnippet>2288</a>            <span class="kw">let </span>listener = std::net::TcpListener::bind(<span class="string">"127.0.0.1:0"</span>).expect(<span class="string">"a listener"</span>);
+<a href=#2289 id=2289 data-nosnippet>2289</a>            listener
+<a href=#2290 id=2290 data-nosnippet>2290</a>                .set_nonblocking(!listener_blocks)
+<a href=#2291 id=2291 data-nosnippet>2291</a>                .expect(<span class="string">"the listener's mode"</span>);
+<a href=#2292 id=2292 data-nosnippet>2292</a>            <span class="kw">let </span>_client = connected(<span class="kw-2">&amp;</span>listener);
+<a href=#2293 id=2293 data-nosnippet>2293</a>            <span class="kw">let </span>accepted = try_accept(listener.as_raw_fd()).expect(<span class="string">"the connection"</span>);
+<a href=#2294 id=2294 data-nosnippet>2294</a>            <span class="kw">let </span>expected = listener_blocks || !<span class="kw">crate</span>::host::ACCEPT_INHERITS_NONBLOCK;
+<a href=#2295 id=2295 data-nosnippet>2295</a>            <span class="macro">assert_eq!</span>(
+<a href=#2296 id=2296 data-nosnippet>2296</a>                blocks(accepted.socket.as_fd()),
+<a href=#2297 id=2297 data-nosnippet>2297</a>                expected,
+<a href=#2298 id=2298 data-nosnippet>2298</a>                <span class="string">"listener blocking: {listener_blocks}"
+<a href=#2299 id=2299 data-nosnippet>2299</a>            </span>);
+<a href=#2300 id=2300 data-nosnippet>2300</a>        }
+<a href=#2301 id=2301 data-nosnippet>2301</a>    }
+<a href=#2302 id=2302 data-nosnippet>2302</a>}
 </code></pre></div></section></main></body></html>
