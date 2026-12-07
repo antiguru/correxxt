@@ -33,6 +33,7 @@ fn run(program: &str, limit: Option<&str>) -> String {
 }
 
 // spec: env.invocation.heap-limit, env.invocation.heap-limit.raise
+// spec: class.mapcollection.new.resources
 /// The cases under `tests/heap_limit/`: `run limit=SIZE` runs its input as a
 /// program with `REXX_HEAP_LIMIT` set to `SIZE`, and `parse` reads its input
 /// as a `REXX_HEAP_LIMIT` value. `REWRITE=1` re-records them.

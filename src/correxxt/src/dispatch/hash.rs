@@ -977,7 +977,16 @@ pub(super) fn initialize_store(
     if kind_of_class(interp, class).has(HashKind::STORE_HOLDER) {
         // Only the capacity is kept: [`store_of`] builds the store at that
         // size when something first needs one, and a read that finds nothing
-        // answers the same without it.
+        // answers the same without it. A size past the default is checked
+        // now against the heap bound and the host, without building the
+        // store, so that one neither grants raises 5.0 at `new`
+        // (r[class.mapcollection.new.resources]).
+        if capacity > store::DEFAULT_CAPACITY {
+            interp.admit_bytes(
+                store_slot_count(capacity).saturating_mul(correxxt_core::SLOT_BYTES),
+            )?;
+            store::reserve_store(capacity)?;
+        }
         keep_capacity(interp, receiver, capacity);
     }
     Ok(())
@@ -1041,7 +1050,7 @@ pub(crate) fn store_item(interp: &mut Interp, receiver: ObjRef, index: ObjRef) -
 pub(crate) fn new_directory(interp: &mut Interp, capacity: usize) -> Result<ObjRef, Failure> {
     let class = interp.object_model().directory;
     let directory = new_instance(interp, class)?;
-    install_store(interp, directory, CONTENTS, capacity);
+    install_store(interp, directory, CONTENTS, capacity)?;
     Ok(directory)
 }
 
@@ -1049,7 +1058,7 @@ pub(crate) fn new_directory(interp: &mut Interp, capacity: usize) -> Result<ObjR
 pub(crate) fn new_string_table(interp: &mut Interp) -> Result<ObjRef, Failure> {
     let class = interp.object_model().string_table;
     let table = new_instance(interp, class)?;
-    install_store(interp, table, CONTENTS, MINIMUM_ENTRIES);
+    install_store(interp, table, CONTENTS, MINIMUM_ENTRIES)?;
     Ok(table)
 }
 
@@ -1715,7 +1724,7 @@ pub(super) fn native_bag_of(
     }
     let object = new_instance(interp, class)?;
     interp.roots.activity_mut().push_temp(object);
-    install_store(interp, object, CONTENTS, MINIMUM_ENTRIES);
+    install_store(interp, object, CONTENTS, MINIMUM_ENTRIES)?;
     let caller = interp.caller();
     interp.send_message(object, super::INIT, None, &[], caller)?;
     for argument in args.iter().flatten() {
@@ -1740,7 +1749,7 @@ pub(super) fn native_set_of(
     }
     let object = new_instance(interp, class)?;
     interp.roots.activity_mut().push_temp(object);
-    install_store(interp, object, CONTENTS, MINIMUM_ENTRIES);
+    install_store(interp, object, CONTENTS, MINIMUM_ENTRIES)?;
     let caller = interp.caller();
     interp.send_message(object, super::INIT, None, &[], caller)?;
     for argument in args.iter().flatten() {

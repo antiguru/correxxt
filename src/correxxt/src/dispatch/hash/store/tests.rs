@@ -443,6 +443,28 @@ fn mass_removal_compacts_without_losing_entries() {
 }
 
 #[test]
+fn the_capacity_is_two_thirds_of_the_slots_up_to_the_most() {
+    // On a 32-bit `usize`, `MAXIMUM_SLOTS * 2` overflows, which a debug build
+    // panics on: `.Directory~new(715827883)` reaches that size.
+    let mut slots = MINIMUM_SLOTS;
+    loop {
+        for slots in [slots, slots - 1, slots + 1] {
+            let expected = u64::try_from(slots).expect("fits") * 2 / 3;
+            assert_eq!(
+                u64::try_from(capacity_of(slots)).expect("fits"),
+                expected,
+                "{slots}"
+            );
+        }
+        if slots == MAXIMUM_SLOTS {
+            break;
+        }
+        slots *= 2;
+    }
+    assert_eq!(slots_for(usize::MAX), MAXIMUM_SLOTS);
+}
+
+#[test]
 fn packed_counts_round_trip_at_their_limits() {
     for (used, live) in [
         (0, 0),

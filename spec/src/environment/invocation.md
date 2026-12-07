@@ -88,7 +88,8 @@ frames and translated programs, are not counted.
 
 r[env.invocation.heap-limit.raise]
 Under a bound, a single request for more than the bound, for an array, a
-buffer or a string sized by a number the program gives, raises `SYNTAX 5.0`
+buffer, a string or a [map collection](r:class.mapcollection.new.resources)
+sized by a number the program gives, raises `SYNTAX 5.0`
 where it is made. Memory that grows past the bound otherwise raises
 `SYNTAX 5.0` at the end of a clause of a program the run was given, not of
 the interpreter's own library, once a collection of unreachable objects has

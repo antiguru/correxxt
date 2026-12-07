@@ -53,6 +53,16 @@ MapCollection 1 Collection
 1 0
 ```
 
+r[class.mapcollection.new.resources]
+The size that `new` takes for a `Table`, an `IdentityTable`, a `Set`, a
+`Relation`, a `Bag`, a `Directory`, a `StringTable` or a `Properties` is
+the number of entries it is built to hold. A size whose storage the host
+refuses to allocate, or one larger than
+[the heap bound](r:env.invocation.heap-limit.raise) allows, raises `SYNTAX
+5.0` at that `new`, before anything is stored. A host that grants storage it
+cannot back may end the program as the entries are stored instead, as running
+out of memory is best effort.
+
 ## Class methods
 
 ### of
