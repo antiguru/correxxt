@@ -573,7 +573,8 @@ impl Interp {
                                         clause,
                                         "TraceClause",
                                     );
-                                    if !stale && !self.echo_withheld(code, usize::cast_from(*index)) {
+                                    if !stale && !self.echo_withheld(code, usize::cast_from(*index))
+                                    {
                                         #[cfg(test)]
                                         count_trace_op_echo();
                                         // The indent this clause's own entry
