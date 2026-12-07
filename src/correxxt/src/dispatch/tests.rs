@@ -701,6 +701,12 @@ fn a_native_row_on_a_receiver_of_another_class_refuses_its_type() {
         ("stackframe", "EXECUTABLE", "StackFrame"),
         ("method", "ANNOTATIONS", "Method"),
         ("package", "ANNOTATIONS", "Package"),
+        ("method", "SOURCE", "Method"),
+        ("method", "ISGUARDED", "Method"),
+        ("method", "SETPROTECTED", "Method"),
+        ("method", "PACKAGE", "Method"),
+        ("routine", "SOURCE", "Routine"),
+        ("routine", "CALL", "Routine"),
     ] {
         let (code, stdout, stderr) = run(class, method);
         assert_eq!((code, stdout.as_str()), (158, ""), "{class}~{method}");
