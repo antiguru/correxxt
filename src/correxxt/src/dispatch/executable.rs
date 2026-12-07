@@ -91,7 +91,7 @@ impl Interp {
 fn source_of(interp: &mut Interp, receiver: ObjRef) -> Result<ExecutableSource, Failure> {
     match interp.executable_sources.get(&receiver) {
         Some(record) => Ok(record.source),
-        None => Err(unrecorded(interp, receiver)),
+        None => Err(unrecorded(interp, receiver, "Method")),
     }
 }
 
@@ -99,8 +99,10 @@ fn source_of(interp: &mut Interp, receiver: ObjRef) -> Result<ExecutableSource, 
 /// `Routine` object always has one, so for one of those it is an internal
 /// inconsistency. Any other receiver got here through a method borrowed by
 /// `define`, `setMethod`, `enhanced` or `run`, which refuses it with 98.907
-/// naming the class the method came from (r[class.object.borrowed-native]).
-fn unrecorded(interp: &mut Interp, receiver: ObjRef) -> Failure {
+/// naming the class the method came from (r[class.object.borrowed-native]),
+/// or `kind` where no borrowed method runs, as when a library's native code
+/// calls a routine that is not one.
+fn unrecorded(interp: &mut Interp, receiver: ObjRef, kind: &str) -> Failure {
     let executable = [interp.method_class(), interp.routine_class()];
     let is_executable = interp.class_of_value(receiver).is_some_and(|of| {
         executable
@@ -110,7 +112,7 @@ fn unrecorded(interp: &mut Interp, receiver: ObjRef) -> Failure {
     if is_executable {
         Loud::unrecorded_executable().into()
     } else {
-        Raised::receiver_kind(&interp.receiver_kind_name("Method")).into()
+        Raised::receiver_kind(&interp.receiver_kind_name(kind)).into()
     }
 }
 
@@ -654,7 +656,7 @@ fn begin_routine(
     sent: (&[u8], &[Option<ObjRef>]),
 ) -> Result<NativeStarted, Failure> {
     let Some(record) = interp.executable_sources.get(&receiver).copied() else {
-        return Err(unrecorded(interp, receiver));
+        return Err(unrecorded(interp, receiver, "Routine"));
     };
     // A library routine runs under its own table spelling, which is the name
     // `Routine~call` passes: measured, `r~call(1, 2, 3)` over `RxCalcSqrt` is
