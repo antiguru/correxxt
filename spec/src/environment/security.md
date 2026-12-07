@@ -866,30 +866,32 @@ trap is reported at the clause that ended the owner: the `EXIT` or `RETURN`,
 or the clause that called the routine or ran the `INTERPRET` holding it. Its
 traceback line has the indent of the outermost loop, labelled `DO` or `SELECT`
 holding that clause, or the clause's own indent where none does, as the
-second, third and tenth examples show. Where FINALLY clauses ran as the
-`EXIT` or `RETURN` left their blocks, the clause named is still the one that
-ended the owner, and its indent is worked out in the same way from the `END`
-of the outermost block with a FINALLY clause holding it, the last clause the
-owner ran, as the ninth example shows. Where the `CLOSE` method is Rexx code
-that fails, its own lines come first in the traceback, above the owner's, as
-the ninth and tenth examples show. Where the close replaces an error the owner
-was ending on, the report, the condition's traceback and its stack frames keep
-that error's levels below the close's own: the clauses it was raised at in an
-internal routine or an `INTERPRET` string of the owner, and then the owner's
-clause, at its own indent, and the condition's `POSITION` is the line of the
-first of those clauses, as the eleventh example shows. Where the code ran off
-its end, the error is reported at the last clause it ran, with no indent, as
-every block has been left. That clause is the `END` of the outermost `DO` or
-`LOOP` holding the last clause the code reached, as each such block ran its
-`END` on the way out, or that clause itself where none holds it, as the fourth
-and fifth examples show. A `LEAVE` skips the `END` of the block it leaves and
-of every block inside that one, so only the blocks holding the block it leaves
-count, as the sixth example shows. An `ITERATE` whose loop then ends counts the
-same way, with the loop it iterates in place of that block, as the seventh
-example shows. A `SELECT` runs its `END` only where its `OTHERWISE` ran, so
-only then can that `END` be the clause named, as the eighth example shows;
-after a `WHEN` branch it is the last clause of the branch. The clause named is
-always one that ran ([the deviation](r:env.security.stream.deviation.202)).
+second, third and tenth examples show. Where FINALLY clauses ran as the `EXIT`
+or `RETURN` left their blocks, the clause named is still the one that ended the
+owner, and its indent is worked out in the same way from the `END` of the
+outermost block with a FINALLY clause holding it, the last clause the owner
+ran, as the ninth example shows. The condition's `POSITION` and the owner's
+stack frame name the line of that clause too, as the eleventh example shows.
+Where the `CLOSE` method is Rexx code that fails, its own lines come first in
+the traceback, above the owner's, as the ninth and tenth examples show. Where
+the close replaces an error the owner was ending on, the report, the
+condition's traceback and its stack frames keep that error's levels below the
+close's own: the clauses it was raised at in an internal routine or an
+`INTERPRET` string of the owner, and then the owner's clause, at its own
+indent, and the condition's `POSITION` is the line of the first of those
+clauses, as the twelfth example shows. Where the code ran off its end, the
+error is reported at the last clause it ran, with no indent, as every block has
+been left. That clause is the `END` of the outermost `DO` or `LOOP` holding the
+last clause the code reached, as each such block ran its `END` on the way out,
+or that clause itself where none holds it, as the fourth and fifth examples
+show. A `LEAVE` skips the `END` of the block it leaves and of every block
+inside that one, so only the blocks holding the block it leaves count, as the
+sixth example shows. An `ITERATE` whose loop then ends counts the same way,
+with the loop it iterates in place of that block, as the seventh example shows.
+A `SELECT` runs its `END` only where its `OTHERWISE` ran, so only then can that
+`END` be the clause named, as the eighth example shows; after a `WHEN` branch
+it is the last clause of the branch. The clause named is always one that ran
+([the deviation](r:env.security.stream.deviation.202)).
 
 ```rexx
 src = 'call lineout "envsec_cleanup.tmp", "a line"'
@@ -1296,6 +1298,47 @@ f: exit 4
 write a line
     30 *-* raise syntax 98.900 array('no close')
      8 *-*   x = f()
+```
+
+```rexx
+line = 'call lineout "envsec_held.tmp", "a line"'
+call try .array~of(line, 'do', 'exit', 'finally', 'nop', 'end')
+call try .array~of(line, 'do i = 1 to 1', 'do', 'exit 5', 'finally', 'nop', 'end', -
+  'end')
+exit
+try: procedure
+  use arg src
+  r = .method~new('run', src)
+  r~setSecurityManager(.manager~new)
+  signal on syntax name failed
+  .worker~new(r)~run
+  return
+failed:
+  say condition('o')~code condition('o')~position
+  say condition('o')~traceback~firstItem
+  say condition('o')~stackFrames~firstItem~line
+  return
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+::class manager
+::method stream
+  use arg info
+  info~stream = .noClose~new
+  return 1
+::class noClose
+::method lineOut
+  return 0
+```
+
+```output
+97.1 3
+     3 *-* exit
+3
+97.1 4
+     4 *-* exit 5
+4
 ```
 
 ```rexx
