@@ -18,6 +18,16 @@ fetch() { # URL SHA256 FILE
     echo "$2  $3" | sha256sum -c --quiet
 }
 
+# Before the corpus moved here it was fetched into corpus/ at the root, which now holds the
+# checked-in corpus. A fetched tree left there would be added with it, and PPWizard may not be
+# distributed in part.
+for old in corpus/ppwizard corpus/rexx-parser corpus/downloads; do
+    if [ -e "$old" ]; then
+        echo "$old is left from an earlier fetch: move it into $dir/ or delete it" >&2
+        exit 1
+    fi
+done
+
 mkdir -p $dir/downloads
 fetch "$PPWIZARD_URL" "$PPWIZARD_SHA256" $dir/downloads/ppwall.zip
 fetch "$PARSER_URL" "$PARSER_SHA256" $dir/downloads/rexx-parser.tar.gz
