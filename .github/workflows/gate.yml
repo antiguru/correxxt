@@ -86,7 +86,7 @@ jobs:
       - id: key
         # The same key as the Test Suite's `third-party` job, so either workflow's build serves
         # the other.
-        run: echo "key=third-party-ubuntu-26.04-$(git rev-parse HEAD:third_party/ooRexx)-${{ hashFiles('scripts/setup-third-party.sh') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=third-party-ubuntu-26.04-$(git rev-parse HEAD:third_party/ooRexx)-${{ hashFiles('scripts/setup-third-party.sh') }}-$(printf %s "$GITHUB_WORKSPACE" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - id: cache
         uses: actions/cache@v6
         with:

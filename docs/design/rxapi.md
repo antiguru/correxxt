@@ -69,8 +69,9 @@ A per-user table of compiled routines, each with a name and a search position: 1
 and files) or 2 (after). Any other stored position is never found by a call. `RexxAddMacro`
 translates the file in the calling process and returns 7 for anything it cannot read or compile.
 Save and load use the caller's file system and current directory. The saved file layout is
-interrexx's own (a 16-byte text, a signature, a count, then per macro its name, position and image,
-length-prefixed and little-endian); a file written by ooRexx is refused as invalid. A listed save
+interrexx's own (a 16-byte text, a signature, a count, then per macro its name and image, each
+length-prefixed, and its position, all little-endian); a file written by ooRexx is refused as
+invalid. A listed save
 past 256 MiB of images returns 1. Load with a name list loads only those names.
 
 ## The service process
