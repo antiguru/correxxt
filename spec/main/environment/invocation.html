@@ -250,7 +250,8 @@ the slots of collections; the interpreter's own structures, such as its
 frames and translated programs, are not counted.</p>
 <div class="rule" id="r-env.invocation.heap-limit.raise"><a href="#r-env.invocation.heap-limit.raise">[env.invocation.heap-limit.raise]</a></div>
 <p>Under a bound, a single request for more than the bound, for an array, a
-buffer or a string sized by a number the program gives, raises <code>SYNTAX 5.0</code>
+buffer, a string or a <a href="../classes/mapcollection.html#r-class.mapcollection.new.resources">map collection</a>
+sized by a number the program gives, raises <code>SYNTAX 5.0</code>
 where it is made. Memory that grows past the bound otherwise raises
 <code>SYNTAX 5.0</code> at the end of a clause of a program the run was given, not of
 the interpreter's own library, once a collection of unreachable objects has

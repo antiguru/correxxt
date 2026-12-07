@@ -51167,6 +51167,14 @@ say .store~hasMethod('OF') .store~new~hasMethod('OF')
 1 1 1
 1 0
 </code></pre>
+<div class="rule" id="r-class.mapcollection.new.resources"><a href="classes/mapcollection.html#r-class.mapcollection.new.resources">[class.mapcollection.new.resources]</a></div>
+<p>The size that <code>new</code> takes for a <code>Table</code>, an <code>IdentityTable</code>, a <code>Set</code>, a
+<code>Relation</code>, a <code>Bag</code>, a <code>Directory</code>, a <code>StringTable</code> or a <code>Properties</code> is
+the number of entries it is built to hold. A size whose storage the host
+refuses to allocate, or one larger than
+<a href="classes/../environment/invocation.html#r-env.invocation.heap-limit.raise">the heap bound</a> allows, raises <code>SYNTAX 5.0</code> at that <code>new</code>, before anything is stored. A host that grants storage it
+cannot back may end the program as the entries are stored instead, as running
+out of memory is best effort.</p>
 <h2 id="class-methods-7"><a class="header" href="#class-methods-7">Class methods</a></h2>
 <h3 id="of"><a class="header" href="#of">of</a></h3>
 <div class="rule" id="r-class.mapcollection.of"><a href="classes/mapcollection.html#r-class.mapcollection.of">[class.mapcollection.of]</a></div>
@@ -96486,7 +96494,8 @@ the slots of collections; the interpreter's own structures, such as its
 frames and translated programs, are not counted.</p>
 <div class="rule" id="r-env.invocation.heap-limit.raise"><a href="environment/invocation.html#r-env.invocation.heap-limit.raise">[env.invocation.heap-limit.raise]</a></div>
 <p>Under a bound, a single request for more than the bound, for an array, a
-buffer or a string sized by a number the program gives, raises <code>SYNTAX 5.0</code>
+buffer, a string or a <a href="environment/../classes/mapcollection.html#r-class.mapcollection.new.resources">map collection</a>
+sized by a number the program gives, raises <code>SYNTAX 5.0</code>
 where it is made. Memory that grows past the bound otherwise raises
 <code>SYNTAX 5.0</code> at the end of a clause of a program the run was given, not of
 the interpreter's own library, once a collection of unreachable objects has

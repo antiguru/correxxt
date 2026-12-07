@@ -214,6 +214,14 @@ say .store~hasMethod('OF') .store~new~hasMethod('OF')
 1 1 1
 1 0
 </code></pre>
+<div class="rule" id="r-class.mapcollection.new.resources"><a href="#r-class.mapcollection.new.resources">[class.mapcollection.new.resources]</a></div>
+<p>The size that <code>new</code> takes for a <code>Table</code>, an <code>IdentityTable</code>, a <code>Set</code>, a
+<code>Relation</code>, a <code>Bag</code>, a <code>Directory</code>, a <code>StringTable</code> or a <code>Properties</code> is
+the number of entries it is built to hold. A size whose storage the host
+refuses to allocate, or one larger than
+<a href="../environment/invocation.html#r-env.invocation.heap-limit.raise">the heap bound</a> allows, raises <code>SYNTAX 5.0</code> at that <code>new</code>, before anything is stored. A host that grants storage it
+cannot back may end the program as the entries are stored instead, as running
+out of memory is best effort.</p>
 <h2 id="class-methods"><a class="header" href="#class-methods">Class methods</a></h2>
 <h3 id="of"><a class="header" href="#of">of</a></h3>
 <div class="rule" id="r-class.mapcollection.of"><a href="#r-class.mapcollection.of">[class.mapcollection.of]</a></div>
