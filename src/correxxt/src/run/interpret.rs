@@ -101,7 +101,8 @@ impl Interp {
         }
         let flow = match ran {
             Ok(flow) => flow,
-            Err(failure) => {
+            Err(mut failure) => {
+                super::mark_level_left(&mut failure, true);
                 self.capture_fragment_frame(&failure);
                 self.seal_site_level();
                 return Err(failure);

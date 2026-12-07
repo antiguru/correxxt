@@ -858,7 +858,8 @@ raises `SYNTAX 97.1`. A condition raised by `CLOSE` can be trapped in the
 owning method or program.
 The order of the close messages is unspecified. Every replacement is closed
 even if some closes fail, and the first failure is offered to the owner's traps.
-A close that fails can replace a method's outcome. If the program is
+A close that fails can replace a method's outcome, except for an error
+that [came back to the method](r:env.security.stream.close.kept). If the program is
 already ending on an untrapped error, that error takes precedence over a
 close error during program cleanup. A close error that the owner does not
 trap is reported at the clause that ended the owner: the `EXIT` or `RETURN`,
@@ -1202,6 +1203,97 @@ end
 ```output rc=159
 write a line
      9 *-* end
+```
+
+r[env.security.stream.close.kept]
+A close that fails does not replace an error that came back to the method from
+Rexx code the method ran: an internal routine or function, an `INTERPRET`
+string, a `CALL ON` handler, or another method or routine. That error stands,
+and every replacement is still closed, as the first and fifth calls in the
+example show. A `RAISE` with no `PROPAGATE`, `RETURN` or `EXIT` raises its
+condition in the method whose code it is, also from an internal routine, an
+`INTERPRET` string or a handler of that method, and so does a `CALL ON`
+handler that such a `RAISE` clause runs: a close that fails replaces those
+errors, as the second and third calls show. An error that `RAISE PROPAGATE`
+passes on stands, as the fourth call shows, and so does one that a `RAISE` in
+another method raised, as the sixth call shows. An error from evaluating the
+expressions of a `RAISE` clause comes back as any other does, and stands, as
+the seventh call shows. A condition that a `FINALLY` clause of the method held
+goes on from the block's `END` as one that came back, and stands, as the
+eighth call shows; one that a `FINALLY` clause of an internal routine or an
+`INTERPRET` string held goes on as it was raised, as the ninth call shows.
+
+```rexx
+line = 'call lineout "envsec_kept.tmp", "a line"'
+call try .array~of(line, 'call inner', 'exit', 'inner: say 1 + "a"')
+call try .array~of(line, 'interpret "raise syntax 41.1 array(''a'')"')
+call try .array~of('call on user done name handler', line, 'raise user done', -
+  'exit', 'handler: say 1 + "a"')
+call try .array~of('signal on syntax name caught', line, 'say 1 + "a"', 'exit', -
+  'caught: raise propagate')
+call try .array~of(line, 'interpret "say 1 + ''a''"')
+call try .array~of(line, '.raiser~new~go')
+call try .array~of(line, 'raise syntax 40.1 array(f())', 'exit', -
+  'f: say 1 + "a"')
+call try .array~of(line, 'do', 'raise syntax 41.1 array(''a'')', 'finally', -
+  'say "finally ran"', 'end')
+call try .array~of(line, 'call inner', 'exit', 'inner: do', -
+  'raise syntax 41.1 array(''a'')', 'finally', 'nop', 'end')
+exit
+try: procedure
+  use arg src
+  r = .method~new('run', src)
+  r~setSecurityManager(.manager~new(.refused~new))
+  signal on syntax name failed
+  .worker~new(r)~run
+  return
+failed:
+  say 'caller caught' condition('o')~code
+  return
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class refused
+::method lineOut
+  return 0
+::method close
+  say 'close failed'
+  raise syntax 40.1
+::class raiser
+::method go
+  raise syntax 41.1 array("a")
+```
+
+```output
+close failed
+caller caught 41.1
+close failed
+caller caught 40.1
+close failed
+caller caught 40.1
+close failed
+caller caught 41.1
+close failed
+caller caught 41.1
+close failed
+caller caught 41.1
+close failed
+caller caught 41.1
+finally ran
+close failed
+caller caught 41.1
+close failed
+caller caught 40.1
 ```
 
 r[env.security.stream.deviation.202]
