@@ -193,20 +193,20 @@ FINALLY, where it has no such CATCH and the FINALLY follows the label, raises
 `10.12`, and otherwise its END raises `10.1`, the block of an OTHERWISE body
 being its SELECT. A CALL to such a label starts the routine inside the same
 ended blocks, so the same clause raises in the routine. That clause is traced
-like any clause and is the line `SIGL` names. The END or FINALLY past that
-CATCH is not reached, so it is not traced, as the thirteenth and fourteenth
-examples show. After a SIGNAL, both the error
+like any clause and is the line `SIGL` names. After a SIGNAL, both the error
 report and the condition object's traceback show it with none of the indent of
 the blocks the SIGNAL left, as the second to ninth examples show. After a CALL
 they show it one level in, however many blocks the label stands in, as the
-eleventh example shows. An END in the text of an INTERPRET run there closes
-the text's own block as usual, as the tenth example shows. A later jump to a
-label outside every block, such as a trap's, runs the blocks afresh when they
-are reached again, so their END then closes them as usual, as the twelfth
-example shows. The blocks of the callers of the routine are not ended: a
-routine that jumps inside itself returns to a caller that is still in its
-loop. A SIGNAL in the text of an INTERPRET also leaves the text, as [the
-INTERPRET rule](r:instr.interpret.transfer) says.
+eleventh example shows. Where that clause is a CATCH, the END or FINALLY past
+it is not reached, so it is not traced, as the thirteenth and fourteenth
+examples show. An END in the text of an INTERPRET run there closes the text's
+own block as usual, as the tenth example shows. A later jump to a label outside
+every block, such as a trap's, runs the blocks afresh when they are reached
+again, so their END then closes them as usual, as the twelfth example shows.
+The blocks of the callers of the routine are not ended: a routine that jumps
+inside itself returns to a caller that is still in its loop. A SIGNAL in the
+text of an INTERPRET also leaves the text, as [the INTERPRET
+rule](r:instr.interpret.transfer) says.
 
 ```rexx
 do i = 1 to 2
