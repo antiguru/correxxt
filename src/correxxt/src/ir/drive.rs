@@ -4193,7 +4193,7 @@ impl Interp {
                         // report: the `EXIT` or `RETURN`, or the clause that
                         // ran one in a callee or an `INTERPRET`, at the indent
                         // of the outermost loop, labelled block or `SELECT`
-                        // holding it, as ooRexx gives it; or, where the body
+                        // holding it; or, where the body
                         // ran off its end, the last clause it ran, at no
                         // indent, as every block has been left. Where a
                         // FINALLY clause held the `EXIT` or `RETURN`, the

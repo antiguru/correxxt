@@ -4395,13 +4395,11 @@ fn block_holds(opener: usize, end: Option<usize>, index: usize) -> bool {
     opener < index && end.is_none_or(|end| end > index)
 }
 
-/// Marks `failure` with what the clause at `index` it is leaving says about
-/// where it was raised: a `RAISE PROPAGATE` passes it on to the caller, which
-/// makes it [`Marks::came_back`](crate::error::Marks::came_back)
-/// (`r[env.security.stream.close.kept]`). A plain `RAISE` marks its own
-/// condition, and the error of a `CALL ON` handler it runs, where it raises
-/// the condition, and an error from
-/// evaluating its expressions is left as it came.
+/// Marks `failure` as it leaves the clause at `index`: where that clause is a
+/// `RAISE PROPAGATE`, the condition it passes on to the caller has come back
+/// ([`Marks::came_back`](crate::error::Marks::came_back),
+/// `r[env.security.stream.close.kept]`). Any other clause leaves it as it
+/// came.
 pub(crate) fn mark_clause_left(code: &Code<'_>, index: usize, failure: &mut Failure) {
     let Failure::Raised(raised) = failure else {
         return;
