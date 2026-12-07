@@ -88,18 +88,37 @@ impl Interp {
 }
 
 /// The `ExecutableSource` this receiver reports on.
-fn source_of(interp: &Interp, receiver: ObjRef) -> Result<ExecutableSource, Failure> {
-    interp
-        .executable_sources
-        .get(&receiver)
-        .map(|record| record.source)
-        .ok_or_else(|| Loud::unrecorded_executable().into())
+fn source_of(interp: &mut Interp, receiver: ObjRef) -> Result<ExecutableSource, Failure> {
+    match interp.executable_sources.get(&receiver) {
+        Some(record) => Ok(record.source),
+        None => Err(unrecorded(interp, receiver)),
+    }
+}
+
+/// The failure for a receiver with no executable record. A `Method` or
+/// `Routine` object always has one, so for one of those it is an internal
+/// inconsistency. Any other receiver got here through a method borrowed by
+/// `define`, `setMethod`, `enhanced` or `run`, which refuses it with 98.907
+/// naming the class the method came from (r[class.object.borrowed-native]).
+fn unrecorded(interp: &mut Interp, receiver: ObjRef) -> Failure {
+    let executable = [interp.method_class(), interp.routine_class()];
+    let is_executable = interp.class_of_value(receiver).is_some_and(|of| {
+        executable
+            .iter()
+            .any(|class| interp.classes().is_a(of, *class))
+    });
+    if is_executable {
+        Loud::unrecorded_executable().into()
+    } else {
+        Raised::receiver_kind(&interp.receiver_kind_name("Method")).into()
+    }
 }
 
 /// One flag's value for this receiver: what the directive declared, with any
 /// write the setters have made over it.
-fn flag(interp: &Interp, receiver: ObjRef, which: Flag) -> Result<bool, Failure> {
-    let declared = declared_flag(interp, source_of(interp, receiver)?, which)
+fn flag(interp: &mut Interp, receiver: ObjRef, which: Flag) -> Result<bool, Failure> {
+    let source = source_of(interp, receiver)?;
+    let declared = declared_flag(interp, source, which)
         || (which == Flag::Protected && interp.installed_is_protected(receiver))
         || (which == Flag::Private && interp.installed_is_private(receiver));
     let written = interp.method_flag_writes.get(&receiver).copied();
@@ -235,7 +254,7 @@ fn is_protected(
 /// One flag reader's answer. `negated` is `isGuarded`'s, the one reader whose
 /// question is the stored bit's complement.
 fn answer_flag(
-    interp: &Interp,
+    interp: &mut Interp,
     receiver: ObjRef,
     which: Flag,
     negated: bool,
@@ -635,7 +654,7 @@ fn begin_routine(
     sent: (&[u8], &[Option<ObjRef>]),
 ) -> Result<NativeStarted, Failure> {
     let Some(record) = interp.executable_sources.get(&receiver).copied() else {
-        return Err(Loud::unrecorded_executable().into());
+        return Err(unrecorded(interp, receiver));
     };
     // A library routine runs under its own table spelling, which is the name
     // `Routine~call` passes: measured, `r~call(1, 2, 3)` over `RxCalcSqrt` is
