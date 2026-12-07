@@ -3215,7 +3215,15 @@ impl Interp {
             // A leveled primitive is run by `run_other`, off this path.
             Invocable::Native(entry) if !matches!(entry.body, NativeBody::Leveled(_)) => {
                 let outer = self.activity.native_method.replace(resolution.method);
+                let probe = 0u8;
                 let outcome = match (entry.arity, entry.body) {
+                    // A primitive that sends to itself with no Rexx code in
+                    // between, such as Table's `SUPPLIER` run as a Directory's
+                    // method entry, recurses on the Rust stack alone, which no
+                    // activation count bounds (r[class.object.native-recursion]).
+                    _ if self.primitive_stack_exhausted(&raw const probe) => {
+                        Err(Raised::insufficient_stack().into())
+                    }
                     // A `String` method given to an object of another class
                     // and run on it (r[class.object.borrowed-native]).
                     _ if entry.string_only && !self.is_string_valued(receiver) => {

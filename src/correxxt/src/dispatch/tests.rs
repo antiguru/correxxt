@@ -219,6 +219,23 @@ fn a_class_identity_used_as_a_receiver_answers_from_the_class_side() {
     );
 }
 
+/// A primitive runs on a thread whose stack is not known, where Rexx code has
+/// no room: the stack check before a primitive leaves it be
+/// (r[class.object.native-recursion]).
+#[test]
+fn a_primitive_runs_where_the_stack_is_not_known() {
+    let mut interp = Interp::new();
+    let text = interp.text(b"abc");
+    let room = std::mem::replace(&mut interp.stack_room, 0);
+    let length = interp.send_message(text, b"LENGTH", None, &[], no_caller());
+    interp.stack_room = room;
+    let length = length.expect("a primitive runs where the stack is not known");
+    assert_eq!(
+        length.map(|value| interp.to_text(value).to_vec()),
+        Some(b"3".to_vec())
+    );
+}
+
 /// A `.Pointer` over `address`, minted the way the API's `NewPointer`
 /// does: nothing in a Rexx program can build one, which is why this
 /// stands where a source program would.

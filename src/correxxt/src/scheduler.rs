@@ -1878,6 +1878,16 @@ impl Interp {
         self.stack_base.abs_diff(here.addr()) > self.stack_room
     }
 
+    /// [`Interp::stack_exhausted`] for a primitive about to run, which runs
+    /// all the same where the stack is not known: a thread lent the baton while
+    /// it runs no native call of this interpreter's has no room for Rexx code,
+    /// and its primitives still run unchecked there, as a dialog's callbacks
+    /// on Windows do.
+    #[inline(always)]
+    pub(crate) fn primitive_stack_exhausted<T>(&self, here: *const T) -> bool {
+        self.stack_room != 0 && self.stack_exhausted(here)
+    }
+
     /// A new timer, not posted, which ends with a wait on it where
     /// `ends_with_wait`.
     pub(crate) fn create_timer(&mut self, ends_with_wait: bool) -> TimerId {
