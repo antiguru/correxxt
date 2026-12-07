@@ -5,6 +5,12 @@
 /oodocs
 /third_party/oracle
 /third_party/corpus
+# Left by fetch-corpus.sh in a checkout from before it fetched into third_party/corpus. Kept
+# ignored for a while so `git add` cannot pick up part of PPWizard; fetch-corpus.sh refuses
+# to run while any is there.
+/corpus/ppwizard*/
+/corpus/rexx-parser*/
+/corpus/downloads/
 
 /target/
 
