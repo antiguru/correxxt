@@ -193,7 +193,9 @@ FINALLY, where it has no such CATCH and the FINALLY follows the label, raises
 `10.12`, and otherwise its END raises `10.1`, the block of an OTHERWISE body
 being its SELECT. A CALL to such a label starts the routine inside the same
 ended blocks, so the same clause raises in the routine. That clause is traced
-like any clause and is the line `SIGL` names. After a SIGNAL, both the error
+like any clause and is the line `SIGL` names. The END or FINALLY past that
+CATCH is not reached, so it is not traced, as the thirteenth and fourteenth
+examples show. After a SIGNAL, both the error
 report and the condition object's traceback show it with none of the indent of
 the blocks the SIGNAL left, as the second to ninth examples show. After a CALL
 they show it one level in, however many blocks the label stands in, as the
@@ -538,6 +540,66 @@ in 1
 pass 2
 in 2
 after 2
+```
+
+```rexx
+.traceoutput~destination(.output)
+trace r
+signal on syntax
+signal there
+exit
+do
+  if 0 then nop
+  there: say 'jumped'
+catch user a
+  nop
+finally
+  nop
+end
+syntax: say condition('o')~code 'at line' sigl
+```
+
+```output
+     3 *-* signal on syntax
+     4 *-* signal there
+     8 *-* there:
+     8 *-* say 'jumped'
+       >>>   "jumped"
+jumped
+     9 *-* catch user a
+    14 *-* syntax:
+    14 *-* say condition('o')~code 'at line' sigl
+       >>>   "10.8 at line 9"
+10.8 at line 9
+```
+
+```rexx
+.traceoutput~destination(.output)
+signal on syntax
+signal there
+exit
+do
+  if 0 then nop
+  there: say 'jumped'
+catch user a
+  nop
+end
+syntax: say condition('o')~code 'at line' sigl
+::options trace r
+```
+
+```output
+     2 *-* signal on syntax
+     3 *-* signal there
+     7 *-* there:
+     7 *-* say 'jumped'
+       >>>   "jumped"
+jumped
+     8 *-* catch user a
+    11 *-* syntax:
+    11 *-* say condition('o')~code 'at line' sigl
+       >>>   "10.8 at line 8"
+10.8 at line 8
 ```
 
 ## What it sets
