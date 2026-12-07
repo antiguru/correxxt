@@ -53,10 +53,11 @@ fn an_untrapped_raise_keeps_its_block_indentation_under_a_catch() {
 
 /// spec: instr.finally.deviation.187
 ///
-/// The same for a block with a FINALLY clause, which runs before the report.
+/// The same for a block with a FINALLY clause, which runs before the report,
+/// and for a `RAISE SYNTAX`.
 #[test]
 fn an_untrapped_raise_keeps_its_block_indentation_under_a_finally() {
-    for condition in ["halt", "nomethod"] {
+    for condition in ["halt", "nomethod", "syntax 41.1 array('a')"] {
         let plain = stderr_of(&format!(
             "call r\nexit\nr:\ndo\n  raise {condition}\n  nop\n  nop\nend\n"
         ));

@@ -920,17 +920,18 @@ sig
 ## Deviations
 
 r[instr.finally.deviation.187]
-The SYNTAX error that an untrapped HALT or NOMETHOD becomes, when a RAISE with
-no RETURN raises it in an internal routine or an INTERPRET, keeps a level in
-its traceback for each internal routine and INTERPRET it leaves, whether or
-not the blocks it leaves there have a FINALLY clause: its position is the line
-of the RAISE, and its traceback starts there and shows each clause at the
-indentation of its block ([Deviation 187](../deviations.md)). Where the error
-leaves a DO, LOOP or SELECT block with a FINALLY clause in those internal
-routines and INTERPRET text, ooRexx drops the levels below the level of the
-outermost such block, so that the position and the first line of the
-traceback are the clause of that level in the block, and shows a clause inside
-such a block at the indentation of the outermost such block around it.
+A SYNTAX error that a RAISE with no RETURN raises in an internal routine or an
+INTERPRET, and the SYNTAX error that an untrapped HALT or NOMETHOD so raised
+becomes, each keeps a level in its traceback for each internal routine and
+INTERPRET it leaves, whether or not the blocks it leaves there have a FINALLY
+clause: its position is the line of the RAISE, and its traceback starts there
+and shows each clause at the indentation of its block ([Deviation
+187](../deviations.md)). Where the error leaves a DO, LOOP or SELECT block with
+a FINALLY clause in those internal routines and INTERPRET text, ooRexx drops
+the levels below the level of the outermost such block, so that the position
+and the first line of the traceback are the clause of that level in the block,
+and shows a clause inside such a block at the indentation of the outermost such
+block around it.
 
 ```rexx
 do
@@ -1005,6 +1006,57 @@ position 29
     29 *-*       interpret 'raise nomethod'
     10 *-*   call q
 ```
+
+```rexx
+do
+  call r
+catch c = syntax
+  say 'position' c~position
+  do line over c~traceback
+    say line
+  end
+end
+do
+  call q
+catch c = syntax
+  say 'position' c~position
+  do line over c~traceback
+    say line
+  end
+end
+exit
+r:
+  do
+    call s
+  finally
+    nop
+  end
+  return
+s:
+  raise syntax 41.1 array('a')
+q:
+  do
+    interpret "raise syntax 41.1 array('a')"
+  finally
+    nop
+  end
+  return
+```
+
+```output
+position 26
+    26 *-*         raise syntax 41.1 array('a')
+    20 *-*       call s
+     2 *-*   call r
+position 29
+    29 *-*       raise syntax 41.1 array('a')
+    29 *-*       interpret "raise syntax 41.1 array('a')"
+    10 *-*   call q
+```
+
+> A SYNTAX error that a RAISE raises keeps the same levels. ooRexx gives the
+> positions 20 and 29, drops the first line of each traceback, and shows the
+> `CALL` and the `INTERPRET` one level less indented.
 
 r[instr.finally.deviation.188]
 A RETURN, EXIT or SIGNAL typed at an interactive pause in a block with a
