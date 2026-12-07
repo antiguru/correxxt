@@ -1,0 +1,1397 @@
+# The correxxt library shape. Generated: see library_shape.rs for how to regenerate.
+class ALARM public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance !RUN private=1 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance !STARTTIMER private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=alarm_startTimer
+  instance !STOPTIMER private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=alarm_stopTimer
+  instance ATTACHMENT private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=1 package=0 entry=-
+  instance CANCEL private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CANCELED private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=1 package=0 entry=-
+  instance CANCELLED private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SCHEDULEDTIME private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=1 package=0 entry=-
+  instance TRIGGERED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+class ALARMNOTIFICATION public=1 mixin=1 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance CANCEL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TRIGGERED private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+class ARGUTIL public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+class ARRAY public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,ORDEREDCOLLECTION annotations=- identity=1 env=same
+  instance ALLINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance APPEND private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance AT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DELETE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DIMENSION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DIMENSIONS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FILL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FIRST private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FIRSTITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INSERT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISEMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LAST private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LASTITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKESTRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance NEXT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PREVIOUS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVEITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SECTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SIZE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SORT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SORTWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STABLESORT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STABLESORTWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TOSTRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance [] private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class OF private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class BAG public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,MAPCOLLECTION,SETCOLLECTION annotations=- identity=1 env=same
+  instance ALLAT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance AT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_ASK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_DIFFERENCE private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_INTERSECTION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_PUT private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_READ private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_SUBSET private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_UNION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_WALK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_XOR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DIFFERENCE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INTERSECTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISEMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUTALL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVEALL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVEITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBSET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNIQUEINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance XOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance [] private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class OF private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class BAGMIXIN public=0 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=none
+  instance CORREXXT_ASK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_DIFFERENCE private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_INTERSECTION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_PUT private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_READ private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_SUBSET private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_UNION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_WALK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_XOR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DIFFERENCE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INTERSECTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUTALL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBSET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance XOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class BUFFER public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class CASELESSCOLUMNCOMPARATOR public=1 mixin=1 abstract=0 metaclass=CLASS supers=COMPARATOR annotations=- identity=1 env=same
+  instance COMPARE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class CASELESSCOMPARATOR public=1 mixin=1 abstract=0 metaclass=CLASS supers=COMPARATOR annotations=- identity=1 env=same
+  instance COMPARE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class CASELESSDESCENDINGCOMPARATOR public=1 mixin=1 abstract=0 metaclass=CLASS supers=COMPARATOR annotations=- identity=1 env=same
+  instance COMPARE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class CIRCULARQUEUE public=1 mixin=0 abstract=0 metaclass=CLASS supers=QUEUE annotations=- identity=1 env=same
+  instance APPEND private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_ASK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_ITEMS private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_OPERAND private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_ORDER private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_SIZE private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_TEXT private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_UNIQUE private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INSERT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INTERSECTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKESTRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUSH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance QUEUE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance RESIZE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SECTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SIZE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance XOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class OF private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class CLASS public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance <> private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance = private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance == private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance >< private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ACTIVATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ANNOTATION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ANNOTATIONS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance BASECLASS private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance COPY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DEFAULTNAME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DEFINE private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DEFINEMETHODS private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DELETE private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ENHANCED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASHCODE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ID private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INHERIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISABSTRACT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISMETACLASS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISSUBCLASSOF private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance METACLASS private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance METHOD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance METHODS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MIXINCLASS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PACKAGE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance QUERYMIXINCLASS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBCLASS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBCLASSES private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPERCLASS private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPERCLASSES private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNINHERIT private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \== private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class COLLECTION public=1 mixin=1 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance ALLINDEXES private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance ALLITEMS private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance AT private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance DIFFERENCE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DISJOINT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EQUIVALENT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INDEX private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance INTERSECTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUT private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance SUBSET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance XOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance [] private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance []= private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+class COLUMNCOMPARATOR public=1 mixin=1 abstract=0 metaclass=CLASS supers=COMPARATOR annotations=- identity=1 env=same
+  instance COMPARE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class COMMANDCONTEXT public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance !CHECK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_check
+  instance !DERIVEDNAME private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance !DROPVAR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_dropVar
+  instance !FORWARD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_forward
+  instance !GETVAR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_getVar
+  instance !HASVAR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_hasVar
+  instance !SETVAR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_setVar
+  instance !VARNAME private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DROPVAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ENVIRONMENT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  instance ERROR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FINISH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance GETVAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASVAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INPUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISREDIRECTED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_isRedirected
+  instance ISVALID private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_isValid
+  instance OUTPUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PENDING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  instance RAISE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance RAISEERROR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance RAISEFAILURE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETVAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance VARIABLES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_variables
+  instance [] private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class COMMANDHANDLER public=1 mixin=1 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance COMMAND private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  class !DEREGISTER private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdhandler_deregister
+  class !REGISTER private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdhandler_register
+  class DEREGISTER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class ENVIRONMENTS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdhandler_environments
+  class HANDLER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdhandler_handler
+  class HANDLERS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdhandler_handlers
+  class REGISTER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class COMMANDINPUT public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,INPUTSTREAM annotations=- identity=1 env=same
+  instance !COUNTVALUE private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdinput_countValue
+  instance !NEXTLINE private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance !READLINE private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_lineIn
+  instance CHARIN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CHARS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LINEIN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LINES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class COMMANDOUTPUT public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,OUTPUTSTREAM annotations=- identity=1 env=same
+  instance !WRITE private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdcontext_write
+  instance CHAROUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CLOSE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FLUSH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LINEOUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class COMPARABLE public=1 mixin=1 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance COMPARETO private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class COMPARATOR public=1 mixin=1 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance COMPARE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class DATETIME public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMPARABLE,ORDERABLE annotations=- identity=1 env=same
+  instance + private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance - private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDDAYS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDHOURS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDMICROSECONDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDMINUTES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDSECONDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDWEEKS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDYEARS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance BASEDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CIVILTIME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance COMPARETO private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DAYMICROSECONDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DAYMINUTES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DAYNAME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DAYSECONDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DAYSINMONTH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DAYSINYEAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ELAPSED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EUROPEANDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FULLDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASHCODE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HOURS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISLEAPYEAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISODATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LANGUAGEDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LONGTIME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKESTRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MICROSECONDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MINUTES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MONTH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MONTHNAME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance NORMALDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance NORMALTIME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance OFFSET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ORDEREDDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ORDINALDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SECONDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETTIMESTAMP private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STANDARDDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TICKS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TIMEOFDAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TOLOCALTIME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TOTIMEZONE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TOUTCTIME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance USADATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UTCDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UTCISODATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WEEKDAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WEEKNUMBER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WEEKNUMBERDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WEEKNUMBERYEAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WEEKSINYEAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance YEAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance YEARDAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMBASEDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMCIVILTIME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMEUROPEANDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMISODATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMLONGTIME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMNORMALDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMNORMALTIME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMORDEREDDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMORDINALDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMSTANDARDDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMTICKS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMUSADATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMUTCISODATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMWEEKNUMBERDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class MAXDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class MINDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class TODAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class DESCENDINGCOMPARATOR public=1 mixin=1 abstract=0 metaclass=CLASS supers=COMPARATOR annotations=- identity=1 env=same
+  instance COMPARE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class DIRECTORY public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,MAPCOLLECTION annotations=- identity=1 env=same
+  instance ALLINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance AT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ENTRY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASENTRY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISEMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVEENTRY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVEITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETENTRY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETMETHOD private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNKNOWN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNSETMETHOD private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance [] private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class EVENTSEMAPHORE public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance ISPOSTED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance POST private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance RESET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNINIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WAIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class FILE public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMPARABLE,ORDERABLE annotations=- identity=1 env=same
+  instance ABSOLUTEFILE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ABSOLUTEPATH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CANREAD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CANREADIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_can_read
+  instance CANWRITE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CANWRITEIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_can_write
+  instance COMPARETO private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_STRING private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=correxxt_file_string
+  instance DELETE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DELETEDIR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_delete_directory
+  instance DELETEFILE private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_delete_file
+  instance EXISTS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EXISTSIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_exists
+  instance EXTENSION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance GETLASTACCESSEDIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_get_last_accessed
+  instance GETLASTMODIFIEDIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_get_last_modified
+  instance HASHCODE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISCASESENSITIVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISCASESENSITIVEIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=this_file_case_sensitive
+  instance ISDIRECTORY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISDIRECTORYIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_isDirectory
+  instance ISFILE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISFILEIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_isFile
+  instance ISHIDDEN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISHIDDENIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_isHidden
+  instance LASTACCESSED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  instance LASTACCESSED= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  instance LASTMODIFIED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  instance LASTMODIFIED= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  instance LENGTH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LENGTHIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_length
+  instance LIST private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LISTFILES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LISTIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_list
+  instance MAKEDIR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEDIRIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_make_dir
+  instance MAKEDIRS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKESTRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance NAME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PARENT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PARENTFILE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PATH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  instance PATHSEPARATOR private=0 protected=0 guarded=0 abstract=0 constant=1 attribute=0 package=0 entry=-
+  instance QUALIFYIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_qualify
+  instance RENAMETO private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance RENAMETOIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_rename
+  instance SEPARATOR private=0 protected=0 guarded=0 abstract=0 constant=1 attribute=0 package=0 entry=-
+  instance SETLASTACCESSEDIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_set_last_accessed
+  instance SETLASTMODIFIEDIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_set_last_modified
+  instance SETREADONLY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETREADONLYIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_set_read_only
+  instance SETWRITABLE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETWRITABLEIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_set_writable
+  instance STRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class CORREXXT_STRING private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=correxxt_file_string
+  class CORREXXT_WRITE_MODE private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FILE_TEMPORARY_PATH private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_temporary_path
+  class GETPATHSEPARATOR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_path_separator
+  class GETSEPARATOR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_separator
+  class ISCASESENSITIVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_case_sensitive
+  class LISTROOTS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_list_roots
+  class PATHSEPARATOR private=0 protected=0 guarded=0 abstract=0 constant=1 attribute=0 package=0 entry=-
+  class READCHARS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class READLINES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class SEARCHPATH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class SEARCHPATHIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_search_path_impl
+  class SEPARATOR private=0 protected=0 guarded=0 abstract=0 constant=1 attribute=0 package=0 entry=-
+  class TEMPORARYPATH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class WRITECHARS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class WRITELINES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class IDENTITYTABLE public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,MAPCOLLECTION annotations=- identity=1 env=same
+  instance ALLINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance AT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISEMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVEITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance [] private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class INPUTOUTPUTSTREAM public=1 mixin=1 abstract=0 metaclass=CLASS supers=OBJECT,INPUTSTREAM,OUTPUTSTREAM annotations=- identity=1 env=same
+class INPUTSTREAM public=1 mixin=1 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance ARRAYIN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CHARIN private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance CHAROUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CHARS private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance CLOSE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LINEIN private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance LINEOUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LINES private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance OPEN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance POSITION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class INVERTINGCOMPARATOR public=1 mixin=1 abstract=0 metaclass=CLASS supers=COMPARATOR annotations=- identity=1 env=same
+  instance COMPARE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class LIST public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,ORDEREDCOLLECTION annotations=- identity=1 env=same
+  instance ALLINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance APPEND private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance AT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DELETE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FIRST private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FIRSTITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INSERT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISEMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LAST private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LASTITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance NEXT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PREVIOUS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVEITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SECTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance [] private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class OF private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class LOCALSERVER public=0 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=none
+  instance CORREXXT_STANDARDSTREAM private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=correxxt_standard_stream
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INITINSTANCE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class MANYITEMMIXIN public=0 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=none
+  instance DIFFERENCE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INTERSECTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBSET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance XOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class MAPCOLLECTION public=1 mixin=1 abstract=0 metaclass=CLASS supers=COLLECTION annotations=- identity=1 env=same
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUTALL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class OF private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class MESSAGE public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,MESSAGENOTIFICATION,ALARMNOTIFICATION annotations=- identity=1 env=same
+  instance ARGUMENTS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance COMPLETED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ERRORCONDITION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HALT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASERROR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASRESULT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MESSAGECOMPLETE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MESSAGENAME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance NOTIFY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REPLY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REPLYWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance RESULT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SEND private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SENDWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance START private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STARTWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TARGET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TRIGGERED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WAIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class MESSAGENOTIFICATION public=1 mixin=1 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance MESSAGECOMPLETE private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+class METHOD public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance ANNOTATION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ANNOTATIONS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISABSTRACT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISATTRIBUTE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISCONSTANT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISGUARDED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISPACKAGE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISPRIVATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISPROTECTED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PACKAGE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SCOPE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETGUARDED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETPRIVATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETPROTECTED private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETSECURITYMANAGER private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETUNGUARDED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SOURCE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class LOADEXTERNALMETHOD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEWFILE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class MONITOR public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance CURRENT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DESTINATION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNKNOWN private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
+class MUTABLEBUFFER public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance APPEND private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSCHANGESTR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSCONTAINS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSCONTAINSWORD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSCOUNTSTR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSENDSWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSLASTPOS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSMATCH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSMATCHCHAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSPOS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSSTARTSWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSWORDPOS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CHANGESTR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CONTAINS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CONTAINSWORD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance COUNTSTR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DELETE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DELSTR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DELWORD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ENDSWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance GETBUFFERSIZE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INSERT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LASTPOS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LENGTH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LOWER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKESTRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MATCH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MATCHCHAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance OVERLAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance POS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REPLACEAT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETBUFFERSIZE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETTEXT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SPACE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STARTSWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBCHAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBSTR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBWORD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBWORDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TRANSLATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UPPER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance VERIFY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WORD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WORDINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WORDLENGTH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WORDPOS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WORDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance [] private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class MUTEXSEMAPHORE public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance ACQUIRE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance RELEASE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNINIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class NATIVECOMMANDHANDLER public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMMANDHANDLER annotations=- identity=1 env=same
+  instance COMMAND private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance KIND private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=cmdnative_kind
+  instance NAME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class NUMERICCOMPARATOR public=1 mixin=1 abstract=0 metaclass=CLASS supers=COMPARATOR annotations=- identity=1 env=same
+  instance COMPARE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class OBJECT public=native mixin=0 abstract=0 metaclass=CLASS supers=- annotations=- identity=1 env=same
+  instance  private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance   private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance <> private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance = private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance == private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance >< private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CLASS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance COPY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DEFAULTNAME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASHCODE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASMETHOD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance IDENTITYHASH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INSTANCEMETHOD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INSTANCEMETHODS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISA private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISINSTANCEOF private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISNIL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance OBJECTNAME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance OBJECTNAME= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REQUEST private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance RUN private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SEND private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SENDWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETMETHOD private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance START private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STARTWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNSETMETHOD private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \== private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance || private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class ORDERABLE public=1 mixin=1 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance < private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance << private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance <<= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance <= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance <> private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance = private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance == private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance > private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance >< private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance >= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance >> private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance >>= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance COMPARETO private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \< private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \<< private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \== private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \> private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \>> private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class ORDEREDCOLLECTION public=1 mixin=1 abstract=0 metaclass=CLASS supers=COLLECTION annotations=- identity=1 env=same
+  instance APPEND private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance APPENDALL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DELETE private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance DIFFERENCE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FIRST private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance FIRSTITEM private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance INSERT private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance INTERSECTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LAST private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance LASTITEM private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance NEXT private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance PREVIOUS private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance SECTION private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance SORT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SORTWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STABLESORT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STABLESORTWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBSET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance XOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class OUTPUTSTREAM public=1 mixin=1 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance ARRAYOUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CHARIN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CHAROUT private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance CHARS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CLOSE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LINEIN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LINEOUT private=0 protected=0 guarded=1 abstract=1 constant=0 attribute=0 package=0 entry=-
+  instance LINES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance OPEN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance POSITION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class PACKAGE public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance ADDCLASS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDPACKAGE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDPUBLICCLASS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDPUBLICROUTINE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDROUTINE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ANNOTATION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ANNOTATIONS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CLASSES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DEFINEDMETHODS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DIGITS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FINDCLASS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FINDNAMESPACE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FINDPROGRAM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FINDPUBLICCLASS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FINDPUBLICROUTINE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FINDROUTINE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FORM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FUZZ private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance IMPORTEDCLASSES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance IMPORTEDPACKAGES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance IMPORTEDROUTINES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LOADLIBRARY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LOADPACKAGE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LOCAL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance NAME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance NAMESPACES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance OPTIONS private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PROLOG private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUBLICCLASSES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUBLICROUTINES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance RESOURCE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance RESOURCES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ROUTINES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETSECURITYMANAGER private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SOURCE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SOURCELINE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SOURCESIZE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TRACE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class DEFAULTOPTIONS private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class POINTER public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance = private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance == private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISNULL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \== private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class PROPERTIES public=1 mixin=0 abstract=0 metaclass=CLASS supers=DIRECTORY annotations=- identity=1 env=same
+  instance GETLOGICAL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance GETPROPERTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance GETWHOLE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LOAD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SAVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETLOGICAL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETPROPERTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETWHOLE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class LOAD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class QUEUE public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,ORDEREDCOLLECTION annotations=- identity=1 env=same
+  instance ALLINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance APPEND private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance AT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DELETE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FIRST private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FIRSTITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INSERT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISEMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LAST private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LASTITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance NEXT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PEEK private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PREVIOUS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PULL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUSH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance QUEUE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVEITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SECTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SIZE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance [] private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class OF private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class RELATION public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,MAPCOLLECTION annotations=- identity=1 env=same
+  instance ALLAT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance AT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DIFFERENCE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INTERSECTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISEMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVEALL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVEITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBSET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNIQUEINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance XOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance [] private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class REXXCONTEXT public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance ARGS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CONDITION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance COPY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DIGITS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EXECUTABLE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FORM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FUZZ private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INTERPRETER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INVOCATION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LINE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance NAME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PACKAGE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance RS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STACKFRAMES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance THREAD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance VARIABLES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class REXXQUEUE public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance CORREXXT_QUEUE_NAME private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=correxxt_queue_name
+  instance DELETE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=rexx_clear_queue
+  instance GET private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LINEIN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=rexx_linein_queue
+  instance LINEOUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PULL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=rexx_pull_queue
+  instance PUSH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=rexx_push_queue
+  instance QUEUE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=rexx_queue_queue
+  instance QUEUED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=rexx_query_queue
+  instance SAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class CREATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=rexx_create_queue
+  class DELETE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=rexx_delete_queue
+  class EXISTS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=rexx_queue_exists
+  class OPEN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=rexx_open_queue
+class ROUTINE public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance ANNOTATION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ANNOTATIONS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CALL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CALLWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PACKAGE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETSECURITYMANAGER private=0 protected=1 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SOURCE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance [] private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class LOADEXTERNALROUTINE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEWFILE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class SET public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,MAPCOLLECTION,SETCOLLECTION annotations=- identity=1 env=same
+  instance ALLINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance AT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_ASK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_INTERSECTION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_PUT private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_READ private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_SUBSET private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_UNION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_WALK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_XOR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INTERSECTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISEMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUTALL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVEITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBSET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance XOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance [] private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class OF private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class SETCOLLECTION public=1 mixin=1 abstract=0 metaclass=CLASS supers=COLLECTION annotations=- identity=1 env=same
+class SETMIXIN public=0 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=none
+  instance CORREXXT_ASK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_INTERSECTION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_PUT private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_READ private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_SUBSET private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_UNION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_WALK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_XOR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INTERSECTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUTALL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBSET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance XOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class SINGLETON public=1 mixin=1 abstract=0 metaclass=CLASS supers=CLASS annotations=- identity=1 env=same
+  instance NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class STACKFRAME public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance ARGUMENTS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CONTEXT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EXECUTABLE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INVOCATION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LINE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKESTRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance NAME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TARGET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TRACELINE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TYPE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class STEM public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,MAPCOLLECTION annotations=- identity=1 env=same
+  instance ALLINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance AT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISEMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVEITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REQUEST private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TODIRECTORY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNKNOWN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance [] private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class STREAM public=1 mixin=1 abstract=0 metaclass=CLASS supers=INPUTOUTPUTSTREAM annotations=- identity=1 env=same
+  instance !C_STREAM_INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_init
+  instance !HANDLE_SET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=handle_set
+  instance !QUERY_EXISTS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=query_exists
+  instance !QUERY_HANDLE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=query_handle
+  instance !QUERY_POSITION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_query_position
+  instance !QUERY_SIZE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=query_size
+  instance !QUERY_STREAMTYPE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=query_streamtype
+  instance !QUERY_TIME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=query_time
+  instance !STD_SET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=std_set
+  instance ARRAYIN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ARRAYOUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CHARIN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_charin
+  instance CHAROUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_charout
+  instance CHARS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_chars
+  instance CLOSE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_close
+  instance COMMAND private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_OPTION private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_VALUE private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DESCRIPTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_description
+  instance FLUSH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_flush
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LINEIN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_linein
+  instance LINEOUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_lineout
+  instance LINES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_lines
+  instance LINE_ARRAYIN private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_arrayin
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance OPEN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_open
+  instance POSITION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_position
+  instance QUALIFY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=qualify
+  instance QUERY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SAY private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SEEK private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_position
+  instance STATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_state
+  instance STRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNINIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=stream_uninit
+class STREAMSUPPLIER public=1 mixin=0 abstract=0 metaclass=CLASS supers=SUPPLIER annotations=- identity=1 env=same
+  instance AVAILABLE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_MID_LINE private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=correxxt_stream_mid_line
+  instance CORREXXT_STREAMCOLLECTED private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=correxxt_supplier_collected
+  instance INDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance NEXT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class STRING public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMPARABLE annotations=- identity=1 env=same
+  instance  private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance   private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance % private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance & private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance && private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance * private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ** private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance + private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance - private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance / private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance // private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance < private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance << private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance <<= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance <= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance <> private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance = private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance == private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance > private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance >< private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance >= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance >> private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance >>= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ? private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ABBREV private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ABS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance APPEND private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance B2X private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance BITAND private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance BITOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance BITXOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance C2D private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance C2X private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSABBREV private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSCHANGESTR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSCOMPARE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSCOMPARETO private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSCONTAINS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSCONTAINSWORD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSCOUNTSTR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSENDSWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSEQUALS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSLASTPOS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSMATCH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSMATCHCHAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSPOS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSSTARTSWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CASELESSWORDPOS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CEILING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CENTER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CENTRE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CHANGESTR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance COMPARE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance COMPARETO private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CONTAINS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CONTAINSWORD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance COPIES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance COUNTSTR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance D2C private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance D2X private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DATATYPE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DECODEBASE64 private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DELSTR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DELWORD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ENCODEBASE64 private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ENDSWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EQUALS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FLOOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance FORMAT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INSERT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LASTPOS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LEFT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LENGTH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance LOWER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKESTRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MATCH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MATCHCHAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MIN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MODULO private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance OVERLAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance POS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REPLACEAT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REVERSE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance RIGHT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ROUND private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SIGN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SPACE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STARTSWITH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STRIP private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBCHAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBSTR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBWORD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUBWORDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TRANSLATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TRUNC private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UPPER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance VERIFY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WORD private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WORDINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WORDLENGTH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WORDPOS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance WORDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance X2B private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance X2C private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance X2D private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance [] private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \ private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \< private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \<< private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \== private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \> private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance \>> private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance | private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance || private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class ALNUM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class ALPHA private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class BLANK private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class CNTRL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class CR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class DIGIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class GRAPH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class LOWER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NULL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class PRINT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class PUNCT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class SPACE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class TAB private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class UPPER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class XDIGIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class STRINGTABLE public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,MAPCOLLECTION annotations=- identity=1 env=same
+  instance ALLINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance AT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ENTRY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASENTRY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISEMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVEENTRY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVEITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETENTRY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNKNOWN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance [] private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class SUPPLIER public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance ALLINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance AVAILABLE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_CHECK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=correxxt_supplier_check
+  instance CORREXXT_COLLECTED private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=correxxt_supplier_collected
+  instance GETARRAYS private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance NEXT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class SUPPLIERMIXIN public=0 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=none
+  instance ALLINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CORREXXT_CHECK private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=correxxt_supplier_check
+  instance CORREXXT_COLLECTED private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=correxxt_supplier_collected
+  instance GETARRAYS private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class TABLE public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,MAPCOLLECTION annotations=- identity=1 env=same
+  instance ALLINDEXES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ALLITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance AT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance EMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASINDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INDEX private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ISEMPTY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ITEMS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKEARRAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PUT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REMOVEITEM private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SUPPLIER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance [] private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance []= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class TICKER public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance !CREATETIMER private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=ticker_createTimer
+  instance !RUN private=1 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance !STOPTIMER private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=ticker_stopTimer
+  instance !WAITTIMER private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=ticker_waitTimer
+  instance ATTACHMENT private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=1 package=0 entry=-
+  instance CANCEL private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance CANCELED private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=1 package=0 entry=-
+  instance CANCELLED private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INTERVAL private=0 protected=0 guarded=0 abstract=0 constant=0 attribute=1 package=0 entry=-
+class TIMESPAN public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMPARABLE,ORDERABLE annotations=- identity=1 env=same
+  instance !SETCOUNT private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance % private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance * private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance + private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance - private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance / private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance // private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDDAYS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDHOURS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDMICROSECONDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDMINUTES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDSECONDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ADDWEEKS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance COMPARETO private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DAYS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance DURATION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HASHCODE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance HOURS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance INIT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKESTRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MICROSECONDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MINUTES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SECONDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SIGN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TOTALDAYS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TOTALHOURS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TOTALMICROSECONDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TOTALMINUTES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance TOTALSECONDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMCIVILTIME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMDAYS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMHOURS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMLONGTIME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMMICROSECONDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMMINUTES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMNORMALTIME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMSECONDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class FROMSTRINGFORMAT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class TRACEOBJECT public=1 mixin=0 abstract=0 metaclass=CLASS supers=STRINGTABLE annotations=- identity=1 env=same
+  instance COMPARETO private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance MAKESTRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class ACTIVATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class COLLECTOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  class COLLECTOR= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  class COUNTER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  class MAKESTRINGIMPL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NOTIFY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  class NOTIFY= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  class OPTION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  class OPTION= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  class SETMAKESTRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class UNSETMAKESTRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class VALIDATE public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  class !RUN private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class !TEXT private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class CLASSTYPE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class LENGTH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class LOGICAL private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NONNEGATIVENUMBER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NONNEGATIVEWHOLENUMBER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NUMBER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NUMBERRANGE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class POSITION private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class POSITIVENUMBER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class POSITIVEWHOLENUMBER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class REQUESTCLASSTYPE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class WHOLENUMBER private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class WHOLENUMBERRANGE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class VARIABLEREFERENCE public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance NAME private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance REQUEST private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance UNKNOWN private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance VALUE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance VALUE= private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+class WEAKREFERENCE public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT annotations=- identity=1 env=same
+  instance VALUE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class NEW private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+environment ALARM
+environment ALARMNOTIFICATION
+environment ARGUTIL
+environment ARRAY
+environment BAG
+environment BUFFER
+environment CASELESSCOLUMNCOMPARATOR
+environment CASELESSCOMPARATOR
+environment CASELESSDESCENDINGCOMPARATOR
+environment CIRCULARQUEUE
+environment CLASS
+environment COLLECTION
+environment COLUMNCOMPARATOR
+environment COMMANDCONTEXT
+environment COMMANDHANDLER
+environment COMMANDINPUT
+environment COMMANDOUTPUT
+environment COMPARABLE
+environment COMPARATOR
+environment DATETIME
+environment DESCENDINGCOMPARATOR
+environment DIRECTORY
+environment ENDOFLINE
+environment ENVIRONMENT
+environment EVENTSEMAPHORE
+environment FALSE
+environment FILE
+environment IDENTITYTABLE
+environment INPUTOUTPUTSTREAM
+environment INPUTSTREAM
+environment INVERTINGCOMPARATOR
+environment LIST
+environment LOCAL
+environment MAPCOLLECTION
+environment MESSAGE
+environment MESSAGENOTIFICATION
+environment METHOD
+environment MONITOR
+environment MUTABLEBUFFER
+environment MUTEXSEMAPHORE
+environment NATIVECOMMANDHANDLER
+environment NIL
+environment NUMERICCOMPARATOR
+environment OBJECT
+environment ORDERABLE
+environment ORDEREDCOLLECTION
+environment OUTPUTSTREAM
+environment PACKAGE
+environment POINTER
+environment PROPERTIES
+environment QUEUE
+environment RELATION
+environment REXXCONTEXT
+environment REXXINFO
+environment REXXQUEUE
+environment ROUTINE
+environment SET
+environment SETCOLLECTION
+environment SINGLETON
+environment STACKFRAME
+environment STEM
+environment STREAM
+environment STREAMSUPPLIER
+environment STRING
+environment STRINGTABLE
+environment SUPPLIER
+environment TABLE
+environment TICKER
+environment TIMESPAN
+environment TRACEOBJECT
+environment TRUE
+environment VALIDATE
+environment VARIABLEREFERENCE
+environment WEAKREFERENCE
+local DEBUGINPUT
+local ERROR
+local INPUT
+local OUTPUT
+local STDERR
+local STDIN
+local STDOUT
+local STDQUE
+local SYSCARGS
+local TRACEOUTPUT

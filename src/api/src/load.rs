@@ -58,7 +58,7 @@ pub fn run_cli(arguments: &[u8], build: u64) -> std::io::Result<u8> {
     // and the launcher keeps the argument storage live throughout the call.
     unsafe {
         let entry = library
-            .get::<unsafe extern "C" fn(*const u8, usize) -> u8>(b"interrexx_main_v1\0")
+            .get::<unsafe extern "C" fn(*const u8, usize) -> u8>(b"correxxt_main_v1\0")
             .map_err(|error| {
                 std::io::Error::other(format!(
                     "finding the launcher entry in {}: {error}",
@@ -107,7 +107,7 @@ pub fn cli_library_path(executable: &Path, build: u64) -> std::io::Result<PathBu
             .filter(|path| path.file_name().is_some_and(|name| name == "build"))
             .filter(|_| dir.file_name().is_some_and(|name| name == "out"))
             .map_or_else(|| dir.join("build"), Path::to_path_buf);
-        let modern = cargo_build.join("interrexx-capi");
+        let modern = cargo_build.join("correxxt-capi");
         for (directory, legacy) in [(&modern, false), (&cargo_build, true)] {
             let mut units: Vec<_> = directory
                 .read_dir()
@@ -119,7 +119,7 @@ pub fn cli_library_path(executable: &Path, build: u64) -> std::io::Result<PathBu
                         || entry
                             .file_name()
                             .to_string_lossy()
-                            .starts_with("interrexx-capi-")
+                            .starts_with("correxxt-capi-")
                 })
                 .map(|entry| entry.path())
                 .collect();
@@ -380,7 +380,7 @@ impl Eq for Mapping {}
 /// enough, and the field is private for that reason.
 ///
 /// ```compile_fail
-/// # use interrexx_api::load;
+/// # use correxxt_api::load;
 /// let row = load::open_path(std::path::Path::new("librxregexp.so"), "rxregexp")
 ///     .unwrap()
 ///     .unwrap();
@@ -2595,7 +2595,7 @@ impl CommandHandler {
         // `NativeMethodEntry::stub` argues for a table row. It is still
         // mapped: the only holder is the interpreter's handler table, which
         // it clears before its first library close
-        // (`interrexx`'s `Interp::run_package_unloaders`), and a library
+        // (`correxxt`'s `Interp::run_package_unloaders`), and a library
         // closes nowhere else while the interpreter runs. Both contexts are
         // live for the borrows above.
         let called = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
@@ -3028,7 +3028,7 @@ impl Library {
     /// mapping its address points into.
     ///
     /// ```no_run
-    /// # use interrexx_api::load;
+    /// # use correxxt_api::load;
     /// let library = load::open_path(std::path::Path::new("librxregexp.so"), "rxregexp").
     /// unwrap().
     /// unwrap();
@@ -3037,7 +3037,7 @@ impl Library {
     /// ```
     ///
     /// ```compile_fail
-    /// # use interrexx_api::load;
+    /// # use correxxt_api::load;
     /// let row = load::open_path(std::path::Path::new("librxregexp.so"), "rxregexp").
     /// unwrap().
     /// unwrap().

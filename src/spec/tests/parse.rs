@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use interrexx_spec::{Kind, Problem, deviation_number, load, parse_page, prefix_for};
+use correxxt_spec::{Kind, Problem, deviation_number, load, parse_page, prefix_for};
 
 const FRONT: &str = "---\nelement: SUBSTR\nkind: builtin\nsyntax: \"SUBSTR(string, n)\"\ndeviations: [90, 91]\n---\n";
 
@@ -11,7 +11,7 @@ fn page_text() -> String {
     )
 }
 
-fn parse(text: &str) -> Result<interrexx_spec::Page, Vec<Problem>> {
+fn parse(text: &str) -> Result<correxxt_spec::Page, Vec<Problem>> {
     parse_page(Path::new("builtins/substr.md"), text)
 }
 
@@ -280,8 +280,7 @@ struct Tree(PathBuf);
 
 impl Tree {
     fn new(name: &str) -> Tree {
-        let dir =
-            std::env::temp_dir().join(format!("interrexx-spec-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("correxxt-spec-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("src")).unwrap();
         Tree(dir)

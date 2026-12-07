@@ -1,4 +1,4 @@
-use interrexx_core::{BehaviourId, BehaviourTable, MethodId};
+use correxxt_core::{BehaviourId, BehaviourTable, MethodId};
 
 #[test]
 fn a_method_defined_on_a_behaviour_is_found() {

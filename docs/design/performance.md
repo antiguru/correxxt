@@ -2,7 +2,7 @@
 
 ## Measuring a change of our own
 
-Compare two builds of interrexx by **retired instructions**, not wall clock. Instruction counts
+Compare two builds of correxxt by **retired instructions**, not wall clock. Instruction counts
 reproduce to several significant figures; wall clock on a busy host moves several percent and has
 inverted the sign of a 2% change.
 
@@ -27,10 +27,10 @@ budget is a small whole-process percentage per program, so cumulative drift is v
 ## Measuring against ooRexx
 
 * Compare in **cycles or wall clock**, never instructions: the two interpreters do different work
-  per instruction (ooRexx allocates an integer object per operation; interrexx keeps small integers
+  per instruction (ooRexx allocates an integer object per operation; correxxt keeps small integers
   in the handle), so an instruction ratio is not a ratio of anything.
 * ooRexx must be an **-O3 build** (CMake `Release`, as `scripts/setup-third-party.sh` makes) of the
-  version interrexx tracks. An `-O0` build makes interrexx look 3x faster; `RelWithDebInfo` (`-O2
+  version correxxt tracks. An `-O0` build makes correxxt look 3x faster; `RelWithDebInfo` (`-O2
   -g`) is close enough to look plausible and is still not comparable. Check `parse version` and the
   build flags before trusting a ratio.
 * Interleave the two interpreters run by run, from a fresh empty directory, with the same memory
@@ -51,14 +51,14 @@ tails), `pkglocal`,
 activities). `bench/rexxcps/rexxcps.rex` is REXXCPS with fixed loop counts, so both sides do
 identical work. Each program's output is deterministic, and the README says what each covers.
 
-`src/bench` has the tools: `rexx-bench-suite` (interleaved interrexx against ooRexx
-with counters), `rexx-arms` (two builds of interrexx, instruction counts), `rexx-time` (cold
+`src/bench` has the tools: `rexx-bench-suite` (interleaved correxxt against ooRexx
+with counters), `rexx-arms` (two builds of correxxt, instruction counts), `rexx-time` (cold
 start) and `rexx-bench-band` (run-to-run spread of one comparison).
 
 ## Current figures
 
 Wall clock against an ooRexx 5.3 build, measured 2026-09-10 at `8565dcfa8`; interleaved, three
-repetitions, median. Below 1.00x interrexx is faster.
+repetitions, median. Below 1.00x correxxt is faster.
 
 | program | ratio | program | ratio |
 |---|---:|---|---:|
@@ -71,7 +71,7 @@ repetitions, median. Below 1.00x interrexx is faster.
 
 The most recent run counting cycles on both sides (2026-08-20, at `d90de68e3`) gave cycle ratios of
 0.57x `alloc4c`, 0.53x `compound`, 0.60x `emptyloop`, 0.71x `varlookup`, 1.15x `arith` and 1.23x
-`strings`. Where interrexx is slower the gap is retired instructions in value operations
+`strings`. Where correxxt is slower the gap is retired instructions in value operations
 (allocation, string materialisation, `PARSE`, decimal loop control); it has fewer cache and branch
 misses than ooRexx on every axis measured except L1i.
 

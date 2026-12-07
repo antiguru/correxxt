@@ -1,8 +1,8 @@
 //! Walks a checked-out ooTest suite, extracts standalone assertions from every
 //! `.testGroup` file it finds, and reports the extractable fraction.
 
-use interrexx_cast::CastLossy;
-use interrexx_extract::{TestMethod, extract};
+use correxxt_cast::CastLossy;
+use correxxt_extract::{TestMethod, extract};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -21,7 +21,7 @@ fn main() -> ExitCode {
         }
     }
     let (Some(suite), Some(out), Some(report)) = (suite, out, report) else {
-        eprintln!("usage: interrexx-extract --suite <dir> --out <dir> --report <file>");
+        eprintln!("usage: correxxt-extract --suite <dir> --out <dir> --report <file>");
         return ExitCode::from(2);
     };
 
@@ -131,7 +131,7 @@ fn percentage(part: usize, whole: usize) -> f64 {
     }
 }
 
-/// One `::method` per name in `interrexx_extract::ASSERTIONS`'s intent -- the shim
+/// One `::method` per name in `correxxt_extract::ASSERTIONS`'s intent -- the shim
 /// must define exactly the assertions the extractor is willing to recognise,
 /// or a method that used a recognised-but-undefined message would be marked
 /// extractable and then fail at runtime with "message not understood".

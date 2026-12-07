@@ -847,7 +847,7 @@ say n 'calls,' extra 'sent more than one message to the receiver'
 
 r[class.stringtable.deviation.29]
 An assignment to a name that gives no value, `t~"A="()`, or the same through
-`sendWith`, is refused: interrexx ends the program with exit code 120. ooRexx
+`sendWith`, is refused: correxxt ends the program with exit code 120. ooRexx
 stores an unrelated leftover object at the entry. A direct call of
 [`unknown`](r:class.stringtable.unknown) with a name that ends in `=` and an
 argument array that holds no item, `t~unknown('A=', .array~new(3))`, is

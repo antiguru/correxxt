@@ -1,4 +1,4 @@
-use interrexx_core::{Body, Heap, ObjRef, RootSet, SlotFrame, SlotRef};
+use correxxt_core::{Body, Heap, ObjRef, RootSet, SlotFrame, SlotRef};
 
 /// [`RootSet::promote`] with the cell `Interp::promote_slot` allocates.
 fn promote(roots: &mut RootSet, heap: &mut Heap, frame: SlotFrame, index: usize) -> SlotRef {
@@ -113,26 +113,26 @@ fn the_frame_block_size_cannot_change_under_a_reserved_frame() {
     let mut roots = RootSet::new();
     roots
         .activity_mut()
-        .set_frame_block(interrexx_core::FrameBlock::new(8).expect("in range"));
+        .set_frame_block(correxxt_core::FrameBlock::new(8).expect("in range"));
     let arena = roots.activity().frames();
     arena.release(arena.reserve(1));
     drop(arena);
     roots
         .activity_mut()
-        .set_frame_block(interrexx_core::FrameBlock::DEFAULT);
+        .set_frame_block(correxxt_core::FrameBlock::DEFAULT);
 }
 
 /// An idle arena moves to another activity with its block, which serves that
 /// activity's frames without a second one.
 #[test]
 fn an_idle_arena_moves_to_another_activity_with_its_block() {
-    let mut first = interrexx_core::ActivityRoots::new();
+    let mut first = correxxt_core::ActivityRoots::new();
     let arena = first.frames();
     arena.release(arena.reserve(3));
     drop(arena);
     let taken = first.take_idle_frames().expect("idle");
     assert_eq!(first.frames().blocks(), 0);
-    let mut second = interrexx_core::ActivityRoots::new();
+    let mut second = correxxt_core::ActivityRoots::new();
     second.adopt_frames(taken);
     let arena = second.frames();
     assert_eq!(arena.blocks(), 1);
@@ -144,7 +144,7 @@ fn an_idle_arena_moves_to_another_activity_with_its_block() {
 /// stays with its activity.
 #[test]
 fn an_arena_in_use_or_without_a_block_is_not_taken() {
-    let mut roots = interrexx_core::ActivityRoots::new();
+    let mut roots = correxxt_core::ActivityRoots::new();
     assert!(roots.take_idle_frames().is_none());
     let arena = roots.frames();
     let frame = arena.reserve(1);
@@ -166,7 +166,7 @@ fn an_arena_in_use_or_without_a_block_is_not_taken() {
 /// the arena stays with its activity until the frame is released.
 #[test]
 fn an_arena_with_an_empty_frame_parked_is_not_taken() {
-    let mut roots = interrexx_core::ActivityRoots::new();
+    let mut roots = correxxt_core::ActivityRoots::new();
     let arena = roots.frames();
     let parked = arena.park(arena.reserve(0));
     drop(arena);
@@ -186,8 +186,8 @@ fn an_arena_with_an_empty_frame_parked_is_not_taken() {
 /// idle arenas holds one block each; a one-block arena is still taken.
 #[test]
 fn a_multi_block_arena_is_not_taken() {
-    let mut roots = interrexx_core::ActivityRoots::new();
-    roots.set_frame_block(interrexx_core::FrameBlock::new(3).expect("in range"));
+    let mut roots = correxxt_core::ActivityRoots::new();
+    roots.set_frame_block(correxxt_core::FrameBlock::new(3).expect("in range"));
     let arena = roots.frames();
     let first = arena.reserve(4);
     let second = arena.reserve(5);
@@ -198,8 +198,8 @@ fn a_multi_block_arena_is_not_taken() {
     assert!(roots.take_idle_frames().is_none());
     assert_eq!(roots.frames().blocks(), 2);
 
-    let mut single = interrexx_core::ActivityRoots::new();
-    single.set_frame_block(interrexx_core::FrameBlock::new(3).expect("in range"));
+    let mut single = correxxt_core::ActivityRoots::new();
+    single.set_frame_block(correxxt_core::FrameBlock::new(3).expect("in range"));
     let arena = single.frames();
     arena.release(arena.reserve(2));
     drop(arena);
@@ -211,12 +211,12 @@ fn a_multi_block_arena_is_not_taken() {
 #[test]
 #[should_panic(expected = "an arena is adopted before the first frame")]
 fn an_arena_is_not_adopted_over_a_used_one() {
-    let mut first = interrexx_core::ActivityRoots::new();
+    let mut first = correxxt_core::ActivityRoots::new();
     let arena = first.frames();
     arena.release(arena.reserve(1));
     drop(arena);
     let taken = first.take_idle_frames().expect("idle");
-    let mut second = interrexx_core::ActivityRoots::new();
+    let mut second = correxxt_core::ActivityRoots::new();
     let arena = second.frames();
     arena.release(arena.reserve(1));
     drop(arena);
@@ -403,7 +403,7 @@ fn a_moved_frame_keeps_its_values_and_cells() {
     roots.set_frame_slot(frame, 0, plain);
     roots.set_frame_slot(frame, 2, celled);
     let cell = promote(&mut roots, &mut heap, frame, 2);
-    let mut other = interrexx_core::ActivityRoots::new();
+    let mut other = correxxt_core::ActivityRoots::new();
     let moved = roots.activity_mut().move_frame(frame, &mut other);
     assert_eq!(roots.activity().live_frames(), 1);
     assert_eq!(roots.frame_slot(outer, 0), Some(kept));
@@ -429,7 +429,7 @@ fn a_moved_frames_old_handle_is_refused() {
     let mut roots = RootSet::new();
     let _outer = roots.push_slots(1);
     let frame = roots.push_slots(1);
-    let mut other = interrexx_core::ActivityRoots::new();
+    let mut other = correxxt_core::ActivityRoots::new();
     roots.activity_mut().move_frame(frame, &mut other);
     std::mem::swap(roots.activity_mut(), &mut other);
     roots.frame_slot(frame, 0);
@@ -444,7 +444,7 @@ fn a_frame_aliasing_a_slot_does_not_move() {
     let inner = roots.push_slots(1);
     let target = roots.activity().slot_ref(outer, 0);
     roots.activity_mut().alias_slot(inner, 0, target);
-    let mut other = interrexx_core::ActivityRoots::new();
+    let mut other = correxxt_core::ActivityRoots::new();
     roots.activity_mut().move_frame(inner, &mut other);
 }
 
@@ -464,15 +464,15 @@ fn taken_parked_values_stop_being_roots() {
 #[test]
 #[should_panic(expected = "an adopted arena has one block")]
 fn an_arena_without_one_block_is_not_adopted() {
-    let arena = interrexx_core::FrameArena::new(interrexx_core::FrameBlock::DEFAULT);
-    interrexx_core::ActivityRoots::new().adopt_frames(arena);
+    let arena = correxxt_core::FrameArena::new(correxxt_core::FrameBlock::DEFAULT);
+    correxxt_core::ActivityRoots::new().adopt_frames(arena);
 }
 
 /// An arena with a frame reserved is not adopted.
 #[test]
 #[should_panic(expected = "an adopted arena has no frame reserved")]
 fn an_arena_with_a_frame_reserved_is_not_adopted() {
-    let arena = interrexx_core::FrameArena::new(interrexx_core::FrameBlock::DEFAULT);
+    let arena = correxxt_core::FrameArena::new(correxxt_core::FrameBlock::DEFAULT);
     let _parked = arena.park(arena.reserve(1));
-    interrexx_core::ActivityRoots::new().adopt_frames(arena);
+    correxxt_core::ActivityRoots::new().adopt_frames(arena);
 }

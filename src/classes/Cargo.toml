@@ -1,20 +1,20 @@
 [package]
-name = "interrexx-classes"
+name = "correxxt-classes"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Class and method-dictionary model for interrexx"
+description = "Class and method-dictionary model for correxxt"
 
 [dependencies]
 # A class's identity is an `ObjRef`; this crate does not touch the
 # heap, `Object` or dispatch, only the identity type a class is keyed by.
-interrexx-core.workspace = true
+correxxt-core.workspace = true
 
 [build-dependencies]
 # Reads `data/classes.tsv`.
-interrexx-upstream.workspace = true
+correxxt-upstream.workspace = true
 
 [lints]
 workspace = true

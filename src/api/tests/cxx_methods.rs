@@ -11,8 +11,8 @@
 //! lists once and prints what each call reached. The member each method must reach is worked out
 //! here from the tables of `layout.rs`, not from what the generator emits.
 
-use interrexx_api::header::{CONTEXTS, Method, TABLES, methods};
-use interrexx_api::layout::{
+use correxxt_api::header::{CONTEXTS, Method, TABLES, methods};
+use correxxt_api::layout::{
     CMember, CxxMethod, THREAD_ALIASES, THREAD_INSTANCE_FIELDS, THREAD_INSTANCE_FORWARDS,
     THREAD_ONLY, THREAD_VALUE_ACCESSORS, c_type,
 };

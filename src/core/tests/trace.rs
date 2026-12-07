@@ -1,4 +1,4 @@
-use interrexx_core::{BehaviourHandle, Body, Bytes, ObjRef, ScopePools};
+use correxxt_core::{BehaviourHandle, Body, Bytes, ObjRef, ScopePools};
 
 #[test]
 fn a_string_reaches_nothing() {

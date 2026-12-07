@@ -1,7 +1,7 @@
 //! The two interpreters this repository compares, and the single capped,
 //! directory-pinned way of launching either of them.
 
-use interrexx_oracle::private_service::{PrivateService, Side as RuntimeSide};
+use correxxt_oracle::private_service::{PrivateService, Side as RuntimeSide};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
@@ -13,7 +13,7 @@ use crate::timing::{Capture, Completed, time_command};
 pub const ADDRESS_SPACE_LIMIT_KIB: u64 = 8 * 1024 * 1024;
 
 /// Root of the built C++ oracle. Hardcoded for the reason
-/// `interrexx/tests/support/oracle.rs` gives: the point of the comparison is
+/// `correxxt/tests/support/oracle.rs` gives: the point of the comparison is
 /// "against *this* build", and an env var would let a different one answer
 /// for it with nothing to notice.
 pub const ORACLE_ROOT: &str = env!("REXX_ORACLE_ROOT");
@@ -59,13 +59,13 @@ impl Side {
         }
     }
 
-    /// The interrexx side of an oracle comparison, with its own API service.
+    /// The correxxt side of an oracle comparison, with its own API service.
     pub fn rust_with_private_service(binary: PathBuf, arm: Arm) -> Self {
         let rxapi = binary.with_file_name("rxapi");
         let rxapi = rxapi.is_file().then_some(rxapi);
         let mut side = Self::rust(binary, arm);
         side.service = PrivateService::for_benchmark(RuntimeSide::Crate, rxapi)
-            .expect("private benchmark interrexx API service")
+            .expect("private benchmark correxxt API service")
             .map(Arc::new);
         side
     }
@@ -182,7 +182,7 @@ fn shell_args(binary: &Path, program: &Path, workdir: &Path, wrapper: &Wrapper) 
     let mut args = vec![
         "-c".to_string(),
         SHELL_SCRIPT.to_string(),
-        "interrexx-bench".to_string(),
+        "correxxt-bench".to_string(),
         workdir.display().to_string(),
         ADDRESS_SPACE_LIMIT_KIB.to_string(),
     ];
@@ -357,7 +357,7 @@ mod tests {
                 } else {
                     r#"cd "$1" || exit 111; ulimit -v "$2" || exit 112; shift 2; exec "$@""#
                 },
-                "interrexx-bench",
+                "correxxt-bench",
                 "/work",
                 "8388608",
                 "/bin/rexx",

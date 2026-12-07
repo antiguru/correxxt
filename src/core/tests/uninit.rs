@@ -1,4 +1,4 @@
-use interrexx_core::{BehaviourHandle, Body, Bytes, Heap, ObjRef, RootSet, ScopePools};
+use correxxt_core::{BehaviourHandle, Body, Bytes, Heap, ObjRef, RootSet, ScopePools};
 
 #[test]
 fn an_object_with_uninit_is_reported_rather_than_swept_immediately() {

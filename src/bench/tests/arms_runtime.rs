@@ -2,7 +2,7 @@
 
 #![cfg(target_os = "linux")]
 
-use interrexx_oracle::private_service::{PrivateService, Side};
+use correxxt_oracle::private_service::{PrivateService, Side};
 use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;

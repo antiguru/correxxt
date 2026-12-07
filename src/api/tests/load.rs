@@ -1,7 +1,7 @@
 //! The loader, run against the checkout-local compiled extension.
 
-use interrexx_api::layout::{RexxMethodEntry, RexxPackageEntry, RexxRoutineEntry};
-use interrexx_api::load::{self, CURRENT_INTERPRETER_VERSION, Failure};
+use correxxt_api::layout::{RexxMethodEntry, RexxPackageEntry, RexxRoutineEntry};
+use correxxt_api::load::{self, CURRENT_INTERPRETER_VERSION, Failure};
 use std::ffi::c_int;
 use std::path::{Path, PathBuf};
 
@@ -188,7 +188,7 @@ fn a_closed_library_stays_mapped() {
 /// A shared object named `lib<name>` plus the host's shared-library suffix in a directory of its own, built from the C `source`, and
 /// whether the process has it mapped.
 fn plain_library(name: &str, source: &str) -> (PathBuf, impl Fn() -> bool) {
-    let dir = std::env::temp_dir().join(format!("interrexx-plain-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("correxxt-plain-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("the directory is creatable");
     let file_source = dir.join("plain.c");
     std::fs::write(&file_source, source).expect("the source is writable");

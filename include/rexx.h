@@ -7,13 +7,13 @@
  * interpreter and the API libraries export.
  *
  * Each section between a BEGIN GENERATED and an END GENERATED line is written
- * from interrexx's Rust definitions by src/api/src/header.rs:
- * change those, then run the headers_are_current test of interrexx-api with
+ * from correxxt's Rust definitions by src/api/src/header.rs:
+ * change those, then run the headers_are_current test of correxxt-api with
  * REXX_HEADERS_REFRESH=1. The rest of this file is written by hand.
  */
 
-#ifndef INTERREXX_REXX_H
-#define INTERREXX_REXX_H
+#ifndef CORREXXT_REXX_H
+#define CORREXXT_REXX_H
 
 #include "rexxapitypes.h"
 #include "rexxplatformdefs.h"

@@ -1,6 +1,6 @@
 //! Prints `input|canonical` for each line of a file, for differential testing
 //! against the C++ interpreter's `value + 0`.
-use interrexx_num::Number;
+use correxxt_num::Number;
 
 fn main() {
     let path = std::env::args().nth(1).expect("usage: canon <file>");

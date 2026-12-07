@@ -1,7 +1,7 @@
 //! Derives Rust tables from the checked-in interface tables in `data/` and
 //! the message texts in `messages/`. Nothing outside this crate is read.
 
-use interrexx_upstream::{builtins, errors, messages};
+use correxxt_upstream::{builtins, errors, messages};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::PathBuf;

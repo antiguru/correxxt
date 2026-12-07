@@ -15,7 +15,7 @@
 //! the check would read every body at startup, which that image exists to
 //! avoid.
 
-use interrexx_cast::{CastFrom, CastTruncate};
+use correxxt_cast::{CastFrom, CastTruncate};
 use std::collections::BTreeMap;
 use std::ops::Range;
 

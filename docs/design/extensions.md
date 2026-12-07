@@ -3,15 +3,15 @@
 `rxmath`, `rxregexp`, `rxunixsys` and `rxsock` are built into the interpreter as Rust internal
 packages: naming them binds to Rust before any `dlopen`, and no `.so` is involved. The Rexx
 packages that ship with them (`rxregexp.cls`, `socket.cls`, `streamsocket.cls`, `mime.cls`,
-`smtp.cls`) are written for interrexx and found the way any `::REQUIRES` file is. `hostemu` and
+`smtp.cls`) are written for correxxt and found the way any `::REQUIRES` file is. `hostemu` and
 `orxncurses` stay C extensions, built unmodified from `third_party/ooRexx` against `include/` by
 `scripts/build-extensions.sh` and loaded through the native API. Only the upstream tier of the tests
 builds them.
 
 OS calls go through `rustix` or safe crates (`nix`, `dns-lookup`, `if-addrs`). The granted
-`unsafe` is `interrexx/src/builtin/rxsock_sys.rs` (raw socket options on a borrowed descriptor),
-`set_disposition` and `send` in `interrexx/src/signal.rs` for `SysSignal` and `SysKill`, and
-`interrexx/src/host/sys.rs` for `SysSetuid`'s `setgroups` and `SockSelect`'s descriptor table
+`unsafe` is `correxxt/src/builtin/rxsock_sys.rs` (raw socket options on a borrowed descriptor),
+`set_disposition` and `send` in `correxxt/src/signal.rs` for `SysSignal` and `SysKill`, and
+`correxxt/src/host/sys.rs` for `SysSetuid`'s `setgroups` and `SockSelect`'s descriptor table
 on macOS.
 
 ## Shared conventions
@@ -25,7 +25,7 @@ on macOS.
   (double).
 * A routine that rejects its converted input raises 40.1 with the name as called,
   uppercased, as its insert. This document calls that a routine failure.
-* Where ooRexx crashes, interrexx raises a Rexx error instead (a Deviation): 93.900 for a
+* Where ooRexx crashes, correxxt raises a Rexx error instead (a Deviation): 93.900 for a
   RegularExpression with no compiled pattern or after `uninit`, 40.1 for an unknown group in
   `SysGetgrnam`/`SysGetgrgid`, a non-numeric `SockSelect` stem entry, or a `SockGetHostId` with no
   qualifying interface.
@@ -77,7 +77,7 @@ The library holds native methods used only by `rxregexp.cls`, whose public class
 * **Repetition counts** whose automaton would pass 2,000,000 states are error 5 (a Deviation).
 * **Meaning.** Alternation and repetition have their standard meaning, and every pattern compiles
   and matches in bounded time and memory. ooRexx uses memory until it is killed on a count too
-  large to build, where interrexx answers error 5 (Deviation 87).
+  large to build, where correxxt answers error 5 (Deviation 87).
 * **match** in MAXIMAL mode needs the whole subject (a NUL in the subject also ends it); in MINIMAL
   mode any prefix, `position` being the shortest. On failure `position` is the longest prefix any
   partial match consumed.
@@ -134,7 +134,7 @@ IPv4 only; a socket is its descriptor number.
   not, and a receive end-of-stream.
 * `SockSelect` rewrites each participating stem to its ready sockets in order.
 * `SockGetHostId` skips the last interface in the list, as ooRexx does.
-* The interpreter's own descriptors sit at 1000 and above (`interrexx_rxapi::reserved`); rxsock and
+* The interpreter's own descriptors sit at 1000 and above (`correxxt_rxapi::reserved`); rxsock and
   rxunixsys answer errno 9 for them, as for a closed descriptor.
 
 ## Rexx packages

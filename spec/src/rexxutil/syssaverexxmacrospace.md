@@ -168,7 +168,7 @@ A save onto a file that is there and may not be written answers `5` and leaves
 the file as it was, with its bytes and its permission. ooRexx also answers
 `5`, but whether the file is still there afterwards depends on the calls the
 program made earlier: it keeps the file in some histories and removes it in
-others. interrexx always keeps it, so the example is not run against ooRexx.
+others. correxxt always keeps it, so the example is not run against ooRexx.
 
 > **Note.** The example shows that the file is still there, with its bytes,
 > after the answer. A program that runs as the superuser may write the file,

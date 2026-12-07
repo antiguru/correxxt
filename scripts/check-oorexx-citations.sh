@@ -3,14 +3,14 @@
 # ci/tsan.supp, the Python and Rexx tooling in scripts/, and the root Cargo
 # and tool configuration) cites a source file
 # of ooRexx: a C++ or Rexx class-library file name such as `Setup.cpp`,
-# `ClassClass.hpp` or `CoreClasses.orx`. interrexx's text states behaviour; it
+# `ClassClass.hpp` or `CoreClasses.orx`. correxxt's text states behaviour; it
 # does not point into the implementation it was checked against. State what the
 # oracle does, or the spec rule that requires it, instead.
 #
 # Not flagged:
 #   * names of files this repository tracks itself (its own C++ probe sources);
 #   * the files in ALLOW below. They read ooRexx's sources in the upstream
-#     tier of the tests, in `interrexx-upstream` (the checked-in tables) or in
+#     tier of the tests, in `correxxt-upstream` (the checked-in tables) or in
 #     `rexx-extract-docs` (`DirectiveParser.cpp`), or carry a file name as a
 #     literal string or in recorded or derived data. No build script reads an
 #     ooRexx source. Do not add to the list.
@@ -33,9 +33,9 @@ src/upstream/src/main.rs
 src/extract/src/docs.rs
 src/extract/src/docs/directives.rs
 src/api/tests/
-src/interrexx/tests/
-src/interrexx/src/builtin/tests.rs
-src/interrexx/src/parse_template/tests.rs
+src/correxxt/tests/
+src/correxxt/src/builtin/tests.rs
+src/correxxt/src/parse_template/tests.rs
 '
 
 scope="src corpus bench ci/tsan.supp scripts/*.py scripts/*.rex scripts/conformance_summary_tests.sh .cargo .config Cargo.toml Cargo.lock clippy.toml deny.toml rust-toolchain.toml"

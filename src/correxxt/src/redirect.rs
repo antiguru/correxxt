@@ -1,0 +1,1424 @@
+//! `ADDRESS ... WITH`: the permanent per-environment configuration a program
+//! sets, and the per-command context saying where one command's three streams
+//! go.
+//!
+//! A configuration is what the parser built and what an `ADDRESS env WITH ...`
+//! stores under the environment name; a context is built at **issue** time by
+//! evaluating that configuration's sources and targets in the variable context
+//! then in force.
+
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+use correxxt_core::{Body, Decoded, ObjRef};
+use correxxt_parse::{
+    AddressIo, ExprId, Fragment, Instruction, OutputOption, Redirection, SymbolId,
+};
+
+use crate::activation::{ActivationId, IoConfigs};
+use crate::error::{Failure, Raised};
+use crate::ir::ClauseRegions;
+use crate::{Code, Interp, Loud};
+
+/// The command clause a context is built for: its value regions, which hold
+/// the expressions of the redirections it carries itself, and the clause the
+/// expressions of a stored configuration are run for.
+#[derive(Clone, Copy)]
+pub(crate) struct Issuing<'a> {
+    pub(crate) regions: &'a ClauseRegions<'a>,
+    pub(crate) clause: &'a Instruction,
+}
+
+/// One stored `ADDRESS ... WITH` configuration and the code its names were
+/// parsed in. Its stems and expressions name symbols of that code's own table,
+/// so a configuration an `INTERPRET` stored is evaluated through the fragment
+/// it came from, against whatever frame issues the command -- as a
+/// configuration holds its own retrievers. Without the origin the fragment's
+/// ids were read in the program's table, which named another variable entirely.
+pub(crate) struct StoredIo {
+    pub(crate) io: AddressIo,
+    /// `None` for the program this activation runs, which every activation
+    /// sharing the table runs too: an internal call inherits it, and an
+    /// `INTERPRET` runs in the same activation.
+    pub(crate) fragment: Option<Rc<Fragment>>,
+}
+
+/// Which of a command's three streams a redirection names -- the word its
+/// `>K>` line carries and the one its errors are worded for.
+#[derive(Copy, Clone, PartialEq, Eq)]
+enum Stream {
+    Input,
+    Output,
+    Error,
+}
+
+impl Stream {
+    fn keyword(self) -> &'static str {
+        match self {
+            Stream::Input => "INPUT",
+            Stream::Output => "OUTPUT",
+            Stream::Error => "ERROR",
+        }
+    }
+}
+
+/// One command's resolved redirection.
+pub(crate) struct IoContext {
+    /// Every line the command reads, gathered **before it starts** but after
+    /// the security manager's `COMMAND` checkpoint has let it through
+    /// ([`IoContext::gather_input`]). `readInputBuffered` gathers before the
+    /// command starts, and that is what lets one object be a command's input
+    /// and its output at once: the doc's `sort` example reads the array
+    /// before the target empties it.
+    input: RefCell<Input>,
+    output: Option<Target>,
+    error: Option<Target>,
+    /// The output target that is also the input source, which is buffered: it
+    /// is neither emptied nor written until the command has ended. The
+    /// output's, else the error's.
+    deferred: Option<Stream>,
+    /// The output's and the error's next stem tail, from
+    /// [`IoContext::begin`] on.
+    next: [Cell<usize>; 2],
+    /// Output bytes not yet a whole line, or all of a deferred output.
+    carry: RefCell<Vec<u8>>,
+}
+
+/// A command's redirected input: what it names until the lines are read, and
+/// the lines once they are.
+enum Input {
+    /// No input is redirected.
+    None,
+    /// The source's object or name, resolved but not yet read.
+    Pending(Pending),
+    Ready(Vec<Vec<u8>>),
+}
+
+/// An input source resolved at issue time and read later.
+#[derive(Clone)]
+enum Pending {
+    /// Nothing to read: a default or normal source.
+    Empty,
+    /// `WITH INPUT STEM`: the stem object.
+    Stem(ObjRef),
+    /// `WITH INPUT USING`: the object, which decides what it means.
+    Using(ObjRef),
+    /// `WITH INPUT STREAM`: the name, opened and closed around the read.
+    Stream(Vec<u8>),
+}
+
+/// Where an input source reads from, as the buffering test compares it with an
+/// output target: a stem object, a stream object or a stream name. Any other
+/// source is never an output target.
+enum Origin {
+    Stem(ObjRef),
+    Stream(ObjRef),
+    Name(Vec<u8>),
+    Other,
+}
+
+/// Where one redirected output stream's lines end up. Every write happens at
+/// [`IoContext::finish`] rather than as the bytes arrive, which is what keeps
+/// a target that is also the input source readable until the child has run.
+enum Target {
+    /// A stem object, whose tails this rewrites.
+    Stem { object: ObjRef, append: bool },
+    /// An `OrderedCollection`: `EMPTY`, then one `APPEND` per line, so the
+    /// class's own methods decide what that means.
+    Collection { object: ObjRef, append: bool },
+    /// A `RexxQueue`, one `QUEUE` per line.
+    Queue { object: ObjRef },
+    /// An open stream, one `LINEOUT` per line.
+    ///
+    /// `qualified` is `Some` for a `STREAM name` target, which this opened and
+    /// therefore closes, and `None` for a `USING` stream object, which the
+    /// program owns and which stays open -- measured, such an object's
+    /// `~state` is still `READY` after the command while its bytes are on
+    /// disk.
+    ///
+    /// `emptied_late` marks a `REPLACE` of the file the input reads: it is
+    /// opened without emptying it where it is resolved, so that an open that
+    /// fails still keeps the command from running, and emptied only where
+    /// its deferred lines are written, after the input has been read.
+    Stream {
+        object: ObjRef,
+        qualified: Option<Vec<u8>>,
+        emptied_late: bool,
+    },
+}
+
+impl Target {
+    /// Whether this target is the input source `origin`, which
+    /// `needsBuffering` decides by kind and then by object, or for a named
+    /// stream by name.
+    fn reads_from(&self, origin: &Origin) -> bool {
+        match (self, origin) {
+            (Target::Stem { object, .. }, Origin::Stem(source)) => object == source,
+            (
+                Target::Stream {
+                    qualified: Some(name),
+                    ..
+                },
+                Origin::Name(source),
+            ) => name == source,
+            (
+                Target::Stream {
+                    object,
+                    qualified: None,
+                    ..
+                },
+                Origin::Stream(source),
+            ) => object == source,
+            _ => false,
+        }
+    }
+
+    fn object(&self) -> ObjRef {
+        match self {
+            Target::Stem { object, .. }
+            | Target::Collection { object, .. }
+            | Target::Queue { object }
+            | Target::Stream { object, .. } => *object,
+        }
+    }
+
+    /// Whether two targets are one destination.
+    ///
+    /// **Two named streams compare on the qualified name, not on identity**, --
+    /// `g.txt` with `g.txt` and `h.txt` with `./h.txt` each collapse to a
+    /// single file the two streams interleave into.
+    fn same_target(&self, other: &Target) -> bool {
+        match (self, other) {
+            (
+                Target::Stream {
+                    qualified: Some(one),
+                    ..
+                },
+                Target::Stream {
+                    qualified: Some(two),
+                    ..
+                },
+            ) => one == two,
+            (
+                Target::Stream {
+                    qualified: Some(_), ..
+                },
+                _,
+            )
+            | (
+                _,
+                Target::Stream {
+                    qualified: Some(_), ..
+                },
+            ) => false,
+            _ => self.object() == other.object(),
+        }
+    }
+}
+
+impl IoContext {
+    /// Every object a target holds.
+    pub(crate) fn object_roots(&self, out: &mut Vec<ObjRef>) {
+        out.extend(self.output.iter().chain(&self.error).map(Target::object));
+    }
+
+    /// What a child reads on standard input: every line with its terminator,
+    /// the last one included -- measured, `'cat -A' with input using 'x'`
+    /// prints `x$`.
+    pub(crate) fn input_bytes(&self) -> Option<Vec<u8>> {
+        let input = self.input.borrow();
+        let Input::Ready(lines) = &*input else {
+            return None;
+        };
+        let mut buffer = Vec::new();
+        for line in lines {
+            buffer.extend_from_slice(line);
+            buffer.push(b'\n');
+        }
+        Some(buffer)
+    }
+
+    /// Every input line, gathered before the command started, or `None`
+    /// with no input redirected.
+    pub(crate) fn input_lines(&self) -> Option<Vec<Vec<u8>>> {
+        match &*self.input.borrow() {
+            Input::Ready(lines) => Some(lines.clone()),
+            _ => None,
+        }
+    }
+
+    /// Reads the input source, once, where the command is about to run. The
+    /// security manager's `COMMAND` checkpoint comes first, and a manager
+    /// that takes the command reads nothing from its source.
+    pub(crate) fn gather_input(&self, interp: &mut Interp) -> Result<(), Failure> {
+        let pending = match &*self.input.borrow() {
+            Input::Pending(pending) => pending.clone(),
+            _ => return Ok(()),
+        };
+        let lines = match pending {
+            Pending::Empty => Vec::new(),
+            Pending::Stem(object) => interp.stem_input_lines(object)?,
+            Pending::Using(object) => interp.using_input_lines(object)?,
+            Pending::Stream(name) => {
+                let stream = interp.open_named_stream(&name, b"READ", true)?;
+                let lines = interp.read_stream_lines(stream)?;
+                let caller = interp.caller();
+                interp.send_message(stream, b"CLOSE", None, &[], caller)?;
+                lines
+            }
+        };
+        *self.input.borrow_mut() = Input::Ready(lines);
+        Ok(())
+    }
+
+    /// The streams a redirecting command handler reads and writes.
+    pub(crate) fn redirector(&self) -> correxxt_api::redirect::Redirector {
+        correxxt_api::redirect::Redirector::new(
+            self.input_lines(),
+            self.output.is_some(),
+            self.error.is_some(),
+            self.shares_one_target(),
+        )
+    }
+
+    pub(crate) fn redirects_output(&self) -> bool {
+        self.output.is_some()
+    }
+
+    pub(crate) fn redirects_error(&self) -> bool {
+        self.error.is_some()
+    }
+
+    /// Whether both output streams resolved to one object, in which case the
+    /// child writes them down a single pipe and they interleave in the order
+    /// it wrote them -- measured, `echo out1; echo err1 1>&2; echo out2` with
+    /// both streams on one stem fills it with `out1`, `err1`, `out2`.
+    pub(crate) fn shares_one_target(&self) -> bool {
+        match (&self.output, &self.error) {
+            (Some(output), Some(error)) => output.same_target(error),
+            _ => false,
+        }
+    }
+
+    /// Before the command runs: a `REPLACE` stem is emptied with `stem.0` set
+    /// to 0, an `APPEND` one reads its `stem.0`, and a `REPLACE` collection
+    /// is sent `EMPTY`. A deferred target and an error target shared with the
+    /// output are left for later.
+    pub(crate) fn begin(&self, interp: &mut Interp) -> Result<(), Failure> {
+        if let Some(target) = &self.output
+            && self.deferred != Some(Stream::Output)
+        {
+            self.begin_target(interp, target, 0)?;
+        }
+        if let Some(target) = &self.error
+            && !self.shares_one_target()
+            && self.deferred != Some(Stream::Error)
+        {
+            self.begin_target(interp, target, 1)?;
+        }
+        Ok(())
+    }
+
+    fn begin_target(&self, interp: &mut Interp, target: &Target, at: usize) -> Result<(), Failure> {
+        let next = pinned!(
+            interp,
+            crate::pinning::PinKind::RedirectWrapper,
+            interp.begin_target(target)
+        )?;
+        self.next[at].set(next);
+        Ok(())
+    }
+
+    /// Hands the whole lines of `bytes`, standard output's next piece, to the
+    /// output target as they arrive, and keeps a trailing part line for the
+    /// next piece. A deferred output keeps everything.
+    ///
+    /// A line the target raises on ends this piece: its later lines and its
+    /// part line are dropped, as the unwind out of the buffer write drops them,
+    /// and the next piece is offered as usual.
+    pub(crate) fn write_output(&self, interp: &mut Interp, bytes: &[u8]) -> Result<(), Failure> {
+        let Some(target) = &self.output else {
+            return Ok(());
+        };
+        let lines = {
+            let mut carry = self.carry.borrow_mut();
+            carry.extend_from_slice(bytes);
+            if self.deferred == Some(Stream::Output) {
+                return Ok(());
+            }
+            whole_lines(&mut carry)
+        };
+        let written = self.write_lines(interp, target, 0, &lines);
+        if written.is_err() {
+            self.carry.borrow_mut().clear();
+        }
+        written
+    }
+
+    /// Hands what the child wrote to the targets once it has ended, in this
+    /// order: `out`, standard output's last piece, then standard error, then
+    /// the cleanup, which writes the output's last part line, or all of a
+    /// deferred output, and closes each named stream.
+    ///
+    /// `held` is the condition a target raised on an earlier piece. A condition
+    /// raised here replaces it ([`Interp::write_holding_last`]); one standing
+    /// once standard error has been offered is raised again at the command's
+    /// clause and answered, and the cleanup does not run, as it is raised
+    /// before the cleanup.
+    ///
+    /// Under [`IoContext::shares_one_target`] the caller has already merged
+    /// both streams into `out` and `err` is empty.
+    pub(crate) fn finish(
+        &self,
+        interp: &mut Interp,
+        out: &[u8],
+        err: &[u8],
+        held: Option<Failure>,
+    ) -> Result<(), Failure> {
+        let mut held = held;
+        interp.write_holding_last(&mut held, |interp| self.write_output(interp, out))?;
+        let error = self.error.as_ref().filter(|_| !self.shares_one_target());
+        if let Some(target) = error {
+            interp.write_holding_last(&mut held, |interp| {
+                if self.deferred == Some(Stream::Error) {
+                    self.begin_target(interp, target, 1)?;
+                }
+                self.write_lines(interp, target, 1, &split_lines(err))
+            })?;
+        }
+        if let Some(held) = held {
+            // Raised again at the command's clause, which the report names.
+            interp.reraise_failure_levels();
+            return Err(held);
+        }
+        if let Some(target) = &self.output {
+            if self.deferred == Some(Stream::Output) {
+                self.begin_target(interp, target, 0)?;
+            }
+            let rest = split_lines(&std::mem::take(&mut *self.carry.borrow_mut()));
+            self.write_lines(interp, target, 0, &rest)?;
+            self.write_deferred_again(interp, &rest)?;
+        }
+        self.close_named(interp)
+    }
+
+    /// The lines of a deferred output, written once more to an error target
+    /// it shares: measured, a stem that is the input, the output and the error
+    /// ends up holding everything the command wrote twice over, the second
+    /// time after the first, and so does a file.
+    fn write_deferred_again(&self, interp: &mut Interp, lines: &[Vec<u8>]) -> Result<(), Failure> {
+        if self.deferred != Some(Stream::Output) || !self.shares_one_target() {
+            return Ok(());
+        }
+        let Some(error) = &self.error else {
+            return Ok(());
+        };
+        self.write_lines(interp, error, 0, lines)
+    }
+
+    /// Closes each named stream this redirection opened, an error target
+    /// that shares the output's file among them, which is a stream of its own.
+    fn close_named(&self, interp: &mut Interp) -> Result<(), Failure> {
+        for target in self.output.iter().chain(&self.error) {
+            if let Target::Stream {
+                object,
+                qualified: Some(_),
+                ..
+            } = *target
+            {
+                let caller = interp.caller();
+                interp.send_message(object, b"CLOSE", None, &[], caller)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Hands each redirected stream's remaining lines to its target, then
+    /// closes each named stream. Under [`IoContext::shares_one_target`]
+    /// every line is in `out`.
+    pub(crate) fn finish_lines(
+        &self,
+        interp: &mut Interp,
+        out: &[Vec<u8>],
+        err: &[Vec<u8>],
+    ) -> Result<(), Failure> {
+        if let Some(target) = &self.output {
+            if self.deferred == Some(Stream::Output) {
+                self.begin_target(interp, target, 0)?;
+            }
+            self.write_lines(interp, target, 0, out)?;
+            self.write_deferred_again(interp, out)?;
+        }
+        // **One object for both streams is written once.** Everything the
+        // command produced is in `out` and `err` is empty.
+        let error = self.error.as_ref().filter(|_| !self.shares_one_target());
+        if let Some(target) = error {
+            if self.deferred == Some(Stream::Error) {
+                self.begin_target(interp, target, 1)?;
+            }
+            self.write_lines(interp, target, 1, err)?;
+        }
+        self.close_named(interp)
+    }
+
+    fn write_lines(
+        &self,
+        interp: &mut Interp,
+        target: &Target,
+        at: usize,
+        lines: &[Vec<u8>],
+    ) -> Result<(), Failure> {
+        if lines.is_empty() {
+            return Ok(());
+        }
+        let next = pinned!(
+            interp,
+            crate::pinning::PinKind::RedirectWrapper,
+            interp.write_target(target, self.next[at].get(), lines)
+        )?;
+        self.next[at].set(next);
+        Ok(())
+    }
+}
+
+/// The whole lines at the front of `carry`, taken out of it, each without its
+/// terminator as [`split_lines`] reads one; the part line after the last `\n`
+/// stays.
+fn whole_lines(carry: &mut Vec<u8>) -> Vec<Vec<u8>> {
+    let Some(last) = carry.iter().rposition(|byte| *byte == b'\n') else {
+        return Vec::new();
+    };
+    let rest = carry.split_off(last + 1);
+    let lines = split_lines(carry);
+    *carry = rest;
+    lines
+}
+
+/// One captured stream as lines.
+///
+/// `\n` ends a line and a `\r` immediately before it is part of that one
+/// terminator; a `\r` anywhere else is data, as a NUL always is; and a
+/// trailing remainder with no terminator is a line of its own. Measured:
+/// `printf "a\nb"` gives two, `printf "a\r\nb\r\n"` gives two whose first is
+/// one byte long, `printf "a\0b\n"` gives one of three bytes, and
+/// `printf ""` gives none.
+pub(crate) fn split_lines(bytes: &[u8]) -> Vec<Vec<u8>> {
+    let mut lines = Vec::new();
+    let mut at = 0;
+    while at < bytes.len() {
+        match bytes[at..].iter().position(|byte| *byte == b'\n') {
+            Some(offset) => {
+                let mut end = at + offset;
+                if end > at && bytes[end - 1] == b'\r' {
+                    end -= 1;
+                }
+                lines.push(bytes[at..end].to_vec());
+                at += offset + 1;
+            }
+            None => {
+                lines.push(bytes[at..].to_vec());
+                break;
+            }
+        }
+    }
+    lines
+}
+
+/// One stream's effective redirection and the option that came with it.
+///
+/// **The local configuration decides only where it says something.**
+/// `NORMAL` is a reset rather than silence, a local target replaces the
+/// permanent one, and a stream the local configuration does not mention keeps
+/// the permanent target -- measured, a permanent `with output stem o.` and a
+/// one-off `with error stem e.` fill both. The option travels with whichever
+/// configuration supplied the target, as it does in `createOutputTarget`.
+/// The answer's `bool` is whether the local configuration supplied it, which
+/// decides the code its names are read in.
+fn merge<'a>(
+    local: Option<(&'a Redirection, OutputOption)>,
+    global: Option<(&'a Redirection, OutputOption)>,
+) -> Option<(&'a Redirection, OutputOption, bool)> {
+    match local {
+        Some((Redirection::Normal, _)) => None,
+        Some((Redirection::Default, _)) | None => match global {
+            Some((Redirection::Default | Redirection::Normal, _)) | None => None,
+            Some((found, option)) => Some((found, option, false)),
+        },
+        Some((found, option)) => Some((found, option, true)),
+    }
+}
+
+impl Interp {
+    /// The permanent configuration stored for `environment`, looked up by the
+    /// **upcased** name -- measured, `address sh with output stem o.` still
+    /// redirects after a later `address SH`.
+    fn io_config(&self, environment: &[u8]) -> Option<Rc<StoredIo>> {
+        let upper = environment.to_ascii_uppercase();
+        self.activation()
+            .io_configs
+            .as_ref()?
+            .get(upper.as_slice())
+            .cloned()
+    }
+
+    /// `addIOConfig`: makes `io` the configuration for `environment`.
+    ///
+    /// The table is cloned first when this activation inherited one, which is
+    /// `checkIOConfigTable`'s lazy copy and what keeps a callee's write off
+    /// its caller.
+    pub(crate) fn add_io_config(&mut self, environment: &[u8], io: Rc<StoredIo>) {
+        let upper = environment.to_ascii_uppercase().into_boxed_slice();
+        let table = self
+            .activation_mut()
+            .io_configs
+            .get_or_insert_with(|| Rc::new(IoConfigs::default()));
+        Rc::make_mut(table).insert(upper, io);
+    }
+
+    /// `setAddress`' second half: the `WITH` configuration an `ADDRESS`
+    /// instruction carried becomes the one stored under the name it just set.
+    ///
+    /// An instruction with no `WITH` stores nothing and leaves whatever that
+    /// name already holds in place.
+    /// `code` is the code the instruction sits in: the configuration keeps
+    /// the fragment it came from, where it came from one.
+    pub(crate) fn store_io_config(
+        &mut self,
+        code: &Code<'_>,
+        environment: &[u8],
+        address: &correxxt_parse::Address,
+    ) {
+        if let Some(io) = &address.io {
+            let fragment = self
+                .activity
+                .fragments
+                .iter()
+                .rev()
+                .filter_map(|level| level.fragment.as_ref())
+                .find(|fragment| std::ptr::eq(&fragment.symbols, code.symbols))
+                .cloned();
+            let stored = StoredIo {
+                io: io.as_ref().clone(),
+                fragment,
+            };
+            self.add_io_config(environment, Rc::new(stored));
+        }
+    }
+
+    /// `resolveAddressIOConfig`: the context one command runs under, or
+    /// `None` where neither the environment nor the instruction redirects
+    /// anything.
+    ///
+    /// Sources and targets are evaluated here, at issue time and in the
+    /// variable context in force -- so a permanent configuration inherited by
+    /// a callee fills the **callee's** own stem, measured. The order is
+    /// `INPUT`, `OUTPUT`, `ERROR`, which their `>K>` lines show.
+    ///
+    /// An expression of `local`, the issuing clause's own configuration, runs
+    /// from its value region in `issuing`; one of the stored configuration is
+    /// compiled here, against the code it was stored from, and run for the
+    /// issuing clause ([`Interp::redirect_value`]).
+    pub(crate) fn io_context(
+        &mut self,
+        code: &Code<'_>,
+        issuing: Issuing<'_>,
+        environment: &[u8],
+        local: Option<&AddressIo>,
+    ) -> Result<Option<IoContext>, Failure> {
+        let stored = self.io_config(environment);
+        if stored.is_none() && local.is_none() {
+            return Ok(None);
+        }
+        // The stored configuration's own code, where it is not `code`: the
+        // fragment it came from, planned against this frame as an
+        // `INTERPRET` plans one, or the program when `code` is a fragment.
+        let program = Rc::clone(&self.activation().program);
+        let program_plan = Rc::clone(&self.activation().plan);
+        let program_body = crate::activation::body_of(&program, self.activation().body);
+        let fragment = stored.as_ref().and_then(|stored| stored.fragment.clone());
+        let fragment_planned = match &fragment {
+            Some(fragment) if !std::ptr::eq(&fragment.symbols, code.symbols) => {
+                Some(self.fragment_plan(fragment))
+            }
+            _ => None,
+        };
+        let stored_code = match (&fragment, &fragment_planned, program_body) {
+            (Some(fragment), Some(plan), _) => Some(Code {
+                body: &fragment.body,
+                symbols: &fragment.symbols,
+                plan: Some(plan),
+            }),
+            (None, _, Some(body)) if !std::ptr::eq(&program.symbols, code.symbols) => Some(Code {
+                body,
+                symbols: &program.symbols,
+                plan: Some(&program_plan),
+            }),
+            _ => None,
+        };
+        let stored_code = stored_code.as_ref().unwrap_or(code);
+        let code_for = |local: bool| if local { code } else { stored_code };
+        let global = stored.as_deref().map(|stored| &stored.io);
+        let input = merge(
+            local.map(|io| (&io.input, OutputOption::Default)),
+            global.map(|io| (&io.input, OutputOption::Default)),
+        );
+        let output = merge(
+            local.map(|io| (&io.output, io.output_option)),
+            global.map(|io| (&io.output, io.output_option)),
+        );
+        let error = merge(
+            local.map(|io| (&io.error, io.error_option)),
+            global.map(|io| (&io.error, io.error_option)),
+        );
+        let (input, origin) = match input {
+            Some((source, _, local)) => {
+                let (pending, origin) =
+                    self.resolve_input(code_for(local), issuing, local, source)?;
+                (Input::Pending(pending), origin)
+            }
+            None => (Input::None, Origin::Other),
+        };
+        let input_name = match &origin {
+            Origin::Name(name) => Some(name.as_slice()),
+            _ => None,
+        };
+        let output = match output {
+            Some((target, option, local)) => Some(self.output_target(
+                code_for(local),
+                issuing,
+                local,
+                target,
+                option,
+                Stream::Output,
+                input_name,
+            )?),
+            None => None,
+        };
+        let error = match error {
+            Some((target, option, local)) => Some(self.output_target(
+                code_for(local),
+                issuing,
+                local,
+                target,
+                option,
+                Stream::Error,
+                input_name,
+            )?),
+            None => None,
+        };
+        let deferred = if output
+            .as_ref()
+            .is_some_and(|target| target.reads_from(&origin))
+        {
+            Some(Stream::Output)
+        } else if error
+            .as_ref()
+            .is_some_and(|target| target.reads_from(&origin))
+        {
+            Some(Stream::Error)
+        } else {
+            None
+        };
+        Ok(Some(IoContext {
+            input: RefCell::new(input),
+            output,
+            error,
+            deferred,
+            next: [Cell::new(1), Cell::new(1)],
+            carry: RefCell::new(Vec::new()),
+        }))
+    }
+
+    /// What a redirected input reads from, resolved but not read, and where it
+    /// reads.
+    fn resolve_input(
+        &mut self,
+        code: &Code<'_>,
+        issuing: Issuing<'_>,
+        local: bool,
+        source: &Redirection,
+    ) -> Result<(Pending, Origin), Failure> {
+        Ok(match source {
+            // `merge` answers `None` for both, so neither reaches here.
+            Redirection::Default | Redirection::Normal => (Pending::Empty, Origin::Other),
+            Redirection::Stem(id) => {
+                let object = self.redirect_stem(code, *id, Stream::Input)?;
+                (Pending::Stem(object), Origin::Stem(object))
+            }
+            Redirection::Using(expression) => {
+                let object = self.redirect_value(code, issuing, local, *expression)?;
+                self.roots.activity_mut().push_temp(object);
+                self.trace_redirect_target(Stream::Input, object)?;
+                let origin = if self.is_stem_object(object) {
+                    Origin::Stem(object)
+                } else if self.is_input_stream_object(object) {
+                    Origin::Stream(object)
+                } else {
+                    Origin::Other
+                };
+                (Pending::Using(object), origin)
+            }
+            Redirection::Stream(expression) => {
+                let name =
+                    self.redirect_stream_name(code, issuing, local, *expression, Stream::Input)?;
+                (Pending::Stream(name.clone()), Origin::Name(name))
+            }
+        })
+    }
+
+    /// A stem read as input: `stem.1` through `stem.<stem.0>`.
+    ///
+    /// A tail with no value of its own contributes the stem's **default**,
+    /// and with no default its own derived name -- measured, a stem holding
+    /// `IN.1` and `IN.3` with `IN.0 = 3` feeds `one`, `IN.` and `three`,
+    /// which is `getFullElement`'s ordinary read.
+    fn stem_input_lines(&mut self, object: ObjRef) -> Result<Vec<Vec<u8>>, Failure> {
+        let Some(count) = self.redirect_stem_count(object)? else {
+            let name = self.stem_object_name(object);
+            return Err(Raised::stem_without_a_size(&name).into());
+        };
+        let mut lines = Vec::with_capacity(count);
+        for index in 1..=count {
+            let key = index.to_string().into_bytes();
+            let value = self.stem_object_read(object, &key);
+            lines.push(self.string_value_text(value)?);
+        }
+        Ok(lines)
+    }
+
+    /// `WITH INPUT USING expr`, whose object decides what it means.
+    ///
+    /// The order is `createInputSource`'s own: a String is one line; a stem
+    /// is read as `STEM` reads one; an Array contributes its items and skips
+    /// its holes; anything else is asked for an array and is 98.924 if it
+    /// does not answer one -- measured, `.nil` and `42` are the two ends of
+    /// that, `42` being a String.
+    fn using_input_lines(&mut self, object: ObjRef) -> Result<Vec<Vec<u8>>, Failure> {
+        if is_string(self, object) {
+            return Ok(vec![self.string_value_text(object)?]);
+        }
+        if self.is_stem_object(object) {
+            return self.stem_input_lines(object);
+        }
+        if self.is_input_stream_object(object) {
+            return self.read_stream_lines(object);
+        }
+        if let Some(path) = self.file_object_path(object)? {
+            let stream = self.open_named_stream(&path, b"READ", true)?;
+            let lines = self.read_stream_lines(stream)?;
+            let caller = self.caller();
+            self.send_message(stream, b"CLOSE", None, &[], caller)?;
+            return Ok(lines);
+        }
+        let array = match self.array_slots_of(object) {
+            Some(_) => object,
+            None => {
+                let caller = self.caller();
+                let selector = self.text(b"ARRAY");
+                self.roots.activity_mut().push_temp(selector);
+                let answered = self
+                    .send_message(object, b"REQUEST", None, &[Some(selector)], caller)?
+                    .unwrap_or(ObjRef::NIL);
+                self.roots.activity_mut().push_temp(answered);
+                answered
+            }
+        };
+        let Some(slots) = self.array_slots_of(array) else {
+            let shown = self.error_name_text(object)?;
+            return Err(Raised::address_input_source(&shown).into());
+        };
+        let mut lines = Vec::new();
+        // **An item that is not a string follows the string argument rule**:
+        // `REQUEST('STRING')` (so `MAKESTRING`) first, then `STRING`.
+        for item in slots.into_iter().flatten() {
+            let converted = self.required_string_value(item)?;
+            lines.push(self.string_value_text(converted)?);
+        }
+        Ok(lines)
+    }
+
+    /// `WITH OUTPUT`/`ERROR`, whose target is resolved but not yet written.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "where the target's expression runs from, beside the target and its stream"
+    )]
+    fn output_target(
+        &mut self,
+        code: &Code<'_>,
+        issuing: Issuing<'_>,
+        local: bool,
+        target: &Redirection,
+        option: OutputOption,
+        stream: Stream,
+        input_name: Option<&[u8]>,
+    ) -> Result<Target, Failure> {
+        let append = option == OutputOption::Append;
+        match target {
+            // `merge` answers `None` for both, so neither reaches here.
+            Redirection::Default | Redirection::Normal => {
+                unreachable!("a stream `merge` answered `None` for reached the target builder")
+            }
+            Redirection::Stem(id) => {
+                let object = self.redirect_stem(code, *id, stream)?;
+                Ok(Target::Stem { object, append })
+            }
+            Redirection::Using(expression) => {
+                let object = self.redirect_value(code, issuing, local, *expression)?;
+                self.roots.activity_mut().push_temp(object);
+                self.trace_redirect_target(stream, object)?;
+                self.using_output_target(object, option, input_name)
+            }
+            Redirection::Stream(expression) => {
+                let name = self.redirect_stream_name(code, issuing, local, *expression, stream)?;
+                self.named_output_target(name, append, input_name)
+            }
+        }
+    }
+
+    /// The file `qualified` opened as an output target, emptied now for a
+    /// `REPLACE` unless it is the file the input reads.
+    fn named_output_target(
+        &mut self,
+        qualified: Vec<u8>,
+        append: bool,
+        input_name: Option<&[u8]>,
+    ) -> Result<Target, Failure> {
+        let emptied_late = !append && input_name == Some(qualified.as_slice());
+        let mode: &[u8] = match append || emptied_late {
+            true => b"WRITE APPEND",
+            false => b"WRITE REPLACE",
+        };
+        let object = self.open_named_stream(&qualified, mode, false)?;
+        Ok(Target::Stream {
+            object,
+            qualified: Some(qualified),
+            emptied_late,
+        })
+    }
+
+    /// `WITH OUTPUT USING expr`, in `createOutputTarget`'s own order: a stem,
+    /// then a stream-shaped object, then an `OrderedCollection`, and 98.996
+    /// for anything else.
+    fn using_output_target(
+        &mut self,
+        object: ObjRef,
+        option: OutputOption,
+        input_name: Option<&[u8]>,
+    ) -> Result<Target, Failure> {
+        let append = option == OutputOption::Append;
+        // **Whether an option was written matters here, not just which one.**
+        // Neither `REPLACE` nor `APPEND` means anything to an object that is
+        // not a file, and both are refused rather than ignored.
+        let optioned = option != OutputOption::Default;
+        if self.is_stem_object(object) {
+            return Ok(Target::Stem { object, append });
+        }
+        if self.is_rexx_queue(object) {
+            if optioned {
+                return Err(Raised::queue_target_option().into());
+            }
+            return Ok(Target::Queue { object });
+        }
+        if self.is_output_stream_object(object) {
+            if optioned {
+                return Err(Raised::stream_target_option().into());
+            }
+            return Ok(Target::Stream {
+                object,
+                qualified: None,
+                emptied_late: false,
+            });
+        }
+        if let Some(path) = self.file_object_path(object)? {
+            return self.named_output_target(path, append, input_name);
+        }
+        if self.is_ordered_collection(object) {
+            return Ok(Target::Collection { object, append });
+        }
+        let shown = self.error_name_text(object)?;
+        Err(Raised::address_output_target(&shown).into())
+    }
+
+    /// The stem object a `STEM name.` redirection names, read where the
+    /// command is issued.
+    ///
+    /// The read echoes as an ordinary variable read before the `>K>` line --
+    /// measured under `trace i`, `>V> OO. => "OO."` then
+    /// `>K> "OUTPUT" => "OO."`.
+    fn redirect_stem(
+        &mut self,
+        code: &Code<'_>,
+        id: SymbolId,
+        stream: Stream,
+    ) -> Result<ObjRef, Failure> {
+        let name = code.symbols.name(id).as_bytes().to_vec();
+        let object = self.read_stem(&name);
+        self.roots.activity_mut().push_temp(object);
+        self.echo_symbol_read(code, id, object)?;
+        self.trace_redirect_target(stream, object)?;
+        Ok(object)
+    }
+
+    /// `traceKeywordResult`: the `>K>` line naming an evaluated target.
+    /// Gated on the same flag [`Interp::trace_keyword`] is, because the
+    /// string value it shows can cost a `makeString` send.
+    fn trace_redirect_target(&mut self, stream: Stream, value: ObjRef) -> Result<(), Failure> {
+        if !self.trace_mode().results {
+            return Ok(());
+        }
+        let text = self.traced_string_value_text(value)?;
+        let indent = self.activity.clause_state.current_value_indent;
+        self.trace_keyword(indent, stream.keyword(), &text);
+        Ok(())
+    }
+
+    /// `init` of one target, answering the stem tail its first line goes to.
+    ///
+    /// Emptying a stem drops every tail and **keeps the stem's own default**,
+    /// measured: a stem with `o. = 'dflt'` and `o.7` set answers `dflt` for
+    /// `o.7` again after one line of output. An `APPEND` stem with no `stem.0`
+    /// of its own is emptied too -- a default is not a size count, measured
+    /// with both `drop p.` and `q. = 'q'`.
+    fn begin_target(&mut self, target: &Target) -> Result<usize, Failure> {
+        match *target {
+            Target::Stem { object, append } => {
+                if append && let Some(count) = self.redirect_stem_count(object)? {
+                    return Ok(count + 1);
+                }
+                self.stem_object_clear(object);
+                let zero = self.counted(0);
+                self.stem_object_write(object, b"0", zero);
+                Ok(1)
+            }
+            Target::Collection { object, append } => {
+                if !append {
+                    let caller = self.caller();
+                    self.send_message(object, b"EMPTY", None, &[], caller)?;
+                }
+                Ok(1)
+            }
+            Target::Stream {
+                object,
+                ref qualified,
+                emptied_late: true,
+            } => {
+                let caller = self.caller();
+                self.send_message(object, b"CLOSE", None, &[], caller)?;
+                let option = self.text(b"WRITE REPLACE");
+                self.roots.activity_mut().push_temp(option);
+                let caller = self.caller();
+                let answer = self
+                    .send_message(object, b"OPEN", None, &[Some(option)], caller)?
+                    .unwrap_or(ObjRef::NIL);
+                let answered = self.string_value_text(answer)?;
+                if answered != b"READY:" {
+                    let qualified = qualified.as_deref().unwrap_or_default();
+                    return Err(Raised::stream_not_writeable(qualified, &answered).into());
+                }
+                Ok(1)
+            }
+            // Opened, and emptied for `REPLACE`, where it was resolved.
+            Target::Stream { .. } | Target::Queue { .. } => Ok(1),
+        }
+    }
+
+    /// Writes `lines` to one target, a stem's from tail `next` on with
+    /// `stem.0` after each, answering the next tail.
+    fn write_target(
+        &mut self,
+        target: &Target,
+        mut next: usize,
+        lines: &[Vec<u8>],
+    ) -> Result<usize, Failure> {
+        for line in lines {
+            let value = self.text(line);
+            self.roots.activity_mut().push_temp(value);
+            match *target {
+                Target::Stem { object, .. } => {
+                    let key = next.to_string().into_bytes();
+                    self.stem_object_write(object, &key, value);
+                    let count = self.counted(next);
+                    self.stem_object_write(object, b"0", count);
+                }
+                Target::Collection { object, .. } => {
+                    let caller = self.caller();
+                    self.send_message(object, b"APPEND", None, &[Some(value)], caller)?;
+                }
+                Target::Stream { object, .. } => {
+                    let caller = self.caller();
+                    self.send_message(object, b"LINEOUT", None, &[Some(value)], caller)?;
+                }
+                Target::Queue { object } => {
+                    let caller = self.caller();
+                    self.send_message(object, b"QUEUE", None, &[Some(value)], caller)?;
+                }
+            }
+            next += 1;
+        }
+        Ok(next)
+    }
+
+    /// The value of a redirection's expression `expression`, of `code`.
+    ///
+    /// The issuing clause's own (`local`) runs from the value region its
+    /// chunk compiled for it. A stored one's code is the code the
+    /// configuration was stored from, which can be a fragment whose chunk is
+    /// gone, and its variables are the ones in force now
+    /// (`r[instr.address.with.set]`), so no chunk compiled it: it is compiled
+    /// here, at each command, against that code's plan, and run for the
+    /// issuing clause. It is compiled unsettled: the expression can change the
+    /// setting as it runs (a `TRACE()` call in it), and what it echoes after
+    /// that follows the new setting, so every echo keeps its run-time gate.
+    fn redirect_value(
+        &mut self,
+        code: &Code<'_>,
+        issuing: Issuing<'_>,
+        local: bool,
+        expression: ExprId,
+    ) -> Result<ObjRef, Failure> {
+        if local {
+            return self.run_region(code, issuing.regions, expression);
+        }
+        // Only a `::CONSTANT` expression's code has no plan, and an expression
+        // issues no command: every code that runs a command clause, and every
+        // one `io_context` builds, carries its plan.
+        let plan = code
+            .plan
+            .expect("a code that stored an ADDRESS configuration has a plan");
+        let chunk = match crate::ir::compile_value(
+            &code.body.exprs,
+            expression,
+            plan,
+            self.chunk_trace(),
+            false,
+        ) {
+            Ok(chunk) => chunk,
+            Err(crate::ir::Refused::Body(_)) => {
+                return Err(Raised::system_resources().into());
+            }
+            Err(crate::ir::Refused::Operand) => return Err(Loud::chunk_refused().into()),
+        };
+        self.run_value_chunk(
+            code,
+            &chunk,
+            issuing.clause,
+            issuing.regions.index,
+            issuing.regions.source,
+        )
+    }
+
+    /// The qualified name a `STREAM expr` redirection resolves to, echoed as
+    /// the keyword result every other target is.
+    fn redirect_stream_name(
+        &mut self,
+        code: &Code<'_>,
+        issuing: Issuing<'_>,
+        local: bool,
+        expression: ExprId,
+        stream: Stream,
+    ) -> Result<Vec<u8>, Failure> {
+        let value = self.redirect_value(code, issuing, local, expression)?;
+        self.roots.activity_mut().push_temp(value);
+        self.trace_redirect_target(stream, value)?;
+        let value = self.required_string_value(value)?;
+        let name = self.to_text(value).into_owned();
+        Ok(crate::builtin::platform::qualify_name(self, &name))
+    }
+
+    /// A `.Stream` opened for one redirection.
+    ///
+    /// **The open happens before the command runs**, and its failure is
+    /// 98.999 for reading or 98.920 for writing, each carrying the qualified
+    /// name and the `ERROR:n` the open answered. Measured: a command whose
+    /// output stream cannot be opened never spawns, and a file it would have
+    /// written is absent afterwards.
+    fn open_named_stream(
+        &mut self,
+        qualified: &[u8],
+        mode: &[u8],
+        reading: bool,
+    ) -> Result<ObjRef, Failure> {
+        let Some(class) = self.rexx_package_class(b"STREAM") else {
+            // Only before the library program has installed `Stream`, which is
+            // the library bootstrap's own step.
+            return Err(Loud::environment_symbol(b".STREAM").into());
+        };
+        let argument = self.text(qualified);
+        self.roots.activity_mut().push_temp(argument);
+        let caller = self.caller();
+        let object = self
+            .send_message(class, b"NEW", None, &[Some(argument)], caller)?
+            .ok_or_else(|| Failure::from(Raised::no_result(b"NEW")))?;
+        self.roots.activity_mut().push_temp(object);
+        let option = self.text(mode);
+        self.roots.activity_mut().push_temp(option);
+        let caller = self.caller();
+        let answer = self
+            .send_message(object, b"OPEN", None, &[Some(option)], caller)?
+            .unwrap_or(ObjRef::NIL);
+        let answered = self.string_value_text(answer)?;
+        if answered != b"READY:" {
+            let raised = match reading {
+                true => Raised::stream_not_readable(qualified, &answered),
+                false => Raised::stream_not_writeable(qualified, &answered),
+            };
+            return Err(raised.into());
+        }
+        Ok(object)
+    }
+
+    /// Every line a stream still holds, read as `StreamObjectInputSource`
+    /// reads: `LINEIN` until a send of it raises a condition, `NOTREADY` at
+    /// the end of a stream.
+    ///
+    /// **The condition decides, not the answer.** A blank line answers `''`
+    /// and so does the read past the end -- measured over a file of `l1`,
+    /// `l2`, an empty line and `l4`, four reads answer with `state` `READY`
+    /// throughout and only the fifth is `NOTREADY`, so stopping on an empty
+    /// answer would swallow every line after a blank one.
+    fn read_stream_lines(&mut self, stream: ObjRef) -> Result<Vec<Vec<u8>>, Failure> {
+        let mut lines = Vec::new();
+        loop {
+            let dispatcher = self.running_activation().map(|activation| activation.id);
+            let outer = std::mem::replace(&mut self.activity.input_dispatch, dispatcher);
+            let outer_trapped = std::mem::take(&mut self.activity.input_dispatch_trapped);
+            let caller = self.caller();
+            let answered = self.send_message(stream, b"LINEIN", None, &[], caller);
+            let trapped =
+                std::mem::replace(&mut self.activity.input_dispatch_trapped, outer_trapped);
+            self.activity.input_dispatch = outer;
+            let value = match answered {
+                Ok(Some(value)) => value,
+                // `readBuffered` stops at a `LINEIN` that answers nothing.
+                Ok(None) => return Ok(lines),
+                // A SYNTAX or thrown condition ends the input, and is raised
+                // once the command has run (`r[instr.throw.propagation]`).
+                Err(Failure::Raised(raised)) if raised.travels() => {
+                    self.activity.input_dispatch_syntax = Some(Failure::Raised(raised));
+                    return Ok(lines);
+                }
+                Err(failure) => return Err(failure),
+            };
+            // A condition the send raised ends the input, and the line it
+            // answered with is not one.
+            if trapped {
+                return Ok(lines);
+            }
+            lines.push(self.string_value_text(value)?);
+        }
+    }
+
+    /// Whether a condition raised now, by the activation `raiser` or by a
+    /// native method running in it, is raised straight into the input
+    /// reader's `RedirectionDispatcher`, which then takes it.
+    pub(crate) fn input_dispatcher_takes(&mut self, raiser: Option<ActivationId>) -> bool {
+        if self.activity.input_dispatch.is_none() || raiser != self.activity.input_dispatch {
+            return false;
+        }
+        self.activity.input_dispatch_trapped = true;
+        true
+    }
+
+    /// `stem.0` as a count, or `None` where the stem carries none of its own.
+    ///
+    /// **The default does not answer here**, which is what parts this from an
+    /// ordinary tail read: measured, `q. = 'q'` then an `APPEND` output
+    /// target starts at 1 rather than reporting `q` as a bad count.
+    fn redirect_stem_count(&mut self, object: ObjRef) -> Result<Option<usize>, Failure> {
+        let Some(value) = self.stem_object_tail(object, b"0") else {
+            return Ok(None);
+        };
+        let text = self.string_value_text(value)?;
+        match whole_number(&text) {
+            Some(count) => Ok(Some(count)),
+            None => {
+                let name = self.stem_object_name(object);
+                Err(Raised::stem_size_not_whole(&name, &text).into())
+            }
+        }
+    }
+
+    /// One tail's own value, with no fallback to the stem's default and none
+    /// to a derived name. A tombstone answers `None`, as an absent tail does.
+    pub(crate) fn stem_object_tail(&self, object: ObjRef, key: &[u8]) -> Option<ObjRef> {
+        let Body::Stem { tails, exposed, .. } = &self.heap.get(object)?.body else {
+            return None;
+        };
+        // `getElement` answers an exposed tail's `realVariable`.
+        if let Some(home) = crate::stem::exposed_home(exposed, key) {
+            return self.tail_value(home, key);
+        }
+        tails.get(key).flatten()
+    }
+
+    /// One tail as `getFullElement` answers it: its own value, else the
+    /// stem's default.
+    ///
+    /// **A stem with no default answers its own name, with no tail appended**
+    /// -- measured, a stem holding `IN.1` and `IN.3` under `IN.0 = 3` feeds a
+    /// command `one`, `IN.` and `three`. That is not the `IN.2` an ordinary
+    /// `say in.2` derives: this read goes through the stem object, whose
+    /// unset value is the name it was created under.
+    fn stem_object_read(&mut self, object: ObjRef, key: &[u8]) -> ObjRef {
+        let resolved = {
+            let Some(found) = self.heap.get(object) else {
+                return ObjRef::NIL;
+            };
+            let Body::Stem {
+                default,
+                tails,
+                exposed,
+                ..
+            } = &found.body
+            else {
+                return ObjRef::NIL;
+            };
+            match crate::stem::exposed_home(exposed, key) {
+                Some(home) => self.tail_value(home, key),
+                None => match tails.get(key) {
+                    Some(value) => value,
+                    None => *default,
+                },
+            }
+        };
+        match resolved {
+            Some(value) => value,
+            None => {
+                let name = self.stem_object_name(object);
+                self.text(&name)
+            }
+        }
+    }
+
+    /// Writes one tail of a stem object, keeping the insertion ordinal a tail
+    /// already has -- the order `allIndexes` answers in depends on it.
+    pub(crate) fn stem_object_write(&mut self, object: ObjRef, key: &[u8], value: ObjRef) {
+        let Some(found) = self.heap.get_mut(object) else {
+            return;
+        };
+        let Body::Stem { tails, exposed, .. } = &mut found.body else {
+            return;
+        };
+        if let Some(home) = crate::stem::exposed_home(exposed, key) {
+            self.set_tail(home, key, Some(value));
+            return;
+        }
+        tails.set(self.hash_seed, key, Some(value));
+    }
+
+    /// Drops every tail **in place**, leaving the stem's default and the
+    /// variable's binding alone.
+    ///
+    /// Not `stem_drop`, which allocates a fresh object and rebinds the
+    /// variable for the stem aliasing rule: here the object is the one the
+    /// redirection resolved to and the program's own name for it may not even
+    /// be in scope.
+    fn stem_object_clear(&mut self, object: ObjRef) {
+        let Some(found) = self.heap.get_mut(object) else {
+            return;
+        };
+        let Body::Stem { tails, exposed, .. } = &mut found.body else {
+            return;
+        };
+        tails.clear();
+        *exposed = None;
+    }
+
+    /// A stem object's own name, its trailing period included.
+    fn stem_object_name(&self, object: ObjRef) -> Vec<u8> {
+        match self.heap.get(object).map(|found| &found.body) {
+            Some(Body::Stem { name, .. }) => name.to_vec(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Whether `value` is a stem object.
+    pub(crate) fn is_stem_object(&self, value: ObjRef) -> bool {
+        matches!(value.decode(), Decoded::Heap { .. })
+            && matches!(
+                self.heap.get(value).map(|found| &found.body),
+                Some(Body::Stem { .. })
+            )
+    }
+
+    /// Whether `value` is a `RexxQueue`.
+    fn is_rexx_queue(&mut self, value: ObjRef) -> bool {
+        self.is_instance_of_rexx_class(value, b"REXXQUEUE")
+    }
+
+    /// Whether `value` is an object a redirection reads with `LINEIN`: an
+    /// InputStream or InputOutputStream. A `Monitor` counts, which treats one
+    /// as a stream on both sides.
+    fn is_input_stream_object(&mut self, value: ObjRef) -> bool {
+        self.is_instance_of_rexx_class(value, b"INPUTSTREAM")
+            || self.is_instance_of_rexx_class(value, b"INPUTOUTPUTSTREAM")
+            || self.is_instance_of_rexx_class(value, b"MONITOR")
+    }
+
+    /// Whether `value` is an object a redirection writes with `LINEOUT`: an
+    /// OutputStream or InputOutputStream, or a `Monitor`.
+    fn is_output_stream_object(&mut self, value: ObjRef) -> bool {
+        self.is_instance_of_rexx_class(value, b"OUTPUTSTREAM")
+            || self.is_instance_of_rexx_class(value, b"INPUTOUTPUTSTREAM")
+            || self.is_instance_of_rexx_class(value, b"MONITOR")
+    }
+
+    /// A `.File`'s absolute path, or `None` for anything that is not one. A
+    /// `File` redirection is a stream named by that path, not an object driven
+    /// directly.
+    fn file_object_path(&mut self, value: ObjRef) -> Result<Option<Vec<u8>>, Failure> {
+        if !self.is_instance_of_rexx_class(value, b"FILE") {
+            return Ok(None);
+        }
+        let caller = self.caller();
+        let answer = self
+            .send_message(value, b"ABSOLUTEPATH", None, &[], caller)?
+            .unwrap_or(ObjRef::NIL);
+        Ok(Some(self.string_value_text(answer)?))
+    }
+
+    /// Whether `value` is an `OrderedCollection`.
+    fn is_ordered_collection(&mut self, value: ObjRef) -> bool {
+        self.is_instance_of_rexx_class(value, b"ORDEREDCOLLECTION")
+    }
+
+    /// `isInstanceOf` against a class the `REXX` package defines, answering
+    /// `false` where that class is not defined at all.
+    pub(crate) fn is_instance_of_rexx_class(&mut self, value: ObjRef, upper: &[u8]) -> bool {
+        let Some(class) = self.rexx_package_class(upper) else {
+            return false;
+        };
+        let Some(of) = self.class_of_value(value) else {
+            return false;
+        };
+        self.classes().is_a(of, class)
+    }
+}
+
+/// Whether `value` is a String.
+///
+/// Every string-valued primitive is one, a whole number in the handle's own
+/// tag included -- `receiver_kind` answers `Primitive::String` for a literal
+/// and `Primitive::SmallInt` for a small integer, and both take the `String`
+/// class. Measured, `with input using 42` feeds one line rather than being
+/// asked for an array.
+fn is_string(interp: &Interp, value: ObjRef) -> bool {
+    match value.decode() {
+        Decoded::Text(_) | Decoded::SmallInt(_) => true,
+        Decoded::Heap { .. } => matches!(
+            interp.heap.get(value).map(|found| &found.body),
+            Some(Body::Text { .. } | Body::Num { .. })
+        ),
+        Decoded::Nil => false,
+    }
+}
+
+/// `text` as a non-negative whole number, or `None` for anything else --
+/// what a `stem.0` has to be. Any spelling of a whole number counts (`1.0`,
+/// `1e0`, `+1`, `' 1 '`), bounded by the argument rule's 18 digits whatever
+/// the NUMERIC DIGITS setting.
+fn whole_number(text: &[u8]) -> Option<usize> {
+    let number = correxxt_num::Number::parse_bytes(text)?;
+    let whole = number.whole_value(correxxt_num::ARGUMENT_DIGITS)?;
+    usize::try_from(whole).ok()
+}

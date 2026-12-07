@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use interrexx_spec::{parse_page, render};
+use correxxt_spec::{parse_page, render};
 use serde_json::Value;
 
 fn main() -> ExitCode {

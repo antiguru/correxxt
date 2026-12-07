@@ -1,7 +1,7 @@
 //! Account identity, access control and cancellation for local Windows pipes.
 #![allow(unsafe_code)]
 
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::ptr::{null, null_mut};

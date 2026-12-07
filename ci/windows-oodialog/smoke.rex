@@ -13,7 +13,7 @@ exit 0
 ::method init
   self~init:super
   self~handledCommand = .false
-  if \self~createCenter(110, 50, 'InterRexx ooDialog smoke') then do
+  if \self~createCenter(110, 50, 'Correxxt ooDialog smoke') then do
      self~initCode = 1
      return
   end

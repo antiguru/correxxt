@@ -30,11 +30,11 @@
   plain = transient
   if \transient & state == 'READY' then do
     index = stream~'!query_position'('READ LINE') + 0
-    plain = self~interrexx_mid_line(stream)
+    plain = self~correxxt_mid_line(stream)
   end
   /* r[class.streamsupplier.deviation.138]: what allItems and allIndexes
      collected for an earlier stream is dropped. */
-  self~interrexx_streamcollected(.nil)
+  self~correxxt_streamcollected(.nil)
   valid = 1
   first = 1
   self~next
@@ -95,8 +95,8 @@ ended:
   return self
 
 /* Whether the read position of a stream is inside a line, not at its start. */
-::method interrexx_mid_line private external 'LIBRARY REXX interrexx_stream_mid_line'
+::method correxxt_mid_line private external 'LIBRARY REXX correxxt_stream_mid_line'
 
 /* The cache allItems and allIndexes keep, as SupplierMixin's own private
    method reads it; with .nil it drops what was collected. */
-::method interrexx_streamcollected private external 'LIBRARY REXX interrexx_supplier_collected'
+::method correxxt_streamcollected private external 'LIBRARY REXX correxxt_supplier_collected'

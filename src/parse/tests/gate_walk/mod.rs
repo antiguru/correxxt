@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 mod rex_files;
 pub use rex_files::rex_files_under;
 
-use interrexx_parse::{
+use correxxt_parse::{
     Args, CodeBody, ConstantValue, Directive, DirectiveKind, ExprRef, ExprView, Instruction, Node,
     Program,
 };

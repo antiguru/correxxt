@@ -223,7 +223,7 @@ w~copy(1) => 93.902
 r[class.weakreference.deviation.6]
 At which point of the program a reference to a dropped object starts to answer
 `.nil` is not specified. A forced collection can reclaim an object dropped
-just after it was made, so interrexx can clear the reference earlier than
+just after it was made, so correxxt can clear the reference earlier than
 ooRexx, which keeps its most recent allocations alive through a forced
 collection ([Deviation 6](../deviations.md)). The difference is only the
 moment; a reference answers its object for as long as the program holds it,

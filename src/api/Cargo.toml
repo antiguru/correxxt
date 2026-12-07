@@ -1,11 +1,11 @@
 [package]
-name = "interrexx-api"
+name = "correxxt-api"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "The native extension API boundary of interrexx: context tables, value conversion and library loading"
+description = "The native extension API boundary of correxxt: context tables, value conversion and library loading"
 
 [dependencies]
 # A hasher with no per-process seed.
@@ -13,10 +13,10 @@ rustc-hash = "2.1.2"
 
 # `ObjRef` and its generation field, which is what `handles.rs` turns into an
 # opaque `RexxObjectPtr` and back (D5).
-interrexx-core.workspace = true
+correxxt-core.workspace = true
 
 # The numeric conversions, each named for what it keeps.
-interrexx-cast.workspace = true
+correxxt-cast.workspace = true
 
 # `dlopen`/`dlsym` provider for `load.rs`; `rustix` does not wrap either.
 libloading = "0.9.0"
@@ -30,7 +30,7 @@ libc = "0.2.186"
 
 [dev-dependencies]
 # Reads `src/inventory/data/errors.tsv`, from which `include/oorexxerrors.h` is written.
-interrexx-upstream.workspace = true
+correxxt-upstream.workspace = true
 
 [lints]
 workspace = true

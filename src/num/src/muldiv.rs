@@ -1,6 +1,6 @@
 //! Multiplication and division.
 
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 
 use crate::{ArithError, Digits, Number, last_digit, signed_count, signed_len};
 

@@ -1997,7 +1997,7 @@ Whether two equal strings or numbers that were built separately are one object
 is not specified, and shows only through `identityHash` and the identity
 collections ([Deviation 4](../deviations.md)). The `hashCode` of equal strings
 is equal, and so is any value comparison; ooRexx often answers a new object
-where interrexx answers the existing one.
+where correxxt answers the existing one.
 
 ```rexx
 a = 'ab' || 'c'
@@ -2306,7 +2306,7 @@ o~start(n, 3)~result => count got 1
 r[class.object.deviation.110]
 An object that has a method of its own from `setMethod` sees no change to its
 class or to the classes behind it that is made afterwards in ooRexx, and sees
-every change in interrexx, as
+every change in correxxt, as
 [the Deviation 110 rule of the search page](r:class.methods.deviation.110)
 states for the objects that exist already; in ooRexx the object keeps missing
 later changes after `unsetMethod` too. The listing of

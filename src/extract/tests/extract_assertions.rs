@@ -1,4 +1,4 @@
-use interrexx_extract::{Form, RaiseExpectation, extract_assertions, find_test_groups};
+use correxxt_extract::{Form, RaiseExpectation, extract_assertions, find_test_groups};
 use std::path::Path;
 
 /// Two `assertSame` calls in one method, a `NUMERIC DIGITS` change between

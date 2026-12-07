@@ -1876,7 +1876,7 @@ the receiver or a new string, and whether a number and a string with its
 digits are one object, are not specified, and show only through `identityHash`
 and the identity collections ([Deviation 4](../deviations.md)). The characters
 and the value comparisons are specified, and the hash codes of equal strings
-are equal. ooRexx answers a new object in many cases where interrexx answers
+are equal. ooRexx answers a new object in many cases where correxxt answers
 the existing one.
 
 ```rexx

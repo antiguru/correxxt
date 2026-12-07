@@ -33,10 +33,10 @@ shared-library path. A program that is about that path names `rxmathc`,
 `LD_LIBRARY_PATH` after `{oraclelib}`: the harness's directory of links to the
 oracle's `librxmath.so`, `librxregexp.so`, `librxsock.so` and
 `librxunixsys.so` under those names (`INSTRUMENTS` in
-`src/interrexx/tests/support/sidecar.rs`), so both sides load the same C
+`src/correxxt/tests/support/sidecar.rs`), so both sides load the same C
 binary. Each such program has a `_rust` copy naming the Rust library.
 
-**Hash iteration order.** interrexx yields a hash collection's entries in the
+**Hash iteration order.** correxxt yields a hash collection's entries in the
 order they were first put, as Deviation 33 of `spec/src/deviations.md` specifies.
 The oracle yields them in the order of its own hash table, bucket by bucket, so
 the two orders differ for most collections of more than one entry. Whether the
@@ -60,11 +60,11 @@ has nothing to compare against. A program that prints the order of a collection
 keyed by strings or numbers sorts what it prints, prints something
 order-independent (a count, or a lookup of each index against the table, as
 `lang/do_over_string_table.rex` does), or is listed in `HASH_ORDERED_STDOUT`
-(`src/interrexx/tests/corpus.rs`), which compares its stdout as a multiset of
+(`src/correxxt/tests/corpus.rs`), which compares its stdout as a multiset of
 lines and so licenses line order and nothing else. Where Deviation 33 changes an
 answer rather than an order, such as which of several entries at one index `at`
 answers, the program keeps that line out of the differential, and a test of
-interrexx alone asserts it.
+correxxt alone asserts it.
 
 A class object is an exception, because its hash value is
 the hash of the class's id string, so a
@@ -120,7 +120,7 @@ negative control is what makes a zero meaningful.
 One path per line, relative to this directory; `#` starts a comment.
 
 * `differential.txt` -- every program the differential harnesses run under both
-  interpreters (`src/interrexx/tests/corpus.rs`, `coverage.rs`,
+  interpreters (`src/correxxt/tests/corpus.rs`, `coverage.rs`,
   `collect_stress.rs`, `ir_recorded.rs`, `trace_oracle.rs`, and the IR shape
   sweep). Every `lang/*.rex` is either listed here or named in `unfiled.txt`
   with a reason; the entries outside `lang/` are pinned by `corpus.rs`'s
@@ -140,11 +140,11 @@ What a listed program may not print, beyond the determinism rule above:
 * **Not `PARSE SOURCE`'s third word**, the program's own absolute path.
   `lang/parse_sources.rex` and `lang/source_arg.rex` project it away.
 * **Not `PARSE VERSION`**: all three fields are the interpreter's own build
-  identity. `src/interrexx/tests/parse_version_oracle.rs` checks it instead.
+  identity. `src/correxxt/tests/parse_version_oracle.rs` checks it instead.
 
 The command line and a non-empty console are outside every corpus program's
 reach: the harness passes no arguments and an empty stdin. Both are compared
-against the oracle in `src/interrexx/tests/input_oracle.rs`, which drives the
+against the oracle in `src/correxxt/tests/input_oracle.rs`, which drives the
 `rexx` binary with an `argv` and a fed stdin instead.
 
 ## Directories
@@ -157,15 +157,15 @@ against the oracle in `src/interrexx/tests/input_oracle.rs`, which drives the
   `differential.txt`.
 * `expr/` -- not a `rexx-diff` corpus. `precedence.tsv` is a table of generated
   expressions with the value or error number the oracle gave for each, read by
-  `interrexx-parse`'s differential test so that `cargo test` needs no built C++
+  `correxxt-parse`'s differential test so that `cargo test` needs no built C++
   interpreter. Its own header records how it was generated and what the columns
   mean.
 * `errors/` -- not a `rexx-diff` corpus either. `parse-errors.tsv` holds one row
   per program with the answer `build/bin/rexxc` gave for it: the major number,
   sub-number and reported line when it refused (not the message text), and `ok` when
-  it translated. `interrexx-parse`'s `tests/errors.rs` reads it and checks both
+  it translated. `correxxt-parse`'s `tests/errors.rs` reads it and checks both
   directions, so a parser that rejected nothing and one that rejected everything
-  both fail; `interrexx`'s `tests/rexxc.rs` checks this crate's `rexxc` against
+  both fail; `correxxt`'s `tests/rexxc.rs` checks this crate's `rexxc` against
   each row. The `class` field says whether the oracle refused to *translate* the
   program or rejected it later, while installing the package, and is recorded per
   row rather than derived from the error number: the two install-time classes
@@ -180,7 +180,7 @@ against the oracle in `src/interrexx/tests/input_oracle.rs`, which drives the
   `rexx-diff`'s walk is recursive and its self-test reads every `.rex` under
   `corpus/`; agreement between the two interpreters does not.
 * `model/` -- the executable numeric and stream models, checked against the
-  native implementations by `src/interrexx/tests/numeric_model.rs` and
+  native implementations by `src/correxxt/tests/numeric_model.rs` and
   `stream_model.rs`.
 * `docs/` -- tables extracted from the reference documentation (class set,
   class methods, directive options, hierarchy edges, `provide` sections).
@@ -225,7 +225,7 @@ constructs the parser's `Loop::label` field -- see `do_label.rex`).
 expectation, even if you only touched a comment.**
 `src/parse/tests/sourceline_oracle/<name>.txt` records the oracle's
 line count and every one of its lines by position, so any edit to the text or the
-line count desyncs it. The only tell is `cargo test -p interrexx-parse` failing a
+line count desyncs it. The only tell is `cargo test -p correxxt-parse` failing a
 `sourceline`-named test. To change a comment, keep the line count and every
 non-comment line, then regenerate with the driver named in
 `sourceline_oracle.rs`'s own module comment: save it to a scratch file as

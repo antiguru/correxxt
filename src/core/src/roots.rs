@@ -2,12 +2,12 @@ use std::rc::Rc;
 
 use crate::ObjRef;
 use crate::frame::{FrameArena, FrameBlock};
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 
 /// One variable slot: a value, or unset.
 ///
 /// With the `jit` feature its layout is fixed, because compiled code reads and
-/// writes a slot in place (`interrexx`'s `jit::layout`): `repr(C)`, a word that
+/// writes a slot in place (`correxxt`'s `jit::layout`): `repr(C)`, a word that
 /// is `1` when the slot is set and the handle beside it. `ObjRef::NIL` is itself
 /// a value (`x = .nil`), so unset cannot be a handle. Without the feature it is
 /// the `Option` itself, which nothing outside this module reads in place.

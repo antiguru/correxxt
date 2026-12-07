@@ -1,6 +1,6 @@
-# Contributing to interrexx
+# Contributing to correxxt
 
-Read [Developing interrexx](docs/developing.md) for setup and
+Read [Developing correxxt](docs/developing.md) for setup and
 [Decisions](docs/design/decisions.md) before proposing a design change. The
 [language specification](spec/src/introduction.md) defines the behaviour.
 The pinned ooRexx interpreter is evidence when checking it.
@@ -20,13 +20,13 @@ For a first change to the numeric crate, this works from a fresh clone
 without the SVN checkouts.
 
 ```sh
-cargo test -p interrexx-num --lib
+cargo test -p correxxt-num --lib
 cargo fmt --all -- --check --config error_on_line_overflow=true
 ```
 
 For broader changes, see the [test setup](README.md#testing) and run Clippy
 from the repository root with `cargo clippy --workspace --all-targets -- -D warnings`.
-Use the [memory cap](docs/developing.md#running-oorexx-and-interrexx) when
+Use the [memory cap](docs/developing.md#running-oorexx-and-correxxt) when
 running either interpreter. For a new regression test, check that it fails
 with the fix reverted. Prefer checking a side effect the fix must produce.
 

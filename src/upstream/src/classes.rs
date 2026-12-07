@@ -67,7 +67,7 @@ impl Arity {
 }
 
 /// What one operation in a class block does. The spellings are the table's
-/// own and match the generated Rust enum in `interrexx-classes`.
+/// own and match the generated Rust enum in `correxxt-classes`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     AddClassMethod,

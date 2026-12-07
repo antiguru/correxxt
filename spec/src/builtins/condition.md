@@ -483,7 +483,7 @@ caller USER FOO
 
 > **Note.** The ANSI draft (9.5.3) has the options `C`, `D`, `E`, `I` and `S`
 > only, and says every answer is null when no condition has been trapped.
-> ooRexx adds `A`, `O` and `R`, and interrexx follows ooRexx. The conditions
+> ooRexx adds `A`, `O` and `R`, and correxxt follows ooRexx. The conditions
 > chapter lists every condition, the information each carries, and the traps
 > that catch them.
 

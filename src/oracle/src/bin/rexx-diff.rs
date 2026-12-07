@@ -1,7 +1,7 @@
 //! Runs every program in a corpus under two interpreters and reports the
 //! first divergence in each.
 
-use interrexx_oracle::{Interpreter, diff, normalize};
+use correxxt_oracle::{Interpreter, diff, normalize};
 use std::path::PathBuf;
 use std::process::ExitCode;
 

@@ -42,7 +42,7 @@ fn round_trip(text: &[u8], parsed: &Program, what: &str) {
 /// the library gives, so starting from it is starting from the parse.
 #[test]
 fn the_librarys_embedded_image_reads_back_as_it_parses() {
-    let library = &interrexx_lib::LIBRARY;
+    let library = &correxxt_lib::LIBRARY;
     let parsed = parse_known_program(library.source.to_vec()).expect("the library parses");
     let read = program_from_image(library.image, library.source)
         .expect("the embedded image is this build's image of the library");
@@ -54,7 +54,7 @@ fn the_librarys_embedded_image_reads_back_as_it_parses() {
 /// each is first read, and each then reads as the parse has it.
 #[test]
 fn the_librarys_bodies_decode_when_first_read() {
-    let library = &interrexx_lib::LIBRARY;
+    let library = &correxxt_lib::LIBRARY;
     let read = program_from_static_image(library.image, library.source)
         .expect("the embedded image is accepted");
     let bodies = || {

@@ -1,7 +1,7 @@
 //! The experimental language features, and which of them a package enabled
 //! (`r[exp.index.option]`, `r[exp.index.scope]`).
 
-use interrexx_inventory::errors::{E15_0, E15_1, E15_3};
+use correxxt_inventory::errors::{E15_0, E15_1, E15_3};
 
 use crate::scanner::ResourceBody;
 use crate::token::{Keywords, ParseError, SymbolTable, Tag, Token, TokenKind};

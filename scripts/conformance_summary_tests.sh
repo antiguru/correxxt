@@ -56,7 +56,7 @@ base/class/Stream	TEST_E	-	passed	started
 API/oo/METHOD	TEST_A	-	passed	blocked at load: no summary
 TSV
 shard() {
-    printf 'interrexx differential corpus report -- corpus/differential.txt -- shard %s of 2\n' "$1"
+    printf 'correxxt differential corpus report -- corpus/differential.txt -- shard %s of 2\n' "$1"
     printf 'mode: STRICT (the gate) -- REXX_CORPUS_GATE is set\n%s of %s matching\n' "$2" "$3"
 }
 shard 0 1 2 > 'corpus first.log'
@@ -86,7 +86,7 @@ rejects() {
 
 render
 clean_stderr
-shows "- Interrexx inventory commit \`$commit\`"
+shows "- Correxxt inventory commit \`$commit\`"
 shows "- ooRexx pin \`$pin\` from \`third_party/ooRexx\`"
 shows '- ooTest pin r13624'
 shows '- 3 programs are listed in `differential.txt`.'
@@ -107,9 +107,9 @@ clean_stderr
 shows 'Strict differential reports cover 1 of 2 shards.'
 shows '| 2 | 1 | 1 |'
 shows 'ooTest r13624, selected groups (base/class/Stream,API/oo/METHOD). These are per-test outcomes as recorded by the suite gate.'
-shows '| Streams | interrexx | 4 | 1 | 1 | 1 | 1 | 0 | 1 |'
+shows '| Streams | correxxt | 4 | 1 | 1 | 1 | 1 | 0 | 1 |'
 shows '| Streams | ooRexx | 5 | 5 | 0 | 0 | 0 | 0 | 0 |'
-shows '| Native API | interrexx | 0 | 0 | 0 | 0 | 0 | 1 | 0 |'
+shows '| Native API | correxxt | 0 | 0 | 0 | 0 | 0 | 1 | 0 |'
 
 render --run-commit "$commit" --corpus-log 'corpus complete.log'
 clean_stderr

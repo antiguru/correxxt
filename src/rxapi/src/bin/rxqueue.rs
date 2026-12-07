@@ -4,14 +4,14 @@
 use std::io::{BufRead, Write};
 use std::process::ExitCode;
 
-use interrexx_cast::CastTruncate;
-use interrexx_rxapi::client::{Session, connect};
-use interrexx_rxapi::message::code::{
+use correxxt_cast::CastTruncate;
+use correxxt_rxapi::client::{Session, connect};
+use correxxt_rxapi::message::code::{
     NO_SERVICE, OK, QUEUE_BAD_NAME, QUEUE_NOT_REGISTERED, QUEUE_PRIORITY,
 };
-use interrexx_rxapi::message::{FIFO, LIFO, Reply, Request};
-use interrexx_rxapi::transport::Transport;
-use interrexx_rxapi::utility::{
+use correxxt_rxapi::message::{FIFO, LIFO, Reply, Request};
+use correxxt_rxapi::transport::Transport;
+use correxxt_rxapi::utility::{
     QUEUE_ACCESS, QUEUE_EXIST, QUEUE_NAME, QUEUE_NO_MEMORY, QUEUE_NOT_INITIALISED, QUEUE_SIZE,
     QUEUE_SYNTAX, message,
 };
@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn each_failure_prints_its_catalogue_message() {
-        use interrexx_inventory::errors::{lookup, substitute};
+        use correxxt_inventory::errors::{lookup, substitute};
         let expected = |sub, inserts: &[&[u8]]| {
             let entry = lookup(999, sub).expect("catalogued");
             String::from_utf8_lossy(&substitute(entry.text, inserts)).into_owned()

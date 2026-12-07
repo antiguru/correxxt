@@ -9,7 +9,7 @@
 
 use std::cmp::Ordering;
 
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 
 use crate::{CompareOp, Digits, MAX_EXPONENT, MIN_EXPONENT, Number, last_digit};
 
@@ -18,7 +18,7 @@ use crate::{CompareOp, Digits, MAX_EXPONENT, MIN_EXPONENT, Number, last_digit};
 const WIDEST: u32 = 18;
 
 /// [`WIDEST`] as an index.
-const WIDEST_INDEX: usize = interrexx_cast::usize_from_u32(WIDEST);
+const WIDEST_INDEX: usize = correxxt_cast::usize_from_u32(WIDEST);
 
 /// `mantissa * 10^exponent`, with the [`Number`]'s own digit count: a
 /// trailing zero is a digit here as it is there (`1.10` is `110` at `-2`).
@@ -737,7 +737,7 @@ impl Scaled {
 
 #[cfg(test)]
 mod tests {
-    use interrexx_cast::CastFrom;
+    use correxxt_cast::CastFrom;
 
     use super::Scaled;
     use crate::Number;

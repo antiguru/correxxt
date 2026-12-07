@@ -9,7 +9,7 @@
    An object that does not understand it raises SYNTAX 93.948, the error of an
    argument that is not a collection (r:class.set.operand,
    r:class.set.operand.list). */
-::method interrexx_ask private
+::method correxxt_ask private
   use arg obj, name
   signal on nomethod name missing
   if arg() > 2 then return obj~send(name, arg(3))
@@ -22,7 +22,7 @@ missing:
    each member and the two objects A and B. A List answer gives all its
    items; any other answer is read by items and then [] for the positions 1
    up to the number items answered. */
-::method interrexx_walk private
+::method correxxt_walk private
   use arg answer, step, a, b
   if answer~isA(.list) then do
     do member over answer
@@ -30,28 +30,28 @@ missing:
     end
     return
   end
-  n = self~interrexx_ask(answer, 'items')
+  n = self~correxxt_ask(answer, 'items')
   do i = 1 to n
-    self~send(step, self~interrexx_ask(answer, '[]', i), a, b)
+    self~send(step, self~correxxt_ask(answer, '[]', i), a, b)
   end
 
 /* The answer of allItems or makeArray of OTHER, chosen by what isA with the
    class Collection answers (r:class.set.operand). */
-::method interrexx_read private
+::method correxxt_read private
   use arg other
   kind = other~isA(.collection)
-  if kind == 1 then return self~interrexx_ask(other, 'allItems')
-  if kind == 0 then return self~interrexx_ask(other, 'makeArray')
+  if kind == 1 then return self~correxxt_ask(other, 'allItems')
+  if kind == 0 then return self~correxxt_ask(other, 'makeArray')
   raise syntax 34.1 array (kind)
 
 /* r[class.set.putall] */
 ::method putAll
   if arg() = 0 then raise syntax 93.901 array (1)
   if arg() > 1 then raise syntax 93.902 array (1)
-  self~interrexx_walk(self~interrexx_read(arg(1)), 'interrexx_put')
+  self~correxxt_walk(self~correxxt_read(arg(1)), 'correxxt_put')
   return self
 
-::method interrexx_put private
+::method correxxt_put private
   use arg member
   self~put(member)
 
@@ -60,10 +60,10 @@ missing:
   if arg() = 0 then raise syntax 93.901 array (1)
   if arg() > 1 then raise syntax 93.902 array (1)
   copy = self~copy
-  self~interrexx_walk(self~interrexx_read(arg(1)), 'interrexx_union', copy)
+  self~correxxt_walk(self~correxxt_read(arg(1)), 'correxxt_union', copy)
   return copy
 
-::method interrexx_union private
+::method correxxt_union private
   use arg member, copy
   if \copy~hasIndex(member) then copy~put(member)
 
@@ -72,10 +72,10 @@ missing:
   if arg() = 0 then raise syntax 93.901 array (1)
   if arg() > 1 then raise syntax 93.902 array (1)
   new = self~class~new
-  self~interrexx_walk(self~interrexx_read(arg(1)), 'interrexx_intersection', new)
+  self~correxxt_walk(self~correxxt_read(arg(1)), 'correxxt_intersection', new)
   return new
 
-::method interrexx_intersection private
+::method correxxt_intersection private
   use arg member, new
   if self~hasIndex(member) then new~put(member)
 
@@ -84,10 +84,10 @@ missing:
   if arg() = 0 then raise syntax 93.901 array (1)
   if arg() > 1 then raise syntax 93.902 array (1)
   copy = self~copy
-  self~interrexx_walk(self~interrexx_read(arg(1)), 'interrexx_xor', copy)
+  self~correxxt_walk(self~correxxt_read(arg(1)), 'correxxt_xor', copy)
   return copy
 
-::method interrexx_xor private
+::method correxxt_xor private
   use arg member, copy
   if self~hasIndex(member) then copy~remove(member)
   else copy~put(member)
@@ -97,10 +97,10 @@ missing:
   if arg() = 0 then raise syntax 93.901 array (1)
   if arg() > 1 then raise syntax 93.902 array (1)
   copy = self~copy
-  self~interrexx_walk(self~interrexx_ask(arg(1), 'allItems'), 'interrexx_subset', copy)
+  self~correxxt_walk(self~correxxt_ask(arg(1), 'allItems'), 'correxxt_subset', copy)
   return copy~isEmpty
 
-::method interrexx_subset private
+::method correxxt_subset private
   use arg member, copy
   copy~remove(member)
 
@@ -110,7 +110,7 @@ missing:
    An object that does not understand it raises SYNTAX 93.948, the error of an
    argument that is not a collection (r:class.bag.operand,
    r:class.bag.operand.list). */
-::method interrexx_ask private
+::method correxxt_ask private
   use arg obj, name
   signal on nomethod name missing
   if arg() > 2 then return obj~send(name, arg(3))
@@ -123,7 +123,7 @@ missing:
    each member and the two objects A and B. A List answer gives all its
    items; any other answer is read by items and then [] for the positions 1
    up to the number items answered. */
-::method interrexx_walk private
+::method correxxt_walk private
   use arg answer, step, a, b
   if answer~isA(.list) then do
     do member over answer
@@ -131,28 +131,28 @@ missing:
     end
     return
   end
-  n = self~interrexx_ask(answer, 'items')
+  n = self~correxxt_ask(answer, 'items')
   do i = 1 to n
-    self~send(step, self~interrexx_ask(answer, '[]', i), a, b)
+    self~send(step, self~correxxt_ask(answer, '[]', i), a, b)
   end
 
 /* The answer of allItems or makeArray of OTHER, chosen by what isA with the
    class Collection answers (r:class.bag.operand). */
-::method interrexx_read private
+::method correxxt_read private
   use arg other
   kind = other~isA(.collection)
-  if kind == 1 then return self~interrexx_ask(other, 'allItems')
-  if kind == 0 then return self~interrexx_ask(other, 'makeArray')
+  if kind == 1 then return self~correxxt_ask(other, 'allItems')
+  if kind == 0 then return self~correxxt_ask(other, 'makeArray')
   raise syntax 34.1 array (kind)
 
 /* r[class.bag.putall] */
 ::method putAll
   if arg() = 0 then raise syntax 93.901 array (1)
   if arg() > 1 then raise syntax 93.902 array (1)
-  self~interrexx_walk(self~interrexx_read(arg(1)), 'interrexx_put')
+  self~correxxt_walk(self~correxxt_read(arg(1)), 'correxxt_put')
   return self
 
-::method interrexx_put private
+::method correxxt_put private
   use arg member
   self~put(member)
 
@@ -161,10 +161,10 @@ missing:
   if arg() = 0 then raise syntax 93.901 array (1)
   if arg() > 1 then raise syntax 93.902 array (1)
   copy = self~copy
-  self~interrexx_walk(self~interrexx_read(arg(1)), 'interrexx_union', copy)
+  self~correxxt_walk(self~correxxt_read(arg(1)), 'correxxt_union', copy)
   return copy
 
-::method interrexx_union private
+::method correxxt_union private
   use arg member, copy
   copy~put(member)
 
@@ -173,10 +173,10 @@ missing:
   if arg() = 0 then raise syntax 93.901 array (1)
   if arg() > 1 then raise syntax 93.902 array (1)
   copy = self~copy
-  self~interrexx_walk(self~interrexx_read(arg(1)), 'interrexx_difference', copy)
+  self~correxxt_walk(self~correxxt_read(arg(1)), 'correxxt_difference', copy)
   return copy
 
-::method interrexx_difference private
+::method correxxt_difference private
   use arg member, copy
   copy~remove(member)
 
@@ -186,10 +186,10 @@ missing:
   if arg() > 1 then raise syntax 93.902 array (1)
   new = self~class~new
   copy = self~copy
-  self~interrexx_walk(self~interrexx_read(arg(1)), 'interrexx_intersection', copy, new)
+  self~correxxt_walk(self~correxxt_read(arg(1)), 'correxxt_intersection', copy, new)
   return new
 
-::method interrexx_intersection private
+::method correxxt_intersection private
   use arg member, copy, new
   if copy~hasIndex(member) then do
     new~put(member)
@@ -202,11 +202,11 @@ missing:
   if arg() > 1 then raise syntax 93.902 array (1)
   copy = self~copy
   new = self~class~new
-  self~interrexx_walk(self~interrexx_read(arg(1)), 'interrexx_xor', copy, new)
+  self~correxxt_walk(self~correxxt_read(arg(1)), 'correxxt_xor', copy, new)
   copy~putAll(new)
   return copy
 
-::method interrexx_xor private
+::method correxxt_xor private
   use arg member, copy, new
   if copy~hasIndex(member) then copy~remove(member)
   else new~put(member)
@@ -216,9 +216,9 @@ missing:
   if arg() = 0 then raise syntax 93.901 array (1)
   if arg() > 1 then raise syntax 93.902 array (1)
   copy = self~copy
-  self~interrexx_walk(self~interrexx_read(arg(1)), 'interrexx_subset', copy)
+  self~correxxt_walk(self~correxxt_read(arg(1)), 'correxxt_subset', copy)
   return copy~isEmpty
 
-::method interrexx_subset private
+::method correxxt_subset private
   use arg member, copy
   copy~remove(member)

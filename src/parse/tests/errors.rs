@@ -3,8 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
-use interrexx_inventory::errors;
-use interrexx_parse::{
+use correxxt_inventory::errors;
+use correxxt_parse::{
     ParseError, ProgramSource, SourceKind, parse_interpret, parse_program, program_from,
 };
 
@@ -659,7 +659,7 @@ const UNREACHED_BY_FILE: &[((u16, u16), Unreached)] = &[
     ((99, 924), Unreached::InterpretOnly),
     // Raised only for a `"..."U` literal in a package that enables
     // `UNICODE_LITERALS`, which the oracle refuses: `tests/experimental.rs` of
-    // `interrexx` runs those programs. The probes are the same literals
+    // `correxxt` runs those programs. The probes are the same literals
     // without the option, which read as abuttal.
     (
         (15, 0),
@@ -938,7 +938,7 @@ fn every_sample_program_parses() {
 fn the_library_program_parses() {
     // The interpreter's own class library, which is the largest real Rexx in the
     // tree and the input that exercises the directive grammar at scale.
-    let library = &interrexx_lib::LIBRARY;
+    let library = &correxxt_lib::LIBRARY;
     let program = parse_program(library.source.to_vec())
         .unwrap_or_else(|e| panic!("the library failed to parse: {e}"));
     assert!(program.directives.len() > 400);

@@ -1,9 +1,9 @@
-use interrexx_core::{Decoded, GENERATION_MAX, INLINE_TEXT, ObjRef};
+use correxxt_core::{Decoded, GENERATION_MAX, INLINE_TEXT, ObjRef};
 
 #[test]
 fn heap_handles_round_trip() {
     for slot in [0u32, 1, 1000, u32::MAX] {
-        for generation in [0u32, 1, 7, interrexx_core::GENERATION_MAX] {
+        for generation in [0u32, 1, 7, correxxt_core::GENERATION_MAX] {
             assert_eq!(
                 ObjRef::heap(slot, generation).decode(),
                 Decoded::Heap { slot, generation }
@@ -118,6 +118,6 @@ fn carried_answers_only_the_exact_bits_of_a_value_in_the_handle() {
     // reads as one (Deviation 95).
     assert!(matches!(
         ObjRef::carried(0x5555_5555_6020_u64 - 1).map(|value| value.decode()),
-        Some(interrexx_core::Decoded::Text(text)) if text.len() == 7
+        Some(correxxt_core::Decoded::Text(text)) if text.len() == 7
     ));
 }

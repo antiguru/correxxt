@@ -9,7 +9,7 @@ rexxref: "Rexx Utilities (RexxUtil) > SysFork (Unix-like systems only)"
 # SysFork
 
 SysFork asks for a copy of the running program. ooRexx makes one, and
-interrexx refuses the call ([Deviation 42](r:util.sysfork.deviation.42)).
+correxxt refuses the call ([Deviation 42](r:util.sysfork.deviation.42)).
 
 ## Arguments
 
@@ -50,7 +50,7 @@ follows the call runs. ooRexx makes a copy of the process, in which both
 programs go on after the call. The call answers `0` in the copy and the number
 of the new process in the original, and [SysWait](syswait.md) in the original
 answers, for a copy that ended with EXIT and a whole number from `0` to `255`,
-256 times that number. interrexx can show none of this: the example shows the
+256 times that number. correxxt can show none of this: the example shows the
 program that the refusal ends.
 
 ```rexx

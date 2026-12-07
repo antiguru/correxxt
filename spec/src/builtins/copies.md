@@ -153,14 +153,14 @@ say c2x(copies('a' || '00'x, 3)) c2x(copies('09'x || 'c3a9'x, 2))
 ## Deviations
 
 r[bif.copies.deviation.4]
-interrexx does not specify whether the answer of COPIES is the same object as
+correxxt does not specify whether the answer of COPIES is the same object as
 another string of equal value: as `string` itself, when the call leaves it
 unchanged as `copies(s, 1)` does, or as an equal string produced some other
 way, such as the literal `'abab'` beside `copies('ab', 2)`, or the null string
 answered when `n` is 0 or `string` is null. Through `identityHash`, or as a
 key of an `IdentityTable`, the answer may be either, and a program can rely
 only on the value, which is equal under `==`. ooRexx differs: it often answers
-a new object where interrexx answers the existing one.
+a new object where correxxt answers the existing one.
 
 ```rexx
 s = 'ab' || 'cd'

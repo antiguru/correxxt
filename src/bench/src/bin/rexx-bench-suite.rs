@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::time::Duration;
 
-use interrexx_bench::arms::Arm;
-use interrexx_bench::child::{Counted, Counters, ORACLE_ROOT, Side, Wrapper, parse_counters, run};
+use correxxt_bench::arms::Arm;
+use correxxt_bench::child::{Counted, Counters, ORACLE_ROOT, Side, Wrapper, parse_counters, run};
 
 // Renders the paired samples below into the markdown report `main` prints.
 // `#[path]` is needed here: a `[[bin]]` crate root's implicit submodule
@@ -39,7 +39,7 @@ const OFFSET_WARMUP_PAIRS: usize = 5;
 
 /// REXXCPS 2.2 with its loop counts fixed, in this repository.
 fn rexxcps_program() -> std::path::PathBuf {
-    interrexx_bench::rexxcps_path()
+    correxxt_bench::rexxcps_path()
 }
 
 /// What the suite does with one benchmark program.
@@ -333,7 +333,7 @@ fn main() -> ExitCode {
         .iter()
         .find(|axis| axis.role == Role::Offset)
         .expect("the axis list has an offset program");
-    let offset_path = interrexx_bench::program_path(offset_axis.name);
+    let offset_path = correxxt_bench::program_path(offset_axis.name);
     eprintln!("measuring offset ({})", offset_axis.name);
     let offset = match measure_interleaved(
         &oracle,
@@ -354,7 +354,7 @@ fn main() -> ExitCode {
 
     let mut rows: Vec<AxisRow> = Vec::new();
     for axis in AXES.iter().filter(|axis| axis.role == Role::Loop) {
-        let path = interrexx_bench::program_path(axis.name);
+        let path = correxxt_bench::program_path(axis.name);
         let iterations = match loop_count(&path) {
             Ok(count) => count,
             Err(error) => {
@@ -399,7 +399,7 @@ fn main() -> ExitCode {
         let _ = writeln!(report, "### Axes that report their own figures\n");
     }
     for axis in self_timed {
-        let path = interrexx_bench::program_path(axis.name);
+        let path = correxxt_bench::program_path(axis.name);
         eprintln!("measuring {} (its own figures)", axis.name);
         match measure_interleaved(&oracle, &rust, &path, &workdir, pairs, warmup, &wrapper) {
             Ok(paired) => report::write_self_timed(&mut report, axis.name, pairs, &paired),
@@ -564,7 +564,7 @@ fn flag_value(arguments: &[String], name: &str) -> Option<String> {
 
 /// The `.rex` stems present in `bench/programs/`, sorted.
 fn axis_names_on_disk() -> Vec<String> {
-    let dir = interrexx_bench::programs_dir();
+    let dir = correxxt_bench::programs_dir();
     let entries =
         fs::read_dir(&dir).unwrap_or_else(|e| panic!("cannot read {}: {e}", dir.display()));
     let mut names: Vec<String> = entries
@@ -651,7 +651,7 @@ mod tests {
     #[test]
     fn every_loop_axis_has_a_loop_bound() {
         for axis in AXES.iter().filter(|axis| axis.role == Role::Loop) {
-            let path = interrexx_bench::program_path(axis.name);
+            let path = correxxt_bench::program_path(axis.name);
             let count =
                 loop_count(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
             assert!(count > 0, "{} has a zero loop bound", path.display());
@@ -672,7 +672,7 @@ mod tests {
                     "neither {} nor {} exists. This \
                      test runs the blocked axes through this crate, and skipping instead \
                      would let the roles below go unchecked while the run stayed green. \
-                     `cargo build -p interrexx --bin rexx` in this CARGO_TARGET_DIR first.",
+                     `cargo build -p correxxt --bin rexx` in this CARGO_TARGET_DIR first.",
                     candidates[0].display(),
                     candidates[1].display()
                 )
@@ -694,7 +694,7 @@ mod tests {
             "no axis is declared Role::Blocked or Role::SelfTimed, so this test asserts nothing"
         );
         for axis in checked {
-            let path = interrexx_bench::program_path(axis.name);
+            let path = correxxt_bench::program_path(axis.name);
             // Through the same capped, directory-pinned wrapper the suite
             // uses, so a program that outgrows the cap fails here rather than
             // taking the machine's memory.
@@ -726,7 +726,7 @@ mod tests {
     /// absence instead of defaulting.
     #[test]
     fn a_program_without_a_loop_has_no_bound() {
-        let path = interrexx_bench::program_path("startup");
+        let path = correxxt_bench::program_path("startup");
         assert!(loop_count(&path).is_err());
     }
 

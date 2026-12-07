@@ -147,7 +147,7 @@ pub fn header(stamp: &str, excluded: &[&str]) -> Vec<String> {
             excluded.join(", ")
         ),
         String::new(),
-        "Derived by `cargo run -p interrexx-extract --bin rexx-extract-docs`, whose".into(),
+        "Derived by `cargo run -p correxxt-extract --bin rexx-extract-docs`, whose".into(),
         "module is `src/docs/hierarchy.rs`. Re-derived and compared in both".into(),
         "directions by `tests/extract_docs.rs`.".into(),
         String::new(),

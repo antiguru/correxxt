@@ -5,7 +5,7 @@ mod cdylibs;
 #[path = "support/names.rs"]
 mod names;
 
-use interrexx_api::library_names::host_api_libraries;
+use correxxt_api::library_names::host_api_libraries;
 use names::{
     LIBREXX, LIBREXXAPI, NOT_EXPORTED, exported_rexx_functions, needed, oracle_lib, own_name,
     search_path, set, symbol_table,
@@ -42,7 +42,7 @@ fn the_library_needs_librexx_beside_it() {
 #[test]
 fn the_library_carries_no_interpreter_code() {
     let table = symbol_table(&cdylibs::librexxapi());
-    for crate_name in ["interrexx", "interrexx_rxapi", "interrexx_core"] {
+    for crate_name in ["correxxt", "correxxt_rxapi", "correxxt_core"] {
         let found: Vec<&str> = table
             .lines()
             .filter(|line| line.contains(crate_name))

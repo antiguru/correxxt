@@ -60,8 +60,8 @@ fn main() {
     // refused at startup, where the parse then reports the error. The image is
     // read without the arena check, so a parse that breaks an arena invariant
     // fails the build here, in every profile.
-    let image = match interrexx_parse::parse_known_program(program) {
-        Ok(parsed) => interrexx_parse::checked_program_image(&parsed).unwrap_or_else(|refusal| {
+    let image = match correxxt_parse::parse_known_program(program) {
+        Ok(parsed) => correxxt_parse::checked_program_image(&parsed).unwrap_or_else(|refusal| {
             panic!("the library's parse breaks an arena invariant: {refusal:?}")
         }),
         Err(_) => Vec::new(),

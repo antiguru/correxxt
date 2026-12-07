@@ -39,7 +39,7 @@ pub fn lock_path(dir: &Path, version: u32) -> PathBuf {
     dir.join(format!("rxapi.{version}.lock"))
 }
 
-/// The service directory for this user: `REXX_API_DIR`, else `$XDG_RUNTIME_DIR/interrexx`, else a
+/// The service directory for this user: `REXX_API_DIR`, else `$XDG_RUNTIME_DIR/correxxt`, else a
 /// directory of this user's under the temp directory. A candidate whose socket path the platform
 /// cannot bind is passed over, and a passed-over `REXX_API_DIR` is reported once on standard
 /// error.
@@ -111,11 +111,11 @@ fn choose_dir(
 ) -> (PathBuf, Option<PathBuf>) {
     let set = |value: Option<OsString>| value.filter(|value| !value.is_empty()).map(PathBuf::from);
     let api = set(api);
-    let fallback = temp.join(format!("interrexx-{uid}"));
+    let fallback = temp.join(format!("correxxt-{uid}"));
     let chosen = api
         .iter()
         .cloned()
-        .chain(set(xdg).map(|xdg| xdg.join("interrexx")))
+        .chain(set(xdg).map(|xdg| xdg.join("correxxt")))
         .find(|dir| socket_fits(dir))
         .unwrap_or(fallback);
     let skipped = api.filter(|api| *api != chosen);
@@ -534,9 +534,9 @@ mod tests {
     #[test]
     fn the_directory_comes_from_the_override_then_xdg_then_temp() {
         assert_eq!(dir(Some("/a"), Some("/x")), Path::new("/a"));
-        assert_eq!(dir(None, Some("/x")), Path::new("/x/interrexx"));
-        assert_eq!(dir(None, None), Path::new("/t/interrexx-7"));
-        assert_eq!(dir(Some(""), Some("")), Path::new("/t/interrexx-7"));
+        assert_eq!(dir(None, Some("/x")), Path::new("/x/correxxt"));
+        assert_eq!(dir(None, None), Path::new("/t/correxxt-7"));
+        assert_eq!(dir(Some(""), Some("")), Path::new("/t/correxxt-7"));
     }
 
     /// A candidate whose socket path cannot be bound is passed over for the next, and a
@@ -548,15 +548,15 @@ mod tests {
         assert_eq!(chosen(Some("/a"), Some("/x")), (PathBuf::from("/a"), None));
         assert_eq!(
             chosen(Some(&long), Some("/x")),
-            (PathBuf::from("/x/interrexx"), Some(PathBuf::from(&long)))
+            (PathBuf::from("/x/correxxt"), Some(PathBuf::from(&long)))
         );
         assert_eq!(
             chosen(Some(&long), Some(&long_xdg)),
-            (PathBuf::from("/t/interrexx-7"), Some(PathBuf::from(&long)))
+            (PathBuf::from("/t/correxxt-7"), Some(PathBuf::from(&long)))
         );
         assert_eq!(
             chosen(None, Some(&long_xdg)),
-            (PathBuf::from("/t/interrexx-7"), None)
+            (PathBuf::from("/t/correxxt-7"), None)
         );
         let fits = format!("/{}", "d".repeat(80));
         assert_eq!(chosen(Some(&fits), None), (PathBuf::from(&fits), None));

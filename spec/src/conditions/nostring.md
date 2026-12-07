@@ -355,9 +355,9 @@ NOSTRING [a PLAIN] The Stem class
 ```
 
 > Where NOSTRING is not trapped, ooRexx uses the stem's `STRING`, which is the
-> default's name ([Deviation 81](r:class.stem.deviation.81)). interrexx uses
+> default's name ([Deviation 81](r:class.stem.deviation.81)). correxxt uses
 > the default's string value, so the two differ for a default whose string
-> value is not its name, such as an Array: here interrexx reads the Array's
+> value is not its name, such as an Array: here correxxt reads the Array's
 > string value, its one item, where ooRexx reads `an Array`.
 
 ```rexx

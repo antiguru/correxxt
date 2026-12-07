@@ -5,7 +5,7 @@
 //! methods (`TestInt64Arg`, `TestUint64Arg` and the narrower ones, which range
 //! check what these answer).
 
-use interrexx_num::{DIGITS64, Number};
+use correxxt_num::{DIGITS64, Number};
 
 fn signed(text: &str) -> Option<i64> {
     Number::parse(text)?.int64_value(DIGITS64)

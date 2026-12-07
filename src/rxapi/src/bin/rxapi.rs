@@ -4,11 +4,11 @@ use std::io::Write;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use interrexx_rxapi::daemon::{Exit, MAX_BACKLOG, Options, serve};
-use interrexx_rxapi::message::wire::PROTOCOL_VERSION;
+use correxxt_rxapi::daemon::{Exit, MAX_BACKLOG, Options, serve};
+use correxxt_rxapi::message::wire::PROTOCOL_VERSION;
 #[cfg(unix)]
-use interrexx_rxapi::transport::unix::{detach, prepare_dir};
-use interrexx_rxapi::transport::{PlatformClient, service_dir};
+use correxxt_rxapi::transport::unix::{detach, prepare_dir};
+use correxxt_rxapi::transport::{PlatformClient, service_dir};
 
 /// The status `rxapi.testGroup` sees when another instance holds the lock.
 const LOCKED: u8 = 13;

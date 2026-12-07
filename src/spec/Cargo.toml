@@ -1,11 +1,11 @@
 [package]
-name = "interrexx-spec"
+name = "correxxt-spec"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Parser and loader for the interrexx language specification under spec/"
+description = "Parser and loader for the correxxt language specification under spec/"
 publish = false
 
 [lints]

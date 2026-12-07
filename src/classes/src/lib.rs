@@ -6,7 +6,7 @@ mod native_classes;
 mod registry;
 
 pub use class_graph::{ClassGraph, ClassKind, Epoch, InheritRefusal};
-pub use interrexx_core::{BehaviourHandle, MethodId};
+pub use correxxt_core::{BehaviourHandle, MethodId};
 pub use method_dict::{MethodDict, MethodSlot};
 pub use native_classes::{
     Deferral, deferred_classes, native_classes, native_classes_for_bootstrap, remove_setup_methods,

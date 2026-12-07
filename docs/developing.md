@@ -1,4 +1,4 @@
-# Developing interrexx
+# Developing correxxt
 
 Design notes are in `docs/design/`; the language specification is `spec/`. The standing decisions
 and the reasons for them are in `docs/design/decisions.md`; read it before proposing to change one.
@@ -22,19 +22,19 @@ libraries it finds in `build/lib/`. CMake is needed for the setup step, and `cla
 `clang++` are needed for the separate interface checks below.
 
 Three tables are generated from the pinned sources and checked in: `classes.tsv`, `errors.tsv`
-and `builtins.txt`, in the `data/` directories of `interrexx-classes` and `interrexx-inventory`.
+and `builtins.txt`, in the `data/` directories of `correxxt-classes` and `correxxt-inventory`.
 A regular build reads these files, never the pinned sources. After bumping the `third_party/ooRexx` submodule, regenerate them and commit the result:
 
 ```sh
-REXX_UPSTREAM=$PWD/third_party/ooRexx cargo run -p interrexx-upstream -- write
+REXX_UPSTREAM=$PWD/third_party/ooRexx cargo run -p correxxt-upstream -- write
 ```
 
-`cargo run -p interrexx-upstream -- check` regenerates in memory and exits non-zero, printing the
+`cargo run -p correxxt-upstream -- check` regenerates in memory and exits non-zero, printing the
 differing rows, when a checked-in file differs. The `upstream interface` CI job runs it, so a
 bump without regeneration and a hand-edited row both fail.
 
 A fourth file, `corpus/docs/directive-options.txt`, is derived from `oodocs` and from the
-submodule's `parser/DirectiveParser.cpp`: `cargo run -p interrexx-extract --bin rexx-extract-docs`
+submodule's `parser/DirectiveParser.cpp`: `cargo run -p correxxt-extract --bin rexx-extract-docs`
 reads that source, so regenerating it needs the submodule. A regular build and test run do not.
 
 The same job compares `include/` with the pinned `api/` headers. The ABI dump of
@@ -59,8 +59,8 @@ These trees are read-only and under their own licences: never modify them. **Cle
 service, `rxqueue`, `rxsubcom`, `librexxapi` and the extension libraries are written from
 behaviour descriptions, public headers (`api/`), `oodocs`, ooTest and running ooRexx, never from
 reading ooRexx's `rexxapi/`, `utilities/` or `extensions/` sources, and ooRexx is never traced or
-disassembled. Nothing in interrexx copies ooRexx source or documentation text. Error message texts
-are interrexx's own data, written to the rules in
+disassembled. Nothing in correxxt copies ooRexx source or documentation text. Error message texts
+are correxxt's own data, written to the rules in
 `src/inventory/messages/STYLE.md`. A text is written fresh unless it is ANSI's
 text for the code, one of the canonical phrases with only names filled in, or the plain statement
 anyone given only the meaning of the code would write nearly word for word: a subject, then `must`,
@@ -84,11 +84,11 @@ were found by reading. To repeat it, write the script again against the catalogu
 revision.
 
 `include/` is not hand-maintained where it is generated. After a change to the Rust definitions
-in `interrexx-api` (`layout.rs`, `constants.rs`, `exports.rs`), rewrite the generated sections of
+in `correxxt-api` (`layout.rs`, `constants.rs`, `exports.rs`), rewrite the generated sections of
 the headers and read the diff:
 
 ```sh
-REXX_HEADERS_REFRESH=1 cargo test -p interrexx-api --test headers
+REXX_HEADERS_REFRESH=1 cargo test -p correxxt-api --test headers
 ```
 
 Without the switch the same test fails when a header differs from what the definitions render. The
@@ -102,12 +102,12 @@ match ooRexx's byte for byte unless a Deviation in `spec/src/deviations.md` says
 specification leaves the difference unspecified: for an error, only the code and the subcode are
 specified, not the message text or the items of `ADDITIONAL`. See `docs/design/testing.md`.
 
-## Running ooRexx and interrexx
+## Running ooRexx and correxxt
 
 Build the CLI and its companion libraries together from the repository root:
 
 ```sh
-cargo build --locked -p interrexx -p interrexx-capi -p interrexx-capi-rxapi --lib --bin rexx
+cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
 ```
 
 Keep the executable and libraries in the same directory, or the sibling `bin/` and
@@ -119,7 +119,7 @@ Run both interpreters only under a memory cap; a runaway program takes the machi
 systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 COMMAND
 ```
 
-`ulimit -v` also works, but it caps address space, not memory used: interrexx reserves a 512 MiB
+`ulimit -v` also works, but it caps address space, not memory used: correxxt reserves a 512 MiB
 interpreter stack before running anything, so under the same `ulimit -v` it has 512 MiB less to
 allocate than ooRexx.
 
@@ -134,7 +134,7 @@ scripts/rss-cap.sh 8388608 COMMAND
 
 It is a watchdog, not a limit: a process that allocates faster than it polls can pass the bound
 by up to half a second's allocation before it is killed. Running the `standalone` profile under it
-with `--test-threads 4` stays within 8 GiB. interrexx's own bound, `REXX_HEAP_LIMIT`, bounds
+with `--test-threads 4` stays within 8 GiB. correxxt's own bound, `REXX_HEAP_LIMIT`, bounds
 what a program's objects hold, not the process, so it does not replace the cap. macOS also
 limits a socket path to 104 bytes, and tests bind sockets under the target directory, so from a
 deep worktree set `CARGO_TARGET_DIR` to a shorter path.
@@ -142,12 +142,12 @@ deep worktree set `CARGO_TARGET_DIR` to a shorter path.
 * Probe from a fresh empty directory, with absolute paths: the current directory is on the external
   routine search path, and a stray `.rex` there runs instead of a typo'd name.
 * Give each ooRexx run its own `XDG_RUNTIME_DIR`, so its `rxapi` daemon is private, and each
-  interrexx run its own `REXX_API_DIR`. ooRexx is
-  `LD_LIBRARY_PATH=third_party/oracle/lib third_party/oracle/bin/rexx`; interrexx is
+  correxxt run its own `REXX_API_DIR`. ooRexx is
+  `LD_LIBRARY_PATH=third_party/oracle/lib third_party/oracle/bin/rexx`; correxxt is
   `target/release/rexx`.
 * Capture stdout, stderr and the exit status separately, never `2>&1`.
 * ooRexx can give a program with more than one activity different results from run to run, so
-  one run that matches it does not show agreement. interrexx's simulation mode makes a schedule
+  one run that matches it does not show agreement. correxxt's simulation mode makes a schedule
   reproducible from its seed; its gate compares against the set of outcomes recorded from ooRexx
   (`docs/design/testing.md`).
 * Never `.Package~new` a file in the repository outside the source-line procedure below: it runs
@@ -206,14 +206,14 @@ From the repository root, under the memory cap:
   gate this way in `.github/workflows/gate.yml`: nightly on main unless the last successful
   nightly tested the same commit, on a change to the pinned ooRexx or
   `scripts/setup-third-party.sh`, on a pull request labelled `gate`, and by hand.
-* `--features nightly` on `cargo nextest run -p interrexx` (or `cargo test`) builds the nightly
+* `--features nightly` on `cargo nextest run -p correxxt` (or `cargo test`) builds the nightly
   channel, which accepts `::OPTIONS EXPERIMENTAL` and so runs the experimental features and the
   examples of `spec/src/experimental/`. Without it the build is stable, which refuses the option
-  and skips those examples. Tests branch on `interrexx::NIGHTLY` at run time, so they pass on both.
+  and skips those examples. Tests branch on `correxxt::NIGHTLY` at run time, so they pass on both.
 * `cargo test --workspace --no-fail-fast` runs the same tests, one binary after another, and
-  stays supported. `cargo nextest run -p interrexx --test NAME` or `-E 'test(NAME)'` runs a
+  stays supported. `cargo nextest run -p correxxt --test NAME` or `-E 'test(NAME)'` runs a
   subset; `cargo nextest list` shows what a filter matches.
-* `REXX_SPEC_ORACLE=1 cargo test -p interrexx --test spec` after changing `spec/`.
+* `REXX_SPEC_ORACLE=1 cargo test -p correxxt --test spec` after changing `spec/`.
   `REXX_SPEC_ONLY=native/` runs only the examples of the pages under that path of `spec/src`;
   the other checks still cover every page. The native chapter's examples load fixture libraries
   that `scripts/build-spec-fixture.sh` compiles from `spec/fixture/` against `include/`, so no
@@ -234,7 +234,7 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   there and checkable from that module alone, a safe alternative was measured, and a test fails if
   the invariant breaks.
 * `as_conversions = "deny"`. A numeric conversion is written by what it keeps: `From`/`TryFrom`
-  where `std` has them, and otherwise `interrexx-cast`'s `CastFrom` (exact), `CastLossy` (to a
+  where `std` has them, and otherwise `correxxt-cast`'s `CastFrom` (exact), `CastLossy` (to a
   float), `CastTruncate` (the low bits) or `TryCastFrom` (a float toward zero, `None` out of
   range). That crate writes its conversions with `as`. Elsewhere `as` turns only a function
   into an address or a raw pointer, which nothing else does, under a local

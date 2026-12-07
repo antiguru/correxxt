@@ -1382,7 +1382,7 @@ worked on job
 > names is the case of [Deviation
 > 67](../deviations.md#67-the-line-a-started-messages-error-names): ooRexx's
 > report often names the line of the activity that waits for the message, and
-> the report of interrexx names the line that raised the error.
+> the report of correxxt names the line that raised the error.
 
 r[class.message.startwith]
 `startWith(target, array)` is `start` with the arguments in an array, as

@@ -4,33 +4,32 @@
 //! against.
 //! Run against the C++ oracle with:
 //! ```sh
-//! REXX_BENCH_BINARY=../build/bin/rexx cargo bench -p interrexx-bench -- --save-baseline cpp-linux
+//! REXX_BENCH_BINARY=../build/bin/rexx cargo bench -p correxxt-bench -- --save-baseline cpp-linux
 //! ```
 
+use correxxt_bench::{PROGRAMS, interpreter_under_test, program_path, programs_dir};
+use correxxt_oracle::private_service::{PrivateService, Side};
 use criterion::{Criterion, criterion_group, criterion_main};
-use interrexx_bench::{PROGRAMS, interpreter_under_test, program_path, programs_dir};
-use interrexx_oracle::private_service::{PrivateService, Side};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-fn interrexx_rxapi(binary: &Path) -> Option<PathBuf> {
+fn correxxt_rxapi(binary: &Path) -> Option<PathBuf> {
     let sibling = binary.with_file_name("rxapi");
     if !sibling.is_file() {
         return None;
     }
-    // ooRexx also has a sibling named rxapi, but lacks interrexx's stop flag.
+    // ooRexx also has a sibling named rxapi, but lacks correxxt's stop flag.
     let version = Command::new(binary).arg("-v").output().ok()?;
-    (version.status.success() && version.stdout.starts_with(b"interrexx ")).then_some(sibling)
+    (version.status.success() && version.stdout.starts_with(b"correxxt ")).then_some(sibling)
 }
 
 fn bench_interpreter(c: &mut Criterion) {
     let interpreter = interpreter_under_test();
     let cwd = programs_dir();
     // REXX_BENCH_BINARY can name either implementation or a launcher.
-    let candidate =
-        PrivateService::for_benchmark(Side::Crate, interrexx_rxapi(&interpreter.binary))
-            .expect("private interrexx API service");
+    let candidate = PrivateService::for_benchmark(Side::Crate, correxxt_rxapi(&interpreter.binary))
+        .expect("private correxxt API service");
     let oracle =
         PrivateService::for_benchmark(Side::Oracle, None).expect("private ooRexx API service");
     let services: Vec<_> = candidate.iter().chain(oracle.iter()).collect();
@@ -50,7 +49,7 @@ fn bench_interpreter(c: &mut Criterion) {
         let mut interpreter = interpreter.clone();
         interpreter
             .library_paths
-            .extend(interrexx_bench::child::axis_library_dir(name));
+            .extend(correxxt_bench::child::axis_library_dir(name));
         group.bench_function(*name, |b| {
             b.iter(|| {
                 interpreter

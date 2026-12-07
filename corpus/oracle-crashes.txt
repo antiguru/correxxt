@@ -150,7 +150,7 @@ shortening this program to the `WHEN` clause alone measures the translation
 check instead of the block.
 
 Consequence for this crate: **there is no oracle behaviour to match**, so
-`interrexx` refuses the shape rather than hanging: main parks in the wait,
+`correxxt` refuses the shape rather than hanging: main parks in the wait,
 nothing is left to run, and the run ends at `Loud::unsatisfiable_wait` ; `run/tests/message.rs`'s
 `the_guard_instructions_answers_and_their_refusals` is the instrument. A
 started activity blocked the same way keeps the program's end waiting, as the
@@ -193,7 +193,7 @@ Error 97.1 at rc 159. So it is
 the cast inside `subclass`, not the overridden `NEW` itself, and a reader
 shortening this program to the direct send measures the wrong thing.
 
-Consequence for this crate: none to match. `interrexx` sends the `NEW` and
+Consequence for this crate: none to match. `correxxt` sends the `NEW` and
 refuses an answer that is not a class, at rc 120 (`Loud::receiver_class`,
 `dispatch/class_protocol.rs`'s `new_subclass`), so the crashing shape is one
 this crate reports rather than reaches. A class answer is not this entry: the
@@ -306,7 +306,7 @@ send was made by `~start`, answers `an Object`. So it is the *unsent* state and
 not `~result` itself.
 
 Consequence for this crate: **there is no oracle behaviour to match**, so
-`interrexx` refuses the shape rather than answering it --
+`correxxt` refuses the shape rather than answering it --
 `Loud::unsatisfiable_wait`, raised once nothing left to run can end the wait. No
 differential row can cover it, and the rc 137 above is the deadline killing
 the process rather than an answer.
@@ -1349,7 +1349,7 @@ empty directory:
 A program of the same shape answered 40.922, 3 runs of 3, where this program crashes. This crate holds the stem it resolved for the whole call, and answers as
 the oracle does when it does not collect, collecting or not: pinned by
 `builtin::rexxutil::stems::tests::a_stem_named_by_its_variable_outlives_the_variable`, which reads
-`src/interrexx/tests/stem_dropped_by_name_cases/crate` and runs each case normally and
+`src/correxxt/tests/stem_dropped_by_name_cases/crate` and runs each case normally and
 collecting at every allocation. No corpus witness can run it. No upstream ticket.
 
 ## 48. `~` with `HOME` unset, as a file name
@@ -1672,7 +1672,7 @@ measurement at r13346 follows.
 Effect: SIGSEGV, rc 139, stdout `h 1 first` and `after first, n = 1`, stderr empty. Measured once under the standard
 wrapper from a fresh directory; not narrowed to one half.
 This crate holds the conditions (rexxref, `condtra.xml`, CALL ON):
-`src/interrexx/tests/delayed_trap_cases/crate`. No upstream ticket.
+`src/correxxt/tests/delayed_trap_cases/crate`. No upstream ticket.
 
 ## 65. ERROR and FAILURE raised again from their own CALL ON handlers
 
@@ -1709,7 +1709,7 @@ narrowed to an upstream ticket. The measurement at r13346 follows.
 Effect: SIGSEGV, rc 139, after the whole of stdout (`hf FAILURE` to `after error, k = 1`) and the
 command trace lines on stderr. Measured once under the standard
 wrapper from a fresh directory. This crate prints the same
-stdout and stderr at rc 0: `src/interrexx/tests/delayed_trap_cases/crate`. No upstream ticket.
+stdout and stderr at rc 0: `src/correxxt/tests/delayed_trap_cases/crate`. No upstream ticket.
 
 ## 66. A NOTREADY under a delayed CALL ON ANY trap, then two NOTREADY conditions raised in one clause under CALL ON NOTREADY
 
@@ -1736,7 +1736,7 @@ stdout and stderr at rc 0: `src/interrexx/tests/delayed_trap_cases/crate`. No up
 Dropped at r13532: rc 0, stdout ending `hn 1 NOTREADY no_such_file_zz3.txt`, `hn 2 NOTREADY
 no_such_file_zz4.txt`, `after two, n = 2`, stderr empty (SF #2084, r13366). It was run once, by
 mistake, from a fresh directory without the memory cap of the wrapper above, in the session of
-#856; this crate answers the same: `src/interrexx/tests/delayed_trap_cases/crate`.
+#856; this crate answers the same: `src/correxxt/tests/delayed_trap_cases/crate`.
 
 The measurement at r13346 was: SIGSEGV, rc 139, stdout `ha 1 NOTREADY no_such_file_zz.txt` to
 `hn 1 NOTREADY no_such_file_zz4.txt`, stderr empty. Measured once under the standard wrapper from a
@@ -1767,7 +1767,7 @@ Effect: SIGSEGV, rc 139, stdout `ha 1 NOTREADY no_such_file_zz.txt` only, stderr
 once under the standard wrapper from a fresh directory; not narrowed.
 The first clause raises USER (a `RAISE ... RETURN` in a function call) and NOTREADY. This crate runs
 the handler for the USER condition and then for the NOTREADY, held as every condition but ERROR and
-FAILURE is (`r[cond.traps.delay]`): `src/interrexx/tests/delayed_trap_cases/crate`. Not measured
+FAILURE is (`r[cond.traps.delay]`): `src/correxxt/tests/delayed_trap_cases/crate`. Not measured
 at r13532: SF #2084, fixed in r13366, may have fixed this shape as well. No upstream ticket.
 
 ## 68. A mutex semaphore main takes between the worker's last two steps
@@ -1847,7 +1847,7 @@ all-notified after them, and `~notify`
 sends at once only where all-notified is set, so `w` is never sent
 `messageComplete` and `w~wait` never ends. Here `slow`'s `messageComplete`
 sleeps 1 s, and main's `~notify` lands 0.3 s in. This crate prints `notified 1`
-and refuses with `interrexx: a wait that nothing left to run can end is not
+and refuses with `correxxt: a wait that nothing left to run can end is not
 implemented`, rc 120. No upstream ticket.
 
 ## 70. A notification target whose `messageComplete` raises, then `~result`

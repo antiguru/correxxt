@@ -8,7 +8,7 @@
 #
 # The products are libspecfixture, libspecclassic, libspecnewer and libspecraising, with the
 # host's suffix (.so, or .dylib on macOS). They link nothing from an interpreter, so the same files
-# load into interrexx and into the oracle; the build fails if the loader's listing (ldd, or otool
+# load into correxxt and into the oracle; the build fails if the loader's listing (ldd, or otool
 # -L on macOS) shows either interpreter library among a product's dependencies.
 set -euo pipefail
 

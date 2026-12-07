@@ -19,7 +19,7 @@ use crate::layout::{
 };
 use crate::redirect::Redirector;
 use crate::values::{Activation, Baton, Converted, Host, MAX_WHOLENUMBER, Repr, Value};
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 
 /// The state that owns the context `context` addresses.
 ///
@@ -49,9 +49,9 @@ pub unsafe fn owner_of<C, T>(context: *mut C) -> *mut T {
 /// the one `repr` names, which is why the read is `unsafe` to ask for:
 ///
 /// ```compile_fail,E0133
-/// # use interrexx_api::ffi::value_of;
-/// # use interrexx_api::layout::{ValueDescriptor, ValueUnion};
-/// # use interrexx_api::values::Repr;
+/// # use correxxt_api::ffi::value_of;
+/// # use correxxt_api::layout::{ValueDescriptor, ValueUnion};
+/// # use correxxt_api::values::Repr;
 /// let narrow = ValueDescriptor {
 ///     value: ValueUnion { value_float: 1.5 },
 ///     r#type: 0,
@@ -208,8 +208,8 @@ impl<'a> std::ops::DerefMut for HostRef<'a> {
 /// process; the members this crate has not written still refuse loudly.
 /// A member trusts the context it is handed, so calling one is `unsafe`:
 /// ```compile_fail,E0133
-/// # use interrexx_api::ffi::METHOD_CONTEXT;
-/// # use interrexx_api::layout::RexxMethodContext_;
+/// # use correxxt_api::ffi::METHOD_CONTEXT;
+/// # use correxxt_api::layout::RexxMethodContext_;
 /// let mut bare = RexxMethodContext_ {
 ///     threadContext: std::ptr::null_mut(),
 ///     functions: std::ptr::null_mut(),
@@ -6194,7 +6194,7 @@ pub mod classic {
 
     /// C's `atoi` of `text`, as a `short`.
     fn short_value(text: &[u8]) -> i16 {
-        use interrexx_cast::CastTruncate;
+        use correxxt_cast::CastTruncate;
 
         let mut rest = text
             .iter()
@@ -6915,8 +6915,8 @@ mod tests {
     use crate::values::{
         self, CStringPool, Conversion, Converted, Repr, Value, code, descriptor, repr, rows,
     };
-    use interrexx_cast::CastTruncate;
-    use interrexx_core::ObjRef;
+    use correxxt_cast::CastTruncate;
+    use correxxt_core::ObjRef;
 
     /// Runs `body` with the thread context and table of a native call `host`
     /// serves, recording the first member it refused.
@@ -7338,7 +7338,7 @@ mod tests {
         let buffer = host.locals.resolve(buffer.cast()).expect("registered");
         let state = host.state(buffer).expect("a buffer");
         assert_eq!(
-            state.data().map(interrexx_core::AlignedBytes::to_vec),
+            state.data().map(correxxt_core::AlignedBytes::to_vec),
             Some(vec![7u8; 4])
         );
         let grown = host.locals.resolve(grown.cast()).expect("registered");
@@ -7469,7 +7469,7 @@ mod tests {
         assert_eq!(own, of_object);
         let state = host.state(buffer).expect("a buffer");
         assert_eq!(
-            state.data().map(interrexx_core::AlignedBytes::to_vec),
+            state.data().map(correxxt_core::AlignedBytes::to_vec),
             Some(vec![3u8; 8])
         );
     }
@@ -7545,9 +7545,9 @@ mod tests {
         );
         assert!(none.is_null() && unknown.is_null());
         let count = |handle: *mut RexxObjectPtr_| host.locals.resolve(handle.cast());
-        assert_eq!(count(counted.0), interrexx_core::ObjRef::small_int(2));
+        assert_eq!(count(counted.0), correxxt_core::ObjRef::small_int(2));
         assert_eq!(counted.1, b"an argument the fake host echoes back".len());
-        assert_eq!(count(listed), interrexx_core::ObjRef::small_int(3));
+        assert_eq!(count(listed), correxxt_core::ObjRef::small_int(3));
         assert_eq!(name, b"FAKE");
     }
 

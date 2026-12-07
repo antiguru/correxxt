@@ -3,9 +3,9 @@
 
 use crate::class_graph::{ClassGraph, ClassKind, Epoch, InheritRefusal};
 use crate::method_dict::MethodSlot;
-use interrexx_core::MethodId;
-use interrexx_core::NameMap;
-use interrexx_core::{BehaviourHandle, ObjRef};
+use correxxt_core::MethodId;
+use correxxt_core::NameMap;
+use correxxt_core::{BehaviourHandle, ObjRef};
 
 /// Every map here is a [`NameMap`], for the reason
 /// [`crate::MethodDict`] states: they are all written once per class while
@@ -503,7 +503,7 @@ impl ClassRegistry {
     }
 
     /// The handle a class hands to an instance built now -- what
-    /// [`interrexx_core::Body::Instance`] stores, and what every reader below
+    /// [`correxxt_core::Body::Instance`] stores, and what every reader below
     /// takes in place of a class.
     pub fn instance_behaviour_handle(&self, class: ObjRef) -> BehaviourHandle {
         self.graph.instance_behaviour_handle(class)

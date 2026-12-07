@@ -5,12 +5,12 @@
  *
  * The section between the BEGIN GENERATED and END GENERATED lines is written
  * from the per-platform table of src/api/src/header.rs:
- * change that, then run the headers_are_current test of interrexx-api with
+ * change that, then run the headers_are_current test of correxxt-api with
  * REXX_HEADERS_REFRESH=1.
  */
 
-#ifndef INTERREXX_REXXPLATFORMDEFS_H
-#define INTERREXX_REXXPLATFORMDEFS_H
+#ifndef CORREXXT_REXXPLATFORMDEFS_H
+#define CORREXXT_REXXPLATFORMDEFS_H
 
 /* BEGIN GENERATED platform-defs */
 #define REXXENTRY

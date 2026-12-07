@@ -1,9 +1,9 @@
 //! Exercises the Windows pipe client against a separately started rxapi process.
 #![cfg(windows)]
 
-use interrexx_rxapi::message::code::{OK, QUEUE_ACCESS, QUEUE_NOT_REGISTERED};
-use interrexx_rxapi::message::{Reply, Request, WAIT, wire::PROTOCOL_VERSION};
-use interrexx_rxapi::transport::{CancelToken, Transport, windows::Windows};
+use correxxt_rxapi::message::code::{OK, QUEUE_ACCESS, QUEUE_NOT_REGISTERED};
+use correxxt_rxapi::message::{Reply, Request, WAIT, wire::PROTOCOL_VERSION};
+use correxxt_rxapi::transport::{CancelToken, Transport, windows::Windows};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
@@ -40,7 +40,7 @@ fn wait_until_parked(client: &Windows, name: &Option<Vec<u8>>) {
 
 #[test]
 fn starts_a_private_service_and_cancels_a_pull() {
-    let base = std::env::temp_dir().join(format!("interrexx-pipe-test-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("correxxt-pipe-test-{}", std::process::id()));
     let daemon = Path::new(env!("CARGO_BIN_EXE_rxapi"));
     let service = Service(base.join("service"));
     let client = Arc::new(Windows::connect_or_start_with(&service.0, daemon).expect("start rxapi"));

@@ -1,4 +1,4 @@
-//! The texts of interrexx's own error messages, as checked in under
+//! The texts of correxxt's own error messages, as checked in under
 //! `src/inventory/messages/<major>.tsv`.
 //!
 //! One file per major, one row per message: `major<TAB>sub<TAB>text`. The

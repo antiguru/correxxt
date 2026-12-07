@@ -1,6 +1,6 @@
 //! Differential harness for + and -: reads `digits|a|op|b` lines and prints
 //! `digits|a|op|b=result`, for diffing against the interpreter.
-use interrexx_num::{ArithError, Number};
+use correxxt_num::{ArithError, Number};
 
 fn main() {
     let path = std::env::args().nth(1).expect("usage: addsub <file>");

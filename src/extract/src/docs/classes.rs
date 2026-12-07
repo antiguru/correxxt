@@ -734,7 +734,7 @@ pub fn class_set_header(stamp: &str, argutil_citation: &str) -> Vec<String> {
              from `status` and the arm rather than named here."
         ),
         String::new(),
-        "Derived by `cargo run -p interrexx-extract --bin rexx-extract-docs`, whose".into(),
+        "Derived by `cargo run -p correxxt-extract --bin rexx-extract-docs`, whose".into(),
         "module is `src/docs/classes.rs`. Re-derived and compared in both".into(),
         "directions by `tests/extract_docs.rs`.".into(),
         String::new(),
@@ -796,7 +796,7 @@ pub fn class_methods_header(stamp: &str) -> Vec<String> {
         String::new(),
         format!("{EXCLUDED_CLASS} has no rows here, as it has none in class-set.txt."),
         String::new(),
-        "Derived by `cargo run -p interrexx-extract --bin rexx-extract-docs`, whose".into(),
+        "Derived by `cargo run -p correxxt-extract --bin rexx-extract-docs`, whose".into(),
         "module is `src/docs/classes.rs`. Re-derived and compared in both".into(),
         "directions by `tests/extract_docs.rs`.".into(),
         String::new(),

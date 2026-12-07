@@ -1318,7 +1318,7 @@ first
 ## Deviations
 
 r[bif.stream.deviation.34]
-In a stream's name, as in every name interrexx qualifies, each `..` removes
+In a stream's name, as in every name correxxt qualifies, each `..` removes
 exactly the one component before it, however the component was written, so
 `.b/../c` names the file `c` beside the directory `.b`. ooRexx removes none
 after a doubled slash and two after a component that starts with a period, so

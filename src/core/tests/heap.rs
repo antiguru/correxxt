@@ -1,4 +1,4 @@
-use interrexx_core::{Body, Bytes, Decoded, Heap, ObjRef, RootSet};
+use correxxt_core::{Body, Bytes, Decoded, Heap, ObjRef, RootSet};
 
 #[test]
 fn allocation_returns_a_heap_handle_that_reads_back() {

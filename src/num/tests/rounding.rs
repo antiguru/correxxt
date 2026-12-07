@@ -1,6 +1,6 @@
 //! `Number::floor`, `ceiling`, `round` and `is_integer`.
 
-use interrexx_num::{DEFAULT_DIGITS, Number};
+use correxxt_num::{DEFAULT_DIGITS, Number};
 
 fn floor(text: &str) -> String {
     Number::parse(text).expect("numeric").floor(DEFAULT_DIGITS)

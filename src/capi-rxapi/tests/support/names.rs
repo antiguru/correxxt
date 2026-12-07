@@ -1,5 +1,5 @@
 //! The C entry points each library exports, and the readings of a shared object the export tests
-//! compare them against: `readelf` on ELF hosts, `nm` and `otool` on Apple's. Shared through `#[path]` by `interrexx-capi-rxapi`'s, `interrexx-capi`'s and `interrexx`'s tests.
+//! compare them against: `readelf` on ELF hosts, `nm` and `otool` on Apple's. Shared through `#[path]` by `correxxt-capi-rxapi`'s, `correxxt-capi`'s and `correxxt`'s tests.
 
 #![allow(dead_code)]
 

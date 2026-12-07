@@ -6,10 +6,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use interrexx_cast::{CastLossy, TryCastFrom};
+use correxxt_cast::{CastLossy, TryCastFrom};
 
-use interrexx_bench::arms::Arm;
-use interrexx_bench::child::{Counted, Side, Wrapper, parse_counters, run};
+use correxxt_bench::arms::Arm;
+use correxxt_bench::child::{Counted, Side, Wrapper, parse_counters, run};
 
 /// Number of fields in a row. Named so [`row`] can take an array of exactly
 /// this length and the compiler, rather than a reader, keeps the header and
@@ -234,7 +234,7 @@ fn resolve(entry: &str) -> (String, PathBuf) {
             .map_or_else(|| entry.to_string(), |stem| stem.to_string_lossy().into());
         return (label, path);
     }
-    (entry.to_string(), interrexx_bench::program_path(entry))
+    (entry.to_string(), correxxt_bench::program_path(entry))
 }
 
 /// One line of a child's standard output, safe to put in a tab-separated
@@ -493,7 +493,7 @@ mod tests {
     fn an_axis_entry_is_a_stem_or_a_path() {
         let (label, path) = resolve("alloc4c");
         assert_eq!(label, "alloc4c");
-        assert_eq!(path, interrexx_bench::program_path("alloc4c"));
+        assert_eq!(path, correxxt_bench::program_path("alloc4c"));
 
         let (label, path) = resolve("/tmp/control/alloc4c-101.rex");
         assert_eq!(label, "alloc4c-101");

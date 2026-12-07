@@ -48,7 +48,7 @@ target is the first to see a HALT that is sent while the target runs is not
 specified ([Deviation
 22](../deviations.md#22-one-schedule-for-racing-activities)). [Deviation
 17](../deviations.md#17-halt-of-an-activity-with-a-nested-region) names a case
-in which interrexx takes such a HALT only when a nested region that runs
+in which correxxt takes such a HALT only when a nested region that runs
 beneath the activity has ended; no example here shows it.
 
 ```rexx
@@ -564,7 +564,7 @@ On Linux, SIGINT and SIGTERM make this request, and a program can send one to
 itself with a command: `kill` of the shell's parent, which is the
 interpreter. [Deviation 10](../deviations.md#10-signals-halt-and-wake) says
 how the waits of the activities are treated. While one activity reads the
-default input stream, interrexx runs no other, so that a request made then
+default input stream, correxxt runs no other, so that a request made then
 can miss an activity that has not begun to run
 ([Deviation 13](../deviations.md#13-reading-the-default-input-stream)).
 
@@ -713,11 +713,11 @@ cancelled, and a ticker that an error in its target's `triggered` stopped
 ([the timers rule](r:conc.activities.timers)) do not keep the program, so a
 cancelled alarm or ticker with a delay of a minute does not make the program
 last a minute. An activity that waits for something that nothing can bring
-about any more keeps the program for ever. interrexx refuses such a wait
+about any more keeps the program for ever. correxxt refuses such a wait
 while no native code from outside the interpreter can run ([Deviation
 20](r:conc.activities.deviation.20)), also once the main program has ended:
 the program ends with exit code 120 and does not wait for the other
-activities, where ooRexx hangs. A main program that interrexx ends with a refusal does not
+activities, where ooRexx hangs. A main program that correxxt ends with a refusal does not
 wait for any of them ([the Deviation 21 rule](r:conc.halt.deviation.21)). The
 status of the command is the main program's ([the next
 rule](r:conc.halt.end.status)).
@@ -1298,20 +1298,20 @@ The program does not wait for an activity that an `UNINIT` method starts when
 the interpreter sends it at the end of the main program: a message that the
 method starts, and the rest of a method that replies after `UNINIT` called it,
 are not waited for, and the lines of the example that they would write are not
-written. The first example relies on interrexx sending `UNINIT` at that end,
+written. The first example relies on correxxt sending `UNINIT` at that end,
 which the invocation rule does not promise. ooRexx does not cut them off, and
 often runs them, in an order that varies ([Deviation
 21](../deviations.md#21-activities-at-program-end)). The case is that of the
 interpreter's own end of the program, for which `UNINIT` is not specified
 ([the invocation rule](r:env.invocation.end)); [the rule
 above](r:conc.halt.uninit.started) holds for an `UNINIT` sent during the run.
-Nor does interrexx wait for the other activities when the main program ends
+Nor does correxxt wait for the other activities when the main program ends
 with a refusal of one of the Deviations, exit code 120: they are cut off. In
 the second example a started message waits for a gate that the program opens
 just before the refusal ([Deviation
 29](../deviations.md#29-an-entry-assignment-with-no-value)), and never
 writes its line. A native call that an activity, the main program's included,
-is in when a refusal ends the program is not ended with it: interrexx cannot
+is in when a refusal ends the program is not ended with it: correxxt cannot
 end the call, which runs on. A host's `RexxStart` returns meanwhile, and the
 program's interpreter, with a thread that waits for the call, stays in memory
 until the call returns; a call that never returns keeps them, and its own

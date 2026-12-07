@@ -842,7 +842,7 @@ When a write of a command's output or error raises a condition, as the message
 `APPEND` to a collection or `LINEOUT` to a stream object may, the condition is
 raised whatever return code the command answered.
 ooRexx raises it only when the command answered 0, and ends the clause with
-the return code otherwise. The example shows the interrexx output; ooRexx
+the return code otherwise. The example shows the correxxt output; ooRexx
 shows `ok 1`.
 
 ```rexx

@@ -95,9 +95,9 @@ if options~hasIndex('--corpus-log') then corpus = corpusResults(readLines(option
 suite = .nil
 if options~hasIndex('--suite-report') then suite = suiteResults(readLines(options['--suite-report']), revision)
 
-say '# Interrexx conformance'
+say '# Correxxt conformance'
 say
-say '- Interrexx inventory commit ' || code(commit)
+say '- Correxxt inventory commit ' || code(commit)
 say '- ooRexx pin ' || code(oracle) || ' from ' || code('third_party/ooRexx')
 say '- ooTest pin r' || revision
 say
@@ -316,7 +316,7 @@ cannotRead:
 
 ::routine corpusResults
   use strict arg lines, programs
-  prefix = 'interrexx differential corpus report -- corpus/differential.txt -- shard '
+  prefix = 'correxxt differential corpus report -- corpus/differential.txt -- shard '
   strict = 'mode: STRICT (the gate) -- REXX_CORPUS_GATE is set'
   report = '*** REPORT MODE -- NOT THE GATE. Set REXX_CORPUS_GATE=1 to run this as the gate. ***'
   seen = .table~new
@@ -363,7 +363,7 @@ cannotRead:
   counts = .table~new
   seen = .table~new
   valid = 'passed|failed|blocked|started|blocked at load|not started'~makeArray('|')
-  engines = .array~of('ooRexx', 'interrexx')
+  engines = .array~of('ooRexx', 'correxxt')
   do fields over records(lines, 5, source)
     identity = fields[1] || tab || fields[2]
     if seen~hasIndex(identity) then call fail source 'repeats' fields[1] fields[2]

@@ -1,8 +1,8 @@
 //! `Number::write_short_fraction`, the allocation-free rendering a short
 //! fractional result takes, against `Number::format_form`.
 
-use interrexx_cast::CastFrom;
-use interrexx_num::{Form, Number};
+use correxxt_cast::CastFrom;
+use correxxt_num::{Form, Number};
 
 const MANTISSAS: &[&str] = &[
     "1",

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs ooSQLite's example programs on interrexx and on the oracle and fails on any program whose
+# Runs ooSQLite's example programs on correxxt and on the oracle and fails on any program whose
 # exit status, standard output or error codes differ.
 #
 #   run-oosqlite.sh             fetch (when absent), build and run the examples
@@ -22,7 +22,7 @@
 # otherwise, as on macOS or a CI runner with no user session; the script says which. A run that
 # the time bound or the cap ended (status 124 or 137) fails the example whatever the other
 # interpreter did, so two runs that both hang do not agree. Both interpreters keep their API
-# service, interrexx's rxapi beside the release rexx, in one directory of the run's own, whose
+# service, correxxt's rxapi beside the release rexx, in one directory of the run's own, whose
 # daemons are stopped when the script ends. Standard output and the exit status must match byte
 # for byte. Of standard
 # error only the code of each `Error` line is compared: the specification leaves message texts
@@ -97,9 +97,9 @@ fi
 
 oo=$sources/ooSQLite
 examples=$oo/examples
-[ -x "$release/rexx" ] || die "no release rexx in $release: cargo build --release -p interrexx -p interrexx-capi"
+[ -x "$release/rexx" ] || die "no release rexx in $release: cargo build --release -p correxxt -p correxxt-capi"
 [ -x "$release/rxapi" ] ||
-    die "no rxapi beside the release rexx in $release: cargo build --release -p interrexx-rxapi"
+    die "no rxapi beside the release rexx in $release: cargo build --release -p correxxt-rxapi"
 [ -x "$oracle/bin/rexx" ] || die "no oracle in $oracle: scripts/setup-third-party.sh"
 
 # The examples the tree holds must be the listed ones.
@@ -242,7 +242,7 @@ codes() {
 mkdir -p "$work/out" "$work/run"
 failed=0
 n=0
-printf '%-40s %8s %8s  %s\n' program oracle interrexx verdict
+printf '%-40s %8s %8s  %s\n' program oracle correxxt verdict
 while read -r example; do
     n=$((n + 1))
     id=$(printf '%02d' "$n")
@@ -255,7 +255,7 @@ while read -r example; do
     if [ "$(cat "$o.rc")" = 124 ] || [ "$(cat "$o.rc")" = 137 ]; then
         verdict="the oracle was ended by the time bound or the memory cap"
     elif [ "$(cat "$i.rc")" = 124 ] || [ "$(cat "$i.rc")" = 137 ]; then
-        verdict="interrexx was ended by the time bound or the memory cap"
+        verdict="correxxt was ended by the time bound or the memory cap"
     elif [ "$(cat "$o.rc")" != "$(cat "$i.rc")" ]; then
         verdict="exit status differs"
     elif [ "$(codes "$o.err")" != "$(codes "$i.err")" ]; then

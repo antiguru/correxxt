@@ -1,5 +1,5 @@
 [package]
-name = "interrexx-extract"
+name = "correxxt-extract"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,7 +9,7 @@ description = "Extracts test programs and reference tables from the ooTest and d
 publish = false
 
 [dependencies]
-interrexx-cast.workspace = true
+correxxt-cast.workspace = true
 
 [lints]
 workspace = true

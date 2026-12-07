@@ -385,4 +385,4 @@ say r~callWith(a)
 
 > **Note.** The ANSI draft (9.5.2) defines ARG over the arguments of the
 > current level, with the options `E`, `N` and `O`. ooRexx adds the option
-> `A`, and interrexx follows ooRexx.
+> `A`, and correxxt follows ooRexx.

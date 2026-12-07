@@ -1731,7 +1731,7 @@ class method of t
 
 r[class.methods.deviation.32]
 When the `new` that `enhanced` sends answers an object the class did not
-build, interrexx answers that object unchanged, as
+build, correxxt answers that object unchanged, as
 [the Deviation 32 rule](r:class.index.deviation.32) states; ooRexx marks the
 object enhanced, which changes every object of its class. No method is added
 to the object, and the search for the messages to it is the search of its own

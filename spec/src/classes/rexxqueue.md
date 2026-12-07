@@ -953,7 +953,7 @@ The name given to `init` or `set` follows the
 convert the characters to upper case before `init` opens the queue or
 `set` switches to it. ooRexx sends `upper` to the argument itself, so an
 object with `makeString` alone raises `SYNTAX 97.1` there. A failure to
-supply a string raises `SYNTAX 88.909` in interrexx. The explicit `.nil`
+supply a string raises `SYNTAX 88.909` in correxxt. The explicit `.nil`
 accepted by `init` requests a service-generated name.
 
 ```rexx

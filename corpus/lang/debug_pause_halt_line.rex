@@ -17,8 +17,8 @@
    error it raises; after it the error goes on as one raised there, so that
    the trap is taken before an outer FINALLY clause runs. A line that
    calls a routine turns tracing off first, so that the routine does not stop (ooRexx stops in it,
-   interrexx does not). A TRACE set in INTERPRET text that an error ends is
-   not kept by ooRexx; the stops that interrexx makes after it read nothing
+   correxxt does not). A TRACE set in INTERPRET text that an error ends is
+   not kept by ooRexx; the stops that correxxt makes after it read nothing
    and print nothing here. The trace output prints only the codes of the
    error lines. */
 .traceoutput~destination(.sh~new)

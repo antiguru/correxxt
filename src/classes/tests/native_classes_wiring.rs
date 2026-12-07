@@ -1,11 +1,11 @@
 //! Probes of the metaclass graph and the native class
 //! set [`native_classes`] builds.
 
-use interrexx_classes::{
+use correxxt_classes::{
     ClassKind, ClassRegistry, InheritRefusal, MethodSlot, deferred_classes, native_classes,
     setup_class_names,
 };
-use interrexx_core::ObjRef;
+use correxxt_core::ObjRef;
 
 /// A fresh class identity, standing in for the arena allocation the
 /// interpreter does. The registry only ever uses one as a key, so a
@@ -327,7 +327,7 @@ fn every_class_untouched_by_the_prologue_matches_the_live_oracle_exactly() {
 /// the core class library runs, not a claim about what the live, fully-booted
 /// oracle answers (measured different: e.g. `.Array~superClasses` there is
 /// `Object OrderedCollection`). Full post-prologue verification for these
-/// classes is `interrexx`'s.
+/// classes is `correxxt`'s.
 #[test]
 fn every_prologue_mutated_class_has_the_pre_prologue_superclasses_setup_cpp_builds() {
     let r = native_classes(&mut mint);
@@ -1806,7 +1806,7 @@ fn every_setup_class_is_native_or_deferred_with_a_reason() {
 #[test]
 fn the_registry_holds_the_identities_it_was_given_and_mints_none() {
     let mut given: Vec<ObjRef> = Vec::new();
-    let registry = interrexx_classes::native_classes(&mut || {
+    let registry = correxxt_classes::native_classes(&mut || {
         let id = mint();
         given.push(id);
         id

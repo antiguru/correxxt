@@ -1,4 +1,4 @@
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 
 /// How many written bytes a buffered stream holds before it writes them: the
 /// default buffer size.

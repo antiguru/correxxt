@@ -205,6 +205,191 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
 
 [[package]]
+name = "correxxt"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "correxxt-api",
+ "correxxt-capi",
+ "correxxt-capi-rxapi",
+ "correxxt-cast",
+ "correxxt-classes",
+ "correxxt-core",
+ "correxxt-extract",
+ "correxxt-inventory",
+ "correxxt-lib",
+ "correxxt-num",
+ "correxxt-oracle",
+ "correxxt-parse",
+ "correxxt-rxapi",
+ "correxxt-spec",
+ "correxxt-upstream",
+ "cranelift-codegen",
+ "cranelift-frontend",
+ "cranelift-jit",
+ "cranelift-module",
+ "cranelift-native",
+ "datadriven",
+ "dns-lookup",
+ "libc",
+ "loom",
+ "nix",
+ "rayon",
+ "rustc-hash",
+ "rustix",
+ "sha2",
+ "tz-rs",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "correxxt-api"
+version = "0.1.0"
+dependencies = [
+ "correxxt-cast",
+ "correxxt-core",
+ "correxxt-upstream",
+ "libc",
+ "libloading",
+ "object",
+ "rustc-hash",
+]
+
+[[package]]
+name = "correxxt-bench"
+version = "0.1.0"
+dependencies = [
+ "correxxt-cast",
+ "correxxt-oracle",
+ "criterion",
+]
+
+[[package]]
+name = "correxxt-capi"
+version = "0.1.0"
+dependencies = [
+ "correxxt",
+ "correxxt-api",
+ "correxxt-cast",
+ "libc",
+]
+
+[[package]]
+name = "correxxt-capi-rxapi"
+version = "0.1.0"
+dependencies = [
+ "correxxt-api",
+ "correxxt-cast",
+ "libc",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "correxxt-cast"
+version = "0.1.0"
+
+[[package]]
+name = "correxxt-classes"
+version = "0.1.0"
+dependencies = [
+ "correxxt-core",
+ "correxxt-upstream",
+]
+
+[[package]]
+name = "correxxt-core"
+version = "0.1.0"
+dependencies = [
+ "ahash",
+ "correxxt-cast",
+ "correxxt-num",
+ "criterion",
+ "hashbrown 0.16.1",
+ "rustc-hash",
+ "siphasher",
+]
+
+[[package]]
+name = "correxxt-extract"
+version = "0.1.0"
+dependencies = [
+ "correxxt-cast",
+]
+
+[[package]]
+name = "correxxt-inventory"
+version = "0.1.0"
+dependencies = [
+ "correxxt-cast",
+ "correxxt-upstream",
+]
+
+[[package]]
+name = "correxxt-lib"
+version = "0.1.0"
+dependencies = [
+ "correxxt-parse",
+]
+
+[[package]]
+name = "correxxt-num"
+version = "0.1.0"
+dependencies = [
+ "correxxt-cast",
+ "correxxt-inventory",
+ "criterion",
+]
+
+[[package]]
+name = "correxxt-oracle"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+]
+
+[[package]]
+name = "correxxt-parse"
+version = "0.1.0"
+dependencies = [
+ "correxxt-cast",
+ "correxxt-inventory",
+ "correxxt-lib",
+ "correxxt-num",
+ "criterion",
+ "rustc-hash",
+]
+
+[[package]]
+name = "correxxt-rxapi"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "correxxt-api",
+ "correxxt-cast",
+ "correxxt-inventory",
+ "interprocess",
+ "libc",
+ "nix",
+ "rustix",
+ "widestring",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "correxxt-spec"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "correxxt-upstream"
+version = "0.1.0"
+dependencies = [
+ "quick-xml",
+]
+
+[[package]]
 name = "cpufeatures"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -675,191 +860,6 @@ dependencies = [
  "recvmsg",
  "widestring",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "interrexx"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "cranelift-codegen",
- "cranelift-frontend",
- "cranelift-jit",
- "cranelift-module",
- "cranelift-native",
- "datadriven",
- "dns-lookup",
- "interrexx-api",
- "interrexx-capi",
- "interrexx-capi-rxapi",
- "interrexx-cast",
- "interrexx-classes",
- "interrexx-core",
- "interrexx-extract",
- "interrexx-inventory",
- "interrexx-lib",
- "interrexx-num",
- "interrexx-oracle",
- "interrexx-parse",
- "interrexx-rxapi",
- "interrexx-spec",
- "interrexx-upstream",
- "libc",
- "loom",
- "nix",
- "rayon",
- "rustc-hash",
- "rustix",
- "sha2",
- "tz-rs",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "interrexx-api"
-version = "0.1.0"
-dependencies = [
- "interrexx-cast",
- "interrexx-core",
- "interrexx-upstream",
- "libc",
- "libloading",
- "object",
- "rustc-hash",
-]
-
-[[package]]
-name = "interrexx-bench"
-version = "0.1.0"
-dependencies = [
- "criterion",
- "interrexx-cast",
- "interrexx-oracle",
-]
-
-[[package]]
-name = "interrexx-capi"
-version = "0.1.0"
-dependencies = [
- "interrexx",
- "interrexx-api",
- "interrexx-cast",
- "libc",
-]
-
-[[package]]
-name = "interrexx-capi-rxapi"
-version = "0.1.0"
-dependencies = [
- "interrexx-api",
- "interrexx-cast",
- "libc",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "interrexx-cast"
-version = "0.1.0"
-
-[[package]]
-name = "interrexx-classes"
-version = "0.1.0"
-dependencies = [
- "interrexx-core",
- "interrexx-upstream",
-]
-
-[[package]]
-name = "interrexx-core"
-version = "0.1.0"
-dependencies = [
- "ahash",
- "criterion",
- "hashbrown 0.16.1",
- "interrexx-cast",
- "interrexx-num",
- "rustc-hash",
- "siphasher",
-]
-
-[[package]]
-name = "interrexx-extract"
-version = "0.1.0"
-dependencies = [
- "interrexx-cast",
-]
-
-[[package]]
-name = "interrexx-inventory"
-version = "0.1.0"
-dependencies = [
- "interrexx-cast",
- "interrexx-upstream",
-]
-
-[[package]]
-name = "interrexx-lib"
-version = "0.1.0"
-dependencies = [
- "interrexx-parse",
-]
-
-[[package]]
-name = "interrexx-num"
-version = "0.1.0"
-dependencies = [
- "criterion",
- "interrexx-cast",
- "interrexx-inventory",
-]
-
-[[package]]
-name = "interrexx-oracle"
-version = "0.1.0"
-dependencies = [
- "rustix",
-]
-
-[[package]]
-name = "interrexx-parse"
-version = "0.1.0"
-dependencies = [
- "criterion",
- "interrexx-cast",
- "interrexx-inventory",
- "interrexx-lib",
- "interrexx-num",
- "rustc-hash",
-]
-
-[[package]]
-name = "interrexx-rxapi"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "interprocess",
- "interrexx-api",
- "interrexx-cast",
- "interrexx-inventory",
- "libc",
- "nix",
- "rustix",
- "widestring",
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "interrexx-spec"
-version = "0.1.0"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "interrexx-upstream"
-version = "0.1.0"
-dependencies = [
- "quick-xml",
 ]
 
 [[package]]

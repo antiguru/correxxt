@@ -1425,7 +1425,7 @@ Whether two calls of `string` or of `makeString` answer one string object or
 two is not specified, and shows only through `identityHash` and the identity
 collections ([Deviation 4](../deviations.md)). The characters are specified,
 and a string taken from a buffer never follows the buffer's later changes.
-ooRexx answers a new string at each call of `makeString`, where interrexx
+ooRexx answers a new string at each call of `makeString`, where correxxt
 answers the same one.
 
 ```rexx

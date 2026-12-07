@@ -1619,11 +1619,11 @@ nest: procedure
 ## Deviations
 
 r[instr.trace.deviation.0]
-interrexx indents by the block structure alone, as [the indentation
+correxxt indents by the block structure alone, as [the indentation
 rule](r:instr.trace.indent) says. ooRexx drops one level too many when a loop
 ends because its test failed, and the lines after the loop stand one level
 short until a construct around it restores the level. The example shows the
-interrexx output; ooRexx shows the clause `x = 1` at the left margin.
+correxxt output; ooRexx shows the clause `x = 1` at the left margin.
 
 ```rexx
 .traceoutput~destination(.output)
@@ -1660,7 +1660,7 @@ y = 2
 
 r[instr.trace.deviation.7]
 The order in which the lines of two activities that trace at once reach the
-destination is not specified; interrexx gives one of the orders ooRexx can
+destination is not specified; correxxt gives one of the orders ooRexx can
 give. [The rule above](r:instr.trace.concurrent) is what a program may rely
 on, together with the count of the lines, which does not depend on the order.
 
@@ -1735,7 +1735,7 @@ caught 93.900 old
 
 r[instr.trace.deviation.50]
 Some trace lines still raise the destination's condition after the clause has
-applied the effect the line describes. For example, interrexx binds the
+applied the effect the line describes. For example, correxxt binds the
 variable of a controlled `DO` before raising a refusal of its `TO` line.
 ooRexx leaves the variable unchanged.
 

@@ -1,6 +1,6 @@
 //! `Number::whole_value`, the oracle's number-request conversion.
 
-use interrexx_num::{ARGUMENT_DIGITS, Number};
+use correxxt_num::{ARGUMENT_DIGITS, Number};
 
 /// The precision a `TRACE` skip count converts under, `number_digits()` at its
 /// default.
@@ -172,7 +172,7 @@ fn whole_i64_agrees_with_building_the_number() {
             i64::MIN,
         ] {
             let built = Number::from_i64(value).whole_value(digits);
-            let fast = interrexx_num::whole_i64(value, digits);
+            let fast = correxxt_num::whole_i64(value, digits);
             assert_eq!(fast, built, "value {value}, digits {digits}");
             if fast.is_some() {
                 assert_eq!(fast, Some(value), "value {value}, digits {digits}");

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs BSF4ooRexx's test suite, every .testGroup under bsf4oorexx.dev/testUnits, on a release build
-# of interrexx, and fails on any group outside the expected-failure list that does not pass, and on
+# of correxxt, and fails on any group outside the expected-failure list that does not pass, and on
 # any listed group that does.
 #
 #   run-bsf4oorexx.sh             fetch, build and run the suite
@@ -11,7 +11,7 @@
 #
 # BSF4ooRexx comes from its SourceForge svn repository at the pinned revision below. Nothing of it is
 # committed here. Its Java sources are compiled with the JDK of JAVA_HOME, and its JNI library
-# libBSF4ooRexx850.so is compiled against this repository's include/ and linked against interrexx's
+# libBSF4ooRexx850.so is compiled against this repository's include/ and linked against correxxt's
 # librexx.so.4 and librexxapi.so.4. The library is also reachable as libBSF4ooRexx.so, the name a
 # BSF4ooRexx install gives it too, which the groups that call rxFuncAdd with library "BSF4ooRexx" load.
 #

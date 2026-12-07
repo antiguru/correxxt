@@ -1,6 +1,6 @@
 //! Differential harness for the scanner: scans each file named on the command
 //! line and prints one line per file, for diffing against `build/bin/rexxc`.
-use interrexx_parse::{ProgramSource, SourceKind, TokenKind, scan};
+use correxxt_parse::{ProgramSource, SourceKind, TokenKind, scan};
 
 fn main() {
     let mut args = std::env::args().skip(1).peekable();

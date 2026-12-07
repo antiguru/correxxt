@@ -1,6 +1,6 @@
 //! The both-directions check over `corpus/docs/`, and its revision stamp.
 
-use interrexx_extract::docs::{self, classes, hierarchy};
+use correxxt_extract::docs::{self, classes, hierarchy};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -75,7 +75,7 @@ fn every_row_set_is_exactly_what_its_extractor_derives_today() {
              rows derived and not committed ({}): {appeared:#?}\n\
              rows committed and no longer derived ({}): {vanished:#?}\n\
              If both lists are empty the header moved, which is policed the same way.\n\
-             Regenerate with:\n  cargo run -p interrexx-extract --bin rexx-extract-docs -- \
+             Regenerate with:\n  cargo run -p correxxt-extract --bin rexx-extract-docs -- \
              --oodocs ../oodocs --interpreter ../interpreter --out corpus/docs\n\
              and read the diff -- a row that stops being derived is as red as one that appears.",
             appeared.len(),

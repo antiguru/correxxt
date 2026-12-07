@@ -1,8 +1,8 @@
 //! The core, in process: one test per section of `rxapi-behaviour.md`, by its values.
 
-use interrexx_rxapi::core::{ClientId, Core, Outcome};
-use interrexx_rxapi::message::code::*;
-use interrexx_rxapi::message::{
+use correxxt_rxapi::core::{ClientId, Core, Outcome};
+use correxxt_rxapi::message::code::*;
+use correxxt_rxapi::message::{
     FIFO, Item, LIFO, Macro, NO_WAIT, Registered, Registry, Reply, Request, Timestamp, WAIT,
 };
 

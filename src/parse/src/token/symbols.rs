@@ -1,6 +1,6 @@
 //! Symbol interning: `SymbolId`, and the `SymbolTable` that hands them out.
 
-use interrexx_cast::{CastFrom, CastTruncate};
+use correxxt_cast::{CastFrom, CastTruncate};
 use rustc_hash::FxBuildHasher;
 use std::hash::BuildHasher;
 

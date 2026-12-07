@@ -1126,9 +1126,9 @@ answer `1` ends the loop, `0` lets it go on, and any other answer raises
 object itself, and goes on for every other answer, a computed `1` included, so
 a loop that ends here can run for ever there. The direction test is the
 message `<` that the loop sends to the step, and a computed `1` there marks a
-negative step for interrexx and a positive one for ooRexx. The first example
+negative step for correxxt and a positive one for ooRexx. The first example
 shows the TO test, the second the answer `x`, and the third the direction
-test, where interrexx ends the loop before the first pass and ooRexx runs four
+test, where correxxt ends the loop before the first pass and ooRexx runs four
 passes.
 
 ```rexx

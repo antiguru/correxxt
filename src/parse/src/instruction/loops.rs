@@ -1,7 +1,7 @@
 //! The loop header of `DO` and `LOOP`: the loop header and the loop forms it
 //! builds.
 
-use interrexx_inventory::errors::{
+use correxxt_inventory::errors::{
     E20_918, E20_929, E20_934, E25_927, E27_1, E27_901, E27_902, E27_903, E27_904, E27_905, E35_1,
     E35_904, E35_905, E35_906, E35_907, E35_911, E35_929, Msg,
 };

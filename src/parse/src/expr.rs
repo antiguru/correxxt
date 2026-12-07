@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use interrexx_inventory::errors::{
+use correxxt_inventory::errors::{
     E11_1, E19_909, E20_917, E20_923, E20_930, E31_2, E31_3, E35_1, E35_901, E35_934, E36_901,
     E36_902, E37_1, E37_2, E37_901, Msg,
 };

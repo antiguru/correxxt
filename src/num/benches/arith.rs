@@ -10,8 +10,8 @@
 //! total = total + b + d
 //! ```
 
+use correxxt_num::{DivOp, Number};
 use criterion::{Criterion, criterion_group, criterion_main};
-use interrexx_num::{DivOp, Number};
 use std::hint::black_box;
 use std::time::Duration;
 
@@ -19,7 +19,7 @@ const ITERATIONS: u64 = 500_000;
 
 fn arith(c: &mut Criterion) {
     let mut group = c.benchmark_group("arith");
-    // Matches the settings `interrexx-bench`'s `interpreter` benchmarks use
+    // Matches the settings `correxxt-bench`'s `interpreter` benchmarks use
     // (`src/bench/benches/interpreter.rs`), and for the same
     // reason recorded in `perf-baseline.md`: criterion's defaults
     // (sample_size 100, 5s measurement) cost minutes at this program's size.

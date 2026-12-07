@@ -140,7 +140,7 @@ A5F0 00FF 0A5F []
 ## Deviations
 
 r[bif.x2c.deviation.4]
-interrexx does not specify whether the answer of X2C is the same object as
+correxxt does not specify whether the answer of X2C is the same object as
 another string of equal value, as
 [the shared rule](r:bif.index.conv.deviation.4) says for every conversion
 function. A program can rely only on the value,

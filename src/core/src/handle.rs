@@ -2,7 +2,7 @@
 
 use std::marker::PhantomData;
 
-use interrexx_cast::{CastFrom, u8_truncate_u64, u32_truncate_u64, u64_from_u8, u64_from_u32};
+use correxxt_cast::{CastFrom, u8_truncate_u64, u32_truncate_u64, u64_from_u8, u64_from_u32};
 
 const TAG_BITS: u32 = 2;
 const TAG_MASK: u64 = 0b11;
@@ -37,17 +37,17 @@ pub const SMALL_INT_MAX: i64 = (1 << 61) - 1;
 pub const SMALL_INT_MIN: i64 = -(1 << 61);
 
 /// Not [`Send`] or [`Sync`]: a handle is meaningless off the island that
-/// allocated its slot, and only `interrexx`'s `Islanded` carries one to
+/// allocated its slot, and only `correxxt`'s `Islanded` carries one to
 /// another OS thread (design section 2.5).
 ///
 /// ```compile_fail
 /// fn require_send<T: Send>(_: T) {}
-/// require_send(interrexx_core::ObjRef::NIL);
+/// require_send(correxxt_core::ObjRef::NIL);
 /// ```
 ///
 /// ```compile_fail
 /// fn require_sync<T: Sync>(_: T) {}
-/// require_sync(interrexx_core::ObjRef::NIL);
+/// require_sync(correxxt_core::ObjRef::NIL);
 /// ```
 ///
 /// A type that actually is `Send` and `Sync` passes the same two checks, so

@@ -1,4 +1,4 @@
-use interrexx_oracle::{Outcome, normalize};
+use correxxt_oracle::{Outcome, normalize};
 use std::path::Path;
 
 #[test]

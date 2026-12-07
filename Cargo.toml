@@ -7,21 +7,21 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/antiguru/interrexx"
+repository = "https://github.com/antiguru/correxxt"
 
 [workspace.dependencies]
-interrexx = { path = "src/interrexx", version = "0.1.0" }
-interrexx-api = { path = "src/api", version = "0.1.0" }
-interrexx-cast = { path = "src/cast", version = "0.1.0" }
-interrexx-classes = { path = "src/classes", version = "0.1.0" }
-interrexx-core = { path = "src/core", version = "0.1.0" }
-interrexx-inventory = { path = "src/inventory", version = "0.1.0" }
-interrexx-lib = { path = "src/lib", version = "0.1.0" }
-interrexx-num = { path = "src/num", version = "0.1.0" }
-interrexx-oracle = { path = "src/oracle", version = "0.1.0" }
-interrexx-parse = { path = "src/parse", version = "0.1.0" }
-interrexx-rxapi = { path = "src/rxapi", version = "0.1.0" }
-interrexx-upstream = { path = "src/upstream", version = "0.1.0" }
+correxxt = { path = "src/correxxt", version = "0.1.0" }
+correxxt-api = { path = "src/api", version = "0.1.0" }
+correxxt-cast = { path = "src/cast", version = "0.1.0" }
+correxxt-classes = { path = "src/classes", version = "0.1.0" }
+correxxt-core = { path = "src/core", version = "0.1.0" }
+correxxt-inventory = { path = "src/inventory", version = "0.1.0" }
+correxxt-lib = { path = "src/lib", version = "0.1.0" }
+correxxt-num = { path = "src/num", version = "0.1.0" }
+correxxt-oracle = { path = "src/oracle", version = "0.1.0" }
+correxxt-parse = { path = "src/parse", version = "0.1.0" }
+correxxt-rxapi = { path = "src/rxapi", version = "0.1.0" }
+correxxt-upstream = { path = "src/upstream", version = "0.1.0" }
 
 [workspace.lints.rust]
 # `deny` and not `forbid`.
@@ -43,7 +43,7 @@ interrexx-upstream = { path = "src/upstream", version = "0.1.0" }
 unsafe_code = "deny"
 
 # `tests/loom.rs` builds the baton, inbox and timer sources under
-# `--cfg loom` (`src/interrexx/src/sync.rs`).
+# `--cfg loom` (`src/correxxt/src/sync.rs`).
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(loom)'] }
 
 # Adopted from `TimelyDataflow/timely-dataflow`'s `Cargo.toml`. Levels follow
@@ -57,7 +57,7 @@ module_inception = "allow"
 
 # An `as` reads alike whether it is exact, rounds or drops bits, and which it
 # is can change with the target's pointer width. Conversions are written by
-# name through `interrexx-cast`, the one crate that allows `as`; elsewhere a
+# name through `correxxt-cast`, the one crate that allows `as`; elsewhere a
 # function becomes an address or a raw pointer under a local `#[expect]` with a
 # reason.
 as_conversions = "deny"

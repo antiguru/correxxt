@@ -11,13 +11,13 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Barrier};
 use std::time::Duration;
 
-use interrexx_cast::CastFrom;
-use interrexx_rxapi::daemon::{self, Exit, Options};
-use interrexx_rxapi::message::code::*;
-use interrexx_rxapi::message::wire::{self, PROTOCOL_VERSION};
-use interrexx_rxapi::message::{FIFO, NO_WAIT, Registry, Reply, Request, Timestamp, WAIT};
-use interrexx_rxapi::transport::unix::{Unix, lock_path, prepare_dir, socket_path};
-use interrexx_rxapi::transport::{CancelToken, Transport, TransportError};
+use correxxt_cast::CastFrom;
+use correxxt_rxapi::daemon::{self, Exit, Options};
+use correxxt_rxapi::message::code::*;
+use correxxt_rxapi::message::wire::{self, PROTOCOL_VERSION};
+use correxxt_rxapi::message::{FIFO, NO_WAIT, Registry, Reply, Request, Timestamp, WAIT};
+use correxxt_rxapi::transport::unix::{Unix, lock_path, prepare_dir, socket_path};
+use correxxt_rxapi::transport::{CancelToken, Transport, TransportError};
 #[cfg(target_os = "linux")]
 use rustix::io::{FdFlags, fcntl_setfd};
 #[cfg(target_os = "linux")]

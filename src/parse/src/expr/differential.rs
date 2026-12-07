@@ -1,7 +1,7 @@
 //! The differential check: 4,240 generated expressions, evaluated under
 //! `build/bin/rexx` and again over the parsed expression.
 
-use interrexx_num::{CompareOp, DivOp, Number};
+use correxxt_num::{CompareOp, DivOp, Number};
 
 use crate::ast::PrefixOp;
 use crate::exprs::{ExprId, Exprs, NodeKind};
@@ -58,7 +58,7 @@ fn boolean(value: bool) -> String {
     if value { "1" } else { "0" }.to_string()
 }
 
-/// The `interrexx-num` comparison for a Rexx comparison operator.
+/// The `correxxt-num` comparison for a Rexx comparison operator.
 fn compare_op(op: Operator) -> Option<CompareOp> {
     Some(match op {
         Operator::Equal => CompareOp::Equal,
@@ -132,7 +132,7 @@ fn eval(exprs: &Exprs, root: ExprId, symbols: &SymbolTable) -> Result<String, Fa
 
 fn binary(op: Operator, left: &str, right: &str) -> Result<String, Failure> {
     // Concatenation and the logical operators first, because neither goes
-    // through `interrexx-num` and neither parses its operands as numbers.
+    // through `correxxt-num` and neither parses its operands as numbers.
     match op {
         Operator::Abuttal | Operator::Concatenate => return Ok(format!("{left}{right}")),
         Operator::Blank => return Ok(format!("{left} {right}")),
@@ -155,7 +155,7 @@ fn binary(op: Operator, left: &str, right: &str) -> Result<String, Failure> {
         // `compare` takes the source strings, not parsed numbers, because a
         // strict comparison is a byte compare and a numeric one falls back to
         // a string compare when either side does not convert.
-        return interrexx_num::compare(left, right, DIGITS, 0, comparison)
+        return correxxt_num::compare(left, right, DIGITS, 0, comparison)
             .map(boolean)
             .map_err(|_| Failure::Raised);
     }

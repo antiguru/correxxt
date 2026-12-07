@@ -4,10 +4,10 @@ mod gate_walk;
 
 use std::ops::Range;
 
+use correxxt_parse::{DirectiveKind, ExprRef, ExprView, Operator, Program, parse_program};
 use gate_walk::{
     DECLARATION_ERRORS, body_of_directive, children_of, corpus_dir, each_expr, rex_files_under,
 };
-use interrexx_parse::{DirectiveKind, ExprRef, ExprView, Operator, Program, parse_program};
 
 /// The non-whitespace-class bytes of `text[range]`, each with its offset.
 fn non_whitespace_class(text: &[u8], range: Range<usize>) -> Vec<(usize, u8)> {
@@ -282,7 +282,7 @@ fn clause_spans(p: &Program, text: &[u8]) -> Vec<Range<usize>> {
 }
 
 /// The span of one `::RESOURCE`'s terminator line.
-fn resource_span(text: &[u8], after: usize, resource: &interrexx_parse::Resource) -> Range<usize> {
+fn resource_span(text: &[u8], after: usize, resource: &correxxt_parse::Resource) -> Range<usize> {
     let from = resource.lines.last().map_or(after, |line| line.end);
     let marker = &resource.end_marker;
     if marker.is_empty() || from >= text.len() {
@@ -405,7 +405,7 @@ fn the_tightness_checker_rejects_a_missing_operator() {
 fn the_binary_adapter_reports_a_missing_operator_in_the_source() {
     let source = b"x = a + b";
     let program = parse_program(source.to_vec()).expect("the program parses");
-    let interrexx_parse::InstructionKind::Assignment { value, .. } =
+    let correxxt_parse::InstructionKind::Assignment { value, .. } =
         &program.main.instructions[0].kind
     else {
         panic!("an assignment");

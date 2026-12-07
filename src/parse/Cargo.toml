@@ -1,15 +1,15 @@
 [package]
-name = "interrexx-parse"
+name = "correxxt-parse"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Source scanner, clause splitter and grammar for interrexx; produces the syntax tree"
+description = "Source scanner, clause splitter and grammar for correxxt; produces the syntax tree"
 
 [dependencies]
 # Every numeric conversion, named for whether it is exact or truncates.
-interrexx-cast.workspace = true
+correxxt-cast.workspace = true
 
 # A hasher with no per-process seed.
 rustc-hash = "2.1.2"
@@ -20,16 +20,16 @@ rustc-hash = "2.1.2"
 # rather than implementing number syntax itself. The throwaway evaluator in
 # `src/expr/differential.rs` uses the arithmetic as well; the grammars do no
 # arithmetic of their own.
-interrexx-num.workspace = true
+correxxt-num.workspace = true
 
 # `error.rs` renders a `ParseError`'s message from the inventory's message
 # table, so no message text is written out in this crate.
-interrexx-inventory.workspace = true
+correxxt-inventory.workspace = true
 
 [dev-dependencies]
 criterion = "0.8.2"
 # The interpreter's own library program: the parse bench's input.
-interrexx-lib.workspace = true
+correxxt-lib.workspace = true
 
 [[bench]]
 name = "parse"

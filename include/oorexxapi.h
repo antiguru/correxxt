@@ -8,13 +8,13 @@
  * interpreter instance.
  *
  * Each section between a BEGIN GENERATED and an END GENERATED line is written
- * from interrexx's Rust definitions by src/api/src/header.rs:
- * change those, then run the headers_are_current test of interrexx-api with
+ * from correxxt's Rust definitions by src/api/src/header.rs:
+ * change those, then run the headers_are_current test of correxxt-api with
  * REXX_HEADERS_REFRESH=1. The rest of this file is written by hand.
  */
 
-#ifndef INTERREXX_OOREXXAPI_H
-#define INTERREXX_OOREXXAPI_H
+#ifndef CORREXXT_OOREXXAPI_H
+#define CORREXXT_OOREXXAPI_H
 
 #include "rexx.h"
 #include "oorexxerrors.h"
@@ -1616,154 +1616,154 @@ typedef CSTRING NAME;
  * the values of elements 1 to N, stores the result in element 0 and answers a
  * null pointer. In C++ the entry has C linkage.
  *
- * The macros whose names begin with INTERREXX_ are this header's own and not
+ * The macros whose names begin with CORREXXT_ are this header's own and not
  * part of the interface.
  */
 
 #ifdef __cplusplus
-#define INTERREXX_C_LINKAGE extern "C"
+#define CORREXXT_C_LINKAGE extern "C"
 #else
-#define INTERREXX_C_LINKAGE
+#define CORREXXT_C_LINKAGE
 #endif
 
 /* The items of a parenthesised list. */
-#define INTERREXX_LIST(...) __VA_ARGS__
+#define CORREXXT_LIST(...) __VA_ARGS__
 
 /* The value of descriptor i, as the type a parameter of code t has. */
-#define INTERREXX_READ(t, i) ((ARGUMENT_TYPE_##t)arguments[i].value.value_##t)
+#define CORREXXT_READ(t, i) ((ARGUMENT_TYPE_##t)arguments[i].value.value_##t)
 
 /* The body's declaration, the entry, and the head of the body's definition,
  * for a declaration over the context type ctx whose result has the code rt.
  * codes, reads and params are parenthesised lists, each empty or starting
  * with a comma: the parameters' codes, the entry's reads of the descriptors,
  * and the body's parameters. */
-#define INTERREXX_DECLARE(ctx, rt, name, codes, reads, params) \
-    ARGUMENT_TYPE_##rt name##_impl(ctx *context INTERREXX_LIST params); \
-    INTERREXX_C_LINKAGE uint16_t *RexxEntry name(ctx *context, ValueDescriptor *arguments) \
+#define CORREXXT_DECLARE(ctx, rt, name, codes, reads, params) \
+    ARGUMENT_TYPE_##rt name##_impl(ctx *context CORREXXT_LIST params); \
+    CORREXXT_C_LINKAGE uint16_t *RexxEntry name(ctx *context, ValueDescriptor *arguments) \
     { \
-        static uint16_t types[] = {REXX_VALUE_##rt INTERREXX_LIST codes, REXX_ARGUMENT_TERMINATOR}; \
+        static uint16_t types[] = {REXX_VALUE_##rt CORREXXT_LIST codes, REXX_ARGUMENT_TERMINATOR}; \
         if (arguments != NULL) \
         { \
-            arguments[0].value.value_##rt = name##_impl(context INTERREXX_LIST reads); \
+            arguments[0].value.value_##rt = name##_impl(context CORREXXT_LIST reads); \
             return NULL; \
         } \
         return types; \
     } \
-    ARGUMENT_TYPE_##rt name##_impl(ctx *context INTERREXX_LIST params)
+    ARGUMENT_TYPE_##rt name##_impl(ctx *context CORREXXT_LIST params)
 
 #define RexxRoutine0(returnType, name) \
-    INTERREXX_DECLARE(RexxCallContext, returnType, name, (), (), ())
+    CORREXXT_DECLARE(RexxCallContext, returnType, name, (), (), ())
 #define RexxRoutine1(returnType, name, t1, n1) \
-    INTERREXX_DECLARE(RexxCallContext, returnType, name, \
+    CORREXXT_DECLARE(RexxCallContext, returnType, name, \
         (, REXX_VALUE_##t1), \
-        (, INTERREXX_READ(t1, 1)), \
+        (, CORREXXT_READ(t1, 1)), \
         (, ARGUMENT_TYPE_##t1 n1))
 #define RexxRoutine2(returnType, name, t1, n1, t2, n2) \
-    INTERREXX_DECLARE(RexxCallContext, returnType, name, \
+    CORREXXT_DECLARE(RexxCallContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2))
 #define RexxRoutine3(returnType, name, t1, n1, t2, n2, t3, n3) \
-    INTERREXX_DECLARE(RexxCallContext, returnType, name, \
+    CORREXXT_DECLARE(RexxCallContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3))
 #define RexxRoutine4(returnType, name, t1, n1, t2, n2, t3, n3, t4, n4) \
-    INTERREXX_DECLARE(RexxCallContext, returnType, name, \
+    CORREXXT_DECLARE(RexxCallContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3, REXX_VALUE_##t4), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3), INTERREXX_READ(t4, 4)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4))
 #define RexxRoutine5(returnType, name, t1, n1, t2, n2, t3, n3, t4, n4, t5, n5) \
-    INTERREXX_DECLARE(RexxCallContext, returnType, name, \
+    CORREXXT_DECLARE(RexxCallContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3, REXX_VALUE_##t4, REXX_VALUE_##t5), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3), INTERREXX_READ(t4, 4), INTERREXX_READ(t5, 5)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4), CORREXXT_READ(t5, 5)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4, ARGUMENT_TYPE_##t5 n5))
 #define RexxRoutine6(returnType, name, t1, n1, t2, n2, t3, n3, t4, n4, t5, n5, t6, n6) \
-    INTERREXX_DECLARE(RexxCallContext, returnType, name, \
+    CORREXXT_DECLARE(RexxCallContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3, REXX_VALUE_##t4, REXX_VALUE_##t5, REXX_VALUE_##t6), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3), INTERREXX_READ(t4, 4), INTERREXX_READ(t5, 5), INTERREXX_READ(t6, 6)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4), CORREXXT_READ(t5, 5), CORREXXT_READ(t6, 6)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4, ARGUMENT_TYPE_##t5 n5, ARGUMENT_TYPE_##t6 n6))
 #define RexxRoutine7(returnType, name, t1, n1, t2, n2, t3, n3, t4, n4, t5, n5, t6, n6, t7, n7) \
-    INTERREXX_DECLARE(RexxCallContext, returnType, name, \
+    CORREXXT_DECLARE(RexxCallContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3, REXX_VALUE_##t4, REXX_VALUE_##t5, REXX_VALUE_##t6, REXX_VALUE_##t7), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3), INTERREXX_READ(t4, 4), INTERREXX_READ(t5, 5), INTERREXX_READ(t6, 6), INTERREXX_READ(t7, 7)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4), CORREXXT_READ(t5, 5), CORREXXT_READ(t6, 6), CORREXXT_READ(t7, 7)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4, ARGUMENT_TYPE_##t5 n5, ARGUMENT_TYPE_##t6 n6, ARGUMENT_TYPE_##t7 n7))
 #define RexxRoutine8(returnType, name, t1, n1, t2, n2, t3, n3, t4, n4, t5, n5, t6, n6, t7, n7, t8, n8) \
-    INTERREXX_DECLARE(RexxCallContext, returnType, name, \
+    CORREXXT_DECLARE(RexxCallContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3, REXX_VALUE_##t4, REXX_VALUE_##t5, REXX_VALUE_##t6, REXX_VALUE_##t7, REXX_VALUE_##t8), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3), INTERREXX_READ(t4, 4), INTERREXX_READ(t5, 5), INTERREXX_READ(t6, 6), INTERREXX_READ(t7, 7), INTERREXX_READ(t8, 8)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4), CORREXXT_READ(t5, 5), CORREXXT_READ(t6, 6), CORREXXT_READ(t7, 7), CORREXXT_READ(t8, 8)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4, ARGUMENT_TYPE_##t5 n5, ARGUMENT_TYPE_##t6 n6, ARGUMENT_TYPE_##t7 n7, ARGUMENT_TYPE_##t8 n8))
 #define RexxRoutine9(returnType, name, t1, n1, t2, n2, t3, n3, t4, n4, t5, n5, t6, n6, t7, n7, t8, n8, t9, n9) \
-    INTERREXX_DECLARE(RexxCallContext, returnType, name, \
+    CORREXXT_DECLARE(RexxCallContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3, REXX_VALUE_##t4, REXX_VALUE_##t5, REXX_VALUE_##t6, REXX_VALUE_##t7, REXX_VALUE_##t8, REXX_VALUE_##t9), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3), INTERREXX_READ(t4, 4), INTERREXX_READ(t5, 5), INTERREXX_READ(t6, 6), INTERREXX_READ(t7, 7), INTERREXX_READ(t8, 8), INTERREXX_READ(t9, 9)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4), CORREXXT_READ(t5, 5), CORREXXT_READ(t6, 6), CORREXXT_READ(t7, 7), CORREXXT_READ(t8, 8), CORREXXT_READ(t9, 9)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4, ARGUMENT_TYPE_##t5 n5, ARGUMENT_TYPE_##t6 n6, ARGUMENT_TYPE_##t7 n7, ARGUMENT_TYPE_##t8 n8, ARGUMENT_TYPE_##t9 n9))
 #define RexxRoutine10(returnType, name, t1, n1, t2, n2, t3, n3, t4, n4, t5, n5, t6, n6, t7, n7, t8, n8, t9, n9, t10, n10) \
-    INTERREXX_DECLARE(RexxCallContext, returnType, name, \
+    CORREXXT_DECLARE(RexxCallContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3, REXX_VALUE_##t4, REXX_VALUE_##t5, REXX_VALUE_##t6, REXX_VALUE_##t7, REXX_VALUE_##t8, REXX_VALUE_##t9, REXX_VALUE_##t10), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3), INTERREXX_READ(t4, 4), INTERREXX_READ(t5, 5), INTERREXX_READ(t6, 6), INTERREXX_READ(t7, 7), INTERREXX_READ(t8, 8), INTERREXX_READ(t9, 9), INTERREXX_READ(t10, 10)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4), CORREXXT_READ(t5, 5), CORREXXT_READ(t6, 6), CORREXXT_READ(t7, 7), CORREXXT_READ(t8, 8), CORREXXT_READ(t9, 9), CORREXXT_READ(t10, 10)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4, ARGUMENT_TYPE_##t5 n5, ARGUMENT_TYPE_##t6 n6, ARGUMENT_TYPE_##t7 n7, ARGUMENT_TYPE_##t8 n8, ARGUMENT_TYPE_##t9 n9, ARGUMENT_TYPE_##t10 n10))
 
 #define RexxMethod0(returnType, name) \
-    INTERREXX_DECLARE(RexxMethodContext, returnType, name, (), (), ())
+    CORREXXT_DECLARE(RexxMethodContext, returnType, name, (), (), ())
 #define RexxMethod1(returnType, name, t1, n1) \
-    INTERREXX_DECLARE(RexxMethodContext, returnType, name, \
+    CORREXXT_DECLARE(RexxMethodContext, returnType, name, \
         (, REXX_VALUE_##t1), \
-        (, INTERREXX_READ(t1, 1)), \
+        (, CORREXXT_READ(t1, 1)), \
         (, ARGUMENT_TYPE_##t1 n1))
 #define RexxMethod2(returnType, name, t1, n1, t2, n2) \
-    INTERREXX_DECLARE(RexxMethodContext, returnType, name, \
+    CORREXXT_DECLARE(RexxMethodContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2))
 #define RexxMethod3(returnType, name, t1, n1, t2, n2, t3, n3) \
-    INTERREXX_DECLARE(RexxMethodContext, returnType, name, \
+    CORREXXT_DECLARE(RexxMethodContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3))
 #define RexxMethod4(returnType, name, t1, n1, t2, n2, t3, n3, t4, n4) \
-    INTERREXX_DECLARE(RexxMethodContext, returnType, name, \
+    CORREXXT_DECLARE(RexxMethodContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3, REXX_VALUE_##t4), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3), INTERREXX_READ(t4, 4)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4))
 #define RexxMethod5(returnType, name, t1, n1, t2, n2, t3, n3, t4, n4, t5, n5) \
-    INTERREXX_DECLARE(RexxMethodContext, returnType, name, \
+    CORREXXT_DECLARE(RexxMethodContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3, REXX_VALUE_##t4, REXX_VALUE_##t5), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3), INTERREXX_READ(t4, 4), INTERREXX_READ(t5, 5)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4), CORREXXT_READ(t5, 5)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4, ARGUMENT_TYPE_##t5 n5))
 #define RexxMethod6(returnType, name, t1, n1, t2, n2, t3, n3, t4, n4, t5, n5, t6, n6) \
-    INTERREXX_DECLARE(RexxMethodContext, returnType, name, \
+    CORREXXT_DECLARE(RexxMethodContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3, REXX_VALUE_##t4, REXX_VALUE_##t5, REXX_VALUE_##t6), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3), INTERREXX_READ(t4, 4), INTERREXX_READ(t5, 5), INTERREXX_READ(t6, 6)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4), CORREXXT_READ(t5, 5), CORREXXT_READ(t6, 6)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4, ARGUMENT_TYPE_##t5 n5, ARGUMENT_TYPE_##t6 n6))
 #define RexxMethod7(returnType, name, t1, n1, t2, n2, t3, n3, t4, n4, t5, n5, t6, n6, t7, n7) \
-    INTERREXX_DECLARE(RexxMethodContext, returnType, name, \
+    CORREXXT_DECLARE(RexxMethodContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3, REXX_VALUE_##t4, REXX_VALUE_##t5, REXX_VALUE_##t6, REXX_VALUE_##t7), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3), INTERREXX_READ(t4, 4), INTERREXX_READ(t5, 5), INTERREXX_READ(t6, 6), INTERREXX_READ(t7, 7)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4), CORREXXT_READ(t5, 5), CORREXXT_READ(t6, 6), CORREXXT_READ(t7, 7)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4, ARGUMENT_TYPE_##t5 n5, ARGUMENT_TYPE_##t6 n6, ARGUMENT_TYPE_##t7 n7))
 #define RexxMethod8(returnType, name, t1, n1, t2, n2, t3, n3, t4, n4, t5, n5, t6, n6, t7, n7, t8, n8) \
-    INTERREXX_DECLARE(RexxMethodContext, returnType, name, \
+    CORREXXT_DECLARE(RexxMethodContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3, REXX_VALUE_##t4, REXX_VALUE_##t5, REXX_VALUE_##t6, REXX_VALUE_##t7, REXX_VALUE_##t8), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3), INTERREXX_READ(t4, 4), INTERREXX_READ(t5, 5), INTERREXX_READ(t6, 6), INTERREXX_READ(t7, 7), INTERREXX_READ(t8, 8)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4), CORREXXT_READ(t5, 5), CORREXXT_READ(t6, 6), CORREXXT_READ(t7, 7), CORREXXT_READ(t8, 8)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4, ARGUMENT_TYPE_##t5 n5, ARGUMENT_TYPE_##t6 n6, ARGUMENT_TYPE_##t7 n7, ARGUMENT_TYPE_##t8 n8))
 #define RexxMethod9(returnType, name, t1, n1, t2, n2, t3, n3, t4, n4, t5, n5, t6, n6, t7, n7, t8, n8, t9, n9) \
-    INTERREXX_DECLARE(RexxMethodContext, returnType, name, \
+    CORREXXT_DECLARE(RexxMethodContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3, REXX_VALUE_##t4, REXX_VALUE_##t5, REXX_VALUE_##t6, REXX_VALUE_##t7, REXX_VALUE_##t8, REXX_VALUE_##t9), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3), INTERREXX_READ(t4, 4), INTERREXX_READ(t5, 5), INTERREXX_READ(t6, 6), INTERREXX_READ(t7, 7), INTERREXX_READ(t8, 8), INTERREXX_READ(t9, 9)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4), CORREXXT_READ(t5, 5), CORREXXT_READ(t6, 6), CORREXXT_READ(t7, 7), CORREXXT_READ(t8, 8), CORREXXT_READ(t9, 9)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4, ARGUMENT_TYPE_##t5 n5, ARGUMENT_TYPE_##t6 n6, ARGUMENT_TYPE_##t7 n7, ARGUMENT_TYPE_##t8 n8, ARGUMENT_TYPE_##t9 n9))
 #define RexxMethod10(returnType, name, t1, n1, t2, n2, t3, n3, t4, n4, t5, n5, t6, n6, t7, n7, t8, n8, t9, n9, t10, n10) \
-    INTERREXX_DECLARE(RexxMethodContext, returnType, name, \
+    CORREXXT_DECLARE(RexxMethodContext, returnType, name, \
         (, REXX_VALUE_##t1, REXX_VALUE_##t2, REXX_VALUE_##t3, REXX_VALUE_##t4, REXX_VALUE_##t5, REXX_VALUE_##t6, REXX_VALUE_##t7, REXX_VALUE_##t8, REXX_VALUE_##t9, REXX_VALUE_##t10), \
-        (, INTERREXX_READ(t1, 1), INTERREXX_READ(t2, 2), INTERREXX_READ(t3, 3), INTERREXX_READ(t4, 4), INTERREXX_READ(t5, 5), INTERREXX_READ(t6, 6), INTERREXX_READ(t7, 7), INTERREXX_READ(t8, 8), INTERREXX_READ(t9, 9), INTERREXX_READ(t10, 10)), \
+        (, CORREXXT_READ(t1, 1), CORREXXT_READ(t2, 2), CORREXXT_READ(t3, 3), CORREXXT_READ(t4, 4), CORREXXT_READ(t5, 5), CORREXXT_READ(t6, 6), CORREXXT_READ(t7, 7), CORREXXT_READ(t8, 8), CORREXXT_READ(t9, 9), CORREXXT_READ(t10, 10)), \
         (, ARGUMENT_TYPE_##t1 n1, ARGUMENT_TYPE_##t2 n2, ARGUMENT_TYPE_##t3 n3, ARGUMENT_TYPE_##t4 n4, ARGUMENT_TYPE_##t5 n5, ARGUMENT_TYPE_##t6 n6, ARGUMENT_TYPE_##t7 n7, ARGUMENT_TYPE_##t8 n8, ARGUMENT_TYPE_##t9 n9, ARGUMENT_TYPE_##t10 n10))
 
 /* Declarations of the entries a routine or method declaration defines, for a
  * table in another source file than the declaration, and of a classic
  * function. The first two end in a semicolon, so a use may omit its own. */
 #define REXX_TYPED_ROUTINE_PROTOTYPE(name) \
-    INTERREXX_C_LINKAGE uint16_t *RexxEntry name(RexxCallContext *context, ValueDescriptor *arguments);
+    CORREXXT_C_LINKAGE uint16_t *RexxEntry name(RexxCallContext *context, ValueDescriptor *arguments);
 #define REXX_METHOD_PROTOTYPE(name) \
-    INTERREXX_C_LINKAGE uint16_t *RexxEntry name(RexxMethodContext *context, ValueDescriptor *arguments);
+    CORREXXT_C_LINKAGE uint16_t *RexxEntry name(RexxMethodContext *context, ValueDescriptor *arguments);
 #define REXX_CLASSIC_ROUTINE_PROTOTYPE(name) RexxRoutineHandler name
 
 /* The rows of a routine table and of a method table: the style, the name the

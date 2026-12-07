@@ -279,13 +279,13 @@ say c2x(translate('610009'x, '0920'x, '0009'x)) c2x(translate('ab', , 'b', '00'x
 ## Deviations
 
 r[bif.translate.deviation.4]
-interrexx does not specify whether the answer of TRANSLATE is the same object
+correxxt does not specify whether the answer of TRANSLATE is the same object
 as another string of equal value: as `string` itself, when no character of it
 changes, as in `translate(s, '', '')`, or as an equal string produced some
 other way, such as the literal `'MNOP'` beside `translate('mn' || 'op')`.
 Through `identityHash`, or as a key of an `IdentityTable`, the answer may be
 either, and a program can rely only on the value, which is equal under `==`.
-ooRexx differs: it often answers a new object where interrexx answers the
+ooRexx differs: it often answers a new object where correxxt answers the
 existing one.
 
 ```rexx

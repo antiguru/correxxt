@@ -655,7 +655,7 @@ say 'before'
 
 r[dir.class.deviation.32]
 When the `new` of the METACLASS answers a class that `Class` did not build,
-interrexx ends the program with exit code 120 while the directive is read, so
+correxxt ends the program with exit code 120 while the directive is read, so
 that the program writes nothing, as
 [the chapter rule](r:class.index.deviation.32) states for `subclass`,
 `mixinclass` and the directive; ooRexx rewires the existing class in place and

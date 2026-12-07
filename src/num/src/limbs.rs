@@ -8,11 +8,11 @@
 
 /// Nine decimal digits per limb: the product of two limbs plus two more
 /// limbs stays inside a `u64`.
-const BASE: u64 = interrexx_cast::u64_from_u32(LIMB_BASE);
+const BASE: u64 = correxxt_cast::u64_from_u32(LIMB_BASE);
 /// [`BASE`] at a limb's own width.
 const LIMB_BASE: u32 = 1_000_000_000;
 /// [`BASE`] signed, for the borrow arithmetic of the division.
-const SIGNED_BASE: i64 = interrexx_cast::i64_from_u32(LIMB_BASE);
+const SIGNED_BASE: i64 = correxxt_cast::i64_from_u32(LIMB_BASE);
 const LIMB_DIGITS: usize = 9;
 
 /// `value`, which is below [`BASE`], as a limb.
@@ -353,7 +353,7 @@ fn scale(limbs: &[u32], factor: u64) -> Vec<u32> {
 
 #[cfg(test)]
 mod tests {
-    use interrexx_cast::CastFrom;
+    use correxxt_cast::CastFrom;
 
     use super::*;
 

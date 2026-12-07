@@ -3,7 +3,7 @@
    instance `.RexxInfo` answers, in the row set's own order. That
    expression is corpus/docs/class-set.txt's committed construction
    program for this class, and carrying one is what `covered` claims.
-   Derived by src/interrexx/tests/table_c/probes.rs, which re-derives
+   Derived by src/correxxt/tests/table_c/probes.rs, which re-derives
    this file on every run and compares it in both directions. */
 o = .RexxInfo
 say 'instance' o~hasMethod("architecture")

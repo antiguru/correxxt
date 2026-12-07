@@ -5,8 +5,8 @@
 //! its probe file (kept in the task report, not the tree) and states the
 //! exact recorded stdout it reproduces.
 
-use interrexx_classes::{ClassGraph, ClassKind, InheritRefusal, MethodId};
-use interrexx_core::ObjRef;
+use correxxt_classes::{ClassGraph, ClassKind, InheritRefusal, MethodId};
+use correxxt_core::ObjRef;
 
 /// Every test builds its own tiny graph, so a plain counter naming test
 /// bodies' local classes is enough; no two tests share a `ClassGraph`.

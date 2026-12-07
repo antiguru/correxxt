@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use interrexx_inventory::errors::{
+use correxxt_inventory::errors::{
     E8_1, E9_1, E18_1, E18_2, E19_2, E19_3, E19_4, E20_901, E20_902, E20_905, E20_906, E20_907,
     E20_908, E20_909, E20_911, E20_912, E20_914, E20_915, E20_918, E20_922, E20_927, E20_931,
     E20_936, E20_937, E21_901, E21_903, E21_904, E21_905, E21_906, E21_907, E21_908, E21_909,
@@ -1595,7 +1595,7 @@ impl<'a> Inst<'a> {
             return Err(self.found(E35_1, number));
         };
         let mut value = self.value_of(number).into_vec();
-        if interrexx_num::Number::parse_bytes(&value).is_none() {
+        if correxxt_num::Number::parse_bytes(&value).is_none() {
             return Err(self.found(E35_1, Some(number)));
         }
         if op == Operator::Subtract {
@@ -1634,7 +1634,7 @@ impl<'a> Inst<'a> {
                     return Err(self.found(E35_1, next));
                 };
                 let mut value = self.value_of(next).into_vec();
-                if interrexx_num::Number::parse_bytes(&value).is_none() {
+                if correxxt_num::Number::parse_bytes(&value).is_none() {
                     return Err(self.found(E35_1, Some(next)));
                 }
                 if op == Operator::Subtract {
@@ -1649,7 +1649,7 @@ impl<'a> Inst<'a> {
         }
         if !syntax
             && token.kind.tag() == Tag::Symbol
-            && interrexx_num::Number::parse_bytes(&value).is_none()
+            && correxxt_num::Number::parse_bytes(&value).is_none()
         {
             return Err(self.found(E35_1, Some(token)));
         }

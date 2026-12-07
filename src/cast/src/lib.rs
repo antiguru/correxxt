@@ -26,7 +26,7 @@
 #![allow(clippy::as_conversions)]
 
 #[cfg(not(any(target_pointer_width = "32", target_pointer_width = "64")))]
-compile_error!("interrexx builds for 32-bit and 64-bit targets only");
+compile_error!("correxxt builds for 32-bit and 64-bit targets only");
 
 /// An exact conversion that `From` does not provide.
 pub trait CastFrom<T> {

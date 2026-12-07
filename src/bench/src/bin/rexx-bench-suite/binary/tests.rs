@@ -35,7 +35,7 @@ fn executable_location_preserves_alternate_targets_and_deps() {
     for exe in [
         "/custom/release/rexx-bench-suite",
         "/custom/debug/deps/rexx-bench-suite-hash",
-        "/custom/debug/build/interrexx-bench/0123abcd/out/rexx-bench-suite-hash",
+        "/custom/debug/build/correxxt-bench/0123abcd/out/rexx-bench-suite-hash",
     ] {
         assert_eq!(
             rust_binary_candidates_for(None, Path::new("/invoke"), Path::new(exe), manifest),

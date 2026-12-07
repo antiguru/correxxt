@@ -9,7 +9,7 @@
 use std::ffi::{CStr, c_char, c_void};
 use std::sync::OnceLock;
 
-use interrexx_api::layout::{
+use correxxt_api::layout::{
     CONSTRXSTRING, REXXPFN, RXSTRING, RexxLegacyQueueTime, RexxQueueTime, RexxReturnCode,
 };
 
@@ -86,7 +86,7 @@ fn load_sibling() -> usize {
     use std::os::windows::ffi::{OsStrExt, OsStringExt};
     use std::path::PathBuf;
 
-    use interrexx_cast::CastFrom;
+    use correxxt_cast::CastFrom;
     use windows_sys::Win32::System::LibraryLoader::{
         GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
         GetModuleFileNameW, GetModuleHandleExW, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS,
@@ -839,10 +839,10 @@ pub unsafe extern "C" fn RexxFreeMemory(block: *mut c_void) -> RexxReturnCode {
     unsafe { forward(block) }
 }
 
-// Each export has the type `interrexx_api::exports` declares it with, which is what the
+// Each export has the type `correxxt_api::exports` declares it with, which is what the
 // headers in `include/` declare.
 const _: () = {
-    use interrexx_api::exports::signatures as declared;
+    use correxxt_api::exports::signatures as declared;
     let _: declared::RexxRegisterSubcomDll = RexxRegisterSubcomDll;
     let _: declared::RexxRegisterSubcomExe = RexxRegisterSubcomExe;
     let _: declared::RexxQuerySubcom = RexxQuerySubcom;

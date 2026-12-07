@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use interrexx_parse::{ProgramSource, SourceKind, parse_interpret, parse_program};
+use correxxt_parse::{ProgramSource, SourceKind, parse_interpret, parse_program};
 
 #[test]
 fn sourceline_returns_lines_without_terminators() {

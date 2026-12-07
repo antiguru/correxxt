@@ -9,7 +9,7 @@
  * that a hash equals itself, that two objects differ, and that the width is
  * eight -- all of which hold on either side.
  *
- * A string's hash code is keyed by a seed drawn for each run of interrexx,
+ * A string's hash code is keyed by a seed drawn for each run of correxxt,
  * so the string rows print RELATIONS too: equal characters give equal codes,
  * a number and its rendering agree, and the codes of the strings below
  * differ from one another.

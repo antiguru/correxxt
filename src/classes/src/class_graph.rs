@@ -1,9 +1,9 @@
 //! `ClassGraph`: the class-object cascade over `MethodDict`.
 
 use crate::method_dict::{MethodDict, MethodSlot};
-use interrexx_core::MethodId;
-use interrexx_core::NameMap;
-use interrexx_core::{BehaviourHandle, ObjRef};
+use correxxt_core::MethodId;
+use correxxt_core::NameMap;
+use correxxt_core::{BehaviourHandle, ObjRef};
 use std::collections::{BTreeSet, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 

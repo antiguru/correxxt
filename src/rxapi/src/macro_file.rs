@@ -1,8 +1,8 @@
-//! The saved macrospace file, interrexx's own layout (Resolution 3): a header of a 16-byte text,
+//! The saved macrospace file, correxxt's own layout (Resolution 3): a header of a 16-byte text,
 //! an 8-byte signature and an 8-byte count, then per macro its name and image, each
 //! length-prefixed, and its 8-byte position, all little-endian.
 
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 
 use crate::message::code::{MACRO_FILE_ERROR, OK};
 use crate::message::{Macro, macro_position};

@@ -2,7 +2,7 @@
 //! makes of every `.testGroup` file's `self~assertSame` calls: how many
 //! became rows, how many were blocked and why, per group and in total.
 
-use interrexx_extract::{extract_assertions, find_test_groups};
+use correxxt_extract::{extract_assertions, find_test_groups};
 use std::path::PathBuf;
 use std::process::ExitCode;
 

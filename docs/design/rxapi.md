@@ -2,7 +2,7 @@
 
 External data queues, the macrospace, and the function, subcommand and exit registries live in a
 per-user service process, `rxapi`, written in Rust (`src/rxapi`). It does not speak
-ooRexx's protocol, and an interrexx client never talks to ooRexx's daemon or the reverse.
+ooRexx's protocol, and an correxxt client never talks to ooRexx's daemon or the reverse.
 
 Return codes below are the `rexxapidefs.h` values. Names of queues, macros, registrations and
 libraries compare caselessly (ASCII folding) and keep the spelling first supplied.
@@ -69,7 +69,7 @@ A per-user table of compiled routines, each with a name and a search position: 1
 and files) or 2 (after). Any other stored position is never found by a call. `RexxAddMacro`
 translates the file in the calling process and returns 7 for anything it cannot read or compile.
 Save and load use the caller's file system and current directory. The saved file layout is
-interrexx's own (a 16-byte text, a signature, a count, then per macro its name and image, each
+correxxt's own (a 16-byte text, a signature, a count, then per macro its name and image, each
 length-prefixed, and its position, all little-endian); a file written by ooRexx is refused as
 invalid. A listed save
 past 256 MiB of images returns 1. Load with a name list loads only those names.
@@ -80,7 +80,7 @@ past 256 MiB of images returns 1. Load with a name list loads only those names.
   inherited descriptors closed. A lock file decides who owns the socket, so concurrent starters
   converge on one service and a crash leaves nothing that blocks the next start. A client gives up
   after 5 seconds, and every call then returns 1004.
-* **Directory.** The first of `REXX_API_DIR`, `$XDG_RUNTIME_DIR/interrexx`, and a `0700` directory
+* **Directory.** The first of `REXX_API_DIR`, `$XDG_RUNTIME_DIR/correxxt`, and a `0700` directory
   under the temp directory whose socket path fits. A set `REXX_API_DIR` that is passed over is
   reported on standard error.
 * **Versions.** Each protocol version has its own socket (`rxapi.<version>.sock`) and lock file, so

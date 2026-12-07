@@ -3,7 +3,7 @@
 
 use std::borrow::Cow;
 
-use interrexx_core::{
+use correxxt_core::{
     BehaviourHandle, Body, BufferState, Bytes, Decoded, Heap, NativeState, ObjRef, ScopePools,
 };
 

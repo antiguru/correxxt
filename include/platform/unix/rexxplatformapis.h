@@ -6,13 +6,13 @@
  * declared the types the signatures name.
  *
  * The section between the BEGIN GENERATED and END GENERATED lines is written
- * from interrexx's Rust definitions by src/api/src/header.rs:
- * change those, then run the headers_are_current test of interrexx-api with
+ * from correxxt's Rust definitions by src/api/src/header.rs:
+ * change those, then run the headers_are_current test of correxxt-api with
  * REXX_HEADERS_REFRESH=1.
  */
 
-#ifndef INTERREXX_REXXPLATFORMAPIS_H
-#define INTERREXX_REXXPLATFORMAPIS_H
+#ifndef CORREXXT_REXXPLATFORMAPIS_H
+#define CORREXXT_REXXPLATFORMAPIS_H
 
 #ifdef __cplusplus
 extern "C" {

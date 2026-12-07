@@ -1,7 +1,7 @@
 //! The order the termination sweep runs class objects in.
 
-use interrexx_classes::{ClassKind, ClassRegistry};
-use interrexx_core::ObjRef;
+use correxxt_classes::{ClassKind, ClassRegistry};
+use correxxt_core::ObjRef;
 
 /// A fresh class identity, standing in for the arena allocation the
 /// interpreter does. The registry only ever uses one as a key, so a

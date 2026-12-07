@@ -35,7 +35,7 @@
 use std::num::NonZeroU32;
 use std::ops::Range;
 
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 
 use crate::ast::PrefixOp;
 use crate::selector::Selector;

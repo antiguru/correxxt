@@ -2552,7 +2552,7 @@ runs: they are not traced and no stop follows them, so that the line
 `interpret 'say 7'` writes 7 and the interpreter then reads the next line.
 ooRexx traces the clauses of the string: it writes the line of `say 7` and
 then stops once more before it reads the next line, so that it reads one line
-more than interrexx does; a string of several clauses causes a stop after
+more than correxxt does; a string of several clauses causes a stop after
 each. The example is not run against it.
 
 ```rexx
