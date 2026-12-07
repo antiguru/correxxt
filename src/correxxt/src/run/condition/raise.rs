@@ -449,9 +449,10 @@ impl Interp {
     }
 
     /// The condition `raise` raises, from what its parts left. A `RAISE` with
-    /// no `PROPAGATE`, `RETURN` or `EXIT` raises it in the method or program
-    /// whose code it is, which is what decides whether a failed close of
-    /// that owner's stream table replaces it
+    /// neither `PROPAGATE` nor `RETURN` raises it in the method or program
+    /// whose code it is, as an `EXIT` leaves that method or program, which is
+    /// what decides whether a failed close of that owner's stream table
+    /// replaces it
     /// ([`Marks::raise_owned`](crate::error::Marks::raise_owned)).
     fn raise_held(
         &mut self,
@@ -462,7 +463,7 @@ impl Interp {
         let mut raised = self.raise_held_unmarked(raise, held, thrown);
         if !thrown
             && !raise.propagate
-            && raise.result.is_none()
+            && raise.result.as_ref().is_none_or(|result| result.exit)
             && let Err(Failure::Raised(failure)) = &mut raised
         {
             failure.delivery.marks.set_raise_owned(true);
