@@ -123,8 +123,9 @@ impl Marks {
         self.0 |= Self::CAME_BACK;
     }
 
-    /// It left a `RAISE` clause with no `PROPAGATE`, `RETURN` or `EXIT` in
-    /// the code of the method or program it is unwinding through -- the
+    /// It left a `RAISE` clause with neither `PROPAGATE` nor `RETURN`, an
+    /// `EXIT` one included, in the code of the method or program it is
+    /// unwinding through -- the
     /// condition that clause raised, or the error of a `CALL ON` handler that
     /// clause ran -- and has not yet left that method or program. Such an
     /// error counts as raised in the method or program itself, and a close

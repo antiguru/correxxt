@@ -1210,18 +1210,21 @@ A close that fails does not replace an error that came back to the method from
 Rexx code the method ran: an internal routine or function, an `INTERPRET`
 string, a `CALL ON` handler, or another method or routine. That error stands,
 and every replacement is still closed, as the first and fifth calls in the
-example show. A `RAISE` with no `PROPAGATE`, `RETURN` or `EXIT` raises its
+example show. A `RAISE` with neither `PROPAGATE` nor `RETURN` raises its
 condition in the method whose code it is, also from an internal routine, an
-`INTERPRET` string or a handler of that method, and so does a `CALL ON`
-handler that such a `RAISE` clause runs: a close that fails replaces those
-errors, as the second and third calls show. An error that `RAISE PROPAGATE`
-passes on stands, as the fourth call shows, and so does one that a `RAISE` in
-another method raised, as the sixth call shows. An error from evaluating the
-expressions of a `RAISE` clause comes back as any other does, and stands, as
-the seventh call shows. A condition that a `FINALLY` clause of the method held
-goes on from the block's `END` as one that came back, and stands, as the
-eighth call shows; one that a `FINALLY` clause of an internal routine or an
-`INTERPRET` string held goes on as it was raised, as the ninth call shows.
+`INTERPRET` string or a handler of that method, as an `EXIT` there ends the
+method, and so does a `CALL ON` handler that such a `RAISE` clause runs: a
+close that fails replaces those errors, as the second, third and tenth calls
+show. A `RAISE` with `RETURN` in an internal routine or an `INTERPRET` string
+raises its condition as that code returns, and the error comes back and stands,
+as the eleventh call shows. An error that `RAISE PROPAGATE` passes on stands,
+as the fourth call shows, and so does one that a `RAISE` in another method
+raised, as the sixth call shows. An error from evaluating the expressions of a
+`RAISE` clause comes back as any other does, and stands, as the seventh call
+shows. A condition that a `FINALLY` clause of the method held goes on from the
+block's `END` as one that came back, and stands, as the eighth call shows; one
+that a `FINALLY` clause of an internal routine or an `INTERPRET` string held
+goes on as it was raised, as the ninth call shows.
 
 ```rexx
 line = 'call lineout "envsec_kept.tmp", "a line"'
@@ -1239,6 +1242,10 @@ call try .array~of(line, 'do', 'raise syntax 41.1 array(''a'')', 'finally', -
   'say "finally ran"', 'end')
 call try .array~of(line, 'call inner', 'exit', 'inner: do', -
   'raise syntax 41.1 array(''a'')', 'finally', 'nop', 'end')
+call try .array~of(line, 'call inner', 'exit', -
+  'inner: raise syntax 41.1 array(''a'') exit')
+call try .array~of(line, 'call inner', 'exit', -
+  'inner: raise syntax 41.1 array(''a'') return')
 exit
 try: procedure
   use arg src
@@ -1294,6 +1301,10 @@ close failed
 caller caught 41.1
 close failed
 caller caught 40.1
+close failed
+caller caught 40.1
+close failed
+caller caught 41.1
 ```
 
 r[env.security.stream.deviation.202]
