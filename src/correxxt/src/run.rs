@@ -4306,11 +4306,17 @@ impl Interp {
         // A close that fails replaces the error the owner was ending on, and
         // keeps that error's levels under its own: the clauses it was raised
         // at, in a routine or an `INTERPRET` string of the owner, and the
-        // owner's clause, at their own indents.
+        // owner's clause, at their own indents. The condition's `POSITION` is
+        // the innermost of those clauses' lines, as its traceback's first.
         let (failure, condition) = match first {
-            Some((failure, (mut levels, pending))) => {
+            Some((mut failure, (mut levels, pending))) => {
                 if let Some((replaced, _)) = previous {
                     levels.keep_replaced(replaced);
+                    if let Failure::Raised(raised) = &mut failure
+                        && let Some(line) = levels.sites.iter().find_map(FailureSite::line)
+                    {
+                        raised.position = u32::try_from(line).unwrap_or(0);
+                    }
                 }
                 (Some(failure), Some((levels, pending)))
             }

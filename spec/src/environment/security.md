@@ -876,15 +876,16 @@ the ninth and tenth examples show. Where the close replaces an error the owner
 was ending on, the report, the condition's traceback and its stack frames keep
 that error's levels below the close's own: the clauses it was raised at in an
 internal routine or an `INTERPRET` string of the owner, and then the owner's
-clause, at its own indent, as the eleventh example shows. Where the code ran
-off its end, the error is reported at the last clause it ran, with no indent,
-as every block has been left. That clause is the `END` of the outermost `DO`
-or `LOOP` holding the last clause the code reached, as each such block ran its
+clause, at its own indent, and the condition's `POSITION` is the line of the
+first of those clauses, as the eleventh example shows. Where the code ran off
+its end, the error is reported at the last clause it ran, with no indent, as
+every block has been left. That clause is the `END` of the outermost `DO` or
+`LOOP` holding the last clause the code reached, as each such block ran its
 `END` on the way out, or that clause itself where none holds it, as the fourth
 and fifth examples show. A `LEAVE` skips the `END` of the block it leaves and
 of every block inside that one, so only the blocks holding the block it leaves
-count, as the sixth example shows. An `ITERATE` whose loop then ends counts
-the same way, with the loop it iterates in place of that block, as the seventh
+count, as the sixth example shows. An `ITERATE` whose loop then ends counts the
+same way, with the loop it iterates in place of that block, as the seventh
 example shows. A `SELECT` runs its `END` only where its `OTHERWISE` ran, so
 only then can that `END` be the clause named, as the eighth example shows;
 after a `WHEN` branch it is the last clause of the branch. The clause named is
@@ -1311,7 +1312,7 @@ try: procedure
   .worker~new(r)~run
   return
 failed:
-  say condition('o')~code
+  say condition('o')~code condition('o')~position
   do line over condition('o')~traceback
     say line
   end
@@ -1334,7 +1335,7 @@ failed:
 ```
 
 ```output
-97.1
+97.1 4
      4 *-*   raise syntax 98.900 array("raised")
      2 *-* call inner
     11 *-*   .worker~new(r)~run
@@ -1343,14 +1344,14 @@ INTERNALCALL 4
 METHOD 2
 INTERNALCALL 11
 PROGRAM 2
-97.1
+97.1 4
      4 *-*     raise syntax 98.900 array("raised")
     11 *-*   .worker~new(r)~run
      3 *-* call try .array~of(line, 'do i = 1 to 1', 'do', 'raise syntax 98.900 array("raised")', 'end', 'end')
 METHOD 4
 INTERNALCALL 11
 PROGRAM 3
-97.1
+97.1 2
      2 *-* reply 5
      2 *-* interpret "reply 5"
     11 *-*   .worker~new(r)~run
