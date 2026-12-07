@@ -75,7 +75,7 @@ pub fn connect() -> Result<PlatformClient, u64> {
 pub fn report_refusal(error: &TransportError) {
     use std::io::Write as _;
     if matches!(error, TransportError::NotPrivate { .. }) {
-        let _ = writeln!(std::io::stderr(), "interrexx: no API service: {error}");
+        let _ = writeln!(std::io::stderr(), "correxxt: no API service: {error}");
     }
 }
 

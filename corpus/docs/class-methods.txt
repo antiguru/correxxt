@@ -49,7 +49,7 @@
 #
 # RegularExpression has no rows here, as it has none in class-set.txt.
 #
-# Derived by `cargo run -p interrexx-extract --bin rexx-extract-docs`, whose
+# Derived by `cargo run -p correxxt-extract --bin rexx-extract-docs`, whose
 # module is `src/docs/classes.rs`. Re-derived and compared in both
 # directions by `tests/extract_docs.rs`.
 #

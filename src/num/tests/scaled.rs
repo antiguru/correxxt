@@ -3,7 +3,7 @@
 
 use std::cmp::Ordering;
 
-use interrexx_num::{CompareOp, Number, compare_numbers};
+use correxxt_num::{CompareOp, Number, compare_numbers};
 
 /// Spellings chosen for shape: zeros, trailing zeros, both signs, values
 /// close together and far apart, and widths either side of small DIGITS.

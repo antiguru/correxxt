@@ -2,8 +2,8 @@
 
 use rustc_hash::FxHashMap;
 
-use interrexx_cast::CastFrom;
-use interrexx_core::ObjRef;
+use correxxt_cast::CastFrom;
+use correxxt_core::ObjRef;
 
 use crate::layout::RexxObjectPtr;
 
@@ -279,7 +279,7 @@ pub fn handle_of(object: ObjRef) -> RexxObjectPtr {
 /// three above the length clear.
 #[cfg(target_pointer_width = "64")]
 fn carried(object: ObjRef) -> Option<usize> {
-    use interrexx_cast::CastFrom;
+    use correxxt_cast::CastFrom;
 
     let biased = object.bits().wrapping_add(1);
     assert!(biased != 0, "an ObjRef with every bit set has no handle");
@@ -378,7 +378,7 @@ impl HandleSpace {
     #[inline]
     fn keyed(&self, object: ObjRef) -> usize {
         match object.decode() {
-            interrexx_core::Decoded::Heap { .. } => {
+            correxxt_core::Decoded::Heap { .. } => {
                 // The key's two low bits are clear, so the tag stays the heap's
                 // and the address stays odd, never null.
                 let key = self.key.load(std::sync::atomic::Ordering::Relaxed);

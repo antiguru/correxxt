@@ -9,7 +9,7 @@ rexxref: "Keyword Instructions > OPTIONS"
 # OPTIONS
 
 OPTIONS passes requests to the language processor. It evaluates an expression,
-reads the words of the result and obeys those it knows. interrexx knows none:
+reads the words of the result and obeys those it knows. correxxt knows none:
 the instruction evaluates its operand, so that the operand can raise errors,
 and then it does nothing with the words. This page states that, and states
 what the operand must be. The book specifies no option word, so a program

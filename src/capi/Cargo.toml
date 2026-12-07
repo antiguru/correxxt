@@ -1,11 +1,11 @@
 [package]
-name = "interrexx-capi"
+name = "correxxt-capi"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "The shared library librexx.so exporting interrexx's C entry points"
+description = "The shared library librexx.so exporting correxxt's C entry points"
 
 [lib]
 name = "rexx"
@@ -14,11 +14,11 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 # The interpreter the exports drive.
-interrexx.workspace = true
+correxxt.workspace = true
 # The `#[repr(C)]` structs of `api/rexx.h` and `api/oorexxapi.h`.
-interrexx-api.workspace = true
+correxxt-api.workspace = true
 # The numeric conversions, each named for what it keeps.
-interrexx-cast.workspace = true
+correxxt-cast.workspace = true
 # `malloc` and `free`, which `librexxapi`'s exports, owned here, use.
 libc = "0.2.186"
 

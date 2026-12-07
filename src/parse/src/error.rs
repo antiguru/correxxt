@@ -16,7 +16,7 @@ impl ParseError {
     ///
     /// If the catalogue has no row for this error's (major, sub) pair.
     pub fn message(&self) -> Vec<u8> {
-        let text = interrexx_inventory::errors::lookup(self.code, self.sub)
+        let text = correxxt_inventory::errors::lookup(self.code, self.sub)
             .unwrap_or_else(|| {
                 panic!(
                     "no interpreter message for error {}.{}",

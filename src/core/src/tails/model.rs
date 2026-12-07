@@ -16,7 +16,7 @@
 //! add or mostly drop, so the slab both fills and empties.
 
 use super::*;
-use interrexx_cast::{CastFrom, CastTruncate};
+use correxxt_cast::{CastFrom, CastTruncate};
 
 /// splitmix64: a small generator whose sequences are fixed by their seed, so
 /// a failing seed replays.

@@ -1,6 +1,6 @@
 //! `FLOOR`, `CEILING` and `ROUND`, and the wholeness test `MODULO` gates on.
 
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 
 use crate::{Digits, Number};
 

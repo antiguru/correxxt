@@ -2,17 +2,17 @@
 
 use std::borrow::Cow;
 
-use interrexx_api::constants::{ARGUMENT_TYPES, OPTIONAL_VALUES, VALUE_ALIASES, value_codes};
-use interrexx_api::handles::Table;
-use interrexx_api::layout::{POINTER, c_type};
-use interrexx_api::values::{
+use correxxt_api::constants::{ARGUMENT_TYPES, OPTIONAL_VALUES, VALUE_ALIASES, value_codes};
+use correxxt_api::handles::Table;
+use correxxt_api::layout::{POINTER, c_type};
+use correxxt_api::values::{
     ARGUMENT_EXISTS, CStringPool, Class, Constants, Conversion, Converted, Failure, Host, Numeric,
     OPTIONAL_ARGUMENT, Raised, Repr, ResultRead, SPECIAL_ARGUMENT, Value, code, consumes_argument,
     descriptor, from_native, pointer_string, repr, result_read, rows, takes_argument_list,
     to_native,
 };
-use interrexx_cast::{CastFrom, i64_from_isize, i128_from_i64, i128_from_u64, u64_from_usize};
-use interrexx_core::{BehaviourHandle, Body, Bytes, Heap, ObjRef, RootSet};
+use correxxt_cast::{CastFrom, i64_from_isize, i128_from_i64, i128_from_u64, u64_from_usize};
+use correxxt_core::{BehaviourHandle, Body, Bytes, Heap, ObjRef, RootSet};
 
 /// Stands in for the interpreter the table calls back into.
 ///
@@ -51,7 +51,7 @@ impl Interpreter {
             speechless: Vec::new(),
             raising: Vec::new(),
             variables: Vec::new(),
-            locals: Table::new(&interrexx_api::handles::HandleSpace::new()),
+            locals: Table::new(&correxxt_api::handles::HandleSpace::new()),
             receiver: ObjRef::NIL,
             scope: ObjRef::NIL,
             super_scope: ObjRef::NIL,
@@ -81,7 +81,7 @@ impl Interpreter {
         self.heap.alloc(Body::Stem {
             name: name.into(),
             default: None,
-            tails: interrexx_core::Tails::new(),
+            tails: correxxt_core::Tails::new(),
             exposed: None,
         })
     }
@@ -99,7 +99,7 @@ impl Interpreter {
     /// object's bytes.
     fn rendered(&self, object: ObjRef) -> Vec<u8> {
         match object.decode() {
-            interrexx_core::Decoded::SmallInt(number) => number.to_string().into_bytes(),
+            correxxt_core::Decoded::SmallInt(number) => number.to_string().into_bytes(),
             _ => self
                 .string_bytes(object)
                 .expect("an answered number or string")
@@ -121,10 +121,10 @@ impl Host for Interpreter {
             return Ok(None);
         }
         Ok(match object.decode() {
-            interrexx_core::Decoded::SmallInt(number) => {
+            correxxt_core::Decoded::SmallInt(number) => {
                 Some(self.text(number.to_string().as_bytes()))
             }
-            interrexx_core::Decoded::Text(_) => Some(object),
+            correxxt_core::Decoded::Text(_) => Some(object),
             _ => match self.heap.get(object).map(|found| &found.body) {
                 Some(Body::Text { .. }) => Some(object),
                 _ => None,
@@ -133,7 +133,7 @@ impl Host for Interpreter {
     }
 
     fn string_bytes(&self, object: ObjRef) -> Option<Cow<'_, [u8]>> {
-        if let interrexx_core::Decoded::Text(inline) = object.decode() {
+        if let correxxt_core::Decoded::Text(inline) = object.decode() {
             return Some(Cow::Owned(inline.to_vec()));
         }
         match &self.heap.get(object)?.body {
@@ -348,10 +348,10 @@ fn every_value_code_is_a_row_or_a_row_with_the_optional_bit() {
             "OPTIONAL_{name} is not its base code with the optional bit"
         );
         assert_eq!(
-            interrexx_api::values::argument_type(OPTIONAL_ARGUMENT | base),
+            correxxt_api::values::argument_type(OPTIONAL_ARGUMENT | base),
             base
         );
-        assert!(interrexx_api::values::is_optional(OPTIONAL_ARGUMENT | base));
+        assert!(correxxt_api::values::is_optional(OPTIONAL_ARGUMENT | base));
     }
 }
 
@@ -503,7 +503,7 @@ fn the_terminator_converts_to_no_object() {
     assert_eq!(
         from_native(
             &mut cx,
-            interrexx_api::values::ARGUMENT_TERMINATOR,
+            correxxt_api::values::ARGUMENT_TERMINATOR,
             Value::Omitted
         ),
         Ok(None)
@@ -2081,7 +2081,7 @@ fn a_pointer_string_is_read_as_sscanf_reads_0x_p() {
 /// strings keep one each: the lookups answer the newest area of each.
 #[test]
 fn a_writable_area_made_again_for_a_string_replaces_its_area() {
-    let mut pool = interrexx_api::values::CStringPool::new();
+    let mut pool = correxxt_api::values::CStringPool::new();
     let strings: Vec<ObjRef> = (0..100).map(|at| ObjRef::heap(at, 0)).collect();
     for (length, string) in strings.iter().enumerate() {
         pool.writable(*string, length);

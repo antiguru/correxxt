@@ -1,7 +1,7 @@
 //! Scanner behaviour, pinned against `build/bin/rexx` and
 //! `build/bin/rexxc`.
 
-use interrexx_parse::{
+use correxxt_parse::{
     Operator, ProgramSource, Scanned, SourceKind, SymbolClass, SymbolId, Tag, Token, TokenKind,
     scan,
 };
@@ -757,7 +757,7 @@ fn a_resource_without_its_end_marker_consumes_the_rest_and_records_no_body() {
     let scanned = scan(&source).expect("scans");
     assert!(scanned.resources.is_empty());
     assert_eq!(kinds(&scanned.tokens).last(), Some(&Tag::Eoc));
-    let error = interrexx_parse::parse_program(text.as_bytes().to_vec()).expect_err("no marker");
+    let error = correxxt_parse::parse_program(text.as_bytes().to_vec()).expect_err("no marker");
     assert_eq!(
         (error.code(), error.sub(), source.line_of(error.byte)),
         (99, 943, 2)

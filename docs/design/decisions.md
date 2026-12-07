@@ -1,6 +1,6 @@
 # Decisions
 
-This page lists the standing decisions that shape interrexx, with the reason for each. A change
+This page lists the standing decisions that shape correxxt, with the reason for each. A change
 that would reverse one needs the project owner's ruling first; raise it on an issue rather than
 working around it. Each entry names the issue or pull request that holds the discussion, where
 there is one. The rules themselves live in the specification and in `docs/developing.md`; this
@@ -14,7 +14,7 @@ page records why they are the way they are.
   selector order in `DROP` and `EXPOSE` lists, a `RAISE RETURN` with no result) that matching it
   without a derivation copies its accidents. See `docs/design/testing.md`.
 * **A new Deviation needs the owner's ruling before it is written** (2026-10-19). That ooRexx is
-  wrong decides what interrexx does; it does not license the difference. Implement the derived
+  wrong decides what correxxt does; it does not license the difference. Implement the derived
   behaviour, then ask, citing the ruling in the entry.
 * **Deep expressions are fixed by their representation, not by limits or worklists** (2026-11-23,
   #609, #69). An expression has no size limit, a fixed width of the compiled form running out
@@ -45,7 +45,7 @@ page records why they are the way they are.
   `X2D`, `FORMAT` and `STRIP` check a later argument first, several methods and RexxUtil functions
   check arguments before their count, and it does not keep ANSI's subcodes either, raising 41.1 for
   `1 + 'b'` where ANSI gives 41.2. Java, Python and Rust libraries, Haskell's imprecise exceptions
-  and SQL do not specify which of several faults is reported. interrexx keeps ooRexx's precedence
+  and SQL do not specify which of several faults is reported. correxxt keeps ooRexx's precedence
   where it has it, so that comparisons stay quiet, but that is a convenience, not part of the
   contract. Together with the entry below, the contract of an error ends here: a fault is reported,
   by the code and subcode of a fault that is present.
@@ -118,7 +118,7 @@ page records why they are the way they are.
 * **What the host decides is the host's** (2026-11-16, #215, #759). Where a result comes from
   the host system (an `errno` number, a C library's error text, a time zone's name), a rule
   states it by the error's name where the name is the same on every host (`EAGAIN`, not 11), and
-  otherwise as the host's value, with a test expectation per host. interrexx does not translate
+  otherwise as the host's value, with a test expectation per host. correxxt does not translate
   one host's values into another's. Linux is the reference host the specification's examples
   show.
 * **When a finalizer runs is unspecified** (2026-09-01). Anything that depends on the order of
@@ -135,10 +135,10 @@ page records why they are the way they are.
 ## Licence and sources
 
 * **No text under ooRexx's licence enters the repository** (2026-11-05, enforced by #216).
-  interrexx is MIT OR Apache-2.0. The specification is written in our own words and cites the
+  correxxt is MIT OR Apache-2.0. The specification is written in our own words and cites the
   reference manual and the ANSI standard by section. A short name with no other natural wording
   may coincide with ooRexx's (2026-11-08).
-* **Error message texts are interrexx's own data** (2026-11-14, #388). The texts live in the
+* **Error message texts are correxxt's own data** (2026-11-14, #388). The texts live in the
   inventory crate's message files, written to `STYLE.md`. A text keeps ooRexx's wording only where
   it is ANSI's, is one of the canonical phrases with names filled in, or is a plain statement a
   writer given only the code's meaning would produce nearly word for word; every other text is
@@ -175,13 +175,13 @@ page records why they are the way they are.
   take `OSELF`. In ooRexx's headers the first does not compile, the second is 0 and the third
   fails in C. Code that builds against ooRexx's headers keeps its meaning, except code that took
   `SSIZE_MIN` to be 0. These are fixes, not Deviations.
-* **The language level is the one interrexx implements, and it implements the pinned one's**
+* **The language level is the one correxxt implements, and it implements the pinned one's**
   (2026-11-17, #796; ruled by the owner on 2026-11-27, #804). `REXX_CURRENT_LANGUAGE_LEVEL`,
   `LanguageLevel`, `.RexxInfo~languageLevel` and `PARSE VERSION` answer the level whose features
-  interrexx has, so a program that asks for the level is not told features are there that are
-  not. interrexx answers 6.07, the pinned ooRexx's level: it has the forms ooRexx r13762's rexxc
+  correxxt has, so a program that asks for the level is not told features are there that are
+  not. correxxt answers 6.07, the pinned ooRexx's level: it has the forms ooRexx r13762's rexxc
   records as needing 6.07 (`r[env.invocation.rexxc.required-level]`) and the native `Throw` and
-  `ThrowObject` members. A pin of a later level moves interrexx's level once that level's
+  `ThrowObject` members. A pin of a later level moves correxxt's level once that level's
   features are in.
 * **Experimental language features are a nightly channel, and the one standing Deviation covers
   them** (2026-11-28). A package opts in with `::OPTIONS EXPERIMENTAL name`; only a build with the
@@ -190,8 +190,8 @@ page records why they are the way they are.
   feature is compiled into both builds and only the gate differs, so CI never leaves code on the
   stable build uncompiled. A feature's faults use codes ooRexx already defines (25.924, and error 15
   for `UNICODE_LITERALS`), because `errors.tsv` comes from the pinned ooRexx and holds no code of
-  interrexx's own. The Deviation, 186, and
-  the choice of 25.924 were ruled by the owner. If ooRexx adopts an equivalent feature, interrexx
+  correxxt's own. The Deviation, 186, and
+  the choice of 25.924 were ruled by the owner. If ooRexx adopts an equivalent feature, correxxt
   follows ooRexx's form. A feature that changes what valid text means keeps its opt-in after it is
   stabilised, since making it the default would change programs that never opted in.
   `docs/design/experimental.md` has the design and `spec/src/experimental/` the rules.

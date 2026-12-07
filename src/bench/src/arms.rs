@@ -4,7 +4,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use interrexx_cast::CastLossy;
+use correxxt_cast::CastLossy;
 
 use crate::child::{Counted, Side, Wrapper, parse_counters, run};
 

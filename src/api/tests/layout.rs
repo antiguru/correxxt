@@ -8,7 +8,7 @@
 
 // The layout pins below hold on a 64-bit target only.
 #[cfg_attr(not(target_pointer_width = "64"), allow(unused_imports))]
-use interrexx_api::layout::{
+use correxxt_api::layout::{
     CallContextInterface, ExitContextInterface, IORedirectorInterface, MethodContextInterface,
     Owned, RexxCallContext_, RexxCondition, RexxExitContext_, RexxIORedirectorContext_,
     RexxInstance_, RexxInstanceInterface, RexxMethodContext_, RexxMethodEntry, RexxPackageEntry,
@@ -217,27 +217,27 @@ fn every_interface_is_one_word_per_member() {
 fn the_populated_tables_carry_the_interface_version() {
     assert_eq!(
         RexxThreadInterface::REFUSING.interfaceVersion,
-        interrexx_api::layout::THREAD_INTERFACE_VERSION
+        correxxt_api::layout::THREAD_INTERFACE_VERSION
     );
     assert_eq!(
-        interrexx_api::layout::METHOD_CONTEXT_INTERFACE.interfaceVersion,
-        interrexx_api::layout::METHOD_INTERFACE_VERSION
+        correxxt_api::layout::METHOD_CONTEXT_INTERFACE.interfaceVersion,
+        correxxt_api::layout::METHOD_INTERFACE_VERSION
     );
     assert_eq!(
-        interrexx_api::ffi::CALL_CONTEXT.interfaceVersion,
-        interrexx_api::layout::CALL_INTERFACE_VERSION
+        correxxt_api::ffi::CALL_CONTEXT.interfaceVersion,
+        correxxt_api::layout::CALL_INTERFACE_VERSION
     );
     assert_eq!(
-        interrexx_api::ffi::INSTANCE.interfaceVersion,
-        interrexx_api::layout::INSTANCE_INTERFACE_VERSION
+        correxxt_api::ffi::INSTANCE.interfaceVersion,
+        correxxt_api::layout::INSTANCE_INTERFACE_VERSION
     );
     assert_eq!(
-        interrexx_api::ffi::EXIT_CONTEXT.interfaceVersion,
-        interrexx_api::layout::EXIT_INTERFACE_VERSION
+        correxxt_api::ffi::EXIT_CONTEXT.interfaceVersion,
+        correxxt_api::layout::EXIT_INTERFACE_VERSION
     );
     assert_eq!(
-        interrexx_api::ffi::IO_REDIRECTOR.interfaceVersion,
-        interrexx_api::layout::REDIRECT_INTERFACE_VERSION
+        correxxt_api::ffi::IO_REDIRECTOR.interfaceVersion,
+        correxxt_api::layout::REDIRECT_INTERFACE_VERSION
     );
 }
 
@@ -460,32 +460,32 @@ fn refusing_members() -> BTreeSet<String> {
     for (name, populated, stubs) in [
         (
             "RexxInstanceInterface",
-            interrexx_api::ffi::INSTANCE.addresses(),
+            correxxt_api::ffi::INSTANCE.addresses(),
             RexxInstanceInterface::REFUSING.addresses(),
         ),
         (
             "RexxThreadInterface",
-            interrexx_api::ffi::THREAD.addresses(),
+            correxxt_api::ffi::THREAD.addresses(),
             RexxThreadInterface::REFUSING.addresses(),
         ),
         (
             "MethodContextInterface",
-            interrexx_api::ffi::METHOD_CONTEXT.addresses(),
+            correxxt_api::ffi::METHOD_CONTEXT.addresses(),
             MethodContextInterface::REFUSING.addresses(),
         ),
         (
             "CallContextInterface",
-            interrexx_api::ffi::CALL_CONTEXT.addresses(),
+            correxxt_api::ffi::CALL_CONTEXT.addresses(),
             CallContextInterface::REFUSING.addresses(),
         ),
         (
             "ExitContextInterface",
-            interrexx_api::ffi::EXIT_CONTEXT.addresses(),
+            correxxt_api::ffi::EXIT_CONTEXT.addresses(),
             ExitContextInterface::REFUSING.addresses(),
         ),
         (
             "IORedirectorInterface",
-            interrexx_api::ffi::IO_REDIRECTOR.addresses(),
+            correxxt_api::ffi::IO_REDIRECTOR.addresses(),
             IORedirectorInterface::REFUSING.addresses(),
         ),
     ] {
@@ -525,7 +525,7 @@ fn the_refusal_comparison_tells_a_filled_member_from_a_stub() {
             .zip(RexxThreadInterface::REFUSING.addresses())
             .all(|(ours, theirs)| ours.1 == theirs.1)
     );
-    let filled = interrexx_api::ffi::THREAD.addresses();
+    let filled = correxxt_api::ffi::THREAD.addresses();
     let (_, stub) = stubs
         .iter()
         .find(|(member, _)| *member == "WholeNumberToObject")

@@ -1,6 +1,6 @@
 //! The messages `rxqueue` and `rxsubcom` print: catalogue entries of major 999, by subcode.
 
-use interrexx_inventory::errors::{lookup, substitute};
+use correxxt_inventory::errors::{lookup, substitute};
 
 /// The catalogue major of the utilities' messages.
 const MAJOR: u16 = 999;

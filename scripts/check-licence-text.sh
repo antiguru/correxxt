@@ -1,6 +1,6 @@
 #!/bin/sh
 # Fails when a tracked text file names the licence of ooRexx, by its name or
-# by its abbreviation. interrexx is MIT OR Apache-2.0 and is written in its own
+# by its abbreviation. correxxt is MIT OR Apache-2.0 and is written in its own
 # words, so no file of it may carry or mention that licence. Submodules are not
 # searched.
 #

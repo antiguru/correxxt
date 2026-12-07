@@ -2254,7 +2254,7 @@ isA OrderedCollection
 ## Deviations
 
 r[class.file.deviation.34]
-In a path that holds `..`, interrexx removes the component before each one, as
+In a path that holds `..`, correxxt removes the component before each one, as
 [the absolute rule](r:class.file.absolute) says, however that component was
 written. ooRexx removes no component after a doubled slash and two after one
 that starts with a period, so the absolute path, the name and the parent it

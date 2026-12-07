@@ -1,5 +1,5 @@
 //! Differential harness for + - * / % **, and the comparison operators.
-use interrexx_num::{ArithError, CompareOp, DivOp, Number, compare};
+use correxxt_num::{ArithError, CompareOp, DivOp, Number, compare};
 
 /// Maps a case-file operator token to a comparison, or `None` if it is one
 /// of the arithmetic operators instead. `\=`, `<>` and `><` all mean

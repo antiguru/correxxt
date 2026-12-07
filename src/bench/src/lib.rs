@@ -11,7 +11,7 @@ pub mod arms;
 pub mod child;
 pub mod timing;
 
-use interrexx_oracle::Interpreter;
+use correxxt_oracle::Interpreter;
 use std::path::{Path, PathBuf};
 
 /// Names the interpreter binary under test. Read by both the criterion

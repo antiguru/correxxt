@@ -85,7 +85,7 @@ pub fn header(stamp: &str) -> Vec<String> {
         "One `id<TAB>depth<TAB>line<TAB>parent<TAB>title` per line, in document".into(),
         "order. `parent` is `-` for a section whose parent is the chapter.".into(),
         String::new(),
-        "Derived by `cargo run -p interrexx-extract --bin rexx-extract-docs`, whose".into(),
+        "Derived by `cargo run -p correxxt-extract --bin rexx-extract-docs`, whose".into(),
         "module is `src/docs/provide.rs`. Re-derived and compared in both".into(),
         "directions by `tests/extract_docs.rs`: a row that stops being derived".into(),
         "is as red as one that appears.".into(),

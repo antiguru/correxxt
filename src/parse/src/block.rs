@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use rustc_hash::FxHashMap;
 
-use interrexx_inventory::errors::{
+use correxxt_inventory::errors::{
     E7_1, E7_2, E8_2, E9_1, E9_2, E10_1, E10_2, E10_3, E10_4, E10_5, E10_6, E10_7, E10_8, E10_9,
     E10_11, E10_12, E10_13, E10_14, E10_15, E14_1, E14_2, E14_3, E14_4, E14_5, E14_901, E47_2,
     E47_3, E47_4, E99_951, E99_952, Msg,

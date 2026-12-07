@@ -4,12 +4,12 @@
 use std::io::Write;
 use std::process::ExitCode;
 
-use interrexx_cast::CastTruncate;
-use interrexx_rxapi::client::connect;
-use interrexx_rxapi::message::code::{NOT_REGISTERED, OK};
-use interrexx_rxapi::message::{Registry, Reply, Request};
-use interrexx_rxapi::transport::Transport;
-use interrexx_rxapi::utility::{
+use correxxt_cast::CastTruncate;
+use correxxt_rxapi::client::connect;
+use correxxt_rxapi::message::code::{NOT_REGISTERED, OK};
+use correxxt_rxapi::message::{Registry, Reply, Request};
+use correxxt_rxapi::transport::Transport;
+use correxxt_rxapi::utility::{
     SUBCOM_DROP, SUBCOM_GENERAL, SUBCOM_LOAD, SUBCOM_QUERY, SUBCOM_REGISTER, message,
 };
 
@@ -109,7 +109,7 @@ fn status(reply: Reply, load: bool) -> u64 {
             registered: Some(registered),
         } if load => {
             let loads = registered.library.is_empty()
-                || interrexx_api::load::classic_procedure(
+                || correxxt_api::load::classic_procedure(
                     &registered.library,
                     &registered.procedure,
                     &[],
@@ -151,7 +151,7 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use interrexx_rxapi::message::Registered;
+    use correxxt_rxapi::message::Registered;
 
     fn words(line: &str) -> Vec<Vec<u8>> {
         line.split_whitespace()

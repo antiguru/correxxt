@@ -1,11 +1,11 @@
 [package]
-name = "interrexx-rxapi"
+name = "correxxt-rxapi"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "The API service of interrexx: external queues, registrations and the macrospace"
+description = "The API service of correxxt: external queues, registrations and the macrospace"
 
 [features]
 # Exposes `transport::direct`; never in a default build.
@@ -13,10 +13,10 @@ test-direct = []
 
 [dependencies]
 # Every numeric conversion, named for whether it is exact or truncates.
-interrexx-cast.workspace = true
+correxxt-cast.workspace = true
 # `classic_procedure`: `rxsubcom LOAD` loads a registration's library and finds its handler.
-interrexx-api.workspace = true
-interrexx-inventory.workspace = true
+correxxt-api.workspace = true
+correxxt-inventory.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 # The Unix daemon stamps replies with the local time and uses Unix signals and descriptors.

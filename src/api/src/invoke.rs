@@ -4,7 +4,7 @@
 //! The native extension API is not yet specified; its behaviour follows the
 //! reference implementation.
 
-use interrexx_core::ObjRef;
+use correxxt_core::ObjRef;
 
 use crate::ffi::{CallContext, Contexts, MethodContext, RedirectorContext};
 use crate::layout::ValueDescriptor;

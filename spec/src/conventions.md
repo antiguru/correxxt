@@ -433,7 +433,7 @@ b b b b b
 ```
 
 r[conv.whole.digits]
-On a 64-bit host, which is what interrexx targets, the value of a
+On a 64-bit host, which is what correxxt targets, the value of a
 whole-number argument is its number rounded to 18 significant digits; when
 the first digit dropped is 5 or more, the magnitude rounds up, otherwise
 down. The caller's NUMERIC DIGITS setting plays no part. If the rounded
@@ -772,7 +772,7 @@ g: say wordpos(condition('o')~code, '40.12 40.13 40.23') > 0
 
 > **Note.** ANSI (9.2.1) checks each argument's form and range together, one
 > argument at a time, and gives which fault of several a call raises. ooRexx
-> departs from that order, and interrexx keeps ooRexx's where they differ, so
+> departs from that order, and correxxt keeps ooRexx's where they differ, so
 > neither is part of this book.
 
 ## Errors and results

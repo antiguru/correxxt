@@ -32,7 +32,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$libs" ]; then
-    (cd "$root" && cargo build --locked -p interrexx-capi -p interrexx-capi-rxapi)
+    (cd "$root" && cargo build --locked -p correxxt-capi -p correxxt-capi-rxapi)
     libs=${CARGO_TARGET_DIR:-$root/target}/debug
 fi
 

@@ -1158,7 +1158,7 @@ two
 r[class.properties.deviation.29]
 An assignment through `unknown` that gives no value, by message or by a direct
 call, is refused as it is for a directory ([the Directory
-rule](r:class.directory.deviation.29)): interrexx ends the program with exit
+rule](r:class.directory.deviation.29)): correxxt ends the program with exit
 code 120, and ooRexx stores an unrelated leftover object for the message and
 removes the entry for the direct call. See [Deviation 29](../deviations.md).
 

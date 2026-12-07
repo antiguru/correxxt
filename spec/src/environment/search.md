@@ -18,7 +18,7 @@ on the host: `/` separates the parts of a path, `:` separates the entries of
 `REXX_PATH` and `PATH`, and a file name is case sensitive.
 
 > **Note.** The test harness runs each example from one working directory.
-> interrexx runs it without a program file. ooRexx runs it as a file with the
+> correxxt runs it without a program file. ooRexx runs it as a file with the
 > extension `.rex` in that directory. So no example depends on the directory
 > or the extension of its own program: where one matters, the example writes a
 > calling file of its own. An example that needs a directory builds one, and
@@ -26,7 +26,7 @@ on the host: `/` separates the parts of a path, `:` separates the entries of
 > `PATH` with `VALUE`, change the current directory with `DIRECTORY`, and put
 > them back. The rules about [the `rexx` command](r:env.search.program) are
 > tested by the recorded runs of the command in
-> `src/interrexx/tests/rexx_command/cases`, which run interrexx and
+> `src/correxxt/tests/rexx_command/cases`, which run correxxt and
 > ooRexx on the same words from a directory of known programs and compare what
 > they write and their status; each such rule is cited there.
 

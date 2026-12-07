@@ -6,13 +6,13 @@ mod gate_walk;
 
 use std::collections::HashSet;
 
+use correxxt_parse::{
+    Call, DirectiveKind, InstructionKind, LoopKind, NodeKind, ParseSource, Signal, Trace, Use,
+    parse_program,
+};
 use gate_walk::{
     DECLARATION_ERRORS, corpus_dir, each_directive, each_instruction, each_node, rex_files_under,
     samples_dir,
-};
-use interrexx_parse::{
-    Call, DirectiveKind, InstructionKind, LoopKind, NodeKind, ParseSource, Signal, Trace, Use,
-    parse_program,
 };
 
 /// Expands to a tag function whose `match` has no wildcard arm, plus the list

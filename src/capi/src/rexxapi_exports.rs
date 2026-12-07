@@ -1,4 +1,4 @@
-//! The `librexxapi` C entry points: shims over `interrexx::capi`, exported by `librexx`, which
+//! The `librexxapi` C entry points: shims over `correxxt::capi`, exported by `librexx`, which
 //! owns the API state. `librexxapi.so.4` forwards each name here.
 //! The `rexx` executable compiles this file too, so an extension it loads reaches its own state.
 // The export modules of the C libraries.
@@ -7,12 +7,12 @@
 
 use std::ffi::{CStr, c_char, c_void};
 
-use interrexx::capi::{self, Registry, Timestamp};
-use interrexx_api::layout::{
+use correxxt::capi::{self, Registry, Timestamp};
+use correxxt_api::layout::{
     CONSTRXSTRING, REXXPFN, RXSTRING, RexxLegacyQueueTime, RexxQueueTime, RexxReturnCode,
 };
-use interrexx_api::load::ClassicEntry;
-use interrexx_cast::{CastFrom, CastTruncate};
+use correxxt_api::load::ClassicEntry;
+use correxxt_cast::{CastFrom, CastTruncate};
 
 fn code(status: u64) -> RexxReturnCode {
     RexxReturnCode::try_from(status).unwrap_or(RexxReturnCode::MAX)
@@ -737,10 +737,10 @@ pub unsafe extern "C" fn RexxFreeMemory(block: *mut c_void) -> RexxReturnCode {
     0
 }
 
-// Each export has the type `interrexx_api::exports` declares it with, which is what the
+// Each export has the type `correxxt_api::exports` declares it with, which is what the
 // headers in `include/` declare.
 const _: () = {
-    use interrexx_api::exports::signatures as declared;
+    use correxxt_api::exports::signatures as declared;
     let _: declared::RexxRegisterSubcomDll = RexxRegisterSubcomDll;
     let _: declared::RexxRegisterSubcomExe = RexxRegisterSubcomExe;
     let _: declared::RexxQuerySubcom = RexxQuerySubcom;

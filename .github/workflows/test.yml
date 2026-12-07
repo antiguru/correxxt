@@ -78,7 +78,7 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: "0"
           CARGO_PROFILE_TEST_DEBUG: "0"
         run: >
-          cargo nextest archive --locked --workspace --features interrexx/nightly
+          cargo nextest archive --locked --workspace --features correxxt/nightly
           --archive-file "$ARCHIVE" --zstd-long --zstd-level 10
       - name: Check the conformance summary renderer
         run: |
@@ -201,7 +201,7 @@ jobs:
           REXX_SPEC_ORACLE: "1"
         run: >
           cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap .
-          -E 'package(interrexx) & binary(spec)' --profile ci
+          -E 'package(correxxt) & binary(spec)' --profile ci
 
   # The attached-thread tests that are too long for every shard: the stress runs that stand in
   # for simulation seeds, since the simulation refuses an attached thread's callback.
@@ -237,7 +237,7 @@ jobs:
       - name: Ignored attached-thread tests
         run: >
           cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap .
-          -E 'package(interrexx) & (binary(attached_threads) | binary(instance_identity))' --run-ignored ignored-only --profile ci
+          -E 'package(correxxt) & (binary(attached_threads) | binary(instance_identity))' --run-ignored ignored-only --profile ci
 
   # BSF4ooRexx's test suite on a release build, through its JNI library compiled against
   # include/. The groups in ci/bsf-expected-failures.txt fail the tests listed there (#731). Any
@@ -334,7 +334,7 @@ jobs:
       - name: Release build
         run: >
           cargo build --locked --release
-          -p interrexx -p interrexx-capi -p interrexx-capi-rxapi -p interrexx-rxapi
+          -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi
       - name: Stable build refuses the experimental option
         # The shipped default build's gate, checked end to end: the archive above is the
         # nightly build, so only this binary shows that a stable build rejects the option.
@@ -418,10 +418,10 @@ jobs:
       - name: Install svn
         run: sudo apt-get update && sudo apt-get install -y subversion
       - name: Cargo clippy with pinning
-        run: cargo clippy --locked -p interrexx --all-targets --features pinning -- -D warnings
+        run: cargo clippy --locked -p correxxt --all-targets --features pinning -- -D warnings
       - name: Pinning tests
         run: >
-          cargo nextest run --locked -p interrexx --features pinning --profile ci
+          cargo nextest run --locked -p correxxt --features pinning --profile ci
           --lib --test concurrency_tests --test corpus
           -E 'kind(lib) | (binary(concurrency_tests) & test(/^measured::/)) | (binary(corpus) & test(=pinning_report_over_the_corpus))'
 
@@ -442,19 +442,19 @@ jobs:
       - name: Check the generated tables
         # Regenerates every table in memory and fails, printing the differing rows, when one
         # differs from the checked-in file (a submodule bump or an edited row). The fix is
-        # `cargo run -p interrexx-upstream -- write`, see docs/developing.md.
+        # `cargo run -p correxxt-upstream -- write`, see docs/developing.md.
         env:
           REXX_UPSTREAM: ${{ github.workspace }}/third_party/ooRexx
-        run: cargo run --locked -p interrexx-upstream -- check
+        run: cargo run --locked -p correxxt-upstream -- check
       - name: Internal routine names agree with the pinned sources
-        run: cargo nextest run --locked -p interrexx --test internal_routines --profile ci
+        run: cargo nextest run --locked -p correxxt --test internal_routines --profile ci
       - name: The Rust layout is the pinned headers' layout
         # The ABI dump compiled as C and as C++ against the pinned `api/` headers. Named here so the
         # check stays in the job that owns the pinned tree.
         env:
           REXX_UPSTREAM: ${{ github.workspace }}/third_party/ooRexx
         run: >
-          cargo nextest run --locked -p interrexx-api --test abi_dump
+          cargo nextest run --locked -p correxxt-api --test abi_dump
           -E 'test(upstream_headers)' --profile ci
       - name: include/ declares the names of the pinned headers, and no others
         # Every header of both trees, as C++ and as C: macros with their expansion from the
@@ -674,7 +674,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: >-
           cargo nextest run --locked --workspace --profile standalone
-          -E 'kind(lib) | package(interrexx-api) | package(interrexx-capi) | package(interrexx-capi-rxapi) | package(interrexx-rxapi) | binary(=native_entries) | binary(=classic_api) | binary(=attached_threads) | binary(=api_group_tests) | binary(=compiled) | binary(=numeric_model) | binary(=native_classes_wiring) | binary(=buffer_growth_error_exit) | binary(=deadline) | binary(=instance_identity) | binary(=kept_local_reference) | binary(=rexxc) | (package(interrexx-parse) & binary(=errors))'
+          -E 'kind(lib) | package(correxxt-api) | package(correxxt-capi) | package(correxxt-capi-rxapi) | package(correxxt-rxapi) | binary(=native_entries) | binary(=classic_api) | binary(=attached_threads) | binary(=api_group_tests) | binary(=compiled) | binary(=numeric_model) | binary(=native_classes_wiring) | binary(=buffer_growth_error_exit) | binary(=deadline) | binary(=instance_identity) | binary(=kept_local_reference) | binary(=rexxc) | (package(correxxt-parse) & binary(=errors))'
       - name: Cargo nextest (full standalone)
         if: github.event_name != 'pull_request'
         run: cargo nextest run --locked --workspace --profile standalone
@@ -712,7 +712,7 @@ jobs:
       - name: Share the installed CLI's state with a linked extension
         run: |
           repo="$PWD"
-          prefix="$RUNNER_TEMP/interrexx"
+          prefix="$RUNNER_TEMP/correxxt"
           mkdir -p "$prefix/bin" "$prefix/lib"
           cp target/debug/rexx target/debug/rxapi "$prefix/bin/"
           cp target/debug/librexx.dylib "$prefix/lib/librexx.4.dylib"
@@ -783,9 +783,9 @@ jobs:
           test ! -e third_party
           test ! -e build && test ! -L build
       - name: Cargo clippy with jit
-        run: cargo clippy --locked --workspace --all-targets --features interrexx/jit -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets --features correxxt/jit -- -D warnings
       - name: JIT tests, debug
-        run: cargo test --locked -p interrexx --features jit --lib -- jit
+        run: cargo test --locked -p correxxt --features jit --lib -- jit
 
   fmt:
     name: Cargo fmt

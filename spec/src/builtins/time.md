@@ -668,7 +668,7 @@ that is no letter, like any other: it names nothing, and it is refused as the
 [letter rule](r:bif.index.dt.letter) says, with `SYNTAX 40.904`. ooRexx tests
 the letter against the set of letters as a search of a C string does, which
 finds a 0 byte in every set; its answers to these calls are the same
-as interrexx's, and [DATE](r:bif.date.deviation.165) is where the two differ.
+as correxxt's, and [DATE](r:bif.date.deviation.165) is where the two differ.
 
 ```rexx
 signal on syntax name a

@@ -103,7 +103,7 @@ fn status(example: &Example) -> Option<String> {
     }
     if let Some(n) = example.defect {
         parts.push(format!(
-            "interrexx fails this example today: <a href=\"{}/issues/{n}\">#{n}</a>.",
+            "correxxt fails this example today: <a href=\"{}/issues/{n}\">#{n}</a>.",
             env!("CARGO_PKG_REPOSITORY")
         ));
     }

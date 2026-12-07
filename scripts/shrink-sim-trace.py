@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimize a reproducible failing interrexx simulation trace."""
+"""Minimize a reproducible failing correxxt simulation trace."""
 
 import argparse
 import math

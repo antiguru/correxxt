@@ -8,8 +8,8 @@ use std::cell::{Cell, RefCell, RefMut};
 use std::collections::HashMap;
 use std::ffi::{c_char, c_int};
 
-use interrexx_cast::CastFrom;
-use interrexx_core::ObjRef;
+use correxxt_cast::CastFrom;
+use correxxt_core::ObjRef;
 
 use crate::callbacks::Surface;
 use crate::handles::Table;

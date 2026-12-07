@@ -9,7 +9,7 @@ rexxref: "Rexx Utilities (RexxUtil); Rexx Utilities (RexxUtil) > List of Rexx Ut
 The Rexx Utilities of Windows include functions that make no sense on a
 Unix-like system: they work with drives, volumes, printers, the console
 screen, code pages and the attributes of files on Windows file systems.
-interrexx does not provide them on a Unix-like system, and this page lists
+correxxt does not provide them on a Unix-like system, and this page lists
 them and says what a call of one of them does there. The Windows port is
 tracked in issue #215.
 

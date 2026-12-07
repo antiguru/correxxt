@@ -1,7 +1,7 @@
 use crate::bytes::Bytes;
 use crate::{ArraySlots, ObjRef, SlotRef};
-use interrexx_cast::CastFrom;
-use interrexx_num::{Form, Number};
+use correxxt_cast::CastFrom;
+use correxxt_num::{Form, Number};
 use rustc_hash::FxHashMap;
 use std::collections::TryReserveError;
 use std::rc::Rc;
@@ -17,7 +17,7 @@ impl BehaviourId {
     pub const STEM: BehaviourId = BehaviourId(3);
 }
 
-/// Names one flattened method dictionary in the class graph `interrexx-classes`
+/// Names one flattened method dictionary in the class graph `correxxt-classes`
 /// builds -- the behaviour object an object points at.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub struct BehaviourHandle(usize);
@@ -1209,7 +1209,7 @@ fn order_record(scope: ObjRef, empty: Rc<[u8]>) -> PoolEntry {
     }
 }
 
-/// Names one method body in the dictionaries `interrexx-classes` builds.
+/// Names one method body in the dictionaries `correxxt-classes` builds.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct MethodId(pub u32);
 

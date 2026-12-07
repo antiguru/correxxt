@@ -1,6 +1,6 @@
 //! `PARSE`, `ARG` and `PULL`: the options, the source and the template.
 
-use interrexx_inventory::errors::{
+use correxxt_inventory::errors::{
     E20_903, E20_904, E25_12, E35_931, E38_1, E38_2, E38_3, E38_901, E89_2,
 };
 

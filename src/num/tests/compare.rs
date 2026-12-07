@@ -1,4 +1,4 @@
-use interrexx_num::{ArithError, CompareOp, Number, compare, compare_bytes, compare_decoded};
+use correxxt_num::{ArithError, CompareOp, Number, compare, compare_bytes, compare_decoded};
 
 fn cmp(a: &str, b: &str, digits: u64, fuzz: u64, op: CompareOp) -> bool {
     compare(a, b, digits, fuzz, op).unwrap()

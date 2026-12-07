@@ -47,7 +47,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Build the preprocessor
         run: |
-          cargo build --locked --release -p interrexx-spec --bin mdbook-rexx-spec
+          cargo build --locked --release -p correxxt-spec --bin mdbook-rexx-spec
           echo "$PWD/target/release" >> "$GITHUB_PATH"
       - name: Name the version
         id: version
@@ -73,7 +73,7 @@ jobs:
         # Libraries only, and only of the crates that are published: the binaries' pages and
         # the `publish = false` tool crates (bench, oracle, extract, spec, upstream) add nothing
         # a reader of the API needs. Rustdoc writes no top-level index, so
-        # `api/<version>/index.html` redirects to the `interrexx` crate, whose sidebar lists
+        # `api/<version>/index.html` redirects to the `correxxt` crate, whose sidebar lists
         # the others.
         env:
           VERSION: ${{ steps.version.outputs.name }}
@@ -90,10 +90,10 @@ jobs:
           cat > "$api/index.html" <<EOF
           <!doctype html>
           <meta charset="utf-8">
-          <title>interrexx API documentation</title>
-          <meta http-equiv="refresh" content="0; url=interrexx/">
-          <link rel="canonical" href="interrexx/">
-          <p><a href="interrexx/">interrexx API documentation</a></p>
+          <title>correxxt API documentation</title>
+          <meta http-equiv="refresh" content="0; url=correxxt/">
+          <link rel="canonical" href="correxxt/">
+          <p><a href="correxxt/">correxxt API documentation</a></p>
           EOF
       - name: Update the version lists and the redirects
         run: |
@@ -117,16 +117,16 @@ jobs:
           EOF
           }
           latest() { jq -r '[.[] | select(. != "main")][0] // "main"' "$site/$1/versions.json"; }
-          redirect "$site/spec/index.html" "The interrexx Language Specification" "$(latest spec)"
-          redirect "$site/api/index.html" "interrexx API documentation" "$(latest api)"
+          redirect "$site/spec/index.html" "The correxxt Language Specification" "$(latest spec)"
+          redirect "$site/api/index.html" "correxxt API documentation" "$(latest api)"
           # The site root lists the documents.
           cat > "$site/index.html" <<EOF
           <!doctype html>
           <meta charset="utf-8">
-          <title>interrexx documentation</title>
+          <title>correxxt documentation</title>
           <ul>
-          <li><a href="spec/">The interrexx Language Specification</a></li>
-          <li><a href="api/">interrexx API documentation</a></li>
+          <li><a href="spec/">The correxxt Language Specification</a></li>
+          <li><a href="api/">correxxt API documentation</a></li>
           </ul>
           EOF
           touch "$site/.nojekyll"

@@ -1,4 +1,4 @@
-# BSF4ooRexx test groups expected to fail on interrexx, for scripts/run-bsf4oorexx.sh. One group per
+# BSF4ooRexx test groups expected to fail on correxxt, for scripts/run-bsf4oorexx.sh. One group per
 # line, its path under bsf4oorexx.dev/testUnits, then the reason. A listed group that passes fails
 # the run, so an entry goes as soon as its cause is gone. An entry covers failed tests only: a listed
 # group that crashes, is killed, times out or runs no tests fails the run too.

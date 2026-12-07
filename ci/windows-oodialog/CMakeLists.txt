@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 cmake_minimum_required(VERSION 3.21)
-project(InterRexxOoDialog LANGUAGES CXX RC)
+project(CorrexxtOoDialog LANGUAGES CXX RC)
 
 if(NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "ooDialog requires the x64 MSVC toolchain")
@@ -9,7 +9,7 @@ endif()
 set(source "${OOREXX_SOURCE}/extensions/platform/windows/oodialog")
 cmake_path(NORMAL_PATH source)
 set(manifest "${OOREXX_SOURCE}/platform/windows/rexx64.exe.manifest")
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${INTERREXX_SDK}/bin")
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CORREXXT_SDK}/bin")
 # Ensure multi-configuration generators use the same staged SDK bin directory.
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
 
@@ -17,12 +17,12 @@ add_library(rexx SHARED IMPORTED)
 add_library(rexxapi SHARED IMPORTED)
 foreach(lib IN ITEMS rexx rexxapi)
     set_target_properties(${lib} PROPERTIES
-        IMPORTED_IMPLIB "${INTERREXX_SDK}/lib/${lib}.lib"
-        IMPORTED_LOCATION "${INTERREXX_SDK}/bin/${lib}.dll")
+        IMPORTED_IMPLIB "${CORREXXT_SDK}/lib/${lib}.lib"
+        IMPORTED_LOCATION "${CORREXXT_SDK}/bin/${lib}.dll")
 endforeach()
 
-include_directories("${INTERREXX_SDK}/include"
-                    "${INTERREXX_SDK}/include/platform/windows"
+include_directories("${CORREXXT_SDK}/include"
+                    "${CORREXXT_SDK}/include/platform/windows"
                     "${source}")
 string(TIMESTAMP copyright_year "%Y")
 add_compile_definitions(_WIN32_WINNT=0x0600 NOMINMAX WIN32 _WINDOWS

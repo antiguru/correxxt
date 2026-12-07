@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 
 mod addsub;
 mod compare;
@@ -298,7 +298,7 @@ where
 
 /// Fills `&1`, `&2`, … placeholders in a generated-table message with
 /// `subs`, in the order the interpreter's own substitution positions use.
-/// `interrexx-inventory`'s table keeps them literal -- see its build script's
+/// `correxxt-inventory`'s table keeps them literal -- see its build script's
 /// `<Sub position="N"/>` rendering rule -- so filling them in is this
 /// crate's job, not the generator's.
 pub(crate) fn substitute(text: &str, subs: &[&str]) -> String {
@@ -361,7 +361,7 @@ mod substitute_tests {
 /// mean the table changed under a verified mapping, not something to
 /// recover from at runtime.
 pub(crate) fn error_text(major: u16, sub: u16, subs: &[&str]) -> String {
-    let m = interrexx_inventory::errors::lookup(major, sub)
+    let m = correxxt_inventory::errors::lookup(major, sub)
         .unwrap_or_else(|| panic!("no interpreter message for {major}.{sub:03}"));
     substitute(m.text, subs)
 }
@@ -376,7 +376,7 @@ pub struct Number {
     pub(crate) exponent: i32,
 }
 
-/// A `Number` at 40 bytes is what `interrexx-core`'s `Body::Num` absorbs without
+/// A `Number` at 40 bytes is what `correxxt-core`'s `Body::Num` absorbs without
 /// `Body` growing, and `Body`'s width is every arena slot's width. Measured
 /// either side of the inline digit buffer landing: `Number` 32 then 40, with
 /// `Body` 80 and `Slot` 96 both times.

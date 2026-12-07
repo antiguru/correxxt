@@ -5,13 +5,13 @@
  * code is below 100, defined as the major code times 1000 plus the minor code.
  *
  * The section between the BEGIN GENERATED and END GENERATED lines is written
- * from interrexx's error table by src/api/src/header.rs:
- * change the table, then run the headers_are_current test of interrexx-api
+ * from correxxt's error table by src/api/src/header.rs:
+ * change the table, then run the headers_are_current test of correxxt-api
  * with REXX_HEADERS_REFRESH=1.
  */
 
-#ifndef INTERREXX_OOREXXERRORS_H
-#define INTERREXX_OOREXXERRORS_H
+#ifndef CORREXXT_OOREXXERRORS_H
+#define CORREXXT_OOREXXERRORS_H
 
 /* BEGIN GENERATED errors */
 #define Rexx_Error_Program_unreadable_name 3001

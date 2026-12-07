@@ -4,17 +4,15 @@
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use interrexx_api::ffi::ThreadContext;
-use interrexx_api::handles::Table;
-use interrexx_api::invoke;
-use interrexx_api::layout::POINTER;
-use interrexx_api::load::{self, NativeMethodEntry};
-use interrexx_api::values::{
+use correxxt_api::ffi::ThreadContext;
+use correxxt_api::handles::Table;
+use correxxt_api::invoke;
+use correxxt_api::layout::POINTER;
+use correxxt_api::load::{self, NativeMethodEntry};
+use correxxt_api::values::{
     Activation, CStringPool, Class, Constants, Conversion, Failure, Host, Numeric, Raised,
 };
-use interrexx_core::{
-    BehaviourHandle, BehaviourId, Body, Bytes, Heap, ObjRef, RootSet, ScopePools,
-};
+use correxxt_core::{BehaviourHandle, BehaviourId, Body, Bytes, Heap, ObjRef, RootSet, ScopePools};
 
 /// `Rexx_Error_Invalid_template`.
 const INVALID_TEMPLATE: usize = 38000;
@@ -101,7 +99,7 @@ impl Interpreter {
             null_string,
             on_whole_number: OnWholeNumber::Nothing,
             collections: 0,
-            locals: Table::new(&interrexx_api::handles::HandleSpace::new()),
+            locals: Table::new(&correxxt_api::handles::HandleSpace::new()),
         }
     }
 
@@ -706,7 +704,7 @@ fn the_object_keyed_copy_outlives_the_object_it_came_from() {
 #[test]
 fn a_handle_this_activation_does_not_hold_reads_as_nothing() {
     let mut session = Session::new();
-    let stranger: interrexx_api::layout::RexxObjectPtr =
+    let stranger: correxxt_api::layout::RexxObjectPtr =
         std::ptr::without_provenance_mut(0x5eed_0000);
     let activation = Activation::new(Conversion {
         host: (&mut session.interpreter).into(),

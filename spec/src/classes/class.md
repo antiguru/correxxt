@@ -2060,12 +2060,12 @@ r[class.class.deviation.32]
 When the `new` of a metaclass answers a class that `subclass`,
 `mixinclass` or a `::CLASS` directive has already completed, or a class of the
 library such as `Array`, while `subclass` or
-`mixinclass` makes a class with that metaclass, interrexx ends the program
+`mixinclass` makes a class with that metaclass, correxxt ends the program
 with exit code 120; ooRexx rewires the existing class in place, so that `y~id`
 in the examples answers `Array`. A `::CLASS` directive with METACLASS is
 treated alike, as [the chapter rule](r:class.index.deviation.32) says. When a
 class method `new` that `enhanced` reaches answers an object it did not build,
-interrexx answers that object unchanged; ooRexx marks it enhanced, which
+correxxt answers that object unchanged; ooRexx marks it enhanced, which
 changes every object of its class, as [the chapter
 rule](r:class.index.deviation.32) says. [The Object page
 rule](r:class.object.deviation.32) has the example for that case.

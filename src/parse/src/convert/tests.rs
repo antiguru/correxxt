@@ -47,7 +47,7 @@ fn the_number_rules_are_reached_and_not_reimplemented() {
     );
 }
 
-/// The one thing between this crate and `interrexx-num` that is this crate's own: the
+/// The one thing between this crate and `correxxt-num` that is this crate's own: the
 /// operands arrive as bytes and `Number::parse` takes a `&str`.
 #[test]
 fn a_non_utf8_operand_is_not_a_number() {

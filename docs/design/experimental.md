@@ -1,7 +1,7 @@
 # Experimental language features
 
 A package opts into an experimental language feature with `::OPTIONS EXPERIMENTAL name`. Only a
-nightly build of interrexx accepts the option; the stable build, which is what releases and the
+nightly build of correxxt accepts the option; the stable build, which is what releases and the
 `.deb` ship, refuses it. The model is Rust's `#![feature]` on the nightly channel and Python's
 `from __future__`: a feature can be shipped in pieces and changed between versions, and a program
 that does not opt in is never affected by it.
@@ -60,14 +60,14 @@ A `cfg` anywhere else would put code on the stable build that CI never compiles.
 
 ## The channel
 
-`interrexx-parse` has a `nightly` feature, and `interrexx`'s `nightly` feature turns it on. No
+`correxxt-parse` has a `nightly` feature, and `correxxt`'s `nightly` feature turns it on. No
 crate in the workspace enables either feature for another, in normal or dev dependencies: with
 Cargo's feature unification, one such edge would make a plain `cargo build --release` nightly.
 Only a command line enables it, and only CI's test build passes it.
 
 The parser reads the channel from one constant derived from the feature. The function that checks
 `EXPERIMENTAL` takes the channel as an argument, so a unit test can check the stable refusal on
-the nightly build. That argument stays internal to `interrexx-parse`: it is not part of the Rust
+the nightly build. That argument stays internal to `correxxt-parse`: it is not part of the Rust
 API or the C API.
 
 `rexx -v` and the banner name the channel on a nightly build. `PARSE VERSION` and `.RexxInfo` do
@@ -101,7 +101,7 @@ say "1F3B7"U
 Each is raised when the program is read, so a program file with one writes nothing.
 
 Every fault is `SYNTAX 25.924`, the code ooRexx raises for an unknown `::OPTIONS` keyword, with
-the offending word as its insert (ruled 2026-11-28, open to revision). interrexx has no error
+the offending word as its insert (ruled 2026-11-28, open to revision). correxxt has no error
 codes of its own: `errors.tsv` is generated from the pinned ooRexx, and a mechanism for codes
 that ooRexx does not have waits until a feature needs one.
 
@@ -121,7 +121,7 @@ that ooRexx does not have waits until a feature needs one.
 * One standing Deviation covers the whole chapter: on the nightly build, `::OPTIONS
   EXPERIMENTAL` with a feature's name is accepted where ooRexx raises 25.924, and the package
   means what the feature's page says. The spec's oracle comparison skips the chapter's examples,
-  which run on the nightly build only. If ooRexx adopts an equivalent feature, interrexx follows
+  which run on the nightly build only. If ooRexx adopts an equivalent feature, correxxt follows
   ooRexx's form of it and the feature leaves the Deviation (ruled 2026-11-28).
 * A feature is stabilised by a decision in `decisions.md`. Its rules move to their normal place in
   the spec, and the nightly build stops being required for it. What else changes depends on the

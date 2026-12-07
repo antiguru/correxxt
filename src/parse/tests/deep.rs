@@ -1,7 +1,7 @@
 //! A deep `1 + 1 + ... + 1` chain must parse and drop on a normal,
 //! default-stack test thread, not just on the wide thread `rexx` uses.
 
-use interrexx_parse::{MAX_EXPR_DEPTH, parse_program, with_parser_stack};
+use correxxt_parse::{MAX_EXPR_DEPTH, parse_program, with_parser_stack};
 
 /// Builds `say (((...('a')...)))` with `depth` levels of parenthesis
 /// nesting.
@@ -53,7 +53,7 @@ fn a_shallow_paren_nesting_still_parses_on_a_default_stack_thread() {
 fn a_deeply_nested_program_parses_on_the_parser_stack() {
     let source = deep_call_program(5_000);
     let line = source.strip_suffix(b"\n").expect("a physical line");
-    let program = with_parser_stack(|| interrexx_parse::parse_lines(&[line]))
+    let program = with_parser_stack(|| correxxt_parse::parse_lines(&[line]))
         .expect("spawns")
         .expect("5,000 nested calls are within the grammar limit");
     assert_eq!(program.main.instructions.len(), 1);

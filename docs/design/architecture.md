@@ -1,31 +1,31 @@
 # Architecture
 
-interrexx runs ooRexx programs. It keeps ooRexx's object model and replaces the execution model:
+correxxt runs ooRexx programs. It keeps ooRexx's object model and replaces the execution model:
 a register IR run by a stackless driver, activities as continuations under a per-interpreter
 scheduler, and value representations a program cannot observe.
 
 ## Crates
 
 All under `src/`, each in a directory named for the crate without its
-`interrexx-` prefix (`interrexx` itself is in `src/interrexx/`).
+`correxxt-` prefix (`correxxt` itself is in `src/correxxt/`).
 
 | crate | role |
 |---|---|
-| `interrexx-num` | decimal arithmetic under `NUMERIC DIGITS`, `FUZZ` and `FORM` |
-| `interrexx-core` | object handles, the arena heap and collector, behaviours, register frame arenas |
-| `interrexx-parse` | source retention, scanner, clause splitter, grammar; produces the AST |
-| `interrexx-classes` | the class and method-dictionary model, and the native class table |
-| `interrexx-lib` | interrexx's own Rexx-written class library (`rexx/`), embedded at build time as one program |
-| `interrexx-inventory` | tables derived mechanically from the ooRexx tree (builtins, error messages) |
-| `interrexx` | the interpreter: IR compiler and driver, dispatch, builtins, streams, commands, scheduler; the `rexx`, `rexxc` and `rexx-ir` binaries |
-| `interrexx-api` | the C ABI boundary: context interface tables, value conversion, library loading |
-| `interrexx-rxapi` | the API service: queues, registries, macrospace; the `rxapi`, `rxqueue` and `rxsubcom` binaries |
-| `interrexx-capi` | `librexx.so.4` (`librexx.4.dylib` on macOS): the C entry points, and owner of the API's client state |
-| `interrexx-capi-rxapi` | `librexxapi.so.4` (`librexxapi.4.dylib` on macOS): the classic API names, forwarding to `librexx` |
-| `interrexx-oracle` | runs a program under an interpreter and captures stdout, stderr and exit status separately |
-| `interrexx-extract` | lifts ooTest test methods into standalone programs |
-| `interrexx-bench` | the benchmark harness and suite tools |
-| `interrexx-spec` | parser and checker for the language specification under `spec/` |
+| `correxxt-num` | decimal arithmetic under `NUMERIC DIGITS`, `FUZZ` and `FORM` |
+| `correxxt-core` | object handles, the arena heap and collector, behaviours, register frame arenas |
+| `correxxt-parse` | source retention, scanner, clause splitter, grammar; produces the AST |
+| `correxxt-classes` | the class and method-dictionary model, and the native class table |
+| `correxxt-lib` | correxxt's own Rexx-written class library (`rexx/`), embedded at build time as one program |
+| `correxxt-inventory` | tables derived mechanically from the ooRexx tree (builtins, error messages) |
+| `correxxt` | the interpreter: IR compiler and driver, dispatch, builtins, streams, commands, scheduler; the `rexx`, `rexxc` and `rexx-ir` binaries |
+| `correxxt-api` | the C ABI boundary: context interface tables, value conversion, library loading |
+| `correxxt-rxapi` | the API service: queues, registries, macrospace; the `rxapi`, `rxqueue` and `rxsubcom` binaries |
+| `correxxt-capi` | `librexx.so.4` (`librexx.4.dylib` on macOS): the C entry points, and owner of the API's client state |
+| `correxxt-capi-rxapi` | `librexxapi.so.4` (`librexxapi.4.dylib` on macOS): the classic API names, forwarding to `librexx` |
+| `correxxt-oracle` | runs a program under an interpreter and captures stdout, stderr and exit status separately |
+| `correxxt-extract` | lifts ooTest test methods into standalone programs |
+| `correxxt-bench` | the benchmark harness and suite tools |
+| `correxxt-spec` | parser and checker for the language specification under `spec/` |
 
 ## Parsing
 
@@ -242,17 +242,17 @@ under a seed are reported, never gating.
 
 ## Hosts
 
-interrexx builds for Linux and macOS; Linux is the reference host, and the specification states
+correxxt builds for Linux and macOS; Linux is the reference host, and the specification states
 its behaviour. Windows is not supported yet (#215), and neither are the BSDs: `host.rs` refuses
 to compile for any other target.
 
 * Code that differs by host sits behind one function per concern, with an implementation per
   host chosen by `cfg`, so a new host adds implementations and no caller changes. The
-  interpreter's are in `interrexx/src/host.rs`: watching a child's end, `SIGPIPE` on sends,
+  interpreter's are in `correxxt/src/host.rs`: watching a child's end, `SIGPIPE` on sends,
   the mode of an accepted socket, which descriptors `select` looks at, whether a `FIONREAD`
   count is trusted, close-on-exec descriptors and the start of child processes, `mode_t` and
   `access` widths, and dropping supplementary groups. The raw calls some hosts need there sit in
-  the granted module `interrexx/src/host/sys.rs`. The C API's library names, which build
+  the granted module `correxxt/src/host/sys.rs`. The C API's library names, which build
   scripts and the libraries read alike, are in `src/api/src/library_names.rs`, and the
   build scripts' linker and loader differences in `scripts/api-flags.sh`. Smaller differences
   stay at their one site as paired `cfg` items: the thread stack query in
@@ -276,7 +276,7 @@ to compile for any other target.
 
 ### 32-bit targets
 
-interrexx also builds and runs on 32-bit x86 Linux. The language is the 64-bit host's
+correxxt also builds and runs on 32-bit x86 Linux. The language is the 64-bit host's
 (`r[conv.whole.digits]`): whole numbers have eighteen digits wherever they are read, and
 `.RexxInfo~maxArraySize` answers the same limit. What a 32-bit target cannot hold is refused or
 held at its bound, as follows:
@@ -331,4 +331,4 @@ only, with the reason beside its `cfg`.
 | D-U2 | the interpreter island is `Send` only inside `island.rs`'s baton wrapper | moving a driver between threads; `Rc` and `Cell` are touched by the baton holder only |
 | D-U3 | signal handlers in `signal.rs` only set an atomic and write to a self-pipe | async-signal safety |
 | D-U4 | one frame arena per activity | frames stay LIFO within an activity while activities interleave |
-| D-U5 | the `jit` feature's generated code and its helpers are the `unsafe` of `interrexx/src/jit.rs` only; generated code touches the `jit::layout::Native` block, the register frame and the slot window, at offsets taken from those types | Cranelift-compiled loops behind one module, with the invariant stated and checked there |
+| D-U5 | the `jit` feature's generated code and its helpers are the `unsafe` of `correxxt/src/jit.rs` only; generated code touches the `jit::layout::Native` block, the register frame and the slot window, at offsets taken from those types | Cranelift-compiled loops behind one module, with the invariant stated and checked there |

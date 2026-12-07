@@ -9,7 +9,7 @@
 use std::borrow::Cow;
 use std::ffi::c_int;
 
-use interrexx_cast::{i64_from_i32, i64_from_isize, i64_from_u32, u32_from_u16, u64_from_usize};
+use correxxt_cast::{i64_from_i32, i64_from_isize, i64_from_u32, u32_from_u16, u64_from_usize};
 
 use crate::layout::{
     CALL_INTERFACE_VERSION, CSTRING, EXIT_INTERFACE_VERSION, INSTANCE_INTERFACE_VERSION,

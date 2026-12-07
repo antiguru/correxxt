@@ -407,7 +407,7 @@ parsed [T.][]
 ```
 
 r[instr.parse.version.level]
-The language level that PARSE VERSION reads is `6.07`, the level interrexx
+The language level that PARSE VERSION reads is `6.07`, the level correxxt
 implements.
 
 ```rexx

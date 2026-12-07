@@ -1,6 +1,6 @@
 name: "ooSQLite nightly"
 on:
-  # Once a night, on `main`: ooSQLite's example programs on a release build of interrexx and on
+  # Once a night, on `main`: ooSQLite's example programs on a release build of correxxt and on
   # the oracle, through scripts/run-oosqlite.sh (docs/design/testing.md, The ooSQLite examples).
   schedule:
     - cron: "41 2 * * *"
@@ -83,7 +83,7 @@ jobs:
           key: oosqlite-sources-${{ steps.source.outputs.id }}
       - name: Release build
         # rexx, and the rxapi it starts for the API service, as the BSF4ooRexx job builds them.
-        run: cargo build --locked --release -p interrexx -p interrexx-capi -p interrexx-rxapi
+        run: cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-rxapi
       - name: ooSQLite examples
         run: scripts/run-oosqlite.sh
       - uses: actions/upload-artifact@v7

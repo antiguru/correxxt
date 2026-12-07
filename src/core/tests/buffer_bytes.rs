@@ -1,7 +1,7 @@
 //! [`BufferBytes`], a `MutableBuffer`'s bytes as native calls may hold their
 //! address.
 
-use interrexx_core::{BufferBytes, BufferState};
+use correxxt_core::{BufferBytes, BufferState};
 
 fn lent(bytes: &[u8]) -> BufferBytes {
     let mut lent = BufferBytes::from(bytes.to_vec());

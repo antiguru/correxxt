@@ -1,5 +1,5 @@
 # The seeded gate's parts read by
-# src/interrexx/tests/concurrency_tests.rs, sim_gate. Tab-separated columns:
+# src/correxxt/tests/concurrency_tests.rs, sim_gate. Tab-separated columns:
 #
 #   group        an ooTest group file below ootest/ooRexx, or a program relative to
 #                the repository root
@@ -216,9 +216,9 @@ corpus/lang/alarm_message_target.rex	program	1	70	14	25	30	-	-
 corpus/lang/ticker_fires_on_its_replied_activity.rex	program	27	70	14	25	30	-	-
 corpus/lang/call_argument_concatenates_a_rexx_string_method.rex	program	0	70	0	25	30	-	-
 corpus/lang/trace_debug_ignores_trace.rex	program	0	70	0	25	30	-	-
-src/interrexx/tests/sim_gate/m11_stale_sleeper.rex	program	1	70	14	25	25	fail=wait:1	-
-src/interrexx/tests/sim_gate/n1_halt_ready_once.rex	program	90394	70	14	30	35	halt@30000	-
-src/interrexx/tests/sim_gate/timer_post_wakes_every_waiter.rex	program	4	70	14	25	30	-	-
+src/correxxt/tests/sim_gate/m11_stale_sleeper.rex	program	1	70	14	25	25	fail=wait:1	-
+src/correxxt/tests/sim_gate/n1_halt_ready_once.rex	program	90394	70	14	30	35	halt@30000	-
+src/correxxt/tests/sim_gate/timer_post_wakes_every_waiter.rex	program	4	70	14	25	30	-	-
 # A REPLY continuation's trace entry and exit lines, the empty rest
 # after a forwarded REPLY included.
 corpus/lang/trace_reply_continuation.rex	program	303	70	0	60	15	-	-

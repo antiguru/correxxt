@@ -79,7 +79,7 @@ say c2x(bitxor('a0'x, , 'ff'x)) c2x(bitxor('abc', 'a', 'ff'x))
 ## Deviations
 
 r[bif.bitxor.deviation.4]
-interrexx does not specify whether the answer of BITXOR is the same object as
+correxxt does not specify whether the answer of BITXOR is the same object as
 another string of equal value, as [the shared
 rule](r:bif.index.bit.deviation.4) says for every bit-by-bit function. A
 program can rely only on the value, which is equal under `==`.

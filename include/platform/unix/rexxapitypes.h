@@ -6,12 +6,12 @@
  *
  * The section between the BEGIN GENERATED and END GENERATED lines is written
  * from the per-platform table of src/api/src/header.rs:
- * change that, then run the headers_are_current test of interrexx-api with
+ * change that, then run the headers_are_current test of correxxt-api with
  * REXX_HEADERS_REFRESH=1. The rest of this file is written by hand.
  */
 
-#ifndef INTERREXX_REXXAPITYPES_H
-#define INTERREXX_REXXAPITYPES_H
+#ifndef CORREXXT_REXXAPITYPES_H
+#define CORREXXT_REXXAPITYPES_H
 
 /* Asks a C++ library older than C++11 for the limits of the fixed-width
  * types, which __REXX64__ below reads. */

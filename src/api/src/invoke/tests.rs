@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 use std::cell::RefCell;
 
-use interrexx_core::{BehaviourHandle, Body, Bytes, Heap, ObjRef};
+use correxxt_core::{BehaviourHandle, Body, Bytes, Heap, ObjRef};
 
 use super::{MAX_NATIVE_ARGUMENTS, hook, method, routine};
 use crate::ffi::{

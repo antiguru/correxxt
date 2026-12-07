@@ -33,14 +33,14 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache: false
-      - run: cargo test --locked --lib -p interrexx-rxapi -p interrexx-capi-rxapi
+      - run: cargo test --locked --lib -p correxxt-rxapi -p correxxt-capi-rxapi
       - name: Test interpreter paths and search on Windows
         shell: pwsh
         run: |
           @'
-          #[path = "src/interrexx/src/paths.rs"]
+          #[path = "src/correxxt/src/paths.rs"]
           mod paths;
-          #[path = "src/interrexx/src/require.rs"]
+          #[path = "src/correxxt/src/require.rs"]
           mod require;
           '@ | Set-Content -Encoding utf8 windows-path-tests.rs
           rustc --edition=2024 --test windows-path-tests.rs -o windows-path-tests.exe
@@ -48,7 +48,7 @@ jobs:
           ./windows-path-tests.exe
 
       - name: Build rexx.exe and the interpreter SDK
-        run: cargo build --locked -p interrexx -p interrexx-capi -p interrexx-capi-rxapi -p interrexx-rxapi --lib --bin rexx --bin rxapi
+        run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bin rexx --bin rxapi
       - name: Build and stage the x64 MSVC SDK
         shell: pwsh
         run: |
@@ -115,22 +115,22 @@ jobs:
           del sdk\bin\cli-registration.dll
           del sdk\bin\sdk-smoke.exe
           cl /nologo /W4 /WX /TC ci\windows-rexxutil-console.c /Fe:target\debug\rexxutil-console.exe /link user32.lib || exit /b 1
-          target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\interrexx\tests\windows-rexxutil-console.rex"
+          target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\correxxt\tests\windows-rexxutil-console.rex"
           if errorlevel 1 (
             echo RexxUtil console fixture failed at check %ERRORLEVEL%
             exit /b 1
           )
           for %%p in (1252 437) do (
-            target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\interrexx\tests\windows-sysgetkey-bytes.rex" %%p || exit /b 1
+            target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\correxxt\tests\windows-sysgetkey-bytes.rex" %%p || exit /b 1
           )
-          target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\interrexx\tests\windows-sysgetkey-utf8.rex" 65001 || exit /b 1
-          rustc --edition=2024 --test src\interrexx\src\host_windows\console_input.rs -o target\debug\console-input-tests.exe || exit /b 1
+          target\debug\rexxutil-console.exe "%CD%\target\debug\rexx.exe" "%CD%\src\correxxt\tests\windows-sysgetkey-utf8.rex" 65001 || exit /b 1
+          rustc --edition=2024 --test src\correxxt\src\host_windows\console_input.rs -o target\debug\console-input-tests.exe || exit /b 1
           target\debug\console-input-tests.exe || exit /b 1
           echo RexxUtil console and key byte checks passed.
 
       - uses: actions/upload-artifact@v7
         with:
-          name: interrexx-sdk-windows-x64
+          name: correxxt-sdk-windows-x64
           path: sdk/
           if-no-files-found: error
           retention-days: 7
@@ -138,11 +138,11 @@ jobs:
       - name: Exercise the Windows RXAPI service across processes
         shell: pwsh
         run: |
-          cargo build --locked -p interrexx-rxapi --bins
+          cargo build --locked -p correxxt-rxapi --bins
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --locked -p interrexx-rxapi --test windows_transport
+          cargo test --locked -p correxxt-rxapi --test windows_transport
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $env:REXX_API_DIR = Join-Path $env:RUNNER_TEMP "interrexx-rxapi-$env:GITHUB_RUN_ID"
+          $env:REXX_API_DIR = Join-Path $env:RUNNER_TEMP "correxxt-rxapi-$env:GITHUB_RUN_ID"
           $rexx = (Resolve-Path target/debug/rexx.exe).Path
           $rxapi = (Resolve-Path target/debug/rxapi.exe).Path
           try {
@@ -164,7 +164,7 @@ jobs:
         shell: pwsh
         run: |
           $rexx = Resolve-Path target/debug/rexx.exe
-          $smoke = Start-Process $rexx -NoNewWindow -PassThru -ArgumentList 'src/interrexx/tests/windows-rxsock-smoke.rex'
+          $smoke = Start-Process $rexx -NoNewWindow -PassThru -ArgumentList 'src/correxxt/tests/windows-rxsock-smoke.rex'
           if (-not $smoke.WaitForExit(30000)) {
             $smoke.Kill()
             throw 'RxSock smoke timed out'
@@ -190,7 +190,7 @@ jobs:
           $caseRoot = Join-Path $env:RUNNER_TEMP 'rexxutil-case-probe'
           [IO.File]::WriteAllText($probe, 'test data')
           New-Item -ItemType Directory -Path $caseRoot | Out-Null
-          $pipeName = 'interrexx-smoke-' + [Guid]::NewGuid().ToString()
+          $pipeName = 'correxxt-smoke-' + [Guid]::NewGuid().ToString()
           $pipe = [IO.Pipes.NamedPipeServerStream]::new($pipeName)
           $env:REXX_TEST_NAMED_PIPE = '\\.\pipe\' + $pipeName
           try {
@@ -210,7 +210,7 @@ jobs:
             } else {
               Write-Host "The runner cannot enable case sensitivity for the live fixture: $caseStatus"
             }
-            & ./target/debug/rexx.exe src/interrexx/tests/windows-rexxutil-smoke.rex $env:RUNNER_TEMP
+            & ./target/debug/rexx.exe src/correxxt/tests/windows-rexxutil-smoke.rex $env:RUNNER_TEMP
             if ($LASTEXITCODE -ne 0) { throw "RexxUtil smoke failed at check $LASTEXITCODE" }
             if ($env:REXX_TEST_CASE_PARENT) { Write-Host 'The case-sensitive NTFS sibling check passed.' }
           } finally {
@@ -243,7 +243,7 @@ jobs:
               partial = '2024-01-15T17:00:00Z'
             }
             [IO.File]::SetLastWriteTimeUtc((Join-Path $dir 'partial'), [DateTimeOffset]::Parse($expected.summer).UtcDateTime)
-            & ./target/debug/rexx.exe src/interrexx/tests/windows-rexxutil-timezone-smoke.rex $dir
+            & ./target/debug/rexx.exe src/correxxt/tests/windows-rexxutil-timezone-smoke.rex $dir
             if ($LASTEXITCODE -ne 0) { throw "RexxUtil timezone smoke failed at check $LASTEXITCODE" }
             foreach ($name in $expected.Keys) {
               $actual = [IO.File]::GetLastWriteTimeUtc((Join-Path $dir $name))
@@ -264,7 +264,7 @@ jobs:
         run: |
           for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
           call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
-          cmake -S ci\windows-oodialog -B oodialog-build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DINTERREXX_SDK=%CD%\sdk" "-DOOREXX_SOURCE=%CD%\third_party\ooRexx" || exit /b 1
+          cmake -S ci\windows-oodialog -B oodialog-build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCORREXXT_SDK=%CD%\sdk" "-DOOREXX_SOURCE=%CD%\third_party\ooRexx" || exit /b 1
           cmake --build oodialog-build --parallel 2 || exit /b 1
           for %%p in (oodialog ooshapes) do (
             dumpbin /exports sdk\bin\%%p.dll | findstr /r /c:" RexxGetPackage$" || exit /b 1
@@ -291,7 +291,7 @@ jobs:
           }
       - uses: actions/upload-artifact@v7
         with:
-          name: interrexx-oodialog-windows-x64
+          name: correxxt-oodialog-windows-x64
           path: sdk/bin/
           if-no-files-found: error
           retention-days: 7

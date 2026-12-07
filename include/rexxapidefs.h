@@ -7,13 +7,13 @@
  * the macrospace and the queues.
  *
  * The section between the BEGIN GENERATED and END GENERATED lines is written
- * from interrexx's Rust definitions by src/api/src/header.rs:
- * change those, then run the headers_are_current test of interrexx-api with
+ * from correxxt's Rust definitions by src/api/src/header.rs:
+ * change those, then run the headers_are_current test of correxxt-api with
  * REXX_HEADERS_REFRESH=1.
  */
 
-#ifndef INTERREXX_REXXAPIDEFS_H
-#define INTERREXX_REXXAPIDEFS_H
+#ifndef CORREXXT_REXXAPIDEFS_H
+#define CORREXXT_REXXAPIDEFS_H
 
 /* BEGIN GENERATED constants */
 #define RXCOMMAND 0

@@ -1,7 +1,7 @@
 //! D1 measurement: allocation throughput and full-GC pause.
 
+use correxxt_core::{Body, Bytes, Heap, ObjRef, RootSet};
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
-use interrexx_core::{Body, Bytes, Heap, ObjRef, RootSet};
 use std::hint::black_box;
 
 const OUTER: usize = 1_000;

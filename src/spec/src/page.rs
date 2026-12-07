@@ -24,7 +24,7 @@ pub struct Example {
     /// decoded when the block is marked `escaped`.
     pub output: String,
     pub rc: i32,
-    /// The open issue that tracks an interrexx failure of this example.
+    /// The open issue that tracks an correxxt failure of this example.
     pub defect: Option<u32>,
     /// The open issue that follows an upstream change the oracle answers this
     /// example with: the oracle gate expects the oracle to differ.

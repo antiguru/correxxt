@@ -2,8 +2,8 @@
 $ErrorActionPreference = 'Stop'
 
 $suffix = [Guid]::NewGuid().ToString('N')
-$first = 'interrexx-a-' + $suffix
-$second = 'interrexx-b-' + $suffix
+$first = 'correxxt-a-' + $suffix
+$second = 'correxxt-b-' + $suffix
 $spooler = Get-Service -Name Spooler
 $wasRunning = $spooler.Status -eq 'Running'
 $wasDisabled = $spooler.StartType -eq 'Disabled'
@@ -25,7 +25,7 @@ try {
     # These are local queues with no physical printer and the test submits no jobs.
     Add-Printer -Name $first -DriverName $driver.Name -PortName 'FILE:'
     Add-Printer -Name $second -DriverName $driver.Name -PortName 'FILE:'
-    & ./target/debug/rexx.exe src/interrexx/tests/windows-rexxutil-printers.rex $first $second
+    & ./target/debug/rexx.exe src/correxxt/tests/windows-rexxutil-printers.rex $first $second
     if ($LASTEXITCODE -ne 0) {
         throw "RexxUtil printer fixture failed at check $LASTEXITCODE"
     }

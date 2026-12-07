@@ -5,7 +5,7 @@
    program for this class, and carrying one is what `covered` claims.
    `::routine gatekc; .CommandHandler~register('GATEKC', .gatekc~new); address GATEKC 'x'; return .local~gatekc; ::class gatekc subclass CommandHandler; ::method command; use arg , context; .local~gatekc = context; return 0` below the readbacks is that row's `directives` field,
    which is what the expression reads.
-   Derived by src/interrexx/tests/table_c/probes.rs, which re-derives
+   Derived by src/correxxt/tests/table_c/probes.rs, which re-derives
    this file on every run and compares it in both directions. */
 o = gatekc()
 say 'instance' o~hasMethod("[ ]")

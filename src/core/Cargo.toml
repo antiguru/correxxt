@@ -1,20 +1,20 @@
 [package]
-name = "interrexx-core"
+name = "correxxt-core"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Object model, heap and garbage collector for interrexx"
+description = "Object model, heap and garbage collector for correxxt"
 
 [dependencies]
 # `Body::Text` holds a cached `Number` parse and `Body::Num` holds the
 # `Number`/`Form` a value's identity is fixed to at creation (D15), so the
 # object model depends on the arithmetic core.
-interrexx-num.workspace = true
+correxxt-num.workspace = true
 
 # Every numeric conversion, named for whether it is exact, rounds or truncates.
-interrexx-cast.workspace = true
+correxxt-cast.workspace = true
 
 # The hasher behind `NameMap`, the two hot name-keyed tables. See that alias
 # for what it replaces and why the default one costs what it does.
@@ -39,7 +39,7 @@ hashbrown = { version = "0.16.1", default-features = false }
 # The sharing-fraction instrument's tags, `Heap::sharing_counts`.
 sharing = []
 # Variable slots laid out for compiled code to read and write in place
-# (`VarSlot`), which `interrexx`'s own `jit` feature turns on.
+# (`VarSlot`), which `correxxt`'s own `jit` feature turns on.
 jit = []
 
 [dev-dependencies]

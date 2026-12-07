@@ -1,6 +1,6 @@
 //! The `**` operator.
 
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 
 use crate::muldiv::{strip_leading, subtract_multiple};
 use crate::{ArithError, Digits, MAX_EXPONENT, Number};

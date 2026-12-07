@@ -1,4 +1,4 @@
-//! Parser and loader for the interrexx language specification under `spec/`.
+//! Parser and loader for the correxxt language specification under `spec/`.
 //!
 //! The checker test and the mdBook preprocessor both read pages through this
 //! crate; it records what pages contain and leaves resolving links and running

@@ -21,7 +21,7 @@
    answers that pair. The private message itself is the one the rule says is
    not specified. */
 ::method getArrays private
-  pair = self~interrexx_collected
+  pair = self~correxxt_collected
   if pair \== .nil then return pair
   items = .array~new
   indexes = .array~new
@@ -31,19 +31,19 @@
     self~next
   end
   pair = .array~of(items, indexes)
-  self~interrexx_collected(pair)
+  self~correxxt_collected(pair)
   return pair
 
 /* The cache of getArrays lives in the receiver's Supplier state, where init
    drops it (r[class.supplier.deviation.138]) and copy shares it
    (r[class.supplier.copy]). With the argument .nil it drops the pair. */
-::method interrexx_collected private external 'LIBRARY REXX interrexx_supplier_collected'
+::method correxxt_collected private external 'LIBRARY REXX correxxt_supplier_collected'
 
 /* r[class.supplier.supplier], r[class.supplier.deviation.135]: a supplier that
    is not set up raises, which the check does without sending anything. */
 ::method supplier
   if arg() > 0 then raise syntax 93.902 array (0)
-  self~interrexx_check
+  self~correxxt_check
   return self
 
-::method interrexx_check private external 'LIBRARY REXX interrexx_supplier_check'
+::method correxxt_check private external 'LIBRARY REXX correxxt_supplier_check'

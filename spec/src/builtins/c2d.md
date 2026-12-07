@@ -176,7 +176,7 @@ c: say condition('o')~code
 ## Deviations
 
 r[bif.c2d.deviation.4]
-interrexx does not specify whether the answer of C2D is the same object as
+correxxt does not specify whether the answer of C2D is the same object as
 another string of equal value, as [the shared
 rule](r:bif.index.conv.deviation.4) says for every conversion function. A
 program can rely only on the value, which is equal under `==`.

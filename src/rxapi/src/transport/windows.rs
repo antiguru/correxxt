@@ -3,11 +3,11 @@
 use super::{CancelToken, Transport, TransportError, windows_handles as sys};
 use crate::message::wire::{self, PROTOCOL_VERSION};
 use crate::message::{Reply, Request};
+use correxxt_cast::CastFrom;
 use interprocess::os::windows::{
     named_pipe::{DuplexPipeStream, PipeListener, PipeListenerOptions, pipe_mode::Bytes},
     security_descriptor::SecurityDescriptor,
 };
-use interrexx_cast::CastFrom;
 use std::collections::HashMap;
 use std::io::{self, Read, Write};
 use std::os::windows::process::CommandExt;
@@ -80,7 +80,7 @@ pub fn service_dir() -> PathBuf {
         || {
             std::env::var_os("LOCALAPPDATA")
                 .map_or_else(std::env::temp_dir, PathBuf::from)
-                .join("interrexx")
+                .join("correxxt")
         },
         PathBuf::from,
     )
@@ -95,7 +95,7 @@ fn pipe_name(dir: &Path, account: &str, version: u32) -> String {
         .fold(0xcbf29ce484222325_u64, |hash, byte| {
             (hash ^ u64::from(byte)).wrapping_mul(0x100000001b3)
         });
-    format!(r"\\.\pipe\interrexx-rxapi-{account}-{version}-{hash:016x}")
+    format!(r"\\.\pipe\correxxt-rxapi-{account}-{version}-{hash:016x}")
 }
 
 pub(crate) struct Listener(PipeListener<Bytes, Bytes>);

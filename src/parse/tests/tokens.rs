@@ -1,4 +1,4 @@
-use interrexx_parse::{Keywords, SymbolTable, TokenKind};
+use correxxt_parse::{Keywords, SymbolTable, TokenKind};
 
 #[test]
 fn spellings_differing_only_in_case_are_one_symbol() {
@@ -126,11 +126,11 @@ fn a_tag_drops_the_payload_but_not_the_class() {
     let id = symbols.intern("x");
     let symbol = TokenKind::Symbol {
         id,
-        class: interrexx_parse::SymbolClass::Variable,
+        class: correxxt_parse::SymbolClass::Variable,
     };
     let other = TokenKind::Symbol {
         id: symbols.intern("y"),
-        class: interrexx_parse::SymbolClass::Variable,
+        class: correxxt_parse::SymbolClass::Variable,
     };
     // Two different symbols share a tag, so a tag comparison cannot stand in
     // for an identity comparison.
@@ -150,7 +150,7 @@ fn blank_significance_depends_on_the_class_of_the_token_before_it() {
     let mut symbols = SymbolTable::default();
     let symbol = TokenKind::Symbol {
         id: symbols.intern("f"),
-        class: interrexx_parse::SymbolClass::Variable,
+        class: correxxt_parse::SymbolClass::Variable,
     };
     assert!(symbol.makes_blank_significant());
     assert!(
@@ -162,7 +162,7 @@ fn blank_significance_depends_on_the_class_of_the_token_before_it() {
     assert!(TokenKind::RightParen.makes_blank_significant());
     assert!(TokenKind::RightBracket.makes_blank_significant());
     // An operator, a left paren and a clause end all suppress it.
-    assert!(!TokenKind::Operator(interrexx_parse::Operator::Concatenate).makes_blank_significant());
+    assert!(!TokenKind::Operator(correxxt_parse::Operator::Concatenate).makes_blank_significant());
     assert!(!TokenKind::LeftParen.makes_blank_significant());
     assert!(!TokenKind::Eoc.makes_blank_significant());
     assert!(!TokenKind::Comma.makes_blank_significant());

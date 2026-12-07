@@ -1,5 +1,5 @@
-//! Where cargo left this workspace's shared objects, `librexx` of `interrexx-capi` and
-//! `librexxapi` of `interrexx-capi-rxapi` (`.so`, or `.dylib` on Apple's hosts).
+//! Where cargo left this workspace's shared objects, `librexx` of `correxxt-capi` and
+//! `librexxapi` of `correxxt-capi-rxapi` (`.so`, or `.dylib` on Apple's hosts).
 //!
 //! They are cargo's own artifacts, not a build script's output, so no `OUT_DIR` or `DEP_*`
 //! variable names them, and cargo has no compile-time variable for a library's path as it has
@@ -29,14 +29,14 @@ pub fn cargo_file(name: &str) -> String {
     )
 }
 
-/// `librexx`, built by the package named `interrexx-capi`.
+/// `librexx`, built by the package named `correxxt-capi`.
 pub fn librexx() -> PathBuf {
-    locate("interrexx-capi", &cargo_file("rexx"))
+    locate("correxxt-capi", &cargo_file("rexx"))
 }
 
-/// `librexxapi`, built by the package named `interrexx-capi-rxapi`.
+/// `librexxapi`, built by the package named `correxxt-capi-rxapi`.
 pub fn librexxapi() -> PathBuf {
-    locate("interrexx-capi-rxapi", &cargo_file("rexxapi"))
+    locate("correxxt-capi-rxapi", &cargo_file("rexxapi"))
 }
 
 /// A directory under `scratch` holding both libraries, which `scripts/build-*.sh --libs` read

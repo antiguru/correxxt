@@ -165,13 +165,13 @@ say c2x(center('610062'x, 6, '00'x)) c2x(center(' a ', 1))
 ## Deviations
 
 r[bif.center.deviation.4]
-interrexx does not specify whether the answer of CENTER is the same object as
+correxxt does not specify whether the answer of CENTER is the same object as
 another string of equal value: as `string` itself, when the call returns all
 of it unchanged as `center(s, length(s))` does, or as an equal string produced
 some other way, such as the literal `'abc'`. Through `identityHash`, or as a
 key of an `IdentityTable`, the answer may be either, and a program can rely
 only on the value, which is equal under `==`. ooRexx differs: it often answers
-a new object where interrexx answers the existing one.
+a new object where correxxt answers the existing one.
 
 ```rexx
 s = 'ab' || 'c'

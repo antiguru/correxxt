@@ -1,4 +1,4 @@
-use interrexx_core::{
+use correxxt_core::{
     BehaviourId, Body, Bytes, Heap, ObjRef, Object, RootSet, SlotRef, VarRef, VarRefHome,
 };
 
@@ -124,8 +124,8 @@ fn a_stems_tails_and_default_are_traced() {
         bytes: Bytes::from_slice(b"dflt"),
         num: None,
     });
-    let seed = interrexx_core::HashSeed::new(1, 2);
-    let mut tails = interrexx_core::Tails::new();
+    let seed = correxxt_core::HashSeed::new(1, 2);
+    let mut tails = correxxt_core::Tails::new();
     tails.set(seed, b"1", Some(tail));
     // A tombstone: present, and reaching nothing.
     tails.set(seed, b"2", None);

@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use interrexx_parse::{
+use correxxt_parse::{
     Directive, DirectiveKind, InstructionKind, ParseError, parse_interpret, parse_program,
 };
 
@@ -170,7 +170,7 @@ fn a_constant_directives_own_body_check_still_wins_over_the_generic_one() {
 
 // ---- Program::main.labels ----
 
-fn label_at(instructions: &[interrexx_parse::Instruction], index: usize) -> &[u8] {
+fn label_at(instructions: &[correxxt_parse::Instruction], index: usize) -> &[u8] {
     match &instructions[index].kind {
         InstructionKind::Label { name } => name,
         other => panic!("instruction {index} is not a label: {other:?}"),
@@ -285,12 +285,12 @@ fn interpret_accepts_ordinary_text_with_no_directive_and_no_label() {
 /// `a`'s `SymbolId` in `target`, panicking if `target` is not a plain
 /// variable assignment. `instruction` is one of `body`'s.
 fn assigned_symbol(
-    body: &interrexx_parse::CodeBody,
-    instruction: &interrexx_parse::Instruction,
-) -> interrexx_parse::SymbolId {
+    body: &correxxt_parse::CodeBody,
+    instruction: &correxxt_parse::Instruction,
+) -> correxxt_parse::SymbolId {
     match &instruction.kind {
         InstructionKind::Assignment { target, .. } => match body.expr(*target).kind() {
-            interrexx_parse::ExprView::Variable(id) => id,
+            correxxt_parse::ExprView::Variable(id) => id,
             other => panic!("assignment target is not a plain variable: {other:?}"),
         },
         other => panic!("not an assignment: {other:?}"),
@@ -428,15 +428,15 @@ fn a_directives_clause_span_indexes_the_programs_own_source() {
 #[test]
 fn a_terminator_inside_an_element_is_a_character_and_not_a_line_break() {
     assert_eq!(
-        err(interrexx_parse::parse_lines(&[b"say 1\nsay 2"])),
+        err(correxxt_parse::parse_lines(&[b"say 1\nsay 2"])),
         (13, 1)
     );
     assert_eq!(
-        err(interrexx_parse::parse_lines(&[b"say 1\rsay 2"])),
+        err(correxxt_parse::parse_lines(&[b"say 1\rsay 2"])),
         (13, 1)
     );
     let two =
-        interrexx_parse::parse_lines(&[b"say 1", b"say 2"]).expect("two elements are two lines");
+        correxxt_parse::parse_lines(&[b"say 1", b"say 2"]).expect("two elements are two lines");
     assert_eq!(two.main.instructions.len(), 2);
     assert_eq!(two.source.line_count(), 2);
     assert_eq!(two.source.line(2), Some(&b"say 2"[..]));
@@ -446,10 +446,10 @@ fn a_terminator_inside_an_element_is_a_character_and_not_a_line_break() {
 #[test]
 fn a_ctrl_z_inside_an_element_does_not_truncate_the_source() {
     assert_eq!(
-        err(interrexx_parse::parse_lines(&[b"say 1\x1asay 2"])),
+        err(correxxt_parse::parse_lines(&[b"say 1\x1asay 2"])),
         (13, 1)
     );
-    let program = interrexx_parse::parse_program(b"say 1\x1asay 2".to_vec()).expect("truncates");
+    let program = correxxt_parse::parse_program(b"say 1\x1asay 2".to_vec()).expect("truncates");
     assert_eq!(program.source.line_count(), 1);
     assert_eq!(program.source.line(1), Some(&b"say 1"[..]));
 }
@@ -458,14 +458,11 @@ fn a_ctrl_z_inside_an_element_does_not_truncate_the_source() {
 /// `INTERPRET`'s one line.
 #[test]
 fn a_shebang_first_element_is_skipped() {
-    let program =
-        interrexx_parse::parse_lines(&[b"#!/usr/bin/env rexx", b"say 1"]).expect("parses");
+    let program = correxxt_parse::parse_lines(&[b"#!/usr/bin/env rexx", b"say 1"]).expect("parses");
     assert_eq!(program.main.instructions.len(), 1);
     assert_eq!(program.source.line_count(), 2);
     assert_eq!(
-        err(interrexx_parse::parse_interpret(
-            b"#! nothing here".to_vec()
-        )),
+        err(correxxt_parse::parse_interpret(b"#! nothing here".to_vec())),
         (13, 1)
     );
 }
@@ -476,16 +473,16 @@ fn a_shebang_first_element_is_skipped() {
 #[test]
 fn parse_lines_accepts_what_an_interpret_refuses() {
     let with_directive =
-        interrexx_parse::parse_lines(&[b"return 1", b"::class zz"]).expect("parses");
+        correxxt_parse::parse_lines(&[b"return 1", b"::class zz"]).expect("parses");
     assert_eq!(with_directive.directives.len(), 1);
     assert_eq!(
-        err(interrexx_parse::parse_interpret(b"::class zz".to_vec())),
+        err(correxxt_parse::parse_interpret(b"::class zz".to_vec())),
         (99, 914)
     );
-    let with_label = interrexx_parse::parse_lines(&[b"lab: nop"]).expect("parses");
+    let with_label = correxxt_parse::parse_lines(&[b"lab: nop"]).expect("parses");
     assert!(with_label.main.labels.contains_key(&b"LAB"[..]));
     assert_eq!(
-        err(interrexx_parse::parse_interpret(b"lab: nop".to_vec())),
+        err(correxxt_parse::parse_interpret(b"lab: nop".to_vec())),
         (47, 1)
     );
 }
@@ -494,10 +491,10 @@ fn parse_lines_accepts_what_an_interpret_refuses() {
 /// places rather than collapsing.
 #[test]
 fn an_empty_element_list_is_a_source_with_no_lines() {
-    let empty = interrexx_parse::parse_lines(&[]).expect("parses");
+    let empty = correxxt_parse::parse_lines(&[]).expect("parses");
     assert_eq!(empty.source.line_count(), 0);
     assert!(empty.main.instructions.is_empty());
-    let blanks = interrexx_parse::parse_lines(&[b"", b"", b"say 1"]).expect("parses");
+    let blanks = correxxt_parse::parse_lines(&[b"", b"", b"say 1"]).expect("parses");
     assert_eq!(blanks.source.line_count(), 3);
     assert_eq!(blanks.source.line(3), Some(&b"say 1"[..]));
     // Strictly increasing starts are what `line_of`'s binary search rests on,
@@ -508,7 +505,7 @@ fn an_empty_element_list_is_a_source_with_no_lines() {
 
 #[test]
 fn program_features_follow_the_directive() {
-    use interrexx_parse::{Feature, NIGHTLY};
+    use correxxt_parse::{Feature, NIGHTLY};
     let text = b"say 1\n::options experimental unicode_literals\n".to_vec();
     let parsed = parse_program(text);
     if NIGHTLY {
@@ -528,7 +525,7 @@ fn program_features_follow_the_directive() {
 /// second by more merges than the first.
 #[test]
 fn resources_after_codepoint_literals_keep_their_bodies() {
-    if !interrexx_parse::NIGHTLY {
+    if !correxxt_parse::NIGHTLY {
         return;
     }
     let text = b"say c2x(\"E4\"U)\n\

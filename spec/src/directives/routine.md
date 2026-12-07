@@ -402,7 +402,7 @@ declaration that finds no routine does. The entry `RxCalcTan` of the library
 raises nothing when the package is loaded; the process ends when the routine
 is called. For other such entries, `SysSleep` of `rexxutil` among them,
 ooRexx raises the same error.
-interrexx raises the error where the directive is, so a package with the
+correxxt raises the error where the directive is, so a package with the
 declaration never loads. The examples are not run against ooRexx: the
 process would end in the first, and in the second ooRexx installs the
 directive and prints `installed`.

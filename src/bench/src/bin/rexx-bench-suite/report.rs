@@ -6,10 +6,10 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use interrexx_cast::CastLossy;
+use correxxt_cast::CastLossy;
 
-use interrexx_bench::child::{ADDRESS_SPACE_LIMIT_KIB, Counters, Side, Wrapper, run};
-use interrexx_bench::timing::{MedianInterval, median_interval_indices};
+use correxxt_bench::child::{ADDRESS_SPACE_LIMIT_KIB, Counters, Side, Wrapper, run};
+use correxxt_bench::timing::{MedianInterval, median_interval_indices};
 
 use super::{AXES, AxisRow, Paired, Role, capture};
 
@@ -697,7 +697,7 @@ pub(super) fn write_blocked(
     let _ = writeln!(report, "| axis | exit status | message |");
     let _ = writeln!(report, "|---|---:|---|");
     for axis in AXES.iter().filter(|axis| axis.role == Role::Blocked) {
-        let path = interrexx_bench::program_path(axis.name);
+        let path = correxxt_bench::program_path(axis.name);
         match run(rust, &path, workdir, wrapper) {
             Ok(completed) => {
                 if completed.succeeded() {

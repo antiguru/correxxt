@@ -35,7 +35,7 @@ The owner has ruled on these points, and the design is built around them:
   11.1. The parser reads parentheses and argument lists nested to any depth. The only nesting that
   keeps a limit is routine calls nested at run time (see [The nesting rule](#the-nesting-rule)).
   ooRexx raises 11.1 for a long enough prefix chain and for deep parentheses and argument lists;
-  interrexx does not, under an approved Deviation.
+  correxxt does not, under an approved Deviation.
 * **The fixed widths of the compiled form are resource limits, not language rules.** Register
   indices stay `u16` and the arena's ids and offsets `u32`. An expression that needs more of
   either than the width holds raises Error 5, system resources exhausted, and so does a body that
@@ -594,7 +594,7 @@ reads through checked indices only, so such an arena cannot make it panic.
 an inconsistent arena and parses its text. **Built-in bodies are checked when the library image
 is built, program images when read.** The built-in image leaves each body encoded until it is
 first read (`Body`), and that decode skips the validator, as it already skips the text
-fingerprint for a built-in image, so a run pays nothing for it. Instead `interrexx-lib`'s build
+fingerprint for a built-in image, so a run pays nothing for it. Instead `correxxt-lib`'s build
 script writes the image through `checked_program_image`, which runs the validator over every body
 and `::CONSTANT` expression in every profile, release included, and fails the build with the
 refusal where one breaks an invariant.
@@ -642,9 +642,9 @@ Its example keeps the `deep` routine and changes the `INTERPRET` line to show a 
   limit, and the note on 5, which names an expression that keeps too many values pending among
   what a program can ask for;
 * a new Deviation in `spec/src/deviations.md`, approved by the owner: ooRexx raises 11.1 for
-  parentheses, argument lists or prefix operators nested past its own limit, and interrexx reads
+  parentheses, argument lists or prefix operators nested past its own limit, and correxxt reads
   them, under the ruling that an expression has no size limit;
-* the 11.1 row of `corpus/errors/parse-errors.tsv`, which ooRexx refuses and interrexx accepts, and
+* the 11.1 row of `corpus/errors/parse-errors.tsv`, which ooRexx refuses and correxxt accepts, and
   which `tests/errors.rs` takes as an accepted program under that Deviation;
 * `architecture.md`: its Parsing section, which says the parser has a nesting limit, and the
   `D10` row, which becomes a hand-written recursive-descent parser for clauses and an
@@ -680,20 +680,20 @@ and misses a value whose type is only inferred and never touched through a field
 feature was not built; `ir/drive/jit_host.rs` matches on `ExprKind` and is in the list from a
 search.
 
-* **`interrexx-parse`**: `ast.rs`, `expr.rs`, `instruction.rs`, `instruction/parse.rs`,
+* **`correxxt-parse`**: `ast.rs`, `expr.rs`, `instruction.rs`, `instruction/parse.rs`,
   `instruction/loops.rs`, `directive.rs`, `image.rs`, `lib.rs`; tests `ast/tests.rs`,
   `expr/tests.rs`, `expr/differential.rs`, `instruction/tests.rs`, `block/tests.rs`,
   `tests/gate_walk/mod.rs`, `tests/tiling.rs`, `tests/variants.rs`, `tests/deep.rs`,
   `tests/program.rs`, `tests/errors.rs`; `examples/depth_probe.rs`.
-* **`interrexx`, compiler and driver**: `ir/compile.rs`, `ir/drive.rs`, `ir/drive/jit_host.rs`,
+* **`correxxt`, compiler and driver**: `ir/compile.rs`, `ir/drive.rs`, `ir/drive/jit_host.rs`,
   `ir.rs` (`NodePath`), `ir/golden.rs`; tests `ir/corpus_shape_tests.rs`, `ir/compile/tests.rs`,
   `ir/golden_tests.rs`, and the golden files.
-* **`interrexx`, evaluator and steps**: `eval.rs`, `dispatch.rs`, `run.rs`, `run/call.rs`,
+* **`correxxt`, evaluator and steps**: `eval.rs`, `dispatch.rs`, `run.rs`, `run/call.rs`,
   `run/assignment.rs`, `run/loops.rs`, `run/use_args.rs`, `run/select.rs`, `run/settings.rs`,
   `run/condition/raise.rs`, `parse_template.rs`, `parse_template/trigger.rs`, `stem.rs`,
   `redirect.rs`, `command.rs`, `install.rs`, `install/constant_expression.rs`, `lib.rs`.
-* **`interrexx`, plan**: `plan.rs`; tests `plan/tests.rs`.
-* **`interrexx` tests**: `tests.rs`, `run/tests/message.rs`, `tests/coverage.rs`,
+* **`correxxt`, plan**: `plan.rs`; tests `plan/tests.rs`.
+* **`correxxt` tests**: `tests.rs`, `run/tests/message.rs`, `tests/coverage.rs`,
   `tests/variant_tags.rs`.
 * **Documentation and specification**: `architecture.md`, `spec/src/expressions/index.md`,
   `spec/src/conditions/errors.md`, `spec/src/deviations.md`.
@@ -703,14 +703,14 @@ variable, to hand to `assign_expr_target`. That function takes the assignment ta
 symbol instead, which is all it reads.
 
 `Expr`, `ExprKind`, `MAX_EXPR_DEPTH`, `PARSER_STACK_BYTES` and `with_parser_stack` are public in
-`interrexx-parse`, so the change breaks that crate's API.
+`correxxt-parse`, so the change breaks that crate's API.
 
 ## Landing it
 
 Each step is a pull request that builds and passes on its own; they touch the same files and form
 one stack.
 
-1. **The arena in `interrexx-parse`.** `Exprs`, the builder with `mark` and `rewind`, the
+1. **The arena in `correxxt-parse`.** `Exprs`, the builder with `mark` and `rewind`, the
    validator, the recursive-descent parser emitting nodes in post-order (which falls out of
    recursive descent, since every node is built after the calls that return its children), the
    prefix operators read as a run instead of by recursion (built before the cascade after a
@@ -872,7 +872,7 @@ malformed one raises is pinned today in several places, each against one code an
 * The `error` and `logical_error` cases in `expr/tests.rs`, and the error cases of
   `instruction/tests.rs` and `clause/tests.rs` whose fault is in an expression.
 * Recorded interpreter runs: `tests/ir_recorded_cases/parse-errors-main`, `tests/rexxc/cases` and
-  `tests/rexx_command/cases`, which hold interrexx's own answers and re-record with their rewrite
+  `tests/rexx_command/cases`, which hold correxxt's own answers and re-record with their rewrite
   switch.
 * Oracle comparisons that raise a parse error: the specification's examples under
   `REXX_SPEC_ORACLE`, the corpus programs that `INTERPRET` malformed strings, and ooTest cases

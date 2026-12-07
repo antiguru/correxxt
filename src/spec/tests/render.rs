@@ -3,7 +3,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use interrexx_spec::render;
+use correxxt_spec::render;
 
 const SUBSTR: &str = "---\nelement: SUBSTR\nkind: builtin\nsyntax: \"SUBSTR(string, n)\"\nansi: \"9.4.1\"\nrexxref: \"SUBSTR\"\ndeviations: [90]\n---\n# SUBSTR\n\nr[bif.substr.result]\nReturns the part.\n\n```rexx\nr[not.a.rule]\nsee [x](r:conv.x)\n```\n```output\nbc\n```\n\nr[bif.substr.pad]\nSee [the result](r:bif.substr.result) and [conv](r:conv.x) and [gone](r:bif.nope.x).\n";
 
@@ -196,8 +196,8 @@ fn an_output_block_is_followed_by_its_status() {
     assert!(
         out.contains(
             "\\a\n```\n\n<p class=\"example-status\">Exit code 1. Written with escapes. \
-             interrexx fails this example today: \
-             <a href=\"https://github.com/antiguru/interrexx/issues/12\">#12</a>. \
+             correxxt fails this example today: \
+             <a href=\"https://github.com/antiguru/correxxt/issues/12\">#12</a>. \
              Not run on the oracle.</p>\n\n"
         ),
         "{out}"

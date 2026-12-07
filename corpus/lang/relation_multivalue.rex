@@ -1,11 +1,11 @@
 /* A Relation holds more than one item per index.  Which of them `at`,
  * `index`, `remove` and `removeItem` choose, and the order of every list, is
- * Deviation 33: interrexx chooses the oldest and lists in insertion order;
+ * Deviation 33: correxxt chooses the oldest and lists in insertion order;
  * the oracle chooses the newest of several entries at one index, searches
  * items in its storage order, and lists in its storage order.  So every
  * list below is sorted, and every choice is printed as whether it is one of
  * the candidates; `relation-duplicates-oldest-first` in
- * `interrexx/tests/licensed_divergences.rs` records the choices themselves.
+ * `correxxt/tests/licensed_divergences.rs` records the choices themselves.
  * A witness built on one entry per index would be a Table test with a
  * different name on it, so every index below carries two.
  *

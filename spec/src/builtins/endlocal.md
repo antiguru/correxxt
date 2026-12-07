@@ -18,7 +18,7 @@ there was a save to take back and `0` when there was none.
 > end of a [`::routine`](r:dir.routine.create), a method or the program,
 > because that implementation can fail in a program that takes a save back a
 > second time. The rule on nested saves therefore has no example; a test of
-> interrexx backs it.
+> correxxt backs it.
 
 ## Arguments
 

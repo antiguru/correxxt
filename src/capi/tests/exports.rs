@@ -5,7 +5,7 @@ mod cdylibs;
 #[path = "../../capi-rxapi/tests/support/names.rs"]
 mod names;
 
-use interrexx_api::library_names::host_api_libraries;
+use correxxt_api::library_names::host_api_libraries;
 use names::{
     LIBREXX, LIBREXXAPI, NOT_EXPORTED, exported_rexx_functions, needed, oracle_lib, own_name, set,
 };

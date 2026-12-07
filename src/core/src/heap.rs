@@ -3,7 +3,7 @@
 use crate::body::{BehaviourId, Body, Object};
 use crate::roots::RootSet;
 use crate::{Decoded, ObjRef};
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 
 /// Why a slot's index fits a `u32`: `alloc_with_uncollected`, the one place a
 /// slot is pushed, refuses one whose index does not, so every index below
@@ -20,7 +20,7 @@ enum Slot {
 /// **The arena holds one of these per object**, so this is the number a
 /// footprint claim is actually about -- `Body`'s own bound in `body.rs` is
 /// the term that moves it. Measured at 96 across a change that took
-/// `interrexx_num::Number` from 32 bytes to 40 without either width shifting.
+/// `correxxt_num::Number` from 32 bytes to 40 without either width shifting.
 const _: () = assert!(size_of::<Slot>() <= 96);
 
 impl Slot {

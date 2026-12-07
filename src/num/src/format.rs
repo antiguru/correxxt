@@ -1,7 +1,7 @@
 //! `NUMERIC FORM ENGINEERING`, and the `FORMAT`/`TRUNC` builtins.
 
 use crate::{Digits, Form, Number, signed_count, signed_len};
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 use std::borrow::Cow;
 use std::fmt::Write;
 

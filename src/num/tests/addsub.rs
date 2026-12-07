@@ -1,4 +1,4 @@
-use interrexx_num::Number;
+use correxxt_num::Number;
 
 fn add(a: &str, b: &str, digits: u64) -> String {
     Number::parse(a)

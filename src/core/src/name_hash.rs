@@ -10,7 +10,7 @@
 //! alike on every target, and a map of names is laid out alike wherever the
 //! map's probe groups are as wide.
 
-use interrexx_cast::{CastFrom, CastTruncate};
+use correxxt_cast::{CastFrom, CastTruncate};
 use std::hash::{BuildHasher, Hasher};
 
 /// The multiplier of the 64-bit hash.

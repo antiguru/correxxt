@@ -1,6 +1,6 @@
 //! `Number::rendered_integer`, the shape predicate that replaces a render.
 
-use interrexx_num::{Form, Number};
+use correxxt_num::{Form, Number};
 
 /// The predicate written the way it used to be: render at this precision,
 /// reject anything that is not a plain run of digits, and read the rest back.

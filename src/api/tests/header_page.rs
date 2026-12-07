@@ -8,12 +8,12 @@
 //! page and the header cannot disagree; the ABI dump (`abi_dump.rs`) then checks the header
 //! against a C and a C++ compiler.
 
-use interrexx_api::constants::{
+use correxxt_api::constants::{
     API_VERSIONS, ARGUMENT_TYPES, CLASSIC_CONSTANTS, CLASSIC_LIMITS, ENTRY_CONSTANTS,
     OPTIONAL_VALUES, VALUE_ALIASES,
 };
-use interrexx_api::layout::{EXIT_FLAG_BITS, THREAD_ALIASES, c_type};
-use interrexx_api::values::rows;
+use correxxt_api::layout::{EXIT_FLAG_BITS, THREAD_ALIASES, c_type};
+use correxxt_api::values::rows;
 use std::path::PathBuf;
 
 fn page() -> String {

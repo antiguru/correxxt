@@ -13,7 +13,7 @@ characters, a single-character wildcard, repetition, alternatives, groups and
 sets of characters. The class is not preloaded. A program makes it available
 with `::requires "rxregexp.cls"`, and the package that file names is part of
 every installation; every example on this page does so. A traceback that runs
-through that file shows interrexx's own lines of it, their numbers and their
+through that file shows correxxt's own lines of it, their numbers and their
 text, not ooRexx's, and an error the package raises may be reported from
 another clause of it or from the caller ([Deviation
 89](r:class.regularexpression.deviation.89)).
@@ -823,9 +823,9 @@ gone~uninit => 91.999
 
 r[class.regularexpression.deviation.89]
 `rxregexp.cls` is written for
-interrexx, so a traceback that runs through it names interrexx's line numbers
-and shows interrexx's text of those lines: the `position` method raises its
-error from a line that interrexx numbers 20 and ooRexx numbers 56. An error
+correxxt, so a traceback that runs through it names correxxt's line numbers
+and shows correxxt's text of those lines: the `position` method raises its
+error from a line that correxxt numbers 20 and ooRexx numbers 56. An error
 that the package raises may be reported from another clause of it or from the
 caller, so that the program and position of the condition differ; its code and
 every result match ooRexx. The example is not run on ooRexx.

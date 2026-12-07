@@ -9,9 +9,9 @@
 
 ::method init
   expose stdin stdout stderr
-  stdin = self~interrexx_standardStream('STDIN')
-  stdout = self~interrexx_standardStream('STDOUT')
-  stderr = self~interrexx_standardStream('STDERR')
+  stdin = self~correxxt_standardStream('STDIN')
+  stdout = self~correxxt_standardStream('STDOUT')
+  stderr = self~correxxt_standardStream('STDERR')
   self~initInstance
 
 ::method initInstance
@@ -33,4 +33,4 @@ monitor: procedure
   built~objectName = name
   return built
 
-::method interrexx_standardStream private external 'LIBRARY REXX interrexx_standard_stream'
+::method correxxt_standardStream private external 'LIBRARY REXX correxxt_standard_stream'

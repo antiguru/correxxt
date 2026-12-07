@@ -1,7 +1,7 @@
 //! Measures, rather than assumes, which of several candidate recursions in
-//! `interrexx-parse` is what overflows a default-stack thread on a deep
+//! `correxxt-parse` is what overflows a default-stack thread on a deep
 //! `1 + 1 + ... + 1` chain, and how deep each one tolerates.
-use interrexx_parse::parse_program;
+use correxxt_parse::parse_program;
 
 fn main() {
     let n: usize = std::env::args().nth(1).unwrap().parse().unwrap();
@@ -34,7 +34,7 @@ fn main() {
         // `say (((...('a')...)))` with `n` levels of nesting, to measure the
         // parenthesis-descent recursion in `subterm`/`full_subexpression`
         // rather than the flat chain above. `paren_sized` uses
-        // the 512 MiB stack `interrexx`'s public entry point runs on;
+        // the 512 MiB stack `correxxt`'s public entry point runs on;
         // `paren_default` uses no explicit `stack_size`, i.e. what a
         // `cargo test` thread gets, which is the number that decides
         // whether any of this crate's own tests are near the cliff.
@@ -80,7 +80,7 @@ fn main() {
         }
         // `nested_calls_sized`: measuring nested calls only on a default
         // thread makes the gap look like a small-stack embedder's problem; on
-        // the 512 MiB thread `interrexx`'s public entry point gives, the same construct
+        // the 512 MiB thread `correxxt`'s public entry point gives, the same construct
         // aborted above roughly 92,000, which is the sized path the executor
         // actually runs on.
         "nested_calls" | "nested_calls_sized" => {

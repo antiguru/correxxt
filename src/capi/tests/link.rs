@@ -14,8 +14,8 @@ mod cdylibs;
 #[path = "../../capi-rxapi/tests/support/names.rs"]
 mod names;
 
-use interrexx_api::exports::{Declared, EXPORTS};
-use interrexx_api::header::prototype;
+use correxxt_api::exports::{Declared, EXPORTS};
+use correxxt_api::header::prototype;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -38,7 +38,7 @@ fn include_dir() -> PathBuf {
 /// on Apple's hosts, which each records and `librexxapi` names as its dependency), with the
 /// link-time names cargo gave them beside them.
 fn stage_libraries(dir: &Path) {
-    let names = interrexx_api::library_names::host_api_libraries();
+    let names = correxxt_api::library_names::host_api_libraries();
     for (source, run_time) in [
         (cdylibs::librexx(), names.librexx),
         (cdylibs::librexxapi(), names.librexxapi),

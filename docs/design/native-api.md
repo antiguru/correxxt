@@ -1,6 +1,6 @@
 # The native API
 
-interrexx implements ooRexx's C API through the headers in `include/` of this repository, which
+correxxt implements ooRexx's C API through the headers in `include/` of this repository, which
 declare the names of ooRexx's frozen public headers: an extension or embedder written for ooRexx
 recompiles without source changes. Extensions link nothing from the interpreter, since everything crosses through function
 tables handed in at call time, so an ooRexx-built extension `.so` also loads unchanged.
@@ -12,7 +12,7 @@ states what it declares). Each file is hand-written text around sections between
 and `END GENERATED` lines, which `src/api/src/header.rs` renders from the `#[repr(C)]`
 definitions of `src/api/src/layout.rs`, the constants and the exports, so a change to a Rust
 definition changes the header. The headers of the platform sit under `include/platform/<platform>/`;
-only `unix` exists. The `headers_are_current` test of `interrexx-api` checks every file, and
+only `unix` exists. The `headers_are_current` test of `correxxt-api` checks every file, and
 `REXX_HEADERS_REFRESH=1` writes the generated sections. The ABI dump (`tests/abi_dump.rs`) compiles
 a program against the headers and measures each offset and size against the Rust layout. The tests
 that compile this repository's own native code build against `include/`, not against ooRexx's
@@ -25,7 +25,7 @@ headers.
 * `src/api/src/load.rs`: the outbound boundary. Opening a library (`libloading`), finding symbols,
   calling through them.
 * `src/capi/src/exports.rs`, `src/capi/src/rexxapi_exports.rs`, `src/capi-rxapi/src/exports.rs`: the
-  exported `extern "C"` names, each a shim over safe code in `interrexx`.
+  exported `extern "C"` names, each a shim over safe code in `correxxt`.
 
 These modules, with the others listed in `src/core/tests/unsafe_sites.rs`, are the only ones
 allowed `unsafe`. Everything past them operates on handles in safe Rust.
@@ -136,7 +136,7 @@ statics of `unsafe extern "C" fn` slots.
 
 ## Calling a native method or routine
 
-The `RexxMethodN` and `RexxRoutineN` macros generate a stub that interrexx calls twice: first with
+The `RexxMethodN` and `RexxRoutineN` macros generate a stub that correxxt calls twice: first with
 no arguments, and the stub returns its signature (return type, then parameter types); then with an
 argument array converted from Rexx values per that signature, the result written into element 0.
 The signature call touches no argument. An absent required argument raises 88.901; one that does

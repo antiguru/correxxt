@@ -2,8 +2,8 @@
 //! for: every behaviour the two leave answers alike, both update the class's
 //! behaviour in place, and both drop the same methods.
 
-use interrexx_classes::{ClassGraph, ClassKind, MethodId};
-use interrexx_core::ObjRef;
+use correxxt_classes::{ClassGraph, ClassKind, MethodId};
+use correxxt_core::ObjRef;
 
 fn id(n: u32) -> ObjRef {
     ObjRef::heap(n, 0)

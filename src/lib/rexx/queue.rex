@@ -14,7 +14,7 @@
     self~class~open(name)
   end
   else do
-    name = self~interrexx_queue_name(arg(1))
+    name = self~correxxt_queue_name(arg(1))
     self~class~open(name)
   end
   named_queue = name
@@ -33,13 +33,13 @@
   if arg() > 1 then raise syntax 93.902 array (1)
   if arg(1, 'O') then raise syntax 93.901 array (1)
   if \var('NAMED_QUEUE') then raise syntax 98.901 array (self~string)
-  name = self~interrexx_queue_name(arg(1))
+  name = self~correxxt_queue_name(arg(1))
   old = named_queue
   named_queue = name
   self~objectName = name
   return old
 
-::method interrexx_queue_name private external 'LIBRARY REXX interrexx_queue_name'
+::method correxxt_queue_name private external 'LIBRARY REXX correxxt_queue_name'
 
 /* r[class.rexxqueue.delete] and r[class.rexxqueue.delete.sends] */
 ::method delete
@@ -98,7 +98,7 @@
   expose limit givenLimit
   if arg() > 1 then raise syntax 93.902 array (1)
   if arg(1, 'O') then raise syntax 93.901 array (1)
-  limit = self~interrexx_size(arg(1), 1)
+  limit = self~correxxt_size(arg(1), 1)
   givenLimit = arg(1)
   self~init:super
 
@@ -110,10 +110,10 @@
 
 /* r[class.circularqueue.deviation.183]: numeric sizes also use the STRING
    fallback. Return the checked text so callers can retain its spelling. */
-::method interrexx_size private
+::method correxxt_size private
   use arg value, position
   numeric digits 40
-  text = self~interrexx_text(value, 1)
+  text = self~correxxt_text(value, 1)
   if .nil \== text then do
     if datatype(text, 'W') & text >= 0 & text <= 999999999 then return text
   end
@@ -121,7 +121,7 @@
 
 /* r[class.index.string]: operate on a String subclass's own bytes, even if
    it overrides the type inquiry or makeString. */
-::method interrexx_text private
+::method correxxt_text private
   use arg value, numericArgument = 0
   if value~isInstanceOf:.Object(.string) then return value~makeString:.string
   text = value~request('STRING')
@@ -131,16 +131,16 @@
 
 /* r[class.circularqueue.order]: keep the order spelling for string's
    makeArray send. */
-::method interrexx_order private
+::method correxxt_order private
   use arg value, position
-  order = self~interrexx_text(value)
+  order = self~correxxt_text(value)
   if .nil == order then raise syntax 88.909 array (position)
   if order~caselessStartsWith('F') | order~caselessStartsWith('L') then return order
   raise syntax 93.914 array (2, 'FL', order)
 
 /* r[class.circularqueue.queue]: only a leading U makes the option Unique. */
-::method interrexx_unique private
-  text = self~interrexx_text(arg(1))
+::method correxxt_unique private
+  text = self~correxxt_text(arg(1))
   if .nil == text then raise syntax 88.909 array (2)
   return text~caselessMatchChar(1, 'u')
 
@@ -152,7 +152,7 @@
   if arg(1, 'O') then raise syntax 93.903 array (1)
   item = arg(1)
   unique = 0
-  if arg(2, 'E') then unique = self~interrexx_unique(arg(2))
+  if arg(2, 'E') then unique = self~correxxt_unique(arg(2))
   if 1 > limit then return .nil
   if unique then do
     do while self~hasItem(item)
@@ -171,7 +171,7 @@
   if arg(1, 'O') then raise syntax 93.903 array (1)
   item = arg(1)
   unique = 0
-  if arg(2, 'E') then unique = self~interrexx_unique(arg(2))
+  if arg(2, 'E') then unique = self~correxxt_unique(arg(2))
   if 1 > limit then return .nil
   if unique then do
     do while self~hasItem(item)
@@ -207,9 +207,9 @@
   if arg() > 2 then raise syntax 93.902 array (2)
   if arg() == 0 then raise syntax 93.901 array (1)
   if arg(1, 'O') then raise syntax 93.903 array (1)
-  new = self~interrexx_size(arg(1), 1)
+  new = self~correxxt_size(arg(1), 1)
   order = 'F'
-  if arg(2, 'E') then order = self~interrexx_order(arg(2), 2)
+  if arg(2, 'E') then order = self~correxxt_order(arg(2), 2)
   fifo = order~caselessStartsWith('F')
   count = self~items
   if count > new then do
@@ -227,7 +227,7 @@
 ::method makeArray
   if arg() > 1 then raise syntax 93.902 array (1)
   order = 'F'
-  if arg(1, 'E') then order = self~interrexx_order(arg(1), 1)
+  if arg(1, 'E') then order = self~correxxt_order(arg(1), 1)
   if order~caselessStartsWith('F') then return self~makeArray:super
   copy = self~copy
   count = copy~items
@@ -240,7 +240,7 @@
 ::method supplier
   if arg() > 1 then raise syntax 93.902 array (1)
   order = 'F'
-  if arg(1, 'E') then order = self~interrexx_order(arg(1), 1)
+  if arg(1, 'E') then order = self~correxxt_order(arg(1), 1)
   if order~caselessStartsWith('F') then return self~supplier:super
   copy = self~copy
   count = copy~items
@@ -256,7 +256,7 @@
 ::method string
   if arg() > 2 then raise syntax 93.902 array (2)
   order = 'F'
-  if arg(2, 'E') then order = self~interrexx_order(arg(2), 2)
+  if arg(2, 'E') then order = self~correxxt_order(arg(2), 2)
   lines = self~makeArray(order)
   if arg(1, 'E') then delimiter = arg(1)
   else delimiter = ','
@@ -275,7 +275,7 @@
   size = limit + 0
   count = size
   if arg(2, 'E') then do
-    text = self~interrexx_size(arg(2), 2)
+    text = self~correxxt_size(arg(2), 2)
     count = text + 0
     if count > size then count = size
   end
@@ -294,7 +294,7 @@
 /* The list a set operation reads its argument as: the argument itself when
    it answers 1 to isA with Collection, and else what its makeArray answers
    (r[class.orderedcollection.operand]). */
-::method interrexx_operand private
+::method correxxt_operand private
   other = arg(1)
   answer = other~isA(.collection)
   if \answer~isInstanceOf(.string) then raise syntax 93.948 array (1)
@@ -310,7 +310,7 @@ notlist:
 
 /* Sends a message with no argument to a list, an object that does not
    understand it being a 93.948 (the same rule). */
-::method interrexx_ask private
+::method correxxt_ask private
   signal on syntax name notlist
   return arg(1)~send(arg(2))
 notlist:
@@ -318,9 +318,9 @@ notlist:
   raise propagate
 
 /* The items of a list as an array, as DO OVER reads them. */
-::method interrexx_items private
+::method correxxt_items private
   items = .array~new
-  do item over self~interrexx_ask(arg(1), 'ALLITEMS')
+  do item over self~correxxt_ask(arg(1), 'ALLITEMS')
     items~append(item)
   end
   return items
@@ -331,13 +331,13 @@ notlist:
   if arg() > 1 then raise syntax 93.902 array (1)
   if arg() == 0 then raise syntax 93.901 array (1)
   answer = self~copy
-  list = self~interrexx_operand(arg(1))
-  sum = self~items + self~interrexx_ask(list, 'ITEMS')
+  list = self~correxxt_operand(arg(1))
+  sum = self~items + self~correxxt_ask(list, 'ITEMS')
   if sum > limit then do
-    sum = self~items + self~interrexx_ask(list, 'ITEMS')
+    sum = self~items + self~correxxt_ask(list, 'ITEMS')
     answer~resize(sum)
   end
-  do item over self~interrexx_items(list)
+  do item over self~correxxt_items(list)
     answer~append(item)
   end
   return answer
@@ -347,9 +347,9 @@ notlist:
   if arg() > 1 then raise syntax 93.902 array (1)
   if arg() == 0 then raise syntax 93.901 array (1)
   work = self~copy
-  list = self~interrexx_operand(arg(1))
+  list = self~correxxt_operand(arg(1))
   answer = self~class~new(limit)
-  do item over self~interrexx_items(list)
+  do item over self~correxxt_items(list)
     if work~hasItem(item) then do
       answer~append(item)
       work~removeItem(item)
@@ -363,9 +363,9 @@ notlist:
   if arg() == 0 then raise syntax 93.901 array (1)
   left = self~allItems
   work = self~copy
-  list = self~interrexx_operand(arg(1))
+  list = self~correxxt_operand(arg(1))
   found = .array~new
-  do item over self~interrexx_items(list)
+  do item over self~correxxt_items(list)
     if work~hasItem(item) then do
       work~removeItem(item)
       left~removeItem(item)

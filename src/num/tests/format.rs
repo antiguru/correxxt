@@ -1,5 +1,5 @@
-use interrexx_inventory::errors::expand;
-use interrexx_num::{Form, FormatError, Number};
+use correxxt_inventory::errors::expand;
+use correxxt_num::{Form, FormatError, Number};
 
 fn n(s: &str) -> Number {
     Number::parse(s).unwrap()
@@ -948,7 +948,7 @@ fn trunc_defaults_places_to_zero() {
 // `cargo test` runs tests concurrently, so together they peak at 12.5 GB
 // resident -- measured. That is more than a CI runner has, and `bsd.yml`
 // runs its suite inside a VM on top of one. They are ignored by default and
-// run with `cargo test -p interrexx-num --test format -- --ignored`. Ignoring
+// run with `cargo test -p correxxt-num --test format -- --ignored`. Ignoring
 // them rather than deleting them is deliberate: they are the only direct
 // proof that the arithmetic no longer overflows at these magnitudes, and
 // nothing cheaper reaches the same code path, since any input large enough

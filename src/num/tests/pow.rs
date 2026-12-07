@@ -1,4 +1,4 @@
-use interrexx_num::{ArithError, Number};
+use correxxt_num::{ArithError, Number};
 
 fn n(s: &str) -> Number {
     Number::parse(s).unwrap()

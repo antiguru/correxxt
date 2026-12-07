@@ -1,9 +1,9 @@
 //! Parse throughput on the library program the interpreter parses at every
-//! start (`interrexx_lib::LIBRARY`).
+//! start (`correxxt_lib::LIBRARY`).
 
+use correxxt_cast::CastFrom;
+use correxxt_parse::{DirectiveKind, parse_program};
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
-use interrexx_cast::CastFrom;
-use interrexx_parse::{DirectiveKind, parse_program};
 use std::time::Duration;
 
 /// Total instructions inside a directive's own body, 0 for a directive with
@@ -19,19 +19,19 @@ fn body_len(kind: &DirectiveKind) -> usize {
 
 fn parse(c: &mut Criterion) {
     let mut group = c.benchmark_group("parse");
-    // Matches the settings `interrexx-bench` and `interrexx-num` use
+    // Matches the settings `correxxt-bench` and `correxxt-num` use
     // (`src/bench/benches/interpreter.rs`, `src/num/benches/arith.rs`), and
     // for the same reason: criterion's defaults (sample_size 100, 5s
     // measurement) cost more time than this measurement is worth.
     // Matching them keeps this run's methodology comparable with the other
-    // benchmarks' -- `perf-baseline.md` has no row for `interrexx-parse`, so
+    // benchmarks' -- `perf-baseline.md` has no row for `correxxt-parse`, so
     // "comparable" means the settings agree, not that this number is checked
     // against a value recorded there.
     group.sample_size(10);
     group.warm_up_time(Duration::from_millis(500));
     group.measurement_time(Duration::from_secs(30));
 
-    let library = &interrexx_lib::LIBRARY;
+    let library = &correxxt_lib::LIBRARY;
     group.throughput(criterion::Throughput::Bytes(u64::cast_from(
         library.source.len(),
     )));

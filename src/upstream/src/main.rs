@@ -1,12 +1,12 @@
-//! `interrexx-upstream write` rewrites the checked-in interface tables from
-//! the pinned ooRexx tree (`$REXX_UPSTREAM`). `interrexx-upstream check`
+//! `correxxt-upstream write` rewrites the checked-in interface tables from
+//! the pinned ooRexx tree (`$REXX_UPSTREAM`). `correxxt-upstream check`
 //! derives them in memory and exits non-zero, printing the difference, when a
 //! checked-in table is not what the tree gives.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-use interrexx_upstream::{builtins, classes, difference, errors};
+use correxxt_upstream::{builtins, classes, difference, errors};
 
 /// One checked-in table: where it lives (relative to the `src` directory)
 /// and how to derive its text from the source tree.
@@ -53,7 +53,7 @@ fn main() -> ExitCode {
         Some("write") => true,
         Some("check") => false,
         _ => {
-            eprintln!("usage: interrexx-upstream (write | check)");
+            eprintln!("usage: correxxt-upstream (write | check)");
             return ExitCode::from(2);
         }
     };
@@ -83,7 +83,7 @@ fn main() -> ExitCode {
         }
     }
     if failed {
-        eprintln!("run `cargo run -p interrexx-upstream -- write` and commit the result");
+        eprintln!("run `cargo run -p correxxt-upstream -- write` and commit the result");
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS

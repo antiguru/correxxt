@@ -2,8 +2,8 @@
 //! conservation, absolute committed literals, a real floor, and the ooTest
 //! revision the literals were measured at.
 
-use interrexx_extract::find_test_groups;
-use interrexx_extract::keyword::{DropReason, count_assert_same, extract_keyword};
+use correxxt_extract::find_test_groups;
+use correxxt_extract::keyword::{DropReason, count_assert_same, extract_keyword};
 use std::path::{Path, PathBuf};
 
 /// The ooTest revision every absolute literal below was measured at. Named
@@ -296,7 +296,7 @@ fn the_committed_group_list_matches_the_checkout() {
 // extractor never had to model any of them.
 // ---------------------------------------------------------------------------
 
-fn one_body(source: &str) -> interrexx_extract::keyword::KeywordExtraction {
+fn one_body(source: &str) -> correxxt_extract::keyword::KeywordExtraction {
     extract_keyword("G", source)
 }
 
@@ -409,7 +409,7 @@ fn an_assertion_inside_a_comment_is_accounted_as_a_drop_not_rewritten() {
     assert!(program.contains("/* nnn *-* self~assertSame(\"?A\", trace())"));
     assert_eq!(
         program
-            .matches(interrexx_extract::keyword::ASSERTION_MARKER)
+            .matches(correxxt_extract::keyword::ASSERTION_MARKER)
             .count(),
         1,
         "the commented-out call was rewritten as if it were code: {program}"
@@ -417,7 +417,7 @@ fn an_assertion_inside_a_comment_is_accounted_as_a_drop_not_rewritten() {
 }
 
 /// The measurement behind keeping comments rather than stripping them, as a
-/// test rather than only as prose in [`interrexx_extract::keyword`]'s own doc.
+/// test rather than only as prose in [`correxxt_extract::keyword`]'s own doc.
 #[test]
 fn a_comment_inside_an_operand_is_kept_verbatim_not_turned_into_a_blank() {
     let abutted = one_body("::method test_1\n   self~assertSame(x, (1/**/05))\n");
@@ -650,7 +650,7 @@ fn the_population_choices_price_is_reproduced_by_an_independent_rule() {
         let bytes =
             std::fs::read(&path).unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
         let source = String::from_utf8_lossy(&bytes);
-        for method in interrexx_extract::extract(&source) {
+        for method in correxxt_extract::extract(&source) {
             let body = strip(&method.body);
             let calls = count_assert_same(&body);
             if calls == 0 {

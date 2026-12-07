@@ -1,7 +1,7 @@
 //! A live handle resolves; one that outlived its activation misses.
 
-use interrexx_api::handles::{HandleSpace, Table};
-use interrexx_core::{
+use correxxt_api::handles::{HandleSpace, Table};
+use correxxt_core::{
     Body, Decoded, GENERATION_MAX, Heap, ObjRef, RootSet, SMALL_INT_MAX, SMALL_INT_MIN,
 };
 

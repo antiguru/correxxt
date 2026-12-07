@@ -140,7 +140,7 @@ done:
    entry points. */
 ::method query
   use strict arg request
-  text = self~interrexx_value(request)~translate(' ', '09'x)
+  text = self~correxxt_value(request)~translate(' ', '09'x)
   parse upper var text word rest
   rest = rest~strip
   select
@@ -169,7 +169,7 @@ done:
   /* A tab separates words as a blank does (r[bif.stream.command]); what
      follows the word goes on as it was written. */
   white = ' ' || '09'x
-  text = self~interrexx_value(command)
+  text = self~correxxt_value(command)
   start = text~verify(white, 'N')
   if start = 0 then text = ''
   else text = text~substr(start)
@@ -205,7 +205,7 @@ done:
    string, as the one of a STRING method that answers an object with no
    string value, reads as the string of .nil, which no word or command
    starts with (r[class.stream.args.objects]). */
-::method interrexx_value private
+::method correxxt_value private
   use arg value
   /* An instance of a String subclass is read by its own characters
      (Deviation 109). */
@@ -222,7 +222,7 @@ done:
    argument position `n`: read through makeString as the option of open is,
    so an object with no such method, and .nil, raise 88.909
    (r[class.stream.deviation.183]). */
-::method interrexx_option private
+::method correxxt_option private
   use arg value, n
   if value~isInstanceOf(.string) then return value~makeString:.string
   text = value~request('STRING')
@@ -242,7 +242,7 @@ done:
   if arg() = 0 then kind = 'L'
   else do
     option = arg(1)
-    letter = self~interrexx_option(option, 1)~left(1)~translate
+    letter = self~correxxt_option(option, 1)~left(1)~translate
     if letter == 'L' then kind = 'L'
     else if letter == 'C' then kind = 'C'
     else raise syntax 93.915 array ('CL', option)
@@ -271,7 +271,7 @@ done:
 ::method arrayOut
   expose stream_name
   use strict arg collection, option = 'L'
-  letter = self~interrexx_option(option, 2)~left(1)~translate
+  letter = self~correxxt_option(option, 2)~left(1)~translate
   if letter \== 'L' & letter \== 'C' then raise syntax 93.0
   items = collection~request('ARRAY')
   if .nil == items then raise syntax 98.913 array (collection)

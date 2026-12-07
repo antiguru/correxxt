@@ -1080,7 +1080,7 @@ say n 'calls,' extra 'sent more than one message to the receiver'
 
 r[class.directory.deviation.29]
 An assignment to a name that gives no value, `d~"A="()`, or the same through
-`sendWith`, is refused: interrexx ends the program with exit code 120. ooRexx
+`sendWith`, is refused: correxxt ends the program with exit code 120. ooRexx
 stores an unrelated leftover object at the entry. A direct call of
 [`unknown`](r:class.directory.unknown) with a name that ends in `=` and an
 argument array that holds no item, `d~unknown('A=', .array~new(3))`, is

@@ -1434,7 +1434,7 @@ lines rule](r:class.traceobject.lines) says. When the destination refuses it by
 raising a condition, the clause may have done its own work before the line is
 written, as [Deviation 50](r:instr.trace.deviation.50) states; ooRexx raises
 the condition before applying that effect. In the example the destination
-refuses the `TO` line of a controlled `DO`. Interrexx has bound the variable
+refuses the `TO` line of a controlled `DO`. Correxxt has bound the variable
 by then and ooRexx keeps its old value. Both collect the refused line.
 
 ```rexx

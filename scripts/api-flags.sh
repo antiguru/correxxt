@@ -13,7 +13,7 @@ api_stamp() {
 
 # What the host's linker and loader do differently, one definition per host:
 #
-# * api_dylib: the shared-library suffix, which interrexx looks a library up by (`lib<name>.so`,
+# * api_dylib: the shared-library suffix, which correxxt looks a library up by (`lib<name>.so`,
 #   or `lib<name>.dylib` on macOS), and api_versioned, the versioned names the two API libraries
 #   run under.
 # * api_rpath DIR: sets the array api_rpath_flags to the link flags that make a product search DIR

@@ -336,7 +336,7 @@ interpreter runs is the only instance of its process, as it is unless an
 extension creates another, the unloaders of its libraries run when it ends.
 An unloader runs as part of that last instance's termination, so what it writes
 goes to that instance's output and error streams. A host that runs several
-programs in one process through the `interrexx` Rust crate runs each as an
+programs in one process through the `correxxt` Rust crate runs each as an
 instance of the process, and they share one round of loads. The process holds
 one copy of a library and of its static storage, as [the shared-load
 rule](r:native.loading.shared) says, so a library is loaded once for all of

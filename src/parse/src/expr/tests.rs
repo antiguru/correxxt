@@ -3,7 +3,7 @@
 
 use std::cell::RefCell;
 
-use interrexx_inventory::errors::{E35_912, E35_918, E35_929};
+use correxxt_inventory::errors::{E35_912, E35_918, E35_929};
 
 use crate::clause::split_clauses;
 use crate::exprs::{Bounds, ExprId, ExprView, Exprs};

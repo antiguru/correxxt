@@ -3,7 +3,7 @@
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 
 use super::{ClientId, Outcome, fold};
 use crate::message::code::*;

@@ -4,16 +4,16 @@ use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 
-use interrexx_api::ffi::ThreadContext;
-use interrexx_api::handles::Table;
-use interrexx_api::invoke;
-use interrexx_api::layout::POINTER;
-use interrexx_api::load::{self, NativeMethodEntry, NativeRoutineEntry};
-use interrexx_api::values::{
+use correxxt_api::ffi::ThreadContext;
+use correxxt_api::handles::Table;
+use correxxt_api::invoke;
+use correxxt_api::layout::POINTER;
+use correxxt_api::load::{self, NativeMethodEntry, NativeRoutineEntry};
+use correxxt_api::values::{
     Activation, CStringPool, Class, Constants, Conversion, Failure, Host, Numeric,
     OPTIONAL_ARGUMENT, Raised, code,
 };
-use interrexx_core::{BehaviourHandle, Body, Bytes, Heap, ObjRef, RootSet};
+use correxxt_core::{BehaviourHandle, Body, Bytes, Heap, ObjRef, RootSet};
 
 /// `Rexx_Error_Invalid_template`, which
 /// `RegExp_Init` raises for an expression it cannot parse.
@@ -105,7 +105,7 @@ impl Interpreter {
             heap,
             cself: None,
             variables: Vec::new(),
-            locals: Table::new(&interrexx_api::handles::HandleSpace::new()),
+            locals: Table::new(&correxxt_api::handles::HandleSpace::new()),
             digits: 9,
             doubles: Vec::new(),
             null_string,

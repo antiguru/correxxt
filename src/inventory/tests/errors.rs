@@ -1,5 +1,5 @@
-use interrexx_cast::CastFrom;
-use interrexx_inventory::errors;
+use correxxt_cast::CastFrom;
+use correxxt_inventory::errors;
 
 #[test]
 fn every_message_of_the_table_is_present() {
@@ -73,9 +73,9 @@ fn a_message_with_no_placeholder_takes_no_inserts() {
 }
 
 /// The checked-in table the constants' arities are generated from.
-fn table() -> interrexx_upstream::errors::Table {
+fn table() -> correxxt_upstream::errors::Table {
     let text = std::fs::read_to_string("data/errors.tsv").expect("data/errors.tsv is checked in");
-    interrexx_upstream::errors::Table::from_tsv(&text)
+    correxxt_upstream::errors::Table::from_tsv(&text)
 }
 
 #[test]
@@ -102,7 +102,7 @@ fn a_rendered_position_never_exceeds_the_insert_count() {
 #[test]
 fn every_overridden_row_carries_its_override() {
     let table = table();
-    for &(code, n) in interrexx_upstream::errors::ARITY_OVERRIDES {
+    for &(code, n) in correxxt_upstream::errors::ARITY_OVERRIDES {
         let row = table
             .rows
             .iter()

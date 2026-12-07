@@ -1,4 +1,4 @@
-# Using interrexx
+# Using correxxt
 
 ## Install
 
@@ -6,11 +6,11 @@ The source build needs Cargo and Rust 1.95 or later. On Debian, use
 `cargo-deb` to build an installable package.
 
 ```sh
-git clone https://github.com/antiguru/interrexx.git
-cd interrexx
+git clone https://github.com/antiguru/correxxt.git
+cd correxxt
 cargo install cargo-deb --locked
-cargo deb -p interrexx
-sudo apt install ./target/debian/interrexx_*.deb
+cargo deb -p correxxt
+sudo apt install ./target/debian/correxxt_*.deb
 ```
 
 The package replaces an installed `oorexx` package because both install
@@ -28,7 +28,7 @@ cargo build --release --locked
 The commands are in `target/release` from the repository root. On
 Windows, run `.\target\release\rexx.exe -v` from the repository root. For the examples
 below, put that binary directory on your `PATH` or use full paths to the
-interrexx commands.
+correxxt commands.
 
 ## Run a program
 
@@ -56,7 +56,7 @@ rexx hello.rxo Ada
 ```
 
 `rexxc` replaces an existing output file, so use a distinct output path.
-interrexx and ooRexx refuse each other's compiled images. Keep the source
+correxxt and ooRexx refuse each other's compiled images. Keep the source
 and compile it with the interpreter you will use to run it.
 [Invocation](../spec/src/environment/invocation.md#programs-without-source)
 
@@ -108,11 +108,11 @@ counts as a major one, as Cargo reads it.
 - **The C API** keeps ooRexx's promise and adds none of its own. The headers
   in `include/` declare the names that the pinned ooRexx's headers declare.
   An extension built against the headers of an earlier release loads and
-  runs on a later one. When interrexx follows a newer ooRexx, the interface
+  runs on a later one. When correxxt follows a newer ooRexx, the interface
   versions may rise, and the members that an earlier interface version has
   stay where they are. The libraries keep the names `librexx.so.4` and
   `librexxapi.so.4` until ooRexx changes them.
-- **The Rust crates**: their public API. `interrexx` is the crate to embed;
+- **The Rust crates**: their public API. `correxxt` is the crate to embed;
   the other crates are its parts.
 - **The command line and environment.** The `rexx` and `rexxc` forms that the
   specification describes, `-u` among them, and the environment variables it
@@ -129,7 +129,7 @@ counts as a major one, as Cargo reads it.
   - `REXX_API_IDLE_MS`, a number of milliseconds, replaces the time `rxapi`
     waits for a first connection before it stops.
 
-  Other `REXX_` variables that interrexx sets or reads, and that neither the
+  Other `REXX_` variables that correxxt sets or reads, and that neither the
   specification nor this page names, are internal.
 - **Compiled images** are not promised to work across releases. Any release
   may refuse an image that another release wrote, with `SYNTAX 3.903`. Keep
@@ -148,6 +148,6 @@ counts as a major one, as Cargo reads it.
   [macOS tests](../.github/workflows/macos-nightly.yml),
   [Windows checks](../.github/workflows/windows-check.yml)
 
-See the [language specification](https://antiguru.github.io/interrexx/spec/main/)
+See the [language specification](https://antiguru.github.io/correxxt/spec/main/)
 for the full reference and the [deviation list](../spec/src/deviations.md)
 for other differences.

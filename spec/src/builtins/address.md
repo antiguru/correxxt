@@ -105,7 +105,7 @@ say '['address()']'
 ```
 
 > **Note.** The reference manual says trailing whitespace is removed from the
-> result. Neither interrexx nor ooRexx does so, and this rule matches them.
+> result. Neither correxxt nor ooRexx does so, and this rule matches them.
 
 r[bif.address.swap]
 The [ADDRESS instruction](r:instr.address.form.bare) with no operand makes the

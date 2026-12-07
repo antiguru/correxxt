@@ -9,7 +9,7 @@
 //! here parses their text.
 //!
 //! The dump takes no export's address where it would be evaluated, so it links against no
-//! library: `interrexx-capi`'s `tests/link.rs` links every export as C and as C++.
+//! library: `correxxt-capi`'s `tests/link.rs` links every export as C and as C++.
 //!
 //! The dump compiles against the repository's own headers (`include/`, generated from the same
 //! Rust definitions by `src/header.rs`), so the generator is checked against Rust. The tests named
@@ -21,13 +21,13 @@
 //! `size_t`, `stringsize_t` and `logical_t` alike; they are one C type on this platform, and
 //! the dump's typedef facts check each of them separately.
 
-use interrexx_api::constants::{
+use correxxt_api::constants::{
     API_VERSIONS, ARGUMENT_TYPEDEFS, CConstant, CLASSIC_CONSTANTS, CLASSIC_LIMITS, ENTRY_CONSTANTS,
     ENVIRONMENT_KINDS, OPTION_NAMES, argument_type_names, error_code, has_error_code,
     optional_argument_types, value_codes,
 };
-use interrexx_api::exports::{Declared, EXPORTS, export_types, pointer_types};
-use interrexx_api::layout::{
+use correxxt_api::exports::{Declared, EXPORTS, export_types, pointer_types};
+use correxxt_api::layout::{
     CMember, CONSTRXSTRING, CallContextInterface, EXIT_FLAG_BITS, ExitContextInterface, ExitFlags,
     IORedirectorInterface, MethodContextInterface, REXXDATETIME, RXCMDHST_PARM, RXFNCCAL_PARM,
     RXHLTTST_PARM, RXMSQNAM_PARM, RXMSQPLL_PARM, RXMSQPSH_PARM, RXMSQSIZ_PARM, RXOFNCCAL_PARM,
@@ -40,7 +40,7 @@ use interrexx_api::layout::{
     RexxThreadInterface, SHVBLOCK, ValueDescriptor, ValueUnion, api_handler_types, c_handler_types,
     logical_t, stringsize_t, wholenumber_t,
 };
-use interrexx_upstream::errors::Table as ErrorTable;
+use correxxt_upstream::errors::Table as ErrorTable;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::mem::{align_of, offset_of, size_of};
@@ -524,7 +524,7 @@ macro_rules! integer_typedef {
 // spec: native.header.scalars native.header.handles native.header.platform
 // spec: native.header.platform.unix
 fn typedefs() -> Vec<Typedef> {
-    use interrexx_api::layout::{
+    use correxxt_api::layout::{
         CSTRING, PCONSTRXSTRING, PEXIT, POINTER, PRXSTRING, PRXSYSEXIT, PSHVBLOCK, REXXPFN,
         RexxArrayObject, RexxBufferObject, RexxBufferStringObject, RexxClassObject,
         RexxDirectoryObject, RexxMethodObject, RexxMutableBufferObject, RexxObjectPtr,
@@ -615,7 +615,7 @@ fn expected_type(check: &TypeCheck) -> String {
     let expected = c_member_type(check.rust);
     if check.thread_parameter && cfg!(all(target_os = "linux", target_pointer_width = "32")) {
         assert_eq!(
-            size_of::<interrexx_api::layout::thread_id_t>(),
+            size_of::<correxxt_api::layout::thread_id_t>(),
             size_of::<u32>()
         );
         return expected.replace(", uint32_t)", ", pthread_t)");
@@ -657,7 +657,7 @@ fn type_checks() -> Vec<TypeCheck> {
         });
     }
     {
-        use interrexx_api::layout::{PCONSTRXSTRING, PEXIT, PRXSTRING, PRXSYSEXIT, PSHVBLOCK};
+        use correxxt_api::layout::{PCONSTRXSTRING, PEXIT, PRXSTRING, PRXSYSEXIT, PSHVBLOCK};
         for (name, rust) in [
             ("PRXSTRING", std::any::type_name::<PRXSTRING>()),
             ("PCONSTRXSTRING", std::any::type_name::<PCONSTRXSTRING>()),
@@ -674,7 +674,7 @@ fn type_checks() -> Vec<TypeCheck> {
         }
     }
     {
-        use interrexx_api::layout::{
+        use correxxt_api::layout::{
             CSTRING, POINTER, RexxArrayObject, RexxClassObject, RexxObjectPtr,
         };
         // spec: native.header.special-types
@@ -745,7 +745,7 @@ fn constants() -> Vec<CConstant> {
             out.push(CConstant {
                 name: format!("Rexx_{}", row.symbol).into(),
                 value: error_code(row.major, row.sub),
-                form: interrexx_api::constants::Form::Decimal,
+                form: correxxt_api::constants::Form::Decimal,
             });
         }
     }
@@ -1303,7 +1303,7 @@ int main(void) {{
 fn the_type_mapping_spells_a_function_member() {
     assert_eq!(
         c_member_type(
-            "unsafe extern \"C\" fn(*mut interrexx_api::layout::RexxThreadContext_, *mut *mut interrexx_api::layout::RexxThreadContext_, *const i8, usize) -> *mut interrexx_api::layout::RexxObjectPtr_"
+            "unsafe extern \"C\" fn(*mut correxxt_api::layout::RexxThreadContext_, *mut *mut correxxt_api::layout::RexxThreadContext_, *const i8, usize) -> *mut correxxt_api::layout::RexxObjectPtr_"
         ),
         "RexxObjectPtr (*)(RexxThreadContext *, RexxThreadContext **, const char *, size_t)"
     );

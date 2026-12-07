@@ -6,7 +6,7 @@
 
 use std::io::{self, Read};
 
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 
 use super::{Item, Macro, Registered, Registry, Reply, Request, Timestamp};
 

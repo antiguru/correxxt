@@ -22,7 +22,7 @@ that holds no source](#programs-without-source), which `rexx` then runs.
 > **Note.** The test harness starts each example's program without any words
 > of its own, so an example cannot show the words of the command. The rules
 > about them are tested by the recorded runs of the command in
-> `src/interrexx/tests/rexx_command/cases`, which run interrexx and
+> `src/correxxt/tests/rexx_command/cases`, which run correxxt and
 > ooRexx on the same words and compare what they write and their status; each
 > such rule is cited there. The examples of this page show what a program sees
 > when it was started without words, and what happens when it ends.
@@ -405,11 +405,11 @@ main
 > A program that the test harness starts cannot run `rexxc`, so the
 > rules of this section have no examples. Each is tested by recorded runs of
 > `rexxc` and of `rexx` on both interpreters, in
-> `src/interrexx/tests/rexxc/cases` and
-> `src/interrexx/tests/compiled/cases`, and by the tests of `rexxc.rs`
+> `src/correxxt/tests/rexxc/cases` and
+> `src/correxxt/tests/compiled/cases`, and by the tests of `rexxc.rs`
 > and `compiled.rs`, which run both interpreters on copies of their images
 > whose base64 text is laid out anew or holds a character that is not base64,
-> and interrexx alone on images that are cut, extended or changed ([Deviation
+> and correxxt alone on images that are cut, extended or changed ([Deviation
 > 153](r:env.invocation.deviation.153)); each rule is cited there.
 
 ### What rexxc takes
@@ -626,7 +626,7 @@ its code runs ([Deviation 153](r:env.invocation.deviation.153)).
 ## Deviations
 
 r[env.invocation.deviation.96]
-The version banner that `-v` prints names interrexx, its version, the ooRexx
+The version banner that `-v` prints names correxxt, its version, the ooRexx
 version it follows and its licence, and none of ooRexx's product, copyright
 or licence lines ([Deviation
 96](../deviations.md#96-version-and-library-banners)). Its other two lines,

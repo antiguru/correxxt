@@ -6,8 +6,8 @@
 //! exactly (see `ArithError::message`'s doc comment) -- those two tests pin
 //! the closest achievable approximation, not a byte-exact match.
 
-use interrexx_inventory::errors::expand;
-use interrexx_num::{ArithError, DivOp, Number};
+use correxxt_inventory::errors::expand;
+use correxxt_num::{ArithError, DivOp, Number};
 
 fn n(s: &str) -> Number {
     Number::parse(s).unwrap()
@@ -237,10 +237,10 @@ fn sub_codes_major_half_agrees_with_code_on_every_variant() {
 }
 
 /// `sub_code()` pinned directly against the oracle for the two variants
-/// `interrexx`'s `From<ArithError> for Raised` needs first --
+/// `correxxt`'s `From<ArithError> for Raised` needs first --
 /// `DivideByZero` and `PowerExponentNotWhole`, verified
 /// against `1/0`/`1//0` and `2**2.5`. Pinned here, through the real
-/// accessor, so a regression shows up in `interrexx-num` itself rather than
+/// accessor, so a regression shows up in `correxxt-num` itself rather than
 /// only in whichever crate copies the numbers.
 #[test]
 fn sub_code_is_42_3_for_divide_by_zero_and_26_8_for_power_exponent_not_whole() {

@@ -1,4 +1,4 @@
-use interrexx_extract::extract;
+use correxxt_extract::extract;
 
 const SAMPLE: &str = r#"
 ::class "Demo.testGroup" subclass ooTestCase public

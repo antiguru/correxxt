@@ -1,6 +1,6 @@
 //! `MethodDict`: a flat name-to-method map plus scope ordering.
 
-use interrexx_core::{MethodId, NameMap, ObjRef};
+use correxxt_core::{MethodId, NameMap, ObjRef};
 use std::collections::BTreeSet;
 use std::collections::hash_map::Entry;
 use std::rc::Rc;

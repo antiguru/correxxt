@@ -1,6 +1,6 @@
 //! `message`, `line`, and how the inserts reach the message.
 
-use interrexx_inventory::errors::{
+use correxxt_inventory::errors::{
     E7_1, E8_2, E10_1, E13_1, E25_901, E36_901, E99_943, Msg, expand, lookup, substitute,
 };
 

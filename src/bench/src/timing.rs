@@ -7,7 +7,7 @@ use std::io;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use interrexx_cast::CastLossy;
+use correxxt_cast::CastLossy;
 
 /// What a timed run does with the child's standard output and standard error.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

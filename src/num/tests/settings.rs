@@ -1,5 +1,5 @@
-use interrexx_inventory::errors::expand;
-use interrexx_num::{Form, Settings, SettingsError};
+use correxxt_inventory::errors::expand;
+use correxxt_num::{Form, Settings, SettingsError};
 
 #[test]
 fn the_defaults_are_the_ones_the_interpreter_starts_with() {

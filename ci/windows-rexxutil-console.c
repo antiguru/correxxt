@@ -128,7 +128,7 @@ int wmain(int argc, wchar_t **argv)
      * Send it only after seeing that window, then verify that halting the
      * Rexx activity closes the box while the interpreter stays alive. */
     wchar_t title[128];
-    swprintf_s(title, _countof(title), L"interrexx-rexxutil-dialog-%lu", child.dwProcessId);
+    swprintf_s(title, _countof(title), L"correxxt-rexxutil-dialog-%lu", child.dwProcessId);
     HWND dialog = NULL;
     for (int i = 0; i < 150 && dialog == NULL; ++i) {
         if (WaitForSingleObject(child.hProcess, 30) != WAIT_TIMEOUT) {

@@ -1,6 +1,6 @@
 //! `ADDRESS` and the redirections of its `WITH` clause.
 
-use interrexx_inventory::errors::{
+use correxxt_inventory::errors::{
     E20_932, E20_933, E25_930, E25_931, E25_932, E25_933, E25_934, E35_914, E35_935,
 };
 

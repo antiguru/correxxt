@@ -5,8 +5,8 @@
 //! Run with `REXX_HEADERS_REFRESH=1` to write the generated sections into the
 //! files instead of comparing; the hand-written text around them is kept.
 
-use interrexx_api::header::{ErrorRow, files, sections, splice};
-use interrexx_upstream::errors::Table;
+use correxxt_api::header::{ErrorRow, files, sections, splice};
+use correxxt_upstream::errors::Table;
 use std::path::PathBuf;
 
 /// The repository's `include/` directory.

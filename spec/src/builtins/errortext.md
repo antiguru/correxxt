@@ -425,6 +425,6 @@ say c~code (errortext(c~code, c~additional) == c~message)
 
 > **Note.** The ANSI draft (9.5.5) gives ERRORTEXT a second argument, `S`,
 > that selects the standard English text. ooRexx's second argument is the one
-> of values above, and interrexx takes that one: `S` is a string, so it stands
-> for one value. The texts are interrexx's own and are not specified.
+> of values above, and correxxt takes that one: `S` is a string, so it stands
+> for one value. The texts are correxxt's own and are not specified.
 

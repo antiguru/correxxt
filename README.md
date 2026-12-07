@@ -1,4 +1,4 @@
-# interrexx
+# correxxt
 
 A Rust implementation of the ooRexx language. Behaviour is defined differentially: output must match the C++ ooRexx interpreter byte for byte, apart from the deviations in `spec/src/deviations.md`.
 
@@ -14,21 +14,21 @@ ooRexx, see the [user guide](docs/user-guide.md).
 On Linux and macOS, build the workspace. The Windows command is below.
 
 ```sh
-git clone https://github.com/antiguru/interrexx
-cd interrexx
+git clone https://github.com/antiguru/correxxt
+cd correxxt
 cargo build --release
 ```
 
 The build needs no submodule. Run `target/release/rexx` from the build or install it with
 its companion interpreter library. Building only the `rexx` binary, or using
-`cargo install interrexx` on its own, does not install the library.
+`cargo install correxxt` on its own, does not install the library.
 
 ### Windows and macOS installs
 
 On Windows, build the launcher, SDK DLLs, and RXAPI daemon from the repository root.
 
 ```powershell
-cargo build --locked --release -p interrexx -p interrexx-capi -p interrexx-capi-rxapi -p interrexx-rxapi --lib --bin rexx --bin rxapi
+cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bin rexx --bin rxapi
 ```
 
 Keep `rexx.exe`, `rexx.dll`, `rexxapi.dll`, and `rxapi.exe` together from
@@ -53,12 +53,12 @@ ln -sf librexxapi.dylib librexxapi.4.dylib
 
 ```sh
 cargo install cargo-deb --locked
-cd interrexx
-cargo deb -p interrexx
-sudo apt install ./target/debian/interrexx_*.deb
+cd correxxt
+cargo deb -p correxxt
+sudo apt install ./target/debian/correxxt_*.deb
 ```
 
-The package installs `rexx`, `rexxc`, `rexx-ir`, `rxapi`, `rxqueue` and `rxsubcom` into `/usr/bin` and `librexx.so` and `librexxapi.so`, with their `.so.4` SONAME links, into `/usr/lib`. Debug symbols go into a separate `interrexx-dbgsym_*.ddeb` package beside it. It replaces an installed `oorexx` package, whose commands and library names it shares. The `[package.metadata.deb]` table in `src/interrexx/Cargo.toml` lists the contents.
+The package installs `rexx`, `rexxc`, `rexx-ir`, `rxapi`, `rxqueue` and `rxsubcom` into `/usr/bin` and `librexx.so` and `librexxapi.so`, with their `.so.4` SONAME links, into `/usr/lib`. Debug symbols go into a separate `correxxt-dbgsym_*.ddeb` package beside it. It replaces an installed `oorexx` package, whose commands and library names it shares. The `[package.metadata.deb]` table in `src/correxxt/Cargo.toml` lists the contents.
 
 ## Testing
 
@@ -70,7 +70,7 @@ input files and checkout revisions, and looks for `svn`, `cc`, `c++`, and `g++` 
 Some Linux tests also need `/usr/bin/time` and a non-root user.
 The examples use Linux's memory cap. On macOS, use `scripts/rss-cap.sh 8388608`
 in place of the `systemd-run` prefix. See
-[Developing interrexx](docs/developing.md#running-oorexx-and-interrexx).
+[Developing correxxt](docs/developing.md#running-oorexx-and-correxxt).
 
 ```sh
 scripts/setup-third-party.sh --standalone
@@ -95,7 +95,7 @@ Install nextest with `cargo install cargo-nextest --locked` or from a prebuilt b
 upstream tier, which fails.
 
 See [Contributing](CONTRIBUTING.md) for a smaller first test run and the pull request rules.
-[Developing interrexx](docs/developing.md) covers the full checks, and `docs/design/`
+[Developing correxxt](docs/developing.md) covers the full checks, and `docs/design/`
 describes the implementation.
 
 ## License

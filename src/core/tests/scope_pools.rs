@@ -1,6 +1,6 @@
 //! [`ScopePools`], the storage `EXPOSE` binds a method's names to.
 
-use interrexx_core::{BehaviourHandle, Body, ObjRef, ScopePools};
+use correxxt_core::{BehaviourHandle, Body, ObjRef, ScopePools};
 
 fn scopes() -> (ObjRef, ObjRef) {
     (ObjRef::heap(1_000_000, 0), ObjRef::heap(1_000_000 + 1, 0))

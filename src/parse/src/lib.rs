@@ -59,7 +59,7 @@ pub use token::{
     TokenKind,
 };
 
-use interrexx_inventory::errors::E99_914;
+use correxxt_inventory::errors::E99_914;
 
 use crate::block::translate_block;
 use crate::clause::{ClauseCursor, split_clauses};
@@ -87,8 +87,8 @@ pub const PARSER_STACK_BYTES: usize = 512 * 1024 * 1024;
 ///
 /// ```
 /// let line = b"say 'hello'".to_vec();
-/// let program = interrexx_parse::with_parser_stack(|| {
-///     interrexx_parse::parse_lines(&[&line])
+/// let program = correxxt_parse::with_parser_stack(|| {
+///     correxxt_parse::parse_lines(&[&line])
 /// })??;
 /// assert_eq!(program.main.instructions.len(), 1);
 /// # Ok::<(), Box<dyn std::error::Error>>(())

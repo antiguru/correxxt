@@ -42,7 +42,7 @@ pub struct PrivateService {
 
 impl PrivateService {
     /// Keeps the inherited runtime on hosts where the benchmark cannot stop
-    /// an on-demand daemon. A known interrexx stop binary also works outside Linux.
+    /// an on-demand daemon. A known correxxt stop binary also works outside Linux.
     pub fn for_benchmark(
         side: Side,
         crate_rxapi: Option<PathBuf>,
@@ -55,7 +55,7 @@ impl PrivateService {
     }
 
     /// A new, empty directory in the system temporary directory, short enough
-    /// to hold the service's socket. The optional binary is interrexx's rxapi.
+    /// to hold the service's socket. The optional binary is correxxt's rxapi.
     pub fn new(side: Side, crate_rxapi: Option<PathBuf>) -> std::io::Result<Self> {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let root = std::path::absolute(std::env::temp_dir())?;
@@ -105,7 +105,7 @@ impl PrivateService {
             .env_remove("RXQUEUESESSION");
     }
 
-    /// Stops interrexx's service through its own binary where available.
+    /// Stops correxxt's service through its own binary where available.
     fn stop(&self) {
         if let Some(rxapi) = &self.crate_rxapi {
             let mut command = Command::new(rxapi);
@@ -121,7 +121,7 @@ impl PrivateService {
         self.stop_detached();
     }
 
-    /// Stops the oracle's daemon and any interrexx daemon without a stop binary.
+    /// Stops the oracle's daemon and any correxxt daemon without a stop binary.
     #[cfg(target_os = "linux")]
     #[expect(
         clippy::disallowed_methods,
@@ -223,7 +223,7 @@ mod tests {
 
     #[test]
     fn dropping_a_service_stops_only_its_daemon_and_removes_its_directory() {
-        const CHILD: &str = "INTERREXX_PRIVATE_SERVICE_TEST_DAEMON";
+        const CHILD: &str = "CORREXXT_PRIVATE_SERVICE_TEST_DAEMON";
         if std::env::var_os(CHILD).is_some() {
             // The parent keeps this pipe open. If it exits unexpectedly, EOF
             // lets the fixture child exit too.

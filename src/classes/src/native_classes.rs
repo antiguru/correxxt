@@ -3,7 +3,7 @@
 
 use crate::class_graph::ClassKind;
 use crate::registry::ClassRegistry;
-use interrexx_core::{MethodId, ObjRef};
+use correxxt_core::{MethodId, ObjRef};
 
 include!(concat!(env!("OUT_DIR"), "/setup_classes.rs"));
 
@@ -66,7 +66,7 @@ pub fn setup_method_names() -> Vec<String> {
 
 fn replay(
     registry: &mut ClassRegistry,
-    class: interrexx_core::ObjRef,
+    class: correxxt_core::ObjRef,
     def: &ClassDefinition,
     keep_setup_methods: bool,
 ) {

@@ -6,8 +6,8 @@
 //! serving it, or a host with no [`Surface`], which records the member as
 //! refused.
 
-use interrexx_cast::CastFrom;
-use interrexx_core::ObjRef;
+use correxxt_cast::CastFrom;
+use correxxt_core::ObjRef;
 
 #[cfg(test)]
 pub(crate) mod fake;

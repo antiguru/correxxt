@@ -5,7 +5,7 @@
    once when the instance is made (r[class.file.absolute]). Every question
    about the file system goes to a private method bound to a native entry
    point, which takes the absolute path as its first argument and does not
-   look at the receiver. The private interrexx_string, on both sides, answers
+   look at the receiver. The private correxxt_string, on both sides, answers
    its argument as a plain string when it is one and .nil otherwise, sending
    it nothing; a string argument is read through it and, for any other
    object, through the answer of request('STRING') (r[class.index.string]). */
@@ -26,14 +26,14 @@
   if .nil \== dir then do
     if dir~isA(.File) then dirText = dir~absolutePath
     else do
-      dirText = self~interrexx_string(dir)
-      if .nil == dirText then dirText = self~interrexx_string(dir~request('STRING'))
+      dirText = self~correxxt_string(dir)
+      if .nil == dirText then dirText = self~correxxt_string(dir~request('STRING'))
       if .nil == dirText then raise syntax 88.909 array(1)
     end
   end
   separator = self~separator
-  text = self~interrexx_string(given)
-  if .nil == text then text = self~interrexx_string(given~request('STRING'))
+  text = self~correxxt_string(given)
+  if .nil == text then text = self~correxxt_string(given~request('STRING'))
   if .nil == text then raise syntax 88.909 array(1)
   -- Trailing separators go, but a path that is nothing else keeps one.
   size = separator~length
@@ -283,7 +283,7 @@
   return qualifiedPath~hashCode
 
 -- Private helpers bound to native entry points.
-::method interrexx_string private external "LIBRARY REXX interrexx_file_string"
+::method correxxt_string private external "LIBRARY REXX correxxt_file_string"
 ::method qualifyImpl private external "LIBRARY REXX file_qualify"
 ::method existsImpl private external "LIBRARY REXX file_exists"
 ::method isFileImpl private external "LIBRARY REXX file_isFile"
@@ -325,7 +325,7 @@
     list = value('PATH', , 'ENVIRONMENT')
   end
   else do
-    list = self~interrexx_string(path)
+    list = self~correxxt_string(path)
     if .nil == list then do
       path~request('ARRAY')
       items = .nil
@@ -336,7 +336,7 @@
       if .nil == items then do
         if path~isInstanceOf(.Array) then raise syntax 98.913 array(path)
         path~request('STRING')
-        if var('RESULT') then list = self~interrexx_string(result)
+        if var('RESULT') then list = self~correxxt_string(result)
         if .nil == list then raise syntax 98.913 array(path)
       end
     end
@@ -348,16 +348,16 @@
       do item over items
         if item~isA(.File) then text = item~absolutePath
         else do
-          text = self~interrexx_string(item)
-          if .nil == text then text = self~interrexx_string(item~request('STRING'))
+          text = self~correxxt_string(item)
+          if .nil == text then text = self~correxxt_string(item~request('STRING'))
           if .nil == text then raise syntax 88.909 array(1)
         end
         directories~append(text)
       end
     end
   end
-  text = self~interrexx_string(name)
-  if .nil == text then text = self~interrexx_string(name~request('STRING'))
+  text = self~correxxt_string(name)
+  if .nil == text then text = self~correxxt_string(name~request('STRING'))
   if .nil == text then raise syntax 88.909 array(1)
   if text == '' | text~verify('*?', 'M') > 0 then return .nil
   if .nil == directories then found = self~searchPathImpl(text, list)
@@ -377,8 +377,8 @@
   use strict arg name
   if name~isA(.File) then text = name~absolutePath
   else do
-    text = self~interrexx_string(name)
-    if .nil == text then text = self~interrexx_string(name~request('STRING'))
+    text = self~correxxt_string(name)
+    if .nil == text then text = self~correxxt_string(name~request('STRING'))
     if .nil == text then raise syntax 93.938 array(1)
   end
   content = ''
@@ -396,8 +396,8 @@
   use strict arg name
   if name~isA(.File) then text = name~absolutePath
   else do
-    text = self~interrexx_string(name)
-    if .nil == text then text = self~interrexx_string(name~request('STRING'))
+    text = self~correxxt_string(name)
+    if .nil == text then text = self~correxxt_string(name~request('STRING'))
     if .nil == text then raise syntax 93.938 array(1)
   end
   -- The content is read here rather than by sending readChars, which would
@@ -429,16 +429,16 @@
 -- and the string is read last, by its string value.
 ::method writeChars class
   use strict arg name, string, mode = 'A'
-  if arg(3, 'E') then letter = self~interrexx_write_mode(mode)
+  if arg(3, 'E') then letter = self~correxxt_write_mode(mode)
   else letter = 'A'
   if name~isA(.File) then text = name~absolutePath
   else do
-    text = self~interrexx_string(name)
-    if .nil == text then text = self~interrexx_string(name~request('STRING'))
+    text = self~correxxt_string(name)
+    if .nil == text then text = self~correxxt_string(name~request('STRING'))
     if .nil == text then raise syntax 93.938 array(1)
   end
-  value = self~interrexx_string(string)
-  if .nil == value then value = self~interrexx_string(string~request('STRING'))
+  value = self~correxxt_string(string)
+  if .nil == value then value = self~correxxt_string(string~request('STRING'))
   if .nil == value then value = string~string
   stream = .Stream~new(text)
   if letter == 'R' then opened = stream~open('WRITE REPLACE')
@@ -453,12 +453,12 @@
   use strict arg name, collection, mode = 'A'
   if \collection~isA(.OrderedCollection) then
     raise syntax 88.914 array('collection', 'OrderedCollection')
-  if arg(3, 'E') then letter = self~interrexx_write_mode(mode)
+  if arg(3, 'E') then letter = self~correxxt_write_mode(mode)
   else letter = 'A'
   if name~isA(.File) then text = name~absolutePath
   else do
-    text = self~interrexx_string(name)
-    if .nil == text then text = self~interrexx_string(name~request('STRING'))
+    text = self~correxxt_string(name)
+    if .nil == text then text = self~correxxt_string(name~request('STRING'))
     if .nil == text then raise syntax 93.938 array(1)
   end
   items = collection~request('ARRAY')
@@ -468,8 +468,8 @@
   do i = 1 to items~size
     if \items~hasIndex(i) then iterate
     item = items[i]
-    value = self~interrexx_string(item)
-    if .nil == value then value = self~interrexx_string(item~request('STRING'))
+    value = self~correxxt_string(item)
+    if .nil == value then value = self~correxxt_string(item~request('STRING'))
     if .nil == value then value = item~string
     content~append(value)
     content~append('0a'x)
@@ -482,17 +482,17 @@
   stream~close
 
 -- r[class.file.writechars], r[class.file.deviation.183]
-::method interrexx_write_mode class private
+::method correxxt_write_mode class private
   use arg mode
-  text = self~interrexx_string(mode)
-  if .nil == text then text = self~interrexx_string(mode~request('STRING'))
+  text = self~correxxt_string(mode)
+  if .nil == text then text = self~correxxt_string(mode~request('STRING'))
   if .nil == text then raise syntax 88.909 array(3)
   letter = text~strip~left(1)~upper
   if letter \== 'A' & letter \== 'R' then
     raise syntax 88.916 array('mode', "'A[ppend]' or 'R[eplace]'", text)
   return letter
 
-::method interrexx_string class private external "LIBRARY REXX interrexx_file_string"
+::method correxxt_string class private external "LIBRARY REXX correxxt_file_string"
 ::method searchPathImpl class private external "LIBRARY REXX file_search_path_impl"
 ::method file_temporary_path class private external "LIBRARY REXX file_temporary_path"
 -- Unsent: the separators are constants. They are kept because user code

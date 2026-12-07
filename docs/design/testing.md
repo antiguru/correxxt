@@ -3,7 +3,7 @@
 ## What correct means
 
 The language specification under `spec/` is normative. ooRexx is the differential instrument: a
-program's stdout, stderr and exit status on interrexx must match ooRexx's byte for byte, compared
+program's stdout, stderr and exit status on correxxt must match ooRexx's byte for byte, compared
 as separate streams. Every intended difference in what the specification fixes is a numbered
 Deviation in `spec/src/deviations.md`; such a difference with no Deviation is a defect on one side,
 settled in the specification before it is settled in code. A new Deviation needs the project
@@ -19,20 +19,20 @@ no way to mark part of a program's output as unspecified and compare every byte,
 differential program prints only what the specification fixes.
 
 Precedence is the one exception to that rule. Which of several faults of one operation raises its
-error is unspecified (`r[conv.error.precedence]`), so a difference in it between interrexx and
+error is unspecified (`r[conv.error.precedence]`), so a difference in it between correxxt and
 ooRexx is neither a Deviation nor a defect. The harnesses still demand ooRexx's precedence, as a
-convenience that keeps them quiet, and interrexx keeps ooRexx's precedence where it has it. A
-comparison where interrexx keeps an older precedence of its own, such as the argument count
+convenience that keeps them quiet, and correxxt keeps ooRexx's precedence where it has it. A
+comparison where correxxt keeps an older precedence of its own, such as the argument count
 checked first in a native builtin or LOSTDIGITS before an operator's error, carries a licence
 row that cites `r[conv.error.precedence]` in place of a Deviation, or its program is reduced to
 one fault. A differential program may assert a two-fault outcome on which both agree.
 
 Where ooRexx is defective (a crash, an unbounded loop, an answer that depends on memory layout),
-interrexx does not reproduce the defect. `corpus/oracle-crashes.txt` lists the programs that
+correxxt does not reproduce the defect. `corpus/oracle-crashes.txt` lists the programs that
 crash ooRexx; no differential case may run one.
 
 Checks against the ANSI X3.274 standard record three values per finding: what ANSI says, what
-ooRexx does, what interrexx does. Where ooRexx departs from ANSI, interrexx follows ooRexx, so a
+ooRexx does, what correxxt does. Where ooRexx departs from ANSI, correxxt follows ooRexx, so a
 two-way comparison against ANSI would report deliberate choices as defects.
 
 ## The differential corpus
@@ -69,7 +69,7 @@ introspection argument tables, refusal sites and their dispositions.
 ## The ooTest suite gate
 
 `tests/suite.rs`, under `REXX_SUITE_GATE=1`, runs every group `testOORexx.rex` finds under
-`ootest/ooRexx`, each through its single-group form, on interrexx and on ooRexx, each side from a
+`ootest/ooRexx`, each through its single-group form, on correxxt and on ooRexx, each side from a
 fresh copy with its own API service.
 
 * A group passes when every test in its expected set started and passed, every test that ran is
@@ -92,17 +92,17 @@ fresh copy with its own API service.
   branch's bodies stay gated. The row check fails a condition line that is no IF ending in THEN or
   that lies in another test, and the rewrite keeps the line and its THEN, so an ELSE binds as
   before. Both conditions are evaluated, so the line's own must not raise for the row's tests.
-* A crash, refusal, timeout or memory kill on interrexx renames the last started test out and runs
+* A crash, refusal, timeout or memory kill on correxxt renames the last started test out and runs
   the group again, so one failure does not hide the rest.
-* Runs are bounded: ooRexx 300 s, interrexx four times ooRexx's time and at least 60 s, under a
+* Runs are bounded: ooRexx 300 s, correxxt four times ooRexx's time and at least 60 s, under a
   memory cap. The suite revision is pinned in `corpus/suite-revision.txt` and asserted.
-* ooRexx's results are reported beside interrexx's and never gate.
+* ooRexx's results are reported beside correxxt's and never gate.
 
 ## Generate a conformance summary
 
 From the checkout root, render the inventories at the current commit with
 `rexx scripts/conformance_summary.rex > conformance.md`. Use a built
-interrexx `rexx` and Git. The report includes the ooRexx gitlink, ooTest
+correxxt `rexx` and Git. The report includes the ooRexx gitlink, ooTest
 revision, recorded built-in probe statuses, and the reasons for suite
 exclusions and corpus programs outside the differential.
 
@@ -263,10 +263,10 @@ Use `--rexx` if the original trace was recorded with a binary at a different pat
 
 ## The specification checker
 
-`tests/spec.rs` loads every page under `spec/src` through `interrexx-spec` and checks that each rule
+`tests/spec.rs` loads every page under `spec/src` through `correxxt-spec` and checks that each rule
 (`r[id]`) has an example under it or a test citing it, that every citation names a rule, that
 every example's `rexx` block prints exactly its `output` block with the stated exit code on
-interrexx, and that the Deviations a page lists match its rules and the Deviation register. A test
+correxxt, and that the Deviations a page lists match its rules and the Deviation register. A test
 cites a rule with `spec:` and the rule ID inside a comment in a tracked `.rs` or `.rex` file. With
 `REXX_SPEC_ORACLE=1` the examples also run on ooRexx, except those under a Deviation rule.
 
@@ -279,7 +279,7 @@ Unset, the gate switches below report and exit 0; set to `1`, a mismatch fails t
 | `REXX_CORPUS_GATE` | the corpus differential and other oracle comparisons fail on a mismatch |
 | `REXX_SUITE_GATE` | runs the ooTest suite gate |
 | `REXX_SUITE_GROUPS` | restricts the suite to these comma-separated `dir/group` names |
-| `REXX_SUITE_CRATE_FLOOR` | the least time bound, in seconds, for an interrexx group run |
+| `REXX_SUITE_CRATE_FLOOR` | the least time bound, in seconds, for an correxxt group run |
 | `REXX_ASSERTIONS_GATE`, `REXX_BIF_GATE`, `REXX_KEYWORD_GATE` | the extracted-assertion tables fail on a mismatch |
 | `REXX_SPEC_ORACLE` | runs the specification's examples on ooRexx too |
 | `REXX_SIM_SEEDS`, `REXX_SIM_POLICY`, `REXX_SIM_ONLY`, `REXX_SIM_JOBS`, `REXX_SIM_REPORT` | the simulation gate's seed count, policy, single replayed run, parallelism and report path |
@@ -291,5 +291,5 @@ Unset, the gate switches below report and exit 0; set to `1`, a mismatch fails t
 | `REXX_SWITCH_MODE` | read by `rexx`: the switch mode, including `sim:...` |
 | `REXX_HEAP_LIMIT` | decimal digits, optionally followed by `K`, `M` or `G`, bounding the memory a run's objects may hold (`r[env.invocation.heap-limit]`); empty is the same as unset, which leaves it unbounded. `rexx` refuses any other value, and an embedded run warns of it on standard error and runs unbounded. The in-process corpus runs set their own bound through the invocation |
 | `REXX_HASH_SEED` | decimal digits, with no sign, naming a number below 2**64, which fix the seed of the keyed string hash; otherwise the seed is drawn for each run, or in the simulation mode from the simulation seed. Empty is the same as unset. `rexx` refuses any other value, and an embedded run warns of it on standard error and draws the seed |
-| `REXX_API_DIR`, `XDG_RUNTIME_DIR` | set by `.cargo/config.toml` so tests reach private API services, interrexx's and ooRexx's, never the user's |
+| `REXX_API_DIR`, `XDG_RUNTIME_DIR` | set by `.cargo/config.toml` so tests reach private API services, correxxt's and ooRexx's, never the user's |
 | `REXX_UPSTREAM`, `REXX_ORACLE_ROOT` | set by `.cargo/config.toml`: the ooRexx source tree and its build |

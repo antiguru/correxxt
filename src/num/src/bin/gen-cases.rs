@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 
 /// xorshift64*, so the generator has no dependencies and a run is
 /// reproducible from its seed alone.

@@ -8,7 +8,7 @@ pub struct Program {
     /// Its bytes: the `rexx/` sources, one after another.
     pub source: &'static [u8],
     /// `source` parsed when this crate was built, as
-    /// `interrexx_parse::program_image` writes it; empty where it did not
+    /// `correxxt_parse::program_image` writes it; empty where it did not
     /// parse.
     pub image: &'static [u8],
 }
@@ -62,7 +62,7 @@ pub fn describe_parse_error(byte: usize, code: u16, sub: u16) -> String {
 
 /// The environment variable that turns [`debug_frame`] on, in a build with
 /// debug assertions.
-pub const DEBUG_VARIABLE: &str = "INTERREXX_LIBRARY_DEBUG";
+pub const DEBUG_VARIABLE: &str = "CORREXXT_LIBRARY_DEBUG";
 
 /// Where the sources are, for [`debug_frame`].
 const REXX_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/rexx");
@@ -124,7 +124,7 @@ mod tests {
     /// line; a line past every file stays sourceless.
     #[test]
     fn the_debug_frame_shows_the_files_own_line() {
-        let dir = std::env::temp_dir().join(format!("interrexx-lib-debug-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("correxxt-lib-debug-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("a.rex"), "a1\na2\n").unwrap();
         std::fs::write(dir.join("b.rex"), "one\ntwo\nthree\n").unwrap();

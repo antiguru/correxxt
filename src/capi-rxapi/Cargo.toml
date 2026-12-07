@@ -1,5 +1,5 @@
 [package]
-name = "interrexx-capi-rxapi"
+name = "correxxt-capi-rxapi"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,7 +14,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 # The `#[repr(C)]` structs of `api/rexx.h` the forwarded signatures name.
-interrexx-api.workspace = true
+correxxt-api.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 # `dlopen` and `dlsym` find each forwarded name in the interpreter library.
@@ -24,7 +24,7 @@ libc = "0.2.186"
 # Find and load the interpreter DLL installed beside the forwarding DLL.
 windows-sys = { version = "0.61.2", features = ["Win32_System_LibraryLoader"] }
 # The numeric conversions, each named for what it keeps.
-interrexx-cast.workspace = true
+correxxt-cast.workspace = true
 
 [lints]
 workspace = true

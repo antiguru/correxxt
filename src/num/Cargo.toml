@@ -1,5 +1,5 @@
 [package]
-name = "interrexx-num"
+name = "correxxt-num"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,8 +8,8 @@ repository.workspace = true
 description = "Decimal arithmetic for Rexx numbers under NUMERIC DIGITS, FUZZ and FORM"
 
 [dependencies]
-interrexx-cast.workspace = true
-interrexx-inventory.workspace = true
+correxxt-cast.workspace = true
+correxxt-inventory.workspace = true
 
 [dev-dependencies]
 criterion = "0.8.2"

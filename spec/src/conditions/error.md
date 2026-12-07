@@ -163,7 +163,7 @@ call on error name e
 'exit 127'
 address sh 'exit 127'
 address command 'exit 127'
-address path 'nosuchprogram_interrexx_spec'
+address path 'nosuchprogram_correxxt_spec'
 'kill -9 $$'
 exit
 f: say 'F' rc .rs; return

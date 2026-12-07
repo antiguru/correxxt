@@ -5,7 +5,7 @@ kind: chapter
 
 # Introduction
 
-This book specifies the language that interrexx implements: the Rexx
+This book specifies the language that correxxt implements: the Rexx
 language as ooRexx extends it. It describes what a program means, and what
 the interpreter must do when it runs one.
 
@@ -20,7 +20,7 @@ assumes you can read Rexx, and it does not teach the language.
 ## Authority
 
 This book is normative in its own right: its rules define the language
-interrexx implements, and no other document or implementation does. When
+correxxt implements, and no other document or implementation does. When
 the interpreter and a rule disagree, one of them has a defect, and the
 disagreement is settled here before it is settled in code. Behavior the book
 does not state is not promised, and where a reader might expect a promise
@@ -41,20 +41,20 @@ interface](r:native.header.versions) report it, and a compiled image records
 the level its program needs ([the required-level
 rule](r:env.invocation.rexxc.required-level)).
 
-> **Note.** interrexx implements level 6.07, the level of the ooRexx it is
+> **Note.** correxxt implements level 6.07, the level of the ooRexx it is
 > compared with.
 
 ## Terms
 
 **ooRexx.** The open-source C++ implementation of Object Rexx, version 5.
-interrexx is written to run ooRexx programs, and the book's examples are also
+correxxt is written to run ooRexx programs, and the book's examples are also
 run on ooRexx to measure where the two agree.
 
-**Deviation.** A declared difference between interrexx and ooRexx, numbered in
+**Deviation.** A declared difference between correxxt and ooRexx, numbered in
 [the Deviations chapter](deviations.md). A page lists in its front matter the
 deviations that touch its element, and states each as a rule whose identifier
 ends `deviation.N`; a builtin's page puts these rules under a Deviations
-heading at its end. Every example on which interrexx and ooRexx answer
+heading at its end. Every example on which correxxt and ooRexx answer
 differently belongs to such a rule; any other difference is a defect.
 
 **String method.** A method of the `String` class. Many builtins run as one, as
@@ -98,10 +98,10 @@ standard input and compares the output byte for byte, so an example is
 evidence, not decoration. An example belongs to the rule above it.
 
 An output marked `defect=#N` (combinable with the exit code, as in
-`output defect=#12 rc=1`) is an example interrexx fails today because of open
-issue N; the line under it reads "interrexx fails this example today: #N."
+`output defect=#12 rc=1`) is an example correxxt fails today because of open
+issue N; the line under it reads "correxxt fails this example today: #N."
 The output shown is still the specified one, and the checker accepts
-the mismatch on interrexx; when the example starts to pass, it reports that
+the mismatch on correxxt; when the example starts to pass, it reports that
 the marker is to be removed.
 
 An output marked `no-oracle` (combinable with the other markers) is an example

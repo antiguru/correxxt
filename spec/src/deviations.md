@@ -5,9 +5,9 @@ kind: chapter
 
 # Deviations
 
-A Deviation is a declared difference between interrexx and ooRexx. Every
+A Deviation is a declared difference between correxxt and ooRexx. Every
 example on which the two answer differently belongs to one; any other
-difference is a defect. Each entry says what interrexx does and how ooRexx
+difference is a defect. Each entry says what correxxt does and how ooRexx
 differs. A number is never reused: a withdrawn Deviation keeps its number
 and says what replaced it. This chapter is informative; where a Deviation
 touches a page of this book, that page states it as a rule whose identifier
@@ -15,7 +15,7 @@ ends `deviation.N`.
 
 ## 0. Trace indentation
 
-interrexx indents trace lines, and the indentation a program reads back
+correxxt indents trace lines, and the indentation a program reads back
 through `~traceLine` or a condition's traceback, by block structure alone.
 ooRexx keeps the indent in a counter that drops a level too far when a loop
 ends on a failing control test, so its later lines sit one level short until
@@ -34,11 +34,11 @@ sorted order.
 
 ## 2. Withdrawn
 
-interrexx evaluates an expression of any number of terms at one level.
+correxxt evaluates an expression of any number of terms at one level.
 
 ## 3. Withdrawn
 
-POS past the end of the haystack: current ooRexx agrees with interrexx.
+POS past the end of the haystack: current ooRexx agrees with correxxt.
 
 ## 4. Identity of equal values
 
@@ -51,7 +51,7 @@ compares identity.
 
 ## 5. Withdrawn
 
-interrexx now runs a class object's UNINIT at the collection that reclaims
+correxxt now runs a class object's UNINIT at the collection that reclaims
 it, as ooRexx does.
 
 ## 6. Finalizer timing after a forced collection
@@ -66,7 +66,7 @@ a `~subclasses` count and a `WeakReference`.
 
 When two activities trace at once, the order in which their lines reach
 standard error is not specified. ooRexx's order varies from run to run;
-interrexx gives one of the orders ooRexx can give.
+correxxt gives one of the orders ooRexx can give.
 
 ## 8. Withdrawn
 
@@ -99,7 +99,7 @@ ooRexx the child inherits SIGPIPE ignored, so a pipeline such as
 A halt ends the wait for a command and for a read of the default input
 stream, but not a read of another stream; the halt is taken when that read
 returns. For a redirected command interrupted by a signal, ooRexx raises
-`98.923`, while interrexx keeps the output so far and raises `4.1`.
+`98.923`, while correxxt keeps the output so far and raises `4.1`.
 
 ## 13. Reading the default input stream
 
@@ -148,7 +148,7 @@ end. ooRexx preempts both and they complete.
 
 ## 19. Callback from a foreign thread
 
-interrexx refuses callbacks through a call context from a thread that is
+correxxt refuses callbacks through a call context from a thread that is
 running no native call of the interpreter. It also refuses callbacks through
 an attached context after its thread detaches. [The foreign-thread callback
 rule](r:native.threads.context.deviation.19) specifies the result and when
@@ -166,10 +166,10 @@ the API service, or behind a registered subcommand environment or a registered
 exit, and it is the host of an embedding, which runs the program through
 `RexxStart` or `RexxCreateInterpreter`, together with the libraries it
 registers. Each may start a thread that attaches later and ends the wait, so
-once one is present, interrexx waits as ooRexx does, for the rest of the run,
+once one is present, correxxt waits as ooRexx does, for the rest of the run,
 also after a library is dropped. Neither SIGINT nor SIGTERM ends such a wait
 for the result of a message never sent, as Deviation 10 says of a wait for a
-message. The libraries that come with interrexx, such
+message. The libraries that come with correxxt, such
 as RexxUtil, start no such thread and do not count, and the `rexx` command
 runs a program with no host. A wait for the result or the completion of a
 message whose method the waiting activity itself runs, and has not yet
@@ -247,7 +247,7 @@ value for the first and removes the entry for the second.
 
 ## 30. Withdrawn
 
-A `STRING` method that answers an object with no string value: interrexx
+A `STRING` method that answers an object with no string value: correxxt
 reads the object as its default string value, as ooRexx does since r13624
 ([the answer rule](r:conv.string.answer)). Withdrawn by the owner on
 2026-11-24 (ooRexx r13624, upstream #1743).
@@ -297,7 +297,7 @@ the order above.
 
 ## 34. `..` in a file name
 
-In every name interrexx qualifies (QUALIFY, streams, `.File` and the
+In every name correxxt qualifies (QUALIFY, streams, `.File` and the
 RexxUtil path arguments), each `..` removes exactly the one component before
 it. ooRexx removes none after a doubled slash and two after a component that
 starts with a period, so its answer can name a different file.
@@ -420,7 +420,7 @@ when there has been none since the stream was opened.
 
 When the trace destination refuses a line, the same condition as ooRexx's is
 raised. Some clauses still apply the effect described by a refused line
-before raising the condition. For example, interrexx assigns the target
+before raising the condition. For example, correxxt assigns the target
 of `PARSE VALUE` if the destination refuses its `VALUE` line. ooRexx leaves
 the target unchanged.
 
@@ -448,8 +448,8 @@ these.
 
 CHARS and LINES on a transient stream ask how much input waits and consume
 none. With `/dev/null` as standard input, which holds nothing, ooRexx answers
-1 to some of these questions where interrexx answers 0. With an empty pipe, a
-pipe that holds data, or a file as standard input it answers as interrexx does,
+1 to some of these questions where correxxt answers 0. With an empty pipe, a
+pipe that holds data, or a file as standard input it answers as correxxt does,
 and no character is lost.
 
 ## 55. A stream opened WRITE
@@ -568,13 +568,13 @@ overwriting what another writer appended meanwhile.
 
 ## 75. A condition raised while its CALL trap is delayed
 
-An interrexx CALL ON trap [holds and delivers conditions](r:cond.traps.delay)
+An correxxt CALL ON trap [holds and delivers conditions](r:cond.traps.delay)
 as the reference manual describes. ooRexx can deliver a re-raised USER
 condition after the next clause, and a SIGNAL ON in the handler can leave the
 held condition undelivered. ooRexx can also deliver an explicit ERROR raised
-again by its own handler, where interrexx ignores it. ooRexx drops a
+again by its own handler, where correxxt ignores it. ooRexx drops a
 USER or HALT condition that a `::routine` the handler calls raises again with
-RAISE, or an internal routine with RAISE ... RETURN, where interrexx calls the
+RAISE, or an internal routine with RAISE ... RETURN, where correxxt calls the
 handler again when it returns; ruled by the owner on 2026-12-04.
 
 ## 76. Package of an INTERPRET translation failure
@@ -588,7 +588,7 @@ In every position that requires a string, a stem's string value is its
 default value's, and NOSTRING is raised, with the default's description, only
 when the default has no string value. ooRexx raises NOSTRING for every stem
 there. Where NOSTRING is not trapped, ooRexx uses the default's name, so a stem
-whose default is an Array reads as its items, one to a line, on interrexx and
+whose default is an Array reads as its items, one to a line, on correxxt and
 as `an Array` on ooRexx.
 
 ## 78. Withdrawn
@@ -667,7 +667,7 @@ macrospace, writes a line to standard error that says so
 ## 87. rxregexp refuses a pattern too large to compile
 
 A pattern whose counts are too large for its automaton to be built, such as
-`a{99999999999}`, is compile error 5 in interrexx. ooRexx uses memory until
+`a{99999999999}`, is compile error 5 in correxxt. ooRexx uses memory until
 it is killed. Narrowed by the owner on 2026-11-24 (ooRexx r13624, upstream
 #2183 and #2184).
 
@@ -682,7 +682,7 @@ raise a condition. ooRexx crashes. The RegularExpression cases raise
 ## 89. Line numbers of rewritten extension packages
 
 `rxregexp.cls`, `socket.cls`, `streamsocket.cls`, `mime.cls` and `smtp.cls`
-are written for interrexx, so a traceback through them names interrexx's
+are written for correxxt, so a traceback through them names correxxt's
 lines of them, their numbers and text, and an error the package raises may be
 reported from another clause of it or from the caller. Codes and results match
 ooRexx.
@@ -741,8 +741,8 @@ value rather than be refused; ooRexx does not define that use either.
 ## 96. Version and library banners
 
 The version banner (`rexx -v`, `rexxc`, and what `RexxGetVersionInformation`
-returns) names interrexx, its version, the ooRexx version it follows and its
-licence. The `MathLoadFuncs` banner names the library and interrexx's version.
+returns) names correxxt, its version, the ooRexx version it follows and its
+licence. The `MathLoadFuncs` banner names the library and correxxt's version.
 Neither prints ooRexx's product line, copyright or licence lines.
 `PARSE VERSION` and `RexxInfo` are unchanged.
 
@@ -752,7 +752,7 @@ ABS writes its answer in the current NUMERIC FORM, whatever form was in force
 when the same string was converted to a number before. ooRexx may answer such
 a string as it was written: under NUMERIC DIGITS 3, `abs('0.0000001')`
 answers `1E-7`, and after a change to NUMERIC FORM ENGINEERING it answers
-`0.0000001` where interrexx answers `100E-9`.
+`0.0000001` where correxxt answers `100E-9`.
 
 ## 98. Closing a standard stream
 
@@ -841,7 +841,7 @@ as the digits; ooRexx writes bytes of its stored form.
 
 ## 108. Withdrawn
 
-A supplier that is not a Supplier: interrexx raises `SYNTAX 98.994` as ooRexx
+A supplier that is not a Supplier: correxxt raises `SYNTAX 98.994` as ooRexx
 does since upstream bug #2152, ruled by the owner on 2026-11-20 (#855).
 
 ## 109. String subclass instances are their characters
@@ -912,13 +912,13 @@ positions included, in all four.
 
 ## 114. Withdrawn
 
-A metaclass NEW that answers an object that is not a class: interrexx raises
+A metaclass NEW that answers an object that is not a class: correxxt raises
 `SYNTAX 99.927` as ooRexx does since upstream bug #2164, ruled by the owner on
 2026-11-20 (#855).
 
 ## 115. Withdrawn
 
-A request('ARRAY') answer that is neither an array nor .nil: interrexx raises
+A request('ARRAY') answer that is neither an array nor .nil: correxxt raises
 `SYNTAX 93.961` as ooRexx does since upstream bug #2150, ruled by the owner on
 2026-11-20 (#855).
 
@@ -1313,7 +1313,7 @@ or removes the file depending on the calls the program made earlier.
 
 A GUARD WHEN on a compound variable or a stem: ooRexx r13532 evaluates the
 condition again when another activity assigns to or drops a tail it names (SF
-#2167), so the wait ends there as it does in interrexx.
+#2167), so the wait ends there as it does in correxxt.
 
 ## 161. SysSleep and whitespace after the sign
 
@@ -1340,7 +1340,7 @@ receiver as it was: every argument is checked before anything is stored.
 ooRexx stores part of the arguments first. A `DateTime` keeps the new date
 when its offset is out of range, with the offset stored as given, and a
 `TimeSpan` keeps an argument that is not a number as its span, so that the
-span then raises errors of its own. interrexx's `TimeSpan` does the same
+span then raises errors of its own. correxxt's `TimeSpan` does the same
 until #47's `TimeSpan` task lands (#441).
 
 ## 164. The error number of SysGeterrno and SockSock_Errno
@@ -1420,7 +1420,7 @@ been consumed. ooRexx answers the size of the file.
 ## 172. Withdrawn
 
 A list entry that holds nothing: current ooRexx refuses an omitted item to
-`put` and `insert`, as interrexx does, so no such entry exists.
+`put` and `insert`, as correxxt does, so no such entry exists.
 
 ## 173. IsString answers true for every String
 
@@ -1432,20 +1432,20 @@ internal form is a number object rather than a string, and true for others,
 such as `3.5` and `'0'`. The same test decides whether the native API's
 `DecodeConditionInfo` reports the description of a condition object whose
 `DESCRIPTION` entry was set to a number, as a program may set it in a condition
-directory: interrexx reports it for any instance of String, where ooRexx
+directory: correxxt reports it for any instance of String, where ooRexx
 reports none for a number such as `2 + 3` or `12`. So does whether `Message~result` takes
-the `CODE` of a changed SYNTAX condition object: interrexx takes any instance of String
+the `CODE` of a changed SYNTAX condition object: correxxt takes any instance of String
 that names an error number, where ooRexx raises `SYNTAX 93.900` for a number an
 operator made, such as `40.1 + 0`. So does whether a condition object that the
 native API's `ThrowObject` throws, and that nothing takes, is reported as
-`SYNTAX 4.901` with its description: interrexx does so for a description that is
+`SYNTAX 4.901` with its description: correxxt does so for a description that is
 an instance of String and not null, a number an operator made and a number
 written as a literal such as `12` included, where ooRexx reports `SYNTAX 4.1`
 for such a number, as `ThrowObject` does not convert the description. An
 instance of a subclass of String, which `IsString` refuses, is `SYNTAX 4.1` on
 both. `THROW` converts its description, and reports `4.901` on both. So does
 whether the native API's `Throw` takes
-a number as its description: interrexx takes one, where ooRexx raises
+a number as its description: correxxt takes one, where ooRexx raises
 `SYNTAX 93.900` for a number such as `1 + 2`. Ruled by the
 owner on 2026-11-21 (#891), and for THROW on 2026-11-29, narrowed to `ThrowObject`
 on 2026-12-03 (#1241).
@@ -1534,13 +1534,13 @@ tracks doing the same.
 
 ## 179. Withdrawn
 
-The language level: interrexx implements level 6.07, the level of ooRexx, and
+The language level: correxxt implements level 6.07, the level of ooRexx, and
 reads 6.07 where ooRexx does, the required level of a compiled image included.
 Ruled by the owner on 2026-11-27 (#804).
 
 ## 180. Withdrawn
 
-ERRORTEXT's argument: interrexx takes an error code `nn.nnn` as ooRexx does,
+ERRORTEXT's argument: correxxt takes an error code `nn.nnn` as ooRexx does,
 ruled by the owner on 2026-11-19 (#796).
 
 ## 181. A TRACE in a string that an INTERPRET in a typed line runs
@@ -1622,7 +1622,7 @@ that method raises `SYNTAX 97.1` even if it can supply valid mode text.
 `Properties` reads the string value of logical and whole-number arguments.
 ooRexx sends datatype or comparison messages to the objects themselves,
 and `getWhole` can return the original default object. When loading or
-saving, interrexx also accepts a filename through the string request of an
+saving, correxxt also accepts a filename through the string request of an
 object without the corresponding line method, where ooRexx sends the line
 message
 ([examples](r:class.properties.deviation.183)).
@@ -1660,11 +1660,11 @@ reported as present but no call finds it. The RexxUtil functions take `B` and
 On a nightly build, `::OPTIONS EXPERIMENTAL` with the name of an experimental
 language feature is accepted, and the package means what the feature's page in
 the chapter on experimental features says. ooRexx raises `SYNTAX 25.924` for
-the word `EXPERIMENTAL`, and a stable build of interrexx does so too. A name
+the word `EXPERIMENTAL`, and a stable build of correxxt does so too. A name
 that is no feature raises `25.924` on both builds. One entry covers every
 feature of the chapter, whose examples run on a nightly build and are not
 compared with ooRexx ([rule](r:dir.options.deviation.186)). If ooRexx adopts a
-feature like one of them, interrexx follows ooRexx's form and the feature
+feature like one of them, correxxt follows ooRexx's form and the feature
 leaves this Deviation. Ruled by the owner, who also ruled that the faults of
 a feature use codes ooRexx already defines (25.924, and error 15 for
 `UNICODE_LITERALS`).
@@ -1789,7 +1789,7 @@ A condition that meets a `SIGNAL ON ... NAME` trap whose label is missing
 raises `SYNTAX 16.1` wherever the clause is. ooRexx drops that error where a
 block around the clause has a CATCH clause that would take `SYNTAX 16.1`, and
 goes on with the next clause; where no CATCH clause around the clause would take
-it, ooRexx raises the error as interrexx does
+it, ooRexx raises the error as correxxt does
 ([rule](r:instr.catch.deviation.196)). Ruled by the owner on 2026-12-04.
 
 ## 197. The CALL trap handlers after an EXIT typed at a CATCH clause's pause
@@ -1850,7 +1850,7 @@ the owner on 2026-12-04.
 ## 202. The clause a close error names after the code ran off its end
 
 Where a stream replacement's close error that the owner does not trap is
-reported after the code ran off its end, interrexx names the last clause that
+reported after the code ran off its end, correxxt names the last clause that
 ran, with no indent. ooRexx can name a clause that did not run: the `END` of a
 `SELECT` that is the instruction of a `THEN`, `ELSE` or `WHEN` and whose
 `WHEN` ran, or whose `WHEN` instruction is an `IF` whose `THEN` did not run;
@@ -1867,7 +1867,7 @@ Deviation 0, which there leaves lines a level short
 
 Where a SIGNAL went to a label inside a loop, a labelled DO or a labelled
 SELECT, so that the block no longer runs, and a LEAVE inside it that would
-select it then fails, interrexx calls a CALL trap that is waiting when the
+select it then fails, correxxt calls a CALL trap that is waiting when the
 LEAVE runs before it reports the error. ooRexx reports the error without
 calling it, as at any LEAVE that fails ([rule](r:instr.leave.deviation.203)).
 Ruled by the owner on 2026-12-05.

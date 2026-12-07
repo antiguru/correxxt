@@ -2,11 +2,11 @@
 //! the oracle's directive parser source, and writes them to
 //! `corpus/docs/`.
 //! ```text
-//! cargo run -p interrexx-extract --bin rexx-extract-docs -- \
+//! cargo run -p correxxt-extract --bin rexx-extract-docs -- \
 //!     --oodocs ../oodocs --interpreter ../interpreter --out corpus/docs
 //! ```
 
-use interrexx_extract::docs;
+use correxxt_extract::docs;
 use std::path::PathBuf;
 use std::process::ExitCode;
 

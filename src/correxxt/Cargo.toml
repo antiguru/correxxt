@@ -1,0 +1,243 @@
+[package]
+name = "correxxt"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://antiguru.github.io/correxxt/spec/main/"
+description = "Interpreter for the Rexx and Open Object Rexx languages, with the rexx, rexxc and rexx-ir commands"
+
+[dependencies]
+# A hasher with no per-process seed.
+rustc-hash = "2.1.2"
+
+# The SHA-256 digest a compiled image carries of everything after its header,
+# which `rexx` checks before any of the image's code runs (`compiled.rs`).
+sha2 = { version = "0.10.8", default-features = false }
+
+# The heap, the root set and the value bodies every evaluated value lives in.
+correxxt-core.workspace = true
+
+# The numeric conversions `as` would make, by name (`as` is denied).
+correxxt-cast.workspace = true
+
+# The AST this crate executes, and `parse_interpret` for a fragment built at
+# run time.
+correxxt-parse.workspace = true
+
+# `Number`, `Form` and the decimal arithmetic a value's own rendering rule
+# (D15) runs through: `Body::Text` holds a `Number`, and `format_form` is
+# what turns one into text.
+correxxt-num.workspace = true
+
+# The message table, generated into `errors.rs` from the inventory's
+# `data/errors.tsv` and `messages/`. The text an error prints is looked up
+# here rather than written out where it is raised.
+correxxt-inventory.workspace = true
+
+# The class/method-dictionary model: `ClassRegistry` and
+# `ClassGraph`, what `::CLASS`/`::METHOD`/`::ATTRIBUTE` install a class and
+# its dictionaries into. This crate does not build a second representation
+# of the same thing.
+correxxt-classes.workspace = true
+
+# The native API's local-reference table: the `ObjRef` behind a handle an
+# extension holds, which `Interp` owns one of per native activation and roots
+# for as long as that activation is on its stack.
+correxxt-api.workspace = true
+
+# The API service's client and vocabulary: external queues, registrations and the macrospace.
+correxxt-rxapi.workspace = true
+
+# The interpreter's own Rexx-written library, one program built from
+# `src/lib/rexx/`. `Interp::bootstrap_library` runs it at interpreter
+# start.
+correxxt-lib.workspace = true
+
+# The host's local time-zone offset, which `DATE`/`TIME`'s no-argument
+# readings need and `std` has no API for. The oracle calls `localtime`
+# for it; this crate cannot,
+# because that is `unsafe` and the workspace lint is `deny`.
+#
+# `default-features = false` drops `oldtime` (a no-op feature since 0.4.30,
+# and what used to pull the `time` 0.1 whose `localtime_r` is
+# RUSTSEC-2020-0071) and `wasmbind`. What is left compiles four crates on
+# this target -- chrono, num-traits, iana-time-zone and the autocfg build
+# helper -- and chrono's own unix path carries no `unsafe` and no libc call:
+# it parses TZif out of `/etc/localtime` itself.
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+# The system calls `std` does not expose: `access(2)`, which answers for the
+# caller's own credentials where a mode bit does not; `utimensat` with
+# `UTIME_OMIT`, which sets one file stamp and leaves the other, and which
+# `std`'s own `File::set_times` cannot stand in for because it needs a
+# writable open handle where a read-only file's stamp is still the owner's to
+# set; `uname`, for `SysVersion`; and `tcsetattr`, for `SysGetKey`'s
+# terminal mode. `event` and `time` are the timer thread's `poll` and Linux
+# `timerfd`. `net` is `rxsock`'s sockets, each borrowed by number for one
+# call (`src/builtin/rxsock_sys.rs`). Each
+# feature is a leaf here: they gate their modules and pull no further crate.
+rustix = { version = "1.1.4", features = ["event", "fs", "net", "param", "pipe", "process", "system", "termios", "time"] }
+# `sigaction` and the async-signal-safe `write` the signal module needs
+# (D-U3, `src/signal.rs`), and `fcntl`, `getsockopt` and `setsockopt` for
+# `src/builtin/rxsock_sys.rs`. Already in the graph through `std`'s users.
+libc = "0.2.186"
+# The zone `SysGetFileDateTime` and `SysSetFileDateTime` convert through: the
+# program's own `TZ` resolved as glibc resolves it, and each local time
+# type's `is_dst`, which glibc's `mktime` uses to place a skipped reading and
+# chrono does not expose. `#![forbid(unsafe_code)]`, no dependencies.
+tz-rs = "0.7.3"
+# The `rxunixsys` calls `rustix` does not make safely: the process-wide
+# `setuid`, `seteuid`, `setgid`, `setegid` and `setgroups` glibc broadcasts to
+# every thread (rustix's are per thread), the password and group databases
+# through NSS, `getsid`/`getpgid`/`setpgid` with any raw pid (rustix's `Pid`
+# is positive), and `close` of a descriptor number. `SysSignal` and `SysKill`
+# go through `src/signal.rs`. 0.29 is the last release whose `close` takes a
+# raw descriptor; later ones take an owned one, which no safe code can make
+# from a number.
+#
+# `rxsock` takes the socket options whose values `rustix` reshapes (`SO_LINGER`
+# with its seconds when off, the timeouts and buffer sizes as the kernel's
+# numbers) from `socket`, and the interface list `SockGetHostId` reads from
+# `net` (`getifaddrs`).
+#
+# `event` is `kqueue`, which tells a command's end where there is no pidfd
+# (`src/host.rs`), and `resource` is `getrusage`, which `SysQueryProcess`
+# reads where there is no `/proc`.
+nix = { version = "0.31.3", default-features = false, features = ["event", "net", "process", "resource", "socket", "user"] }
+# The resolver half of `rxsock`'s host lookups: `getaddrinfo` with the
+# canonical name and `getnameinfo`, which glibc's `gethostbyname` and
+# `gethostbyaddr` reach the DNS through and which no safe crate offers
+# directly (`src/builtin/rxsock/hosts.rs`).
+dns-lookup = "4"
+
+# The time limit the tests put around a program they start, so that no test
+# depends on which `timeout` the system has (`tests/support/bounded_run.rs`).
+
+# The native code generator behind the `jit` feature (`src/jit.rs`): a flat
+# loop's passes compiled to machine code. Pure Rust; optional, so a build
+# without the feature compiles none of it. The family is pinned to one release,
+# which needs Rust 1.97: the feature asks a newer toolchain than the
+# workspace's `rust-version`, which the default build keeps.
+cranelift-codegen = { version = "=0.137.3", optional = true }
+cranelift-frontend = { version = "=0.137.3", optional = true }
+cranelift-jit = { version = "=0.137.3", optional = true }
+cranelift-module = { version = "=0.137.3", optional = true }
+cranelift-native = { version = "=0.137.3", optional = true }
+
+[[bin]]
+name = "bounded-run"
+path = "tests/support/bounded_run.rs"
+
+# The Debian package `cargo deb -p correxxt` builds, run from the repository root.
+#
+# Assets name `target/release/` whatever the real target directory is: cargo-deb
+# rewrites the prefix, and an asset built by another workspace member makes it
+# build with `--workspace`. `rxapi`, `rxqueue` and `rxsubcom` come from
+# `correxxt-rxapi`, and a client looks for `rxapi` beside its own executable
+# first, so all of them go to `usr/bin/`. The two shared libraries are what a
+# native extension links against. `librexxapi.so.4` and the extensions name
+# `librexx.so.4` in `NEEDED`, so each SONAME is a link to its library. The
+# library itself keeps the `.so` name because cargo-deb strips and splits debug
+# info only from files whose name ends in `.so`.
+# `bounded-run` is test support and stays out.
+#
+# The release profile keeps full debug info for profiling. `dbgsym` moves it
+# into a separate `correxxt-dbgsym` package, so the main package ships
+# stripped binaries.
+#
+# The commands and library names are ooRexx's own, and ooRexx's Debian package
+# is named `oorexx`. This package takes its place rather than installing beside
+# it.
+[package.metadata.deb]
+maintainer = "Moritz Hoffmann <antiguru@gmail.com>"
+copyright = "2026, Moritz Hoffmann"
+section = "interpreters"
+priority = "optional"
+depends = "$auto"
+conflicts = "oorexx"
+replaces = "oorexx"
+provides = "oorexx"
+dbgsym = true
+extended-description = """\
+correxxt is a Rust implementation of the Open Object Rexx language. \
+It provides the rexx interpreter, the rexxc compiler, the rexx-ir op-stream \
+printer, the rxapi service with its rxqueue and rxsubcom clients, and the \
+librexx and librexxapi shared libraries for native extensions."""
+assets = [
+    ["target/release/rexx", "usr/bin/", "755"],
+    ["target/release/rexxc", "usr/bin/", "755"],
+    ["target/release/rexx-ir", "usr/bin/", "755"],
+    ["target/release/rxapi", "usr/bin/", "755"],
+    ["target/release/rxqueue", "usr/bin/", "755"],
+    ["target/release/rxsubcom", "usr/bin/", "755"],
+    ["target/release/librexx.so", "usr/lib/", "644"],
+    ["target/release/librexxapi.so", "usr/lib/", "644"],
+    { dest = "usr/lib/librexx.so.4", link_name = "librexx.so" },
+    { dest = "usr/lib/librexxapi.so.4", link_name = "librexxapi.so" },
+    ["../../README.md", "usr/share/doc/correxxt/", "644"],
+    ["../../NOTICE", "usr/share/doc/correxxt/", "644"],
+    ["../../LICENSE-MIT", "usr/share/doc/correxxt/", "644"],
+    ["../../LICENSE-APACHE", "usr/share/doc/correxxt/", "644"],
+]
+
+[features]
+# The nightly channel, which accepts `::OPTIONS EXPERIMENTAL` (`docs/design/experimental.md`).
+nightly = ["correxxt-parse/nightly"]
+# The pinned-park counter, `src/pinning.rs`.
+pinning = []
+# The sharing-fraction instrument, `Outcome::sharing`.
+sharing = ["correxxt-core/sharing"]
+# Compiles hot flat loops to native code (`src/jit.rs`).
+jit = ["correxxt-core/jit", "dep:cranelift-codegen", "dep:cranelift-frontend", "dep:cranelift-jit", "dep:cranelift-module", "dep:cranelift-native"]
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Wdk_System_SystemServices", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Graphics_Printing", "Win32_Networking_WinSock", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Shutdown", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_System_Time", "Win32_System_WindowsProgramming", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+correxxt-oracle = { path = "../oracle" }
+# Path-only dev-dependencies on workspace crates carry no version: cargo drops them
+# when packaging, which keeps the correxxt-capi cycle and unpublished crates out.
+# `librexx.so` and `librexxapi.so`, which `tests/classic_api.rs` compiles the ooTest native
+# libraries against. The CLI loads the interpreter library at run time.
+correxxt-capi = { path = "../capi" }
+correxxt-capi-rxapi = { path = "../capi-rxapi" }
+
+# The native class table's reader, which `tests/support/native_table.rs` joins onto the oracle's
+# scope answers. Test-only.
+correxxt-upstream = { path = "../upstream" }
+
+# Case tables as data files rather than `const` arrays in Rust sources, for
+# tables. Test-only.
+# `default-features = false` drops its `async` feature, which is the whole of
+# what pulls `futures` in: nothing here runs a case asynchronously.
+datadriven = { version = "0.9.0", default-features = false }
+
+# `extract_assertions`, the row extractor `tests/assertions.rs` runs against
+# `ootest/ooRexx/base/expressions/`. Test-only: nothing in `src/` produces or
+# consumes an `AssertionRow`.
+correxxt-extract = { path = "../extract" }
+
+# Work-stealing for the three sweeps below, whose per-case costs are very
+# uneven. Test-only: nothing in `src/` is parallel, and the interpreter's own
+# dependency set is unchanged. Each use is a `par_iter().map().collect()` that
+# precomputes one pure function into an index-ordered `Vec`, leaving the serial
+# fold that consumes it -- and so the emitted report -- untouched.
+rayon = "1.12.0"
+
+
+# The pseudo-terminal `SysGetKey`'s unit tests read a key from. Test-only.
+rustix = { version = "1.1.4", features = ["pty"] }
+
+# The specification parser, which `tests/spec.rs` checks `spec/` with. Test-only.
+correxxt-spec = { path = "../spec" }
+
+# Model checking of the baton, the inbox and the timer: `tests/loom.rs`
+# compiles their sources against `loom`'s primitives under `--cfg loom`.
+# Test-only, and a dependency only under that flag: `loom` does not build for
+# every target the interpreter does.
+[target.'cfg(loom)'.dev-dependencies]
+loom = "0.7.2"
+
+[lints]
+workspace = true

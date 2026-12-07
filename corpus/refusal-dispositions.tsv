@@ -1,7 +1,7 @@
 # Why each loud refusal stays.
 #
-# src/interrexx/tests/refusal_dispositions.rs reads every `Loud` constructor in
-# src/interrexx/src and requires a row here for each one; it fails on a constructor
+# src/correxxt/tests/refusal_dispositions.rs reads every `Loud` constructor in
+# src/correxxt/src and requires a row here for each one; it fails on a constructor
 # with no row, on a row whose constructor is gone, and on a citation that does not
 # resolve.
 #
@@ -13,7 +13,7 @@
 #   DEVIATION  matching the oracle is wrong; the record cites an oracle-crashes.txt entry or
 #              an active Deviation of spec/src/deviations.md.
 #   LIMIT      a design limit; the record cites the Deviation or design document licensing it.
-#   DEFECT     a known interrexx defect; the record cites the issue that tracks its fix as
+#   DEFECT     a known correxxt defect; the record cites the issue that tracks its fix as
 #              `issue #N`.
 #
 binary_operator	GUARD	internal inconsistency: every Operator belongs to a family of Interp::apply_binary (census class d-guard)
@@ -31,13 +31,13 @@ expression	GUARD	every NodeKind is handled (tests/coverage.rs: every NODE_TAGS e
 fork_child	DEVIATION	Deviation 42: SysFork, whose forked child cannot continue without the timer thread and the joining main thread; not supported
 frame_without_executable	GUARD	the probes reached this site only on a library routine's frame, which answers its Routine object (corpus/lang/stackframe_library_routine_executable.rex, corpus/lang/stackframe_merged_library_executable.rex) and refused on no other frame
 hash_collection_without_store	DEVIATION	oracle-crashes.txt entry 50: the oracle dies on a hash class instance Class~new builds with .Class as the scope; the other hash.rs refusals (the condition object, a subclass whose INIT does not forward, the package tables) answer before this site
-immovable_reply	GUARD	every construct a method body's REPLY can sit in runs on the body's own driver, a DO LABEL group included (src/interrexx/tests/concurrency_tests.rs a_reply_in_a_labelled_block_moves_and_is_not_counted, corpus/lang/reply_inside_constructs.rex); the refusal names a nested Rust frame, which could not move to a new activity
+immovable_reply	GUARD	every construct a method body's REPLY can sit in runs on the body's own driver, a DO LABEL group included (src/correxxt/tests/concurrency_tests.rs a_reply_in_a_labelled_block_moves_and_is_not_counted, corpus/lang/reply_inside_constructs.rex); the refusal names a nested Rust frame, which could not move to a new activity
 instruction	GUARD	every InstructionKind executes (tests/owners.rs: INSTRUCTION_TAGS are all in scope, EXPECTED_OUT_OF_SCOPE is empty); each site is a match arm for a kind its caller routes elsewhere (census d-guard)
-internal_routine	GUARD	every row of the internal-package routine table has a body: interrexx tests/internal_routines.rs every_internal_routine_row_runs
+internal_routine	GUARD	every row of the internal-package routine table has a body: correxxt tests/internal_routines.rs every_internal_routine_row_runs
 inverted_wait	LIMIT	Deviation 14
 jump_out_of_range	GUARD	compiler invariant: a jump stays inside its range (census d-guard)
 library_procedure_gone	GUARD	a held library is never released (refusal-sites.tsv: library_method_package_blame.rex, library_routine_package_blame.rex agree)
-library_source	GUARD	interrexx-lib pins each embedded library source by sha256, and every probe ran past the library bootstrap
+library_source	GUARD	correxxt-lib pins each embedded library source by sha256, and every probe ran past the library bootstrap
 loop_op_off_its_node	GUARD	compiler invariant: a DO/LOOP op names its own loop (census d-guard)
 metaclass_new_reused_class	DEVIATION	Deviation 32: a metaclass NEW answering a class Class~new did not build or a subclass already took, which the oracle rewires into the new subclass in place
 missing_body	GUARD	every body selector names a directive index the parser fills (refusal-sites.tsv: an instance reading a generated accessor agrees)
@@ -51,7 +51,7 @@ operator_operand	GUARD	every dyadic and prefix operator on nine left operands, r
 parse_trigger_operand	GUARD	parser guarantee: a PARSE trigger that needs an operand carries one (census d-guard)
 receiver_class	DEVIATION	oracle-crashes.txt entry 8 and Deviation 28: a metaclass NEW answering something that is not a class, which ~subclass casts unchecked; a written .ROUTINES entry that is not a routine, which the oracle casts unchecked (not run on the oracle)
 register_not_logical	GUARD	compiler invariant: a branch reads a register holding a logical (census d-guard)
-retried_send	GUARD	the send answers no one: the thread's SendMessage member runs it again once the guard lock is free (src/interrexx/tests/attached_threads.rs a_callback_waiting_for_a_guard_the_main_program_holds_runs_after_it, a_callback_that_runs_again_for_a_guard_is_traced_once)
+retried_send	GUARD	the send answers no one: the thread's SendMessage member runs it again once the guard lock is free (src/correxxt/tests/attached_threads.rs a_callback_waiting_for_a_guard_the_main_program_holds_runs_after_it, a_callback_that_runs_again_for_a_guard_is_traced_once)
 scheduler_inconsistency	GUARD	scheduler invariant (refusal-sites.tsv: guarded_getter_waits_for_reply.rex agrees)
 select_op_off_its_node	GUARD	compiler invariant: a SELECT op names its own SELECT (census d-guard)
 setup_method	GUARD	b_define_class_method_setup, b_inherit_instance_methods are 97.1 on both engines
@@ -66,10 +66,10 @@ sim_trace_unwritten	LIMIT	docs/design/architecture.md, "Simulation mode" (trace 
 stale_handle	DEVIATION	Deviation 95: a kept local reference whose object was collected, or an address that names no live object, is refused
 store_op_off_its_node	GUARD	compiler invariant: a Store op names its own assignment (census d-guard)
 unbound_method	GUARD	a sweep sent every documented method with its required arguments and every scope override, and Interp::invocable found each resolved method in a table
-unfilled_slot	GUARD	no populated interface table keeps a refusing stub: interrexx-api tests/layout.rs no_populated_table_member_refuses compares every member of every populated table with its stub
+unfilled_slot	GUARD	no populated interface table keeps a refusing stub: correxxt-api tests/layout.rs no_populated_table_member_refuses compares every member of every populated table with its stub
 unknown_receiver	GUARD	context and weak reference sends (b_weakref_*, b2_run_hasmethod_on_weakref) and a Method copy passed to define, setMethod and run answer; the rest are handles whose object is gone or kinds receiver_kind has no arm for
 unrecorded_executable	GUARD	invariant: every Method and Routine object is recorded where it is built and its record is dropped only with the object; copies, Method and Routine subclass instances, setMethod, define and defineMethods with method objects answer as the oracle does
 unreadable_collection	GUARD	env_supplier; with no owner it is a directory holding an entry the library bootstrap fills, and only STDQUE refused
-unresolved_call	GUARD	built for an excluded builtin, and interrexx tests/coverage.rs the_builtin_exclusion_set_matches_the_committed_file holds the exclusions empty; and for BuiltinTarget::Gap, which src/interrexx/src/builtin/tests.rs resolve_partitions_the_in_scope_set_into_rows_and_gaps asserts no name reaches
+unresolved_call	GUARD	built for an excluded builtin, and correxxt tests/coverage.rs the_builtin_exclusion_set_matches_the_committed_file holds the exclusions empty; and for BuiltinTarget::Gap, which src/correxxt/src/builtin/tests.rs resolve_partitions_the_in_scope_set_into_rows_and_gaps asserts no name reaches
 unsatisfiable_wait	LIMIT	Deviation 20
 value_region_missing	GUARD	compiler invariant: the compiler gives every expression a step function evaluates a value region of its own (compile_value_region), and compile_value emits one for its root

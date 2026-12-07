@@ -1,16 +1,16 @@
 [package]
-name = "interrexx-bench"
+name = "correxxt-bench"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Benchmark harness for interrexx"
+description = "Benchmark harness for correxxt"
 publish = false
 
 [dependencies]
-interrexx-cast.workspace = true
-interrexx-oracle.workspace = true
+correxxt-cast.workspace = true
+correxxt-oracle.workspace = true
 
 [dev-dependencies]
 criterion = "0.8.2"

@@ -239,13 +239,13 @@ say length(overlay('X', 'abc', 1, 1234))
 ## Deviations
 
 r[bif.overlay.deviation.4]
-interrexx does not specify whether the answer of OVERLAY is the same object as
+correxxt does not specify whether the answer of OVERLAY is the same object as
 another string of equal value: as `target` itself, when the call returns all
 of it unchanged as `overlay('', s)` does, or as an equal string produced some
 other way, such as the literal `'abc'`. Through `identityHash`, or as a key of
 an `IdentityTable`, the answer may be either, and a program can rely only on
 the value, which is equal under `==`. ooRexx differs: it often answers a new
-object where interrexx answers the existing one.
+object where correxxt answers the existing one.
 
 ```rexx
 s = 'ab' || 'c'

@@ -911,7 +911,7 @@ err 98.905
 > wait on a semaphore, on a condition of `GUARD WHEN`, on a message that is
 > not sent, or in a loop that polls a variable is not one, and a ring that
 > goes through such a wait is not refused: what a program does then is not
-> specified, and [Deviation 20](r:conc.locks.deviation.20) says what interrexx
+> specified, and [Deviation 20](r:conc.locks.deviation.20) says what correxxt
 > does with a wait that nothing can end.
 
 ## Deviations
@@ -1209,5 +1209,5 @@ offStem: woke
 > that busy-wait on each other inside nested constructs never end, where
 > ooRexx preempts both. [Deviation
 > 22](../deviations.md#22-one-schedule-for-racing-activities) says that
-> interrexx gives racing activities one fixed order, which ooRexx may give
+> correxxt gives racing activities one fixed order, which ooRexx may give
 > rarely or not at all.

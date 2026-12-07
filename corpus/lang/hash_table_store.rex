@@ -1,6 +1,6 @@
 /* Table and IdentityTable are the hash store with nothing on top.  The order
  * they list their entries in is Deviation 33: insertion order here, the
- * order of the oracle's buckets there, and interrexx/tests/hash_order_cases
+ * order of the oracle's buckets there, and correxxt/tests/hash_order_cases
  * pins it.  What both must agree on is compared here, with every list
  * sorted: which entries a table holds after it grows from its default and
  * from a given capacity, after a removal and after the removed index is put

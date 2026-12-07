@@ -4,7 +4,7 @@ mod rex_files;
 
 use std::path::Path;
 
-use interrexx_parse::parse_program;
+use correxxt_parse::parse_program;
 use rex_files::rex_files_under;
 
 #[test]

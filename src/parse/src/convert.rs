@@ -1,11 +1,11 @@
 //! The text conversions both grammars need, built from the runtime services the
 //! parsers reach into rather than from either parser.
 
-use interrexx_num::Number;
+use correxxt_num::Number;
 // The precision `::OPTIONS DIGITS` and `::OPTIONS FUZZ` convert under, which is
 // `ARGUMENT_DIGITS` and belongs to the numeric layer along with everything else
 // about numbers here.
-pub(crate) use interrexx_num::ARGUMENT_DIGITS;
+pub(crate) use correxxt_num::ARGUMENT_DIGITS;
 
 /// The number `text` denotes, or `None` if it denotes none.
 fn number(text: &[u8]) -> Option<Number> {
@@ -47,7 +47,7 @@ pub fn syntax_code(text: &[u8]) -> Option<u64> {
     /// whole-number check. `None` for anything that is not a whole number.
     fn whole(text: &str) -> Option<i64> {
         Number::parse(text)?.whole_value(
-            usize::try_from(interrexx_num::DEFAULT_DIGITS).expect("DEFAULT_DIGITS is 9"),
+            usize::try_from(correxxt_num::DEFAULT_DIGITS).expect("DEFAULT_DIGITS is 9"),
         )
     }
 

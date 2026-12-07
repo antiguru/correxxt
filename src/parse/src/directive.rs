@@ -1,6 +1,6 @@
 //! The directive grammar: one `::` clause in, one directive out.
 
-use interrexx_inventory::errors::{
+use correxxt_inventory::errors::{
     E19_901, E19_902, E19_903, E19_904, E19_905, E19_906, E19_907, E19_908, E19_913, E19_914,
     E19_915, E19_916, E19_917, E19_918, E19_919, E19_920, E19_921, E19_923, E19_924, E19_925,
     E20_916, E20_919, E20_920, E20_921, E20_924, E20_925, E20_926, E20_929, E20_935, E21_913,

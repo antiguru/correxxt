@@ -3,7 +3,7 @@
 //!
 //! # Message texts
 //!
-//! `messages/<major>.tsv` holds interrexx's own text for each error message
+//! `messages/<major>.tsv` holds correxxt's own text for each error message
 //! of one major, one row per message: `major<TAB>sub<TAB>text`. A text writes
 //! insert `k` as `&k` (the utility messages of major 999 too, though the
 //! source marks theirs `%k`), and only for a `k` in the row's `rendered` column of

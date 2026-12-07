@@ -1,20 +1,20 @@
 [package]
-name = "interrexx-inventory"
+name = "correxxt-inventory"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-description = "Builtin function and error message tables for interrexx"
+description = "Builtin function and error message tables for correxxt"
 
 [build-dependencies]
 # Parses and checks `data/*` and `messages/*`.
-interrexx-upstream.workspace = true
+correxxt-upstream.workspace = true
 
 [dev-dependencies]
-interrexx-cast.workspace = true
+correxxt-cast.workspace = true
 # Reads `data/errors.tsv` for the arity tests.
-interrexx-upstream.workspace = true
+correxxt-upstream.workspace = true
 
 [lints]
 workspace = true

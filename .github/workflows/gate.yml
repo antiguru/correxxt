@@ -1,6 +1,6 @@
 name: "Gate"
 # The workspace in gate mode (`REXX_CORPUS_GATE=1`), which compares against the oracle where
-# the regular tiers only run interrexx. Too long for every pull request, so it runs nightly on
+# the regular tiers only run correxxt. Too long for every pull request, so it runs nightly on
 # main, on a change to the pinned ooRexx or its build script, on a pull request labelled `gate`,
 # and by hand.
 on:

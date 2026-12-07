@@ -1,10 +1,10 @@
 //! Emits the primitive-class creation list and each class block's own
 //! method-name table from `data/classes.tsv`, the checked-in table that
-//! `interrexx-upstream` derives from the pinned ooRexx sources. The build
+//! `correxxt-upstream` derives from the pinned ooRexx sources. The build
 //! reads nothing outside this crate, and nothing generated is written into
 //! `src/`.
 
-use interrexx_upstream::classes::Table;
+use correxxt_upstream::classes::Table;
 use std::path::{Path, PathBuf};
 
 const TABLE: &str = "data/classes.tsv";

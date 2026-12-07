@@ -1,6 +1,6 @@
 //! The `NUMERIC` settings, and the errors that changing them can raise.
 
-use interrexx_cast::CastFrom;
+use correxxt_cast::CastFrom;
 
 use crate::Number;
 

@@ -208,7 +208,7 @@ impl std::ops::DerefMut for Digits {
 
 /// By value, never by storage: an inline `[1, 2]` and a heap `[1, 2]` are the
 /// same digits, and `Number`'s own `PartialEq` -- which the crate's tests and
-/// `interrexx` both use -- would otherwise answer on where the bytes live.
+/// `correxxt` both use -- would otherwise answer on where the bytes live.
 impl PartialEq for Digits {
     fn eq(&self, other: &Self) -> bool {
         self.as_slice() == other.as_slice()
@@ -419,7 +419,7 @@ mod tests {
         assert!(INLINE_DIGITS >= widest_default_intermediate);
         // Every `i64` -- `from_i64` is how a tagged small integer arrives.
         assert!(INLINE_DIGITS >= i64::MIN.to_string().trim_start_matches('-').len());
-        // The layout ceiling: past 40 bytes a `Number` widens `interrexx-core`'s
+        // The layout ceiling: past 40 bytes a `Number` widens `correxxt-core`'s
         // `Body` and with it every arena slot.
         assert!(size_of::<Number>() <= 40);
         // The capacity sits at that ceiling rather than below it: `Digits`

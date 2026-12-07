@@ -10,7 +10,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use interrexx_bench::arms::{
+use correxxt_bench::arms::{
     Arm, Build, Figure, Instrument, MINIMUM_ROUNDS, Measured, Sitting, Size, Workload, measure,
 };
 
@@ -101,7 +101,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
         let path = if axis.contains('/') {
             PathBuf::from(axis)
         } else {
-            interrexx_bench::program_path(axis)
+            correxxt_bench::program_path(axis)
         };
         let workload = Workload::read(&path)?;
         let measured = measure(&builds, &workload, rounds, &workdir, pin.clone(), |note| {

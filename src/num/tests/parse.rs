@@ -1,4 +1,4 @@
-use interrexx_num::Number;
+use correxxt_num::Number;
 
 /// Every pair here was produced by the oracle: `say "[" || v || "] -> [" || (v + 0) || "]"`
 /// under `NUMERIC DIGITS 9`. See corpus/num/canonical_form.rex.

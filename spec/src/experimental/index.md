@@ -8,7 +8,7 @@ deviations: [186]
 
 An experimental feature is a part of the language that is still being
 designed. A package opts in to it with `::OPTIONS EXPERIMENTAL` and a feature
-name, and only a nightly build of interrexx accepts the option. A package that
+name, and only a nightly build of correxxt accepts the option. A package that
 does not opt in means what the rest of this book says, on every build. A
 feature may change or be removed between any two versions, so the pages of this
 chapter describe the current form and promise nothing beyond it.

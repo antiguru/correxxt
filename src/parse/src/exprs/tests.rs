@@ -1147,7 +1147,7 @@ fn every_body_of_the_corpus_and_the_library_passes_the_validator() {
             };
             nodes += check_program(&program);
         }
-        let library = crate::parse_known_program(interrexx_lib::LIBRARY.source.to_vec())
+        let library = crate::parse_known_program(correxxt_lib::LIBRARY.source.to_vec())
             .expect("the library parses");
         let library_nodes = check_program(&library);
         assert!(library_nodes > 0, "the library holds expressions");

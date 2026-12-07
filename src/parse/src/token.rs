@@ -3,8 +3,8 @@
 
 use std::ops::Range;
 
-use interrexx_cast::CastFrom;
-use interrexx_inventory::errors::Msg;
+use correxxt_cast::CastFrom;
+use correxxt_inventory::errors::Msg;
 
 mod cursor;
 mod keywords;

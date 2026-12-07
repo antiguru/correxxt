@@ -39,7 +39,7 @@
 
 use std::path::Path;
 
-use interrexx_parse::{ProgramSource, SourceKind};
+use correxxt_parse::{ProgramSource, SourceKind};
 
 /// One parsed expectation file: the oracle's line count and its lines.
 fn parse_expectation(bytes: &[u8], path: &str) -> (usize, Vec<Vec<u8>>) {

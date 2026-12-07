@@ -1,5 +1,5 @@
 //! Differential harness for FORMAT and TRUNC.
-use interrexx_num::{Form, FormatError, Number};
+use correxxt_num::{Form, FormatError, Number};
 
 /// An empty field means the argument was omitted. Anything else must parse:
 /// silently treating a malformed field as "omitted" would turn a typo in a

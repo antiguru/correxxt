@@ -2,8 +2,8 @@
 
 use std::ffi::c_int;
 
-use interrexx_cast::{CastFrom, CastLossy};
-use interrexx_core::ObjRef;
+use correxxt_cast::{CastFrom, CastLossy};
+use correxxt_core::ObjRef;
 
 use super::{Class, Conversion, Failure, MAX_WHOLENUMBER, RESULT_DIGITS, Value, pointer_string};
 
@@ -501,7 +501,7 @@ pub(super) fn pointer_string_from_native(
     };
     Ok(Some(
         cx.host
-            .new_string(&interrexx_core::pointer_to_string(address)),
+            .new_string(&correxxt_core::pointer_to_string(address)),
     ))
 }
 

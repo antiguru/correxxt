@@ -1,0 +1,456 @@
+use super::*;
+
+#[test]
+fn a_repeated_package_local_miss_is_invalidated_by_a_write() {
+    let mut interp = Interp::new();
+    let parsed = correxxt_parse::parse_program(b"nop\n".to_vec()).expect("it parses");
+    let program = interp.programs.insert(std::rc::Rc::new(parsed));
+    let package = interp.held_package_object(Package::Program(program));
+    let local = interp.package_local(package);
+    for _ in 0..2 {
+        assert!(matches!(
+            interp.package_local_symbol(program, b"REPEATEDMISS"),
+            Ok(hash::DirectoryEntry::Absent)
+        ));
+    }
+    assert_eq!(interp.package_local_miss.program, Some(program));
+    assert_eq!(interp.package_local_miss.name, b"REPEATEDMISS");
+    let value = interp.text(b"found");
+    hash::directory_put(&mut interp, local, b"REPEATEDMISS", value).expect("puts");
+    assert!(matches!(
+        interp.package_local_symbol(program, b"REPEATEDMISS"),
+        Ok(hash::DirectoryEntry::Found(found)) if found == value
+    ));
+}
+
+/// The article rule, both ways round, because a version that always says
+/// `a ` renders `a Array` and one that always says `an ` renders `an
+/// StringTable`.
+#[test]
+fn the_default_object_name_picks_its_article_by_the_ids_first_letter() {
+    assert_eq!(default_object_name("StringTable"), "a StringTable");
+    assert_eq!(default_object_name("Array"), "an Array");
+    assert_eq!(default_object_name("RexxContext"), "a RexxContext");
+}
+
+/// Every name the oracle's `.environment` and `.local` hold either
+/// resolves here or fails loudly -- never the dotted-text fallback, which for one of these
+/// names would be a silent wrong answer at rc 0.
+#[test]
+fn every_name_the_oracle_answers_resolves_or_is_loud() {
+    let mut interp = Interp::new();
+    for name in ENVIRONMENT_SEQUENCE.iter().chain(LOCAL_SEQUENCE.iter()) {
+        let dotted = format!(".{name}").into_bytes();
+        match interp.dot_variable(&dotted) {
+            Err(Failure::Loud(_)) => {}
+            Err(other) => panic!(".{name} failed with {other:?} rather than loudly"),
+            Ok(value) => {
+                let text = interp.to_text(value).to_vec();
+                assert_ne!(
+                    text, dotted,
+                    ".{name} fell back to its own text, which is what the \
+                     oracle answers only for a name it does not resolve"
+                );
+            }
+        }
+    }
+    let undefined = interp
+        .dot_variable(b".FUNNYCONST")
+        .expect("a name neither directory holds falls back rather than failing");
+    assert_eq!(interp.to_text(undefined).to_vec(), b".FUNNYCONST".to_vec());
+}
+
+/// The environment holds the classes the registry registered, and the
+/// entries `addToEnvironment` adds by hand.
+#[test]
+fn the_environment_holds_the_native_classes_and_the_hand_registered_entries() {
+    let mut interp = Interp::new();
+    let array = interp.classes().lookup("Array").expect("Array is native");
+    assert_eq!(interp.dot_variable(b".ARRAY").expect("resolves"), array);
+    assert_eq!(interp.dot_variable(b".NIL").expect("resolves"), ObjRef::NIL);
+    let true_value = interp.dot_variable(b".TRUE").expect("resolves");
+    assert_eq!(interp.to_text(true_value).to_vec(), b"1".to_vec());
+    let environment = interp.dot_variable(b".ENVIRONMENT").expect("resolves");
+    assert_eq!(
+        interp.to_text(environment).to_vec(),
+        b"The Environment Directory".to_vec()
+    );
+    // The rendering is an assigned `~objectName` and says nothing about
+    // what the object is; its class is what makes it a directory rather
+    // than a labelled blob, so both are asserted.
+    let directory = interp
+        .classes()
+        .lookup("Directory")
+        .expect("Directory is native");
+    let object = interp.heap.get(environment).expect("a rooted directory");
+    let Body::Instance { class, .. } = &object.body else {
+        panic!("the environment is a Directory instance with a store")
+    };
+    assert_eq!(*class, directory);
+    let local = interp.dot_variable(b".LOCAL").expect("resolves");
+    assert_eq!(
+        interp.to_text(local).to_vec(),
+        b"The Local Directory".to_vec()
+    );
+    // `.environment` holds itself, which is what makes the entry above a
+    // registration rather than a rendering special case.
+    assert_eq!(
+        interp.dot_variable(b".ENVIRONMENT").expect("resolves"),
+        environment
+    );
+    assert_ne!(environment, local);
+}
+/// The names and order the bootstrap leaves in both directories are the
+/// insertion sequence, and no entry is still owed.
+///
+/// The expected order is read from `sequence/`, a copy that is
+/// independent of [`ENVIRONMENT_SEQUENCE`] and [`LOCAL_SEQUENCE`] so that a
+/// change to either list is noticed. It pins this implementation's own
+/// sequence as an implementation check. The spec declares the order of the
+/// interpreter's own entries unspecified, so a change of the order updates
+/// these files and is no spec change.
+#[test]
+fn the_bootstrap_leaves_its_names_in_the_insertion_sequence() {
+    let mut interp = Interp::new();
+    interp
+        .bootstrap_library()
+        .expect("the library bootstrap runs");
+    for (dotted, pinned, sequence) in [
+        (
+            b".ENVIRONMENT".as_slice(),
+            include_str!("sequence/environment.txt"),
+            ENVIRONMENT_SEQUENCE,
+        ),
+        (
+            b".LOCAL".as_slice(),
+            include_str!("sequence/local.txt"),
+            LOCAL_SEQUENCE,
+        ),
+    ] {
+        let pinned: Vec<&str> = pinned.lines().collect();
+        assert_eq!(pinned, sequence, "the lists and the pinned files agree");
+        let directory = interp.dot_variable(dotted).expect("resolves");
+        let caller = interp.caller();
+        let indexes = interp
+            .send_message(directory, b"ALLINDEXES", None, &[], caller)
+            .expect("answers")
+            .expect("answers a value");
+        let names: Vec<String> = interp
+            .array_slots_of(indexes)
+            .expect("an array")
+            .into_iter()
+            .flatten()
+            .map(|index| String::from_utf8_lossy(&interp.to_text(index)).into_owned())
+            .collect();
+        assert_eq!(names, pinned, "{}", String::from_utf8_lossy(dotted));
+        let seed = interp.hash_seed;
+        let owed: Vec<&str> = sequence
+            .iter()
+            .copied()
+            .filter(|name| {
+                matches!(
+                    hash::directory_get(
+                        &mut interp,
+                        directory,
+                        hash::Key::new(seed, name.as_bytes()),
+                        None
+                    ),
+                    Ok((hash::DirectoryEntry::Owed, _))
+                )
+            })
+            .collect();
+        assert_eq!(
+            owed,
+            Vec::<&str>::new(),
+            "{}",
+            String::from_utf8_lossy(dotted)
+        );
+    }
+}
+
+/// **Every method `Directory`'s own table holds answers on `.environment`
+/// and on `.local` what it answers on a `.Directory~new` holding the same
+/// entries in the same order**, enumerated from the registry rather than
+/// listed: each name resolves to the method a new `Directory` resolves to,
+/// and the same sends, in the same order, print the same answers on both.
+#[test]
+fn every_directory_method_answers_on_both_directories_as_on_a_copy() {
+    let mut interp = Interp::new();
+    interp
+        .bootstrap_library()
+        .expect("the library bootstrap runs");
+    let class = interp
+        .classes()
+        .lookup("Directory")
+        .expect("Directory is native");
+    let names = interp.classes().own_instance_method_names(class);
+    assert!(
+        names.contains("HASENTRY") && names.contains("[]="),
+        "the registry's Directory table is not the one this test is about: {names:?}"
+    );
+    let fresh = interp.classes().instance_behaviour_handle(class);
+    // `EMPTY` last, since it takes the contents out.
+    let mut ordered: Vec<&String> = names.iter().filter(|name| *name != "EMPTY").collect();
+    ordered.extend(names.iter().filter(|name| *name == "EMPTY"));
+    let mut sends = String::new();
+    for name in ordered {
+        let arguments = match name.as_str() {
+            "ALLINDEXES" | "ALLITEMS" | "EMPTY" | "INIT" | "ISEMPTY" | "ITEMS" | "MAKEARRAY"
+            | "SUPPLIER" => "",
+            "AT" | "[]" | "ENTRY" | "HASENTRY" | "HASINDEX" | "REMOVE" | "REMOVEENTRY"
+            | "UNSETMETHOD" => "'ZZ'",
+            "HASITEM" | "INDEX" | "REMOVEITEM" => "'zz value'",
+            "PUT" | "[]=" => "'zz value', 'ZZ'",
+            "SETENTRY" => "'ZZ', 'zz value'",
+            "SETMETHOD" => "'ZZ', 'return \"zz method\"'",
+            "UNKNOWN" => "'ZZ', .array~new",
+            other => panic!("Directory's table holds {other}, which this test has no call for"),
+        };
+        for dotted in [b".ENVIRONMENT".as_slice(), b".LOCAL".as_slice()] {
+            let receiver = interp.dot_variable(dotted).expect("resolves");
+            let Some(Body::Instance { behaviour, .. }) =
+                interp.heap.get(receiver).map(|object| &object.body)
+            else {
+                panic!(
+                    "{} is not a Directory instance",
+                    String::from_utf8_lossy(dotted)
+                );
+            };
+            let behaviour = *behaviour;
+            assert_eq!(
+                interp.classes().lookup_at(behaviour, name),
+                interp.classes().lookup_at(fresh, name),
+                "{}~{name} resolves to a different method than a new Directory's",
+                String::from_utf8_lossy(dotted)
+            );
+        }
+        sends.push_str(&format!(
+            "r['ZZ'] = 'zz value'\ndrop result\nr~\"{name}\"({arguments})\n\
+             if var('RESULT') then say '{name}' show(result, r)\n\
+             else say '{name} answers nothing'\n"
+        ));
+    }
+    let report = "say 'final' r~items show(r~allIndexes, r)\nexit 0\n\
+                  show: procedure\n\
+                  \x20 use arg value, receiver\n\
+                  \x20 if receiver == value then return 'the receiver'\n\
+                  \x20 if value~isA(.Array) then return 'array' value~items value~makeString('L', '|')\n\
+                  \x20 if value~isA(.Supplier) then do\n\
+                  \x20   out = 'supplier'\n\
+                  \x20   do while value~available\n\
+                  \x20     out = out value~index'='value~item~string\n\
+                  \x20     value~next\n\
+                  \x20   end\n\
+                  \x20   return out\n\
+                  \x20 end\n\
+                  \x20 return value~string\n";
+    for (directory, sequence, prepare) in [
+        ("environment", ENVIRONMENT_SEQUENCE, ""),
+        ("local", LOCAL_SEQUENCE, ".local['STDQUE'] = 'q'\n"),
+    ] {
+        // The copy is filled from the sequence list, each value read as
+        // `.NAME` rather than by a send to the directory, and `LOCAL` --
+        // `.environment`'s method-table entry -- goes in as a method.
+        let contents: Vec<&str> = sequence
+            .iter()
+            .copied()
+            .filter(|name| *name != "LOCAL")
+            .collect();
+        let method = if sequence.contains(&"LOCAL") {
+            "r~setMethod('LOCAL', 'return .local')\n"
+        } else {
+            ""
+        };
+        let copy = format!(
+            "list = '{}'\n\
+             r = .Directory~new\n\
+             do i = 1 to words(list)\n\
+             \x20 name = word(list, i)\n\
+             \x20 if name == 'STDQUE' then r[name] = 'q'\n\
+             \x20 else r[name] = value('.'name)\n\
+             end\n\
+             {method}",
+            contents.join(" ")
+        );
+        let original = format!("{prepare}r = .{directory}\n");
+        let mut transcripts = Vec::new();
+        for setup in [original, copy] {
+            let source = format!("{setup}{sends}{report}");
+            let outcome =
+                crate::run_program("/t.rex", source.into_bytes(), crate::Invocation::none());
+            let stderr = String::from_utf8_lossy(&outcome.stderr).into_owned();
+            assert_eq!(outcome.exit_code, 0, ".{directory}: {stderr}");
+            assert!(stderr.is_empty(), ".{directory}: {stderr}");
+            transcripts.push(String::from_utf8_lossy(&outcome.stdout).into_owned());
+        }
+        assert!(
+            transcripts[1].lines().count() > names.len(),
+            ".{directory}'s copy printed too little to compare: {}",
+            transcripts[1]
+        );
+        assert_eq!(
+            transcripts[0], transcripts[1],
+            ".{directory} answered differently from a Directory holding its entries"
+        );
+    }
+}
+
+/// A native method's class search over its program refuses an entry this
+/// crate does not build in the program's own local, where a class beside it
+/// answers; a missing name answers none.
+#[test]
+fn a_class_search_from_a_program_refuses_an_owed_entry() {
+    let mut interp = Interp::new();
+    let parsed = correxxt_parse::parse_program(b"nop\n".to_vec()).expect("it parses");
+    let program = interp.programs.insert(std::rc::Rc::new(parsed));
+    let package = interp
+        .package_object(Package::Program(program))
+        .expect("a fresh program's package");
+    let local = interp.package_local(package);
+    let owed = interp.environment_model().owed[0];
+    let array = interp.classes().lookup("Array").expect("Array is native");
+    hash::directory_put(&mut interp, local, b"OWEDCLASS", owed).expect("puts");
+    hash::directory_put(&mut interp, local, b"FOUNDCLASS", array).expect("puts");
+    assert_eq!(
+        interp.class_in_program(program, b"FOUNDCLASS").ok(),
+        Some(Some(array))
+    );
+    assert!(matches!(
+        interp.class_in_program(program, b"OWEDCLASS"),
+        Err(Failure::Loud(_))
+    ));
+    assert_eq!(
+        interp.class_in_program(program, b"NOSUCHCLASS").ok(),
+        Some(None)
+    );
+}
+
+/// A trace destination whose `n`th `LINEOUT` sends `ITEMS` to a Stem built
+/// without its own allocation, which this crate refuses (rc 120): the
+/// `corpus/oracle-crashes.txt` shape the oracle segfaults on, so these runs
+/// have no oracle half.
+fn refusing_destination(n: u32) -> String {
+    format!(
+        "::class refusing\n\
+         ::method init\n  expose n\n  n = 0\n\
+         ::method lineout\n  expose n\n  n = n + 1\n\
+         \x20 if n = {n} then do\n\
+         \x20   s = .Message~new(.Stem, .array~of('NEW', .Class))~send\n\
+         \x20   x = s~items\n\
+         \x20 end\n  return 0\n"
+    )
+}
+
+#[test]
+fn a_traced_formatter_formats_standard_error_without_tracing_itself() {
+    let source = r#".traceObject~setMakeString(.methods['FORMAT'])
+x = 1
+say 'done'
+::options trace r
+::method format
+  use arg traceObject
+  return '*' traceObject['TRACELINE']
+"#;
+    let outcome = crate::run_program(
+        "/t.rex",
+        source.as_bytes().to_vec(),
+        crate::Invocation::none(),
+    );
+    assert_eq!(outcome.exit_code, 0);
+    assert_eq!(outcome.stdout, b"done\n");
+    assert_eq!(
+        String::from_utf8(outcome.stderr).expect("the trace is text"),
+        concat!(
+            "     1 *-* .traceObject~setMakeString(.methods['FORMAT'])\n",
+            "*      2 *-* x = 1\n",
+            "*        >>>   \"1\"\n",
+            "*      3 *-* say 'done'\n",
+            "*        >>>   \"done\"\n",
+        )
+    );
+}
+
+/// Runs `source` with [`refusing_destination`] appended, and asserts the
+/// refusal ends the run: its exit status, its stderr line, and no `after`.
+fn assert_delivery_refusal_ends_the_run(source: &str, n: u32) {
+    let source = format!("{source}{}", refusing_destination(n));
+    let outcome = crate::run_program("/t.rex", source.into_bytes(), crate::Invocation::none());
+    let stdout = String::from_utf8_lossy(&outcome.stdout);
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    assert_eq!(
+        outcome.exit_code,
+        crate::NOT_IMPLEMENTED_EXIT,
+        "stdout {stdout:?} stderr {stderr:?}"
+    );
+    assert_eq!(stdout, "");
+    assert_eq!(
+        stderr,
+        "correxxt: method \"ITEMS\" of a \"Stem\" built without its store is not implemented\n"
+    );
+}
+
+/// The refusal meets a routine's `<I<`, after its last clause: its caller
+/// raises it.
+#[test]
+fn a_refusal_delivering_an_exit_line_reaches_the_caller() {
+    assert_delivery_refusal_ends_the_run(
+        ".traceOutput~destination(.refusing~new)\n\
+         call r\n\
+         say 'after'\n\
+         ::routine r\n\
+         trace l\n\
+         return\n",
+        2,
+    );
+}
+
+/// The refusal meets the `<I<` of a started activity's own method, which
+/// has no caller there: the activity ends with it.
+#[test]
+fn a_refusal_delivering_a_started_methods_exit_line_ends_its_activity() {
+    assert_delivery_refusal_ends_the_run(
+        ".traceOutput~destination(.refusing~new)\n\
+         m = .k~new~start('m')\n\
+         r = m~result\n\
+         say 'after'\n\
+         ::class k\n\
+         ::method m\n  trace l\n  return 1\n",
+        2,
+    );
+}
+
+/// The refusal meets the `>I>` of a REPLY's empty rest, which runs no
+/// clause at all.
+#[test]
+fn a_refusal_delivering_an_empty_rests_entry_line_ends_its_activity() {
+    assert_delivery_refusal_ends_the_run(
+        ".traceOutput~destination(.refusing~new)\n\
+         t = .k~new\n\
+         t~one\n\
+         call syssleep 0.1\n\
+         say 'after'\n\
+         ::class k\n\
+         ::method one\n  forward message \"onetwo\"\n\
+         ::method onetwo\n  trace l\n  reply\n",
+        3,
+    );
+}
+
+/// A package table whose `StringTable` cannot be made is that failure, not an
+/// absent table.
+#[test]
+fn a_package_table_that_cannot_be_made_fails() {
+    let mut interp = Interp::new();
+    let program = correxxt_parse::parse_program(b"nop".to_vec()).expect("a trivial program parses");
+    let program = interp.programs.insert(std::rc::Rc::new(program));
+    let package = interp.held_package_object(Package::Program(program));
+    let string_table = interp
+        .classes()
+        .lookup("StringTable")
+        .expect("StringTable is native");
+    interp.classes().make_abstract(string_table);
+    assert!(matches!(
+        interp.package_string_table_for_write(package, PackageTable::Routines),
+        Err(Failure::Raised(_))
+    ));
+}

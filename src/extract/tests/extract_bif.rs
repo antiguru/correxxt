@@ -1,9 +1,9 @@
 //! The pins on the `base/bif` extractor: conservation, absolute committed
 //! literals, a real floor, and the ooTest revision they were measured at.
 
-use interrexx_extract::bif::{DropReason, extract_bif};
-use interrexx_extract::find_test_groups;
-use interrexx_extract::keyword::count_assert_same;
+use correxxt_extract::bif::{DropReason, extract_bif};
+use correxxt_extract::find_test_groups;
+use correxxt_extract::keyword::count_assert_same;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 

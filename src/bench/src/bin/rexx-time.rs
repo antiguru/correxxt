@@ -1,7 +1,7 @@
 //! A minimal stand-in for `hyperfine`: run a command a fixed number of times
 //! and report min/median/mean wall time.
 
-use interrexx_bench::timing::{Capture, Summary, time_once};
+use correxxt_bench::timing::{Capture, Summary, time_once};
 use std::process::ExitCode;
 use std::time::Duration;
 

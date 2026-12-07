@@ -36,4 +36,4 @@ jobs:
           tool: cargo-deny@0.20.2
       - run: cargo deny check licenses
       # The `jit` feature's dependencies (Cranelift) are outside the default graph.
-      - run: cargo deny --features interrexx/jit check licenses
+      - run: cargo deny --features correxxt/jit check licenses

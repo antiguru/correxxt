@@ -21,7 +21,7 @@
 //! worst mis-scans roots. A `FrameArena` value may move with its activity; its
 //! blocks never do, and no `RegFrame` is live across the move, since it borrows
 //! the arena. Staying inside a frame's own `len` is a logical property, not a
-//! safety one; the chunk validator in `interrexx` establishes it.
+//! safety one; the chunk validator in `correxxt` establishes it.
 
 // The invariant above is the whole argument for this `unsafe`.
 #![allow(unsafe_code)]
@@ -35,7 +35,7 @@ use crate::ObjRef;
 
 /// Cells every block carries past the last offset a frame may start at: one
 /// more than the largest `u16` index.
-const GUARD: usize = interrexx_cast::usize_from_u16(u16::MAX) + 1;
+const GUARD: usize = correxxt_cast::usize_from_u16(u16::MAX) + 1;
 
 /// How many cells of a block new frames may start in, validated when built.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -76,7 +76,7 @@ impl Default for FrameBlock {
 /// A frame cannot be held by a `'static` value, which every heap `Body` is:
 ///
 /// ```compile_fail,E0597
-/// use interrexx_core::{FrameArena, FrameBlock};
+/// use correxxt_core::{FrameArena, FrameBlock};
 /// fn keep(_: Box<dyn std::any::Any>) {}
 /// let arena = FrameArena::new(FrameBlock::DEFAULT);
 /// keep(Box::new(arena.reserve(1)));
@@ -85,7 +85,7 @@ impl Default for FrameBlock {
 /// nor sent to another thread:
 ///
 /// ```compile_fail,E0277
-/// use interrexx_core::{FrameArena, FrameBlock};
+/// use correxxt_core::{FrameArena, FrameBlock};
 /// fn require_send<T: Send>(_: T) {}
 /// let arena = FrameArena::new(FrameBlock::DEFAULT);
 /// require_send(arena.reserve(1));
@@ -94,7 +94,7 @@ impl Default for FrameBlock {
 /// while a register's value, an `ObjRef`, can be:
 ///
 /// ```
-/// use interrexx_core::{FrameArena, FrameBlock};
+/// use correxxt_core::{FrameArena, FrameBlock};
 /// fn keep(_: Box<dyn std::any::Any>) {}
 /// let arena = FrameArena::new(FrameBlock::DEFAULT);
 /// let frame = arena.reserve(1);
@@ -169,7 +169,7 @@ pub struct ParkedFrame {
 /// A frame cannot outlive the arena it came from:
 ///
 /// ```compile_fail,E0597
-/// use interrexx_core::{FrameArena, FrameBlock};
+/// use correxxt_core::{FrameArena, FrameBlock};
 /// let escaped = {
 ///     let arena = FrameArena::new(FrameBlock::DEFAULT);
 ///     arena.reserve(1)
@@ -180,10 +180,10 @@ pub struct ParkedFrame {
 /// while the same use inside the arena's scope compiles:
 ///
 /// ```
-/// use interrexx_core::{FrameArena, FrameBlock};
+/// use correxxt_core::{FrameArena, FrameBlock};
 /// let arena = FrameArena::new(FrameBlock::DEFAULT);
 /// let frame = arena.reserve(1);
-/// assert_eq!(frame.get(0), interrexx_core::ObjRef::NIL);
+/// assert_eq!(frame.get(0), correxxt_core::ObjRef::NIL);
 /// arena.release(frame);
 /// ```
 pub struct FrameArena {

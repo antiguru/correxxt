@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerates the curated differential case sets.
 
-The random sets come from `cargo run -p interrexx-num --bin gen-cases -- <seed> <n>`,
+The random sets come from `cargo run -p correxxt-num --bin gen-cases -- <seed> <n>`,
 which is seeded and therefore reproducible on its own. These curated sets were
 originally built by ad-hoc scripts that lived only in a session scratchpad, so
 they are captured here — the value lists encode which shapes actually find
