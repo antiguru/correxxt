@@ -873,8 +873,8 @@ exit
 <pre><code class="language-output">5
 </code></pre>
 <div class="rule" id="r-class.regularexpression.deviation.88"><a href="#r-class.regularexpression.deviation.88">[class.regularexpression.deviation.88]</a></div>
-<p><code>match</code> or <code>pos</code> on an expression that
-has never been given a pattern raises <code>SYNTAX 93.900</code>, and so do <code>match</code>,
+<p><code>match</code> or <code>pos</code> on an expression that has never been given a pattern raises
+<code>SYNTAX 98.901</code>, the error for an object that is not set up, and so do <code>match</code>,
 <code>pos</code> and <code>parse</code> sent to an expression after <code>uninit</code> has been sent to it; a
 second <code>uninit</code> answers no value. ooRexx crashes on <code>match</code>, <code>pos</code> and <code>parse</code>
 after <code>uninit</code>. The example is not run on ooRexx.</p>
@@ -897,11 +897,11 @@ bad: say arg(1) '=&gt;' condition('o')~code
   return
 ::requires "rxregexp.cls"
 </code></pre>
-<pre><code class="language-output">re~match('abc') =&gt; 93.900
-re~pos('abc') =&gt; 93.900
-gone~match('ab') =&gt; 93.900
-gone~pos('ab') =&gt; 93.900
-gone~parse('ab') =&gt; 93.900
+<pre><code class="language-output">re~match('abc') =&gt; 98.901
+re~pos('abc') =&gt; 98.901
+gone~match('ab') =&gt; 98.901
+gone~pos('ab') =&gt; 98.901
+gone~parse('ab') =&gt; 98.901
 gone~uninit =&gt; 91.999
 </code></pre>
 <div class="rule" id="r-class.regularexpression.deviation.89"><a href="#r-class.regularexpression.deviation.89">[class.regularexpression.deviation.89]</a></div>

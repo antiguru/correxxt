@@ -347,7 +347,7 @@ it is called, exit code 120. ooRexx casts the object unchecked and crashes.
 Not covered: a metaclass <code>NEW</code> that answers something other than a class
 raises <code>SYNTAX 99.927</code> (<a href="classes/class.html#r-class.class.metaclass-new">its rule</a>), and a
 native method run on a receiver of the wrong kind raises a trappable
-<code>SYNTAX 93.900</code>, as <a href="classes/object.html#r-class.object.borrowed-native">the rule</a> says.</p>
+<code>SYNTAX 98.907</code>, as <a href="classes/object.html#r-class.object.borrowed-native">the rule</a> says.</p>
 <h2 id="29-an-entry-assignment-with-no-value"><a class="header" href="#29-an-entry-assignment-with-no-value">29. An entry assignment with no value</a></h2>
 <p><code>d~"A="()</code> on a Directory, a StringTable or a Properties, with no argument,
 is refused, exit code 120, and so is <code>d~unknown('A=', args)</code> sent directly
@@ -664,7 +664,8 @@ it is killed. Narrowed by the owner on 2026-11-24 (ooRexx r13624, upstream
 <p>RegularExpression <code>match</code> or <code>pos</code> with no pattern, and <code>match</code>, <code>pos</code> or
 <code>parse</code> after <code>uninit</code>, SysGetgrnam or SysGetgrgid of a missing group,
 SockSelect with a non-numeric entry and SysWordexp of a word list it rejects
-raise a condition. ooRexx crashes.</p>
+raise a condition. ooRexx crashes. The RegularExpression cases raise
+<code>SYNTAX 98.901</code>, ruled by the owner on 2026-12-07.</p>
 <h2 id="89-line-numbers-of-rewritten-extension-packages"><a class="header" href="#89-line-numbers-of-rewritten-extension-packages">89. Line numbers of rewritten extension packages</a></h2>
 <p><code>rxregexp.cls</code>, <code>socket.cls</code>, <code>streamsocket.cls</code>, <code>mime.cls</code> and <code>smtp.cls</code>
 are written for interrexx, so a traceback through them names interrexx's
@@ -1162,10 +1163,11 @@ the range check.</p>
 <h2 id="162-a-second-init-of-an-alarm-or-a-ticker"><a class="header" href="#162-a-second-init-of-an-alarm-or-a-ticker">162. A second init of an Alarm or a Ticker</a></h2>
 <p>An <code>init</code> sent to an <code>Alarm</code> or a <code>Ticker</code> after the one that <code>new</code> sent,
 with a number of arguments that <code>init</code> accepts, whatever their values, raises
-<code>SYNTAX 98.900</code> and leaves the object as it
-was: still set or still cancelled, with its first time, interval, target and
-attachment. ooRexx sets the object up again, without stopping the first
-setting, and crashes when a ticker that runs is set up again.</p>
+<code>SYNTAX 93.963</code> and leaves the object as it was: still set or still
+cancelled, with its first time, interval, target and attachment. ooRexx sets
+the object up again, without stopping the first setting, and crashes when a
+ticker that runs is set up again. The code was ruled by the owner on
+2026-12-07.</p>
 <h2 id="163-a-failed-init-of-a-datetime-or-a-timespan"><a class="header" href="#163-a-failed-init-of-a-datetime-or-a-timespan">163. A failed init of a DateTime or a TimeSpan</a></h2>
 <p>An <code>init</code> sent to a <code>DateTime</code> or a <code>TimeSpan</code> that raises an error leaves the
 receiver as it was: every argument is checked before anything is stored.

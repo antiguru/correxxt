@@ -1220,11 +1220,11 @@
 <a href=#1220 id=1220 data-nosnippet>1220</a>        Raised::syntax(<span class="number">93</span>, <span class="number">900</span>, <span class="macro">vec!</span>[text.as_bytes().to_vec()])
 <a href=#1221 id=1221 data-nosnippet>1221</a>    }
 <a href=#1222 id=1222 data-nosnippet>1222</a>
-<a href=#1223 id=1223 data-nosnippet>1223</a>    <span class="doccomment">/// 93.900: a native method run on a receiver of a kind it cannot work
+<a href=#1223 id=1223 data-nosnippet>1223</a>    <span class="doccomment">/// 98.907: a native method run on a receiver of a kind it cannot work
 <a href=#1224 id=1224 data-nosnippet>1224</a>    /// on, reached by borrowing the method onto an object of another class.
-<a href=#1225 id=1225 data-nosnippet>1225</a>    /// `kind` names what the receiver is not.
-<a href=#1226 id=1226 data-nosnippet>1226</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>receiver_kind(kind: <span class="kw-2">&amp;</span>str) -&gt; Raised {
-<a href=#1227 id=1227 data-nosnippet>1227</a>        Raised::method_user_defined(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"the receiver is {kind}"</span>))
+<a href=#1225 id=1225 data-nosnippet>1225</a>    /// `class` names the class, or classes, the receiver has to be one of.
+<a href=#1226 id=1226 data-nosnippet>1226</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>receiver_kind(class: <span class="kw-2">&amp;</span>str) -&gt; Raised {
+<a href=#1227 id=1227 data-nosnippet>1227</a>        Raised::syntax(<span class="number">98</span>, <span class="number">907</span>, <span class="macro">vec!</span>[class.as_bytes().to_vec()])
 <a href=#1228 id=1228 data-nosnippet>1228</a>    }
 <a href=#1229 id=1229 data-nosnippet>1229</a>
 <a href=#1230 id=1230 data-nosnippet>1230</a>    <span class="doccomment">/// 98.900: `Error_Execution_user_defined`, whose whole message the raise

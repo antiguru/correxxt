@@ -151,7 +151,7 @@
 <a href=#151 id=151 data-nosnippet>151</a></span><span class="kw">fn </span>fields_of(interp: <span class="kw-2">&amp;</span>Interp, receiver: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="kw-2">&amp;</span>PackageData, Failure&gt; {
 <a href=#152 id=152 data-nosnippet>152</a>    interp
 <a href=#153 id=153 data-nosnippet>153</a>        .package_data(receiver)
-<a href=#154 id=154 data-nosnippet>154</a>        .ok_or_else(|| <span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not a package"</span>).into())
+<a href=#154 id=154 data-nosnippet>154</a>        .ok_or_else(|| <span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Package"</span>).into())
 <a href=#155 id=155 data-nosnippet>155</a>}
 <a href=#156 id=156 data-nosnippet>156</a>
 <a href=#157 id=157 data-nosnippet>157</a><span class="doccomment">/// A package's settings with the trace setting its `~trace` reports, which
@@ -1125,7 +1125,7 @@
 <a href=#1125 id=1125 data-nosnippet>1125</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
 <a href=#1126 id=1126 data-nosnippet>1126</a>    <span class="comment">// `Interp::package_name`'s `None` is a receiver that is not a package.
 <a href=#1127 id=1127 data-nosnippet>1127</a>    </span><span class="kw">let </span><span class="prelude-val">Some</span>(name) = interp.package_name(receiver) <span class="kw">else </span>{
-<a href=#1128 id=1128 data-nosnippet>1128</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not a package"</span>).into());
+<a href=#1128 id=1128 data-nosnippet>1128</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Package"</span>).into());
 <a href=#1129 id=1129 data-nosnippet>1129</a>    };
 <a href=#1130 id=1130 data-nosnippet>1130</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text_built(name)))
 <a href=#1131 id=1131 data-nosnippet>1131</a>}

@@ -1985,10 +1985,10 @@ say (n == 12) (n~hashCode == 12~hashCode)
 <div class="rule" id="r-class.object.borrowed-native"><a href="#r-class.object.borrowed-native">[class.object.borrowed-native]</a></div>
 <p>A native method of a built-in class, given to an object of another class by
 <code>define</code>, <code>setMethod</code>, <code>enhanced</code> or <code>run</code>, and run on a receiver of a kind it
-cannot work on, raises <code>SYNTAX 93.900</code>, a condition a program can trap. The
+cannot work on, raises <code>SYNTAX 98.907</code>, a condition a program can trap. The
 rule holds for every native method alike, <code>SORTWITH</code> and <code>ITEMS</code> of an Array,
-the methods of a Directory, a Package, a Supplier, a String and the rest. The check
-happens when the method is run, so <code>define</code> and <code>setMethod</code> themselves
+the methods of a Directory, a Package, a Supplier, a String and the rest. The
+check happens when the method is run, so <code>define</code> and <code>setMethod</code> themselves
 succeed. ooRexx reads such a receiver with the layout of the other class and
 answers garbage or crashes.</p>
 <pre><code class="language-rexx">signal on syntax name bad
@@ -1999,7 +1999,7 @@ say 'no error'
 exit
 bad: say 'SYNTAX' condition('o')~code
 </code></pre>
-<pre><code class="language-output no-oracle">SYNTAX 93.900
+<pre><code class="language-output no-oracle">SYNTAX 98.907
 </code></pre>
 <p class="example-status">Not run on the oracle.</p>
 <pre><code class="language-rexx">say 'before'
@@ -2017,12 +2017,12 @@ bad: say 'SYNTAX' condition('o')~code
 </code></pre>
 <pre><code class="language-output no-oracle">before
 after
-SYNTAX 93.900
+SYNTAX 98.907
 </code></pre>
 <p class="example-status">Not run on the oracle.</p>
 <blockquote>
 <p><strong>Note.</strong> A <code>String</code> method is one of these: run on an object that is no
-string, it raises <code>SYNTAX 93.900</code> too, and does not work on the object's
+string, it raises <code>SYNTAX 98.907</code> too, and does not work on the object's
 string value.</p>
 </blockquote>
 <pre><code class="language-rexx">o = .w~new
@@ -2037,7 +2037,7 @@ bad: say 'SYNTAX' condition('o')~code
 ::method string
   return 'a W'
 </code></pre>
-<pre><code class="language-output no-oracle">SYNTAX 93.900
+<pre><code class="language-output no-oracle">SYNTAX 98.907
 </code></pre>
 <p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.object.deviation.28"><a href="#r-class.object.deviation.28">[class.object.deviation.28]</a></div>

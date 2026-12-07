@@ -208,7 +208,7 @@
 <a href=#208 id=208 data-nosnippet>208</a>            slots.set_within(offset, <span class="prelude-val">None</span>);
 <a href=#209 id=209 data-nosnippet>209</a>            <span class="prelude-val">Ok</span>(())
 <a href=#210 id=210 data-nosnippet>210</a>        }
-<a href=#211 id=211 data-nosnippet>211</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not an array"</span>).into()),
+<a href=#211 id=211 data-nosnippet>211</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#212 id=212 data-nosnippet>212</a>    }
 <a href=#213 id=213 data-nosnippet>213</a>}
 <a href=#214 id=214 data-nosnippet>214</a>
@@ -485,7 +485,7 @@
 <a href=#485 id=485 data-nosnippet>485</a>            slots.fill(<span class="prelude-val">Some</span>(item));
 <a href=#486 id=486 data-nosnippet>486</a>            <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(receiver))
 <a href=#487 id=487 data-nosnippet>487</a>        }
-<a href=#488 id=488 data-nosnippet>488</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not an array"</span>).into()),
+<a href=#488 id=488 data-nosnippet>488</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#489 id=489 data-nosnippet>489</a>    }
 <a href=#490 id=490 data-nosnippet>490</a>}
 <a href=#491 id=491 data-nosnippet>491</a>
@@ -618,9 +618,9 @@
 <a href=#618 id=618 data-nosnippet>618</a>        interp.roots.activity_mut().push_temp(store);
 <a href=#619 id=619 data-nosnippet>619</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(store);
 <a href=#620 id=620 data-nosnippet>620</a>    }
-<a href=#621 id=621 data-nosnippet>621</a>    <span class="kw">let </span>class = interp.class_of_value(receiver).ok_or_else(|| {
-<a href=#622 id=622 data-nosnippet>622</a>        Failure::from(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not an array"</span>))
-<a href=#623 id=623 data-nosnippet>623</a>    })<span class="question-mark">?</span>;
+<a href=#621 id=621 data-nosnippet>621</a>    <span class="kw">let </span>class = interp
+<a href=#622 id=622 data-nosnippet>622</a>        .class_of_value(receiver)
+<a href=#623 id=623 data-nosnippet>623</a>        .ok_or_else(|| Failure::from(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Array"</span>)))<span class="question-mark">?</span>;
 <a href=#624 id=624 data-nosnippet>624</a>    <span class="comment">// The receiver's class is sent `new` with the size, as `new` for an
 <a href=#625 id=625 data-nosnippet>625</a>    // `Array` or a `Queue` makes the object and sends its `init`; the slots
 <a href=#626 id=626 data-nosnippet>626</a>    // then go into the object's store.
@@ -632,10 +632,10 @@
 <a href=#632 id=632 data-nosnippet>632</a>    interp.roots.activity_mut().push_temp(object);
 <a href=#633 id=633 data-nosnippet>633</a>    <span class="kw">let </span>store = store_of(interp, object)<span class="question-mark">?</span>;
 <a href=#634 id=634 data-nosnippet>634</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(body) = interp.heap.get_mut(store).map(|object| <span class="kw-2">&amp;mut </span>object.body) <span class="kw">else </span>{
-<a href=#635 id=635 data-nosnippet>635</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not an array"</span>).into());
+<a href=#635 id=635 data-nosnippet>635</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Array"</span>).into());
 <a href=#636 id=636 data-nosnippet>636</a>    };
 <a href=#637 id=637 data-nosnippet>637</a>    <span class="kw">if </span>!<span class="macro">matches!</span>(body, Body::Array { .. }) {
-<a href=#638 id=638 data-nosnippet>638</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not an array"</span>).into());
+<a href=#638 id=638 data-nosnippet>638</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Array"</span>).into());
 <a href=#639 id=639 data-nosnippet>639</a>    }
 <a href=#640 id=640 data-nosnippet>640</a>    <span class="kw">let </span>before = body.held_bytes();
 <a href=#641 id=641 data-nosnippet>641</a>    <span class="kw-2">*</span>body = Body::array(slots);
@@ -675,7 +675,7 @@
 <a href=#675 id=675 data-nosnippet>675</a>            }
 <a href=#676 id=676 data-nosnippet>676</a>            <span class="prelude-val">Ok</span>(())
 <a href=#677 id=677 data-nosnippet>677</a>        }
-<a href=#678 id=678 data-nosnippet>678</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not an array"</span>).into()),
+<a href=#678 id=678 data-nosnippet>678</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#679 id=679 data-nosnippet>679</a>    }
 <a href=#680 id=680 data-nosnippet>680</a>}
 <a href=#681 id=681 data-nosnippet>681</a>

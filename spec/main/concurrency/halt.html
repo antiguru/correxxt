@@ -1434,10 +1434,10 @@ say .local~sendWith('ZZZ=', .array~new(1))
 <p>An <code>init</code> that is sent to an <code>Alarm</code> or a <code>Ticker</code> after the one that <code>new</code>
 sent (<a href="../classes/alarm.html#r-class.alarm.init"><code>Alarm</code>'s <code>init</code></a>, <a href="../classes/ticker.html#r-class.ticker.init"><code>Ticker</code>'s
 <code>init</code></a>), with a number of arguments that <code>init</code> accepts,
-whatever their values, raises <code>SYNTAX 98.900</code>,
-the execution error whose text says what was refused, and leaves the object as
-it was: an alarm or ticker that is set stays set, and one that was cancelled
-stays cancelled, with its first time, interval, target and attachment
+whatever their values, raises <code>SYNTAX 93.963</code>, the error for a method that is
+not supported, and leaves the object as it was: an alarm or ticker that is set
+stays set, and one that was cancelled stays cancelled, with its first time,
+interval, target and attachment
 (<a href="../deviations.html#162-a-second-init-of-an-alarm-or-a-ticker">Deviation 162</a>). A
 wrong number of arguments raises the argument-count error first, as it does
 for the <code>init</code> that <code>new</code> sends.
@@ -1477,10 +1477,10 @@ bad: say arg(1) '=&gt;' condition('o')~code
   use arg src
   say name 'was sent cancel for' src~attachment
 </code></pre>
-<pre><code class="language-output">a~init(0.01, n2, "second alarm") =&gt; 98.900
+<pre><code class="language-output">a~init(0.01, n2, "second alarm") =&gt; 93.963
 first alarm 1 0
 first target was sent cancel for first alarm
-a~init(0.01, n2, "third alarm") =&gt; 98.900
+a~init(0.01, n2, "third alarm") =&gt; 93.963
 first alarm 1 1
 </code></pre>
 <pre><code class="language-rexx">n1 = .note~new('first target')
@@ -1511,10 +1511,10 @@ bad: say arg(1) '=&gt;' condition('o')~code
   use arg src
   say name 'was sent cancel for' src~attachment
 </code></pre>
-<pre><code class="language-output">t~init(30, n2, "second ticker") =&gt; 98.900
+<pre><code class="language-output">t~init(30, n2, "second ticker") =&gt; 93.963
 first ticker 02:00:00.000000 0
 first target was sent cancel for first ticker
-t~init(30, n2, "third ticker") =&gt; 98.900
+t~init(30, n2, "third ticker") =&gt; 93.963
 first ticker 02:00:00.000000 1
 </code></pre>
 

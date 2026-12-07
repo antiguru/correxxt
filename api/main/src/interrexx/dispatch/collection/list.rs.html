@@ -126,7 +126,7 @@
 <a href=#126 id=126 data-nosnippet>126</a>    // them: a `List` subclass whose `INIT` only sets an exposed variable
 <a href=#127 id=127 data-nosnippet>127</a>    // answers `items 1` after `append('a')`.
 <a href=#128 id=128 data-nosnippet>128</a>    </span><span class="kw">if </span>!is_list(interp, receiver) {
-<a href=#129 id=129 data-nosnippet>129</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not a list"</span>).into());
+<a href=#129 id=129 data-nosnippet>129</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"List"</span>).into());
 <a href=#130 id=130 data-nosnippet>130</a>    }
 <a href=#131 id=131 data-nosnippet>131</a>    <span class="kw">let </span>chain = interp.alloc_charged(BehaviourId::ARRAY, Body::array(<span class="macro">vec!</span>[link(<span class="prelude-val">None</span>); HEADER]));
 <a href=#132 id=132 data-nosnippet>132</a>    interp.roots.activity_mut().push_temp(chain);
@@ -142,7 +142,7 @@
 <a href=#142 id=142 data-nosnippet>142</a>) -&gt; <span class="prelude-ty">Result</span>&lt;R, Failure&gt; {
 <a href=#143 id=143 data-nosnippet>143</a>    <span class="kw">match </span>interp.array_slots(chain) {
 <a href=#144 id=144 data-nosnippet>144</a>        <span class="prelude-val">Some</span>(slots) =&gt; <span class="prelude-val">Ok</span>(read(Chain(slots))),
-<a href=#145 id=145 data-nosnippet>145</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not a list"</span>).into()),
+<a href=#145 id=145 data-nosnippet>145</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"List"</span>).into()),
 <a href=#146 id=146 data-nosnippet>146</a>    }
 <a href=#147 id=147 data-nosnippet>147</a>}
 <a href=#148 id=148 data-nosnippet>148</a>
@@ -161,7 +161,7 @@
 <a href=#161 id=161 data-nosnippet>161</a>            <span class="kw">let </span>answer = write(slots);
 <a href=#162 id=162 data-nosnippet>162</a>            (answer, slots.capacity().saturating_sub(before))
 <a href=#163 id=163 data-nosnippet>163</a>        }
-<a href=#164 id=164 data-nosnippet>164</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not a list"</span>).into()),
+<a href=#164 id=164 data-nosnippet>164</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"List"</span>).into()),
 <a href=#165 id=165 data-nosnippet>165</a>    };
 <a href=#166 id=166 data-nosnippet>166</a>    interp.charge_growth(grown * interrexx_core::SLOT_BYTES);
 <a href=#167 id=167 data-nosnippet>167</a>    <span class="prelude-val">Ok</span>(answer)

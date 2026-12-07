@@ -1517,9 +1517,9 @@
 <a href=#1517 id=1517 data-nosnippet>1517</a><span class="doccomment">/// The message each object `~notify` named is sent.
 <a href=#1518 id=1518 data-nosnippet>1518</a></span><span class="kw">const </span>MESSAGE_COMPLETE: <span class="kw-2">&amp;</span>[u8] = <span class="string">b"MESSAGECOMPLETE"</span>;
 <a href=#1519 id=1519 data-nosnippet>1519</a>
-<a href=#1520 id=1520 data-nosnippet>1520</a><span class="doccomment">/// What a receiver with no held send is not: every `Message`, a subclass
-<a href=#1521 id=1521 data-nosnippet>1521</a>/// instance included, has its entries from `NEW`.
-<a href=#1522 id=1522 data-nosnippet>1522</a></span><span class="kw">const </span>NOT_A_MESSAGE: <span class="kw-2">&amp;</span>str = <span class="string">"a value that is not a message"</span>;
+<a href=#1520 id=1520 data-nosnippet>1520</a><span class="doccomment">/// The class a receiver with no held send has to be: every `Message`, a
+<a href=#1521 id=1521 data-nosnippet>1521</a>/// subclass instance included, has its entries from `NEW`.
+<a href=#1522 id=1522 data-nosnippet>1522</a></span><span class="kw">const </span>NOT_A_MESSAGE: <span class="kw-2">&amp;</span>str = <span class="string">"Message"</span>;
 <a href=#1523 id=1523 data-nosnippet>1523</a>
 <a href=#1524 id=1524 data-nosnippet>1524</a><span class="kw">impl </span>Interp {
 <a href=#1525 id=1525 data-nosnippet>1525</a>    <span class="doccomment">/// Puts `message` in the running activation's notify slot and answers what

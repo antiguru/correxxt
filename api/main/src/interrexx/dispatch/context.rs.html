@@ -1296,9 +1296,9 @@
 <a href=#1296 id=1296 data-nosnippet>1296</a>    array
 <a href=#1297 id=1297 data-nosnippet>1297</a>}
 <a href=#1298 id=1298 data-nosnippet>1298</a>
-<a href=#1299 id=1299 data-nosnippet>1299</a><span class="doccomment">/// What a receiver of another class is not, for the `SYNTAX 93.900` a
-<a href=#1300 id=1300 data-nosnippet>1300</a>/// `StackFrame` method raises on one.
-<a href=#1301 id=1301 data-nosnippet>1301</a></span><span class="kw">const </span>NOT_A_FRAME: <span class="kw-2">&amp;</span>str = <span class="string">"a value that is not a stack frame"</span>;
+<a href=#1299 id=1299 data-nosnippet>1299</a><span class="doccomment">/// The class a receiver has to be, for the `SYNTAX 98.907` a `StackFrame`
+<a href=#1300 id=1300 data-nosnippet>1300</a>/// method raises on one of another class.
+<a href=#1301 id=1301 data-nosnippet>1301</a></span><span class="kw">const </span>NOT_A_FRAME: <span class="kw-2">&amp;</span>str = <span class="string">"StackFrame"</span>;
 <a href=#1302 id=1302 data-nosnippet>1302</a>
 <a href=#1303 id=1303 data-nosnippet>1303</a><span class="doccomment">/// The value one `StackFrame` snapshot entry holds.
 <a href=#1304 id=1304 data-nosnippet>1304</a></span><span class="kw">fn </span>frame_entry(interp: <span class="kw-2">&amp;</span>Interp, receiver: ObjRef, name: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {

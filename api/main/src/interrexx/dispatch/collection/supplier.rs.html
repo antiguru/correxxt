@@ -71,7 +71,7 @@
 <a href=#71 id=71 data-nosnippet>71</a>            <span class="kw">let </span>shown = interp.error_name_text(receiver)<span class="question-mark">?</span>;
 <a href=#72 id=72 data-nosnippet>72</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::syntax(<span class="number">98</span>, <span class="number">901</span>, <span class="macro">vec!</span>[shown]).into());
 <a href=#73 id=73 data-nosnippet>73</a>        }
-<a href=#74 id=74 data-nosnippet>74</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not a supplier"</span>).into());
+<a href=#74 id=74 data-nosnippet>74</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Supplier"</span>).into());
 <a href=#75 id=75 data-nosnippet>75</a>    };
 <a href=#76 id=76 data-nosnippet>76</a>    <span class="kw">let </span>Decoded::SmallInt(position) = position.decode() <span class="kw">else </span>{
 <a href=#77 id=77 data-nosnippet>77</a>        <span class="macro">unreachable!</span>(<span class="string">"the position this crate stored is a small integer"</span>)

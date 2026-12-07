@@ -35,7 +35,7 @@
 <a href=#35 id=35 data-nosnippet>35</a>    <span class="kw">let </span>receiver = collection_store(interp, receiver);
 <a href=#36 id=36 data-nosnippet>36</a>    interp
 <a href=#37 id=37 data-nosnippet>37</a>        .array_slots(receiver)
-<a href=#38 id=38 data-nosnippet>38</a>        .ok_or_else(|| <span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not an array"</span>).into())
+<a href=#38 id=38 data-nosnippet>38</a>        .ok_or_else(|| <span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Array"</span>).into())
 <a href=#39 id=39 data-nosnippet>39</a>}
 <a href=#40 id=40 data-nosnippet>40</a>
 <a href=#41 id=41 data-nosnippet>41</a><span class="doccomment">/// The array that actually holds `receiver`'s slots: the receiver itself when
@@ -123,7 +123,7 @@
 <a href=#123 id=123 data-nosnippet>123</a>    <span class="kw">let </span>receiver = collection_store(interp, receiver);
 <a href=#124 id=124 data-nosnippet>124</a>    <span class="kw">match </span>interp.array_body(receiver) {
 <a href=#125 id=125 data-nosnippet>125</a>        <span class="prelude-val">Some</span>((<span class="kw">_</span>, dimensions)) =&gt; <span class="prelude-val">Ok</span>(dimensions.map(&lt;[usize]&gt;::to_vec)),
-<a href=#126 id=126 data-nosnippet>126</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not an array"</span>).into()),
+<a href=#126 id=126 data-nosnippet>126</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#127 id=127 data-nosnippet>127</a>    }
 <a href=#128 id=128 data-nosnippet>128</a>}
 <a href=#129 id=129 data-nosnippet>129</a>
@@ -132,7 +132,7 @@
 <a href=#132 id=132 data-nosnippet>132</a>    <span class="kw">let </span>receiver = collection_store(interp, receiver);
 <a href=#133 id=133 data-nosnippet>133</a>    <span class="kw">match </span>interp.array_body(receiver) {
 <a href=#134 id=134 data-nosnippet>134</a>        <span class="prelude-val">Some</span>((slots, dimensions)) =&gt; <span class="prelude-val">Ok</span>(dimensions.is_some() || !slots.is_empty()),
-<a href=#135 id=135 data-nosnippet>135</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not an array"</span>).into()),
+<a href=#135 id=135 data-nosnippet>135</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#136 id=136 data-nosnippet>136</a>    }
 <a href=#137 id=137 data-nosnippet>137</a>}
 <a href=#138 id=138 data-nosnippet>138</a>
@@ -475,7 +475,7 @@
 <a href=#475 id=475 data-nosnippet>475</a>            slots.resize(size);
 <a href=#476 id=476 data-nosnippet>476</a>            slots.capacity().saturating_sub(before)
 <a href=#477 id=477 data-nosnippet>477</a>        }
-<a href=#478 id=478 data-nosnippet>478</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not an array"</span>).into()),
+<a href=#478 id=478 data-nosnippet>478</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#479 id=479 data-nosnippet>479</a>    };
 <a href=#480 id=480 data-nosnippet>480</a>    interp.charge_growth(grown * interrexx_core::SLOT_BYTES);
 <a href=#481 id=481 data-nosnippet>481</a>    <span class="prelude-val">Ok</span>(())
@@ -553,7 +553,7 @@
 <a href=#553 id=553 data-nosnippet>553</a>            <span class="kw-2">*</span>held = <span class="prelude-val">Some</span>(dimensions.into());
 <a href=#554 id=554 data-nosnippet>554</a>            (before, slots.capacity())
 <a href=#555 id=555 data-nosnippet>555</a>        }
-<a href=#556 id=556 data-nosnippet>556</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not an array"</span>).into()),
+<a href=#556 id=556 data-nosnippet>556</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#557 id=557 data-nosnippet>557</a>    };
 <a href=#558 id=558 data-nosnippet>558</a>    <span class="comment">// The replacement can hold fewer slots than the extended original did.
 <a href=#559 id=559 data-nosnippet>559</a>    </span>interp.charge_growth(after.saturating_sub(before) * interrexx_core::SLOT_BYTES);
@@ -618,7 +618,7 @@
 <a href=#618 id=618 data-nosnippet>618</a>            slots.set(position - <span class="number">1</span>, <span class="prelude-val">Some</span>(value));
 <a href=#619 id=619 data-nosnippet>619</a>            <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)
 <a href=#620 id=620 data-nosnippet>620</a>        }
-<a href=#621 id=621 data-nosnippet>621</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"a value that is not an array"</span>).into()),
+<a href=#621 id=621 data-nosnippet>621</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">Err</span>(<span class="kw">crate</span>::Raised::receiver_kind(<span class="string">"Array"</span>).into()),
 <a href=#622 id=622 data-nosnippet>622</a>    }
 <a href=#623 id=623 data-nosnippet>623</a>}
 <a href=#624 id=624 data-nosnippet>624</a>
