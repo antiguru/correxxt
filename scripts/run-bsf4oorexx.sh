@@ -17,11 +17,11 @@
 #
 # Environment (all optional):
 #   REXX_RELEASE   directory holding the release rexx, librexx.so and librexxapi.so.
-#                  Default: ${CARGO_TARGET_DIR:-rust/target}/release.
+#                  Default: ${CARGO_TARGET_DIR:-target}/release.
 #   BSF_SOURCES    the exported BSF4ooRexx tree, exported there when absent.
-#                  Default: rust/target/bsf4oorexx/r<revision>.
+#                  Default: target/bsf4oorexx/r<revision>.
 #   BSF_WORK       compiled classes, the library directory, logs and results.tsv.
-#                  Default: rust/target/bsf4oorexx/work.
+#                  Default: target/bsf4oorexx/work.
 #   BSF_EXPECTED   the expected-failure list. Default: ci/bsf-expected-failures.txt.
 #   BSF_GROUPS     the list of every group the sources hold. Default: ci/bsf-groups.txt.
 #   BSF_TIMEOUT    seconds one group may run. Default: 180.
@@ -65,7 +65,7 @@ die() {
 }
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-sources=${BSF_SOURCES:-$root/rust/target/bsf4oorexx/r$BSF_REVISION}
+sources=${BSF_SOURCES:-$root/target/bsf4oorexx/r$BSF_REVISION}
 group_list=${BSF_GROUPS:-$root/ci/bsf-groups.txt}
 [ -f "$group_list" ] || die "no group list at $group_list"
 
@@ -124,8 +124,8 @@ if [ "$mode" = fetch ]; then
 fi
 [ -d "$sources" ] || fetch
 
-release=${REXX_RELEASE:-${CARGO_TARGET_DIR:-$root/rust/target}/release}
-work=${BSF_WORK:-$root/rust/target/bsf4oorexx/work}
+release=${REXX_RELEASE:-${CARGO_TARGET_DIR:-$root/target}/release}
+work=${BSF_WORK:-$root/target/bsf4oorexx/work}
 expected=${BSF_EXPECTED:-$root/ci/bsf-expected-failures.txt}
 group_timeout=${BSF_TIMEOUT:-180}
 ootest=${OOTEST:-$root/ootest}

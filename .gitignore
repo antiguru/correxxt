@@ -1,15 +1,22 @@
-# Third-party checkouts and builds, see scripts/setup-third-party.sh.
+# Third-party checkouts and builds, see scripts/setup-third-party.sh, and the fetched
+# corpus, see scripts/fetch-corpus.sh: never committed.
 /build
 /ootest
 /oodocs
 /third_party/oracle
+/third_party/corpus
+# Left by fetch-corpus.sh in a checkout from before it fetched into third_party/corpus. Kept
+# ignored for a while so `git add` cannot pick up part of PPWizard; fetch-corpus.sh refuses
+# to run while any is there.
+/corpus/ppwizard*/
+/corpus/rexx-parser*/
+/corpus/downloads/
 
-/rust/target/
-/rust/corpus-l1/
+/target/
+# The workspace was under rust/ until #1352. A checkout from before keeps rust/target (and
+# perhaps rust/corpus-l1) there; ignored for a while so `git add` cannot stage it.
+/rust/
 
 # SDD scratch; ledgers are force-added.
 /.superpowers/
 __pycache__/
-
-# The fetched corpus, see scripts/fetch-corpus.sh: never committed.
-/corpus/

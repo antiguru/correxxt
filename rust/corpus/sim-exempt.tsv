@@ -1,7 +1,0 @@
-# Reds of the seeded gate ruled not to be defects, read by
-# crates/interrexx/tests/concurrency_tests.rs, sim_gate. Tab-separated columns: group, part,
-# test, kind, a text the red's line holds (its refusal where it has one), each * for any; then the
-# reason and its evidence. A kind is panic, crash, hang, invariant, determinism, design-limit,
-# check or no-report. Each row is as narrow as its evidence.
-base/class/MutexSemaphore.testGroup	single	TEST_EXCLUSION	design-limit	a wait in the simulation mode that only a signal can end	the test's own race: main takes the mutex between the worker's step = 6 and its last acquire and never releases it, so the worker waits forever; the oracle reaches the same deadlock in that interleaving	the oracle hangs 3 of 3 at rc 137 (oracle-crashes.txt entry 68); under uniform:1 the whole part ends in this refusal on 60 of 60 seeds and passes 60 of 60 with TEST_EXCLUSION left out
-corpus/lang/message_notify.rex	program	-	design-limit	a wait that nothing left to run can end	the program's own race: a ~notify landing while the notified message's activity runs its notification loop is never sent messageComplete, in the oracle as here (notify_parties), so the later ~wait never ends	the oracle hangs 5 of 5 on a program that forces that interleaving (oracle-crashes.txt entry 69)

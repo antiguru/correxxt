@@ -5,7 +5,7 @@
  * code is below 100, defined as the major code times 1000 plus the minor code.
  *
  * The section between the BEGIN GENERATED and END GENERATED lines is written
- * from interrexx's error table by rust/crates/interrexx-api/src/header.rs:
+ * from interrexx's error table by src/api/src/header.rs:
  * change the table, then run the headers_are_current test of interrexx-api
  * with REXX_HEADERS_REFRESH=1.
  */

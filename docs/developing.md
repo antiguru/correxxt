@@ -9,7 +9,7 @@ A regular build uses the files in this repository. The `standalone` nextest prof
 needs the ooTest and language reference checkouts. From the repository root,
 `scripts/setup-third-party.sh --standalone` fetches the pinned revisions into `ootest/` and
 `oodocs/rexxref/` without building ooRexx or initializing the submodule.
-`python3 rust/scripts/test_preflight.py --standalone` checks those inputs and their revisions, and
+`python3 scripts/test_preflight.py --standalone` checks those inputs and their revisions, and
 looks for `svn`, `cc`, `c++`, and `g++` on `PATH`. The tests call `cc` by name even when a Cargo
 build uses `CC`. With `-- COMMAND`, the preflight runs the command only when its checks pass.
 
@@ -17,7 +17,7 @@ The submodule and the oracle are needed only for the upstream tier of the tests 
 comparisons (`docs/design/testing.md`). `scripts/setup-third-party.sh` checks out the pinned
 `third_party/ooRexx` submodule, builds it as `third_party/oracle` (CMake `Release`), and checks out
 ooTest and the documentation at a fixed revision. The script links the oracle into `build/`.
-`python3 rust/scripts/test_preflight.py` checks the tools and checkouts, plus the oracle
+`python3 scripts/test_preflight.py` checks the tools and checkouts, plus the oracle
 libraries it finds in `build/lib/`. CMake is needed for the setup step, and `clang` and
 `clang++` are needed for the separate interface checks below.
 
@@ -33,12 +33,12 @@ REXX_UPSTREAM=$PWD/third_party/ooRexx cargo run -p interrexx-upstream -- write
 differing rows, when a checked-in file differs. The `upstream interface` CI job runs it, so a
 bump without regeneration and a hand-edited row both fail.
 
-A fourth file, `rust/corpus/docs/directive-options.txt`, is derived from `oodocs` and from the
+A fourth file, `corpus/docs/directive-options.txt`, is derived from `oodocs` and from the
 submodule's `parser/DirectiveParser.cpp`: `cargo run -p interrexx-extract --bin rexx-extract-docs`
 reads that source, so regenerating it needs the submodule. A regular build and test run do not.
 
 The same job compares `include/` with the pinned `api/` headers. The ABI dump of
-`interrexx-api/tests/abi_dump.rs` is compiled against `api/` (`REXX_UPSTREAM` set, tests
+`src/api/tests/abi_dump.rs` is compiled against `api/` (`REXX_UPSTREAM` set, tests
 `..._upstream_headers_...`), and `scripts/names-diff.py third_party/ooRexx/api include` diffs every
 declared name both ways. Each header of both trees is read twice, as C++17 and as C11, so what sits
 under `#ifndef __cplusplus` is compared too. Macros come from the preprocessor with their expansion
@@ -50,7 +50,7 @@ it with its reason. Types are compared with typedef names resolved, so a typedef
 site is caught by the ABI dump, not by the diff. The script needs `clang` and `clang++`, which the
 CI image has.
 
-The text of each error message is in `rust/crates/interrexx-inventory/messages/<major>.tsv`, written
+The text of each error message is in `src/inventory/messages/<major>.tsv`, written
 to the style sheet `STYLE.md` beside them. The build requires a text for every row of `errors.tsv`
 and only the inserts the row renders, so a regenerated table that gains a message fails to build
 until the message has its text.
@@ -61,7 +61,7 @@ behaviour descriptions, public headers (`api/`), `oodocs`, ooTest and running oo
 reading ooRexx's `rexxapi/`, `utilities/` or `extensions/` sources, and ooRexx is never traced or
 disassembled. Nothing in interrexx copies ooRexx source or documentation text. Error message texts
 are interrexx's own data, written to the rules in
-`rust/crates/interrexx-inventory/messages/STYLE.md`. A text is written fresh unless it is ANSI's
+`src/inventory/messages/STYLE.md`. A text is written fresh unless it is ANSI's
 text for the code, one of the canonical phrases with only names filled in, or the plain statement
 anyone given only the meaning of the code would write nearly word for word: a subject, then `must`,
 `must not`, `is` or `expected`, then an object, with no adverb, no parenthetical remark, no second
@@ -104,7 +104,7 @@ specified, not the message text or the items of `ADDITIONAL`. See `docs/design/t
 
 ## Running ooRexx and interrexx
 
-Build the CLI and its companion libraries together from `rust/`:
+Build the CLI and its companion libraries together from the repository root:
 
 ```sh
 cargo build --locked -p interrexx -p interrexx-capi -p interrexx-capi-rxapi --lib --bin rexx
@@ -144,7 +144,7 @@ deep worktree set `CARGO_TARGET_DIR` to a shorter path.
 * Give each ooRexx run its own `XDG_RUNTIME_DIR`, so its `rxapi` daemon is private, and each
   interrexx run its own `REXX_API_DIR`. ooRexx is
   `LD_LIBRARY_PATH=third_party/oracle/lib third_party/oracle/bin/rexx`; interrexx is
-  `rust/target/release/rexx`.
+  `target/release/rexx`.
 * Capture stdout, stderr and the exit status separately, never `2>&1`.
 * ooRexx can give a program with more than one activity different results from run to run, so
   one run that matches it does not show agreement. interrexx's simulation mode makes a schedule
@@ -152,7 +152,7 @@ deep worktree set `CARGO_TARGET_DIR` to a shorter path.
   (`docs/design/testing.md`).
 * Never `.Package~new` a file in the repository outside the source-line procedure below: it runs
   that file's prolog.
-* Do not run a program in `rust/corpus/oracle-crashes.txt` on ooRexx.
+* Do not run a program in `corpus/oracle-crashes.txt` on ooRexx.
 * Do not set `NUMERIC DIGITS` above 1000, and check that a controlled `DO` ends at the precision it
   sets: a step that rounds away at that `DIGITS` loops forever.
 * A symbol `x` or `b` right before a quoted string makes a hex or binary literal: `say '['x']'` is
@@ -160,21 +160,21 @@ deep worktree set `CARGO_TARGET_DIR` to a shorter path.
 
 ## Checks
 
-From `rust/`, under the memory cap:
+From the repository root, under the memory cap:
 
 * `cargo fmt --all -- --check --config error_on_line_overflow=true` and
   `cargo clippy --workspace --all-targets -- -D warnings`.
 * `cargo nextest run --workspace --profile standalone` runs the regular tier, the tests that need
-  nothing of `third_party/`. The profile's `default-filter` in `rust/.config/nextest.toml` holds
+  nothing of `third_party/`. The profile's `default-filter` in `.config/nextest.toml` holds
   the upstream tier out, and the comments above the profile give each entry's tier and the path it
   needs. A test that needs `third_party/` fails loudly when the tree is absent and does not skip
   itself; the filter keeps it out of this profile. Two tests that compare against the oracle only
   in gate mode, `an_unreadable_console_is_end_of_input` and
   `a_program_that_never_finishes_reddens_at_the_deadline_instead_of_hanging`, print `*** SKIPPED`
-  and return when their gate variable is unset; `rust/.config/nextest.toml` records them as the
+  and return when their gate variable is unset; `.config/nextest.toml` records them as the
   exception. A new test that reads the submodule or runs the
   oracle is added to the filter with its tier and reason. The `build` CI job checks every name in
-  the filter against the test archive (`rust/scripts/check_standalone_filter.py`), so a renamed
+  the filter against the test archive (`scripts/check_standalone_filter.py`), so a renamed
   test cannot leave the filter unnoticed. The `build`, `shard`, `doctest`, `clippy` and `jit` CI
   jobs run on a checkout with no submodule, no `third_party/` directory and no `build` link, each
   asserting that before it starts, and `build`, `doctest`, `clippy`, `jit` and `msrv-standalone` keep a
@@ -188,8 +188,8 @@ From `rust/`, under the memory cap:
   toolchain as the host, so 32-bit x86 is built and tested on every pull request. To run it
   locally on x86-64 Linux, install the 32-bit C and C++ libraries and zlib (`gcc-multilib`,
   `g++-multilib`, `zlib1g:i386`) and the toolchain (`rustup toolchain install
-  stable-i686-unknown-linux-gnu --force-non-host`), then, from `rust/`, run
-  `RUSTUP_TOOLCHAIN=stable-i686-unknown-linux-gnu PATH=$PWD/../ci/m32:$PATH cargo nextest run
+  stable-i686-unknown-linux-gnu --force-non-host`), then, from the repository root, run
+  `RUSTUP_TOOLCHAIN=stable-i686-unknown-linux-gnu PATH=$PWD/ci/m32:$PATH cargo nextest run
   --workspace --profile standalone`: the wrappers in `ci/m32` make what the build and the tests
   compile 32-bit. Tests that need a non-root user and `/usr/bin/time` fail without them, as on any
   host. `cargo clippy --workspace --all-targets --target i686-unknown-linux-gnu -- -D warnings`
@@ -218,18 +218,18 @@ From `rust/`, under the memory cap:
   the other checks still cover every page. The native chapter's examples load fixture libraries
   that `scripts/build-spec-fixture.sh` compiles from `spec/fixture/` against `include/`, so no
   example is skipped.
-* ThreadSanitizer runs take `TSAN_OPTIONS=suppressions=rust/tsan.supp`, which hides the dynamic
+* ThreadSanitizer runs take `TSAN_OPTIONS=suppressions=ci/tsan.supp`, which hides the dynamic
   linker's `dl_close` race that two interpreters in one process show.
 * Mutation runs build with `--profile mutation`, so a mutant never overwrites the release binary.
 * `cargo test NAME` exits 0 when nothing matches; check the count of tests that ran.
 
-Editing a `rust/corpus/lang/*.rex` program requires regenerating its recorded source lines; the
-module comment of `rust/crates/interrexx-parse/tests/sourceline_oracle.rs` has the procedure.
+Editing a `corpus/lang/*.rex` program requires regenerating its recorded source lines; the
+module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
 
 ## Code conventions
 
 * `unsafe_code = "deny"`. The granted modules are pinned by
-  `rust/crates/interrexx-core/tests/unsafe_sites.rs`. A new site needs the owner's approval and must
+  `src/core/tests/unsafe_sites.rs`. A new site needs the owner's approval and must
   clear the bar: the unsafety sits in one module behind a safe interface, its invariant is stated
   there and checkable from that module alone, a safe alternative was measured, and a test fails if
   the invariant breaks.

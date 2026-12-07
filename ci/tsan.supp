@@ -1,0 +1,8 @@
+# ThreadSanitizer suppressions for runs with two interpreters in one process.
+# Use: TSAN_OPTIONS=suppressions=ci/tsan.supp, with a TSan-instrumented build.
+#
+# glibc's dlclose: two interpreters in one test process each close a
+# library they loaded, and `_dl_close_worker` frees on one thread what it
+# allocated on the other. Both run under the dynamic linker's
+# `dl_load_lock`, which ld.so takes internally where TSan does not see it.
+race:_dl_close_worker

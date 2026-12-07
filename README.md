@@ -15,7 +15,7 @@ On Linux and macOS, build the workspace. The Windows command is below.
 
 ```sh
 git clone https://github.com/antiguru/interrexx
-cd interrexx/rust
+cd interrexx
 cargo build --release
 ```
 
@@ -25,7 +25,7 @@ its companion interpreter library. Building only the `rexx` binary, or using
 
 ### Windows and macOS installs
 
-On Windows, build the launcher, SDK DLLs, and RXAPI daemon from `rust/`.
+On Windows, build the launcher, SDK DLLs, and RXAPI daemon from the repository root.
 
 ```powershell
 cargo build --locked --release -p interrexx -p interrexx-capi -p interrexx-capi-rxapi -p interrexx-rxapi --lib --bin rexx --bin rxapi
@@ -53,12 +53,12 @@ ln -sf librexxapi.dylib librexxapi.4.dylib
 
 ```sh
 cargo install cargo-deb --locked
-cd interrexx/rust
+cd interrexx
 cargo deb -p interrexx
 sudo apt install ./target/debian/interrexx_*.deb
 ```
 
-The package installs `rexx`, `rexxc`, `rexx-ir`, `rxapi`, `rxqueue` and `rxsubcom` into `/usr/bin` and `librexx.so` and `librexxapi.so`, with their `.so.4` SONAME links, into `/usr/lib`. Debug symbols go into a separate `interrexx-dbgsym_*.ddeb` package beside it. It replaces an installed `oorexx` package, whose commands and library names it shares. The `[package.metadata.deb]` table in `rust/crates/interrexx/Cargo.toml` lists the contents.
+The package installs `rexx`, `rexxc`, `rexx-ir`, `rxapi`, `rxqueue` and `rxsubcom` into `/usr/bin` and `librexx.so` and `librexxapi.so`, with their `.so.4` SONAME links, into `/usr/lib`. Debug symbols go into a separate `interrexx-dbgsym_*.ddeb` package beside it. It replaces an installed `oorexx` package, whose commands and library names it shares. The `[package.metadata.deb]` table in `src/interrexx/Cargo.toml` lists the contents.
 
 ## Testing
 
@@ -68,14 +68,13 @@ Fetch both at their pinned revisions from the repository root with
 revisions. It needs `svn` and skips the ooRexx submodule and build. The preflight checks the
 input files and checkout revisions, and looks for `svn`, `cc`, `c++`, and `g++` on `PATH`.
 Some Linux tests also need `/usr/bin/time` and a non-root user.
-The examples use Linux's memory cap. On macOS, use `../scripts/rss-cap.sh 8388608`
-from `rust/` in place of the `systemd-run` prefix. See
+The examples use Linux's memory cap. On macOS, use `scripts/rss-cap.sh 8388608`
+in place of the `systemd-run` prefix. See
 [Developing interrexx](docs/developing.md#running-oorexx-and-interrexx).
 
 ```sh
 scripts/setup-third-party.sh --standalone
-python3 rust/scripts/test_preflight.py --standalone
-cd rust
+python3 scripts/test_preflight.py --standalone
 systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo nextest run --workspace --profile standalone
 systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo test --workspace --doc
 ```
@@ -86,7 +85,6 @@ together with the regular tests:
 
 ```sh
 scripts/setup-third-party.sh
-cd rust
 systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo nextest run --workspace --profile ci
 systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo test --workspace --doc
 ```
@@ -106,4 +104,4 @@ MIT OR Apache-2.0. See `NOTICE` for the third-party code that built binaries con
 
 CI checks both sides of this. `scripts/check-licence-text.sh` fails when a tracked file names the
 ooRexx licence (`NOTICE` excepted until #47 lands), and `cargo deny check licenses`, run from
-`rust/`, fails when a dependency's licence is not one that `rust/deny.toml` allows.
+the repository root, fails when a dependency's licence is not one that `deny.toml` allows.

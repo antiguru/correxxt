@@ -7,15 +7,15 @@
 set -eu
 cd "$(dirname "$0")/.."
 root=$PWD
-[ -d corpus/ppwizard ] && [ -d corpus/rexx-parser ] || {
+[ -d third_party/corpus/ppwizard ] && [ -d third_party/corpus/rexx-parser ] || {
     echo "run scripts/fetch-corpus.sh first" >&2
     exit 1
 }
 oracle=$root/third_party/oracle
-crate=$root/rust/target/debug
+crate=$root/target/debug
 for binary in rexx bounded-run; do
     [ -x "$crate/$binary" ] || {
-        echo "$crate/$binary is missing: run cargo build -p interrexx -p interrexx-capi in rust/ first" >&2
+        echo "$crate/$binary is missing: run cargo build -p interrexx -p interrexx-capi at the repository root first" >&2
         exit 1
     }
 done
@@ -59,8 +59,8 @@ trap stop_services EXIT
 ppwizard() {
     rm -rf "$work/pp"
     mkdir "$work/pp"
-    cp corpus/ppwizard/ppwizard-oorexx.rex corpus/ppwizard/tryme.it corpus/ppwizard/htmlpre.ih \
-        "$work/pp/"
+    cp third_party/corpus/ppwizard/ppwizard-oorexx.rex third_party/corpus/ppwizard/tryme.it \
+        third_party/corpus/ppwizard/htmlpre.ih "$work/pp/"
     local rc=0
     PATH_PREFIX='' side "$1" "$work/pp" ppwizard-oorexx.rex tryme.it >"$work/pp.$1.out" 2>&1 ||
         rc=$?
@@ -70,11 +70,11 @@ printf 'ppwizard\t%s\t%s\n' "$(ppwizard oracle)" "$(ppwizard crate)"
 
 for which in oracle crate; do
     rm -rf "$work/rp"
-    cp -r corpus/rexx-parser "$work/rp"
+    cp -r third_party/corpus/rexx-parser "$work/rp"
     if [ "$which" = oracle ]; then
         cp "$oracle/bin/rxregexp.cls" "$work/rp/tests/framework/"
     else
-        cp rust/crates/interrexx/packages/rxregexp.cls "$work/rp/tests/framework/"
+        cp src/interrexx/packages/rxregexp.cls "$work/rp/tests/framework/"
     fi
     for suite in "$work"/rp/tests/suites/*.testGroup; do
         name=$(basename "$suite" .testGroup)

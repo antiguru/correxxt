@@ -7,7 +7,7 @@ The source build needs Cargo and Rust 1.95 or later. On Debian, use
 
 ```sh
 git clone https://github.com/antiguru/interrexx.git
-cd interrexx/rust
+cd interrexx
 cargo install cargo-deb --locked
 cargo deb -p interrexx
 sudo apt install ./target/debian/interrexx_*.deb
@@ -18,15 +18,15 @@ The package replaces an installed `oorexx` package because both install
 keep both interpreters, build from source and invoke each by its full path.
 The README lists the package contents. [Debian package](../README.md#debian-package)
 
-For a source build, run this from the repository's `rust/` directory.
+For a source build, run this from the repository root.
 
 ```sh
 cargo build --release --locked
 ./target/release/rexx -v
 ```
 
-The commands are in `rust/target/release` from the repository root. On
-Windows, run `.\target\release\rexx.exe -v` from `rust/`. For the examples
+The commands are in `target/release` from the repository root. On
+Windows, run `.\target\release\rexx.exe -v` from the repository root. For the examples
 below, put that binary directory on your `PATH` or use full paths to the
 interrexx commands.
 

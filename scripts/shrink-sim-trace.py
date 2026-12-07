@@ -105,7 +105,7 @@ def shrink(args, directory):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rexx", type=Path, default=Path("rust/target/debug/rexx"))
+    parser.add_argument("--rexx", type=Path, default=Path("target/debug/rexx"))
     parser.add_argument("--timeout", type=float, default=10, help="seconds per replay")
     parser.add_argument("--trials", type=int, default=256, help="maximum omission trials")
     parser.add_argument("trace", type=Path)

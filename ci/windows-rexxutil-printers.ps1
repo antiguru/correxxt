@@ -25,7 +25,7 @@ try {
     # These are local queues with no physical printer and the test submits no jobs.
     Add-Printer -Name $first -DriverName $driver.Name -PortName 'FILE:'
     Add-Printer -Name $second -DriverName $driver.Name -PortName 'FILE:'
-    & ./target/debug/rexx.exe crates/interrexx/tests/windows-rexxutil-printers.rex $first $second
+    & ./target/debug/rexx.exe src/interrexx/tests/windows-rexxutil-printers.rex $first $second
     if ($LASTEXITCODE -ne 0) {
         throw "RexxUtil printer fixture failed at check $LASTEXITCODE"
     }

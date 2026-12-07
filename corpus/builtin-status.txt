@@ -1,0 +1,122 @@
+# Where the builtin implemented/not-implemented boundary sits, measured.
+# One `NAME<TAB>STATUS` row per name in `interrexx_inventory::builtins::NAMES`, in
+# that table's own order (which is the oracle's builtin table order, not
+# alphabetical). Lines starting with # are comments; blank lines are ignored.
+#
+# NOT HAND-MAINTAINED. `src/interrexx/tests/builtin_status.rs` derives every
+# row by running `builtin-probes.txt`'s program for that name through both
+# interpreters, and asserts the derivation equals this file in both
+# directions. A row that disagrees is red whichever way it disagrees, so this
+# file cannot drift ahead of the executor or lag behind it. To change a row:
+# make the executor behave differently, re-run
+#
+#     cargo test --offline -p interrexx --test builtin_status
+#
+# and copy the measured table the failure names. Editing a row on its own only
+# moves the failure.
+#
+# THE FOUR STATUSES.
+#
+#   excluded     Excluded outright by `interrexx_inventory::builtins`. No probe,
+#                and nothing is run. A name excluded only partially is not
+#                here: it is in scope in its other form and is probed on it.
+#
+#   loud         The executor exited NOT_IMPLEMENTED_EXIT. The gap is
+#                declared, with a message naming the construct -- the
+#                contract every unimplemented construct in this crate holds
+#                to, and the harness additionally checks that the message
+#                names this row's own builtin rather than some other one the
+#                probe happened to reach first.
+#
+#   implemented  stdout, stderr and exit status all matched the oracle.
+#
+#   divergent    Neither: the executor ran, returned, and disagreed. A wrong
+#                answer rather than a missing one, which is the failure this
+#                project is organised to prevent. Committing such a row needs
+#                a comment line `# KNOWN GAP: <NAME> #<N>` in this file, <N>
+#                being the GitHub issue that tracks the gap; the harness
+#                refuses the row without one.
+ABBREV	implemented
+ABS	implemented
+ADDRESS	implemented
+ARG	implemented
+B2X	implemented
+BITAND	implemented
+BITOR	implemented
+BITXOR	implemented
+C2D	implemented
+C2X	implemented
+CENTER	implemented
+CENTRE	implemented
+CHANGESTR	implemented
+CHARIN	implemented
+CHAROUT	implemented
+CHARS	implemented
+COMPARE	implemented
+CONDITION	implemented
+COPIES	implemented
+COUNTSTR	implemented
+D2C	implemented
+D2X	implemented
+DATATYPE	implemented
+DATE	implemented
+DELSTR	implemented
+DELWORD	implemented
+DIGITS	implemented
+ERRORTEXT	implemented
+FORM	implemented
+FORMAT	implemented
+FUZZ	implemented
+INSERT	implemented
+LASTPOS	implemented
+LEFT	implemented
+LENGTH	implemented
+LINEIN	implemented
+LINEOUT	implemented
+LINES	implemented
+MAX	implemented
+MIN	implemented
+OVERLAY	implemented
+POS	implemented
+QUEUED	implemented
+RANDOM	implemented
+REVERSE	implemented
+RIGHT	implemented
+RXQUEUE	implemented
+SIGN	implemented
+SOURCELINE	implemented
+SPACE	implemented
+STREAM	implemented
+STRIP	implemented
+SUBSTR	implemented
+SUBWORD	implemented
+SYMBOL	implemented
+TIME	implemented
+TRACE	implemented
+TRANSLATE	implemented
+TRUNC	implemented
+VALUE	implemented
+VAR	implemented
+VERIFY	implemented
+WORD	implemented
+WORDINDEX	implemented
+WORDLENGTH	implemented
+WORDPOS	implemented
+WORDS	implemented
+X2B	implemented
+X2C	implemented
+X2D	implemented
+XRANGE	implemented
+USERID	implemented
+LOWER	implemented
+UPPER	implemented
+RXFUNCADD	implemented
+RXFUNCDROP	implemented
+RXFUNCQUERY	implemented
+ENDLOCAL	implemented
+SETLOCAL	implemented
+QUALIFY	implemented
+GC	implemented
+BEEP	implemented
+DIRECTORY	implemented
+FILESPEC	implemented

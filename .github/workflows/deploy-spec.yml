@@ -46,7 +46,6 @@ jobs:
             | tar -xz -C "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Build the preprocessor
-        working-directory: rust
         run: |
           cargo build --locked --release -p interrexx-spec --bin mdbook-rexx-spec
           echo "$PWD/target/release" >> "$GITHUB_PATH"
@@ -76,7 +75,6 @@ jobs:
         # a reader of the API needs. Rustdoc writes no top-level index, so
         # `api/<version>/index.html` redirects to the `interrexx` crate, whose sidebar lists
         # the others.
-        working-directory: rust
         env:
           VERSION: ${{ steps.version.outputs.name }}
         run: |

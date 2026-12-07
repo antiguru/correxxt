@@ -161,7 +161,7 @@ page records why they are the way they are.
 * **`include/` declares the names of ooRexx's headers, and no others** (2026-11-14, #650, #712).
   A CI job diffs every name both ways and fails on a difference that the script does not list with
   a reason. The eight exports the pinned headers leave undeclared stay undeclared in `include/`;
-  the libraries export them, and `interrexx-capi/tests/link.rs` finds them by symbol, since the ABI
+  the libraries export them, and `src/capi/tests/link.rs` finds them by symbol, since the ABI
   dump has no declaration to measure. Declaring them would add names that ooRexx's headers lack,
   which the diff exists to prevent. `RexxConditionData` is declared, with a `repr(C)` twin that the
   ABI dump measures.
