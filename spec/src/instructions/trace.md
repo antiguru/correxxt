@@ -1151,7 +1151,8 @@ clauses after the label are shown without their indent. After a SIGNAL they
 start from the left margin, and after a CALL one level in from the CALL, as for
 any internal routine. A block that a later clause opens adds its level as
 usual. A clause there that raises an error is shown at the same indent in the
-error report and in the condition's traceback, as the third example shows.
+condition's traceback, as the third example shows, and in the error report,
+which is written to stderr, out of an example's reach.
 
 ```rexx
 .traceoutput~destination(.output)
