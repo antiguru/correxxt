@@ -1,6 +1,6 @@
 //! The saved macrospace file, interrexx's own layout (Resolution 3): a header of a 16-byte text,
-//! an 8-byte signature and an 8-byte count, then per macro its name, position and image, each
-//! length-prefixed, little-endian.
+//! an 8-byte signature and an 8-byte count, then per macro its name and image, each
+//! length-prefixed, and its 8-byte position, all little-endian.
 
 use interrexx_cast::CastFrom;
 
