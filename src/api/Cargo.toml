@@ -29,7 +29,7 @@ object = { version = "0.38.1", default-features = false, features = ["read", "st
 libc = "0.2.186"
 
 [dev-dependencies]
-# Reads `interrexx-inventory/data/errors.tsv`, from which `include/oorexxerrors.h` is written.
+# Reads `src/inventory/data/errors.tsv`, from which `include/oorexxerrors.h` is written.
 interrexx-upstream.workspace = true
 
 [lints]

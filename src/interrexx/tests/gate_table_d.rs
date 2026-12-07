@@ -16,7 +16,7 @@ use support::oracle::{did_not_finish, wrapped_exit_code};
 
 /// The committed row set, derived from the two authorities by
 /// `rexx-extract-docs` and re-derived in both directions by
-/// `interrexx-extract/tests/extract_docs.rs`.
+/// `src/extract/tests/extract_docs.rs`.
 fn row_file() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/docs/directive-options.txt")
 }

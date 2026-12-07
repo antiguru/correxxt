@@ -51,7 +51,7 @@ interrexx-api.workspace = true
 interrexx-rxapi.workspace = true
 
 # The interpreter's own Rexx-written library, one program built from
-# `interrexx-lib/rexx/`. `Interp::bootstrap_library` runs it at interpreter
+# `src/lib/rexx/`. `Interp::bootstrap_library` runs it at interpreter
 # start.
 interrexx-lib.workspace = true
 

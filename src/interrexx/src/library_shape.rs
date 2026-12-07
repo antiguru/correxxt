@@ -16,7 +16,7 @@
 //! * `library-origin.txt`: for the same rows, where each method comes from:
 //!   `native` (a Rust method table), `entry:<name>` (a `LIBRARY REXX` entry
 //!   point), `replacement:<file>` (a directive of the library's source file
-//!   `<file>` under `interrexx-lib/rexx/`), or `same-as:<row>` (the method
+//!   `<file>` under `src/lib/rexx/`), or `same-as:<row>` (the method
 //!   object is the same one an earlier row holds, which is what a donation
 //!   leaves). There is no separate `rust` origin: a Rust method is
 //!   `native`.

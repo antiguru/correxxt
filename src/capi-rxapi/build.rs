@@ -30,7 +30,7 @@ fn main() {
     for variable in compiler_variables() {
         println!("cargo:rerun-if-env-changed={variable}");
     }
-    println!("cargo:rerun-if-changed=../interrexx-api/src/library_names.rs");
+    println!("cargo:rerun-if-changed=../api/src/library_names.rs");
 }
 
 fn elf(names: &library_names::ApiLibraries, out: &Path) {

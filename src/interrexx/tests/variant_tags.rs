@@ -21,7 +21,7 @@ pub(crate) enum Reach {
 /// Expands to a tag-and-reach function whose `match` has no wildcard arm,
 /// plus the list of every `(tag, reach)` pair it can produce. One invocation
 /// is the source of both, so the two cannot drift apart.
-/// `interrexx-parse/tests/variants.rs`'s `tags!` produces only the tag.
+/// `src/parse/tests/variants.rs`'s `tags!` produces only the tag.
 macro_rules! tags {
     ($fn_name:ident, $list:ident, $ty:ty,
      { $($pat:pat => ($name:literal, $reach:expr)),+ $(,)? }

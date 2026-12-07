@@ -719,7 +719,7 @@ fn type_checks() -> Vec<TypeCheck> {
     out
 }
 
-/// The error table, `interrexx-inventory/data/errors.tsv`.
+/// The error table, `src/inventory/data/errors.tsv`.
 fn error_table() -> ErrorTable {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../inventory/data/errors.tsv");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));

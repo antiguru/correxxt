@@ -397,7 +397,7 @@ fn secondary_code(stderr: &[u8]) -> Option<String> {
 /// Whether this crate answering `ours` where the oracle answers `oracle` is
 /// a licensed Deviation: 38, a `TO` or `BY` after a `DO OVER` or `DO WITH`
 /// header's `FOR` count, and 39, a `THEN` followed by a colon
-/// (pinned by `interrexx-parse/tests/errors.rs`).
+/// (pinned by `src/parse/tests/errors.rs`).
 fn licensed(ours: &str, oracle: &str) -> bool {
     matches!(
         (ours, oracle),

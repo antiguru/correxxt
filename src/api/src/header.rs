@@ -14,7 +14,7 @@
 //!
 //! The constants come from `constants.rs`, the exports from `exports.rs`, and
 //! the error codes of `oorexxerrors.h` from the error table
-//! (`interrexx-inventory/data/errors.tsv`), whose rows [`sections`] takes.
+//! (`src/inventory/data/errors.tsv`), whose rows [`sections`] takes.
 
 use crate::constants::{
     API_VERSIONS, ARGUMENT_TYPEDEFS, ARGUMENT_TYPES, CConstant, CLASSIC_CONSTANTS, CLASSIC_LIMITS,
@@ -309,7 +309,7 @@ pub struct ErrorRow<'a> {
 }
 
 /// Every generated section of every header, with `errors` the rows of the
-/// error table (`interrexx-inventory/data/errors.tsv`), from which
+/// error table (`src/inventory/data/errors.tsv`), from which
 /// `oorexxerrors.h` is written.
 #[must_use]
 pub fn sections(errors: &[ErrorRow<'_>]) -> Vec<Section> {

@@ -38,7 +38,7 @@ submodule's `parser/DirectiveParser.cpp`: `cargo run -p interrexx-extract --bin 
 reads that source, so regenerating it needs the submodule. A regular build and test run do not.
 
 The same job compares `include/` with the pinned `api/` headers. The ABI dump of
-`interrexx-api/tests/abi_dump.rs` is compiled against `api/` (`REXX_UPSTREAM` set, tests
+`src/api/tests/abi_dump.rs` is compiled against `api/` (`REXX_UPSTREAM` set, tests
 `..._upstream_headers_...`), and `scripts/names-diff.py third_party/ooRexx/api include` diffs every
 declared name both ways. Each header of both trees is read twice, as C++17 and as C11, so what sits
 under `#ifndef __cplusplus` is compared too. Macros come from the preprocessor with their expansion

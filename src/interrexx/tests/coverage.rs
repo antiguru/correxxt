@@ -22,7 +22,7 @@ use variant_tags::{
 };
 
 // ---------------------------------------------------------------------------
-// The walk. Trimmed from `interrexx-parse/tests/gate_walk/mod.rs` to what the
+// The walk. Trimmed from `src/parse/tests/gate_walk/mod.rs` to what the
 // subset actually contains: the bodies of `::ROUTINE`, `::METHOD` and
 // `::ATTRIBUTE`, plus `::CLASS` and `::CONSTANT` admitted as directives that
 // carry no body. `assert_program_has_only_admitted_directives` guards that

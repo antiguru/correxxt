@@ -1,6 +1,6 @@
 //! `.File`'s `LIBRARY REXX` entry points.
 //!
-//! The class itself is Rexx (`interrexx-lib/rexx/file.rex`): it keeps `path`
+//! The class itself is Rexx (`src/lib/rexx/file.rex`): it keeps `path`
 //! and `qualifiedPath`, and every native method here but
 //! `interrexx_file_string` is reached as `self~someImpl(qualifiedPath)`. So
 //! each one is a function of that path alone, and none of them touches the

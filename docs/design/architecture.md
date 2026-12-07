@@ -54,7 +54,7 @@ shape the parser never builds and the image decoder refuses.
 * **Variables.** A per-body plan maps each upcased name to a slot, built by one walk of the body
   and cached on the interpreter. Names a body acquires at run time (`INTERPRET`, `DROP (v)`,
   exposed names) are resolved after the plan.
-* **Registers** live in a frame carved from the activity's frame arena (`interrexx-core/src/frame.rs`),
+* **Registers** live in a frame carved from the activity's frame arena (`src/core/src/frame.rs`),
   read without bound checks under the invariants in that module's doc.
 * **Clauses.** The driver runs clause by clause; a clause op opens each clause, and the clause
   boundary is where line numbers are set, queued `CALL ON` traps are delivered, the slice countdown
@@ -253,17 +253,17 @@ to compile for any other target.
   count is trusted, close-on-exec descriptors and the start of child processes, `mode_t` and
   `access` widths, and dropping supplementary groups. The raw calls some hosts need there sit in
   the granted module `interrexx/src/host/sys.rs`. The C API's library names, which build
-  scripts and the libraries read alike, are in `interrexx-api/src/library_names.rs`, and the
+  scripts and the libraries read alike, are in `src/api/src/library_names.rs`, and the
   build scripts' linker and loader differences in `scripts/api-flags.sh`. Smaller differences
   stay at their one site as paired `cfg` items: the thread stack query in
-  `interrexx-api/src/ffi.rs`, peer credentials in the API service's transport, the descriptor
-  listing in `interrexx-rxapi/src/descriptors.rs`, `SysQueryProcess`'s usage figures.
+  `src/api/src/ffi.rs`, peer credentials in the API service's transport, the descriptor
+  listing in `src/rxapi/src/descriptors.rs`, `SysQueryProcess`'s usage figures.
 * Where Linux has a mechanism and another Unix has none, the other host takes the fallback the
   code already had: socket waits without `epoll` poll on a pool thread, and the timer without
   `timerfd` uses the poll's timeout.
 * Where a host cannot create a descriptor close-on-exec in one call, the process's own
   descriptors are made under a shared lock that the start of a child process takes exclusively,
-  so no child inherits one half made. The lock is `interrexx-rxapi/src/inheritance.rs`, the
+  so no child inherits one half made. The lock is `src/rxapi/src/inheritance.rs`, the
   lowest crate the API client and the interpreter share, so both take the same one.
 * Tests that read `/proc`, set another process's limits or use GNU `env` are compiled on Linux
   only, each with the reason beside its `cfg`.
@@ -300,7 +300,7 @@ held at its bound, as follows:
   (`r[env.invocation.heap-limit]`), so the largest limit is just under 4 GiB.
 * The interpreter thread's stack is 256 MiB, half the 64-bit one, so that more than a few
   interpreter and pool threads fit in the address space.
-* A map of names hashes as on a 64-bit target (`interrexx-core/src/name_hash.rs`), so
+* A map of names hashes as on a 64-bit target (`src/core/src/name_hash.rs`), so
   `Class~methods` and the other orders that follow a name map's come out the same.
 * `PARSE VERSION` names the width, `32-bit`, as `.RexxInfo~architecture` does.
 
@@ -327,7 +327,7 @@ only, with the reason beside its `cfg`.
 | D13 | the AST is plain owned Rust data | nothing exposes code below Method, Routine and Package |
 | D14 | strings are byte strings; character semantics, if added, arrive as operations | `'FFFE'x` is a legal value, so a UTF-8 type cannot hold Rexx strings |
 | D15 | a value's identity is its bytes or its number, and a number's rendering is fixed under the `NUMERIC DIGITS` and `FORM` in force when it is created | ooRexx makes the difference observable: `x = 1e10 + 0` renders `1E+10` under `DIGITS 9` and still does under `DIGITS 20` |
-| D-U1 | `unsafe` only in granted modules, listed in `interrexx-core/tests/unsafe_sites.rs`; `libloading` for `dlopen` | the workspace denies `unsafe`; each grant is one module behind a safe interface |
+| D-U1 | `unsafe` only in granted modules, listed in `src/core/tests/unsafe_sites.rs`; `libloading` for `dlopen` | the workspace denies `unsafe`; each grant is one module behind a safe interface |
 | D-U2 | the interpreter island is `Send` only inside `island.rs`'s baton wrapper | moving a driver between threads; `Rc` and `Cell` are touched by the baton holder only |
 | D-U3 | signal handlers in `signal.rs` only set an atomic and write to a self-pipe | async-signal safety |
 | D-U4 | one frame arena per activity | frames stay LIFO within an activity while activities interleave |

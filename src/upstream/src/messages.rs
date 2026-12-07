@@ -1,5 +1,5 @@
 //! The texts of interrexx's own error messages, as checked in under
-//! `interrexx-inventory/messages/<major>.tsv`.
+//! `src/inventory/messages/<major>.tsv`.
 //!
 //! One file per major, one row per message: `major<TAB>sub<TAB>text`. The
 //! text holds `&k` where insert `k` goes, and only for a `k` in the row's

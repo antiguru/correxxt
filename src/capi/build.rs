@@ -29,5 +29,5 @@ fn main() {
         );
     }
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-changed=../interrexx-api/src/library_names.rs");
+    println!("cargo:rerun-if-changed=../api/src/library_names.rs");
 }

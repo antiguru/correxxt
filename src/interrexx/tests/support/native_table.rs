@@ -1,5 +1,5 @@
 //! The interpreter's native class table, read from the checked-in
-//! `interrexx-classes/data/classes.tsv`, for the native-or-Rexx column and the
+//! `src/classes/data/classes.tsv`, for the native-or-Rexx column and the
 //! arity that `collection_scopes.rs` and `introspection_scopes.rs` both join
 //! onto the oracle's own scope answer.
 

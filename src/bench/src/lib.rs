@@ -102,7 +102,7 @@ pub static PROGRAMS: &[&str] = &[
 pub static NOT_BENCHMARKED: &[&str] = &["heapshape"];
 
 /// Resolves `REXX_BENCH_BINARY` into an `Interpreter`, deriving its library
-/// search path the same way `rexx-diff` does (`interrexx-oracle/src/bin/rexx-diff.rs`):
+/// search path the same way `rexx-diff` does (`src/oracle/src/bin/rexx-diff.rs`):
 /// the binary's own directory, plus a sibling `lib/`, which is where
 /// `build/bin/rexx` finds `build/lib/*.so`.
 pub fn interpreter_under_test() -> Interpreter {

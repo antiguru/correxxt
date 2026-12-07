@@ -34,7 +34,7 @@ impl IslandPayload for (Box<OffBaton>, interrexx_api::ffi::ThreadContext) {}
 // under a lend. `Sync` is not granted. Per payload: the root pointer
 // `NonNull<Interp>` is dereferenced only by the thread it is lent to, while
 // its lender waits: by `Lent::interp`, and by `HostRef`'s `Deref` and
-// `DerefMut` (`interrexx-api/src/ffi.rs`) for a callback, which receives it through
+// `DerefMut` (`src/api/src/ffi.rs`) for a callback, which receives it through
 // `Island::host`. A native call's `(Box<OffBaton>, ThreadContext)` is taken
 // out by `PooledCall::run` under a lend, and the context, an `Rc`, is dropped
 // under the recall's lend. The box holds no `Rc` or `Cell` (its parts are
