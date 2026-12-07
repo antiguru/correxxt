@@ -2081,6 +2081,29 @@ bad: say 'SYNTAX' condition('o')~code
 SYNTAX 98.907
 ```
 
+r[class.object.native-recursion]
+A native method that sends a message which runs the same native method
+again, with no Rexx code in between, raises `SYNTAX 11.1` once the
+interpreter's stack is used up, as recursion through Rexx code does. Table's
+`supplier`, given to a Directory by `setMethod`, is one: a Directory's
+`supplier` runs each method `setMethod` associated to answer its item, that
+method among them. ooRexx crashes (`corpus/oracle-crashes.txt` entry 73).
+
+```rexx
+d = .directory~new
+d['A'] = 1
+d~setMethod('ALL', .table~method('SUPPLIER'))
+signal on syntax name bad
+s = d~all
+say 'no error'
+exit
+bad: say 'SYNTAX' condition('o')~code
+```
+
+```output no-oracle
+SYNTAX 11.1
+```
+
 r[class.object.deviation.28]
 A `.ROUTINES` entry that is not a routine is refused when it is called: the
 program ends with exit code 120. ooRexx casts the entry unchecked and crashes.

@@ -1956,3 +1956,15 @@ does not crash. This crate shows the 4.1 or 4.901 error at the pause
 (`r[instr.catch.trace]`, `r[instr.throw.untrapped]`);
 `lang/throw_interactive_untrapped.rex` pins it. Cause not investigated; no
 upstream ticket.
+
+## 73. Table's `supplier` set as a Directory's method entry, then run
+
+    o = .directory~new; o~setMethod('ZZ', .table~method('SUPPLIER')); say o~zz
+
+Effect: SIGSEGV, rc 139, deterministic: 3 of 3 under the standard wrapper at
+r13762, stdout and stderr empty. A Directory's `supplier` runs each method
+entry to answer its item, so `ZZ` runs itself with no Rexx code between, and
+the native stack overflows. The same loop through Rexx code
+(`o~setMethod('ZZ', 'return self~supplier')`) raises 11.1 in both engines.
+This crate raises 11.1 (`r[class.object.native-recursion]`). No upstream
+ticket.
