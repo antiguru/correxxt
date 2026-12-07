@@ -22,7 +22,7 @@ impl Interp {
     /// The part of a clause's static indent that belongs to blocks this
     /// activation's run never opened: the static indent of the clause it
     /// landed on, when a `SIGNAL` or a `CALL` started it inside a block
-    /// (`r[instr.trace.indent.signal]`), and zero otherwise. The run goes on
+    /// (`r[instr.trace.indent.landing]`), and zero otherwise. The run goes on
     /// in that clause's own block until an `END` or a handler clause that
     /// closes it raises (`r[instr.signal.ends]`), so every clause it reaches
     /// before then has at least that indent.
