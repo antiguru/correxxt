@@ -4169,6 +4169,16 @@ impl Interp {
                             failure,
                         );
                     }
+                    // An `EXIT` that came back through the clause that called
+                    // it recorded that clause at its own indent as it passed.
+                    // The record is dropped before the close, so a close that
+                    // fails names the clause at the indent worked out below,
+                    // under the levels of a `CLOSE` method that failed.
+                    if matches!(ended, Err(Failure::Exited(_)))
+                        && self.activation().streams.is_some()
+                    {
+                        self.activity.failure_site = None;
+                    }
                     let mut ended = if self.activation().streams.is_some()
                         && !self
                             .activation()
@@ -4191,13 +4201,6 @@ impl Interp {
                         // one, and the indent is worked out from that `END`
                         // (`r[env.security.stream.close]`).
                         let mut index = self.activity.clause_state.current_clause_index;
-                        if matches!(ended, Err(Failure::Exited(_))) {
-                            // The `EXIT` came back through the clause that
-                            // called it, which recorded itself at its own
-                            // indent as the exit passed; the close names that
-                            // clause at the indent worked out here instead.
-                            self.activity.failure_site = None;
-                        }
                         let indent = if ran_off {
                             index = clause_run_last(code, index);
                             0
