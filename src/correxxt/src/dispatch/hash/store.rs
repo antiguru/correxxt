@@ -197,6 +197,10 @@ fn slots_for(entries: usize) -> usize {
 /// [`slots_for`] gives the fewest slots.
 pub(super) const MINIMUM_ENTRIES: usize = 0;
 
+/// The most entries a store of [`MINIMUM_SLOTS`] slots holds: a store asked
+/// for no more than this is the default one.
+pub(super) const DEFAULT_CAPACITY: usize = MINIMUM_SLOTS * 2 / 3;
+
 /// The capacity a rebuild gives a store holding `live` entries in `used`
 /// positions: room for as many appends again before the next rebuild, or,
 /// when more of the positions are holes than entries, for three times as
@@ -494,8 +498,30 @@ pub(super) fn install_store(
     receiver: ObjRef,
     half: Half,
     capacity: usize,
-) -> Store {
+) -> Result<Store, Failure> {
     build(interp, receiver, half, &[], capacity, false)
+}
+
+/// The slots an empty store sized for `capacity` entries is built with, over
+/// its four arrays, unlinked as [`install_store`] builds it.
+pub(super) fn store_slot_count(capacity: usize) -> usize {
+    let slot_count = slots_for(capacity);
+    capacity_of(slot_count)
+        .saturating_mul(3)
+        .saturating_add(slot_count)
+}
+
+/// `len` slots each holding `value`, or the 5.0 raised when the allocator
+/// refuses them (r[class.mapcollection.new.resources]). The heap limit is
+/// asked where a size the program gives is taken ([`initialize_store`]), not
+/// here: the interpreter's own stores grow past it only at a collection.
+fn filled_slots(len: usize, value: Option<ObjRef>) -> Result<Vec<Option<ObjRef>>, Failure> {
+    let mut slots = Vec::new();
+    slots
+        .try_reserve_exact(len)
+        .map_err(|_| Failure::from(crate::Raised::system_resources()))?;
+    slots.resize(len, value);
+    Ok(slots)
 }
 
 /// Builds a store holding `entries` -- (index, item, code) in their order --
@@ -509,15 +535,15 @@ fn build(
     entries: &[(ObjRef, Option<ObjRef>, u64)],
     capacity: usize,
     linked: bool,
-) -> Store {
+) -> Result<Store, Failure> {
     let slot_count = slots_for(capacity.max(entries.len()));
     let capacity = capacity_of(slot_count);
     let stride = if linked { FIELDS } else { 1 };
     let scope = hash_scope(interp);
-    let mut index_slots = vec![None; capacity];
-    let mut item_slots = vec![None; capacity];
-    let mut code_slots = vec![None; capacity * stride];
-    let mut marks = vec![Some(small(EMPTY)); slot_count];
+    let mut index_slots = filled_slots(capacity, None)?;
+    let mut item_slots = filled_slots(capacity, None)?;
+    let mut code_slots = filled_slots(capacity * stride, None)?;
+    let mut marks = filled_slots(slot_count, Some(small(EMPTY)))?;
     for (position, &(index, item, code)) in entries.iter().enumerate() {
         index_slots[position] = Some(index);
         item_slots[position] = item;
@@ -579,14 +605,14 @@ fn build(
         ],
     );
     bump_store_generation(interp);
-    Store {
+    Ok(Store {
         indexes,
         items,
         codes,
         slots,
         used,
         live: used,
-    }
+    })
 }
 
 /// The receiver's store, or `None` when it has none yet. Builds nothing, which
@@ -755,7 +781,7 @@ pub(super) fn store_in(
     }
     match read_store(interp, receiver, half)? {
         Some(store) => Ok(store),
-        None => Ok(install_store(interp, receiver, half, MINIMUM_ENTRIES)),
+        None => install_store(interp, receiver, half, MINIMUM_ENTRIES),
     }
 }
 
@@ -772,7 +798,7 @@ pub(super) fn store_of(interp: &mut Interp, receiver: ObjRef) -> Result<Store, F
     refuse_storeless(interp, receiver)?;
     // The capacity [`initialize_store`] left pending, if it left one.
     let capacity = parts.contents.kept_capacity().unwrap_or(MINIMUM_ENTRIES);
-    Ok(install_store(interp, receiver, CONTENTS, capacity))
+    install_store(interp, receiver, CONTENTS, capacity)
 }
 
 /// The contents' store, or `None` for a receiver [`store_of`] would build an
@@ -944,7 +970,7 @@ fn rebuild(
         }
     }
     debug_assert_eq!(live.len(), store.live);
-    Ok(build(interp, receiver, half, &live, capacity, linked))
+    build(interp, receiver, half, &live, capacity, linked)
 }
 
 /// Adds an entry after every other, without looking for an index the store
@@ -1243,7 +1269,7 @@ pub(super) fn clear(interp: &mut Interp, receiver: ObjRef, half: Half) -> Result
     for slot in 0..slot_count {
         write_slot(interp, store.slots, slot, Some(small(EMPTY)));
     }
-    install_store(interp, receiver, half, MINIMUM_ENTRIES);
+    install_store(interp, receiver, half, MINIMUM_ENTRIES)?;
     Ok(())
 }
 

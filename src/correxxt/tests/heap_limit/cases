@@ -64,6 +64,11 @@ call try "b = .MutableBuffer~new('x'); b~insert('y', 100000000)"
 call try "b = .MutableBuffer~new('x'); b~overlay('y', 100000000)"
 call try "a = .Array~new(1, 1); a[10000, 1000] = 'z'"
 call try "s = copies('x', 100000000)"
+call try ".Directory~new(10000000)"
+call try ".Table~new(10000000)"
+call try ".StringTable~new(10000000)"
+call try ".Set~new(10000000)"
+call try ".Relation~new(10000000)"
 exit
 try:
   parse arg expression
@@ -85,6 +90,11 @@ b = .MutableBuffer~new('x'); b~insert('y', 100000000) 5.0
 b = .MutableBuffer~new('x'); b~overlay('y', 100000000) 5.0
 a = .Array~new(1, 1); a[10000, 1000] = 'z' 5.0
 s = copies('x', 100000000) 5.0
+.Directory~new(10000000) 5.0
+.Table~new(10000000) 5.0
+.StringTable~new(10000000) 5.0
+.Set~new(10000000) 5.0
+.Relation~new(10000000) 5.0
 rc=0
 
 # The same requests within a limit are made.
@@ -92,9 +102,11 @@ rc=0
 run limit=1G
 a = .Array~new(10000000); say a~size
 s = copies('x', 100000000); say length(s)
+d = .Directory~new(1000000); d['A'] = 1; say d~items d['A']
 ----
 10000000
 100000000
+1 1
 rc=0
 
 # Growth across many requests is raised at the end of a clause, and the
