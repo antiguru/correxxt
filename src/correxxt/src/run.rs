@@ -4398,8 +4398,8 @@ fn block_holds(opener: usize, end: Option<usize>, index: usize) -> bool {
 /// Marks `failure` as it leaves the clause at `index`: where that clause is a
 /// `RAISE PROPAGATE`, the condition it passes on to the caller has come back
 /// ([`Marks::came_back`](crate::error::Marks::came_back),
-/// `r[env.security.stream.close.kept]`). Any other clause leaves it as it
-/// came.
+/// `r[env.security.stream.close.kept]`), even where a `RAISE` of the
+/// method's own code raised it. Any other clause leaves it as it came.
 pub(crate) fn mark_clause_left(code: &Code<'_>, index: usize, failure: &mut Failure) {
     let Failure::Raised(raised) = failure else {
         return;
@@ -4412,6 +4412,7 @@ pub(crate) fn mark_clause_left(code: &Code<'_>, index: usize, failure: &mut Fail
         && raise.propagate
     {
         raised.delivery.marks.set_came_back();
+        raised.delivery.marks.set_raise_owned(false);
     }
 }
 
