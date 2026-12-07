@@ -7,9 +7,9 @@ use interrexx_cast::CastFrom;
 use crate::message::code::{MACRO_FILE_ERROR, OK};
 use crate::message::{Macro, macro_position};
 
-/// The header's text. The reference implementation's differs, so its files fail
-/// the check.
-const TEXT: &[u8; 16] = b"interrexx macros";
+/// The header's text. It names no implementation, so a rename keeps the layout. The reference
+/// implementation's differs, so its files fail the check.
+const TEXT: &[u8; 16] = b"rexx macro space";
 const SIGNATURE: u64 = 0x6d61_6372_6f31;
 /// The header's size: a file shorter than this cannot be read.
 pub const HEADER: usize = 32;
