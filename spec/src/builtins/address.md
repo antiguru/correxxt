@@ -242,7 +242,8 @@ return address()
 r[bif.address.scope.interpret]
 Code run by [INTERPRET](r:instr.interpret.scope) shares the environment of the
 code that runs it: a setting made there is still in effect after the INTERPRET
-ends.
+ends, also when a condition ends it ([Deviation
+207](r:instr.interpret.deviation.207)).
 
 ```rexx
 address outer

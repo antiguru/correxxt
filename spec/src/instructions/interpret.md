@@ -4,7 +4,7 @@ kind: instruction
 syntax: "INTERPRET expression"
 ansi: "6.3.2.62, 8.3.10"
 rexxref: "Keyword Instructions > INTERPRET"
-deviations: [51, 66, 76, 191, 199]
+deviations: [51, 66, 76, 191, 199, 207]
 ---
 
 # INTERPRET
@@ -712,4 +712,47 @@ h2:
 h1 3
 h2 3
 at lab 3
+```
+
+r[instr.interpret.deviation.207]
+A TRACE or ADDRESS setting that the text makes stays in force when a condition
+or an EXIT ends the text, as it does when the text ends in any other way ([the
+TRACE setting](r:bif.trace.scope), [the ADDRESS
+setting](r:bif.address.scope.interpret)). A CATCH or FINALLY clause that the
+end of the text runs in the code that holds the INTERPRET, the label that a
+`SIGNAL ON` trap goes to, and the code after them, run with that setting.
+ooRexx puts back the settings from before the INTERPRET in the CATCH and
+FINALLY clauses that the end of the text runs and in the code after a CATCH
+clause. Where a `SIGNAL ON` trap takes the condition, it keeps the text's
+settings at the trap and in the FINALLY clauses on the way to it, as correxxt
+does, unless the condition is a `SYNTAX` that a RAISE instruction raised. So
+ooRexx prints `catch N BAR`, `finally O BAR` and `trap O BAR`. The trapped
+conditions for which it keeps them were checked for `SYNTAX`, `NOVALUE`,
+`NOTREADY` and `LOSTDIGITS` that the language raised, `ERROR` and `FAILURE`
+that a command raised, the error 98.918 of a `RAISE PROPAGATE` with no caller,
+and a condition that THROW raised ([Deviation 207](../deviations.md)). Both
+keep a NUMERIC setting that the text makes.
+
+```rexx
+address bar
+do
+  interpret 'trace r; address foo; x = 1 / 0'
+catch syntax
+  say 'catch' trace() address()
+end
+trace off; address bar
+signal on syntax
+do
+  interpret 'trace l; address baz; raise syntax 40.1 array("F")'
+finally
+  say 'finally' trace() address()
+end
+syntax:
+  say 'trap' trace() address()
+```
+
+```output
+catch R FOO
+finally L BAZ
+trap L BAZ
 ```
