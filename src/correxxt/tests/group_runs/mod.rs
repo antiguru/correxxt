@@ -3,9 +3,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::group_runner::{
-    GATE_ENV, Outcome, Run, SwitchMode, TestResult, VERBOSITY, alone_on_the_machine, excerpt,
-    first_difference, fresh_copy, gate_mode, group_file, masked, passes, reaching_rxapi,
-    read_bytes, rows_in_parallel, run_crate, run_tests, source_test_names, test_names,
+    GATE_ENV, Outcome, Run, SwitchMode, TestResult, VERBOSITY, excerpt, first_difference,
+    fresh_copy, gate_mode, group_file, masked, passes, reaching_rxapi, read_bytes,
+    rows_in_parallel, run_crate, run_tests, source_test_names, test_names,
+    with_no_other_row_running,
 };
 use super::support::oracle;
 
@@ -311,7 +312,7 @@ fn the_alarm_and_ticker_groups_pass_in_both_modes() {
                     eprintln!("wall-clock rerun: {key} {name}: {label}");
                     let run = scratch(&format!("{name}-rerun"));
                     let one = std::slice::from_ref(&row.test);
-                    let again = alone_on_the_machine(|| {
+                    let again = with_no_other_row_running(|| {
                         run_tests(&oracle, &run, "base/class", group, one, mode.clone(), None)
                     });
                     fs::remove_dir_all(run.parent().expect("a parent"))

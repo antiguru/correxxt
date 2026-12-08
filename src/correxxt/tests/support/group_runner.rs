@@ -1533,12 +1533,13 @@ pub fn on_a_quiet_machine<T>(body: impl FnOnce() -> T) -> T {
 
 /// Runs `body` while no other row of any [`rows_in_parallel`] runs, pooled
 /// or quiet, nor another `body` of this: for the second run of a row whose
-/// outcome hangs on the wall clock. Called from inside a row, it would wait
-/// for that row to end, so it panics there instead.
-pub fn alone_on_the_machine<T>(body: impl FnOnce() -> T) -> T {
+/// outcome depends on the wall clock. Called on a thread that holds a row's
+/// turn, it would wait for that row to end, so it panics there instead; a
+/// thread that a row started is not refused, and would wait the same way.
+pub fn with_no_other_row_running<T>(body: impl FnOnce() -> T) -> T {
     assert!(
         !IN_A_ROW.with(std::cell::Cell::get),
-        "alone_on_the_machine inside a row would wait for that row"
+        "with_no_other_row_running inside a row would wait for that row"
     );
     let _turn = RowTurn::take(Kind::Alone);
     body()
