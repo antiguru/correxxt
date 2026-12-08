@@ -2013,3 +2013,31 @@ ends. With `SIGNAL ON SYNTAX` in place of `SIGNAL ON ANY` in the caller, the
 program finishes and the caller traps 40.1 (measured once, in the #1425
 review). Found while reviewing #1409. This crate writes `close failed` and the
 caller traps USER DONE (`r[env.security.stream.close.kept]`). No upstream ticket.
+
+## 75. A started message that fails, with a notification target whose `messageComplete` fails too
+
+    m = .message~new(.t~new, 'boom')
+    m~notify(.bad~new)
+    m~start
+    m~wait
+    say 'main' m~hasError m~completed m~errorCondition~code
+    ::class t
+    ::method boom
+      return 1/0
+    ::class bad inherit MessageNotification
+    ::method messageComplete
+      use arg msg
+      say 'notifier sees' msg~errorCondition~code
+      return .nil~foo
+
+Effect: SIGSEGV, rc 139, 1 of 1 at r13762 from a fresh directory under
+`ulimit -v 8388608` and `timeout 20`, not the wrapper's `ulimit -v`; not run
+again. Before it dies, it writes the started message's 42.3 report on stderr,
+`notifier sees 42.3` on stdout and the target's 97.1 report on stderr; `main`
+is never written. A variant with a `.traceoutput` destination that writes each
+report line, the probe that found it for #1370, crashed the same way, 1 of 1.
+This crate writes the same two reports in that order, then `main 1 1 42.3`,
+and ends with rc 0 (`r[class.message.start.report]`,
+`r[class.message.notify]`); the lib test
+`a_notifier_failing_in_a_started_activity_replaces_its_failure` pins it. Cause
+not investigated; no upstream ticket.

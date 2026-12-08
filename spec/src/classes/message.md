@@ -1384,6 +1384,44 @@ worked on job
 > report often names the line of the activity that waits for the message, and
 > the report of correxxt names the line that raised the error.
 
+r[class.message.start.report]
+The report of a started message's error is written before the message ends.
+While its lines are written, through the [trace
+destination](r:instr.trace.destination) as for any error report,
+`completed` and `hasError` answer 0; once the whole report has been written,
+the message holds its error, the objects that `notify` named are sent
+`messageComplete`, and an activity that waits for the message goes on. So the
+destination cannot wait for that message itself: such a wait is one that
+nothing can end, which [Deviation 20](r:conc.activities.deviation.20) refuses.
+
+```rexx
+.traceoutput~destination(.echo~new)
+m = .message~new(.worker~new, 'divide')
+.local~msg = m
+m~notify(.party~new)
+m~start
+m~wait
+say 'main goes on' m~completed m~hasError
+::class worker
+::method divide
+  x = 1/0
+::class party inherit MessageNotification
+::method messageComplete
+  say 'party notified'
+::class echo
+::method lineout
+  say 'report line' .local~msg~completed .local~msg~hasError
+  return 0
+```
+
+```output
+report line 0 0
+report line 0 0
+report line 0 0
+party notified
+main goes on 1 1
+```
+
 r[class.message.startwith]
 `startWith(target, array)` is `start` with the arguments in an array, as
 `sendWith` is `send`: the arguments always replace those of the message, the
@@ -1969,9 +2007,11 @@ sees the error of the `messageComplete`, while `errorCondition` keeps that of
 the message. The error does not become an error of a sent message, which has
 ended without one. When a message that has ended is given a target, the target
 is sent `messageComplete` at once, in the activity that called `notify`. For a
-started message the targets are sent it in the activity that ran the message;
-when that happens relative to the activity that waits for the message is a
-matter of scheduling. For a started message, an error that a `messageComplete`
+started message the targets are sent it in the activity that ran the message.
+Where the message ends without an error, when that happens relative to the
+activity that waits for the message is a matter of scheduling; where it ends
+with one, they are sent it before that activity goes on, once [its
+report](r:class.message.start.report) has been written. For a started message, an error that a `messageComplete`
 raises becomes the error of the message: `hasError` answers 1, `errorCondition`
 answers the condition of that error and `result` raises it, while `hasResult`
 keeps the 1 of the run. The targets after the one that raised it are not sent

@@ -3476,10 +3476,10 @@ impl Interp {
         Ok(Stopped::Ended)
     }
 
-    /// Settles and reports `failed`, the failure a started activity ended with,
-    /// as the activity handler and then the thread's own do: the message
-    /// `started` is told of it, and where a notifier fails, that failure
-    /// replaces it and is reported. A target is sent `messageComplete` once for
+    /// Reports and then settles `failed`, the failure a started activity ended
+    /// with: the message `started` is told of it once the report has been
+    /// written, and where a notifier fails, that failure replaces it and is
+    /// reported in turn. A target is sent `messageComplete` once for
     /// the message (Deviation 116): where `notified` says the failure is that
     /// of a notifier, the targets are not sent it again, and a replacement is
     /// not told to them.
@@ -3489,30 +3489,29 @@ impl Interp {
         failed: Box<Raised>,
         notified: bool,
     ) -> Result<(), Failure> {
+        // The report is written before the message has ended: its
+        // `messageComplete` targets are sent it, and a waiter goes on, after
+        // the report (`r[class.message.start.report]`).
+        self.report_started_failure(&failed);
         self.settle_failed_sends(&failed)?;
-        let Some(message) = started.filter(|_| !notified) else {
-            self.report_started_failure(&failed);
-            return Ok(());
-        };
-        // The kept `TRACEBACK` belongs to `failed`: a notifier failure that
-        // replaces it is reported with its own levels, unless the notifier's
-        // own native call kept one (`r[native.calls.condition-object.frames]`).
-        let kept = self.activity.traceback_object.take();
-        let replaced = match self.notify_failed_send(message, false) {
-            Ok(()) => {
-                self.activity.traceback_object = kept;
-                self.report_started_failure(&failed);
-                return Ok(());
+        if let Some(message) = started.filter(|_| !notified) {
+            let replaced = match self.notify_failed_send(message, false) {
+                Ok(()) => None,
+                Err(Failure::Raised(replaced)) => Some(replaced),
+                Err(failure) => return Err(failure),
+            };
+            if let Some(replaced) = replaced {
+                self.yield_after_notifier_failure()?;
+                self.activity.failed_sends.push(message);
+                self.message_outcomes
+                    .insert(message, Some(replaced.clone()));
+                self.report_started_failure(&replaced);
+                self.settle_failed_sends(&replaced)?;
             }
-            Err(Failure::Raised(replaced)) => replaced,
-            Err(failure) => return Err(failure),
-        };
-        self.yield_after_notifier_failure()?;
-        self.activity.failed_sends.push(message);
-        self.message_outcomes
-            .insert(message, Some(replaced.clone()));
-        self.settle_failed_sends(&replaced)?;
-        self.report_started_failure(&replaced);
+        }
+        // What the reports leave of the record, as a report at the end of
+        // the program does.
+        self.clear_failure_levels();
         Ok(())
     }
 
@@ -3632,8 +3631,8 @@ impl Interp {
     /// The traceback an untrapped condition writes on the started activity it
     /// ended, at once.
     fn report_started_failure(&mut self, raised: &crate::Raised) {
-        let mut sites = std::mem::take(&mut self.activity.failure_sites);
-        sites.extend(self.activity.failure_site.take());
+        let mut sites = self.activity.failure_sites.clone();
+        sites.extend(self.activity.failure_site.clone());
         self.show_kept_traceback(&mut sites, raised);
         self.activity.traceback_object = None;
         let raised = &*raised.uncaught();
@@ -3651,7 +3650,7 @@ impl Interp {
             positionless.delivery.positionless = true;
             positionless.report_lines(&site)
         };
-        self.write_trace_report_lines(&report);
+        self.with_unwinding_aside(|interp| interp.write_trace_report_lines(&report));
     }
 
     /// The running activity's main-program root, a park or slice in which

@@ -1137,18 +1137,18 @@ pub(super) fn record_started(
             interp.set_native_entry(object, MESSAGE_RESULT, value);
             None
         }
+        // The message reads as not run until the failure is settled, once
+        // its report has been written (`r[class.message.start.report]`).
         Err(Failure::Raised(raised)) => {
             interp.activity.failed_sends.push(object);
-            Some(raised)
+            interp.unsettled_sends.insert(object, raised);
+            return Ok(Some(object));
         }
         Err(other) => return Err(other),
     };
-    let failed = outcome.is_some();
     interp.message_outcomes.insert(object, outcome);
     interp.message_completed(object);
-    if !failed {
-        interp.notify_parties(object)?;
-    }
+    interp.notify_parties(object)?;
     Ok(Some(object))
 }
 
