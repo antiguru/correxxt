@@ -586,8 +586,9 @@ makearray
 ```
 
 r[class.routine.call.method]
-`call`, `[]` and `callWith`, given by `setMethod` to an instance of a subclass
-of `Method`, run that method's code as the code of a routine: with the arguments
+`call`, `[]` and `callWith`, given to an instance of `Method` or of a subclass
+by `setMethod`, by `define` on the subclass or by `enhanced`, run that method's
+code as the code of a routine: with the arguments
 of the message, with variables of its own, with no `SELF`, as a `SUBROUTINE`
 under the name the method was made with, with the method as
 `.context~executable`, and answering what the code returns. A method that
@@ -627,6 +628,38 @@ SUBROUTINE mname 1 10 LIT LIT 1
 SUBROUTINE mname 1 2 LIT LIT 1
 SYNTAX 91.999
 SYNTAX 42.3
+```
+
+r[class.routine.call.method.trace]
+Code run this way that traces from its first clause is entered and left as a
+routine named as the method, with a trace line flagged `>I>` before its first
+clause and one flagged `<I<` when it returns, the lines that a routine
+writes ([the note on `TRACE` settings](r:instr.trace.setting.labels)). The text
+of those lines is not specified.
+
+```rexx
+log = .array~new
+.traceobject~collector = log
+.mm~define('RUNCALL', .routine~method('CALL'))
+m = .mm~new('mtrc', 'trace r; x = 1; return x')
+ms = .directory~new
+ms['RUNCALL'] = .routine~method('CALL')
+e = .method~enhanced(ms, 'etrc', 'trace r; return 2')
+say m~runCall e~runCall
+.traceobject~collector = .nil
+do t over log
+  f = t~traceline~word(1)
+  if f = '>I>' | f = '<I<' then say f t~stackframe~type t~stackframe~name
+end
+::class mm subclass method
+```
+
+```output
+1 2
+>I> ROUTINE mtrc
+<I< ROUTINE mtrc
+>I> ROUTINE etrc
+<I< ROUTINE etrc
 ```
 
 ### What the routine is
