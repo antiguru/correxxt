@@ -1426,30 +1426,50 @@ fn row_pool() -> &'static rayon::ThreadPool {
     })
 }
 
-/// How many pooled and quiet rows are running, and how many pooled rows wait.
+/// How many pooled, quiet and lone rows are running, and how many pooled and
+/// lone rows wait.
 struct Rows {
     pooled: usize,
     quiet: usize,
+    alone: usize,
     pooled_waiting: usize,
+    alone_waiting: usize,
 }
 
 static ROWS: std::sync::Mutex<Rows> = std::sync::Mutex::new(Rows {
     pooled: 0,
     quiet: 0,
+    alone: 0,
     pooled_waiting: 0,
+    alone_waiting: 0,
 });
 
 static TURN: std::sync::Condvar = std::sync::Condvar::new();
 
+thread_local! {
+    /// Whether this thread holds a [`RowTurn`].
+    static IN_A_ROW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The kinds of [`RowTurn`]: a pooled row shares the machine with other
+/// pooled rows, a quiet row with other quiet rows, and a lone row with none.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Pooled,
+    Quiet,
+    Alone,
+}
+
 /// A running row's place in [`ROWS`], given back on drop.
 struct RowTurn {
-    quiet: bool,
+    kind: Kind,
 }
 
 impl RowTurn {
-    /// Waits until no row of the other kind runs; a quiet row also waits
-    /// while a pooled row is waiting.
-    fn take(quiet: bool) -> RowTurn {
+    /// Waits until no row of another kind runs, and for a lone row until no
+    /// other row runs at all. A waiting lone row goes before every other
+    /// row, and a waiting pooled row before a quiet one.
+    fn take(kind: Kind) -> RowTurn {
         let wait = |rows| {
             TURN.wait(rows)
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -1457,20 +1477,36 @@ impl RowTurn {
         let mut rows = ROWS
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if quiet {
-            while rows.pooled > 0 || rows.pooled_waiting > 0 {
-                rows = wait(rows);
+        match kind {
+            Kind::Pooled => {
+                rows.pooled_waiting += 1;
+                while rows.quiet > 0 || rows.alone > 0 || rows.alone_waiting > 0 {
+                    rows = wait(rows);
+                }
+                rows.pooled_waiting -= 1;
+                rows.pooled += 1;
             }
-            rows.quiet += 1;
-        } else {
-            rows.pooled_waiting += 1;
-            while rows.quiet > 0 {
-                rows = wait(rows);
+            Kind::Quiet => {
+                while rows.pooled > 0
+                    || rows.pooled_waiting > 0
+                    || rows.alone > 0
+                    || rows.alone_waiting > 0
+                {
+                    rows = wait(rows);
+                }
+                rows.quiet += 1;
             }
-            rows.pooled_waiting -= 1;
-            rows.pooled += 1;
+            Kind::Alone => {
+                rows.alone_waiting += 1;
+                while rows.pooled > 0 || rows.quiet > 0 || rows.alone > 0 {
+                    rows = wait(rows);
+                }
+                rows.alone_waiting -= 1;
+                rows.alone += 1;
+            }
         }
-        RowTurn { quiet }
+        IN_A_ROW.with(|held| held.set(true));
+        RowTurn { kind }
     }
 }
 
@@ -1479,18 +1515,32 @@ impl Drop for RowTurn {
         let mut rows = ROWS
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if self.quiet {
-            rows.quiet -= 1;
-        } else {
-            rows.pooled -= 1;
+        match self.kind {
+            Kind::Pooled => rows.pooled -= 1,
+            Kind::Quiet => rows.quiet -= 1,
+            Kind::Alone => rows.alone -= 1,
         }
+        IN_A_ROW.with(|held| held.set(false));
         TURN.notify_all();
     }
 }
 
 /// Runs `body` while no pooled row of any [`rows_in_parallel`] runs.
 pub fn on_a_quiet_machine<T>(body: impl FnOnce() -> T) -> T {
-    let _turn = RowTurn::take(true);
+    let _turn = RowTurn::take(Kind::Quiet);
+    body()
+}
+
+/// Runs `body` while no other row of any [`rows_in_parallel`] runs, pooled
+/// or quiet, nor another `body` of this: for the second run of a row whose
+/// outcome hangs on the wall clock. Called from inside a row, it would wait
+/// for that row to end, so it panics there instead.
+pub fn alone_on_the_machine<T>(body: impl FnOnce() -> T) -> T {
+    assert!(
+        !IN_A_ROW.with(std::cell::Cell::get),
+        "alone_on_the_machine inside a row would wait for that row"
+    );
+    let _turn = RowTurn::take(Kind::Alone);
     body()
 }
 
@@ -1524,7 +1574,7 @@ pub fn rows_in_parallel<R: Sync, T: Send>(
         pooled
             .into_par_iter()
             .map(|at| {
-                let _turn = RowTurn::take(false);
+                let _turn = RowTurn::take(Kind::Pooled);
                 (at, one(at))
             })
             .collect()
