@@ -7,7 +7,8 @@ mod names;
 
 use correxxt_api::library_names::host_api_libraries;
 use names::{
-    LIBREXX, LIBREXXAPI, NOT_EXPORTED, exported_rexx_functions, needed, oracle_lib, own_name, set,
+    LAUNCHER_ENTRIES, LIBREXX, LIBREXXAPI, NOT_EXPORTED, exported_rexx_functions, exported_symbols,
+    needed, oracle_lib, own_name, set,
 };
 
 fn library() -> std::path::PathBuf {
@@ -37,6 +38,17 @@ fn the_library_exports_both_libraries_names() {
     for name in NOT_EXPORTED {
         assert!(!exported.contains(*name), "{name} is exported");
     }
+}
+
+/// Besides the API's names the library exports only the launcher's two entry points: a name of
+/// any other kind, or of the crates it is built from, that reached the dynamic symbol table would
+/// be listed here.
+#[test]
+fn the_library_exports_nothing_else() {
+    let mut expected = set(LIBREXX);
+    expected.extend(set(LIBREXXAPI));
+    expected.extend(set(LAUNCHER_ENTRIES));
+    assert_eq!(exported_symbols(&library()), expected);
 }
 
 /// Needs the oracle build: it fails loudly without one, and the `standalone` nextest profile
