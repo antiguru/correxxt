@@ -346,6 +346,10 @@ fn a_reused_descriptor_number_is_waited_on_afresh() {
 ///
 /// The connect case waits on a listening socket whose queue is full: its backlog is `0` and
 /// earlier connections fill it, so Linux drops the connect's requests and the connect waits.
+/// The full case first sends without blocking until the socket takes nothing, and again until
+/// it still takes nothing a tenth of a second later, so a peer that goes on taking data after
+/// the first refusal, as Apple's loopback can, cannot leave room for the blocking send that
+/// waits. The fill runs before the waiter starts, so the close cannot land in the middle of it.
 #[test]
 fn a_closed_wait_does_not_act_on_a_reused_number() {
     let program = "parse arg kind\n\
@@ -362,6 +366,14 @@ fn a_closed_wait_does_not_act_on_a_reused_number() {
          else if kind \\= 'accept' & kind \\= 'select' then do\n\
            target = SockSocket('AF_INET', 'SOCK_STREAM', 0)\n\
            call SockConnect target, 'a.'\n  k = SockAccept(s)\nend\n\
+         if kind = 'full' then do\n\
+           call SockIoctl target, 'FIONBIO', 1\n\
+           do forever\n\
+             do while SockSend(target, copies('x', 65536)) > 0; end\n\
+             call SysSleep 0.1\n\
+             if SockSend(target, 'x') <= 0 then leave\n\
+           end\n\
+           call SockIoctl target, 'FIONBIO', 0\nend\n\
          w = .waiter~new~start(kind, target, a.port)\ncall SysSleep 0.5\n\
          call SockClose target\n\
          n = SockSocket('AF_INET', 'SOCK_STREAM', 0)\nsay 'reused' (n = target)\n\
@@ -379,9 +391,6 @@ fn a_closed_wait_does_not_act_on_a_reused_number() {
          ::method send\n  use arg c\n  r = SockSend(c, copies('x', 50000000))\n\
            return (r > 0) errno\n\
          ::method full\n  use arg c\n\
-           call SockSetSockOpt c, 'SOL_SOCKET', 'SO_SNDTIMEO', 200\n\
-           call SockSend c, copies('x', 50000000)\n\
-           call SockSetSockOpt c, 'SOL_SOCKET', 'SO_SNDTIMEO', 0\n\
            r = SockSend(c, 'more')\n  return r errno\n\
          ::requires 'rxsock' LIBRARY\n";
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
