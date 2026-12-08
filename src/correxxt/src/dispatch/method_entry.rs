@@ -48,28 +48,39 @@ impl Interp {
     }
 
     /// `SYNTAX 98.907` where an instance method of the library's `TimeSpan`
-    /// is entered with a receiver that is not a `TimeSpan`, as one borrowed
+    /// or `DateTime` is entered with a receiver that is not an instance of
+    /// that class, or in a scope other than the class's own, as one borrowed
     /// by `define`, `setMethod`, `enhanced` or `run` can be
-    /// (r[class.timespan.deviation.206]). The check reads the receiver's
-    /// class and sends it nothing, and the error is the sender's: no
-    /// activation of the method has begun.
-    fn check_timespan_receiver(
+    /// (r[class.timespan.deviation.206], r[class.datetime.deviation.206]):
+    /// the method's variables are those of the class's scope, which no other
+    /// scope's pool holds. The check reads the receiver's class and sends it
+    /// nothing, and the error is the sender's: no activation of the method
+    /// has begun.
+    fn check_library_receiver(
         &mut self,
         installed: crate::InstalledMethodBody,
         kind: &correxxt_parse::DirectiveKind,
+        resolution: Resolution,
         receiver: ObjRef,
     ) -> Result<(), Failure> {
-        let Some((program, range)) = self.timespan_methods.clone() else {
+        let Some(checked) = self
+            .checked_methods
+            .iter()
+            .find(|checked| {
+                checked.program == installed.program && checked.range.contains(&installed.directive)
+            })
+            .cloned()
+        else {
             return Ok(());
         };
-        if program != installed.program
-            || !range.contains(&installed.directive)
-            || matches!(kind, correxxt_parse::DirectiveKind::Method(method) if method.class_method)
-            || self.is_instance_of_rexx_class(receiver, b"TIMESPAN")
-        {
+        if matches!(kind, correxxt_parse::DirectiveKind::Method(method) if method.class_method) {
             return Ok(());
         }
-        Err(Raised::receiver_kind("TimeSpan").into())
+        let own_scope = self.rexx_package_class(checked.class) == Some(resolution.scope);
+        if own_scope && self.is_instance_of_rexx_class(receiver, checked.class) {
+            return Ok(());
+        }
+        Err(Raised::receiver_kind(checked.kind).into())
     }
 
     /// Pushes one `::METHOD` body's activation and the [`CallTail`] its
@@ -114,7 +125,7 @@ impl Interp {
         if self.nesting_depth() >= MAX_ACTIVATION_DEPTH || self.stack_exhausted(&raw const probe) {
             return Err(Raised::insufficient_stack().into());
         }
-        self.check_timespan_receiver(installed, &directive.kind, receiver)?;
+        self.check_library_receiver(installed, &directive.kind, resolution, receiver)?;
         // A memoized send got here after ordinary receiver and security dispatch.
         // If the manager ran, keep the normal method entry even if it allowed
         // the send. Otherwise a quiet leaf can answer through the same

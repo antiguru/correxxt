@@ -2023,11 +2023,16 @@ failed: say condition('o')~code 'reads:' strip(.local~reads)
 ```
 
 r[class.timespan.deviation.206]
-A method of an instance of `TimeSpan`, given to an object that is no
-`TimeSpan` by `define`, `setMethod`, `enhanced` or `run` and run there, raises
-`SYNTAX 98.907` before it does anything else, at the clause that sent the
-message ([Deviation 206](../deviations.md)). The check sends the receiver
-nothing, and an instance of a subclass of `TimeSpan` is a `TimeSpan`. The
+A method of an instance of `TimeSpan`, given to an object by `define`,
+`setMethod`, `enhanced` or `run` and run there, raises `SYNTAX 98.907` before
+it does anything else, at the clause that sent the message, where the object
+is no `TimeSpan` or the method runs in a scope other than that of `TimeSpan`
+([Deviation 206](../deviations.md)). The check sends the receiver nothing, and
+an instance of a subclass of `TimeSpan` is a `TimeSpan`: the method runs on it
+as it runs on any span when it is reached through the class, by an ordinary
+send or one to the superclass, and raises the error when the subclass or the
+instance was given it, as the third example shows; ooRexx raises `SYNTAX 40.11`
+and `97.1` for its two borrowed methods. The
 methods of the class itself, such as `fromDays`, are not checked. ooRexx reads
 such a receiver as a span: most of the methods raise one of `SYNTAX 40.11`,
 `41.1`, `88.914`, `93.943`, `93.948` and `97.1` from inside the class, and
@@ -2079,6 +2084,37 @@ failed: say '=>' condition('o')~code
 
 ```output no-oracle
 set
+=> 98.907
+=> 98.907
+```
+
+```rexx
+s = .st~fromMinutes(301)
+call show 's~hours'
+call show 's~addMinutes(1)'
+call show 's~tally'
+s~borrow('H', .timespan~method('HOURS'))
+call show 's~h'
+.st~define('AM', .timespan~method('ADDMINUTES'))
+call show 's~am(1)'
+exit
+show:
+  signal on syntax name failed
+  interpret 'say' arg(1)
+  return
+failed: say '=>' condition('o')~code
+  return
+::class st subclass timespan
+::method tally
+  return 'tally' self~minutes:super
+::method borrow
+  self~setMethod(arg(1), arg(2))
+```
+
+```output no-oracle
+5
+05:02:00.000000
+tally 1
 => 98.907
 => 98.907
 ```
