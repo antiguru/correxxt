@@ -692,6 +692,24 @@ fn begin_routine(
                 Started::Entered => NativeStarted::Entered(Then::Pass),
             });
     }
+    // A `Method` object, which a `call`, `[]` or `callWith` given to it by
+    // `setMethod` reaches, runs its body as a routine
+    // (r[class.routine.call.method]). A `Routine` installs no method.
+    let method_body = record
+        .installed
+        .and_then(|method| interp.method_bodies.get(&method).copied());
+    if let (None, Some(body)) = (record.routine, method_body) {
+        let name = match name {
+            Some(name) => name.to_vec(),
+            None => interp.program_display_name(body.program).to_vec(),
+        };
+        let started =
+            interp.begin_installed_routine(body.program, body.directive, &mut values, &name)?;
+        if let NativeStarted::Entered(_) = started {
+            interp.activation_mut().cold_mut().executable = Some(receiver);
+        }
+        return Ok(started);
+    }
     let Some((program, directive)) = record.routine else {
         let crate::ExecutableSource::Main { program } = record.source else {
             return Err(Loud::unrecorded_executable().into());
