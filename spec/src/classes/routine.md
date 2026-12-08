@@ -585,6 +585,50 @@ makearray
 2 <plain><array>
 ```
 
+r[class.routine.call.method]
+`call`, `[]` and `callWith`, given by `setMethod` to an instance of a subclass
+of `Method`, run that method's code as the code of a routine: with the arguments
+of the message, with variables of its own, with no `SELF`, as a `SUBROUTINE`
+under the name the method was made with, with the method as
+`.context~executable`, and answering what the code returns. A method that
+returns no value answers no value, so using the answer as a term raises
+`SYNTAX 91.999`, and a condition the code raises and does not trap reaches the
+sender.
+
+```rexx
+m = .mm~new('mname', 'parse source . how name; x = arg(1) + 1;' -
+  'return how name arg() x symbol("SELF") symbol("Y") (.context~executable == .local~it)')
+.local~it = m
+y = 'caller'
+m~sm('RUNCALL', .routine~method('CALL'))
+m~sm('RUNWITH', .routine~method('CALLWITH'))
+m~sm('RUNBRACKETS', .routine~method('[]'))
+say m~runCall(4, 'b')
+say m~runWith(.array~of(9))
+say m~runBrackets(1)
+q = .mm~new('quiet', 'nop')
+q~sm('RUNCALL', .routine~method('CALL'))
+e = .mm~new('err', 'return 1/0')
+e~sm('RUNCALL', .routine~method('CALL'))
+signal on syntax name noAnswer
+say q~runCall
+noAnswer: say 'SYNTAX' condition('o')~code
+signal on syntax name raised
+say e~runCall
+raised: say 'SYNTAX' condition('o')~code
+::class mm subclass method
+::method sm
+  self~setMethod(arg(1), arg(2))
+```
+
+```output
+SUBROUTINE mname 2 5 LIT LIT 1
+SUBROUTINE mname 1 10 LIT LIT 1
+SUBROUTINE mname 1 2 LIT LIT 1
+SYNTAX 91.999
+SYNTAX 42.3
+```
+
 ### What the routine is
 
 r[class.routine.source]
