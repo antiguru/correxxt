@@ -74,6 +74,10 @@ pub const NOT_EXPORTED: &[&str] = &[
     "RexxResolveSubcom",
 ];
 
+/// The two private entry points `librexx` exports besides the API's names, for the `rexx`
+/// launcher: the build identity it checks before loading the library, and its `main`.
+pub const LAUNCHER_ENTRIES: &[&str] = &["correxxt_cli_build_v1", "correxxt_main_v1"];
+
 pub fn set(names: &[&str]) -> BTreeSet<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
@@ -132,6 +136,43 @@ pub fn exported_rexx_functions(path: &Path) -> BTreeSet<String> {
             },
         )
         .filter(|name| is_rexx_name(name))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Every name `path` exports, of any kind: the dynamic symbols it defines that other objects
+/// can bind to (global, weak or unique, of any type), without symbol versions.
+#[cfg(not(target_vendor = "apple"))]
+pub fn exported_symbols(path: &Path) -> BTreeSet<String> {
+    run_tool("readelf", &["--dyn-syms", "-W"], path)
+        .lines()
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            match fields.as_slice() {
+                [_, _, _, _, "GLOBAL" | "WEAK" | "UNIQUE", _, section, name]
+                    if *section != "UND" =>
+                {
+                    Some(*name)
+                }
+                _ => None,
+            }
+        })
+        .map(|name| name.split('@').next().unwrap_or(name).to_owned())
+        .collect()
+}
+
+/// Every name `path` exports, of any kind: the defined external symbols `nm` lists, without the
+/// C symbol prefix.
+#[cfg(target_vendor = "apple")]
+pub fn exported_symbols(path: &Path) -> BTreeSet<String> {
+    run_tool("nm", &["-gU"], path)
+        .lines()
+        .filter_map(
+            |line| match line.split_whitespace().collect::<Vec<_>>().as_slice() {
+                [_, kind, name] if *kind != "U" => Some(name.strip_prefix('_').unwrap_or(name)),
+                _ => None,
+            },
+        )
         .map(str::to_owned)
         .collect()
 }

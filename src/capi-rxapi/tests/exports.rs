@@ -7,8 +7,8 @@ mod names;
 
 use correxxt_api::library_names::host_api_libraries;
 use names::{
-    LIBREXX, LIBREXXAPI, NOT_EXPORTED, exported_rexx_functions, needed, oracle_lib, own_name,
-    search_path, set,
+    LIBREXX, LIBREXXAPI, NOT_EXPORTED, exported_rexx_functions, exported_symbols, needed,
+    oracle_lib, own_name, search_path, set,
 };
 
 #[test]
@@ -37,13 +37,17 @@ fn the_library_needs_librexx_beside_it() {
     assert_eq!(search_path(&library), expected_search);
 }
 
+/// The API's names are its only exports, as functions: a name of any other kind, or of the
+/// crates it is built from, that reached the dynamic symbol table would be listed here.
 #[test]
 fn the_library_exports_its_api_names_and_no_others() {
-    let exported = exported_rexx_functions(&cdylibs::librexxapi());
+    let library = cdylibs::librexxapi();
+    let exported = exported_rexx_functions(&library);
     assert_eq!(exported, set(LIBREXXAPI));
     for name in LIBREXX.iter().chain(NOT_EXPORTED) {
         assert!(!exported.contains(*name), "{name} is exported");
     }
+    assert_eq!(exported_symbols(&library), set(LIBREXXAPI));
 }
 
 /// The list is the oracle's `librexxapi.so.4` exports without its internal resolvers, read where
