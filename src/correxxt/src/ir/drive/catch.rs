@@ -804,11 +804,19 @@ impl Interp {
             true => Flow::Goto(end + 1),
             false => Flow::Next,
         };
-        let pending = match guard.state {
+        let (pending, clause) = match guard.state {
             GuardState::Body => return Ok(Some(Flow::Next)),
             GuardState::Catching => return Ok(Some(ended)),
-            GuardState::Finally(finally) => finally.pending,
+            GuardState::Finally(finally) => (finally.pending, finally.clause),
         };
+        // An `EXIT` or `RETURN` going on from here ends the level at the
+        // clause that left the block, which a stream table that fails to
+        // close names, at an indent worked out from the `END` of the outermost
+        // block with a FINALLY clause (`r[env.security.stream.close]`).
+        if pending.ends_level() {
+            self.activity.clause_state.current_clause_index = clause;
+            self.activation_mut().flags.set_left_finally(true);
+        }
         match pending {
             Pending::Fallthrough => Ok(Some(ended)),
             // The `END` itself, which the `OTHERWISE` branch running off its

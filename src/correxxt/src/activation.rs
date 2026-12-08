@@ -535,6 +535,7 @@ impl ActivationFlags {
     const DEBUG_PAUSE: u8 = 16;
     const UNTRACED: u8 = 32;
     const EMBEDDING_START: u8 = 64;
+    const LEFT_FINALLY: u8 = 128;
 
     /// A method activation's flags: `guarded`, and holding its lock where
     /// `reserved`.
@@ -549,6 +550,18 @@ impl ActivationFlags {
 
     pub(crate) fn set_forwarded(&mut self, forwarded: bool) {
         self.set(Self::FORWARDED, forwarded);
+    }
+
+    /// An `EXIT` or `RETURN` a FINALLY clause held, or an `EXIT` from a
+    /// `CALL ON` handler or a called routine, has left a block: the level
+    /// ends at the `END` of the outermost block with a FINALLY clause
+    /// (`r[env.security.stream.close]`).
+    pub(crate) fn left_finally(self) -> bool {
+        self.0 & Self::LEFT_FINALLY != 0
+    }
+
+    pub(crate) fn set_left_finally(&mut self, left: bool) {
+        self.set(Self::LEFT_FINALLY, left);
     }
 
     pub(crate) fn guarded(self) -> bool {
