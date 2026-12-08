@@ -13362,7 +13362,10 @@ ok do 3; if 1 then leave; end; say "after leave"
 <code>SIGL</code> is the number of the line on which that clause begins, whichever line
 of the text the error is in and however many lines the clause spans. A
 program that does not trap the condition ends with the exit code that the
-error gives, as for any other error.</p>
+error gives, as for any other error. Its report names the code running the
+INTERPRET as it names that code's own clauses, such as a method built from
+strings by the method's name, which the condition object's <code>PROGRAM</code> entry
+holds, as the third example shows.</p>
 <pre><code class="language-rexx">signal on syntax name e1
 interpret 'say 1; x = 1 / 0'
 e1: say condition('o')~code sigl
@@ -13385,6 +13388,29 @@ interpret 'x = 1 / 0'
 <pre><code class="language-output rc=214">before
 </code></pre>
 <p class="example-status">Exit code 214.</p>
+<pre><code class="language-rexx">signal on syntax
+o = .worker~new(.method~new('run', 'say "start"; interpret "x = 1; reply 5"'))
+say o~run
+exit
+syntax:
+  c = condition('o')
+  say c~code c~message
+  say c~program c~position
+  do line over c~traceback
+    say line
+  end
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+</code></pre>
+<pre><code class="language-output">start
+99.924 INTERPRET data must not contain REPLY.
+run 1
+     1 *-* reply 5
+     1 *-* interpret "x = 1; reply 5"
+     3 *-* say o~run
+</code></pre>
 <h2 id="deviations-12"><a class="header" href="#deviations-12">Deviations</a></h2>
 <div class="rule" id="r-instr.interpret.deviation.76"><a href="instructions/interpret.html#r-instr.interpret.deviation.76">[instr.interpret.deviation.76]</a></div>
 <p>The condition object of a <code>SYNTAX</code> error that arises while the text is
@@ -99757,26 +99783,40 @@ raises <code>SYNTAX 97.1</code>. A condition raised by <code>CLOSE</code> can be
 owning method or program.
 The order of the close messages is unspecified. Every replacement is closed
 even if some closes fail, and the first failure is offered to the owner's traps.
-A close that fails can replace a method's outcome. If the program is
+A close that fails can replace a method's outcome, except for an error
+that <a href="environment/security.html#r-env.security.stream.close.kept">came back to the method</a>. If the program is
 already ending on an untrapped error, that error takes precedence over a
 close error during program cleanup. A close error that the owner does not
 trap is reported at the clause that ended the owner: the <code>EXIT</code> or <code>RETURN</code>,
 or the clause that called the routine or ran the <code>INTERPRET</code> holding it. Its
 traceback line has the indent of the outermost loop, labelled <code>DO</code> or <code>SELECT</code>
 holding that clause, or the clause's own indent where none does, as the
-second and third examples show. Where the code ran off its end, the error is
-reported at the last clause it ran, with no indent, as every block has been
-left. That clause is the <code>END</code> of the outermost <code>DO</code> or <code>LOOP</code> holding the
-last clause the code reached, as each such block ran its <code>END</code> on the way
-out, or that clause itself where none holds it, as the fourth and fifth
-examples show. A <code>LEAVE</code> skips the <code>END</code> of the block it leaves and of every
-block inside that one, so only the blocks holding the block it leaves count,
-as the sixth example shows. An <code>ITERATE</code> whose loop then ends counts the same
-way, with the loop it iterates in place of that block, as the seventh example
-shows. A <code>SELECT</code> runs its <code>END</code> only where its <code>OTHERWISE</code> ran, so only then
-can that <code>END</code> be the clause named, as the eighth example shows; after a
-<code>WHEN</code> branch it is the last clause of the branch. The clause named is always
-one that ran (<a href="environment/security.html#r-env.security.stream.deviation.202">the deviation</a>).</p>
+second, third and tenth examples show. Where FINALLY clauses ran as the <code>EXIT</code>
+or <code>RETURN</code> left their blocks, the clause named is still the one that ended the
+owner, and its indent is worked out in the same way from the <code>END</code> of the
+outermost block with a FINALLY clause holding it, the last clause the owner
+ran, as the ninth example shows. The condition's <code>POSITION</code> and the owner's
+stack frame name the line of that clause too, as the eleventh example shows.
+Where the <code>CLOSE</code> method is Rexx code that fails, its own lines come first in
+the traceback, above the owner's, as the ninth and tenth examples show. Where
+the close replaces an error the owner was ending on, the report, the
+condition's traceback and its stack frames keep that error's levels below the
+close's own: the clauses it was raised at in an internal routine or an
+<code>INTERPRET</code> string of the owner, and then the owner's clause, at its own
+indent, and the condition's <code>POSITION</code> is the line of the first of those
+clauses, as the twelfth example shows. Where the code ran off its end, the
+error is reported at the last clause it ran, with no indent, as every block has
+been left. That clause is the <code>END</code> of the outermost <code>DO</code> or <code>LOOP</code> holding the
+last clause the code reached, as each such block ran its <code>END</code> on the way out,
+or that clause itself where none holds it, as the fourth and fifth examples
+show. A <code>LEAVE</code> skips the <code>END</code> of the block it leaves and of every block
+inside that one, so only the blocks holding the block it leaves count, as the
+sixth example shows. An <code>ITERATE</code> whose loop then ends counts the same way,
+with the loop it iterates in place of that block, as the seventh example shows.
+A <code>SELECT</code> runs its <code>END</code> only where its <code>OTHERWISE</code> ran, so only then can that
+<code>END</code> be the clause named, as the eighth example shows; after a <code>WHEN</code> branch
+it is the last clause of the branch. The clause named is always one that ran
+(<a href="environment/security.html#r-env.security.stream.deviation.202">the deviation</a>).</p>
 <pre><code class="language-rexx">src = 'call lineout "envsec_cleanup.tmp", "a line"'
 r = .method~new('run', src)
 r~setSecurityManager(.manager~new(.recorded~new))
@@ -100077,6 +100117,298 @@ end
      9 *-* end
 </code></pre>
 <p class="example-status">Exit code 159.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.failingClose~new))
+r~call
+do
+  do
+    do
+      exit 4
+    end
+  finally
+    say "finally ran"
+  end
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class failingClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+::method close
+  raise syntax 98.900 array('no close')
+</code></pre>
+<pre><code class="language-output rc=158">write a line
+finally ran
+    33 *-* raise syntax 98.900 array('no close')
+     9 *-*   exit 4
+</code></pre>
+<p class="example-status">Exit code 158.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+src = 'call lineout "envsec_last.tmp", "a line"'
+r = .routine~new('run', src)
+r~setSecurityManager(.manager~new(.failingClose~new))
+r~call
+do
+  do i = 1 to 1
+    x = f()
+  end
+end
+f: exit 4
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class failingClose
+::method lineOut
+  say 'write' arg(1)
+  return 0
+::method close
+  raise syntax 98.900 array('no close')
+</code></pre>
+<pre><code class="language-output rc=158">write a line
+    30 *-* raise syntax 98.900 array('no close')
+     8 *-*   x = f()
+</code></pre>
+<p class="example-status">Exit code 158.</p>
+<pre><code class="language-rexx">line = 'call lineout "envsec_held.tmp", "a line"'
+call try .array~of(line, 'do', 'exit', 'finally', 'nop', 'end')
+call try .array~of(line, 'do i = 1 to 1', 'do', 'exit 5', 'finally', 'nop', 'end', -
+  'end')
+exit
+try: procedure
+  use arg src
+  r = .method~new('run', src)
+  r~setSecurityManager(.manager~new)
+  signal on syntax name failed
+  .worker~new(r)~run
+  return
+failed:
+  say condition('o')~code condition('o')~position
+  say condition('o')~traceback~firstItem
+  say condition('o')~stackFrames~firstItem~line
+  return
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+::class manager
+::method stream
+  use arg info
+  info~stream = .noClose~new
+  return 1
+::class noClose
+::method lineOut
+  return 0
+</code></pre>
+<pre><code class="language-output">97.1 3
+     3 *-* exit
+3
+97.1 4
+     4 *-* exit 5
+4
+</code></pre>
+<pre><code class="language-rexx">line = 'call lineout "envsec_replaced.tmp", "a line"'
+call try .array~of(line, 'call inner', 'exit', 'inner: raise syntax 98.900 array("raised")')
+call try .array~of(line, 'do i = 1 to 1', 'do', 'raise syntax 98.900 array("raised")', 'end', 'end')
+call try .array~of(line, 'interpret "reply 5"')
+exit
+try: procedure
+  use arg src
+  r = .method~new('run', src)
+  r~setSecurityManager(.manager~new)
+  signal on syntax name failed
+  .worker~new(r)~run
+  return
+failed:
+  say condition('o')~code condition('o')~position
+  do line over condition('o')~traceback
+    say line
+  end
+  do frame over condition('o')~stackFrames
+    say frame~type frame~line
+  end
+  return
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+::class manager
+::method stream
+  use arg info
+  info~stream = .noClose~new
+  return 1
+::class noClose
+::method lineOut
+  return 0
+</code></pre>
+<pre><code class="language-output">97.1 4
+     4 *-*   raise syntax 98.900 array("raised")
+     2 *-* call inner
+    11 *-*   .worker~new(r)~run
+     2 *-* call try .array~of(line, 'call inner', 'exit', 'inner: raise syntax 98.900 array("raised")')
+INTERNALCALL 4
+METHOD 2
+INTERNALCALL 11
+PROGRAM 2
+97.1 4
+     4 *-*     raise syntax 98.900 array("raised")
+    11 *-*   .worker~new(r)~run
+     3 *-* call try .array~of(line, 'do i = 1 to 1', 'do', 'raise syntax 98.900 array("raised")', 'end', 'end')
+METHOD 4
+INTERNALCALL 11
+PROGRAM 3
+97.1 2
+     2 *-* reply 5
+     2 *-* interpret "reply 5"
+    11 *-*   .worker~new(r)~run
+     4 *-* call try .array~of(line, 'interpret "reply 5"')
+COMPILE 2
+METHOD 2
+INTERNALCALL 11
+PROGRAM 4
+</code></pre>
+<div class="rule" id="r-env.security.stream.close.kept"><a href="environment/security.html#r-env.security.stream.close.kept">[env.security.stream.close.kept]</a></div>
+<p>A close that fails does not replace an error that came back to the method from
+Rexx code the method ran: an internal routine or function, an <code>INTERPRET</code>
+string, a <code>CALL ON</code> handler, or another method or routine. That error stands,
+and every replacement is still closed, as the first and fifth calls in the
+example show. A <code>RAISE</code> with neither <code>PROPAGATE</code> nor <code>RETURN</code> raises its
+condition in the method whose code it is, also from an internal routine, an
+<code>INTERPRET</code> string or a handler of that method, as an <code>EXIT</code> there ends the
+method, and so does a <code>CALL ON</code> handler that such a <code>RAISE</code> clause runs: a
+close that fails replaces those errors, as the second, third and tenth calls
+show. A <code>RAISE</code> with <code>RETURN</code> in an internal routine or an <code>INTERPRET</code> string
+raises its condition as that code returns, and the error comes back and stands,
+as the eleventh call shows. An error that <code>RAISE PROPAGATE</code> or <code>THROW PROPAGATE</code> passes on stands, as the fourth and sixteenth calls show, also where
+a <code>RAISE</code> of the method raised it and the <code>RAISE PROPAGATE</code> is in an
+<code>INTERPRET</code> string, as the twelfth and thirteenth calls show, and so does one
+that a <code>RAISE</code> in another method raised, as the sixth call shows. Where no
+condition is there to pass on, the error that <code>RAISE PROPAGATE</code> or <code>THROW PROPAGATE</code> raises is its own, and a close that fails replaces it, as the
+fourteenth and fifteenth calls show. An error from evaluating the expressions
+of a <code>RAISE</code> clause comes back as any other does, and stands, as the seventh
+call shows. A condition that a <code>FINALLY</code> clause of the method held goes on from
+the block's <code>END</code> as one that came back, and stands, as the eighth call shows;
+one that a <code>FINALLY</code> clause of an internal routine or an <code>INTERPRET</code> string
+held goes on as it was raised, as the ninth call shows.</p>
+<pre><code class="language-rexx">line = 'call lineout "envsec_kept.tmp", "a line"'
+call try .array~of(line, 'call inner', 'exit', 'inner: say 1 + "a"')
+call try .array~of(line, 'interpret "raise syntax 41.1 array(''a'')"')
+call try .array~of('call on user done name handler', line, 'raise user done', -
+  'exit', 'handler: say 1 + "a"')
+call try .array~of('signal on syntax name caught', line, 'say 1 + "a"', 'exit', -
+  'caught: raise propagate')
+call try .array~of(line, 'interpret "say 1 + ''a''"')
+call try .array~of(line, '.raiser~new~go')
+call try .array~of(line, 'raise syntax 40.1 array(f())', 'exit', -
+  'f: say 1 + "a"')
+call try .array~of(line, 'do', 'raise syntax 41.1 array(''a'')', 'finally', -
+  'say "finally ran"', 'end')
+call try .array~of(line, 'call inner', 'exit', 'inner: do', -
+  'raise syntax 41.1 array(''a'')', 'finally', 'nop', 'end')
+call try .array~of(line, 'call inner', 'exit', -
+  'inner: raise syntax 41.1 array(''a'') exit')
+call try .array~of(line, 'call inner', 'exit', -
+  'inner: raise syntax 41.1 array(''a'') return')
+call try .array~of('signal on syntax name caught', line, 'call inner', 'exit', -
+  'inner: raise syntax 41.1 array(''a'')', 'caught: raise propagate')
+call try .array~of('signal on syntax name caught', line, -
+  'raise syntax 41.1 array(''a'')', 'exit', -
+  'caught: interpret "raise propagate"')
+call try .array~of(line, 'raise propagate')
+call try .array~of(line, 'throw propagate')
+call try .array~of('signal on syntax name caught', line, 'say 1 + "a"', 'exit', -
+  'caught: throw propagate')
+exit
+try: procedure
+  use arg src
+  r = .method~new('run', src)
+  r~setSecurityManager(.manager~new(.refused~new))
+  signal on syntax name failed
+  .worker~new(r)~run
+  return
+failed:
+  say 'caller caught' condition('o')~code
+  return
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+::class manager
+::method init
+  expose replacement
+  use arg replacement
+::method stream
+  expose replacement
+  use arg info
+  info~stream = replacement
+  return 1
+::class refused
+::method lineOut
+  return 0
+::method close
+  say 'close failed'
+  raise syntax 40.1
+::class raiser
+::method go
+  raise syntax 41.1 array("a")
+</code></pre>
+<pre><code class="language-output">close failed
+caller caught 41.1
+close failed
+caller caught 40.1
+close failed
+caller caught 40.1
+close failed
+caller caught 41.1
+close failed
+caller caught 41.1
+close failed
+caller caught 41.1
+close failed
+caller caught 41.1
+finally ran
+close failed
+caller caught 41.1
+close failed
+caller caught 40.1
+close failed
+caller caught 40.1
+close failed
+caller caught 41.1
+close failed
+caller caught 41.1
+close failed
+caller caught 41.1
+close failed
+caller caught 40.1
+close failed
+caller caught 40.1
+close failed
+caller caught 41.1
+</code></pre>
 <div class="rule" id="r-env.security.stream.deviation.202"><a href="environment/security.html#r-env.security.stream.deviation.202">[env.security.stream.deviation.202]</a></div>
 <p>Where the code ran off its end, the clause a close error names is one that
 ran, with no indent. ooRexx can name a clause that did not run

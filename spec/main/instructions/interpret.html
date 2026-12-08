@@ -566,7 +566,10 @@ ok do 3; if 1 then leave; end; say "after leave"
 <code>SIGL</code> is the number of the line on which that clause begins, whichever line
 of the text the error is in and however many lines the clause spans. A
 program that does not trap the condition ends with the exit code that the
-error gives, as for any other error.</p>
+error gives, as for any other error. Its report names the code running the
+INTERPRET as it names that code's own clauses, such as a method built from
+strings by the method's name, which the condition object's <code>PROGRAM</code> entry
+holds, as the third example shows.</p>
 <pre><code class="language-rexx">signal on syntax name e1
 interpret 'say 1; x = 1 / 0'
 e1: say condition('o')~code sigl
@@ -589,6 +592,29 @@ interpret 'x = 1 / 0'
 <pre><code class="language-output rc=214">before
 </code></pre>
 <p class="example-status">Exit code 214.</p>
+<pre><code class="language-rexx">signal on syntax
+o = .worker~new(.method~new('run', 'say "start"; interpret "x = 1; reply 5"'))
+say o~run
+exit
+syntax:
+  c = condition('o')
+  say c~code c~message
+  say c~program c~position
+  do line over c~traceback
+    say line
+  end
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+</code></pre>
+<pre><code class="language-output">start
+99.924 INTERPRET data must not contain REPLY.
+run 1
+     1 *-* reply 5
+     1 *-* interpret "x = 1; reply 5"
+     3 *-* say o~run
+</code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-instr.interpret.deviation.76"><a href="#r-instr.interpret.deviation.76">[instr.interpret.deviation.76]</a></div>
 <p>The condition object of a <code>SYNTAX</code> error that arises while the text is
