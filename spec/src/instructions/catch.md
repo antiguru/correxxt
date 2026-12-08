@@ -196,12 +196,20 @@ in its instructions, the WHEN and OTHERWISE parts of a SELECT, the expressions
 of a loop's header and of SELECT CASE, an INTERPRET in the block, and the
 internal routines it calls, with or without PROCEDURE. A condition raised in
 an external routine or a method is caught only if it leaves that routine or
-method, as a SYNTAX error does; one that a RAISE there raises for its caller,
-an internal routine the block calls, is caught as a condition raised in that
-internal routine is, ahead of a trap that the internal routine inherited. The block does not catch a condition that
-a RAISE in its own instructions, or in an internal routine it calls, raises,
-as that condition ([RAISE](raise.md) raises it for the caller), except that of RAISE SYNTAX,
-which is raised where it runs. The CATCH clauses do not cover each other: a condition raised in one of
+method, as a SYNTAX error does. A condition that a RAISE raises for an
+internal routine the block calls, directly or through other internal routines,
+is caught as a condition raised in that internal routine is, ahead of a trap
+that the internal routine inherited and after one it set itself. Such a RAISE
+is a RAISE with RETURN in an internal routine that the internal routine calls,
+a RAISE with RETURN in INTERPRET text in the internal routine, or a RAISE in an
+external routine or a method that the internal routine calls ([RAISE](raise.md)
+says which code each form raises its condition for). A RAISE with RETURN in an
+internal routine that the block calls itself raises its condition at that CALL,
+in the block, which catches it. The block does not catch a condition that a
+RAISE in its own instructions raises, nor one that a RAISE with EXIT, the form
+with neither option, raises in an internal routine it calls: RAISE raises that
+condition for the caller of the code that holds it, past the block. The
+exception is RAISE SYNTAX, which is raised where it runs. The CATCH clauses do not cover each other: a condition raised in one of
 them goes past the block.
 A HALT or NOMETHOD that a RAISE with no RETURN raises is offered in its
 original kind to the caller of the program, routine or method whose code the
@@ -279,6 +287,28 @@ r: procedure
 ```output
 r finally
 caught USER DONE from run
+```
+
+```rexx
+call on user done name h
+do
+  call r1
+  say 'not reached'
+catch c = user done
+  say 'caught' c~description
+end
+exit
+h: say 'trap'; return
+r1:
+  call r2
+  say 'not reached'
+  return
+r2:
+  raise user done description 'for r1' return
+```
+
+```output
+caught for r1
 ```
 
 ```rexx

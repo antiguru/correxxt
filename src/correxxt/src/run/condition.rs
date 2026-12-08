@@ -1434,9 +1434,11 @@ impl Interp {
     }
 
     /// The trap the activation at `depth` has enabled, or `None` past the
-    /// outermost level; [`Trap::caught`] where an active CATCH clause of that
-    /// activation takes the condition with `code` first
-    /// (`r[instr.catch.precedence]`).
+    /// outermost level; [`Trap::caught`] where an active CATCH clause takes
+    /// the condition with `code` first: one of that activation
+    /// (`r[instr.catch.precedence]`), or, where the activation is an internal
+    /// routine, one of its callers ahead of a trap it inherited
+    /// (`r[instr.catch.covers]`).
     fn trap_at_depth(
         &self,
         depth: usize,
