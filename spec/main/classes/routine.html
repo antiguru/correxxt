@@ -685,6 +685,73 @@ makearray
 2 &lt;m1&gt;&lt;m2&gt;
 2 &lt;plain&gt;&lt;array&gt;
 </code></pre>
+<div class="rule" id="r-class.routine.call.method"><a href="#r-class.routine.call.method">[class.routine.call.method]</a></div>
+<p><code>call</code>, <code>[]</code> and <code>callWith</code>, given to an instance of <code>Method</code> or of a subclass
+by <code>setMethod</code>, by <code>define</code> on the subclass or by <code>enhanced</code>, run that method's
+code as the code of a routine: with the arguments
+of the message, with variables of its own, with no <code>SELF</code>, as a <code>SUBROUTINE</code>
+under the name the method was made with, with the method as
+<code>.context~executable</code>, and answering what the code returns. A method that
+returns no value answers no value, so using the answer as a term raises
+<code>SYNTAX 91.999</code>, and a condition the code raises and does not trap reaches the
+sender.</p>
+<pre><code class="language-rexx">m = .mm~new('mname', 'parse source . how name; x = arg(1) + 1;' -
+  'return how name arg() x symbol("SELF") symbol("Y") (.context~executable == .local~it)')
+.local~it = m
+y = 'caller'
+m~sm('RUNCALL', .routine~method('CALL'))
+m~sm('RUNWITH', .routine~method('CALLWITH'))
+m~sm('RUNBRACKETS', .routine~method('[]'))
+say m~runCall(4, 'b')
+say m~runWith(.array~of(9))
+say m~runBrackets(1)
+q = .mm~new('quiet', 'nop')
+q~sm('RUNCALL', .routine~method('CALL'))
+e = .mm~new('err', 'return 1/0')
+e~sm('RUNCALL', .routine~method('CALL'))
+signal on syntax name noAnswer
+say q~runCall
+noAnswer: say 'SYNTAX' condition('o')~code
+signal on syntax name raised
+say e~runCall
+raised: say 'SYNTAX' condition('o')~code
+::class mm subclass method
+::method sm
+  self~setMethod(arg(1), arg(2))
+</code></pre>
+<pre><code class="language-output">SUBROUTINE mname 2 5 LIT LIT 1
+SUBROUTINE mname 1 10 LIT LIT 1
+SUBROUTINE mname 1 2 LIT LIT 1
+SYNTAX 91.999
+SYNTAX 42.3
+</code></pre>
+<div class="rule" id="r-class.routine.call.method.trace"><a href="#r-class.routine.call.method.trace">[class.routine.call.method.trace]</a></div>
+<p>Code run this way that traces from its first clause is entered and left as a
+routine named as the method, with a trace line flagged <code>&gt;I&gt;</code> before its first
+clause and one flagged <code>&lt;I&lt;</code> when it returns, the lines that a routine
+writes (<a href="../instructions/trace.html#r-instr.trace.setting.labels">the note on <code>TRACE</code> settings</a>). The text
+of those lines is not specified.</p>
+<pre><code class="language-rexx">log = .array~new
+.traceobject~collector = log
+.mm~define('RUNCALL', .routine~method('CALL'))
+m = .mm~new('mtrc', 'trace r; x = 1; return x')
+ms = .directory~new
+ms['RUNCALL'] = .routine~method('CALL')
+e = .method~enhanced(ms, 'etrc', 'trace r; return 2')
+say m~runCall e~runCall
+.traceobject~collector = .nil
+do t over log
+  f = t~traceline~word(1)
+  if f = '&gt;I&gt;' | f = '&lt;I&lt;' then say f t~stackframe~type t~stackframe~name
+end
+::class mm subclass method
+</code></pre>
+<pre><code class="language-output">1 2
+&gt;I&gt; ROUTINE mtrc
+&lt;I&lt; ROUTINE mtrc
+&gt;I&gt; ROUTINE etrc
+&lt;I&lt; ROUTINE etrc
+</code></pre>
 <h3 id="what-the-routine-is"><a class="header" href="#what-the-routine-is">What the routine is</a></h3>
 <div class="rule" id="r-class.routine.source"><a href="#r-class.routine.source">[class.routine.source]</a></div>
 <p><code>source</code> answers a new array that holds the lines of the routine's source, one
