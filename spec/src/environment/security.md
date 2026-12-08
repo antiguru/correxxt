@@ -1539,10 +1539,11 @@ included and whether or not anything takes it, as the fourth and fifth calls
 show. So does a condition other than `SYNTAX` that a `RAISE` of the method
 raises, also from an internal routine, where the caller takes it with a
 `SIGNAL ON` trap or a CATCH clause, as the first three calls and the seventh
-show. Where the caller has only a `CALL ON` trap for it, the handler runs and
-the close's error still reaches the caller, as the last call shows, and where
-the caller does not trap it, or only a level further up does, the close's error
-is what the caller gets.
+show. Where the caller does not trap it, a `SIGNAL ON` trap a level further up
+takes it as one of the caller's would, as the eighth call shows. Where the
+caller has only a `CALL ON` trap for it, the handler runs and the close's error
+still reaches the caller, as the last call shows, and where nothing traps it,
+the close's error is what ends the program.
 
 ```rexx
 line = 'call lineout "envsec_caught.tmp", "a line"'
@@ -1553,6 +1554,7 @@ call try .array~of(line, 'throw user done')
 call try .array~of(line, "throw syntax 41.1 array('a')")
 call try .array~of(line, "raise syntax 41.1 array('a')")
 call tryCatch .array~of(line, 'raise user done')
+call tryOuter .array~of(line, 'raise user done')
 call tryCall .array~of(line, 'raise user done')
 exit
 try: procedure
@@ -1570,6 +1572,15 @@ tryCatch: procedure
   catch c = user done
     call report c
   end
+  return
+tryOuter: procedure
+  use arg src
+  signal on any name failed
+  call untrapped src
+  return
+untrapped: procedure
+  use arg src
+  .worker~new(src)~run
   return
 tryCall: procedure
   use arg src
@@ -1620,6 +1631,8 @@ close failed
 caller caught 41.1
 close failed
 caller caught 40.1
+close failed
+caller caught USER DONE
 close failed
 caller caught USER DONE
 close failed
