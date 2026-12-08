@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="datetime"><a class="header" href="#datetime">DateTime</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; DateTime Class; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; init; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromBaseDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromCivilTime (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromEuropeanDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromIsoDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromLongTime (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromNormalDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromNormalTime (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromOrderedDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromOrdinalDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromStandardDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromTicks (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromUsaDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromUtcIsoDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fromWeekNumberDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; maxDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; minDate (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; today (Class Method); Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; Arithmetic Methods; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addDays; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addHours; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addMicroseconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addMinutes; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addSeconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addWeeks; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; addYears; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; baseDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; civilTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; date; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; day; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; dayMicroseconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; dayMinutes; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; dayName; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; daySeconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; daysInMonth; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; daysInYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; elapsed; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; europeanDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; fullDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; hours; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; isLeapYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; isoDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; languageDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; longTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; microseconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; minutes; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; month; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; monthName; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; normalDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; normalTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; offset; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; orderedDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; ordinalDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; seconds; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; standardDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; string; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; ticks; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; timeOfDay; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; toLocalTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; toTimezone; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; toUtcTime; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; usaDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; utcDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; utcIsoDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekDay; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekNumber; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekNumberDate; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weekNumberYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; weeksInYear; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; year; Builtin Classes &gt; Utility Classes &gt; DateTime Class &gt; yearDay</p>
-<p class="deviations">Deviations: D109, D126, D127, D128, D129, D130, D131, D132, D163, D183</p>
+<p class="deviations">Deviations: D109, D126, D127, D128, D129, D130, D131, D132, D163, D183, D206</p>
 <p>A <code>DateTime</code> is one moment of the Gregorian calendar, from the first
 microsecond of 1 January 0001 to the last of 31 December 9999, that carries
 the offset of the time zone it is read in. Its methods answer the parts of the
@@ -2614,6 +2614,46 @@ say condition('O')~code (d~isoDate d~offset == before) d~isoDate
 </code></pre>
 <pre><code class="language-output">88.907 1 2020-01-01T00:00:00.000000
 </code></pre>
+<div class="rule" id="r-class.datetime.deviation.206"><a href="#r-class.datetime.deviation.206">[class.datetime.deviation.206]</a></div>
+<p>A method of an instance of <code>DateTime</code>, given to an object by <code>define</code>,
+<code>setMethod</code>, <code>enhanced</code> or <code>run</code> and run there, raises <code>SYNTAX 98.907</code> before
+it does anything else, at the clause that sent the message, where the object
+is no <code>DateTime</code> or the method runs in a scope other than that of <code>DateTime</code>
+(<a href="../deviations.html">Deviation 206</a>), as <a href="timespan.html#r-class.timespan.deviation.206">the <code>TimeSpan</code>
+rule</a> says of a span. An instance of a
+subclass of <code>DateTime</code> is a <code>DateTime</code>, and the methods of the class itself,
+such as <code>fromBaseDate</code>, are not checked. ooRexx raises <code>SYNTAX 40.19</code> for both
+borrowed methods of the example.</p>
+<pre><code class="language-rexx">p = .w~new
+p~borrow('Y', .datetime~method('YEAR'))
+call show 'p~y'
+d = .dt~new(2020, 3, 4, 5, 6, 7)
+call show 'd~hours'
+call show 'd~tally'
+d~borrow('H', .datetime~method('HOURS'))
+call show 'd~h'
+exit
+show:
+  signal on syntax name failed
+  interpret 'say' arg(1)
+  return
+failed: say '=&gt;' condition('o')~code
+  return
+::class w
+::method borrow
+  self~setMethod(arg(1), arg(2))
+::class dt subclass datetime
+::method tally
+  return 'tally' self~year:super
+::method borrow
+  self~setMethod(arg(1), arg(2))
+</code></pre>
+<pre><code class="language-output no-oracle">=&gt; 98.907
+5
+tally 2020
+=&gt; 98.907
+</code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.datetime.deviation.183"><a href="#r-class.datetime.deviation.183">[class.datetime.deviation.183]</a></div>
 <p>Calendar and time fields of <code>new</code>, numeric offsets and amounts, and the
 texts of <code>fromOrdinalDate</code> and <code>fromWeekNumberDate</code> are converted before
