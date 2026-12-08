@@ -1,13 +1,10 @@
 #![allow(unsafe_code)]
 
-//! The host C library's reading of a `POINTERSTRING` argument.
+//! The host C library's reading of a `POINTERSTRING` argument
+//! (`r[native.calls.conversion.pointer-string]`).
 //!
 //! Which spellings of an address `sscanf` reads with `%p` is the C library's
-//! choice, and it is not the same on every host, nor in every version of one
-//! library: glibc 2.39 reads `0x0x` alone as a null pointer where a later
-//! glibc converts nothing. A reimplementation of one measured library was
-//! tried first and is what this module replaces (#1183), because it is right
-//! only on the host it was measured on. So the reading is the host's own call.
+//! choice, so the reading is the host's own call, not a copy of one library's.
 //!
 //! The one `unsafe` call here is sound on these terms, all checkable in this
 //! file: both strings it passes end in a NUL and outlive the call, the format

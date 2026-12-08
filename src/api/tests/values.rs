@@ -2044,11 +2044,9 @@ fn a_pointer_string_needs_the_0x_the_format_writes() {
 /// glibc's `%p` reads as its `%x` does, through `strtoul`: blanks, a sign, an
 /// optional `0x` or `0X`, then hex digits, a value past the range reading as
 /// the largest. It also reads back the `(nil)` it prints for a null pointer,
-/// in any case. A `0x` that a non-digit follows reads as a null pointer on
-/// some versions and as nothing on others (glibc 2.39 reads `0x0x`, `0x0xg`,
-/// `0x0x (nil)`, `0x0x <hex>` and `0x-0x(nil)` as a null pointer), so those
-/// forms are left to the corpus, which compares with the oracle on the same
-/// host.
+/// in any case. What a `0x` that no hex digit follows reads as differs between
+/// glibc versions, so those forms are left to the corpus, which compares with
+/// the oracle on the same host.
 // spec: native.calls.conversion.pointer-string
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 #[test]

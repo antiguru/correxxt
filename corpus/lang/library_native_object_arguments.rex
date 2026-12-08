@@ -48,6 +48,8 @@ call try "t~pointer('abc')"
 call try "t~pointer(.nil)"
 v = t~pointerstringvalue
 h = substr(v, 3)
+/* r[native.calls.conversion.pointer-string]: each spelling is read as the
+   host's sscanf reads it with 0x%p. */
 call pointer t, 'plain', v
 call pointer t, 'prefix twice', '0x0x'h
 call pointer t, 'upper prefix after', '0x0X'h
