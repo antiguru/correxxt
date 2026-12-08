@@ -1453,7 +1453,10 @@ impl Interp {
             let own = depth == 0 && self.running_pause_line(frame);
             return (!own && self.pause_line_catches(frame, condition, code)).then(Trap::caught);
         }
-        if self.catch_at(frame, condition, code) {
+        // Where the frame is an internal routine, the CATCH clauses of its
+        // callers come before a trap it inherited, as for a condition raised
+        // in it (`r[instr.catch.covers]`).
+        if self.catch_at(frame, condition, code) || self.callers_catch(frame, condition, code) {
             return Some(Trap::caught());
         }
         let traps = &frame.traps;

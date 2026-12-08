@@ -196,7 +196,9 @@ in its instructions, the WHEN and OTHERWISE parts of a SELECT, the expressions
 of a loop's header and of SELECT CASE, an INTERPRET in the block, and the
 internal routines it calls, with or without PROCEDURE. A condition raised in
 an external routine or a method is caught only if it leaves that routine or
-method, as a SYNTAX error does. The block does not catch a condition that
+method, as a SYNTAX error does; one that a RAISE there raises for its caller,
+an internal routine the block calls, is caught as a condition raised in that
+internal routine is, ahead of a trap that the internal routine inherited. The block does not catch a condition that
 a RAISE in its own instructions, or in an internal routine it calls, raises,
 as that condition ([RAISE](raise.md) raises it for the caller), except that of RAISE SYNTAX,
 which is raised where it runs. The CATCH clauses do not cover each other: a condition raised in one of
@@ -250,6 +252,33 @@ r: raise halt
 ```output
 halt HALT
 ext 4
+```
+
+```rexx
+call on user done name h
+do
+  call r
+  say 'not reached'
+catch c = user done
+  say 'caught' c~condition c~description
+end
+exit
+h: say 'trap'; return
+r: procedure
+  do
+    .w~new~run
+  finally
+    say 'r finally'
+  end
+  say 'not reached'
+::class w
+::method run
+  raise user done description 'from run'
+```
+
+```output
+r finally
+caught USER DONE from run
 ```
 
 ```rexx
