@@ -2,8 +2,8 @@
 //! `cargo metadata`: no interpreter crate is among them.
 //!
 //! `librexxapi` forwards every name to `librexx`, which owns the API's state; a second copy of
-//! the interpreter or of the API client linked in would keep state of its own. The export tests
-//! see only the dynamic symbol table, where such a copy need not appear, so this test keeps the
+//! the interpreter or of the API client linked in would keep state of its own. Such a copy need
+//! export no name, so the library's exported symbols cannot show it, and this test keeps the
 //! crates out by name instead of by reading symbols.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -16,7 +16,7 @@ use serde_json::Value;
 /// target. `correxxt-api` holds the `#[repr(C)]` structs of `api/rexx.h`, and the rest are what
 /// it needs in turn. A crate added here is linked into `librexxapi`: it must not be one of the
 /// interpreter's (`correxxt`, `correxxt-rxapi`, `correxxt-classes`, `correxxt-lib`,
-/// `correxxt-parse`).
+/// `correxxt-parse`), nor `correxxt-capi`, which builds `librexx` itself.
 const BUILT_FROM: &[&str] = &[
     "correxxt-api",
     "correxxt-cast",
