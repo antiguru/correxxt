@@ -4254,11 +4254,16 @@ impl Interp {
     ) -> Option<Failure> {
         // An error that came back from Rexx code the owner ran stands, and a
         // close that fails is dropped, unless a `RAISE` of the owner's own
-        // code raised it.
+        // code raised it. So does a thrown condition, and any condition but
+        // `SYNTAX`, which only fails here on its way to a trap of the caller
+        // that takes it (`r[env.security.stream.close.taken]`).
         let kept = matches!(
             ended,
             Err(Failure::Raised(raised))
-                if raised.delivery.marks.came_back() && !raised.delivery.marks.raise_owned()
+                if !raised.delivery.marks.raise_owned()
+                    && (raised.delivery.marks.came_back()
+                        || raised.delivery.marks.thrown()
+                        || raised.condition != "SYNTAX")
         );
         let table = self.activation_mut().streams.as_deref_mut()?;
         let mut replacements = Vec::new();

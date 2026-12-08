@@ -449,11 +449,13 @@ impl Interp {
     }
 
     /// The condition `raise` raises, from what its parts left. A `RAISE` with
-    /// neither `PROPAGATE` nor `RETURN` raises it in the method or program
-    /// whose code it is, as an `EXIT` leaves that method or program, which is
-    /// what decides whether a failed close of that owner's stream table
-    /// replaces it
-    /// ([`Marks::raise_owned`](crate::error::Marks::raise_owned)).
+    /// neither `PROPAGATE` nor `RETURN` raises a `SYNTAX` error in the method
+    /// or program whose code it is, as an `EXIT` leaves that method or
+    /// program, which is what decides whether a failed close of that owner's
+    /// stream table replaces it
+    /// ([`Marks::raise_owned`](crate::error::Marks::raise_owned)). Any other
+    /// condition that fails here is on its way to the caller's `SIGNAL ON`
+    /// trap or CATCH clause, and stands (`r[env.security.stream.close.taken]`).
     fn raise_held(
         &mut self,
         raise: &Raise,
@@ -466,6 +468,7 @@ impl Interp {
             && !raise.propagate
             && !thrown
             && raise.result.as_ref().is_none_or(|result| result.exit)
+            && failure.condition == "SYNTAX"
         {
             failure.delivery.marks.set_raise_owned(true);
         }
