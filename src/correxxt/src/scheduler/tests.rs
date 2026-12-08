@@ -1641,10 +1641,12 @@ fn a_store_wakes_every_guard_when_waiter() {
 }
 
 /// A started send's failure whose notifier fails is replaced by the
-/// notifier's failure: the message is told of that one, the notifier runs
-/// once and its failure is reported, the send's own failure never
-/// (Deviation 116); the waiter the completion woke runs once the notifier
-/// failure has unwound.
+/// notifier's failure: the send's own failure is reported first, before the
+/// message ends (`r[class.message.start.report]`), then the message is told of
+/// the notifier's, which runs once and is reported in turn (Deviation 116);
+/// the waiter the completion woke runs once the notifier failure has unwound.
+/// ooRexx writes the same two reports in that order and then crashes
+/// (`oracle-crashes.txt` entry 75).
 #[test]
 fn a_notifier_failing_in_a_started_activity_replaces_its_failure() {
     let outcome = run(
@@ -1659,7 +1661,11 @@ fn a_notifier_failing_in_a_started_activity_replaces_its_failure() {
     assert_eq!(stdout(&outcome), "notifier sees 42.3\nmain 1 1 42.3\n");
     let reports = stderr(&outcome);
     assert_eq!(reports.matches("Error 97.1:").count(), 1, "{reports}");
-    assert!(!reports.contains("42.3"), "{reports}");
+    assert_eq!(reports.matches("Error 42.3:").count(), 1, "{reports}");
+    assert!(
+        reports.find("Error 42.3:") < reports.find("Error 97.1:"),
+        "{reports}"
+    );
 }
 
 /// A started send's success notification that fails is the send's failure:

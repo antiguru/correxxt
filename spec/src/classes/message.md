@@ -1384,6 +1384,42 @@ worked on job
 > report often names the line of the activity that waits for the message, and
 > the report of correxxt names the line that raised the error.
 
+r[class.message.start.report]
+The report of a started message's error is written before the message ends.
+While its lines are written, through the [trace
+destination](r:instr.trace.destination) as for any error report,
+`completed` and `hasError` answer 0; once the whole report has been written,
+the message holds its error, the objects that `notify` named are sent
+`messageComplete`, and an activity that waits for the message goes on.
+
+```rexx
+.traceoutput~destination(.echo~new)
+m = .message~new(.worker~new, 'divide')
+.local~msg = m
+m~notify(.party~new)
+m~start
+m~wait
+say 'main goes on' m~completed m~hasError
+::class worker
+::method divide
+  x = 1/0
+::class party inherit MessageNotification
+::method messageComplete
+  say 'party notified'
+::class echo
+::method lineout
+  say 'report line' .local~msg~completed .local~msg~hasError
+  return 0
+```
+
+```output
+report line 0 0
+report line 0 0
+report line 0 0
+party notified
+main goes on 1 1
+```
+
 r[class.message.startwith]
 `startWith(target, array)` is `start` with the arguments in an array, as
 `sendWith` is `send`: the arguments always replace those of the message, the

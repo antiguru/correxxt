@@ -376,6 +376,31 @@ impl Interp {
         notified
     }
 
+    /// What `run` answers, run with the running activity's record of the
+    /// failure now unwinding and the sends it ended set aside, and put back
+    /// as they were once it has run: Rexx code that `run` reaches, such as a
+    /// trace destination writing the failure's report, neither completes
+    /// those sends nor changes the record they are settled from
+    /// (`r[class.message.start.report]`).
+    pub(crate) fn with_unwinding_aside<T>(&mut self, run: impl FnOnce(&mut Self) -> T) -> T {
+        let frame = self.roots.activity_mut().push_frame();
+        let unwinding = self.set_aside_unwinding();
+        let sends = std::mem::take(&mut self.activity.failed_sends);
+        for &message in &sends {
+            self.roots.activity_mut().push_temp(message);
+        }
+        let leaving = self.activity.reraise_leaving;
+        let absorb = self.activity.propagate_absorb;
+        let answer = run(self);
+        self.restore_unwinding(unwinding);
+        let activity = &mut self.activity;
+        activity.failed_sends = sends;
+        activity.reraise_leaving = leaving;
+        activity.propagate_absorb = absorb;
+        self.roots.activity_mut().pop_frame(frame);
+        answer
+    }
+
     /// The running activity's record of the failure now unwinding, taken
     /// off it with its objects on the temps.
     fn set_aside_unwinding(&mut self) -> Unwinding {
