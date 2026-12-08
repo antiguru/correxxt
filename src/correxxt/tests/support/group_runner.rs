@@ -1436,19 +1436,22 @@ struct Rows {
     alone_waiting: usize,
 }
 
-static ROWS: std::sync::Mutex<Rows> = std::sync::Mutex::new(Rows {
-    pooled: 0,
-    quiet: 0,
-    alone: 0,
-    pooled_waiting: 0,
-    alone_waiting: 0,
-});
+/// The rows that take turns with each other: [`TURNS`] for every row of the
+/// process, or a set of its own for a test of the turns.
+struct Turns {
+    rows: std::sync::Mutex<Rows>,
+    turn: std::sync::Condvar,
+}
 
-static TURN: std::sync::Condvar = std::sync::Condvar::new();
+/// The turns every row of [`rows_in_parallel`], [`on_a_quiet_machine`] and
+/// [`with_no_other_row_running`] takes.
+static TURNS: Turns = Turns::new();
 
 thread_local! {
-    /// The kind of [`RowTurn`] this thread holds, if it holds one.
-    static HELD: std::cell::Cell<Option<Kind>> = const { std::cell::Cell::new(None) };
+    /// The kind of [`RowTurn`] this thread holds, and among which turns, if
+    /// it holds one.
+    static HELD: std::cell::Cell<Option<(Kind, &'static Turns)>> =
+        const { std::cell::Cell::new(None) };
 }
 
 /// The kinds of [`RowTurn`]: a pooled row shares the machine with other
@@ -1460,79 +1463,117 @@ enum Kind {
     Alone,
 }
 
-/// Waits until no row of another kind than `kind` runs, and for a lone row
-/// until no other row runs at all, then counts a row of `kind` as running.
-/// A waiting lone row goes before every other row, and a waiting pooled row
-/// before a quiet one.
-fn enter(kind: Kind) {
-    let wait = |rows| {
-        TURN.wait(rows)
+impl Turns {
+    const fn new() -> Turns {
+        Turns {
+            rows: std::sync::Mutex::new(Rows {
+                pooled: 0,
+                quiet: 0,
+                alone: 0,
+                pooled_waiting: 0,
+                alone_waiting: 0,
+            }),
+            turn: std::sync::Condvar::new(),
+        }
+    }
+
+    /// The row counts, read or changed under the lock.
+    fn rows(&self) -> std::sync::MutexGuard<'_, Rows> {
+        self.rows
+            .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-    };
-    let mut rows = ROWS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    match kind {
-        Kind::Pooled => {
-            rows.pooled_waiting += 1;
-            while rows.quiet > 0 || rows.alone > 0 || rows.alone_waiting > 0 {
-                rows = wait(rows);
-            }
-            rows.pooled_waiting -= 1;
-            rows.pooled += 1;
-        }
-        Kind::Quiet => {
-            while rows.pooled > 0
-                || rows.pooled_waiting > 0
-                || rows.alone > 0
-                || rows.alone_waiting > 0
-            {
-                rows = wait(rows);
-            }
-            rows.quiet += 1;
-        }
-        Kind::Alone => {
-            rows.alone_waiting += 1;
-            while rows.pooled > 0 || rows.quiet > 0 || rows.alone > 0 {
-                rows = wait(rows);
-            }
-            rows.alone_waiting -= 1;
-            rows.alone += 1;
-        }
     }
-    HELD.with(|held| held.set(Some(kind)));
+
+    /// Waits until no row of another kind than `kind` runs, and for a lone
+    /// row until no other row runs at all, then counts a row of `kind` as
+    /// running. A waiting lone row goes before every other row, and a
+    /// waiting pooled row before a quiet one.
+    fn enter(&'static self, kind: Kind) {
+        let wait = |rows| {
+            self.turn
+                .wait(rows)
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+        };
+        let mut rows = self.rows();
+        match kind {
+            Kind::Pooled => {
+                rows.pooled_waiting += 1;
+                while rows.quiet > 0 || rows.alone > 0 || rows.alone_waiting > 0 {
+                    rows = wait(rows);
+                }
+                rows.pooled_waiting -= 1;
+                rows.pooled += 1;
+            }
+            Kind::Quiet => {
+                while rows.pooled > 0
+                    || rows.pooled_waiting > 0
+                    || rows.alone > 0
+                    || rows.alone_waiting > 0
+                {
+                    rows = wait(rows);
+                }
+                rows.quiet += 1;
+            }
+            Kind::Alone => {
+                rows.alone_waiting += 1;
+                while rows.pooled > 0 || rows.quiet > 0 || rows.alone > 0 {
+                    rows = wait(rows);
+                }
+                rows.alone_waiting -= 1;
+                rows.alone += 1;
+            }
+        }
+        HELD.with(|held| held.set(Some((kind, self))));
+    }
+
+    /// Counts a row of `kind` as no longer running, and wakes the rows
+    /// waiting.
+    fn leave(&self, kind: Kind) {
+        let mut rows = self.rows();
+        match kind {
+            Kind::Pooled => rows.pooled -= 1,
+            Kind::Quiet => rows.quiet -= 1,
+            Kind::Alone => rows.alone -= 1,
+        }
+        HELD.with(|held| held.set(None));
+        self.turn.notify_all();
+    }
+
+    /// [`enter`](Turns::enter)s a row of `kind`.
+    fn take(&'static self, kind: Kind) -> RowTurn {
+        self.enter(kind);
+        RowTurn { kind, turns: self }
+    }
+
+    /// Runs `body` while no pooled row of these turns runs.
+    fn quiet<T>(&'static self, body: impl FnOnce() -> T) -> T {
+        let _turn = self.take(Kind::Quiet);
+        body()
+    }
+
+    /// Runs `body` while no other row of these turns runs, pooled or quiet,
+    /// nor another `body` of this. Called on a thread that holds a row's
+    /// turn, it gives that turn back while it waits and runs, and takes it
+    /// again after, so that it does not wait for its own row to end.
+    fn alone<T>(&'static self, body: impl FnOnce() -> T) -> T {
+        let _given_back = HELD.with(std::cell::Cell::get).map(|(kind, turns)| {
+            turns.leave(kind);
+            GivenBack { kind, turns }
+        });
+        let _turn = self.take(Kind::Alone);
+        body()
+    }
 }
 
-/// Counts a row of `kind` as no longer running, and wakes the rows waiting.
-fn leave(kind: Kind) {
-    let mut rows = ROWS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    match kind {
-        Kind::Pooled => rows.pooled -= 1,
-        Kind::Quiet => rows.quiet -= 1,
-        Kind::Alone => rows.alone -= 1,
-    }
-    HELD.with(|held| held.set(None));
-    TURN.notify_all();
-}
-
-/// A running row's place in [`ROWS`], given back on drop.
+/// A running row's place in its [`Turns`], given back on drop.
 struct RowTurn {
     kind: Kind,
-}
-
-impl RowTurn {
-    /// [`enter`]s a row of `kind`.
-    fn take(kind: Kind) -> RowTurn {
-        enter(kind);
-        RowTurn { kind }
-    }
+    turns: &'static Turns,
 }
 
 impl Drop for RowTurn {
     fn drop(&mut self) {
-        leave(self.kind);
+        self.turns.leave(self.kind);
     }
 }
 
@@ -1541,18 +1582,18 @@ impl Drop for RowTurn {
 /// held.
 struct GivenBack {
     kind: Kind,
+    turns: &'static Turns,
 }
 
 impl Drop for GivenBack {
     fn drop(&mut self) {
-        enter(self.kind);
+        self.turns.enter(self.kind);
     }
 }
 
 /// Runs `body` while no pooled row of any [`rows_in_parallel`] runs.
 pub fn on_a_quiet_machine<T>(body: impl FnOnce() -> T) -> T {
-    let _turn = RowTurn::take(Kind::Quiet);
-    body()
+    TURNS.quiet(body)
 }
 
 /// Runs `body` while no other row of any [`rows_in_parallel`] runs, pooled
@@ -1562,12 +1603,7 @@ pub fn on_a_quiet_machine<T>(body: impl FnOnce() -> T) -> T {
 /// after, so that it does not wait for its own row to end. A thread that a
 /// row started holds no turn, so called there it waits for that row.
 pub fn with_no_other_row_running<T>(body: impl FnOnce() -> T) -> T {
-    let _given_back = HELD.with(std::cell::Cell::get).map(|kind| {
-        leave(kind);
-        GivenBack { kind }
-    });
-    let _turn = RowTurn::take(Kind::Alone);
-    body()
+    TURNS.alone(body)
 }
 
 /// Runs `row` over each of `rows` in its own scratch copy,
@@ -1600,7 +1636,7 @@ pub fn rows_in_parallel<R: Sync, T: Send>(
         pooled
             .into_par_iter()
             .map(|at| {
-                let _turn = RowTurn::take(Kind::Pooled);
+                let _turn = TURNS.take(Kind::Pooled);
                 (at, one(at))
             })
             .collect()
