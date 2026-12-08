@@ -459,7 +459,10 @@ An error in the text is a `SYNTAX` condition raised at the INTERPRET clause.
 `SIGL` is the number of the line on which that clause begins, whichever line
 of the text the error is in and however many lines the clause spans. A
 program that does not trap the condition ends with the exit code that the
-error gives, as for any other error.
+error gives, as for any other error. Its report names the code running the
+INTERPRET as it names that code's own clauses, such as a method built from
+strings by the method's name, which the condition object's `PROGRAM` entry
+holds, as the third example shows.
 
 ```rexx
 signal on syntax name e1
@@ -488,6 +491,33 @@ interpret 'x = 1 / 0'
 
 ```output rc=214
 before
+```
+
+```rexx
+signal on syntax
+o = .worker~new(.method~new('run', 'say "start"; interpret "x = 1; reply 5"'))
+say o~run
+exit
+syntax:
+  c = condition('o')
+  say c~code c~message
+  say c~program c~position
+  do line over c~traceback
+    say line
+  end
+::class worker
+::method init
+  use arg code
+  self~setMethod('RUN', code)
+```
+
+```output
+start
+99.924 INTERPRET data must not contain REPLY.
+run 1
+     1 *-* reply 5
+     1 *-* interpret "x = 1; reply 5"
+     3 *-* say o~run
 ```
 
 ## Deviations
