@@ -2011,20 +2011,50 @@ fn the_pointer_string_row_reads_an_address_and_writes_one_back() {
     }
 }
 
-/// The forms measured on the oracle over the address `TestPointerStringValue`
-/// answers, here over `0x7f5d14eeece0` (on a 32-bit target, over an address
-/// of that width), what `strtoul` reads past the end of the range, and the
-/// `(nil)` spelling glibc prints for a null pointer and reads back.
-#[test]
-fn a_pointer_string_is_read_as_sscanf_reads_0x_p() {
+/// The address `TestPointerStringValue` answers on the oracle,
+/// `0x7f5d14eeece0`, or on a 32-bit target an address of that width.
+fn measured_address() -> (&'static str, usize) {
     let hex = if cfg!(target_pointer_width = "64") {
         "7f5d14eeece0"
     } else {
         "f7d14eec"
     };
-    let address = usize::from_str_radix(hex, 16).expect("an address");
+    (hex, usize::from_str_radix(hex, 16).expect("an address"))
+}
+
+/// The forms that read the same whatever C library reads them: the format's
+/// `0x` must be there as written, and the text ends at its first NUL.
+// spec: native.calls.conversion.pointer-string
+#[test]
+fn a_pointer_string_needs_the_0x_the_format_writes() {
+    let (hex, address) = measured_address();
     for (text, read) in [
         (format!("0x{hex}"), Some(address)),
+        (format!("0X{hex}"), None),
+        (format!(" 0x{hex}"), None),
+        (format!("0x\0{hex}"), None),
+        ("0xg".to_string(), None),
+        ("12".to_string(), None),
+        ("0x".to_string(), None),
+    ] {
+        assert_eq!(pointer_string(text.as_bytes()), read, "{text:?}");
+    }
+}
+
+/// glibc's `%p` reads as its `%x` does, through `strtoul`: blanks, a sign, an
+/// optional `0x` or `0X`, then hex digits, a value past the range reading as
+/// the largest. It also reads back the `(nil)` it prints for a null pointer,
+/// in any case. A `0x` that a non-digit follows reads as a null pointer on
+/// some versions and as nothing on others (glibc 2.39 reads `0x0x`, `0x0xg`,
+/// `0x0x (nil)`, `0x0x <hex>` and `0x-0x(nil)` as a null pointer), so those
+/// forms are left to the corpus, which compares with the oracle on the same
+/// host.
+// spec: native.calls.conversion.pointer-string
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+#[test]
+fn a_pointer_string_is_read_as_glibc_reads_0x_p() {
+    let (hex, address) = measured_address();
+    for (text, read) in [
         (format!("0x0x{hex}"), Some(address)),
         (format!("0x0X{hex}"), Some(address)),
         (format!("0x {hex}"), Some(address)),
@@ -2050,28 +2080,17 @@ fn a_pointer_string_is_read_as_sscanf_reads_0x_p() {
         ("0x0X(nil)".to_string(), Some(0)),
         ("0x-(nil)".to_string(), None),
         ("0x+(nil)".to_string(), None),
-        ("0x-0x(nil)".to_string(), None),
         ("0x(nil".to_string(), None),
         ("0x(nill)".to_string(), None),
         ("0x(ni)".to_string(), None),
         ("0x( nil)".to_string(), None),
         ("0x(nil )".to_string(), None),
-        ("0x0x (nil)".to_string(), None),
         (format!("0x1{}", "0".repeat(17)), Some(usize::MAX)),
         (format!("0x-1{}", "0".repeat(17)), Some(usize::MAX)),
-        (format!("0X{hex}"), None),
-        (format!(" 0x{hex}"), None),
-        ("0xg".to_string(), None),
-        ("0x0xg".to_string(), None),
-        ("0x0x".to_string(), None),
         ("0x-".to_string(), None),
         ("0x ".to_string(), None),
         ("0x--1".to_string(), None),
         ("0x+-1".to_string(), None),
-        (format!("0x0x {hex}"), None),
-        (format!("0x\0{hex}"), None),
-        ("12".to_string(), None),
-        ("0x".to_string(), None),
     ] {
         assert_eq!(pointer_string(text.as_bytes()), read, "{text:?}");
     }

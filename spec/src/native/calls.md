@@ -99,6 +99,16 @@ routine The String class / The Array class
 method The String class / The Array class
 ```
 
+r[native.calls.conversion.pointer-string]
+A pointer string is read as the host C library's `sscanf` reads the
+argument's string value, up to its first NUL character, with the format
+`0x%p`: the `0x` that a pointer string converted back to Rexx begins with,
+then the host's spelling of a pointer. A string from which it reads no pointer
+raises `88.919`. Which other spellings read, and as what, is the host's:
+glibc, for one, also reads the `(nil)` it writes for a null pointer, a sign
+and a second `0x`, and its versions differ on a `0x` that no hex digit
+follows.
+
 r[native.calls.count]
 A required argument that is omitted raises `SYNTAX 88.901`, and more arguments
 than the routine declares raise `88.922`. An optional argument that is omitted
