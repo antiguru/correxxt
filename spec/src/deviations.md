@@ -1907,8 +1907,11 @@ owner on 2026-12-08 (#1401).
 A TRACE or ADDRESS setting that the text of an INTERPRET makes stays in force
 when an error, a RAISE or an EXIT ends the text: in a CATCH or FINALLY clause
 that the end of the text runs, at the label of a `SIGNAL ON` trap and after
-them. ooRexx puts back the settings from before the INTERPRET in a CATCH or
-FINALLY clause and at a `SIGNAL ON` trap that a RAISE set off, but keeps the
-text's settings where a `SIGNAL ON` trap takes an error that the language or a
-command raised ([rule](r:instr.interpret.deviation.207)). Ruled by the owner
-on 2026-12-08 (#1389).
+them. ooRexx puts back the settings from before the INTERPRET in a CATCH
+clause, in a FINALLY clause that an EXIT or an error that nothing traps runs,
+and in a FINALLY clause and at a `SIGNAL ON` trap that a condition raised by a
+RAISE instruction reaches. It keeps the text's settings where a `SIGNAL ON`
+trap takes `SYNTAX`, `NOVALUE`, `NOTREADY` or `LOSTDIGITS` that the language
+raised, or `ERROR` or `FAILURE` that a command raised, also in the FINALLY
+clauses on the way to the trap ([rule](r:instr.interpret.deviation.207)).
+Ruled by the owner on 2026-12-08 (#1389).
