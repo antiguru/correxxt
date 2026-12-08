@@ -715,21 +715,23 @@ at lab 3
 ```
 
 r[instr.interpret.deviation.207]
-A TRACE or ADDRESS setting that the text makes stays in force when an error,
-a RAISE or an EXIT ends the text, as it does when the text ends in any other
-way ([the TRACE setting](r:bif.trace.scope), [the ADDRESS
+A TRACE or ADDRESS setting that the text makes stays in force when a condition
+or an EXIT ends the text, as it does when the text ends in any other way ([the
+TRACE setting](r:bif.trace.scope), [the ADDRESS
 setting](r:bif.address.scope.interpret)). A CATCH or FINALLY clause that the
-end of the text runs, the label that a `SIGNAL ON` trap goes to, and the code
-after them, run with that setting. ooRexx puts back the settings from before
-the INTERPRET in a CATCH clause and the code after it, in a FINALLY clause that
-an EXIT or an error that nothing traps runs, and in a FINALLY clause and at a
-`SIGNAL ON` trap that a condition raised by a RAISE instruction reaches, so it
-prints `catch N BAR`, `finally O BAR` and `trap O BAR`. Where a `SIGNAL ON`
-trap takes `SYNTAX`, `NOVALUE`, `NOTREADY` or `LOSTDIGITS` that the language
-raised, `ERROR` or `FAILURE` that a command raised, or the error 98.918 that a
-`RAISE PROPAGATE` with no caller makes, ooRexx keeps the text's settings, as
-correxxt does, also in the FINALLY clauses on the way to the trap ([Deviation
-207](../deviations.md)). Both keep a NUMERIC setting that the text makes.
+end of the text runs in the code that holds the INTERPRET, the label that a
+`SIGNAL ON` trap goes to, and the code after them, run with that setting.
+ooRexx puts back the settings from before the INTERPRET in the CATCH and
+FINALLY clauses that the end of the text runs and in the code after a CATCH
+clause. Where a `SIGNAL ON` trap takes the condition, it keeps the text's
+settings at the trap and in the FINALLY clauses on the way to it, as correxxt
+does, unless the condition is a `SYNTAX` that a RAISE instruction raised. So
+ooRexx prints `catch N BAR`, `finally O BAR` and `trap O BAR`. The trapped
+conditions for which it keeps them were checked for `SYNTAX`, `NOVALUE`,
+`NOTREADY` and `LOSTDIGITS` that the language raised, `ERROR` and `FAILURE`
+that a command raised, the error 98.918 of a `RAISE PROPAGATE` with no caller,
+and a condition that THROW raised ([Deviation 207](../deviations.md)). Both
+keep a NUMERIC setting that the text makes.
 
 ```rexx
 address bar

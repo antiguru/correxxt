@@ -1902,16 +1902,15 @@ a span, and its methods raise errors of several kinds or answer with no
 error ([rule](r:class.timespan.deviation.206)). Ruled by the
 owner on 2026-12-08 (#1401).
 
-## 207. TRACE and ADDRESS after INTERPRET text that an error ends
+## 207. TRACE and ADDRESS after INTERPRET text that a condition ends
 
 A TRACE or ADDRESS setting that the text of an INTERPRET makes stays in force
-when an error, a RAISE or an EXIT ends the text: in a CATCH or FINALLY clause
-that the end of the text runs, at the label of a `SIGNAL ON` trap and after
-them. ooRexx puts back the settings from before the INTERPRET in a CATCH
-clause, in a FINALLY clause that an EXIT or an error that nothing traps runs,
-and in a FINALLY clause and at a `SIGNAL ON` trap that a condition raised by a
-RAISE instruction reaches. It keeps the text's settings where a `SIGNAL ON`
-trap takes `SYNTAX`, `NOVALUE`, `NOTREADY` or `LOSTDIGITS` that the language
-raised, or `ERROR` or `FAILURE` that a command raised, also in the FINALLY
-clauses on the way to the trap ([rule](r:instr.interpret.deviation.207)).
-Ruled by the owner on 2026-12-08 (#1389).
+when a condition or an EXIT ends the text: in a CATCH or FINALLY clause that
+the end of the text runs, at the label of a `SIGNAL ON` trap and after them.
+ooRexx puts back the settings from before the INTERPRET in the CATCH and
+FINALLY clauses that the end of the text runs, and in the code after a CATCH
+clause. Where a `SIGNAL ON` trap takes the condition, it keeps the text's
+settings at the trap and in the FINALLY clauses on the way to it, unless the
+condition is a `SYNTAX` that a RAISE instruction raised
+([rule](r:instr.interpret.deviation.207)). Ruled by the owner on 2026-12-08
+(#1389).
