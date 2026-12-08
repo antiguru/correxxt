@@ -1605,3 +1605,4 @@ lang/library_routine_thrown.rex
 lang/throw_propagated_instruction.rex
 lang/throw_error_rc_object.rex
 lang/raise_propagate_return_compiled.rex
+lang/raise_propagate_return_required.rex

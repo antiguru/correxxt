@@ -916,8 +916,9 @@ impl Interp {
             // of the clause it is re-raised in.
             if sender.depth <= trapper {
                 let line = self.clause_of(sender.depth).line;
-                // A method or routine made from source text names itself, as
-                // its own levels do.
+                // A method or routine made from source text names itself, and
+                // a level of a required package names that package's file, as
+                // their own levels do.
                 let name = self
                     .frame_at(sender.depth)
                     .and_then(|frame| self.reported_program_name(frame.program_id));
