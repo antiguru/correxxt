@@ -1526,6 +1526,9 @@ SYNTAX is the line of the clause in the caller, which is also `SIGL`. A RETURN
 or EXIT value on the clause is the value that the code hands back, as [the
 rule for leaving](r:instr.raise.leave) says, and [the Deviation on
 values](r:instr.raise.deviation.65) says what the condition holds of it.
+Where no trap takes a propagated SYNTAX, its report names the line of that
+clause in the caller, also where the error was raised in an internal routine of
+the code, as the fifth example shows.
 
 ```rexx
 signal on syntax name top
@@ -1601,6 +1604,28 @@ raise propagate
 ```output rc=215
 start
 h SYNTAX
+```
+
+```rexx
+.traceoutput~destination(.majorLine~new)
+say .worker~new~run
+::class majorLine
+::method lineout
+  use arg line
+  parse var line 'Error ' n ' running ' . ' line ' at ':'
+  if at \= '' then .output~lineout('Error' n 'reported at line' at)
+  return 0
+::class worker
+::method run
+  signal on syntax name s
+  call inner
+  exit
+inner: say 1 + "a"
+s: raise propagate
+```
+
+```output rc=215
+Error 41 reported at line 2
 ```
 
 r[instr.raise.propagate.traceback]
