@@ -7,8 +7,10 @@
    for the error of a routine that the line calls. Stopped in an internal
    routine or in INTERPRET text, a RAISE without RETURN ends it, and the
    CATCH clause or the trap of the clause that called it or ran the
-   INTERPRET takes the error; the error of a routine that the line calls is
-   still an error of the line. Stopped in a block with a FINALLY clause and
+   INTERPRET takes the error, and a FINALLY clause around that clause does
+   not run with the traps on as the first FINALLY clause of a stopped block
+   does; the error of a routine that the line calls is still an error of the
+   line. Stopped in a block with a FINALLY clause and
    no CATCH clause that takes the error, the FINALLY clause runs and the
    error is raised at the clause that is stopped, where a trap takes it or
    it leaves the routine or method; a CATCH HALT clause, a FINALLY clause
@@ -76,6 +78,18 @@ do
   say 'rn returned' rn()
 catch syntax
   say 'rn failed' rc
+end
+.debuginput~destination(.in~new(.array~of('raise halt', 'say "next"')))
+do
+  say 'rir returned' rir()
+catch syntax
+  say 'rir failed' rc
+end
+.debuginput~destination(.in~new(.array~of('raise halt')))
+do
+  say 'rii returned' rii()
+catch syntax
+  say 'rii failed' rc
 end
 .debuginput~destination(.in~new(.array~of('raise halt')))
 do
@@ -177,6 +191,34 @@ hx:
   return 'rn not trapped'
 hn:
   return 'rn trapped' rc
+::routine rir
+  signal on syntax name hir
+  do
+    call ir
+  finally
+    say 'rir finally'
+    x = 1 + 'a'
+  end
+  return 'rir not trapped'
+ir:
+  trace ?a
+  nop
+  say 'ir not done'
+  return
+hir:
+  return 'rir trapped' rc
+::routine rii
+  signal on syntax name hii
+  do
+    interpret "trace ?a; nop; say 'rii text not done'"
+  finally
+    trace off
+    say 'rii finally'
+    x = 1 + 'a'
+  end
+  return 'rii not trapped'
+hii:
+  return 'rii trapped' rc
 ::routine ext
   call r
   say 'ext not done'

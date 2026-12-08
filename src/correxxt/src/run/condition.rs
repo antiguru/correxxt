@@ -1434,9 +1434,11 @@ impl Interp {
     }
 
     /// The trap the activation at `depth` has enabled, or `None` past the
-    /// outermost level; [`Trap::caught`] where an active CATCH clause of that
-    /// activation takes the condition with `code` first
-    /// (`r[instr.catch.precedence]`).
+    /// outermost level; [`Trap::caught`] where an active CATCH clause takes
+    /// the condition with `code` first: one of that activation
+    /// (`r[instr.catch.precedence]`), or, where the activation is an internal
+    /// routine, one of its callers ahead of a trap it inherited
+    /// (`r[instr.catch.covers]`).
     fn trap_at_depth(
         &self,
         depth: usize,
@@ -1453,7 +1455,10 @@ impl Interp {
             let own = depth == 0 && self.running_pause_line(frame);
             return (!own && self.pause_line_catches(frame, condition, code)).then(Trap::caught);
         }
-        if self.catch_at(frame, condition, code) {
+        // Where the frame is an internal routine, the CATCH clauses of its
+        // callers come before a trap it inherited, as for a condition raised
+        // in it (`r[instr.catch.covers]`).
+        if self.catch_at(frame, condition, code) || self.callers_catch(frame, condition, code) {
             return Some(Trap::caught());
         }
         let traps = &frame.traps;

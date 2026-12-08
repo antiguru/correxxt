@@ -74,6 +74,10 @@ pub const NOT_EXPORTED: &[&str] = &[
     "RexxResolveSubcom",
 ];
 
+/// The two private entry points `librexx` exports besides the API's names, for the `rexx`
+/// launcher: the build identity it checks before loading the library, and its `main`.
+pub const LAUNCHER_ENTRIES: &[&str] = &["correxxt_cli_build_v1", "correxxt_main_v1"];
+
 pub fn set(names: &[&str]) -> BTreeSet<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
@@ -136,16 +140,41 @@ pub fn exported_rexx_functions(path: &Path) -> BTreeSet<String> {
         .collect()
 }
 
-/// Every symbol `path`'s symbol tables name, one line each.
-pub fn symbol_table(path: &Path) -> String {
-    if cfg!(target_vendor = "apple") {
-        // Without `-a`: it adds the debug map, whose `SO` entries name the source files of a
-        // build with debug info, so a checkout path that contains a crate's name would read as
-        // that crate's code. Local and global symbols are listed either way.
-        run_tool("nm", &[], path)
-    } else {
-        run_tool("readelf", &["--syms", "-W"], path)
-    }
+/// Every name `path` exports, of any kind: the dynamic symbols it defines that other objects
+/// can bind to (global, weak or unique, of any type), without symbol versions.
+#[cfg(not(target_vendor = "apple"))]
+pub fn exported_symbols(path: &Path) -> BTreeSet<String> {
+    run_tool("readelf", &["--dyn-syms", "-W"], path)
+        .lines()
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            match fields.as_slice() {
+                [_, _, _, _, "GLOBAL" | "WEAK" | "UNIQUE", _, section, name]
+                    if *section != "UND" =>
+                {
+                    Some(*name)
+                }
+                _ => None,
+            }
+        })
+        .map(|name| name.split('@').next().unwrap_or(name).to_owned())
+        .collect()
+}
+
+/// Every name `path` exports, of any kind: the defined external symbols `nm` lists, without the
+/// C symbol prefix.
+#[cfg(target_vendor = "apple")]
+pub fn exported_symbols(path: &Path) -> BTreeSet<String> {
+    run_tool("nm", &["-gU"], path)
+        .lines()
+        .filter_map(
+            |line| match line.split_whitespace().collect::<Vec<_>>().as_slice() {
+                [_, kind, name] if *kind != "U" => Some(name.strip_prefix('_').unwrap_or(name)),
+                _ => None,
+            },
+        )
+        .map(str::to_owned)
+        .collect()
 }
 
 /// `path`'s ELF dynamic section entries of `kind` (`NEEDED`, `SONAME`, `RPATH`), their bracketed
