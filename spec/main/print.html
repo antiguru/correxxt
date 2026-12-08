@@ -19043,14 +19043,16 @@ like any clause and is the line <code>SIGL</code> names. After a SIGNAL, both th
 report and the condition object's traceback show it with none of the indent of
 the blocks the SIGNAL left, as the second to ninth examples show. After a CALL
 they show it one level in, however many blocks the label stands in, as the
-eleventh example shows. An END in the text of an INTERPRET run there closes
-the text's own block as usual, as the tenth example shows. A later jump to a
-label outside every block, such as a trap's, runs the blocks afresh when they
-are reached again, so their END then closes them as usual, as the twelfth
-example shows. The blocks of the callers of the routine are not ended: a
-routine that jumps inside itself returns to a caller that is still in its
-loop. A SIGNAL in the text of an INTERPRET also leaves the text, as <a href="instructions/interpret.html#r-instr.interpret.transfer">the
-INTERPRET rule</a> says.</p>
+eleventh example shows. Where that clause is a CATCH, the END or FINALLY past
+it is not reached, so it is not traced, as the thirteenth and fourteenth
+examples show. An END in the text of an INTERPRET run there closes the text's
+own block as usual, as the tenth example shows. A later jump to a label outside
+every block, such as a trap's, runs the blocks afresh when they are reached
+again, so their END then closes them as usual, as the twelfth example shows.
+The blocks of the callers of the routine are not ended: a routine that jumps
+inside itself returns to a caller that is still in its loop. A SIGNAL in the
+text of an INTERPRET also leaves the text, as <a href="instructions/interpret.html#r-instr.interpret.transfer">the INTERPRET
+rule</a> says.</p>
 <pre><code class="language-rexx">do i = 1 to 2
   call sub
   say 'caller loop' i
@@ -19337,6 +19339,58 @@ in 1
 pass 2
 in 2
 after 2
+</code></pre>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+trace r
+signal on syntax
+signal there
+exit
+do
+  if 0 then nop
+  there: say 'jumped'
+catch user a
+  nop
+finally
+  nop
+end
+syntax: say condition('o')~code 'at line' sigl
+</code></pre>
+<pre><code class="language-output">     3 *-* signal on syntax
+     4 *-* signal there
+     8 *-* there:
+     8 *-* say 'jumped'
+       &gt;&gt;&gt;   "jumped"
+jumped
+     9 *-* catch user a
+    14 *-* syntax:
+    14 *-* say condition('o')~code 'at line' sigl
+       &gt;&gt;&gt;   "10.8 at line 9"
+10.8 at line 9
+</code></pre>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+signal on syntax
+signal there
+exit
+do
+  if 0 then nop
+  there: say 'jumped'
+catch user a
+  nop
+end
+syntax: say condition('o')~code 'at line' sigl
+::options trace r
+</code></pre>
+<pre><code class="language-output">     2 *-* signal on syntax
+     3 *-* signal there
+     7 *-* there:
+     7 *-* say 'jumped'
+       &gt;&gt;&gt;   "jumped"
+jumped
+     8 *-* catch user a
+    11 *-* syntax:
+    11 *-* say condition('o')~code 'at line' sigl
+       &gt;&gt;&gt;   "10.8 at line 8"
+10.8 at line 8
 </code></pre>
 <h2 id="what-it-sets"><a class="header" href="#what-it-sets">What it sets</a></h2>
 <div class="rule" id="r-instr.signal.sigl"><a href="instructions/signal.html#r-instr.signal.sigl">[instr.signal.sigl]</a></div>
@@ -21066,6 +21120,106 @@ trap:
     11 *-* z = 1
        &gt;&gt;&gt;   "1"
 </code></pre>
+<div class="rule" id="r-instr.trace.indent.landing"><a href="instructions/trace.html#r-instr.trace.indent.landing">[instr.trace.indent.landing]</a></div>
+<p>A SIGNAL or a CALL to a label inside a DO group, a loop, or an OTHERWISE,
+CATCH or FINALLY body does not open the blocks the label stands in, so the
+clauses after the label are shown without their indent. After a SIGNAL they
+start from the left margin, and after a CALL one level in from the CALL, as for
+any internal routine. A block that a later clause opens adds its level as
+usual. A clause there that raises an error is shown at the same indent in the
+condition's traceback and in the error report, as the third and fourth
+examples show.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+trace r
+signal on syntax
+signal there
+exit
+do
+  do
+    if 0 then nop
+    there: x = 1
+    if x then do
+      y = 2
+    end
+  end
+end
+syntax: say condition('o')~code
+</code></pre>
+<pre><code class="language-output">     3 *-* signal on syntax
+     4 *-* signal there
+     9 *-* there:
+     9 *-* x = 1
+       &gt;&gt;&gt;   "1"
+    10 *-* if x 
+       &gt;&gt;&gt;   "1"
+    10 *-*   then
+    10 *-*     do
+    11 *-*       y = 2
+       &gt;&gt;&gt;         "2"
+    12 *-*     end
+    13 *-* end
+    15 *-* syntax:
+    15 *-* say condition('o')~code
+       &gt;&gt;&gt;   "10.1"
+10.1
+</code></pre>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+trace r
+signal on syntax
+call there
+exit
+do
+  do
+    if 0 then nop
+    there: say 'called'
+  end
+end
+syntax: say condition('o')~code
+</code></pre>
+<pre><code class="language-output">     3 *-* signal on syntax
+     4 *-* call there
+     9 *-*   there:
+     9 *-*   say 'called'
+       &gt;&gt;&gt;     "called"
+called
+    10 *-*   end
+    12 *-* syntax:
+    12 *-* say condition('o')~code
+       &gt;&gt;&gt;   "10.1"
+10.1
+</code></pre>
+<pre><code class="language-rexx">signal on syntax
+signal there
+exit
+do
+  do
+    if 0 then nop
+    there: x = 1
+    y = 2 + 'a'
+  end
+end
+syntax: say condition('o')~traceback~firstItem
+</code></pre>
+<pre><code class="language-output">     8 *-* y = 2 + 'a'
+</code></pre>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+signal there
+exit
+do
+  do
+    if 0 then nop
+    there: x = 1
+    y = 2 + 'a'
+  end
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+</code></pre>
+<pre><code class="language-output rc=215">     8 *-* y = 2 + 'a'
+</code></pre>
+<p class="example-status">Exit code 215.</p>
 <h2 id="concurrent-activities"><a class="header" href="#concurrent-activities">Concurrent activities</a></h2>
 <div class="rule" id="r-instr.trace.concurrent"><a href="instructions/trace.html#r-instr.trace.concurrent">[instr.trace.concurrent]</a></div>
 <p>Each activity traces with its own setting and its own indentation, and the
@@ -21483,6 +21637,8 @@ nest: procedure
 <h2 id="deviations-21"><a class="header" href="#deviations-21">Deviations</a></h2>
 <div class="rule" id="r-instr.trace.deviation.0"><a href="instructions/trace.html#r-instr.trace.deviation.0">[instr.trace.deviation.0]</a></div>
 <p>correxxt indents by the block structure alone, as <a href="instructions/trace.html#r-instr.trace.indent">the indentation
+rule</a> says, leaving out the blocks a SIGNAL or a CALL to
+a label inside them did not open, as <a href="instructions/trace.html#r-instr.trace.indent.landing">the landing
 rule</a> says. ooRexx drops one level too many when a loop
 ends because its test failed, and the lines after the loop stand one level
 short until a construct around it restores the level. The example shows the

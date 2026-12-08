@@ -1139,6 +1139,106 @@ trap:
     11 *-* z = 1
        &gt;&gt;&gt;   "1"
 </code></pre>
+<div class="rule" id="r-instr.trace.indent.landing"><a href="#r-instr.trace.indent.landing">[instr.trace.indent.landing]</a></div>
+<p>A SIGNAL or a CALL to a label inside a DO group, a loop, or an OTHERWISE,
+CATCH or FINALLY body does not open the blocks the label stands in, so the
+clauses after the label are shown without their indent. After a SIGNAL they
+start from the left margin, and after a CALL one level in from the CALL, as for
+any internal routine. A block that a later clause opens adds its level as
+usual. A clause there that raises an error is shown at the same indent in the
+condition's traceback and in the error report, as the third and fourth
+examples show.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+trace r
+signal on syntax
+signal there
+exit
+do
+  do
+    if 0 then nop
+    there: x = 1
+    if x then do
+      y = 2
+    end
+  end
+end
+syntax: say condition('o')~code
+</code></pre>
+<pre><code class="language-output">     3 *-* signal on syntax
+     4 *-* signal there
+     9 *-* there:
+     9 *-* x = 1
+       &gt;&gt;&gt;   "1"
+    10 *-* if x 
+       &gt;&gt;&gt;   "1"
+    10 *-*   then
+    10 *-*     do
+    11 *-*       y = 2
+       &gt;&gt;&gt;         "2"
+    12 *-*     end
+    13 *-* end
+    15 *-* syntax:
+    15 *-* say condition('o')~code
+       &gt;&gt;&gt;   "10.1"
+10.1
+</code></pre>
+<pre><code class="language-rexx">.traceoutput~destination(.output)
+trace r
+signal on syntax
+call there
+exit
+do
+  do
+    if 0 then nop
+    there: say 'called'
+  end
+end
+syntax: say condition('o')~code
+</code></pre>
+<pre><code class="language-output">     3 *-* signal on syntax
+     4 *-* call there
+     9 *-*   there:
+     9 *-*   say 'called'
+       &gt;&gt;&gt;     "called"
+called
+    10 *-*   end
+    12 *-* syntax:
+    12 *-* say condition('o')~code
+       &gt;&gt;&gt;   "10.1"
+10.1
+</code></pre>
+<pre><code class="language-rexx">signal on syntax
+signal there
+exit
+do
+  do
+    if 0 then nop
+    there: x = 1
+    y = 2 + 'a'
+  end
+end
+syntax: say condition('o')~traceback~firstItem
+</code></pre>
+<pre><code class="language-output">     8 *-* y = 2 + 'a'
+</code></pre>
+<pre><code class="language-rexx">.traceoutput~destination(.echoes~new)
+signal there
+exit
+do
+  do
+    if 0 then nop
+    there: x = 1
+    y = 2 + 'a'
+  end
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) &gt; 0 then .output~lineout(args[1])
+</code></pre>
+<pre><code class="language-output rc=215">     8 *-* y = 2 + 'a'
+</code></pre>
+<p class="example-status">Exit code 215.</p>
 <h2 id="concurrent-activities"><a class="header" href="#concurrent-activities">Concurrent activities</a></h2>
 <div class="rule" id="r-instr.trace.concurrent"><a href="#r-instr.trace.concurrent">[instr.trace.concurrent]</a></div>
 <p>Each activity traces with its own setting and its own indentation, and the
@@ -1556,6 +1656,8 @@ nest: procedure
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-instr.trace.deviation.0"><a href="#r-instr.trace.deviation.0">[instr.trace.deviation.0]</a></div>
 <p>correxxt indents by the block structure alone, as <a href="#r-instr.trace.indent">the indentation
+rule</a> says, leaving out the blocks a SIGNAL or a CALL to
+a label inside them did not open, as <a href="#r-instr.trace.indent.landing">the landing
 rule</a> says. ooRexx drops one level too many when a loop
 ends because its test failed, and the lines after the loop stand one level
 short until a construct around it restores the level. The example shows the
