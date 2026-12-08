@@ -3118,7 +3118,10 @@ impl Interp {
     /// The name a level of `program_id` reports in place of the program's
     /// path: a method or routine made from source text names itself, and
     /// a required package its path. `None` for the program's own code.
-    pub(crate) fn reported_program_name(&self, program_id: crate::plan::ProgramId) -> Option<Vec<u8>> {
+    pub(crate) fn reported_program_name(
+        &self,
+        program_id: crate::plan::ProgramId,
+    ) -> Option<Vec<u8>> {
         self.compiled_method_names
             .get(&program_id)
             .or_else(|| self.required_paths.get(&program_id))
