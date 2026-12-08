@@ -916,9 +916,14 @@ impl Interp {
             // of the clause it is re-raised in.
             if sender.depth <= trapper {
                 let line = self.clause_of(sender.depth).line;
+                // A method or routine made from source text names itself, as
+                // its own levels do.
+                let name = self
+                    .frame_at(sender.depth)
+                    .and_then(|frame| self.reported_program_name(frame.program_id));
                 let marker = FailureSite::Reraised {
                     line: Some(line),
-                    name: None,
+                    name,
                 };
                 self.activity.failure_sites.push(marker);
             }

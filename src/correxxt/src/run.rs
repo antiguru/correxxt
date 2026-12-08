@@ -3115,6 +3115,16 @@ impl Interp {
         })
     }
 
+    /// The name a level of `program_id` reports in place of the program's
+    /// path: a method or routine made from source text names itself, and
+    /// a required package its path. `None` for the program's own code.
+    pub(crate) fn reported_program_name(&self, program_id: crate::plan::ProgramId) -> Option<Vec<u8>> {
+        self.compiled_method_names
+            .get(&program_id)
+            .or_else(|| self.required_paths.get(&program_id))
+            .map(|name| name.to_vec())
+    }
+
     /// The frame a level inside a method compiled from source text
     /// contributes, or `None` for a level in a program's own body.
     fn compiled_method_site(&self, line: usize, text: &[u8], indent: usize) -> Option<FailureSite> {
