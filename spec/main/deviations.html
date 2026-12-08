@@ -1629,6 +1629,13 @@ the error ends that code on both engines. ooRexx shows no notice
 for the line there; the CATCH clause does not run and the pause goes on there
 too (<a href="environment/debugging.html#r-env.debugging.deviation.205">rule</a>). Ruled by the owner on
 2026-12-05.</p>
+<h2 id="206-a-timespan-method-run-on-an-object-that-is-no-timespan"><a class="header" href="#206-a-timespan-method-run-on-an-object-that-is-no-timespan">206. A TimeSpan method run on an object that is no TimeSpan</a></h2>
+<p>A method of an instance of <code>TimeSpan</code> that <code>define</code>, <code>setMethod</code>, <code>enhanced</code>
+or <code>run</code> gives to an object that is no <code>TimeSpan</code>, and that is run there,
+raises <code>SYNTAX 98.907</code> before it does anything else. ooRexx reads the object as
+a span, and its methods raise errors of several kinds or answer with no
+error (<a href="classes/timespan.html#r-class.timespan.deviation.206">rule</a>). Ruled by the
+owner on 2026-12-08 (#1401).</p>
 
                     </main>
 

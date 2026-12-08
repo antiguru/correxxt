@@ -71720,7 +71720,7 @@ refused:
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="timespan"><a class="header" href="#timespan">TimeSpan</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; TimeSpan Class; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; init; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromCivilTime (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromDays (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromHours (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromLongTime (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromMicroseconds (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromMinutes (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromNormalTime (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromSeconds (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; fromStringFormat (Class Method); Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; Arithmetic Methods; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addDays; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addHours; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addMicroseconds; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addMinutes; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addSeconds; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; addWeeks; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; days; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; duration; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; hours; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; microseconds; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; minutes; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; seconds; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; sign; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; string; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; totalDays; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; totalHours; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; totalMicroseconds; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; totalMinutes; Builtin Classes &gt; Utility Classes &gt; TimeSpan Class &gt; totalSeconds</p>
-<p class="deviations">Deviations: D109, D126, D127, D130, D131, D132, D133, D163, D183</p>
+<p class="deviations">Deviations: D109, D126, D127, D130, D131, D132, D133, D163, D183, D206</p>
 <p>A <code>TimeSpan</code> is a length of time: a signed count of microseconds, at most
 3652058 days and 23:59:59.999999 either way, read as days, hours, minutes,
 seconds and microseconds. It is the difference of two <a href="classes/datetime.html#r-class.datetime.minus"><code>DateTime</code>
@@ -73560,6 +73560,60 @@ failed: say condition('o')~code 'reads:' strip(.local~reads)
 88.907 reads: 1 24
 88.902 reads: bad
 </code></pre>
+<div class="rule" id="r-class.timespan.deviation.206"><a href="classes/timespan.html#r-class.timespan.deviation.206">[class.timespan.deviation.206]</a></div>
+<p>A method of an instance of <code>TimeSpan</code>, given to an object that is no
+<code>TimeSpan</code> by <code>define</code>, <code>setMethod</code>, <code>enhanced</code> or <code>run</code> and run there, raises
+<code>SYNTAX 98.907</code> before it does anything else, at the clause that sent the
+message (<a href="classes/../deviations.html">Deviation 206</a>). The check sends the receiver
+nothing, and an instance of a subclass of <code>TimeSpan</code> is a <code>TimeSpan</code>. The
+methods of the class itself, such as <code>fromDays</code>, are not checked. ooRexx reads
+such a receiver as a span: most of the methods raise one of <code>SYNTAX 40.11</code>,
+<code>41.1</code>, <code>88.914</code>, <code>93.943</code>, <code>93.948</code> and <code>97.1</code> from inside the class, and
+<code>totalMicroseconds</code>, <code>compareTo</code> and <code>hashCode</code> answer with no error.</p>
+<pre><code class="language-rexx">signal on syntax name bad
+k = .object~subclass('K')
+k~define('DAYS', .timespan~method('DAYS'))
+k~define('ISA', 'say "isA sent"; return .true')
+d = .table~new
+d['ADDMINUTES'] = .timespan~method('ADDMINUTES')
+say .st~new(90000000000)~days
+say .directory~enhanced(d)~addMinutes(10)
+exit
+bad: say 'SYNTAX' condition('o')~code condition('o')~position
+  signal on syntax name bad2
+  say k~new~days
+  exit
+bad2: say 'SYNTAX' condition('o')~code condition('o')~position
+::class st subclass timespan
+</code></pre>
+<pre><code class="language-output no-oracle">1
+SYNTAX 98.907 8
+SYNTAX 98.907 12
+</code></pre>
+<p class="example-status">Not run on the oracle.</p>
+<pre><code class="language-rexx">o = .w~new
+call show "o~borrow('STRING', .timespan~method('STRING'))"
+call show 'o~string'
+call show "o~runIt(.timespan~method('HOURS'))"
+exit
+show:
+  signal on syntax name failed
+  interpret 'say' arg(1)
+  return
+failed: say '=&gt;' condition('o')~code
+  return
+::class w
+::method borrow
+  self~setMethod(arg(1), arg(2))
+  return 'set'
+::method runIt
+  return self~run(arg(1))
+</code></pre>
+<pre><code class="language-output no-oracle">set
+=&gt; 98.907
+=&gt; 98.907
+</code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="comparable"><a class="header" href="#comparable">Comparable</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; Comparable Class; Builtin Classes &gt; Utility Classes &gt; Comparable Class &gt; compareTo</p>
 <p><code>Comparable</code> is a mixin class that stands for the objects that can be put in
@@ -140744,6 +140798,13 @@ the error ends that code on both engines. ooRexx shows no notice
 for the line there; the CATCH clause does not run and the pause goes on there
 too (<a href="environment/debugging.html#r-env.debugging.deviation.205">rule</a>). Ruled by the owner on
 2026-12-05.</p>
+<h2 id="206-a-timespan-method-run-on-an-object-that-is-no-timespan"><a class="header" href="#206-a-timespan-method-run-on-an-object-that-is-no-timespan">206. A TimeSpan method run on an object that is no TimeSpan</a></h2>
+<p>A method of an instance of <code>TimeSpan</code> that <code>define</code>, <code>setMethod</code>, <code>enhanced</code>
+or <code>run</code> gives to an object that is no <code>TimeSpan</code>, and that is run there,
+raises <code>SYNTAX 98.907</code> before it does anything else. ooRexx reads the object as
+a span, and its methods raise errors of several kinds or answer with no
+error (<a href="classes/timespan.html#r-class.timespan.deviation.206">rule</a>). Ruled by the
+owner on 2026-12-08 (#1401).</p>
 
                     </main>
 
