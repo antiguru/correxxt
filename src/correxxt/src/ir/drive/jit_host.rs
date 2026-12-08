@@ -1796,8 +1796,9 @@ impl Host for Driven<'_, '_> {
                     .and_then(<[Op]>::first);
                 if let Some(&(Op::Clause { index, .. } | Op::CallingClause { index, .. })) = op {
                     let position = self.chunk.opening_at(usize::cast_from(index)).position;
-                    let indent =
-                        usize::cast_from(position.indent) + self.interp.activity.activation_indent;
+                    let indent = usize::cast_from(position.indent)
+                        .saturating_sub(self.interp.landed_indent(self.code))
+                        + self.interp.activity.activation_indent;
                     self.interp.enter_compiled_clause(
                         usize::cast_from(index),
                         usize::cast_from(position.line),

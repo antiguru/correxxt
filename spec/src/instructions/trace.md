@@ -1144,6 +1144,122 @@ trap:
        >>>   "1"
 ```
 
+r[instr.trace.indent.landing]
+A SIGNAL or a CALL to a label inside a DO group, a loop, or an OTHERWISE,
+CATCH or FINALLY body does not open the blocks the label stands in, so the
+clauses after the label are shown without their indent. After a SIGNAL they
+start from the left margin, and after a CALL one level in from the CALL, as for
+any internal routine. A block that a later clause opens adds its level as
+usual. A clause there that raises an error is shown at the same indent in the
+condition's traceback and in the error report, as the third and fourth
+examples show.
+
+```rexx
+.traceoutput~destination(.output)
+trace r
+signal on syntax
+signal there
+exit
+do
+  do
+    if 0 then nop
+    there: x = 1
+    if x then do
+      y = 2
+    end
+  end
+end
+syntax: say condition('o')~code
+```
+
+```output
+     3 *-* signal on syntax
+     4 *-* signal there
+     9 *-* there:
+     9 *-* x = 1
+       >>>   "1"
+    10 *-* if x 
+       >>>   "1"
+    10 *-*   then
+    10 *-*     do
+    11 *-*       y = 2
+       >>>         "2"
+    12 *-*     end
+    13 *-* end
+    15 *-* syntax:
+    15 *-* say condition('o')~code
+       >>>   "10.1"
+10.1
+```
+
+```rexx
+.traceoutput~destination(.output)
+trace r
+signal on syntax
+call there
+exit
+do
+  do
+    if 0 then nop
+    there: say 'called'
+  end
+end
+syntax: say condition('o')~code
+```
+
+```output
+     3 *-* signal on syntax
+     4 *-* call there
+     9 *-*   there:
+     9 *-*   say 'called'
+       >>>     "called"
+called
+    10 *-*   end
+    12 *-* syntax:
+    12 *-* say condition('o')~code
+       >>>   "10.1"
+10.1
+```
+
+```rexx
+signal on syntax
+signal there
+exit
+do
+  do
+    if 0 then nop
+    there: x = 1
+    y = 2 + 'a'
+  end
+end
+syntax: say condition('o')~traceback~firstItem
+```
+
+```output
+     8 *-* y = 2 + 'a'
+```
+
+```rexx
+.traceoutput~destination(.echoes~new)
+signal there
+exit
+do
+  do
+    if 0 then nop
+    there: x = 1
+    y = 2 + 'a'
+  end
+end
+::class echoes
+::method unknown
+  use arg name, args
+  if pos('*-*', args[1]) > 0 then .output~lineout(args[1])
+```
+
+```output rc=215
+     8 *-* y = 2 + 'a'
+```
+
 ## Concurrent activities
 
 r[instr.trace.concurrent]
@@ -1620,7 +1736,9 @@ nest: procedure
 
 r[instr.trace.deviation.0]
 correxxt indents by the block structure alone, as [the indentation
-rule](r:instr.trace.indent) says. ooRexx drops one level too many when a loop
+rule](r:instr.trace.indent) says, leaving out the blocks a SIGNAL or a CALL to
+a label inside them did not open, as [the landing
+rule](r:instr.trace.indent.landing) says. ooRexx drops one level too many when a loop
 ends because its test failed, and the lines after the loop stand one level
 short until a construct around it restores the level. The example shows the
 correxxt output; ooRexx shows the clause `x = 1` at the left margin.
