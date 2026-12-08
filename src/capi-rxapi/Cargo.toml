@@ -26,5 +26,9 @@ windows-sys = { version = "0.61.2", features = ["Win32_System_LibraryLoader"] }
 # The numeric conversions, each named for what it keeps.
 correxxt-cast.workspace = true
 
+[dev-dependencies]
+# Reads `cargo metadata` in the dependency test.
+serde_json = "1"
+
 [lints]
 workspace = true
