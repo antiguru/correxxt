@@ -47,6 +47,31 @@ impl Interp {
             && (matches!(leaf, LeafReturn::Empty) || self.clause_countdown > 1)
     }
 
+    /// `SYNTAX 98.907` where an instance method of the library's `TimeSpan`
+    /// is entered with a receiver that is not a `TimeSpan`, as one borrowed
+    /// by `define`, `setMethod`, `enhanced` or `run` can be
+    /// (r[class.timespan.deviation.206]). The check reads the receiver's
+    /// class and sends it nothing, and the error is the sender's: no
+    /// activation of the method has begun.
+    fn check_timespan_receiver(
+        &mut self,
+        installed: crate::InstalledMethodBody,
+        kind: &correxxt_parse::DirectiveKind,
+        receiver: ObjRef,
+    ) -> Result<(), Failure> {
+        let Some((program, range)) = self.timespan_methods.clone() else {
+            return Ok(());
+        };
+        if program != installed.program
+            || !range.contains(&installed.directive)
+            || matches!(kind, correxxt_parse::DirectiveKind::Method(method) if method.class_method)
+            || self.is_instance_of_rexx_class(receiver, b"TIMESPAN")
+        {
+            return Ok(());
+        }
+        Err(Raised::receiver_kind("TimeSpan").into())
+    }
+
     /// Pushes one `::METHOD` body's activation and the [`CallTail`] its
     /// sender's level state goes into, up to the point the body would run.
     ///
@@ -89,6 +114,7 @@ impl Interp {
         if self.nesting_depth() >= MAX_ACTIVATION_DEPTH || self.stack_exhausted(&raw const probe) {
             return Err(Raised::insufficient_stack().into());
         }
+        self.check_timespan_receiver(installed, &directive.kind, receiver)?;
         // A memoized send got here after ordinary receiver and security dispatch.
         // If the manager ran, keep the normal method entry even if it allowed
         // the send. Otherwise a quiet leaf can answer through the same
