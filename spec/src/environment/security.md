@@ -1539,10 +1539,13 @@ included and whether or not anything takes it, as the fourth and fifth calls
 show. So does a condition other than `SYNTAX` that a `RAISE` of the method
 raises, also from an internal routine, where the caller takes it with a
 `SIGNAL ON` trap or a CATCH clause, as the first three calls and the seventh
-show. Where the caller does not trap it, a `SIGNAL ON` trap a level further up
-takes it as one of the caller's would, as the eighth call shows. Where the
+show. Where the caller is an internal routine with no trap of its own, the
+`SIGNAL ON` trap it inherited from the routine that called it takes it as one
+of the caller's would, as the eighth call shows; across a `::ROUTINE` call, as
+the tenth call shows, or where the internal routine turns the inherited trap
+off, it is the close's error that the trap a level further up takes. Where the
 caller has only a `CALL ON` trap for it, the handler runs and the close's error
-still reaches the caller, as the last call shows, and where nothing traps it,
+still reaches the caller, as the ninth call shows, and where nothing traps it,
 the close's error is what ends the program.
 
 ```rexx
@@ -1556,6 +1559,7 @@ call try .array~of(line, "raise syntax 41.1 array('a')")
 call tryCatch .array~of(line, 'raise user done')
 call tryOuter .array~of(line, 'raise user done')
 call tryCall .array~of(line, 'raise user done')
+call tryRoutine .array~of(line, 'raise user done')
 exit
 try: procedure
   use arg src
@@ -1582,6 +1586,11 @@ untrapped: procedure
   use arg src
   .worker~new(src)~run
   return
+tryRoutine: procedure
+  use arg src
+  signal on any name failed
+  call untrappedRoutine src
+  return
 tryCall: procedure
   use arg src
   call on user done name handled
@@ -1598,6 +1607,10 @@ report: procedure
   use arg c
   if c~condition == 'SYNTAX' then say 'caller caught' c~code
   else say 'caller caught' c~condition
+  return
+::routine untrappedRoutine
+  use arg src
+  .worker~new(src)~run
   return
 ::class worker
 ::method init
@@ -1637,6 +1650,8 @@ close failed
 caller caught USER DONE
 close failed
 handler ran
+caller caught 40.1
+close failed
 caller caught 40.1
 ```
 
