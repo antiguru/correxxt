@@ -11,7 +11,7 @@ use correxxt_parse::{
 };
 
 use super::{Chunk, ConditionKeyword, ConditionOps, Op, SendForm};
-use crate::activation::body_of;
+use crate::activation::{Entry, body_of};
 use crate::clause::{ClauseOutcome, ClauseValue};
 use crate::eval::{SymbolRead, view_target_name};
 use crate::plan::Plan;
@@ -19,7 +19,7 @@ use crate::run::interpret::Pause;
 use crate::run::{
     Absorbed, ConditionTrace, Ended, Flow, LoopHeaderValues, QueueKeyword, Resolved, ReturnKeyword,
     SelectEscape, SelectResume, SiteCall, SiteKeep, Started, SteppedClause, absorb,
-    clause_run_last, close_indent_clause, escape_finds_no_target, otherwise_range,
+    clause_run_last, close_indent_clause, escape_finds_no_target, mark_level_left, otherwise_range,
     otherwise_resume, select_escape, select_parts, when_resume, when_targets,
 };
 use crate::scheduler::{ExecOutcome, Scheduler};
@@ -4159,7 +4159,7 @@ impl Interp {
                     // method before its split, and the table is closed here,
                     // after any FINALLY clause it left, which makes no split
                     // ([`Interp::ending_before_split`]).
-                    let ended = if self.activation().streams.is_some()
+                    let mut ended = if self.activation().streams.is_some()
                         && !self
                             .activation()
                             .replied
@@ -4201,6 +4201,9 @@ impl Interp {
                     } else {
                         ended
                     };
+                    if let Err(failure) = &mut ended {
+                        mark_level_left(failure, self.activation().entry == Entry::InternalCall);
+                    }
                     // Released on both paths rather than only on `Ok`: the loud
                     // and raised paths leave the activation for its caller to
                     // tear down, and a frame left behind would keep its

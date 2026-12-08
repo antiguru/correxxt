@@ -62,6 +62,8 @@ impl Marks {
     const CLAIMED: u8 = 2;
     const THROWN: u8 = 4;
     const STOPPED_CLAUSE: u8 = 8;
+    const CAME_BACK: u8 = 16;
+    const RAISE_OWNED: u8 = 32;
 
     /// A `THROW` raised it, or `THROW PROPAGATE` passed it on: it travels
     /// from level to level until a CATCH clause or a `SIGNAL ON` trap takes
@@ -106,6 +108,38 @@ impl Marks {
 
     pub(crate) fn clear_stopped_clause(&mut self) {
         self.0 &= !Self::STOPPED_CLAUSE;
+    }
+
+    /// It left a level of Rexx code below the one it is unwinding now: an
+    /// internal routine, an `INTERPRET` string, a `CALL ON` handler, or a
+    /// method or routine of its own. A stream table's close error does not
+    /// replace such an error (`r[env.security.stream.close.kept]`), unless it is
+    /// also [`Marks::raise_owned`].
+    pub(crate) fn came_back(self) -> bool {
+        self.0 & Self::CAME_BACK != 0
+    }
+
+    pub(crate) fn set_came_back(&mut self) {
+        self.0 |= Self::CAME_BACK;
+    }
+
+    /// It left a `RAISE` clause with neither `PROPAGATE` nor `RETURN`, an
+    /// `EXIT` one included, in the code of the method or program it is
+    /// unwinding through -- the
+    /// condition that clause raised, or the error of a `CALL ON` handler that
+    /// clause ran -- and has not yet left that method or program. Such an
+    /// error counts as raised in the method or program itself, and a close
+    /// error replaces it.
+    pub(crate) fn raise_owned(self) -> bool {
+        self.0 & Self::RAISE_OWNED != 0
+    }
+
+    pub(crate) fn set_raise_owned(&mut self, owned: bool) {
+        if owned {
+            self.0 |= Self::RAISE_OWNED;
+        } else {
+            self.0 &= !Self::RAISE_OWNED;
+        }
     }
 
     /// The raising activation's `SIGNAL ON` trap took it on its way out of

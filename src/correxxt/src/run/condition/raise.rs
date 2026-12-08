@@ -448,8 +448,31 @@ impl Interp {
         Ok(())
     }
 
-    /// The condition `raise` raises, from what its parts left.
+    /// The condition `raise` raises, from what its parts left. A `RAISE` with
+    /// neither `PROPAGATE` nor `RETURN` raises it in the method or program
+    /// whose code it is, as an `EXIT` leaves that method or program, which is
+    /// what decides whether a failed close of that owner's stream table
+    /// replaces it
+    /// ([`Marks::raise_owned`](crate::error::Marks::raise_owned)).
     fn raise_held(
+        &mut self,
+        raise: &Raise,
+        held: RaiseHeld,
+        thrown: bool,
+    ) -> Result<Flow, Failure> {
+        let mut raised = self.raise_held_unmarked(raise, held, thrown);
+        // A `PROPAGATE` marks what it passes on itself, in `raise_propagate`.
+        if let Err(Failure::Raised(failure)) = &mut raised
+            && !raise.propagate
+            && !thrown
+            && raise.result.as_ref().is_none_or(|result| result.exit)
+        {
+            failure.delivery.marks.set_raise_owned(true);
+        }
+        raised
+    }
+
+    fn raise_held_unmarked(
         &mut self,
         raise: &Raise,
         held: RaiseHeld,
@@ -776,8 +799,32 @@ impl Interp {
             .as_deref()
             .and_then(|cold| cold.active_condition.clone())
         else {
+            // Nothing to pass on: the 98.918 is this clause's own error,
+            // which a failed close replaces as any other.
             return Err(Raised::syntax(98, 918, Vec::new()).into());
         };
+        let mut raised =
+            self.pass_on_active(raise, description, additional, result, active, thrown);
+        if let Err(Failure::Raised(failure)) = &mut raised {
+            // Passed on to the caller: it has come back, even where a
+            // `RAISE` of the method's own code raised it, and from the drive
+            // loop and an `INTERPRET` string alike.
+            failure.delivery.marks.set_came_back();
+            failure.delivery.marks.set_raise_owned(false);
+        }
+        raised
+    }
+
+    /// The part of [`Interp::raise_propagate`] that passes `active` on.
+    fn pass_on_active(
+        &mut self,
+        raise: &Raise,
+        description: Option<(ObjRef, Vec<u8>)>,
+        additional: Option<ObjRef>,
+        result: Option<ObjRef>,
+        active: Rc<ActiveCondition>,
+        thrown: bool,
+    ) -> Result<Flow, Failure> {
         let mut passed = active.raised.clone();
         if let Some(object) = self.activation().condition().and_then(|c| c.object) {
             if let Some((value, text)) = description {

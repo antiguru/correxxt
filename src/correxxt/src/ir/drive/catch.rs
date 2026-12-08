@@ -821,7 +821,23 @@ impl Interp {
                 }
                 Ok(Some(Flow::Signal(target)))
             }
-            Pending::Failure(held) => Err(self.restore_failure(held)),
+            Pending::Failure(held) => {
+                // A condition the FINALLY clause of a method, a routine or a
+                // program held goes on from the `END` as one that came back
+                // to it, which a stream table that fails to close leaves
+                // standing; in an internal routine or an `INTERPRET` string
+                // it goes on as it was raised
+                // (`r[env.security.stream.close.kept]`).
+                let mut failure = self.restore_failure(held);
+                if self.activation().entry != Entry::InternalCall
+                    && self.fragments_within(0) == 0
+                    && let Failure::Raised(raised) = &mut failure
+                {
+                    raised.delivery.marks.set_came_back();
+                    raised.delivery.marks.set_raise_owned(false);
+                }
+                Err(failure)
+            }
         }
     }
 }
