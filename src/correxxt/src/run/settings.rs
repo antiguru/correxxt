@@ -301,6 +301,15 @@ impl Interp {
             DirectiveKind::Routine(routine) => Some(Announced::Routine {
                 name: routine.name.to_vec(),
             }),
+            // A method's code with no method identity is a `Method` object
+            // run as a routine, which is announced as a routine under the
+            // method's own name, the name of its package as well
+            // (`r[class.routine.call.method]`).
+            DirectiveKind::Method(_) => Some(Announced::Routine {
+                name: self
+                    .program_display_name(self.activation().program_id)
+                    .to_vec(),
+            }),
             _ => None,
         }
     }

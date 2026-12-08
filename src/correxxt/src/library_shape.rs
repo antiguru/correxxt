@@ -898,3 +898,48 @@ fn the_leak_check_finds_a_planted_library_line() {
     assert!(shown.contains("<library line>"));
     assert_eq!(redacted("nothing of the library here", "").0, 0);
 }
+
+/// Each class whose methods check their receiver (Deviation 206) owns exactly
+/// the directives of its own source file that follow its `::CLASS`: the
+/// range stops where that file ends, so a directive the next file starts
+/// with, a floating `::METHOD` included, is never taken for one of the
+/// class's methods, and no method of the file is left out.
+#[test]
+fn a_checked_class_owns_the_directives_of_its_own_file() {
+    let probe = Probe::new();
+    let interp = &probe.interp;
+    assert_eq!(
+        interp.checked_methods.len(),
+        crate::CHECKED_CLASSES.len(),
+        "every checked class is found in the library"
+    );
+    for checked in &interp.checked_methods {
+        let class = String::from_utf8_lossy(checked.class);
+        let parsed = interp
+            .programs
+            .get(checked.program)
+            .expect("the checked class's program is loaded");
+        let file_of = |index: usize| {
+            parsed
+                .directives
+                .get(index)
+                .and_then(|directive| correxxt_lib::file_at(directive.clause_span.start))
+        };
+        let own = file_of(checked.range.start - 1).expect("the class directive lies in a file");
+        let owned: Vec<usize> = (checked.range.start..parsed.directives.len())
+            .take_while(|&index| {
+                file_of(index) == Some(own)
+                    && !matches!(
+                        parsed.directives[index].kind,
+                        correxxt_parse::DirectiveKind::Class(_)
+                    )
+            })
+            .collect();
+        assert!(!owned.is_empty(), "{class} has methods in {own}");
+        assert_eq!(
+            checked.range,
+            checked.range.start..checked.range.start + owned.len(),
+            "{class}'s range is the directives of {own} that follow its ::CLASS"
+        );
+    }
+}

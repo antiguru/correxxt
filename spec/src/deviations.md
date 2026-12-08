@@ -1893,14 +1893,17 @@ for the line there; the CATCH clause does not run and the pause goes on there
 too ([rule](r:env.debugging.deviation.205)). Ruled by the owner on
 2026-12-05.
 
-## 206. A TimeSpan method run on an object that is no TimeSpan
+## 206. A TimeSpan or DateTime method run on another object or in another scope
 
-A method of an instance of `TimeSpan` that `define`, `setMethod`, `enhanced`
-or `run` gives to an object that is no `TimeSpan`, and that is run there,
-raises `SYNTAX 98.907` before it does anything else. ooRexx reads the object as
-a span, and its methods raise errors of several kinds or answer with no
-error ([rule](r:class.timespan.deviation.206)). Ruled by the
-owner on 2026-12-08 (#1401).
+A method of an instance of `TimeSpan` or `DateTime` that `define`,
+`setMethod`, `enhanced` or `run` gives to an object, and that is run there,
+raises `SYNTAX 98.907` before it does anything else where the object is no
+instance of the class or the method runs in a scope other than the class's
+own. ooRexx reads the object as a span or a date, and its methods raise errors
+of several kinds or answer with no error
+([rule](r:class.timespan.deviation.206),
+[rule](r:class.datetime.deviation.206)). Ruled by the owner on 2026-12-08
+(#1401, #1432 and #1433).
 
 ## 207. TRACE and ADDRESS after INTERPRET text that a condition ends
 

@@ -1968,3 +1968,48 @@ the native stack overflows. The same loop through Rexx code
 (`o~setMethod('ZZ', 'return self~supplier')`) raises 11.1 in both engines.
 This crate raises 11.1 (`r[class.object.native-recursion]`). No upstream
 ticket.
+
+## 74. A condition that came back to a method, then a failed stream close
+
+    src = .array~of('call on user done name handler', -
+      'call lineout "c74.tmp", "a line"', 'interpret "raise user done return"', -
+      'exit', 'handler: raise propagate')
+    r = .method~new('run', src)
+    r~setSecurityManager(.manager~new(.refused~new))
+    signal on any name failed
+    .worker~new(r)~run
+    say 'no condition'
+    exit
+    failed: say 'caller caught' condition('c') condition('d')
+    exit
+    ::class worker
+    ::method init
+      use arg code
+      self~setMethod('RUN', code)
+    ::class manager
+    ::method init
+      expose replacement
+      use arg replacement
+    ::method stream
+      expose replacement
+      use arg info
+      info~stream = replacement
+      return 1
+    ::class refused
+    ::method lineOut
+      return 0
+    ::method close
+      say 'close failed'
+      raise syntax 40.1
+
+Effect: abort, rc 134, at r13762 on every run: once in the #1409 review under
+`scripts/rss-cap.sh 8388608`, 3 of 3 in the session that wrote this entry
+under a memory cap that was not recorded, and once in the #1425 review under
+the standard wrapper's `ulimit -v 1048576`. `close failed` is written, then the
+C++ runtime's "terminate called after throwing an instance of 'RexxActivation*'". The method's `CALL ON`
+handler passes a USER condition on with `RAISE PROPAGATE`, and the stream the
+security manager handed the method raises 40.1 as it is closed when the method
+ends. With `SIGNAL ON SYNTAX` in place of `SIGNAL ON ANY` in the caller, the
+program finishes and the caller traps 40.1 (measured once, in the #1425
+review). Found while reviewing #1409. This crate writes `close failed` and the
+caller traps USER DONE (`r[env.security.stream.close.kept]`). No upstream ticket.

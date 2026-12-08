@@ -158,7 +158,9 @@ fn every_recorded_expectation_is_still_what_the_oracle_produces() {
             let reason = case.args.remove(NOT_ORACLE_BYTES).map(|values| {
                 assert!(
                     !values.is_empty(),
-                    "{NOT_ORACLE_BYTES} must name the mechanism, as                      `{NOT_ORACLE_BYTES}=do-with-refused`, so the marker says what it is waiting                      on rather than only that it is waiting"
+                    "{NOT_ORACLE_BYTES} must name the mechanism, as \
+                     `{NOT_ORACLE_BYTES}=do-with-refused`, so the marker says what it is \
+                     waiting on rather than only that it is waiting"
                 );
                 values.join(" ")
             });

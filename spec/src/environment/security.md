@@ -859,7 +859,8 @@ owning method or program.
 The order of the close messages is unspecified. Every replacement is closed
 even if some closes fail, and the first failure is offered to the owner's traps.
 A close that fails can replace a method's outcome, except for an error
-that [came back to the method](r:env.security.stream.close.kept). If the program is
+that [came back to the method](r:env.security.stream.close.kept), a thrown
+condition and one [the caller takes](r:env.security.stream.close.taken). If the program is
 already ending on an untrapped error, that error takes precedence over a
 close error during program cleanup. A close error that the owner does not
 trap is reported at the clause that ended the owner: the `EXIT` or `RETURN`,
@@ -1529,6 +1530,129 @@ close failed
 caller caught 40.1
 close failed
 caller caught 41.1
+```
+
+r[env.security.stream.close.taken]
+A close that fails does not replace a condition that `THROW` raises in the
+method's own code either: it stands as one that came back does, `SYNTAX`
+included and whether or not anything takes it, as the fourth and fifth calls
+show. So does a condition other than `SYNTAX` that a `RAISE` of the method
+raises, also from an internal routine, where the caller takes it with a
+`SIGNAL ON` trap or a CATCH clause, as the first three calls and the seventh
+show. Where the caller is an internal routine with no trap of its own, the
+`SIGNAL ON` trap it inherited from the routine that called it takes it as one
+of the caller's would, as the eighth call shows; across a `::ROUTINE` call, as
+the tenth call shows, or where the internal routine turns the inherited trap
+off, it is the close's error that the trap a level further up takes. Where the
+caller has only a `CALL ON` trap for it, the handler runs and the close's error
+still reaches the caller, as the ninth call shows, and where nothing traps it,
+the close's error is what ends the program.
+
+```rexx
+line = 'call lineout "envsec_caught.tmp", "a line"'
+call try .array~of(line, 'raise user done')
+call try .array~of(line, 'call inner', 'exit', 'inner: raise error 5')
+call try .array~of(line, 'raise halt')
+call try .array~of(line, 'throw user done')
+call try .array~of(line, "throw syntax 41.1 array('a')")
+call try .array~of(line, "raise syntax 41.1 array('a')")
+call tryCatch .array~of(line, 'raise user done')
+call tryOuter .array~of(line, 'raise user done')
+call tryCall .array~of(line, 'raise user done')
+call tryRoutine .array~of(line, 'raise user done')
+exit
+try: procedure
+  use arg src
+  signal on any name failed
+  .worker~new(src)~run
+  return
+failed:
+  call report condition('o')
+  return
+tryCatch: procedure
+  use arg src
+  do
+    .worker~new(src)~run
+  catch c = user done
+    call report c
+  end
+  return
+tryOuter: procedure
+  use arg src
+  signal on any name failed
+  call untrapped src
+  return
+untrapped: procedure
+  use arg src
+  .worker~new(src)~run
+  return
+tryRoutine: procedure
+  use arg src
+  signal on any name failed
+  call untrappedRoutine src
+  return
+tryCall: procedure
+  use arg src
+  call on user done name handled
+  signal on syntax name failed
+  .worker~new(src)~run
+  return
+handled:
+  say 'handler ran'
+  return
+failed:
+  call report condition('o')
+  return
+report: procedure
+  use arg c
+  if c~condition == 'SYNTAX' then say 'caller caught' c~code
+  else say 'caller caught' c~condition
+  return
+::routine untrappedRoutine
+  use arg src
+  .worker~new(src)~run
+  return
+::class worker
+::method init
+  use arg code
+  r = .method~new('run', code)
+  r~setSecurityManager(.manager~new)
+  self~setMethod('RUN', r)
+::class manager
+::method stream
+  use arg info
+  info~stream = .refused~new
+  return 1
+::class refused
+::method lineOut
+  return 0
+::method close
+  say 'close failed'
+  raise syntax 40.1
+```
+
+```output
+close failed
+caller caught USER DONE
+close failed
+caller caught ERROR
+close failed
+caller caught HALT
+close failed
+caller caught USER DONE
+close failed
+caller caught 41.1
+close failed
+caller caught 40.1
+close failed
+caller caught USER DONE
+close failed
+caller caught USER DONE
+close failed
+handler ran
+caller caught 40.1
+close failed
+caller caught 40.1
 ```
 
 r[env.security.stream.deviation.202]

@@ -383,7 +383,8 @@ fn every_witness_still_emits_every_prefix_it_is_named_for() {
     assert_eq!(
         without_result,
         ["trace_labels"],
-        "the module doc's `>>>` row names exactly one exception; the set of          witnesses with no `>>>` has changed"
+        "the module doc's `>>>` row names exactly one exception; the set of \
+         witnesses with no `>>>` has changed"
     );
 
     covered.sort_unstable();

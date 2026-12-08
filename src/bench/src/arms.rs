@@ -150,7 +150,7 @@ impl Workload {
                 // second length to difference against.
                 if *bound < 2 {
                     return Err(format!(
-                        "{name}: its loop bound is {bound}, which has no distinct half to                          difference against"
+                        "{name}: its loop bound is {bound}, which has no distinct half to difference against"
                     ));
                 }
                 Ok(Workload::Scaled {
@@ -603,7 +603,7 @@ mod tests {
             assert_eq!(
                 large_passes,
                 *bound,
-                "{}: the large length is not the program's own committed bound, so its                  whole-program ratio is not comparable with the published record",
+                "{}: the large length is not the program's own committed bound, so its whole-program ratio is not comparable with the published record",
                 workload.name()
             );
             assert_eq!(small_passes, bound / 2);

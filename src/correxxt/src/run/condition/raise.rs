@@ -449,11 +449,13 @@ impl Interp {
     }
 
     /// The condition `raise` raises, from what its parts left. A `RAISE` with
-    /// neither `PROPAGATE` nor `RETURN` raises it in the method or program
-    /// whose code it is, as an `EXIT` leaves that method or program, which is
-    /// what decides whether a failed close of that owner's stream table
-    /// replaces it
-    /// ([`Marks::raise_owned`](crate::error::Marks::raise_owned)).
+    /// neither `PROPAGATE` nor `RETURN` raises a `SYNTAX` error in the method
+    /// or program whose code it is, as an `EXIT` leaves that method or
+    /// program, which is what decides whether a failed close of that owner's
+    /// stream table replaces it
+    /// ([`Marks::raise_owned`](crate::error::Marks::raise_owned)). Any other
+    /// condition that fails here is on its way to the caller's `SIGNAL ON`
+    /// trap or CATCH clause, and stands (`r[env.security.stream.close.taken]`).
     fn raise_held(
         &mut self,
         raise: &Raise,
@@ -466,6 +468,7 @@ impl Interp {
             && !raise.propagate
             && !thrown
             && raise.result.as_ref().is_none_or(|result| result.exit)
+            && failure.condition == "SYNTAX"
         {
             failure.delivery.marks.set_raise_owned(true);
         }
@@ -880,7 +883,19 @@ impl Interp {
         // or changed included (`r[instr.raise.propagate.traceback]`).
         self.activity.traceback_object = self.activation().condition().and_then(|c| c.object);
         let trapper = self.trapping_depth(&active);
-        self.activity.propagate_absorb = trapper + self.fragments_within(trapper);
+        // The level is popped and the same object re-raised. Without a `RETURN` tail, from an
+        // internal call it is trapped neither by that call's parent nor by the first activation
+        // that is not one, but by the caller of that activation.
+        let sender = self.raise_sender(returns);
+        // The levels it leaves on the way to the one it is raised again in
+        // add no line, the trapping one's callers among them: the object's
+        // traceback has theirs, and the report names the clause it is raised
+        // again in (`r[instr.raise.propagate]`).
+        let absorbed = match self.frame_at(sender.depth) {
+            Some(_) => trapper.max(sender.depth.saturating_sub(1)),
+            None => trapper,
+        };
+        self.activity.propagate_absorb = absorbed + self.fragments_within(absorbed);
         // A `REPLY` since the trap left the levels above the trapping one on
         // the sender's activity, and the object's traceback still has them.
         if !active.replied
@@ -891,10 +906,6 @@ impl Interp {
         {
             self.propagate_after_reply(object)?;
         }
-        // The level is popped and the same object re-raised. Without a `RETURN` tail, from an
-        // internal call it is trapped neither by that call's parent nor by the first activation
-        // that is not one, but by the caller of that activation.
-        let sender = self.raise_sender(returns);
         if self.frame_at(sender.depth).is_some() {
             raised.delivery.search = sender.search();
             raised.delivery.positionless = false;
