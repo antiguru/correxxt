@@ -646,8 +646,8 @@ fn a_registered_routine_whose_loader_raises_leaves_no_registration() {
 /// send fails with such a condition, the send's own untrapped report keeps the kept
 /// `TRACEBACK` (`r[class.message.start.report]`), and where the message's notifier then
 /// fails too, the report of the notifier's failure that follows shows the notifier's own
-/// levels, not the kept ones. The oracle writes the started message's report first and then
-/// the notifier's before it crashes (corpus/oracle-crashes.txt entry 75).
+/// levels, not the kept ones. corpus/oracle-crashes.txt entry 75 records the oracle's run of
+/// a program like it.
 #[test]
 fn a_failing_notifier_is_reported_without_the_replaced_conditions_traceback() {
     let service = Service::new();

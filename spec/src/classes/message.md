@@ -1390,7 +1390,9 @@ While its lines are written, through the [trace
 destination](r:instr.trace.destination) as for any error report,
 `completed` and `hasError` answer 0; once the whole report has been written,
 the message holds its error, the objects that `notify` named are sent
-`messageComplete`, and an activity that waits for the message goes on.
+`messageComplete`, and an activity that waits for the message goes on. So the
+destination cannot wait for that message itself: such a wait is one that
+nothing can end, which [Deviation 20](r:conc.activities.deviation.20) refuses.
 
 ```rexx
 .traceoutput~destination(.echo~new)

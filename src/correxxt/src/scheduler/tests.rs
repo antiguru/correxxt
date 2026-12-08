@@ -1645,8 +1645,7 @@ fn a_store_wakes_every_guard_when_waiter() {
 /// message ends (`r[class.message.start.report]`), then the message is told of
 /// the notifier's, which runs once and is reported in turn (Deviation 116);
 /// the waiter the completion woke runs once the notifier failure has unwound.
-/// ooRexx writes the same two reports in that order and then crashes
-/// (`oracle-crashes.txt` entry 75).
+/// `oracle-crashes.txt` entry 75 is the same program.
 #[test]
 fn a_notifier_failing_in_a_started_activity_replaces_its_failure() {
     let outcome = run(
