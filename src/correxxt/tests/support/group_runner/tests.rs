@@ -59,6 +59,33 @@ fn one_turn_test() -> std::sync::MutexGuard<'static, ()> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// How long a turn test may run before it fails. Each needs a few [`HOLD`]s.
+const LIMIT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Runs `body` on a thread of its own and answers what it answers, or fails
+/// the test once it has run for [`LIMIT`]. A turn that a regression never
+/// hands out would otherwise hold the test, and through [`TURN_TESTS`] every
+/// turn test after it, with no end.
+fn within_limit<T: Send + 'static>(body: impl FnOnce() -> T + Send + 'static) -> T {
+    let (answer, answered) = std::sync::mpsc::channel();
+    let thread = std::thread::spawn(move || {
+        // The test may have stopped waiting.
+        let _ = answer.send(body());
+    });
+    match answered.recv_timeout(LIMIT) {
+        Ok(answer) => answer,
+        // The body unwound before it answered: fail with its own panic.
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => std::panic::resume_unwind(
+            thread
+                .join()
+                .expect_err("a body that sent no answer unwound"),
+        ),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            panic!("the turn test did not finish within {LIMIT:?}")
+        }
+    }
+}
+
 /// Runs `body` with the turn of a row of [`rows_in_parallel`]'s pool.
 fn pooled<T>(body: impl FnOnce() -> T) -> T {
     let _turn = RowTurn::take(Kind::Pooled);
@@ -95,7 +122,7 @@ fn turn_order(first: Row, second: Row) -> (std::time::Instant, std::time::Instan
 #[test]
 fn a_lone_row_waits_for_a_running_quiet_row() {
     let _one = one_turn_test();
-    let (ended, began) = turn_order(on_a_quiet_machine, with_no_other_row_running);
+    let (ended, began) = within_limit(|| turn_order(on_a_quiet_machine, with_no_other_row_running));
     assert!(
         began >= ended,
         "the lone row began before the quiet row ended"
@@ -106,7 +133,7 @@ fn a_lone_row_waits_for_a_running_quiet_row() {
 #[test]
 fn a_quiet_row_waits_for_a_running_lone_row() {
     let _one = one_turn_test();
-    let (ended, began) = turn_order(with_no_other_row_running, on_a_quiet_machine);
+    let (ended, began) = within_limit(|| turn_order(with_no_other_row_running, on_a_quiet_machine));
     assert!(
         began >= ended,
         "the quiet row began before the lone row ended"
@@ -117,7 +144,7 @@ fn a_quiet_row_waits_for_a_running_lone_row() {
 #[test]
 fn a_pooled_row_waits_for_a_running_lone_row() {
     let _one = one_turn_test();
-    let (ended, began) = turn_order(with_no_other_row_running, pooled);
+    let (ended, began) = within_limit(|| turn_order(with_no_other_row_running, pooled));
     assert!(
         began >= ended,
         "the pooled row began before the lone row ended"
@@ -175,7 +202,7 @@ fn after_a_waiting_lone_row(running: Row) -> (std::time::Instant, std::time::Ins
 #[test]
 fn a_waiting_lone_row_goes_before_a_later_quiet_row() {
     let _one = one_turn_test();
-    let (ended, began) = after_a_waiting_lone_row(on_a_quiet_machine);
+    let (ended, began) = within_limit(|| after_a_waiting_lone_row(on_a_quiet_machine));
     assert!(
         began >= ended,
         "the later quiet row went before the lone row"
@@ -187,7 +214,7 @@ fn a_waiting_lone_row_goes_before_a_later_quiet_row() {
 #[test]
 fn a_waiting_lone_row_goes_before_a_later_pooled_row() {
     let _one = one_turn_test();
-    let (ended, began) = after_a_waiting_lone_row(pooled);
+    let (ended, began) = within_limit(|| after_a_waiting_lone_row(pooled));
     assert!(
         began >= ended,
         "the later pooled row went before the lone row"
@@ -211,28 +238,25 @@ fn quiet_rows() -> usize {
 )]
 fn a_lone_row_inside_a_row_gives_the_rows_turn_back() {
     let _one = one_turn_test();
-    let (has_turn, other_has_turn) = std::sync::mpsc::channel();
-    let other = std::thread::spawn(move || {
-        on_a_quiet_machine(|| {
-            has_turn.send(()).expect("the test waits");
-            std::thread::sleep(HOLD);
-            std::time::Instant::now()
-        })
-    });
-    other_has_turn.recv().expect("the other row takes its turn");
-    let (answer, answered) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let inside = on_a_quiet_machine(|| {
+    // A lone row that kept its row's turn would wait for itself until the
+    // limit.
+    let (began, ended, quiet, held) = within_limit(|| {
+        let (has_turn, other_has_turn) = std::sync::mpsc::channel();
+        let other = std::thread::spawn(move || {
+            on_a_quiet_machine(|| {
+                has_turn.send(()).expect("the test waits");
+                std::thread::sleep(HOLD);
+                std::time::Instant::now()
+            })
+        });
+        other_has_turn.recv().expect("the other row takes its turn");
+        let (began, quiet, held) = on_a_quiet_machine(|| {
             let began = with_no_other_row_running(std::time::Instant::now);
             (began, quiet_rows(), HELD.with(std::cell::Cell::get))
         });
-        answer.send(inside).expect("the test waits");
+        let ended = other.join().expect("the other row ends");
+        (began, ended, quiet, held)
     });
-    // A lone row that kept its row's turn would wait for itself forever.
-    let (began, quiet, held) = answered
-        .recv_timeout(std::time::Duration::from_secs(10))
-        .expect("the lone row inside a row ran");
-    let ended = other.join().expect("the other row ends");
     assert!(began >= ended, "the lone row began beside the other row");
     assert_eq!(quiet, 1, "the row did not take its turn again");
     assert_eq!(held, Some(Kind::Quiet));
@@ -243,12 +267,27 @@ fn a_lone_row_inside_a_row_gives_the_rows_turn_back() {
 #[test]
 fn a_lone_row_that_unwinds_inside_a_row_gives_the_turn_back_to_it() {
     let _one = one_turn_test();
-    let (quiet, held) = on_a_quiet_machine(|| {
-        let unwound = std::panic::catch_unwind(|| with_no_other_row_running(|| panic!("unwinds")));
-        assert!(unwound.is_err());
-        (quiet_rows(), HELD.with(std::cell::Cell::get))
+    let (quiet, held) = within_limit(|| {
+        on_a_quiet_machine(|| {
+            let unwound =
+                std::panic::catch_unwind(|| with_no_other_row_running(|| panic!("unwinds")));
+            assert!(unwound.is_err());
+            (quiet_rows(), HELD.with(std::cell::Cell::get))
+        })
     });
     assert_eq!(quiet, 1, "the row did not take its turn again");
     assert_eq!(held, Some(Kind::Quiet));
     assert_eq!(quiet_rows(), 0, "the row's turn was not given back once");
+}
+
+/// A thread whose row has ended holds no turn, so a lone row it asks for
+/// later gives nothing back.
+#[test]
+fn a_row_that_ends_leaves_its_thread_holding_no_turn() {
+    let _one = one_turn_test();
+    let held = within_limit(|| {
+        on_a_quiet_machine(|| ());
+        HELD.with(std::cell::Cell::get)
+    });
+    assert_eq!(held, None);
 }
