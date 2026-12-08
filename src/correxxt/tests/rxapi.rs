@@ -643,9 +643,11 @@ fn a_registered_routine_whose_loader_raises_leaves_no_registration() {
 /// spec: native.calls.condition-object.frames
 ///
 /// The `TRACEBACK` a native call kept belongs to the condition it raised. Where a `START`ed
-/// send fails with such a condition and the message's notifier then fails too, the
-/// untrapped report of the notifier's failure shows the notifier's own levels. Where the
-/// notifier succeeds, the send's own untrapped report keeps the kept `TRACEBACK`.
+/// send fails with such a condition, the send's own untrapped report keeps the kept
+/// `TRACEBACK` (`r[class.message.start.report]`), and where the message's notifier then
+/// fails too, the report of the notifier's failure that follows shows the notifier's own
+/// levels, not the kept ones. The oracle writes the started message's report first and then
+/// the notifier's before it crashes (corpus/oracle-crashes.txt entry 75).
 #[test]
 fn a_failing_notifier_is_reported_without_the_replaced_conditions_traceback() {
     let service = Service::new();
@@ -674,9 +676,16 @@ fn a_failing_notifier_is_reported_without_the_replaced_conditions_traceback() {
     let failing = run("x = 1/0");
     let err = stderr(&failing);
     assert_eq!(stdout(&failing), "main end\n", "{err}");
-    assert!(err.contains("Error 42.3"), "{err}");
-    assert!(err.contains("*-* x = 1/0"), "{err}");
-    assert!(!err.contains("kept line"), "{err}");
+    // A report writes its traceback lines before its error lines, so the send's report ends
+    // with its `Error 40.900` line and the notifier's report is all that follows it.
+    let (send, rest) = err
+        .split_once("Error 40.900:")
+        .expect("the send is reported");
+    let notifier = rest.split_once('\n').map_or("", |(_, after)| after);
+    assert!(send.contains("    99 *-* kept line"), "{err}");
+    assert!(notifier.contains("Error 42.3"), "{err}");
+    assert!(notifier.contains("*-* x = 1/0"), "{err}");
+    assert!(!notifier.contains("kept line"), "{err}");
     let succeeding = run("nop");
     let err = stderr(&succeeding);
     assert_eq!(stdout(&succeeding), "main end\n", "{err}");

@@ -2005,9 +2005,11 @@ sees the error of the `messageComplete`, while `errorCondition` keeps that of
 the message. The error does not become an error of a sent message, which has
 ended without one. When a message that has ended is given a target, the target
 is sent `messageComplete` at once, in the activity that called `notify`. For a
-started message the targets are sent it in the activity that ran the message;
-when that happens relative to the activity that waits for the message is a
-matter of scheduling. For a started message, an error that a `messageComplete`
+started message the targets are sent it in the activity that ran the message.
+Where the message ends without an error, when that happens relative to the
+activity that waits for the message is a matter of scheduling; where it ends
+with one, they are sent it before that activity goes on, once [its
+report](r:class.message.start.report) has been written. For a started message, an error that a `messageComplete`
 raises becomes the error of the message: `hasError` answers 1, `errorCondition`
 answers the condition of that error and `result` raises it, while `hasResult`
 keeps the 1 of the run. The targets after the one that raised it are not sent
