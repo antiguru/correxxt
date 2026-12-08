@@ -573,7 +573,8 @@ impl Interp {
                                         clause,
                                         "TraceClause",
                                     );
-                                    if !stale && !self.take_catch_echo(usize::cast_from(*index)) {
+                                    if !stale && !self.echo_withheld(code, usize::cast_from(*index))
+                                    {
                                         #[cfg(test)]
                                         count_trace_op_echo();
                                         // The indent this clause's own entry
@@ -2062,7 +2063,7 @@ macro_rules! open_clause {
             counted,
         );
         $from = if $stale
-            && !$self.take_catch_echo($index as usize)
+            && !$self.echo_withheld($code, $index as usize)
             && $self.open_with_runtime_trace($source, $clause)
         {
             // Route the refusal through the region's existing cold exit.
@@ -5336,26 +5337,7 @@ impl Interp {
         end: Option<usize>,
         echoed: Option<usize>,
     ) -> Failure {
-        // The first of them past the landing: a run that landed in a CATCH
-        // or FINALLY clause's own instructions meets only what follows them.
-        let landed = self.activation().landed_at().unwrap_or(0);
-        let catch = handlers.and_then(|handlers| {
-            handlers
-                .catches
-                .iter()
-                .copied()
-                .find(|&catch| catch > landed)
-        });
-        let finally = handlers
-            .and_then(|handlers| handlers.finally)
-            .filter(|&finally| finally > landed);
-        let (closer, subcode) = if let Some(catch) = catch {
-            (Some(catch), 8)
-        } else if let Some(finally) = finally {
-            (Some(finally), 12)
-        } else {
-            (end, 1)
-        };
+        let (closer, subcode) = self.closer_of_closed_block(handlers, end);
         if let Some(closer) = closer
             && let Some(instruction) = code.body.instructions.get(closer)
         {
@@ -5378,6 +5360,79 @@ impl Interp {
             self.record_failure_at(source, instruction, indent);
         }
         Raised::syntax(10, subcode, Vec::new()).into()
+    }
+
+    /// The clause that closes a block reached with the block not open, and
+    /// the subcode of the 10 it raises: the first CATCH past the run's
+    /// landing 8, else the FINALLY 12, else the `END` 1. A run that landed in
+    /// a CATCH or FINALLY clause's own instructions meets only what follows
+    /// them.
+    fn closer_of_closed_block(
+        &self,
+        handlers: Option<&Handlers>,
+        end: Option<usize>,
+    ) -> (Option<usize>, u16) {
+        let landed = self.activation().landed_at().unwrap_or(0);
+        let catch = handlers.and_then(|handlers| {
+            handlers
+                .catches
+                .iter()
+                .copied()
+                .find(|&catch| catch > landed)
+        });
+        let finally = handlers
+            .and_then(|handlers| handlers.finally)
+            .filter(|&finally| finally > landed);
+        if let Some(catch) = catch {
+            (Some(catch), 8)
+        } else if let Some(finally) = finally {
+            (Some(finally), 12)
+        } else {
+            (end, 1)
+        }
+    }
+
+    /// Whether the clause at `index` is the `END` or the FINALLY clause of a
+    /// block the run landed in, reached when an earlier clause of the block
+    /// closes it: the body's end jumps past the CATCH clauses to it, but the
+    /// run meets the first CATCH and raises there, so it is not echoed
+    /// (`r[instr.signal.ends]`).
+    #[cold]
+    #[inline(never)]
+    fn passed_by_closer(&self, code: &Code<'_>, index: usize) -> bool {
+        let block = match code.body.instructions.get(index).map(|i| &i.kind) {
+            Some(InstructionKind::End {
+                closes: Some(closes),
+                ..
+            }) => closes.block,
+            Some(InstructionKind::Finally { block: Some(block) }) => *block,
+            _ => return false,
+        };
+        let (handlers, end) = match code.body.instructions.get(block).map(|i| &i.kind) {
+            Some(InstructionKind::Do(body) | InstructionKind::Loop(body)) => {
+                (body.handlers.as_deref(), body.end)
+            }
+            Some(InstructionKind::Select { handlers, end, .. }) => (handlers.as_deref(), *end),
+            _ => return false,
+        };
+        let Some(end) = end else {
+            return false;
+        };
+        self.landed_inside(code, block, end)
+            && self
+                .closer_of_closed_block(handlers, Some(end))
+                .0
+                .is_some_and(|closer| closer < index)
+    }
+
+    /// Whether the echo of the clause at `index`, about to open, is withheld:
+    /// a CATCH clause already echoed as it took its condition
+    /// ([`Interp::take_catch_echo`]), or a clause the run never reaches
+    /// ([`Interp::passed_by_closer`]).
+    #[inline]
+    pub(crate) fn echo_withheld(&mut self, code: &Code<'_>, index: usize) -> bool {
+        self.take_catch_echo(index)
+            || (self.activation().landed_at().is_some() && self.passed_by_closer(code, index))
     }
 
     /// The failure of the clause at `here`, which closes the block opening at
