@@ -1,4 +1,4 @@
-count 172
+count 174
 /* A native argument declared as an object: any object, an array or what
    converts to one, a stem or in a routine a stem's name, an instance of a
    required class, a logical value, and a pointer or its string. What a
@@ -49,6 +49,8 @@ call try "t~pointer('abc')"
 call try "t~pointer(.nil)"
 v = t~pointerstringvalue
 h = substr(v, 3)
+/* r[native.calls.conversion.pointer-string]: each spelling is read as the
+   host's sscanf reads it with 0x%p. */
 call pointer t, 'plain', v
 call pointer t, 'prefix twice', '0x0x'h
 call pointer t, 'upper prefix after', '0x0X'h
