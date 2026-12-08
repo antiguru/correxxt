@@ -11536,17 +11536,18 @@ sig
 </code></pre>
 <h2 id="deviations-9"><a class="header" href="#deviations-9">Deviations</a></h2>
 <div class="rule" id="r-instr.finally.deviation.187"><a href="instructions/finally.html#r-instr.finally.deviation.187">[instr.finally.deviation.187]</a></div>
-<p>The SYNTAX error that an untrapped HALT or NOMETHOD becomes, when a RAISE with
-no RETURN raises it in an internal routine or an INTERPRET, keeps a level in
-its traceback for each internal routine and INTERPRET it leaves, whether or
-not the blocks it leaves there have a FINALLY clause: its position is the line
-of the RAISE, and its traceback starts there and shows each clause at the
-indentation of its block (<a href="instructions/../deviations.html">Deviation 187</a>). Where the error
-leaves a DO, LOOP or SELECT block with a FINALLY clause in those internal
-routines and INTERPRET text, ooRexx drops the levels below the level of the
-outermost such block, so that the position and the first line of the
-traceback are the clause of that level in the block, and shows a clause inside
-such a block at the indentation of the outermost such block around it.</p>
+<p>A SYNTAX error that a RAISE SYNTAX with no RETURN raises in an internal routine
+or an INTERPRET, and the SYNTAX error that an untrapped HALT or NOMETHOD becomes
+when a RAISE with no RETURN raises it there, each keeps a level in its traceback
+for each internal routine and INTERPRET it leaves, whether or not the blocks it
+leaves there have a FINALLY clause: its position is the line of the RAISE, and
+its traceback starts there and shows each clause at the indentation of its block
+(<a href="instructions/../deviations.html">Deviation 187</a>). Where the error leaves a DO, LOOP or SELECT
+block with a FINALLY clause in those internal routines and INTERPRET text,
+ooRexx drops the levels below the level of the outermost such block, so that the
+position and the first line of the traceback are the clause of that level in the
+block, and shows a clause inside such a block at the indentation of the
+outermost such block around it.</p>
 <pre><code class="language-rexx">do
   call r
 catch c = syntax
@@ -11614,6 +11615,54 @@ position 29
     29 *-*       interpret 'raise nomethod'
     10 *-*   call q
 </code></pre>
+<pre><code class="language-rexx">do
+  call r
+catch c = syntax
+  say 'position' c~position
+  do line over c~traceback
+    say line
+  end
+end
+do
+  call q
+catch c = syntax
+  say 'position' c~position
+  do line over c~traceback
+    say line
+  end
+end
+exit
+r:
+  do
+    call s
+  finally
+    nop
+  end
+  return
+s:
+  raise syntax 41.1 array('a')
+q:
+  do
+    interpret "raise syntax 41.1 array('a')"
+  finally
+    nop
+  end
+  return
+</code></pre>
+<pre><code class="language-output">position 26
+    26 *-*         raise syntax 41.1 array('a')
+    20 *-*       call s
+     2 *-*   call r
+position 29
+    29 *-*       raise syntax 41.1 array('a')
+    29 *-*       interpret "raise syntax 41.1 array('a')"
+    10 *-*   call q
+</code></pre>
+<blockquote>
+<p>A SYNTAX error that a RAISE raises keeps the same levels. ooRexx gives the
+positions 20 and 29, drops the first line of each traceback, and shows the
+<code>CALL</code> and the <code>INTERPRET</code> one level less indented.</p>
+</blockquote>
 <div class="rule" id="r-instr.finally.deviation.188"><a href="instructions/finally.html#r-instr.finally.deviation.188">[instr.finally.deviation.188]</a></div>
 <p>A RETURN, EXIT or SIGNAL typed at an interactive pause in a block with a
 FINALLY clause leaves the block as the same instruction in the program does,
@@ -140509,23 +140558,24 @@ feature like one of them, correxxt follows ooRexx's form and the feature
 leaves this Deviation. Ruled by the owner, who also ruled that the faults of
 a feature use codes ooRexx already defines (25.924, and error 15 for
 <code>UNICODE_LITERALS</code>).</p>
-<h2 id="187-traceback-and-position-of-a-halt-or-nomethod-raised-below-a-block-with-finally"><a class="header" href="#187-traceback-and-position-of-a-halt-or-nomethod-raised-below-a-block-with-finally">187. Traceback and position of a HALT or NOMETHOD raised below a block with FINALLY</a></h2>
-<p>The SYNTAX error that an untrapped HALT or NOMETHOD becomes, when a RAISE with
-no RETURN raises it in an internal routine or an INTERPRET, has a traceback
-with a line for each level the error leaves, the level of the RAISE first,
-and its position is the line of the RAISE. Each clause of that traceback shows
-at the indentation of its block, as for any other block. Where the error
-leaves a DO, LOOP or SELECT block with a FINALLY clause in those internal
-routines and that INTERPRET text, ooRexx drops the levels below the level of
-the outermost such block: the traceback starts at the clause of that level
-in the block, and the position of the error, and the
-line its report names, are that clause's. ooRexx also shows a clause of the
-traceback that is inside such a block at the indentation of the outermost
-such block around it. Where the blocks the error leaves have no FINALLY
-clause, and for the blocks of the program, routine or method that the RAISE
-belongs to, the two give the same traceback and position
-(<a href="instructions/finally.html#r-instr.finally.deviation.187">rule</a>). Ruled by the owner on 2026-11-27, and
-for the dropped levels on 2026-12-04 (#1248).</p>
+<h2 id="187-traceback-and-position-of-a-halt-nomethod-or-syntax-raised-below-a-block-with-finally"><a class="header" href="#187-traceback-and-position-of-a-halt-nomethod-or-syntax-raised-below-a-block-with-finally">187. Traceback and position of a HALT, NOMETHOD or SYNTAX raised below a block with FINALLY</a></h2>
+<p>A SYNTAX error that a RAISE SYNTAX with no RETURN raises in an internal routine
+or an INTERPRET, and the SYNTAX error that an untrapped HALT or NOMETHOD becomes
+when a RAISE with no RETURN raises it there, has a traceback with a line for
+each level the error leaves, the level of the RAISE first, and its position is
+the line of the RAISE. Each clause of that traceback shows at the indentation of
+its block, as for any other block. Where the error leaves a DO, LOOP or SELECT
+block with a FINALLY clause in those internal routines and that INTERPRET text,
+ooRexx drops the levels below the level of the outermost such block: the
+traceback starts at the clause of that level in the block, and the position of
+the error, and the line its report names, are that clause's. ooRexx also shows a
+clause of the traceback that is inside such a block at the indentation of the
+outermost such block around it. Where the blocks the error leaves have no
+FINALLY clause, and where they are in the code of the program, <code>::ROUTINE</code> or
+method itself, outside its internal routines and INTERPRET text, the two give
+the same traceback and position (<a href="instructions/finally.html#r-instr.finally.deviation.187">rule</a>). Ruled
+by the owner on 2026-11-27, for the dropped levels on 2026-12-04 (#1248), and
+for SYNTAX on 2026-12-08 (#1414).</p>
 <h2 id="188-the-finally-clause-after-a-return-exit-or-signal-typed-at-a-pause"><a class="header" href="#188-the-finally-clause-after-a-return-exit-or-signal-typed-at-a-pause">188. The FINALLY clause after a RETURN, EXIT or SIGNAL typed at a pause</a></h2>
 <p>A RETURN, EXIT or SIGNAL typed at an interactive trace pause in a block with a
 FINALLY clause leaves the block as the same instruction in the program does:
