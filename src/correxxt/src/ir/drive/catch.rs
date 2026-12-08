@@ -385,8 +385,25 @@ impl Interp {
             }
             return trap;
         }
-        if self.guards_take(frame, condition, code) {
+        if self.guards_take(frame, condition, code) || self.callers_catch(frame, condition, code) {
             return Some(Trap::caught());
+        }
+        trap
+    }
+
+    /// Whether a CATCH clause of a caller of `frame`, an internal routine,
+    /// takes `condition` before a trap does: walking up the internal calls,
+    /// a trap a level set itself comes first, and the walk ends at the first
+    /// level that is not an internal routine (`r[instr.catch.precedence]`).
+    /// The CATCH clauses of `frame` itself are the caller's to ask about.
+    pub(crate) fn callers_catch(
+        &self,
+        frame: &Activation,
+        condition: &[u8],
+        code: RaisedCode<'_>,
+    ) -> bool {
+        if !self.guards_open() {
+            return false;
         }
         let chain: Vec<&Activation> = self
             .frames()
@@ -395,16 +412,16 @@ impl Interp {
         for (at, level) in chain.iter().enumerate() {
             let caller = chain.get(at + 1).copied();
             if level.entry != Entry::InternalCall || own_trap(level, caller, condition) {
-                return trap;
+                return false;
             }
             let Some(caller) = caller else {
-                return trap;
+                return false;
             };
             if self.guards_take(caller, condition, code) {
-                return Some(Trap::caught());
+                return true;
             }
         }
-        trap
+        false
     }
 
     /// Where `failure`, which has left a clause of this level, goes while a
