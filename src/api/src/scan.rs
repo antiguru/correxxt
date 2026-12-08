@@ -45,10 +45,7 @@ mod tests {
     #[test]
     fn the_format_has_one_conversion_and_it_is_a_pointer() {
         let format = FORMAT.to_bytes();
-        let conversions: Vec<&[u8]> = format
-            .split(|byte| *byte == b'%')
-            .skip(1)
-            .collect();
+        let conversions: Vec<&[u8]> = format.split(|byte| *byte == b'%').skip(1).collect();
         assert_eq!(conversions, [&b"p"[..]], "{FORMAT:?}");
     }
 }

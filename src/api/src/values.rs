@@ -1667,4 +1667,3 @@ pub fn from_native(
         Back::Member(convert) | Back::Text(convert) => convert(cx, value),
     }
 }
-
