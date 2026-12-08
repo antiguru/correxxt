@@ -2002,10 +2002,13 @@ ticket.
       say 'close failed'
       raise syntax 40.1
 
-Effect: abort, rc 134, deterministic: 3 of 3 under the standard wrapper at
-r13762. `close failed` is written, then the C++ runtime's "terminate called
-after throwing an instance of 'RexxActivation*'". The method's `CALL ON`
+Effect: abort, rc 134, 3 of 3 at r13762 in the #1409 review, under a memory
+cap that was not recorded, and once more under the standard wrapper's
+`ulimit -v 1048576` in the #1425 review. `close failed` is written, then the
+C++ runtime's "terminate called after throwing an instance of 'RexxActivation*'". The method's `CALL ON`
 handler passes a USER condition on with `RAISE PROPAGATE`, and the stream the
 security manager handed the method raises 40.1 as it is closed when the method
-ends. Found while reviewing #1409. This crate writes `close failed` and the caller traps USER
-DONE (`r[env.security.stream.close.kept]`). No upstream ticket.
+ends. With `SIGNAL ON SYNTAX` in place of `SIGNAL ON ANY` in the caller, the
+program finishes and the caller traps 40.1 (measured once, in the #1425
+review). Found while reviewing #1409. This crate writes `close failed` and the
+caller traps USER DONE (`r[env.security.stream.close.kept]`). No upstream ticket.
