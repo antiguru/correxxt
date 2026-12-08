@@ -235,7 +235,7 @@ pub(super) fn assert_exec_regions_hold_nothing_else(ops: &[Op]) {
         for (offset, op) in inside.iter().enumerate() {
             assert!(
                 matches!(op, Op::Exec { .. } | Op::TraceClause { .. }),
-                "op {} sits in the Exec region of clause {at}, which may hold                  nothing but its echo and the Exec itself",
+                "op {} sits in the Exec region of clause {at}, which may hold nothing but its echo and the Exec itself",
                 at + 1 + offset
             );
         }

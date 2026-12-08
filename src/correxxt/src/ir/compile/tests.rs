@@ -337,7 +337,9 @@ fn a_region_op_naming_a_neighbouring_instruction_is_refused() {
 
 /// An op that drives clauses of its own, inside the region of an `Exec`.
 #[test]
-#[should_panic(expected = "op 2 sits in the Exec region of clause 0")]
+#[should_panic(
+    expected = "op 2 sits in the Exec region of clause 0, which may hold nothing but its echo"
+)]
 fn an_exec_region_holding_an_op_that_drives_clauses_is_refused() {
     assert_exec_regions_hold_nothing_else(&[
         Op::Clause { index: 0, end: 4 },
