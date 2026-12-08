@@ -920,18 +920,18 @@ sig
 ## Deviations
 
 r[instr.finally.deviation.187]
-A SYNTAX error that a RAISE with no RETURN raises in an internal routine or an
-INTERPRET, and the SYNTAX error that an untrapped HALT or NOMETHOD so raised
-becomes, each keeps a level in its traceback for each internal routine and
-INTERPRET it leaves, whether or not the blocks it leaves there have a FINALLY
-clause: its position is the line of the RAISE, and its traceback starts there
-and shows each clause at the indentation of its block ([Deviation
-187](../deviations.md)). Where the error leaves a DO, LOOP or SELECT block with
-a FINALLY clause in those internal routines and INTERPRET text, ooRexx drops
-the levels below the level of the outermost such block, so that the position
-and the first line of the traceback are the clause of that level in the block,
-and shows a clause inside such a block at the indentation of the outermost such
-block around it.
+A SYNTAX error that a RAISE SYNTAX with no RETURN raises in an internal routine
+or an INTERPRET, and the SYNTAX error that an untrapped HALT or NOMETHOD becomes
+when a RAISE with no RETURN raises it there, each keeps a level in its traceback
+for each internal routine and INTERPRET it leaves, whether or not the blocks it
+leaves there have a FINALLY clause: its position is the line of the RAISE, and
+its traceback starts there and shows each clause at the indentation of its block
+([Deviation 187](../deviations.md)). Where the error leaves a DO, LOOP or SELECT
+block with a FINALLY clause in those internal routines and INTERPRET text,
+ooRexx drops the levels below the level of the outermost such block, so that the
+position and the first line of the traceback are the clause of that level in the
+block, and shows a clause inside such a block at the indentation of the
+outermost such block around it.
 
 ```rexx
 do
