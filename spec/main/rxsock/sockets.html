@@ -640,7 +640,8 @@ out-of-band data. A receive on a nonblocking socket without data answers
 <p>A call that waits on a socket, <code>SockAccept</code>, <code>SockConnect</code>, <code>SockRecv</code>,
 <code>SockRecvFrom</code>, <code>SockSend</code>, <code>SockSendTo</code> or <code>SockSelect</code>, lets another activity
 run, and a <code>SockClose</code> or <code>SockSoClose</code> of that socket from another activity
-ends the wait. The call answers without looking at the socket again, since its
+ends the wait, an activity of another interpreter instance of the process
+included. The call answers without looking at the socket again, since its
 number can name another socket by then: a receive answers <code>0</code> and sets its
 variable to the null string, as at the end of the stream; a send answers the
 count it sent where it sent any, and <code>-1</code> with the error <code>9</code> where not; the

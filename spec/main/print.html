@@ -122474,7 +122474,8 @@ out-of-band data. A receive on a nonblocking socket without data answers
 <p>A call that waits on a socket, <code>SockAccept</code>, <code>SockConnect</code>, <code>SockRecv</code>,
 <code>SockRecvFrom</code>, <code>SockSend</code>, <code>SockSendTo</code> or <code>SockSelect</code>, lets another activity
 run, and a <code>SockClose</code> or <code>SockSoClose</code> of that socket from another activity
-ends the wait. The call answers without looking at the socket again, since its
+ends the wait, an activity of another interpreter instance of the process
+included. The call answers without looking at the socket again, since its
 number can name another socket by then: a receive answers <code>0</code> and sets its
 variable to the null string, as at the end of the stream; a send answers the
 count it sent where it sent any, and <code>-1</code> with the error <code>9</code> where not; the
@@ -141193,10 +141194,13 @@ calling it, as at any LEAVE that fails (<a href="instructions/leave.html#r-instr
 Ruled by the owner on 2026-12-05.</p>
 <h2 id="204-a-socket-wait-that-a-close-from-another-activity-ends"><a class="header" href="#204-a-socket-wait-that-a-close-from-another-activity-ends">204. A socket wait that a close from another activity ends</a></h2>
 <p>A call of the <code>rxsock</code> library that waits on a socket lets other activities run,
-and a close of that socket from another of them ends the wait: the call answers
+and a close of that socket from another of them, or from an activity of another
+interpreter instance of the process, ends the wait: the call answers
 as for a closed socket, a receive as at the end of the stream, without looking
 at the socket's number again. ooRexx leaves the call waiting after the close
-(<a href="rxsock/sockets.html#r-rxsock.sockets.deviation.204">rule</a>). Ruled by the owner on 2026-12-04.</p>
+(<a href="rxsock/sockets.html#r-rxsock.sockets.deviation.204">rule</a>). Ruled by the owner on 2026-12-04 for
+a close from another activity of the same instance, and widened to a close from
+another interpreter instance on 2026-12-08 (#1448).</p>
 <h2 id="205-no-notice-for-a-typed-lines-halt-inside-a-block-that-catches-syntax-or-any"><a class="header" href="#205-no-notice-for-a-typed-lines-halt-inside-a-block-that-catches-syntax-or-any">205. No notice for a typed line's HALT inside a block that catches SYNTAX or ANY</a></h2>
 <p>The SYNTAX error that an untrapped HALT or NOMETHOD raised by a line typed
 at an interactive trace pause becomes is reported at the pause, and the pause
