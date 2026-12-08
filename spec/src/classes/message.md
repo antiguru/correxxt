@@ -1737,6 +1737,31 @@ raised 97.1
 m~result(1) => 93.902
 ```
 
+```rexx
+m = .t~new~start('run')
+do
+  say m~result
+catch syntax
+  say 'caught' rc
+end
+signal on syntax name s
+say m~result
+exit
+s: say 'trapped' rc sigl
+::class t
+::method run
+  signal on syntax name s
+  call inner
+  exit
+inner: return 1/0
+s: raise propagate
+```
+
+```output
+caught 42
+trapped 42 8
+```
+
 r[class.message.result.changed]
 The SYNTAX error that `result` raises again is made from the `CODE` and the
 `ADDITIONAL` that the object `errorCondition` answers holds at that time,
