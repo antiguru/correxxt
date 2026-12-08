@@ -45,9 +45,8 @@ fn the_library_carries_no_interpreter_code() {
     let found: Vec<(String, &str)> = table
         .lines()
         .flat_map(|line| {
-            correxxt_crates(line)
+            refused_crates(line)
                 .into_iter()
-                .filter(|name| !LINKED_CRATES.contains(&name.as_str()))
                 .map(move |name| (name, line))
         })
         .take(3)
@@ -59,6 +58,15 @@ fn the_library_carries_no_interpreter_code() {
 /// conversions they use. Every other crate whose name starts with `correxxt` is the interpreter
 /// or its API client.
 const LINKED_CRATES: [&str; 2] = ["correxxt_api", "correxxt_cast"];
+
+/// The crates a symbol on `line` names that the library must not hold: those whose name starts
+/// with `correxxt` and that are not in [`LINKED_CRATES`].
+fn refused_crates(line: &str) -> Vec<String> {
+    correxxt_crates(line)
+        .into_iter()
+        .filter(|name| !LINKED_CRATES.contains(&name.as_str()))
+        .collect()
+}
 
 /// The names of the crates whose name starts with `correxxt` that a symbol on `line` names. A
 /// crate root is written as its length then its name (`8correxxt`): in v0 mangling after the
@@ -137,8 +145,40 @@ fn every_correxxt_crate_a_symbol_names_is_found() {
         correxxt_crates("_ZN4core3ptr45drop_in_place$LT$correxxt_lib..Thing$GT$17h0123E"),
         ["correxxt_lib"]
     );
+    // A crate root with no disambiguator, right after its `C`.
+    assert_eq!(
+        correxxt_crates("_RNvC13correxxt_core4body"),
+        ["correxxt_core"]
+    );
     // A name that only contains `correxxt` inside another identifier is no crate.
     assert!(correxxt_crates("_RNvCsabc_3foo14notcorrexxt_ab").is_empty());
+    // A module named `correxxt_num`, whose length follows the previous segment's name, is no
+    // crate.
+    assert!(correxxt_crates("_RNvNtCsabc_3foo12correxxt_num3bar").is_empty());
+    // A length that runs past the identifier into a `$`-escape names no crate.
+    assert!(correxxt_crates("_ZN12correxxt$u20$x3barE").is_empty());
+    // A legacy written-out name with no `..` after it is no path, so no crate.
+    assert!(correxxt_crates("_ZN3foo$LT$correxxt_word$GT$17h0123E").is_empty());
+}
+
+/// The library may hold the crates of [`LINKED_CRATES`] and no other crate whose name starts
+/// with `correxxt`.
+#[test]
+fn only_the_linked_crates_are_allowed() {
+    assert!(refused_crates("_RNvNtCs1a2b3c4d5e6_12correxxt_api4load4open").is_empty());
+    assert!(refused_crates("_RNvNtCs1a2b3c4d5e6_13correxxt_cast4cast7from_u8").is_empty());
+    assert_eq!(
+        refused_crates("_RNvCsabc_12correxxt_num3add"),
+        ["correxxt_num"]
+    );
+    assert_eq!(
+        refused_crates("_ZN8correxxt2ir7compile17h0123456789abcdefE"),
+        ["correxxt"]
+    );
+    assert_eq!(
+        refused_crates("_RNvCsabc_15correxxt_apix_x3foo"),
+        ["correxxt_apix_x"]
+    );
 }
 
 #[test]
