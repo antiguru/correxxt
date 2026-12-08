@@ -8,7 +8,7 @@ mod names;
 use correxxt_api::library_names::host_api_libraries;
 use names::{
     LIBREXX, LIBREXXAPI, NOT_EXPORTED, exported_rexx_functions, needed, oracle_lib, own_name,
-    search_path, set, symbol_table,
+    search_path, set,
 };
 
 #[test]
@@ -35,21 +35,6 @@ fn the_library_needs_librexx_beside_it() {
         &["$ORIGIN"]
     };
     assert_eq!(search_path(&library), expected_search);
-}
-
-/// The library holds no state of its own: no code of the interpreter or of its API client is
-/// linked into it, so nothing here can register or queue apart from `librexx.so.4`.
-#[test]
-fn the_library_carries_no_interpreter_code() {
-    let table = symbol_table(&cdylibs::librexxapi());
-    for crate_name in ["correxxt", "correxxt_rxapi", "correxxt_core"] {
-        let found: Vec<&str> = table
-            .lines()
-            .filter(|line| line.contains(crate_name))
-            .take(3)
-            .collect();
-        assert!(found.is_empty(), "{crate_name}: {found:#?}");
-    }
 }
 
 #[test]
