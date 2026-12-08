@@ -1137,18 +1137,18 @@
 <a href=#1137 id=1137 data-nosnippet>1137</a>            interp.set_native_entry(object, MESSAGE_RESULT, value);
 <a href=#1138 id=1138 data-nosnippet>1138</a>            <span class="prelude-val">None
 <a href=#1139 id=1139 data-nosnippet>1139</a>        </span>}
-<a href=#1140 id=1140 data-nosnippet>1140</a>        <span class="prelude-val">Err</span>(Failure::Raised(raised)) =&gt; {
-<a href=#1141 id=1141 data-nosnippet>1141</a>            interp.activity.failed_sends.push(object);
-<a href=#1142 id=1142 data-nosnippet>1142</a>            <span class="prelude-val">Some</span>(raised)
-<a href=#1143 id=1143 data-nosnippet>1143</a>        }
-<a href=#1144 id=1144 data-nosnippet>1144</a>        <span class="prelude-val">Err</span>(other) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(other),
-<a href=#1145 id=1145 data-nosnippet>1145</a>    };
-<a href=#1146 id=1146 data-nosnippet>1146</a>    <span class="kw">let </span>failed = outcome.is_some();
-<a href=#1147 id=1147 data-nosnippet>1147</a>    interp.message_outcomes.insert(object, outcome);
-<a href=#1148 id=1148 data-nosnippet>1148</a>    interp.message_completed(object);
-<a href=#1149 id=1149 data-nosnippet>1149</a>    <span class="kw">if </span>!failed {
-<a href=#1150 id=1150 data-nosnippet>1150</a>        interp.notify_parties(object)<span class="question-mark">?</span>;
-<a href=#1151 id=1151 data-nosnippet>1151</a>    }
+<a href=#1140 id=1140 data-nosnippet>1140</a>        <span class="comment">// The message reads as not run until the failure is settled, once
+<a href=#1141 id=1141 data-nosnippet>1141</a>        // its report has been written (`r[class.message.start.report]`).
+<a href=#1142 id=1142 data-nosnippet>1142</a>        </span><span class="prelude-val">Err</span>(Failure::Raised(raised)) =&gt; {
+<a href=#1143 id=1143 data-nosnippet>1143</a>            interp.activity.failed_sends.push(object);
+<a href=#1144 id=1144 data-nosnippet>1144</a>            interp.unsettled_sends.insert(object, raised);
+<a href=#1145 id=1145 data-nosnippet>1145</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(object));
+<a href=#1146 id=1146 data-nosnippet>1146</a>        }
+<a href=#1147 id=1147 data-nosnippet>1147</a>        <span class="prelude-val">Err</span>(other) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(other),
+<a href=#1148 id=1148 data-nosnippet>1148</a>    };
+<a href=#1149 id=1149 data-nosnippet>1149</a>    interp.message_outcomes.insert(object, outcome);
+<a href=#1150 id=1150 data-nosnippet>1150</a>    interp.message_completed(object);
+<a href=#1151 id=1151 data-nosnippet>1151</a>    interp.notify_parties(object)<span class="question-mark">?</span>;
 <a href=#1152 id=1152 data-nosnippet>1152</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(object))
 <a href=#1153 id=1153 data-nosnippet>1153</a>}
 <a href=#1154 id=1154 data-nosnippet>1154</a>

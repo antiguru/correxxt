@@ -1424,6 +1424,39 @@ names is the case of <a href="../deviations.html#67-the-line-a-started-messages-
 report often names the line of the activity that waits for the message, and
 the report of correxxt names the line that raised the error.</p>
 </blockquote>
+<div class="rule" id="r-class.message.start.report"><a href="#r-class.message.start.report">[class.message.start.report]</a></div>
+<p>The report of a started message's error is written before the message ends.
+While its lines are written, through the <a href="../instructions/trace.html#r-instr.trace.destination">trace
+destination</a> as for any error report,
+<code>completed</code> and <code>hasError</code> answer 0; once the whole report has been written,
+the message holds its error, the objects that <code>notify</code> named are sent
+<code>messageComplete</code>, and an activity that waits for the message goes on. So the
+destination cannot wait for that message itself: such a wait is one that
+nothing can end, which <a href="../concurrency/activities.html#r-conc.activities.deviation.20">Deviation 20</a> refuses.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.echo~new)
+m = .message~new(.worker~new, 'divide')
+.local~msg = m
+m~notify(.party~new)
+m~start
+m~wait
+say 'main goes on' m~completed m~hasError
+::class worker
+::method divide
+  x = 1/0
+::class party inherit MessageNotification
+::method messageComplete
+  say 'party notified'
+::class echo
+::method lineout
+  say 'report line' .local~msg~completed .local~msg~hasError
+  return 0
+</code></pre>
+<pre><code class="language-output">report line 0 0
+report line 0 0
+report line 0 0
+party notified
+main goes on 1 1
+</code></pre>
 <div class="rule" id="r-class.message.startwith"><a href="#r-class.message.startwith">[class.message.startwith]</a></div>
 <p><code>startWith(target, array)</code> is <code>start</code> with the arguments in an array, as
 <code>sendWith</code> is <code>send</code>: the arguments always replace those of the message, the
@@ -1954,9 +1987,11 @@ sees the error of the <code>messageComplete</code>, while <code>errorCondition</
 the message. The error does not become an error of a sent message, which has
 ended without one. When a message that has ended is given a target, the target
 is sent <code>messageComplete</code> at once, in the activity that called <code>notify</code>. For a
-started message the targets are sent it in the activity that ran the message;
-when that happens relative to the activity that waits for the message is a
-matter of scheduling. For a started message, an error that a <code>messageComplete</code>
+started message the targets are sent it in the activity that ran the message.
+Where the message ends without an error, when that happens relative to the
+activity that waits for the message is a matter of scheduling; where it ends
+with one, they are sent it before that activity goes on, once <a href="#r-class.message.start.report">its
+report</a> has been written. For a started message, an error that a <code>messageComplete</code>
 raises becomes the error of the message: <code>hasError</code> answers 1, <code>errorCondition</code>
 answers the condition of that error and <code>result</code> raises it, while <code>hasResult</code>
 keeps the 1 of the run. The targets after the one that raised it are not sent
