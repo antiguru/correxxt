@@ -46,7 +46,7 @@ fn a_version_line_without_that_date_shape_is_kept_whole() {
 }
 
 /// How long the first of two rows holds its turn in the turn tests.
-const HELD: std::time::Duration = std::time::Duration::from_millis(300);
+const HOLD: std::time::Duration = std::time::Duration::from_millis(300);
 
 /// The turn tests share the process's [`ROWS`], so they run one at a time:
 /// a lone row one test asks for would otherwise wait on another test's rows.
@@ -69,7 +69,7 @@ fn pooled<T>(body: impl FnOnce() -> T) -> T {
 type Row = fn(Box<dyn FnOnce() -> std::time::Instant>) -> std::time::Instant;
 
 /// Runs `first` on another thread with a body that holds its turn for
-/// [`HELD`], then `second` once `first` has its turn, and answers when
+/// [`HOLD`], then `second` once `first` has its turn, and answers when
 /// `first`'s body ended and when `second`'s began.
 #[expect(
     clippy::disallowed_methods,
@@ -80,7 +80,7 @@ fn turn_order(first: Row, second: Row) -> (std::time::Instant, std::time::Instan
     let held = std::thread::spawn(move || {
         first(Box::new(move || {
             has_turn.send(()).expect("the test waits");
-            std::thread::sleep(HELD);
+            std::thread::sleep(HOLD);
             std::time::Instant::now()
         }))
     });
@@ -147,7 +147,7 @@ fn after_a_waiting_lone_row(running: Row) -> (std::time::Instant, std::time::Ins
         .expect("the running row takes its turn");
     let lone = std::thread::spawn(|| {
         with_no_other_row_running(|| {
-            std::thread::sleep(HELD);
+            std::thread::sleep(HOLD);
             std::time::Instant::now()
         })
     });
@@ -162,7 +162,7 @@ fn after_a_waiting_lone_row(running: Row) -> (std::time::Instant, std::time::Ins
     let later = std::thread::spawn(move || running(Box::new(std::time::Instant::now)));
     // The later row has asked for its turn once it waits or has begun;
     // either way the release below cannot come before its ask is decided.
-    std::thread::sleep(HELD);
+    std::thread::sleep(HOLD);
     release.send(()).expect("the running row waits");
     first.join().expect("the running row ends");
     let ended = lone.join().expect("the lone row ends");
@@ -194,20 +194,61 @@ fn a_waiting_lone_row_goes_before_a_later_pooled_row() {
     );
 }
 
-/// A row's turn marks its thread as inside a row, and a lone row asked for
-/// on a thread so marked is refused. The mark is set here by hand, with no
-/// turn held, so that a lone row that is not refused starts at once rather
-/// than waiting for a row that never ends.
+/// The quiet rows running, read under the lock.
+fn quiet_rows() -> usize {
+    ROWS.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .quiet
+}
+
+/// A lone row asked for inside a quiet row gives that row's turn back while
+/// it waits and runs, so it waits for the other quiet row only, and the
+/// quiet row holds its turn again after.
 #[test]
-fn a_lone_row_inside_a_row_is_refused() {
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the turns order real threads, so they are timed by the real clock"
+)]
+fn a_lone_row_inside_a_row_gives_the_rows_turn_back() {
     let _one = one_turn_test();
-    let marked = on_a_quiet_machine(|| IN_A_ROW.with(std::cell::Cell::get));
-    assert!(marked, "a quiet row's turn did not mark its thread");
-    let refused = std::thread::spawn(|| {
-        IN_A_ROW.with(|held| held.set(true));
-        std::panic::catch_unwind(|| with_no_other_row_running(|| ())).is_err()
-    })
-    .join()
-    .expect("the thread ends");
-    assert!(refused, "a lone row inside a row was not refused");
+    let (has_turn, other_has_turn) = std::sync::mpsc::channel();
+    let other = std::thread::spawn(move || {
+        on_a_quiet_machine(|| {
+            has_turn.send(()).expect("the test waits");
+            std::thread::sleep(HOLD);
+            std::time::Instant::now()
+        })
+    });
+    other_has_turn.recv().expect("the other row takes its turn");
+    let (answer, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let inside = on_a_quiet_machine(|| {
+            let began = with_no_other_row_running(std::time::Instant::now);
+            (began, quiet_rows(), HELD.with(std::cell::Cell::get))
+        });
+        answer.send(inside).expect("the test waits");
+    });
+    // A lone row that kept its row's turn would wait for itself forever.
+    let (began, quiet, held) = answered
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("the lone row inside a row ran");
+    let ended = other.join().expect("the other row ends");
+    assert!(began >= ended, "the lone row began beside the other row");
+    assert_eq!(quiet, 1, "the row did not take its turn again");
+    assert_eq!(held, Some(Kind::Quiet));
+}
+
+/// A lone row inside a row that unwinds still leaves the row holding its
+/// turn, which the row then gives back once.
+#[test]
+fn a_lone_row_that_unwinds_inside_a_row_gives_the_turn_back_to_it() {
+    let _one = one_turn_test();
+    let (quiet, held) = on_a_quiet_machine(|| {
+        let unwound = std::panic::catch_unwind(|| with_no_other_row_running(|| panic!("unwinds")));
+        assert!(unwound.is_err());
+        (quiet_rows(), HELD.with(std::cell::Cell::get))
+    });
+    assert_eq!(quiet, 1, "the row did not take its turn again");
+    assert_eq!(held, Some(Kind::Quiet));
+    assert_eq!(quiet_rows(), 0, "the row's turn was not given back once");
 }

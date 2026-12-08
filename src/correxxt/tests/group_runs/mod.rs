@@ -926,7 +926,7 @@ fn row_in_both_modes(
     let (mut judged, mut hung) = judge();
     if (!judged.1 || !hung.is_empty()) && WALL_CLOCK.contains(&row.as_str()) {
         eprintln!("wall-clock rerun: {row}: {} {hung:?}", judged.0);
-        (judged, hung) = judge();
+        (judged, hung) = with_no_other_row_running(judge);
         judged.0.push_str(" (wall-clock rerun)");
     }
     if sleep_duration_row {
