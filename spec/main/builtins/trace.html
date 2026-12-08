@@ -308,7 +308,8 @@ caller's setting, and the caller has its own back when the routine returns,
 whatever the routine set. A method, and a <a href="../directives/routine.html#r-dir.routine.create"><code>::ROUTINE</code></a>,
 starts with <code>N</code> whatever the caller's setting is, and its setting is lost on
 return as well. Code run by INTERPRET shares the setting of the code that runs
-it.</p>
+it, also when a condition ends the text (<a href="../instructions/interpret.html#r-instr.interpret.deviation.207">Deviation
+207</a>).</p>
 <pre><code class="language-rexx">call trace 'E'
 call plain
 say 'caller' trace()

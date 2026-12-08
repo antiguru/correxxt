@@ -374,7 +374,8 @@ return address()
 <div class="rule" id="r-bif.address.scope.interpret"><a href="#r-bif.address.scope.interpret">[bif.address.scope.interpret]</a></div>
 <p>Code run by <a href="../instructions/interpret.html#r-instr.interpret.scope">INTERPRET</a> shares the environment of the
 code that runs it: a setting made there is still in effect after the INTERPRET
-ends.</p>
+ends, also when a condition ends it (<a href="../instructions/interpret.html#r-instr.interpret.deviation.207">Deviation
+207</a>).</p>
 <pre><code class="language-rexx">address outer
 interpret 'address inner'
 say address()

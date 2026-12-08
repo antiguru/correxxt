@@ -1639,6 +1639,17 @@ of several kinds or answer with no error
 (<a href="classes/timespan.html#r-class.timespan.deviation.206">rule</a>,
 <a href="classes/datetime.html#r-class.datetime.deviation.206">rule</a>). Ruled by the owner on 2026-12-08
 (#1401, #1432 and #1433).</p>
+<h2 id="207-trace-and-address-after-interpret-text-that-a-condition-ends"><a class="header" href="#207-trace-and-address-after-interpret-text-that-a-condition-ends">207. TRACE and ADDRESS after INTERPRET text that a condition ends</a></h2>
+<p>A TRACE or ADDRESS setting that the text of an INTERPRET makes stays in force
+when a condition or an EXIT ends the text: in a CATCH or FINALLY clause that
+the end of the text runs, at the label of a <code>SIGNAL ON</code> trap and after them.
+ooRexx puts back the settings from before the INTERPRET in the CATCH and
+FINALLY clauses that the end of the text runs, and in the code after a CATCH
+clause. Where a <code>SIGNAL ON</code> trap takes the condition, it keeps the text's
+settings at the trap and in the FINALLY clauses on the way to it, unless the
+condition is a <code>SYNTAX</code> that a RAISE instruction raised
+(<a href="instructions/interpret.html#r-instr.interpret.deviation.207">rule</a>). Ruled by the owner on 2026-12-08
+(#1389).</p>
 
                     </main>
 
