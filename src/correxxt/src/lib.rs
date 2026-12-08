@@ -1491,8 +1491,8 @@ struct Interp {
     activities: scheduler::Activities,
     /// The programs the library bootstrap loaded, in load order.
     library_programs: Vec<ProgramId>,
-    /// The library classes whose instance methods check their receiver and
-    /// the scope they run in on entry (`Interp::check_library_receiver`):
+    /// The library classes whose instance methods check the scope they run
+    /// in on entry (`Interp::check_library_receiver`):
     /// for each, the program and the range of its directives that the
     /// `::CLASS` directive owns.
     checked_methods: Vec<CheckedMethods>,
