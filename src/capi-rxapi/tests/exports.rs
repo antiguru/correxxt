@@ -42,58 +42,103 @@ fn the_library_needs_librexx_beside_it() {
 #[test]
 fn the_library_carries_no_interpreter_code() {
     let table = symbol_table(&cdylibs::librexxapi());
-    for crate_name in ["correxxt", "correxxt_rxapi", "correxxt_core"] {
-        let found: Vec<&str> = table
-            .lines()
-            .filter(|line| names_crate(line, crate_name))
-            .take(3)
-            .collect();
-        assert!(found.is_empty(), "{crate_name}: {found:#?}");
-    }
+    let found: Vec<(String, &str)> = table
+        .lines()
+        .flat_map(|line| {
+            correxxt_crates(line)
+                .into_iter()
+                .filter(|name| !LINKED_CRATES.contains(&name.as_str()))
+                .map(move |name| (name, line))
+        })
+        .take(3)
+        .collect();
+    assert!(found.is_empty(), "{found:#?}");
 }
 
-/// Whether a mangled symbol on `line` has `crate_name` as a path segment. Both manglings write a
-/// segment as its length then its name (`8correxxt`), after a letter or `_` and never after a
-/// digit, so a crate whose name only starts with `crate_name` (`correxxt_api`, a dependency the
-/// library may keep local copies of generic code from) does not match.
-fn names_crate(line: &str, crate_name: &str) -> bool {
-    let segment = format!("{}{crate_name}", crate_name.len());
-    line.match_indices(&segment).any(|(at, _)| {
-        !line[..at]
-            .chars()
-            .next_back()
-            .is_some_and(|before| before.is_ascii_digit())
-    })
+/// The workspace crates whose code the library may hold: the API structs it forwards and the
+/// conversions they use. Every other crate whose name starts with `correxxt` is the interpreter
+/// or its API client.
+const LINKED_CRATES: [&str; 2] = ["correxxt_api", "correxxt_cast"];
+
+/// The names of the crates whose name starts with `correxxt` that a symbol on `line` names. A
+/// crate root is written as its length then its name (`8correxxt`): in v0 mangling after the
+/// `C` of a crate root or the `_` that ends its disambiguator, in legacy mangling after the `N`
+/// that opens the path. A type in a legacy symbol's generic arguments or trait impl is written
+/// out instead, with `..` between its segments and after a `$`-escape such as `$LT$`
+/// (`_$LT$correxxt_api..Foo$u20$as$u20$...`).
+fn correxxt_crates(line: &str) -> Vec<String> {
+    let bytes = line.as_bytes();
+    let ident = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+    let mut names = Vec::new();
+    for (at, _) in line.match_indices("correxxt") {
+        let digits = bytes[..at]
+            .iter()
+            .rev()
+            .take_while(|b| b.is_ascii_digit())
+            .count();
+        let before = at.checked_sub(digits + 1).map(|index| bytes[index]);
+        if digits > 0 && matches!(before, Some(b'C' | b'_' | b'N')) {
+            let length: usize = line[at - digits..at].parse().unwrap_or(0);
+            if let Some(name) = line.get(at..at + length)
+                && name.bytes().all(ident)
+            {
+                names.push(name.to_owned());
+            }
+        } else if digits == 0 && before == Some(b'$') {
+            let length = bytes[at..].iter().take_while(|&&b| ident(b)).count();
+            if line[at + length..].starts_with("..") {
+                names.push(line[at..at + length].to_owned());
+            }
+        }
+    }
+    names
 }
 
 #[test]
-fn a_crate_matches_by_its_whole_segment() {
-    // Symbols of crates whose names start with a listed one: the first is of the kind that made
-    // the substring match fail (#1380), a `core` generic instantiated in `correxxt_api` and kept
-    // as a local copy.
+fn every_correxxt_crate_a_symbol_names_is_found() {
+    // A `core` generic instantiated in `correxxt_api` and kept as a local copy, the kind of
+    // symbol that a match on the name `correxxt` alone refused.
     let api = "    90: 00000000000271f0   186 FUNC    LOCAL  DEFAULT   15 \
                _RINvNtNtCs8uuN1nrGffB_4core4sync6atomic11atomic_loadmKb0_ECs6wsDBqNfPks_12correxxt_api";
-    let cast = "_RNvNtCs1a2b3c4d5e6_13correxxt_cast4cast7from_u8";
-    // A longer name that starts with a listed one and whose length ends in the listed one's.
-    let longer = "_RNvCsabc_18correxxt_rxapi_sys3foo";
-    for crate_name in ["correxxt", "correxxt_rxapi", "correxxt_core"] {
-        assert!(!names_crate(api, crate_name), "{crate_name}");
-        assert!(!names_crate(longer, crate_name), "{crate_name}");
-        assert!(!names_crate(cast, crate_name), "{crate_name}");
-    }
-    // The interpreter's own code, in each mangling.
-    assert!(names_crate(
-        "_RNvNtCs6wsDBqNfPks_8correxxt2ir7compile",
-        "correxxt"
-    ));
-    assert!(names_crate(
-        "_ZN8correxxt2ir7compile17h0123456789abcdefE",
-        "correxxt"
-    ));
-    assert!(names_crate(
-        "_RNvCsabc_13correxxt_core4body",
-        "correxxt_core"
-    ));
+    assert_eq!(correxxt_crates(api), ["correxxt_api"]);
+    assert_eq!(
+        correxxt_crates("_RNvNtCs1a2b3c4d5e6_13correxxt_cast4cast7from_u8"),
+        ["correxxt_cast"]
+    );
+    // The interpreter and its dependencies, in each mangling.
+    assert_eq!(
+        correxxt_crates("_RNvNtCs6wsDBqNfPks_8correxxt2ir7compile"),
+        ["correxxt"]
+    );
+    assert_eq!(
+        correxxt_crates("_ZN8correxxt2ir7compile17h0123456789abcdefE"),
+        ["correxxt"]
+    );
+    assert_eq!(
+        correxxt_crates("_RNvCsabc_13correxxt_core4body"),
+        ["correxxt_core"]
+    );
+    assert_eq!(
+        correxxt_crates("_RNvCsabc_12correxxt_num3add"),
+        ["correxxt_num"]
+    );
+    assert_eq!(
+        correxxt_crates("_RNvCsabc_18correxxt_rxapi_sys3foo"),
+        ["correxxt_rxapi_sys"]
+    );
+    // A legacy trait impl and generic argument, whose types are not length-prefixed.
+    assert_eq!(
+        correxxt_crates(
+            "_ZN79_$LT$correxxt_parse..Token$u20$as$u20$core..fmt..Debug$GT$3fmt17h0123E"
+        ),
+        ["correxxt_parse"]
+    );
+    assert_eq!(
+        correxxt_crates("_ZN4core3ptr45drop_in_place$LT$correxxt_lib..Thing$GT$17h0123E"),
+        ["correxxt_lib"]
+    );
+    // A name that only contains `correxxt` inside another identifier is no crate.
+    assert!(correxxt_crates("_RNvCsabc_3foo14notcorrexxt_ab").is_empty());
 }
 
 #[test]
