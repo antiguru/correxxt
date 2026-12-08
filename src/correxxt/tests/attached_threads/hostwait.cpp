@@ -19,10 +19,11 @@
 //   creating thread waits for it outside any call. The thread prints what the routine answered,
 //   whether the call left a condition and what `.environment~ran` holds, and detaches. The
 //   creating thread then calls `Terminate`.
-// * `nested`: as `attached`, but the creating thread meanwhile calls a routine that waits on an
-//   event semaphore. Once its own call has answered, the attached thread clears the condition and
-//   posts the semaphore. The creating thread prints what its routine answered, and calls
-//   `Terminate`.
+// * `nested`: as `attached`, but the creating thread meanwhile calls a routine that posts a second
+//   event semaphore and waits on the first, and the attached thread calls its routine only once
+//   the second is posted. Once its own call has answered, the attached thread clears the condition
+//   and posts the first semaphore. The creating thread prints what its routine answered, and
+//   calls `Terminate`.
 // * `stall`: the host creates an instance and makes an event semaphore in it. One thread attaches
 //   and calls a routine that waits on the semaphore, and another waits `<ms>` milliseconds,
 //   attaches and posts it, while the creating thread waits for both outside any call. Then it
@@ -225,7 +226,25 @@ static void call_self_waiter(RexxInstance *instance)
     context->DetachThread();
 }
 
-static void call_self_waiter_then_post(RexxInstance *instance, RexxObjectPtr semaphore)
+// Whether the event semaphore `entered` is posted within ten seconds, asking it once a
+// millisecond. Each ask is a call of its own that returns at once.
+static bool await_posted(RexxThreadContext *context, RexxObjectPtr entered)
+{
+    for (int tries = 0; tries < 10000; tries++)
+    {
+        logical_t posted = 0;
+        RexxObjectPtr answer = context->SendMessage0(entered, "ISPOSTED");
+        if (answer != NULLOBJECT && context->Logical(answer, &posted) && posted)
+        {
+            return true;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return false;
+}
+
+static void call_self_waiter_then_post(RexxInstance *instance, RexxObjectPtr semaphore,
+                                       RexxObjectPtr entered)
 {
     RexxThreadContext *context = NULL;
     if (!instance->AttachThread(&context))
@@ -233,6 +252,15 @@ static void call_self_waiter_then_post(RexxInstance *instance, RexxObjectPtr sem
         printf("attach failed\n");
         fflush(stdout);
         return;
+    }
+    // The creating thread's routine posts `entered` as it begins, so the call below arrives
+    // inside that routine, never before it: a call that arrived first would run that routine on
+    // top of this call's wait, and the routine's wait for the post below would never end
+    // (`r[native.threads.attach.deviation.178]`).
+    if (!await_posted(context, entered))
+    {
+        printf("the routine did not begin\n");
+        fflush(stdout);
     }
     RexxRoutineObject routine = context->NewRoutine("SELFWAIT", self_waiter, strlen(self_waiter));
     RexxObjectPtr result = context->CallRoutine(routine, context->NewArray(0));
@@ -255,10 +283,13 @@ static int nested_self_wait()
     }
     RexxObjectPtr semaphore = context->SendMessage0(context->FindClass("EVENTSEMAPHORE"), "NEW");
     semaphore = context->RequestGlobalReference(semaphore);
-    const char *source = "use arg semaphore\nsemaphore~wait\nreturn 'posted'\n";
+    RexxObjectPtr entered = context->SendMessage0(context->FindClass("EVENTSEMAPHORE"), "NEW");
+    entered = context->RequestGlobalReference(entered);
+    const char *source =
+        "use arg semaphore, entered\nentered~post\nsemaphore~wait\nreturn 'posted'\n";
     RexxRoutineObject routine = context->NewRoutine("WAITER", source, strlen(source));
-    RexxArrayObject arguments = context->ArrayOfOne(semaphore);
-    std::thread caller(call_self_waiter_then_post, instance, semaphore);
+    RexxArrayObject arguments = context->ArrayOfTwo(semaphore, entered);
+    std::thread caller(call_self_waiter_then_post, instance, semaphore, entered);
     RexxObjectPtr result = context->CallRoutine(routine, arguments);
     printf("routine %s\n", result == NULLOBJECT ? "(none)" : context->CString(result));
     fflush(stdout);
