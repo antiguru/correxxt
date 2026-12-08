@@ -565,7 +565,7 @@ impl SocketWait {
 /// waits on, the mark that it was closed, which the wait then ends on, and
 /// how its helper is told to stop, where it has one. A close in one
 /// interpreter instance ends the waits of every instance of the process,
-/// which share the descriptors (`r[rxsock.sockets.close]`).
+/// which share the descriptors (`r[rxsock.sockets.deviation.204]`).
 struct CloseMark {
     sockets: Box<[SocketId]>,
     closed: AtomicBool,
@@ -596,10 +596,13 @@ fn mark_parked(polls: &[PollRequest]) -> Arc<CloseMark> {
 }
 
 /// Marks every parked wait of the process that waits on `socket` as ended
-/// by a close of it, and tells its helper to stop: a closed descriptor
-/// leaves the reactor's interest list without an event. Each wakes when
-/// its wait's end is posted: a receive answers the end of the stream.
-pub(crate) fn end_waits_on(socket: SocketId) {
+/// by a close of it, tells its helper to stop, and runs `close`, the close
+/// itself: a closed descriptor leaves the reactor's interest list without an
+/// event. Each wakes when its wait's end is posted: a receive answers the end
+/// of the stream. The registry stays locked until `close` has run, so a wait
+/// that would park on `socket` after the scan parks only once the descriptor
+/// is closed, and finds it so, rather than waiting on it for good.
+pub(crate) fn end_waits_on<T>(socket: SocketId, close: impl FnOnce() -> T) -> T {
     let mut parked = parked();
     parked.retain(|weak| {
         let Some(mark) = weak.upgrade() else {
@@ -617,6 +620,7 @@ pub(crate) fn end_waits_on(socket: SocketId) {
         }
         true
     });
+    close()
 }
 
 /// What waits for a socket wait off the baton: the token its end is posted
@@ -1197,8 +1201,8 @@ pub(crate) fn socket_new(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result
 pub(crate) fn close(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjRef> {
     check_arity(args, 1)?;
     let fd = socket_arg(interp, args)?;
-    end_waits_on(fd);
-    Ok(code(interp, rxsock_sys::close(fd)))
+    let closed = end_waits_on(fd, || rxsock_sys::close(fd));
+    Ok(code(interp, closed))
 }
 
 pub(crate) fn shutdown(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjRef> {

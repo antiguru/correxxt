@@ -1880,7 +1880,9 @@ and a close of that socket from another of them, or from an activity of another
 interpreter instance of the process, ends the wait: the call answers
 as for a closed socket, a receive as at the end of the stream, without looking
 at the socket's number again. ooRexx leaves the call waiting after the close
-([rule](r:rxsock.sockets.deviation.204)). Ruled by the owner on 2026-12-04.
+([rule](r:rxsock.sockets.deviation.204)). Ruled by the owner on 2026-12-04 for
+a close from another activity of the same instance; the close from another
+interpreter instance awaits the owner's ruling (#1448).
 
 ## 205. No notice for a typed line's HALT inside a block that catches SYNTAX or ANY
 
