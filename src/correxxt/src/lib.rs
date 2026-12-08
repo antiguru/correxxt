@@ -1491,6 +1491,10 @@ struct Interp {
     activities: scheduler::Activities,
     /// The programs the library bootstrap loaded, in load order.
     library_programs: Vec<ProgramId>,
+    /// The library program and the range of its directives that the
+    /// `::CLASS TimeSpan` directive owns: a method body in that range checks
+    /// its receiver on entry (`Interp::check_timespan_receiver`).
+    timespan_methods: Option<(ProgramId, std::ops::Range<usize>)>,
     /// The name a program compiled from method source text reports under.
     compiled_method_names: FxHashMap<ProgramId, Box<[u8]>>,
     /// Whether any object has been given a method of its own, which is what
@@ -2175,6 +2179,25 @@ fn external_trace_of(environment: &[(Vec<u8>, Vec<u8>)]) -> bool {
         .is_some_and(|(_, value)| value.eq_ignore_ascii_case(b"ON"))
 }
 
+/// The directives of `program` that its `::CLASS TimeSpan` owns: the ones
+/// after that directive and before the next `::CLASS`, or `None` where the
+/// program declares no such class.
+fn timespan_directives(program: &Program) -> Option<std::ops::Range<usize>> {
+    use correxxt_parse::DirectiveKind;
+    let directives = &program.directives;
+    let start = 1 + directives
+        .iter()
+        .position(|directive| match &directive.kind {
+            DirectiveKind::Class(class) => class.name.eq_ignore_ascii_case(b"TIMESPAN"),
+            _ => false,
+        })?;
+    let end = directives[start..]
+        .iter()
+        .position(|directive| matches!(directive.kind, DirectiveKind::Class(_)))
+        .map_or(directives.len(), |offset| start + offset);
+    Some(start..end)
+}
+
 /// The directories `LD_LIBRARY_PATH` names in `environment`.
 ///
 /// The process loader read that variable before any interpreter existed, so a
@@ -2544,6 +2567,7 @@ impl Interp {
             pinning: pinning::Pinning::default(),
             activities: scheduler::Activities::new(thread_table),
             library_programs: Vec::new(),
+            timespan_methods: None,
             method_bodies: MethodBodies::default(),
             compiled_method_names: FxHashMap::default(),
             object_methods: false,
@@ -2878,6 +2902,9 @@ impl Interp {
         // can turn a miss into a hit and shadow an earlier answer.
         self.invalidate_rexx_class_cache();
         self.library_programs.push(program_id);
+        if self.timespan_methods.is_none() {
+            self.timespan_methods = timespan_directives(&parsed).map(|range| (program_id, range));
+        }
         let package = self.held_package_object(Package::Program(program_id));
         // Rooted for the whole of the bootstrap: `call_context` is not walked
         // by the collector.
@@ -3673,6 +3700,7 @@ impl Interp {
                 pinning: _,
             activities,
             library_programs: _,
+            timespan_methods: _,
             compiled_method_names: _,
             object_methods: _,
             // A lookup index holding objects it does not keep: a swept one

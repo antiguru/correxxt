@@ -2,7 +2,7 @@
 element: "TimeSpan"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > TimeSpan Class; Builtin Classes > Utility Classes > TimeSpan Class > init; Builtin Classes > Utility Classes > TimeSpan Class > fromCivilTime (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromDays (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromHours (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromLongTime (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromMicroseconds (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromMinutes (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromNormalTime (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromSeconds (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > fromStringFormat (Class Method); Builtin Classes > Utility Classes > TimeSpan Class > Arithmetic Methods; Builtin Classes > Utility Classes > TimeSpan Class > addDays; Builtin Classes > Utility Classes > TimeSpan Class > addHours; Builtin Classes > Utility Classes > TimeSpan Class > addMicroseconds; Builtin Classes > Utility Classes > TimeSpan Class > addMinutes; Builtin Classes > Utility Classes > TimeSpan Class > addSeconds; Builtin Classes > Utility Classes > TimeSpan Class > addWeeks; Builtin Classes > Utility Classes > TimeSpan Class > compareTo; Builtin Classes > Utility Classes > TimeSpan Class > days; Builtin Classes > Utility Classes > TimeSpan Class > duration; Builtin Classes > Utility Classes > TimeSpan Class > hashCode; Builtin Classes > Utility Classes > TimeSpan Class > hours; Builtin Classes > Utility Classes > TimeSpan Class > makeString; Builtin Classes > Utility Classes > TimeSpan Class > microseconds; Builtin Classes > Utility Classes > TimeSpan Class > minutes; Builtin Classes > Utility Classes > TimeSpan Class > seconds; Builtin Classes > Utility Classes > TimeSpan Class > sign; Builtin Classes > Utility Classes > TimeSpan Class > string; Builtin Classes > Utility Classes > TimeSpan Class > totalDays; Builtin Classes > Utility Classes > TimeSpan Class > totalHours; Builtin Classes > Utility Classes > TimeSpan Class > totalMicroseconds; Builtin Classes > Utility Classes > TimeSpan Class > totalMinutes; Builtin Classes > Utility Classes > TimeSpan Class > totalSeconds"
-deviations: [109, 126, 127, 130, 131, 132, 133, 163, 183]
+deviations: [109, 126, 127, 130, 131, 132, 133, 163, 183, 206]
 ---
 
 # TimeSpan
@@ -2020,4 +2020,65 @@ failed: say condition('o')~code 'reads:' strip(.local~reads)
 00:00:01.000001 reads: 1
 88.907 reads: 1 24
 88.902 reads: bad
+```
+
+r[class.timespan.deviation.206]
+A method of an instance of `TimeSpan`, given to an object that is no
+`TimeSpan` by `define`, `setMethod`, `enhanced` or `run` and run there, raises
+`SYNTAX 98.907` before it does anything else, at the clause that sent the
+message ([Deviation 206](../deviations.md)). The check sends the receiver
+nothing, and an instance of a subclass of `TimeSpan` is a `TimeSpan`. The
+methods of the class itself, such as `fromDays`, are not checked. ooRexx reads
+such a receiver as a span: most of the methods raise one of `SYNTAX 40.11`,
+`41.1`, `88.914`, `93.943`, `93.948` and `97.1` from inside the class, and
+`totalMicroseconds`, `compareTo` and `hashCode` answer with no error.
+
+```rexx
+signal on syntax name bad
+k = .object~subclass('K')
+k~define('DAYS', .timespan~method('DAYS'))
+k~define('ISA', 'say "isA sent"; return .true')
+d = .table~new
+d['ADDMINUTES'] = .timespan~method('ADDMINUTES')
+say .st~new(90000000000)~days
+say .directory~enhanced(d)~addMinutes(10)
+exit
+bad: say 'SYNTAX' condition('o')~code condition('o')~position
+  signal on syntax name bad2
+  say k~new~days
+  exit
+bad2: say 'SYNTAX' condition('o')~code condition('o')~position
+::class st subclass timespan
+```
+
+```output no-oracle
+1
+SYNTAX 98.907 8
+SYNTAX 98.907 12
+```
+
+```rexx
+o = .w~new
+call show "o~borrow('STRING', .timespan~method('STRING'))"
+call show 'o~string'
+call show "o~runIt(.timespan~method('HOURS'))"
+exit
+show:
+  signal on syntax name failed
+  interpret 'say' arg(1)
+  return
+failed: say '=>' condition('o')~code
+  return
+::class w
+::method borrow
+  self~setMethod(arg(1), arg(2))
+  return 'set'
+::method runIt
+  return self~run(arg(1))
+```
+
+```output no-oracle
+set
+=> 98.907
+=> 98.907
 ```

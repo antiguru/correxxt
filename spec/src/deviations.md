@@ -1892,3 +1892,12 @@ the error ends that code on both engines. ooRexx shows no notice
 for the line there; the CATCH clause does not run and the pause goes on there
 too ([rule](r:env.debugging.deviation.205)). Ruled by the owner on
 2026-12-05.
+
+## 206. A TimeSpan method run on an object that is no TimeSpan
+
+A method of an instance of `TimeSpan` that `define`, `setMethod`, `enhanced`
+or `run` gives to an object that is no `TimeSpan`, and that is run there,
+raises `SYNTAX 98.907` before it does anything else. ooRexx reads the object as
+a span, and its methods raise errors of several kinds or answer with no
+error ([rule](r:class.timespan.deviation.206)). Ruled by the
+owner on 2026-12-08 (#1401).
