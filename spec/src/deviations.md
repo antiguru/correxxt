@@ -1876,7 +1876,8 @@ Ruled by the owner on 2026-12-05.
 ## 204. A socket wait that a close from another activity ends
 
 A call of the `rxsock` library that waits on a socket lets other activities run,
-and a close of that socket from another of them ends the wait: the call answers
+and a close of that socket from another of them, or from an activity of another
+interpreter instance of the process, ends the wait: the call answers
 as for a closed socket, a receive as at the end of the stream, without looking
 at the socket's number again. ooRexx leaves the call waiting after the close
 ([rule](r:rxsock.sockets.deviation.204)). Ruled by the owner on 2026-12-04.

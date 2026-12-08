@@ -2096,19 +2096,6 @@ impl Interp {
         }
     }
 
-    /// Tells the socket wait of each idle activity that waits on `socket` to stop, so that
-    /// a close of it from the running activity ends those waits: a closed descriptor
-    /// leaves the reactor's interest list without an event. Each wakes when its wait's end
-    /// is posted: a receive answers the end of the stream.
-    #[cfg(any(unix, windows))]
-    pub(crate) fn end_socket_waits_on(&mut self, socket: crate::builtin::rxsock_sys::SocketId) {
-        for idle in self.activities.idle.iter_mut().flatten() {
-            if crate::builtin::rxsock::close_wait_on(&mut idle.activity, socket) {
-                crate::builtin::rxsock::cancel_helper(&idle.activity);
-            }
-        }
-    }
-
     /// Files the completions posted since the last drain.
     pub(crate) fn drain_completions(&mut self, at: DrainAt) {
         let posted = self.timer.drain();

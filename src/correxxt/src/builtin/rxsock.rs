@@ -28,7 +28,8 @@ use correxxt_cast::CastTruncate;
 
 use rustix::fd::{AsFd as _, BorrowedFd, IntoRawFd as _, OwnedFd};
 use std::net::{Ipv4Addr, SocketAddrV4};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
 use correxxt_api::callbacks::Surface as _;
@@ -546,8 +547,76 @@ pub(crate) struct SocketWait {
     /// What waits for the sockets off the baton -- the reactor or a pool
     /// thread -- where something does.
     helper: Option<Helper>,
-    /// Another activity closed a socket of the wait, which then ends.
-    closed: bool,
+    /// Where a close of one of its sockets marks the wait, from any
+    /// interpreter instance of the process, once it is parked.
+    close: Option<Arc<CloseMark>>,
+}
+
+impl SocketWait {
+    /// Whether a close of one of its sockets ended the wait.
+    fn closed(&self) -> bool {
+        self.close
+            .as_ref()
+            .is_some_and(|close| close.closed.load(Ordering::Acquire))
+    }
+}
+
+/// What a close of a socket finds of a parked wait on it: the sockets it
+/// waits on, the mark that it was closed, which the wait then ends on, and
+/// how its helper is told to stop, where it has one. A close in one
+/// interpreter instance ends the waits of every instance of the process,
+/// which share the descriptors (`r[rxsock.sockets.close]`).
+struct CloseMark {
+    sockets: Box<[SocketId]>,
+    closed: AtomicBool,
+    stop: Mutex<Option<Arc<Stop>>>,
+}
+
+/// The parked socket waits of the process, each while its wait lives.
+static PARKED: Mutex<Vec<Weak<CloseMark>>> = Mutex::new(Vec::new());
+
+fn parked() -> MutexGuard<'static, Vec<Weak<CloseMark>>> {
+    PARKED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Registers a parked wait on `polls` with the process, for a close of one
+/// of them to find.
+fn mark_parked(polls: &[PollRequest]) -> Arc<CloseMark> {
+    let mark = Arc::new(CloseMark {
+        sockets: polls.iter().map(|&(socket, _)| socket).collect(),
+        closed: AtomicBool::new(false),
+        stop: Mutex::new(None),
+    });
+    let mut parked = parked();
+    parked.retain(|weak| weak.strong_count() > 0);
+    parked.push(Arc::downgrade(&mark));
+    mark
+}
+
+/// Marks every parked wait of the process that waits on `socket` as ended
+/// by a close of it, and tells its helper to stop: a closed descriptor
+/// leaves the reactor's interest list without an event. Each wakes when
+/// its wait's end is posted: a receive answers the end of the stream.
+pub(crate) fn end_waits_on(socket: SocketId) {
+    let mut parked = parked();
+    parked.retain(|weak| {
+        let Some(mark) = weak.upgrade() else {
+            return false;
+        };
+        if mark.sockets.contains(&socket) {
+            mark.closed.store(true, Ordering::Release);
+            let stop = mark
+                .stop
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(stop) = stop.as_ref() {
+                stop.cancel();
+            }
+        }
+        true
+    });
 }
 
 /// What waits for a socket wait off the baton: the token its end is posted
@@ -556,7 +625,7 @@ pub(crate) struct SocketWait {
 struct Helper {
     token: u64,
     ended: bool,
-    stop: Stop,
+    stop: Arc<Stop>,
 }
 
 /// How a [`Helper`] is told to stop.
@@ -661,7 +730,7 @@ fn wait_over(interp: &mut Interp) -> bool {
     };
     // A closed socket's number can name another socket by now: the wait
     // ends without looking at it.
-    if wait.closed || wait.deadline.is_some_and(|deadline| now >= deadline) {
+    if wait.closed() || wait.deadline.is_some_and(|deadline| now >= deadline) {
         return true;
     }
     if !any_ready(&wait.polls) {
@@ -755,18 +824,6 @@ pub(crate) fn helper_ended(activity: &mut crate::activity::Activity, token: u64)
     }
 }
 
-/// Marks `activity`'s socket wait, where it waits on `socket`, as ended by a close of it,
-/// and answers whether it was.
-pub(crate) fn close_wait_on(activity: &mut crate::activity::Activity, socket: SocketId) -> bool {
-    match activity.socket_wait.as_mut() {
-        Some(wait) if wait.polls.iter().any(|&(polled, _)| polled == socket) => {
-            wait.closed = true;
-            true
-        }
-        _ => false,
-    }
-}
-
 /// Tells `activity`'s socket wait's thread, if it has one, to stop.
 pub(crate) fn cancel_helper(activity: &crate::activity::Activity) {
     if let Some(helper) = activity
@@ -804,6 +861,17 @@ fn start_helper(interp: &mut Interp) -> bool {
         return false;
     };
     if let Some(wait) = interp.activity.socket_wait.as_mut() {
+        let stop = Arc::new(stop);
+        if let Some(close) = &wait.close {
+            *close
+                .stop
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::clone(&stop));
+            // A close that came before the helper started finds it now.
+            if close.closed.load(Ordering::Acquire) {
+                stop.cancel();
+            }
+        }
         wait.helper = Some(Helper {
             token,
             ended: false,
@@ -895,8 +963,9 @@ fn wait_off_baton(
 /// Parks the running call until `wait`'s sockets are ready or its deadline
 /// passes, then answers what [`resume`] does; `stems` are the stems the
 /// finishing call writes, kept rooted meanwhile.
-fn park(interp: &mut Interp, wait: SocketWait, stems: &[Option<ObjRef>]) -> Result<ObjRef> {
+fn park(interp: &mut Interp, mut wait: SocketWait, stems: &[Option<ObjRef>]) -> Result<ObjRef> {
     let receiver = interp.new_array(stems);
+    wait.close = Some(mark_parked(&wait.polls));
     interp.activity.socket_wait = Some(Box::new(wait));
     let reason = if start_helper(interp) {
         ParkReason::Socket
@@ -944,6 +1013,7 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
     // After a close from another activity, the calls that would look at the
     // socket again answer what they answer for a closed one, without doing
     // so: its number can name another socket by now.
+    let closed = wait.closed();
     let answered = match wait.op {
         // A send a halt ends answers what it sent before it, as any send
         // ended after some has gone; the HALT is raised after the call.
@@ -967,7 +1037,7 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             // after half a second.
             let accepted = match accepted {
                 Some(accepted) => accepted,
-                None if wait.closed => Err(EBADF),
+                None if closed => Err(EBADF),
                 None => try_accept(fd),
             };
             let target = stem(interp, 0, prefix);
@@ -977,7 +1047,7 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             // Not writable is the deadline: `SO_SNDTIMEO` 500 then a
             // `SockConnect` that cannot complete gives -1 with `errno` 115
             // after half a second, and the connection goes on.
-            let result = if wait.closed {
+            let result = if closed {
                 Err(EBADF)
             } else if any_ready(&[(fd, rxsock_sys::CONNECT_WAIT_EVENTS)]) {
                 with_socket(fd, |socket| finish_connect(socket, to))
@@ -988,7 +1058,7 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
         }
         // A close from another activity ends the wait as the end of the
         // stream: the socket class shuts the socket down before closing it.
-        Pending::Recv { var, .. } if wait.closed => {
+        Pending::Recv { var, .. } if closed => {
             let empty = interp.text(b"");
             interp.set_context_variable(&var, empty);
             number(interp, 0)
@@ -1020,7 +1090,7 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             let result = match failed {
                 Some(errno) => Err(errno),
                 None if sent >= bytes.len() => Ok(0),
-                None if wait.closed => Err(EBADF),
+                None if closed => Err(EBADF),
                 None if sent > 0 && holds_error(fd) => Ok(0),
                 None => with_socket(fd, |socket| {
                     send_now(socket, &bytes[sent..], flags, target.as_ref())
@@ -1028,7 +1098,7 @@ fn resume(interp: &mut Interp, receiver: ObjRef) -> Result<Option<ObjRef>> {
             };
             answer(interp, sent_in_all(sent, result))
         }
-        Pending::Select { .. } if wait.closed => answer(interp, Err(EBADF)),
+        Pending::Select { .. } if closed => answer(interp, Err(EBADF)),
         Pending::Select { sets } => {
             let mut sets = sets;
             for (index, set) in sets.iter_mut().enumerate() {
@@ -1127,7 +1197,7 @@ pub(crate) fn socket_new(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result
 pub(crate) fn close(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjRef> {
     check_arity(args, 1)?;
     let fd = socket_arg(interp, args)?;
-    interp.end_socket_waits_on(fd);
+    end_waits_on(fd);
     Ok(code(interp, rxsock_sys::close(fd)))
 }
 
@@ -1191,7 +1261,7 @@ pub(crate) fn connect(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<Ob
     match begun {
         Ok(Some(to)) => {
             let wait = SocketWait {
-                closed: false,
+                close: None,
                 polls: vec![(fd, rxsock_sys::CONNECT_WAIT_EVENTS)],
                 deadline: socket_deadline(interp, fd, rustix::net::sockopt::Timeout::Send),
                 helper: None,
@@ -1275,7 +1345,7 @@ pub(crate) fn accept(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<Obj
     };
     let Some(accepted) = accepted else {
         let wait = SocketWait {
-            closed: false,
+            close: None,
             polls: vec![(fd, PollFlags::IN)],
             deadline: socket_deadline(interp, fd, rustix::net::sockopt::Timeout::Recv),
             helper: None,
@@ -1703,7 +1773,7 @@ fn send_data(
     park(
         interp,
         SocketWait {
-            closed: false,
+            close: None,
             polls: vec![(fd, PollFlags::OUT)],
             deadline: socket_deadline(interp, fd, rustix::net::sockopt::Timeout::Send),
             helper: None,
@@ -1873,7 +1943,7 @@ fn receive(interp: &mut Interp, args: &[Option<ObjRef>], from: bool) -> Result<O
     if waits {
         let deadline = socket_deadline(interp, fd, rustix::net::sockopt::Timeout::Recv);
         let wait = SocketWait {
-            closed: false,
+            close: None,
             polls: vec![(fd, PollFlags::IN)],
             deadline,
             helper: None,
@@ -2168,7 +2238,7 @@ pub(crate) fn select(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<Obj
         .map(|set| set.as_ref().map(|set| set.stem.object))
         .collect();
     let wait = SocketWait {
-        closed: false,
+        close: None,
         polls,
         deadline,
         helper: None,

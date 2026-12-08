@@ -426,6 +426,53 @@ fn a_closed_wait_does_not_act_on_a_reused_number() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A close in one interpreter instance ends another instance's wait on that socket, as one
+/// from another activity of the same instance does: the two instances run in this process,
+/// each on a thread of its own, and share its descriptors. The waiting instance hands the
+/// listening socket's number over in a file; the other closes it, and the waiting accept
+/// answers -1 with `EBADF` (`r[rxsock.sockets.close]`). The wait is bounded, so a wait that
+/// goes on fails the test rather than hanging it.
+#[test]
+fn a_close_in_another_instance_ends_the_wait() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("rxsock-waits-instances-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the probe directory");
+    let file = dir.join("socket.txt");
+    let file = file.to_str().expect("a UTF-8 path");
+    let waiter = format!(
+        "{LISTEN}call lineout '{file}', s\ncall lineout '{file}'\n\
+         r = SockAccept(s)\nsay r errno\n::requires 'rxsock' LIBRARY\n"
+    );
+    let closer = format!(
+        "do while stream('{file}', 'c', 'query exists') == ''\n  call SysSleep 0.05\nend\n\
+         s = linein('{file}')\ncall SysSleep 0.5\nsay SockClose(s)\n\
+         ::requires 'rxsock' LIBRARY\n"
+    );
+    let (sent, answered) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let outcome = correxxt::run_program(
+            "waiter.rex",
+            waiter.into_bytes(),
+            correxxt::Invocation::none(),
+        );
+        let _ = sent.send(outcome.stdout);
+    });
+    let closed = correxxt::run_program(
+        "closer.rex",
+        closer.into_bytes(),
+        correxxt::Invocation::none(),
+    );
+    assert_eq!(String::from_utf8_lossy(&closed.stdout), "0\n");
+    let waited = answered
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the close ends the other instance's wait");
+    let waited = String::from_utf8_lossy(&waited);
+    let port = waited.lines().next().unwrap_or_default();
+    assert_eq!(waited, format!("{port}\n-1 9\n"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// A halt reaches every activity waiting on a socket: with a hundred
 /// receives and a `SockSelect` with no timeout all waiting at once, SIGINT
 /// ends the program within half a second.

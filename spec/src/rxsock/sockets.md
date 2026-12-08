@@ -533,7 +533,8 @@ r[rxsock.sockets.deviation.204]
 A call that waits on a socket, `SockAccept`, `SockConnect`, `SockRecv`,
 `SockRecvFrom`, `SockSend`, `SockSendTo` or `SockSelect`, lets another activity
 run, and a `SockClose` or `SockSoClose` of that socket from another activity
-ends the wait. The call answers without looking at the socket again, since its
+ends the wait, an activity of another interpreter instance of the process
+included. The call answers without looking at the socket again, since its
 number can name another socket by then: a receive answers `0` and sets its
 variable to the null string, as at the end of the stream; a send answers the
 count it sent where it sent any, and `-1` with the error `9` where not; the
