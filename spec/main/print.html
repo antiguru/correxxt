@@ -17527,7 +17527,10 @@ condition is still the line of the original RAISE, and that of a propagated
 SYNTAX is the line of the clause in the caller, which is also <code>SIGL</code>. A RETURN
 or EXIT value on the clause is the value that the code hands back, as <a href="instructions/raise.html#r-instr.raise.leave">the
 rule for leaving</a> says, and <a href="instructions/raise.html#r-instr.raise.deviation.65">the Deviation on
-values</a> says what the condition holds of it.</p>
+values</a> says what the condition holds of it.
+Where no trap takes a propagated SYNTAX, its report names the line of that
+clause in the caller, also where the error was raised in an internal routine of
+the code, as the fifth example shows.</p>
 <pre><code class="language-rexx">signal on syntax name top
 call r
 say 'not reached'
@@ -17587,6 +17590,25 @@ raise propagate
 </code></pre>
 <pre><code class="language-output rc=215">start
 h SYNTAX
+</code></pre>
+<p class="example-status">Exit code 215.</p>
+<pre><code class="language-rexx">.traceoutput~destination(.majorLine~new)
+say .worker~new~run
+::class majorLine
+::method lineout
+  use arg line
+  parse var line 'Error ' n ' running ' . ' line ' at ':'
+  if at \= '' then .output~lineout('Error' n 'reported at line' at)
+  return 0
+::class worker
+::method run
+  signal on syntax name s
+  call inner
+  exit
+inner: say 1 + "a"
+s: raise propagate
+</code></pre>
+<pre><code class="language-output rc=215">Error 41 reported at line 2
 </code></pre>
 <p class="example-status">Exit code 215.</p>
 <div class="rule" id="r-instr.raise.propagate.traceback"><a href="instructions/raise.html#r-instr.raise.propagate.traceback">[instr.raise.propagate.traceback]</a></div>
