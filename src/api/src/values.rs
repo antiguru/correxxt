@@ -785,6 +785,7 @@ pub enum TakeFor {
 }
 
 pub use crate::ffi::HostRef;
+pub use crate::scan::pointer_string;
 
 /// What one native call's conversions read and write.
 pub struct Conversion<'a> {
@@ -1665,76 +1666,4 @@ pub fn from_native(
         Back::Refused => Err(Failure::ResultSignature),
         Back::Member(convert) | Back::Text(convert) => convert(cx, value),
     }
-}
-
-/// What `sscanf(text, "0x%p", &pointer)` reads, or `None` where it converts
-/// nothing.
-///
-/// glibc reads `%p` as `%x` does, through `strtoul`: blanks, a sign, an
-/// optional `0x` or `0X`, then hex digits; a value past the range reads as the
-/// largest, and a `-` negates any other. It also spells the null pointer
-/// `(nil)` and reads that spelling back. For example, over the address
-/// `TestPointerStringValue` answers: `0x0x<hex>`, `0x-<complement>` and
-/// trailing junk convert to it; `0X<hex>`, a leading blank, `0x0x` alone and
-/// `0x--1` refuse; `0x0` converts to something else. Measured, `sscanf` itself:
-/// `0x(nil)`, `0x (nil)`, `0x(NIL)`, `0x(nil)zz`, `0x0x(nil)` and `0x0X(nil)`
-/// read a null pointer, where `0x-(nil)`, `0x+(nil)`, `0x(nil`, `0x( nil)`,
-/// `0x(nil )` and `0x0x (nil)` convert nothing.
-pub fn pointer_string(text: &[u8]) -> Option<usize> {
-    let text = text.split(|byte| *byte == 0).next().unwrap_or_default();
-    let mut rest = text.strip_prefix(b"0x")?;
-    while let [b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r', tail @ ..] = rest {
-        rest = tail;
-    }
-    let signed = matches!(rest, [b'-' | b'+', ..]);
-    let negative = match rest {
-        [b'-', tail @ ..] => {
-            rest = tail;
-            true
-        }
-        [b'+', tail @ ..] => {
-            rest = tail;
-            false
-        }
-        _ => false,
-    };
-    if !signed && is_nil_spelling(rest) {
-        return Some(0);
-    }
-    if let [b'0', b'x' | b'X', tail @ ..] = rest {
-        rest = tail;
-        if !rest.first().is_some_and(u8::is_ascii_hexdigit) {
-            if !signed && is_nil_spelling(rest) {
-                return Some(0);
-            }
-            return None;
-        }
-    }
-    let digits: Vec<u8> = rest
-        .iter()
-        .copied()
-        .take_while(u8::is_ascii_hexdigit)
-        .collect();
-    if digits.is_empty() {
-        return None;
-    }
-    let read = digits.iter().try_fold(0usize, |value, digit| {
-        let digit = match digit {
-            b'0'..=b'9' => digit - b'0',
-            b'a'..=b'f' => digit - b'a' + 10,
-            _ => digit - b'A' + 10,
-        };
-        value.checked_mul(16)?.checked_add(usize::from(digit))
-    });
-    Some(match read {
-        None => usize::MAX,
-        Some(value) if negative => value.wrapping_neg(),
-        Some(value) => value,
-    })
-}
-
-/// Whether `text` opens with the `(nil)` glibc prints for a null pointer,
-/// which it matches without regard to case.
-fn is_nil_spelling(text: &[u8]) -> bool {
-    matches!(text.get(..b"(nil)".len()), Some(head) if head.eq_ignore_ascii_case(b"(nil)"))
 }

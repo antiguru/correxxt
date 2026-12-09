@@ -11,4 +11,5 @@ pub mod layout;
 pub mod library_names;
 pub mod load;
 pub mod redirect;
+mod scan;
 pub mod values;

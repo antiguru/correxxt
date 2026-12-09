@@ -76,6 +76,7 @@ fn only_the_granted_module_may_say_unsafe() {
         vec![
             "src/api/src/ffi.rs".to_string(),
             "src/api/src/load.rs".to_string(),
+            "src/api/src/scan.rs".to_string(),
             "src/capi/src/exports.rs".to_string(),
             "src/capi/src/rexxapi_exports.rs".to_string(),
             "src/capi-rxapi/src/exports.rs".to_string(),
@@ -108,6 +109,7 @@ fn only_the_granted_module_may_say_unsafe() {
         vec![
             "src/api/src/ffi.rs".to_string(),
             "src/api/src/load.rs".to_string(),
+            "src/api/src/scan.rs".to_string(),
             "src/capi/src/exports.rs".to_string(),
             "src/capi/src/rexxapi_exports.rs".to_string(),
             "src/capi-rxapi/src/exports.rs".to_string(),
