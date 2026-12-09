@@ -682,9 +682,9 @@ and `CONDITION` is `SYNTAX`; for a message that no method of the target
 understands `CODE` is `97.1` and the last item of the entry `ADDITIONAL` is the
 name, which says what the target did not understand. Where no level
 positions the error, as for one that `RAISE PROPAGATE` passed on out of the
-method that `start` ran, the object has no `POSITION`, `PROGRAM` or `PACKAGE`,
-as [the unpositioned rule](r:cond.information.object.unpositioned) says. It
-takes no argument.
+method that `start` ran, the object has no `POSITION` or `PACKAGE`, and its
+`PROGRAM` is as [the unpositioned rule](r:cond.information.object.unpositioned)
+says. It takes no argument.
 
 ```rexx
 t = .t~new
