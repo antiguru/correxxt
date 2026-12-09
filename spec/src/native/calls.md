@@ -329,6 +329,30 @@ handler USER N2ZQFOO desc extra CALL
 after
 ```
 
+r[native.calls.condition.syntax]
+A `SYNTAX` condition cannot be raised by name, since the name gives it no error
+number: the routine raises `SYNTAX 93.984` instead, whatever the case of the
+name, and that error is raised in the caller when the call returns, as [the
+raise rule](r:native.calls.raise) says, with no substitutions. A routine raises
+a `SYNTAX` error by its number, or from a condition object as [the next
+rule](r:native.calls.condition-object) says.
+
+```rexx
+do name over .array~of('SYNTAX', 'syntax')
+  do
+    say fxcondition(name, 'desc', 'extra')
+  catch c = syntax
+    say name c~code c~additional~items
+  end
+end
+::requires 'specfixture' LIBRARY
+```
+
+```output
+SYNTAX 93.984 0
+syntax 93.984 0
+```
+
 r[native.calls.condition.frames]
 The condition object that a `CALL ON` or `SIGNAL ON` trap gets for such a
 condition is made while the routine's call is still under way: its
@@ -459,6 +483,55 @@ returned Array
 caught Array Array
 returned
 42.3 String
+```
+
+r[native.calls.condition-object.checks]
+A condition object that describes no condition raises an error in place of a
+condition, `SYNTAX 93.983`, raised in the caller when the call returns. Its
+`ADDITIONAL` holds the name of the entry at fault and what the entry must be:
+`CONDITION` and `a string` when the Directory has no `CONDITION` entry or one
+that is not a string; for a `SYNTAX` condition, `CODE` and `a valid error number
+for a SYNTAX condition` when the `CODE` entry is missing, is not a string or is
+not of the form of [the number of RAISE SYNTAX](r:instr.raise.number), and
+`ADDITIONAL` and `an array for a SYNTAX condition` when the `ADDITIONAL` entry
+is present and not an `Array`. The `CODE` is checked before the `ADDITIONAL`.
+
+```rexx
+d = .directory~new
+call try d
+d~condition = .array~new
+call try d
+d = .directory~new
+d~condition = 'SYNTAX'
+call try d
+d~code = 'abc'
+call try d
+d~code = .array~of('40.1')
+call try d
+d~code = '40.1'
+d~additional = 'x'
+call try d
+d~code = 'abc'
+call try d
+exit
+try: procedure
+  do
+    call fxconditionobject arg(1)
+  catch c = syntax
+    say c~code c~additional~makeString('l', ' | ')
+  end
+  return
+::requires 'specfixture' LIBRARY
+```
+
+```output
+93.983 CONDITION | a string
+93.983 CONDITION | a string
+93.983 CODE | a valid error number for a SYNTAX condition
+93.983 CODE | a valid error number for a SYNTAX condition
+93.983 CODE | a valid error number for a SYNTAX condition
+93.983 ADDITIONAL | an array for a SYNTAX condition
+93.983 CODE | a valid error number for a SYNTAX condition
 ```
 
 r[native.calls.condition-object.entries]

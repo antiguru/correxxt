@@ -90,7 +90,8 @@ impl Surface for Interp {
         result: Option<ObjRef>,
     ) {
         let name = name.to_ascii_uppercase();
-        // `RaiseCondition` has no error number to give a `SYNTAX` condition.
+        // `RaiseCondition` has no error number to give a `SYNTAX` condition
+        // (`r[native.calls.condition.syntax]`).
         if name == b"SYNTAX" {
             self.hold_raised(Raised::raise_condition_syntax(), None, None, None);
             return;
@@ -849,7 +850,8 @@ impl Surface for Interp {
     /// The condition a copy of `condition` describes, with its description,
     /// additional information, result and `RC`; a `SYNTAX` one by its `CODE`,
     /// with the `RC`, `ERRORTEXT` and `MESSAGE` that follow from it. An object
-    /// that describes no condition is 93.983. `thrown`, for `ThrowObject`, the
+    /// that describes no condition is 93.983
+    /// (`r[native.calls.condition-object.checks]`). `thrown`, for `ThrowObject`, the
     /// condition is thrown and the calling activation's `::OPTIONS` do not
     /// turn it into an error (`r[native.calls.throw-object]`); an error the
     /// object is, is raised.
