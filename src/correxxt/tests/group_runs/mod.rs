@@ -4,8 +4,9 @@ use std::path::{Path, PathBuf};
 
 use super::group_runner::{
     GATE_ENV, Outcome, Run, SwitchMode, TestResult, VERBOSITY, excerpt, first_difference,
-    fresh_copy, gate_mode, group_file, masked, on_a_quiet_machine, passes, reaching_rxapi,
-    read_bytes, rows_in_parallel, run_crate, run_tests, source_test_names, test_names,
+    fresh_copy, gate_mode, group_file, masked, passes, reaching_rxapi, read_bytes,
+    rows_in_parallel, run_crate, run_tests, source_test_names, test_names,
+    with_no_other_row_running,
 };
 use super::support::oracle;
 
@@ -279,8 +280,9 @@ fn the_outcome_table_of_the_guard_group_in_both_modes() {
 
 /// Every test of the `Alarm` and `Ticker` groups passes with the shipped
 /// scheduler and with a switch at every opportunity; a [`WALL_CLOCK`] row
-/// that does not is run again once, the oracle too, and the table written
-/// to `REXX_TIMER_TABLE` names the rerun.
+/// that does not is run again once, the oracle too, with no other row of the
+/// process running, and the table written to `REXX_TIMER_TABLE` names the
+/// rerun.
 #[test]
 fn the_alarm_and_ticker_groups_pass_in_both_modes() {
     if !gate_mode() {
@@ -310,7 +312,7 @@ fn the_alarm_and_ticker_groups_pass_in_both_modes() {
                     eprintln!("wall-clock rerun: {key} {name}: {label}");
                     let run = scratch(&format!("{name}-rerun"));
                     let one = std::slice::from_ref(&row.test);
-                    let again = on_a_quiet_machine(|| {
+                    let again = with_no_other_row_running(|| {
                         run_tests(&oracle, &run, "base/class", group, one, mode.clone(), None)
                     });
                     fs::remove_dir_all(run.parent().expect("a parent"))
@@ -924,7 +926,7 @@ fn row_in_both_modes(
     let (mut judged, mut hung) = judge();
     if (!judged.1 || !hung.is_empty()) && WALL_CLOCK.contains(&row.as_str()) {
         eprintln!("wall-clock rerun: {row}: {} {hung:?}", judged.0);
-        (judged, hung) = judge();
+        (judged, hung) = with_no_other_row_running(judge);
         judged.0.push_str(" (wall-clock rerun)");
     }
     if sleep_duration_row {

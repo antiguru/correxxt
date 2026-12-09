@@ -6,6 +6,7 @@ use super::super::group_runner::{
     GATE_ENV, Run, SwitchMode, VERBOSITY, agree, failing, first_difference, fresh_copy, gate_mode,
     group_file, mark_starts, masked, outcome, reaching_rxapi, read_lossy, refusal,
     rows_in_parallel, run_crate_within, run_oracle_within, skip, started,
+    with_no_other_row_running,
 };
 use super::super::support::oracle;
 use super::{RACES_ITS_END, UNSATISFIABLE_WAIT, WALL_CLOCK, inverted};
@@ -512,7 +513,8 @@ fn checked(
         return first;
     }
     eprintln!("wall-clock rerun: {file} {}", part.label());
-    let (mut row, normal) = one_row(oracle, run, file, part, left_out, refusing);
+    let (mut row, normal) =
+        with_no_other_row_running(|| one_row(oracle, run, file, part, left_out, refusing));
     row.cells.push_str(" (wall-clock rerun)");
     (row, normal)
 }
