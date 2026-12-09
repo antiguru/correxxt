@@ -2737,12 +2737,19 @@ fn push_condition<'a>(
     patch: &mut impl FnMut(u32),
 ) -> Result<(), Emit> {
     let condition = exprs.get(condition);
-    let comma_list = matches!(condition.kind(), ExprView::Logical(_));
-    let items: Vec<ExprId> = match condition.kind() {
-        ExprView::Logical(items) => items.iter().flatten().map(|item| item.id()).collect(),
-        _ => vec![condition.id()],
+    let list = match condition.kind() {
+        ExprView::Logical(items) => Some(items),
+        _ => None,
     };
-    for (item_at, &item) in items.iter().enumerate() {
+    let comma_list = list.is_some();
+    // A comma list's items, or the condition as its one item, read from the
+    // arena as they are compiled.
+    let mut items = list
+        .into_iter()
+        .flat_map(|items| items.iter().flatten().map(|item| item.id()))
+        .chain((!comma_list).then(|| condition.id()))
+        .peekable();
+    while let Some(item) = items.next() {
         compile_slot(
             ops,
             echoes_values,
@@ -2758,7 +2765,7 @@ fn push_condition<'a>(
         )?;
         let keyword = if !comma_list {
             keyword
-        } else if item_at + 1 == items.len() {
+        } else if items.peek().is_none() {
             ConditionKeyword::ListLast
         } else {
             ConditionKeyword::ListItem
