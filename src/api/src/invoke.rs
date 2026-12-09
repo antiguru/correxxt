@@ -7,15 +7,13 @@
 use correxxt_core::ObjRef;
 
 use crate::ffi::{CallContext, Contexts, MethodContext, RedirectorContext};
-use crate::layout::ValueDescriptor;
+use crate::layout::{ValueDescriptor, ValueUnion};
 use crate::load::{
     CommandHandler, ExitHandler, ExitOutcome, ExitRequest, HeldMethod, HeldRoutine, Hook, Library,
     NativeMethodEntry, NativeRoutineEntry, ROUTINE_CLASSIC_STYLE, Signature,
 };
 use crate::redirect::Redirector;
-use crate::values::{
-    self, ARGUMENT_TERMINATOR, Activation, Converted, Failure, ResultRead, Value, Written,
-};
+use crate::values::{self, ARGUMENT_TERMINATOR, Activation, Failure, ResultRead, Value, Written};
 
 /// The length of the
 /// descriptor array, whose first element is the return value.
@@ -245,7 +243,7 @@ impl NativeCall {
     pub fn empty() -> NativeCall {
         NativeCall {
             returns: ARGUMENT_TERMINATOR,
-            descriptors: std::array::from_fn(|_| empty()),
+            descriptors: [EMPTY; MAX_NATIVE_ARGUMENTS],
         }
     }
 }
@@ -488,16 +486,14 @@ fn bounded(read: impl FnOnce(usize) -> Option<Signature>) -> Result<Signature, F
 }
 
 /// A descriptor holding nothing, which is what a `type` of zero and a zeroed
-/// value word describe.
-fn empty() -> ValueDescriptor {
-    values::descriptor(
-        ARGUMENT_TERMINATOR,
-        Converted {
-            value: Value::Omitted,
-            flags: 0,
-        },
-    )
-}
+/// value word describe: the descriptor [`values::descriptor`] makes of
+/// [`Value::Omitted`] under [`ARGUMENT_TERMINATOR`], written as a constant so
+/// filling a call's array is a run of stores.
+const EMPTY: ValueDescriptor = ValueDescriptor {
+    value: ValueUnion { value_int64_t: 0 },
+    r#type: ARGUMENT_TERMINATOR,
+    flags: 0,
+};
 
 #[cfg(test)]
 mod tests;
