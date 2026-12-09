@@ -25,7 +25,7 @@ on macOS.
   (double).
 * A routine that rejects its converted input raises 40.1 with the name as called,
   uppercased, as its insert. This document calls that a routine failure.
-* Where ooRexx crashes, correxxt raises a Rexx error instead (a Deviation): 93.900 for a
+* Where ooRexx crashes, correxxt raises a Rexx error instead (a Deviation): 98.901 for a
   RegularExpression with no compiled pattern or after `uninit`, 40.1 for an unknown group in
   `SysGetgrnam`/`SysGetgrgid`, a non-numeric `SockSelect` stem entry, or a `SockGetHostId` with no
   qualifying interface.
