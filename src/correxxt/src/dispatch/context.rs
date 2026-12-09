@@ -834,6 +834,11 @@ pub(crate) fn build_frame_with(
     };
     interp.roots.activity_mut().push_temp(invocation);
     let (trace_text, trace_line) = rendered_trace_line(interp, depth, &snapshot);
+    let trace_line = if names_a_clause(interp, depth, &snapshot) {
+        trace_line
+    } else {
+        ObjRef::NIL
+    };
     interp.roots.activity_mut().push_temp(trace_line);
     let arguments = array_of_slots(interp, std::mem::take(&mut snapshot.arguments));
     interp.roots.activity_mut().push_temp(arguments);
@@ -1310,6 +1315,24 @@ fn trace_line_text(interp: &mut Interp, depth: usize, snapshot: &Snapshot) -> (V
         out.pop();
     }
     (out, from_source)
+}
+
+/// Whether this frame is stopped on a clause it can show. An empty body has
+/// none, and its `TRACELINE` is `.nil`. A frame that shows no source, of the
+/// interpreter's library or of a program without its source, still names one.
+fn names_a_clause(interp: &Interp, depth: usize, snapshot: &Snapshot) -> bool {
+    let Some(program) = interp.programs.get(snapshot.program) else {
+        return true;
+    };
+    if interp.library_programs.contains(&snapshot.program) || !program.source.is_traceable() {
+        return true;
+    }
+    crate::activation::body_of(program, snapshot.body)
+        .is_none_or(|body| body.instructions.get(snapshot.clause.index).is_some())
+        || interp
+            .frame_at(depth)
+            .and_then(|frame| frame.cold.as_deref())
+            .is_some_and(|cold| cold.directive_clause.is_some())
 }
 
 /// The clause of the directive a level that runs no body is stopped on

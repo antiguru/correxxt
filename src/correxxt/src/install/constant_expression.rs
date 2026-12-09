@@ -115,6 +115,9 @@ impl Interp {
             },
         );
         self.push_activation(activation);
+        // Stopped on the directive's clause before the `>I>` line, whose
+        // `STACKFRAME` reports it.
+        self.enter_directive_clause(line);
         // Guarded, as the method object reports, and waited for here: the
         // level runs no clause where a queued wait would be served.
         self.trace_package_invocation_entry();
@@ -123,7 +126,6 @@ impl Interp {
             scope: class,
         });
         let reserved = self.serve_guard_wait(false);
-        self.enter_directive_clause(line);
         self.record_call_convention();
         let self_slot = self.slot_of(b"SELF");
         self.set_variable(frame, self_slot, receiver);
