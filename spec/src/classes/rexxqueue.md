@@ -1279,7 +1279,8 @@ raises `SYNTAX 98.907` where it runs in a scope other than that of
 `lineOut`, `makeArray` and `say` use none of the state and run wherever they are
 given. ooRexx runs the borrowed methods with the variables of the scope they
 run in: given to a plain object, `get` answers `NAMED_QUEUE`, most of the
-others raise `SYNTAX 98.901`, and `empty` ends the ooRexx process.
+others raise `SYNTAX 98.901`, and `empty` ends the ooRexx process
+(`corpus/oracle-crashes.txt` entry 76).
 
 ```rexx
 call try .rexxQueue~method('GET')

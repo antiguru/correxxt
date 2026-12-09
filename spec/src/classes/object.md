@@ -2105,7 +2105,8 @@ that use the state, which the page of each class names. ooRexx runs a
 borrowed method with the variables of the scope it runs in, which hold none
 of the object's state: the method answers the name of a variable, raises an
 error of another kind from inside the class, or works on whatever that scope
-holds; a borrowed `empty` of `RexxQueue` ends the ooRexx process.
+holds; a borrowed `empty` of `RexxQueue` ends the ooRexx process
+(`corpus/oracle-crashes.txt` entry 76).
 
 ```rexx
 call try .file~method('ABSOLUTEPATH')
