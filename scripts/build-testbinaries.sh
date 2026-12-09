@@ -52,16 +52,8 @@ if [ -n "$libs" ]; then
     exec 9>"$out.lock"
     api_lock 9
 fi
-stage() {
-    for library in librexx librexxapi; do
-        versioned=$(api_versioned "$library")
-        cp -f "$libs/$library.$api_dylib" "$out/$versioned.tmp"
-        mv -f "$out/$versioned.tmp" "$out/$versioned"
-        ln -sfn "$versioned" "$out/$library.$api_dylib"
-    done
-}
 if [ -n "$stage_only" ]; then
-    stage
+    api_stage "$libs" "$out"
     echo "build-testbinaries.sh: staged the libraries into $out"
     exit 0
 fi
@@ -79,7 +71,7 @@ if [ -n "$libs" ]; then
     fi
     rm -f "$out/.stamp"
 fi
-stage
+api_stage "$libs" "$out"
 
 api_rpath "$out"
 flags=("${api_flags[@]}" -L"$out" "${api_rpath_flags[@]}")

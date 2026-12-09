@@ -103,6 +103,75 @@ fn run_build_testbinaries(out: &Path, extra: &[&str]) {
     );
 }
 
+/// Staging into a directory that already holds the libraries never leaves a name of either
+/// library missing, so a driver linking there while another test restages finds both, even
+/// where `ln -sf` removes the old link before it makes the new one (as some do). The `ln` on
+/// the script's path here is one of those, with a pause in between.
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "this polls a real process's directory"
+)]
+fn restaging_keeps_every_library_name_in_place() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch().join(format!("restage-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let tools = dir.join("tools");
+    std::fs::create_dir_all(&tools).expect("a directory for the slow ln");
+    let ln = tools.join("ln");
+    std::fs::write(
+        &ln,
+        "#!/bin/sh\nfor last; do :; done\nrm -f \"$last\"\nsleep 0.3\nPATH=$REAL_PATH exec ln \"$@\"\n",
+    )
+    .expect("the slow ln");
+    std::fs::set_permissions(&ln, std::fs::Permissions::from_mode(0o755))
+        .expect("the slow ln is executable");
+    let out = dir.join("staged");
+    run_build_testbinaries(&out, &["--stage-only"]);
+
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let mut search = OsString::from(&tools);
+    search.push(":");
+    search.push(&path);
+    let mut restage = Command::new(repository().join("scripts/build-testbinaries.sh"))
+        .arg("--libs")
+        .arg(cdylibs::libs_dir(scratch()))
+        .arg("--out")
+        .arg(&out)
+        .arg("--stage-only")
+        .env("PATH", search)
+        .env("REAL_PATH", &path)
+        .stdout(Stdio::null())
+        .spawn()
+        .expect("the build script runs");
+    let mut missing = BTreeSet::new();
+    let status = loop {
+        for name in [
+            "librexx.so",
+            "librexx.so.4",
+            "librexxapi.so",
+            "librexxapi.so.4",
+        ] {
+            if std::fs::metadata(out.join(name)).is_err() {
+                missing.insert(name);
+            }
+        }
+        if let Some(status) = restage.try_wait().expect("the build script is waited for") {
+            break status;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    };
+    assert!(status.success(), "{status:?}");
+    assert_eq!(missing, BTreeSet::new());
+    for name in ["librexx.so", "librexxapi.so"] {
+        assert!(
+            std::fs::metadata(out.join(name)).is_ok(),
+            "{name} after restaging"
+        );
+    }
+    std::fs::remove_dir_all(dir).expect("the fixture directory is removable");
+}
+
 /// A directory holding only this workspace's `librexx.so.4` and `librexxapi.so.4`, staged once
 /// from the shared objects cargo built. It needs no upstream source, so the drivers this
 /// repository owns link against it.
