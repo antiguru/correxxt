@@ -144,16 +144,30 @@ fn restaging_keeps_every_library_name_in_place() {
         .stdout(Stdio::null())
         .spawn()
         .expect("the build script runs");
+    // Every name the script stages: each library's unversioned name and the versioned one it
+    // links to, spelled as `api-flags.sh` spells them on this platform.
+    let names: Vec<(String, String)> = ["librexx", "librexxapi"]
+        .into_iter()
+        .map(|library| {
+            let versioned = if cfg!(target_vendor = "apple") {
+                format!("{library}.4.dylib")
+            } else {
+                format!("{library}.so.4")
+            };
+            (
+                format!("{library}{}", std::env::consts::DLL_SUFFIX),
+                versioned,
+            )
+        })
+        .collect();
     let mut missing = BTreeSet::new();
     let status = loop {
-        for name in [
-            "librexx.so",
-            "librexx.so.4",
-            "librexxapi.so",
-            "librexxapi.so.4",
-        ] {
+        for name in names
+            .iter()
+            .flat_map(|(plain, versioned)| [plain, versioned])
+        {
             if std::fs::metadata(out.join(name)).is_err() {
-                missing.insert(name);
+                missing.insert(name.clone());
             }
         }
         if let Some(status) = restage.try_wait().expect("the build script is waited for") {
@@ -163,7 +177,7 @@ fn restaging_keeps_every_library_name_in_place() {
     };
     assert!(status.success(), "{status:?}");
     assert_eq!(missing, BTreeSet::new());
-    for name in ["librexx.so", "librexxapi.so"] {
+    for (name, _) in &names {
         assert!(
             std::fs::metadata(out.join(name)).is_ok(),
             "{name} after restaging"
