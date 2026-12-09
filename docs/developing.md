@@ -256,8 +256,8 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   `main` is that pull request merged (`release_always = false` in `release-plz.toml`). The release
   is one `vX.Y.Z` tag and one GitHub release; every crate shares the workspace version.
 * release-plz opens the release pull request with `GITHUB_TOKEN`, whose events start no
-  workflows, so its required checks do not run by themselves: close and reopen it, or push to its
-  branch, before merging.
+  workflows, so its required checks do not run by themselves. Before merging, run `test.yml` on
+  its branch from the Actions tab, or close and reopen it.
 * The version in the release pull request is a proposal. release-plz reads only the crates' API
   and the commits under their directories, so a change of behaviour recorded only in `spec/` or the
   user guide needs the version and `CHANGELOG.md` edited by hand.
