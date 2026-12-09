@@ -815,13 +815,15 @@ impl Interp {
         // handler reports line 8, alone, and a version that kept the first
         // site reports line 3.
         let site = self.activity.failure_site.take();
-        // A CATCH clause echoes the failed clause at the indentation of the
-        // clauses inside its block, which is the one it runs at.
-        let caller = match catch {
-            true => site
-                .clone()
-                .map(|site| site.at_indent(self.activity.clause_state.current_value_indent)),
-            false => site.clone(),
+        // The clauses inside a CATCH clause's block are what runs once it
+        // takes the condition, and the `CALL ON` handlers the failing clause
+        // queued run at their indentation, called from the failing clause
+        // echoed at it (`r[instr.catch.handlers]`).
+        let catch_indent =
+            opening.map(|opening| self.printed_indent(opening.code, opening.index) + 2);
+        let caller = match catch_indent {
+            Some(indent) => site.clone().map(|site| site.at_indent(indent)),
+            None => site.clone(),
         };
         let sites = std::mem::take(&mut self.activity.failure_sites);
         let frames = std::mem::take(&mut self.activity.failure_frames);
@@ -892,6 +894,12 @@ impl Interp {
             Some(object) => self.trap_reraised_condition_object(object, unwound.origin)?,
             None => self.build_trapped_condition_object(&raised, &unwound)?,
         };
+        // The object describes this level at the clause that raised the
+        // condition, at that clause's indentation; only then does the CATCH
+        // clause's own indentation take over (`r[instr.catch.frames]`).
+        if let Some(indent) = catch_indent {
+            self.activity.clause_state.current_value_indent = indent;
+        }
         raised.delivery.held = false;
         if catch {
             let instruction = self.text(b"CATCH");
