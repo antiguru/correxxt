@@ -1,3 +1,3 @@
 # The oracle's outcomes of corpus/lang/sys_wait_event_sem_timeout_not_int.rex program, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-5	168	07487c53ec3158af	rc 168, stdout 0 lines, stderr 3 lines
+5	168	ea21464f42b251bb	rc 168, stdout 0 lines, stderr 3 lines

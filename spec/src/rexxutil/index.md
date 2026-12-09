@@ -2,7 +2,6 @@
 element: "RexxUtil"
 kind: chapter
 rexxref: "Rexx Utilities (RexxUtil); Rexx Utilities (RexxUtil) > A Note on Error Codes"
-deviations: [34]
 ---
 
 # RexxUtil
@@ -265,8 +264,9 @@ before it uses it, in the way [QUALIFY](r:bif.qualify.normal) does: a run of
 slashes is one slash, a component that is a single period is dropped, a slash
 at the end is kept, so that the name is one of a directory and `file/` names
 no file, and a component of two periods is dropped together with
-the component before it, so that the name `c1zqidxd/../c1zqidxn` is the name
-`c1zqidxn` even when `c1zqidxd` does not exist. The characters `*` and `?` are
+the component before it, however that component was written, so that the name
+`c1zqidxd/../c1zqidxn` is the name `c1zqidxn` even when `c1zqidxd` does not
+exist. The characters `*` and `?` are
 characters of the name: no function except SysFileTree expands a pattern, so
 a name that holds one names a file that has them or no file. A name of the
 null string names nothing. SysFileTree has exceptions to this rule, which
@@ -282,6 +282,7 @@ call SysMkDir 'c1zqidxd'
 say SysIsFile('./c1zqidxn') SysIsFile('c1zqidxd/../c1zqidxn')
 say SysIsFile('c1zqidxn/') SysIsFile('c1zqidxnone/../c1zqidxn')
 say SysIsFile('c1zqidxd/./../c1zqidxn') SysFileExists('./')
+say SysIsFile('c1zqidxd//..//c1zqidxn') SysIsFile('c1zqidxd/.d/../../c1zqidxn')
 say SysFileExists('c1zqidx*') SysFileExists('c1zqidxn?') SysFileExists('')
 say SysFileTree('c1zqidx?', 's.', 'FO') s.0 SysGetFileDateTime('c1zqidx?') SysFileTree('c1zqidxd/', 's.') s.0
 signal on syntax name e
@@ -297,6 +298,7 @@ call SysRmDir 'c1zqidxd'
 ```output
 1 1
 0 1
+1 1
 1 1
 0 0 0
 0 1 -1 0 0
@@ -679,27 +681,5 @@ e: say condition('o')~code
 1 1
 1
 1
-```
-
-## Deviations
-
-r[util.index.deviation.34]
-In every name that a RexxUtil function takes, each `..` removes exactly the
-one component before it, however the component was written ([Deviation
-34](r:bif.qualify.deviation.34)). ooRexx removes none after a doubled slash
-and two after a component that starts with a period, so a function can work on
-a different file there.
-
-```rexx
-call lineout 'c1zqidxdv', 'x'
-call lineout 'c1zqidxdv'
-call SysMkDir 'c1zqidxdd'
-say SysIsFile('c1zqidxdd//..//c1zqidxdv') SysIsFile('c1zqidxdd/.d/../../c1zqidxdv')
-call SysFileDelete 'c1zqidxdv'
-call SysRmDir 'c1zqidxdd'
-```
-
-```output
-1 1
 ```
 

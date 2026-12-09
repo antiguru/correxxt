@@ -350,13 +350,13 @@ CommandOutput 0
 r[class.commandoutput.valid]
 A `CommandOutput` belongs to the command it was made for, as its
 [context](r:class.commandcontext.valid) does. When the command is over, or on
-another activity, `lineOut` with a string raises `SYNTAX 98.900` and writes
+another activity, `lineOut` with a string raises `SYNTAX 98.954` and writes
 nothing. The other methods depend on the text that `charOut` has kept ([the
 pending text rule](r:class.commandoutput.pending)). `charOut` of a text without
 a line end answers `0` and keeps the text, and `flush`, `close` and `lineOut`
 without a string do nothing when no text is kept. When text is kept they raise
-`SYNTAX 98.900`, and the text stays kept. `charOut` of a text with a line end
-raises `SYNTAX 98.900` too and writes nothing; it keeps the text after its last
+`SYNTAX 98.954`, and the text stays kept. `charOut` of a text with a line end
+raises `SYNTAX 98.954` too and writes nothing; it keeps the text after its last
 line end in place of what was kept before. Text kept on another activity while
 the command runs stays kept, and the next line that the handler writes begins
 with it. The second example shows these calls after the command, and the text
@@ -390,9 +390,9 @@ bad: return condition('o')~code
 ```
 
 ```output
-other activity: 98.900
+other activity: 98.954
 written: 1 <from the handler>
-after the end: 98.900
+after the end: 98.954
 ```
 
 ```rexx
@@ -432,8 +432,8 @@ bad: return condition('o')~code
 ```output
 written: 1 <town>
 nothing kept: ok ok ok
-kept: ok 98.900 98.900 98.900
-line end: 98.900 98.900 98.900 ok
+kept: ok 98.954 98.954 98.954
+line end: 98.954 98.954 98.954 ok
 stem 1
 ```
 

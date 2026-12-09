@@ -4,7 +4,6 @@ kind: builtin
 syntax: "QUALIFY(name)"
 ansi: "9.7.7"
 rexxref: "Functions > Built-in Functions > QUALIFY"
-deviations: [34]
 ---
 
 # QUALIFY
@@ -114,6 +113,7 @@ say qualify('/a//b///c') qualify('/a/./b/.') qualify('/a/b/') qualify('/a/b//')
 say qualify('/a/b/../c') qualify('/a/b/c/../..') qualify('/a/..') qualify('/..') qualify('/../../a')
 say qualify('//') qualify('/./') qualify('///a')
 say qualify('/a/.../b') qualify('/a/..b/c') qualify('/a/.b/c/../d')
+say qualify('/a//..') qualify('/a//../b') qualify('/a/.b/../c') qualify('/a/b//.//../c')
 say (qualify('x//y') == p || 'x/y') (qualify('./x/') == p || 'x/') (qualify('x/..') == directory())
 say (qualify('.') == directory()) (qualify('./') == p) (qualify('x/../y') == p || 'y')
 ```
@@ -123,6 +123,7 @@ say (qualify('.') == directory()) (qualify('./') == p) (qualify('x/../y') == p |
 /a/c /a / / /a
 / / /a
 /a/.../b /a/..b/c /a/.b/d
+/ /b /a/c /a/c
 1 1 1
 1 1 1
 ```
@@ -140,20 +141,4 @@ say (qualify(' ') == p || ' ') (qualify('  ') == p || '  ')
 ```output
 [] []
 1 1
-```
-
-## Deviations
-
-r[bif.qualify.deviation.34]
-In every name correxxt qualifies, each `..` removes exactly the one component
-before it, however the component was written. ooRexx removes none after a
-doubled slash and two after a component that starts with a period, so its
-answer can name a different file.
-
-```rexx
-say qualify('/a//..') qualify('/a//../b') qualify('/a/.b/../c')
-```
-
-```output
-/ /b /a/c
 ```

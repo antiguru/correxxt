@@ -2,7 +2,7 @@
 element: "Stream"
 kind: class
 rexxref: "Builtin Classes > Stream Classes > Stream Class; Builtin Classes > Stream Classes > Stream Class > new (Inherited Class Method); Builtin Classes > Stream Classes > Stream Class > arrayIn; Builtin Classes > Stream Classes > Stream Class > arrayOut; Builtin Classes > Stream Classes > Stream Class > charIn; Builtin Classes > Stream Classes > Stream Class > charOut; Builtin Classes > Stream Classes > Stream Class > chars; Builtin Classes > Stream Classes > Stream Class > close; Builtin Classes > Stream Classes > Stream Class > command; Builtin Classes > Stream Classes > Stream Class > description; Builtin Classes > Stream Classes > Stream Class > flush; Builtin Classes > Stream Classes > Stream Class > init; Builtin Classes > Stream Classes > Stream Class > lineIn; Builtin Classes > Stream Classes > Stream Class > lineOut; Builtin Classes > Stream Classes > Stream Class > lines; Builtin Classes > Stream Classes > Stream Class > makeArray; Builtin Classes > Stream Classes > Stream Class > open; Builtin Classes > Stream Classes > Stream Class > position; Builtin Classes > Stream Classes > Stream Class > qualify; Builtin Classes > Stream Classes > Stream Class > query; Builtin Classes > Stream Classes > Stream Class > say; Builtin Classes > Stream Classes > Stream Class > seek; Builtin Classes > Stream Classes > Stream Class > state; Builtin Classes > Stream Classes > Stream Class > string; Builtin Classes > Stream Classes > Stream Class > supplier; Builtin Classes > Stream Classes > Stream Class > uninit"
-deviations: [34, 55, 58, 59, 62, 109, 135, 139, 140, 142, 183]
+deviations: [55, 58, 59, 62, 109, 135, 139, 140, 142, 183]
 ---
 
 # Stream
@@ -362,8 +362,7 @@ name:./spec-stream-string-zq.tmp
 r[class.stream.qualify]
 `qualify` answers the full name of the stream as
 [QUALIFY](r:bif.qualify.relative) makes it from the name, taken from the
-current directory when it is not absolute (see [Deviation
-34](r:class.stream.deviation.34)). The stream need not be open and the file
+current directory when it is not absolute. The stream need not be open and the file
 need not exist, and the state does not change. It takes no argument: one
 raises `SYNTAX 88.922`. The null name has the null string as its full name.
 
@@ -2662,22 +2661,6 @@ spec-stream-uninit2-zq.tmp
 ```
 
 ## Deviations
-
-r[class.stream.deviation.34]
-In a name that holds `..`, `qualify` removes exactly the one component before
-each, however it was written, as [QUALIFY](r:bif.qualify.deviation.34) does,
-and the stream is the file that this full name denotes. ooRexx removes none
-after a doubled slash and two after a component that starts with a period, so
-its `qualify` answers another name and the stream can be another file
-([Deviation 34](r:bif.stream.deviation.34)).
-
-```rexx
-say .stream~new('/a/.b/../c')~qualify .stream~new('/a//../b')~qualify
-```
-
-```output
-/a/c /b
-```
 
 r[class.stream.deviation.55]
 A stream opened `WRITE` reads nothing, as [the

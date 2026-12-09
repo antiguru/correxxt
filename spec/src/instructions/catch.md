@@ -651,6 +651,45 @@ say symbol('other')
 LIT
 ```
 
+r[instr.catch.frames]
+The condition object that a CATCH clause takes describes the level that runs
+the block as it stood when the condition was raised, as [for a FINALLY
+clause](r:instr.finally.frames): its `StackFrame` in `STACKFRAMES`, and its
+line in `TRACEBACK`, name the clause the condition was raised in, or the clause
+whose call or message it left, indented as that clause is, however many blocks
+inside the block of the CATCH clause it is.
+
+```rexx
+do
+  do
+    do
+      x = 1/0
+    end
+  end
+catch c = syntax
+  say c~traceback~firstItem
+end
+do
+  do
+    call r
+  finally
+    nop
+  end
+catch c = syntax
+  do frame over c~stackframes
+    say frame~traceline
+  end
+end
+exit
+r: raise syntax 40.1 array('r')
+```
+
+```output
+     4 *-*       x = 1/0
+    22 *-*       raise syntax 40.1 array('r')
+    12 *-*     call r
+```
+
 ## Tracing
 
 r[instr.catch.trace]

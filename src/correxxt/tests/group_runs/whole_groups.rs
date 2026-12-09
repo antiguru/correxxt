@@ -156,14 +156,14 @@ const DIFFERING: &[(&str, &str, &str, &str, &str)] = &[
         "base/keyword/FINALLY.testGroup",
         "whole",
         "normal",
-        "failure, assertions 332, rc 1, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing [TEST_CHILD_UNHANDLED]",
+        "failure, assertions 338, rc 1, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing [TEST_CHILD_UNHANDLED]",
         "Deviation 40: TEST_CHILD_UNHANDLED expects a child's merged OUTPUT and ERROR to show the FINALLY clauses' lines before the error report",
     ),
     (
         "base/keyword/FINALLY.testGroup",
         "whole",
         "every",
-        "failure, assertions 332, rc 1, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing [TEST_CHILD_UNHANDLED]",
+        "failure, assertions 338, rc 1, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing [TEST_CHILD_UNHANDLED]",
         "Deviation 40: TEST_CHILD_UNHANDLED expects a child's merged OUTPUT and ERROR to show the FINALLY clauses' lines before the error report",
     ),
 ];

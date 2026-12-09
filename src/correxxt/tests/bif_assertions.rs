@@ -39,7 +39,7 @@ const REFRESH_ENV: &str = "REXX_BIF_EXEMPT_REFRESH";
 /// `ootest/` is git-ignored and is an SVN working copy, not checked-in test
 /// data, so it can move with nothing in this repository changing; read it back
 /// with `svn info ootest`.
-const OOTEST_REVISION: &str = "r13762";
+const OOTEST_REVISION: &str = "r13880";
 
 fn gate_mode() -> bool {
     match env::var(GATE_ENV) {
@@ -127,9 +127,16 @@ fn next_key(seen: &mut BTreeMap<String, usize>, group: &str, method: &str) -> St
 }
 
 /// A program that establishes one row's state and then `SAY`s each of
-/// `clauses` in order.
+/// `clauses` in order. It first sets the framework's directory separator, as
+/// the suite's framework does before any group runs: a row that builds a path
+/// from it would otherwise build one with no separator in it.
 fn program(digits: u32, form: Form, prelude: &[String], clauses: &[&str]) -> Vec<u8> {
     let mut text = String::new();
+    writeln!(
+        text,
+        ".local~ooRexxUnit.directory.separator = .File~separator"
+    )
+    .unwrap();
     writeln!(text, "numeric digits {digits}").unwrap();
     writeln!(
         text,

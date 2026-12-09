@@ -1770,12 +1770,12 @@ which Rexx code may have changed, as RAISE SYNTAX with them would make it: the
 `ADDITIONAL` that was removed is an empty array in that copy; `DESCRIPTION`
 stays. The object `errorCondition` answers keeps exactly what the program put
 there ([fixed](r:class.message.errorcondition.fixed)).
-`result` raises `SYNTAX 93.900` instead when the `CODE` is not a string that
+`result` raises `SYNTAX 93.983` instead when the `CODE` is not a string that
 names an error number of RAISE SYNTAX, an instance of a subclass of String
 included, or is missing, and when the
 `ADDITIONAL` is not an instance of `Array`; the `CODE` is checked first. A
 `CODE` that names no error that has a message raises `SYNTAX 98.941`, as RAISE
-SYNTAX does. The text of the 93.900 is not specified.
+SYNTAX does.
 
 ```rexx
 call test 'rc', "e~remove('RC'); e~remove('ERRORTEXT')"
@@ -1820,12 +1820,12 @@ rc 42.3 42 1 1 0 []
 message 42.3 42 1 1 0 []
 code 40.1 40 1 0 0 []
 additional 40.1 40 1 0 1 []
-notarray 93.900 93 1 0 1 []
-list 93.900 93 1 0 1 []
-badcode 93.900 93 1 0 1 []
-mutable 93.900 93 1 0 1 []
-subclass 93.900 93 1 0 1 []
-nocode 93.900 93 1 0 1 []
+notarray 93.983 93 1 0 2 []
+list 93.983 93 1 0 2 []
+badcode 93.983 93 1 0 2 []
+mutable 93.983 93 1 0 2 []
+subclass 93.983 93 1 0 2 []
+nocode 93.983 93 1 0 2 []
 unknown 98.941 98 1 0 1 []
   naming 42.999
 removed 42.3 42 1 1 0 []
@@ -2561,7 +2561,7 @@ r[class.message.deviation.173]
 The `CODE` that [the changed condition rule](r:class.message.result.changed)
 reads may be any instance of String that names an error number, a number an
 operator made included: `40.1 + 0` is the code `40.1` here. ooRexx raises
-`SYNTAX 93.900` for such a number, whose internal form is a number object
+`SYNTAX 93.983` for such a number, whose internal form is a number object
 rather than a string ([Deviation 173](../deviations.md)).
 
 ```rexx

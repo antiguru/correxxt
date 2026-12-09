@@ -1733,12 +1733,14 @@ fn native_string_format(
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let value = numeric_receiver(interp, receiver, b"FORMAT")?;
+    let given = base_string(interp, receiver);
+    let value = numeric_receiver(interp, given, b"FORMAT")?;
     let before = count_method_argument(interp, args, 0)?;
     let after = count_method_argument(interp, args, 1)?;
     let expp = count_method_argument(interp, args, 2)?;
     let expt = count_method_argument(interp, args, 3)?;
-    let answer = crate::builtin::numeric::format_over(interp, &value, before, after, expp, expt)?;
+    let answer =
+        crate::builtin::numeric::format_over(interp, &value, given, before, after, expp, expt)?;
     Ok(Some(answer))
 }
 

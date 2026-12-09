@@ -434,7 +434,7 @@ r[class.commandinput.valid]
 A `CommandInput` belongs to the command it was made for, as its
 [context](r:class.commandcontext.valid) does. When the command is over, or on
 another activity, `charIn`, `chars`, `lineIn` and `lines` raise
-`SYNTAX 98.900`, with the exception that
+`SYNTAX 98.954`, with the exception that
 [the next rule](r:class.commandinput.valid.buffered) states.
 
 ```rexx
@@ -471,11 +471,11 @@ bad: return condition('o')~code
 ```
 
 ```output
-other activity: 98.900
-lineIn 98.900
-lines 98.900
-chars 98.900
-charIn 98.900
+other activity: 98.954
+lineIn 98.954
+lines 98.954
+chars 98.954
+charIn 98.954
 ```
 
 r[class.commandinput.valid.buffered]
@@ -484,9 +484,9 @@ rest of a line that was partly read, or a line that `lines` or `chars` took
 into hand without it being read. From that text `lines`, `chars`, `lineIn` and
 `charIn` answer as they do in the command, and the reads take it up. A read
 that needs more than the stream holds, a `charIn` with a larger `count` for one,
-raises `SYNTAX 98.900` and takes nothing. When no text is held, which is so
+raises `SYNTAX 98.954` and takes nothing. When no text is held, which is so
 for an input that was all read or not at all, every one of the four raises
-`SYNTAX 98.900`; only a `count` of `0` for `lineIn` and `charIn` answers the
+`SYNTAX 98.954`; only a `count` of `0` for `lineIn` and `charIn` answers the
 null string in either case, since it reads nothing. A copy made in the command
 holds the text that its original held at that moment and keeps it for itself:
 what the original reads afterwards is still there to read for the copy, and what
@@ -529,13 +529,13 @@ bad: say arg(1) condition('o')~code
 
 ```output
 1 2 <> <>
-in~charin(, 3) 98.900
+in~charin(, 3) 98.954
 in~charin(, 2) <b\n>
-in~lines 98.900
+in~lines 98.954
 in~charin(, 0) <>
 c~chars <2>
 c~charin <b>
 c~linein <>
-c~linein 98.900
+c~linein 98.954
 c~linein(, 0) <>
 ```

@@ -5,7 +5,7 @@
 # `the_row_files_hold_only_checked_rows` (`tests/suite.rs`) asserts each is
 # present. A `platform windows` row is a test of a group below
 # `extensions/platform/windows/`, which needs a Windows API this host lacks.
-# ootest revision 13762
+# ootest revision 13880
 base/rexxutil/platform/windows/SysBootDrive	TESTBOOTDRIVE	NotRun	restrictOS line 43
 base/rexxutil/platform/windows/SysBootDrive	TESTBOOTDRIVE2	NotRun	restrictOS line 43
 base/rexxutil/platform/windows/SysCurPos	TESTCURPOS	NotRun	restrictOS line 43
@@ -45,6 +45,7 @@ base/rexxutil/platform/windows/SysFileTree	TESTSPACESWITHQUOTES	NotRun	restrictO
 base/rexxutil/platform/windows/SysFileTree	TEST_BUG_1725	NotRun	restrictOS line 44
 base/rexxutil/platform/windows/SysFileTree	TEST_NAME_LEADING_BLANKS	NotRun	restrictOS line 44
 base/rexxutil/platform/windows/SysFileTree	TEST_NAME_UNC	NotRun	restrictOS line 44
+base/rexxutil/platform/windows/SysFileTree	TEST_NEW_ATTRIBUTES_ARE_RETURNED	NotRun	restrictOS line 44
 base/rexxutil/platform/windows/SysGetXxxPathName	TEST_ARG_ABSOLUTE	NotRun	restrictOS line 43
 base/rexxutil/platform/windows/SysGetXxxPathName	TEST_ARG_INVALID	NotRun	restrictOS line 43
 base/rexxutil/platform/windows/SysGetXxxPathName	TEST_ARG_LIMIT	NotRun	restrictOS line 43
@@ -185,6 +186,7 @@ extensions/platform/windows/ole/OLEObject	TEST_EVENT_OUT_PARAMETER_THIRD_OF_FOUR
 extensions/platform/windows/ole/OLEObject	TEST_HASOLEMETHOD	NotRun	platform windows
 extensions/platform/windows/ole/OLEObject	TEST_LONG_EXCEPTION_DESCRIPTION	NotRun	platform windows
 extensions/platform/windows/ole/OLEObject	TEST_TYPE_MISMATCH_ARGUMENT_NUMBER	NotRun	platform windows
+extensions/platform/windows/ole/OLEObject	TEST_VT_BOOL_NOT_LOGICAL	NotRun	platform windows
 extensions/platform/windows/ole/OLEVariant	TEST_CLEARVARIANTEQUALS01	NotRun	platform windows
 extensions/platform/windows/ole/OLEVariant	TEST_CLEARVARIANTEQUALS02	NotRun	platform windows
 extensions/platform/windows/ole/OLEVariant	TEST_CLEARVARIANTEQUALS03	NotRun	platform windows
@@ -260,6 +262,10 @@ extensions/platform/windows/rxwinsys/Clipboard	TEST_09PASTE_UTF8	NotRun	platform
 extensions/platform/windows/rxwinsys/Clipboard	TEST_10COPY_UNICODE	NotRun	platform windows
 extensions/platform/windows/rxwinsys/Clipboard	TEST_11PASTE_UNICODE	NotRun	platform windows
 extensions/platform/windows/rxwinsys/Clipboard	TEST_12LOCALE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_12UNICODE_COPY_TRANSLATEFLAGS	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_12UNICODE_PASTE_DEFAULTCHAR	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_12UNICODE_PASTE_MAPPINGFLAGS	NotRun	platform windows
+extensions/platform/windows/rxwinsys/Clipboard	TEST_12UTF8_COPY_INVALID_CHARS	NotRun	platform windows
 extensions/platform/windows/rxwinsys/Clipboard	TEST_13CLEANUP	NotRun	platform windows
 extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_CLOSE01	NotRun	platform windows
 extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_CLOSE02	NotRun	platform windows
@@ -307,6 +313,8 @@ extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_OPEN04	NotRun	platform
 extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_OPEN_CLOSE	NotRun	platform windows
 extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS03	NotRun	platform windows
 extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS05	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS_COUNT_OUT_OF_RANGE	NotRun	platform windows
+extensions/platform/windows/rxwinsys/WindowsEventLog	TEST_READRECORDS_START_OUT_OF_RANGE	NotRun	platform windows
 regressions/bug2061_newline_misalignment	TEST_STDERR_NEWLINE	NotRun	restrictOS line 41
 regressions/bug2061_newline_misalignment	TEST_STDOUT_NEWLINE	NotRun	restrictOS line 41
 samples/windows/adsi	TEST_ADSI1	NotRun	restrictOS line 42

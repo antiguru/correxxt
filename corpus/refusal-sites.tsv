@@ -78,6 +78,7 @@ Raised	abstract_metaclass	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	abstract_method	send	src/correxxt/src/error.rs	agrees	yes	93.965	.K~new~m over ::method m abstract
 Raised	address_input_source	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	address_output_target	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	argument_must_not_contain	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	argument_needs_a_string_value	body+send	src/correxxt/src/error.rs	agrees	yes	88.909	o~hasMethod(o)
 Raised	argument_not_a_class	send	src/correxxt/src/error.rs	agrees	yes	88.914	o~isA(5)
 Raised	argument_not_a_number	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
@@ -92,9 +93,11 @@ Raised	argument_not_in_list	body+send	src/correxxt/src/error.rs	agrees	yes	40.90
 Raised	argument_not_in_range	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	argument_not_non_negative	send	src/correxxt/src/error.rs	agrees	yes	93.906	.array~new(-1)
 Raised	argument_not_non_negative_call	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	argument_not_options_directive	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	argument_not_positive	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	argument_not_single_dimensional	send	src/correxxt/src/error.rs	agrees	yes	88.913	o~sendWith('M', .array~new(2,2)) -- ~run's A style is the same raise under the name "argument array", and .array~new(2) answers on both sides
 Raised	argument_not_whole	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	argument_null	send	src/correxxt/src/error.rs	agrees	yes	88.908	p~options('D', '') (lang/package_option_writes.rex)
 Raised	argument_out_of_range	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	arguments_out_of_order	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	array_too_big	send	src/correxxt/src/error.rs	agrees	yes	93.959	.array~new(100000000000000001)
@@ -109,9 +112,15 @@ Loud	chunk_refused	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	circular_requires	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	class_not_found	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	classic_style_routine	send	src/correxxt/src/lib.rs	agrees	no	no route: no routine table this crate loads on Linux has a ROUTINE_CLASSIC_STYLE row; git grep --no-index over ootest, testbinaries, extensions and samples finds one only in the Windows rxwinsys	say RxCalcSqrt(4) over ::requires 'rxmath' library, a typed row: 2, rc 0 on both
+Raised	command_context_unusable	body+send	src/correxxt/src/error.rs	agrees	yes	98.954	.CommandContext~new(.object~new, 'z')~getVar('a') -- a context its own CSELF names no running command of (the class.commandcontext.init example)
 Raised	compare_result_not_whole	send	src/correxxt/src/error.rs	agrees	yes	26.903	.Array~of('b','a')~sortWith(c) over a Comparator whose compare returns 'abc' -- a comparator answering '1.0' also sorts, so the refusal needs a result that is not a number at all
 Raised	compare_to_result_not_whole	send	src/correxxt/src/error.rs	agrees	yes	26.902	.Array~of(.K~new,.K~new)~sort over ::method compareTo returning 'zzz' -- sortWith on the same objects reaches 26.903 instead, so the default order is the only route
 Raised	condition	body+send	src/correxxt/src/error.rs	agrees	yes	from_utf8_lossy(&name)	t~rc('USER BAZ', , .array~of('a'), 'r3') under signal on user baz, over ::method rc external "LIBRARY orxmethod TestRaiseCondition" -- the name is the one the extension passed RaiseCondition; RaiseCondition upper-cases the name first
+Raised	condition_description_not_string	send	src/correxxt/src/error.rs	agrees	yes	93.982	fxThrow('halt', , .array~new) over ::requires 'specfixture' LIBRARY (the native.calls.throw.arguments example)
+Raised	condition_object_entry	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	condition_object_no_name	send	src/correxxt/src/error.rs	agrees	yes	a string	RaiseConditionObject of a Directory with no CONDITION entry, METHODPackage.cls's TestRaiseConditionObject (classic_api/raise_condition.rex, err3)
+Raised	condition_rc_extra	send	src/correxxt/src/error.rs	agrees	yes	93.981	fxThrow('halt', 5) over ::requires 'specfixture' LIBRARY (the native.calls.throw.arguments example)
+Raised	condition_rc_missing	send	src/correxxt/src/error.rs	agrees	yes	93.980	fxThrow('error') over ::requires 'specfixture' LIBRARY (the native.calls.throw.arguments example)
 Raised	constant_not_initialized	send	src/correxxt/src/error.rs	agrees	yes	97.4	a class-side INIT reading ::constant c (2+3)
 Loud	constant_out_of_range	ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	context_not_active	send	src/correxxt/src/error.rs	agrees	yes	98.981	a `.context` returned out of a ::routine and read after the return
@@ -129,7 +138,6 @@ Loud	environment_symbol	body+send	src/correxxt/src/lib.rs	agrees	no	no route: th
 Raised	error_syntax	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	escalated	body+send	src/correxxt/src/command.rs	agrees	yes	98.970	tester~TestRaiseConditionObject(c) in a routine under ::options error syntax, c an ERROR condition object (raise error 127 description 'a command') over METHODPackage.cls: Error 98.970, rc 158 (classic_api/raise_condition.rex opt1 holds the trapped form)
 Raised	executable_file_unreadable	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
-Raised	execution_user_defined	body+send	src/correxxt/src/error.rs	agrees	yes	this CommandContext belongs to a command that has ended	.CommandContext~new(.object~new, 'z')~getVar('a') -- a context its own CSELF names no running command of
 Raised	exit_after_reply	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	expose_outside_method	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	expose_receiver	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
@@ -139,6 +147,7 @@ Raised	external_routine_not_found	body	src/correxxt/src/error.rs	off-send-surfac
 Raised	failure_syntax	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	fork_child	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	format_incompatible_separator	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	format_oversize	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	forward_arguments	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	forward_outside_method	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	frame_without_executable	send	src/correxxt/src/lib.rs	agrees	no	no route: every frame is built with its executable but a package hook's and one from a failure site that names none, and no probe reached either	corpus/lang/stackframe_library_routine_executable.rex and stackframe_merged_library_executable.rex: each library routine frame answers its Routine object, identical on both
@@ -159,6 +168,7 @@ Loud	instruction	body+ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	insufficient_stack	body+send	src/correxxt/src/error.rs	agrees	yes	11.1	signal on syntax / say .K~new~m over ::method m / forward, the handler printing condition('o')~code; untrapped, the same 11.1 at rc 245 with a traceback whose length is each interpreter's own depth
 Loud	internal_routine	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	invalid_base64	send	src/correxxt/src/error.rs	agrees	yes	93.962	'YW==YWJj'~decodeBase64
+Raised	invalid_condition_name	send	src/correxxt/src/error.rs	agrees	yes	93.979	fxThrow('any') over ::requires 'specfixture' LIBRARY (the native.calls.throw.arguments example)
 Raised	invalid_conversion	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	invalid_digit	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	invalid_grouping	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
@@ -166,6 +176,7 @@ Raised	invalid_length	send	src/correxxt/src/error.rs	agrees	yes	93.923	.stringta
 Raised	invalid_position	send	src/correxxt/src/error.rs	agrees	yes	93.924	m = .array~new(2,3) then m[1.5,1]
 Raised	invalid_routine_option	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	invalid_stream_name	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	invalid_variable_name	send	src/correxxt/src/error.rs	agrees	yes	93.985	caller~hasVar('a b') in a CommandHandler's command (the class.commandcontext.hasvar example) -- the name is a string, so the Rexx half passes it on
 Loud	inverted_wait	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Loud	jump_out_of_range	ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	label_not_found	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
@@ -190,7 +201,6 @@ Raised	method_option_not_recognised	send	src/correxxt/src/error.rs	agrees	yes	93
 Raised	method_source_not_all_strings	send	src/correxxt/src/error.rs	agrees	yes	93.952	self~setMethod('Z', (1, .nil))
 Raised	method_target_not_a_number	send	src/correxxt/src/error.rs	agrees	yes	93.943	'abc'~sign
 Raised	method_target_not_whole	send	src/correxxt/src/error.rs	agrees	yes	93.940	'1.5'~modulo(3)
-Raised	method_user_defined	body+send	src/correxxt/src/error.rs	agrees	yes	argument 2 must not be empty	.context~package~options('DIGITS', '') -- the message is the whole of what this raise substitutes, so the row's answer is that text rather than an M.N
 Raised	misplaced_whitespace	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	missing_annotation_target	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	missing_argument	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
@@ -259,6 +269,7 @@ Raised	private_method	send	src/correxxt/src/error.rs	agrees	yes	97.2	.K~new~p ov
 Raised	procedure_out_of_place	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	queue_failure	body+send	src/correxxt/src/dispatch/queue_methods.rs	agrees	yes	48.1	queue 'x' after the API service was killed under the program (rxapi.rs a_killed_daemon_gives_a_clean_error): 48.1 SYSTEM QUEUE (RXAPI_NORXAPI) on both
 Raised	queue_target_option	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	raise_condition_syntax	send	src/correxxt/src/error.rs	agrees	yes	93.984	RaiseCondition('SYNTAX'), METHODPackage.cls's TestRaiseConditionX (classic_api/raise_condition.rex, syntaxX)
 Raised	raise_syntax_condition	body	src/correxxt/src/run/raised.rs	off-send-surface	-	-	-
 Raised	raised_available_not_logical	body	src/correxxt/src/run/raised.rs	off-send-surface	-	-	-
 Raised	raised_digit_led	body	src/correxxt/src/run/raised.rs	off-send-surface	-	-	-
@@ -301,9 +312,10 @@ Raised	rexx_defined_class	send	src/correxxt/src/error.rs	agrees	yes	98.985	.Arra
 Raised	rexx_package_addition	send	src/correxxt/src/error.rs	agrees	yes	98.984	.Array~package~addClass('ZZZ', .Object)
 Raised	routine_argument_not_a_character	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	routine_failed	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	routine_mask	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	routine_not_found	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	routine_null_argument	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
-Raised	routine_user_defined	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	routine_option_combination	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	scheduler_inconsistency	body+ir+send	src/correxxt/src/lib.rs	agrees	no	no route: a guard wait's send is kept until its resume takes it, and a guarded method whose body parks is unguarded in the library	t~v over ::attribute v while a REPLY continuation holds the lock (guarded_getter_waits_for_reply.rex)
 Raised	scope_override_not_a_class	body+ir	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	scope_override_not_a_scope	send	src/correxxt/src/error.rs	agrees	yes	93.957	o~m:.Array
@@ -334,6 +346,8 @@ Raised	stream_not_writeable	body	src/correxxt/src/error.rs	off-send-surface	-	-	
 Raised	stream_target_option	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	syntax	body+ir+send	src/correxxt/src/error.rs	agrees	yes	Stream not initialized	s = .Stream~new('t.txt'); s~uninit; s~flush -- flush is the guarded half of oracle-crashes.txt entry 12b, so both sides raise 48.1 at rc 208 rather than the segfault the unguarded half gives
 Raised	syntax_additional	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	syntax_condition_additional	send	src/correxxt/src/error.rs	agrees	yes	an array for a SYNTAX condition	RaiseConditionObject of a SYNTAX Directory whose ADDITIONAL is no Array, METHODPackage.cls's TestRaiseConditionObject (classic_api/raise_condition.rex, err6)
+Raised	syntax_condition_code	send	src/correxxt/src/error.rs	agrees	yes	a valid error number for a SYNTAX condition	m~result after e['CODE'] = 'x' on e = m~errorCondition of a started message that raised (the class.message.result.changed example); RaiseConditionObject with a bad CODE agrees too (classic_api/raise_condition.rex, err4 and err5)
 Raised	system_resources	body+ir+send	src/correxxt/src/error.rs	agrees	yes	5.0	.array~new(999999999999999)
 Raised	throw_syntax_condition	body	src/correxxt/src/run/raised.rs	off-send-surface	-	-	-
 Raised	too_many_arguments	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
@@ -356,5 +370,4 @@ Raised	use_local_outside_method	body	src/correxxt/src/error.rs	off-send-surface	
 Loud	value_region_missing	ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	variable_reference_not_uninitialised	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	variable_reference_omitted	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
-Raised	whole_number_user_defined	send	src/correxxt/src/error.rs	agrees	yes	26.900	.context~package~options('FUZZ', 9) at DIGITS 9 (lang/package_option_writes.rex)
 Raised	x2d_result_too_large	body	src/correxxt/src/error.rs	off-send-surface	-	-	-

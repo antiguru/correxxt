@@ -295,12 +295,11 @@ stay. The order is not specified for the methods that `methods` and
 in `.environment` and `.local`; the entries that a program puts there follow
 the order above.
 
-## 34. `..` in a file name
+## 34. Withdrawn
 
-In every name correxxt qualifies (QUALIFY, streams, `.File` and the
-RexxUtil path arguments), each `..` removes exactly the one component before
-it. ooRexx removes none after a doubled slash and two after a component that
-starts with a period, so its answer can name a different file.
+`..` in a file name: in every name correxxt qualifies, each `..` removes
+exactly the one component before it, as ooRexx does since r13878 (upstream bug
+#2209).
 
 ## 35. Withdrawn
 
@@ -1435,7 +1434,7 @@ such as `3.5` and `'0'`. The same test decides whether the native API's
 directory: correxxt reports it for any instance of String, where ooRexx
 reports none for a number such as `2 + 3` or `12`. So does whether `Message~result` takes
 the `CODE` of a changed SYNTAX condition object: correxxt takes any instance of String
-that names an error number, where ooRexx raises `SYNTAX 93.900` for a number an
+that names an error number, where ooRexx raises `SYNTAX 93.983` for a number an
 operator made, such as `40.1 + 0`. So does whether a condition object that the
 native API's `ThrowObject` throws, and that nothing takes, is reported as
 `SYNTAX 4.901` with its description: correxxt does so for a description that is
@@ -1446,7 +1445,7 @@ instance of a subclass of String, which `IsString` refuses, is `SYNTAX 4.1` on
 both. `THROW` converts its description, and reports `4.901` on both. So does
 whether the native API's `Throw` takes
 a number as its description: correxxt takes one, where ooRexx raises
-`SYNTAX 93.900` for a number such as `1 + 2`. Ruled by the
+`SYNTAX 93.982` for a number such as `1 + 2`. Ruled by the
 owner on 2026-11-21 (#891), and for THROW on 2026-11-29, narrowed to `ThrowObject`
 on 2026-12-03 (#1241).
 

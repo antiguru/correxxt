@@ -554,24 +554,20 @@ impl Interp {
             }
             if !colon {
                 if byte != b':' {
-                    return Err(Raised::method_user_defined(
-                        "argument is not an ::OPTIONS directive",
-                    )
-                    .into());
+                    return Err(Raised::argument_not_options_directive(2, text).into());
                 }
                 colon = true;
                 continue;
             }
             let hint = match byte {
                 b';' => "\";\" (end of clause)",
-                b'\r' => "\"0d\"x (CR)",
-                b'\n' => "\"0a\"x (LF)",
+                b'\r' => "CR",
+                b'\n' => "LF",
                 _ => continue,
             };
-            return Err(Raised::method_user_defined(&format!(
-                "argument must not contain a semi-colon, CR, or LF, found: {hint}"
-            ))
-            .into());
+            return Err(
+                Raised::argument_must_not_contain(2, "a semicolon, CR, or LF", hint).into(),
+            );
         }
         let name = b"PackageSettingsFromOptionsDirectiveString";
         let parsed = self.parse_file(text.to_vec(), name)?;

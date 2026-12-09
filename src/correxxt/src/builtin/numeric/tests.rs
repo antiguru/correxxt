@@ -240,18 +240,29 @@ fn a_before_of_zero_always_fails_and_an_omitted_one_does_not() {
     assert_eq!(answer(b"FORMAT", &[b"0"]), b"0");
 }
 
-/// 93.942 substitutes the number as `FORMAT` has it when it gives up --
-/// rounded by `after`, and reframed by the exponential decision -- not
-/// the argument it was handed.
+/// 93.942 and 93.941 substitute the number as the call gave it -- not
+/// rounded by `after`, by `DIGITS` or reframed by an exponent.
 #[test]
-fn the_oversize_message_names_the_number_as_it_stands_at_the_failure() {
+fn the_oversize_message_names_the_number_as_given() {
     assert_eq!(
         raised(b"FORMAT", &[Some(b"1.5"), Some(b"0"), Some(b"0")]),
-        (93, 942, subs(&[b"2", b"0"]))
+        (93, 942, subs(&[b"1.5", b"0"]))
     );
     assert_eq!(
         raised(b"FORMAT", &[Some(b"99.996"), Some(b"2"), Some(b"2")]),
-        (93, 942, subs(&[b"100.0", b"2"]))
+        (93, 942, subs(&[b"99.996", b"2"]))
+    );
+    assert_eq!(
+        raised(b"FORMAT", &[Some(b" +001.50 "), Some(b"0")]),
+        (93, 942, subs(&[b" +001.50 ", b"0"]))
+    );
+    assert_eq!(
+        raised_at(
+            "4",
+            b"FORMAT",
+            &[Some(b"1.23456e126"), Some(b"4"), Some(b"4"), Some(b"2")]
+        ),
+        (93, 941, subs(&[b"1.23456e126", b"2"]))
     );
     let failure = call_with(
         "9",
@@ -265,36 +276,8 @@ fn the_oversize_message_names_the_number_as_it_stands_at_the_failure() {
     };
     assert_eq!(
         (engineering.number, engineering.sub, engineering.additional),
-        (93, 942, subs(&[b"123.456789", b"2"]))
+        (93, 942, subs(&[b"123456.789", b"2"]))
     );
-    // The same call without `after` leaves the value alone, which is
-    // what makes the first case's `2` a rounding rather than a constant.
-    assert_eq!(
-        raised(b"FORMAT", &[Some(b"1.5"), Some(b"0")]),
-        (93, 942, subs(&[b"1.5", b"0"]))
-    );
-
-    // It goes through the same rendering a `SAY` would, so it honours
-    // `NUMERIC FORM` as well -- measured, `numeric form engineering ;
-    // format(1e10,0,,0)` reports `"10E+9"` where the same call under
-    // SCIENTIFIC reports `"1E+10"`. `expp` is `0` in both, which
-    // suppresses exponential form in the *result* and not here.
-    let narrow = [Some(b"1e10".as_slice()), Some(b"0"), None, Some(b"0")];
-    for (form, expected) in [
-        ("SCIENTIFIC", b"1E+10".as_slice()),
-        ("ENGINEERING", b"10E+9"),
-    ] {
-        let failure = call_with("9", form, b"FORMAT", &narrow)
-            .expect_err("no spaces can hold an integer part");
-        let Failure::Raised(raised) = failure else {
-            panic!("expected Raised, got {failure:?}");
-        };
-        assert_eq!(
-            (raised.number, raised.sub, raised.additional),
-            (93, 942, subs(&[expected, b"0"])),
-            "{form} named the wrong value"
-        );
-    }
 }
 
 /// `expp == 0` suppresses exponential form and beats `expt == 0`, which
@@ -314,14 +297,13 @@ fn expp_zero_suppresses_exponential_and_beats_expt_zero() {
     // past what a width could ever be is simply a trigger nothing
     // reaches -- measured, `format(1,,,,999999999999999999)` is `1`.
     assert_eq!(exp(b"1", None, Some(b"999999999999999999")), b"1");
-    // An exponent too wide for an explicit `expp` is 93.941, and the
-    // mantissa it names is the reframed one.
+    // An exponent too wide for an explicit `expp` is 93.941.
     assert_eq!(
         raised(
             b"FORMAT",
             &[Some(b"1e10"), None, None, Some(b"1"), Some(b"0")]
         ),
-        (93, 941, subs(&[b"1", b"1"]))
+        (93, 941, subs(&[b"1e10", b"1"]))
     );
 }
 

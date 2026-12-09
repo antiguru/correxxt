@@ -537,12 +537,7 @@ impl Interp {
                 *start = guard.info.handlers;
                 *end = guard.info.end;
             }
-            // The clauses inside the block are what is running now, and the
-            // `CALL ON` handlers the failing clause queued run at their
-            // indentation, called from the failing clause echoed at it
-            // (`r[instr.catch.handlers]`).
             let index = info.catches[clause].index;
-            self.activity.clause_state.current_value_indent = self.printed_indent(code, index) + 2;
             let opening = crate::run::CatchOpening {
                 code,
                 source,

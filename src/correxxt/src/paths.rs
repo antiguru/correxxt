@@ -29,9 +29,9 @@ pub(crate) fn os_path(path: &[u8]) -> &Path {
 
 /// `path` made absolute against `cwd` and reduced to one spelling: the
 /// canonical name followed by path normalisation. Purely lexical, so that a
-/// path that does not exist still normalises. Each `..` removes the component
-/// before it, which the reference loop does not do after a doubled slash or
-/// after a component starting with `.` (Deviation 34). A name that ends with a
+/// path that does not exist still normalises. Each `..` removes the one
+/// component before it, after a doubled slash and after a component starting
+/// with `.` as well. A name that ends with a
 /// slash keeps it, since `file/` names a directory and not the file `file`
 /// (`r[bif.qualify.normal]`). A name that is not UTF-8 keeps its bytes.
 #[cfg(unix)]
@@ -174,26 +174,23 @@ mod tests {
         assert_eq!(normalize("/a/..b", "/x"), "/a/..b");
     }
 
-    /// Deviation 34: a `..` removes the component before it, after a doubled
-    /// slash and after a component starting with `.` too. The reference
-    /// normalisation answers the second column, as `QUALIFY` shows, which names
-    /// a different file.
+    /// A `..` removes the one component before it, after a doubled slash and
+    /// after a component starting with `.` too.
     #[test]
-    fn a_parent_reference_removes_one_component_where_the_oracle_does_not() {
-        for (path, oracle, this_crate) in [
-            ("/a/b//../c", "/a/b/c", "/a/c"),
-            ("/a/b///../c", "/a/b/c", "/a/c"),
-            ("/a/b/.//../c", "/a/b/c", "/a/c"),
-            ("/a/b//..", "/a/b", "/a"),
-            ("/a/b/c/..//../d", "/a/b/d", "/a/d"),
-            ("/a/b/c//../../d", "/a/b/d", "/a/d"),
-            ("/a/.hidden/../c", "/c", "/a/c"),
-            ("/a/.config/../x", "/x", "/a/x"),
-            ("/a/b/..x/../c", "/a/c", "/a/b/c"),
-            ("/a/b/.../../c", "/a/c", "/a/b/c"),
+    fn a_parent_reference_removes_exactly_one_component() {
+        for (path, expected) in [
+            ("/a/b//../c", "/a/c"),
+            ("/a/b///../c", "/a/c"),
+            ("/a/b/.//../c", "/a/c"),
+            ("/a/b//..", "/a"),
+            ("/a/b/c/..//../d", "/a/d"),
+            ("/a/b/c//../../d", "/a/d"),
+            ("/a/.hidden/../c", "/a/c"),
+            ("/a/.config/../x", "/a/x"),
+            ("/a/b/..x/../c", "/a/b/c"),
+            ("/a/b/.../../c", "/a/b/c"),
         ] {
-            assert_ne!(oracle, this_crate);
-            assert_eq!(normalize(path, "/x"), this_crate, "{path}");
+            assert_eq!(normalize(path, "/x"), expected, "{path}");
         }
     }
 

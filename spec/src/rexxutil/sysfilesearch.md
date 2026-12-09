@@ -74,14 +74,14 @@ return
 88.909 sysfilesearch('a', .nil, 'f.')
 40.925 sysfilesearch('a', 'c2zqfs01.txt', .nil)
 88.909 sysfilesearch('a', 'c2zqfs01.txt', 'f.', .nil)
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'a b', 'X')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'a b', 'X')
 40.925 sysfilesearch('a', 'c2zqfs01.txt', 'a b', 'N')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'X')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'NX')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', ' ')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'N ')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'S')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 1)
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'X')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'NX')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', ' ')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'N ')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'S')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 1)
 3      sysfilesearch('a', 'c2zqfs01.txt', 'f.', '')
 3      sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'n')
 40.925 sysfilesearch('a', 'c2zqfs01.txt', '1.')
@@ -90,7 +90,7 @@ return
 
 r[util.sysfilesearch.order]
 The count of the arguments is checked, the conversion of the arguments to
-strings can raise `88.9xx`, `options` raises `SYNTAX 40.900` for a character
+strings can raise `88.9xx`, `options` raises `SYNTAX 40.928` for a character
 that is not an option letter, a blank included, and the name of the stem raises
 `SYNTAX 40.925` for the names that [SysFileTree](r:util.sysfiletree.stem.name)
 rejects; a call in which more than one is wrong raises the error of one of
@@ -120,10 +120,10 @@ return
 
 ```output
 sysfilesearch('a', 'c2zqfs06.none', 'a b', 'N') -> 40.925
-sysfilesearch('a', 'c2zqfs06.none', 'f.', 'X') -> 40.900
+sysfilesearch('a', 'c2zqfs06.none', 'f.', 'X') -> 40.928
 sysfilesearch('a', 'c2zqfs06.none', 'f.', 'N') -> 3
 sysfilesearch('a', 'c2zqfs06.none', 'f.', '') -> 3
-sysfilesearch('a', 'c2zqfs06.none', 'f.', ' ') -> 40.900
+sysfilesearch('a', 'c2zqfs06.none', 'f.', ' ') -> 40.928
 sysfilesearch('a', 'c2zqfs06.none', 'f.', .nil) -> 88.909
 sysfilesearch('a', 'c2zqfs06.none', '') -> 40.925
 ```
@@ -352,9 +352,7 @@ null string, a name that is a directory, a path through a file, or a file the
 program may not read. In that case `.0` is set to 0 and the stem is otherwise
 left as it was; an array object is left with no items. The file name is read
 as [every name is](r:util.index.names) and as
-[the home rule](r:util.index.home) says ([Deviation
-34](r:util.index.deviation.34) says where ooRexx removes a different
-component for a `..`).
+[the home rule](r:util.index.home) says.
 
 ```rexx
 d = 'c2zqfs05'

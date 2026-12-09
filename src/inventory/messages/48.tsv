@@ -1,3 +1,6 @@
 48	0	Failure in system service.
 48	1	Failure in system service: &1.
+48	2	Failure in system service: locale information is unavailable.
+48	3	Socket failure: &1.
+48	4	TLS failure: &1.
 48	900	&1.

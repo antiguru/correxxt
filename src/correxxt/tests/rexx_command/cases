@@ -386,9 +386,9 @@ run
 x:options digits 12
 opts.rex
 ----
-rc> 163
-err> Error 93:
-err> Error 93.900:
+rc> 168
+err> Error 88:
+err> Error 88.939:
 
 run
 -o
@@ -414,9 +414,9 @@ run
 <empty>
 :x
 ----
-rc> 163
-err> Error 93:
-err> Error 93.900:
+rc> 168
+err> Error 88:
+err> Error 88.908:
 
 run
 -o
@@ -1260,9 +1260,9 @@ run
 <empty>
 ::x
 ----
-rc> 163
-err> Error 93:
-err> Error 93.900:
+rc> 168
+err> Error 88:
+err> Error 88.908:
 
 run
 -o

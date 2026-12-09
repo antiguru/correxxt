@@ -39,6 +39,12 @@
 98	951	Concurrency is not available.
 98	952	::REQUIRES of &1 forms a cycle.
 98	953	&1 must not transfer control out of the FINALLY clause on line &2.
+98	954	CommandContext cannot be used &1.
+98	955	Command must be issued WITH &1 to use "&2".
+98	956	Command environment "&1" not found.
+98	957	A condition must not be raised more than once for a command.
+98	958	&1 "&2" not found in &3.
+98	959	&1 requires &2; it is not installed.
 98	970	Command "&1" raised ERROR with return code &2.
 98	971	Command "&1" raised FAILURE with return code &2.
 98	972	Number &1 has more digits than NUMERIC DIGITS allows.

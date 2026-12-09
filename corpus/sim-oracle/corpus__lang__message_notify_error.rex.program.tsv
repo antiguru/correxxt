@@ -1,3 +1,3 @@
 # The oracle's outcomes of corpus/lang/message_notify_error.rex program, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-5	0	ca15e93e30c8099c	rc 0, stdout 3 lines, stderr 3 lines
+5	0	0e35b379464e74b8	rc 0, stdout 3 lines, stderr 3 lines

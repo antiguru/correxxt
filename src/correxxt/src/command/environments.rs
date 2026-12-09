@@ -183,9 +183,12 @@ impl Environments {
     }
 }
 
-/// `liveState`'s two refusals.
+/// The insert of 98.954 for a context whose command has ended.
+pub(crate) const COMMAND_ENDED: &str = "after its command has ended";
+
+/// `liveState`'s refusal of a context whose command has ended.
 fn ended() -> Failure {
-    Raised::execution_user_defined("this CommandContext belongs to a command that has ended").into()
+    Raised::command_context_unusable(COMMAND_ENDED).into()
 }
 
 impl Interp {
@@ -396,7 +399,7 @@ impl Interp {
     }
 
     /// The native handler `object` stands for, its kind and its name, or
-    /// 93.900 for any other object.
+    /// 98.907 for any other object.
     pub(crate) fn native_handler_of(
         &mut self,
         object: ObjRef,
@@ -410,10 +413,7 @@ impl Interp {
                 let native = &self.environments.natives[at];
                 Ok((native.kind.clone(), native.name.clone()))
             }
-            None => Err(Raised::method_user_defined(
-                "not a native command handler made by the interpreter",
-            )
-            .into()),
+            None => Err(Raised::receiver_kind("NativeCommandHandler").into()),
         }
     }
 
@@ -427,17 +427,16 @@ impl Interp {
         (at < self.environments.natives.len()).then_some(at)
     }
 
-    /// The running command whose context holds `cself`, or 98.900 once it has
+    /// The running command whose context holds `cself`, or 98.954 once it has
     /// ended or from another activity.
     pub(crate) fn live_command(&self, cself: Option<ObjRef>) -> Result<usize, Failure> {
         let at = cself
             .and_then(|cself| self.environments.state_of(cself))
             .ok_or_else(ended)?;
         if self.environments.states[at].activity != self.running_activity() {
-            return Err(Raised::execution_user_defined(
-                "this CommandContext can only be used on the thread of its command",
-            )
-            .into());
+            return Err(
+                Raised::command_context_unusable("on a thread other than its command's").into(),
+            );
         }
         Ok(at)
     }

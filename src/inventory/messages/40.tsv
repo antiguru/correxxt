@@ -45,3 +45,6 @@
 40	925	Argument &1 must be an array object, a stem object, or a stem name value; found "&2".
 40	926	&1 argument &2 must be an error code of the form nn.nnn; found "&3".
 40	927	&1 argument &2 must be from &3 to &4; found "&5".
+40	928	&1 argument &2 must be a combination of &3; found "&4".
+40	929	&1 argument &2 must be at most &3 characters from &4; found "&5".
+40	930	&1 argument &2 must be a drive specification; found "&3".

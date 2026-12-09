@@ -77,8 +77,8 @@ r[util.sysfiletree.order]
 The number of arguments is checked, the conversion of each argument to a string
 can raise `88.9xx`, the name of the stem can raise `SYNTAX 40.925`, a
 `filespec` that is the null string `SYNTAX 40.21`, `options` `SYNTAX 40.21` for
-the null string and `SYNTAX 40.900` for a letter that is not an option, and the
-two attribute masks `SYNTAX 40.900`. A call that fails more than one of these
+the null string and `SYNTAX 40.928` for a letter that is not an option, and the
+two attribute masks `SYNTAX 40.929`. A call that fails more than one of these
 checks raises the error of one of them, as [the precedence
 rule](r:conv.error.precedence) says. Nothing is searched until every check has
 passed.
@@ -108,12 +108,12 @@ return
 40.925
 40.21
 40.21
-40.900
-40.900
+40.928
+40.929
 40.925
 88.909
-40.900
-40.900
+40.929
+40.929
 ```
 
 ## The stem
@@ -392,8 +392,7 @@ is read as one that starts with `~name/` for such a name. A `HOME` that does not
 current directory, as any relative name is. Each name stored
 is the full name of the match, formed as [QUALIFY](r:bif.qualify.normal) forms
 a name: made absolute, with the repeated slashes, the periods and the `..`
-components of the path taken out ([Deviation 34](r:util.index.deviation.34)
-says where ooRexx takes out a different component).
+components of the path taken out.
 Symbolic links in the path are not replaced.
 
 ```rexx
@@ -597,7 +596,7 @@ OFD  sub
 r[util.sysfiletree.options.error]
 A character in `options` that is not one of `B`, `D`, `F`, `S`, `I`, `O`, `L`,
 `T` and `H`, whether another letter, a blank, a digit or a punctuation
-character, raises `SYNTAX 40.900`.
+character, raises `SYNTAX 40.928`.
 
 ```rexx
 do opts over .array~of('X', 'BX', 'DFZ', ' ', 'D ', ' D', 'D F', 'D,F', 'D-', '1', '0', 'DOT', 'DD1', '', 'dofl', 'bdfsilotH', 'LT', 'TL', 'tl')
@@ -615,19 +614,19 @@ return
 ```
 
 ```output
-[X] 40.900
-[BX] 40.900
-[DFZ] 40.900
-[ ] 40.900
-[D ] 40.900
-[ D] 40.900
-[D F] 40.900
-[D,F] 40.900
-[D-] 40.900
-[1] 40.900
-[0] 40.900
+[X] 40.928
+[BX] 40.928
+[DFZ] 40.928
+[ ] 40.928
+[D ] 40.928
+[ D] 40.928
+[D F] 40.928
+[D,F] 40.928
+[D-] 40.928
+[1] 40.928
+[0] 40.928
 [DOT] ok 0
-[DD1] 40.900
+[DD1] 40.928
 [] 40.21
 [dofl] ok 0
 [bdfsilotH] ok 0
@@ -956,7 +955,7 @@ device 1 c 10
 r[util.sysfiletree.masks]
 `tattrib` and `nattrib` are strings of up to five characters, each `*`, `+` or
 `-`, or the null string. They are checked, and an argument that has any other
-character or is longer than five characters raises `SYNTAX 40.900`. On a Unix-like
+character or is longer than five characters raises `SYNTAX 40.929`. On a Unix-like
 system a valid mask has no effect. [Windows applies both masks](r:util.sysfiletree.windows).
 
 ```rexx
@@ -1021,20 +1020,20 @@ return
 [+*+++]   1 -r--r--r--
 []        1 -r--r--r--
 1
-[ADHRS] as target mask: 40.900
-[ADHRS] as new mask: 40.900
-[*****x] as target mask: 40.900
-[*****x] as new mask: 40.900
-[******] as target mask: 40.900
-[******] as new mask: 40.900
-[*a***] as target mask: 40.900
-[*a***] as new mask: 40.900
-[+ +++] as target mask: 40.900
-[+ +++] as new mask: 40.900
-[adhrs] as target mask: 40.900
-[adhrs] as new mask: 40.900
-[12345] as target mask: 40.900
-[12345] as new mask: 40.900
+[ADHRS] as target mask: 40.929
+[ADHRS] as new mask: 40.929
+[*****x] as target mask: 40.929
+[*****x] as new mask: 40.929
+[******] as target mask: 40.929
+[******] as new mask: 40.929
+[*a***] as target mask: 40.929
+[*a***] as new mask: 40.929
+[+ +++] as target mask: 40.929
+[+ +++] as new mask: 40.929
+[adhrs] as target mask: 40.929
+[adhrs] as new mask: 40.929
+[12345] as target mask: 40.929
+[12345] as new mask: 40.929
 ```
 
 ## Matches that cannot be found

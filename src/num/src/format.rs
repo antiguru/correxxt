@@ -5,46 +5,16 @@ use correxxt_cast::CastFrom;
 use std::borrow::Cow;
 use std::fmt::Write;
 
-/// What `FORMAT` can fail with. Both are error 93 (`Incorrect call to
-/// method`); the interpreter further distinguishes 93.941/93.942, but this
-/// crate follows `ArithError`'s lead and exposes only the number a trapped
-/// Rexx program actually sees in `RC`, using the variant itself to carry the
-/// finer distinction for Rust callers. Every raise site lives in this file,
-/// so each variant carries the substitution *values* directly rather than
-/// pre-rendered text -- `message()` renders from the generated table on
-/// demand, and `additional()` exposes those same values in the
-/// interpreter's own order (what `condition('o')~additional` would return).
-#[derive(Clone, PartialEq, Eq, Debug)]
+/// What `FORMAT` can fail with: the width that was too narrow, by which
+/// argument gave it. Both are error 93, and the number each reports is the
+/// operand as the caller was given it, which only the caller has.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum FormatError {
-    /// `before` is too narrow for the integer part actually produced (which,
-    /// in exponential form, means the mantissa's integer digits). Error
-    /// 93.942; `additional()` is `[reported.format(digits), before]`.
-    /// ```text
-    /// format(1.5,0)                            "1.5"          no `after`, nothing rounded
-    /// format(1.5,0,0)                          "2"            `after` rounded it, and carried
-    /// format(99.996,2,2)                       "100.0"        the rounding's
-    /// digit count, not four format(-0.5,1,0)                         "-1"
-    /// the sign survives a full round-away format(123456.789,2)
-    /// "123456.789"   plain: not reframed ENGINEERING format(123456.789,2,,,0)
-    /// "123.456789"   reframed by the engineering exponent ENGINEERING
-    /// format(123456.789,2,3,,0)    "123.457"      reframed and then rounded
-    /// format(1e10,2,,0)                        "1E+10"        rendered through
-    /// the string value ENGINEERING format(1e10,0,,0)            "10E+9"
-    /// ...which honours FORM too
-    /// ```
-    BeforeOversize {
-        reported: Number,
-        digits: u64,
-        form: Form,
-        before: u32,
-    },
-    /// `expp` is too narrow to hold the exponent's digits. Error 93.941;
-    /// `additional()` is `[render(mantissa), width]`, where `render` is a
-    /// plain (no `before`/`after`) rendering of `mantissa` -- see the two
-    /// call sites (`format_with`'s inline check, and
-    /// `post_carry_exponent_error`) for what `mantissa` is reframed to and
-    /// why there are two of them.
-    ExponentOversize { mantissa: Number, width: u32 },
+    /// `before` is too narrow for the integer part produced (which, in
+    /// exponential form, means the mantissa's integer digits). Error 93.942.
+    BeforeOversize { before: u32 },
+    /// `expp` is too narrow to hold the exponent's digits. Error 93.941.
+    ExponentOversize { width: u32 },
 }
 
 impl FormatError {
@@ -52,50 +22,35 @@ impl FormatError {
         93
     }
 
-    /// The sub-message identifying this failure's exact table row -- see
-    /// `ArithError::sub_code`'s doc comment for why `code()` alone isn't
-    /// enough (here it would be, since both variants share major 93, but
-    /// the pattern matches the crate's other two error types).
-    fn sub(&self) -> u16 {
-        match self {
-            FormatError::BeforeOversize { .. } => 942,
-            FormatError::ExponentOversize { .. } => 941,
-        }
-    }
-
     /// The full `(major, sub)` pair, for a caller that has to build the
     /// interpreter's own condition object rather than a message.
-    pub fn sub_code(&self) -> (u16, u16) {
-        (93, self.sub())
-    }
-
-    /// The substitution values in the interpreter's own order -- what
-    /// `condition('o')~additional` would return for this failure.
-    pub fn additional(&self) -> Vec<String> {
+    pub fn sub_code(self) -> (u16, u16) {
         match self {
-            FormatError::BeforeOversize {
-                reported,
-                digits,
-                form,
-                before,
-            } => {
-                vec![reported.format_form(*digits, *form), before.to_string()]
-            }
-            FormatError::ExponentOversize { mantissa, width } => {
-                let rendered =
-                    render_integer_padded(mantissa, None, None, None, 0, Form::Scientific)
-                        .expect("`before` is None, so the width check cannot fail");
-                vec![rendered, width.to_string()]
-            }
+            FormatError::BeforeOversize { .. } => (93, 942),
+            FormatError::ExponentOversize { .. } => (93, 941),
         }
     }
 
-    /// The interpreter's exact message text, rendered from the generated
-    /// table on demand.
-    pub fn message(&self) -> String {
-        let subs = self.additional();
+    /// The width that was too narrow.
+    pub fn width(self) -> u32 {
+        match self {
+            FormatError::BeforeOversize { before: width }
+            | FormatError::ExponentOversize { width } => width,
+        }
+    }
+
+    /// The substitution values in the interpreter's own order, `given` being
+    /// the operand's string value as the caller received it.
+    pub fn additional(self, given: &str) -> Vec<String> {
+        vec![given.to_owned(), self.width().to_string()]
+    }
+
+    /// The interpreter's message text, rendered from the generated table.
+    pub fn message(self, given: &str) -> String {
+        let subs = self.additional(given);
         let refs: Vec<&str> = subs.iter().map(String::as_str).collect();
-        crate::error_text(93, self.sub(), &refs)
+        let (_, sub) = self.sub_code();
+        crate::error_text(93, sub, &refs)
     }
 }
 
@@ -180,10 +135,6 @@ impl Number {
         // 15-significant-digit literal at DIGITS 9: it always renders as if
         // it had been rounded to 9 digits first, however `expt` is set.
         let n1 = self.round_to(digits);
-        // `BeforeOversize`'s &1 comes from `(n1, digits)` -- see its doc
-        // comment for what exactly that renders and why. Stored as the
-        // `Number` and the `digits` it needs, not pre-rendered, since
-        // `additional()` does the rendering on demand.
 
         // `expp == 0` is not "no padding": it suppresses exponential form
         // altogether, so a number that would otherwise trigger it renders in
@@ -195,24 +146,17 @@ impl Number {
         // `expp` is checked *twice*. The first check runs against the exponent
         // derived from the number alone, before the section that applies
         // `after` and can carry -- it has no notion yet of the value carry will
-        // eventually produce. So this first check (and its substitution) needs
-        // the uncarried trigger/grouping -- `initial_exponent`, which is also
+        // eventually produce. So this first check needs the uncarried
+        // trigger/grouping -- `initial_exponent`, which is also
         // `resolve_exponential_shape`'s first guess -- not the final,
-        // carry-resolved one that drives the successful-render path below. This
-        // is shown by forcing a carry that bumps the exponent from 20 to 21
-        // digits (`9.996E+20` rounded to 0 decimals) while `expp` is too narrow
-        // for either: the reported mantissa is `"9.996"` (reframed at the
-        // pre-carry 20), not `"0.9996"` (reframed at the post-carry 21).
+        // carry-resolved one that drives the successful-render path below.
         let initial_eng_exp = initial_exponent(Shape::of(&n1), form, expt);
         if let Some(width) = expp {
             if let Some(exp0) = initial_eng_exp {
                 let needed = u32::try_from(exp0.unsigned_abs().to_string().len())
                     .expect("a u32 has at most ten digits");
                 if needed > width {
-                    return Err(FormatError::ExponentOversize {
-                        mantissa: reframe(&n1, exp0),
-                        width,
-                    });
+                    return Err(FormatError::ExponentOversize { width });
                 }
             }
             // The whole trigger/width check is redone a *second* time, right
@@ -235,23 +179,12 @@ impl Number {
         }
 
         let (eng_exp, rounded) = resolve_exponential_state(&n1, form, expt, after);
-        // What `BeforeOversize` substitutes, computed here rather than at the
-        // raise site because it needs both exponent choices -- see
-        // `reported_value` -- and computed only when `before` is supplied,
-        // since nothing else can reach that raise.
-        let reported = before.map(|_| reported_value(&n1, initial_eng_exp, eng_exp, after));
 
         // The exponent check comes before the `before` check -- an exponent
         // that doesn't fit is reported even when `before` would have been
         // wide enough for the mantissa. It has already run above, so the
         // `?` here is the later of the two.
-        let layout = pad_to_before(
-            plain_layout(Shape::of(&rounded), after),
-            before,
-            reported.as_ref(),
-            digits,
-            form,
-        )?;
+        let layout = pad_to_before(plain_layout(Shape::of(&rounded), after), before)?;
         let field = ExponentField::decide(eng_exp, expp);
 
         // **Measured out first and written once**, which is what lets this
@@ -292,10 +225,7 @@ impl Number {
     pub fn trunc(&self, digits: u64, places: u32) -> String {
         let n = self.round_to(digits);
         let truncated = truncate_to_places(&n, places);
-        // `before` is always `None` here, so the oversize check can never
-        // run and the placeholder `value`/`digits` are never read.
-        render_integer_padded(&truncated, None, Some(places), None, 0, Form::Scientific)
-            .expect("`before` is None, so the width check cannot fail")
+        render_plain(&truncated, Some(places))
     }
 }
 
@@ -524,57 +454,7 @@ fn post_carry_exponent_error(
     if needed <= width {
         return None;
     }
-    Some(FormatError::ExponentOversize {
-        mantissa: reframe(&true_scale, exp2),
-        width,
-    })
-}
-
-/// The number the formatting is holding by the time it reports
-/// `BeforeOversize`, which is neither the operand nor the rendered result.
-fn reported_value(
-    n1: &Number,
-    eng_exp0: Option<i32>,
-    eng_exp: Option<i32>,
-    after: Option<u32>,
-) -> Number {
-    let framed = reframe(n1, eng_exp0.unwrap_or(0));
-    let cut = match after {
-        None => framed,
-        Some(places) => math_round_places(framed, places),
-    };
-    let true_scale = Number {
-        negative: cut.negative,
-        digits: cut.digits,
-        exponent: cut.exponent + eng_exp0.unwrap_or(0),
-    };
-    reframe(&true_scale, eng_exp.unwrap_or(0))
-}
-
-/// The decimals cut the formatting makes, digit for digit.
-fn math_round_places(n: Number, places: u32) -> Number {
-    if n.exponent >= 0 {
-        return n;
-    }
-    let adjusted_decimals = -i64::from(n.exponent);
-    if adjusted_decimals <= i64::from(places) {
-        return n;
-    }
-    let excess = adjusted_decimals - i64::from(places);
-    let len = signed_len(n.digits.len());
-    if excess < len {
-        return n.into_round((len - excess).unsigned_abs());
-    }
-    if excess == len && n.digits[0] >= 5 {
-        // `excess < adjusted_decimals` always holds here, and
-        // `adjusted_decimals` is within `MAX_EXPONENT`, so `places` fits i32.
-        return Number {
-            negative: n.negative,
-            digits: Digits::single(1),
-            exponent: -i32::try_from(places).expect("below the decimals"),
-        };
-    }
-    Number::zero()
+    Some(FormatError::ExponentOversize { width })
 }
 
 /// Rounds (half up) `n` to exactly `places` digits after the decimal point --
@@ -666,7 +546,7 @@ fn round_to_places(n: &Number, places: u32) -> Number {
 /// TRUNC's cut: same fixed decimal position as `round_to_places`, but drops
 /// the extra digits outright instead of deciding whether to carry. Padding
 /// (when `n` already has at most `places` decimal digits) is deferred to
-/// `render_integer_padded` the same way and for the same reason -- see
+/// `render_plain` the same way and for the same reason -- see
 /// `round_to_places`'s doc comment.
 fn truncate_to_places(n: &Number, places: u32) -> Number {
     let target_exponent_wide = -i64::from(places);
@@ -704,24 +584,10 @@ fn truncate_to_places(n: &Number, places: u32) -> Number {
     )
 }
 
-/// A plain rendering of `n` on its own: [`plain_layout`] and [`pad_to_before`]
-/// decide it, [`emit_plain`] writes it. For the callers that want no exponent
-/// field at all -- `TRUNC`, and the substitution `ExponentOversize` carries.
-fn render_integer_padded(
-    n: &Number,
-    before: Option<u32>,
-    after: Option<u32>,
-    reported: Option<&Number>,
-    oversize_digits: u64,
-    oversize_form: Form,
-) -> Result<String, FormatError> {
-    let layout = pad_to_before(
-        plain_layout(Shape::of(n), after),
-        before,
-        reported,
-        oversize_digits,
-        oversize_form,
-    )?;
+/// A plain rendering of `n` on its own, with no `before` and no exponent
+/// field: [`plain_layout`] decides it, [`emit_plain`] writes it. For `TRUNC`.
+fn render_plain(n: &Number, after: Option<u32>) -> String {
+    let layout = plain_layout(Shape::of(n), after);
     let mut out = String::with_capacity(layout.len());
     emit_plain(&mut out, n, layout);
     debug_assert_eq!(
@@ -729,7 +595,7 @@ fn render_integer_padded(
         layout.len(),
         "the rendering disagrees with the layout it was emitted from"
     );
-    Ok(out)
+    out
 }
 
 /// The exact byte counts a plain rendering is about to have, decided before
@@ -890,19 +756,7 @@ fn plain_layout(shape: Shape, after: Option<u32>) -> PlainLayout {
 
 /// Applies `before` to a layout: the leading spaces that widen the integer
 /// part to it, or the raise for an integer part already wider.
-fn pad_to_before(
-    layout: PlainLayout,
-    before: Option<u32>,
-    // `Some` exactly when `before` is, which is the only way the oversize
-    // raise below can be reached.
-    reported: Option<&Number>,
-    oversize_digits: u64,
-    // Only ever read to build `BeforeOversize`, which renders `reported`
-    // through the string value and so honours `NUMERIC FORM` as well as
-    // `DIGITS`. Every call that passes `before: None` can never reach that raise
-    // and passes `Form::Scientific` as an unread placeholder.
-    oversize_form: Form,
-) -> Result<PlainLayout, FormatError> {
+fn pad_to_before(layout: PlainLayout, before: Option<u32>) -> Result<PlainLayout, FormatError> {
     let Some(before) = before else {
         return Ok(layout);
     };
@@ -914,14 +768,7 @@ fn pad_to_before(
     // space-padding the interpreter actually shows.
     let available = i64::from(before) - signed_len(layout.sign);
     if available < needed {
-        return Err(FormatError::BeforeOversize {
-            reported: reported
-                .expect("`before` is Some here, and the caller pairs the two")
-                .clone(),
-            digits: oversize_digits,
-            form: oversize_form,
-            before,
-        });
+        return Err(FormatError::BeforeOversize { before });
     }
     Ok(PlainLayout {
         // At most `before`, a `u32`.

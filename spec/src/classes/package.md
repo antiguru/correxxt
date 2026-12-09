@@ -545,8 +545,10 @@ name raises `SYNTAX 93.914`. With no value the call answers the current value,
 and with a value it sets it and answers the previous one.
 `DefineDefaultOptions` is a string in the form of an `::OPTIONS` directive,
 which is the same form that [`options`](r:class.package.options.settings)
-answers; a string that is not one `::OPTIONS` directive, in any case and
-after optional blanks, raises `93.900`, as a string of two directives does, a
+answers. A value of either name that is the null string raises `88.908`. A
+string of the directive form whose first character other than a blank or a
+tab is not a colon raises `88.939`, and one that holds a semicolon, a carriage
+return or a line feed raises `88.940`, as a string of two directives does. A
 string whose options the directive refuses raises the error of the directive
 (`25.924` for an unknown option), and a directive with no options leaves every
 option at its initial value. The initial value names `DIGITS 9`,
@@ -601,6 +603,7 @@ two = '::OPTIONS DIGITS 7; ::OPTIONS FORM ENGINEERING'
 call try '.package~defaultOptions("D", two)'
 call try '.package~defaultOptions("D", "::OPTIONS BADWORD")'
 call try '.package~defaultOptions("C", "text")'
+call try '.package~defaultOptions("C", "")'
 call try '.package~defaultOptions("C", 1.5)'
 call try '.package~defaultOptions("C", 0, 1)'
 exit
@@ -630,11 +633,12 @@ bad: say arg(1) '=>' condition('o')~code
 .package~defaultOptions => 88.901
 .package~defaultOptions(.nil) => 88.909
 .package~defaultOptions("Other") => 93.914
-.package~defaultOptions("D", "text") => 93.900
-.package~defaultOptions("D", "OPTIONS DIGITS 5") => 93.900
-.package~defaultOptions("D", two) => 93.900
+.package~defaultOptions("D", "text") => 88.939
+.package~defaultOptions("D", "OPTIONS DIGITS 5") => 88.939
+.package~defaultOptions("D", two) => 88.940
 .package~defaultOptions("D", "::OPTIONS BADWORD") => 25.924
 .package~defaultOptions("C", "text") => 93.905
+.package~defaultOptions("C", "") => 88.908
 .package~defaultOptions("C", 1.5) => 93.905
 .package~defaultOptions("C", 0, 1) => 93.902
 ```
@@ -2593,12 +2597,12 @@ what the directive [`::OPTIONS`](r:dir.options.condition) gives; `Prolog`,
 of its setting in upper case, `INHERIT`, `NOINHERIT`, `CONDITION`, `SYNTAX`,
 `PROLOG` or `NOPROLOG`, and the full name of a trace setting; a number is a
 decimal string. The second argument raises an error when it is not an
-acceptable value: `SYNTAX 93.900` for the null string, `88.909` for `.nil`,
+acceptable value: `SYNTAX 88.908` for the null string, `88.909` for `.nil`,
 `93.905` for a `Digits` value that is not a whole number, `93.907` when it is
 a whole number that is less than 1, `93.906` for a `Fuzz` value that is not a
-whole number that is not negative, `26.900` when a `Fuzz` value would not be
-less than `Digits`, and `33.1` when a `Digits` value would not be greater than
-`Fuzz` (the numeric setting that would be invalid is refused), `93.914` for
+whole number that is not negative, `33.1` when a `Fuzz` value would not be
+less than `Digits` or a `Digits` value would not be greater than `Fuzz` (the
+numeric setting that would be invalid is refused), `93.914` for
 another value of an option that takes words, and `24.1` for a trace setting
 that [the directive](r:dir.options.trace) refuses, a number included. The
 `All` setting sets the six condition options at once, to `Condition` or
@@ -2665,12 +2669,12 @@ ERROR SYNTAX FAILURE SYNTAX
 p~options("Digits", "abc") => 93.905
 p~options("Digits", 0) => 93.907
 p~options("Digits", 1.5) => 93.905
-p~options("Digits", "") => 93.900
+p~options("Digits", "") => 88.908
 p~options("Digits", .nil) => 88.909
 p~options("Digits", 3) => 10
 p~options("Fuzz", -1) => 93.906
 p~options("Fuzz", 1.5) => 93.906
-p~options("Fuzz", 5) => 26.900
+p~options("Fuzz", 5) => 33.1
 p~options("Digits", 5) => 33.1
 p~options("Digits", 4) => 33.1
 p~options("Form", "zzz") => 93.914
@@ -2678,7 +2682,7 @@ p~options("Error", "zzz") => 93.914
 p~options("Numeric", "zzz") => 93.914
 p~options("Prolog", "zzz") => 93.914
 p~options("Trace", "zzz") => 24.1
-p~options("Trace", "") => 93.900
+p~options("Trace", "") => 88.908
 p~options("All") => 93.903
 ```
 
@@ -2694,8 +2698,10 @@ takes no second argument and answers the settings the package had after it was
 made, in the form of the directive. `Reset` takes no second argument, answers
 the current settings in that form, and sets every option back to what
 `InitialPackageSettings` answers. `SetPackageSettings` takes the directive
-text as its argument, which is required (`SYNTAX 93.901`) and must begin with
-`::OPTIONS` (`SYNTAX 93.900` otherwise); it sets the options that the text
+text as its argument, which is required (`SYNTAX 93.901`) and is read as
+[`defaultOptions`](r:class.package.defaultoptions) reads one, so that the null
+string raises `88.908`, a text that does not start with a colon `88.939` and
+one that holds a semicolon, a carriage return or a line feed `88.940`; it sets the options that the text
 gives, resets every other option to its initial value (`DIGITS 9`,
 `FORM SCIENTIFIC`, `FUZZ 0` and so on to `TRACE NORMAL`, as the initial string
 of [`options`](r:class.package.options) lists them), and answers the previous
@@ -2717,6 +2723,7 @@ say p~options~subword(1, 7)
 call try 'p~options("SetPackageSettings")'
 call try 'p~options("SetPackageSettings", "DIGITS 7")'
 call try 'p~options("SetPackageSettings", "")'
+call try 'p~options("SetPackageSettings", "::OPTIONS DIGITS 7" || "0a"x)'
 call try 'p~options("X", 1)'
 call try 'p~options("Reset", 1)'
 call try 'p~options("InitialPackageSettings", 1)'
@@ -2742,8 +2749,9 @@ DIGITS TRACE
 ::OPTIONS DIGITS 7
 ::OPTIONS DIGITS 9 FORM SCIENTIFIC FUZZ 0
 p~options("SetPackageSettings") => 93.901
-p~options("SetPackageSettings", "DIGITS 7") => 93.900
-p~options("SetPackageSettings", "") => 93.900
+p~options("SetPackageSettings", "DIGITS 7") => 88.939
+p~options("SetPackageSettings", "") => 88.908
+p~options("SetPackageSettings", "::OPTIONS DIGITS 7" || "0a"x) => 88.940
 p~options("X", 1) => 93.902
 p~options("Reset", 1) => 93.902
 p~options("InitialPackageSettings", 1) => 93.902
