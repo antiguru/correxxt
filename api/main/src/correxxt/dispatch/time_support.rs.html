@@ -196,112 +196,109 @@
 <a href=#196 id=196 data-nosnippet>196</a>
 <a href=#197 id=197 data-nosnippet>197</a><span class="doccomment">/// A `.Pointer` holding `id`.
 <a href=#198 id=198 data-nosnippet>198</a></span><span class="kw">fn </span>handle_object(interp: <span class="kw-2">&amp;mut </span>Interp, id: TimerId) -&gt; ObjRef {
-<a href=#199 id=199 data-nosnippet>199</a>    <span class="kw">let </span>class = interp
-<a href=#200 id=200 data-nosnippet>200</a>        .classes()
-<a href=#201 id=201 data-nosnippet>201</a>        .lookup(<span class="string">"Pointer"</span>)
-<a href=#202 id=202 data-nosnippet>202</a>        .expect(<span class="string">"Pointer is a native class"</span>);
-<a href=#203 id=203 data-nosnippet>203</a>    <span class="kw">let </span>behaviour = interp.classes().instance_behaviour_handle(class);
-<a href=#204 id=204 data-nosnippet>204</a>    <span class="kw">let </span>address = std::ptr::without_provenance_mut(id.address());
-<a href=#205 id=205 data-nosnippet>205</a>    interp.alloc_with(
-<a href=#206 id=206 data-nosnippet>206</a>        BehaviourId::OBJECT,
-<a href=#207 id=207 data-nosnippet>207</a>        Body::pointer(class, behaviour, address),
-<a href=#208 id=208 data-nosnippet>208</a>    )
-<a href=#209 id=209 data-nosnippet>209</a>}
-<a href=#210 id=210 data-nosnippet>210</a>
-<a href=#211 id=211 data-nosnippet>211</a><span class="doccomment">/// The timer a handle object holds, or `None` for any other pointer.
-<a href=#212 id=212 data-nosnippet>212</a></span><span class="kw">fn </span>timer_of(interp: <span class="kw-2">&amp;</span>Interp, handle: ObjRef) -&gt; <span class="prelude-ty">Option</span>&lt;TimerId&gt; {
-<a href=#213 id=213 data-nosnippet>213</a>    <span class="kw">match </span><span class="kw-2">&amp;</span>interp.heap.get(handle)<span class="question-mark">?</span>.body {
-<a href=#214 id=214 data-nosnippet>214</a>        Body::Instance {
-<a href=#215 id=215 data-nosnippet>215</a>            native: <span class="prelude-val">Some</span>(state),
-<a href=#216 id=216 data-nosnippet>216</a>            ..
-<a href=#217 id=217 data-nosnippet>217</a>        } =&gt; <span class="kw">match </span><span class="kw-2">**</span>state {
-<a href=#218 id=218 data-nosnippet>218</a>            NativeState::Pointer(address) =&gt; TimerId::from_address(address.addr()),
-<a href=#219 id=219 data-nosnippet>219</a>            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#220 id=220 data-nosnippet>220</a>        },
-<a href=#221 id=221 data-nosnippet>221</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#222 id=222 data-nosnippet>222</a>    }
-<a href=#223 id=223 data-nosnippet>223</a>}
-<a href=#224 id=224 data-nosnippet>224</a>
-<a href=#225 id=225 data-nosnippet>225</a><span class="doccomment">/// Stores `value` in the receiver's variable `name` of `scope`, as
-<a href=#226 id=226 data-nosnippet>226</a>/// `SetObjectVariable` does.
-<a href=#227 id=227 data-nosnippet>227</a></span><span class="kw">fn </span>set_object_variable(
-<a href=#228 id=228 data-nosnippet>228</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#229 id=229 data-nosnippet>229</a>    receiver: ObjRef,
-<a href=#230 id=230 data-nosnippet>230</a>    scope: ObjRef,
-<a href=#231 id=231 data-nosnippet>231</a>    name: <span class="kw-2">&amp;</span>[u8],
-<a href=#232 id=232 data-nosnippet>232</a>    value: ObjRef,
-<a href=#233 id=233 data-nosnippet>233</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
-<a href=#234 id=234 data-nosnippet>234</a>    <span class="kw">let </span>owner = interp.pool_owner(receiver)<span class="question-mark">?</span>;
-<a href=#235 id=235 data-nosnippet>235</a>    interp.set_pool_variable(owner, scope, name, value);
-<a href=#236 id=236 data-nosnippet>236</a>    <span class="prelude-val">Ok</span>(())
-<a href=#237 id=237 data-nosnippet>237</a>}
-<a href=#238 id=238 data-nosnippet>238</a>
-<a href=#239 id=239 data-nosnippet>239</a><span class="doccomment">/// Whether the receiver's `CANCELED` of `scope` is `.true`. Identity with
-<a href=#240 id=240 data-nosnippet>240</a>/// `.true` is what is tested; a string's identity here is its bytes (D15), so
-<a href=#241 id=241 data-nosnippet>241</a>/// any `1` passes.
-<a href=#242 id=242 data-nosnippet>242</a></span><span class="kw">fn </span>is_cancelled(interp: <span class="kw-2">&amp;mut </span>Interp, receiver: ObjRef, scope: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;bool, Failure&gt; {
-<a href=#243 id=243 data-nosnippet>243</a>    <span class="kw">let </span>owner = interp.pool_owner(receiver)<span class="question-mark">?</span>;
-<a href=#244 id=244 data-nosnippet>244</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(cancelled) = interp
-<a href=#245 id=245 data-nosnippet>245</a>        .pools_of(owner)
-<a href=#246 id=246 data-nosnippet>246</a>        .and_then(|pools| pools.get(scope, <span class="string">b"CANCELED"</span>))
-<a href=#247 id=247 data-nosnippet>247</a>    <span class="kw">else </span>{
-<a href=#248 id=248 data-nosnippet>248</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">false</span>);
-<a href=#249 id=249 data-nosnippet>249</a>    };
-<a href=#250 id=250 data-nosnippet>250</a>    <span class="prelude-val">Ok</span>(<span class="kw">match </span>cancelled.decode() {
-<a href=#251 id=251 data-nosnippet>251</a>        Decoded::SmallInt(number) =&gt; number == <span class="number">1</span>,
-<a href=#252 id=252 data-nosnippet>252</a>        <span class="kw">_ </span>=&gt; interp.to_text(cancelled).as_ref() == <span class="string">b"1"</span>,
-<a href=#253 id=253 data-nosnippet>253</a>    })
-<a href=#254 id=254 data-nosnippet>254</a>}
-<a href=#255 id=255 data-nosnippet>255</a>
-<a href=#256 id=256 data-nosnippet>256</a><span class="doccomment">/// A `POINTER` argument: 88.901 where it is missing, 88.914 where it is not
-<a href=#257 id=257 data-nosnippet>257</a>/// a `.Pointer`, else the timer it holds, if any.
-<a href=#258 id=258 data-nosnippet>258</a></span><span class="kw">fn </span>pointer_argument(
-<a href=#259 id=259 data-nosnippet>259</a>    interp: <span class="kw-2">&amp;</span>Interp,
-<a href=#260 id=260 data-nosnippet>260</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#261 id=261 data-nosnippet>261</a>    index: usize,
-<a href=#262 id=262 data-nosnippet>262</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;TimerId&gt;, Failure&gt; {
-<a href=#263 id=263 data-nosnippet>263</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(<span class="prelude-val">Some</span>(value)) = args.get(index).copied() <span class="kw">else </span>{
-<a href=#264 id=264 data-nosnippet>264</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_native_argument(index + <span class="number">1</span>).into());
-<a href=#265 id=265 data-nosnippet>265</a>    };
-<a href=#266 id=266 data-nosnippet>266</a>    <span class="kw">let </span>is_pointer = <span class="macro">matches!</span>(
-<a href=#267 id=267 data-nosnippet>267</a>        interp.heap.get(value).map(|object| <span class="kw-2">&amp;</span>object.body),
-<a href=#268 id=268 data-nosnippet>268</a>        <span class="prelude-val">Some</span>(Body::Instance { native: <span class="prelude-val">Some</span>(state), .. })
-<a href=#269 id=269 data-nosnippet>269</a>            <span class="kw">if </span><span class="macro">matches!</span>(<span class="kw-2">**</span>state, NativeState::Pointer(<span class="kw">_</span>))
-<a href=#270 id=270 data-nosnippet>270</a>    );
-<a href=#271 id=271 data-nosnippet>271</a>    <span class="kw">if </span>!is_pointer {
-<a href=#272 id=272 data-nosnippet>272</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::native_argument_not_an_instance(index + <span class="number">1</span>, <span class="string">"Pointer"</span>).into());
-<a href=#273 id=273 data-nosnippet>273</a>    }
-<a href=#274 id=274 data-nosnippet>274</a>    <span class="prelude-val">Ok</span>(timer_of(interp, value))
-<a href=#275 id=275 data-nosnippet>275</a>}
-<a href=#276 id=276 data-nosnippet>276</a>
-<a href=#277 id=277 data-nosnippet>277</a><span class="doccomment">/// A whole-number argument: 88.901 where it is missing, 88.907 where it is not
-<a href=#278 id=278 data-nosnippet>278</a>/// a whole number within the maximum whole number.
-<a href=#279 id=279 data-nosnippet>279</a></span><span class="kw">fn </span>whole_number_argument(
-<a href=#280 id=280 data-nosnippet>280</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#281 id=281 data-nosnippet>281</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#282 id=282 data-nosnippet>282</a>    index: usize,
-<a href=#283 id=283 data-nosnippet>283</a>) -&gt; <span class="prelude-ty">Result</span>&lt;i64, Failure&gt; {
-<a href=#284 id=284 data-nosnippet>284</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(<span class="prelude-val">Some</span>(value)) = args.get(index).copied() <span class="kw">else </span>{
-<a href=#285 id=285 data-nosnippet>285</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_native_argument(index + <span class="number">1</span>).into());
-<a href=#286 id=286 data-nosnippet>286</a>    };
-<a href=#287 id=287 data-nosnippet>287</a>    <span class="kw">let </span>number = <span class="kw">match </span>value.decode() {
-<a href=#288 id=288 data-nosnippet>288</a>        Decoded::SmallInt(number) =&gt; <span class="prelude-val">Some</span>(number),
-<a href=#289 id=289 data-nosnippet>289</a>        <span class="kw">_ </span>=&gt; {
-<a href=#290 id=290 data-nosnippet>290</a>            <span class="kw">let </span>text = interp.to_text(value);
-<a href=#291 id=291 data-nosnippet>291</a>            Number::parse_bytes(<span class="kw-2">&amp;</span>text).and_then(|number| number.int64_value(DIGITS64))
-<a href=#292 id=292 data-nosnippet>292</a>        }
-<a href=#293 id=293 data-nosnippet>293</a>    };
-<a href=#294 id=294 data-nosnippet>294</a>    <span class="kw">match </span>number.filter(|number| (-MAX_WHOLENUMBER..=MAX_WHOLENUMBER).contains(number)) {
-<a href=#295 id=295 data-nosnippet>295</a>        <span class="prelude-val">Some</span>(number) =&gt; <span class="prelude-val">Ok</span>(number),
-<a href=#296 id=296 data-nosnippet>296</a>        <span class="prelude-val">None </span>=&gt; {
-<a href=#297 id=297 data-nosnippet>297</a>            <span class="kw">let </span>found = interp.error_name_text(value)<span class="question-mark">?</span>;
-<a href=#298 id=298 data-nosnippet>298</a>            <span class="kw">let </span>(min, max) = (i128::from(-MAX_WHOLENUMBER), i128::from(MAX_WHOLENUMBER));
-<a href=#299 id=299 data-nosnippet>299</a>            <span class="prelude-val">Err</span>(Raised::native_argument_outside_range(index + <span class="number">1</span>, min, max, <span class="kw-2">&amp;</span>found).into())
-<a href=#300 id=300 data-nosnippet>300</a>        }
-<a href=#301 id=301 data-nosnippet>301</a>    }
-<a href=#302 id=302 data-nosnippet>302</a>}
-<a href=#303 id=303 data-nosnippet>303</a>
-<a href=#304 id=304 data-nosnippet>304</a><span class="attr">#[cfg(test)]
-<a href=#305 id=305 data-nosnippet>305</a>#[expect(clippy::disallowed_methods, reason = <span class="string">"these tests time real runs"</span>)]
-<a href=#306 id=306 data-nosnippet>306</a></span><span class="kw">mod </span>tests;
+<a href=#199 id=199 data-nosnippet>199</a>    <span class="kw">let </span>class = interp.object_model().pointer;
+<a href=#200 id=200 data-nosnippet>200</a>    <span class="kw">let </span>behaviour = interp.classes().instance_behaviour_handle(class);
+<a href=#201 id=201 data-nosnippet>201</a>    <span class="kw">let </span>address = std::ptr::without_provenance_mut(id.address());
+<a href=#202 id=202 data-nosnippet>202</a>    interp.alloc_with(
+<a href=#203 id=203 data-nosnippet>203</a>        BehaviourId::OBJECT,
+<a href=#204 id=204 data-nosnippet>204</a>        Body::pointer(class, behaviour, address),
+<a href=#205 id=205 data-nosnippet>205</a>    )
+<a href=#206 id=206 data-nosnippet>206</a>}
+<a href=#207 id=207 data-nosnippet>207</a>
+<a href=#208 id=208 data-nosnippet>208</a><span class="doccomment">/// The timer a handle object holds, or `None` for any other pointer.
+<a href=#209 id=209 data-nosnippet>209</a></span><span class="kw">fn </span>timer_of(interp: <span class="kw-2">&amp;</span>Interp, handle: ObjRef) -&gt; <span class="prelude-ty">Option</span>&lt;TimerId&gt; {
+<a href=#210 id=210 data-nosnippet>210</a>    <span class="kw">match </span><span class="kw-2">&amp;</span>interp.heap.get(handle)<span class="question-mark">?</span>.body {
+<a href=#211 id=211 data-nosnippet>211</a>        Body::Instance {
+<a href=#212 id=212 data-nosnippet>212</a>            native: <span class="prelude-val">Some</span>(state),
+<a href=#213 id=213 data-nosnippet>213</a>            ..
+<a href=#214 id=214 data-nosnippet>214</a>        } =&gt; <span class="kw">match </span><span class="kw-2">**</span>state {
+<a href=#215 id=215 data-nosnippet>215</a>            NativeState::Pointer(address) =&gt; TimerId::from_address(address.addr()),
+<a href=#216 id=216 data-nosnippet>216</a>            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#217 id=217 data-nosnippet>217</a>        },
+<a href=#218 id=218 data-nosnippet>218</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#219 id=219 data-nosnippet>219</a>    }
+<a href=#220 id=220 data-nosnippet>220</a>}
+<a href=#221 id=221 data-nosnippet>221</a>
+<a href=#222 id=222 data-nosnippet>222</a><span class="doccomment">/// Stores `value` in the receiver's variable `name` of `scope`, as
+<a href=#223 id=223 data-nosnippet>223</a>/// `SetObjectVariable` does.
+<a href=#224 id=224 data-nosnippet>224</a></span><span class="kw">fn </span>set_object_variable(
+<a href=#225 id=225 data-nosnippet>225</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#226 id=226 data-nosnippet>226</a>    receiver: ObjRef,
+<a href=#227 id=227 data-nosnippet>227</a>    scope: ObjRef,
+<a href=#228 id=228 data-nosnippet>228</a>    name: <span class="kw-2">&amp;</span>[u8],
+<a href=#229 id=229 data-nosnippet>229</a>    value: ObjRef,
+<a href=#230 id=230 data-nosnippet>230</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
+<a href=#231 id=231 data-nosnippet>231</a>    <span class="kw">let </span>owner = interp.pool_owner(receiver)<span class="question-mark">?</span>;
+<a href=#232 id=232 data-nosnippet>232</a>    interp.set_pool_variable(owner, scope, name, value);
+<a href=#233 id=233 data-nosnippet>233</a>    <span class="prelude-val">Ok</span>(())
+<a href=#234 id=234 data-nosnippet>234</a>}
+<a href=#235 id=235 data-nosnippet>235</a>
+<a href=#236 id=236 data-nosnippet>236</a><span class="doccomment">/// Whether the receiver's `CANCELED` of `scope` is `.true`. Identity with
+<a href=#237 id=237 data-nosnippet>237</a>/// `.true` is what is tested; a string's identity here is its bytes (D15), so
+<a href=#238 id=238 data-nosnippet>238</a>/// any `1` passes.
+<a href=#239 id=239 data-nosnippet>239</a></span><span class="kw">fn </span>is_cancelled(interp: <span class="kw-2">&amp;mut </span>Interp, receiver: ObjRef, scope: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;bool, Failure&gt; {
+<a href=#240 id=240 data-nosnippet>240</a>    <span class="kw">let </span>owner = interp.pool_owner(receiver)<span class="question-mark">?</span>;
+<a href=#241 id=241 data-nosnippet>241</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(cancelled) = interp
+<a href=#242 id=242 data-nosnippet>242</a>        .pools_of(owner)
+<a href=#243 id=243 data-nosnippet>243</a>        .and_then(|pools| pools.get(scope, <span class="string">b"CANCELED"</span>))
+<a href=#244 id=244 data-nosnippet>244</a>    <span class="kw">else </span>{
+<a href=#245 id=245 data-nosnippet>245</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="bool-val">false</span>);
+<a href=#246 id=246 data-nosnippet>246</a>    };
+<a href=#247 id=247 data-nosnippet>247</a>    <span class="prelude-val">Ok</span>(<span class="kw">match </span>cancelled.decode() {
+<a href=#248 id=248 data-nosnippet>248</a>        Decoded::SmallInt(number) =&gt; number == <span class="number">1</span>,
+<a href=#249 id=249 data-nosnippet>249</a>        <span class="kw">_ </span>=&gt; interp.to_text(cancelled).as_ref() == <span class="string">b"1"</span>,
+<a href=#250 id=250 data-nosnippet>250</a>    })
+<a href=#251 id=251 data-nosnippet>251</a>}
+<a href=#252 id=252 data-nosnippet>252</a>
+<a href=#253 id=253 data-nosnippet>253</a><span class="doccomment">/// A `POINTER` argument: 88.901 where it is missing, 88.914 where it is not
+<a href=#254 id=254 data-nosnippet>254</a>/// a `.Pointer`, else the timer it holds, if any.
+<a href=#255 id=255 data-nosnippet>255</a></span><span class="kw">fn </span>pointer_argument(
+<a href=#256 id=256 data-nosnippet>256</a>    interp: <span class="kw-2">&amp;</span>Interp,
+<a href=#257 id=257 data-nosnippet>257</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#258 id=258 data-nosnippet>258</a>    index: usize,
+<a href=#259 id=259 data-nosnippet>259</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;TimerId&gt;, Failure&gt; {
+<a href=#260 id=260 data-nosnippet>260</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(<span class="prelude-val">Some</span>(value)) = args.get(index).copied() <span class="kw">else </span>{
+<a href=#261 id=261 data-nosnippet>261</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_native_argument(index + <span class="number">1</span>).into());
+<a href=#262 id=262 data-nosnippet>262</a>    };
+<a href=#263 id=263 data-nosnippet>263</a>    <span class="kw">let </span>is_pointer = <span class="macro">matches!</span>(
+<a href=#264 id=264 data-nosnippet>264</a>        interp.heap.get(value).map(|object| <span class="kw-2">&amp;</span>object.body),
+<a href=#265 id=265 data-nosnippet>265</a>        <span class="prelude-val">Some</span>(Body::Instance { native: <span class="prelude-val">Some</span>(state), .. })
+<a href=#266 id=266 data-nosnippet>266</a>            <span class="kw">if </span><span class="macro">matches!</span>(<span class="kw-2">**</span>state, NativeState::Pointer(<span class="kw">_</span>))
+<a href=#267 id=267 data-nosnippet>267</a>    );
+<a href=#268 id=268 data-nosnippet>268</a>    <span class="kw">if </span>!is_pointer {
+<a href=#269 id=269 data-nosnippet>269</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::native_argument_not_an_instance(index + <span class="number">1</span>, <span class="string">"Pointer"</span>).into());
+<a href=#270 id=270 data-nosnippet>270</a>    }
+<a href=#271 id=271 data-nosnippet>271</a>    <span class="prelude-val">Ok</span>(timer_of(interp, value))
+<a href=#272 id=272 data-nosnippet>272</a>}
+<a href=#273 id=273 data-nosnippet>273</a>
+<a href=#274 id=274 data-nosnippet>274</a><span class="doccomment">/// A whole-number argument: 88.901 where it is missing, 88.907 where it is not
+<a href=#275 id=275 data-nosnippet>275</a>/// a whole number within the maximum whole number.
+<a href=#276 id=276 data-nosnippet>276</a></span><span class="kw">fn </span>whole_number_argument(
+<a href=#277 id=277 data-nosnippet>277</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#278 id=278 data-nosnippet>278</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#279 id=279 data-nosnippet>279</a>    index: usize,
+<a href=#280 id=280 data-nosnippet>280</a>) -&gt; <span class="prelude-ty">Result</span>&lt;i64, Failure&gt; {
+<a href=#281 id=281 data-nosnippet>281</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(<span class="prelude-val">Some</span>(value)) = args.get(index).copied() <span class="kw">else </span>{
+<a href=#282 id=282 data-nosnippet>282</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_native_argument(index + <span class="number">1</span>).into());
+<a href=#283 id=283 data-nosnippet>283</a>    };
+<a href=#284 id=284 data-nosnippet>284</a>    <span class="kw">let </span>number = <span class="kw">match </span>value.decode() {
+<a href=#285 id=285 data-nosnippet>285</a>        Decoded::SmallInt(number) =&gt; <span class="prelude-val">Some</span>(number),
+<a href=#286 id=286 data-nosnippet>286</a>        <span class="kw">_ </span>=&gt; {
+<a href=#287 id=287 data-nosnippet>287</a>            <span class="kw">let </span>text = interp.to_text(value);
+<a href=#288 id=288 data-nosnippet>288</a>            Number::parse_bytes(<span class="kw-2">&amp;</span>text).and_then(|number| number.int64_value(DIGITS64))
+<a href=#289 id=289 data-nosnippet>289</a>        }
+<a href=#290 id=290 data-nosnippet>290</a>    };
+<a href=#291 id=291 data-nosnippet>291</a>    <span class="kw">match </span>number.filter(|number| (-MAX_WHOLENUMBER..=MAX_WHOLENUMBER).contains(number)) {
+<a href=#292 id=292 data-nosnippet>292</a>        <span class="prelude-val">Some</span>(number) =&gt; <span class="prelude-val">Ok</span>(number),
+<a href=#293 id=293 data-nosnippet>293</a>        <span class="prelude-val">None </span>=&gt; {
+<a href=#294 id=294 data-nosnippet>294</a>            <span class="kw">let </span>found = interp.error_name_text(value)<span class="question-mark">?</span>;
+<a href=#295 id=295 data-nosnippet>295</a>            <span class="kw">let </span>(min, max) = (i128::from(-MAX_WHOLENUMBER), i128::from(MAX_WHOLENUMBER));
+<a href=#296 id=296 data-nosnippet>296</a>            <span class="prelude-val">Err</span>(Raised::native_argument_outside_range(index + <span class="number">1</span>, min, max, <span class="kw-2">&amp;</span>found).into())
+<a href=#297 id=297 data-nosnippet>297</a>        }
+<a href=#298 id=298 data-nosnippet>298</a>    }
+<a href=#299 id=299 data-nosnippet>299</a>}
+<a href=#300 id=300 data-nosnippet>300</a>
+<a href=#301 id=301 data-nosnippet>301</a><span class="attr">#[cfg(test)]
+<a href=#302 id=302 data-nosnippet>302</a>#[expect(clippy::disallowed_methods, reason = <span class="string">"these tests time real runs"</span>)]
+<a href=#303 id=303 data-nosnippet>303</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

@@ -791,7 +791,7 @@
 <a href=#791 id=791 data-nosnippet>791</a><span class="doccomment">/// Replaces each of [`COLLECTION_STORES`] on `copy` with an array of its own.
 <a href=#792 id=792 data-nosnippet>792</a></span><span class="kw">fn </span>duplicate_collection_stores(interp: <span class="kw-2">&amp;mut </span>Interp, copy: ObjRef) {
 <a href=#793 id=793 data-nosnippet>793</a>    <span class="kw">for </span>(scope_name, entry) <span class="kw">in </span>COLLECTION_STORES {
-<a href=#794 id=794 data-nosnippet>794</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(scope) = interp.classes().lookup(scope_name) <span class="kw">else </span>{
+<a href=#794 id=794 data-nosnippet>794</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(scope) = interp.native_class(scope_name) <span class="kw">else </span>{
 <a href=#795 id=795 data-nosnippet>795</a>            <span class="kw">continue</span>;
 <a href=#796 id=796 data-nosnippet>796</a>        };
 <a href=#797 id=797 data-nosnippet>797</a>        <span class="kw">let </span>held = <span class="kw">match </span>interp.heap.get(copy).map(|object| <span class="kw-2">&amp;</span>object.body) {

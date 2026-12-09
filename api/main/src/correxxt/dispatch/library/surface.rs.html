@@ -184,7 +184,7 @@
 <a href=#184 id=184 data-nosnippet>184</a>    }
 <a href=#185 id=185 data-nosnippet>185</a>
 <a href=#186 id=186 data-nosnippet>186</a>    <span class="kw">fn </span>is_of_class(<span class="kw-2">&amp;mut </span><span class="self">self</span>, object: ObjRef, id: <span class="kw-2">&amp;</span>str) -&gt; bool {
-<a href=#187 id=187 data-nosnippet>187</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(class) = <span class="self">self</span>.classes().lookup(id) <span class="kw">else </span>{
+<a href=#187 id=187 data-nosnippet>187</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(class) = <span class="self">self</span>.native_class(id) <span class="kw">else </span>{
 <a href=#188 id=188 data-nosnippet>188</a>            <span class="kw">return </span><span class="bool-val">false</span>;
 <a href=#189 id=189 data-nosnippet>189</a>        };
 <a href=#190 id=190 data-nosnippet>190</a>        <span class="self">self</span>.class_of_value(object) == <span class="prelude-val">Some</span>(class)
@@ -350,7 +350,7 @@
 <a href=#350 id=350 data-nosnippet>350</a>        name: <span class="kw-2">&amp;</span>[u8],
 <a href=#351 id=351 data-nosnippet>351</a>        arguments: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
 <a href=#352 id=352 data-nosnippet>352</a>    ) -&gt; <span class="prelude-ty">Option</span>&lt;<span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, ()&gt;&gt; {
-<a href=#353 id=353 data-nosnippet>353</a>        <span class="kw">let </span>class = <span class="self">self</span>.classes().lookup(id)<span class="question-mark">?</span>;
+<a href=#353 id=353 data-nosnippet>353</a>        <span class="kw">let </span>class = <span class="self">self</span>.native_class(id)<span class="question-mark">?</span>;
 <a href=#354 id=354 data-nosnippet>354</a>        <span class="kw">if </span>!<span class="self">self</span>.receiver_has_scope(receiver, class) {
 <a href=#355 id=355 data-nosnippet>355</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
 <a href=#356 id=356 data-nosnippet>356</a>        }
@@ -400,7 +400,7 @@
 <a href=#400 id=400 data-nosnippet>400</a>    }
 <a href=#401 id=401 data-nosnippet>401</a>
 <a href=#402 id=402 data-nosnippet>402</a>    <span class="kw">fn </span>class_object(<span class="kw-2">&amp;mut </span><span class="self">self</span>, id: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;ObjRef&gt; {
-<a href=#403 id=403 data-nosnippet>403</a>        <span class="self">self</span>.classes().lookup(id)
+<a href=#403 id=403 data-nosnippet>403</a>        <span class="self">self</span>.native_class(id)
 <a href=#404 id=404 data-nosnippet>404</a>    }
 <a href=#405 id=405 data-nosnippet>405</a>
 <a href=#406 id=406 data-nosnippet>406</a>    <span class="kw">fn </span>context_variable(<span class="kw-2">&amp;mut </span><span class="self">self</span>, name: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;ObjRef&gt; {
@@ -1170,7 +1170,7 @@
 <a href=#1170 id=1170 data-nosnippet>1170</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
 <a href=#1171 id=1171 data-nosnippet>1171</a>        }
 <a href=#1172 id=1172 data-nosnippet>1172</a>        <span class="kw">let </span>owner = frame.owner;
-<a href=#1173 id=1173 data-nosnippet>1173</a>        <span class="kw">let </span>scope = <span class="self">self</span>.classes().lookup(<span class="string">"Object"</span>)<span class="question-mark">?</span>;
+<a href=#1173 id=1173 data-nosnippet>1173</a>        <span class="kw">let </span>scope = <span class="self">self</span>.object_model().object;
 <a href=#1174 id=1174 data-nosnippet>1174</a>        <span class="kw">match </span><span class="self">self</span>.pools_of(owner).and_then(|pools| pools.get(scope, <span class="string">b""</span>)) {
 <a href=#1175 id=1175 data-nosnippet>1175</a>            <span class="prelude-val">Some</span>(table) =&gt; <span class="self">self</span>.array_slots_of(table),
 <a href=#1176 id=1176 data-nosnippet>1176</a>            <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Some</span>(Vec::new()),
@@ -1180,7 +1180,7 @@
 <a href=#1180 id=1180 data-nosnippet>1180</a>    <span class="doccomment">/// Replaces [`Interp::object_memory`]'s buffers.
 <a href=#1181 id=1181 data-nosnippet>1181</a>    </span><span class="kw">fn </span>set_object_memory(<span class="kw-2">&amp;mut </span><span class="self">self</span>, buffers: Vec&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;&gt;) -&gt; <span class="prelude-ty">Option</span>&lt;()&gt; {
 <a href=#1182 id=1182 data-nosnippet>1182</a>        <span class="kw">let </span>owner = <span class="self">self</span>.native_frame().owner;
-<a href=#1183 id=1183 data-nosnippet>1183</a>        <span class="kw">let </span>scope = <span class="self">self</span>.classes().lookup(<span class="string">"Object"</span>)<span class="question-mark">?</span>;
+<a href=#1183 id=1183 data-nosnippet>1183</a>        <span class="kw">let </span>scope = <span class="self">self</span>.object_model().object;
 <a href=#1184 id=1184 data-nosnippet>1184</a>        <span class="kw">let </span>table = Surface::new_array(<span class="self">self</span>, <span class="kw-2">&amp;</span>buffers);
 <a href=#1185 id=1185 data-nosnippet>1185</a>        <span class="self">self</span>.roots.activity_mut().push_temp(table);
 <a href=#1186 id=1186 data-nosnippet>1186</a>        <span class="self">self</span>.set_pool_variable(owner, scope, <span class="string">b""</span>, table);
