@@ -719,10 +719,14 @@ fn store_at(
 }
 
 /// `~put` and `[]=`: **the item comes first and the index second**, the
-/// opposite of the reading order of `t['k'] = 'v'`.
+/// opposite of the reading order of `t['k'] = 'v'`. `kind` is the receiver's
+/// [`HashKind`], read once by the caller: a program cannot change it while a
+/// send runs, since `inherit` and `uninherit` take only mixin classes whose
+/// base is already a superclass of the class.
 pub(super) fn store_put(
     interp: &mut Interp,
     receiver: ObjRef,
+    kind: HashKind,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     note_routines_write(interp, receiver);
@@ -734,7 +738,7 @@ pub(super) fn store_put(
     // the index is optional, and an index that is given must equal the value
     // or the send is 93.949. Measured: `s~put('a')` twice leaves `items` at 1,
     // `s~put('b','b')` is accepted, and `s~put('c','d')` raises.
-    let index = if index_only(interp, receiver) {
+    let index = if kind.has(HashKind::INDEX_ONLY) {
         match args.get(1).copied().flatten() {
             // The index-equality test is `isIndexEqual(value, index)` -- the
             // VALUE receives the `==`.
@@ -745,9 +749,9 @@ pub(super) fn store_put(
         }
     } else {
         let index = index_argument(args, 2)?;
-        validated_index(interp, receiver, index)?
+        validated_index_for(interp, Keys::of(kind), index)?
     };
-    if multi_value(interp, receiver) {
+    if kind.has(HashKind::MULTI_VALUE) {
         insert_duplicate(interp, receiver, index, Some(item))?;
     } else {
         insert(interp, receiver, index, Some(item))?;
@@ -957,11 +961,11 @@ fn native_hash_remove(
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     note_routines_write(interp, receiver);
-    if !owns(interp, receiver) {
+    let Some(kind) = owned_kind(interp, receiver) else {
         return Err(not_this_task(interp, receiver, b"REMOVE"));
-    }
+    };
     let index = index_argument(args, 1)?;
-    let index = validated_index(interp, receiver, index)?;
+    let index = validated_index_for(interp, Keys::of(kind), index)?;
     Ok(Some(
         take_merged(interp, receiver, index, Removal::Answered)?.unwrap_or(ObjRef::NIL),
     ))
@@ -1498,21 +1502,21 @@ fn hash_put(
             None => item.is_none_or(|item| interp.is_base_class(item)),
             Some(index) => {
                 interp.is_base_class(index)
-                    && (!index_only(interp, receiver)
+                    && (!kind.has(HashKind::INDEX_ONLY)
                         || item.is_none_or(|item| interp.is_base_class(item)))
             }
         };
         if plain {
             // As in `hash_at`.
             if kind.has(HashKind::STRING_KEYED) {
-                return store_put(interp, receiver, args);
+                return store_put(interp, receiver, kind, args);
             }
             return interp.deferred_level(receiver, name, args, |interp| {
-                store_put(interp, receiver, args)
+                store_put(interp, receiver, kind, args)
             });
         }
         return interp.primitive_level(receiver, name, args, |interp| {
-            store_put(interp, receiver, args)
+            store_put(interp, receiver, kind, args)
         });
     }
     let Some(Some(item)) = args.first().copied() else {
