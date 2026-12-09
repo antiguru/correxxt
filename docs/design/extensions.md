@@ -146,7 +146,8 @@ IPv4 only; a socket is its descriptor number.
   are ready, in their order. `ioctl` answers FIONREAD's count, and 0 for any other command. A
   failed lookup leaves `HostInfo~address` null and the name as given.
 * **`streamsocket.cls`**: `StreamSocket`, an `InputOutputStream` over a socket, made from a host
-  and port or from a connected `Socket`. A read or write on a stream not yet open opens it first;
+  and port or from a connected `Socket`; made from a `Socket` with no peer, `new` raises 97.1, as
+  `.nil` does for `address`. A read or write on a stream not yet open opens it first;
   where that fails, `lineOut` answers 1, `charOut` the string's length and a read the null string,
   and nothing raises NOTREADY. A read opens before it checks its arguments. A write sends all of
   its string, a send after another; one that fails makes the stream NOTREADY with the socket's
