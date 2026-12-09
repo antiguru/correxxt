@@ -1322,7 +1322,7 @@ impl ObjectMethods {
 pub struct NativeObject {
     class: ObjRef,
     rendered: Box<[u8]>,
-    string_value: Option<Box<[u8]>>,
+    string_value: Option<Rc<[u8]>>,
     entries: FxHashMap<Box<[u8]>, ObjRef>,
     /// `ObjRef::NIL` for an object whose builder gave it no table.
     annotations: ObjRef,
@@ -1385,6 +1385,12 @@ impl NativeObject {
     /// Gives this object a string value distinct from its default name.
     pub fn set_string_value(&mut self, bytes: &[u8]) {
         self.string_value = Some(bytes.into());
+    }
+
+    /// [`NativeObject::set_string_value`] with bytes another holder shares,
+    /// so that objects rendering the same long text keep one copy of it.
+    pub fn set_shared_string_value(&mut self, bytes: Rc<[u8]>) {
+        self.string_value = Some(bytes);
     }
 
     /// `~objectName=`: replaces the answer to `~objectName`, and with it every

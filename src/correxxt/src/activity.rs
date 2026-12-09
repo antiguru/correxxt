@@ -409,6 +409,10 @@ pub(crate) struct Activity {
     /// What started this activity, for a `>I>` line's `CALLERSTACKFRAME`
     /// where no frame lies below the traced one; `None` for main.
     pub(crate) spawner: Option<Spawner>,
+    /// The traceback line of the clause the last source-backed `StackFrame`
+    /// was built for, which the frames of every trace line that clause
+    /// produces share.
+    pub(crate) frame_line: Option<FrameLine>,
     /// How many of this activity's activations have replied and wait for
     /// their split, which a trap handler run at the `REPLY` clause's end
     /// delays to the replier's next clause.
@@ -570,6 +574,33 @@ impl InternalLevel {
     }
 }
 
+/// A clause's traceback line as a `StackFrame` carries it, rendered once.
+///
+/// `TRACE I` writes a line per term of a clause, and each line's
+/// `TraceObject` carries the frame of the traced level, whose `TRACELINE` is
+/// the whole clause. Rendering it again for every line made tracing a clause
+/// quadratic in its length (#1179).
+pub(crate) struct FrameLine {
+    /// The clause rendered, as the frame's builder sees it.
+    pub(crate) key: FrameLineKey,
+    /// The rendering, which each frame takes as its string value.
+    pub(crate) text: Rc<[u8]>,
+    /// The string each frame holds as its `TRACELINE`.
+    pub(crate) string: ObjRef,
+}
+
+/// Everything a source-backed clause's traceback line is made from: the
+/// program's source, by its generational id, the clause in it, and the line
+/// and indent it was traced at.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FrameLineKey {
+    pub(crate) program: crate::plan::ProgramId,
+    pub(crate) body: Option<usize>,
+    pub(crate) index: usize,
+    pub(crate) line: usize,
+    pub(crate) indent: usize,
+}
+
 /// What a spawned activity keeps of the activity and frame that started it.
 pub(crate) enum Spawner {
     /// The spawner's number, and the `StackFrame` and executable of its
@@ -708,6 +739,7 @@ impl Activity {
             delivery_failure: _,
             number: _,
             spawner: _,
+            frame_line: _,
             failed_sends: _,
             guarded_send: _,
             retraced: _,
@@ -879,6 +911,7 @@ impl Activity {
             delivery_failure: None,
             number: None,
             spawner: None,
+            frame_line: None,
             splits_owed: 0,
             failed_sends: Vec::new(),
             guard_waits: Vec::new(),
@@ -1090,6 +1123,7 @@ impl Activity {
             delivery_failure,
             number: _,
             spawner,
+            frame_line,
             splits_owed: _,
             failed_sends,
             // Each key's object is its waiting activation's receiver.
@@ -1152,6 +1186,7 @@ impl Activity {
             Some(Spawner::Table(table)) => out.push(*table),
             _ => {}
         }
+        out.extend(frame_line.as_ref().map(|line| line.string));
         if let Some(Failure::Exited(value)) = delivery_failure {
             out.extend(*value);
         }
