@@ -229,7 +229,40 @@ impl Interp {
         let package = self
             .program_display_name(self.activation().program_id)
             .to_vec();
+        // The line's `STACKFRAME` is the entered body's, stopped on its first
+        // clause, which no clause of its own has made the running one yet.
+        let caller_clause = self.save_clause_state();
+        let entered = self.enter_first_clause();
         self.trace_invocation(">I>", &subject, &package);
+        if entered {
+            self.restore_clause_state(caller_clause);
+        }
+    }
+
+    /// Makes the running activation's first clause the one its frame reports,
+    /// at the margin every announced body starts its clauses at, and answers
+    /// whether it did: a level with no clause of its own -- a `::CONSTANT`
+    /// expression's, or an empty body -- is left as it stands.
+    fn enter_first_clause(&mut self) -> bool {
+        let activation = self.activation();
+        if activation
+            .cold
+            .as_deref()
+            .is_some_and(|cold| cold.directive_clause.is_some())
+        {
+            return false;
+        }
+        let Some(instruction) = crate::activation::body_of(&activation.program, activation.body)
+            .and_then(|body| body.instructions.first())
+        else {
+            return false;
+        };
+        let line = activation
+            .plan
+            .line_at(instruction, &activation.program.source, 0);
+        self.enter_directive_clause(line);
+        self.activity.clause_state.current_clause_index = 0;
+        true
     }
 
     /// `<I<` on every way a traced routine activation can end, after any

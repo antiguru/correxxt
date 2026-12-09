@@ -480,10 +480,8 @@ r: procedure
 
 /// Two method bodies on one line each trace their own first clause, the one
 /// straight after the other: the clauses share the program, the line, the
-/// clause index and the indent, and differ only in the body. The pinned oracle
-/// shows the same lines and one more `return self~b;` before them, for `A`'s
-/// `>I>` line, whose frame correxxt reports as the caller's, with no clause
-/// text.
+/// clause index and the indent, and differ only in the body. The lines are the
+/// pinned oracle's for the same program.
 #[test]
 fn a_clause_of_another_body_on_the_same_line_renders_its_own_traceback_line() {
     let source = r#"d = .collect~new
@@ -526,6 +524,7 @@ exit
         traced,
         [
             "[    24 *-* return self~b;]",
+            "[    24 *-* return self~b;]",
             "[    24 *-* return 'bbbbbb']",
             "[    24 *-* return 'bbbbbb']",
             "[    24 *-* return 'bbbbbb']",
@@ -535,6 +534,110 @@ exit
         ],
         "{stdout}"
     );
+}
+
+/// A body a package's `::OPTIONS TRACE` announces with `>I>` reports its own
+/// first clause as that line's frame, at the margin, wherever the sending
+/// clause stands: here a clause of the main program inside two blocks, a
+/// method's clause, and a routine's call. The lines are the pinned oracle's for
+/// the same program.
+#[test]
+fn an_announced_body_reports_its_first_clause_as_its_entry_frame() {
+    let source = r#"d = .collect~new
+.traceOutput~destination(d)
+do 1
+  if 1 then do
+    x = .t~new~a
+    x = .t~new~b
+    call r
+  end
+end
+.traceOutput~destination(.stderr)
+do line over d~seen
+  say line
+end
+exit
+::class collect
+::method init
+  expose seen
+  seen = .array~new
+::method seen
+  expose seen
+  return seen
+::method lineout
+  expose seen
+  use arg t
+  if t['TRACELINE']~pos('>I>') > 0 then
+    seen~append('['t['STACKFRAME']['TRACELINE']'] 't['STACKFRAME']['LINE'])
+  return 0
+::options trace r
+::class t
+::method a
+  expose q
+  return 'aaa'
+::method b
+  return self~a
+::routine r
+  nop
+"#;
+    let outcome = crate::run_program(
+        "/t.rex",
+        source.as_bytes().to_vec(),
+        crate::Invocation::none(),
+    );
+    let stdout = String::from_utf8(outcome.stdout).expect("the lines are text");
+    assert_eq!(outcome.exit_code, 0, "{stdout}");
+    assert_eq!(
+        stdout.lines().collect::<Vec<_>>(),
+        [
+            "[    31 *-* expose q] 31",
+            "[    34 *-* return self~a] 34",
+            "[    31 *-* expose q] 31",
+            "[    36 *-* nop] 36",
+        ],
+        "{stdout}"
+    );
+}
+
+/// A package made at run time announces its prologue with its first clause as
+/// the `>I>` line's frame, and a `::CONSTANT` expression it installs, which
+/// runs no clause of a body, with its directive. The prologue's line is the
+/// pinned oracle's for the same program.
+#[test]
+fn a_package_prologue_and_a_constant_expression_report_their_own_entry_frames() {
+    let source = r#"d = .collect~new
+.traceOutput~destination(d)
+lines = .array~of('nop', '::options trace r', '::class t public', '::constant k (1 + 2)')
+p = .package~new('x', lines)
+.traceOutput~destination(.stderr)
+do line over d~seen
+  say line
+end
+exit
+::class collect
+::method init
+  expose seen
+  seen = .array~new
+::method seen
+  expose seen
+  return seen
+::method lineout
+  expose seen
+  use arg t
+  if t['TRACELINE']~pos('>I>') > 0 then seen~append(t['STACKFRAME']['TRACELINE'])
+  return 0
+"#;
+    let outcome = crate::run_program(
+        "/t.rex",
+        source.as_bytes().to_vec(),
+        crate::Invocation::none(),
+    );
+    let stdout = String::from_utf8(outcome.stdout).expect("the lines are text");
+    assert_eq!(outcome.exit_code, 0, "{stdout}");
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert_eq!(lines.len(), 2, "{stdout}");
+    assert!(lines[0].ends_with(" *-* ::constant k (1 + 2)"), "{stdout}");
+    assert_eq!(lines[1], "     1 *-* nop", "{stdout}");
 }
 
 /// Runs `source` with [`refusing_destination`] appended, and asserts the
