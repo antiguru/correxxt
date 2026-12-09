@@ -21,7 +21,10 @@
 #       with the oracle. Neither body can pass by implementing anything,
 #       because the extraction dropped the ::routines they call.
 #
-#       CALL::test_on_name: the third clause of the body is `call charin "/"`.
+#       CALL::test_on_name: the body's third `call charin "/"` raises NOTREADY
+#       under `call on notready name trap`, and TRAP is a ::routine of the
+#       group, which the extracted program does not carry; the C++ oracle
+#       raises 43.1 on the same call, so this is agreement with the oracle.
 #
 #       NUMERIC::test_42: `::method "test_42"` is the only method in its
 #       neighbourhood with no `return` before its trailing
