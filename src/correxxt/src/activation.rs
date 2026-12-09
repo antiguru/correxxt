@@ -696,9 +696,10 @@ pub(crate) struct ActivationCold {
     /// reaches it (`r[instr.signal.ends]`). `None` when the run last landed
     /// outside every block, or never did.
     pub(crate) landed_at: Option<usize>,
-    /// Whether a `RETURN` or an `EXIT` in an `INTERPRET` fragment ended this
-    /// activation, which leaves it stopped on the `INTERPRET` clause at that
-    /// clause's indent, where a body's own `RETURN` has closed its blocks.
+    /// Whether a `RETURN` in an `INTERPRET` fragment ended this activation,
+    /// which leaves it stopped on the `INTERPRET` clause at that clause's
+    /// indent, where a body's own `RETURN`, and any `EXIT`, has closed its
+    /// blocks.
     pub(crate) ended_in_fragment: bool,
 }
 

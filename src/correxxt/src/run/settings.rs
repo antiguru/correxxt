@@ -300,14 +300,15 @@ impl Interp {
         // A body that returned, exited or ran off its end has closed its
         // blocks, so the `<I<` line's frame shows its clause at the level's
         // own indent. A failure leaves the clause at the indent it failed at,
-        // and a `RETURN` or `EXIT` in an `INTERPRET` fragment at the
-        // `INTERPRET` clause's.
+        // a `RETURN` in an `INTERPRET` fragment at the `INTERPRET` clause's,
+        // and a `REPLY`, whose body has not ended, at the `REPLY`'s own.
         let in_fragment = self
             .activation()
             .cold
             .as_deref()
             .is_some_and(|cold| cold.ended_in_fragment);
-        let clause_indent = (returned && !in_fragment).then(|| {
+        let replying = self.activation().replied.is_some();
+        let clause_indent = (returned && !in_fragment && !replying).then(|| {
             let level = self.activity.activation_indent;
             std::mem::replace(&mut self.activity.clause_state.current_value_indent, level)
         });

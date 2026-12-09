@@ -831,3 +831,28 @@ fn an_exit_frame_shows_the_clause_its_body_ended_on() {
         ]
     );
 }
+
+/// A `REPLY` shows itself at its own indent, since its body has not ended,
+/// and an `EXIT` in an `INTERPRET` text, or in an internal routine that text
+/// calls, shows the `INTERPRET` clause at the level's own indent, as any
+/// `EXIT` closes the body's blocks. The `REPLY`'s rest turns tracing off, so
+/// it writes no `<I<` line of its own.
+#[test]
+fn an_exit_frame_after_a_reply_or_an_exit_in_interpret() {
+    let frames = exit_frames(
+        "say .t~new~g\ncall x\ncall y",
+        "::class t\n\
+         ::method g\n  trace r\n  do 1\n    if 1 then reply 5\n  end\n  trace off\n\
+         ::routine x\n  trace r\n  do 1\n    if 1 then interpret 'exit'\n  end\n\
+         ::routine y\n  trace r\n  do 1\n    interpret 'call z'\n  end\n  return\nz:\n  exit\n",
+    );
+    assert_eq!(
+        frames,
+        [
+            "5",
+            "[    30 *-*       reply 5] 30",
+            "[    36 *-* interpret 'exit'] 36",
+            "[    41 *-* interpret 'call z'] 41",
+        ]
+    );
+}
