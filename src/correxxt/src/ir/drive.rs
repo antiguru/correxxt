@@ -1932,48 +1932,48 @@ impl Interp {
     }
 }
 
-/// The opening half of an [`Op::Clause`] or [`Op::CallingClause`] arm: the
-/// clause `$op_index` names entered, and the region's state assigned to the
-/// idents given.
-macro_rules! open_clause {
-    (
-        $self:ident,
-        $code:ident,
-        $chunk:ident,
-        $source:ident,
-        $pc:ident,
-        $op_index:ident,
-        $op_end:ident,
-        $granting:ident,
-        $granting_instance:expr,
-        $grants:expr,
-        $clause_pc:ident,
-        $index:ident,
-        $region_end:ident,
-        $clause:ident,
-        $stale:ident,
-        $debugging:ident,
-        $entry:ident,
-        $from:ident,
-        $registers:ident
-    ) => {
-        if $granting_instance && !$granting {
-            return Ok(Exit::At($pc));
-        }
-        // Counted ahead of everything the clause's opening does, so a slice
-        // that ends here leaves it to be opened afresh from `$pc`.
-        let counted = match $self.count_clause_against_deadline($grants) {
-            Ok(counted) => counted,
-            Err(Failure::Slice) => return Ok(Exit::Slice($pc)),
-            Err(failure) => return Err(failure),
-        };
+/// A clause region as [`Interp::open_clause`] opens it.
+struct OpenedClause<'a> {
+    index: usize,
+    /// One past the region's last op.
+    region_end: u32,
+    /// The instruction `index` names, fetched once for every op of the region.
+    clause: &'a Instruction,
+    /// Whether the setting in force is not the one the chunk's trace ops were
+    /// emitted for.
+    stale: bool,
+    debugging: bool,
+    entry: SteppedClause,
+    /// The first op of the region to run.
+    from: u32,
+}
+
+impl Interp {
+    /// The opening half of an [`Op::Clause`] or [`Op::CallingClause`] arm at
+    /// `pc`, once the clause is counted: the clause `op_index` names entered,
+    /// and the region's state.
+    #[inline(always)]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the clause op's fields and the loop's state, which the caller holds as locals"
+    )]
+    fn open_clause<'a>(
+        &mut self,
+        code: &'a Code<'_>,
+        chunk: &Chunk,
+        source: Option<&ProgramSource>,
+        registers: RegFrame<'_>,
+        pc: u32,
+        op_index: u32,
+        op_end: u32,
+        granting: &mut bool,
+        grants: bool,
+        counted: crate::clause::DeadlineCounted,
+    ) -> Result<OpenedClause<'a>, Failure> {
         #[cfg(test)]
         count_clause_op_entry();
-        // Where this region starts, which is where `=` at an
-        // interactive-debug pause sends the counter back to.
-        $clause_pc = $pc;
-        $index = usize::cast_from(*$op_index);
-        $region_end = *$op_end;
+        let index = usize::cast_from(op_index);
+        let region_end = op_end;
         // **The instruction this whole region names**, fetched once
         // and read by every index-bearing op inside the region
         // rather than each resolving its own `index` against the
@@ -1983,18 +1983,18 @@ macro_rules! open_clause {
         // makes the two the same instruction by checking rather
         // than by assuming, and [`debug_assert_names_the_clause`]
         // is the same check per op in debug.
-        $clause = match $code.body.instructions.get($index) {
+        let clause = match code.body.instructions.get(index) {
             Some(found) => found,
             None => return Err(Loud::chunk_map_too_short().into()),
         };
-        if $granting {
-            $self.grant_procedure_permission($clause);
+        if *granting {
+            self.grant_procedure_permission(clause);
             // **A label leaves the permission alone**, so a label
             // reading `false` here is not the permission being
             // spent: `sub: procedure expose zg` grants at the
             // `PROCEDURE`, one clause after the label.
-            $granting = $self.activity.procedure_permitted
-                || matches!($clause.kind, InstructionKind::Label { .. });
+            *granting = self.activity.procedure_permitted
+                || matches!(clause.kind, InstructionKind::Label { .. });
         }
         // **Whether the setting in force is still the one this
         // chunk's trace ops were emitted for**, and the whole of
@@ -2003,7 +2003,7 @@ macro_rules! open_clause {
         // Asking `self` again after the clause for the debug flag
         // cost `bench/programs/emptyloop.rex` 1.52% and
         // `dispatch.rex` 1.14% in `instructions:u`, measured.
-        let sink = $self.chunk_trace();
+        let sink = self.chunk_trace();
         // **The analysis, checked at the clause it answered for.**
         // A `Known` answer is a claim that this clause always runs
         // under exactly that setting, and the claim is what a
@@ -2019,19 +2019,19 @@ macro_rules! open_clause {
         // under the setting switched from outside, which the claim
         // did not foresee (`r[native.threads.trace.deviation.166]`).
         #[cfg(debug_assertions)]
-        if !$self.silenced()
-            && !$self.trace_switchable
-            && let Some(crate::ir::trace_flow::Setting::Known(claimed)) = $chunk.setting_at($index)
+        if !self.silenced()
+            && !self.trace_switchable
+            && let Some(crate::ir::trace_flow::Setting::Known(claimed)) = chunk.setting_at(index)
         {
             debug_assert_eq!(
                 claimed, sink,
                 "the trace analysis answered {claimed:?} for instruction {}, and \
-         the setting in force when it ran is not that one",
-                $index
+             the setting in force when it ran is not that one",
+                index
             );
         }
-        $stale = $chunk.trace().clause_echoes() != sink.clause_echoes();
-        $debugging = sink.debugging();
+        let stale = chunk.trace().clause_echoes() != sink.clause_echoes();
+        let debugging = sink.debugging();
         // **`stale` moves the clause echo from the stream back to
         // the run-time gate, in both directions at once.** The
         // region's own [`Op::TraceClause`] is skipped and
@@ -2043,9 +2043,9 @@ macro_rules! open_clause {
         // `TRACE R` inside a body invisible to every promoted
         // clause after it, and only the second would leave `TRACE
         // N` unable to switch one off.
-        let opening = $chunk.opening_at($index);
+        let opening = chunk.opening_at(index);
         // Every register at or above the clause's top is dead as it opens.
-        $registers.clear_from(opening.register_top);
+        registers.clear_from(opening.register_top);
         // **The clause unit, entered by its two halves rather than
         // by its closure form**, which is what puts the region's
         // ops in this function's own frame instead of a callee's.
@@ -2055,38 +2055,47 @@ macro_rules! open_clause {
         // `crate::ir::Op::Clause` is itself defined in
         // terms of -- so a promoted clause and an unpromoted one
         // discharge the same list from the same code.
-        $entry = $self.enter_stepped_clause(
-            $code,
-            $index,
-            $clause,
-            $source,
+        let entry = self.enter_stepped_clause(
+            code,
+            index,
+            clause,
+            source,
             (opening.tabled, opening.position),
             counted,
         );
-        $from = if $stale
-            && !$self.echo_withheld($code, $index as usize)
-            && $self.open_with_runtime_trace($source, $clause)
+        let from = if stale
+            && !self.echo_withheld(code, index)
+            && self.open_with_runtime_trace(source, clause)
         {
             // Route the refusal through the region's existing cold exit.
             u32::MAX
         } else {
-            $pc + 1
+            pc + 1
         };
         // Taken on entry exactly as `step` takes it, because a
         // promoted clause is a clause and the permission is spent
         // by whichever clause the activation granted it to.
         // Outside a body the driver runs nothing has granted it, so
         // there is nothing to take.
-        $self.activity.region_procedure_permitted = if $grants {
-            std::mem::take(&mut $self.activity.procedure_permitted)
+        self.activity.region_procedure_permitted = if grants {
+            std::mem::take(&mut self.activity.procedure_permitted)
         } else {
             debug_assert!(
-                !$self.activity.procedure_permitted,
+                !self.activity.procedure_permitted,
                 "a permission granted outside a driven body"
             );
             false
         };
-    };
+        Ok(OpenedClause {
+            index,
+            region_end,
+            clause,
+            stale,
+            debugging,
+            entry,
+            from,
+        })
+    }
 }
 
 /// How [`Interp::clause_region`] left its clause.
@@ -5074,19 +5083,38 @@ impl Interp {
                             index: op_index,
                             end: op_end,
                         } => {
-                            let clause_pc;
-                            let index;
-                            let region_end;
-                            let clause;
-                            let stale;
-                            let debugging;
-                            let entry;
-                            let from;
-                            open_clause!(
-                                self, code, chunk, source, pc, op_index, op_end, granting,
-                                GRANTING, TOP, clause_pc, index, region_end, clause, stale,
-                                debugging, entry, from, registers
-                            );
+                            if GRANTING && !granting {
+                                return Ok(Exit::At(pc));
+                            }
+                            // Counted ahead of everything the clause's opening does, so a slice
+                            // that ends here leaves it to be opened afresh from `pc`.
+                            let counted = match self.count_clause_against_deadline(TOP) {
+                                Ok(counted) => counted,
+                                Err(Failure::Slice) => return Ok(Exit::Slice(pc)),
+                                Err(failure) => return Err(failure),
+                            };
+                            let opened = self.open_clause(
+                                code,
+                                chunk,
+                                source,
+                                registers,
+                                pc,
+                                *op_index,
+                                *op_end,
+                                &mut granting,
+                                TOP,
+                                counted,
+                            )?;
+                            // Where this region starts, which is where `=` at an
+                            // interactive-debug pause sends the counter back to.
+                            let clause_pc = pc;
+                            let index = opened.index;
+                            let region_end = opened.region_end;
+                            let clause = opened.clause;
+                            let stale = opened.stale;
+                            let debugging = opened.debugging;
+                            let entry = opened.entry;
+                            let from = opened.from;
                             let end = region_end;
                             match self.clause_region(
                                 code,
@@ -5117,11 +5145,38 @@ impl Interp {
                             index: op_index,
                             end: op_end,
                         } => {
-                            open_clause!(
-                                self, code, chunk, source, pc, op_index, op_end, granting,
-                                GRANTING, TOP, clause_pc, index, region_end, clause, stale,
-                                debugging, entry, from, registers
-                            );
+                            if GRANTING && !granting {
+                                return Ok(Exit::At(pc));
+                            }
+                            // Counted ahead of everything the clause's opening does, so a slice
+                            // that ends here leaves it to be opened afresh from `pc`.
+                            let counted = match self.count_clause_against_deadline(TOP) {
+                                Ok(counted) => counted,
+                                Err(Failure::Slice) => return Ok(Exit::Slice(pc)),
+                                Err(failure) => return Err(failure),
+                            };
+                            let opened = self.open_clause(
+                                code,
+                                chunk,
+                                source,
+                                registers,
+                                pc,
+                                *op_index,
+                                *op_end,
+                                &mut granting,
+                                TOP,
+                                counted,
+                            )?;
+                            // Where this region starts, which is where `=` at an
+                            // interactive-debug pause sends the counter back to.
+                            clause_pc = pc;
+                            index = opened.index;
+                            region_end = opened.region_end;
+                            clause = opened.clause;
+                            stale = opened.stale;
+                            debugging = opened.debugging;
+                            entry = opened.entry;
+                            from = opened.from;
                             header = None;
                         }
                         // **A jump past this range's end is loud rather than a

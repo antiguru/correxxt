@@ -5,7 +5,7 @@
 //! **Compiled code runs the driver's own steps, in the driver's order.** The
 //! pass boundary is [`Interp::flat_loop_step_top`] counted exactly as
 //! `Op::LoopNext` counts it. A clause opens either here, through the same
-//! `enter_stepped_clause` `open_clause!` calls, or in compiled code, which
+//! `enter_stepped_clause` `Interp::open_clause` calls, or in compiled code, which
 //! does it only while [`Driven::steady`] holds: then every write
 //! `enter_stepped_clause` would make is one to the countdown and the clause
 //! state, which compiled code makes in [`Native`] and [`Host::enter`] copies
@@ -1972,7 +1972,7 @@ impl Host for Driven<'_, '_> {
 
 impl Driven<'_, '_> {
     /// Whether compiled code may open a clause itself: every condition under
-    /// which `open_clause!` and `enter_stepped_clause` would do more than
+    /// which `Interp::open_clause` and `enter_stepped_clause` would do more than
     /// write the countdown and the clause state is absent, and no write they
     /// make to anything else would change it.
     fn steady(&self) -> bool {
