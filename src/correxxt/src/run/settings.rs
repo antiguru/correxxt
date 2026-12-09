@@ -163,7 +163,14 @@ impl Interp {
     /// returns before -- and sets no flags and calls nothing.
     fn announce_entry_after_trace(&mut self, code: &Code<'_>) {
         self.allow_entry_after_exposes(code);
+        // The line's `STACKFRAME` is the body's first clause, as on the
+        // package route, whichever clause the `TRACE` is.
+        let trace_clause = self.save_clause_state();
+        let entered = self.enter_first_clause();
         self.trace_invocation_entry();
+        if entered {
+            self.restore_clause_state(trace_clause);
+        }
     }
 
     /// The entry announcement stays allowed past an `EXPOSE`, so a `TRACE` that
@@ -241,8 +248,9 @@ impl Interp {
 
     /// Makes the running activation's first clause the one its frame reports,
     /// at the margin every announced body starts its clauses at, and answers
-    /// whether it did: a level with no clause of its own -- a `::CONSTANT`
-    /// expression's, or an empty body -- is left as it stands.
+    /// whether it did. An empty body's frame reports line 1 and no clause.
+    /// A `::CONSTANT` expression's level, which is stopped on its directive,
+    /// is left as it stands.
     fn enter_first_clause(&mut self) -> bool {
         let activation = self.activation();
         if activation
@@ -252,10 +260,13 @@ impl Interp {
         {
             return false;
         }
-        let Some(instruction) = crate::activation::body_of(&activation.program, activation.body)
-            .and_then(|body| body.instructions.first())
-        else {
+        let Some(body) = crate::activation::body_of(&activation.program, activation.body) else {
             return false;
+        };
+        let Some(instruction) = body.instructions.first() else {
+            // The index names no instruction, so the frame has no clause.
+            self.enter_directive_clause(1);
+            return true;
         };
         let line = activation
             .plan

@@ -658,8 +658,8 @@ exit
 
 /// A package made at run time announces its prologue with its first clause as
 /// the `>I>` line's frame, and a `::CONSTANT` expression it installs, which
-/// runs no clause of a body, with its directive. The prologue's line is the
-/// pinned oracle's for the same program.
+/// runs no clause of a body, with its directive. Both lines are the pinned
+/// oracle's for the same program.
 #[test]
 fn a_package_prologue_and_a_constant_expression_report_their_own_entry_frames() {
     let source = r#"d = .collect~new
@@ -693,8 +693,55 @@ exit
     assert_eq!(outcome.exit_code, 0, "{stdout}");
     let lines: Vec<&str> = stdout.lines().collect();
     assert_eq!(lines.len(), 2, "{stdout}");
-    assert!(lines[0].ends_with(" *-* ::constant k (1 + 2)"), "{stdout}");
+    assert_eq!(lines[0], "     4 *-* ::constant k (1 + 2)", "{stdout}");
     assert_eq!(lines[1], "     1 *-* nop", "{stdout}");
+}
+
+/// Runs `body`, which traces into a `collect` destination as `d`, followed by
+/// the directives `directives`, and answers the `TRACELINE` and the `LINE` of
+/// the frame of each `>I>` line.
+fn entry_frames(body: &str, directives: &str) -> Vec<String> {
+    let source = format!(
+        "d = .collect~new\n.traceOutput~destination(d)\n{body}\n\
+         .traceOutput~destination(.stderr)\ndo line over d~seen\n  say line\nend\nexit\n\
+         ::class collect\n::method init\n  expose seen\n  seen = .array~new\n\
+         ::method seen\n  expose seen\n  return seen\n::method lineout\n  expose seen\n\
+         \x20 use arg t\n  if pos('>I>', t~makeString) > 0 then do\n\
+         \x20   f = t['STACKFRAME']\n    seen~append('['f['TRACELINE']'] 'f['LINE'])\n  end\n\
+         \x20 return 0\n{directives}"
+    );
+    let outcome = crate::run_program("/t.rex", source.into_bytes(), crate::Invocation::none());
+    let stdout = String::from_utf8(outcome.stdout).expect("the lines are text");
+    assert_eq!(outcome.exit_code, 0, "{stdout}");
+    stdout.lines().map(str::to_owned).collect()
+}
+
+/// An announced body with no clause, a method's or a package prologue's, has
+/// a `>I>` frame with no `TRACELINE` and the line 1. The lines are the pinned
+/// oracle's for the same program.
+#[test]
+fn an_announced_body_with_no_clause_reports_no_clause_as_its_entry_frame() {
+    let frames = entry_frames(
+        ".t~new~m\np = .package~new('x', .array~of('::options trace r', '::routine z'))",
+        "::options trace r\n::class t\n::method m\n",
+    );
+    assert_eq!(frames, ["[The NIL object] 1", "[The NIL object] 1"]);
+}
+
+/// A body that its own `TRACE` announces reports its first clause as the
+/// `>I>` line's frame, here an `EXPOSE` before the `TRACE`. The lines are the
+/// pinned oracle's for the same program.
+#[test]
+fn a_body_its_trace_instruction_announces_reports_its_first_clause() {
+    let frames = entry_frames(
+        "x = .t~new~m\nx = .t~new~n",
+        "::class t\n::method m\n  expose z\n  trace r\n  return 2\n\
+         ::method n\n  trace r\n  return 3\n",
+    );
+    assert_eq!(
+        frames,
+        ["[    27 *-* expose z] 27", "[    31 *-* trace r] 31"]
+    );
 }
 
 /// Runs `source` with [`refusing_destination`] appended, and asserts the
