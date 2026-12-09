@@ -680,7 +680,11 @@ SYNTAX condition, as [the entries rule](r:cond.information.object) lists
 them: for the division by zero of the example `CODE` is `42.3`, `RC` is `42`
 and `CONDITION` is `SYNTAX`; for a message that no method of the target
 understands `CODE` is `97.1` and the last item of the entry `ADDITIONAL` is the
-name, which says what the target did not understand. It takes no argument.
+name, which says what the target did not understand. Where no level
+positions the error, as for one that `RAISE PROPAGATE` passed on out of the
+method that `start` ran, the object has no `POSITION`, `PROGRAM` or `PACKAGE`,
+as [the unpositioned rule](r:cond.information.object.unpositioned) says. It
+takes no argument.
 
 ```rexx
 t = .t~new

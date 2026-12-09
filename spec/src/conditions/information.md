@@ -126,7 +126,9 @@ are [the entries that the object rule of CONDITION](r:bif.condition.object)
 names. `PACKAGE` is the package that holds the code that raised the condition,
 and `PROGRAM` its name. `POSITION` is the number of the line on which the
 clause that raised the condition starts, in that code, and a NOTREADY that the
-interpreter raised has none. `PROPAGATED` is `1` when the condition left the
+interpreter raised has none. A condition that no level positions has no
+`POSITION`, `PROGRAM` or `PACKAGE`, as [the unpositioned rule](r:cond.information.object.unpositioned)
+says. `PROPAGATED` is `1` when the condition left the
 level that raised it and `0` otherwise, as
 [the propagated rule](r:cond.information.propagated) specifies, which leaves
 it unspecified for a condition that a built-in function or method, or a method
@@ -264,6 +266,53 @@ h: say arg(1)~hasindex('ADDITIONAL')
 ```output
 1 0
 0
+```
+
+r[cond.information.object.unpositioned]
+A condition that no level of Rexx code positions has no `POSITION`, `PROGRAM`
+or `PACKAGE` entry, so its object answers `.nil` for `POSITION` and `PROGRAM`,
+as its [report](r:cond.index.syntax) names no program or line
+([the text rule](r:conv.error.text)). No level positions a SYNTAX that RAISE
+PROPAGATE passes on out of the last level of an activity that
+[`start`](r:class.message.start) began, from the method or from an internal
+routine of it, as there is no caller to raise it again in, nor a SYNTAX that
+such a method raises before its first clause runs, as a `SYNTAX 5` raised for
+want of resources to run its body is. The first example shows a message's
+[`errorCondition`](r:class.message.errorcondition) for the first case. A
+built-in method that `start` began, with no Rexx code in its activity, raises
+a condition with no `POSITION` or `PACKAGE` either, and its `PROGRAM` is the
+null string, as the second example shows.
+
+```rexx
+m = .message~new(.t~new, 'm')
+m~start
+m~wait
+c = m~errorCondition
+say c~code c~propagated (c~position == .nil) (c~program == .nil)
+say c~hasindex('POSITION') c~hasindex('PROGRAM') c~hasindex('PACKAGE')
+::class t
+::method m
+  signal on syntax
+  x = 1 + 'a'
+  return
+syntax:
+  raise propagate
+```
+
+```output
+41.1 1 1 1
+0 0 0
+```
+
+```rexx
+m = .array~new~start('put')
+m~wait
+c = m~errorCondition
+say c~code c~hasindex('POSITION') c~hasindex('PACKAGE') '['c~program']'
+```
+
+```output
+93.901 0 0 []
 ```
 
 r[cond.information.object.thrown]
