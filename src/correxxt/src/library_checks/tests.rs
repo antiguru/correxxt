@@ -572,7 +572,8 @@ fn each_checked_directive_belongs_to_its_own_class() {
         );
         charged.insert(name.clone());
     }
-    // The classes r[class.object.deviation.206] names, and only those.
+    // The classes r[class.object.deviation.206] names, and `SupplierMixin`,
+    // whose two checked methods r[class.object.library-scope] names, and only those.
     let named: BTreeSet<String> = [
         "ALARM",
         "CASELESSCOLUMNCOMPARATOR",

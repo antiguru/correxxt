@@ -2102,10 +2102,8 @@ of `Alarm`, `CaselessColumnComparator`, `CircularQueue`, `ColumnComparator`,
 `InvertingComparator`, `Monitor`, `NativeCommandHandler`, `NumericComparator`,
 `RexxQueue`, `Singleton`, `Stream`, `StreamSupplier`, `Ticker` and `TimeSpan`
 that use the state, which the page of each class names. It holds as well for
-the library's classes that are not public: the `init` and `initInstance` of
-`LocalServer`, which builds the standard entries of `.local`, and the two
-private native methods of `SupplierMixin` that read a supplier's state, whose
-copies `Supplier` runs as its own. ooRexx runs a
+the `init` and `initInstance` of `LocalServer`, a class of the library that is
+not public, which builds the standard entries of `.local`. ooRexx runs a
 borrowed method with the variables of the scope it runs in, which hold none
 of the object's state: the method answers the name of a variable, raises an
 error of another kind from inside the class, or works on whatever that scope
@@ -2187,13 +2185,17 @@ classes as their own. An instance whose `init` did not run is an instance of
 the class: its methods raise the errors their own rules give. A method of a
 class the library writes in Rexx that uses none of its object's state runs
 wherever it is given: `Comparable`'s `compareTo`, the operators of
-`Orderable`, the methods of the collection mixin classes but for the two of
-`SupplierMixin` that read a supplier's state ([the rule for the library's
-classes](r:class.object.deviation.206)), and those of `TimeSpan` and
+`Orderable`, the methods of the collection mixin classes but for two private native
+methods of `SupplierMixin` that read a supplier's state, and those of
+`TimeSpan` and
 `DateTime` that only send messages to the receiver, such as `DateTime`'s
 `string` and `daysInMonth` and `TimeSpan`'s `makeString` and `/`, as in
-ooRexx. The methods of the class itself, such as `File`'s `listRoots`, run on
-the class.
+ooRexx. The two methods of `SupplierMixin`, whose copies `Supplier` runs as
+its own, are this implementation's own: like the methods that
+[the rule for the library's classes](r:class.object.deviation.206) names, they
+raise `SYNTAX 98.907` at the clause that sent the message where they run in a
+scope other than their class's own. The methods of the class itself, such as
+`File`'s `listRoots`, run on the class.
 
 ```rexx
 o = .object~enhanced(.directory~of(('X', .comparable~method('COMPARETO'))))
