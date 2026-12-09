@@ -2783,3 +2783,48 @@ fn a_base_class_value_is_an_unchanged_instance_of_a_native_class() {
         assert!(!interp.is_base_class(value), "{what} is of a base class");
     }
 }
+
+/// Every class the object model holds by id is the class the registry finds
+/// for that id, and an id it does not hold, or one spelled otherwise, falls
+/// back to the registry's own lookup.
+#[test]
+fn a_held_native_class_is_the_class_the_registry_finds_for_its_id() {
+    let mut interp = Interp::new();
+    for id in [
+        "Object",
+        "Class",
+        "String",
+        "Array",
+        "Package",
+        "Method",
+        "Routine",
+        "Directory",
+        "StringTable",
+        "Table",
+        "Message",
+        "VariableReference",
+        "Stem",
+        "WeakReference",
+        "List",
+        "Supplier",
+        "Queue",
+        "StackFrame",
+        "Pointer",
+    ] {
+        let found = interp.classes().lookup(id);
+        assert!(found.is_some(), "{id} is a native class");
+        assert_eq!(interp.object_model().held_class(id), found, "{id}");
+    }
+    for id in [
+        "Bag",
+        "Buffer",
+        "MutableBuffer",
+        "ARRAY",
+        "array",
+        "NoSuchClass",
+    ] {
+        assert_eq!(interp.object_model().held_class(id), None, "{id}");
+        let found = interp.classes().lookup(id);
+        assert_eq!(interp.native_class(id), found, "{id}");
+    }
+}

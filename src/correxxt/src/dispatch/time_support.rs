@@ -196,10 +196,7 @@ fn later(from: Instant, span: Duration) -> Instant {
 
 /// A `.Pointer` holding `id`.
 fn handle_object(interp: &mut Interp, id: TimerId) -> ObjRef {
-    let class = interp
-        .classes()
-        .lookup("Pointer")
-        .expect("Pointer is a native class");
+    let class = interp.object_model().pointer;
     let behaviour = interp.classes().instance_behaviour_handle(class);
     let address = std::ptr::without_provenance_mut(id.address());
     interp.alloc_with(
