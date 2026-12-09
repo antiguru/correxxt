@@ -253,7 +253,7 @@ to compile for any other target.
   count is trusted, close-on-exec descriptors and the start of child processes, `mode_t` and
   `access` widths, and dropping supplementary groups. The raw calls some hosts need there sit in
   the granted module `correxxt/src/host/sys.rs`. The C API's library names, which build
-  scripts and the libraries read alike, are in `src/api/src/library_names.rs`, and the
+  scripts and the libraries read alike, are in `src/names/src/lib.rs`, and the
   build scripts' linker and loader differences in `scripts/api-flags.sh`. Smaller differences
   stay at their one site as paired `cfg` items: the thread stack query in
   `src/api/src/ffi.rs`, peer credentials in the API service's transport, the descriptor

@@ -1,0 +1,47 @@
+name: Release-plz
+
+# crates.io trusted publishing: the `id-token` permission lets release-plz trade the job's
+# OIDC token for a short-lived crates.io token, so the repository holds no registry secret.
+# Each crate's crates.io settings name this repository and this workflow file.
+permissions:
+  pull-requests: write
+  contents: write
+  id-token: write
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: release-plz
+
+jobs:
+  release-plz:
+    name: Release-plz
+    if: github.repository == 'antiguru/correxxt'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+          # The published crates build without the ooRexx sources.
+          submodules: false
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+
+      - name: release-plz - publish on merged release
+        uses: MarcoIeni/release-plz-action@v0.5
+        with:
+          command: release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: release-plz - update release PR
+        uses: MarcoIeni/release-plz-action@v0.5
+        with:
+          command: release-pr
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

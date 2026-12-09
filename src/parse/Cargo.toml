@@ -28,8 +28,9 @@ correxxt-inventory.workspace = true
 
 [dev-dependencies]
 criterion = "0.8.2"
-# The interpreter's own library program: the parse bench's input.
-correxxt-lib.workspace = true
+# The interpreter's own library program: the parse bench's input. Path-only, so packaging drops
+# it: `correxxt-lib` depends on this crate.
+correxxt-lib = { path = "../lib" }
 
 [[bench]]
 name = "parse"

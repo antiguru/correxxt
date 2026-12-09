@@ -8,6 +8,9 @@ repository.workspace = true
 description = "The native extension API boundary of correxxt: context tables, value conversion and library loading"
 
 [dependencies]
+# The file names of the API's libraries on each host, re-exported as `library_names`.
+correxxt-names.workspace = true
+
 # A hasher with no per-process seed.
 rustc-hash = "2.1.2"
 

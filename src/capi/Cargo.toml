@@ -12,6 +12,10 @@ name = "rexx"
 # `rlib` beside the `cdylib` so `cargo test` builds the shared object its tests read.
 crate-type = ["cdylib", "rlib"]
 
+[build-dependencies]
+# The file names the build script records and links by.
+correxxt-names.workspace = true
+
 [dependencies]
 # The interpreter the exports drive.
 correxxt.workspace = true

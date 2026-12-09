@@ -12,6 +12,10 @@ name = "rexxapi"
 # `rlib` beside the `cdylib` so `cargo test` builds the shared object its tests read.
 crate-type = ["cdylib", "rlib"]
 
+[build-dependencies]
+# The file names the build script records and links by.
+correxxt-names.workspace = true
+
 [dependencies]
 # The `#[repr(C)]` structs of `api/rexx.h` the forwarded signatures name.
 correxxt-api.workspace = true

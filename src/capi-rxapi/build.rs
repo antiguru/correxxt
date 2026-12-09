@@ -6,9 +6,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-#[allow(dead_code, reason = "the build script reads only some of the names")]
-#[path = "../api/src/library_names.rs"]
-mod library_names;
+use correxxt_names as library_names;
 
 fn main() {
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").expect("cargo sets CARGO_CFG_TARGET_OS");
@@ -30,7 +28,6 @@ fn main() {
     for variable in compiler_variables() {
         println!("cargo:rerun-if-env-changed={variable}");
     }
-    println!("cargo:rerun-if-changed=../api/src/library_names.rs");
 }
 
 fn elf(names: &library_names::ApiLibraries, out: &Path) {

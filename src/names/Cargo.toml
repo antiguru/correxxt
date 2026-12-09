@@ -1,0 +1,11 @@
+[package]
+name = "correxxt-names"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The file names of correxxt's C API libraries on each host"
+
+[lints]
+workspace = true

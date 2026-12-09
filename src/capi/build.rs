@@ -2,9 +2,7 @@
 //! Apple's. `librexx` needs no other library of the API: it owns the API's state and exports
 //! `librexxapi`'s names itself.
 
-#[allow(dead_code, reason = "the build script reads only some of the names")]
-#[path = "../api/src/library_names.rs"]
-mod library_names;
+use correxxt_names as library_names;
 
 fn main() {
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").expect("cargo sets CARGO_CFG_TARGET_OS");
@@ -29,5 +27,4 @@ fn main() {
         );
     }
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-changed=../api/src/library_names.rs");
 }

@@ -248,3 +248,17 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   references, no counts of a set in prose. A property that matters is asserted in a test.
 * Representation is never observable: a fast path or side table that a program can tell apart
   from a full object is a defect.
+
+## Releases
+
+* `.github/workflows/release-plz.yml` runs release-plz on every push to `main`. It keeps a release
+  pull request open with the next version and the changelog, and publishes only when the commit on
+  `main` is that pull request merged (`release_always = false` in `release-plz.toml`). The release
+  is one `vX.Y.Z` tag and one GitHub release; every crate shares the workspace version.
+* Publishing uses crates.io trusted publishing: the workflow holds no registry token. Trusted
+  publishing cannot create a crate, so a new publishable crate needs its name published by hand
+  first and a trusted publisher entry on crates.io naming this repository and `release-plz.yml`.
+* Every crate without `publish = false` must build from its packaged tarball: no file read from
+  outside its directory, and a dev-dependency on a crate that depends on it is path-only, without
+  a version, so packaging drops it. `cargo publish --workspace --dry-run` checks this without the
+  ooRexx submodule.
