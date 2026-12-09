@@ -331,7 +331,9 @@ LEAVE at its own indent, inside every block that holds it, however many of
 those blocks the search for its target passed. An ITERATE that fails with
 `28.2`, `28.4` or `28.5` is shown the same way. In the first example the
 LEAVE is in a WHEN, in a SELECT, in a loop, and none of them is its target; in
-the second the ITERATE names no loop and is in an IF, in two loops.
+the second the ITERATE names no loop and is in an IF, in two loops. Where this
+indent differs from ooRexx's, [Deviation 0](r:instr.trace.deviation.0)
+covers it.
 
 ```rexx
 .error~destination(.show~new)

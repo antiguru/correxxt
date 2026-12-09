@@ -218,7 +218,7 @@ fn iterate_from_inside_a_select_nested_in_a_loop_skips_only_the_current_pass() {
 
 /// Two real, unnamed loops nested two deep, neither matching `zz`: the
 /// search walks out through both and the exhausted-search report shows the
-/// `LEAVE` at its own depth, two levels in, as ooRexx r13878 does.
+/// `LEAVE` at its own depth, two levels in.
 #[test]
 fn leave_no_match_through_two_real_loops_keeps_its_own_indent() {
     let mut interp = Interp::new();
@@ -247,12 +247,12 @@ fn iterate_wrong_kind_through_a_transparent_unlabelled_block_reports_full_lexica
     else {
         panic!("not a clause site")
     };
-    assert_eq!(indent, 4, "two DO frames deep, matching the oracle");
+    assert_eq!(indent, 4, "two DO frames deep");
 }
 
 /// A `LEAVE` or `ITERATE` that fails (28.1 to 28.5) is reported at its own
 /// clause's indent, whatever loops, `SELECT`s and blocks its search walked
-/// out through. Each row's indent is the r13878 oracle's for the same source.
+/// out through. Each row's indent is the depth of the failing clause itself.
 #[test]
 fn a_failed_leave_or_iterate_is_reported_at_its_own_indent() {
     for (name, source, expect) in [
