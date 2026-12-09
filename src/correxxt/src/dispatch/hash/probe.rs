@@ -113,7 +113,7 @@ fn probe_string_value(
 }
 
 /// The position of the entry whose index's string value is `wanted`, in a
-/// string-keyed store, looked up by `code` -- `wanted`'s string hash's
+/// string-keyed store, looked up by `code` -- `wanted`'s store hash's
 /// [`code_of`] -- without building an index object.
 pub(super) fn find_text(
     interp: &mut Interp,

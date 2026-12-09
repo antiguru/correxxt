@@ -112,11 +112,12 @@ page records why they are the way they are.
   collection whose indexes are string values (`Directory`, `StringTable`, `Properties`) are keyed
   from the same seed, so a program cannot choose many string keys of a hash collection, or many
   tails of a stem, that share one probe path. No program sees the hashes of those two, so they use a
-  faster keyed function than the hash code's. The other maps keyed by names a program picks, the
-  variables that `INTERPRET` and `VALUE` create and a stem's exposed tails, are not keyed. The seed
-  shows only in `hashCode` answers, never in an order or in which entry a lookup finds. For objects
-  that break the `hashCode` contract, whether a lookup finds an entry is unspecified (2026-11-16),
-  and so is which entry a search acts on when an `==` or `hashCode` it sends changes the collection.
+  faster keyed function than the hash code's (2026-12-09, #1491). The other maps keyed by names a
+  program picks, the variables that `INTERPRET` and `VALUE` create and a stem's exposed tails, are
+  not keyed. The seed shows only in `hashCode` answers, never in an order or in which entry a lookup
+  finds. For objects that break the `hashCode` contract, whether a lookup finds an entry is
+  unspecified (2026-11-16), and so is which entry a search acts on when an `==` or `hashCode` it
+  sends changes the collection.
 * **What the host decides is the host's** (2026-11-16, #215, #759). Where a result comes from
   the host system (an `errno` number, a C library's error text, a time zone's name), a rule
   states it by the error's name where the name is the same on every host (`EAGAIN`, not 11), and

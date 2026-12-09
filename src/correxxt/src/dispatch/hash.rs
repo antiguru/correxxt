@@ -1194,7 +1194,7 @@ fn read_view(interp: &mut Interp, directory: ObjRef) -> Result<StoreView, Failur
     })
 }
 
-/// A name a string-keyed store is searched for, with its string hash.
+/// A name a string-keyed store is searched for, with its store hash.
 #[derive(Clone, Copy)]
 pub(crate) struct Key<'a> {
     name: &'a [u8],
