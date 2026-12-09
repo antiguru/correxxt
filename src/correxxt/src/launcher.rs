@@ -137,8 +137,8 @@ pub fn parse(args: &[Vec<u8>]) -> Command {
 ///
 /// **The byte looked at can lie past the string.** The launcher reads it out of
 /// `argv`'s memory, where an empty or all-blank string is followed by its
-/// terminator and the next word: `-o '' ':x'` sends the empty string (93.900,
-/// argument 2 must not be empty).
+/// terminator and the next word: `-o '' ':x'` sends the empty string, which
+/// raises 88.908.
 fn options_directive(rest: &[Vec<u8>]) -> Vec<u8> {
     let text = &rest[0];
     let first = text

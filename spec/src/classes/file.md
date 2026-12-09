@@ -2,7 +2,7 @@
 element: "File"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > File Class; Builtin Classes > Utility Classes > File Class > isCaseSensitive (Class Method); Builtin Classes > Utility Classes > File Class > listRoots (Class Method); Builtin Classes > Utility Classes > File Class > pathSeparator (Class Method); Builtin Classes > Utility Classes > File Class > readChars (Class Method); Builtin Classes > Utility Classes > File Class > readLines (Class Method); Builtin Classes > Utility Classes > File Class > searchPath (Class Method); Builtin Classes > Utility Classes > File Class > separator (Class Method); Builtin Classes > Utility Classes > File Class > temporaryPath (Class Method); Builtin Classes > Utility Classes > File Class > writeChars (Class Method); Builtin Classes > Utility Classes > File Class > writeLines (Class Method); Builtin Classes > Utility Classes > File Class > absoluteFile; Builtin Classes > Utility Classes > File Class > absolutePath; Builtin Classes > Utility Classes > File Class > canRead; Builtin Classes > Utility Classes > File Class > canWrite; Builtin Classes > Utility Classes > File Class > compareTo; Builtin Classes > Utility Classes > File Class > delete; Builtin Classes > Utility Classes > File Class > exists; Builtin Classes > Utility Classes > File Class > extension; Builtin Classes > Utility Classes > File Class > hashCode; Builtin Classes > Utility Classes > File Class > init; Builtin Classes > Utility Classes > File Class > isCaseSensitive; Builtin Classes > Utility Classes > File Class > isDirectory; Builtin Classes > Utility Classes > File Class > isFile; Builtin Classes > Utility Classes > File Class > isHidden; Builtin Classes > Utility Classes > File Class > lastAccessed (Attribute); Builtin Classes > Utility Classes > File Class > lastModified (Attribute); Builtin Classes > Utility Classes > File Class > length; Builtin Classes > Utility Classes > File Class > list; Builtin Classes > Utility Classes > File Class > listFiles; Builtin Classes > Utility Classes > File Class > makeDir; Builtin Classes > Utility Classes > File Class > makeDirs; Builtin Classes > Utility Classes > File Class > makeString; Builtin Classes > Utility Classes > File Class > name; Builtin Classes > Utility Classes > File Class > parent; Builtin Classes > Utility Classes > File Class > parentFile; Builtin Classes > Utility Classes > File Class > path; Builtin Classes > Utility Classes > File Class > pathSeparator; Builtin Classes > Utility Classes > File Class > renameTo; Builtin Classes > Utility Classes > File Class > separator; Builtin Classes > Utility Classes > File Class > setReadOnly; Builtin Classes > Utility Classes > File Class > setWritable; Builtin Classes > Utility Classes > File Class > string; Builtin Classes > Utility Classes > Orderable Class > Comparison Methods"
-deviations: [34, 109, 118, 126, 137, 183]
+deviations: [109, 118, 126, 137, 183]
 ---
 
 # File
@@ -395,8 +395,7 @@ and a later change of the current directory does not change it. It is what
 [QUALIFY](r:bif.qualify.relative) answers for the path at that moment: an
 absolute path is [cleaned up](r:bif.qualify.normal) and a relative one is
 qualified against the current directory, the empty path has the empty string as
-its absolute path ([the null rule](r:bif.qualify.null)), and `..` follows
-[Deviation 34](r:class.file.deviation.34). `absoluteFile` of an absolute `File`
+its absolute path ([the null rule](r:bif.qualify.null)). `absoluteFile` of an absolute `File`
 holds the same path.
 
 ```rexx
@@ -2252,24 +2251,6 @@ isA OrderedCollection
 ```
 
 ## Deviations
-
-r[class.file.deviation.34]
-In a path that holds `..`, correxxt removes the component before each one, as
-[the absolute rule](r:class.file.absolute) says, however that component was
-written. ooRexx removes no component after a doubled slash and two after one
-that starts with a period, so the absolute path, the name and the parent it
-answers can name another place than the path says ([Deviation
-34](r:bif.qualify.deviation.34)).
-
-```rexx
-say .file~new('/a/.b/../c')~absolutePath .file~new('/a/.b/../c')~name
-say .file~new('/a/.b/../c')~parent .file~new('/a//../b')~absolutePath
-```
-
-```output
-/a/c c
-/a /b
-```
 
 r[class.file.deviation.109]
 An instance of a subclass of `String` that is given as a path, a directory, a

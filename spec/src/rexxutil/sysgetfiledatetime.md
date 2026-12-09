@@ -70,9 +70,7 @@ The answer for a file or directory that exists is its time in the form
 digits and every other field in two; how a year below 1000 is written is not
 specified. The file may be a regular file, a directory or any other kind of
 entry; a symbolic link is followed, so the answer is the time of its target. A
-name is read as [every name is](r:util.index.names) ([Deviation
-34](r:util.index.deviation.34) says where ooRexx removes a different component
-for a `..`), and a name that starts with `~` as
+name is read as [every name is](r:util.index.names), and a name that starts with `~` as
 [the home rule](r:util.index.home) says.
 
 ```rexx

@@ -1334,12 +1334,6 @@ impl Raised {
         Raised::syntax(98, 994, vec![found.to_vec()])
     }
 
-    /// 26.900: `Error_Invalid_whole_number_user_defined`, whose whole
-    /// message the raise site supplies.
-    pub(crate) fn whole_number_user_defined(text: &str) -> Raised {
-        Raised::syntax(26, 900, vec![text.as_bytes().to_vec()])
-    }
-
     /// 93.905: an argument of a method that has to be a whole number is not one.
     pub(crate) fn method_argument_not_whole(position: usize, found: &[u8]) -> Raised {
         Raised::syntax(
@@ -1546,6 +1540,36 @@ impl Raised {
                 minimum.to_string().into_bytes(),
                 maximum.to_string().into_bytes(),
                 found.to_vec(),
+            ],
+        )
+    }
+
+    /// 88.908: a method argument is the null string. `position` is 1-based in
+    /// the method's own argument list.
+    pub(crate) fn argument_null(position: usize) -> Raised {
+        Raised::syntax(88, 908, vec![position.to_string().into_bytes()])
+    }
+
+    /// 88.939: a method argument that has to be an `::OPTIONS` directive is
+    /// not one; `found` is the argument.
+    pub(crate) fn argument_not_options_directive(position: usize, found: &[u8]) -> Raised {
+        Raised::syntax(
+            88,
+            939,
+            vec![position.to_string().into_bytes(), found.to_vec()],
+        )
+    }
+
+    /// 88.940: a method argument holds a character it must not. `what` names
+    /// the characters it must not hold, and `found` the one it held.
+    pub(crate) fn argument_must_not_contain(position: usize, what: &str, found: &str) -> Raised {
+        Raised::syntax(
+            88,
+            940,
+            vec![
+                position.to_string().into_bytes(),
+                what.as_bytes().to_vec(),
+                found.as_bytes().to_vec(),
             ],
         )
     }
@@ -1761,10 +1785,47 @@ impl Raised {
         )
     }
 
-    /// 40.900: `Error_Incorrect_call_user_defined`, whose whole message the
-    /// routine supplies.
-    pub(crate) fn routine_user_defined(text: &[u8]) -> Raised {
-        Raised::syntax(40, 900, vec![text.to_vec()])
+    /// 40.928: the `argument` of the routine named `routine` holds a letter
+    /// that is none of `letters`; `found` is the argument.
+    pub(crate) fn routine_option_combination(
+        routine: &str,
+        argument: &str,
+        letters: &str,
+        found: &[u8],
+    ) -> Raised {
+        Raised::syntax(
+            40,
+            928,
+            vec![
+                routine.as_bytes().to_vec(),
+                argument.as_bytes().to_vec(),
+                letters.as_bytes().to_vec(),
+                found.to_vec(),
+            ],
+        )
+    }
+
+    /// 40.929: the mask at `position` of the routine named `routine` is longer
+    /// than `longest` characters or holds a character that is none of
+    /// `characters`; `found` is the mask.
+    pub(crate) fn routine_mask(
+        routine: &str,
+        position: usize,
+        longest: usize,
+        characters: &str,
+        found: &[u8],
+    ) -> Raised {
+        Raised::syntax(
+            40,
+            929,
+            vec![
+                routine.as_bytes().to_vec(),
+                position.to_string().into_bytes(),
+                longest.to_string().into_bytes(),
+                characters.as_bytes().to_vec(),
+                found.to_vec(),
+            ],
+        )
     }
 
     /// 40.925: the argument at `position` is not an array, a stem or a stem
@@ -2179,13 +2240,16 @@ impl From<ArithError> for Raised {
     }
 }
 
-/// Converts a `correxxt-num` `FORMAT` failure into a `Raised`, the same way
-/// [`From<ArithError>`] converts an arithmetic one.
-impl From<FormatError> for Raised {
-    fn from(error: FormatError) -> Raised {
-        let additional = error.additional();
+impl Raised {
+    /// A `correxxt-num` `FORMAT` failure as raised for the operand whose
+    /// string value is `given`.
+    pub(crate) fn format_oversize(error: FormatError, given: &[u8]) -> Raised {
         let (number, sub) = error.sub_code();
-        Raised::syntax(number, sub, into_substitutions(additional))
+        Raised::syntax(
+            number,
+            sub,
+            vec![given.to_vec(), error.width().to_string().into_bytes()],
+        )
     }
 }
 

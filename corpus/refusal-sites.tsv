@@ -78,6 +78,7 @@ Raised	abstract_metaclass	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	abstract_method	send	src/correxxt/src/error.rs	agrees	yes	93.965	.K~new~m over ::method m abstract
 Raised	address_input_source	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	address_output_target	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	argument_must_not_contain	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	argument_needs_a_string_value	body+send	src/correxxt/src/error.rs	agrees	yes	88.909	o~hasMethod(o)
 Raised	argument_not_a_class	send	src/correxxt/src/error.rs	agrees	yes	88.914	o~isA(5)
 Raised	argument_not_a_number	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
@@ -92,9 +93,11 @@ Raised	argument_not_in_list	body+send	src/correxxt/src/error.rs	agrees	yes	40.90
 Raised	argument_not_in_range	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	argument_not_non_negative	send	src/correxxt/src/error.rs	agrees	yes	93.906	.array~new(-1)
 Raised	argument_not_non_negative_call	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	argument_not_options_directive	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	argument_not_positive	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	argument_not_single_dimensional	send	src/correxxt/src/error.rs	agrees	yes	88.913	o~sendWith('M', .array~new(2,2)) -- ~run's A style is the same raise under the name "argument array", and .array~new(2) answers on both sides
 Raised	argument_not_whole	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	argument_null	send	src/correxxt/src/error.rs	agrees	yes	88.908	p~options('D', '') (lang/package_option_writes.rex)
 Raised	argument_out_of_range	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	arguments_out_of_order	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	array_too_big	send	src/correxxt/src/error.rs	agrees	yes	93.959	.array~new(100000000000000001)
@@ -144,6 +147,7 @@ Raised	external_routine_not_found	body	src/correxxt/src/error.rs	off-send-surfac
 Raised	failure_syntax	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	fork_child	body	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	format_incompatible_separator	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	format_oversize	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	forward_arguments	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	forward_outside_method	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	frame_without_executable	send	src/correxxt/src/lib.rs	agrees	no	no route: every frame is built with its executable but a package hook's and one from a failure site that names none, and no probe reached either	corpus/lang/stackframe_library_routine_executable.rex and stackframe_merged_library_executable.rex: each library routine frame answers its Routine object, identical on both
@@ -197,7 +201,7 @@ Raised	method_option_not_recognised	send	src/correxxt/src/error.rs	agrees	yes	93
 Raised	method_source_not_all_strings	send	src/correxxt/src/error.rs	agrees	yes	93.952	self~setMethod('Z', (1, .nil))
 Raised	method_target_not_a_number	send	src/correxxt/src/error.rs	agrees	yes	93.943	'abc'~sign
 Raised	method_target_not_whole	send	src/correxxt/src/error.rs	agrees	yes	93.940	'1.5'~modulo(3)
-Raised	method_user_defined	body+send	src/correxxt/src/error.rs	agrees	yes	argument 2 must not be empty	.context~package~options('DIGITS', '') -- the message is the whole of what this raise substitutes, so the row's answer is that text rather than an M.N
+Raised	method_user_defined	body+send	src/correxxt/src/error.rs	diverges	yes	93.900	m~result once m~errorCondition['ADDITIONAL'] = 'x' (class.message.result.changed): the oracle raises 93.983 since its bug #2203 work
 Raised	misplaced_whitespace	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	missing_annotation_target	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	missing_argument	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
@@ -309,9 +313,10 @@ Raised	rexx_defined_class	send	src/correxxt/src/error.rs	agrees	yes	98.985	.Arra
 Raised	rexx_package_addition	send	src/correxxt/src/error.rs	agrees	yes	98.984	.Array~package~addClass('ZZZ', .Object)
 Raised	routine_argument_not_a_character	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	routine_failed	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	routine_mask	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	routine_not_found	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	routine_null_argument	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
-Raised	routine_user_defined	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
+Raised	routine_option_combination	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Loud	scheduler_inconsistency	body+ir+send	src/correxxt/src/lib.rs	agrees	no	no route: a guard wait's send is kept until its resume takes it, and a guarded method whose body parks is unguarded in the library	t~v over ::attribute v while a REPLY continuation holds the lock (guarded_getter_waits_for_reply.rex)
 Raised	scope_override_not_a_class	body+ir	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	scope_override_not_a_scope	send	src/correxxt/src/error.rs	agrees	yes	93.957	o~m:.Array
@@ -366,5 +371,4 @@ Raised	use_local_outside_method	body	src/correxxt/src/error.rs	off-send-surface	
 Loud	value_region_missing	ir	src/correxxt/src/lib.rs	off-send-surface	-	-	-
 Raised	variable_reference_not_uninitialised	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	variable_reference_omitted	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
-Raised	whole_number_user_defined	send	src/correxxt/src/error.rs	agrees	yes	26.900	.context~package~options('FUZZ', 9) at DIGITS 9 (lang/package_option_writes.rex)
 Raised	x2d_result_too_large	body	src/correxxt/src/error.rs	off-send-surface	-	-	-

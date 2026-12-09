@@ -2,7 +2,7 @@
 
 use correxxt_core::ObjRef;
 
-use super::search::{Found, OPTION_MESSAGE_LIMIT};
+use super::search::Found;
 use super::{answer, c_string, check_arity, optional_text, required, required_c_string};
 use crate::error::Raised;
 use crate::{Failure, Interp};
@@ -72,25 +72,14 @@ impl TreeOptions {
     }
 }
 
-/// A 40.900 whose message `snprintf` formats into 256 bytes.
-fn user_defined(mut text: Vec<u8>) -> Failure {
-    text.truncate(OPTION_MESSAGE_LIMIT);
-    Raised::routine_user_defined(&text).into()
-}
-
 /// An attribute mask, cut at a NUL, is empty or up
 /// to five of `+`, `-` and `*`. Unix applies neither mask.
 fn check_mask(mask: Option<&[u8]>, position: usize) -> Result<(), Failure> {
     let mask = mask.map_or(&[][..], c_string);
     if mask.len() > 5 || mask.iter().any(|byte| !matches!(byte, b'+' | b'-' | b'*')) {
-        let mut text = format!(
-            "SysFileTree argument {position} must be 5 characters or less in length \
-             containing only '+', '-', or '*'; found \""
-        )
-        .into_bytes();
-        text.extend_from_slice(mask);
-        text.push(b'"');
-        return Err(user_defined(text));
+        return Err(
+            Raised::routine_mask("SysFileTree", position, 5, "'+', '-', or '*'", mask).into(),
+        );
     }
     Ok(())
 }
@@ -157,12 +146,12 @@ fn validate(
         None => TreeOptions::parse(b"").expect("no letters is valid"),
         Some([]) => return Err(Raised::routine_null_argument("SysFileTree", 3).into()),
         Some(letters) => TreeOptions::parse(letters).ok_or_else(|| {
-            let mut text = b"SysFileTree options argument must be a combination of \
-                             F, D, B, S, T, L, I, O, or H; found \""
-                .to_vec();
-            text.extend_from_slice(letters);
-            text.push(b'"');
-            user_defined(text)
+            Raised::routine_option_combination(
+                "SysFileTree",
+                "options",
+                "F, D, B, S, T, L, I, O, or H",
+                letters,
+            )
         })?,
     };
     check_mask(target_mask, 4)?;

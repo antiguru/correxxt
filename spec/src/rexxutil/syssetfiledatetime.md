@@ -70,9 +70,7 @@ answers 0. An omitted `newdate` leaves the date of the present modification
 time, and an omitted `newtime` leaves its time of day; an argument whose place
 is empty is omitted. The time of the last access is not changed. `filename`
 may be a directory, and a symbolic link is followed, so that the time of its
-target is set. A name is read as [every name is](r:util.index.names)
-([Deviation 34](r:util.index.deviation.34) says where ooRexx removes a
-different component for a `..`), and a name that starts with `~` as
+target is set. A name is read as [every name is](r:util.index.names), and a name that starts with `~` as
 [the home rule](r:util.index.home) says.
 
 ```rexx

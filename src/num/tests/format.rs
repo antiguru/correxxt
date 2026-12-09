@@ -169,16 +169,7 @@ fn before_too_narrow_for_the_integer_part_is_error_93() {
         fmt("123.456", 9, Form::Scientific, Some(2), None, None, None),
         Err(FormatError::BeforeOversize { .. })
     ));
-    assert_eq!(
-        FormatError::BeforeOversize {
-            reported: n("0"),
-            form: Form::Scientific,
-            digits: 9,
-            before: 1
-        }
-        .code(),
-        93
-    );
+    assert_eq!(FormatError::BeforeOversize { before: 1 }.code(), 93);
     // A negative number needs one extra slot for the sign.
     assert!(matches!(
         fmt("-123.456", 9, Form::Scientific, Some(3), None, None, None),
@@ -491,14 +482,7 @@ fn expp_too_narrow_for_the_exponent_is_error_93() {
         fmt("1e10", 9, Form::Scientific, None, None, Some(1), None),
         Err(FormatError::ExponentOversize { .. })
     ));
-    assert_eq!(
-        FormatError::ExponentOversize {
-            mantissa: n("0"),
-            width: 1
-        }
-        .code(),
-        93
-    );
+    assert_eq!(FormatError::ExponentOversize { width: 1 }.code(), 93);
     assert!(matches!(
         fmt("1e100", 9, Form::Scientific, None, None, Some(2), None),
         Err(FormatError::ExponentOversize { .. })
@@ -592,51 +576,13 @@ fn before_oversize_in_exponential_form_reports_the_engineering_mantissa() {
     );
 }
 
-// ---- FORMAT: error message text, each confirmed against `build/bin/rexx` --
+// ---- FORMAT: which width is reported, each confirmed against `build/bin/rexx` --
 
 #[test]
-fn before_oversize_message_substitutes_n1_not_the_padded_mantissa() {
+fn before_oversize_reports_the_width_of_before() {
     let err = fmt("-123.456", 9, Form::Scientific, Some(3), None, None, None).unwrap_err();
-    assert_eq!(err.message(), expand("⟨93.942¦-123.456¦3⟩"));
-}
-
-#[test]
-fn before_oversize_message_reflects_rounding_to_the_current_digits() {
-    // No rounding needed at DIGITS 15: &1 is the plain literal.
-    let err = fmt(
-        "12345.6789",
-        15,
-        Form::Scientific,
-        Some(3),
-        None,
-        None,
-        None,
-    )
-    .unwrap_err();
-    assert_eq!(err.message(), expand("⟨93.942¦12345.6789¦3⟩"));
-
-    // Lowering DIGITS to 5 forces rounding that changes the value, and *that*
-    // rounded-and-reformatted value is what shows up, in its own SCIENTIFIC
-    // rendering -- not the plain form the (forced-plain, via `expt=20`) call
-    // itself would have produced.
-    let err = fmt(
-        "123456.789",
-        5,
-        Form::Scientific,
-        Some(3),
-        None,
-        None,
-        Some(20),
-    )
-    .unwrap_err();
-    assert_eq!(err.message(), expand("⟨93.942¦1.2346E+5¦3⟩"));
-}
-
-#[test]
-fn before_oversize_message_in_exponential_form_still_shows_the_unreframed_number() {
-    // Even when the mantissa `render_integer_padded` actually pads is the
-    // ENGINEERING-reframed "123.456789", the message substitutes the
-    // un-reframed n1 ("123456.789"), matching the plain-form case above.
+    assert_eq!(err, FormatError::BeforeOversize { before: 3 });
+    // The mantissa of an exponential form is what has to fit.
     let err = fmt(
         "123456.789",
         15,
@@ -647,28 +593,13 @@ fn before_oversize_message_in_exponential_form_still_shows_the_unreframed_number
         None,
     )
     .unwrap_err();
-    assert_eq!(err.message(), expand("⟨93.942¦123456.789¦1⟩"));
+    assert_eq!(err, FormatError::BeforeOversize { before: 1 });
 }
 
 #[test]
-fn exponent_oversize_message_substitutes_the_mantissa_not_the_exponent_digits() {
-    // A single-digit mantissa ("1") next to a single-digit exponent ("10" or
-    // "100") could be confused for the exponent leaking through; a
-    // multi-digit mantissa rules that out.
+fn exponent_oversize_reports_the_width_of_expp() {
     let err = fmt("1e10", 9, Form::Scientific, None, None, Some(1), None).unwrap_err();
-    assert_eq!(err.message(), expand("⟨93.941¦1¦1⟩"));
-
-    let err = fmt(
-        "123456789012.345",
-        9,
-        Form::Scientific,
-        None,
-        None,
-        Some(1),
-        Some(0),
-    )
-    .unwrap_err();
-    assert_eq!(err.message(), expand("⟨93.941¦1.23456789¦1⟩"));
+    assert_eq!(err, FormatError::ExponentOversize { width: 1 });
 
     // `before`/`after` do not affect it: both apply only once this check has
     // passed.
@@ -682,17 +613,13 @@ fn exponent_oversize_message_substitutes_the_mantissa_not_the_exponent_digits() 
         Some(0),
     )
     .unwrap_err();
-    assert_eq!(err.message(), expand("⟨93.941¦1.23456789¦1⟩"));
+    assert_eq!(err, FormatError::ExponentOversize { width: 1 });
 }
 
 #[test]
-fn exponent_oversize_message_uses_the_pre_carry_exponent_not_the_final_one() {
-    // 9.996E+20 rounded to 0 decimals carries the exponent from 20 to 21 (see
-    // `after_rounding_carry_can_bump_the_exponent_itself`), but the
-    // interpreter's own oversize check runs *before* that carry is even
-    // computed (its exponent-size check precedes the decimals section), so it
-    // reports the number reframed at the pre-carry exponent (20 -> "9.996"), not
-    // the post-carry one (21 -> "0.9996").
+fn exponent_oversize_is_reported_when_the_pre_carry_exponent_overflows_expp() {
+    // 9.996E+20 rounded to 0 decimals carries the exponent from 20 to 21, and
+    // `expp` 1 holds neither: the check before the carry already fails.
     let err = fmt(
         "9.996e20",
         9,
@@ -703,19 +630,16 @@ fn exponent_oversize_message_uses_the_pre_carry_exponent_not_the_final_one() {
         None,
     )
     .unwrap_err();
-    assert_eq!(err.message(), expand("⟨93.941¦9.996¦1⟩"));
+    assert_eq!(err, FormatError::ExponentOversize { width: 1 });
 }
 
 #[test]
 fn exponent_oversize_is_still_reported_when_only_the_post_carry_exponent_overflows_expp() {
-    // Regression: an earlier version of the pre-carry fix above dropped the
-    // interpreter's *second* exponent-width check entirely, which redoes the
-    // trigger/width check after the decimal-rounding carry the first check
-    // couldn't have known about. 9.996E+99's pre-carry exponent (99, two digits)
-    // fits `expp` 2, but rounding to 0 decimals carries it to 100 (three
-    // digits), which does not -- confirmed against the interpreter, and by
-    // `src/num/tests/gen-curated-sets.py fmtcarry` (15,840 cases
-    // built specifically for this, 0 divergences after the fix, 148 before it).
+    // The exponent-width check is made again after the decimal-rounding carry
+    // the first check could not have known about. 9.996E+99's pre-carry
+    // exponent (99, two digits) fits `expp` 2, but rounding to 0 decimals
+    // carries it to 100 (three digits), which does not -- confirmed against
+    // the interpreter, and by `src/num/tests/gen-curated-sets.py fmtcarry`.
     let err = fmt(
         "9.996e99",
         9,
@@ -726,23 +650,16 @@ fn exponent_oversize_is_still_reported_when_only_the_post_carry_exponent_overflo
         None,
     )
     .unwrap_err();
-    assert_eq!(err.message(), expand("⟨93.941¦1¦2⟩"));
+    assert_eq!(err, FormatError::ExponentOversize { width: 2 });
 }
 
 #[test]
 fn exponent_oversize_can_be_triggered_for_the_first_time_by_a_post_carry_exponent() {
-    // A sharper version of the same regression: here the pre-carry state
-    // isn't exponential at all (adjusted exponent 9 does not clear `expt`
-    // 10), so the first check has nothing to check -- only the carry from
-    // rounding away the ".6" pushes the adjusted exponent to 10, which
-    // *does* trigger, for the first time, only at this second check.
-    // Confirmed against the interpreter. The substitution keeps the
-    // mid-computation trailing zeros from the interpreter's own rounding
-    // step (the oracle's rounding, which -- like `Number::round_to`, and unlike
-    // `round_to_places` -- carries by bumping the exponent and holding the
-    // digit count fixed): "1.000000000", not the trimmed "1"
-    // `resolve_exponential_state`'s rounder would produce for the same
-    // value.
+    // Here the pre-carry state is not exponential at all (adjusted exponent 9
+    // does not clear `expt` 10), so the first check has nothing to check --
+    // only the carry from rounding away the ".6" pushes the adjusted exponent
+    // to 10, which triggers, for the first time, only at the second check.
+    // Confirmed against the interpreter.
     let err = fmt(
         "9999999999.6",
         15,
@@ -753,57 +670,18 @@ fn exponent_oversize_can_be_triggered_for_the_first_time_by_a_post_carry_exponen
         Some(10),
     )
     .unwrap_err();
-    assert_eq!(err.message(), expand("⟨93.941¦1.000000000¦1⟩"));
+    assert_eq!(err, FormatError::ExponentOversize { width: 1 });
 }
 
 // ---- additional(): the raw substitution values, in interpreter order ------
 
 #[test]
-fn additional_carries_the_before_oversize_value_and_width_as_two_entries() {
+fn additional_is_the_operand_as_given_and_the_width() {
     let err = fmt("-123.456", 9, Form::Scientific, Some(3), None, None, None).unwrap_err();
-    assert_eq!(err.additional(), vec!["-123.456", "3"]);
-}
-
-#[test]
-fn additional_carries_the_exponent_oversize_mantissa_and_width_as_two_entries() {
+    assert_eq!(err.additional(" -123.4560 "), vec![" -123.4560 ", "3"]);
     let err = fmt("1e10", 9, Form::Scientific, None, None, Some(1), None).unwrap_err();
-    assert_eq!(err.additional(), vec!["1", "1"]);
-}
-
-#[test]
-fn additional_matches_message_for_the_post_carry_case_too() {
-    // The regression case from above: `additional()`'s rendering must go
-    // through the same mid-computation (mathRound-style) carry as
-    // `message()`, not `resolve_exponential_state`'s trimmed one.
-    let err = fmt(
-        "9999999999.6",
-        15,
-        Form::Scientific,
-        None,
-        Some(0),
-        Some(1),
-        Some(10),
-    )
-    .unwrap_err();
-    assert_eq!(err.additional(), vec!["1.000000000", "1"]);
-}
-
-#[test]
-fn additional_and_message_agree_on_every_placeholder() {
-    let cases: Vec<Result<String, FormatError>> = vec![
-        fmt("-123.456", 9, Form::Scientific, Some(3), None, None, None),
-        fmt("1e10", 9, Form::Scientific, None, None, Some(1), None),
-    ];
-    for result in cases {
-        let err = result.unwrap_err();
-        for sub in err.additional() {
-            assert!(
-                err.message().contains(&sub),
-                "{sub:?} missing from {:?}",
-                err.message()
-            );
-        }
-    }
+    assert_eq!(err.additional("1e10"), vec!["1e10", "1"]);
+    assert_eq!(err.message("1e10"), expand("⟨93.941¦1e10¦1⟩"));
 }
 
 // ---- FORMAT: carry re-derives the exponential form -------------------------

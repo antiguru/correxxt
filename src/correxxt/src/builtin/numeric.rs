@@ -231,6 +231,7 @@ pub(crate) fn format(
     format_over(
         interp,
         &value,
+        arg(args, 1).expect("check_arity admitted the required first argument"),
         non_negative(name, before, 2)?,
         non_negative(name, after, 3)?,
         non_negative(name, expp, 4)?,
@@ -239,10 +240,12 @@ pub(crate) fn format(
 }
 
 /// [`format`]'s answer once its target and its four widths are in hand, shared
-/// with `String~format`.
+/// with `String~format`. A width too narrow reports `given`, the string the
+/// target was converted from, not the number as rounded or reframed.
 pub(crate) fn format_over(
     interp: &mut Interp,
     value: &Number,
+    given: ObjRef,
     before: Option<i64>,
     after: Option<i64>,
     expp: Option<i64>,
@@ -296,10 +299,13 @@ pub(crate) fn format_over(
         Some(_) => None,
     };
 
-    let text = value
-        .format_with(digits, form, before, after, expp, expt)
-        .map_err(|error| Failure::from(Raised::from(error)))?;
-    Ok(interp.text_built(text.into_bytes()))
+    match value.format_with(digits, form, before, after, expp, expt) {
+        Ok(text) => Ok(interp.text_built(text.into_bytes())),
+        Err(error) => {
+            let given = interp.to_text(given).to_vec();
+            Err(Raised::format_oversize(error, &given).into())
+        }
+    }
 }
 
 // ---- MAX and MIN ----

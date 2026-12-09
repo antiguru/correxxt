@@ -274,10 +274,10 @@ fn options(
     };
     let text = interp.to_text(value).to_vec();
     // The empty check stands ahead of the per-option switch, so it fires even
-    // for an option that cannot be set at all: measured at rc 163,
-    // `p~options('X', '')` is 93.900 and `p~options('X', 'Y')` is 93.902.
+    // for an option that cannot be set at all: `p~options('X', '')` is 88.908
+    // and `p~options('X', 'Y')` is 93.902.
     let Some(&letter) = text.first() else {
-        return Err(Raised::method_user_defined("argument 2 must not be empty").into());
+        return Err(Raised::argument_null(2).into());
     };
     let previous = options.value_of(which, trace);
     let mut changed = options;
@@ -310,9 +310,9 @@ fn options(
             let fuzz = fuzz.unsigned_abs();
             let digits = changed.numeric.digits();
             if fuzz >= digits {
-                return Err(Raised::whole_number_user_defined(&format!(
-                    "NUMERIC FUZZ value (\"{fuzz}\") must be smaller than NUMERIC DIGITS (\"{digits}\")"
-                ))
+                return Err(crate::run::raised_from_settings(
+                    correxxt_num::SettingsError::FuzzNotBelowDigits { digits, fuzz },
+                )
                 .into());
             }
             changed.numeric =
@@ -406,7 +406,7 @@ fn default_options(
     let value = required_string_named_argument(interp, value, "newValue")?;
     let text = interp.to_text(value).to_vec();
     if text.is_empty() {
-        return Err(Raised::method_user_defined("argument 2 must not be empty").into());
+        return Err(Raised::argument_null(2).into());
     }
     if which == Some(b'C') {
         // The number argument, whose failure is the usual number refusal:

@@ -127,9 +127,16 @@ fn next_key(seen: &mut BTreeMap<String, usize>, group: &str, method: &str) -> St
 }
 
 /// A program that establishes one row's state and then `SAY`s each of
-/// `clauses` in order.
+/// `clauses` in order. It first sets the framework's directory separator, as
+/// the suite's framework does before any group runs: a row that builds a path
+/// from it would otherwise build one with no separator in it.
 fn program(digits: u32, form: Form, prelude: &[String], clauses: &[&str]) -> Vec<u8> {
     let mut text = String::new();
+    writeln!(
+        text,
+        ".local~ooRexxUnit.directory.separator = .File~separator"
+    )
+    .unwrap();
     writeln!(text, "numeric digits {digits}").unwrap();
     writeln!(
         text,

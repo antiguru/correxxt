@@ -1348,7 +1348,7 @@ return time('F')
 r[bif.index.stream.name]
 A stream builtin names its stream with a string, its `name` argument. For a
 file the name is the file's name, taken from the current directory when it is
-not absolute (see [Deviation 34](r:bif.stream.deviation.34)). While the stream
+not absolute. While the stream
 is open, a name denotes the same stream, whichever stream builtin it is given
 to, so what one builtin writes another reads. This holds in the main program
 and in one call of a method, and in the routines that either of them calls.

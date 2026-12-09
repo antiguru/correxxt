@@ -109,10 +109,6 @@ fn contains(line: &[u8], needle: &[u8], caseless: bool) -> bool {
     })
 }
 
-/// The longest message `SysFileSearch` formats for a bad option: its
-/// `snprintf` buffer less the NUL.
-pub(super) const OPTION_MESSAGE_LIMIT: usize = 255;
-
 /// `SysFileSearch(needle, file, stem [, options])`: the lines of `file`
 /// holding `needle`, into a stem or an array, each after its line number and
 /// a blank under option `N`, matched without case unless option `C`. Answers
@@ -142,13 +138,13 @@ pub(crate) fn file_search(
                 b'I' => caseless = true,
                 b'C' => caseless = false,
                 _ => {
-                    let mut text = b"SysFileSearch options argument must be a combination of \
-                                     C, I, or N; found \""
-                        .to_vec();
-                    text.extend_from_slice(options);
-                    text.push(b'"');
-                    text.truncate(OPTION_MESSAGE_LIMIT);
-                    return Err(Raised::routine_user_defined(&text).into());
+                    return Err(Raised::routine_option_combination(
+                        "SysFileSearch",
+                        "options",
+                        "C, I, or N",
+                        options,
+                    )
+                    .into());
                 }
             }
         }

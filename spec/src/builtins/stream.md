@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [34, 49, 55, 57, 59, 62, 74, 79, 98, 100, 145, 167, 168, 171]
+deviations: [49, 55, 57, 59, 62, 74, 79, 98, 100, 145, 167, 168, 171]
 ---
 
 # STREAM
@@ -1011,8 +1011,7 @@ stream(f, 'c', 'query position bogus')           => 93.0
 
 r[bif.stream.query.exists]
 `QUERY EXISTS` answers the full name of the file, as
-[QUALIFY](r:bif.qualify.relative) makes it (see [Deviation
-34](r:bif.stream.deviation.34)), if it exists, and the null string if not. A
+[QUALIFY](r:bif.qualify.relative) makes it, if it exists, and the null string if not. A
 directory is not a file for it, and the answer for one is the null string. It
 does not create the file, and it does not depend on the stream being open. For
 a standard stream the answer is its name: `STDIN`, `STDOUT` or `STDERR`.
@@ -1316,32 +1315,6 @@ first
 ```
 
 ## Deviations
-
-r[bif.stream.deviation.34]
-In a stream's name, as in every name correxxt qualifies, each `..` removes
-exactly the one component before it, however the component was written, so
-`.b/../c` names the file `c` beside the directory `.b`. ooRexx removes none
-after a doubled slash and two after a component that starts with a period, so
-its stream can be a different file.
-
-```rexx
-address system 'mktemp -d' with output stem t.
-base = t.1
-call sysmkdir base || '/.b'
-f = base || '/c'
-call charout f, 'abc'
-call charout f
-g = base || '/.b/../c'
-say (stream(g, 'c', 'query exists') == f) chars(g) charin(g, 1, 3)
-call stream g, 'c', 'close'
-call sysfiledelete f
-call sysrmdir base || '/.b'
-call sysrmdir base
-```
-
-```output
-1 3 abc
-```
 
 r[bif.stream.deviation.49]
 On a stream open for reading and writing, a relative `SEEK` with `READ` moves

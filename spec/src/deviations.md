@@ -295,12 +295,11 @@ stay. The order is not specified for the methods that `methods` and
 in `.environment` and `.local`; the entries that a program puts there follow
 the order above.
 
-## 34. `..` in a file name
+## 34. Withdrawn
 
-In every name correxxt qualifies (QUALIFY, streams, `.File` and the
-RexxUtil path arguments), each `..` removes exactly the one component before
-it. ooRexx removes none after a doubled slash and two after a component that
-starts with a period, so its answer can name a different file.
+`..` in a file name: in every name correxxt qualifies, each `..` removes
+exactly the one component before it, as ooRexx does since r13878 (upstream bug
+#2209).
 
 ## 35. Withdrawn
 
