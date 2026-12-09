@@ -19,6 +19,7 @@ base/bif/ERRORTEXT	TEST_ERRORTEXT_CONDITION_CODE	Unspecified	assertions 207; the
 base/bif/ERRORTEXT	TEST_ERRORTEXT_SUBCODE	Unspecified	assertions 188-195 199; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[bif.errortext.result]; the same call checks that the result is not the null string, which the rule's example checks
 base/bif/ERRORTEXT	TEST_ERRORTEXT_VALUES	Unspecified	assertions 228-229 231 235-238 240 242-247; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[conv.error.text]
 base/bif/ERRORTEXT	TEST_ERRORTEXT_VALUES_RULES	Unspecified	assertions 253-255; each compares ERRORTEXT's result for an error code that has a message with a text, whose wording is unspecified, r[conv.error.text]
+base/bif/FORMAT	TEST_FORMAT_RFE_834	Unspecified	assertions 2725 2727 2731 2735 2737 2745; each compares the message text of error 93.941 or 93.942, whose wording is unspecified, r[conv.error.text]
 base/bif/LINEOUT	TEST_LINE_TRANSIENT	Flaky	common.txt: LINEOUT.testGroup/TEST_LINE_TRANSIENT
 base/class/Bag	TEST_HASITEM_VALUE_NOTEQUAL_INDEX	Deviation 45	the test's one assertion expects the oracle's .nil from hasItem with an index unequal to the item
 base/class/Class	TEST_CLASS_DEFINE	Deviation 110	the second assertion expects an instance made before a DEFINE not to have the method it adds

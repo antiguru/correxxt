@@ -487,14 +487,14 @@ returned
 
 r[native.calls.condition-object.checks]
 A condition object that describes no condition raises an error in place of a
-condition, `SYNTAX 93.983`, raised in the caller when the call returns. Its
-`ADDITIONAL` holds the name of the entry at fault and what the entry must be:
-`CONDITION` and `a string` when the Directory has no `CONDITION` entry or one
-that is not a string; for a `SYNTAX` condition, `CODE` and `a valid error number
-for a SYNTAX condition` when the `CODE` entry is missing, is not a string or is
-not of the form of [the number of RAISE SYNTAX](r:instr.raise.number), and
-`ADDITIONAL` and `an array for a SYNTAX condition` when the `ADDITIONAL` entry
-is present and not an `Array`. The `CODE` is checked before the `ADDITIONAL`.
+condition, `SYNTAX 93.983`, raised in the caller when the call returns. The
+first item of its `ADDITIONAL` is the name of the entry at fault: `CONDITION`
+when the Directory has no `CONDITION` entry or one that is not a string; for a
+`SYNTAX` condition, `CODE` when the `CODE` entry is missing, is not a string or
+is not of the form of [the number of RAISE SYNTAX](r:instr.raise.number), and
+`ADDITIONAL` when the `ADDITIONAL` entry is present and not an `Array`. The
+`CODE` is checked before the `ADDITIONAL`. The other items of the `ADDITIONAL`
+are not specified.
 
 ```rexx
 d = .directory~new
@@ -518,20 +518,20 @@ try: procedure
   do
     call fxconditionobject arg(1)
   catch c = syntax
-    say c~code c~additional~makeString('l', ' | ')
+    say c~code c~additional[1]
   end
   return
 ::requires 'specfixture' LIBRARY
 ```
 
 ```output
-93.983 CONDITION | a string
-93.983 CONDITION | a string
-93.983 CODE | a valid error number for a SYNTAX condition
-93.983 CODE | a valid error number for a SYNTAX condition
-93.983 CODE | a valid error number for a SYNTAX condition
-93.983 ADDITIONAL | an array for a SYNTAX condition
-93.983 CODE | a valid error number for a SYNTAX condition
+93.983 CONDITION
+93.983 CONDITION
+93.983 CODE
+93.983 CODE
+93.983 CODE
+93.983 ADDITIONAL
+93.983 CODE
 ```
 
 r[native.calls.condition-object.entries]

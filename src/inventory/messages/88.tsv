@@ -41,4 +41,4 @@
 88	939	Argument &1 must be an ::OPTIONS directive; found "&2".
 88	940	Argument &1 must not contain &2; found &3.
 88	941	Invalid &1 data; &2.
-88	942	Argument &1 must be omitted when argument &2 is "&3".
+88	942	Argument &1 must not be used with argument &2 "&3".
