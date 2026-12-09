@@ -19,8 +19,9 @@ r[rxsock.streamsocket.new]
 `new` takes either one argument, a `Socket`, or a host, a port and an optional
 buffer size. Made from a `Socket` that is connected, the stream is open on that
 connection: its `state` is `READY` and what it writes goes to the peer. Made
-from a host and a port, the stream makes a socket of its own and is not open
-yet; `open` connects that socket to the host and port and answers `READY:`.
+from a host and a port, the stream makes a socket of its own that is not
+connected yet, though its `state` is already `READY`; `open` connects that
+socket to the host and port and answers `READY:`.
 Made from a `Socket` that has no peer, `new` raises `SYNTAX 97.1`, and made from
 one argument that is not a `Socket`, it raises `SYNTAX 93.914`.
 
