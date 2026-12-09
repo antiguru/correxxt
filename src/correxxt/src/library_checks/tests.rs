@@ -9,6 +9,7 @@ use correxxt_parse::{AttributeStyle, DirectiveKind, InstructionKind, Program, Va
 
 use super::uses_object_state;
 use crate::Interp;
+use crate::dispatch::native::{self, Receiver};
 
 /// The library program, parsed apart from any interpreter.
 fn library() -> Program {
@@ -21,8 +22,9 @@ struct ClassShape {
     /// Upper-case instance method name to the directive defining it.
     methods: BTreeMap<String, usize>,
     /// The upper-case names of the variables its methods expose and of its
-    /// attributes: what a borrowed method that reads the wrong scope's
-    /// variables answers in ooRexx.
+    /// attributes: what a borrowed method that read the variables of the
+    /// scope it runs in, and not its object's state, would answer where an
+    /// unset variable reads as its name.
     variables: BTreeSet<String>,
 }
 
@@ -243,11 +245,156 @@ fn every_borrowed_library_method_refuses_or_reads_no_state() {
     }
 }
 
-/// Whether directive `index` uses its object's state, read from its source
-/// alone, apart from [`uses_object_state`]: an instance attribute or
-/// `DELEGATE` does, as does a body with an `EXPOSE`; a class method or an
-/// abstract one does not. `None` for an `EXTERNAL` one, which the native
-/// entry point decides.
+/// The entry points whose flag no two receivers in a program show, each with
+/// the flag it holds and why.
+const PINNED_RECEIVERS: &[(&str, Receiver, &str)] = &[
+    (
+        "alarm_startTimer",
+        Receiver::Read,
+        "sets the Alarm variables EVENTSEMHANDLE and TIMERSTARTED of its receiver, then waits",
+    ),
+    (
+        "ticker_createTimer",
+        Receiver::Read,
+        "sets the Ticker variable EVENTSEMHANDLE of its receiver, which only Ticker's methods see",
+    ),
+    (
+        "ticker_waitTimer",
+        Receiver::Read,
+        "reads the Ticker variable CANCELED of its receiver once the timer is posted, else waits",
+    ),
+    (
+        "alarm_stopTimer",
+        Receiver::Unread,
+        "posts the timer its argument names and reads the waiters' CANCELED, not its receiver's",
+    ),
+    (
+        "ticker_stopTimer",
+        Receiver::Unread,
+        "posts the timer its argument names and reads the waiters' CANCELED, not its receiver's",
+    ),
+];
+
+/// The entry points bound only to class methods, which the rule never checks
+/// whatever the flag says; each body reads its arguments and the
+/// interpreter's tables, not the class object it is sent to.
+const CLASS_ONLY_RECEIVERS: &[&str] = &[
+    "cmdhandler_environments",
+    "cmdhandler_handler",
+    "cmdhandler_handlers",
+    "cmdhandler_register",
+    "cmdhandler_deregister",
+    "file_case_sensitive",
+    "file_list_roots",
+    "file_search_path_impl",
+    "file_temporary_path",
+    "file_separator",
+    "file_path_separator",
+    "rexx_create_queue",
+    "rexx_delete_queue",
+    "rexx_queue_exists",
+    "rexx_open_queue",
+];
+
+/// Every entry point of the `REXX` package that a library method is bound to
+/// carries the `Receiver` flag that running it shows. `receivers.rex` sends
+/// each entry the same statement on two receivers of its class whose state
+/// differs, one of them often an object whose `init` never ran: an entry
+/// flagged `Read` answers differently for the two, and one flagged `Unread`
+/// answers the same, with no error. The entries no program can show that way
+/// are pinned with their reason, and those bound only to class methods are
+/// listed, each checked to be so bound.
+#[test]
+fn each_native_receiver_flag_is_what_running_it_shows() {
+    let program = library();
+    let mut bound: BTreeMap<String, Vec<bool>> = BTreeMap::new();
+    for directive in &program.directives {
+        let DirectiveKind::Method(method) = &directive.kind else {
+            continue;
+        };
+        if let Some(native::MethodExternal::LibraryRexx(Ok(entry))) =
+            native::method_external(method)
+        {
+            bound
+                .entry(entry.name.to_owned())
+                .or_default()
+                .push(method.class_method);
+        }
+    }
+    let dir = std::env::temp_dir().join(format!("correxxt-receivers-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the directory is made");
+    let source = include_str!("receivers.rex")
+        .replace("@DIR@", dir.to_str().expect("the directory's name is text"));
+    let output = run(&source);
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut shown: BTreeMap<String, (String, String)> = BTreeMap::new();
+    for line in output.lines() {
+        let Some(rest) = line.strip_prefix("@@ ") else {
+            continue;
+        };
+        let parts: Vec<&str> = rest.split(" | ").collect();
+        let [entry, a, b] = parts[..] else {
+            panic!("{line}");
+        };
+        let earlier = shown.insert(entry.to_owned(), (a.to_owned(), b.to_owned()));
+        assert!(earlier.is_none(), "{entry} is shown twice");
+    }
+    let mut seen = BTreeSet::new();
+    for entry_point in native::entry_points() {
+        let name = entry_point.entry;
+        seen.insert(name);
+        let entry = native::entry_point(name.as_bytes()).expect("the table exports it");
+        let bindings = bound.get(name).cloned().unwrap_or_default();
+        assert!(!bindings.is_empty(), "no library method is bound to {name}");
+        if CLASS_ONLY_RECEIVERS.contains(&name) {
+            assert!(
+                bindings.iter().all(|class_method| *class_method),
+                "{name} is bound to an instance method"
+            );
+            assert!(!shown.contains_key(name), "{name} is both listed and shown");
+            continue;
+        }
+        if let Some((_, flag, reason)) = PINNED_RECEIVERS.iter().find(|(n, ..)| *n == name) {
+            assert_eq!(entry.receiver, *flag, "{name}: {reason}");
+            assert!(!shown.contains_key(name), "{name} is both pinned and shown");
+            continue;
+        }
+        let (a, b) = shown
+            .get(name)
+            .unwrap_or_else(|| panic!("{name} has no evidence in receivers.rex: {output}"));
+        match entry.receiver {
+            Receiver::Read => assert_ne!(a, b, "{name} is flagged Read"),
+            Receiver::Unread => {
+                assert_eq!(a, b, "{name} is flagged Unread");
+                assert!(a.starts_with("ok "), "{name}: {a}");
+            }
+        }
+    }
+    for name in shown.keys() {
+        assert!(seen.contains(name.as_str()), "{name} is not an entry point");
+    }
+    for name in CLASS_ONLY_RECEIVERS
+        .iter()
+        .chain(PINNED_RECEIVERS.iter().map(|(name, ..)| name))
+    {
+        assert!(seen.contains(name), "{name} is not an entry point");
+    }
+}
+
+/// Whether directive `index` uses its object's state, read from its source:
+/// an instance attribute or `DELEGATE` does, as does a body with an
+/// `EXPOSE`; a class method or an abstract one does not. `None` for an
+/// `EXTERNAL` one, which the native entry point decides.
+///
+/// This restates the rules of [`uses_object_state`] for Rexx-written
+/// methods one for one, so it is no independent check of them: it catches a
+/// change to one of the two that the other does not follow. What checks the
+/// classification against behaviour is the runtime: the borrowed sends in
+/// the test above, which must refuse where a method is stateful and must not
+/// answer a variable's name where it is not, and, for the native entry
+/// points, the flags that `receivers.rex` ties to what running each entry
+/// shows.
 fn written_state(program: &Program, index: usize) -> Option<bool> {
     let exposes = |body: Option<&correxxt_parse::CodeBody>| {
         body.is_some_and(|body| {
@@ -345,7 +492,8 @@ fn the_class_scope_routes_keep_working() {
     assert!(last.contains("File"), "the error names the class: {last}");
 }
 
-/// A method that uses no state answers where it is borrowed, as in ooRexx:
+/// A method that uses no state answers where it is borrowed, as
+/// r[class.object.library-scope] says:
 /// `compareTo` of `Comparable` given to a plain object compares it with
 /// itself, and the stateless `makeString` of `TimeSpan` sends `string` to
 /// its receiver. A stateful one beside them refuses.
