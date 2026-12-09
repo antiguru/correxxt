@@ -2101,7 +2101,11 @@ of `Alarm`, `CaselessColumnComparator`, `CircularQueue`, `ColumnComparator`,
 `CommandContext`, `CommandInput`, `CommandOutput`, `DateTime`, `File`,
 `InvertingComparator`, `Monitor`, `NativeCommandHandler`, `NumericComparator`,
 `RexxQueue`, `Singleton`, `Stream`, `StreamSupplier`, `Ticker` and `TimeSpan`
-that use the state, which the page of each class names. ooRexx runs a
+that use the state, which the page of each class names. It holds as well for
+the library's classes that are not public: the `init` and `initInstance` of
+`LocalServer`, which builds the standard entries of `.local`, and the two
+private native methods of `SupplierMixin` that read a supplier's state, whose
+copies `Supplier` runs as its own. ooRexx runs a
 borrowed method with the variables of the scope it runs in, which hold none
 of the object's state: the method answers the name of a variable, raises an
 error of another kind from inside the class, or works on whatever that scope
@@ -2183,10 +2187,13 @@ classes as their own. An instance whose `init` did not run is an instance of
 the class: its methods raise the errors their own rules give. A method of a
 class the library writes in Rexx that uses none of its object's state runs
 wherever it is given: `Comparable`'s `compareTo`, the operators of
-`Orderable`, the methods of the collection mixin classes and those of
-`TimeSpan` and `DateTime` that only send messages to the receiver, such as
-`makeString`. The methods of the class itself, such as `File`'s `listRoots`,
-run on the class.
+`Orderable`, the methods of the collection mixin classes but for the two of
+`SupplierMixin` that read a supplier's state ([the rule for the library's
+classes](r:class.object.deviation.206)), and those of `TimeSpan` and
+`DateTime` that only send messages to the receiver, such as `DateTime`'s
+`string` and `daysInMonth` and `TimeSpan`'s `makeString` and `/`, as in
+ooRexx. The methods of the class itself, such as `File`'s `listRoots`, run on
+the class.
 
 ```rexx
 o = .object~enhanced(.directory~of(('X', .comparable~method('COMPARETO'))))
@@ -2197,13 +2204,29 @@ k~define('COMPARETO', 'return -1')
 say k~new~less(1)
 a = .one~new
 say a == .one~new
+d = .dt~new(2024, 2, 10)
+d~sm('S', .datetime~method('STRING'))
+d~sm('M', .datetime~method('DAYSINMONTH'))
+say d~s d~m
+t = .ts~fromHours(3)
+t~sm('K', .timespan~method('MAKESTRING'))
+t~sm('D', .timespan~method('/'))
+say t~k t~d(2)
 ::class one metaclass singleton
+::class dt subclass datetime
+::method sm
+  self~setMethod(arg(1), arg(2))
+::class ts subclass timespan
+::method sm
+  self~setMethod(arg(1), arg(2))
 ```
 
 ```output
 0
 1
 1
+2024-02-10T00:00:00.000000 29
+03:00:00.000000 01:30:00.000000
 ```
 
 r[class.object.native-recursion]

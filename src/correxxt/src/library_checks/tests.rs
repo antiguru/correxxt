@@ -523,8 +523,9 @@ fn a_stateless_borrowed_method_answers() {
 /// is charged to, after that class's `::CLASS` and before the next one, so a
 /// directive the next file starts with, a floating `::METHOD` included, is
 /// never charged to the class before it; every class whose methods are
-/// checked resolves to its class object; and each class the issue named has
-/// checked methods.
+/// checked resolves to its class object; and the classes with checked methods
+/// are those r[class.object.deviation.206] names, the two that are not public
+/// among them.
 #[test]
 fn each_checked_directive_belongs_to_its_own_class() {
     let mut interp = Interp::new();
@@ -571,27 +572,32 @@ fn each_checked_directive_belongs_to_its_own_class() {
         );
         charged.insert(name.clone());
     }
-    for name in [
-        "FILE",
-        "CIRCULARQUEUE",
-        "REXXQUEUE",
-        "STREAMSUPPLIER",
+    // The classes r[class.object.deviation.206] names, and only those.
+    let named: BTreeSet<String> = [
         "ALARM",
-        "STREAM",
-        "TICKER",
-        "MONITOR",
-        "COLUMNCOMPARATOR",
         "CASELESSCOLUMNCOMPARATOR",
-        "INVERTINGCOMPARATOR",
-        "NUMERICCOMPARATOR",
+        "CIRCULARQUEUE",
+        "COLUMNCOMPARATOR",
         "COMMANDCONTEXT",
         "COMMANDINPUT",
         "COMMANDOUTPUT",
-        "NATIVECOMMANDHANDLER",
-        "SINGLETON",
         "DATETIME",
+        "FILE",
+        "INVERTINGCOMPARATOR",
+        "LOCALSERVER",
+        "MONITOR",
+        "NATIVECOMMANDHANDLER",
+        "NUMERICCOMPARATOR",
+        "REXXQUEUE",
+        "SINGLETON",
+        "STREAM",
+        "STREAMSUPPLIER",
+        "SUPPLIERMIXIN",
+        "TICKER",
         "TIMESPAN",
-    ] {
-        assert!(charged.contains(name), "{name} has no checked method");
-    }
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
+    assert_eq!(charged, named, "the classes with checked methods");
 }
