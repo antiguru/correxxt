@@ -147,7 +147,9 @@ case counts, `01` and `1` are two tails, and blanks stay ([the tail
 rule](r:expr.variables.tail)). An index that is not a string is replaced as
 [the conversion rule](r:conv.string.object) says: the answer of its `request`
 with the argument `STRING`, and when that is not a string, of its `string`
-method; so `.nil` is the tail `The NIL object`. With no index at all the
+method; so `.nil` is the tail `The NIL object`. An index whose `string` method
+answers an object with no string value is the tail of its default string value,
+as [the answer rule](r:conv.string.answer) says. With no index at all the
 methods name the default of the stem and not a tail.
 
 ```rexx
@@ -187,6 +189,22 @@ say s~allIndexes[1] s['REQ']
 
 ```output
 REQ v
+```
+
+```rexx
+s = .stem~new('N.')
+s['a NOSTR'] = 'named'
+say s[.nostr~new] s~hasIndex(.nostr~new) s~hasIndex(.nostr~new, 'x')
+s[.nostr~new, 'x'] = 'two'
+say s['a NOSTR.x']
+::class nostr
+::method string
+  return .object~new
+```
+
+```output
+named 1 0
+two
 ```
 
 ```rexx
