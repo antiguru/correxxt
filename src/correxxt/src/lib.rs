@@ -3263,6 +3263,12 @@ impl Interp {
             )
         });
         self.push_activation(main);
+        // The `>I>` line's `STACKFRAME` names the program by the name it was
+        // called by (`r[class.stackframe.name]`), so the calling convention is
+        // in place before either announcement below.
+        if own_level || external_trace {
+            self.record_call_convention();
+        }
         // `traceEntry()` before the first clause, which a body this
         // announces makes under its package's `::OPTIONS TRACE`, even an
         // empty one.
@@ -3504,6 +3510,10 @@ impl Interp {
     /// with `>I>` as a `TRACE` setting of its package would. Not the library bootstrap's.
     pub(crate) fn start_external_trace(&mut self) {
         if !self.library_bootstrap && self.external_trace_enabled() {
+            // The `>I>` line's `STACKFRAME` names the routine by the name it
+            // was called by (`r[class.stackframe.name]`), from the calling
+            // convention the call has just put in place.
+            self.record_call_convention();
             self.begin_external_trace();
             self.trace_package_invocation_entry();
         }
