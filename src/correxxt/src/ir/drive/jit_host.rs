@@ -1031,19 +1031,19 @@ fn handler_clauses(code: &Code<'_>, do_index: u32) -> Option<Vec<std::ops::Range
 /// that, and a body whose other steps outweighed the clause was compiled so
 /// before.
 fn hands_the_pass_back(code: &Code<'_>, index: u32) -> bool {
-    matches!(
-        kind_at(code, index),
+    match kind_at(code, index) {
         Some(
             InstructionKind::Raise(_)
-                | InstructionKind::Throw(_)
-                | InstructionKind::Exit { .. }
-                | InstructionKind::Return { .. }
-        )
-    ) || matches!(
-        kind_at(code, index),
-        Some(InstructionKind::Signal(signal))
-            if matches!(**signal, correxxt_parse::Signal::Label(_) | correxxt_parse::Signal::Value(_))
-    )
+            | InstructionKind::Throw(_)
+            | InstructionKind::Exit { .. }
+            | InstructionKind::Return { .. },
+        ) => true,
+        Some(InstructionKind::Signal(signal)) => matches!(
+            **signal,
+            correxxt_parse::Signal::Label(_) | correxxt_parse::Signal::Value(_)
+        ),
+        _ => false,
+    }
 }
 
 /// The `END` of the `DO`, `LOOP` or `SELECT` at instruction `index`.
