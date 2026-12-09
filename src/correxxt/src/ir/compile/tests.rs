@@ -567,3 +567,76 @@ fn a_raise_layout_tells_nothing_to_evaluate_from_too_wide() {
         Err(super::Width::CallArguments)
     );
 }
+
+/// Compiles `source`'s main program under the normal trace setting.
+fn compile_main(source: Vec<u8>) {
+    let program = parse_program(source).expect("test program parses");
+    let plan = crate::plan::Plan::build(
+        &program.main,
+        &program.symbols,
+        Some(&program.source),
+        crate::plan::BodyKind::Plain,
+    );
+    let trace = crate::trace::ChunkTrace::of(crate::trace::TraceMode::NORMAL);
+    super::compile(&program.main, &program.symbols, &plan, trace).expect("compiles");
+}
+
+/// A compile leaves its pending-operand stack, emptied, for the next one on
+/// the thread, unless one expression grew it past what is kept.
+#[test]
+fn a_compile_keeps_its_pending_operand_stack_for_the_next() {
+    super::PENDING.take();
+    compile_main(b"say 1 + 2 * 3".to_vec());
+    let kept = super::PENDING.take();
+    assert!(kept.is_empty());
+    assert!(kept.capacity() > 0);
+    // The next compile takes the same storage, and puts it back emptied.
+    let mut seeded: Vec<super::Pending> = Vec::with_capacity(64);
+    seeded.push(super::Pending {
+        reg: None,
+        mark: super::Mark(0),
+    });
+    let storage = seeded.as_ptr();
+    super::PENDING.set(seeded);
+    compile_main(b"say 1 + 2 * 3".to_vec());
+    let kept = super::PENDING.take();
+    assert_eq!(kept.as_ptr(), storage);
+    assert!(kept.is_empty());
+    super::PENDING.set(kept);
+    // Each argument waits on the stack for the call.
+    let deep = format!(
+        "say f({})",
+        vec!["1"; 2 * super::PendingStack::KEPT].join(",")
+    );
+    compile_main(deep.into_bytes());
+    assert_eq!(super::PENDING.take().capacity(), 0);
+    // A value region's compile takes and puts back the same storage.
+    let program = parse_program(b"say 1 + 2 * 3".to_vec()).expect("test program parses");
+    let InstructionKind::Say {
+        expression: Some(root),
+    } = &program.main.instructions[0].kind
+    else {
+        panic!("a SAY with an expression");
+    };
+    // Seeded with an entry, which only a compile that took the storage
+    // empties.
+    let mut seeded: Vec<super::Pending> = Vec::with_capacity(64);
+    seeded.push(super::Pending {
+        reg: None,
+        mark: super::Mark(0),
+    });
+    let storage = seeded.as_ptr();
+    super::PENDING.set(seeded);
+    let trace = crate::trace::ChunkTrace::of(crate::trace::TraceMode::NORMAL);
+    super::compile_value(
+        &program.main.exprs,
+        *root,
+        &crate::plan::Plan::default(),
+        trace,
+        false,
+    )
+    .expect("compiles");
+    let kept = super::PENDING.take();
+    assert_eq!(kept.as_ptr(), storage);
+    assert!(kept.is_empty());
+}
