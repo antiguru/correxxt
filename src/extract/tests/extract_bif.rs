@@ -103,7 +103,7 @@ const PER_GROUP: &[(&str, usize, usize, usize)] = &[
     ("MIN", 12, 12, 0),
     ("OVERLAY", 62, 62, 0),
     ("POS", 70, 44, 0),
-    ("QUALIFY", 25, 2, 0),
+    ("QUALIFY", 33, 10, 0),
     ("QUEUED", 5, 1, 0),
     ("RANDOM", 3, 0, 0),
     ("REVERSE", 27, 26, 0),
@@ -179,7 +179,7 @@ fn base_bif_yields_the_measured_counts() {
     let raises: usize = measured.iter().map(|r| r.3).sum();
     assert_eq!(
         (calls, rows, raises, calls - rows),
-        (6437, 5054, 186, 1383),
+        (6445, 5062, 186, 1383),
         "the totals moved.{}",
         provenance()
     );

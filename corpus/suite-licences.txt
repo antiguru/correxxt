@@ -8,7 +8,7 @@
 # or both in that order; it then cites the rule as `r[ID]`. The test's other
 # assertions are gated. LINES are line numbers and FIRST-LAST ranges, separated
 # by spaces.
-# ootest revision 13762
+# ootest revision 13880
 API/oo/CONVERSION	TESTISSTRING	Deviation 173	the second and third assertions expect the oracle's false from IsString for 80+1 and 1+.1, numbers an operator made
 API/oo/METHOD	TESTISSTRING01	Deviation 173	the second assertion expects the oracle's false from IsString for 1, a number written as a literal
 API/oo/ProcessInvocation	TESTTERMINATEONOTHERTHREADUNINITWAITSFORGUARD	Deviation 85	case 6 of detach_root_terminate calls a guarded method on an object of another interpreter instance from an UNINIT method; objects belong to their owning instance
