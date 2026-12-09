@@ -1802,9 +1802,10 @@ fn a_wait_on_the_activitys_own_message_in_an_attached_hosts_call_is_refused() {
 }
 
 /// As in the attached case, but while the thread that created the instance is inside a routine
-/// that waits on an event semaphore: the wait is refused, and the call answers no result with a
-/// condition pending. The thread then clears the condition and posts the semaphore, so the host's
-/// routine answers, and the refusal is still reported once the host calls `Terminate`.
+/// that waits on an event semaphore, and the attached thread calls only once that routine has
+/// begun: the wait is refused, and the call answers no result with a condition pending. The
+/// thread then clears the condition and posts the semaphore, so the host's routine answers, and
+/// the refusal is still reported once the host calls `Terminate`.
 // spec: conc.activities.deviation.20
 #[test]
 fn a_wait_on_the_activitys_own_message_in_a_call_nested_in_a_hosts_call_is_refused() {
