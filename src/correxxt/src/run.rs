@@ -153,7 +153,8 @@ pub(crate) enum Flow {
     Exit(Option<ObjRef>),
     /// `RETURN`, with the expression's value or `None` for the bare form.
     Return(Option<ObjRef>),
-    /// `LEAVE`, bare (`None`) or by name.
+    /// `LEAVE`, bare (`None`) or by name, with where the instruction itself
+    /// sits (see `LeaveOrigin`).
     Leave(Option<SymbolId>, Box<LeaveOrigin>),
     /// `ITERATE`, bare or by name. See `Leave`'s own doc comment; the two
     /// variants are handled by nearly identical logic in `Do`/`Select`'s own
@@ -354,8 +355,10 @@ impl Repin {
 }
 
 /// Where a `LEAVE`/`ITERATE` instruction itself sits, captured the instant
-/// it steps rather than reconstructed later -- see `Flow::Leave`'s own doc
-/// comment for why eagerly.
+/// it steps rather than reconstructed later. A search that ends in 28.1 to
+/// 28.5 reports this clause, at this indent, only after control has unwound
+/// past every construct the search walked out through, so neither can be
+/// read back by then.
 pub(crate) struct LeaveOrigin {
     /// `None` only when `source` was `None` at the moment this instruction
     /// stepped, which **no caller produces**: `run_fragment` passes its own
@@ -363,6 +366,9 @@ pub(crate) struct LeaveOrigin {
     /// real site and becomes the report's innermost echo. See
     /// `Interp::clause_site`.
     site: Option<(usize, Vec<u8>)>,
+    /// The clause's own indent, as `failure_indent` gives it where the
+    /// instruction steps. The constructs the search is forwarded past leave
+    /// it unchanged.
     indent: usize,
     /// This `LEAVE`/`ITERATE` clause's own line, captured the same way and at
     /// the same moment as `site` and `indent`, and for the same reason.
@@ -3218,9 +3224,7 @@ impl Interp {
 
     /// Captures a `LEAVE`/`ITERATE` instruction's own clause site and static
     /// indent the instant it steps, before any propagation -- see
-    /// `Flow::Leave`'s own doc comment for why eagerly, and `LeaveOrigin`'s
-    /// own doc comment for why `indent` is computed here rather than read
-    /// back later. `clause_site` is the free function `record_failure_site`
+    /// `LeaveOrigin` for why then. `clause_site` is the free function `record_failure_site`
     /// itself resolves through, shared rather than duplicated: this needs
     /// the same (line, text) pair, just held onto instead of assigned to
     /// `self.failure_site` immediately, since a `LEAVE`/`ITERATE` might

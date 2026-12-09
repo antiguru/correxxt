@@ -325,6 +325,37 @@ say 'unreached'
 ```output rc=236
 ```
 
+r[instr.leave.error.report]
+The error report of a LEAVE that raises `SYNTAX 28.1` or `28.3` shows the
+LEAVE at its own indent, inside every block that holds it, however many of
+those blocks the search for its target passed. An ITERATE that fails with
+`28.2`, `28.4` or `28.5` is shown the same way. In the example the LEAVE is
+in a WHEN, in a SELECT, in a loop, and none of them is its target.
+
+```rexx
+.error~destination(.show~new)
+do i = 1 to 3
+  select
+    when i = 1 then leave nope
+    otherwise nop
+  end
+end
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  if l~pos(' running ') > 0 then l = l~left(l~pos(' running ') - 1)
+  if l~left(6) = 'Error ' & l~pos(':') > 0 then l = l~left(l~pos(':'))
+  .stdout~lineout(l)
+  return 0
+```
+
+```output rc=228
+     4 *-*         leave nope
+Error 28
+Error 28.3:
+```
+
 r[instr.leave.error.trap]
 A LEAVE that raises `SYNTAX 28.1` or `28.3` fails as it runs, so it reaches
 no clause boundary, and a CALL trap that is waiting when it runs is not
