@@ -141,12 +141,17 @@ counts as a major one, as Cargo reads it.
   activations at about ten thousand, and available control-stack space can
   cause the condition earlier.
   [Nesting](../spec/src/expressions/index.md#nesting)
-- CI tests Linux on x86-64 and 32-bit x86, runs a standalone suite on macOS
-  and checks the Windows x64 interpreter and libraries. Host-specific
-  routines vary by platform.
+- The supported platforms are the ones CI tests: Linux on x86-64 and 32-bit
+  x86, macOS 15 on Apple silicon, and Windows x64. correxxt may build
+  elsewhere, but nothing checks it there. Host-specific routines vary by
+  platform.
   [Test workflow](../.github/workflows/test.yml),
   [macOS tests](../.github/workflows/macos-nightly.yml),
   [Windows checks](../.github/workflows/windows-check.yml)
+- The ooSockets extension of ooRexx (the `oosockets.cls` package: TCP and UDP
+  sockets with TLS, DTLS and `select`) is not included, so a program that
+  requires it does not run. The `rxsock` function library and the
+  `streamsocket.cls` package are included.
 
 See the [language specification](https://antiguru.github.io/correxxt/spec/main/)
 for the full reference and the [deviation list](../spec/src/deviations.md)
