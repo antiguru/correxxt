@@ -255,10 +255,16 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   pull request open with the next version and the changelog, and publishes only when the commit on
   `main` is that pull request merged (`release_always = false` in `release-plz.toml`). The release
   is one `vX.Y.Z` tag and one GitHub release; every crate shares the workspace version.
+* release-plz opens the release pull request with `GITHUB_TOKEN`, whose events start no
+  workflows, so its required checks do not run by themselves: close and reopen it, or push to its
+  branch, before merging.
+* The version in the release pull request is a proposal. release-plz reads only the crates' API
+  and the commits under their directories, so a change of behaviour recorded only in `spec/` or the
+  user guide needs the version and `CHANGELOG.md` edited by hand.
 * Publishing uses crates.io trusted publishing: the workflow holds no registry token. Trusted
   publishing cannot create a crate, so a new publishable crate needs its name published by hand
   first and a trusted publisher entry on crates.io naming this repository and `release-plz.yml`.
 * Every crate without `publish = false` must build from its packaged tarball: no file read from
   outside its directory, and a dev-dependency on a crate that depends on it is path-only, without
   a version, so packaging drops it. `cargo publish --workspace --dry-run` checks this without the
-  ooRexx submodule.
+  `third_party/` submodule; the `packaged crates build` CI job runs it.

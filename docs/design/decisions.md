@@ -219,6 +219,10 @@ Ruled by the owner on 2026-12-03 (#1164). `docs/user-guide.md` states the promis
 * **Releases follow semantic versioning, and the crates go to crates.io.** The documents say what
   the compatibility covers, not which change takes which increment; before 1.0 a minor increment
   is a major one, as Cargo reads it. Publishing may be automated with release-plz.
+* **Every workspace crate without `publish = false` is published** (2026-12-09, #1455). The
+  set includes `correxxt-upstream`, its table regenerator included, because `correxxt-classes`
+  and `correxxt-inventory` build against it. The tool and test crates (`bench`, `extract`,
+  `oracle`, `spec`) stay unpublished.
 * **Only `-u`, `REXX_UNBUFFERED`, `REXX_HEAP_LIMIT` and `REXX_API_DIR` are stable among the
   options and variables the specification does not otherwise define.** The user guide lists the
   others users can set as unstable.
