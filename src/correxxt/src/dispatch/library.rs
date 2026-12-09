@@ -2335,10 +2335,7 @@ impl Host for Interp {
     }
 
     fn new_pointer(&mut self, value: POINTER) -> ObjRef {
-        let class = self
-            .classes()
-            .lookup("Pointer")
-            .expect("Pointer is a native class");
+        let class = self.object_model().pointer;
         let behaviour = self.classes().instance_behaviour_handle(class);
         let body = Body::pointer(class, behaviour, value);
         let object = self.alloc_with(BehaviourId::OBJECT, body);

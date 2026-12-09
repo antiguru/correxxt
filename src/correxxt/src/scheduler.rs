@@ -3629,14 +3629,9 @@ impl Interp {
             sites: &sites,
         };
         // With no level that has a line, the report names no program or line
-        // (as a condition with no `POSITION` is displayed).
-        let report = if sites.iter().any(crate::error::FailureSite::positions) {
-            raised.report_lines(&site)
-        } else {
-            let mut positionless = raised.clone();
-            positionless.delivery.positionless = true;
-            positionless.report_lines(&site)
-        };
+        // (as a condition with no `POSITION` is displayed), which
+        // `report_lines` decides for every report.
+        let report = raised.report_lines(&site);
         self.with_unwinding_aside(|interp| interp.write_trace_report_lines(&report));
     }
 

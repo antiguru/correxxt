@@ -1511,6 +1511,9 @@ pub(crate) struct ObjectModel {
     /// here rather than by name at every build, exactly as `context` beside
     /// it is.
     stack_frame: ObjRef,
+    /// The class a `.Pointer` this crate builds answers to: a timer's handle
+    /// and the C API's `NewPointer`.
+    pointer: ObjRef,
     /// [`hash::STORE_HOLDERS`], resolved.
     store_holders: Vec<ObjRef>,
     /// `.nil`'s own behaviour: `Object`'s with `COPY`, `START` and
@@ -1723,6 +1726,9 @@ impl ObjectModel {
             .lookup("StackFrame")
             .expect("StackFrame is a native class");
         let table = classes.lookup("Table").expect("Table is a native class");
+        let pointer = classes
+            .lookup("Pointer")
+            .expect("Pointer is a native class");
         let store_holders = hash::STORE_HOLDERS
             .iter()
             .map(|name| {
@@ -1776,9 +1782,38 @@ impl ObjectModel {
             supplier,
             queue,
             stack_frame,
+            pointer,
             store_holders,
             nil_behaviour,
         }
+    }
+
+    /// The native class `id` names, where this model holds it and `id` is
+    /// spelled as the class's own id: the class [`ClassRegistry::lookup`]
+    /// finds for `id`, without upcasing `id` into a fresh string.
+    pub(crate) fn held_class(&self, id: &str) -> Option<ObjRef> {
+        Some(match id {
+            "Object" => self.object,
+            "Class" => self.metaclass,
+            "String" => self.string,
+            "Array" => self.array,
+            "Package" => self.package,
+            "Method" => self.method,
+            "Routine" => self.routine,
+            "Directory" => self.directory,
+            "StringTable" => self.string_table,
+            "Table" => self.table,
+            "Message" => self.message,
+            "VariableReference" => self.variable_reference,
+            "Stem" => self.stem,
+            "WeakReference" => self.weak_reference,
+            "List" => self.list,
+            "Supplier" => self.supplier,
+            "Queue" => self.queue,
+            "StackFrame" => self.stack_frame,
+            "Pointer" => self.pointer,
+            _ => return None,
+        })
     }
 }
 
@@ -2079,6 +2114,17 @@ impl Interp {
     /// installed beside them.
     pub(crate) fn classes(&mut self) -> &mut ClassRegistry {
         &mut self.object_model().classes
+    }
+
+    /// The native class `id` names: [`ObjectModel::held_class`] where the
+    /// model holds it, so that a lookup made on every call of a native
+    /// method or a C API function does not upcase `id`, and the registry's
+    /// own lookup otherwise.
+    pub(crate) fn native_class(&mut self, id: &str) -> Option<ObjRef> {
+        match self.object_model().held_class(id) {
+            Some(class) => Some(class),
+            None => self.classes().lookup(id),
+        }
     }
 
     /// Whether a `define`, `defineMethods` or `delete` took a method out of a

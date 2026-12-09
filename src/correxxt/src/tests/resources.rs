@@ -193,7 +193,6 @@ fn a_long_flat_chain_compiles_and_prints() {
 }
 
 #[test]
-#[ignore = "tracing a clause costs time quadratic in its length until #1179, so this test runs only on demand (--ignored)"]
 fn a_long_flat_chain_traces_every_term_under_trace_i() {
     let source = format!("trace i\nx = {}\nsay x\n", vec!["1"; TERMS].join(" + "));
     let outcome = on_small_stack(source);

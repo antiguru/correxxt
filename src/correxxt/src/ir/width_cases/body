@@ -88,4 +88,31 @@ exit
 f: return 1
 ----
 rc> 251
-err> Error 5 running /w/case.rex:  System resources exhausted.
+err> Error 5:  System resources exhausted.
+
+# a method started past the width ends its activity with Error 5
+# The report names no program or line, as for the main program, and the
+# program goes on.
+program call_sites=100
+m = .c~new~start('m')
+m~wait
+say m~hasError
+exit
+::class c
+::method m
+say 'in m'
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f()
+----
+rc> 0
+out> 1
+err> Error 5:  System resources exhausted.
