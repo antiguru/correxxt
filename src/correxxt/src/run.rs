@@ -3650,6 +3650,13 @@ impl Interp {
         self.activity.failure_reraised = true;
         self.activity.reraised_object = Some(object);
         raised.position = 0;
+        // Raised again here, whatever the send's own delivery was: a
+        // `RAISE PROPAGATE` that ended the send untrapped left it for no
+        // level and with no position, and here it is offered to this
+        // clause's traps and named at its line
+        // (`r[class.message.result]`).
+        raised.delivery.search = Search::Here;
+        raised.delivery.positionless = false;
         Err(raised.into())
     }
 
