@@ -371,7 +371,7 @@ say 'done'
 }
 
 /// The `TraceObject`s of the lines one clause traces carry frames whose
-/// `TRACELINE` is one string, rendered once for the clause (#1179); another
+/// `TRACELINE` is one string, rendered once for the clause; another
 /// clause renders its own. Which strings are one object is unspecified
 /// (Deviation 4), so sharing it is the implementation's to choose; ooRexx
 /// answers a fresh string for each frame.
@@ -482,7 +482,8 @@ r: procedure
 /// straight after the other: the clauses share the program, the line, the
 /// clause index and the indent, and differ only in the body. The pinned oracle
 /// shows the same lines and one more `return self~b;` before them, for `A`'s
-/// `>I>` line, whose frame correxxt reports as the caller's (#1472).
+/// `>I>` line, whose frame correxxt reports as the caller's, with no clause
+/// text.
 #[test]
 fn a_clause_of_another_body_on_the_same_line_renders_its_own_traceback_line() {
     let source = r#"d = .collect~new

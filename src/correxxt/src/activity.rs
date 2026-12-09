@@ -578,8 +578,8 @@ impl InternalLevel {
 ///
 /// `TRACE I` writes a line per term of a clause, and each line's
 /// `TraceObject` carries the frame of the traced level, whose `TRACELINE` is
-/// the whole clause. Rendering it again for every line made tracing a clause
-/// quadratic in its length (#1179).
+/// the whole clause. The frames of one clause's trace lines share this one
+/// rendering, so tracing a clause costs time linear in its length.
 pub(crate) struct FrameLine {
     /// The clause rendered, as the frame's builder sees it.
     pub(crate) key: FrameLineKey,
