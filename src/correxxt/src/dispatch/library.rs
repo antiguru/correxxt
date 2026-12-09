@@ -2237,7 +2237,7 @@ fn lives(heap: &correxxt_core::Heap, object: ObjRef) -> bool {
 fn condition_of(number: usize) -> Failure {
     let major = u16::try_from(number / 1000).unwrap_or(u16::MAX);
     let minor = u16::try_from(number % 1000).unwrap_or(0);
-    Raised::syntax(major, minor, Vec::new()).into()
+    Raised::syntax_named(major, minor, Vec::new()).into()
 }
 
 impl Host for Interp {
