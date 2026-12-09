@@ -305,7 +305,7 @@
 <a href=#305 id=305 data-nosnippet>305</a>    <span class="doccomment">/// `EqualityHashContents`: `equalValue`, hashed by `hash()`.
 <a href=#306 id=306 data-nosnippet>306</a>    </span>Equality,
 <a href=#307 id=307 data-nosnippet>307</a>    <span class="doccomment">/// `StringHashContents`: the index's STRING VALUE, compared as bytes and
-<a href=#308 id=308 data-nosnippet>308</a>    /// hashed by the string hash.
+<a href=#308 id=308 data-nosnippet>308</a>    /// hashed by the seed's store hash, which no `HASHCODE` answer meets.
 <a href=#309 id=309 data-nosnippet>309</a>    </span>StringValue,
 <a href=#310 id=310 data-nosnippet>310</a>}
 <a href=#311 id=311 data-nosnippet>311</a>
@@ -363,7 +363,7 @@
 <a href=#363 id=363 data-nosnippet>363</a></span><span class="kw">fn </span>hash_of(interp: <span class="kw-2">&amp;mut </span>Interp, keys: Keys, index: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;u64, Failure&gt; {
 <a href=#364 id=364 data-nosnippet>364</a>    <span class="kw">if </span>keys == Keys::StringValue {
 <a href=#365 id=365 data-nosnippet>365</a>        <span class="kw">let </span>text = interp.to_text(index).into_owned();
-<a href=#366 id=366 data-nosnippet>366</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="kw">super</span>::string_hash(interp.hash_seed, <span class="kw-2">&amp;</span>text));
+<a href=#366 id=366 data-nosnippet>366</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(interp.hash_seed.store_hash(<span class="kw-2">&amp;</span>text));
 <a href=#367 id=367 data-nosnippet>367</a>    }
 <a href=#368 id=368 data-nosnippet>368</a>    <span class="comment">// `r[class.table.indexes.sends]` sends `HASHCODE`; for an index of a base
 <a href=#369 id=369 data-nosnippet>369</a>    // class that runs `Object`'s primitive, which answers this hash value.
@@ -1205,7 +1205,7 @@
 <a href=#1205 id=1205 data-nosnippet>1205</a>    <span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>new(seed: correxxt_core::HashSeed, name: <span class="kw-2">&amp;</span><span class="lifetime">'a </span>[u8]) -&gt; Key&lt;<span class="lifetime">'a</span>&gt; {
 <a href=#1206 id=1206 data-nosnippet>1206</a>        Key {
 <a href=#1207 id=1207 data-nosnippet>1207</a>            name,
-<a href=#1208 id=1208 data-nosnippet>1208</a>            hash: <span class="kw">super</span>::string_hash(seed, name),
+<a href=#1208 id=1208 data-nosnippet>1208</a>            hash: seed.store_hash(name),
 <a href=#1209 id=1209 data-nosnippet>1209</a>        }
 <a href=#1210 id=1210 data-nosnippet>1210</a>    }
 <a href=#1211 id=1211 data-nosnippet>1211</a>}
