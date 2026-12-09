@@ -23,7 +23,7 @@
       raise syntax 93.914 array(1, 'a Socket class instance', socket)
     bufsize = 4096
     isOpen = .true
-    /* A Socket with no peer raises 97.1 here, as .nil does for ADDRESS.    */
+    /* With no peer, getPeerName answers .nil, and its ADDRESS raises 97.1. */
     peer = socket~getPeerName
     host = peer~address
     port = peer~port
