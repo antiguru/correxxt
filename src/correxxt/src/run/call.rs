@@ -1213,11 +1213,14 @@ impl Interp {
         // Before the pop, because both halves of `<I<`'s gate are the callee's
         // own -- its `trace_entry` state and its `TRACE` setting. It is part of
         // termination, which is likewise inside the activation.
-        self.trace_invocation_exit(|| match &ended {
-            Ok(ended) => ended.value_ref(),
-            Err(Failure::Exited(value)) => *value,
-            Err(_) => None,
-        });
+        self.trace_invocation_exit(
+            || match &ended {
+                Ok(ended) => ended.value_ref(),
+                Err(Failure::Exited(value)) => *value,
+                Err(_) => None,
+            },
+            matches!(ended, Ok(_) | Err(Failure::Exited(_))),
+        );
 
         // Popped on both paths, and unconditionally: `run_activation`'s own
         // loop asserts the activation stack is where it found it after every

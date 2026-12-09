@@ -781,3 +781,53 @@ fn a_package_table_that_cannot_be_made_fails() {
         Err(Failure::Raised(_))
     ));
 }
+
+/// Runs `body`, which traces into a `collect` destination as `d`, followed by
+/// the directives `directives`, and answers the `TRACELINE` and the `LINE` of
+/// the frame of each `<I<` line.
+fn exit_frames(body: &str, directives: &str) -> Vec<String> {
+    let source = format!(
+        "d = .collect~new\n.traceOutput~destination(d)\n{body}\n\
+         .traceOutput~destination(.stderr)\ndo line over d~seen\n  say line\nend\nexit\n\
+         ::class collect\n::method init\n  expose seen\n  seen = .array~new\n\
+         ::method seen\n  expose seen\n  return seen\n::method lineout\n  expose seen\n\
+         \x20 use arg t\n  if pos('<I<', t~makeString) > 0 then do\n\
+         \x20   f = t['STACKFRAME']\n    seen~append('['f['TRACELINE']'] 'f['LINE'])\n  end\n\
+         \x20 return 0\n{directives}"
+    );
+    let outcome = crate::run_program("/t.rex", source.into_bytes(), crate::Invocation::none());
+    let stdout = String::from_utf8(outcome.stdout).expect("the lines are text");
+    assert_eq!(outcome.exit_code, 0, "{stdout}");
+    stdout.lines().map(str::to_owned).collect()
+}
+
+/// The `<I<` line's frame shows the clause the body ended on: at the level's
+/// own indent once the body returned, exited or ran off its end, an `END` its
+/// last loop fell through to, at the `INTERPRET` clause's indent for a
+/// `RETURN` in its text, and at the clause's own indent for a failure. The
+/// lines are the pinned oracle's for the same program.
+#[test]
+fn an_exit_frame_shows_the_clause_its_body_ended_on() {
+    let frames = exit_frames(
+        ".t~new~a\n.t~new~b\nx = .t~new~c\ncall r\nx = .t~new~e\n\
+         signal on syntax name failed\n.t~new~f\nfailed: signal off syntax",
+        "::class t\n\
+         ::method a\n  trace r\n  if 1 then nop\n\
+         ::method b\n  trace r\n  do 1\n    if 1 then nop\n  end\n\
+         ::method c\n  trace r\n  do i = 1 to 2\n    if i = 2 then return 1\n  end\n\
+         ::method e\n  trace r\n  do 1\n    interpret 'return 5'\n  end\n\
+         ::method f\n  trace r\n  do 1\n    if 1 then x = 1 + 'a'\n  end\n\
+         ::routine r\n  trace r\n  do 1\n    select; when 1 then exit; end\n  end\n",
+    );
+    assert_eq!(
+        frames,
+        [
+            "[    34 *-* nop] 34",
+            "[    39 *-* end] 39",
+            "[    43 *-* return 1] 43",
+            "[    58 *-* exit;] 58",
+            "[    48 *-*   interpret 'return 5'] 48",
+            "[    53 *-*       x = 1 + 'a'] 53",
+        ]
+    );
+}

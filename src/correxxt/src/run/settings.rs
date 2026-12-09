@@ -267,8 +267,13 @@ impl Interp {
 
     /// `<I<` on every way a traced routine activation can end, after any
     /// external entry still due. The value from `ending` stays rooted while
-    /// the lines are delivered.
-    pub(crate) fn trace_invocation_exit(&mut self, ending: impl FnOnce() -> Option<ObjRef>) {
+    /// the lines are delivered. `returned` is whether the body returned,
+    /// exited or ran off its end, rather than failed.
+    pub(crate) fn trace_invocation_exit(
+        &mut self,
+        ending: impl FnOnce() -> Option<ObjRef>,
+        returned: bool,
+    ) {
         let entry = self.activation().trace_entry;
         if !matches!(entry, TraceEntry::Done | TraceEntry::External) {
             return;
@@ -292,7 +297,24 @@ impl Interp {
         if entry == TraceEntry::External {
             self.trace_invocation_entry();
         }
+        // A body that returned, exited or ran off its end has closed its
+        // blocks, so the `<I<` line's frame shows its clause at the level's
+        // own indent. A failure leaves the clause at the indent it failed at,
+        // and a `RETURN` or `EXIT` in an `INTERPRET` fragment at the
+        // `INTERPRET` clause's.
+        let in_fragment = self
+            .activation()
+            .cold
+            .as_deref()
+            .is_some_and(|cold| cold.ended_in_fragment);
+        let clause_indent = (returned && !in_fragment).then(|| {
+            let level = self.activity.activation_indent;
+            std::mem::replace(&mut self.activity.clause_state.current_value_indent, level)
+        });
         self.trace_invocation("<I<", &subject, &package);
+        if let Some(indent) = clause_indent {
+            self.activity.clause_state.current_value_indent = indent;
+        }
         self.roots.activity_mut().release(parked);
     }
 
