@@ -685,7 +685,7 @@ pub(super) fn begin_init(
     args: &[Option<ObjRef>],
 ) -> Result<NativeStarted, Failure> {
     let caller = interp.caller();
-    Ok(match interp.begin_send(object, INIT, None, args, caller)? {
+    Ok(match interp.begin_init_send(object, args, caller)? {
         Started::Ran(_) => NativeStarted::Ran(Some(object)),
         Started::Entered => NativeStarted::Entered(Then::Answer(object)),
     })

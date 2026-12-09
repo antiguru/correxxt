@@ -2783,3 +2783,49 @@ fn a_base_class_value_is_an_unchanged_instance_of_a_native_class() {
         assert!(!interp.is_base_class(value), "{what} is of a base class");
     }
 }
+
+/// Native construction's `INIT` send keeps what it resolved in the memo its
+/// receiver's behaviour picks, and a collection empties every such memo.
+#[test]
+fn native_construction_keeps_its_init_resolution_until_a_collection() {
+    let mut interp = Interp::new();
+    let table = interp.classes().lookup("Table").expect("Table is native");
+    let made = interp
+        .send_message(table, b"NEW", None, &[], no_caller())
+        .expect("Table~new runs")
+        .expect("Table~new answers the table");
+    let behaviour = interp
+        .receiver_behaviour(made)
+        .expect("a table has a behaviour");
+    assert!(
+        interp
+            .init_memos
+            .iter()
+            .flatten()
+            .any(|memo| memo.behaviour == behaviour),
+        "the INIT send kept no memo for the table's behaviour"
+    );
+    interp.collect_now();
+    assert!(interp.init_memos.iter().all(Option::is_none));
+}
+
+/// A class's `INIT` changed between two constructions is the one the second
+/// runs, while constructions of another class come between them.
+#[test]
+fn native_construction_runs_the_init_its_class_answers_now() {
+    let source = "t = .T~new\n\
+                  .T~define('INIT', \"say 'second'\")\n\
+                  t = .T~new\n\
+                  s = .S~new\n\
+                  t = .T~new\n\
+                  ::class T subclass table\n\
+                  ::method init\n\
+                  \x20 say 'first'\n\
+                  ::class S subclass table\n\
+                  ::method init\n\
+                  \x20 say 's'\n";
+    assert_eq!(
+        run_source(source),
+        (0, "first\nsecond\ns\nsecond\n".to_string(), String::new())
+    );
+}
