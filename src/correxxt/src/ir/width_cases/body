@@ -116,4 +116,3 @@ x = f()
 rc> 0
 out> 1
 err> Error 5:  System resources exhausted.
-
