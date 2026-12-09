@@ -1,9 +1,11 @@
 //! `Supplier`'s primitive methods, and the constructor every collection's
 //! `supplier` method builds one with.
 
+use std::rc::Rc;
+
 use super::super::array::collection_store;
 use super::{
-    Arity, ArrayArgument, Cleared, Decoded, Failure, Interp, NativeMethod, ObjRef, Raised,
+    Arity, ArrayArgument, Body, Cleared, Decoded, Failure, Interp, NativeMethod, ObjRef, Raised,
     array_argument_object, array_slots, is_queue, new_instance, pool_variable,
 };
 
@@ -14,6 +16,17 @@ const SUPPLIER_ITEMS: &[u8] = b"ITEMS";
 const SUPPLIER_INDEXES: &[u8] = b"INDEXES";
 
 const SUPPLIER_POSITION: &[u8] = b"POSITION";
+
+/// The state's three names as the pool keeps them, made once and bound as
+/// copies, so a supplier's own entries are recognised by identity before any
+/// name is compared byte by byte.
+pub(crate) struct SupplierNames([Rc<[u8]>; 3]);
+
+impl Default for SupplierNames {
+    fn default() -> SupplierNames {
+        SupplierNames([SUPPLIER_ITEMS, SUPPLIER_INDEXES, SUPPLIER_POSITION].map(Rc::from))
+    }
+}
 
 /// The pair of arrays `allItems` or `allIndexes` collected, held by the
 /// library's Rexx code through [`collected`]; `.nil` or absent before the
@@ -46,9 +59,40 @@ fn store_supplier(
 ) {
     let scope = interp.object_model().supplier;
     let position = interp.counted(position);
-    interp.set_pool_variable(receiver, scope, SUPPLIER_ITEMS, items);
-    interp.set_pool_variable(receiver, scope, SUPPLIER_INDEXES, indexes);
-    interp.set_pool_variable(receiver, scope, SUPPLIER_POSITION, position);
+    let [items_name, indexes_name, position_name] = interp.supplier_names.0.clone();
+    interp.set_pool_variables(
+        receiver,
+        scope,
+        &[
+            (&items_name, items),
+            (&indexes_name, indexes),
+            (&position_name, position),
+        ],
+    );
+}
+
+/// Moves the supplier to `position`, leaving its arrays bound as they are.
+fn store_position(interp: &mut Interp, receiver: ObjRef, position: usize) {
+    let scope = interp.object_model().supplier;
+    let position = interp.counted(position);
+    let name = Rc::clone(&interp.supplier_names.0[2]);
+    interp.set_pool_variable_shared(receiver, scope, &name, position);
+}
+
+/// The state as [`store_supplier`] binds it: the first three entries of the
+/// `Supplier` scope, holding the names [`SupplierNames`] made. `None` where
+/// the pool holds them otherwise, which a by-name lookup still reads.
+fn shared_state(interp: &Interp, receiver: ObjRef, scope: ObjRef) -> Option<[ObjRef; 3]> {
+    let Some(Body::Instance { pools, .. }) = interp.heap.get(receiver).map(|object| &object.body)
+    else {
+        return None;
+    };
+    let [items, indexes, position] = pools.leading::<3>(scope)?;
+    let [items_name, indexes_name, position_name] = &interp.supplier_names.0;
+    (Rc::ptr_eq(&items.name, items_name)
+        && Rc::ptr_eq(&indexes.name, indexes_name)
+        && Rc::ptr_eq(&position.name, position_name))
+    .then_some([items.value, indexes.value, position.value])
 }
 
 /// The supplier's two arrays and its 0-based position, or the refusal a
@@ -58,11 +102,15 @@ fn supplier_state(
     receiver: ObjRef,
 ) -> Result<(ObjRef, ObjRef, usize), Failure> {
     let scope = interp.object_model().supplier;
-    let (Some(items), Some(indexes), Some(position)) = (
-        pool_variable(interp, receiver, scope, SUPPLIER_ITEMS),
-        pool_variable(interp, receiver, scope, SUPPLIER_INDEXES),
-        pool_variable(interp, receiver, scope, SUPPLIER_POSITION),
-    ) else {
+    let found = match shared_state(interp, receiver, scope) {
+        Some([items, indexes, position]) => (Some(items), Some(indexes), Some(position)),
+        None => (
+            pool_variable(interp, receiver, scope, SUPPLIER_ITEMS),
+            pool_variable(interp, receiver, scope, SUPPLIER_INDEXES),
+            pool_variable(interp, receiver, scope, SUPPLIER_POSITION),
+        ),
+    };
+    let (Some(items), Some(indexes), Some(position)) = found else {
         // An instance of a subclass whose `init` never reached `Supplier`'s
         // has no state yet (r[class.supplier.deviation.135]); a receiver that
         // is no supplier at all is a borrowed method.
@@ -130,10 +178,10 @@ fn supplier_half(
     receiver: ObjRef,
     take_items: bool,
 ) -> Result<Option<ObjRef>, Failure> {
-    if supplier_remaining(interp, receiver)? == 0 {
+    let (items, indexes, position) = supplier_state(interp, receiver)?;
+    if array_slots(interp, items)?.len() <= position {
         return Err(Raised::no_more_supplier_items().into());
     }
-    let (items, indexes, position) = supplier_state(interp, receiver)?;
     let side = if take_items { items } else { indexes };
     Ok(Some(match array_slots(interp, side)?.get(position) {
         Some(Some(value)) => *value,
@@ -166,11 +214,11 @@ fn native_supplier_next(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    if supplier_remaining(interp, receiver)? == 0 {
+    let (items, _, position) = supplier_state(interp, receiver)?;
+    if array_slots(interp, items)?.len() <= position {
         return Err(Raised::no_more_supplier_items().into());
     }
-    let (items, indexes, position) = supplier_state(interp, receiver)?;
-    store_supplier(interp, receiver, items, indexes, position + 1);
+    store_position(interp, receiver, position + 1);
     Ok(None)
 }
 
@@ -272,3 +320,6 @@ pub(in crate::dispatch) const NATIVE_METHODS: &[(&str, &str, Arity, NativeMethod
     ("Supplier", "ITEM", Arity::Fixed(0), native_supplier_item),
     ("Supplier", "NEXT", Arity::Fixed(0), native_supplier_next),
 ];
+
+#[cfg(test)]
+mod tests;
