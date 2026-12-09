@@ -110,6 +110,18 @@ mod tests {
     }
 
     #[test]
+    fn two_seeds_store_hash_one_string_differently() {
+        assert_ne!(
+            HashSeed::from_u64(1).store_hash(b"abc"),
+            HashSeed::from_u64(2).store_hash(b"abc")
+        );
+        assert_eq!(
+            HashSeed::from_u64(1).store_hash(b"abc"),
+            HashSeed::from_u64(1).store_hash(b"abc")
+        );
+    }
+
+    #[test]
     fn random_seeds_differ() {
         assert_ne!(HashSeed::random(), HashSeed::random());
     }
