@@ -141,12 +141,23 @@ counts as a major one, as Cargo reads it.
   activations at about ten thousand, and available control-stack space can
   cause the condition earlier.
   [Nesting](../spec/src/expressions/index.md#nesting)
-- CI tests Linux on x86-64 and 32-bit x86, runs a standalone suite on macOS
-  and checks the Windows x64 interpreter and libraries. Host-specific
-  routines vary by platform.
+- The supported platforms are the ones CI tests: Linux on x86-64 and 32-bit
+  x86, macOS 15 on Apple silicon, and Windows x64. They are not tested to the
+  same depth: Linux x86-64 runs the whole suite on every pull request, 32-bit
+  x86 runs part of it there and all of it on `main`, macOS runs it nightly,
+  and Windows runs the API libraries' tests and smoke runs of the
+  interpreter. correxxt may build elsewhere, but nothing checks it there.
+  Host-specific routines vary by platform.
   [Test workflow](../.github/workflows/test.yml),
   [macOS tests](../.github/workflows/macos-nightly.yml),
   [Windows checks](../.github/workflows/windows-check.yml)
+- Some packages that ooRexx installs are not included, so `::requires` finds
+  one of them only when a copy is on the search path: the ooSockets extension (`oosockets.cls`:
+  TCP and UDP sockets with TLS, DTLS and `select`), `json.cls`, `yaml.cls`,
+  `rxftp.cls`, `csvStream.cls`, `dateparser.cls`, `parser.cls`,
+  `logicalwrapper.cls` and `ncurses.cls`. The `rxsock` function library and the
+  `socket.cls`, `streamsocket.cls`, `mime.cls`, `smtp.cls` and `rxregexp.cls`
+  packages are included.
 
 See the [language specification](https://antiguru.github.io/correxxt/spec/main/)
 for the full reference and the [deviation list](../spec/src/deviations.md)
