@@ -147,10 +147,13 @@ counts as a major one, as Cargo reads it.
   x86 runs part of it there and all of it on `main`, macOS runs it nightly,
   and Windows runs the API libraries' tests and smoke runs of the
   interpreter. correxxt may build elsewhere, but nothing checks it there.
-  Host-specific routines vary by platform.
+  Host-specific routines vary by platform. The Linux release archives and the
+  Debian package need glibc 2.39 or newer, as on Ubuntu 24.04 and Debian 13;
+  they do not load on older systems such as Debian 12.
   [Test workflow](../.github/workflows/test.yml),
   [macOS tests](../.github/workflows/macos-nightly.yml),
-  [Windows checks](../.github/workflows/windows-check.yml)
+  [Windows checks](../.github/workflows/windows-check.yml),
+  [Release builds](../.github/workflows/release.yml)
 - Some packages that ooRexx installs are not included, so `::requires` finds
   one of them only when a copy is on the search path: the ooSockets extension (`oosockets.cls`:
   TCP and UDP sockets with TLS, DTLS and `select`), `json.cls`, `yaml.cls`,

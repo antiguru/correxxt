@@ -3,7 +3,10 @@ name: Release assets
 # Builds correxxt for every supported platform, and the Debian package, for a `v*` tag, and
 # attaches them with their SHA-256 sums to the tag's GitHub release (#634). The supported
 # platforms are the ones CI tests: Linux on x86-64 and 32-bit x86, macOS 15 on Apple silicon, and
-# Windows x64 (`docs/user-guide.md`, Known limits).
+# Windows x64 (`docs/user-guide.md`, Known limits). The Linux builds run on Ubuntu 24.04, not on
+# the Ubuntu 26.04 that CI tests on, so that they load with glibc 2.39 or newer (Ubuntu 24.04,
+# Debian 13): a binary needs the glibc versions of the system that linked it. A step checks that
+# floor on every Linux build.
 #
 # Three ways start it:
 #  * a tag pushed by a person;
@@ -12,7 +15,7 @@ name: Release assets
 #    of that tag does not;
 #  * by hand (`workflow_dispatch`) for a tag that already exists, to rebuild its assets.
 #
-# A pull request that changes this workflow, the staging script, the release-plz setup or the
+# A pull request that changes this workflow, its two scripts, the release-plz setup or the
 # `correxxt` manifest (which lists the Debian package's files) runs the builds as a dry run, on its
 # own commit, with `dry-run` in place of the tag; the tag check and the release are skipped.
 #
@@ -49,6 +52,7 @@ on:
       - .github/workflows/release-plz.yml
       - release-plz.toml
       - scripts/stage-release.sh
+      - scripts/check-glibc-floor.sh
       - src/correxxt/Cargo.toml
 
 env:
@@ -98,11 +102,11 @@ jobs:
       matrix:
         include:
           - target: x86_64-unknown-linux-gnu
-            runner: ubuntu-26.04
+            runner: ubuntu-24.04
           # As the `i686` job of the test workflow builds: Rust's i686 toolchain as the host, with
           # the 32-bit C compilers first on `PATH`.
           - target: i686-unknown-linux-gnu
-            runner: ubuntu-26.04
+            runner: ubuntu-24.04
             toolchain: stable-i686-unknown-linux-gnu
           - target: aarch64-apple-darwin
             runner: macos-15
@@ -139,6 +143,9 @@ jobs:
         run: >-
           cargo build --release --locked
           -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bins
+      - name: The Linux binaries need glibc 2.39 at most
+        if: runner.os == 'Linux'
+        run: scripts/check-glibc-floor.sh 2.39 target/release
       - name: Stage and pack
         run: >-
           scripts/stage-release.sh --build target/release
@@ -204,7 +211,7 @@ jobs:
   debian:
     name: Debian package (amd64)
     needs: check
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -228,6 +235,8 @@ jobs:
           dpkg-deb --contents "$deb" | grep -q ' \./usr/lib/librexx\.so\.4 -> librexx\.so$'
           mkdir -p dist
           cp target/debian/correxxt_*.deb target/debian/correxxt-dbgsym_*.ddeb dist/
+      - name: The package's programs need glibc 2.39 at most
+        run: scripts/check-glibc-floor.sh 2.39 target/release
       - uses: actions/upload-artifact@v7
         with:
           name: release-debian
