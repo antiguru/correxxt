@@ -2023,11 +2023,14 @@ failed: say condition('o')~code 'reads:' strip(.local~reads)
 ```
 
 r[class.timespan.deviation.206]
-A method of an instance of `TimeSpan`, given to an object by `define`,
-`setMethod`, `enhanced` or `run` and run there, raises `SYNTAX 98.907` before
-it does anything else, at the clause that sent the message, where the object
-is no `TimeSpan` or the method runs in a scope other than that of `TimeSpan`
-([Deviation 206](../deviations.md)). The check sends the receiver nothing, and
+A method of an instance of `TimeSpan` that uses the span's state, given to an
+object by `define`, `setMethod`, `enhanced` or `run` and run there, raises
+`SYNTAX 98.907` before it does anything else, at the clause that sent the
+message, where it runs in a scope other than that of `TimeSpan`, as [the rule
+for the library's classes](r:class.object.deviation.206) says ([Deviation
+206](../deviations.md)). Every instance method of the class uses it but
+`makeString` and `/`, which only send messages to the receiver and so run
+wherever they are given, as in ooRexx. The check sends the receiver nothing, and
 an instance of a subclass of `TimeSpan` is a `TimeSpan`: the method runs on it
 as it runs on any span when it is reached through the class, by an ordinary
 send or one to the superclass, and raises the error where it runs in another
@@ -2037,8 +2040,7 @@ and `97.1` for its two borrowed methods. The
 methods of the class itself, such as `fromDays`, are not checked. ooRexx reads
 such a receiver as a span: most of the methods raise one of `SYNTAX 40.11`,
 `41.1`, `88.914`, `93.943`, `93.948` and `97.1` from inside the class, and
-`totalMicroseconds`, `compareTo`, `hashCode` and `makeString` answer with no
-error.
+`totalMicroseconds`, `compareTo` and `hashCode` answer with no error.
 
 ```rexx
 signal on syntax name bad

@@ -2,7 +2,7 @@
 element: "File"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > File Class; Builtin Classes > Utility Classes > File Class > isCaseSensitive (Class Method); Builtin Classes > Utility Classes > File Class > listRoots (Class Method); Builtin Classes > Utility Classes > File Class > pathSeparator (Class Method); Builtin Classes > Utility Classes > File Class > readChars (Class Method); Builtin Classes > Utility Classes > File Class > readLines (Class Method); Builtin Classes > Utility Classes > File Class > searchPath (Class Method); Builtin Classes > Utility Classes > File Class > separator (Class Method); Builtin Classes > Utility Classes > File Class > temporaryPath (Class Method); Builtin Classes > Utility Classes > File Class > writeChars (Class Method); Builtin Classes > Utility Classes > File Class > writeLines (Class Method); Builtin Classes > Utility Classes > File Class > absoluteFile; Builtin Classes > Utility Classes > File Class > absolutePath; Builtin Classes > Utility Classes > File Class > canRead; Builtin Classes > Utility Classes > File Class > canWrite; Builtin Classes > Utility Classes > File Class > compareTo; Builtin Classes > Utility Classes > File Class > delete; Builtin Classes > Utility Classes > File Class > exists; Builtin Classes > Utility Classes > File Class > extension; Builtin Classes > Utility Classes > File Class > hashCode; Builtin Classes > Utility Classes > File Class > init; Builtin Classes > Utility Classes > File Class > isCaseSensitive; Builtin Classes > Utility Classes > File Class > isDirectory; Builtin Classes > Utility Classes > File Class > isFile; Builtin Classes > Utility Classes > File Class > isHidden; Builtin Classes > Utility Classes > File Class > lastAccessed (Attribute); Builtin Classes > Utility Classes > File Class > lastModified (Attribute); Builtin Classes > Utility Classes > File Class > length; Builtin Classes > Utility Classes > File Class > list; Builtin Classes > Utility Classes > File Class > listFiles; Builtin Classes > Utility Classes > File Class > makeDir; Builtin Classes > Utility Classes > File Class > makeDirs; Builtin Classes > Utility Classes > File Class > makeString; Builtin Classes > Utility Classes > File Class > name; Builtin Classes > Utility Classes > File Class > parent; Builtin Classes > Utility Classes > File Class > parentFile; Builtin Classes > Utility Classes > File Class > path; Builtin Classes > Utility Classes > File Class > pathSeparator; Builtin Classes > Utility Classes > File Class > renameTo; Builtin Classes > Utility Classes > File Class > separator; Builtin Classes > Utility Classes > File Class > setReadOnly; Builtin Classes > Utility Classes > File Class > setWritable; Builtin Classes > Utility Classes > File Class > string; Builtin Classes > Utility Classes > Orderable Class > Comparison Methods"
-deviations: [109, 118, 126, 137, 183]
+deviations: [109, 118, 126, 137, 183, 206]
 ---
 
 # File
@@ -2550,4 +2550,39 @@ second
 98.913
 first
 98.913
+```
+
+r[class.file.deviation.206]
+The methods of `File` that use the object's state are `absoluteFile`,
+`absolutePath`, `canRead`, `canWrite`, `delete`, `exists`, `hashCode`, `init`,
+`isCaseSensitive`, `isDirectory`, `isFile`, `isHidden`, `lastAccessed`,
+`lastAccessed=`, `lastModified`, `lastModified=`, `length`, `list`, `makeDir`,
+`makeString`, `name`, `parent`, `path`, `renameTo`, `setReadOnly`,
+`setWritable` and `string`. Each raises `SYNTAX 98.907` where it runs in a
+scope other than that of `File`, as [the Object rule](r:class.object.deviation.206)
+says, so an instance of a subclass that is given one of them by `setMethod`
+refuses it. `compareTo`, `extension`, `listFiles`, `makeDirs`, `parentFile`,
+`separator` and `pathSeparator` use none of the state and run wherever they are
+given. ooRexx runs the borrowed methods with the variables of the scope they
+run in: given to a plain object, most of them raise `SYNTAX 97.1`, and `path`
+and `string` answer `PATH`.
+
+```rexx
+call try .File~method('ABSOLUTEPATH')
+call try .File~method('NAME')
+call try .File~method('PATH')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+```
+
+```output
+SYNTAX 98.907
+SYNTAX 98.907
+SYNTAX 98.907
 ```

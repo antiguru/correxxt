@@ -1,7 +1,7 @@
 ---
 element: "CommandContext"
 kind: class
-deviations: [109, 183]
+deviations: [109, 183, 206]
 rexxref: "Builtin Classes > Utility Classes > CommandContext Class; Builtin Classes > Utility Classes > CommandContext Class > [ ]; Builtin Classes > Utility Classes > CommandContext Class > [ ]=; Builtin Classes > Utility Classes > CommandContext Class > dropVar; Builtin Classes > Utility Classes > CommandContext Class > environment; Builtin Classes > Utility Classes > CommandContext Class > error; Builtin Classes > Utility Classes > CommandContext Class > getVar; Builtin Classes > Utility Classes > CommandContext Class > hasVar; Builtin Classes > Utility Classes > CommandContext Class > input; Builtin Classes > Utility Classes > CommandContext Class > isRedirected; Builtin Classes > Utility Classes > CommandContext Class > isValid; Builtin Classes > Utility Classes > CommandContext Class > output; Builtin Classes > Utility Classes > CommandContext Class > raise; Builtin Classes > Utility Classes > CommandContext Class > raiseError; Builtin Classes > Utility Classes > CommandContext Class > raiseFailure; Builtin Classes > Utility Classes > CommandContext Class > setVar; Builtin Classes > Utility Classes > CommandContext Class > variables"
 ---
 
@@ -1788,4 +1788,37 @@ trap: say condition('d') .environment~sent
 
 ```output
 own 0
+```
+
+r[class.commandcontext.deviation.206]
+The methods of `CommandContext` that use the object's state are
+`environment`, `error`, `finish`, `init`, `input`, `isRedirected`, `isValid`,
+`output`, `pending`, `raise` and `variables`. Each raises `SYNTAX 98.907`
+where it runs in a scope other than that of `CommandContext`, as [the Object
+rule](r:class.object.deviation.206) says. `[]`, `[]=`, `dropVar`, `getVar`,
+`hasVar`, `raiseError`, `raiseFailure` and `setVar` use none of the state:
+they check their arguments and then send the receiver messages of the class,
+which an object of another class does not have. ooRexx runs the borrowed
+methods with the variables of the scope they run in: given to a plain object,
+`environment`, `error`, `input`, `output` and `pending` answer the names of
+variables, `isValid` answers `0`, and `isRedirected` raises `SYNTAX 88.901`.
+
+```rexx
+call try .commandContext~method('ENVIRONMENT')
+call try .commandContext~method('ISVALID')
+call try .commandContext~method('ISREDIRECTED')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+```
+
+```output
+SYNTAX 98.907
+SYNTAX 98.907
+SYNTAX 98.907
 ```

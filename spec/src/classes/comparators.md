@@ -2,7 +2,7 @@
 element: "Comparator"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > Comparator Classes; Builtin Classes > Utility Classes > Comparator Classes > Comparator Class; Builtin Classes > Utility Classes > Comparator Classes > Comparator Class > compare; Builtin Classes > Utility Classes > Comparator Classes > CaselessComparator Class; Builtin Classes > Utility Classes > Comparator Classes > CaselessComparator Class > compare; Builtin Classes > Utility Classes > Comparator Classes > ColumnComparator Class; Builtin Classes > Utility Classes > Comparator Classes > ColumnComparator Class > compare; Builtin Classes > Utility Classes > Comparator Classes > ColumnComparator Class > init; Builtin Classes > Utility Classes > Comparator Classes > CaselessColumnComparator Class; Builtin Classes > Utility Classes > Comparator Classes > CaselessColumnComparator Class > compare; Builtin Classes > Utility Classes > Comparator Classes > CaselessColumnComparator Class > init; Builtin Classes > Utility Classes > Comparator Classes > DescendingComparator Class; Builtin Classes > Utility Classes > Comparator Classes > DescendingComparator Class > compare; Builtin Classes > Utility Classes > Comparator Classes > CaselessDescendingComparator Class; Builtin Classes > Utility Classes > Comparator Classes > CaselessDescendingComparator Class > compare; Builtin Classes > Utility Classes > Comparator Classes > InvertingComparator Class; Builtin Classes > Utility Classes > Comparator Classes > InvertingComparator Class > compare; Builtin Classes > Utility Classes > Comparator Classes > InvertingComparator Class > init; Builtin Classes > Utility Classes > Comparator Classes > NumericComparator Class; Builtin Classes > Utility Classes > Comparator Classes > NumericComparator Class > compare; Builtin Classes > Utility Classes > Comparator Classes > NumericComparator Class > init"
-deviations: [109]
+deviations: [109, 206]
 ---
 
 # Comparators
@@ -874,4 +874,42 @@ say 'sends' .local~sent
 0
 -1
 sends 0
+```
+
+r[class.comparators.deviation.206]
+The `compare` and `init` methods of `ColumnComparator`,
+`CaselessColumnComparator`, `InvertingComparator` and `NumericComparator` use
+the object's state. Each raises `SYNTAX 98.907` where it runs in a scope other
+than that of its class, as [the Object rule](r:class.object.deviation.206)
+says, so a class that inherits one of these classes keeps them. The methods of
+`Comparator`, `CaselessComparator`, `DescendingComparator` and
+`CaselessDescendingComparator` use no state and run wherever they are given.
+ooRexx runs the borrowed methods with the variables of the scope they run in,
+which hold none of the columns, the comparator or the digits of the object.
+
+```rexx
+o = .object~enhanced(.directory~of(('C', .columnComparator~method('COMPARE'))))
+call try "o~c('ab', 'ac')"
+o = .object~enhanced(.directory~of(('C', .invertingComparator~method('COMPARE'))))
+call try "o~c('ab', 'ac')"
+o = .object~enhanced(.directory~of(('C', .comparator~method('COMPARE'))))
+call try "o~c('ab', 'ac')"
+say .columnComparator~new(2, 1)~compare('ab', 'ac')
+say .sub~new(.comparator~new)~compare('ab', 'ac')
+exit
+try:
+  signal on syntax name bad
+  interpret 'say' arg(1)
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+::class sub subclass invertingComparator
+```
+
+```output
+SYNTAX 98.907
+SYNTAX 98.907
+-1
+-1
+1
 ```

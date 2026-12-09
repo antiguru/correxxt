@@ -2710,15 +2710,21 @@ say condition('O')~code (d~isoDate d~offset == before) d~isoDate
 ```
 
 r[class.datetime.deviation.206]
-A method of an instance of `DateTime`, given to an object by `define`,
-`setMethod`, `enhanced` or `run` and run there, raises `SYNTAX 98.907` before
-it does anything else, at the clause that sent the message, where the object
-is no `DateTime` or the method runs in a scope other than that of `DateTime`
-([Deviation 206](../deviations.md)), as [the `TimeSpan`
-rule](r:class.timespan.deviation.206) says of a span. An instance of a
-subclass of `DateTime` is a `DateTime`, and the methods of the class itself,
-such as `fromBaseDate`, are not checked. ooRexx raises `SYNTAX 40.19` for both
-borrowed methods of the example.
+A method of an instance of `DateTime` that uses the date's state, given to an
+object by `define`, `setMethod`, `enhanced` or `run` and run there, raises
+`SYNTAX 98.907` before it does anything else, at the clause that sent the
+message, where it runs in a scope other than that of `DateTime`, as [the rule
+for the library's classes](r:class.object.deviation.206) and [the `TimeSpan`
+rule](r:class.timespan.deviation.206) say ([Deviation
+206](../deviations.md)). Every instance method of the class uses it but
+`dayMicroseconds`, `daysInMonth`, `daysInYear`, `isLeapYear`, `makeString`,
+`ordinalDate`, `string`, `timeOfDay`, `toLocalTime`, `toUtcTime`,
+`weekNumberDate`, `weekNumberYear` and `weeksInYear`, which only send messages
+to the receiver and so run wherever they are given, as in ooRexx; the last
+lines of the example show `string`. An instance of a subclass of `DateTime` is
+a `DateTime`, and the methods of the class itself, such as `fromBaseDate`, are
+not checked. ooRexx raises `SYNTAX 40.19` for the borrowed `year` and `hours`
+of the example, and answers as shown for `string`.
 
 ```rexx
 p = .w~new
@@ -2729,6 +2735,10 @@ call show 'd~hours'
 call show 'd~tally'
 d~borrow('H', .datetime~method('HOURS'))
 call show 'd~h'
+d~borrow('S', .datetime~method('STRING'))
+call show 'd~s'
+p~borrow('S', .datetime~method('STRING'))
+call show 'p~s'
 exit
 show:
   signal on syntax name failed
@@ -2751,6 +2761,8 @@ failed: say '=>' condition('o')~code
 5
 tally 2020
 => 98.907
+2020-03-04T05:06:07.000000
+=> 97.1
 ```
 
 r[class.datetime.deviation.183]

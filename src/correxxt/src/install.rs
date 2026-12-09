@@ -1686,6 +1686,14 @@ impl Interp {
         directive: usize,
         body: InstallBody,
     ) {
+        if matches!(body, InstallBody::Native(_))
+            && self
+                .library_checks
+                .as_ref()
+                .is_some_and(|checks| checks.program == program)
+        {
+            self.library_external_directives.insert(method, directive);
+        }
         let previous = match body {
             InstallBody::Written => self
                 .method_bodies

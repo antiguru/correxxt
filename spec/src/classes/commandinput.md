@@ -2,7 +2,7 @@
 element: "CommandInput"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > CommandInput Class"
-deviations: [183]
+deviations: [183, 206]
 ---
 
 # CommandInput
@@ -538,4 +538,30 @@ c~charin <b>
 c~linein <>
 c~linein 98.954
 c~linein(, 0) <>
+```
+
+r[class.commandinput.deviation.206]
+The methods of `CommandInput` that use the object's state are `charIn`,
+`chars`, `init`, `lineIn` and `lines`. Each raises `SYNTAX 98.907` where it runs
+in a scope other than that of `CommandInput`, as [the Object
+rule](r:class.object.deviation.206) says. ooRexx runs the borrowed methods
+with the variables of the scope they run in: given to a plain object, they read
+the name of a variable as the text, so `lineIn` answers `BUFFER`.
+
+```rexx
+call try .commandInput~method('LINEIN')
+call try .commandInput~method('CHARS')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+```
+
+```output
+SYNTAX 98.907
+SYNTAX 98.907
 ```

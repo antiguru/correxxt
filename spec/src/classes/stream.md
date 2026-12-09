@@ -2,7 +2,7 @@
 element: "Stream"
 kind: class
 rexxref: "Builtin Classes > Stream Classes > Stream Class; Builtin Classes > Stream Classes > Stream Class > new (Inherited Class Method); Builtin Classes > Stream Classes > Stream Class > arrayIn; Builtin Classes > Stream Classes > Stream Class > arrayOut; Builtin Classes > Stream Classes > Stream Class > charIn; Builtin Classes > Stream Classes > Stream Class > charOut; Builtin Classes > Stream Classes > Stream Class > chars; Builtin Classes > Stream Classes > Stream Class > close; Builtin Classes > Stream Classes > Stream Class > command; Builtin Classes > Stream Classes > Stream Class > description; Builtin Classes > Stream Classes > Stream Class > flush; Builtin Classes > Stream Classes > Stream Class > init; Builtin Classes > Stream Classes > Stream Class > lineIn; Builtin Classes > Stream Classes > Stream Class > lineOut; Builtin Classes > Stream Classes > Stream Class > lines; Builtin Classes > Stream Classes > Stream Class > makeArray; Builtin Classes > Stream Classes > Stream Class > open; Builtin Classes > Stream Classes > Stream Class > position; Builtin Classes > Stream Classes > Stream Class > qualify; Builtin Classes > Stream Classes > Stream Class > query; Builtin Classes > Stream Classes > Stream Class > say; Builtin Classes > Stream Classes > Stream Class > seek; Builtin Classes > Stream Classes > Stream Class > state; Builtin Classes > Stream Classes > Stream Class > string; Builtin Classes > Stream Classes > Stream Class > supplier; Builtin Classes > Stream Classes > Stream Class > uninit"
-deviations: [55, 58, 59, 62, 109, 135, 139, 140, 142, 183]
+deviations: [55, 58, 59, 62, 109, 135, 139, 140, 142, 183, 206]
 ---
 
 # Stream
@@ -3077,4 +3077,36 @@ one READY
 two
 READY: READY:
 UNKNOWN UNKNOWN
+```
+
+r[class.stream.deviation.206]
+The methods of `Stream` that use the object's state are `arrayOut`,
+`charIn`, `charOut`, `chars`, `close`, `description`, `flush`, `init`,
+`lineIn`, `lineOut`, `lines`, `open`, `position`, `qualify`, `seek`, `state`,
+`string` and `uninit`. Each raises `SYNTAX 98.907` where it runs in a scope
+other than that of `Stream`, as [the Object rule](r:class.object.deviation.206)
+says. `arrayIn`, `command`, `makeArray`, `query`, `say` and `supplier` use none
+of the state and run wherever they are given; what they send to the receiver
+decides what they do. ooRexx runs the borrowed methods with the variables of
+the scope they run in: given to a plain object, most of them raise
+`SYNTAX 48.1`, `string` answers `STREAM_NAME` and `close` answers nothing.
+
+```rexx
+call try .stream~method('QUALIFY')
+call try .stream~method('STRING')
+call try .stream~method('CLOSE')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+```
+
+```output
+SYNTAX 98.907
+SYNTAX 98.907
+SYNTAX 98.907
 ```

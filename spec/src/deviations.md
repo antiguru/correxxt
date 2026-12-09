@@ -1895,17 +1895,23 @@ for the line there; the CATCH clause does not run and the pause goes on there
 too ([rule](r:env.debugging.deviation.205)). Ruled by the owner on
 2026-12-05.
 
-## 206. A TimeSpan or DateTime method run on another object or in another scope
+## 206. A library method that uses its object's state, run in another scope
 
-A method of an instance of `TimeSpan` or `DateTime` that `define`,
-`setMethod`, `enhanced` or `run` gives to an object, and that is run there,
-raises `SYNTAX 98.907` before it does anything else where the object is no
-instance of the class or the method runs in a scope other than the class's
-own. ooRexx reads the object as a span or a date, and its methods raise errors
-of several kinds or answer with no error
-([rule](r:class.timespan.deviation.206),
-[rule](r:class.datetime.deviation.206)). Ruled by the owner on 2026-12-08
-(#1401, #1432 and #1433).
+An instance method of a class that the interpreter's library writes in Rexx
+(`File`, `Stream`, `RexxQueue`, `TimeSpan`, `DateTime` and the others), and
+that uses its object's state, raises `SYNTAX 98.907` before it does anything
+else where it runs in a scope other than its class's own, as when `define`,
+`setMethod`, `enhanced` or `run` gave it to an object of another class or to an
+instance of the class. A method uses its object's state where it reads or
+writes one of the object's variables, as an attribute and a method that exposes
+a variable do, or where it is native code that reads the state the class keeps
+for its receiver; a method that uses none runs wherever it is given. ooRexx
+runs such a method with the variables of the scope it runs in: it answers the
+name of a variable, raises an error of another kind from inside the class, or
+works on whatever that scope holds ([rule](r:class.object.deviation.206)).
+Ruled by the owner on 2026-12-08 for `TimeSpan` and `DateTime` (#1401, #1432
+and #1433), and widened to every Rexx-written library method that uses its
+object's state on 2026-12-09 (#1436).
 
 ## 207. TRACE and ADDRESS after INTERPRET text that a condition ends
 

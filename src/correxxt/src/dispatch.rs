@@ -3049,6 +3049,9 @@ impl Interp {
         if let Some(entry) = self.native_externals.get(&template).copied() {
             self.native_externals.insert(method, entry);
         }
+        if let Some(directive) = self.library_external_directives.get(&template).copied() {
+            self.library_external_directives.insert(method, directive);
+        }
         if let Some(binding) = self.library_externals.get(&template).cloned() {
             self.library_externals.insert(method, binding);
         }
@@ -3085,6 +3088,7 @@ impl Interp {
         self.method_bodies.remove(&method);
         self.generated_methods.remove(&method);
         self.native_externals.remove(&method);
+        self.library_external_directives.remove(&method);
         self.library_externals.remove(&method);
         self.external_packages.remove(&method);
         self.defined_library_codes.remove(&method);
@@ -3455,6 +3459,7 @@ impl Interp {
         name: &[u8],
         args: &[Option<ObjRef>],
     ) -> Result<Started<Option<ObjRef>>, Failure> {
+        self.check_other_library_scope(&invocable, resolution)?;
         let guard = self.other_guard(&invocable, resolution, receiver);
         if let Some(key) = guard
             && let crate::guards::Reserve::Contended(owner) = self.take_guard(key)
@@ -3471,6 +3476,31 @@ impl Interp {
             return self.wait_for_other_guard(owner, send);
         }
         self.run_other_guarded(guard, invocable, cleared, resolution, receiver, name, args)
+    }
+
+    /// [`Interp::check_library_scope`] for a generated accessor or an
+    /// `EXTERNAL` method, before its guard lock is taken.
+    fn check_other_library_scope(
+        &mut self,
+        invocable: &Invocable,
+        resolution: Resolution,
+    ) -> Result<(), Failure> {
+        let site = match invocable {
+            Invocable::Generated(generated) => Some((generated.program, generated.directive)),
+            Invocable::External(_) => self
+                .library_external_directives
+                .get(&resolution.method)
+                .copied()
+                .zip(self.library_checks.as_ref().map(|checks| checks.program))
+                .map(|(directive, program)| (program, directive)),
+            Invocable::Rexx(_) | Invocable::Native(_) | Invocable::Library(_) => None,
+        };
+        match site {
+            Some((program, directive)) => {
+                self.check_library_scope(program, directive, resolution.scope)
+            }
+            None => Ok(()),
+        }
     }
 
     /// The guard lock a send to `invocable` reserves: a generated getter,

@@ -1,7 +1,7 @@
 ---
 element: "RexxQueue"
 kind: class
-deviations: [109, 135, 183]
+deviations: [109, 135, 183, 206]
 rexxref: "Builtin Classes > Utility Classes > RexxQueue Class; Builtin Classes > Utility Classes > RexxQueue Class > new (Inherited Class Method); Builtin Classes > Utility Classes > RexxQueue Class > create (Class Method); Builtin Classes > Utility Classes > RexxQueue Class > delete (Class Method); Builtin Classes > Utility Classes > RexxQueue Class > exists (Class Method); Builtin Classes > Utility Classes > RexxQueue Class > open (Class Method); Builtin Classes > Utility Classes > RexxQueue Class > delete; Builtin Classes > Utility Classes > RexxQueue Class > empty; Builtin Classes > Utility Classes > RexxQueue Class > get; Builtin Classes > Utility Classes > RexxQueue Class > init; Builtin Classes > Utility Classes > RexxQueue Class > lineIn; Builtin Classes > Utility Classes > RexxQueue Class > lineOut; Builtin Classes > Utility Classes > RexxQueue Class > makeArray; Builtin Classes > Utility Classes > RexxQueue Class > pull; Builtin Classes > Utility Classes > RexxQueue Class > push; Builtin Classes > Utility Classes > RexxQueue Class > queue; Builtin Classes > Utility Classes > RexxQueue Class > queued; Builtin Classes > Utility Classes > RexxQueue Class > say; Builtin Classes > Utility Classes > RexxQueue Class > set"
 ---
 
@@ -1269,4 +1269,34 @@ o~queue('x') => 98.901
 o~queued => 98.901
 o~say('x') => 98.901
 o~set('x') => 98.901
+```
+
+r[class.rexxqueue.deviation.206]
+The methods of `RexxQueue` that use the object's state are `delete`, `empty`,
+`get`, `init`, `lineIn`, `pull`, `push`, `queue`, `queued` and `set`. Each
+raises `SYNTAX 98.907` where it runs in a scope other than that of
+`RexxQueue`, as [the Object rule](r:class.object.deviation.206) says.
+`lineOut`, `makeArray` and `say` use none of the state and run wherever they are
+given. ooRexx runs the borrowed methods with the variables of the scope they
+run in: given to a plain object, `get` answers `NAMED_QUEUE`, most of the
+others raise `SYNTAX 98.901`, and `empty` ends the ooRexx process.
+
+```rexx
+call try .rexxQueue~method('GET')
+call try .rexxQueue~method('QUEUED')
+call try .rexxQueue~method('PUSH')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+```
+
+```output
+SYNTAX 98.907
+SYNTAX 98.907
+SYNTAX 98.907
 ```

@@ -228,6 +228,10 @@ mod method_rows;
 // The fields a `Package` object holds.
 mod package_state;
 
+// Which instance methods of the library's Rexx-written classes use their
+// object's state, and the scope check on entering one.
+mod library_checks;
+
 /// The exit code for a construct this crate does not implement.
 pub const NOT_IMPLEMENTED_EXIT: i32 = 120;
 
@@ -1496,11 +1500,14 @@ struct Interp {
     activities: scheduler::Activities,
     /// The programs the library bootstrap loaded, in load order.
     library_programs: Vec<ProgramId>,
-    /// The library classes whose instance methods check the scope they run
-    /// in on entry (`Interp::check_library_receiver`):
-    /// for each, the program and the range of its directives that the
-    /// `::CLASS` directive owns.
-    checked_methods: Vec<CheckedMethods>,
+    /// The library's Rexx-written classes and which of their instance
+    /// methods use their object's state, so check the scope they run in on
+    /// entry (`Interp::check_library_scope`).
+    library_checks: Option<library_checks::LibraryChecks>,
+    /// The library directive each `EXTERNAL` method identity of the library
+    /// program, and each copy of one, was installed from: a send to one
+    /// carries no directive of its own.
+    library_external_directives: FxHashMap<MethodId, usize>,
     /// The name a program compiled from method source text reports under.
     compiled_method_names: FxHashMap<ProgramId, Box<[u8]>>,
     /// Whether any object has been given a method of its own, which is what
@@ -2185,43 +2192,6 @@ fn external_trace_of(environment: &[(Vec<u8>, Vec<u8>)]) -> bool {
         .is_some_and(|(_, value)| value.eq_ignore_ascii_case(b"ON"))
 }
 
-/// The library classes whose instance methods are entered only on an
-/// instance of the class, running in the class's own scope: the class's name
-/// in upper case and the kind the error names (Deviation 206).
-const CHECKED_CLASSES: &[(&[u8], &str)] = &[(b"TIMESPAN", "TimeSpan"), (b"DATETIME", "DateTime")];
-
-/// One of [`CHECKED_CLASSES`] as the library loaded it.
-#[derive(Clone)]
-pub(crate) struct CheckedMethods {
-    /// The library program that declares the class.
-    pub(crate) program: ProgramId,
-    /// The directives that the class's `::CLASS` directive owns.
-    pub(crate) range: std::ops::Range<usize>,
-    /// The class's name in upper case.
-    pub(crate) class: &'static [u8],
-    /// The class's name as the error names it.
-    pub(crate) kind: &'static str,
-}
-
-/// The directives of `program` that its `::CLASS` named `class` (in upper
-/// case) owns: the ones after that directive and before the next `::CLASS`,
-/// or `None` where the program declares no such class.
-fn class_directives(program: &Program, class: &[u8]) -> Option<std::ops::Range<usize>> {
-    use correxxt_parse::DirectiveKind;
-    let directives = &program.directives;
-    let start = 1 + directives
-        .iter()
-        .position(|directive| match &directive.kind {
-            DirectiveKind::Class(declared) => declared.name.eq_ignore_ascii_case(class),
-            _ => false,
-        })?;
-    let end = directives[start..]
-        .iter()
-        .position(|directive| matches!(directive.kind, DirectiveKind::Class(_)))
-        .map_or(directives.len(), |offset| start + offset);
-    Some(start..end)
-}
-
 /// The directories `LD_LIBRARY_PATH` names in `environment`.
 ///
 /// The process loader read that variable before any interpreter existed, so a
@@ -2592,7 +2562,8 @@ impl Interp {
             pinning: pinning::Pinning::default(),
             activities: scheduler::Activities::new(thread_table),
             library_programs: Vec::new(),
-            checked_methods: Vec::new(),
+            library_checks: None,
+            library_external_directives: FxHashMap::default(),
             method_bodies: MethodBodies::default(),
             compiled_method_names: FxHashMap::default(),
             object_methods: false,
@@ -2927,24 +2898,12 @@ impl Interp {
         // can turn a miss into a hit and shadow an earlier answer.
         self.invalidate_rexx_class_cache();
         self.library_programs.push(program_id);
-        for &(class, kind) in CHECKED_CLASSES {
-            if self
-                .checked_methods
-                .iter()
-                .any(|checked| checked.class == class)
-            {
-                continue;
-            }
-            if let Some(range) = class_directives(&parsed, class) {
-                self.checked_methods.push(CheckedMethods {
-                    program: program_id,
-                    range,
-                    class,
-                    kind,
-                });
-            }
-        }
         let package = self.held_package_object(Package::Program(program_id));
+        if self.library_checks.is_none() {
+            self.library_checks = Some(library_checks::LibraryChecks::new(
+                program_id, &parsed, package,
+            ));
+        }
         // Rooted for the whole of the bootstrap: `call_context` is not walked
         // by the collector.
         self.roots.activity_mut().push_temp(package);
@@ -3742,7 +3701,10 @@ impl Interp {
                 pinning: _,
             activities,
             library_programs: _,
-            checked_methods: _,
+            // Class objects the library package holds for the interpreter's
+            // life.
+            library_checks: _,
+            library_external_directives: _,
             compiled_method_names: _,
             object_methods: _,
             // A lookup index holding objects it does not keep: a swept one
