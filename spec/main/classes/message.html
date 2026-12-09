@@ -1737,6 +1737,27 @@ again 42.3
 raised 97.1
 m~result(1) =&gt; 93.902
 </code></pre>
+<pre><code class="language-rexx">m = .t~new~start('run')
+do
+  say m~result
+catch syntax
+  say 'caught' rc
+end
+signal on syntax name s
+say m~result
+exit
+s: say 'trapped' rc sigl
+::class t
+::method run
+  signal on syntax name s
+  call inner
+  exit
+inner: return 1/0
+s: raise propagate
+</code></pre>
+<pre><code class="language-output">caught 42
+trapped 42 8
+</code></pre>
 <div class="rule" id="r-class.message.result.changed"><a href="#r-class.message.result.changed">[class.message.result.changed]</a></div>
 <p>The SYNTAX error that <code>result</code> raises again is made from the <code>CODE</code> and the
 <code>ADDITIONAL</code> that the object <code>errorCondition</code> answers holds at that time,
