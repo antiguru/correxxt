@@ -146,6 +146,33 @@ directive in the program would, and 168 for a string that is no directive
 (`SYNTAX 88.939`) or the empty string that comes before a colon (`SYNTAX
 88.908`).
 
+```rexx
+f = SysTempFileName('env-optstring-????.rex')
+call lineout f, "say 'ran'"
+call lineout f
+call refused "-o 'x:foo'" f
+call refused "-o '' ':x'" f
+call SysFileDelete f
+exit
+refused:
+  address system 'rexx' arg(1) with output stem out. error stem err.
+  say rc out.0
+  do i = 1 to err.0
+    if err.i~pos('Error 88.') = 1 then do
+      parse var err.i 'Error ' code ':'
+      say code
+    end
+  end
+  return
+```
+
+```output
+168 0
+88.939
+168 0
+88.908
+```
+
 ## The program
 
 r[env.invocation.program]
