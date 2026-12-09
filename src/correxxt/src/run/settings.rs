@@ -252,6 +252,11 @@ impl Interp {
     /// A `::CONSTANT` expression's level, which is stopped on its directive,
     /// is left as it stands.
     fn enter_first_clause(&mut self) -> bool {
+        if self.runs_empty_body() {
+            // The index names no instruction, so the frame has no clause.
+            self.enter_directive_clause(1);
+            return true;
+        }
         let activation = self.activation();
         if activation
             .cold
@@ -264,9 +269,7 @@ impl Interp {
             return false;
         };
         let Some(instruction) = body.instructions.first() else {
-            // The index names no instruction, so the frame has no clause.
-            self.enter_directive_clause(1);
-            return true;
+            return false;
         };
         let line = activation
             .plan
@@ -274,6 +277,22 @@ impl Interp {
         self.enter_directive_clause(line);
         self.activity.clause_state.current_clause_index = 0;
         true
+    }
+
+    /// Whether the running activation is a body with no clause, a method's or
+    /// a package prologue's. A `::CONSTANT` expression's level, which is
+    /// stopped on its directive, is not one.
+    fn runs_empty_body(&self) -> bool {
+        let activation = self.activation();
+        if activation
+            .cold
+            .as_deref()
+            .is_some_and(|cold| cold.directive_clause.is_some())
+        {
+            return false;
+        }
+        crate::activation::body_of(&activation.program, activation.body)
+            .is_some_and(|body| body.instructions.is_empty())
     }
 
     /// `<I<` on every way a traced routine activation can end, after any
@@ -300,10 +319,20 @@ impl Interp {
             .roots
             .activity_mut()
             .park(ending().into_iter().collect());
+        // An empty body ran no clause of its own, so both of its lines' frames
+        // report line 1 and no clause rather than the caller's clause.
+        let caller_clause = self.runs_empty_body().then(|| {
+            let saved = self.save_clause_state();
+            self.enter_directive_clause(1);
+            saved
+        });
         if entry == TraceEntry::External {
             self.trace_invocation_entry();
         }
         self.trace_invocation("<I<", &subject, &package);
+        if let Some(saved) = caller_clause {
+            self.restore_clause_state(saved);
+        }
         self.roots.activity_mut().release(parked);
     }
 

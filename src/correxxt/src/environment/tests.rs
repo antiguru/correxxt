@@ -698,16 +698,17 @@ exit
 }
 
 /// Runs `body`, which traces into a `collect` destination as `d`, followed by
-/// the directives `directives`, and answers the `TRACELINE` and the `LINE` of
-/// the frame of each `>I>` line.
-fn entry_frames(body: &str, directives: &str) -> Vec<String> {
+/// the directives `directives`, and answers the marker, the `TRACELINE` and
+/// the `LINE` of the frame of each `>I>` and `<I<` line.
+fn invocation_frames(body: &str, directives: &str) -> Vec<String> {
     let source = format!(
         "d = .collect~new\n.traceOutput~destination(d)\n{body}\n\
          .traceOutput~destination(.stderr)\ndo line over d~seen\n  say line\nend\nexit\n\
          ::class collect\n::method init\n  expose seen\n  seen = .array~new\n\
          ::method seen\n  expose seen\n  return seen\n::method lineout\n  expose seen\n\
-         \x20 use arg t\n  if pos('>I>', t~makeString) > 0 then do\n\
-         \x20   f = t['STACKFRAME']\n    seen~append('['f['TRACELINE']'] 'f['LINE'])\n  end\n\
+         \x20 use arg t\n  marker = left(strip(t~makeString), 3)\n\
+         \x20 if marker == '>I>' | marker == '<I<' then do\n\
+         \x20   f = t['STACKFRAME']\n    seen~append(marker '['f['TRACELINE']'] 'f['LINE'])\n  end\n\
          \x20 return 0\n{directives}"
     );
     let outcome = crate::run_program("/t.rex", source.into_bytes(), crate::Invocation::none());
@@ -717,30 +718,44 @@ fn entry_frames(body: &str, directives: &str) -> Vec<String> {
 }
 
 /// An announced body with no clause, a method's or a package prologue's, has
-/// a `>I>` frame with no `TRACELINE` and the line 1. The lines are the pinned
-/// oracle's for the same program.
+/// `>I>` and `<I<` frames with no `TRACELINE` and the line 1. The lines are
+/// the pinned oracle's for the same program.
 #[test]
 fn an_announced_body_with_no_clause_reports_no_clause_as_its_entry_frame() {
-    let frames = entry_frames(
+    let frames = invocation_frames(
         ".t~new~m\np = .package~new('x', .array~of('::options trace r', '::routine z'))",
         "::options trace r\n::class t\n::method m\n",
     );
-    assert_eq!(frames, ["[The NIL object] 1", "[The NIL object] 1"]);
+    assert_eq!(
+        frames,
+        [
+            ">I> [The NIL object] 1",
+            "<I< [The NIL object] 1",
+            ">I> [The NIL object] 1",
+            "<I< [The NIL object] 1",
+        ]
+    );
 }
 
 /// A body that its own `TRACE` announces reports its first clause as the
-/// `>I>` line's frame, here an `EXPOSE` before the `TRACE`. The lines are the
-/// pinned oracle's for the same program.
+/// `>I>` line's frame, here an `EXPOSE` before the `TRACE`, and its last
+/// clause as the `<I<` line's. The lines are the pinned oracle's for the same
+/// program.
 #[test]
 fn a_body_its_trace_instruction_announces_reports_its_first_clause() {
-    let frames = entry_frames(
+    let frames = invocation_frames(
         "x = .t~new~m\nx = .t~new~n",
         "::class t\n::method m\n  expose z\n  trace r\n  return 2\n\
          ::method n\n  trace r\n  return 3\n",
     );
     assert_eq!(
         frames,
-        ["[    27 *-* expose z] 27", "[    31 *-* trace r] 31"]
+        [
+            ">I> [    28 *-* expose z] 28",
+            "<I< [    30 *-* return 2] 30",
+            ">I> [    32 *-* trace r] 32",
+            "<I< [    33 *-* return 3] 33",
+        ]
     );
 }
 
