@@ -1,7 +1,7 @@
 ---
 element: "CommandHandler"
 kind: class
-deviations: [109]
+deviations: [109, 208]
 rexxref: "Builtin Classes > Utility Classes > CommandHandler Class; Builtin Classes > Utility Classes > CommandHandler Class > deregister (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > environments (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > handler (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > handlers (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > register (Class Method); Builtin Classes > Utility Classes > CommandHandler Class > command"
 ---
 
@@ -644,8 +644,9 @@ r[class.commandhandler.register.sends]
 that is not a string, and then `isA` with the class `CommandHandler` to the
 handler, each once and in that order; it sends nothing else, and a handler
 that does not answer true to `isA` is refused, whatever its class is. The
-handler does not get `command` or any other message when it is registered. In
-the example `isA` of a handler is overridden to say what it was asked.
+handler does not get `command` or any other message when it is registered
+(ooRexx also sends `==`: [Deviation 208](r:class.commandhandler.deviation.208)).
+In the example `isA` of a handler is overridden to say what it was asked.
 
 ```rexx
 .environment~log = ''
@@ -743,4 +744,34 @@ say .commandhandler~handler('spec_ch_dev109_reg')~isNil
 ECHO 1
 ECHO 0
 1
+```
+
+r[class.commandhandler.deviation.208]
+`register` tells a `.nil` handler apart by its identity and sends the handler
+no message for it ([the rule](r:class.commandhandler.register.sends)). ooRexx
+first sends the handler `==` with `.nil`, and refuses a handler whose `==`
+answers true with `SYNTAX 93.903`. `deregister` does send `==` with `.nil` to
+the handler in use, in both, and so refuses such a handler with `SYNTAX
+98.956`. In the example `==` answers true and logs its argument: the handler is
+registered, and `deregister` then refuses it.
+
+```rexx
+.environment~log = 'sent:'
+x = .commandhandler~register('spec_ch_dev208', .same~new)
+say 'registered' .commandhandler~handler('spec_ch_dev208')~class~id .environment~log
+signal on syntax name refused
+x = .commandhandler~deregister('spec_ch_dev208')
+exit
+refused: say 'refused' condition('o')~code .environment~log
+::class same inherit CommandHandler
+::method '=='
+  .environment~log = .environment~log '==' arg(1)~string
+  return 1
+::method command
+  return 0
+```
+
+```output
+registered SAME sent:
+refused 98.956 sent: == The NIL object
 ```

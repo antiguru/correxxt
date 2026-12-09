@@ -1919,3 +1919,12 @@ settings at the trap and in the FINALLY clauses on the way to it, unless the
 condition is a `SYNTAX` that a RAISE instruction raised
 ([rule](r:instr.interpret.deviation.207)). Ruled by the owner on 2026-12-08
 (#1389).
+
+## 208. CommandHandler~register and a handler's `==`
+
+`CommandHandler~register` tells a `.nil` handler apart by its identity and
+sends the handler no `==`. ooRexx sends the handler `==` with `.nil` first, so
+an override sees the comparison, and a handler whose `==` answers true is
+refused with `SYNTAX 93.903`
+([rule](r:class.commandhandler.deviation.208)). Ruled by the owner on
+2026-12-09 (#1457).
