@@ -12,13 +12,17 @@ name: Release assets
 #    of that tag does not;
 #  * by hand (`workflow_dispatch`) for a tag that already exists, to rebuild its assets.
 #
-# A pull request that changes this workflow or the staging script runs the builds as a dry run, on
-# its own commit, with `dry-run` in place of the tag; the tag check and the release are skipped.
+# A pull request that changes this workflow, the staging script, the release-plz setup or the
+# `correxxt` manifest (which lists the Debian package's files) runs the builds as a dry run, on its
+# own commit, with `dry-run` in place of the tag; the tag check and the release are skipped.
 #
-# The release is made as a draft when the tag has none, so that its notes are written before it is
-# published; one that exists, a published one included, gets the assets added or replaced. The
-# builds use no cache, take no secrets and have read access only; only the last job can write,
-# and it runs no code from the repository.
+# Immutable releases are on for this repository, so a published release takes no new assets. The
+# assets go to a draft: release-plz makes its release as one (`git_release_draft` in
+# `release-plz.toml`), and the last job makes one when the tag has none. A draft gets the assets
+# added or replaced; a published release is refused before anything is uploaded. The release is
+# left as a draft for the owner to publish once its notes are written. The builds use no cache,
+# take no secrets and have read access only; only the last job can write, and it runs no code
+# from the repository.
 
 permissions: {}
 
@@ -42,7 +46,10 @@ on:
     branches: [main]
     paths:
       - .github/workflows/release.yml
+      - .github/workflows/release-plz.yml
+      - release-plz.toml
       - scripts/stage-release.sh
+      - src/correxxt/Cargo.toml
 
 env:
   DRY_RUN: ${{ github.event_name == 'pull_request' }}
@@ -163,7 +170,7 @@ jobs:
         with:
           cache: false
       - name: Build
-        run: cargo build --release --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bin rexx --bin rxapi
+        run: cargo build --release --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bin rexx --bin rxapi --bin rxqueue --bin rxsubcom
       - name: Stage, check and pack
         shell: pwsh
         run: |
@@ -171,7 +178,7 @@ jobs:
           $tree = Join-Path $env:RUNNER_TEMP $name
           New-Item -ItemType Directory -Path "$tree/bin", "$tree/lib" | Out-Null
           Copy-Item -Recurse include "$tree/include"
-          Copy-Item target/release/rexx.exe, target/release/rxapi.exe "$tree/bin"
+          Copy-Item target/release/rexx.exe, target/release/rxapi.exe, target/release/rxqueue.exe, target/release/rxsubcom.exe "$tree/bin"
           foreach ($library in 'rexx', 'rexxapi') {
             Copy-Item "target/release/$library.dll" "$tree/bin"
             $import = @("target/release/$library.dll.lib", "target/release/$library.lib") |
@@ -228,15 +235,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Attaches every asset, and a SHA256SUMS file over them, to the tag's release. It checks out
-  # nothing and runs only `gh` and `sha256sum` on the files the jobs above made.
+  # Attaches every asset, and a SHA256SUMS file over them, to the tag's draft release. It checks
+  # out nothing and runs only `gh` and `sha256sum` on the files the jobs above made.
   publish:
     name: Attach to the release
     needs: [unix, windows, debian]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     permissions:
-      actions: read
       contents: write
     concurrency:
       group: release-assets-${{ inputs.tag || github.ref_name }}
@@ -246,17 +252,24 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - name: Fetch the assets of this run
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/dist
+      - name: Sum the assets
         run: |
-          gh run download "$GITHUB_RUN_ID" --pattern 'release-*' --dir "$RUNNER_TEMP/assets"
-          mkdir -p "$RUNNER_TEMP/dist"
-          find "$RUNNER_TEMP/assets" -type f -exec mv -t "$RUNNER_TEMP/dist" {} +
           cd "$RUNNER_TEMP/dist"
           sha256sum -- * > SHA256SUMS
           cat SHA256SUMS
-      - name: Make the draft release if the tag has none
+      - name: Make the draft release if the tag has none, and check that it is a draft
         run: |
           if ! gh release view "$TAG" > /dev/null 2>&1; then
             gh release create "$TAG" --verify-tag --draft --title "$TAG" --notes ""
+          fi
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != true ]; then
+            echo "::error::The release $TAG is published, and immutable releases take no new assets"
+            exit 1
           fi
       - name: Attach the assets
         run: gh release upload "$TAG" --clobber "$RUNNER_TEMP"/dist/*
