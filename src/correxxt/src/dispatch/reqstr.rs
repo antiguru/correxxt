@@ -654,6 +654,11 @@ pub(super) fn required_string_argument(
     value: ObjRef,
     position: usize,
 ) -> Result<ObjRef, Failure> {
+    // A string and a small integer are their own string value, which is
+    // the conversion's first answer for them.
+    if matches!(value.decode(), Decoded::SmallInt(_) | Decoded::Text(_)) {
+        return Ok(value);
+    }
     match interp.blamed_string_conversion(value)? {
         Some(text) => Ok(text),
         None => Err(Raised::argument_needs_a_string_value(position).into()),
@@ -667,6 +672,11 @@ pub(super) fn required_string_named_argument(
     value: ObjRef,
     argument: &'static str,
 ) -> Result<ObjRef, Failure> {
+    // A string and a small integer are their own string value, which is
+    // the conversion's first answer for them.
+    if matches!(value.decode(), Decoded::SmallInt(_) | Decoded::Text(_)) {
+        return Ok(value);
+    }
     match interp.blamed_string_conversion(value)? {
         Some(text) => Ok(text),
         None => Err(Raised::named_argument_needs_a_string_value(argument).into()),

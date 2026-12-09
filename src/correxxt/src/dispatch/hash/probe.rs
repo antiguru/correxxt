@@ -39,6 +39,19 @@ pub(super) fn probe_in(
     index: ObjRef,
 ) -> Result<(Store, Probe), Failure> {
     let keys = keys_of(interp, receiver);
+    probe_keyed(interp, receiver, half, store, index, keys)
+}
+
+/// [`probe_in`] for a receiver whose key protocol is `keys`.
+#[inline]
+pub(super) fn probe_keyed(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    half: Half,
+    store: Store,
+    index: ObjRef,
+    keys: Keys,
+) -> Result<(Store, Probe), Failure> {
     // String-value hash and index comparison never send, so that protocol
     // has a traversal of its own that carries no callback restart state.
     match keys {
