@@ -972,6 +972,21 @@ lineOut 0 READY [READY:]
 peer 780D0A
 [stderr]
 
+# StreamSocket~new with a Socket that has no peer raises SYNTAX 97.1.
+program
+signal on syntax
+ss = .StreamSocket~new(.Socket~new)
+say 'created' ss~class~id
+exit
+syntax: say 'syntax' condition('o')~code
+::requires 'socket.cls'
+::requires 'streamsocket.cls'
+----
+rc 0
+[stdout]
+syntax 97.1
+[stderr]
+
 # A blocking send nobody receives gives up at SO_SNDTIMEO and answers the
 # count it sent.
 program
