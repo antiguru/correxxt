@@ -311,7 +311,7 @@ fn is_trace_line(line: &[u8]) -> bool {
 /// the signal that the value it belongs to continues onto the next
 /// physical line.
 fn has_odd_quote_count(line: &[u8]) -> bool {
-    line.iter().filter(|&&b| b == b'"').count() % 2 == 1
+    error_text::has_odd_quotes(line)
 }
 
 /// One line of [`normalize_stderr`], for a line already known not to be a

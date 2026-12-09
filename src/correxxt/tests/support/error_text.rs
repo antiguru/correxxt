@@ -73,12 +73,14 @@ pub fn cut_announcement_texts(bytes: &[u8]) -> Vec<u8> {
 /// A message text can hold a line end where an insert does, such as the
 /// string value of an object that names a line end: the lines it spans after
 /// the report line belong to the text and are dropped with it. A value taken
-/// from the program is inserted in double quotes, and the text around it holds
-/// quotes in pairs, so a report line whose text leaves a quote open goes on
-/// past its line end, up to and including the line that closes the quote. A
-/// line with the structure of a report, traceback, trace or `+++` line is
-/// never taken as part of a text, so an insert that holds an odd number of
-/// quotes drops at most the unstructured lines up to the next such line.
+/// from the program is inserted in double quotes, the text around it holds
+/// quotes in pairs, and a text ends with a period. So a text goes on past a
+/// line end while the quotes it has shown so far leave one open and the line
+/// does not end with a period, and it ends at the first line that closes the
+/// quote or ends with a period. A one-line text whose insert holds an odd
+/// number of quotes ends at its own period, so the lines after it are
+/// compared. A line with the structure of a report, traceback, trace or `+++`
+/// line is never taken as part of a text.
 fn cut(bytes: &[u8], announcements: bool) -> Vec<u8> {
     let had_trailing_newline = bytes.last() == Some(&b'\n');
     let mut lines: Vec<&[u8]> = bytes.split(|&b| b == b'\n').collect();
@@ -86,13 +88,15 @@ fn cut(bytes: &[u8], announcements: bool) -> Vec<u8> {
         lines.pop();
     }
     let mut out: Vec<Vec<u8>> = Vec::new();
+    // Whether the text of the last report line goes on past its line end.
     let mut open_quote = false;
     for line in lines {
         if open_quote && !is_structured_line(line) {
-            open_quote = !has_odd_quotes(line);
+            open_quote = !has_odd_quotes(line) && !line.ends_with(b".");
             continue;
         }
-        open_quote = report_text(line).is_some_and(has_odd_quotes);
+        open_quote =
+            report_text(line).is_some_and(|text| has_odd_quotes(text) && !text.ends_with(b"."));
         if is_built_in_frame_line(line) {
             continue;
         }
@@ -145,7 +149,7 @@ fn announcement_without_text(line: &[u8]) -> Vec<u8> {
 }
 
 /// Whether `bytes` holds an odd number of double quotes.
-fn has_odd_quotes(bytes: &[u8]) -> bool {
+pub fn has_odd_quotes(bytes: &[u8]) -> bool {
     !bytes
         .iter()
         .filter(|&&b| b == b'"')
@@ -158,7 +162,9 @@ fn has_odd_quotes(bytes: &[u8]) -> bool {
 /// or traceback line, which is a six-wide field of blanks or a right-aligned
 /// line number, a blank, and a three-character tag (`*-*`, `+++`, or `>`, a
 /// character and `>`, or `<`, a character and `<`) that ends the line or is
-/// followed by a blank (`r[instr.trace.line]`).
+/// followed by a blank (`r[instr.trace.line]`). The tags matched are
+/// deliberately wider than the set of trace flags: this only decides where a
+/// text stops, and stopping early leaves a line compared.
 fn is_structured_line(line: &[u8]) -> bool {
     if report_text(line).is_some() || line.starts_with(b"+++") {
         return true;
@@ -366,12 +372,7 @@ mod tests {
             b"       >V>   Y => \"1\"",
             b"+++ note",
         ] {
-            let open = [
-                &b"Error 97.1:  Text \"a\"b\".\nlost\n"[..],
-                structured,
-                b"\n",
-            ]
-            .concat();
+            let open = [&b"Error 97.1:  Text \"1\nlost\n"[..], structured, b"\n"].concat();
             let expected = [&b"Error 97.1:\n"[..], &cut_error_texts(structured), b"\n"].concat();
             assert_eq!(
                 cut_error_texts(&open),
@@ -383,6 +384,22 @@ mod tests {
         // A report line whose quotes pair up ends at its line end.
         let closed = b"Error 97.1:  Text \"a\".\nnext\n";
         assert_eq!(cut_error_texts(closed), b"Error 97.1:\nnext\n".to_vec());
+        // A one-line text whose insert holds an odd number of quotes ends at
+        // its period: the lines after it are compared.
+        let odd = |after: &[u8]| {
+            [
+                &b"Error 97.1:  Method \"FOO\" not found in object \"a\"b\".\n"[..],
+                after,
+            ]
+            .concat()
+        };
+        let a = odd(b"result line A\nPassed 10\n");
+        let b = odd(b"result line X\nFailed 3\n");
+        assert_ne!(cut_report_lines(&a), cut_report_lines(&b));
+        assert_ne!(cut_error_texts(&a), cut_error_texts(&b));
+        // An insert line that ends with a period ends the text there.
+        let period = b"Error 97.1:  Text \"1\n2.\nnext\n";
+        assert_eq!(cut_error_texts(period), b"Error 97.1:\nnext\n".to_vec());
     }
 
     /// Two outputs that differ only by the traceback line of a built-in
