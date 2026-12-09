@@ -1,3 +1,3 @@
 # The oracle's outcomes of corpus/lang/send_new_init_fails.rex program, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-5	214	6f92ba028e598edf	rc 214, stdout 2 lines, stderr 4 lines
+5	214	493d60e8eed9eae3	rc 214, stdout 2 lines, stderr 4 lines

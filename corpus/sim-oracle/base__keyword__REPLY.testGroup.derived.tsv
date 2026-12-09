@@ -1,10 +1,9 @@
 # The oracle's outcomes of base/keyword/REPLY.testGroup derived, 30 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-7	0	0e63c601c289284b	pass, assertions 9, rc 0, last started TEST_REPLY__CODE_RETURN, failing []
-7	0	8e23be8756ecc6a9	pass, assertions 10, rc 0, last started TEST_REPLY__CODE_RETURN, failing []
-5	0	85be175a884c8285	pass, assertions 14, rc 0, last started TEST_REPLY__CODE_RETURN, failing []
-4	0	a378cd4574fc55be	pass, assertions 13, rc 0, last started TEST_REPLY__CODE_RETURN, failing []
-3	0	e2c69219e8255958	pass, assertions 15, rc 0, last started TEST_REPLY__CODE_RETURN, failing []
-2	0	3697e46b8a289606	pass, assertions 8, rc 0, last started TEST_REPLY__CODE_RETURN, failing []
-1	0	7bc810b5ae5cb96f	pass, assertions 16, rc 0, last started TEST_REPLY__CODE_RETURN, failing []
+10	0	8e23be8756ecc6a9	pass, assertions 10, rc 0, last started TEST_REPLY__CODE_RETURN, failing []
+9	0	0e63c601c289284b	pass, assertions 9, rc 0, last started TEST_REPLY__CODE_RETURN, failing []
+5	0	e2c69219e8255958	pass, assertions 15, rc 0, last started TEST_REPLY__CODE_RETURN, failing []
+3	0	85be175a884c8285	pass, assertions 14, rc 0, last started TEST_REPLY__CODE_RETURN, failing []
+1	0	a378cd4574fc55be	pass, assertions 13, rc 0, last started TEST_REPLY__CODE_RETURN, failing []
 1	0	cac0a446d30b766c	pass, assertions 11, rc 0, last started TEST_REPLY__CODE_RETURN, failing []
+1	0	3697e46b8a289606	pass, assertions 8, rc 0, last started TEST_REPLY__CODE_RETURN, failing []

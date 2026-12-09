@@ -1,3 +1,3 @@
 # The oracle's outcomes of corpus/lang/throw_message_state.rex program, 5 runs, written under REXX_SIM_ORACLE_REFRESH=1.
 # count, status, digest of the compared descriptors, key.
-5	0	059b82c5d70d58fb	rc 0, stdout 6 lines, stderr 3 lines
+5	0	496968e14817afaa	rc 0, stdout 6 lines, stderr 3 lines
