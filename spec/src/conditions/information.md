@@ -269,19 +269,18 @@ h: say arg(1)~hasindex('ADDITIONAL')
 ```
 
 r[cond.information.object.unpositioned]
-A condition that no level of Rexx code positions has no `POSITION`, `PROGRAM`
-or `PACKAGE` entry, so its object answers `.nil` for `POSITION` and `PROGRAM`,
-as its [report](r:cond.index.syntax) names no program or line
-([the text rule](r:conv.error.text)). No level positions a SYNTAX that RAISE
-PROPAGATE passes on out of the last level of an activity that
-[`start`](r:class.message.start) began, from the method or from an internal
-routine of it, as there is no caller to raise it again in, nor a SYNTAX that
-such a method raises before its first clause runs, as a `SYNTAX 5` raised for
-want of resources to run its body is. The first example shows a message's
-[`errorCondition`](r:class.message.errorcondition) for the first case. A
-built-in method that `start` began, with no Rexx code in its activity, raises
-a condition with no `POSITION` or `PACKAGE` either, and its `PROGRAM` is the
-null string, as the second example shows.
+A condition that no level of Rexx code positions has no `POSITION` or
+`PACKAGE` entry. It has no `PROGRAM` entry either, so its object answers `.nil`
+for `POSITION` and `PROGRAM`, as its [report](r:cond.index.syntax) names no
+program or line ([the text rule](r:conv.error.text)), unless none of the levels
+it left was Rexx code: a built-in method that [`start`](r:class.message.start)
+began, with no Rexx code in its activity, gives a `PROGRAM` that is the null
+string, as the second example shows. No level positions a SYNTAX that RAISE
+PROPAGATE passes on out of the last level of an activity that `start` began,
+from the method or from an internal routine of it, as there is no caller to
+raise it again in, nor a SYNTAX that such a method raises before its first
+clause runs, as a `SYNTAX 5` raised for want of resources to run its body is. The first example shows a message's
+[`errorCondition`](r:class.message.errorcondition) for the first case.
 
 ```rexx
 m = .message~new(.t~new, 'm')
