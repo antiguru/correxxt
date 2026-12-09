@@ -1652,6 +1652,13 @@ settings at the trap and in the FINALLY clauses on the way to it, unless the
 condition is a <code>SYNTAX</code> that a RAISE instruction raised
 (<a href="instructions/interpret.html#r-instr.interpret.deviation.207">rule</a>). Ruled by the owner on 2026-12-08
 (#1389).</p>
+<h2 id="208-commandhandlerregister-and-a-handlers-"><a class="header" href="#208-commandhandlerregister-and-a-handlers-">208. CommandHandler~register and a handler's <code>==</code></a></h2>
+<p><code>CommandHandler~register</code> tells a <code>.nil</code> handler apart by its identity and
+sends the handler no <code>==</code>. ooRexx sends the handler <code>==</code> with <code>.nil</code> first, so
+an override sees the comparison, and a handler whose <code>==</code> answers true is
+refused with <code>SYNTAX 93.903</code>
+(<a href="classes/commandhandler.html#r-class.commandhandler.deviation.208">rule</a>). Ruled by the owner on
+2026-12-09 (#1457).</p>
 
                     </main>
 

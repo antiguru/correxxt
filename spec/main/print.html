@@ -86185,7 +86185,7 @@ after its end: 1 1 1
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="commandhandler"><a class="header" href="#commandhandler">CommandHandler</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; CommandHandler Class; Builtin Classes &gt; Utility Classes &gt; CommandHandler Class &gt; deregister (Class Method); Builtin Classes &gt; Utility Classes &gt; CommandHandler Class &gt; environments (Class Method); Builtin Classes &gt; Utility Classes &gt; CommandHandler Class &gt; handler (Class Method); Builtin Classes &gt; Utility Classes &gt; CommandHandler Class &gt; handlers (Class Method); Builtin Classes &gt; Utility Classes &gt; CommandHandler Class &gt; register (Class Method); Builtin Classes &gt; Utility Classes &gt; CommandHandler Class &gt; command</p>
-<p class="deviations">Deviations: D109</p>
+<p class="deviations">Deviations: D109, D208</p>
 <p>A command that a program sends to an environment is run by whatever the
 environment is. <code>CommandHandler</code> is the mixin class for environments written
 in Rexx: an object whose class inherits it, registered under a name, receives
@@ -86569,6 +86569,36 @@ FAILURE 30
 .commandhandler~deregister(.nil) 93.911
 .commandhandler~deregister('') 93.911
 </code></pre>
+<div class="rule" id="r-class.commandhandler.deregister.sends"><a href="classes/commandhandler.html#r-class.commandhandler.deregister.sends">[class.commandhandler.deregister.sends]</a></div>
+<p><code>deregister</code> sends the handler in use <code>==</code> with <code>.nil</code>, and where that answers
+true it raises <code>SYNTAX 98.956</code>, as for a name that is not the name of an
+environment. In the example the handler's <code>==</code> answers
+false while it is registered and true when <code>deregister</code> asks.</p>
+<pre><code class="language-rexx">h = .flip~new
+x = .commandhandler~register('spec_ch_dereg_eq', h)
+h~log = 'sent:'
+h~answer = 1
+signal on syntax name refused
+x = .commandhandler~deregister('spec_ch_dereg_eq')
+say 'not reached'
+exit
+refused: say 'refused' condition('o')~code h~log
+::class flip inherit CommandHandler
+::attribute log
+::attribute answer
+::method init
+  expose log answer
+  log = ''
+  answer = 0
+::method '=='
+  expose log answer
+  log = log '==' arg(1)~string
+  return answer
+::method command
+  return 0
+</code></pre>
+<pre><code class="language-output">refused 98.956 sent: == The NIL object
+</code></pre>
 <div class="rule" id="r-class.commandhandler.handler"><a href="classes/commandhandler.html#r-class.commandhandler.handler">[class.commandhandler.handler]</a></div>
 <p><code>handler(name)</code> answers the handler in use for the environment <code>name</code>, the one
 that a command sent to it would reach, and <code>.nil</code> when there is no environment
@@ -86762,8 +86792,9 @@ ECHO
 that is not a string, and then <code>isA</code> with the class <code>CommandHandler</code> to the
 handler, each once and in that order; it sends nothing else, and a handler
 that does not answer true to <code>isA</code> is refused, whatever its class is. The
-handler does not get <code>command</code> or any other message when it is registered. In
-the example <code>isA</code> of a handler is overridden to say what it was asked.</p>
+handler does not get <code>command</code> or any other message when it is registered
+(ooRexx also sends <code>==</code>: <a href="classes/commandhandler.html#r-class.commandhandler.deviation.208">Deviation 208</a>).
+In the example <code>isA</code> of a handler is overridden to say what it was asked.</p>
 <pre><code class="language-rexx">.environment~log = ''
 n = .named~new
 h = .picky~new
@@ -86847,6 +86878,32 @@ say .commandhandler~handler('spec_ch_dev109_reg')~isNil
 ECHO 1
 ECHO 0
 1
+</code></pre>
+<div class="rule" id="r-class.commandhandler.deviation.208"><a href="classes/commandhandler.html#r-class.commandhandler.deviation.208">[class.commandhandler.deviation.208]</a></div>
+<p><code>register</code> tells a <code>.nil</code> handler apart by its identity and sends the handler
+no message for it (<a href="classes/commandhandler.html#r-class.commandhandler.register.sends">the rule</a>). ooRexx
+first sends the handler <code>==</code> with <code>.nil</code>, and refuses a handler whose <code>==</code>
+answers true with <code>SYNTAX 93.903</code>. <code>deregister</code> sends <code>==</code> with <code>.nil</code> to the
+handler in use and refuses it with <code>SYNTAX 98.956</code> where that answers true
+(<a href="classes/commandhandler.html#r-class.commandhandler.deregister.sends">the rule</a>). In the example <code>==</code>
+answers true and logs its argument: the handler is registered, and
+<code>deregister</code> then refuses it.</p>
+<pre><code class="language-rexx">.environment~log = 'sent:'
+x = .commandhandler~register('spec_ch_dev208', .same~new)
+say 'registered' .commandhandler~handler('spec_ch_dev208')~class~id .environment~log
+signal on syntax name refused
+x = .commandhandler~deregister('spec_ch_dev208')
+exit
+refused: say 'refused' condition('o')~code .environment~log
+::class same inherit CommandHandler
+::method '=='
+  .environment~log = .environment~log '==' arg(1)~string
+  return 1
+::method command
+  return 0
+</code></pre>
+<pre><code class="language-output">registered SAME sent:
+refused 98.956 sent: == The NIL object
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="nativecommandhandler"><a class="header" href="#nativecommandhandler">NativeCommandHandler</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; command; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; kind; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; name</p>
@@ -141408,6 +141465,13 @@ settings at the trap and in the FINALLY clauses on the way to it, unless the
 condition is a <code>SYNTAX</code> that a RAISE instruction raised
 (<a href="instructions/interpret.html#r-instr.interpret.deviation.207">rule</a>). Ruled by the owner on 2026-12-08
 (#1389).</p>
+<h2 id="208-commandhandlerregister-and-a-handlers-"><a class="header" href="#208-commandhandlerregister-and-a-handlers-">208. CommandHandler~register and a handler's <code>==</code></a></h2>
+<p><code>CommandHandler~register</code> tells a <code>.nil</code> handler apart by its identity and
+sends the handler no <code>==</code>. ooRexx sends the handler <code>==</code> with <code>.nil</code> first, so
+an override sees the comparison, and a handler whose <code>==</code> answers true is
+refused with <code>SYNTAX 93.903</code>
+(<a href="classes/commandhandler.html#r-class.commandhandler.deviation.208">rule</a>). Ruled by the owner on
+2026-12-09 (#1457).</p>
 
                     </main>
 
