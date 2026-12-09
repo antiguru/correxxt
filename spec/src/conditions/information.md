@@ -135,8 +135,8 @@ of the class library, raised itself.
 [the thrown rule](r:cond.information.object.thrown) says.
 `STACKFRAMES` and `TRACEBACK` are lists with one item for each active level of Rexx code at
 that time, the main program's included. Whether a built-in method has a level
-is not specified ([the built-in rule](r:class.stackframe.builtin)), and the text
-of a traceback line is not specified. `ADDITIONAL` is present for a SYNTAX, NOMETHOD, NOSTRING or
+is not specified ([the built-in rule](r:class.stackframe.builtin)), and a traceback
+line is the level's [trace line](r:class.stackframe.traceline). `ADDITIONAL` is present for a SYNTAX, NOMETHOD, NOSTRING or
 NOTREADY that the interpreter raised. A condition that a RAISE instruction
 raised has `POSITION`, and has `ADDITIONAL` exactly when the instruction gave
 one, whatever the name of the condition, as
