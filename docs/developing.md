@@ -258,6 +258,13 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
 * release-plz opens the release pull request with `GITHUB_TOKEN`, whose events start no
   workflows, so its required checks do not run by themselves. Before merging, run `test.yml` on
   its branch from the Actions tab, or close and reopen it.
+* `.github/workflows/release.yml` builds the release's binaries and attaches them to its GitHub
+  release with a `SHA256SUMS` file: an archive for each supported platform (Linux on x86-64 and
+  32-bit x86, macOS 15 on Apple silicon, Windows x64), packed by `scripts/stage-release.sh` on
+  Linux and macOS, and the Debian package with its debug symbols package. release-plz's own tag
+  starts no workflow, so `release-plz.yml` calls it once a release is made. A tag pushed by a
+  person starts it too, and makes a draft release when the tag has none; it can also be run by
+  hand for an existing tag, which replaces that tag's assets.
 * The version in the release pull request is a proposal. release-plz reads only the crates' API
   and the commits under their directories, so a change of behaviour recorded only in `spec/` or the
   user guide needs the version and `CHANGELOG.md` edited by hand.
