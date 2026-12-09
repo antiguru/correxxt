@@ -1766,12 +1766,12 @@ which Rexx code may have changed, as RAISE SYNTAX with them would make it: the
 <code>ADDITIONAL</code> that was removed is an empty array in that copy; <code>DESCRIPTION</code>
 stays. The object <code>errorCondition</code> answers keeps exactly what the program put
 there (<a href="#r-class.message.errorcondition.fixed">fixed</a>).
-<code>result</code> raises <code>SYNTAX 93.900</code> instead when the <code>CODE</code> is not a string that
+<code>result</code> raises <code>SYNTAX 93.983</code> instead when the <code>CODE</code> is not a string that
 names an error number of RAISE SYNTAX, an instance of a subclass of String
 included, or is missing, and when the
 <code>ADDITIONAL</code> is not an instance of <code>Array</code>; the <code>CODE</code> is checked first. A
 <code>CODE</code> that names no error that has a message raises <code>SYNTAX 98.941</code>, as RAISE
-SYNTAX does. The text of the 93.900 is not specified.</p>
+SYNTAX does.</p>
 <pre><code class="language-rexx">call test 'rc', "e~remove('RC'); e~remove('ERRORTEXT')"
 call test 'message', "e['MESSAGE'] = 'mine'"
 call test 'code', "e['CODE'] = '40.1'"
@@ -1812,12 +1812,12 @@ caught:
 message 42.3 42 1 1 0 []
 code 40.1 40 1 0 0 []
 additional 40.1 40 1 0 1 []
-notarray 93.900 93 1 0 1 []
-list 93.900 93 1 0 1 []
-badcode 93.900 93 1 0 1 []
-mutable 93.900 93 1 0 1 []
-subclass 93.900 93 1 0 1 []
-nocode 93.900 93 1 0 1 []
+notarray 93.983 93 1 0 2 []
+list 93.983 93 1 0 2 []
+badcode 93.983 93 1 0 2 []
+mutable 93.983 93 1 0 2 []
+subclass 93.983 93 1 0 2 []
+nocode 93.983 93 1 0 2 []
 unknown 98.941 98 1 0 1 []
   naming 42.999
 removed 42.3 42 1 1 0 []
@@ -2493,7 +2493,7 @@ messageComplete override
 <p>The <code>CODE</code> that <a href="#r-class.message.result.changed">the changed condition rule</a>
 reads may be any instance of String that names an error number, a number an
 operator made included: <code>40.1 + 0</code> is the code <code>40.1</code> here. ooRexx raises
-<code>SYNTAX 93.900</code> for such a number, whose internal form is a number object
+<code>SYNTAX 93.983</code> for such a number, whose internal form is a number object
 rather than a string (<a href="../deviations.html">Deviation 173</a>).</p>
 <pre><code class="language-rexx">m = .message~new(.t~new, 'boom')
 m~start

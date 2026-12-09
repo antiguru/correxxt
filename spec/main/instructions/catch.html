@@ -724,6 +724,40 @@ say symbol('other')
 <pre><code class="language-output">42.3 CATCH
 LIT
 </code></pre>
+<div class="rule" id="r-instr.catch.frames"><a href="#r-instr.catch.frames">[instr.catch.frames]</a></div>
+<p>The condition object that a CATCH clause takes describes the level that runs
+the block as it stood when the condition was raised, as <a href="finally.html#r-instr.finally.frames">for a FINALLY
+clause</a>: its <code>StackFrame</code> in <code>STACKFRAMES</code>, and its
+line in <code>TRACEBACK</code>, name the clause the condition was raised in, or the clause
+whose call or message it left, indented as that clause is, however many blocks
+inside the block of the CATCH clause it is.</p>
+<pre><code class="language-rexx">do
+  do
+    do
+      x = 1/0
+    end
+  end
+catch c = syntax
+  say c~traceback~firstItem
+end
+do
+  do
+    call r
+  finally
+    nop
+  end
+catch c = syntax
+  do frame over c~stackframes
+    say frame~traceline
+  end
+end
+exit
+r: raise syntax 40.1 array('r')
+</code></pre>
+<pre><code class="language-output">     4 *-*       x = 1/0
+    22 *-*       raise syntax 40.1 array('r')
+    12 *-*     call r
+</code></pre>
 <h2 id="tracing"><a class="header" href="#tracing">Tracing</a></h2>
 <div class="rule" id="r-instr.catch.trace"><a href="#r-instr.catch.trace">[instr.catch.trace]</a></div>
 <p>A CATCH clause is traced only when it catches, as the whole clause, its

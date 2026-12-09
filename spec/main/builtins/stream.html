@@ -177,7 +177,7 @@
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: D34, D49, D55, D57, D59, D62, D74, D79, D98, D100, D145, D167, D168, D171</p>
+<p class="deviations">Deviations: D49, D55, D57, D59, D62, D74, D79, D98, D100, D145, D167, D168, D171</p>
 <p>STREAM asks a <a href="index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -1064,8 +1064,7 @@ stream(f, 'c', 'query position bogus')           =&gt; 93.0
 <h2 id="asking-about-the-file"><a class="header" href="#asking-about-the-file">Asking about the file</a></h2>
 <div class="rule" id="r-bif.stream.query.exists"><a href="#r-bif.stream.query.exists">[bif.stream.query.exists]</a></div>
 <p><code>QUERY EXISTS</code> answers the full name of the file, as
-<a href="qualify.html#r-bif.qualify.relative">QUALIFY</a> makes it (see <a href="#r-bif.stream.deviation.34">Deviation
-34</a>), if it exists, and the null string if not. A
+<a href="qualify.html#r-bif.qualify.relative">QUALIFY</a> makes it, if it exists, and the null string if not. A
 directory is not a file for it, and the answer for one is the null string. It
 does not create the file, and it does not depend on the stream being open. For
 a standard stream the answer is its name: <code>STDIN</code>, <code>STDOUT</code> or <code>STDERR</code>.</p>
@@ -1315,27 +1314,6 @@ READY:
 first
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-bif.stream.deviation.34"><a href="#r-bif.stream.deviation.34">[bif.stream.deviation.34]</a></div>
-<p>In a stream's name, as in every name correxxt qualifies, each <code>..</code> removes
-exactly the one component before it, however the component was written, so
-<code>.b/../c</code> names the file <code>c</code> beside the directory <code>.b</code>. ooRexx removes none
-after a doubled slash and two after a component that starts with a period, so
-its stream can be a different file.</p>
-<pre><code class="language-rexx">address system 'mktemp -d' with output stem t.
-base = t.1
-call sysmkdir base || '/.b'
-f = base || '/c'
-call charout f, 'abc'
-call charout f
-g = base || '/.b/../c'
-say (stream(g, 'c', 'query exists') == f) chars(g) charin(g, 1, 3)
-call stream g, 'c', 'close'
-call sysfiledelete f
-call sysrmdir base || '/.b'
-call sysrmdir base
-</code></pre>
-<pre><code class="language-output">1 3 abc
-</code></pre>
 <div class="rule" id="r-bif.stream.deviation.49"><a href="#r-bif.stream.deviation.49">[bif.stream.deviation.49]</a></div>
 <p>On a stream open for reading and writing, a relative <code>SEEK</code> with <code>READ</code> moves
 from the read position, and one with <code>WRITE</code> from the write position, whatever

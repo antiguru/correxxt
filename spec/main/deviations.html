@@ -394,11 +394,10 @@ stay. The order is not specified for the methods that <code>methods</code> and
 <code>SysDumpVariables</code> list, and for the entries that the interpreter itself puts
 in <code>.environment</code> and <code>.local</code>; the entries that a program puts there follow
 the order above.</p>
-<h2 id="34--in-a-file-name"><a class="header" href="#34--in-a-file-name">34. <code>..</code> in a file name</a></h2>
-<p>In every name correxxt qualifies (QUALIFY, streams, <code>.File</code> and the
-RexxUtil path arguments), each <code>..</code> removes exactly the one component before
-it. ooRexx removes none after a doubled slash and two after a component that
-starts with a period, so its answer can name a different file.</p>
+<h2 id="34-withdrawn"><a class="header" href="#34-withdrawn">34. Withdrawn</a></h2>
+<p><code>..</code> in a file name: in every name correxxt qualifies, each <code>..</code> removes
+exactly the one component before it, as ooRexx does since r13878 (upstream bug
+#2209).</p>
 <h2 id="35-withdrawn"><a class="header" href="#35-withdrawn">35. Withdrawn</a></h2>
 <p>HANDLE: streams: a <code>HANDLE:n</code> stream reads and writes descriptor <code>n</code> for every
 <code>n</code>, as ooRexx does since upstream bug #2166, ruled by the owner on 2026-11-21
@@ -1249,7 +1248,7 @@ such as <code>3.5</code> and <code>'0'</code>. The same test decides whether the
 directory: correxxt reports it for any instance of String, where ooRexx
 reports none for a number such as <code>2 + 3</code> or <code>12</code>. So does whether <code>Message~result</code> takes
 the <code>CODE</code> of a changed SYNTAX condition object: correxxt takes any instance of String
-that names an error number, where ooRexx raises <code>SYNTAX 93.900</code> for a number an
+that names an error number, where ooRexx raises <code>SYNTAX 93.983</code> for a number an
 operator made, such as <code>40.1 + 0</code>. So does whether a condition object that the
 native API's <code>ThrowObject</code> throws, and that nothing takes, is reported as
 <code>SYNTAX 4.901</code> with its description: correxxt does so for a description that is
@@ -1260,7 +1259,7 @@ instance of a subclass of String, which <code>IsString</code> refuses, is <code>
 both. <code>THROW</code> converts its description, and reports <code>4.901</code> on both. So does
 whether the native API's <code>Throw</code> takes
 a number as its description: correxxt takes one, where ooRexx raises
-<code>SYNTAX 93.900</code> for a number such as <code>1 + 2</code>. Ruled by the
+<code>SYNTAX 93.982</code> for a number such as <code>1 + 2</code>. Ruled by the
 owner on 2026-11-21 (#891), and for THROW on 2026-11-29, narrowed to <code>ThrowObject</code>
 on 2026-12-03 (#1241).</p>
 <h2 id="174-an-operand-made-by-an-operation-takes-part-with-the-digits-it-shows"><a class="header" href="#174-an-operand-made-by-an-operation-takes-part-with-the-digits-it-shows">174. An operand made by an operation takes part with the digits it shows</a></h2>

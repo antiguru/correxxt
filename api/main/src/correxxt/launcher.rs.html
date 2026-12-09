@@ -137,8 +137,8 @@
 <a href=#137 id=137 data-nosnippet>137</a>///
 <a href=#138 id=138 data-nosnippet>138</a>/// **The byte looked at can lie past the string.** The launcher reads it out of
 <a href=#139 id=139 data-nosnippet>139</a>/// `argv`'s memory, where an empty or all-blank string is followed by its
-<a href=#140 id=140 data-nosnippet>140</a>/// terminator and the next word: `-o '' ':x'` sends the empty string (93.900,
-<a href=#141 id=141 data-nosnippet>141</a>/// argument 2 must not be empty).
+<a href=#140 id=140 data-nosnippet>140</a>/// terminator and the next word: `-o '' ':x'` sends the empty string, which
+<a href=#141 id=141 data-nosnippet>141</a>/// raises 88.908.
 <a href=#142 id=142 data-nosnippet>142</a></span><span class="kw">fn </span>options_directive(rest: <span class="kw-2">&amp;</span>[Vec&lt;u8&gt;]) -&gt; Vec&lt;u8&gt; {
 <a href=#143 id=143 data-nosnippet>143</a>    <span class="kw">let </span>text = <span class="kw-2">&amp;</span>rest[<span class="number">0</span>];
 <a href=#144 id=144 data-nosnippet>144</a>    <span class="kw">let </span>first = text

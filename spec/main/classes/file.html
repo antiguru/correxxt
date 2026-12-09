@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="file"><a class="header" href="#file">File</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; File Class; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; listRoots (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; searchPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; temporaryPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; absoluteFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; absolutePath; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canRead; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canWrite; Builtin Classes &gt; Utility Classes &gt; File Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; delete; Builtin Classes &gt; Utility Classes &gt; File Class &gt; exists; Builtin Classes &gt; Utility Classes &gt; File Class &gt; extension; Builtin Classes &gt; Utility Classes &gt; File Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; File Class &gt; init; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isDirectory; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isHidden; Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastAccessed (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastModified (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; length; Builtin Classes &gt; Utility Classes &gt; File Class &gt; list; Builtin Classes &gt; Utility Classes &gt; File Class &gt; listFiles; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDir; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDirs; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; File Class &gt; name; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parent; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parentFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; path; Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; renameTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setReadOnly; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setWritable; Builtin Classes &gt; Utility Classes &gt; File Class &gt; string; Builtin Classes &gt; Utility Classes &gt; Orderable Class &gt; Comparison Methods</p>
-<p class="deviations">Deviations: D34, D109, D118, D126, D137, D183</p>
+<p class="deviations">Deviations: D109, D118, D126, D137, D183</p>
 <p>A <code>File</code> holds a path, and its methods ask about or change the file or
 directory that the path names. The path may name something that does not
 exist: the methods look at the file system when they are called.
@@ -530,8 +530,7 @@ and a later change of the current directory does not change it. It is what
 <a href="../builtins/qualify.html#r-bif.qualify.relative">QUALIFY</a> answers for the path at that moment: an
 absolute path is <a href="../builtins/qualify.html#r-bif.qualify.normal">cleaned up</a> and a relative one is
 qualified against the current directory, the empty path has the empty string as
-its absolute path (<a href="../builtins/qualify.html#r-bif.qualify.null">the null rule</a>), and <code>..</code> follows
-<a href="#r-class.file.deviation.34">Deviation 34</a>. <code>absoluteFile</code> of an absolute <code>File</code>
+its absolute path (<a href="../builtins/qualify.html#r-bif.qualify.null">the null rule</a>). <code>absoluteFile</code> of an absolute <code>File</code>
 holds the same path.</p>
 <pre><code class="language-rexx">here = directory()
 say .file~new('/a/./b//c/../d')~absolutePath .file~new('/a/b/')~absolutePath
@@ -2205,19 +2204,6 @@ an Object
 isA OrderedCollection
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
-<div class="rule" id="r-class.file.deviation.34"><a href="#r-class.file.deviation.34">[class.file.deviation.34]</a></div>
-<p>In a path that holds <code>..</code>, correxxt removes the component before each one, as
-<a href="#r-class.file.absolute">the absolute rule</a> says, however that component was
-written. ooRexx removes no component after a doubled slash and two after one
-that starts with a period, so the absolute path, the name and the parent it
-answers can name another place than the path says (<a href="../builtins/qualify.html#r-bif.qualify.deviation.34">Deviation
-34</a>).</p>
-<pre><code class="language-rexx">say .file~new('/a/.b/../c')~absolutePath .file~new('/a/.b/../c')~name
-say .file~new('/a/.b/../c')~parent .file~new('/a//../b')~absolutePath
-</code></pre>
-<pre><code class="language-output">/a/c c
-/a /b
-</code></pre>
 <div class="rule" id="r-class.file.deviation.109"><a href="#r-class.file.deviation.109">[class.file.deviation.109]</a></div>
 <p>An instance of a subclass of <code>String</code> that is given as a path, a directory, a
 mode or any other string argument of <code>File</code> is read by its own characters (a

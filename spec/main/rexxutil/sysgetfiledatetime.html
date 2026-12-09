@@ -231,9 +231,7 @@ sysgetfiledatetime(f, .mutablebuffer~new('write')) -&gt; 2031-03-07 14:05:09
 digits and every other field in two; how a year below 1000 is written is not
 specified. The file may be a regular file, a directory or any other kind of
 entry; a symbolic link is followed, so the answer is the time of its target. A
-name is read as <a href="index.html#r-util.index.names">every name is</a> (<a href="index.html#r-util.index.deviation.34">Deviation
-34</a> says where ooRexx removes a different component
-for a <code>..</code>), and a name that starts with <code>~</code> as
+name is read as <a href="index.html#r-util.index.names">every name is</a>, and a name that starts with <code>~</code> as
 <a href="index.html#r-util.index.home">the home rule</a> says.</p>
 <pre><code class="language-rexx">d = 'c2zqgt01'
 call sysmkdir d

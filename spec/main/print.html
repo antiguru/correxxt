@@ -7685,6 +7685,40 @@ say symbol('other')
 <pre><code class="language-output">42.3 CATCH
 LIT
 </code></pre>
+<div class="rule" id="r-instr.catch.frames"><a href="instructions/catch.html#r-instr.catch.frames">[instr.catch.frames]</a></div>
+<p>The condition object that a CATCH clause takes describes the level that runs
+the block as it stood when the condition was raised, as <a href="instructions/finally.html#r-instr.finally.frames">for a FINALLY
+clause</a>: its <code>StackFrame</code> in <code>STACKFRAMES</code>, and its
+line in <code>TRACEBACK</code>, name the clause the condition was raised in, or the clause
+whose call or message it left, indented as that clause is, however many blocks
+inside the block of the CATCH clause it is.</p>
+<pre><code class="language-rexx">do
+  do
+    do
+      x = 1/0
+    end
+  end
+catch c = syntax
+  say c~traceback~firstItem
+end
+do
+  do
+    call r
+  finally
+    nop
+  end
+catch c = syntax
+  do frame over c~stackframes
+    say frame~traceline
+  end
+end
+exit
+r: raise syntax 40.1 array('r')
+</code></pre>
+<pre><code class="language-output">     4 *-*       x = 1/0
+    22 *-*       raise syntax 40.1 array('r')
+    12 *-*     call r
+</code></pre>
 <h2 id="tracing"><a class="header" href="#tracing">Tracing</a></h2>
 <div class="rule" id="r-instr.catch.trace"><a href="instructions/catch.html#r-instr.catch.trace">[instr.catch.trace]</a></div>
 <p>A CATCH clause is traced only when it catches, as the whole clause, its
@@ -29542,8 +29576,8 @@ of the class library, raised itself.
 <a href="conditions/information.html#r-cond.information.object.thrown">the thrown rule</a> says.
 <code>STACKFRAMES</code> and <code>TRACEBACK</code> are lists with one item for each active level of Rexx code at
 that time, the main program's included. Whether a built-in method has a level
-is not specified (<a href="conditions/../classes/stackframe.html#r-class.stackframe.builtin">the built-in rule</a>), and the text
-of a traceback line is not specified. <code>ADDITIONAL</code> is present for a SYNTAX, NOMETHOD, NOSTRING or
+is not specified (<a href="conditions/../classes/stackframe.html#r-class.stackframe.builtin">the built-in rule</a>), and a traceback
+line is the level's <a href="conditions/../classes/stackframe.html#r-class.stackframe.traceline">trace line</a>. <code>ADDITIONAL</code> is present for a SYNTAX, NOMETHOD, NOSTRING or
 NOTREADY that the interpreter raised. A condition that a RAISE instruction
 raised has <code>POSITION</code>, and has <code>ADDITIONAL</code> exactly when the instruction gave
 one, whatever the name of the condition, as
@@ -31800,6 +31834,22 @@ e: o = condition('o')
 x = copies("ab", -2)       40.13 40
 x = d2c(-1)                93.927 93
 x = "abc"~substr(0)        93.924 93
+</code></pre>
+<div class="rule" id="r-cond.errors.no-900"><a href="conditions/errors.html#r-cond.errors.no-900">[cond.errors.no-900]</a></div>
+<p>Subcode 900 belongs to programs. Every error that the language, its built-in
+functions, its classes or the packages it ships raise carries a subcode naming
+its fault, never 900. A program reports a fault of its own under a fitting
+major number with subcode 900, through <a href="conditions/../instructions/raise.html#r-instr.raise.number">RAISE</a>,
+<a href="conditions/../instructions/throw.html#r-instr.throw.number">THROW</a> or a raising call of the native API; the
+secondary message of such an error is its first substitution.</p>
+<pre><code class="language-rexx">signal on syntax name e
+raise syntax 40.900 array ('the widget is jammed')
+e: o = condition('o')
+say o~code
+say o~message
+</code></pre>
+<pre><code class="language-output">40.900
+the widget is jammed.
 </code></pre>
 <h2 id="the-numbers"><a class="header" href="#the-numbers">The numbers</a></h2>
 <blockquote>
@@ -44293,8 +44343,10 @@ name raises <code>SYNTAX 93.914</code>. With no value the call answers the curre
 and with a value it sets it and answers the previous one.
 <code>DefineDefaultOptions</code> is a string in the form of an <code>::OPTIONS</code> directive,
 which is the same form that <a href="classes/package.html#r-class.package.options.settings"><code>options</code></a>
-answers; a string that is not one <code>::OPTIONS</code> directive, in any case and
-after optional blanks, raises <code>93.900</code>, as a string of two directives does, a
+answers. A value of either name that is the null string raises <code>88.908</code>. A
+string of the directive form whose first character other than a blank or a
+tab is not a colon raises <code>88.939</code>, and one that holds a semicolon, a carriage
+return or a line feed raises <code>88.940</code>, as a string of two directives does. A
 string whose options the directive refuses raises the error of the directive
 (<code>25.924</code> for an unknown option), and a directive with no options leaves every
 option at its initial value. The initial value names <code>DIGITS 9</code>,
@@ -44347,6 +44399,7 @@ two = '::OPTIONS DIGITS 7; ::OPTIONS FORM ENGINEERING'
 call try '.package~defaultOptions("D", two)'
 call try '.package~defaultOptions("D", "::OPTIONS BADWORD")'
 call try '.package~defaultOptions("C", "text")'
+call try '.package~defaultOptions("C", "")'
 call try '.package~defaultOptions("C", 1.5)'
 call try '.package~defaultOptions("C", 0, 1)'
 exit
@@ -44374,11 +44427,12 @@ bad: say arg(1) '=&gt;' condition('o')~code
 .package~defaultOptions =&gt; 88.901
 .package~defaultOptions(.nil) =&gt; 88.909
 .package~defaultOptions("Other") =&gt; 93.914
-.package~defaultOptions("D", "text") =&gt; 93.900
-.package~defaultOptions("D", "OPTIONS DIGITS 5") =&gt; 93.900
-.package~defaultOptions("D", two) =&gt; 93.900
+.package~defaultOptions("D", "text") =&gt; 88.939
+.package~defaultOptions("D", "OPTIONS DIGITS 5") =&gt; 88.939
+.package~defaultOptions("D", two) =&gt; 88.940
 .package~defaultOptions("D", "::OPTIONS BADWORD") =&gt; 25.924
 .package~defaultOptions("C", "text") =&gt; 93.905
+.package~defaultOptions("C", "") =&gt; 88.908
 .package~defaultOptions("C", 1.5) =&gt; 93.905
 .package~defaultOptions("C", 0, 1) =&gt; 93.902
 </code></pre>
@@ -46102,12 +46156,12 @@ what the directive <a href="classes/../directives/options.html#r-dir.options.con
 of its setting in upper case, <code>INHERIT</code>, <code>NOINHERIT</code>, <code>CONDITION</code>, <code>SYNTAX</code>,
 <code>PROLOG</code> or <code>NOPROLOG</code>, and the full name of a trace setting; a number is a
 decimal string. The second argument raises an error when it is not an
-acceptable value: <code>SYNTAX 93.900</code> for the null string, <code>88.909</code> for <code>.nil</code>,
+acceptable value: <code>SYNTAX 88.908</code> for the null string, <code>88.909</code> for <code>.nil</code>,
 <code>93.905</code> for a <code>Digits</code> value that is not a whole number, <code>93.907</code> when it is
 a whole number that is less than 1, <code>93.906</code> for a <code>Fuzz</code> value that is not a
-whole number that is not negative, <code>26.900</code> when a <code>Fuzz</code> value would not be
-less than <code>Digits</code>, and <code>33.1</code> when a <code>Digits</code> value would not be greater than
-<code>Fuzz</code> (the numeric setting that would be invalid is refused), <code>93.914</code> for
+whole number that is not negative, <code>33.1</code> when a <code>Fuzz</code> value would not be
+less than <code>Digits</code> or a <code>Digits</code> value would not be greater than <code>Fuzz</code> (the
+numeric setting that would be invalid is refused), <code>93.914</code> for
 another value of an option that takes words, and <code>24.1</code> for a trace setting
 that <a href="classes/../directives/options.html#r-dir.options.trace">the directive</a> refuses, a number included. The
 <code>All</code> setting sets the six condition options at once, to <code>Condition</code> or
@@ -46170,12 +46224,12 @@ ERROR SYNTAX FAILURE SYNTAX
 p~options("Digits", "abc") =&gt; 93.905
 p~options("Digits", 0) =&gt; 93.907
 p~options("Digits", 1.5) =&gt; 93.905
-p~options("Digits", "") =&gt; 93.900
+p~options("Digits", "") =&gt; 88.908
 p~options("Digits", .nil) =&gt; 88.909
 p~options("Digits", 3) =&gt; 10
 p~options("Fuzz", -1) =&gt; 93.906
 p~options("Fuzz", 1.5) =&gt; 93.906
-p~options("Fuzz", 5) =&gt; 26.900
+p~options("Fuzz", 5) =&gt; 33.1
 p~options("Digits", 5) =&gt; 33.1
 p~options("Digits", 4) =&gt; 33.1
 p~options("Form", "zzz") =&gt; 93.914
@@ -46183,7 +46237,7 @@ p~options("Error", "zzz") =&gt; 93.914
 p~options("Numeric", "zzz") =&gt; 93.914
 p~options("Prolog", "zzz") =&gt; 93.914
 p~options("Trace", "zzz") =&gt; 24.1
-p~options("Trace", "") =&gt; 93.900
+p~options("Trace", "") =&gt; 88.908
 p~options("All") =&gt; 93.903
 </code></pre>
 <div class="rule" id="r-class.package.options.special"><a href="classes/package.html#r-class.package.options.special">[class.package.options.special]</a></div>
@@ -46198,8 +46252,10 @@ takes no second argument and answers the settings the package had after it was
 made, in the form of the directive. <code>Reset</code> takes no second argument, answers
 the current settings in that form, and sets every option back to what
 <code>InitialPackageSettings</code> answers. <code>SetPackageSettings</code> takes the directive
-text as its argument, which is required (<code>SYNTAX 93.901</code>) and must begin with
-<code>::OPTIONS</code> (<code>SYNTAX 93.900</code> otherwise); it sets the options that the text
+text as its argument, which is required (<code>SYNTAX 93.901</code>) and is read as
+<a href="classes/package.html#r-class.package.defaultoptions"><code>defaultOptions</code></a> reads one, so that the null
+string raises <code>88.908</code>, a text that does not start with a colon <code>88.939</code> and
+one that holds a semicolon, a carriage return or a line feed <code>88.940</code>; it sets the options that the text
 gives, resets every other option to its initial value (<code>DIGITS 9</code>,
 <code>FORM SCIENTIFIC</code>, <code>FUZZ 0</code> and so on to <code>TRACE NORMAL</code>, as the initial string
 of <a href="classes/package.html#r-class.package.options"><code>options</code></a> lists them), and answers the previous
@@ -46219,6 +46275,7 @@ say p~options~subword(1, 7)
 call try 'p~options("SetPackageSettings")'
 call try 'p~options("SetPackageSettings", "DIGITS 7")'
 call try 'p~options("SetPackageSettings", "")'
+call try 'p~options("SetPackageSettings", "::OPTIONS DIGITS 7" || "0a"x)'
 call try 'p~options("X", 1)'
 call try 'p~options("Reset", 1)'
 call try 'p~options("InitialPackageSettings", 1)'
@@ -46242,8 +46299,9 @@ bad: say arg(1) '=&gt;' condition('o')~code
 ::OPTIONS DIGITS 7
 ::OPTIONS DIGITS 9 FORM SCIENTIFIC FUZZ 0
 p~options("SetPackageSettings") =&gt; 93.901
-p~options("SetPackageSettings", "DIGITS 7") =&gt; 93.900
-p~options("SetPackageSettings", "") =&gt; 93.900
+p~options("SetPackageSettings", "DIGITS 7") =&gt; 88.939
+p~options("SetPackageSettings", "") =&gt; 88.908
+p~options("SetPackageSettings", "::OPTIONS DIGITS 7" || "0a"x) =&gt; 88.940
 p~options("X", 1) =&gt; 93.902
 p~options("Reset", 1) =&gt; 93.902
 p~options("InitialPackageSettings", 1) =&gt; 93.902
@@ -48040,12 +48098,12 @@ which Rexx code may have changed, as RAISE SYNTAX with them would make it: the
 <code>ADDITIONAL</code> that was removed is an empty array in that copy; <code>DESCRIPTION</code>
 stays. The object <code>errorCondition</code> answers keeps exactly what the program put
 there (<a href="classes/message.html#r-class.message.errorcondition.fixed">fixed</a>).
-<code>result</code> raises <code>SYNTAX 93.900</code> instead when the <code>CODE</code> is not a string that
+<code>result</code> raises <code>SYNTAX 93.983</code> instead when the <code>CODE</code> is not a string that
 names an error number of RAISE SYNTAX, an instance of a subclass of String
 included, or is missing, and when the
 <code>ADDITIONAL</code> is not an instance of <code>Array</code>; the <code>CODE</code> is checked first. A
 <code>CODE</code> that names no error that has a message raises <code>SYNTAX 98.941</code>, as RAISE
-SYNTAX does. The text of the 93.900 is not specified.</p>
+SYNTAX does.</p>
 <pre><code class="language-rexx">call test 'rc', "e~remove('RC'); e~remove('ERRORTEXT')"
 call test 'message', "e['MESSAGE'] = 'mine'"
 call test 'code', "e['CODE'] = '40.1'"
@@ -48086,12 +48144,12 @@ caught:
 message 42.3 42 1 1 0 []
 code 40.1 40 1 0 0 []
 additional 40.1 40 1 0 1 []
-notarray 93.900 93 1 0 1 []
-list 93.900 93 1 0 1 []
-badcode 93.900 93 1 0 1 []
-mutable 93.900 93 1 0 1 []
-subclass 93.900 93 1 0 1 []
-nocode 93.900 93 1 0 1 []
+notarray 93.983 93 1 0 2 []
+list 93.983 93 1 0 2 []
+badcode 93.983 93 1 0 2 []
+mutable 93.983 93 1 0 2 []
+subclass 93.983 93 1 0 2 []
+nocode 93.983 93 1 0 2 []
 unknown 98.941 98 1 0 1 []
   naming 42.999
 removed 42.3 42 1 1 0 []
@@ -48767,7 +48825,7 @@ messageComplete override
 <p>The <code>CODE</code> that <a href="classes/message.html#r-class.message.result.changed">the changed condition rule</a>
 reads may be any instance of String that names an error number, a number an
 operator made included: <code>40.1 + 0</code> is the code <code>40.1</code> here. ooRexx raises
-<code>SYNTAX 93.900</code> for such a number, whose internal form is a number object
+<code>SYNTAX 93.983</code> for such a number, whose internal form is a number object
 rather than a string (<a href="classes/../deviations.html">Deviation 173</a>).</p>
 <pre><code class="language-rexx">m = .message~new(.t~new, 'boom')
 m~start
@@ -77368,7 +77426,7 @@ bad: say arg(1) '=&gt;' condition('o')~code
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="file"><a class="header" href="#file">File</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; File Class; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; listRoots (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; searchPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; temporaryPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; absoluteFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; absolutePath; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canRead; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canWrite; Builtin Classes &gt; Utility Classes &gt; File Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; delete; Builtin Classes &gt; Utility Classes &gt; File Class &gt; exists; Builtin Classes &gt; Utility Classes &gt; File Class &gt; extension; Builtin Classes &gt; Utility Classes &gt; File Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; File Class &gt; init; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isDirectory; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isHidden; Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastAccessed (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastModified (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; length; Builtin Classes &gt; Utility Classes &gt; File Class &gt; list; Builtin Classes &gt; Utility Classes &gt; File Class &gt; listFiles; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDir; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDirs; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; File Class &gt; name; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parent; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parentFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; path; Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; renameTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setReadOnly; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setWritable; Builtin Classes &gt; Utility Classes &gt; File Class &gt; string; Builtin Classes &gt; Utility Classes &gt; Orderable Class &gt; Comparison Methods</p>
-<p class="deviations">Deviations: D34, D109, D118, D126, D137, D183</p>
+<p class="deviations">Deviations: D109, D118, D126, D137, D183</p>
 <p>A <code>File</code> holds a path, and its methods ask about or change the file or
 directory that the path names. The path may name something that does not
 exist: the methods look at the file system when they are called.
@@ -77723,8 +77781,7 @@ and a later change of the current directory does not change it. It is what
 <a href="classes/../builtins/qualify.html#r-bif.qualify.relative">QUALIFY</a> answers for the path at that moment: an
 absolute path is <a href="classes/../builtins/qualify.html#r-bif.qualify.normal">cleaned up</a> and a relative one is
 qualified against the current directory, the empty path has the empty string as
-its absolute path (<a href="classes/../builtins/qualify.html#r-bif.qualify.null">the null rule</a>), and <code>..</code> follows
-<a href="classes/file.html#r-class.file.deviation.34">Deviation 34</a>. <code>absoluteFile</code> of an absolute <code>File</code>
+its absolute path (<a href="classes/../builtins/qualify.html#r-bif.qualify.null">the null rule</a>). <code>absoluteFile</code> of an absolute <code>File</code>
 holds the same path.</p>
 <pre><code class="language-rexx">here = directory()
 say .file~new('/a/./b//c/../d')~absolutePath .file~new('/a/b/')~absolutePath
@@ -79398,19 +79455,6 @@ an Object
 isA OrderedCollection
 </code></pre>
 <h2 id="deviations-61"><a class="header" href="#deviations-61">Deviations</a></h2>
-<div class="rule" id="r-class.file.deviation.34"><a href="classes/file.html#r-class.file.deviation.34">[class.file.deviation.34]</a></div>
-<p>In a path that holds <code>..</code>, correxxt removes the component before each one, as
-<a href="classes/file.html#r-class.file.absolute">the absolute rule</a> says, however that component was
-written. ooRexx removes no component after a doubled slash and two after one
-that starts with a period, so the absolute path, the name and the parent it
-answers can name another place than the path says (<a href="classes/../builtins/qualify.html#r-bif.qualify.deviation.34">Deviation
-34</a>).</p>
-<pre><code class="language-rexx">say .file~new('/a/.b/../c')~absolutePath .file~new('/a/.b/../c')~name
-say .file~new('/a/.b/../c')~parent .file~new('/a//../b')~absolutePath
-</code></pre>
-<pre><code class="language-output">/a/c c
-/a /b
-</code></pre>
 <div class="rule" id="r-class.file.deviation.109"><a href="classes/file.html#r-class.file.deviation.109">[class.file.deviation.109]</a></div>
 <p>An instance of a subclass of <code>String</code> that is given as a path, a directory, a
 mode or any other string argument of <code>File</code> is read by its own characters (a
@@ -86394,10 +86438,11 @@ required (<code>SYNTAX 93.901</code>) and a third raises <code>SYNTAX 93.902</co
 read as <a href="classes/commandhandler.html#r-class.commandhandler.name">the name rule</a> says, and is kept in
 upper case, so a handler is found by the name in any case; a name with a blank
 is allowed, and the null string and an object that is not a string raise
-<code>SYNTAX 93.900</code>. <code>handler</code> must be an object of a class that inherits
+<code>SYNTAX 93.911</code>. <code>handler</code> must be an object of a class that inherits
 <code>CommandHandler</code>: the object is asked <code>isA</code> with <code>.CommandHandler</code> as the
 argument, once, after the name was read, and it is accepted when the answer is
-true; <code>.nil</code>, a class and an object of another class raise <code>SYNTAX 93.900</code>.
+true; <code>.nil</code> raises <code>SYNTAX 93.903</code>, without being asked, and a class and an
+object of another class raise <code>SYNTAX 93.948</code>.
 The handler it covers is not lost: it comes back into use when this one is
 removed by <a href="classes/commandhandler.html#r-class.commandhandler.deregister"><code>deregister</code></a>, and <code>handlers</code>
 lists it. The same object can be registered more than once, under several
@@ -86452,12 +86497,12 @@ b
 .commandhandler~register('spec_ch_register') 93.901
 .commandhandler~register 93.901
 .commandhandler~register('spec_ch_register', a, 1) 93.902
-.commandhandler~register('', a) 93.900
-.commandhandler~register(.nil, a) 93.900
-.commandhandler~register(.object~new, a) 93.900
-.commandhandler~register('spec_ch_register', .nil) 93.900
-.commandhandler~register('spec_ch_register', .object~new) 93.900
-.commandhandler~register('spec_ch_register', .echo) 93.900
+.commandhandler~register('', a) 93.911
+.commandhandler~register(.nil, a) 93.911
+.commandhandler~register(.object~new, a) 93.911
+.commandhandler~register('spec_ch_register', .nil) 93.903
+.commandhandler~register('spec_ch_register', .object~new) 93.948
+.commandhandler~register('spec_ch_register', .echo) 93.948
 0
 </code></pre>
 <div class="rule" id="r-class.commandhandler.deregister"><a href="classes/commandhandler.html#r-class.commandhandler.deregister">[class.commandhandler.deregister]</a></div>
@@ -86466,12 +86511,12 @@ answers it. The handler that it covered is in use again; when none is left, a
 command that names the environment finds nothing to run it and raises FAILURE
 with the return code <code>30</code>, as <a href="classes/../instructions/command.html#r-instr.command.status">the status rule</a> shows
 for a name that has no environment. A name that is not the name of an
-environment, one that was already removed included, raises <code>SYNTAX 93.900</code>. The
+environment, one that was already removed included, raises <code>SYNTAX 98.956</code>. The
 name is required (<code>SYNTAX 93.901</code>) and a second argument raises <code>SYNTAX 93.902</code>;
 it is read as <a href="classes/commandhandler.html#r-class.commandhandler.name">the name rule</a> says, and its case
 plays no part. <code>deregister</code> always takes the handler in use; there is no way to
 remove one that is covered by another. Registering the same handler again is
-allowed. The null string raises <code>SYNTAX 93.900</code> as it does for <code>register</code>,
+allowed. The null string raises <code>SYNTAX 93.911</code> as it does for <code>register</code>,
 although <code>handler('')</code> answers an environment
 (<a href="classes/commandhandler.html#r-class.commandhandler.environments"><code>environments</code></a>).</p>
 <pre><code class="language-rexx">a = .echo~new('a'); b = .echo~new('b')
@@ -86516,11 +86561,11 @@ rc 0
 a
 0 1
 FAILURE 30
-.commandhandler~deregister('spec_ch_dereg') 93.900
+.commandhandler~deregister('spec_ch_dereg') 98.956
 .commandhandler~deregister 93.901
 .commandhandler~deregister('x', 1) 93.902
-.commandhandler~deregister(.nil) 93.900
-.commandhandler~deregister('') 93.900
+.commandhandler~deregister(.nil) 93.911
+.commandhandler~deregister('') 93.911
 </code></pre>
 <div class="rule" id="r-class.commandhandler.handler"><a href="classes/commandhandler.html#r-class.commandhandler.handler">[class.commandhandler.handler]</a></div>
 <p><code>handler(name)</code> answers the handler in use for the environment <code>name</code>, the one
@@ -86666,7 +86711,7 @@ the answer, when it is a string, is the name; the <code>request</code> of <code>
 what <code>makeString</code> does, so an object that has <code>makeString</code>, an <code>Array</code> or a
 <code>MutableBuffer</code> is read through it. A number is read as the string that it is.
 An object that does not answer a string is no name: <code>register</code> and <code>deregister</code>
-raise <code>SYNTAX 93.900</code> for it, and <code>handler</code> and <code>handlers</code> raise
+raise <code>SYNTAX 93.911</code> for it, and <code>handler</code> and <code>handlers</code> raise
 <code>SYNTAX 88.909</code>.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_ch_name', .echo~new)
 n = .named~new
@@ -86707,8 +86752,8 @@ ECHO | request String
 ECHO
 .commandhandler~handler(.nil) 88.909
 .commandhandler~handlers(.object~new) 88.909
-.commandhandler~register(.nil, .echo~new) 93.900
-.commandhandler~deregister(.object~new) 93.900
+.commandhandler~register(.nil, .echo~new) 93.911
+.commandhandler~deregister(.object~new) 93.911
 </code></pre>
 <div class="rule" id="r-class.commandhandler.register.sends"><a href="classes/commandhandler.html#r-class.commandhandler.register.sends">[class.commandhandler.register.sends]</a></div>
 <p><code>register</code> sends the message <code>request</code> with the argument <code>String</code> to a name
@@ -86744,7 +86789,7 @@ refused: say 'refused' condition('o')~code .environment~log
   return 0
 </code></pre>
 <pre><code class="language-output"> request String isA CommandHandler
-refused 93.900  isA CommandHandler
+refused 93.948  isA CommandHandler
 </code></pre>
 <h2 id="deviations-71"><a class="header" href="#deviations-71">Deviations</a></h2>
 <div class="rule" id="r-class.commandhandler.deviation.109"><a href="classes/commandhandler.html#r-class.commandhandler.deviation.109">[class.commandhandler.deviation.109]</a></div>
@@ -87138,13 +87183,13 @@ that was given, so that an array stays an array and the null string stays the
 null string. A context that <code>new</code> makes belongs to no command: <code>isValid</code>
 answers <code>0</code> from the start, and the methods that <a href="classes/commandcontext.html#r-class.commandcontext.valid">the validity
 rule</a> lists as working with the code that sent a
-command raise <code>SYNTAX 98.900</code> as they do once the command has ended, while
+command raise <code>SYNTAX 98.954</code> as they do once the command has ended, while
 <code>environment</code>, <code>isValid</code> and <code>copy</code> work. A message <code>init</code> that is sent to a
 context a second time replaces what <code>environment</code> answers and answers nothing,
 so that using its answer as a value raises <code>SYNTAX 91.999</code>. When the context
 belongs to a command that is running, the second <code>init</code> also detaches it from
 the command: <code>isValid</code> answers <code>0</code> from then on, and the methods of <a href="classes/commandcontext.html#r-class.commandcontext.valid">the
-validity rule</a> raise <code>SYNTAX 98.900</code>, as they do
+validity rule</a> raise <code>SYNTAX 98.954</code>, as they do
 once the command has ended. A subclass of <code>CommandContext</code> gets the same,
 through its own <code>init</code> when it has one and <code>forward class (super)</code> or
 <code>self~init:super(first, name)</code>. What a hand-made context may be passed to is
@@ -87195,14 +87240,14 @@ bad: say arg(1) condition('o')~code
 1 [] Array
 c~init(1, 'Other') 91.999
 Other
-c~getVar('x') 98.900
-c~hasVar('x') 98.900
-c['x'] 98.900
-c~setVar('x', 1) 98.900
-c~variables 98.900
-c~isRedirected('I') 98.900
-c~input 98.900
-c~raiseError(5) 98.900
+c~getVar('x') 98.954
+c~hasVar('x') 98.954
+c['x'] 98.954
+c~setVar('x', 1) 98.954
+c~variables 98.954
+c~isRedirected('I') 98.954
+c~input 98.954
+c~raiseError(5) 98.954
 .commandcontext~new(1) 93.901
 .commandcontext~new(1,) 93.901
 .commandcontext~new(,2) 93.903
@@ -87230,7 +87275,7 @@ bad: say 'getVar' condition('o')~code
 </code></pre>
 <pre><code class="language-output">1 SPEC_CC_REINIT 0
 0 Z
-getVar 98.900
+getVar 98.954
 </code></pre>
 <div class="rule" id="r-class.commandcontext.valid"><a href="classes/commandcontext.html#r-class.commandcontext.valid">[class.commandcontext.valid]</a></div>
 <p>A context is good for the command that it stands for, on the activity that is
@@ -87239,12 +87284,12 @@ while the command runs, and <code>0</code> once the handler has returned. It tak
 argument (<code>SYNTAX 88.922</code>). After the command, every method that works with the
 code that sent it, <code>[]</code>, <code>getVar</code>, <code>hasVar</code>, <code>setVar</code>, <code>[]=</code>, <code>dropVar</code>,
 <code>variables</code>, <code>isRedirected</code>, <code>raise</code>, <code>raiseError</code> and <code>raiseFailure</code>, raises
-<code>SYNTAX 98.900</code>, and so do the methods that read from the stream that <code>input</code>
+<code>SYNTAX 98.954</code>, and so do the methods that read from the stream that <code>input</code>
 answered and <code>lineOut</code> with a string, of the streams that <code>output</code> and <code>error</code>
 answered, and <code>input</code>, <code>output</code> and <code>error</code> themselves when they were not asked
 during the command; one that was asked answers the same object again.
 <code>environment</code> and <code>isValid</code> work after the command, and they work on another
-activity too, where the methods of the first list raise <code>SYNTAX 98.900</code> also
+activity too, where the methods of the first list raise <code>SYNTAX 98.954</code> also
 while the command runs, and <code>input</code>, <code>output</code> and <code>error</code> behave as they do
 after the command; <code>copy</code> works in both cases. The example keeps the context,
 asks it from another activity that a message starts, and asks it again after the
@@ -87307,22 +87352,22 @@ e2: say arg(1) condition('o')~code
 e: return r 'hasVar' condition('o')~code
 </code></pre>
 <pre><code class="language-output">running: 1
-other activity: 1 SPEC_CC_VALID 1 CommandInput hasVar 98.900
+other activity: 1 SPEC_CC_VALID 1 CommandInput hasVar 98.954
 after the command: 0 SPEC_CC_VALID
-hasVar 98.900
-getVar 98.900
-variables 98.900
-isRedirected 98.900
+hasVar 98.954
+getVar 98.954
+variables 98.954
+isRedirected 98.954
 input answered CommandInput
 output answered CommandOutput
 error answered CommandOutput
-raiseError 98.900
+raiseError 98.954
 copy answered CommandContext
 streams:
-linein 98.900
-lines 98.900
-chars 98.900
-charin 98.900
+linein 98.954
+lines 98.954
+chars 98.954
+charin 98.954
 88.922
 </code></pre>
 <div class="rule" id="r-class.commandcontext.environment"><a href="classes/commandcontext.html#r-class.commandcontext.environment">[class.commandcontext.environment]</a></div>
@@ -87374,7 +87419,7 @@ name as it is; another object, an instance of a subclass of <code>String</code> 
 what it answers to the message <code>request</code> with the argument <code>String</code>. The
 <code>request</code> of <code>Object</code> answers what <code>makeString</code> answers, so an object with a
 <code>makeString</code>, an <code>Array</code> or a <code>MutableBuffer</code> is read through it. A name is
-refused with <code>SYNTAX 93.900</code> when it is no variable name: the null string, a
+refused with <code>SYNTAX 93.985</code> when it is no variable name: the null string, a
 string that starts with a digit or with a period, a string with a blank or with
 a character that no symbol can have, a number, and an object that does not
 answer a string. A name of a compound variable has its tail resolved in the
@@ -87420,18 +87465,18 @@ bad: say '&lt;'n'&gt;' condition('o')~code
 request String
 simple abc abc
 &lt;ABSENT&gt; &lt;STEM.&gt; &lt;STEM.A.B&gt;
-&lt;&gt; 93.900
-&lt;1x&gt; 93.900
-&lt;.x&gt; 93.900
-&lt;a b&gt; 93.900
-&lt;a-b&gt; 93.900
-&lt; &gt; 93.900
-&lt;3&gt; 93.900
-&lt;a+&gt; 93.900
-&lt;.nil&gt; 93.900
-&lt;12&gt; 93.900
-&lt;The NIL object&gt; 93.900
-&lt;an Object&gt; 93.900
+&lt;&gt; 93.985
+&lt;1x&gt; 93.985
+&lt;.x&gt; 93.985
+&lt;a b&gt; 93.985
+&lt;a-b&gt; 93.985
+&lt; &gt; 93.985
+&lt;3&gt; 93.985
+&lt;a+&gt; 93.985
+&lt;.nil&gt; 93.985
+&lt;12&gt; 93.985
+&lt;The NIL object&gt; 93.985
+&lt;an Object&gt; 93.985
 compound !X?_ X..Y
 </code></pre>
 <div class="rule" id="r-class.commandcontext.getvar"><a href="classes/commandcontext.html#r-class.commandcontext.getvar">[class.commandcontext.getvar]</a></div>
@@ -87531,7 +87576,7 @@ bad: say x condition('o')~code
 1 0
 caller~hasVar 93.901
 caller~hasVar('a', 'b') 93.902
-caller~hasVar('a b') 93.900
+caller~hasVar('a b') 93.985
 </code></pre>
 <div class="rule" id="r-class.commandcontext.setvar"><a href="classes/commandcontext.html#r-class.commandcontext.setvar">[class.commandcontext.setvar]</a></div>
 <p><code>[]=(value, name)</code> and <code>setVar(name, value)</code> store <code>value</code> in the variable
@@ -87550,7 +87595,7 @@ omitted argument and the value is present: <code>setVar(, 1)</code> and <code>[]
 <code>setVar('x', )</code> and <code>[]=(1, )</code> raise <code>93.901</code>. The name is
 read as <a href="classes/commandcontext.html#r-class.commandcontext.name">the name rule</a> says, and the value is not
 read at all. Both answer nothing, so that using the answer as a value raises
-<code>SYNTAX 91.999</code>. A name that is no variable name raises <code>SYNTAX 93.900</code>, and
+<code>SYNTAX 91.999</code>. A name that is no variable name raises <code>SYNTAX 93.985</code>, and
 nothing is assigned. The program sees the new values when the command is over,
 and the handler at once.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_setvar', .setter~new)
@@ -87593,9 +87638,9 @@ caller~setVar('a') 93.901
 caller~'[]='('a') 93.901
 caller~setVar 93.901
 caller~setVar('a', 1, 2) 93.902
-caller~setVar('1x', 1) 93.900
-caller~'[]='(1, '1x') 93.900
-caller~setVar('', 1) 93.900
+caller~setVar('1x', 1) 93.985
+caller~'[]='(1, '1x') 93.985
+caller~setVar('', 1) 93.985
 caller~setVar(, 1) 93.903
 caller~'[]='(, 'x') 93.903
 caller~setVar('x', ) 93.901
@@ -87650,7 +87695,7 @@ bad: say x condition('o')~code
 <pre><code class="language-output">0 A 0 S.1 two 0
 caller~dropVar 93.901
 caller~dropVar('a', 'b') 93.902
-caller~dropVar('1x') 93.900
+caller~dropVar('1x') 93.985
 x = caller~dropVar('b') 91.999
 LIT LIT VAR LIT S.1 two VAR T.1 T.9
 </code></pre>
@@ -87708,7 +87753,7 @@ The target is the same when both redirections name the same stem, the same
 stream, or the same object, whether either appends or replaces. <code>S</code> is <code>0</code> when
 only one of them is redirected. <code>which</code> is required (<code>SYNTAX 88.901</code>) and one
 more argument raises <code>SYNTAX 88.922</code>. A <code>which</code> that starts with another letter
-or has none, the null string and a number among them, raises <code>SYNTAX 93.900</code>.
+or has none, the null string and a number among them, raises <code>SYNTAX 93.914</code>.
 An object that is not a string and answers no string to <code>request</code> with
 <code>STRING</code>, <code>.nil</code> and an <code>Object</code> among them, raises <code>SYNTAX 88.909</code>. A call
 with more than one of these faults, such as <code>isRedirected(.nil, 1)</code>, raises the
@@ -87772,9 +87817,9 @@ two objects        I 0 O 1 E 1 S 0 words 0 1 1 0 0
 all                I 1 O 1 E 1 S 0 words 1 1 1 0 1
 caller~isRedirected =&gt; 88.901
 caller~isRedirected('I', 1) =&gt; 88.922
-caller~isRedirected('') =&gt; 93.900
-caller~isRedirected('X') =&gt; 93.900
-caller~isRedirected(1) =&gt; 93.900
+caller~isRedirected('') =&gt; 93.914
+caller~isRedirected('X') =&gt; 93.914
+caller~isRedirected(1) =&gt; 93.914
 caller~isRedirected(.mutablebuffer~new('output')) =&gt; 1
 </code></pre>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_redir_obj', .asker~new)
@@ -87829,7 +87874,7 @@ bad: say x '=&gt;' condition('o')~code
 <p><code>input</code> answers the <a href="classes/commandinput.html"><code>CommandInput</code></a> that reads the source of
 <code>WITH INPUT</code>, the same object each time it is asked during the command. A
 command that was sent without <code>WITH INPUT</code> has no such stream, and <code>input</code>
-raises <code>SYNTAX 98.900</code>, which
+raises <code>SYNTAX 98.955</code>, which
 <a href="classes/commandcontext.html#r-class.commandcontext.isredirected"><code>isRedirected('Input')</code></a> tells beforehand.
 Arguments to the method are ignored. The source is read line by line, as <a href="classes/commandinput.html">the
 page of the stream</a> says; the example reads what <code>USING</code> gave.</p>
@@ -87857,14 +87902,14 @@ bad: say command ':' condition('o')~code
   return
 </code></pre>
 <pre><code class="language-output">with input : CommandInput 1 first second 0
-without input : 98.900
-only output : 98.900
+without input : 98.955
+only output : 98.955
 </code></pre>
 <div class="rule" id="r-class.commandcontext.output"><a href="classes/commandcontext.html#r-class.commandcontext.output">[class.commandcontext.output]</a></div>
 <p><code>output</code> answers the <a href="classes/commandoutput.html"><code>CommandOutput</code></a> that writes to the
 target of <code>WITH OUTPUT</code>, the same object each time it is asked during the
 command. A command that was sent without <code>WITH OUTPUT</code> has no such stream, and
-<code>output</code> raises <code>SYNTAX 98.900</code>, and a handler that is to write anyway uses
+<code>output</code> raises <code>SYNTAX 98.955</code>, and a handler that is to write anyway uses
 <code>SAY</code> or a stream of its own. Arguments to the method are ignored.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_output', .writer~new)
 address spec_cc_output 'a' with output stem o.
@@ -87892,13 +87937,13 @@ bad: say command ':' condition('o')~code
 </code></pre>
 <pre><code class="language-output">same object 1 CommandOutput
 2 from a second line
-b : 98.900
+b : 98.955
 0 LIT
 </code></pre>
 <div class="rule" id="r-class.commandcontext.error"><a href="classes/commandcontext.html#r-class.commandcontext.error">[class.commandcontext.error]</a></div>
 <p><code>error</code> answers the <a href="classes/commandoutput.html"><code>CommandOutput</code></a> that writes to the
 target of <code>WITH ERROR</code>, the same object each time it is asked during the
-command, and raises <code>SYNTAX 98.900</code> for a command that was sent without
+command, and raises <code>SYNTAX 98.955</code> for a command that was sent without
 <code>WITH ERROR</code>. It is a different object from the one that <code>output</code> answers also
 when both go to the same target; the lines that a handler writes through the
 two go to the target in the order in which it wrote them. Arguments to the
@@ -87927,7 +87972,7 @@ bad: say command ':' condition('o')~code
 </code></pre>
 <pre><code class="language-output">0 1 CommandOutput
 3 one two three
-b : 98.900
+b : 98.955
 </code></pre>
 <h2 id="raising-conditions"><a class="header" href="#raising-conditions">Raising conditions</a></h2>
 <div class="rule" id="r-class.commandcontext.raise"><a href="classes/commandcontext.html#r-class.commandcontext.raise">[class.commandcontext.raise]</a></div>
@@ -87972,7 +88017,9 @@ call with a wrong number of arguments and a bad <code>condition</code>, such as
 <code>raise('BOGUS')</code>, raises the error of one of them, as <a href="classes/../conventions.html#r-conv.error.precedence">the precedence
 rule</a> says. A <code>condition</code> that is none of the forms
 above, <code>ANY</code>, <code>NONE</code>, <code>PROPAGATE</code>, <code>USER</code> with no name or with more than one,
-any other text, the null string and <code>.nil</code> among them, raises <code>SYNTAX 93.900</code>.
+<code>SYNTAX</code> followed by another word, any other text and the null string among
+them, raises <code>SYNTAX 93.979</code>, and an object that answers no string to <code>request</code>
+with <code>String</code>, <code>.nil</code> among them, raises <code>SYNTAX 93.938</code>.
 A call that raises an error does not use up the command's one condition, which
 <a href="classes/commandcontext.html#r-class.commandcontext.raise.once">the second rule</a> says.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_raise', .raiser~new)
@@ -88130,15 +88177,15 @@ raise('ERROR') 93.901
 raise(, 1) 93.903
 raise('ERROR', , 'text') 93.903
 raise('ERROR', 1, 'd', 'a', 'x') 93.902
-raise('FOO', 1) 93.900
-raise('ANY', 1) 93.900
-raise('NONE', 1) 93.900
-raise('PROPAGATE', 1) 93.900
-raise('USER', 1) 93.900
-raise('USER a b', 1) 93.900
-raise('', 1) 93.900
-raise(.nil, 1) 93.900
-raise('SYNTAX', 98.900, 1, 2) 93.900
+raise('FOO', 1) 93.979
+raise('ANY', 1) 93.979
+raise('NONE', 1) 93.979
+raise('PROPAGATE', 1) 93.979
+raise('USER', 1) 93.979
+raise('USER a b', 1) 93.979
+raise('', 1) 93.979
+raise(.nil, 1) 93.938
+raise('SYNTAX', 98.900, 1, 2) 93.902
 raiseError 93.901
 raiseFailure 93.901
 raiseError(1, 2) 93.902
@@ -88254,8 +88301,7 @@ trap: say 'trap' condition('c'); return
 <div class="rule" id="r-class.commandcontext.raise.syntax"><a href="classes/commandcontext.html#r-class.commandcontext.raise.syntax">[class.commandcontext.raise.syntax]</a></div>
 <p><code>raise('SYNTAX', code, additional)</code> makes the command raise a <code>SYNTAX</code> error
 instead of the conditions of <a href="classes/commandcontext.html#r-class.commandcontext.raise">the first form</a>, and
-it takes at most three arguments, so that a fourth makes the call the first
-form, which refuses <code>SYNTAX</code> with <code>SYNTAX 93.900</code>. The error is raised in the
+it takes at most three arguments: a fourth raises <code>SYNTAX 93.902</code>. The error is raised in the
 code that sent the command, at the clause that sent it, when <code>command</code> returns,
 as an error of a built-in function would be: the error number is <code>code</code>, the
 clause is the one that holds the position of the error, and no frame of the
@@ -88267,7 +88313,7 @@ for any <code>SYNTAX</code> condition. <code>code</code> is the number of the er
 digits after the point are one whole number, so <code>40.003</code> and <code>40.03</code> are the
 error <code>40.3</code>, with these differences: the point and a subcode from 1 to 999 are
 required, and the major number is from 1 to 99. A <code>code</code> of any other form, <code>98</code>
-and <code>40.0</code> and <code>100.1</code> and <code>40.1000</code> and <code>x</code> among them, raises <code>SYNTAX 93.900</code>
+and <code>40.0</code> and <code>100.1</code> and <code>40.1000</code> and <code>x</code> among them, raises <code>SYNTAX 93.986</code>
 in the handler and raises nothing in the command. A well formed <code>code</code> for which
 no error has a message raises <code>SYNTAX 98.941</code> at the clause. Its <code>ADDITIONAL</code>
 array contains just that code, written as <code>major.sub</code>. For a code that has a
@@ -88276,7 +88322,7 @@ order, and any other object supplies one value, so the <code>ADDITIONAL</code> e
 condition is always an <code>Array</code>, empty when <code>additional</code> is omitted or <code>.nil</code>.
 The text of the message is not specified. <code>code</code> is required (<code>SYNTAX 93.901</code>).
 The method reads a string by its own characters and sends other code objects
-<code>REQUEST('String')</code>. If the request gives no string, it raises <code>93.900</code> in
+<code>REQUEST('String')</code>. If the request gives no string, it raises <code>93.986</code> in
 the handler. The object's <code>STRING</code> method does not provide a fallback
 (<a href="classes/commandcontext.html#r-class.commandcontext.deviation.183">Deviation 183</a>).</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_syntax', .failer~new)
@@ -88320,15 +88366,15 @@ refused:
 5.5      raised 98.941 98 at line 10 handler in the traceback: 0
   after raise, the handler goes on: 98.900
 98.900   raised 98.900 98 at line 10 handler in the traceback: 0
-  refused 98      93.900
+  refused 98      93.986
 98       went through, rc 0
-  refused 40.0    93.900
+  refused 40.0    93.986
 40.0     went through, rc 0
-  refused 40.1000 93.900
+  refused 40.1000 93.986
 40.1000  went through, rc 0
-  refused 100.1   93.900
+  refused 100.1   93.986
 100.1    went through, rc 0
-  refused x       93.900
+  refused x       93.986
 x        went through, rc 0
 </code></pre>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_addl', .w~new)
@@ -88375,7 +88421,7 @@ exact 98.941 Array 2 a|b
 <div class="rule" id="r-class.commandcontext.raise.once"><a href="classes/commandcontext.html#r-class.commandcontext.raise.once">[class.commandcontext.raise.once]</a></div>
 <p>A command raises at most one condition. After a call of <code>raise</code>, <code>raiseError</code>
 or <code>raiseFailure</code> that was accepted, in either form of <code>raise</code>, another call
-of any of them for the same command raises <code>SYNTAX 93.900</code>, and the first
+of any of them for the same command raises <code>SYNTAX 98.957</code>, and the first
 condition stays as it was asked for. A call that raised an error, because its
 arguments were wrong or its condition unknown, asked for nothing, and a good
 call may follow it. The condition is raised in the code that sent the command
@@ -88409,13 +88455,13 @@ trap: say 'trap' condition('c') '&lt;'condition('d')'&gt;' rc
 bad: say x '=&gt;' condition('o')~code
   return
 </code></pre>
-<pre><code class="language-output">raise('FOO', 3) =&gt; 93.900
+<pre><code class="language-output">raise('FOO', 3) =&gt; 93.979
 raise('ERROR') =&gt; 93.901
 raise('ERROR', 4, 'the first') =&gt; answered 4
-raise('ERROR', 5, 'the second') =&gt; 93.900
-raiseError(6) =&gt; 93.900
-raiseFailure(7) =&gt; 93.900
-raise('SYNTAX', 98.900) =&gt; 93.900
+raise('ERROR', 5, 'the second') =&gt; 98.957
+raiseError(6) =&gt; 98.957
+raiseFailure(7) =&gt; 98.957
+raise('SYNTAX', 98.900) =&gt; 98.957
 handler ends
 trap ERROR &lt;the first&gt; 4
 rc 4 1
@@ -88472,9 +88518,9 @@ a stream reads from the same source and writes to the same target, so that a
 line that one reads is not read by the other. A copy keeps its own record of the
 one condition. The record starts as the record of the object that was copied, as
 it is at that time, so that a copy made after the original asked for a condition
-refuses one with <code>SYNTAX 93.900</code>. From then on the two are apart: a copy answers
+refuses one with <code>SYNTAX 98.957</code>. From then on the two are apart: a copy answers
 <code>raise</code>, <code>raiseError</code> and <code>raiseFailure</code> as the original does, refuses a second
-one with <code>SYNTAX 93.900</code>, and does not count against the original, but the
+one with <code>SYNTAX 98.957</code>, and does not count against the original, but the
 condition that a copy asks for is never raised, and the command raises only what
 the original asked for. When only a copy asked, what <code>command</code> answers is the
 return code. The second example asks for a condition through the copy and
@@ -88549,10 +88595,10 @@ copy-first: rc 2 -1
   trap ERROR &lt;original-first&gt; 1
 original-first: rc 1 1
   first 1
-  second refused 93.900
+  second refused 98.957
 copy-twice: rc 0 0
   first 1
-  second refused 93.900
+  second refused 98.957
   trap ERROR &lt;copy-later&gt; 1
 copy-later: rc 1 1
 </code></pre>
@@ -89054,7 +89100,7 @@ first second third 0 0
 <p>A <code>CommandInput</code> belongs to the command it was made for, as its
 <a href="classes/commandcontext.html#r-class.commandcontext.valid">context</a> does. When the command is over, or on
 another activity, <code>charIn</code>, <code>chars</code>, <code>lineIn</code> and <code>lines</code> raise
-<code>SYNTAX 98.900</code>, with the exception that
+<code>SYNTAX 98.954</code>, with the exception that
 <a href="classes/commandinput.html#r-class.commandinput.valid.buffered">the next rule</a> states.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_ci_valid', .reader~new)
 address spec_ci_valid 'go' with input using (.array~of('a'))
@@ -89087,11 +89133,11 @@ bad: say arg(1) condition('o')~code
   return 'no error'
 bad: return condition('o')~code
 </code></pre>
-<pre><code class="language-output">other activity: 98.900
-lineIn 98.900
-lines 98.900
-chars 98.900
-charIn 98.900
+<pre><code class="language-output">other activity: 98.954
+lineIn 98.954
+lines 98.954
+chars 98.954
+charIn 98.954
 </code></pre>
 <div class="rule" id="r-class.commandinput.valid.buffered"><a href="classes/commandinput.html#r-class.commandinput.valid.buffered">[class.commandinput.valid.buffered]</a></div>
 <p>Text that the stream already holds when the command ends stays readable: the
@@ -89099,9 +89145,9 @@ rest of a line that was partly read, or a line that <code>lines</code> or <code>
 into hand without it being read. From that text <code>lines</code>, <code>chars</code>, <code>lineIn</code> and
 <code>charIn</code> answer as they do in the command, and the reads take it up. A read
 that needs more than the stream holds, a <code>charIn</code> with a larger <code>count</code> for one,
-raises <code>SYNTAX 98.900</code> and takes nothing. When no text is held, which is so
+raises <code>SYNTAX 98.954</code> and takes nothing. When no text is held, which is so
 for an input that was all read or not at all, every one of the four raises
-<code>SYNTAX 98.900</code>; only a <code>count</code> of <code>0</code> for <code>lineIn</code> and <code>charIn</code> answers the
+<code>SYNTAX 98.954</code>; only a <code>count</code> of <code>0</code> for <code>lineIn</code> and <code>charIn</code> answers the
 null string in either case, since it reads nothing. A copy made in the command
 holds the text that its original held at that moment and keeps it for itself:
 what the original reads afterwards is still there to read for the copy, and what
@@ -89140,14 +89186,14 @@ bad: say arg(1) condition('o')~code
   return 0
 </code></pre>
 <pre><code class="language-output">1 2 &lt;&gt; &lt;&gt;
-in~charin(, 3) 98.900
+in~charin(, 3) 98.954
 in~charin(, 2) &lt;b\n&gt;
-in~lines 98.900
+in~lines 98.954
 in~charin(, 0) &lt;&gt;
 c~chars &lt;2&gt;
 c~charin &lt;b&gt;
 c~linein &lt;&gt;
-c~linein 98.900
+c~linein 98.954
 c~linein(, 0) &lt;&gt;
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="commandoutput"><a class="header" href="#commandoutput">CommandOutput</a></h1>
@@ -89456,13 +89502,13 @@ x = .commandhandler~deregister('spec_co_copy')
 <div class="rule" id="r-class.commandoutput.valid"><a href="classes/commandoutput.html#r-class.commandoutput.valid">[class.commandoutput.valid]</a></div>
 <p>A <code>CommandOutput</code> belongs to the command it was made for, as its
 <a href="classes/commandcontext.html#r-class.commandcontext.valid">context</a> does. When the command is over, or on
-another activity, <code>lineOut</code> with a string raises <code>SYNTAX 98.900</code> and writes
+another activity, <code>lineOut</code> with a string raises <code>SYNTAX 98.954</code> and writes
 nothing. The other methods depend on the text that <code>charOut</code> has kept (<a href="classes/commandoutput.html#r-class.commandoutput.pending">the
 pending text rule</a>). <code>charOut</code> of a text without
 a line end answers <code>0</code> and keeps the text, and <code>flush</code>, <code>close</code> and <code>lineOut</code>
 without a string do nothing when no text is kept. When text is kept they raise
-<code>SYNTAX 98.900</code>, and the text stays kept. <code>charOut</code> of a text with a line end
-raises <code>SYNTAX 98.900</code> too and writes nothing; it keeps the text after its last
+<code>SYNTAX 98.954</code>, and the text stays kept. <code>charOut</code> of a text with a line end
+raises <code>SYNTAX 98.954</code> too and writes nothing; it keeps the text after its last
 line end in place of what was kept before. Text kept on another activity while
 the command runs stays kept, and the next line that the handler writes begins
 with it. The second example shows these calls after the command, and the text
@@ -89492,9 +89538,9 @@ bad: say 'after the end:' condition('o')~code
   return 'no error'
 bad: return condition('o')~code
 </code></pre>
-<pre><code class="language-output">other activity: 98.900
+<pre><code class="language-output">other activity: 98.954
 written: 1 &lt;from the handler&gt;
-after the end: 98.900
+after the end: 98.954
 </code></pre>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_co_late', .writer~new)
 address spec_co_late 'go' with output stem o.
@@ -89530,8 +89576,8 @@ bad: return condition('o')~code
 </code></pre>
 <pre><code class="language-output">written: 1 &lt;town&gt;
 nothing kept: ok ok ok
-kept: ok 98.900 98.900 98.900
-line end: 98.900 98.900 98.900 ok
+kept: ok 98.954 98.954 98.954
+line end: 98.954 98.954 98.954 ok
 stem 1
 </code></pre>
 <h2 id="deviations-73"><a class="header" href="#deviations-73">Deviations</a></h2>
@@ -92599,7 +92645,7 @@ say condition('o')~code
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="stream"><a class="header" href="#stream">Stream</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Stream Classes &gt; Stream Class; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; new (Inherited Class Method); Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; arrayIn; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; arrayOut; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; charIn; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; charOut; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; chars; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; close; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; command; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; description; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; flush; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; init; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; lineIn; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; lineOut; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; lines; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; makeArray; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; open; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; position; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; qualify; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; query; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; say; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; seek; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; state; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; string; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; supplier; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; uninit</p>
-<p class="deviations">Deviations: D34, D55, D58, D59, D62, D109, D135, D139, D140, D142, D183</p>
+<p class="deviations">Deviations: D55, D58, D59, D62, D109, D135, D139, D140, D142, D183</p>
 <p>A <code>Stream</code> is an object that stands for a stream: the file, or the standard
 stream, that its name denotes. Its methods do what the stream built-in
 functions do, with the stream as the receiver in place of a name argument, and
@@ -92919,8 +92965,7 @@ name:./spec-stream-string-zq.tmp
 <div class="rule" id="r-class.stream.qualify"><a href="classes/stream.html#r-class.stream.qualify">[class.stream.qualify]</a></div>
 <p><code>qualify</code> answers the full name of the stream as
 <a href="classes/../builtins/qualify.html#r-bif.qualify.relative">QUALIFY</a> makes it from the name, taken from the
-current directory when it is not absolute (see <a href="classes/stream.html#r-class.stream.deviation.34">Deviation
-34</a>). The stream need not be open and the file
+current directory when it is not absolute. The stream need not be open and the file
 need not exist, and the state does not change. It takes no argument: one
 raises <code>SYNTAX 88.922</code>. The null name has the null string as its full name.</p>
 <pre><code class="language-rexx">f = 'spec-stream-qualify-zq.tmp'
@@ -95019,17 +95064,6 @@ command =&gt; 48.1
 spec-stream-uninit2-zq.tmp
 </code></pre>
 <h2 id="deviations-77"><a class="header" href="#deviations-77">Deviations</a></h2>
-<div class="rule" id="r-class.stream.deviation.34"><a href="classes/stream.html#r-class.stream.deviation.34">[class.stream.deviation.34]</a></div>
-<p>In a name that holds <code>..</code>, <code>qualify</code> removes exactly the one component before
-each, however it was written, as <a href="classes/../builtins/qualify.html#r-bif.qualify.deviation.34">QUALIFY</a> does,
-and the stream is the file that this full name denotes. ooRexx removes none
-after a doubled slash and two after a component that starts with a period, so
-its <code>qualify</code> answers another name and the stream can be another file
-(<a href="classes/../builtins/stream.html#r-bif.stream.deviation.34">Deviation 34</a>).</p>
-<pre><code class="language-rexx">say .stream~new('/a/.b/../c')~qualify .stream~new('/a//../b')~qualify
-</code></pre>
-<pre><code class="language-output">/a/c /b
-</code></pre>
 <div class="rule" id="r-class.stream.deviation.55"><a href="classes/stream.html#r-class.stream.deviation.55">[class.stream.deviation.55]</a></div>
 <p>A stream opened <code>WRITE</code> reads nothing, as <a href="classes/../builtins/stream.html#r-bif.stream.deviation.55">the
 function</a> says, and so every method that reads
@@ -108548,6 +108582,25 @@ h: say 'handler' condition('c') condition('d') condition('a') condition('i')
 handler USER N2ZQFOO desc extra CALL
 after
 </code></pre>
+<div class="rule" id="r-native.calls.condition.syntax"><a href="native/calls.html#r-native.calls.condition.syntax">[native.calls.condition.syntax]</a></div>
+<p>A <code>SYNTAX</code> condition cannot be raised by name, since the name gives it no error
+number: the routine raises <code>SYNTAX 93.984</code> instead, whatever the case of the
+name, and that error is raised in the caller when the call returns, as <a href="native/calls.html#r-native.calls.raise">the
+raise rule</a> says, with no substitutions. A routine raises
+a <code>SYNTAX</code> error by its number, or from a condition object as <a href="native/calls.html#r-native.calls.condition-object">the next
+rule</a> says.</p>
+<pre><code class="language-rexx">do name over .array~of('SYNTAX', 'syntax')
+  do
+    say fxcondition(name, 'desc', 'extra')
+  catch c = syntax
+    say name c~code c~additional~items
+  end
+end
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">SYNTAX 93.984 0
+syntax 93.984 0
+</code></pre>
 <div class="rule" id="r-native.calls.condition.frames"><a href="native/calls.html#r-native.calls.condition.frames">[native.calls.condition.frames]</a></div>
 <p>The condition object that a <code>CALL ON</code> or <code>SIGNAL ON</code> trap gets for such a
 condition is made while the routine's call is still under way: its
@@ -108661,6 +108714,50 @@ s: say condition('o')~code condition('o')~rc~class~id
 caught Array Array
 returned
 42.3 String
+</code></pre>
+<div class="rule" id="r-native.calls.condition-object.checks"><a href="native/calls.html#r-native.calls.condition-object.checks">[native.calls.condition-object.checks]</a></div>
+<p>A condition object that describes no condition raises an error in place of a
+condition, <code>SYNTAX 93.983</code>, raised in the caller when the call returns. The
+first item of its <code>ADDITIONAL</code> is the name of the entry at fault: <code>CONDITION</code>
+when the Directory has no <code>CONDITION</code> entry or one that is not a string; for a
+<code>SYNTAX</code> condition, <code>CODE</code> when the <code>CODE</code> entry is missing, is not a string or
+is not of the form of <a href="native/../instructions/raise.html#r-instr.raise.number">the number of RAISE SYNTAX</a>, and
+<code>ADDITIONAL</code> when the <code>ADDITIONAL</code> entry is present and not an <code>Array</code>. The
+<code>CODE</code> is checked before the <code>ADDITIONAL</code>. The other items of the <code>ADDITIONAL</code>
+are not specified.</p>
+<pre><code class="language-rexx">d = .directory~new
+call try d
+d~condition = .array~new
+call try d
+d = .directory~new
+d~condition = 'SYNTAX'
+call try d
+d~code = 'abc'
+call try d
+d~code = .array~of('40.1')
+call try d
+d~code = '40.1'
+d~additional = 'x'
+call try d
+d~code = 'abc'
+call try d
+exit
+try: procedure
+  do
+    call fxconditionobject arg(1)
+  catch c = syntax
+    say c~code c~additional[1]
+  end
+  return
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">93.983 CONDITION
+93.983 CONDITION
+93.983 CODE
+93.983 CODE
+93.983 CODE
+93.983 ADDITIONAL
+93.983 CODE
 </code></pre>
 <div class="rule" id="r-native.calls.condition-object.entries"><a href="native/calls.html#r-native.calls.condition-object.entries">[native.calls.condition-object.entries]</a></div>
 <p>The condition object of a condition raised from a condition object also keeps
@@ -109188,7 +109285,9 @@ The description, where there is one, is a String, a number included
 order, and then a SYNTAX code and its additional object are checked as THROW
 SYNTAX checks them. Where an argument fails a check, the call raises an error
 in the routine or method instead of throwing a condition, and does not return:
-<code>SYNTAX 93.900</code> where the name, the RC or the description fails, and the error
+<code>SYNTAX 93.979</code> where the name fails, <code>SYNTAX 93.980</code> where the RC is missing,
+<code>SYNTAX 93.981</code> where an RC is given that the condition does not take,
+<code>SYNTAX 93.982</code> where the description fails, and the error
 <a href="native/../instructions/throw.html#r-instr.throw.number">THROW SYNTAX</a> raises for a code or an additional object
 it does not take.</p>
 <pre><code class="language-rexx">throw = .context~package~findRoutine('FXTHROW')
@@ -109206,15 +109305,15 @@ do args over tests
 end
 ::requires 'specfixture' LIBRARY
 </code></pre>
-<pre><code class="language-output">93.900 0
-93.900 0
-93.900 0
-93.900 0
-93.900 0
-93.900 0
+<pre><code class="language-output">93.979 0
+93.979 0
+93.979 0
+93.980 0
+93.981 0
+93.982 0
 33.905 0
 98.940 0
-93.900 0
+93.982 0
 98.939 0
 40.1 1
 </code></pre>
@@ -109347,7 +109446,7 @@ f: procedure
 </code></pre>
 <pre><code class="language-output">again 1 ran on 0
 caught 5 1
-93.900 0
+93.983 0
 </code></pre>
 <pre><code class="language-rexx">d = .directory~new
 d~condition = 'ERROR'
@@ -110397,7 +110496,6 @@ null object reference and <code>NO_CSTRING</code> the null <code>CSTRING</code>,
 <code>CONSTRXSTRING</code>.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="rexxutil"><a class="header" href="#rexxutil">RexxUtil</a></h1>
 <p class="references">rexxref: Rexx Utilities (RexxUtil); Rexx Utilities (RexxUtil) &gt; A Note on Error Codes</p>
-<p class="deviations">Deviations: D34</p>
 <p>RexxUtil is the set of functions that a program calls to work with files,
 directories, stems, the macrospace, processes, time and the terminal. This
 chapter specifies the functions that exist on a Unix-like system, one page per
@@ -110627,8 +110725,9 @@ before it uses it, in the way <a href="rexxutil/../builtins/qualify.html#r-bif.q
 slashes is one slash, a component that is a single period is dropped, a slash
 at the end is kept, so that the name is one of a directory and <code>file/</code> names
 no file, and a component of two periods is dropped together with
-the component before it, so that the name <code>c1zqidxd/../c1zqidxn</code> is the name
-<code>c1zqidxn</code> even when <code>c1zqidxd</code> does not exist. The characters <code>*</code> and <code>?</code> are
+the component before it, however that component was written, so that the name
+<code>c1zqidxd/../c1zqidxn</code> is the name <code>c1zqidxn</code> even when <code>c1zqidxd</code> does not
+exist. The characters <code>*</code> and <code>?</code> are
 characters of the name: no function except SysFileTree expands a pattern, so
 a name that holds one names a file that has them or no file. A name of the
 null string names nothing. SysFileTree has exceptions to this rule, which
@@ -110642,6 +110741,7 @@ call SysMkDir 'c1zqidxd'
 say SysIsFile('./c1zqidxn') SysIsFile('c1zqidxd/../c1zqidxn')
 say SysIsFile('c1zqidxn/') SysIsFile('c1zqidxnone/../c1zqidxn')
 say SysIsFile('c1zqidxd/./../c1zqidxn') SysFileExists('./')
+say SysIsFile('c1zqidxd//..//c1zqidxn') SysIsFile('c1zqidxd/.d/../../c1zqidxn')
 say SysFileExists('c1zqidx*') SysFileExists('c1zqidxn?') SysFileExists('')
 say SysFileTree('c1zqidx?', 's.', 'FO') s.0 SysGetFileDateTime('c1zqidx?') SysFileTree('c1zqidxd/', 's.') s.0
 signal on syntax name e
@@ -110655,6 +110755,7 @@ call SysRmDir 'c1zqidxd'
 </code></pre>
 <pre><code class="language-output">1 1
 0 1
+1 1
 1 1
 0 0 0
 0 1 -1 0 0
@@ -110996,22 +111097,6 @@ e: say condition('o')~code
 1 1
 1
 1
-</code></pre>
-<h2 id="deviations-84"><a class="header" href="#deviations-84">Deviations</a></h2>
-<div class="rule" id="r-util.index.deviation.34"><a href="rexxutil/index.html#r-util.index.deviation.34">[util.index.deviation.34]</a></div>
-<p>In every name that a RexxUtil function takes, each <code>..</code> removes exactly the
-one component before it, however the component was written (<a href="rexxutil/../builtins/qualify.html#r-bif.qualify.deviation.34">Deviation
-34</a>). ooRexx removes none after a doubled slash
-and two after a component that starts with a period, so a function can work on
-a different file there.</p>
-<pre><code class="language-rexx">call lineout 'c1zqidxdv', 'x'
-call lineout 'c1zqidxdv'
-call SysMkDir 'c1zqidxdd'
-say SysIsFile('c1zqidxdd//..//c1zqidxdv') SysIsFile('c1zqidxdd/.d/../../c1zqidxdv')
-call SysFileDelete 'c1zqidxdv'
-call SysRmDir 'c1zqidxdd'
-</code></pre>
-<pre><code class="language-output">1 1
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="sysfiledelete"><a class="header" href="#sysfiledelete">SysFileDelete</a></h1>
 <pre><code>SysFileDelete(name)
@@ -112491,8 +112576,8 @@ say sysfiletree(.mutablebuffer~new('c2zqft01*'), 'f.', .array~of('D'))
 <p>The number of arguments is checked, the conversion of each argument to a string
 can raise <code>88.9xx</code>, the name of the stem can raise <code>SYNTAX 40.925</code>, a
 <code>filespec</code> that is the null string <code>SYNTAX 40.21</code>, <code>options</code> <code>SYNTAX 40.21</code> for
-the null string and <code>SYNTAX 40.900</code> for a letter that is not an option, and the
-two attribute masks <code>SYNTAX 40.900</code>. A call that fails more than one of these
+the null string and <code>SYNTAX 40.928</code> for a letter that is not an option, and the
+two attribute masks <code>SYNTAX 40.929</code>. A call that fails more than one of these
 checks raises the error of one of them, as <a href="rexxutil/../conventions.html#r-conv.error.precedence">the precedence
 rule</a> says. Nothing is searched until every check has
 passed.</p>
@@ -112518,12 +112603,12 @@ return
 <pre><code class="language-output">40.925
 40.21
 40.21
-40.900
-40.900
+40.928
+40.929
 40.925
 88.909
-40.900
-40.900
+40.929
+40.929
 </code></pre>
 <h2 id="the-stem"><a class="header" href="#the-stem">The stem</a></h2>
 <div class="rule" id="r-util.sysfiletree.stem"><a href="rexxutil/sysfiletree.html#r-util.sysfiletree.stem">[util.sysfiletree.stem]</a></div>
@@ -112780,8 +112865,7 @@ is read as one that starts with <code>~name/</code> for such a name. A <code>HOM
 current directory, as any relative name is. Each name stored
 is the full name of the match, formed as <a href="rexxutil/../builtins/qualify.html#r-bif.qualify.normal">QUALIFY</a> forms
 a name: made absolute, with the repeated slashes, the periods and the <code>..</code>
-components of the path taken out (<a href="rexxutil/index.html#r-util.index.deviation.34">Deviation 34</a>
-says where ooRexx takes out a different component).
+components of the path taken out.
 Symbolic links in the path are not replaced.</p>
 <pre><code class="language-rexx">here = directory()
 d = 'c2zqft06'
@@ -112968,7 +113052,7 @@ OFD  sub
 <div class="rule" id="r-util.sysfiletree.options.error"><a href="rexxutil/sysfiletree.html#r-util.sysfiletree.options.error">[util.sysfiletree.options.error]</a></div>
 <p>A character in <code>options</code> that is not one of <code>B</code>, <code>D</code>, <code>F</code>, <code>S</code>, <code>I</code>, <code>O</code>, <code>L</code>,
 <code>T</code> and <code>H</code>, whether another letter, a blank, a digit or a punctuation
-character, raises <code>SYNTAX 40.900</code>.</p>
+character, raises <code>SYNTAX 40.928</code>.</p>
 <pre><code class="language-rexx">do opts over .array~of('X', 'BX', 'DFZ', ' ', 'D ', ' D', 'D F', 'D,F', 'D-', '1', '0', 'DOT', 'DD1', '', 'dofl', 'bdfsilotH', 'LT', 'TL', 'tl')
   call try opts
 end
@@ -112982,19 +113066,19 @@ try: procedure
 bad: say '['opts'] 'condition('o')~code
 return
 </code></pre>
-<pre><code class="language-output">[X] 40.900
-[BX] 40.900
-[DFZ] 40.900
-[ ] 40.900
-[D ] 40.900
-[ D] 40.900
-[D F] 40.900
-[D,F] 40.900
-[D-] 40.900
-[1] 40.900
-[0] 40.900
+<pre><code class="language-output">[X] 40.928
+[BX] 40.928
+[DFZ] 40.928
+[ ] 40.928
+[D ] 40.928
+[ D] 40.928
+[D F] 40.928
+[D,F] 40.928
+[D-] 40.928
+[1] 40.928
+[0] 40.928
 [DOT] ok 0
-[DD1] 40.900
+[DD1] 40.928
 [] 40.21
 [dofl] ok 0
 [bdfsilotH] ok 0
@@ -113295,7 +113379,7 @@ device 1 c 10
 <div class="rule" id="r-util.sysfiletree.masks"><a href="rexxutil/sysfiletree.html#r-util.sysfiletree.masks">[util.sysfiletree.masks]</a></div>
 <p><code>tattrib</code> and <code>nattrib</code> are strings of up to five characters, each <code>*</code>, <code>+</code> or
 <code>-</code>, or the null string. They are checked, and an argument that has any other
-character or is longer than five characters raises <code>SYNTAX 40.900</code>. On a Unix-like
+character or is longer than five characters raises <code>SYNTAX 40.929</code>. On a Unix-like
 system a valid mask has no effect. <a href="rexxutil/sysfiletree.html#r-util.sysfiletree.windows">Windows applies both masks</a>.</p>
 <pre><code class="language-rexx">d = 'c2zqft13'
 call sysmkdir d
@@ -113356,20 +113440,20 @@ return
 [+*+++]   1 -r--r--r--
 []        1 -r--r--r--
 1
-[ADHRS] as target mask: 40.900
-[ADHRS] as new mask: 40.900
-[*****x] as target mask: 40.900
-[*****x] as new mask: 40.900
-[******] as target mask: 40.900
-[******] as new mask: 40.900
-[*a***] as target mask: 40.900
-[*a***] as new mask: 40.900
-[+ +++] as target mask: 40.900
-[+ +++] as new mask: 40.900
-[adhrs] as target mask: 40.900
-[adhrs] as new mask: 40.900
-[12345] as target mask: 40.900
-[12345] as new mask: 40.900
+[ADHRS] as target mask: 40.929
+[ADHRS] as new mask: 40.929
+[*****x] as target mask: 40.929
+[*****x] as new mask: 40.929
+[******] as target mask: 40.929
+[******] as new mask: 40.929
+[*a***] as target mask: 40.929
+[*a***] as new mask: 40.929
+[+ +++] as target mask: 40.929
+[+ +++] as new mask: 40.929
+[adhrs] as target mask: 40.929
+[adhrs] as new mask: 40.929
+[12345] as target mask: 40.929
+[12345] as new mask: 40.929
 </code></pre>
 <h2 id="matches-that-cannot-be-found"><a class="header" href="#matches-that-cannot-be-found">Matches that cannot be found</a></h2>
 <div class="rule" id="r-util.sysfiletree.none"><a href="rexxutil/sysfiletree.html#r-util.sysfiletree.none">[util.sysfiletree.none]</a></div>
@@ -113526,14 +113610,14 @@ return
 88.909 sysfilesearch('a', .nil, 'f.')
 40.925 sysfilesearch('a', 'c2zqfs01.txt', .nil)
 88.909 sysfilesearch('a', 'c2zqfs01.txt', 'f.', .nil)
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'a b', 'X')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'a b', 'X')
 40.925 sysfilesearch('a', 'c2zqfs01.txt', 'a b', 'N')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'X')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'NX')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', ' ')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'N ')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'S')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 1)
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'X')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'NX')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', ' ')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'N ')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'S')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 1)
 3      sysfilesearch('a', 'c2zqfs01.txt', 'f.', '')
 3      sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'n')
 40.925 sysfilesearch('a', 'c2zqfs01.txt', '1.')
@@ -113541,7 +113625,7 @@ return
 </code></pre>
 <div class="rule" id="r-util.sysfilesearch.order"><a href="rexxutil/sysfilesearch.html#r-util.sysfilesearch.order">[util.sysfilesearch.order]</a></div>
 <p>The count of the arguments is checked, the conversion of the arguments to
-strings can raise <code>88.9xx</code>, <code>options</code> raises <code>SYNTAX 40.900</code> for a character
+strings can raise <code>88.9xx</code>, <code>options</code> raises <code>SYNTAX 40.928</code> for a character
 that is not an option letter, a blank included, and the name of the stem raises
 <code>SYNTAX 40.925</code> for the names that <a href="rexxutil/sysfiletree.html#r-util.sysfiletree.stem.name">SysFileTree</a>
 rejects; a call in which more than one is wrong raises the error of one of
@@ -113567,10 +113651,10 @@ bad: say ex '-&gt;' condition('o')~code
 return
 </code></pre>
 <pre><code class="language-output">sysfilesearch('a', 'c2zqfs06.none', 'a b', 'N') -&gt; 40.925
-sysfilesearch('a', 'c2zqfs06.none', 'f.', 'X') -&gt; 40.900
+sysfilesearch('a', 'c2zqfs06.none', 'f.', 'X') -&gt; 40.928
 sysfilesearch('a', 'c2zqfs06.none', 'f.', 'N') -&gt; 3
 sysfilesearch('a', 'c2zqfs06.none', 'f.', '') -&gt; 3
-sysfilesearch('a', 'c2zqfs06.none', 'f.', ' ') -&gt; 40.900
+sysfilesearch('a', 'c2zqfs06.none', 'f.', ' ') -&gt; 40.928
 sysfilesearch('a', 'c2zqfs06.none', 'f.', .nil) -&gt; 88.909
 sysfilesearch('a', 'c2zqfs06.none', '') -&gt; 40.925
 </code></pre>
@@ -113781,9 +113865,7 @@ null string, a name that is a directory, a path through a file, or a file the
 program may not read. In that case <code>.0</code> is set to 0 and the stem is otherwise
 left as it was; an array object is left with no items. The file name is read
 as <a href="rexxutil/index.html#r-util.index.names">every name is</a> and as
-<a href="rexxutil/index.html#r-util.index.home">the home rule</a> says (<a href="rexxutil/index.html#r-util.index.deviation.34">Deviation
-34</a> says where ooRexx removes a different
-component for a <code>..</code>).</p>
+<a href="rexxutil/index.html#r-util.index.home">the home rule</a> says.</p>
 <pre><code class="language-rexx">d = 'c2zqfs05'
 call sysmkdir d
 f = d'/in.txt'
@@ -113879,9 +113961,7 @@ sysgetfiledatetime(f, .mutablebuffer~new('write')) -&gt; 2031-03-07 14:05:09
 digits and every other field in two; how a year below 1000 is written is not
 specified. The file may be a regular file, a directory or any other kind of
 entry; a symbolic link is followed, so the answer is the time of its target. A
-name is read as <a href="rexxutil/index.html#r-util.index.names">every name is</a> (<a href="rexxutil/index.html#r-util.index.deviation.34">Deviation
-34</a> says where ooRexx removes a different component
-for a <code>..</code>), and a name that starts with <code>~</code> as
+name is read as <a href="rexxutil/index.html#r-util.index.names">every name is</a>, and a name that starts with <code>~</code> as
 <a href="rexxutil/index.html#r-util.index.home">the home rule</a> says.</p>
 <pre><code class="language-rexx">d = 'c2zqgt01'
 call sysmkdir d
@@ -114068,9 +114148,7 @@ answers 0. An omitted <code>newdate</code> leaves the date of the present modifi
 time, and an omitted <code>newtime</code> leaves its time of day; an argument whose place
 is empty is omitted. The time of the last access is not changed. <code>filename</code>
 may be a directory, and a symbolic link is followed, so that the time of its
-target is set. A name is read as <a href="rexxutil/index.html#r-util.index.names">every name is</a>
-(<a href="rexxutil/index.html#r-util.index.deviation.34">Deviation 34</a> says where ooRexx removes a
-different component for a <code>..</code>), and a name that starts with <code>~</code> as
+target is set. A name is read as <a href="rexxutil/index.html#r-util.index.names">every name is</a>, and a name that starts with <code>~</code> as
 <a href="rexxutil/index.html#r-util.index.home">the home rule</a> says.</p>
 <pre><code class="language-rexx">d = 'c2zqst01'
 call sysmkdir d
@@ -117174,7 +117252,7 @@ call SysFileDelete 'c4zqsp.rex'
 <pre><code class="language-output">1 1
 0 1
 </code></pre>
-<h2 id="deviations-85"><a class="header" href="#deviations-85">Deviations</a></h2>
+<h2 id="deviations-84"><a class="header" href="#deviations-84">Deviations</a></h2>
 <div class="rule" id="r-util.syssaverexxmacrospace.deviation.159"><a href="rexxutil/syssaverexxmacrospace.html#r-util.syssaverexxmacrospace.deviation.159">[util.syssaverexxmacrospace.deviation.159]</a></div>
 <p>A save onto a file that is there and may not be written answers <code>5</code> and leaves
 the file as it was, with its bytes and its permission. ooRexx also answers
@@ -117459,7 +117537,7 @@ e: say condition('o')~code
 88.922
 88.922
 </code></pre>
-<h2 id="deviations-86"><a class="header" href="#deviations-86">Deviations</a></h2>
+<h2 id="deviations-85"><a class="header" href="#deviations-85">Deviations</a></h2>
 <div class="rule" id="r-util.sysfork.deviation.42"><a href="rexxutil/sysfork.html#r-util.sysfork.deviation.42">[util.sysfork.deviation.42]</a></div>
 <p>A call of SysFork with no argument ends the program at once, with exit code
 <code>120</code> and a message on the error stream, and makes no copy: nothing that
@@ -117817,7 +117895,7 @@ say SysSetPriority(1, -19) SysQueryProcess('PPRIO')
 0 19
 0 19
 </code></pre>
-<h2 id="deviations-87"><a class="header" href="#deviations-87">Deviations</a></h2>
+<h2 id="deviations-86"><a class="header" href="#deviations-86">Deviations</a></h2>
 <div class="rule" id="r-util.syssetpriority.deviation.156"><a href="rexxutil/syssetpriority.html#r-util.syssetpriority.deviation.156">[util.syssetpriority.deviation.156]</a></div>
 <p>The call changes the priority of the
 process, whichever activity of the program makes it: the number that
@@ -118005,7 +118083,7 @@ say m~result
 <pre><code class="language-output">posted 1
 worker done
 </code></pre>
-<h2 id="deviations-88"><a class="header" href="#deviations-88">Deviations</a></h2>
+<h2 id="deviations-87"><a class="header" href="#deviations-87">Deviations</a></h2>
 <div class="rule" id="r-util.syssleep.deviation.161"><a href="rexxutil/syssleep.html#r-util.syssleep.deviation.161">[util.syssleep.deviation.161]</a></div>
 <p>A delay is read as a Rexx number, in which
 whitespace (a blank or a tab) may follow the sign: <code>'+ 0.5'</code> pauses for at
@@ -118072,7 +118150,7 @@ e: say condition('o')~code
 88.922
 88.922
 </code></pre>
-<h2 id="deviations-89"><a class="header" href="#deviations-89">Deviations</a></h2>
+<h2 id="deviations-88"><a class="header" href="#deviations-88">Deviations</a></h2>
 <div class="rule" id="r-util.syswait.deviation.157"><a href="rexxutil/syswait.html#r-util.syswait.deviation.157">[util.syswait.deviation.157]</a></div>
 <p>A call of SysWait made when the program has no child process that it could
 wait for answers <code>-1</code>. ooRexx answers a number that nothing set, which differs
@@ -118458,7 +118536,7 @@ e: say condition('o')~code
 1 0 0
 0 0 0
 </code></pre>
-<h2 id="deviations-90"><a class="header" href="#deviations-90">Deviations</a></h2>
+<h2 id="deviations-89"><a class="header" href="#deviations-89">Deviations</a></h2>
 <div class="rule" id="r-util.syseventsem.deviation.20"><a href="rexxutil/syseventsem.html#r-util.syseventsem.deviation.20">[util.syseventsem.deviation.20]</a></div>
 <p>A call of SysWaitEventSem that has no limit, and finds no post, while no other
 activity or timer of the program can post the semaphore, ends the program at
@@ -118847,7 +118925,7 @@ e: say condition('o')~code
 0
 0
 </code></pre>
-<h2 id="deviations-91"><a class="header" href="#deviations-91">Deviations</a></h2>
+<h2 id="deviations-90"><a class="header" href="#deviations-90">Deviations</a></h2>
 <div class="rule" id="r-util.sysmutexsem.deviation.20"><a href="rexxutil/sysmutexsem.html#r-util.sysmutexsem.deviation.20">[util.sysmutexsem.deviation.20]</a></div>
 <p>A call of SysRequestMutexSem that has no limit, and finds the lock held, while
 no other activity or timer of the program can free it, ends the program at
@@ -121039,7 +121117,7 @@ say 'checked'
 1 1 1
 checked
 </code></pre>
-<h2 id="deviations-92"><a class="header" href="#deviations-92">Deviations</a></h2>
+<h2 id="deviations-91"><a class="header" href="#deviations-91">Deviations</a></h2>
 <div class="rule" id="r-rxunixsys.index.deviation.164"><a href="rxunixsys/index.html#r-rxunixsys.index.deviation.164">[rxunixsys.index.deviation.164]</a></div>
 <p>The error number belongs to the activity that made the call: each activity has
 its own, which is <code>0</code> until a call of the library fails on it. A call of the
@@ -122006,7 +122084,7 @@ call sysfiledelete 'c1zqs1.rex'
 [RxSOCK Error: first]
 [RxSOCK Error: ]
 </code></pre>
-<h2 id="deviations-93"><a class="header" href="#deviations-93">Deviations</a></h2>
+<h2 id="deviations-92"><a class="header" href="#deviations-92">Deviations</a></h2>
 <div class="rule" id="r-rxsock.index.deviation.164"><a href="rxsock/index.html#r-rxsock.index.deviation.164">[rxsock.index.deviation.164]</a></div>
 <p>The number that <code>SockSock_Errno()</code> answers belongs to the activity that made
 the call: each activity has its own, which is <code>0</code> until a call of the library
@@ -122513,7 +122591,7 @@ or receive lets the interpreter run another activity that can supply the
 connection or data. The exception set of <code>SockSelect</code> reports TCP
 out-of-band data. A receive on a nonblocking socket without data answers
 <code>-1</code> with <code>EWOULDBLOCK</code>.</p>
-<h2 id="deviations-94"><a class="header" href="#deviations-94">Deviations</a></h2>
+<h2 id="deviations-93"><a class="header" href="#deviations-93">Deviations</a></h2>
 <div class="rule" id="r-rxsock.sockets.deviation.204"><a href="rxsock/sockets.html#r-rxsock.sockets.deviation.204">[rxsock.sockets.deviation.204]</a></div>
 <p>A call that waits on a socket, <code>SockAccept</code>, <code>SockConnect</code>, <code>SockRecv</code>,
 <code>SockRecvFrom</code>, <code>SockSend</code>, <code>SockSendTo</code> or <code>SockSelect</code>, lets another activity
@@ -123677,7 +123755,7 @@ in the current directory under names of their own, and delete them.</p>
 <div class="rule" id="r-bif.index.stream.name"><a href="builtins/index.html#r-bif.index.stream.name">[bif.index.stream.name]</a></div>
 <p>A stream builtin names its stream with a string, its <code>name</code> argument. For a
 file the name is the file's name, taken from the current directory when it is
-not absolute (see <a href="builtins/stream.html#r-bif.stream.deviation.34">Deviation 34</a>). While the stream
+not absolute. While the stream
 is open, a name denotes the same stream, whichever stream builtin it is given
 to, so what one builtin writes another reads. This holds in the main program
 and in one call of a method, and in the routines that either of them calls.
@@ -124266,7 +124344,7 @@ say abs('-1.235') abs('1.235') abs('-1.2349') abs('9996') abs('-0.9995')
 </code></pre>
 <pre><code class="language-output">1.24 1.24 1.23 1.00E+4 1.00
 </code></pre>
-<h2 id="deviations-95"><a class="header" href="#deviations-95">Deviations</a></h2>
+<h2 id="deviations-94"><a class="header" href="#deviations-94">Deviations</a></h2>
 <div class="rule" id="r-bif.abs.deviation.4"><a href="builtins/abs.html#r-bif.abs.deviation.4">[bif.abs.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of ABS is the same object as
 another string of equal value: as <code>number</code> itself, when the call leaves it
@@ -124904,7 +124982,7 @@ say b2x(101) b2x(1111) b2x(0) b2x(0001)
 </code></pre>
 <pre><code class="language-output">5 F 0 1
 </code></pre>
-<h2 id="deviations-96"><a class="header" href="#deviations-96">Deviations</a></h2>
+<h2 id="deviations-95"><a class="header" href="#deviations-95">Deviations</a></h2>
 <div class="rule" id="r-bif.b2x.deviation.4"><a href="builtins/b2x.html#r-bif.b2x.deviation.4">[bif.b2x.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of B2X is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
@@ -125160,7 +125238,7 @@ say bitand('abc', , 'ff'x) c2x(bitand('abc', , '00'x))
 <pre><code class="language-output">616263 610000
 abc 000000
 </code></pre>
-<h2 id="deviations-97"><a class="header" href="#deviations-97">Deviations</a></h2>
+<h2 id="deviations-96"><a class="header" href="#deviations-96">Deviations</a></h2>
 <div class="rule" id="r-bif.bitand.deviation.4"><a href="builtins/bitand.html#r-bif.bitand.deviation.4">[bif.bitand.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of BITAND is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.bit.deviation.4">the shared
@@ -125220,7 +125298,7 @@ say bitor('abc', , '00'x) c2x(bitor('abc', , 'ff'x))
 <pre><code class="language-output">616263 61FFFF
 abc FFFFFF
 </code></pre>
-<h2 id="deviations-98"><a class="header" href="#deviations-98">Deviations</a></h2>
+<h2 id="deviations-97"><a class="header" href="#deviations-97">Deviations</a></h2>
 <div class="rule" id="r-bif.bitor.deviation.4"><a href="builtins/bitor.html#r-bif.bitor.deviation.4">[bif.bitor.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of BITOR is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.bit.deviation.4">the shared
@@ -125284,7 +125362,7 @@ say c2x(bitxor('a0'x, , 'ff'x)) c2x(bitxor('abc', 'a', 'ff'x))
 <pre><code class="language-output">000000000000 1 1
 5F 009D9C
 </code></pre>
-<h2 id="deviations-99"><a class="header" href="#deviations-99">Deviations</a></h2>
+<h2 id="deviations-98"><a class="header" href="#deviations-98">Deviations</a></h2>
 <div class="rule" id="r-bif.bitxor.deviation.4"><a href="builtins/bitxor.html#r-bif.bitxor.deviation.4">[bif.bitxor.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of BITXOR is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.bit.deviation.4">the shared
@@ -125420,7 +125498,7 @@ c: say condition('o')~code
 40.13
 93.936
 </code></pre>
-<h2 id="deviations-100"><a class="header" href="#deviations-100">Deviations</a></h2>
+<h2 id="deviations-99"><a class="header" href="#deviations-99">Deviations</a></h2>
 <div class="rule" id="r-bif.c2d.deviation.4"><a href="builtins/c2d.html#r-bif.c2d.deviation.4">[bif.c2d.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of C2D is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
@@ -125490,7 +125568,7 @@ say (x2c(c2x(s)) == s) (x2c(c2x('')) == '')
 </code></pre>
 <pre><code class="language-output">1 1
 </code></pre>
-<h2 id="deviations-101"><a class="header" href="#deviations-101">Deviations</a></h2>
+<h2 id="deviations-100"><a class="header" href="#deviations-100">Deviations</a></h2>
 <div class="rule" id="r-bif.c2x.deviation.4"><a href="builtins/c2x.html#r-bif.c2x.deviation.4">[bif.c2x.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of C2X is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
@@ -125621,7 +125699,7 @@ characters and <code>'00'x</code> are characters like any other, in <code>string
 <p><strong>Note.</strong> Whether, when and with which code CENTER fails for a <code>length</code>
 whose result cannot be held in memory is not specified.</p>
 </blockquote>
-<h2 id="deviations-102"><a class="header" href="#deviations-102">Deviations</a></h2>
+<h2 id="deviations-101"><a class="header" href="#deviations-101">Deviations</a></h2>
 <div class="rule" id="r-bif.center.deviation.4"><a href="builtins/center.html#r-bif.center.deviation.4">[bif.center.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of CENTER is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -125791,7 +125869,7 @@ occurrence, searching from the end of the previous one, which gives the
 rules above for the call without <code>count</code>. The <code>count</code> argument and its
 checks follow ooRexx.</p>
 </blockquote>
-<h2 id="deviations-103"><a class="header" href="#deviations-103">Deviations</a></h2>
+<h2 id="deviations-102"><a class="header" href="#deviations-102">Deviations</a></h2>
 <div class="rule" id="r-bif.changestr.deviation.4"><a href="builtins/changestr.html#r-bif.changestr.deviation.4">[bif.changestr.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of CHANGESTR is the same object
 as another string of equal value: as <code>haystack</code> itself, when the call replaces
@@ -126010,7 +126088,7 @@ return
 notready STDIN
 [] [] []
 </code></pre>
-<h2 id="deviations-104"><a class="header" href="#deviations-104">Deviations</a></h2>
+<h2 id="deviations-103"><a class="header" href="#deviations-103">Deviations</a></h2>
 <div class="rule" id="r-bif.charin.deviation.62"><a href="builtins/charin.html#r-bif.charin.deviation.62">[bif.charin.deviation.62]</a></div>
 <p>A CHARIN that reads no character because the data is at its end leaves the
 stream in the state <code>NOTREADY</code>, with the description <code>NOTREADY:EOF</code> (STREAM
@@ -126208,7 +126286,7 @@ say charout('STDERR', 'x')
 93.958
 0
 </code></pre>
-<h2 id="deviations-105"><a class="header" href="#deviations-105">Deviations</a></h2>
+<h2 id="deviations-104"><a class="header" href="#deviations-104">Deviations</a></h2>
 <div class="rule" id="r-bif.charout.deviation.60"><a href="builtins/charout.html#r-bif.charout.deviation.60">[bif.charout.deviation.60]</a></div>
 <p>A <code>'1a'x</code> at the end of a stream is data like any other character: a write
 without a <code>start</code> goes after it, and a write at its position replaces it.
@@ -126305,7 +126383,7 @@ return
 0 1
 0 2
 </code></pre>
-<h2 id="deviations-106"><a class="header" href="#deviations-106">Deviations</a></h2>
+<h2 id="deviations-105"><a class="header" href="#deviations-105">Deviations</a></h2>
 <div class="rule" id="r-bif.chars.deviation.54"><a href="builtins/chars.html#r-bif.chars.deviation.54">[bif.chars.deviation.54]</a></div>
 <p>CHARS of the standard input, or of any other transient stream, answers
 whether characters wait to be read, 0 for none and a positive number
@@ -126837,7 +126915,7 @@ ooRexx adds <code>A</code>, <code>O</code> and <code>R</code>, and correxxt foll
 chapter lists every condition, the information each carries, and the traps
 that catch them.</p>
 </blockquote>
-<h2 id="deviations-107"><a class="header" href="#deviations-107">Deviations</a></h2>
+<h2 id="deviations-106"><a class="header" href="#deviations-106">Deviations</a></h2>
 <div class="rule" id="r-bif.condition.deviation.106"><a href="builtins/condition.html#r-bif.condition.deviation.106">[bif.condition.deviation.106]</a></div>
 <p>In the routine of a CALL trap, the option <code>S</code> of CONDITION answers the state
 of the trap that caught the condition, also after the routine has changed the
@@ -126980,7 +127058,7 @@ whitespace, control characters and <code>'00'x</code> are characters like any ot
 <p><strong>Note.</strong> Whether, when and with which code COPIES fails for a count whose
 result cannot be held in memory is not specified.</p>
 </blockquote>
-<h2 id="deviations-108"><a class="header" href="#deviations-108">Deviations</a></h2>
+<h2 id="deviations-107"><a class="header" href="#deviations-107">Deviations</a></h2>
 <div class="rule" id="r-bif.copies.deviation.4"><a href="builtins/copies.html#r-bif.copies.deviation.4">[bif.copies.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of COPIES is the same object as
 another string of equal value: as <code>string</code> itself, when the call leaves it
@@ -127199,7 +127277,7 @@ say c2d(d2c(127, 1), 1) c2d(d2c(-128, 1), 1) c2d(d2c(128, 1), 1)
 <pre><code class="language-output">300 0 65535 300 -300
 127 -128 -128
 </code></pre>
-<h2 id="deviations-109"><a class="header" href="#deviations-109">Deviations</a></h2>
+<h2 id="deviations-108"><a class="header" href="#deviations-108">Deviations</a></h2>
 <div class="rule" id="r-bif.d2c.deviation.4"><a href="builtins/d2c.html#r-bif.d2c.deviation.4">[bif.d2c.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of D2C is the same object as
 another string of equal value, as <a href="builtins/index.html#r-bif.index.conv.deviation.4">the shared
@@ -127348,7 +127426,7 @@ say x2d(d2x(7, 1), 1) x2d(d2x(-8, 1), 1) x2d(d2x(8, 1), 1)
 <pre><code class="language-output">300 0 65535 300 -300
 7 -8 -8
 </code></pre>
-<h2 id="deviations-110"><a class="header" href="#deviations-110">Deviations</a></h2>
+<h2 id="deviations-109"><a class="header" href="#deviations-109">Deviations</a></h2>
 <div class="rule" id="r-bif.d2x.deviation.4"><a href="builtins/d2x.html#r-bif.d2x.deviation.4">[bif.d2x.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of D2X is the same object as
 another string of equal value, as
@@ -128175,7 +128253,7 @@ c: say condition('o')~code
 <p><strong>Note.</strong> The ANSI draft (9.8.1) has neither separators nor the options F,
 I, L and T.</p>
 </blockquote>
-<h2 id="deviations-111"><a class="header" href="#deviations-111">Deviations</a></h2>
+<h2 id="deviations-110"><a class="header" href="#deviations-110">Deviations</a></h2>
 <div class="rule" id="r-bif.date.deviation.165"><a href="builtins/date.html#r-bif.date.deviation.165">[bif.date.deviation.165]</a></div>
 <p>A 0 byte as the first character of <code>option</code> or of <code>informat</code> is a character
 that is no letter, like any other: it names nothing, and it is refused as the
@@ -128300,7 +128378,7 @@ copies every byte it keeps unchanged: whitespace, control characters and
 </code></pre>
 <pre><code class="language-output">610962 C3
 </code></pre>
-<h2 id="deviations-112"><a class="header" href="#deviations-112">Deviations</a></h2>
+<h2 id="deviations-111"><a class="header" href="#deviations-111">Deviations</a></h2>
 <div class="rule" id="r-bif.delstr.deviation.4"><a href="builtins/delstr.html#r-bif.delstr.deviation.4">[bif.delstr.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of DELSTR is the same object as
 another string of equal value: as <code>string</code> itself, when the call deletes
@@ -128439,7 +128517,7 @@ the same as the number of them, however large it is.</p>
 </code></pre>
 <pre><code class="language-output">[a d] [a ] [a ]
 </code></pre>
-<h2 id="deviations-113"><a class="header" href="#deviations-113">Deviations</a></h2>
+<h2 id="deviations-112"><a class="header" href="#deviations-112">Deviations</a></h2>
 <div class="rule" id="r-bif.delword.deviation.4"><a href="builtins/delword.html#r-bif.delword.deviation.4">[bif.delword.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of DELWORD is the same object as
 another string of equal value: as <code>string</code> itself, when the call deletes
@@ -129896,7 +129974,7 @@ carry out of the integer part does not make the number scientific:
 point against a fixed limit, as the <a href="builtins/index.html#r-bif.index.num.sci">note on the writing
 rule</a> says.</p>
 </blockquote>
-<h2 id="deviations-114"><a class="header" href="#deviations-114">Deviations</a></h2>
+<h2 id="deviations-113"><a class="header" href="#deviations-113">Deviations</a></h2>
 <div class="rule" id="r-bif.format.deviation.4"><a href="builtins/format.html#r-bif.format.deviation.4">[bif.format.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of FORMAT is the same object as
 another string of equal value: as <code>number</code> itself, when the call leaves it
@@ -130345,7 +130423,7 @@ when <code>n</code> is at least <code>LENGTH(target) + 1</code>; read literally 
 from inside the builtin where this page, like ooRexx, pads (see the note on
 <a href="builtins/substr.html">SUBSTR</a>).</p>
 </blockquote>
-<h2 id="deviations-115"><a class="header" href="#deviations-115">Deviations</a></h2>
+<h2 id="deviations-114"><a class="header" href="#deviations-114">Deviations</a></h2>
 <div class="rule" id="r-bif.insert.deviation.4"><a href="builtins/insert.html#r-bif.insert.deviation.4">[bif.insert.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of INSERT is the same object as
 another string of equal value: as <code>target</code> itself, when the call returns all
@@ -130652,7 +130730,7 @@ a: say condition('o')~code
 <p><strong>Note.</strong> Whether, when and with which code LEFT fails for a <code>length</code>
 whose result cannot be held in memory is not specified.</p>
 </blockquote>
-<h2 id="deviations-116"><a class="header" href="#deviations-116">Deviations</a></h2>
+<h2 id="deviations-115"><a class="header" href="#deviations-115">Deviations</a></h2>
 <div class="rule" id="r-bif.left.deviation.4"><a href="builtins/left.html#r-bif.left.deviation.4">[bif.left.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of LEFT is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -131322,7 +131400,7 @@ charout [aYXdQ   ]
 close [ZYXdQ   ]
 refused 93.907 READY: [abX efgh]
 </code></pre>
-<h2 id="deviations-117"><a class="header" href="#deviations-117">Deviations</a></h2>
+<h2 id="deviations-116"><a class="header" href="#deviations-116">Deviations</a></h2>
 <div class="rule" id="r-bif.lineout.deviation.56"><a href="builtins/lineout.html#r-bif.lineout.deviation.56">[bif.lineout.deviation.56]</a></div>
 <p>A <code>line</code> counts from the start of the data, as <a href="builtins/lineout.html#r-bif.lineout.line">the line
 rule</a> says, by the line ends that are there, whichever
@@ -131504,7 +131582,7 @@ return
 0 3
 0 3
 </code></pre>
-<h2 id="deviations-118"><a class="header" href="#deviations-118">Deviations</a></h2>
+<h2 id="deviations-117"><a class="header" href="#deviations-117">Deviations</a></h2>
 <div class="rule" id="r-bif.lines.deviation.54"><a href="builtins/lines.html#r-bif.lines.deviation.54">[bif.lines.deviation.54]</a></div>
 <p>LINES of the standard input, or of any other transient stream, answers
 whether input waits to be read, 0 for none and otherwise a positive number
@@ -131644,7 +131722,7 @@ for every <code>n</code> that passes its check.</p>
 </code></pre>
 <pre><code class="language-output">[] []
 </code></pre>
-<h2 id="deviations-119"><a class="header" href="#deviations-119">Deviations</a></h2>
+<h2 id="deviations-118"><a class="header" href="#deviations-118">Deviations</a></h2>
 <div class="rule" id="r-bif.lower.deviation.4"><a href="builtins/lower.html#r-bif.lower.deviation.4">[bif.lower.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of LOWER is the same object as
 another string of equal value: as <code>string</code> itself, when no character of it
@@ -131771,7 +131849,7 @@ say max(1.04, 1.01) max(1.01, 1.04)
 1.09 1.09
 1.04 1.04
 </code></pre>
-<h2 id="deviations-120"><a class="header" href="#deviations-120">Deviations</a></h2>
+<h2 id="deviations-119"><a class="header" href="#deviations-119">Deviations</a></h2>
 <div class="rule" id="r-bif.max.deviation.44"><a href="builtins/max.html#r-bif.max.deviation.44">[bif.max.deviation.44]</a></div>
 <p>MAX rounds a whole number to NUMERIC DIGITS digits as it does any other
 number, in the function form and in the method form, with or without
@@ -131908,7 +131986,7 @@ say min(1.04, 1.01) min(1.01, 1.04)
 1.04 1.04
 1.01 1.01
 </code></pre>
-<h2 id="deviations-121"><a class="header" href="#deviations-121">Deviations</a></h2>
+<h2 id="deviations-120"><a class="header" href="#deviations-120">Deviations</a></h2>
 <div class="rule" id="r-bif.min.deviation.44"><a href="builtins/min.html#r-bif.min.deviation.44">[bif.min.deviation.44]</a></div>
 <p>MIN rounds a whole number to NUMERIC DIGITS digits as it does any other
 number, in the function form and in the method form, with or without
@@ -132114,7 +132192,7 @@ negative when <code>n + length</code> is at least <code>LENGTH(target) + 2</code
 it would raise from inside the builtin where this page, like ooRexx, pads
 (see the note on <a href="builtins/substr.html">SUBSTR</a>).</p>
 </blockquote>
-<h2 id="deviations-122"><a class="header" href="#deviations-122">Deviations</a></h2>
+<h2 id="deviations-121"><a class="header" href="#deviations-121">Deviations</a></h2>
 <div class="rule" id="r-bif.overlay.deviation.4"><a href="builtins/overlay.html#r-bif.overlay.deviation.4">[bif.overlay.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of OVERLAY is the same object as
 another string of equal value: as <code>target</code> itself, when the call returns all
@@ -132309,7 +132387,6 @@ a needle with no characters.</p>
 <pre><code>QUALIFY(name)
 </code></pre>
 <p class="references">ANSI: 9.7.7; rexxref: Functions &gt; Built-in Functions &gt; QUALIFY</p>
-<p class="deviations">Deviations: D34</p>
 <p>QUALIFY answers the full name of a file: the name made absolute, with the
 current directory put in front of a relative one and the parts of the path
 that go nowhere taken out. It looks at no file, so the file need not exist.
@@ -132397,6 +132474,7 @@ say qualify('/a//b///c') qualify('/a/./b/.') qualify('/a/b/') qualify('/a/b//')
 say qualify('/a/b/../c') qualify('/a/b/c/../..') qualify('/a/..') qualify('/..') qualify('/../../a')
 say qualify('//') qualify('/./') qualify('///a')
 say qualify('/a/.../b') qualify('/a/..b/c') qualify('/a/.b/c/../d')
+say qualify('/a//..') qualify('/a//../b') qualify('/a/.b/../c') qualify('/a/b//.//../c')
 say (qualify('x//y') == p || 'x/y') (qualify('./x/') == p || 'x/') (qualify('x/..') == directory())
 say (qualify('.') == directory()) (qualify('./') == p) (qualify('x/../y') == p || 'y')
 </code></pre>
@@ -132404,6 +132482,7 @@ say (qualify('.') == directory()) (qualify('./') == p) (qualify('x/../y') == p |
 /a/c /a / / /a
 / / /a
 /a/.../b /a/..b/c /a/.b/d
+/ /b /a/c /a/c
 1 1 1
 1 1 1
 </code></pre>
@@ -132416,16 +132495,6 @@ say (qualify(' ') == p || ' ') (qualify('  ') == p || '  ')
 </code></pre>
 <pre><code class="language-output">[] []
 1 1
-</code></pre>
-<h2 id="deviations-123"><a class="header" href="#deviations-123">Deviations</a></h2>
-<div class="rule" id="r-bif.qualify.deviation.34"><a href="builtins/qualify.html#r-bif.qualify.deviation.34">[bif.qualify.deviation.34]</a></div>
-<p>In every name correxxt qualifies, each <code>..</code> removes exactly the one component
-before it, however the component was written. ooRexx removes none after a
-doubled slash and two after a component that starts with a period, so its
-answer can name a different file.</p>
-<pre><code class="language-rexx">say qualify('/a//..') qualify('/a//../b') qualify('/a/.b/../c')
-</code></pre>
-<pre><code class="language-output">/ /b /a/c
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="queued"><a class="header" href="#queued">QUEUED</a></h1>
 <pre><code>QUEUED()
@@ -132911,7 +132980,7 @@ say reverse(1/3)
 putting each character in front of those before it, which gives the string
 above.</p>
 </blockquote>
-<h2 id="deviations-124"><a class="header" href="#deviations-124">Deviations</a></h2>
+<h2 id="deviations-122"><a class="header" href="#deviations-122">Deviations</a></h2>
 <div class="rule" id="r-bif.reverse.deviation.4"><a href="builtins/reverse.html#r-bif.reverse.deviation.4">[bif.reverse.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of REVERSE is the same object as
 another string of equal value: as <code>string</code> itself, when the reversal leaves it
@@ -133044,7 +133113,7 @@ a: say condition('o')~code
 <p><strong>Note.</strong> Whether, when and with which code RIGHT fails for a <code>length</code>
 whose result cannot be held in memory is not specified.</p>
 </blockquote>
-<h2 id="deviations-125"><a class="header" href="#deviations-125">Deviations</a></h2>
+<h2 id="deviations-123"><a class="header" href="#deviations-123">Deviations</a></h2>
 <div class="rule" id="r-bif.right.deviation.4"><a href="builtins/right.html#r-bif.right.deviation.4">[bif.right.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of RIGHT is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -134295,7 +134364,7 @@ specify. The ANSI draft (9.3.19) defines SPACE through <code>COPIES</code> and
 <code>SUBWORD</code>, with the same answers, and checks <code>n</code> for a value below 0 under
 the same error 40.13.</p>
 </blockquote>
-<h2 id="deviations-126"><a class="header" href="#deviations-126">Deviations</a></h2>
+<h2 id="deviations-124"><a class="header" href="#deviations-124">Deviations</a></h2>
 <div class="rule" id="r-bif.space.deviation.4"><a href="builtins/space.html#r-bif.space.deviation.4">[bif.space.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of SPACE is the same object as
 another string of equal value: as <code>string</code> itself, when it is already in the
@@ -134314,7 +134383,7 @@ say (space(s) == s) (space('x  y') == 'x y')
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: D34, D49, D55, D57, D59, D62, D74, D79, D98, D100, D145, D167, D168, D171</p>
+<p class="deviations">Deviations: D49, D55, D57, D59, D62, D74, D79, D98, D100, D145, D167, D168, D171</p>
 <p>STREAM asks a <a href="builtins/index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -135201,8 +135270,7 @@ stream(f, 'c', 'query position bogus')           =&gt; 93.0
 <h2 id="asking-about-the-file"><a class="header" href="#asking-about-the-file">Asking about the file</a></h2>
 <div class="rule" id="r-bif.stream.query.exists"><a href="builtins/stream.html#r-bif.stream.query.exists">[bif.stream.query.exists]</a></div>
 <p><code>QUERY EXISTS</code> answers the full name of the file, as
-<a href="builtins/qualify.html#r-bif.qualify.relative">QUALIFY</a> makes it (see <a href="builtins/stream.html#r-bif.stream.deviation.34">Deviation
-34</a>), if it exists, and the null string if not. A
+<a href="builtins/qualify.html#r-bif.qualify.relative">QUALIFY</a> makes it, if it exists, and the null string if not. A
 directory is not a file for it, and the answer for one is the null string. It
 does not create the file, and it does not depend on the stream being open. For
 a standard stream the answer is its name: <code>STDIN</code>, <code>STDOUT</code> or <code>STDERR</code>.</p>
@@ -135451,28 +135519,7 @@ call sysfiledelete f
 READY:
 first
 </code></pre>
-<h2 id="deviations-127"><a class="header" href="#deviations-127">Deviations</a></h2>
-<div class="rule" id="r-bif.stream.deviation.34"><a href="builtins/stream.html#r-bif.stream.deviation.34">[bif.stream.deviation.34]</a></div>
-<p>In a stream's name, as in every name correxxt qualifies, each <code>..</code> removes
-exactly the one component before it, however the component was written, so
-<code>.b/../c</code> names the file <code>c</code> beside the directory <code>.b</code>. ooRexx removes none
-after a doubled slash and two after a component that starts with a period, so
-its stream can be a different file.</p>
-<pre><code class="language-rexx">address system 'mktemp -d' with output stem t.
-base = t.1
-call sysmkdir base || '/.b'
-f = base || '/c'
-call charout f, 'abc'
-call charout f
-g = base || '/.b/../c'
-say (stream(g, 'c', 'query exists') == f) chars(g) charin(g, 1, 3)
-call stream g, 'c', 'close'
-call sysfiledelete f
-call sysrmdir base || '/.b'
-call sysrmdir base
-</code></pre>
-<pre><code class="language-output">1 3 abc
-</code></pre>
+<h2 id="deviations-125"><a class="header" href="#deviations-125">Deviations</a></h2>
 <div class="rule" id="r-bif.stream.deviation.49"><a href="builtins/stream.html#r-bif.stream.deviation.49">[bif.stream.deviation.49]</a></div>
 <p>On a stream open for reading and writing, a relative <code>SEEK</code> with <code>READ</code> moves
 from the read position, and one with <code>WRITE</code> from the write position, whatever
@@ -136000,7 +136047,7 @@ the two are independent of each other.</p>
 </code></pre>
 <pre><code class="language-output">[a  ] [a] [a]
 </code></pre>
-<h2 id="deviations-128"><a class="header" href="#deviations-128">Deviations</a></h2>
+<h2 id="deviations-126"><a class="header" href="#deviations-126">Deviations</a></h2>
 <div class="rule" id="r-bif.strip.deviation.4"><a href="builtins/strip.html#r-bif.strip.deviation.4">[bif.strip.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of STRIP is the same object as
 another string of equal value: as <code>string</code> itself, when nothing is stripped,
@@ -136122,7 +136169,7 @@ and copies every byte unchanged: whitespace, control characters and
 </code></pre>
 <pre><code class="language-output">00096200
 </code></pre>
-<h2 id="deviations-129"><a class="header" href="#deviations-129">Deviations</a></h2>
+<h2 id="deviations-127"><a class="header" href="#deviations-127">Deviations</a></h2>
 <div class="rule" id="r-bif.substr.deviation.4"><a href="builtins/substr.html#r-bif.substr.deviation.4">[bif.substr.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of SUBSTR is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -136233,7 +136280,7 @@ of the last selected word.</p>
 </code></pre>
 <pre><code class="language-output">610A62 610D
 </code></pre>
-<h2 id="deviations-130"><a class="header" href="#deviations-130">Deviations</a></h2>
+<h2 id="deviations-128"><a class="header" href="#deviations-128">Deviations</a></h2>
 <div class="rule" id="r-bif.subword.deviation.4"><a href="builtins/subword.html#r-bif.subword.deviation.4">[bif.subword.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of SUBWORD is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -137008,7 +137055,7 @@ f: say condition('o')~code
 1
 40.904
 </code></pre>
-<h2 id="deviations-131"><a class="header" href="#deviations-131">Deviations</a></h2>
+<h2 id="deviations-129"><a class="header" href="#deviations-129">Deviations</a></h2>
 <div class="rule" id="r-bif.time.deviation.165"><a href="builtins/time.html#r-bif.time.deviation.165">[bif.time.deviation.165]</a></div>
 <p>A 0 byte as the first character of <code>option</code> or of <code>informat</code> is a character
 that is no letter, like any other: it names nothing, and it is refused as the
@@ -137444,7 +137491,7 @@ any other character, in <code>string</code>, in both tables and as <code>pad</co
 </code></pre>
 <pre><code class="language-output">610920 6100
 </code></pre>
-<h2 id="deviations-132"><a class="header" href="#deviations-132">Deviations</a></h2>
+<h2 id="deviations-130"><a class="header" href="#deviations-130">Deviations</a></h2>
 <div class="rule" id="r-bif.translate.deviation.4"><a href="builtins/translate.html#r-bif.translate.deviation.4">[bif.translate.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of TRANSLATE is the same object
 as another string of equal value: as <code>string</code> itself, when no character of it
@@ -137586,7 +137633,7 @@ negative zero.</p>
 <p><strong>Note.</strong> The ANSI draft (9.4.6) raises the same <code>SYNTAX 40.13</code> for a
 negative <code>n</code>.</p>
 </blockquote>
-<h2 id="deviations-133"><a class="header" href="#deviations-133">Deviations</a></h2>
+<h2 id="deviations-131"><a class="header" href="#deviations-131">Deviations</a></h2>
 <div class="rule" id="r-bif.trunc.deviation.4"><a href="builtins/trunc.html#r-bif.trunc.deviation.4">[bif.trunc.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of TRUNC is the same object as
 another string of equal value: as <code>number</code> itself, when the call leaves it
@@ -137709,7 +137756,7 @@ for every <code>n</code> that passes its check.</p>
 </code></pre>
 <pre><code class="language-output">[] []
 </code></pre>
-<h2 id="deviations-134"><a class="header" href="#deviations-134">Deviations</a></h2>
+<h2 id="deviations-132"><a class="header" href="#deviations-132">Deviations</a></h2>
 <div class="rule" id="r-bif.upper.deviation.4"><a href="builtins/upper.html#r-bif.upper.deviation.4">[bif.upper.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of UPPER is the same object as
 another string of equal value: as <code>string</code> itself, when no character of it
@@ -138536,7 +138583,7 @@ end of the word as anywhere else in it.</p>
 </code></pre>
 <pre><code class="language-output">780D 710A72
 </code></pre>
-<h2 id="deviations-135"><a class="header" href="#deviations-135">Deviations</a></h2>
+<h2 id="deviations-133"><a class="header" href="#deviations-133">Deviations</a></h2>
 <div class="rule" id="r-bif.word.deviation.4"><a href="builtins/word.html#r-bif.word.deviation.4">[bif.word.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of WORD is the same object as
 another string of equal value: as <code>string</code> itself, when the call returns all
@@ -138969,7 +139016,7 @@ letters in capitals and its whitespace removed.</p>
 </code></pre>
 <pre><code class="language-output">A5F 00FF []
 </code></pre>
-<h2 id="deviations-136"><a class="header" href="#deviations-136">Deviations</a></h2>
+<h2 id="deviations-134"><a class="header" href="#deviations-134">Deviations</a></h2>
 <div class="rule" id="r-bif.x2b.deviation.4"><a href="builtins/x2b.html#r-bif.x2b.deviation.4">[bif.x2b.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of X2B is the same object as
 another string of equal value, as
@@ -139075,7 +139122,7 @@ When the number is odd, it has a <code>0</code> on its left as well.</p>
 </code></pre>
 <pre><code class="language-output">A5F0 00FF 0A5F []
 </code></pre>
-<h2 id="deviations-137"><a class="header" href="#deviations-137">Deviations</a></h2>
+<h2 id="deviations-135"><a class="header" href="#deviations-135">Deviations</a></h2>
 <div class="rule" id="r-bif.x2c.deviation.4"><a href="builtins/x2c.html#r-bif.x2c.deviation.4">[bif.x2c.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of X2C is the same object as
 another string of equal value, as
@@ -139305,7 +139352,7 @@ its leading zeros and its whitespace removed, its letters in capitals, and
 </code></pre>
 <pre><code class="language-output">FF AB12 0 0
 </code></pre>
-<h2 id="deviations-138"><a class="header" href="#deviations-138">Deviations</a></h2>
+<h2 id="deviations-136"><a class="header" href="#deviations-136">Deviations</a></h2>
 <div class="rule" id="r-bif.x2d.deviation.4"><a href="builtins/x2d.html#r-bif.x2d.deviation.4">[bif.x2d.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of X2D is the same object as
 another string of equal value, as
@@ -139545,7 +139592,7 @@ or highest character. It has no class names and no further groups; those are
 ooRexx's, and so is <code>SYNTAX 40.28</code> for an argument that starts a group and
 is neither one character long nor a class name.</p>
 </blockquote>
-<h2 id="deviations-139"><a class="header" href="#deviations-139">Deviations</a></h2>
+<h2 id="deviations-137"><a class="header" href="#deviations-137">Deviations</a></h2>
 <div class="rule" id="r-bif.xrange.deviation.4"><a href="builtins/xrange.html#r-bif.xrange.deviation.4">[bif.xrange.deviation.4]</a></div>
 <p>correxxt does not specify whether the answer of XRANGE is the same object as
 another string of equal value, such as the literal <code>'a'</code> beside the answer of
@@ -139668,7 +139715,7 @@ C3A4
 41U
 41U
 </code></pre>
-<h2 id="deviations-140"><a class="header" href="#deviations-140">Deviations</a></h2>
+<h2 id="deviations-138"><a class="header" href="#deviations-138">Deviations</a></h2>
 <div class="rule" id="r-exp.index.deviation.186"><a href="experimental/index.html#r-exp.index.deviation.186">[exp.index.deviation.186]</a></div>
 <p>On a nightly build, <code>::OPTIONS EXPERIMENTAL</code> with the name of a feature is
 accepted, and the package means what the page of the feature says. ooRexx
@@ -139796,7 +139843,7 @@ D7FF =&gt; ok
 E000 =&gt; ok
 41 110000 =&gt; 15.0
 </code></pre>
-<div style="break-before: page; page-break-before: always;"></div><h1 id="deviations-141"><a class="header" href="#deviations-141">Deviations</a></h1>
+<div style="break-before: page; page-break-before: always;"></div><h1 id="deviations-139"><a class="header" href="#deviations-139">Deviations</a></h1>
 <p>A Deviation is a declared difference between correxxt and ooRexx. Every
 example on which the two answer differently belongs to one; any other
 difference is a defect. Each entry says what correxxt does and how ooRexx
@@ -140017,11 +140064,10 @@ stay. The order is not specified for the methods that <code>methods</code> and
 <code>SysDumpVariables</code> list, and for the entries that the interpreter itself puts
 in <code>.environment</code> and <code>.local</code>; the entries that a program puts there follow
 the order above.</p>
-<h2 id="34--in-a-file-name"><a class="header" href="#34--in-a-file-name">34. <code>..</code> in a file name</a></h2>
-<p>In every name correxxt qualifies (QUALIFY, streams, <code>.File</code> and the
-RexxUtil path arguments), each <code>..</code> removes exactly the one component before
-it. ooRexx removes none after a doubled slash and two after a component that
-starts with a period, so its answer can name a different file.</p>
+<h2 id="34-withdrawn"><a class="header" href="#34-withdrawn">34. Withdrawn</a></h2>
+<p><code>..</code> in a file name: in every name correxxt qualifies, each <code>..</code> removes
+exactly the one component before it, as ooRexx does since r13878 (upstream bug
+#2209).</p>
 <h2 id="35-withdrawn"><a class="header" href="#35-withdrawn">35. Withdrawn</a></h2>
 <p>HANDLE: streams: a <code>HANDLE:n</code> stream reads and writes descriptor <code>n</code> for every
 <code>n</code>, as ooRexx does since upstream bug #2166, ruled by the owner on 2026-11-21
@@ -140872,7 +140918,7 @@ such as <code>3.5</code> and <code>'0'</code>. The same test decides whether the
 directory: correxxt reports it for any instance of String, where ooRexx
 reports none for a number such as <code>2 + 3</code> or <code>12</code>. So does whether <code>Message~result</code> takes
 the <code>CODE</code> of a changed SYNTAX condition object: correxxt takes any instance of String
-that names an error number, where ooRexx raises <code>SYNTAX 93.900</code> for a number an
+that names an error number, where ooRexx raises <code>SYNTAX 93.983</code> for a number an
 operator made, such as <code>40.1 + 0</code>. So does whether a condition object that the
 native API's <code>ThrowObject</code> throws, and that nothing takes, is reported as
 <code>SYNTAX 4.901</code> with its description: correxxt does so for a description that is
@@ -140883,7 +140929,7 @@ instance of a subclass of String, which <code>IsString</code> refuses, is <code>
 both. <code>THROW</code> converts its description, and reports <code>4.901</code> on both. So does
 whether the native API's <code>Throw</code> takes
 a number as its description: correxxt takes one, where ooRexx raises
-<code>SYNTAX 93.900</code> for a number such as <code>1 + 2</code>. Ruled by the
+<code>SYNTAX 93.982</code> for a number such as <code>1 + 2</code>. Ruled by the
 owner on 2026-11-21 (#891), and for THROW on 2026-11-29, narrowed to <code>ThrowObject</code>
 on 2026-12-03 (#1241).</p>
 <h2 id="174-an-operand-made-by-an-operation-takes-part-with-the-digits-it-shows"><a class="header" href="#174-an-operand-made-by-an-operation-takes-part-with-the-digits-it-shows">174. An operand made by an operation takes part with the digits it shows</a></h2>

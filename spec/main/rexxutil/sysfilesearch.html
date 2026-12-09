@@ -239,14 +239,14 @@ return
 88.909 sysfilesearch('a', .nil, 'f.')
 40.925 sysfilesearch('a', 'c2zqfs01.txt', .nil)
 88.909 sysfilesearch('a', 'c2zqfs01.txt', 'f.', .nil)
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'a b', 'X')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'a b', 'X')
 40.925 sysfilesearch('a', 'c2zqfs01.txt', 'a b', 'N')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'X')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'NX')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', ' ')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'N ')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'S')
-40.900 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 1)
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'X')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'NX')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', ' ')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'N ')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'S')
+40.928 sysfilesearch('a', 'c2zqfs01.txt', 'f.', 1)
 3      sysfilesearch('a', 'c2zqfs01.txt', 'f.', '')
 3      sysfilesearch('a', 'c2zqfs01.txt', 'f.', 'n')
 40.925 sysfilesearch('a', 'c2zqfs01.txt', '1.')
@@ -254,7 +254,7 @@ return
 </code></pre>
 <div class="rule" id="r-util.sysfilesearch.order"><a href="#r-util.sysfilesearch.order">[util.sysfilesearch.order]</a></div>
 <p>The count of the arguments is checked, the conversion of the arguments to
-strings can raise <code>88.9xx</code>, <code>options</code> raises <code>SYNTAX 40.900</code> for a character
+strings can raise <code>88.9xx</code>, <code>options</code> raises <code>SYNTAX 40.928</code> for a character
 that is not an option letter, a blank included, and the name of the stem raises
 <code>SYNTAX 40.925</code> for the names that <a href="sysfiletree.html#r-util.sysfiletree.stem.name">SysFileTree</a>
 rejects; a call in which more than one is wrong raises the error of one of
@@ -280,10 +280,10 @@ bad: say ex '-&gt;' condition('o')~code
 return
 </code></pre>
 <pre><code class="language-output">sysfilesearch('a', 'c2zqfs06.none', 'a b', 'N') -&gt; 40.925
-sysfilesearch('a', 'c2zqfs06.none', 'f.', 'X') -&gt; 40.900
+sysfilesearch('a', 'c2zqfs06.none', 'f.', 'X') -&gt; 40.928
 sysfilesearch('a', 'c2zqfs06.none', 'f.', 'N') -&gt; 3
 sysfilesearch('a', 'c2zqfs06.none', 'f.', '') -&gt; 3
-sysfilesearch('a', 'c2zqfs06.none', 'f.', ' ') -&gt; 40.900
+sysfilesearch('a', 'c2zqfs06.none', 'f.', ' ') -&gt; 40.928
 sysfilesearch('a', 'c2zqfs06.none', 'f.', .nil) -&gt; 88.909
 sysfilesearch('a', 'c2zqfs06.none', '') -&gt; 40.925
 </code></pre>
@@ -494,9 +494,7 @@ null string, a name that is a directory, a path through a file, or a file the
 program may not read. In that case <code>.0</code> is set to 0 and the stem is otherwise
 left as it was; an array object is left with no items. The file name is read
 as <a href="index.html#r-util.index.names">every name is</a> and as
-<a href="index.html#r-util.index.home">the home rule</a> says (<a href="index.html#r-util.index.deviation.34">Deviation
-34</a> says where ooRexx removes a different
-component for a <code>..</code>).</p>
+<a href="index.html#r-util.index.home">the home rule</a> says.</p>
 <pre><code class="language-rexx">d = 'c2zqfs05'
 call sysmkdir d
 f = d'/in.txt'

@@ -555,7 +555,7 @@ first second third 0 0
 <p>A <code>CommandInput</code> belongs to the command it was made for, as its
 <a href="commandcontext.html#r-class.commandcontext.valid">context</a> does. When the command is over, or on
 another activity, <code>charIn</code>, <code>chars</code>, <code>lineIn</code> and <code>lines</code> raise
-<code>SYNTAX 98.900</code>, with the exception that
+<code>SYNTAX 98.954</code>, with the exception that
 <a href="#r-class.commandinput.valid.buffered">the next rule</a> states.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_ci_valid', .reader~new)
 address spec_ci_valid 'go' with input using (.array~of('a'))
@@ -588,11 +588,11 @@ bad: say arg(1) condition('o')~code
   return 'no error'
 bad: return condition('o')~code
 </code></pre>
-<pre><code class="language-output">other activity: 98.900
-lineIn 98.900
-lines 98.900
-chars 98.900
-charIn 98.900
+<pre><code class="language-output">other activity: 98.954
+lineIn 98.954
+lines 98.954
+chars 98.954
+charIn 98.954
 </code></pre>
 <div class="rule" id="r-class.commandinput.valid.buffered"><a href="#r-class.commandinput.valid.buffered">[class.commandinput.valid.buffered]</a></div>
 <p>Text that the stream already holds when the command ends stays readable: the
@@ -600,9 +600,9 @@ rest of a line that was partly read, or a line that <code>lines</code> or <code>
 into hand without it being read. From that text <code>lines</code>, <code>chars</code>, <code>lineIn</code> and
 <code>charIn</code> answer as they do in the command, and the reads take it up. A read
 that needs more than the stream holds, a <code>charIn</code> with a larger <code>count</code> for one,
-raises <code>SYNTAX 98.900</code> and takes nothing. When no text is held, which is so
+raises <code>SYNTAX 98.954</code> and takes nothing. When no text is held, which is so
 for an input that was all read or not at all, every one of the four raises
-<code>SYNTAX 98.900</code>; only a <code>count</code> of <code>0</code> for <code>lineIn</code> and <code>charIn</code> answers the
+<code>SYNTAX 98.954</code>; only a <code>count</code> of <code>0</code> for <code>lineIn</code> and <code>charIn</code> answers the
 null string in either case, since it reads nothing. A copy made in the command
 holds the text that its original held at that moment and keeps it for itself:
 what the original reads afterwards is still there to read for the copy, and what
@@ -641,14 +641,14 @@ bad: say arg(1) condition('o')~code
   return 0
 </code></pre>
 <pre><code class="language-output">1 2 &lt;&gt; &lt;&gt;
-in~charin(, 3) 98.900
+in~charin(, 3) 98.954
 in~charin(, 2) &lt;b\n&gt;
-in~lines 98.900
+in~lines 98.954
 in~charin(, 0) &lt;&gt;
 c~chars &lt;2&gt;
 c~charin &lt;b&gt;
 c~linein &lt;&gt;
-c~linein 98.900
+c~linein 98.954
 c~linein(, 0) &lt;&gt;
 </code></pre>
 

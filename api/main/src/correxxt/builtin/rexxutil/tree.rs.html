@@ -2,7 +2,7 @@
 <a href=#2 id=2 data-nosnippet>2</a>
 <a href=#3 id=3 data-nosnippet>3</a></span><span class="kw">use </span>correxxt_core::ObjRef;
 <a href=#4 id=4 data-nosnippet>4</a>
-<a href=#5 id=5 data-nosnippet>5</a><span class="kw">use </span><span class="kw">super</span>::search::{Found, OPTION_MESSAGE_LIMIT};
+<a href=#5 id=5 data-nosnippet>5</a><span class="kw">use </span><span class="kw">super</span>::search::Found;
 <a href=#6 id=6 data-nosnippet>6</a><span class="kw">use super</span>::{answer, c_string, check_arity, optional_text, required, required_c_string};
 <a href=#7 id=7 data-nosnippet>7</a><span class="kw">use </span><span class="kw">crate</span>::error::Raised;
 <a href=#8 id=8 data-nosnippet>8</a><span class="kw">use crate</span>::{Failure, Interp};
@@ -72,101 +72,90 @@
 <a href=#72 id=72 data-nosnippet>72</a>    }
 <a href=#73 id=73 data-nosnippet>73</a>}
 <a href=#74 id=74 data-nosnippet>74</a>
-<a href=#75 id=75 data-nosnippet>75</a><span class="doccomment">/// A 40.900 whose message `snprintf` formats into 256 bytes.
-<a href=#76 id=76 data-nosnippet>76</a></span><span class="kw">fn </span>user_defined(<span class="kw-2">mut </span>text: Vec&lt;u8&gt;) -&gt; Failure {
-<a href=#77 id=77 data-nosnippet>77</a>    text.truncate(OPTION_MESSAGE_LIMIT);
-<a href=#78 id=78 data-nosnippet>78</a>    Raised::routine_user_defined(<span class="kw-2">&amp;</span>text).into()
-<a href=#79 id=79 data-nosnippet>79</a>}
-<a href=#80 id=80 data-nosnippet>80</a>
-<a href=#81 id=81 data-nosnippet>81</a><span class="doccomment">/// An attribute mask, cut at a NUL, is empty or up
-<a href=#82 id=82 data-nosnippet>82</a>/// to five of `+`, `-` and `*`. Unix applies neither mask.
-<a href=#83 id=83 data-nosnippet>83</a></span><span class="kw">fn </span>check_mask(mask: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt;, position: usize) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
-<a href=#84 id=84 data-nosnippet>84</a>    <span class="kw">let </span>mask = mask.map_or(<span class="kw-2">&amp;</span>[][..], c_string);
-<a href=#85 id=85 data-nosnippet>85</a>    <span class="kw">if </span>mask.len() &gt; <span class="number">5 </span>|| mask.iter().any(|byte| !<span class="macro">matches!</span>(byte, <span class="string">b'+' </span>| <span class="string">b'-' </span>| <span class="string">b'*'</span>)) {
-<a href=#86 id=86 data-nosnippet>86</a>        <span class="kw">let </span><span class="kw-2">mut </span>text = <span class="macro">format!</span>(
-<a href=#87 id=87 data-nosnippet>87</a>            <span class="string">"SysFileTree argument {position} must be 5 characters or less in length \
-<a href=#88 id=88 data-nosnippet>88</a>             containing only '+', '-', or '*'; found \""
-<a href=#89 id=89 data-nosnippet>89</a>        </span>)
-<a href=#90 id=90 data-nosnippet>90</a>        .into_bytes();
-<a href=#91 id=91 data-nosnippet>91</a>        text.extend_from_slice(mask);
-<a href=#92 id=92 data-nosnippet>92</a>        text.push(<span class="string">b'"'</span>);
-<a href=#93 id=93 data-nosnippet>93</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(user_defined(text));
-<a href=#94 id=94 data-nosnippet>94</a>    }
-<a href=#95 id=95 data-nosnippet>95</a>    <span class="prelude-val">Ok</span>(())
-<a href=#96 id=96 data-nosnippet>96</a>}
-<a href=#97 id=97 data-nosnippet>97</a>
-<a href=#98 id=98 data-nosnippet>98</a><span class="doccomment">/// `SysFileTree(filespec, stem [, options [, tattrib [, nattrib]]])`: the
-<a href=#99 id=99 data-nosnippet>99</a>/// names matching `filespec`, into a stem or an array. The directory part of
-<a href=#100 id=100 data-nosnippet>100</a>/// the spec is literal and only its final name may hold wildcards.
-<a href=#101 id=101 data-nosnippet>101</a>///
-<a href=#102 id=102 data-nosnippet>102</a>/// Errors after the stem is resolved still set its tail `0` to `0`, as
-<a href=#103 id=103 data-nosnippet>103</a>/// `StemHandler`'s destructor does. The order entries are found in is the
-<a href=#104 id=104 data-nosnippet>104</a>/// directory's own, which is not specified.
-<a href=#105 id=105 data-nosnippet>105</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>file_tree(
-<a href=#106 id=106 data-nosnippet>106</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#107 id=107 data-nosnippet>107</a>    _name: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>[u8],
-<a href=#108 id=108 data-nosnippet>108</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#109 id=109 data-nosnippet>109</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#110 id=110 data-nosnippet>110</a>    check_arity(args, <span class="number">5</span>)<span class="question-mark">?</span>;
-<a href=#111 id=111 data-nosnippet>111</a>    <span class="kw">let </span>spec = required_c_string(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>;
-<a href=#112 id=112 data-nosnippet>112</a>    <span class="kw">let </span>target = required(args, <span class="number">2</span>)<span class="question-mark">?</span>;
-<a href=#113 id=113 data-nosnippet>113</a>    <span class="kw">let </span>options = optional_text(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
-<a href=#114 id=114 data-nosnippet>114</a>    <span class="kw">let </span>target_mask = optional_text(interp, args, <span class="number">4</span>)<span class="question-mark">?</span>;
-<a href=#115 id=115 data-nosnippet>115</a>    <span class="kw">let </span>new_mask = optional_text(interp, args, <span class="number">5</span>)<span class="question-mark">?</span>;
-<a href=#116 id=116 data-nosnippet>116</a>    <span class="kw">let </span>found = Found::resolve(interp, target, <span class="number">2</span>)<span class="question-mark">?</span>;
-<a href=#117 id=117 data-nosnippet>117</a>
-<a href=#118 id=118 data-nosnippet>118</a>    <span class="kw">let </span>options = <span class="kw">match </span>validate(
-<a href=#119 id=119 data-nosnippet>119</a>        <span class="kw-2">&amp;</span>spec,
-<a href=#120 id=120 data-nosnippet>120</a>        options.as_deref(),
-<a href=#121 id=121 data-nosnippet>121</a>        target_mask.as_deref(),
-<a href=#122 id=122 data-nosnippet>122</a>        new_mask.as_deref(),
-<a href=#123 id=123 data-nosnippet>123</a>    ) {
-<a href=#124 id=124 data-nosnippet>124</a>        <span class="prelude-val">Ok</span>(options) =&gt; options,
-<a href=#125 id=125 data-nosnippet>125</a>        <span class="prelude-val">Err</span>(failure) =&gt; {
-<a href=#126 id=126 data-nosnippet>126</a>            found.complete(interp, <span class="number">0</span>);
-<a href=#127 id=127 data-nosnippet>127</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(failure);
-<a href=#128 id=128 data-nosnippet>128</a>        }
-<a href=#129 id=129 data-nosnippet>129</a>    };
-<a href=#130 id=130 data-nosnippet>130</a>    <span class="kw">let </span>lines = platform::find(
-<a href=#131 id=131 data-nosnippet>131</a>        interp,
-<a href=#132 id=132 data-nosnippet>132</a>        <span class="kw-2">&amp;</span>spec,
-<a href=#133 id=133 data-nosnippet>133</a>        options,
-<a href=#134 id=134 data-nosnippet>134</a>        target_mask.as_deref().map(c_string).unwrap_or_default(),
-<a href=#135 id=135 data-nosnippet>135</a>        new_mask.as_deref().map(c_string).unwrap_or_default(),
-<a href=#136 id=136 data-nosnippet>136</a>    );
-<a href=#137 id=137 data-nosnippet>137</a>    <span class="kw">let </span>count = lines.len();
-<a href=#138 id=138 data-nosnippet>138</a>    <span class="kw">for </span>(index, line) <span class="kw">in </span>lines.into_iter().enumerate() {
-<a href=#139 id=139 data-nosnippet>139</a>        found.add(interp, index + <span class="number">1</span>, line)<span class="question-mark">?</span>;
-<a href=#140 id=140 data-nosnippet>140</a>    }
-<a href=#141 id=141 data-nosnippet>141</a>    found.complete(interp, count);
-<a href=#142 id=142 data-nosnippet>142</a>    <span class="prelude-val">Ok</span>(answer(interp, <span class="number">0</span>))
-<a href=#143 id=143 data-nosnippet>143</a>}
-<a href=#144 id=144 data-nosnippet>144</a>
-<a href=#145 id=145 data-nosnippet>145</a><span class="doccomment">/// The arguments' checks in the order `TreeFinder`'s constructor makes them:
-<a href=#146 id=146 data-nosnippet>146</a>/// the spec, the options, then the two masks.
-<a href=#147 id=147 data-nosnippet>147</a></span><span class="kw">fn </span>validate(
-<a href=#148 id=148 data-nosnippet>148</a>    spec: <span class="kw-2">&amp;</span>[u8],
-<a href=#149 id=149 data-nosnippet>149</a>    options: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt;,
-<a href=#150 id=150 data-nosnippet>150</a>    target_mask: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt;,
-<a href=#151 id=151 data-nosnippet>151</a>    new_mask: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt;,
-<a href=#152 id=152 data-nosnippet>152</a>) -&gt; <span class="prelude-ty">Result</span>&lt;TreeOptions, Failure&gt; {
-<a href=#153 id=153 data-nosnippet>153</a>    <span class="kw">if </span>spec.is_empty() {
-<a href=#154 id=154 data-nosnippet>154</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::routine_null_argument(<span class="string">"SysFileTree"</span>, <span class="number">1</span>).into());
-<a href=#155 id=155 data-nosnippet>155</a>    }
-<a href=#156 id=156 data-nosnippet>156</a>    <span class="kw">let </span>options = <span class="kw">match </span>options.map(c_string) {
-<a href=#157 id=157 data-nosnippet>157</a>        <span class="prelude-val">None </span>=&gt; TreeOptions::parse(<span class="string">b""</span>).expect(<span class="string">"no letters is valid"</span>),
-<a href=#158 id=158 data-nosnippet>158</a>        <span class="prelude-val">Some</span>([]) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::routine_null_argument(<span class="string">"SysFileTree"</span>, <span class="number">3</span>).into()),
-<a href=#159 id=159 data-nosnippet>159</a>        <span class="prelude-val">Some</span>(letters) =&gt; TreeOptions::parse(letters).ok_or_else(|| {
-<a href=#160 id=160 data-nosnippet>160</a>            <span class="kw">let </span><span class="kw-2">mut </span>text = <span class="string">b"SysFileTree options argument must be a combination of \
-<a href=#161 id=161 data-nosnippet>161</a>                             F, D, B, S, T, L, I, O, or H; found \""
-<a href=#162 id=162 data-nosnippet>162</a>                </span>.to_vec();
-<a href=#163 id=163 data-nosnippet>163</a>            text.extend_from_slice(letters);
-<a href=#164 id=164 data-nosnippet>164</a>            text.push(<span class="string">b'"'</span>);
-<a href=#165 id=165 data-nosnippet>165</a>            user_defined(text)
-<a href=#166 id=166 data-nosnippet>166</a>        })<span class="question-mark">?</span>,
-<a href=#167 id=167 data-nosnippet>167</a>    };
-<a href=#168 id=168 data-nosnippet>168</a>    check_mask(target_mask, <span class="number">4</span>)<span class="question-mark">?</span>;
-<a href=#169 id=169 data-nosnippet>169</a>    check_mask(new_mask, <span class="number">5</span>)<span class="question-mark">?</span>;
-<a href=#170 id=170 data-nosnippet>170</a>    <span class="prelude-val">Ok</span>(options)
-<a href=#171 id=171 data-nosnippet>171</a>}
+<a href=#75 id=75 data-nosnippet>75</a><span class="doccomment">/// An attribute mask, cut at a NUL, is empty or up
+<a href=#76 id=76 data-nosnippet>76</a>/// to five of `+`, `-` and `*`. Unix applies neither mask.
+<a href=#77 id=77 data-nosnippet>77</a></span><span class="kw">fn </span>check_mask(mask: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt;, position: usize) -&gt; <span class="prelude-ty">Result</span>&lt;(), Failure&gt; {
+<a href=#78 id=78 data-nosnippet>78</a>    <span class="kw">let </span>mask = mask.map_or(<span class="kw-2">&amp;</span>[][..], c_string);
+<a href=#79 id=79 data-nosnippet>79</a>    <span class="kw">if </span>mask.len() &gt; <span class="number">5 </span>|| mask.iter().any(|byte| !<span class="macro">matches!</span>(byte, <span class="string">b'+' </span>| <span class="string">b'-' </span>| <span class="string">b'*'</span>)) {
+<a href=#80 id=80 data-nosnippet>80</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(
+<a href=#81 id=81 data-nosnippet>81</a>            Raised::routine_mask(<span class="string">"SysFileTree"</span>, position, <span class="number">5</span>, <span class="string">"'+', '-', or '*'"</span>, mask).into(),
+<a href=#82 id=82 data-nosnippet>82</a>        );
+<a href=#83 id=83 data-nosnippet>83</a>    }
+<a href=#84 id=84 data-nosnippet>84</a>    <span class="prelude-val">Ok</span>(())
+<a href=#85 id=85 data-nosnippet>85</a>}
+<a href=#86 id=86 data-nosnippet>86</a>
+<a href=#87 id=87 data-nosnippet>87</a><span class="doccomment">/// `SysFileTree(filespec, stem [, options [, tattrib [, nattrib]]])`: the
+<a href=#88 id=88 data-nosnippet>88</a>/// names matching `filespec`, into a stem or an array. The directory part of
+<a href=#89 id=89 data-nosnippet>89</a>/// the spec is literal and only its final name may hold wildcards.
+<a href=#90 id=90 data-nosnippet>90</a>///
+<a href=#91 id=91 data-nosnippet>91</a>/// Errors after the stem is resolved still set its tail `0` to `0`, as
+<a href=#92 id=92 data-nosnippet>92</a>/// `StemHandler`'s destructor does. The order entries are found in is the
+<a href=#93 id=93 data-nosnippet>93</a>/// directory's own, which is not specified.
+<a href=#94 id=94 data-nosnippet>94</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>file_tree(
+<a href=#95 id=95 data-nosnippet>95</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#96 id=96 data-nosnippet>96</a>    _name: <span class="kw-2">&amp;</span><span class="lifetime">'static </span>[u8],
+<a href=#97 id=97 data-nosnippet>97</a>    args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#98 id=98 data-nosnippet>98</a>) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#99 id=99 data-nosnippet>99</a>    check_arity(args, <span class="number">5</span>)<span class="question-mark">?</span>;
+<a href=#100 id=100 data-nosnippet>100</a>    <span class="kw">let </span>spec = required_c_string(interp, args, <span class="number">1</span>)<span class="question-mark">?</span>;
+<a href=#101 id=101 data-nosnippet>101</a>    <span class="kw">let </span>target = required(args, <span class="number">2</span>)<span class="question-mark">?</span>;
+<a href=#102 id=102 data-nosnippet>102</a>    <span class="kw">let </span>options = optional_text(interp, args, <span class="number">3</span>)<span class="question-mark">?</span>;
+<a href=#103 id=103 data-nosnippet>103</a>    <span class="kw">let </span>target_mask = optional_text(interp, args, <span class="number">4</span>)<span class="question-mark">?</span>;
+<a href=#104 id=104 data-nosnippet>104</a>    <span class="kw">let </span>new_mask = optional_text(interp, args, <span class="number">5</span>)<span class="question-mark">?</span>;
+<a href=#105 id=105 data-nosnippet>105</a>    <span class="kw">let </span>found = Found::resolve(interp, target, <span class="number">2</span>)<span class="question-mark">?</span>;
+<a href=#106 id=106 data-nosnippet>106</a>
+<a href=#107 id=107 data-nosnippet>107</a>    <span class="kw">let </span>options = <span class="kw">match </span>validate(
+<a href=#108 id=108 data-nosnippet>108</a>        <span class="kw-2">&amp;</span>spec,
+<a href=#109 id=109 data-nosnippet>109</a>        options.as_deref(),
+<a href=#110 id=110 data-nosnippet>110</a>        target_mask.as_deref(),
+<a href=#111 id=111 data-nosnippet>111</a>        new_mask.as_deref(),
+<a href=#112 id=112 data-nosnippet>112</a>    ) {
+<a href=#113 id=113 data-nosnippet>113</a>        <span class="prelude-val">Ok</span>(options) =&gt; options,
+<a href=#114 id=114 data-nosnippet>114</a>        <span class="prelude-val">Err</span>(failure) =&gt; {
+<a href=#115 id=115 data-nosnippet>115</a>            found.complete(interp, <span class="number">0</span>);
+<a href=#116 id=116 data-nosnippet>116</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(failure);
+<a href=#117 id=117 data-nosnippet>117</a>        }
+<a href=#118 id=118 data-nosnippet>118</a>    };
+<a href=#119 id=119 data-nosnippet>119</a>    <span class="kw">let </span>lines = platform::find(
+<a href=#120 id=120 data-nosnippet>120</a>        interp,
+<a href=#121 id=121 data-nosnippet>121</a>        <span class="kw-2">&amp;</span>spec,
+<a href=#122 id=122 data-nosnippet>122</a>        options,
+<a href=#123 id=123 data-nosnippet>123</a>        target_mask.as_deref().map(c_string).unwrap_or_default(),
+<a href=#124 id=124 data-nosnippet>124</a>        new_mask.as_deref().map(c_string).unwrap_or_default(),
+<a href=#125 id=125 data-nosnippet>125</a>    );
+<a href=#126 id=126 data-nosnippet>126</a>    <span class="kw">let </span>count = lines.len();
+<a href=#127 id=127 data-nosnippet>127</a>    <span class="kw">for </span>(index, line) <span class="kw">in </span>lines.into_iter().enumerate() {
+<a href=#128 id=128 data-nosnippet>128</a>        found.add(interp, index + <span class="number">1</span>, line)<span class="question-mark">?</span>;
+<a href=#129 id=129 data-nosnippet>129</a>    }
+<a href=#130 id=130 data-nosnippet>130</a>    found.complete(interp, count);
+<a href=#131 id=131 data-nosnippet>131</a>    <span class="prelude-val">Ok</span>(answer(interp, <span class="number">0</span>))
+<a href=#132 id=132 data-nosnippet>132</a>}
+<a href=#133 id=133 data-nosnippet>133</a>
+<a href=#134 id=134 data-nosnippet>134</a><span class="doccomment">/// The arguments' checks in the order `TreeFinder`'s constructor makes them:
+<a href=#135 id=135 data-nosnippet>135</a>/// the spec, the options, then the two masks.
+<a href=#136 id=136 data-nosnippet>136</a></span><span class="kw">fn </span>validate(
+<a href=#137 id=137 data-nosnippet>137</a>    spec: <span class="kw-2">&amp;</span>[u8],
+<a href=#138 id=138 data-nosnippet>138</a>    options: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt;,
+<a href=#139 id=139 data-nosnippet>139</a>    target_mask: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt;,
+<a href=#140 id=140 data-nosnippet>140</a>    new_mask: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[u8]&gt;,
+<a href=#141 id=141 data-nosnippet>141</a>) -&gt; <span class="prelude-ty">Result</span>&lt;TreeOptions, Failure&gt; {
+<a href=#142 id=142 data-nosnippet>142</a>    <span class="kw">if </span>spec.is_empty() {
+<a href=#143 id=143 data-nosnippet>143</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::routine_null_argument(<span class="string">"SysFileTree"</span>, <span class="number">1</span>).into());
+<a href=#144 id=144 data-nosnippet>144</a>    }
+<a href=#145 id=145 data-nosnippet>145</a>    <span class="kw">let </span>options = <span class="kw">match </span>options.map(c_string) {
+<a href=#146 id=146 data-nosnippet>146</a>        <span class="prelude-val">None </span>=&gt; TreeOptions::parse(<span class="string">b""</span>).expect(<span class="string">"no letters is valid"</span>),
+<a href=#147 id=147 data-nosnippet>147</a>        <span class="prelude-val">Some</span>([]) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::routine_null_argument(<span class="string">"SysFileTree"</span>, <span class="number">3</span>).into()),
+<a href=#148 id=148 data-nosnippet>148</a>        <span class="prelude-val">Some</span>(letters) =&gt; TreeOptions::parse(letters).ok_or_else(|| {
+<a href=#149 id=149 data-nosnippet>149</a>            Raised::routine_option_combination(
+<a href=#150 id=150 data-nosnippet>150</a>                <span class="string">"SysFileTree"</span>,
+<a href=#151 id=151 data-nosnippet>151</a>                <span class="string">"options"</span>,
+<a href=#152 id=152 data-nosnippet>152</a>                <span class="string">"F, D, B, S, T, L, I, O, or H"</span>,
+<a href=#153 id=153 data-nosnippet>153</a>                letters,
+<a href=#154 id=154 data-nosnippet>154</a>            )
+<a href=#155 id=155 data-nosnippet>155</a>        })<span class="question-mark">?</span>,
+<a href=#156 id=156 data-nosnippet>156</a>    };
+<a href=#157 id=157 data-nosnippet>157</a>    check_mask(target_mask, <span class="number">4</span>)<span class="question-mark">?</span>;
+<a href=#158 id=158 data-nosnippet>158</a>    check_mask(new_mask, <span class="number">5</span>)<span class="question-mark">?</span>;
+<a href=#159 id=159 data-nosnippet>159</a>    <span class="prelude-val">Ok</span>(options)
+<a href=#160 id=160 data-nosnippet>160</a>}
 </code></pre></div></section></main></body></html>

@@ -2237,7 +2237,7 @@
 <a href=#2237 id=2237 data-nosnippet>2237</a></span><span class="kw">fn </span>condition_of(number: usize) -&gt; Failure {
 <a href=#2238 id=2238 data-nosnippet>2238</a>    <span class="kw">let </span>major = u16::try_from(number / <span class="number">1000</span>).unwrap_or(u16::MAX);
 <a href=#2239 id=2239 data-nosnippet>2239</a>    <span class="kw">let </span>minor = u16::try_from(number % <span class="number">1000</span>).unwrap_or(<span class="number">0</span>);
-<a href=#2240 id=2240 data-nosnippet>2240</a>    Raised::syntax(major, minor, Vec::new()).into()
+<a href=#2240 id=2240 data-nosnippet>2240</a>    Raised::syntax_named(major, minor, Vec::new()).into()
 <a href=#2241 id=2241 data-nosnippet>2241</a>}
 <a href=#2242 id=2242 data-nosnippet>2242</a>
 <a href=#2243 id=2243 data-nosnippet>2243</a><span class="kw">impl </span>Host <span class="kw">for </span>Interp {

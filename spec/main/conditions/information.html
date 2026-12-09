@@ -286,8 +286,8 @@ of the class library, raised itself.
 <a href="#r-cond.information.object.thrown">the thrown rule</a> says.
 <code>STACKFRAMES</code> and <code>TRACEBACK</code> are lists with one item for each active level of Rexx code at
 that time, the main program's included. Whether a built-in method has a level
-is not specified (<a href="../classes/stackframe.html#r-class.stackframe.builtin">the built-in rule</a>), and the text
-of a traceback line is not specified. <code>ADDITIONAL</code> is present for a SYNTAX, NOMETHOD, NOSTRING or
+is not specified (<a href="../classes/stackframe.html#r-class.stackframe.builtin">the built-in rule</a>), and a traceback
+line is the level's <a href="../classes/stackframe.html#r-class.stackframe.traceline">trace line</a>. <code>ADDITIONAL</code> is present for a SYNTAX, NOMETHOD, NOSTRING or
 NOTREADY that the interpreter raised. A condition that a RAISE instruction
 raised has <code>POSITION</code>, and has <code>ADDITIONAL</code> exactly when the instruction gave
 one, whatever the name of the condition, as

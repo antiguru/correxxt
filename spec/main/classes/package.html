@@ -663,8 +663,10 @@ name raises <code>SYNTAX 93.914</code>. With no value the call answers the curre
 and with a value it sets it and answers the previous one.
 <code>DefineDefaultOptions</code> is a string in the form of an <code>::OPTIONS</code> directive,
 which is the same form that <a href="#r-class.package.options.settings"><code>options</code></a>
-answers; a string that is not one <code>::OPTIONS</code> directive, in any case and
-after optional blanks, raises <code>93.900</code>, as a string of two directives does, a
+answers. A value of either name that is the null string raises <code>88.908</code>. A
+string of the directive form whose first character other than a blank or a
+tab is not a colon raises <code>88.939</code>, and one that holds a semicolon, a carriage
+return or a line feed raises <code>88.940</code>, as a string of two directives does. A
 string whose options the directive refuses raises the error of the directive
 (<code>25.924</code> for an unknown option), and a directive with no options leaves every
 option at its initial value. The initial value names <code>DIGITS 9</code>,
@@ -717,6 +719,7 @@ two = '::OPTIONS DIGITS 7; ::OPTIONS FORM ENGINEERING'
 call try '.package~defaultOptions("D", two)'
 call try '.package~defaultOptions("D", "::OPTIONS BADWORD")'
 call try '.package~defaultOptions("C", "text")'
+call try '.package~defaultOptions("C", "")'
 call try '.package~defaultOptions("C", 1.5)'
 call try '.package~defaultOptions("C", 0, 1)'
 exit
@@ -744,11 +747,12 @@ bad: say arg(1) '=&gt;' condition('o')~code
 .package~defaultOptions =&gt; 88.901
 .package~defaultOptions(.nil) =&gt; 88.909
 .package~defaultOptions("Other") =&gt; 93.914
-.package~defaultOptions("D", "text") =&gt; 93.900
-.package~defaultOptions("D", "OPTIONS DIGITS 5") =&gt; 93.900
-.package~defaultOptions("D", two) =&gt; 93.900
+.package~defaultOptions("D", "text") =&gt; 88.939
+.package~defaultOptions("D", "OPTIONS DIGITS 5") =&gt; 88.939
+.package~defaultOptions("D", two) =&gt; 88.940
 .package~defaultOptions("D", "::OPTIONS BADWORD") =&gt; 25.924
 .package~defaultOptions("C", "text") =&gt; 93.905
+.package~defaultOptions("C", "") =&gt; 88.908
 .package~defaultOptions("C", 1.5) =&gt; 93.905
 .package~defaultOptions("C", 0, 1) =&gt; 93.902
 </code></pre>
@@ -2472,12 +2476,12 @@ what the directive <a href="../directives/options.html#r-dir.options.condition">
 of its setting in upper case, <code>INHERIT</code>, <code>NOINHERIT</code>, <code>CONDITION</code>, <code>SYNTAX</code>,
 <code>PROLOG</code> or <code>NOPROLOG</code>, and the full name of a trace setting; a number is a
 decimal string. The second argument raises an error when it is not an
-acceptable value: <code>SYNTAX 93.900</code> for the null string, <code>88.909</code> for <code>.nil</code>,
+acceptable value: <code>SYNTAX 88.908</code> for the null string, <code>88.909</code> for <code>.nil</code>,
 <code>93.905</code> for a <code>Digits</code> value that is not a whole number, <code>93.907</code> when it is
 a whole number that is less than 1, <code>93.906</code> for a <code>Fuzz</code> value that is not a
-whole number that is not negative, <code>26.900</code> when a <code>Fuzz</code> value would not be
-less than <code>Digits</code>, and <code>33.1</code> when a <code>Digits</code> value would not be greater than
-<code>Fuzz</code> (the numeric setting that would be invalid is refused), <code>93.914</code> for
+whole number that is not negative, <code>33.1</code> when a <code>Fuzz</code> value would not be
+less than <code>Digits</code> or a <code>Digits</code> value would not be greater than <code>Fuzz</code> (the
+numeric setting that would be invalid is refused), <code>93.914</code> for
 another value of an option that takes words, and <code>24.1</code> for a trace setting
 that <a href="../directives/options.html#r-dir.options.trace">the directive</a> refuses, a number included. The
 <code>All</code> setting sets the six condition options at once, to <code>Condition</code> or
@@ -2540,12 +2544,12 @@ ERROR SYNTAX FAILURE SYNTAX
 p~options("Digits", "abc") =&gt; 93.905
 p~options("Digits", 0) =&gt; 93.907
 p~options("Digits", 1.5) =&gt; 93.905
-p~options("Digits", "") =&gt; 93.900
+p~options("Digits", "") =&gt; 88.908
 p~options("Digits", .nil) =&gt; 88.909
 p~options("Digits", 3) =&gt; 10
 p~options("Fuzz", -1) =&gt; 93.906
 p~options("Fuzz", 1.5) =&gt; 93.906
-p~options("Fuzz", 5) =&gt; 26.900
+p~options("Fuzz", 5) =&gt; 33.1
 p~options("Digits", 5) =&gt; 33.1
 p~options("Digits", 4) =&gt; 33.1
 p~options("Form", "zzz") =&gt; 93.914
@@ -2553,7 +2557,7 @@ p~options("Error", "zzz") =&gt; 93.914
 p~options("Numeric", "zzz") =&gt; 93.914
 p~options("Prolog", "zzz") =&gt; 93.914
 p~options("Trace", "zzz") =&gt; 24.1
-p~options("Trace", "") =&gt; 93.900
+p~options("Trace", "") =&gt; 88.908
 p~options("All") =&gt; 93.903
 </code></pre>
 <div class="rule" id="r-class.package.options.special"><a href="#r-class.package.options.special">[class.package.options.special]</a></div>
@@ -2568,8 +2572,10 @@ takes no second argument and answers the settings the package had after it was
 made, in the form of the directive. <code>Reset</code> takes no second argument, answers
 the current settings in that form, and sets every option back to what
 <code>InitialPackageSettings</code> answers. <code>SetPackageSettings</code> takes the directive
-text as its argument, which is required (<code>SYNTAX 93.901</code>) and must begin with
-<code>::OPTIONS</code> (<code>SYNTAX 93.900</code> otherwise); it sets the options that the text
+text as its argument, which is required (<code>SYNTAX 93.901</code>) and is read as
+<a href="#r-class.package.defaultoptions"><code>defaultOptions</code></a> reads one, so that the null
+string raises <code>88.908</code>, a text that does not start with a colon <code>88.939</code> and
+one that holds a semicolon, a carriage return or a line feed <code>88.940</code>; it sets the options that the text
 gives, resets every other option to its initial value (<code>DIGITS 9</code>,
 <code>FORM SCIENTIFIC</code>, <code>FUZZ 0</code> and so on to <code>TRACE NORMAL</code>, as the initial string
 of <a href="#r-class.package.options"><code>options</code></a> lists them), and answers the previous
@@ -2589,6 +2595,7 @@ say p~options~subword(1, 7)
 call try 'p~options("SetPackageSettings")'
 call try 'p~options("SetPackageSettings", "DIGITS 7")'
 call try 'p~options("SetPackageSettings", "")'
+call try 'p~options("SetPackageSettings", "::OPTIONS DIGITS 7" || "0a"x)'
 call try 'p~options("X", 1)'
 call try 'p~options("Reset", 1)'
 call try 'p~options("InitialPackageSettings", 1)'
@@ -2612,8 +2619,9 @@ bad: say arg(1) '=&gt;' condition('o')~code
 ::OPTIONS DIGITS 7
 ::OPTIONS DIGITS 9 FORM SCIENTIFIC FUZZ 0
 p~options("SetPackageSettings") =&gt; 93.901
-p~options("SetPackageSettings", "DIGITS 7") =&gt; 93.900
-p~options("SetPackageSettings", "") =&gt; 93.900
+p~options("SetPackageSettings", "DIGITS 7") =&gt; 88.939
+p~options("SetPackageSettings", "") =&gt; 88.908
+p~options("SetPackageSettings", "::OPTIONS DIGITS 7" || "0a"x) =&gt; 88.940
 p~options("X", 1) =&gt; 93.902
 p~options("Reset", 1) =&gt; 93.902
 p~options("InitialPackageSettings", 1) =&gt; 93.902

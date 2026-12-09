@@ -124,7 +124,7 @@
 <a href=#124 id=124 data-nosnippet>124</a>        .zip(u16::try_from(sub).ok())
 <a href=#125 id=125 data-nosnippet>125</a>        .filter(|<span class="kw-2">&amp;</span>(major, sub)| correxxt_inventory::errors::lookup(major, sub).is_some());
 <a href=#126 id=126 data-nosnippet>126</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>((major, sub)) = known {
-<a href=#127 id=127 data-nosnippet>127</a>        <span class="kw">return </span>Raised::syntax(major, sub, additional);
+<a href=#127 id=127 data-nosnippet>127</a>        <span class="kw">return </span>Raised::syntax_named(major, sub, additional);
 <a href=#128 id=128 data-nosnippet>128</a>    }
 <a href=#129 id=129 data-nosnippet>129</a>    Raised::syntax(<span class="number">98</span>, <span class="number">941</span>, <span class="macro">vec!</span>[<span class="macro">format!</span>(<span class="string">"{major}.{sub}"</span>).into_bytes()])
 <a href=#130 id=130 data-nosnippet>130</a>}

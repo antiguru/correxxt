@@ -479,13 +479,13 @@ x = .commandhandler~deregister('spec_co_copy')
 <div class="rule" id="r-class.commandoutput.valid"><a href="#r-class.commandoutput.valid">[class.commandoutput.valid]</a></div>
 <p>A <code>CommandOutput</code> belongs to the command it was made for, as its
 <a href="commandcontext.html#r-class.commandcontext.valid">context</a> does. When the command is over, or on
-another activity, <code>lineOut</code> with a string raises <code>SYNTAX 98.900</code> and writes
+another activity, <code>lineOut</code> with a string raises <code>SYNTAX 98.954</code> and writes
 nothing. The other methods depend on the text that <code>charOut</code> has kept (<a href="#r-class.commandoutput.pending">the
 pending text rule</a>). <code>charOut</code> of a text without
 a line end answers <code>0</code> and keeps the text, and <code>flush</code>, <code>close</code> and <code>lineOut</code>
 without a string do nothing when no text is kept. When text is kept they raise
-<code>SYNTAX 98.900</code>, and the text stays kept. <code>charOut</code> of a text with a line end
-raises <code>SYNTAX 98.900</code> too and writes nothing; it keeps the text after its last
+<code>SYNTAX 98.954</code>, and the text stays kept. <code>charOut</code> of a text with a line end
+raises <code>SYNTAX 98.954</code> too and writes nothing; it keeps the text after its last
 line end in place of what was kept before. Text kept on another activity while
 the command runs stays kept, and the next line that the handler writes begins
 with it. The second example shows these calls after the command, and the text
@@ -515,9 +515,9 @@ bad: say 'after the end:' condition('o')~code
   return 'no error'
 bad: return condition('o')~code
 </code></pre>
-<pre><code class="language-output">other activity: 98.900
+<pre><code class="language-output">other activity: 98.954
 written: 1 &lt;from the handler&gt;
-after the end: 98.900
+after the end: 98.954
 </code></pre>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_co_late', .writer~new)
 address spec_co_late 'go' with output stem o.
@@ -553,8 +553,8 @@ bad: return condition('o')~code
 </code></pre>
 <pre><code class="language-output">written: 1 &lt;town&gt;
 nothing kept: ok ok ok
-kept: ok 98.900 98.900 98.900
-line end: 98.900 98.900 98.900 ok
+kept: ok 98.954 98.954 98.954
+line end: 98.954 98.954 98.954 ok
 stem 1
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>

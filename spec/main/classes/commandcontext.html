@@ -252,13 +252,13 @@ that was given, so that an array stays an array and the null string stays the
 null string. A context that <code>new</code> makes belongs to no command: <code>isValid</code>
 answers <code>0</code> from the start, and the methods that <a href="#r-class.commandcontext.valid">the validity
 rule</a> lists as working with the code that sent a
-command raise <code>SYNTAX 98.900</code> as they do once the command has ended, while
+command raise <code>SYNTAX 98.954</code> as they do once the command has ended, while
 <code>environment</code>, <code>isValid</code> and <code>copy</code> work. A message <code>init</code> that is sent to a
 context a second time replaces what <code>environment</code> answers and answers nothing,
 so that using its answer as a value raises <code>SYNTAX 91.999</code>. When the context
 belongs to a command that is running, the second <code>init</code> also detaches it from
 the command: <code>isValid</code> answers <code>0</code> from then on, and the methods of <a href="#r-class.commandcontext.valid">the
-validity rule</a> raise <code>SYNTAX 98.900</code>, as they do
+validity rule</a> raise <code>SYNTAX 98.954</code>, as they do
 once the command has ended. A subclass of <code>CommandContext</code> gets the same,
 through its own <code>init</code> when it has one and <code>forward class (super)</code> or
 <code>self~init:super(first, name)</code>. What a hand-made context may be passed to is
@@ -309,14 +309,14 @@ bad: say arg(1) condition('o')~code
 1 [] Array
 c~init(1, 'Other') 91.999
 Other
-c~getVar('x') 98.900
-c~hasVar('x') 98.900
-c['x'] 98.900
-c~setVar('x', 1) 98.900
-c~variables 98.900
-c~isRedirected('I') 98.900
-c~input 98.900
-c~raiseError(5) 98.900
+c~getVar('x') 98.954
+c~hasVar('x') 98.954
+c['x'] 98.954
+c~setVar('x', 1) 98.954
+c~variables 98.954
+c~isRedirected('I') 98.954
+c~input 98.954
+c~raiseError(5) 98.954
 .commandcontext~new(1) 93.901
 .commandcontext~new(1,) 93.901
 .commandcontext~new(,2) 93.903
@@ -344,7 +344,7 @@ bad: say 'getVar' condition('o')~code
 </code></pre>
 <pre><code class="language-output">1 SPEC_CC_REINIT 0
 0 Z
-getVar 98.900
+getVar 98.954
 </code></pre>
 <div class="rule" id="r-class.commandcontext.valid"><a href="#r-class.commandcontext.valid">[class.commandcontext.valid]</a></div>
 <p>A context is good for the command that it stands for, on the activity that is
@@ -353,12 +353,12 @@ while the command runs, and <code>0</code> once the handler has returned. It tak
 argument (<code>SYNTAX 88.922</code>). After the command, every method that works with the
 code that sent it, <code>[]</code>, <code>getVar</code>, <code>hasVar</code>, <code>setVar</code>, <code>[]=</code>, <code>dropVar</code>,
 <code>variables</code>, <code>isRedirected</code>, <code>raise</code>, <code>raiseError</code> and <code>raiseFailure</code>, raises
-<code>SYNTAX 98.900</code>, and so do the methods that read from the stream that <code>input</code>
+<code>SYNTAX 98.954</code>, and so do the methods that read from the stream that <code>input</code>
 answered and <code>lineOut</code> with a string, of the streams that <code>output</code> and <code>error</code>
 answered, and <code>input</code>, <code>output</code> and <code>error</code> themselves when they were not asked
 during the command; one that was asked answers the same object again.
 <code>environment</code> and <code>isValid</code> work after the command, and they work on another
-activity too, where the methods of the first list raise <code>SYNTAX 98.900</code> also
+activity too, where the methods of the first list raise <code>SYNTAX 98.954</code> also
 while the command runs, and <code>input</code>, <code>output</code> and <code>error</code> behave as they do
 after the command; <code>copy</code> works in both cases. The example keeps the context,
 asks it from another activity that a message starts, and asks it again after the
@@ -421,22 +421,22 @@ e2: say arg(1) condition('o')~code
 e: return r 'hasVar' condition('o')~code
 </code></pre>
 <pre><code class="language-output">running: 1
-other activity: 1 SPEC_CC_VALID 1 CommandInput hasVar 98.900
+other activity: 1 SPEC_CC_VALID 1 CommandInput hasVar 98.954
 after the command: 0 SPEC_CC_VALID
-hasVar 98.900
-getVar 98.900
-variables 98.900
-isRedirected 98.900
+hasVar 98.954
+getVar 98.954
+variables 98.954
+isRedirected 98.954
 input answered CommandInput
 output answered CommandOutput
 error answered CommandOutput
-raiseError 98.900
+raiseError 98.954
 copy answered CommandContext
 streams:
-linein 98.900
-lines 98.900
-chars 98.900
-charin 98.900
+linein 98.954
+lines 98.954
+chars 98.954
+charin 98.954
 88.922
 </code></pre>
 <div class="rule" id="r-class.commandcontext.environment"><a href="#r-class.commandcontext.environment">[class.commandcontext.environment]</a></div>
@@ -488,7 +488,7 @@ name as it is; another object, an instance of a subclass of <code>String</code> 
 what it answers to the message <code>request</code> with the argument <code>String</code>. The
 <code>request</code> of <code>Object</code> answers what <code>makeString</code> answers, so an object with a
 <code>makeString</code>, an <code>Array</code> or a <code>MutableBuffer</code> is read through it. A name is
-refused with <code>SYNTAX 93.900</code> when it is no variable name: the null string, a
+refused with <code>SYNTAX 93.985</code> when it is no variable name: the null string, a
 string that starts with a digit or with a period, a string with a blank or with
 a character that no symbol can have, a number, and an object that does not
 answer a string. A name of a compound variable has its tail resolved in the
@@ -534,18 +534,18 @@ bad: say '&lt;'n'&gt;' condition('o')~code
 request String
 simple abc abc
 &lt;ABSENT&gt; &lt;STEM.&gt; &lt;STEM.A.B&gt;
-&lt;&gt; 93.900
-&lt;1x&gt; 93.900
-&lt;.x&gt; 93.900
-&lt;a b&gt; 93.900
-&lt;a-b&gt; 93.900
-&lt; &gt; 93.900
-&lt;3&gt; 93.900
-&lt;a+&gt; 93.900
-&lt;.nil&gt; 93.900
-&lt;12&gt; 93.900
-&lt;The NIL object&gt; 93.900
-&lt;an Object&gt; 93.900
+&lt;&gt; 93.985
+&lt;1x&gt; 93.985
+&lt;.x&gt; 93.985
+&lt;a b&gt; 93.985
+&lt;a-b&gt; 93.985
+&lt; &gt; 93.985
+&lt;3&gt; 93.985
+&lt;a+&gt; 93.985
+&lt;.nil&gt; 93.985
+&lt;12&gt; 93.985
+&lt;The NIL object&gt; 93.985
+&lt;an Object&gt; 93.985
 compound !X?_ X..Y
 </code></pre>
 <div class="rule" id="r-class.commandcontext.getvar"><a href="#r-class.commandcontext.getvar">[class.commandcontext.getvar]</a></div>
@@ -645,7 +645,7 @@ bad: say x condition('o')~code
 1 0
 caller~hasVar 93.901
 caller~hasVar('a', 'b') 93.902
-caller~hasVar('a b') 93.900
+caller~hasVar('a b') 93.985
 </code></pre>
 <div class="rule" id="r-class.commandcontext.setvar"><a href="#r-class.commandcontext.setvar">[class.commandcontext.setvar]</a></div>
 <p><code>[]=(value, name)</code> and <code>setVar(name, value)</code> store <code>value</code> in the variable
@@ -664,7 +664,7 @@ omitted argument and the value is present: <code>setVar(, 1)</code> and <code>[]
 <code>setVar('x', )</code> and <code>[]=(1, )</code> raise <code>93.901</code>. The name is
 read as <a href="#r-class.commandcontext.name">the name rule</a> says, and the value is not
 read at all. Both answer nothing, so that using the answer as a value raises
-<code>SYNTAX 91.999</code>. A name that is no variable name raises <code>SYNTAX 93.900</code>, and
+<code>SYNTAX 91.999</code>. A name that is no variable name raises <code>SYNTAX 93.985</code>, and
 nothing is assigned. The program sees the new values when the command is over,
 and the handler at once.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_setvar', .setter~new)
@@ -707,9 +707,9 @@ caller~setVar('a') 93.901
 caller~'[]='('a') 93.901
 caller~setVar 93.901
 caller~setVar('a', 1, 2) 93.902
-caller~setVar('1x', 1) 93.900
-caller~'[]='(1, '1x') 93.900
-caller~setVar('', 1) 93.900
+caller~setVar('1x', 1) 93.985
+caller~'[]='(1, '1x') 93.985
+caller~setVar('', 1) 93.985
 caller~setVar(, 1) 93.903
 caller~'[]='(, 'x') 93.903
 caller~setVar('x', ) 93.901
@@ -764,7 +764,7 @@ bad: say x condition('o')~code
 <pre><code class="language-output">0 A 0 S.1 two 0
 caller~dropVar 93.901
 caller~dropVar('a', 'b') 93.902
-caller~dropVar('1x') 93.900
+caller~dropVar('1x') 93.985
 x = caller~dropVar('b') 91.999
 LIT LIT VAR LIT S.1 two VAR T.1 T.9
 </code></pre>
@@ -822,7 +822,7 @@ The target is the same when both redirections name the same stem, the same
 stream, or the same object, whether either appends or replaces. <code>S</code> is <code>0</code> when
 only one of them is redirected. <code>which</code> is required (<code>SYNTAX 88.901</code>) and one
 more argument raises <code>SYNTAX 88.922</code>. A <code>which</code> that starts with another letter
-or has none, the null string and a number among them, raises <code>SYNTAX 93.900</code>.
+or has none, the null string and a number among them, raises <code>SYNTAX 93.914</code>.
 An object that is not a string and answers no string to <code>request</code> with
 <code>STRING</code>, <code>.nil</code> and an <code>Object</code> among them, raises <code>SYNTAX 88.909</code>. A call
 with more than one of these faults, such as <code>isRedirected(.nil, 1)</code>, raises the
@@ -886,9 +886,9 @@ two objects        I 0 O 1 E 1 S 0 words 0 1 1 0 0
 all                I 1 O 1 E 1 S 0 words 1 1 1 0 1
 caller~isRedirected =&gt; 88.901
 caller~isRedirected('I', 1) =&gt; 88.922
-caller~isRedirected('') =&gt; 93.900
-caller~isRedirected('X') =&gt; 93.900
-caller~isRedirected(1) =&gt; 93.900
+caller~isRedirected('') =&gt; 93.914
+caller~isRedirected('X') =&gt; 93.914
+caller~isRedirected(1) =&gt; 93.914
 caller~isRedirected(.mutablebuffer~new('output')) =&gt; 1
 </code></pre>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_redir_obj', .asker~new)
@@ -943,7 +943,7 @@ bad: say x '=&gt;' condition('o')~code
 <p><code>input</code> answers the <a href="commandinput.html"><code>CommandInput</code></a> that reads the source of
 <code>WITH INPUT</code>, the same object each time it is asked during the command. A
 command that was sent without <code>WITH INPUT</code> has no such stream, and <code>input</code>
-raises <code>SYNTAX 98.900</code>, which
+raises <code>SYNTAX 98.955</code>, which
 <a href="#r-class.commandcontext.isredirected"><code>isRedirected('Input')</code></a> tells beforehand.
 Arguments to the method are ignored. The source is read line by line, as <a href="commandinput.html">the
 page of the stream</a> says; the example reads what <code>USING</code> gave.</p>
@@ -971,14 +971,14 @@ bad: say command ':' condition('o')~code
   return
 </code></pre>
 <pre><code class="language-output">with input : CommandInput 1 first second 0
-without input : 98.900
-only output : 98.900
+without input : 98.955
+only output : 98.955
 </code></pre>
 <div class="rule" id="r-class.commandcontext.output"><a href="#r-class.commandcontext.output">[class.commandcontext.output]</a></div>
 <p><code>output</code> answers the <a href="commandoutput.html"><code>CommandOutput</code></a> that writes to the
 target of <code>WITH OUTPUT</code>, the same object each time it is asked during the
 command. A command that was sent without <code>WITH OUTPUT</code> has no such stream, and
-<code>output</code> raises <code>SYNTAX 98.900</code>, and a handler that is to write anyway uses
+<code>output</code> raises <code>SYNTAX 98.955</code>, and a handler that is to write anyway uses
 <code>SAY</code> or a stream of its own. Arguments to the method are ignored.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_output', .writer~new)
 address spec_cc_output 'a' with output stem o.
@@ -1006,13 +1006,13 @@ bad: say command ':' condition('o')~code
 </code></pre>
 <pre><code class="language-output">same object 1 CommandOutput
 2 from a second line
-b : 98.900
+b : 98.955
 0 LIT
 </code></pre>
 <div class="rule" id="r-class.commandcontext.error"><a href="#r-class.commandcontext.error">[class.commandcontext.error]</a></div>
 <p><code>error</code> answers the <a href="commandoutput.html"><code>CommandOutput</code></a> that writes to the
 target of <code>WITH ERROR</code>, the same object each time it is asked during the
-command, and raises <code>SYNTAX 98.900</code> for a command that was sent without
+command, and raises <code>SYNTAX 98.955</code> for a command that was sent without
 <code>WITH ERROR</code>. It is a different object from the one that <code>output</code> answers also
 when both go to the same target; the lines that a handler writes through the
 two go to the target in the order in which it wrote them. Arguments to the
@@ -1041,7 +1041,7 @@ bad: say command ':' condition('o')~code
 </code></pre>
 <pre><code class="language-output">0 1 CommandOutput
 3 one two three
-b : 98.900
+b : 98.955
 </code></pre>
 <h2 id="raising-conditions"><a class="header" href="#raising-conditions">Raising conditions</a></h2>
 <div class="rule" id="r-class.commandcontext.raise"><a href="#r-class.commandcontext.raise">[class.commandcontext.raise]</a></div>
@@ -1086,7 +1086,9 @@ call with a wrong number of arguments and a bad <code>condition</code>, such as
 <code>raise('BOGUS')</code>, raises the error of one of them, as <a href="../conventions.html#r-conv.error.precedence">the precedence
 rule</a> says. A <code>condition</code> that is none of the forms
 above, <code>ANY</code>, <code>NONE</code>, <code>PROPAGATE</code>, <code>USER</code> with no name or with more than one,
-any other text, the null string and <code>.nil</code> among them, raises <code>SYNTAX 93.900</code>.
+<code>SYNTAX</code> followed by another word, any other text and the null string among
+them, raises <code>SYNTAX 93.979</code>, and an object that answers no string to <code>request</code>
+with <code>String</code>, <code>.nil</code> among them, raises <code>SYNTAX 93.938</code>.
 A call that raises an error does not use up the command's one condition, which
 <a href="#r-class.commandcontext.raise.once">the second rule</a> says.</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_raise', .raiser~new)
@@ -1244,15 +1246,15 @@ raise('ERROR') 93.901
 raise(, 1) 93.903
 raise('ERROR', , 'text') 93.903
 raise('ERROR', 1, 'd', 'a', 'x') 93.902
-raise('FOO', 1) 93.900
-raise('ANY', 1) 93.900
-raise('NONE', 1) 93.900
-raise('PROPAGATE', 1) 93.900
-raise('USER', 1) 93.900
-raise('USER a b', 1) 93.900
-raise('', 1) 93.900
-raise(.nil, 1) 93.900
-raise('SYNTAX', 98.900, 1, 2) 93.900
+raise('FOO', 1) 93.979
+raise('ANY', 1) 93.979
+raise('NONE', 1) 93.979
+raise('PROPAGATE', 1) 93.979
+raise('USER', 1) 93.979
+raise('USER a b', 1) 93.979
+raise('', 1) 93.979
+raise(.nil, 1) 93.938
+raise('SYNTAX', 98.900, 1, 2) 93.902
 raiseError 93.901
 raiseFailure 93.901
 raiseError(1, 2) 93.902
@@ -1368,8 +1370,7 @@ trap: say 'trap' condition('c'); return
 <div class="rule" id="r-class.commandcontext.raise.syntax"><a href="#r-class.commandcontext.raise.syntax">[class.commandcontext.raise.syntax]</a></div>
 <p><code>raise('SYNTAX', code, additional)</code> makes the command raise a <code>SYNTAX</code> error
 instead of the conditions of <a href="#r-class.commandcontext.raise">the first form</a>, and
-it takes at most three arguments, so that a fourth makes the call the first
-form, which refuses <code>SYNTAX</code> with <code>SYNTAX 93.900</code>. The error is raised in the
+it takes at most three arguments: a fourth raises <code>SYNTAX 93.902</code>. The error is raised in the
 code that sent the command, at the clause that sent it, when <code>command</code> returns,
 as an error of a built-in function would be: the error number is <code>code</code>, the
 clause is the one that holds the position of the error, and no frame of the
@@ -1381,7 +1382,7 @@ for any <code>SYNTAX</code> condition. <code>code</code> is the number of the er
 digits after the point are one whole number, so <code>40.003</code> and <code>40.03</code> are the
 error <code>40.3</code>, with these differences: the point and a subcode from 1 to 999 are
 required, and the major number is from 1 to 99. A <code>code</code> of any other form, <code>98</code>
-and <code>40.0</code> and <code>100.1</code> and <code>40.1000</code> and <code>x</code> among them, raises <code>SYNTAX 93.900</code>
+and <code>40.0</code> and <code>100.1</code> and <code>40.1000</code> and <code>x</code> among them, raises <code>SYNTAX 93.986</code>
 in the handler and raises nothing in the command. A well formed <code>code</code> for which
 no error has a message raises <code>SYNTAX 98.941</code> at the clause. Its <code>ADDITIONAL</code>
 array contains just that code, written as <code>major.sub</code>. For a code that has a
@@ -1390,7 +1391,7 @@ order, and any other object supplies one value, so the <code>ADDITIONAL</code> e
 condition is always an <code>Array</code>, empty when <code>additional</code> is omitted or <code>.nil</code>.
 The text of the message is not specified. <code>code</code> is required (<code>SYNTAX 93.901</code>).
 The method reads a string by its own characters and sends other code objects
-<code>REQUEST('String')</code>. If the request gives no string, it raises <code>93.900</code> in
+<code>REQUEST('String')</code>. If the request gives no string, it raises <code>93.986</code> in
 the handler. The object's <code>STRING</code> method does not provide a fallback
 (<a href="#r-class.commandcontext.deviation.183">Deviation 183</a>).</p>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_syntax', .failer~new)
@@ -1434,15 +1435,15 @@ refused:
 5.5      raised 98.941 98 at line 10 handler in the traceback: 0
   after raise, the handler goes on: 98.900
 98.900   raised 98.900 98 at line 10 handler in the traceback: 0
-  refused 98      93.900
+  refused 98      93.986
 98       went through, rc 0
-  refused 40.0    93.900
+  refused 40.0    93.986
 40.0     went through, rc 0
-  refused 40.1000 93.900
+  refused 40.1000 93.986
 40.1000  went through, rc 0
-  refused 100.1   93.900
+  refused 100.1   93.986
 100.1    went through, rc 0
-  refused x       93.900
+  refused x       93.986
 x        went through, rc 0
 </code></pre>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_addl', .w~new)
@@ -1489,7 +1490,7 @@ exact 98.941 Array 2 a|b
 <div class="rule" id="r-class.commandcontext.raise.once"><a href="#r-class.commandcontext.raise.once">[class.commandcontext.raise.once]</a></div>
 <p>A command raises at most one condition. After a call of <code>raise</code>, <code>raiseError</code>
 or <code>raiseFailure</code> that was accepted, in either form of <code>raise</code>, another call
-of any of them for the same command raises <code>SYNTAX 93.900</code>, and the first
+of any of them for the same command raises <code>SYNTAX 98.957</code>, and the first
 condition stays as it was asked for. A call that raised an error, because its
 arguments were wrong or its condition unknown, asked for nothing, and a good
 call may follow it. The condition is raised in the code that sent the command
@@ -1523,13 +1524,13 @@ trap: say 'trap' condition('c') '&lt;'condition('d')'&gt;' rc
 bad: say x '=&gt;' condition('o')~code
   return
 </code></pre>
-<pre><code class="language-output">raise('FOO', 3) =&gt; 93.900
+<pre><code class="language-output">raise('FOO', 3) =&gt; 93.979
 raise('ERROR') =&gt; 93.901
 raise('ERROR', 4, 'the first') =&gt; answered 4
-raise('ERROR', 5, 'the second') =&gt; 93.900
-raiseError(6) =&gt; 93.900
-raiseFailure(7) =&gt; 93.900
-raise('SYNTAX', 98.900) =&gt; 93.900
+raise('ERROR', 5, 'the second') =&gt; 98.957
+raiseError(6) =&gt; 98.957
+raiseFailure(7) =&gt; 98.957
+raise('SYNTAX', 98.900) =&gt; 98.957
 handler ends
 trap ERROR &lt;the first&gt; 4
 rc 4 1
@@ -1586,9 +1587,9 @@ a stream reads from the same source and writes to the same target, so that a
 line that one reads is not read by the other. A copy keeps its own record of the
 one condition. The record starts as the record of the object that was copied, as
 it is at that time, so that a copy made after the original asked for a condition
-refuses one with <code>SYNTAX 93.900</code>. From then on the two are apart: a copy answers
+refuses one with <code>SYNTAX 98.957</code>. From then on the two are apart: a copy answers
 <code>raise</code>, <code>raiseError</code> and <code>raiseFailure</code> as the original does, refuses a second
-one with <code>SYNTAX 93.900</code>, and does not count against the original, but the
+one with <code>SYNTAX 98.957</code>, and does not count against the original, but the
 condition that a copy asks for is never raised, and the command raises only what
 the original asked for. When only a copy asked, what <code>command</code> answers is the
 return code. The second example asks for a condition through the copy and
@@ -1663,10 +1664,10 @@ copy-first: rc 2 -1
   trap ERROR &lt;original-first&gt; 1
 original-first: rc 1 1
   first 1
-  second refused 93.900
+  second refused 98.957
 copy-twice: rc 0 0
   first 1
-  second refused 93.900
+  second refused 98.957
   trap ERROR &lt;copy-later&gt; 1
 copy-later: rc 1 1
 </code></pre>

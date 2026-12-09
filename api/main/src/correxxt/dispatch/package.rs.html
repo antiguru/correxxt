@@ -274,10 +274,10 @@
 <a href=#274 id=274 data-nosnippet>274</a>    };
 <a href=#275 id=275 data-nosnippet>275</a>    <span class="kw">let </span>text = interp.to_text(value).to_vec();
 <a href=#276 id=276 data-nosnippet>276</a>    <span class="comment">// The empty check stands ahead of the per-option switch, so it fires even
-<a href=#277 id=277 data-nosnippet>277</a>    // for an option that cannot be set at all: measured at rc 163,
-<a href=#278 id=278 data-nosnippet>278</a>    // `p~options('X', '')` is 93.900 and `p~options('X', 'Y')` is 93.902.
+<a href=#277 id=277 data-nosnippet>277</a>    // for an option that cannot be set at all: `p~options('X', '')` is 88.908
+<a href=#278 id=278 data-nosnippet>278</a>    // and `p~options('X', 'Y')` is 93.902.
 <a href=#279 id=279 data-nosnippet>279</a>    </span><span class="kw">let </span><span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>letter) = text.first() <span class="kw">else </span>{
-<a href=#280 id=280 data-nosnippet>280</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::method_user_defined(<span class="string">"argument 2 must not be empty"</span>).into());
+<a href=#280 id=280 data-nosnippet>280</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::argument_null(<span class="number">2</span>).into());
 <a href=#281 id=281 data-nosnippet>281</a>    };
 <a href=#282 id=282 data-nosnippet>282</a>    <span class="kw">let </span>previous = options.value_of(which, trace);
 <a href=#283 id=283 data-nosnippet>283</a>    <span class="kw">let </span><span class="kw-2">mut </span>changed = options;
@@ -310,9 +310,9 @@
 <a href=#310 id=310 data-nosnippet>310</a>            <span class="kw">let </span>fuzz = fuzz.unsigned_abs();
 <a href=#311 id=311 data-nosnippet>311</a>            <span class="kw">let </span>digits = changed.numeric.digits();
 <a href=#312 id=312 data-nosnippet>312</a>            <span class="kw">if </span>fuzz &gt;= digits {
-<a href=#313 id=313 data-nosnippet>313</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::whole_number_user_defined(<span class="kw-2">&amp;</span><span class="macro">format!</span>(
-<a href=#314 id=314 data-nosnippet>314</a>                    <span class="string">"NUMERIC FUZZ value (\"{fuzz}\") must be smaller than NUMERIC DIGITS (\"{digits}\")"
-<a href=#315 id=315 data-nosnippet>315</a>                </span>))
+<a href=#313 id=313 data-nosnippet>313</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">crate</span>::run::raised_from_settings(
+<a href=#314 id=314 data-nosnippet>314</a>                    correxxt_num::SettingsError::FuzzNotBelowDigits { digits, fuzz },
+<a href=#315 id=315 data-nosnippet>315</a>                )
 <a href=#316 id=316 data-nosnippet>316</a>                .into());
 <a href=#317 id=317 data-nosnippet>317</a>            }
 <a href=#318 id=318 data-nosnippet>318</a>            changed.numeric =
@@ -406,7 +406,7 @@
 <a href=#406 id=406 data-nosnippet>406</a>    <span class="kw">let </span>value = required_string_named_argument(interp, value, <span class="string">"newValue"</span>)<span class="question-mark">?</span>;
 <a href=#407 id=407 data-nosnippet>407</a>    <span class="kw">let </span>text = interp.to_text(value).to_vec();
 <a href=#408 id=408 data-nosnippet>408</a>    <span class="kw">if </span>text.is_empty() {
-<a href=#409 id=409 data-nosnippet>409</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::method_user_defined(<span class="string">"argument 2 must not be empty"</span>).into());
+<a href=#409 id=409 data-nosnippet>409</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::argument_null(<span class="number">2</span>).into());
 <a href=#410 id=410 data-nosnippet>410</a>    }
 <a href=#411 id=411 data-nosnippet>411</a>    <span class="kw">if </span>which == <span class="prelude-val">Some</span>(<span class="string">b'C'</span>) {
 <a href=#412 id=412 data-nosnippet>412</a>        <span class="comment">// The number argument, whose failure is the usual number refusal:

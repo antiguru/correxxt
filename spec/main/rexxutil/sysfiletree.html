@@ -240,8 +240,8 @@ say sysfiletree(.mutablebuffer~new('c2zqft01*'), 'f.', .array~of('D'))
 <p>The number of arguments is checked, the conversion of each argument to a string
 can raise <code>88.9xx</code>, the name of the stem can raise <code>SYNTAX 40.925</code>, a
 <code>filespec</code> that is the null string <code>SYNTAX 40.21</code>, <code>options</code> <code>SYNTAX 40.21</code> for
-the null string and <code>SYNTAX 40.900</code> for a letter that is not an option, and the
-two attribute masks <code>SYNTAX 40.900</code>. A call that fails more than one of these
+the null string and <code>SYNTAX 40.928</code> for a letter that is not an option, and the
+two attribute masks <code>SYNTAX 40.929</code>. A call that fails more than one of these
 checks raises the error of one of them, as <a href="../conventions.html#r-conv.error.precedence">the precedence
 rule</a> says. Nothing is searched until every check has
 passed.</p>
@@ -267,12 +267,12 @@ return
 <pre><code class="language-output">40.925
 40.21
 40.21
-40.900
-40.900
+40.928
+40.929
 40.925
 88.909
-40.900
-40.900
+40.929
+40.929
 </code></pre>
 <h2 id="the-stem"><a class="header" href="#the-stem">The stem</a></h2>
 <div class="rule" id="r-util.sysfiletree.stem"><a href="#r-util.sysfiletree.stem">[util.sysfiletree.stem]</a></div>
@@ -529,8 +529,7 @@ is read as one that starts with <code>~name/</code> for such a name. A <code>HOM
 current directory, as any relative name is. Each name stored
 is the full name of the match, formed as <a href="../builtins/qualify.html#r-bif.qualify.normal">QUALIFY</a> forms
 a name: made absolute, with the repeated slashes, the periods and the <code>..</code>
-components of the path taken out (<a href="index.html#r-util.index.deviation.34">Deviation 34</a>
-says where ooRexx takes out a different component).
+components of the path taken out.
 Symbolic links in the path are not replaced.</p>
 <pre><code class="language-rexx">here = directory()
 d = 'c2zqft06'
@@ -717,7 +716,7 @@ OFD  sub
 <div class="rule" id="r-util.sysfiletree.options.error"><a href="#r-util.sysfiletree.options.error">[util.sysfiletree.options.error]</a></div>
 <p>A character in <code>options</code> that is not one of <code>B</code>, <code>D</code>, <code>F</code>, <code>S</code>, <code>I</code>, <code>O</code>, <code>L</code>,
 <code>T</code> and <code>H</code>, whether another letter, a blank, a digit or a punctuation
-character, raises <code>SYNTAX 40.900</code>.</p>
+character, raises <code>SYNTAX 40.928</code>.</p>
 <pre><code class="language-rexx">do opts over .array~of('X', 'BX', 'DFZ', ' ', 'D ', ' D', 'D F', 'D,F', 'D-', '1', '0', 'DOT', 'DD1', '', 'dofl', 'bdfsilotH', 'LT', 'TL', 'tl')
   call try opts
 end
@@ -731,19 +730,19 @@ try: procedure
 bad: say '['opts'] 'condition('o')~code
 return
 </code></pre>
-<pre><code class="language-output">[X] 40.900
-[BX] 40.900
-[DFZ] 40.900
-[ ] 40.900
-[D ] 40.900
-[ D] 40.900
-[D F] 40.900
-[D,F] 40.900
-[D-] 40.900
-[1] 40.900
-[0] 40.900
+<pre><code class="language-output">[X] 40.928
+[BX] 40.928
+[DFZ] 40.928
+[ ] 40.928
+[D ] 40.928
+[ D] 40.928
+[D F] 40.928
+[D,F] 40.928
+[D-] 40.928
+[1] 40.928
+[0] 40.928
 [DOT] ok 0
-[DD1] 40.900
+[DD1] 40.928
 [] 40.21
 [dofl] ok 0
 [bdfsilotH] ok 0
@@ -1044,7 +1043,7 @@ device 1 c 10
 <div class="rule" id="r-util.sysfiletree.masks"><a href="#r-util.sysfiletree.masks">[util.sysfiletree.masks]</a></div>
 <p><code>tattrib</code> and <code>nattrib</code> are strings of up to five characters, each <code>*</code>, <code>+</code> or
 <code>-</code>, or the null string. They are checked, and an argument that has any other
-character or is longer than five characters raises <code>SYNTAX 40.900</code>. On a Unix-like
+character or is longer than five characters raises <code>SYNTAX 40.929</code>. On a Unix-like
 system a valid mask has no effect. <a href="#r-util.sysfiletree.windows">Windows applies both masks</a>.</p>
 <pre><code class="language-rexx">d = 'c2zqft13'
 call sysmkdir d
@@ -1105,20 +1104,20 @@ return
 [+*+++]   1 -r--r--r--
 []        1 -r--r--r--
 1
-[ADHRS] as target mask: 40.900
-[ADHRS] as new mask: 40.900
-[*****x] as target mask: 40.900
-[*****x] as new mask: 40.900
-[******] as target mask: 40.900
-[******] as new mask: 40.900
-[*a***] as target mask: 40.900
-[*a***] as new mask: 40.900
-[+ +++] as target mask: 40.900
-[+ +++] as new mask: 40.900
-[adhrs] as target mask: 40.900
-[adhrs] as new mask: 40.900
-[12345] as target mask: 40.900
-[12345] as new mask: 40.900
+[ADHRS] as target mask: 40.929
+[ADHRS] as new mask: 40.929
+[*****x] as target mask: 40.929
+[*****x] as new mask: 40.929
+[******] as target mask: 40.929
+[******] as new mask: 40.929
+[*a***] as target mask: 40.929
+[*a***] as new mask: 40.929
+[+ +++] as target mask: 40.929
+[+ +++] as new mask: 40.929
+[adhrs] as target mask: 40.929
+[adhrs] as new mask: 40.929
+[12345] as target mask: 40.929
+[12345] as new mask: 40.929
 </code></pre>
 <h2 id="matches-that-cannot-be-found"><a class="header" href="#matches-that-cannot-be-found">Matches that cannot be found</a></h2>
 <div class="rule" id="r-util.sysfiletree.none"><a href="#r-util.sysfiletree.none">[util.sysfiletree.none]</a></div>

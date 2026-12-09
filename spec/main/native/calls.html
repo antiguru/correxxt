@@ -435,6 +435,25 @@ h: say 'handler' condition('c') condition('d') condition('a') condition('i')
 handler USER N2ZQFOO desc extra CALL
 after
 </code></pre>
+<div class="rule" id="r-native.calls.condition.syntax"><a href="#r-native.calls.condition.syntax">[native.calls.condition.syntax]</a></div>
+<p>A <code>SYNTAX</code> condition cannot be raised by name, since the name gives it no error
+number: the routine raises <code>SYNTAX 93.984</code> instead, whatever the case of the
+name, and that error is raised in the caller when the call returns, as <a href="#r-native.calls.raise">the
+raise rule</a> says, with no substitutions. A routine raises
+a <code>SYNTAX</code> error by its number, or from a condition object as <a href="#r-native.calls.condition-object">the next
+rule</a> says.</p>
+<pre><code class="language-rexx">do name over .array~of('SYNTAX', 'syntax')
+  do
+    say fxcondition(name, 'desc', 'extra')
+  catch c = syntax
+    say name c~code c~additional~items
+  end
+end
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">SYNTAX 93.984 0
+syntax 93.984 0
+</code></pre>
 <div class="rule" id="r-native.calls.condition.frames"><a href="#r-native.calls.condition.frames">[native.calls.condition.frames]</a></div>
 <p>The condition object that a <code>CALL ON</code> or <code>SIGNAL ON</code> trap gets for such a
 condition is made while the routine's call is still under way: its
@@ -548,6 +567,50 @@ s: say condition('o')~code condition('o')~rc~class~id
 caught Array Array
 returned
 42.3 String
+</code></pre>
+<div class="rule" id="r-native.calls.condition-object.checks"><a href="#r-native.calls.condition-object.checks">[native.calls.condition-object.checks]</a></div>
+<p>A condition object that describes no condition raises an error in place of a
+condition, <code>SYNTAX 93.983</code>, raised in the caller when the call returns. The
+first item of its <code>ADDITIONAL</code> is the name of the entry at fault: <code>CONDITION</code>
+when the Directory has no <code>CONDITION</code> entry or one that is not a string; for a
+<code>SYNTAX</code> condition, <code>CODE</code> when the <code>CODE</code> entry is missing, is not a string or
+is not of the form of <a href="../instructions/raise.html#r-instr.raise.number">the number of RAISE SYNTAX</a>, and
+<code>ADDITIONAL</code> when the <code>ADDITIONAL</code> entry is present and not an <code>Array</code>. The
+<code>CODE</code> is checked before the <code>ADDITIONAL</code>. The other items of the <code>ADDITIONAL</code>
+are not specified.</p>
+<pre><code class="language-rexx">d = .directory~new
+call try d
+d~condition = .array~new
+call try d
+d = .directory~new
+d~condition = 'SYNTAX'
+call try d
+d~code = 'abc'
+call try d
+d~code = .array~of('40.1')
+call try d
+d~code = '40.1'
+d~additional = 'x'
+call try d
+d~code = 'abc'
+call try d
+exit
+try: procedure
+  do
+    call fxconditionobject arg(1)
+  catch c = syntax
+    say c~code c~additional[1]
+  end
+  return
+::requires 'specfixture' LIBRARY
+</code></pre>
+<pre><code class="language-output">93.983 CONDITION
+93.983 CONDITION
+93.983 CODE
+93.983 CODE
+93.983 CODE
+93.983 ADDITIONAL
+93.983 CODE
 </code></pre>
 <div class="rule" id="r-native.calls.condition-object.entries"><a href="#r-native.calls.condition-object.entries">[native.calls.condition-object.entries]</a></div>
 <p>The condition object of a condition raised from a condition object also keeps
@@ -1075,7 +1138,9 @@ The description, where there is one, is a String, a number included
 order, and then a SYNTAX code and its additional object are checked as THROW
 SYNTAX checks them. Where an argument fails a check, the call raises an error
 in the routine or method instead of throwing a condition, and does not return:
-<code>SYNTAX 93.900</code> where the name, the RC or the description fails, and the error
+<code>SYNTAX 93.979</code> where the name fails, <code>SYNTAX 93.980</code> where the RC is missing,
+<code>SYNTAX 93.981</code> where an RC is given that the condition does not take,
+<code>SYNTAX 93.982</code> where the description fails, and the error
 <a href="../instructions/throw.html#r-instr.throw.number">THROW SYNTAX</a> raises for a code or an additional object
 it does not take.</p>
 <pre><code class="language-rexx">throw = .context~package~findRoutine('FXTHROW')
@@ -1093,15 +1158,15 @@ do args over tests
 end
 ::requires 'specfixture' LIBRARY
 </code></pre>
-<pre><code class="language-output">93.900 0
-93.900 0
-93.900 0
-93.900 0
-93.900 0
-93.900 0
+<pre><code class="language-output">93.979 0
+93.979 0
+93.979 0
+93.980 0
+93.981 0
+93.982 0
 33.905 0
 98.940 0
-93.900 0
+93.982 0
 98.939 0
 40.1 1
 </code></pre>
@@ -1234,7 +1299,7 @@ f: procedure
 </code></pre>
 <pre><code class="language-output">again 1 ran on 0
 caught 5 1
-93.900 0
+93.983 0
 </code></pre>
 <pre><code class="language-rexx">d = .directory~new
 d~condition = 'ERROR'
