@@ -1073,14 +1073,16 @@ struct Innermost {
     /// Whether the interpreter asked the callback in flight on an attached
     /// activity's context to give the baton back and send again
     /// ([`ThreadContext::ask_retry`]). Set on the baton by the thread
-    /// attached to the context; read and cleared by [`retrying`] on the
-    /// context's own thread ([`own_here`]) once its member's room has
-    /// dropped.
+    /// attached to the context; read and cleared by [`retrying`] on that
+    /// thread once its member's room has dropped. Reached only on a context
+    /// that is [`attached`](Innermost::attached), and only from its own
+    /// thread ([`retries_here`]).
     retry: Cell<bool>,
     /// Whether the member in flight on the context runs its send through
     /// [`retrying`], which alone sends again, so that the interpreter may ask
-    /// it to ([`ThreadContext::ask_retry`]). Written only by the context's own
-    /// threads ([`own_here`]), never by a thread foreign to it.
+    /// it to ([`ThreadContext::ask_retry`]). Written only on a context that
+    /// is [`attached`](Innermost::attached), and only by its own thread
+    /// ([`retries_here`]).
     retryable: Cell<bool>,
     /// The C strings and buffer strings the callbacks of an attached
     /// activity's context make with no native call in flight, which last
@@ -1144,9 +1146,8 @@ unsafe fn foreign_to_attached(context: *mut RexxThreadContext_) -> bool {
     // Decided from `attached`, which is written only before the context's
     // address is handed out, and from this thread's own records, so the
     // answer asks nothing of the interpreter and waits for no baton.
-    cell.attached.get()
-        && !attached_here(context.addr())
-        && !calls_here().any(|entry| std::ptr::eq(entry.innermost, cell))
+    // SAFETY: as the caller guarantees.
+    cell.attached.get() && !unsafe { own_here(context) }
 }
 
 /// Ends one attach of this thread to `context`, answering the attaches left,
@@ -1323,8 +1324,10 @@ impl ThreadContext {
             return false;
         }
         // SAFETY: the allocation is live while `self` is; the reference
-        // covers only the cell, which only the thread attached to the context
-        // reaches, as the caller runs on it under the baton.
+        // covers only the cell. The interpreter asks only an attached
+        // activity, whose context `build_attached` marked attached, and asks
+        // it on the thread whose callback is in flight on the context, under
+        // the baton: the one thread that reaches the cell ([`retries_here`]).
         unsafe { (*raw).innermost.retry.set(true) };
         true
     }
@@ -1880,9 +1883,10 @@ fn raise_invalid_thread(running: &Reached<'_>) {
 /// ([`ThreadContext::ask_retry`]), answering the last answer. Each run's room
 /// has dropped, so the baton is given back, before the next takes it.
 ///
-/// A thread `context` is not its own ([`own_here`]) runs `send` once and
-/// touches neither cell: its member is refused before it sends, so nothing
-/// asks it to send again, and the context's own thread may be writing them.
+/// Where [`retries_here`] says no, `send` runs once and touches neither cell:
+/// the interpreter asks only an attached activity's member to send again, and
+/// a thread foreign to the context is refused before it sends, while the
+/// context's own thread may be writing the cells.
 ///
 /// # Safety
 /// As [`innermost_activation`].
@@ -1891,7 +1895,7 @@ unsafe fn retrying(
     mut send: impl FnMut() -> RexxObjectPtr,
 ) -> RexxObjectPtr {
     // SAFETY: as the caller guarantees.
-    if !unsafe { own_here(context) } {
+    if !unsafe { retries_here(context) } {
         return send();
     }
     loop {
@@ -1905,8 +1909,8 @@ unsafe fn retrying(
         };
         // SAFETY: as the caller guarantees, `context` came from a live
         // `ThreadContext` or is kept, and its wrapper's `owner` is its
-        // `Innermost`; the reference covers only the cell, which only the
-        // context's own threads reach, this one among them.
+        // `Innermost`; the reference covers only the cell, which only this
+        // thread reaches ([`retries_here`]).
         let cell = unsafe { &*owner_of::<RexxThreadContext_, Innermost>(context) };
         if !cell.retry.replace(false) {
             return answer;
@@ -1916,14 +1920,14 @@ unsafe fn retrying(
 
 /// Whether `context` is this thread's own: the thread is attached to it, or
 /// runs a native call on it. Only such a thread reaches a member's `Here`
-/// ([`reached`]: `attached_call` needs the attach, `Here` the call), and only
-/// such threads write [`Innermost::retryable`] and [`Innermost::retry`]. Any
-/// other thread's callback through the context, from a thread running none of
-/// its calls or through a kept context from another call, comes at any time,
-/// unordered with the context's own thread, so it leaves those cells alone.
-/// Decided from this thread's own records and the context's `owner`, written
-/// before its address is handed out, so it reads nothing another thread
-/// writes.
+/// ([`reached`]: `attached_call` needs the attach, `Here` the call). Decided
+/// from this thread's own records and the context's `owner`, written before
+/// its address is handed out, so it reads nothing another thread writes.
+///
+/// Several threads can each be a context's own: after the interpreter ends,
+/// `AttachThread` attaches every thread that asks to the kept root
+/// ([`attach_thread`]), so a cell this answer alone guards is not one
+/// thread's ([`retries_here`]).
 ///
 /// # Safety
 /// As [`innermost_activation`].
@@ -1933,6 +1937,31 @@ unsafe fn own_here(context: *mut RexxThreadContext_) -> bool {
     // `Innermost`. Only the address is compared; no reference is formed.
     let cell = unsafe { owner_of::<RexxThreadContext_, Innermost>(context) }.cast_const();
     attached_here(context.addr()) || calls_here().any(|entry| std::ptr::eq(entry.innermost, cell))
+}
+
+/// Whether this thread is the one that reaches [`Innermost::retryable`] and
+/// [`Innermost::retry`] of `context`: the context is an attached activity's,
+/// which `build_attached` built for one thread, and this thread is its own
+/// ([`own_here`]). The interpreter asks only an attached activity to send
+/// again, so on any other context, the kept root among them, which several
+/// threads can be attached to at once, the cells are left alone. Any other
+/// thread's callback through an attached activity's context, from a thread
+/// running none of its calls or through a kept context from another call,
+/// comes at any time, unordered with the context's own thread, so it leaves
+/// them alone too.
+///
+/// # Safety
+/// As [`innermost_activation`].
+unsafe fn retries_here(context: *mut RexxThreadContext_) -> bool {
+    // SAFETY: as the caller guarantees, `context` came from a live
+    // `ThreadContext` or is kept, and its wrapper's `owner` is its
+    // `Innermost`. The reference covers only `attached`, written before the
+    // context's address is handed out, and ends with the statement.
+    let attached = unsafe { &*owner_of::<RexxThreadContext_, Innermost>(context) }
+        .attached
+        .get();
+    // SAFETY: as the caller guarantees.
+    attached && unsafe { own_here(context) }
 }
 
 /// A run of [`retrying`]'s send through `context`, during which the
@@ -1946,13 +1975,13 @@ struct Retryable {
 impl Retryable {
     /// # Safety
     /// As [`retrying`], for as long as the answer lives, which it does on
-    /// this thread, `context`'s own ([`own_here`]).
+    /// this thread, the one that reaches the cell ([`retries_here`]).
     unsafe fn open(context: *mut RexxThreadContext_) -> Self {
         // SAFETY: as the caller guarantees, `context` came from a live
         // `ThreadContext` or is kept, and its wrapper's `owner` is its
-        // `Innermost`, and the context is this thread's own. The reference
-        // covers only the cell, which only the context's own threads reach,
-        // and ends with the statement.
+        // `Innermost`, and this thread is the one that reaches the cell
+        // ([`retries_here`]). The reference covers only the cell and ends
+        // with the statement.
         let was = unsafe { &*owner_of::<RexxThreadContext_, Innermost>(context) }
             .retryable
             .replace(true);
@@ -8389,22 +8418,28 @@ mod tests {
         assert_eq!(innermost(&thread), None);
     }
 
-    /// A send through a thread context from a thread foreign to it, not
-    /// attached to it and running none of its calls, as a foreign callback or
-    /// another call using a kept context is, leaves the context's retry cells
-    /// to the context's own thread, which may be writing them meanwhile: it
-    /// neither marks its send retryable nor takes the retry the interpreter
-    /// asked of the context's own callback, and sends once. The thread
-    /// attached to the context does both.
+    /// A send through an attached activity's thread context from a thread
+    /// foreign to it, not attached to it and running none of its calls, as a
+    /// foreign callback or another call using a kept context is, leaves the
+    /// context's retry cells to the context's own thread, which may be
+    /// writing them meanwhile: it neither marks its send retryable nor takes
+    /// the retry the interpreter asked of the context's own callback, and
+    /// sends once. The thread attached to the context does both, and so
+    /// does a thread running a native call on it. A send through a context no `AttachThread` built leaves the cells alone even
+    /// from a thread attached to it, as every thread attaching after the
+    /// interpreter ends is to the kept root.
     #[test]
     fn a_foreign_send_leaves_the_contexts_retry_cells_alone() {
-        let thread = ThreadContext::new();
-        let raw = thread.home.0.as_ptr();
-        let address = thread.address();
-        // SAFETY: the allocation is live while `thread` is; the reference
-        // covers only the cells, and the threads reaching them take turns
-        // through `join`.
-        let innermost = || unsafe { &(*raw).innermost };
+        struct Inert;
+        impl values::Baton for Inert {
+            fn take_unless_held(&self) -> bool {
+                true
+            }
+            fn release(&self) {}
+            fn held_here(&self) -> bool {
+                false
+            }
+        }
         /// Sends through the context at `address`, answering how many times
         /// and whether any send ran marked retryable.
         fn send_through(address: usize) -> (usize, bool) {
@@ -8422,6 +8457,24 @@ mod tests {
             };
             (sends, marked)
         }
+        let table = super::ThreadTable::requesting(
+            std::sync::Arc::new(Inert),
+            values::Constants {
+                nil: std::ptr::without_provenance_mut(8),
+                true_object: std::ptr::without_provenance_mut(16),
+                false_object: std::ptr::without_provenance_mut(24),
+                null_string: std::ptr::without_provenance_mut(32),
+            },
+        );
+        let address = table
+            .build_attached_context()
+            .expect("the table has a requester");
+        let thread = table.take_pending(address).expect("the context is pending");
+        let raw = thread.home.0.as_ptr();
+        // SAFETY: the allocation is live while `thread` is; the reference
+        // covers only the cells, and the threads reaching them take turns
+        // through `join`.
+        let innermost = || unsafe { &(*raw).innermost };
         innermost().retry.set(true);
         let foreign = std::thread::spawn(move || send_through(address))
             .join()
@@ -8435,6 +8488,41 @@ mod tests {
         assert_eq!(own, (2, true), "sends, and whether marked retryable");
         assert!(!innermost().retry.get());
         assert!(!innermost().retryable.get());
+
+        // A thread running a native call on an attached context, not
+        // attached to it. Its table has no requester, as a call entered
+        // fills the table's constants from its activation; the context is
+        // marked attached before its address leaves this thread, as
+        // `build_attached` marks one.
+        let calling = ThreadContext::new();
+        let raw = calling.home.0.as_ptr();
+        // SAFETY: as for `innermost`.
+        let cells = || unsafe { &(*raw).innermost };
+        cells().attached.set(true);
+        cells().retry.set(true);
+        let mut host = FakeHost::new();
+        let mut strings = CStringPool::new();
+        let activation = values::Activation::new(Conversion {
+            host: (&mut host).into(),
+            strings: &mut strings,
+        });
+        let address = calling.address();
+        let sent = calling.enter(&activation, |_| send_through(address));
+        assert_eq!(sent, (2, true), "sends, and whether marked retryable");
+        assert!(!cells().retry.get());
+        assert!(!cells().retryable.get());
+
+        let root = ThreadContext::linking(&table);
+        let raw = root.home.0.as_ptr();
+        // SAFETY: as for `innermost`.
+        let cells = || unsafe { &(*raw).innermost };
+        cells().retry.set(true);
+        super::attach_current_thread(root.address());
+        let attached = send_through(root.address());
+        super::forget_attached(root.address());
+        assert_eq!(attached, (1, false), "sends, and whether marked retryable");
+        assert!(cells().retry.get(), "the send took the retry");
+        assert!(!cells().retryable.get());
     }
 
     /// The host a guarded host reaches, asked for on a thread not holding
