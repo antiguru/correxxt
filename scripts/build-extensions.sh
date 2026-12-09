@@ -41,12 +41,7 @@ build() {
         (cd "$root" && cargo build --locked -p correxxt-capi -p correxxt-capi-rxapi)
         libs=${CARGO_TARGET_DIR:-$root/target}/debug
     fi
-    for library in librexx librexxapi; do
-        versioned=$(api_versioned "$library")
-        cp -f "$libs/$library.$api_dylib" "$out/$versioned.tmp"
-        mv -f "$out/$versioned.tmp" "$out/$versioned"
-        ln -sfn "$versioned" "$out/$library.$api_dylib"
-    done
+    api_stage "$libs" "$out"
 
     # api_keep_needed keeps both libraries recorded although a product may call into only one,
     # so the check below always has both to look at. It is empty on macOS, which the bash there

@@ -82,6 +82,22 @@ api_lock() {
     fi
 }
 
+# Puts the two API libraries cargo built in the directory $1 into the directory $2, under their
+# versioned names and, as links to those, their unversioned ones. Each name is replaced by a
+# rename, so a product linking against $2 while another caller stages there finds every library
+# under both its names. `ln -sf` alone does not promise that: some implementations remove the old
+# link before they make the new one.
+api_stage() {
+    local library versioned
+    for library in librexx librexxapi; do
+        versioned=$(api_versioned "$library")
+        cp -f "$1/$library.$api_dylib" "$2/$versioned.tmp"
+        mv -f "$2/$versioned.tmp" "$2/$versioned"
+        ln -sfn "$versioned" "$2/$library.$api_dylib.tmp"
+        mv -f "$2/$library.$api_dylib.tmp" "$2/$library.$api_dylib"
+    done
+}
+
 # One line per file naming its path, size and modification time, for a build stamp: the command,
 # for xargs, and a function over its arguments. GNU stat where the host has it, else BSD's.
 if stat -c %n / >/dev/null 2>&1; then
