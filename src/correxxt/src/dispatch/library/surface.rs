@@ -1350,8 +1350,7 @@ impl Interp {
     /// native constructors make one, with no `INIT` sent.
     fn native_state_instance(&mut self, id: &str, state: NativeState) -> ObjRef {
         let class = self
-            .classes()
-            .lookup(id)
+            .native_class(id)
             .unwrap_or_else(|| unreachable!("{id} is a native class"));
         let behaviour = self.classes().instance_behaviour_handle(class);
         let object = self.alloc_with(

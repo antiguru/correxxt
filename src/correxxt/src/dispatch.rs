@@ -1514,6 +1514,11 @@ pub(crate) struct ObjectModel {
     /// The class a `.Pointer` this crate builds answers to: a timer's handle
     /// and the C API's `NewPointer`.
     pointer: ObjRef,
+    /// The classes the C API's `NewBuffer` and `NewMutableBuffer` build
+    /// instances of, and the second the class a typed `MutableBuffer`
+    /// argument is checked against.
+    buffer: ObjRef,
+    mutable_buffer: ObjRef,
     /// [`hash::STORE_HOLDERS`], resolved.
     store_holders: Vec<ObjRef>,
     /// `.nil`'s own behaviour: `Object`'s with `COPY`, `START` and
@@ -1729,6 +1734,10 @@ impl ObjectModel {
         let pointer = classes
             .lookup("Pointer")
             .expect("Pointer is a native class");
+        let buffer = classes.lookup("Buffer").expect("Buffer is a native class");
+        let mutable_buffer = classes
+            .lookup("MutableBuffer")
+            .expect("MutableBuffer is a native class");
         let store_holders = hash::STORE_HOLDERS
             .iter()
             .map(|name| {
@@ -1783,6 +1792,8 @@ impl ObjectModel {
             queue,
             stack_frame,
             pointer,
+            buffer,
+            mutable_buffer,
             store_holders,
             nil_behaviour,
         }
@@ -1812,6 +1823,8 @@ impl ObjectModel {
             "Queue" => self.queue,
             "StackFrame" => self.stack_frame,
             "Pointer" => self.pointer,
+            "Buffer" => self.buffer,
+            "MutableBuffer" => self.mutable_buffer,
             _ => return None,
         })
     }
