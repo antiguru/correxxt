@@ -2610,10 +2610,15 @@ three
 
 r[env.debugging.deviation.151]
 A line that runs RAISE SYNTAX is an error of the line like any other
-([the rule](r:env.debugging.input.error) gives them): it is reported, and the
-tracing and the stops go on as before. After the line ooRexx writes no more
-lines of clauses, and in the example it does not stop again either, so that
-the program runs to its end without a read. The example is not run against it.
+([the rule](r:env.debugging.input.error) gives them), and so is a line whose
+RAISE HALT becomes its error ([a line's conditions](r:env.debugging.input.raise)):
+it is reported, and the tracing, the stops and the traps of the program go on
+as before. After either line ooRexx writes no more lines of clauses, and in
+the first example it does not stop again either, so that the program runs to
+its end without a read. After a RAISE HALT ooRexx also reports the error of a
+later clause as one of a line read at a stop: in the second example no trap
+takes the error of `x = 1 + 'a'`, and the program ends there with return
+code 0. The examples are not run against it.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('raise syntax 93.900', '', '', '', '')))
@@ -2667,6 +2672,64 @@ two
 three
 [read 4: ]
      7 *-* exit
+```
+
+```rexx
+.debuginput~destination(.in~new(.array~of('raise halt', '', '', '')))
+.traceoutput~destination(.show~new)
+signal on syntax name trapped
+trace ?a
+say 'one'
+x = 1 + 'a'
+say 'two'
+exit
+trapped:
+say 'trapped' rc
+exit
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then do
+      do k = 2 to l~words
+        if l~word(k)~right(1) = ':' then leave
+      end
+      if k > l~words then .stdout~lineout('<notice>')
+      else say 'error' l~word(k)~strip('T', ':')
+    end
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+```
+
+```output
+     5 *-* say 'one'
+one
+<notice>
+[read 1: raise halt]
+error 4
+error 4.1
+[read 2: ]
+     6 *-* x = 1 + 'a'
+     9 *-* trapped:
+[read 3: ]
+    10 *-* say 'trapped' rc
+trapped 41
+[read 4: ]
+    11 *-* exit
 ```
 
 r[env.debugging.deviation.152]
