@@ -33,3 +33,12 @@
 88	931	Missing VariableReference argument &1.
 88	932	Date template &1 must contain only valid patterns; found "&2".
 88	933	Date "&1" does not match template "&2".
+88	934	Invalid &1; found "&2".
+88	935	&1 must be a whole number from &2 to &3; found "&4".
+88	936	&1 cannot be set.
+88	937	&1 cannot be set except through &2.
+88	938	&1 must not be used with &2; &3 serves that purpose.
+88	939	Argument &1 must be an ::OPTIONS directive; found "&2".
+88	940	Argument &1 must not contain &2; found &3.
+88	941	Invalid &1 data; &2.
+88	942	Argument &1 must be omitted when argument &2 is "&3".

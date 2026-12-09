@@ -71,3 +71,12 @@
 93	976	Each group of a hexadecimal string must have an even number of digits.
 93	977	Each group of a binary string must have a multiple of four digits.
 93	978	Method argument &1 cannot be converted to type &2; found "&3".
+93	979	Condition name must be one of ERROR, FAILURE, HALT, LOSTDIGITS, NOMETHOD, NOSTRING, NOTREADY, NOVALUE, SYNTAX, or USER with a name; found "&1".
+93	980	The &1 condition requires a return code.
+93	981	The &1 condition must not have a return code.
+93	982	Condition description must be a string; found "&1".
+93	983	Condition object entry &1 must be &2.
+93	984	RaiseCondition must not raise a SYNTAX condition.
+93	985	Invalid variable name; found "&1".
+93	986	Method argument &1 must be an error number of the form nn.nnn; found "&2".
+93	987	Object variable &1 must be an instance of class &2.
