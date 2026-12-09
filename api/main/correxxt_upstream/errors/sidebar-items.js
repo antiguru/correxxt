@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["ARITY_OVERRIDES","UTILITY_MAJOR"],"fn":["highest_insert","parse_messages","percent_inserts_to_ampersand","rendered_positions"],"struct":["Message","Row","Table"]};

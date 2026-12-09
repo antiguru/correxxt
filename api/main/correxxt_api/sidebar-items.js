@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"mod":["callbacks","constants","exports","ffi","handles","header","invoke","layout","library_names","load","redirect","values"]};
+window.SIDEBAR_ITEMS = {"mod":["callbacks","constants","exports","ffi","handles","header","invoke","layout","load","redirect","values"]};
