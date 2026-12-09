@@ -400,14 +400,14 @@ fn each_checked_directive_belongs_to_its_own_class() {
         })
         .collect();
     let mut charged: BTreeSet<String> = BTreeSet::new();
-    for index in 0..program.directives.len() {
+    for (index, directive) in program.directives.iter().enumerate() {
         let Some(slot) = interp.library_verdict(index) else {
             continue;
         };
         let (start, file, name) = &classes[slot];
         assert!(*start < index, "{name} is charged a directive before it");
         assert_eq!(
-            correxxt_lib::file_at(program.directives[index].clause_span.start),
+            correxxt_lib::file_at(directive.clause_span.start),
             *file,
             "{name} is charged a directive of another file"
         );
