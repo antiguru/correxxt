@@ -373,8 +373,8 @@ say 'done'
 /// The `TraceObject`s of the lines one clause traces carry frames whose
 /// `TRACELINE` is one string, rendered once for the clause; another
 /// clause renders its own. Which strings are one object is unspecified
-/// (Deviation 4), so sharing it is the implementation's to choose; ooRexx
-/// answers a fresh string for each frame.
+/// (Deviation 4), so sharing it is the implementation's to choose; the
+/// pinned oracle answers a fresh string for each frame.
 #[test]
 fn the_frames_of_one_clauses_trace_lines_share_its_traceback_line() {
     let source = r#"d = .collect~new
@@ -421,6 +421,63 @@ end
     assert_eq!(hashes["4"].len(), 1, "{stdout}");
     assert_eq!(hashes["5"].len(), 1, "{stdout}");
     assert_ne!(hashes["4"], hashes["5"], "{stdout}");
+}
+
+/// A trace destination that keeps each line's frame `TRACELINE`, bracketed,
+/// for the program to print once tracing is off.
+const TRACELINE_COLLECTOR: &str = "::class collect
+::method init
+  expose seen
+  seen = .array~new
+::method seen
+  expose seen
+  return seen
+::method lineout
+  expose seen
+  use arg t
+  seen~append('['t['STACKFRAME']['TRACELINE']']')
+  return 0
+";
+
+/// Runs `body`, which traces into a `collect` destination as `d`, and answers
+/// the `TRACELINE`s that destination kept.
+fn collected_trace_lines(body: &str) -> Vec<String> {
+    let source = format!(
+        "d = .collect~new\n.traceOutput~destination(d)\n{body}\n\
+         .traceOutput~destination(.stderr)\ndo line over d~seen\n  say line\nend\nexit\n\
+         {TRACELINE_COLLECTOR}"
+    );
+    let outcome = crate::run_program("/t.rex", source.into_bytes(), crate::Invocation::none());
+    let stdout = String::from_utf8(outcome.stdout).expect("the lines are text");
+    assert_eq!(outcome.exit_code, 0, "{stdout}");
+    stdout.lines().map(str::to_owned).collect()
+}
+
+/// Two routines whose clauses sit at the same line, index and margin of
+/// their own sources render their own traceback lines. The lines are the
+/// pinned oracle's for the same program.
+#[test]
+fn clauses_of_two_programs_at_one_position_render_their_own_traceback_lines() {
+    let lines = collected_trace_lines(
+        "r1 = .routine~new('r1', 'trace i; nop; return 1 + 1')\n\
+         r2 = .routine~new('r2', 'nop; trace i; return 2')\n\
+         x = r1~call\nx = r2~call",
+    );
+    let mut expected = vec!["[     1 *-* trace i;]", "[     1 *-* nop;]"];
+    expected.extend(["[     1 *-* return 1 + 1]"; 6]);
+    expected.extend(["[     1 *-* return 2]"; 3]);
+    assert_eq!(lines, expected);
+}
+
+/// Two clauses on one line render their own traceback lines. The lines are
+/// the pinned oracle's for the same program.
+#[test]
+fn two_clauses_on_one_line_render_their_own_traceback_lines() {
+    let lines = collected_trace_lines("trace i\na = 1 + 2; b = 3 + 4\ntrace off");
+    let mut expected = vec!["[     4 *-* a = 1 + 2;]"; 6];
+    expected.extend(["[     4 *-* b = 3 + 4]"; 6]);
+    expected.push("[     5 *-* trace off]");
+    assert_eq!(lines, expected);
 }
 
 /// A clause traced again at another indent renders its traceback line again:
