@@ -5,6 +5,7 @@ use crate::activation::{Activation, Entry};
 use crate::plan::ProgramId;
 use correxxt_cast::CastFrom;
 use correxxt_core::{BehaviourId, Body};
+use std::rc::Rc;
 
 /// `RexxContext`'s and `StackFrame`'s instance methods. Chained into
 /// `ObjectModel::build` beside [`super::NATIVE_METHODS`].
@@ -832,8 +833,7 @@ pub(crate) fn build_frame_with(
         Some(id) => interp.counted(usize::cast_from(id)),
     };
     interp.roots.activity_mut().push_temp(invocation);
-    let trace_text = trace_line_text(interp, depth, &snapshot);
-    let trace_line = interp.text(&trace_text);
+    let (trace_text, trace_line) = rendered_trace_line(interp, depth, &snapshot);
     interp.roots.activity_mut().push_temp(trace_line);
     let arguments = array_of_slots(interp, std::mem::take(&mut snapshot.arguments));
     interp.roots.activity_mut().push_temp(arguments);
@@ -853,7 +853,7 @@ pub(crate) fn build_frame_with(
     } else {
         &entries[..entries.len() - 1]
     };
-    Ok(frame_object(interp, frame, set, &trace_text))
+    Ok(frame_object(interp, frame, set, trace_text))
 }
 
 /// The `StackFrame` holding `entries`, whose values the caller rooted inside
@@ -862,7 +862,7 @@ fn frame_object(
     interp: &mut Interp,
     frame: correxxt_core::FrameId,
     entries: &[(&'static [u8], ObjRef)],
-    trace_text: &[u8],
+    trace_text: impl Into<Rc<[u8]>>,
 ) -> ObjRef {
     let class = interp.object_model().stack_frame;
     let object = interp.native_instance(class);
@@ -882,7 +882,7 @@ fn frame_object(
     // this crate that separates the two. Without it an `Array` holding a frame
     // joins on the default name: `say .array~of(f)` is the traceback line where
     // `f~objectName` is `a StackFrame`.
-    native.set_string_value(trace_text);
+    native.set_shared_string_value(trace_text.into());
     interp.roots.activity_mut().pop_frame(frame);
     // Re-pushed above the frame that has just closed, which is the shape
     // `Interp::line_array` and `array_of_texts` already have: the temp
@@ -1122,7 +1122,7 @@ pub(crate) fn build_native_frame_at(interp: &mut Interp, row: usize) -> Result<O
         (key::TRACE_LINE, trace_line),
     ];
     entries.extend(executable.map(|executable| (key::EXECUTABLE, executable)));
-    Ok(frame_object(interp, frame, &entries, &trace_text))
+    Ok(frame_object(interp, frame, &entries, trace_text))
 }
 
 /// The `StackFrame` of the internal package routine in row `row` of
@@ -1224,9 +1224,49 @@ fn read_snapshot(interp: &Interp, depth: usize) -> Result<Snapshot, Failure> {
     })
 }
 
+/// This frame's traceback line, and the string that carries it as the frame's
+/// `TRACELINE`. A clause shown from its program's source is rendered once and
+/// shared by every frame built for it at the same line and indent, as the
+/// frames of the lines `TRACE I` writes for one clause are
+/// ([`crate::activity::FrameLine`]).
+fn rendered_trace_line(
+    interp: &mut Interp,
+    depth: usize,
+    snapshot: &Snapshot,
+) -> (Rc<[u8]>, ObjRef) {
+    let key = crate::activity::FrameLineKey {
+        program: snapshot.program,
+        body: snapshot.body,
+        index: snapshot.clause.index,
+        line: snapshot.clause.line,
+        indent: snapshot.clause.indent,
+    };
+    // A key names one rendering: a program's source does not change under
+    // its id, which a freed program's successor does not reuse, and a key is
+    // kept only for a line rendered from that source.
+    if let Some(kept) = interp.activity.frame_line.as_ref()
+        && kept.key == key
+    {
+        return (Rc::clone(&kept.text), kept.string);
+    }
+    let (text, from_source) = trace_line_text(interp, depth, snapshot);
+    let text: Rc<[u8]> = text.into();
+    let string = interp.text(&text);
+    if from_source {
+        interp.activity.frame_line = Some(crate::activity::FrameLine {
+            key,
+            text: Rc::clone(&text),
+            string,
+        });
+    }
+    (text, string)
+}
+
 /// This frame's own clause as `TRACE` prints it, over the instruction's source
-/// location and the trace indent in force.
-fn trace_line_text(interp: &mut Interp, depth: usize, snapshot: &Snapshot) -> Vec<u8> {
+/// location and the trace indent in force, and whether it was rendered from
+/// the instruction's span in the program's source: the one case
+/// [`rendered_trace_line`] keeps the line for, since its key decides nothing else.
+fn trace_line_text(interp: &mut Interp, depth: usize, snapshot: &Snapshot) -> (Vec<u8>, bool) {
     let traceable = interp
         .programs
         .get(snapshot.program)
@@ -1234,6 +1274,7 @@ fn trace_line_text(interp: &mut Interp, depth: usize, snapshot: &Snapshot) -> Ve
     // The interpreter's own library has no source to show, as
     // `Interp::sourceless_site` reports it.
     let library = interp.library_programs.contains(&snapshot.program);
+    let mut from_source = false;
     let text = if library {
         interp.sourceless_line(depth, crate::LIBRARY_PACKAGE_NAME)
     } else if !traceable {
@@ -1251,7 +1292,10 @@ fn trace_line_text(interp: &mut Interp, depth: usize, snapshot: &Snapshot) -> Ve
                     .clone();
                 program.source.join_span(span)
             })
-            .map(std::borrow::Cow::into_owned)
+            .map(|text| {
+                from_source = true;
+                text.into_owned()
+            })
             .or_else(|| directive_clause_text(interp, depth, snapshot))
             .unwrap_or_default()
     };
@@ -1265,7 +1309,7 @@ fn trace_line_text(interp: &mut Interp, depth: usize, snapshot: &Snapshot) -> Ve
     while out.last() == Some(&b'\n') {
         out.pop();
     }
-    out
+    (out, from_source)
 }
 
 /// The clause of the directive a level that runs no body is stopped on

@@ -370,6 +370,173 @@ say 'done'
     );
 }
 
+/// The `TraceObject`s of the lines one clause traces carry frames whose
+/// `TRACELINE` is one string, rendered once for the clause; another
+/// clause renders its own. Which strings are one object is unspecified
+/// (Deviation 4), so sharing it is the implementation's to choose; ooRexx
+/// answers a fresh string for each frame.
+#[test]
+fn the_frames_of_one_clauses_trace_lines_share_its_traceback_line() {
+    let source = r#"d = .collect~new
+.traceOutput~destination(d)
+trace i
+x = 1 + 2 + 3 + 'a literal longer than a string kept inline'~length
+trace off
+.traceOutput~destination(.stderr)
+do line over d~seen
+  say line
+end
+::class collect
+::method init
+  expose seen
+  seen = .array~new
+::method seen
+  expose seen
+  return seen
+::method lineout
+  expose seen
+  use arg t
+  frame = t['STACKFRAME']
+  seen~append(frame['TRACELINE']~identityHash'|'frame['LINE'])
+  return 0
+"#;
+    let outcome = crate::run_program(
+        "/t.rex",
+        source.as_bytes().to_vec(),
+        crate::Invocation::none(),
+    );
+    let stdout = String::from_utf8(outcome.stdout).expect("the hashes are text");
+    assert_eq!(outcome.exit_code, 0, "{stdout}");
+    let mut hashes: std::collections::BTreeMap<&str, std::collections::BTreeSet<&str>> =
+        std::collections::BTreeMap::new();
+    let mut lines = 0;
+    for record in stdout.lines() {
+        let (hash, line) = record.split_once('|').expect("hash|line");
+        hashes.entry(line).or_default().insert(hash);
+        lines += 1;
+    }
+    // The clause's `*-*` line, five `>L>` and `>M>` lines, three `>O>`, the
+    // `>>>` and the `>=>`, then `trace off`'s own line.
+    assert_eq!(lines, 12, "{stdout}");
+    assert_eq!(hashes["4"].len(), 1, "{stdout}");
+    assert_eq!(hashes["5"].len(), 1, "{stdout}");
+    assert_ne!(hashes["4"], hashes["5"], "{stdout}");
+}
+
+/// A clause traced again at another indent renders its traceback line again:
+/// the three `RETURN`s of a recursion are one clause at three call depths,
+/// traced one after the other. The lines are the pinned oracle's for the same
+/// program.
+#[test]
+fn a_clause_traced_at_another_indent_renders_its_traceback_line_again() {
+    let source = r#"d = .collect~new
+.traceOutput~destination(d)
+trace r
+call r 2
+trace off
+.traceOutput~destination(.stderr)
+do line over d~seen
+  say line
+end
+exit
+r: procedure
+  arg n
+  if n > 0 then call r n - 1
+  return
+::class collect
+::method init
+  expose seen
+  seen = .array~new
+::method seen
+  expose seen
+  return seen
+::method lineout
+  expose seen
+  use arg t
+  seen~append('['t['STACKFRAME']['TRACELINE']']')
+  return 0
+"#;
+    let outcome = crate::run_program(
+        "/t.rex",
+        source.as_bytes().to_vec(),
+        crate::Invocation::none(),
+    );
+    let stdout = String::from_utf8(outcome.stdout).expect("the lines are text");
+    assert_eq!(outcome.exit_code, 0, "{stdout}");
+    let returns: Vec<&str> = stdout
+        .lines()
+        .filter(|line| line.contains("return"))
+        .collect();
+    assert_eq!(
+        returns,
+        [
+            "[    14 *-*               return]",
+            "[    14 *-*         return]",
+            "[    14 *-*   return]",
+        ],
+        "{stdout}"
+    );
+}
+
+/// Two method bodies on one line each trace their own first clause, the one
+/// straight after the other: the clauses share the program, the line, the
+/// clause index and the indent, and differ only in the body. The pinned oracle
+/// shows the same lines and one more `return self~b;` before them, for `A`'s
+/// `>I>` line, whose frame correxxt reports as the caller's, with no clause
+/// text.
+#[test]
+fn a_clause_of_another_body_on_the_same_line_renders_its_own_traceback_line() {
+    let source = r#"d = .collect~new
+.traceOutput~destination(d)
+o = .t~new
+x = o~a
+.traceOutput~destination(.stderr)
+do line over d~seen
+  say line
+end
+exit
+::class collect
+::method init
+  expose seen
+  seen = .array~new
+::method seen
+  expose seen
+  return seen
+::method lineout
+  expose seen
+  use arg t
+  seen~append('['t['STACKFRAME']['TRACELINE']']')
+  return 0
+::options trace r
+::class t
+::method a; return self~b; ::method b; return 'bbbbbb'
+"#;
+    let outcome = crate::run_program(
+        "/t.rex",
+        source.as_bytes().to_vec(),
+        crate::Invocation::none(),
+    );
+    let stdout = String::from_utf8(outcome.stdout).expect("the lines are text");
+    assert_eq!(outcome.exit_code, 0, "{stdout}");
+    let traced: Vec<&str> = stdout
+        .lines()
+        .filter(|line| line.starts_with("[    24 "))
+        .collect();
+    assert_eq!(
+        traced,
+        [
+            "[    24 *-* return self~b;]",
+            "[    24 *-* return 'bbbbbb']",
+            "[    24 *-* return 'bbbbbb']",
+            "[    24 *-* return 'bbbbbb']",
+            "[    24 *-* return 'bbbbbb']",
+            "[    24 *-* return self~b;]",
+            "[    24 *-* return self~b;]",
+        ],
+        "{stdout}"
+    );
+}
+
 /// Runs `source` with [`refusing_destination`] appended, and asserts the
 /// refusal ends the run: its exit status, its stderr line, and no `after`.
 fn assert_delivery_refusal_ends_the_run(source: &str, n: u32) {
