@@ -1508,38 +1508,43 @@ err> +++
 err>        <I<
 err> +++
 
-# the `STACKFRAME` of a `>I>` line names a program called by its path, and
-# under the variable a `::ROUTINE`, by the name it was called by
-# (env.debugging.rxtrace)
+# the `STACKFRAME` of a `>I>` line gives the name and the arguments a level
+# was called with: a program called by its path, and under the variable a
+# `::ROUTINE` and a program called by name (env.debugging.rxtrace)
 
 run
 rxtracename
 ----
 rc> 0
-out> DIR/rxtracename2.rex
+out> DIR/rxtracename2.rex [patharg]
 
 run env=RXTRACE.ON
 rxtracename
 ----
 rc> 0
-out> DIR/rxtracename2.rex
-out> NAMERT
+out> DIR/rxtracename2.rex [patharg]
+out> NAMERT [routinearg]
+out> RXTRACENAME3 [namearg]
 err>        +++ "LINUX COMMAND DIR/rxtracename.rex"
 err>      1 *-* d = .collect~new
 err>        >>>   "a COLLECT"
 err> +++
 err>      2 *-* .traceOutput~destination(d)
-err>      7 *-* do line over d~seen
+err>      8 *-* do line over d~seen
 err>        >K>   "OVER" => "an Array"
-err>      8 *-*   say line
-err>        >>>     "DIR/rxtracename2.rex"
-err>      9 *-* end
-err>      7 *-* do line over d~seen
-err>      8 *-*   say line
-err>        >>>     "NAMERT"
-err>      9 *-* end
-err>      7 *-* do line over d~seen
-err>     10 *-* exit
+err>      9 *-*   say line
+err>        >>>     "DIR/rxtracename2.rex [patharg]"
+err>     10 *-* end
+err>      8 *-* do line over d~seen
+err>      9 *-*   say line
+err>        >>>     "NAMERT [routinearg]"
+err>     10 *-* end
+err>      8 *-* do line over d~seen
+err>      9 *-*   say line
+err>        >>>     "RXTRACENAME3 [namearg]"
+err>     10 *-* end
+err>      8 *-* do line over d~seen
+err>     11 *-* exit
 
 # a called `::ROUTINE` starts under the variable too: by name, as a function,
 # and as a routine object

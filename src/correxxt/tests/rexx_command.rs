@@ -103,14 +103,15 @@ fn lay_fixture(dir: &Path) {
         b"rxtraceroutine.rex",
         ".traceoutput~destination(.quiet~new)\nsay 'main' trace()\nsay 'function' rt()\ncall rt2\nsay 'object' .routine~new('o', 'return trace()')~call\nexit\n::class quiet\n::method lineout\n  return 0\n::routine rt\n  return trace()\n::routine rt2\n  say 'call' trace()\n",
     );
-    // The `NAME` of each `>I>` line's `STACKFRAME`: a program called by its
-    // path under its own `::OPTIONS TRACE`, and under the variable a
-    // `::ROUTINE` too.
+    // The `NAME` and `ARGUMENTS` of each `>I>` line's `STACKFRAME`: a program
+    // called by its path under its own `::OPTIONS TRACE`, and under the
+    // variable a `::ROUTINE` and a program called by name too.
     file(
         b"rxtracename.rex",
-        "d = .collect~new\n.traceOutput~destination(d)\nparse source . . me\ncall (filespec('l', me)'rxtracename2.rex')\ncall namert\n.traceOutput~destination(.stderr)\ndo line over d~seen\n  say line\nend\nexit\n::class collect\n::method init\n  expose seen\n  seen = .array~new\n::method seen\n  expose seen\n  return seen\n::method lineout\n  expose seen\n  use arg t\n  if t['TRACELINE']~pos('>I>') > 0 then seen~append(t['STACKFRAME']['NAME'])\n  return 0\n::routine namert\n  nop\n",
+        "d = .collect~new\n.traceOutput~destination(d)\nparse source . . me\ncall (filespec('l', me)'rxtracename2.rex') 'patharg'\ncall namert 'routinearg'\ncall rxtracename3 'namearg'\n.traceOutput~destination(.stderr)\ndo line over d~seen\n  say line\nend\nexit\n::class collect\n::method init\n  expose seen\n  seen = .array~new\n::method seen\n  expose seen\n  return seen\n::method lineout\n  expose seen\n  use arg t\n  if t['TRACELINE']~pos('>I>') > 0 then do\n    f = t['STACKFRAME']\n    seen~append(f['NAME'] '['f['ARGUMENTS']~toString(, ',')']')\n  end\n  return 0\n::routine namert\n  nop\n",
     );
     file(b"rxtracename2.rex", "nop\n::options trace r\n");
+    file(b"rxtracename3.rex", "nop\n");
     file(b"src.rex", "parse source s; say s\n");
     file(
         b"showargs.rex",
