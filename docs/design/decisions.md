@@ -108,9 +108,11 @@ page records why they are the way they are.
   entries at one index and searches items in its storage order. The order is specified rather than
   left to the implementation, because a deterministic order that ships becomes a contract in
   practice, as Python's dict did between 3.6 and 3.7. A string's hash code is a keyed hash of its
-  characters under a seed drawn for each run, and a stem's tail map is keyed from the same seed, so
-  a program cannot choose many string keys of a hash collection, or many tails of a stem, that share
-  one probe path. The other maps keyed by names a program picks, the variables that `INTERPRET` and
+  characters under a seed drawn for each run, and a stem's tail map and the index store of a
+  collection whose indexes are string values (`Directory`, `StringTable`) are keyed from the same
+  seed, so a program cannot choose many string keys of a hash collection, or many tails of a stem,
+  that share one probe path. No program sees the hashes of those two, so they use a faster keyed
+  function than the hash code's. The other maps keyed by names a program picks, the variables that `INTERPRET` and
   `VALUE` create and a stem's exposed tails, are not keyed. The seed shows only in `hashCode`
   answers, never in an order or in which entry a lookup finds. For objects that break the `hashCode`
   contract, whether a lookup finds an entry is unspecified (2026-11-16), and so is which entry a

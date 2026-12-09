@@ -3,8 +3,10 @@
 use siphasher::sip::SipHasher13;
 
 /// The key of the keyed hash an interpreter hashes strings with, a string's
-/// hash code (`r[class.string.hashcode]`), and of a stem's map from tails to
-/// ordinals, which hashes with a function of its own (`HashSeed::four_keys`).
+/// hash code (`r[class.string.hashcode]`), and of the maps whose hashes no
+/// program sees: a stem's map from tails to ordinals, and a store whose
+/// indexes are string values. Those hash with a faster function of their own
+/// (`HashSeed::four_keys`, [`HashSeed::store_hash`]).
 /// Keys that collide for one seed do not in general collide for
 /// another, so a program cannot choose a set of strings that all land on one
 /// probe path without knowing the seed.
@@ -15,12 +17,22 @@ use siphasher::sip::SipHasher13;
 pub struct HashSeed {
     k0: u64,
     k1: u64,
+    /// The two keys [`HashSeed::four_keys`] mixes from `k0` and `k1`,
+    /// derived once rather than at every hash.
+    mixed: [u64; 2],
 }
 
 impl HashSeed {
     /// The seed with the key `k0`, `k1`.
     pub const fn new(k0: u64, k1: u64) -> HashSeed {
-        HashSeed { k0, k1 }
+        let mut state = k0 ^ k1.rotate_left(32);
+        let k2 = splitmix64(&mut state);
+        let k3 = splitmix64(&mut state);
+        HashSeed {
+            k0,
+            k1,
+            mixed: [k2, k3],
+        }
     }
 
     /// The seed a single number names, spread over the whole key, so that
@@ -41,19 +53,25 @@ impl HashSeed {
     /// Four keys derived from this seed, for a keyed hash that takes four:
     /// the seed's own two, and two mixed from both of them.
     pub(crate) fn four_keys(self) -> [u64; 4] {
-        let mut state = self.k0 ^ self.k1.rotate_left(32);
-        [
-            self.k0,
-            self.k1,
-            splitmix64(&mut state),
-            splitmix64(&mut state),
-        ]
+        [self.k0, self.k1, self.mixed[0], self.mixed[1]]
     }
 
     /// The keyed hash of `bytes`.
     #[inline]
     pub fn hash(self, bytes: &[u8]) -> u64 {
         SipHasher13::new_with_keys(self.k0, self.k1).hash(bytes)
+    }
+
+    /// The keyed hash a store whose indexes are string values files `bytes`
+    /// under. No program sees it, so it need not be the hash code's function,
+    /// and a faster keyed one serves, keyed from this seed as a stem's map is.
+    #[inline]
+    pub fn store_hash(self, bytes: &[u8]) -> u64 {
+        use std::hash::{BuildHasher, Hasher};
+        let [k0, k1, k2, k3] = self.four_keys();
+        let mut hasher = ahash::RandomState::with_seeds(k0, k1, k2, k3).build_hasher();
+        hasher.write(bytes);
+        hasher.finish()
     }
 }
 
@@ -67,7 +85,7 @@ impl std::hash::BuildHasher for HashSeed {
 }
 
 /// One splitmix64 step: advances `state` and answers the mixed output.
-fn splitmix64(state: &mut u64) -> u64 {
+const fn splitmix64(state: &mut u64) -> u64 {
     *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
     let mut mixed = *state;
     mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);

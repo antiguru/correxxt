@@ -1546,7 +1546,9 @@ fn a_string_hash_code_is_the_keyed_hash_under_the_interpreters_seed() {
 
 /// Keys that all collide under the unkeyed `31 * h + byte` polynomial,
 /// built from the blocks `Aa` and `BB`, which hash alike under it. Under the
-/// keyed hash they spread, so they do not share one probe path.
+/// keyed hash a string's hash code is, and under the store hash a
+/// string-keyed store files its indexes by, they spread, so they do not share
+/// one probe path.
 #[test]
 fn colliding_polynomial_keys_do_not_share_a_slot_path() {
     fn polynomial(bytes: &[u8]) -> u64 {
@@ -1565,14 +1567,20 @@ fn colliding_polynomial_keys_do_not_share_a_slot_path() {
         keys.iter().map(|key| polynomial(key)).collect();
     assert_eq!(colliding.len(), 1, "the keys collide unkeyed");
     let seed = correxxt_core::HashSeed::new(0x5eed, 0xcafe);
-    let hashes: std::collections::HashSet<u64> =
-        keys.iter().map(|key| string_hash(seed, key)).collect();
-    assert!(
-        hashes.len() * 100 >= keys.len() * 99,
-        "{} distinct hashes for {} keys",
-        hashes.len(),
-        keys.len()
-    );
+    let hashed: [(&str, fn(correxxt_core::HashSeed, &[u8]) -> u64); 2] = [
+        ("hash code", string_hash),
+        ("store hash", correxxt_core::HashSeed::store_hash),
+    ];
+    for (name, hash) in hashed {
+        let hashes: std::collections::HashSet<u64> =
+            keys.iter().map(|key| hash(seed, key)).collect();
+        assert!(
+            hashes.len() * 100 >= keys.len() * 99,
+            "{name}: {} distinct hashes for {} keys",
+            hashes.len(),
+            keys.len()
+        );
+    }
 }
 
 /// `==` and not `=`, and `numeric digits 20` rather than the default:
