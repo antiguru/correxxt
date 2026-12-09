@@ -264,7 +264,8 @@ module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
   Linux and macOS, and the Debian package with its debug symbols package. release-plz's own tag
   starts no workflow, so `release-plz.yml` calls it once a release is made. A tag pushed by a
   person starts it too, and makes a draft release when the tag has none; it can also be run by
-  hand for an existing tag, which replaces that tag's assets.
+  hand for an existing tag, which replaces that tag's assets. A pull request that changes the
+  workflow or the script runs its builds as a dry run, without a tag or a release.
 * The version in the release pull request is a proposal. release-plz reads only the crates' API
   and the commits under their directories, so a change of behaviour recorded only in `spec/` or the
   user guide needs the version and `CHANGELOG.md` edited by hand.

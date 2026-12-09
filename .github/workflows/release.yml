@@ -12,6 +12,9 @@ name: Release assets
 #    of that tag does not;
 #  * by hand (`workflow_dispatch`) for a tag that already exists, to rebuild its assets.
 #
+# A pull request that changes this workflow or the staging script runs the builds as a dry run, on
+# its own commit, with `dry-run` in place of the tag; the tag check and the release are skipped.
+#
 # The release is made as a draft when the tag has none, so that its notes are written before it is
 # published; one that exists, a published one included, gets the assets added or replaced. The
 # builds use no cache, take no secrets and have read access only; only the last job can write,
@@ -35,9 +38,16 @@ on:
         description: The tag the release-plz workflow made
         required: true
         type: string
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/release.yml
+      - scripts/stage-release.sh
 
 env:
-  TAG: ${{ inputs.tag || github.ref_name }}
+  DRY_RUN: ${{ github.event_name == 'pull_request' }}
+  TAG: ${{ inputs.tag || (github.event_name == 'pull_request' && 'dry-run' || github.ref_name) }}
+  REF: ${{ github.event_name == 'pull_request' && github.sha || format('refs/tags/{0}', inputs.tag || github.ref_name) }}
 
 jobs:
   # The tag names a release of the workspace's version: `vX.Y.Z` with X.Y.Z the `correxxt`
@@ -50,10 +60,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ env.TAG }}
+          ref: ${{ env.REF }}
           submodules: false
           persist-credentials: false
       - name: The tag matches the package version
+        if: env.DRY_RUN != 'true'
         run: |
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "::error::$TAG is not a vX.Y.Z tag"
@@ -93,7 +104,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ env.TAG }}
+          ref: ${{ env.REF }}
           submodules: false
           persist-credentials: false
       - name: Install the 32-bit toolchain
@@ -145,7 +156,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ env.TAG }}
+          ref: ${{ env.REF }}
           submodules: false
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
@@ -192,7 +203,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ env.TAG }}
+          ref: ${{ env.REF }}
           submodules: false
           persist-credentials: false
       - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
@@ -222,6 +233,7 @@ jobs:
   publish:
     name: Attach to the release
     needs: [unix, windows, debian]
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     permissions:
       actions: read
