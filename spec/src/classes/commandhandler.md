@@ -430,6 +430,41 @@ FAILURE 30
 .commandhandler~deregister('') 93.911
 ```
 
+r[class.commandhandler.deregister.sends]
+`deregister` sends the handler in use `==` with `.nil`, and where that answers
+true it raises `SYNTAX 98.956`, as for a name that is not the name of an
+environment. In the example the handler's `==` answers
+false while it is registered and true when `deregister` asks.
+
+```rexx
+h = .flip~new
+x = .commandhandler~register('spec_ch_dereg_eq', h)
+h~log = 'sent:'
+h~answer = 1
+signal on syntax name refused
+x = .commandhandler~deregister('spec_ch_dereg_eq')
+say 'not reached'
+exit
+refused: say 'refused' condition('o')~code h~log
+::class flip inherit CommandHandler
+::attribute log
+::attribute answer
+::method init
+  expose log answer
+  log = ''
+  answer = 0
+::method '=='
+  expose log answer
+  log = log '==' arg(1)~string
+  return answer
+::method command
+  return 0
+```
+
+```output
+refused 98.956 sent: == The NIL object
+```
+
 r[class.commandhandler.handler]
 `handler(name)` answers the handler in use for the environment `name`, the one
 that a command sent to it would reach, and `.nil` when there is no environment
@@ -750,10 +785,11 @@ r[class.commandhandler.deviation.208]
 `register` tells a `.nil` handler apart by its identity and sends the handler
 no message for it ([the rule](r:class.commandhandler.register.sends)). ooRexx
 first sends the handler `==` with `.nil`, and refuses a handler whose `==`
-answers true with `SYNTAX 93.903`. `deregister` does send `==` with `.nil` to
-the handler in use, in both, and so refuses such a handler with `SYNTAX
-98.956`. In the example `==` answers true and logs its argument: the handler is
-registered, and `deregister` then refuses it.
+answers true with `SYNTAX 93.903`. `deregister` sends `==` with `.nil` to the
+handler in use and refuses it with `SYNTAX 98.956` where that answers true
+([the rule](r:class.commandhandler.deregister.sends)). In the example `==`
+answers true and logs its argument: the handler is registered, and
+`deregister` then refuses it.
 
 ```rexx
 .environment~log = 'sent:'
