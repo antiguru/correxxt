@@ -106,7 +106,8 @@ fn run_build_testbinaries(out: &Path, extra: &[&str]) {
 /// Staging into a directory that already holds the libraries never leaves a name of either
 /// library missing, so a driver linking there while another test restages finds both, even
 /// where `ln -sf` removes the old link before it makes the new one (as some do). The `ln` on
-/// the script's path here is one of those, with a pause in between.
+/// the script's path here is one of those, with a pause in between. It restages through
+/// `build-testbinaries.sh` alone: `build-extensions.sh` stages with the same `api_stage`.
 #[test]
 #[expect(
     clippy::disallowed_methods,
