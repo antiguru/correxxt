@@ -567,3 +567,35 @@ fn a_raise_layout_tells_nothing_to_evaluate_from_too_wide() {
         Err(super::Width::CallArguments)
     );
 }
+
+/// Compiles `source`'s main program under the normal trace setting.
+fn compile_main(source: Vec<u8>) {
+    let program = parse_program(source).expect("test program parses");
+    let plan = crate::plan::Plan::build(
+        &program.main,
+        &program.symbols,
+        Some(&program.source),
+        crate::plan::BodyKind::Plain,
+    );
+    let trace = crate::trace::ChunkTrace::of(crate::trace::TraceMode::NORMAL);
+    super::compile(&program.main, &program.symbols, &plan, trace).expect("compiles");
+}
+
+/// A compile leaves its pending-operand stack, emptied, for the next one on
+/// the thread, unless one expression grew it past what is kept.
+#[test]
+fn a_compile_keeps_its_pending_operand_stack_for_the_next() {
+    super::PENDING.take();
+    compile_main(b"say 1 + 2 * 3".to_vec());
+    let kept = super::PENDING.take();
+    assert!(kept.is_empty());
+    assert!(kept.capacity() > 0);
+    super::PENDING.set(kept);
+    // Each argument waits on the stack for the call.
+    let deep = format!(
+        "say f({})",
+        vec!["1"; 2 * super::PendingStack::KEPT].join(",")
+    );
+    compile_main(deep.into_bytes());
+    assert_eq!(super::PENDING.take().capacity(), 0);
+}

@@ -446,8 +446,9 @@ fn compile_attempt(
     let mut hints = Hints::new();
     let mut calls = Calls::new();
     let mut patches: Vec<Patch> = Vec::new();
-    // The pending-operand stack every slot's [`compile_slot`] uses in turn.
-    let mut stack: Vec<Pending> = Vec::new();
+    // The pending-operand stack every slot's [`compile_slot`] uses in turn,
+    // with the capacity an earlier compile on this thread left it.
+    let mut stack = PendingStack::take();
     // Indexed by instruction: the op that goes in front of that instruction's
     // own, emitted at its `op_of` entry. A `Vec` keyed by the instruction the
     // op sits in front of, rather than a stack, because each entry belongs to
@@ -3046,6 +3047,54 @@ fn push_scope<'a>(
     )?;
     ops.push(Op::SendScope { recv, scope: reg });
     Ok(reg)
+}
+
+thread_local! {
+    /// The storage of the last [`PendingStack`] dropped on this thread, so a
+    /// program that compiles many bodies, such as `INTERPRET` in a loop,
+    /// allocates its pending-operand stack once rather than once per compile.
+    static PENDING: std::cell::Cell<Vec<Pending>> = const { std::cell::Cell::new(Vec::new()) };
+}
+
+/// A pending-operand stack whose storage is this thread's [`PENDING`]: taken
+/// empty, and put back emptied when dropped, on every way out of a compile.
+struct PendingStack(Vec<Pending>);
+
+impl PendingStack {
+    /// The most capacity a dropped stack keeps for the next compile; a stack
+    /// that grew past it for one deep expression is freed instead.
+    const KEPT: usize = 256;
+
+    fn take() -> PendingStack {
+        let mut stack = PENDING.take();
+        stack.clear();
+        PendingStack(stack)
+    }
+}
+
+impl Drop for PendingStack {
+    fn drop(&mut self) {
+        let mut stack = std::mem::take(&mut self.0);
+        if stack.capacity() <= Self::KEPT {
+            stack.clear();
+            // During the thread's own teardown there is nothing to keep it for.
+            let _ = PENDING.try_with(|kept| kept.set(stack));
+        }
+    }
+}
+
+impl std::ops::Deref for PendingStack {
+    type Target = Vec<Pending>;
+
+    fn deref(&self) -> &Vec<Pending> {
+        &self.0
+    }
+}
+
+impl std::ops::DerefMut for PendingStack {
+    fn deref_mut(&mut self) -> &mut Vec<Pending> {
+        &mut self.0
+    }
 }
 
 /// A node of a slot that has run and whose parent has not: an operand of an
