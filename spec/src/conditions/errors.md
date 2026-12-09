@@ -78,20 +78,21 @@ Subcode 900 belongs to programs. Every error that the language, its built-in
 functions, its classes or the packages it ships raise carries a subcode naming
 its fault, never 900. A program reports a fault of its own under a fitting
 major number with subcode 900, through [RAISE](r:instr.raise.number),
-[THROW](r:instr.throw.number) or a raising call of the native API; the
-secondary message of such an error is its first substitution.
+[THROW](r:instr.throw.number) or a raising call of the native API, and the
+substitutions it gives reach the condition object's `ADDITIONAL` array
+unchanged.
 
 ```rexx
 signal on syntax name e
 raise syntax 40.900 array ('the widget is jammed')
 e: o = condition('o')
 say o~code
-say o~message
+say o~additional[1]
 ```
 
 ```output
 40.900
-the widget is jammed.
+the widget is jammed
 ```
 
 ## The numbers
