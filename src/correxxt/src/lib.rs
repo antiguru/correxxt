@@ -1418,6 +1418,11 @@ struct Interp {
     /// [`Interp::rexx_class_cache`] is cleared. A compiled `.NAME` read's
     /// memo ([`crate::environment::EnvMemo`]) holds while it stands.
     class_lookup_stamp: u64,
+    /// The memos of the `INIT` send that native construction makes, one per
+    /// receiver behaviour that maps to it ([`Interp::begin_init_send`]). Each
+    /// holds only while its own epoch, behaviour and method rows match, so
+    /// two behaviours that share one only miss.
+    init_memos: [Option<dispatch::SendMemo>; dispatch::INIT_MEMOS],
     /// Whether any package's local directory has been built, which is the
     /// one test a `.NAME` makes before probing the running package's.
     package_locals: bool,
@@ -2565,6 +2570,7 @@ impl Interp {
             routines_tables: false,
             rexx_class_cache: NameMap::default(),
             class_lookup_stamp: 0,
+            init_memos: [None; dispatch::INIT_MEMOS],
             package_locals: false,
             package_local_view: None,
             package_local_miss: environment::PackageLocalMiss::default(),
@@ -3687,6 +3693,9 @@ impl Interp {
             // roots, for `rexx_class_cache`'s reason: every collection clears
             // that cache, which moves this stamp past every memo filled before.
             class_lookup_stamp: _,
+            // Class and method handles, not roots, for `rexx_class_cache`'s
+            // reason: every collection empties them.
+            init_memos: _,
             package_locals: _,
             // The directory is a package's local, and its view's store
             // arrays are held as `environment`'s views' are.
@@ -4001,6 +4010,7 @@ impl Interp {
         // A sweep can free a class the registry named, which unlinks its row
         // and leaves any `.NAME` answer derived from it naming nothing.
         self.invalidate_rexx_class_cache();
+        self.init_memos = [None; dispatch::INIT_MEMOS];
         // `pending_uninit` is what the collector resurrected so a finalizer could run
         // against a whole graph. The finalizer is not sent from here: the collector
         // only marks, and the uninit run is reached from `GC('force')`, an

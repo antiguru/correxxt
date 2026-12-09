@@ -1892,6 +1892,9 @@ enum Primitive {
     },
 }
 
+/// How many memos [`Interp::init_memos`] keeps.
+pub(crate) const INIT_MEMOS: usize = 8;
+
 /// One compiled send site's last resolution: what
 /// [`Interp::lookup_behaviour`] answered for the site's name, with no scope
 /// override, against `behaviour` while the class graph stood at `epoch`. The
@@ -2549,8 +2552,10 @@ impl Interp {
     /// was filled under, with the memo's body where it still holds. A miss
     /// answers the behaviour's `UNKNOWN` as a [`MemoTarget::Unknown`], and is
     /// kept only where there is one: one that finds no `UNKNOWN` either
-    /// answers `None` and raises.
-    #[inline]
+    /// answers `None` and raises. Inlined into each caller, so that a
+    /// compiled send site's path keeps no call of its own for a memo that
+    /// holds; the refills are out of line.
+    #[inline(always)]
     fn lookup_memoized(
         &mut self,
         behaviour: Behaviour,
@@ -4603,6 +4608,54 @@ impl Interp {
             Ok(resolution) => self.begin_invoke(resolution, Some(behaviour), receiver, name, args),
             Err(miss) => self
                 .begin_unknown_or_nomethod(receiver, name, args, miss, true)
+                .map(|ran| ran.map_or(Started::Entered, Started::Ran)),
+        }
+    }
+
+    /// `object`'s `INIT` send with `args`: [`Interp::begin_send`] with no
+    /// scope override, which finds the method in the receiver's behaviour
+    /// through the one of [`Interp::init_memos`] that the behaviour picks.
+    pub(crate) fn begin_init_send(
+        &mut self,
+        object: ObjRef,
+        args: &[Option<ObjRef>],
+        caller: Caller,
+    ) -> Result<Started<Option<ObjRef>>, Failure> {
+        let behaviour = match self.receiver_behaviour(object) {
+            Ok(behaviour) => behaviour,
+            Err(kind) => return Err(Loud::unknown_receiver(kind).into()),
+        };
+        let found = match self.own_lookup(object, INIT, None) {
+            Some(found) => found,
+            None => {
+                // Behaviour handles are numbered from zero, so consecutive
+                // ones take different memos; a class's handle bits are mixed
+                // first, and their top 16 always fit.
+                let slot = match behaviour {
+                    Behaviour::Instance { methods, .. } => methods.index(),
+                    Behaviour::ClassSide(class) => {
+                        usize::try_from(class.bits().wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 48)
+                            .unwrap_or_default()
+                    }
+                } % INIT_MEMOS;
+                let memo = Cell::new(self.init_memos[slot]);
+                let found = self.lookup_memoized(behaviour, INIT, &memo);
+                self.init_memos[slot] = memo.get();
+                // A miss is left to the `UNKNOWN` search, as `begin_send`
+                // leaves it.
+                found
+                    .filter(|(_, target)| !matches!(target, MemoTarget::Unknown))
+                    .map(|(resolution, _)| resolution)
+            }
+        };
+        let resolved = match found {
+            Some(resolution) => self.admit(resolution, object, caller),
+            None => Err(Miss::NoMethod),
+        };
+        match resolved {
+            Ok(resolution) => self.begin_invoke(resolution, Some(behaviour), object, INIT, args),
+            Err(miss) => self
+                .begin_unknown_or_nomethod(object, INIT, args, miss, true)
                 .map(|ran| ran.map_or(Started::Entered, Started::Ran)),
         }
     }
