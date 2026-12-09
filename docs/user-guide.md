@@ -151,8 +151,8 @@ counts as a major one, as Cargo reads it.
   [Test workflow](../.github/workflows/test.yml),
   [macOS tests](../.github/workflows/macos-nightly.yml),
   [Windows checks](../.github/workflows/windows-check.yml)
-- Some packages that ooRexx installs are not included, so a program that
-  requires one of them does not run: the ooSockets extension (`oosockets.cls`:
+- Some packages that ooRexx installs are not included, so `::requires` finds
+  one of them only when a copy is on the search path: the ooSockets extension (`oosockets.cls`:
   TCP and UDP sockets with TLS, DTLS and `select`), `json.cls`, `yaml.cls`,
   `rxftp.cls`, `csvStream.cls`, `dateparser.cls`, `parser.cls`,
   `logicalwrapper.cls` and `ncurses.cls`. The `rxsock` function library and the
