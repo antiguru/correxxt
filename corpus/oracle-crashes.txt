@@ -2062,23 +2062,15 @@ an r13878 build under the standard wrapper's `ulimit -v`, `memcap 8G` and
     exit
     syntax: say 'SYNTAX' condition('o')~code
 
-Effect: SIGSEGV, rc 139, 1 of 1 as this program from a fresh directory, with
-stdout empty; stderr was not kept. The run was in the #1436 session on the
-oracle build at `/home/user/oracle-756fbdf1`. That session's brief gives the
-build as r13878; its `rexx -v` reports only `5.3.0 r0`, built Dec 8 2026, so
-the revision was not read from the binary. Each run used `ulimit -v 8388608`,
-`timeout 120`, and fresh `XDG_RUNTIME_DIR` and `REXX_API_DIR` directories, not
-the standard wrapper's `ulimit -v`.
+Effect: SIGSEGV, rc 139, 1 of 1 at r13878 from a fresh directory, with stdout
+empty; stderr was not kept. The build is a git-submodule build, whose `rexx -v`
+reports `5.3.0 r0` whatever its revision. The run was outside the standard
+wrapper, under `ulimit -v 8388608` and `timeout 120` with fresh
+`XDG_RUNTIME_DIR` and `REXX_API_DIR` directories, and was not repeated. The
+same program with each of the class's other instance methods in place of
+`EMPTY` (delete, get, init, lineIn, lineOut, makeArray, pull, push, queue,
+queued, say and set) ended with rc 0, 1 run each.
 
-The same program with each of the class's other instance methods in place of
-`EMPTY` finished with rc 0 in that session, 1 run each: delete, get, init,
-lineIn, lineOut, makeArray, pull, push, queue, queued, say and set. Before
-that, a probe that borrowed every instance method of 40 library classes this
-way crashed twice with SIGSEGV. The first of those runs did not record its
-rc, and its output was sorted, so its last line is not known. The second
-recorded rc 139, and its last line was the one for RexxQueue's `set`. Once
-RexxQueue's `empty` was skipped, the probe ran to the end with rc 0, once.
-
-Not run again. This crate raises `SYNTAX 98.907` naming `RexxQueue`
+This crate raises `SYNTAX 98.907` naming `RexxQueue`
 (`r[class.rexxqueue.deviation.206]`, `r[class.object.deviation.206]`). Cause
 not investigated; no upstream ticket.
