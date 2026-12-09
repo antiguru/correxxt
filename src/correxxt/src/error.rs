@@ -2467,9 +2467,11 @@ impl Raised {
                 FailureSite::Reraised { .. } => {}
             }
         }
-        // The innermost *clause* entry's line. A report with no level at all,
-        // as for a main program that raised before its first clause, names the
-        // program with no line, as a `Packaged` level does. A
+        // The innermost *clause* entry's line. A report with no level that
+        // decides it, no level at all as for a body refused before its first
+        // clause or only `Rendered` ones as for a native method started on
+        // its own, names no program or line, as a condition with no
+        // `POSITION` is displayed; measured on a started native method. A
         // `Rendered` entry is skipped rather than counted: it has no line of
         // its own, and the sending clause's line is reported above it. **The
         // innermost line-bearing entry decides the name as well as the
@@ -2498,13 +2500,13 @@ impl Raised {
         // program, and without a position 101.1 and the number, each ended by
         // a colon (`r[conv.error.text]`).
         let number = self.number.to_string().into_bytes();
-        let mut out = if self.delivery.positionless {
+        let mut out = if self.delivery.positionless || innermost.is_none() {
             let mut out = message_text(correxxt_inventory::errors::E101_1, []);
             out.push(b' ');
             out.extend_from_slice(&number);
             out.push(b':');
             out
-        } else if site.sites.is_empty() || innermost.is_some_and(FailureSite::lineless) {
+        } else if innermost.is_some_and(FailureSite::lineless) {
             let mut out = message_text(correxxt_inventory::errors::E101_1, []);
             out.push(b' ');
             out.extend_from_slice(&number);
