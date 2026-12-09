@@ -256,6 +256,15 @@ end
 <pre><code class="language-output">routine The String class / The Array class
 method The String class / The Array class
 </code></pre>
+<div class="rule" id="r-native.calls.conversion.pointer-string"><a href="#r-native.calls.conversion.pointer-string">[native.calls.conversion.pointer-string]</a></div>
+<p>A pointer string is read as the host C library's <code>sscanf</code> reads the
+argument's string value, up to its first NUL character, with the format
+<code>0x%p</code>: the <code>0x</code> that a pointer string converted back to Rexx begins with,
+then the host's spelling of a pointer. A string from which it reads no pointer
+raises <code>88.919</code>. Which other spellings read, and as what, is the host's:
+glibc, for one, also reads the <code>(nil)</code> it writes for a null pointer, a sign
+and a second <code>0x</code>, and its versions differ on a <code>0x</code> that no hex digit
+follows.</p>
 <div class="rule" id="r-native.calls.count"><a href="#r-native.calls.count">[native.calls.count]</a></div>
 <p>A required argument that is omitted raises <code>SYNTAX 88.901</code>, and more arguments
 than the routine declares raise <code>88.922</code>. An optional argument that is omitted
