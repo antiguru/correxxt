@@ -81,6 +81,13 @@ pub fn cut_announcement_texts(bytes: &[u8]) -> Vec<u8> {
 /// number of quotes ends at its own period, so the lines after it are
 /// compared. A line with the structure of a report, traceback, trace or `+++`
 /// line is never taken as part of a text.
+///
+/// Two shapes are not delimited. An insert whose first line holds its quotes
+/// in pairs, such as a value `1"` followed by a line end, leaves the lines
+/// after the report line compared, so the two builds differ visibly. A line
+/// that has the shape of a report, leaves a quote open and does not end with
+/// a period, which only a program that writes such a line itself produces,
+/// drops the unstructured lines after it up to the next structured line.
 fn cut(bytes: &[u8], announcements: bool) -> Vec<u8> {
     let had_trailing_newline = bytes.last() == Some(&b'\n');
     let mut lines: Vec<&[u8]> = bytes.split(|&b| b == b'\n').collect();
@@ -162,7 +169,8 @@ pub fn has_odd_quotes(bytes: &[u8]) -> bool {
 /// or traceback line, which is a six-wide field of blanks or a right-aligned
 /// line number, a blank, and a three-character tag (`*-*`, `+++`, or `>`, a
 /// character and `>`, or `<`, a character and `<`) that ends the line or is
-/// followed by a blank (`r[instr.trace.line]`). The tags matched are
+/// followed by a blank (`r[instr.trace.line]`, `r[instr.trace.tags]`). The
+/// tags matched are
 /// deliberately wider than the set of trace flags: this only decides where a
 /// text stops, and stopping early leaves a line compared.
 fn is_structured_line(line: &[u8]) -> bool {
@@ -370,6 +378,9 @@ mod tests {
             b"     3 *-* say y",
             b"       *-* say y",
             b"       >V>   Y => \"1\"",
+            b"       <I<   \"1\"",
+            b"     3 +++ say y",
+            b"       *-*",
             b"+++ note",
         ] {
             let open = [&b"Error 97.1:  Text \"1\nlost\n"[..], structured, b"\n"].concat();
@@ -379,6 +390,17 @@ mod tests {
                 expected,
                 "{}",
                 String::from_utf8_lossy(structured)
+            );
+        }
+        // A line that only looks like a trace line, with a field narrower
+        // than six columns or a tag run into the text, is part of the text.
+        for unstructured in [&b"  3 *-* say y"[..], b"   *-* say y", b"       *-*x"] {
+            let open = [&b"Error 97.1:  Text \"1\nlost\n"[..], unstructured, b"\n"].concat();
+            assert_eq!(
+                cut_error_texts(&open),
+                b"Error 97.1:\n".to_vec(),
+                "{}",
+                String::from_utf8_lossy(unstructured)
             );
         }
         // A report line whose quotes pair up ends at its line end.
