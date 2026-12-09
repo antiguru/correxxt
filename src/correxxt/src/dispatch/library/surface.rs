@@ -184,7 +184,7 @@ impl Surface for Interp {
     }
 
     fn is_of_class(&mut self, object: ObjRef, id: &str) -> bool {
-        let Some(class) = self.classes().lookup(id) else {
+        let Some(class) = self.native_class(id) else {
             return false;
         };
         self.class_of_value(object) == Some(class)
@@ -350,7 +350,7 @@ impl Surface for Interp {
         name: &[u8],
         arguments: &[Option<ObjRef>],
     ) -> Option<Result<Option<ObjRef>, ()>> {
-        let class = self.classes().lookup(id)?;
+        let class = self.native_class(id)?;
         if !self.receiver_has_scope(receiver, class) {
             return None;
         }
@@ -400,7 +400,7 @@ impl Surface for Interp {
     }
 
     fn class_object(&mut self, id: &str) -> Option<ObjRef> {
-        self.classes().lookup(id)
+        self.native_class(id)
     }
 
     fn context_variable(&mut self, name: &[u8]) -> Option<ObjRef> {
@@ -1170,7 +1170,7 @@ impl Interp {
             return None;
         }
         let owner = frame.owner;
-        let scope = self.classes().lookup("Object")?;
+        let scope = self.object_model().object;
         match self.pools_of(owner).and_then(|pools| pools.get(scope, b"")) {
             Some(table) => self.array_slots_of(table),
             None => Some(Vec::new()),
@@ -1180,7 +1180,7 @@ impl Interp {
     /// Replaces [`Interp::object_memory`]'s buffers.
     fn set_object_memory(&mut self, buffers: Vec<Option<ObjRef>>) -> Option<()> {
         let owner = self.native_frame().owner;
-        let scope = self.classes().lookup("Object")?;
+        let scope = self.object_model().object;
         let table = Surface::new_array(self, &buffers);
         self.roots.activity_mut().push_temp(table);
         self.set_pool_variable(owner, scope, b"", table);

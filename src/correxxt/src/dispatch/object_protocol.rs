@@ -791,7 +791,7 @@ pub(super) const COLLECTION_STORES: &[(&str, &[u8])] = &[
 /// Replaces each of [`COLLECTION_STORES`] on `copy` with an array of its own.
 fn duplicate_collection_stores(interp: &mut Interp, copy: ObjRef) {
     for (scope_name, entry) in COLLECTION_STORES {
-        let Some(scope) = interp.classes().lookup(scope_name) else {
+        let Some(scope) = interp.native_class(scope_name) else {
             continue;
         };
         let held = match interp.heap.get(copy).map(|object| &object.body) {

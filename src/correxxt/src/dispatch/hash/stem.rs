@@ -305,10 +305,7 @@ fn native_stem_to_directory(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let receiver = stem_of(interp, receiver, b"TODIRECTORY")?;
-    let class = interp
-        .classes()
-        .lookup("Directory")
-        .expect("Directory is a native class");
+    let class = interp.object_model().directory;
     let object = new_instance(interp, class)?;
     interp.roots.activity_mut().push_temp(object);
     for (name, value) in stem_live(interp, receiver) {
