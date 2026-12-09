@@ -2790,6 +2790,16 @@ fn a_base_class_value_is_an_unchanged_instance_of_a_native_class() {
 #[test]
 fn a_held_native_class_is_the_class_the_registry_finds_for_its_id() {
     let mut interp = Interp::new();
+    let registered: Vec<ObjRef> = interp
+        .classes()
+        .registered()
+        .map(|(_, class)| class)
+        .collect();
+    for class in registered {
+        let id = interp.classes().id_string(class).to_string();
+        let held = interp.object_model().held_class(&id);
+        assert!(held.is_none_or(|held| held == class), "{id}");
+    }
     for id in [
         "Object",
         "Class",
