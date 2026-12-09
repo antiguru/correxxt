@@ -1248,12 +1248,6 @@ impl Raised {
         )
     }
 
-    /// 93.900: `Error_Incorrect_method_user_defined`, whose whole message the
-    /// raise site supplies.
-    pub(crate) fn method_user_defined(text: &str) -> Raised {
-        Raised::syntax(93, 900, vec![text.as_bytes().to_vec()])
-    }
-
     /// 93.979: a condition name that the raise or throw it was given to does
     /// not accept. `found` is the name as given.
     pub(crate) fn invalid_condition_name(found: &[u8]) -> Raised {

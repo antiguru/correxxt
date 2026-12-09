@@ -201,7 +201,6 @@ Raised	method_option_not_recognised	send	src/correxxt/src/error.rs	agrees	yes	93
 Raised	method_source_not_all_strings	send	src/correxxt/src/error.rs	agrees	yes	93.952	self~setMethod('Z', (1, .nil))
 Raised	method_target_not_a_number	send	src/correxxt/src/error.rs	agrees	yes	93.943	'abc'~sign
 Raised	method_target_not_whole	send	src/correxxt/src/error.rs	agrees	yes	93.940	'1.5'~modulo(3)
-Raised	method_user_defined	body+send	src/correxxt/src/error.rs	diverges	yes	93.900	m~result once m~errorCondition['ADDITIONAL'] = 'x' (class.message.result.changed): the oracle raises 93.983 since its bug #2203 work
 Raised	misplaced_whitespace	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	missing_annotation_target	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
 Raised	missing_argument	body	src/correxxt/src/error.rs	off-send-surface	-	-	-
