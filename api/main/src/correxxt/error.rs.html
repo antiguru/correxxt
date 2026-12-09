@@ -2598,427 +2598,429 @@
 <a href=#2598 id=2598 data-nosnippet>2598</a>                FailureSite::Reraised { .. } =&gt; {}
 <a href=#2599 id=2599 data-nosnippet>2599</a>            }
 <a href=#2600 id=2600 data-nosnippet>2600</a>        }
-<a href=#2601 id=2601 data-nosnippet>2601</a>        <span class="comment">// The innermost *clause* entry's line. A report with no level at all,
-<a href=#2602 id=2602 data-nosnippet>2602</a>        // as for a main program that raised before its first clause, names the
-<a href=#2603 id=2603 data-nosnippet>2603</a>        // program with no line, as a `Packaged` level does. A
-<a href=#2604 id=2604 data-nosnippet>2604</a>        // `Rendered` entry is skipped rather than counted: it has no line of
-<a href=#2605 id=2605 data-nosnippet>2605</a>        // its own, and the sending clause's line is reported above it. **The
-<a href=#2606 id=2606 data-nosnippet>2606</a>        // innermost line-bearing entry decides the name as well as the
-<a href=#2607 id=2607 data-nosnippet>2607</a>        // number.** A frame in a package with no source reports that package
-<a href=#2608 id=2608 data-nosnippet>2608</a>        // where a program reports its path -- `say .Validate~number('LENGTH',
-<a href=#2609 id=2609 data-nosnippet>2609</a>        // 'abc')` is `Error 88 running REXX line 3700` where the same failure
-<a href=#2610 id=2610 data-nosnippet>2610</a>        // in a program's own clause names the program's file. A `Rendered`
-<a href=#2611 id=2611 data-nosnippet>2611</a>        // entry decides neither, for the reason its own doc gives. A `Packaged`
-<a href=#2612 id=2612 data-nosnippet>2612</a>        // level decides both too, and names no line.
-<a href=#2613 id=2613 data-nosnippet>2613</a>        </span><span class="kw">let </span>innermost = site.sites.iter().find(|entry| entry.positions());
-<a href=#2614 id=2614 data-nosnippet>2614</a>        <span class="kw">let </span>line = innermost.and_then(FailureSite::line);
-<a href=#2615 id=2615 data-nosnippet>2615</a>        <span class="kw">let </span>named: <span class="kw-2">&amp;</span>[u8] = <span class="kw">if </span><span class="self">self</span>.delivery.internal_package &amp;&amp; !<span class="self">self</span>.delivery.lineless {
-<a href=#2616 id=2616 data-nosnippet>2616</a>            <span class="string">b"REXX"
-<a href=#2617 id=2617 data-nosnippet>2617</a>        </span>} <span class="kw">else </span>{
-<a href=#2618 id=2618 data-nosnippet>2618</a>            innermost
-<a href=#2619 id=2619 data-nosnippet>2619</a>                .and_then(FailureSite::reported_name)
-<a href=#2620 id=2620 data-nosnippet>2620</a>                .unwrap_or(site.path)
-<a href=#2621 id=2621 data-nosnippet>2621</a>        };
-<a href=#2622 id=2622 data-nosnippet>2622</a>        <span class="comment">// `RAISE PROPAGATE` drops the position span and nothing else
-<a href=#2623 id=2623 data-nosnippet>2623</a>        // (`Delivery::positionless`). Measured against the same program with
-<a href=#2624 id=2624 data-nosnippet>2624</a>        // and without the `raise propagate`: the echo lines, the sub line and
-<a href=#2625 id=2625 data-nosnippet>2625</a>        // the exit code are identical, and only ` running &lt;path&gt; line &lt;n&gt;`
-<a href=#2626 id=2626 data-nosnippet>2626</a>        // goes.
-<a href=#2627 id=2627 data-nosnippet>2627</a>        // The frame is message 101.0 with the number, the program and the
-<a href=#2628 id=2628 data-nosnippet>2628</a>        // line; without a line it is 101.1, the number, 101.2 and the
-<a href=#2629 id=2629 data-nosnippet>2629</a>        // program, and without a position 101.1 and the number, each ended by
-<a href=#2630 id=2630 data-nosnippet>2630</a>        // a colon (`r[conv.error.text]`).
-<a href=#2631 id=2631 data-nosnippet>2631</a>        </span><span class="kw">let </span>number = <span class="self">self</span>.number.to_string().into_bytes();
-<a href=#2632 id=2632 data-nosnippet>2632</a>        <span class="kw">let </span><span class="kw-2">mut </span>out = <span class="kw">if </span><span class="self">self</span>.delivery.positionless {
-<a href=#2633 id=2633 data-nosnippet>2633</a>            <span class="kw">let </span><span class="kw-2">mut </span>out = message_text(correxxt_inventory::errors::E101_1, []);
-<a href=#2634 id=2634 data-nosnippet>2634</a>            out.push(<span class="string">b' '</span>);
-<a href=#2635 id=2635 data-nosnippet>2635</a>            out.extend_from_slice(<span class="kw-2">&amp;</span>number);
-<a href=#2636 id=2636 data-nosnippet>2636</a>            out.push(<span class="string">b':'</span>);
-<a href=#2637 id=2637 data-nosnippet>2637</a>            out
-<a href=#2638 id=2638 data-nosnippet>2638</a>        } <span class="kw">else if </span>site.sites.is_empty() || innermost.is_some_and(FailureSite::lineless) {
-<a href=#2639 id=2639 data-nosnippet>2639</a>            <span class="kw">let </span><span class="kw-2">mut </span>out = message_text(correxxt_inventory::errors::E101_1, []);
-<a href=#2640 id=2640 data-nosnippet>2640</a>            out.push(<span class="string">b' '</span>);
-<a href=#2641 id=2641 data-nosnippet>2641</a>            out.extend_from_slice(<span class="kw-2">&amp;</span>number);
+<a href=#2601 id=2601 data-nosnippet>2601</a>        <span class="comment">// The innermost *clause* entry's line. A report with no level that
+<a href=#2602 id=2602 data-nosnippet>2602</a>        // decides it, no level at all as for a body refused before its first
+<a href=#2603 id=2603 data-nosnippet>2603</a>        // clause or only `Rendered` ones as for a native method started on
+<a href=#2604 id=2604 data-nosnippet>2604</a>        // its own, names no program or line, as a condition with no
+<a href=#2605 id=2605 data-nosnippet>2605</a>        // `POSITION` is displayed; measured on a started native method. A
+<a href=#2606 id=2606 data-nosnippet>2606</a>        // `Rendered` entry is skipped rather than counted: it has no line of
+<a href=#2607 id=2607 data-nosnippet>2607</a>        // its own, and the sending clause's line is reported above it. **The
+<a href=#2608 id=2608 data-nosnippet>2608</a>        // innermost line-bearing entry decides the name as well as the
+<a href=#2609 id=2609 data-nosnippet>2609</a>        // number.** A frame in a package with no source reports that package
+<a href=#2610 id=2610 data-nosnippet>2610</a>        // where a program reports its path -- `say .Validate~number('LENGTH',
+<a href=#2611 id=2611 data-nosnippet>2611</a>        // 'abc')` is `Error 88 running REXX line 3700` where the same failure
+<a href=#2612 id=2612 data-nosnippet>2612</a>        // in a program's own clause names the program's file. A `Rendered`
+<a href=#2613 id=2613 data-nosnippet>2613</a>        // entry decides neither, for the reason its own doc gives. A `Packaged`
+<a href=#2614 id=2614 data-nosnippet>2614</a>        // level decides both too, and names no line.
+<a href=#2615 id=2615 data-nosnippet>2615</a>        </span><span class="kw">let </span>innermost = site.sites.iter().find(|entry| entry.positions());
+<a href=#2616 id=2616 data-nosnippet>2616</a>        <span class="kw">let </span>line = innermost.and_then(FailureSite::line);
+<a href=#2617 id=2617 data-nosnippet>2617</a>        <span class="kw">let </span>named: <span class="kw-2">&amp;</span>[u8] = <span class="kw">if </span><span class="self">self</span>.delivery.internal_package &amp;&amp; !<span class="self">self</span>.delivery.lineless {
+<a href=#2618 id=2618 data-nosnippet>2618</a>            <span class="string">b"REXX"
+<a href=#2619 id=2619 data-nosnippet>2619</a>        </span>} <span class="kw">else </span>{
+<a href=#2620 id=2620 data-nosnippet>2620</a>            innermost
+<a href=#2621 id=2621 data-nosnippet>2621</a>                .and_then(FailureSite::reported_name)
+<a href=#2622 id=2622 data-nosnippet>2622</a>                .unwrap_or(site.path)
+<a href=#2623 id=2623 data-nosnippet>2623</a>        };
+<a href=#2624 id=2624 data-nosnippet>2624</a>        <span class="comment">// `RAISE PROPAGATE` drops the position span and nothing else
+<a href=#2625 id=2625 data-nosnippet>2625</a>        // (`Delivery::positionless`). Measured against the same program with
+<a href=#2626 id=2626 data-nosnippet>2626</a>        // and without the `raise propagate`: the echo lines, the sub line and
+<a href=#2627 id=2627 data-nosnippet>2627</a>        // the exit code are identical, and only ` running &lt;path&gt; line &lt;n&gt;`
+<a href=#2628 id=2628 data-nosnippet>2628</a>        // goes.
+<a href=#2629 id=2629 data-nosnippet>2629</a>        // The frame is message 101.0 with the number, the program and the
+<a href=#2630 id=2630 data-nosnippet>2630</a>        // line; without a line it is 101.1, the number, 101.2 and the
+<a href=#2631 id=2631 data-nosnippet>2631</a>        // program, and without a position 101.1 and the number, each ended by
+<a href=#2632 id=2632 data-nosnippet>2632</a>        // a colon (`r[conv.error.text]`).
+<a href=#2633 id=2633 data-nosnippet>2633</a>        </span><span class="kw">let </span>number = <span class="self">self</span>.number.to_string().into_bytes();
+<a href=#2634 id=2634 data-nosnippet>2634</a>        <span class="kw">let </span><span class="kw-2">mut </span>out = <span class="kw">if </span><span class="self">self</span>.delivery.positionless || innermost.is_none() {
+<a href=#2635 id=2635 data-nosnippet>2635</a>            <span class="kw">let </span><span class="kw-2">mut </span>out = message_text(correxxt_inventory::errors::E101_1, []);
+<a href=#2636 id=2636 data-nosnippet>2636</a>            out.push(<span class="string">b' '</span>);
+<a href=#2637 id=2637 data-nosnippet>2637</a>            out.extend_from_slice(<span class="kw-2">&amp;</span>number);
+<a href=#2638 id=2638 data-nosnippet>2638</a>            out.push(<span class="string">b':'</span>);
+<a href=#2639 id=2639 data-nosnippet>2639</a>            out
+<a href=#2640 id=2640 data-nosnippet>2640</a>        } <span class="kw">else if </span>innermost.is_some_and(FailureSite::lineless) {
+<a href=#2641 id=2641 data-nosnippet>2641</a>            <span class="kw">let </span><span class="kw-2">mut </span>out = message_text(correxxt_inventory::errors::E101_1, []);
 <a href=#2642 id=2642 data-nosnippet>2642</a>            out.push(<span class="string">b' '</span>);
-<a href=#2643 id=2643 data-nosnippet>2643</a>            out.extend_from_slice(<span class="kw-2">&amp;</span>message_text(correxxt_inventory::errors::E101_2, []));
+<a href=#2643 id=2643 data-nosnippet>2643</a>            out.extend_from_slice(<span class="kw-2">&amp;</span>number);
 <a href=#2644 id=2644 data-nosnippet>2644</a>            out.push(<span class="string">b' '</span>);
-<a href=#2645 id=2645 data-nosnippet>2645</a>            out.extend_from_slice(named);
-<a href=#2646 id=2646 data-nosnippet>2646</a>            out.push(<span class="string">b':'</span>);
-<a href=#2647 id=2647 data-nosnippet>2647</a>            out
-<a href=#2648 id=2648 data-nosnippet>2648</a>        } <span class="kw">else </span>{
-<a href=#2649 id=2649 data-nosnippet>2649</a>            message_text(
-<a href=#2650 id=2650 data-nosnippet>2650</a>                correxxt_inventory::errors::E101_0,
-<a href=#2651 id=2651 data-nosnippet>2651</a>                [
-<a href=#2652 id=2652 data-nosnippet>2652</a>                    number,
-<a href=#2653 id=2653 data-nosnippet>2653</a>                    named.to_vec(),
-<a href=#2654 id=2654 data-nosnippet>2654</a>                    line.unwrap_or(<span class="number">0</span>).to_string().into_bytes(),
-<a href=#2655 id=2655 data-nosnippet>2655</a>                ],
-<a href=#2656 id=2656 data-nosnippet>2656</a>            )
-<a href=#2657 id=2657 data-nosnippet>2657</a>        };
-<a href=#2658 id=2658 data-nosnippet>2658</a>        out.extend_from_slice(<span class="string">b"  "</span>);
-<a href=#2659 id=2659 data-nosnippet>2659</a>        out.extend_from_slice(<span class="kw-2">&amp;</span><span class="self">self</span>.message(<span class="self">self</span>.number, <span class="number">0</span>));
-<a href=#2660 id=2660 data-nosnippet>2660</a>        lines.push(out);
-<a href=#2661 id=2661 data-nosnippet>2661</a>        <span class="comment">// **Sub `0` prints no second line at all**, measured: `raise syntax
-<a href=#2662 id=2662 data-nosnippet>2662</a>        // 40` gives the major line and stops, where `raise syntax 40.4`
-<a href=#2663 id=2663 data-nosnippet>2663</a>        // gives both. Reachable only through `RAISE`.
-<a href=#2664 id=2664 data-nosnippet>2664</a>        </span><span class="kw">if </span><span class="self">self</span>.sub != <span class="number">0 </span>{
-<a href=#2665 id=2665 data-nosnippet>2665</a>            <span class="kw">let </span><span class="kw-2">mut </span>out = <span class="macro">format!</span>(<span class="string">"Error {}.{}:  "</span>, <span class="self">self</span>.number, <span class="self">self</span>.sub).into_bytes();
-<a href=#2666 id=2666 data-nosnippet>2666</a>            out.extend_from_slice(<span class="kw-2">&amp;</span><span class="self">self</span>.message(<span class="self">self</span>.number, <span class="self">self</span>.sub));
-<a href=#2667 id=2667 data-nosnippet>2667</a>            lines.push(out);
-<a href=#2668 id=2668 data-nosnippet>2668</a>        }
-<a href=#2669 id=2669 data-nosnippet>2669</a>        <span class="comment">// Each line goes through the trace-output display, which sanitises it.
-<a href=#2670 id=2670 data-nosnippet>2670</a>        // That covers the clause echoes too, which carry the program's own
-<a href=#2671 id=2671 data-nosnippet>2671</a>        // source: a raw `0x01` inside a source literal echoes as `?`.
-<a href=#2672 id=2672 data-nosnippet>2672</a>        </span><span class="kw">for </span>line <span class="kw">in </span><span class="kw-2">&amp;mut </span>lines {
-<a href=#2673 id=2673 data-nosnippet>2673</a>            displayable(line);
-<a href=#2674 id=2674 data-nosnippet>2674</a>        }
-<a href=#2675 id=2675 data-nosnippet>2675</a>        lines
-<a href=#2676 id=2676 data-nosnippet>2676</a>    }
-<a href=#2677 id=2677 data-nosnippet>2677</a>
-<a href=#2678 id=2678 data-nosnippet>2678</a>    <span class="doccomment">/// One catalogue entry with this error's substitutions applied.
-<a href=#2679 id=2679 data-nosnippet>2679</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>message(<span class="kw-2">&amp;</span><span class="self">self</span>, major: u16, sub: u16) -&gt; Vec&lt;u8&gt; {
-<a href=#2680 id=2680 data-nosnippet>2680</a>        <span class="kw">match </span>correxxt_inventory::errors::lookup(major, sub) {
-<a href=#2681 id=2681 data-nosnippet>2681</a>            <span class="prelude-val">Some</span>(entry) =&gt; substitute(entry.text, <span class="kw-2">&amp;</span><span class="self">self</span>.additional),
-<a href=#2682 id=2682 data-nosnippet>2682</a>            <span class="prelude-val">None </span>=&gt; <span class="macro">format!</span>(<span class="string">"&lt;no message {major}.{sub} in the catalogue&gt;"</span>).into_bytes(),
-<a href=#2683 id=2683 data-nosnippet>2683</a>        }
-<a href=#2684 id=2684 data-nosnippet>2684</a>    }
-<a href=#2685 id=2685 data-nosnippet>2685</a>}
-<a href=#2686 id=2686 data-nosnippet>2686</a>
-<a href=#2687 id=2687 data-nosnippet>2687</a><span class="doccomment">/// `text` as a traceback line with no source clause: the blank six-wide
-<a href=#2688 id=2688 data-nosnippet>2688</a>/// line-number column, a blank and the `*-*` marker that a clause line has,
-<a href=#2689 id=2689 data-nosnippet>2689</a>/// then `text` (`r[class.stackframe.builtin]`).
-<a href=#2690 id=2690 data-nosnippet>2690</a></span><span class="kw">fn </span>built_in_frame_line(text: Vec&lt;u8&gt;) -&gt; Vec&lt;u8&gt; {
-<a href=#2691 id=2691 data-nosnippet>2691</a>    <span class="kw">let </span><span class="kw-2">mut </span>line = <span class="string">b"       *-* "</span>.to_vec();
-<a href=#2692 id=2692 data-nosnippet>2692</a>    line.extend_from_slice(<span class="kw-2">&amp;</span>text);
-<a href=#2693 id=2693 data-nosnippet>2693</a>    line
-<a href=#2694 id=2694 data-nosnippet>2694</a>}
-<a href=#2695 id=2695 data-nosnippet>2695</a>
-<a href=#2696 id=2696 data-nosnippet>2696</a><span class="doccomment">/// The catalogue text of `msg` with exactly its inserts.
-<a href=#2697 id=2697 data-nosnippet>2697</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>message_text&lt;<span class="kw">const </span>N: usize&gt;(
-<a href=#2698 id=2698 data-nosnippet>2698</a>    msg: correxxt_inventory::errors::Msg&lt;N&gt;,
-<a href=#2699 id=2699 data-nosnippet>2699</a>    inserts: [Substitution; N],
-<a href=#2700 id=2700 data-nosnippet>2700</a>) -&gt; Vec&lt;u8&gt; {
-<a href=#2701 id=2701 data-nosnippet>2701</a>    <span class="kw">let </span>(major, sub) = msg.code();
-<a href=#2702 id=2702 data-nosnippet>2702</a>    <span class="kw">match </span>correxxt_inventory::errors::lookup(major, sub) {
-<a href=#2703 id=2703 data-nosnippet>2703</a>        <span class="prelude-val">Some</span>(entry) =&gt; substitute(entry.text, <span class="kw-2">&amp;</span>inserts),
-<a href=#2704 id=2704 data-nosnippet>2704</a>        <span class="prelude-val">None </span>=&gt; <span class="macro">format!</span>(<span class="string">"&lt;no message {major}.{sub} in the catalogue&gt;"</span>).into_bytes(),
-<a href=#2705 id=2705 data-nosnippet>2705</a>    }
-<a href=#2706 id=2706 data-nosnippet>2706</a>}
-<a href=#2707 id=2707 data-nosnippet>2707</a>
-<a href=#2708 id=2708 data-nosnippet>2708</a><span class="doccomment">/// Replaces `&amp;1`, `&amp;2`, ... with the raiser's substitution values.
-<a href=#2709 id=2709 data-nosnippet>2709</a></span><span class="kw">fn </span>substitute(text: <span class="kw-2">&amp;</span>str, values: <span class="kw-2">&amp;</span>[Substitution]) -&gt; Vec&lt;u8&gt; {
-<a href=#2710 id=2710 data-nosnippet>2710</a>    correxxt_inventory::errors::substitute(text, values)
-<a href=#2711 id=2711 data-nosnippet>2711</a>}
-<a href=#2712 id=2712 data-nosnippet>2712</a>
-<a href=#2713 id=2713 data-nosnippet>2713</a><span class="doccomment">/// The rule for putting arbitrary Rexx bytes on a report line.
-<a href=#2714 id=2714 data-nosnippet>2714</a>/// ```text
-<a href=#2715 id=2715 data-nosnippet>2715</a>/// rendered as ?  :  00-08  0b-0c  0e-1f
-<a href=#2716 id=2716 data-nosnippet>2716</a>/// rendered raw   :  09-0a  0d     20-ff
-<a href=#2717 id=2717 data-nosnippet>2717</a>/// ```
-<a href=#2718 id=2718 data-nosnippet>2718</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>displayable(bytes: <span class="kw-2">&amp;mut </span>[u8]) {
-<a href=#2719 id=2719 data-nosnippet>2719</a>    <span class="kw">for </span>byte <span class="kw">in </span>bytes {
-<a href=#2720 id=2720 data-nosnippet>2720</a>        <span class="kw">if </span><span class="kw-2">*</span>byte &lt; <span class="number">0x20 </span>&amp;&amp; !<span class="macro">matches!</span>(<span class="kw-2">*</span>byte, <span class="string">b'\t' </span>| <span class="string">b'\n' </span>| <span class="string">b'\r'</span>) {
-<a href=#2721 id=2721 data-nosnippet>2721</a>            <span class="kw-2">*</span>byte = <span class="string">b'?'</span>;
-<a href=#2722 id=2722 data-nosnippet>2722</a>        }
-<a href=#2723 id=2723 data-nosnippet>2723</a>    }
-<a href=#2724 id=2724 data-nosnippet>2724</a>}
-<a href=#2725 id=2725 data-nosnippet>2725</a>
-<a href=#2726 id=2726 data-nosnippet>2726</a><span class="attr">#[cfg(test)]
-<a href=#2727 id=2727 data-nosnippet>2727</a></span><span class="kw">mod </span>tests {
-<a href=#2728 id=2728 data-nosnippet>2728</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
-<a href=#2729 id=2729 data-nosnippet>2729</a>    <span class="kw">use </span>correxxt_inventory::errors::expand;
-<a href=#2730 id=2730 data-nosnippet>2730</a>
-<a href=#2731 id=2731 data-nosnippet>2731</a>    <span class="attr">#[test]
-<a href=#2732 id=2732 data-nosnippet>2732</a>    </span><span class="kw">fn </span>a_parse_errors_inserts_render_the_same_secondary_line_through_raised() {
-<a href=#2733 id=2733 data-nosnippet>2733</a>        <span class="kw">let </span>error = ParseError::raise(
-<a href=#2734 id=2734 data-nosnippet>2734</a>            correxxt_inventory::errors::E36_901,
-<a href=#2735 id=2735 data-nosnippet>2735</a>            <span class="number">0</span>,
-<a href=#2736 id=2736 data-nosnippet>2736</a>            [<span class="string">b"5"</span>.to_vec(), <span class="macro">vec!</span>[<span class="number">0x80</span>]],
-<a href=#2737 id=2737 data-nosnippet>2737</a>        );
-<a href=#2738 id=2738 data-nosnippet>2738</a>        <span class="kw">let </span>raised = Raised::from(<span class="kw-2">&amp;</span>error);
-<a href=#2739 id=2739 data-nosnippet>2739</a>        <span class="macro">assert_eq!</span>(raised.message(<span class="number">36</span>, <span class="number">901</span>), error.message());
-<a href=#2740 id=2740 data-nosnippet>2740</a>        <span class="macro">assert_eq!</span>(raised.additional, error.inserts());
-<a href=#2741 id=2741 data-nosnippet>2741</a>    }
-<a href=#2742 id=2742 data-nosnippet>2742</a>
-<a href=#2743 id=2743 data-nosnippet>2743</a>    <span class="doccomment">/// One `FailureSite`, for the tests that predate the stack.
-<a href=#2744 id=2744 data-nosnippet>2744</a>    </span><span class="kw">fn </span>one(line: usize, text: <span class="kw-2">&amp;</span>[u8], indent: usize) -&gt; Vec&lt;FailureSite&gt; {
-<a href=#2745 id=2745 data-nosnippet>2745</a>        <span class="macro">vec!</span>[FailureSite::Clause {
-<a href=#2746 id=2746 data-nosnippet>2746</a>            line,
-<a href=#2747 id=2747 data-nosnippet>2747</a>            text: text.to_vec(),
-<a href=#2748 id=2748 data-nosnippet>2748</a>            indent,
-<a href=#2749 id=2749 data-nosnippet>2749</a>        }]
-<a href=#2750 id=2750 data-nosnippet>2750</a>    }
-<a href=#2751 id=2751 data-nosnippet>2751</a>
-<a href=#2752 id=2752 data-nosnippet>2752</a>    <span class="doccomment">/// The 7.3 transcript, captured with `cat -A` so the trailing bytes are
-<a href=#2753 id=2753 data-nosnippet>2753</a>    /// exact and not a guess.
-<a href=#2754 id=2754 data-nosnippet>2754</a>    </span><span class="attr">#[test]
-<a href=#2755 id=2755 data-nosnippet>2755</a>    </span><span class="kw">fn </span>the_7_3_report_matches_the_oracle_byte_for_byte() {
-<a href=#2756 id=2756 data-nosnippet>2756</a>        <span class="kw">let </span>raised = Raised::syntax(<span class="number">7</span>, <span class="number">3</span>, <span class="macro">vec!</span>[]);
-<a href=#2757 id=2757 data-nosnippet>2757</a>        <span class="kw">let </span>sites = one(<span class="number">4</span>, <span class="string">b"end"</span>, <span class="number">0</span>);
-<a href=#2758 id=2758 data-nosnippet>2758</a>        <span class="kw">let </span>site = ClauseSite {
-<a href=#2759 id=2759 data-nosnippet>2759</a>            path: <span class="string">b"/abs/path/f.rex"</span>,
-<a href=#2760 id=2760 data-nosnippet>2760</a>            sites: <span class="kw-2">&amp;</span>sites,
-<a href=#2761 id=2761 data-nosnippet>2761</a>        };
-<a href=#2762 id=2762 data-nosnippet>2762</a>        <span class="macro">assert_eq!</span>(
-<a href=#2763 id=2763 data-nosnippet>2763</a>            String::from_utf8(raised.report(<span class="kw-2">&amp;</span>site)).unwrap(),
-<a href=#2764 id=2764 data-nosnippet>2764</a>            expand(
-<a href=#2765 id=2765 data-nosnippet>2765</a>                <span class="string">"     4 *-* end\n\
-<a href=#2766 id=2766 data-nosnippet>2766</a>             Error 7 running /abs/path/f.rex line 4:  ⟨7⟩\n\
-<a href=#2767 id=2767 data-nosnippet>2767</a>             Error 7.3:  ⟨7.3⟩\n"
-<a href=#2768 id=2768 data-nosnippet>2768</a>            </span>)
-<a href=#2769 id=2769 data-nosnippet>2769</a>        );
-<a href=#2770 id=2770 data-nosnippet>2770</a>        <span class="macro">assert_eq!</span>(raised.exit_code(), <span class="number">249</span>);
-<a href=#2771 id=2771 data-nosnippet>2771</a>    }
-<a href=#2772 id=2772 data-nosnippet>2772</a>
-<a href=#2773 id=2773 data-nosnippet>2773</a>    <span class="doccomment">/// The frame of the report's first line is message 101.0 with the error
-<a href=#2774 id=2774 data-nosnippet>2774</a>    /// number, the program and the line as its inserts
-<a href=#2775 id=2775 data-nosnippet>2775</a>    /// (`r[conv.error.text]` specifies the frame).
-<a href=#2776 id=2776 data-nosnippet>2776</a>    </span><span class="attr">#[test]
-<a href=#2777 id=2777 data-nosnippet>2777</a>    </span><span class="kw">fn </span>the_reports_frame_is_message_101_0() {
-<a href=#2778 id=2778 data-nosnippet>2778</a>        <span class="kw">let </span>raised = Raised::syntax(<span class="number">7</span>, <span class="number">3</span>, <span class="macro">vec!</span>[]);
-<a href=#2779 id=2779 data-nosnippet>2779</a>        <span class="kw">let </span>sites = one(<span class="number">4</span>, <span class="string">b"end"</span>, <span class="number">0</span>);
-<a href=#2780 id=2780 data-nosnippet>2780</a>        <span class="kw">let </span>site = ClauseSite {
-<a href=#2781 id=2781 data-nosnippet>2781</a>            path: <span class="string">b"/abs/path/f.rex"</span>,
-<a href=#2782 id=2782 data-nosnippet>2782</a>            sites: <span class="kw-2">&amp;</span>sites,
-<a href=#2783 id=2783 data-nosnippet>2783</a>        };
-<a href=#2784 id=2784 data-nosnippet>2784</a>        <span class="kw">let </span>report = String::from_utf8(raised.report(<span class="kw-2">&amp;</span>site)).unwrap();
-<a href=#2785 id=2785 data-nosnippet>2785</a>        <span class="kw">let </span>frame = expand(<span class="string">"⟨101.0¦7¦/abs/path/f.rex¦4⟩"</span>);
-<a href=#2786 id=2786 data-nosnippet>2786</a>        <span class="kw">let </span>major = report.lines().nth(<span class="number">1</span>).expect(<span class="string">"the major line"</span>);
-<a href=#2787 id=2787 data-nosnippet>2787</a>        <span class="macro">assert!</span>(
-<a href=#2788 id=2788 data-nosnippet>2788</a>            major.starts_with(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{frame}  "</span>)),
-<a href=#2789 id=2789 data-nosnippet>2789</a>            <span class="string">"{major:?} does not start with {frame:?}"
-<a href=#2790 id=2790 data-nosnippet>2790</a>        </span>);
-<a href=#2791 id=2791 data-nosnippet>2791</a>    }
-<a href=#2792 id=2792 data-nosnippet>2792</a>
-<a href=#2793 id=2793 data-nosnippet>2793</a>    <span class="doccomment">/// A substituted message, and a clause echo that keeps its trailing space.
-<a href=#2794 id=2794 data-nosnippet>2794</a>    </span><span class="attr">#[test]
-<a href=#2795 id=2795 data-nosnippet>2795</a>    </span><span class="kw">fn </span>a_substituted_message_and_a_clause_echo_that_keeps_its_trailing_space() {
-<a href=#2796 id=2796 data-nosnippet>2796</a>        <span class="kw">let </span>raised = Raised::not_logical(<span class="string">b"x"</span>);
-<a href=#2797 id=2797 data-nosnippet>2797</a>        <span class="kw">let </span>sites = one(<span class="number">12</span>, <span class="string">b"if 'x' "</span>, <span class="number">0</span>);
-<a href=#2798 id=2798 data-nosnippet>2798</a>        <span class="kw">let </span>site = ClauseSite {
-<a href=#2799 id=2799 data-nosnippet>2799</a>            path: <span class="string">b"/abs/w.rex"</span>,
-<a href=#2800 id=2800 data-nosnippet>2800</a>            sites: <span class="kw-2">&amp;</span>sites,
-<a href=#2801 id=2801 data-nosnippet>2801</a>        };
-<a href=#2802 id=2802 data-nosnippet>2802</a>        <span class="kw">let </span>report = String::from_utf8(raised.report(<span class="kw-2">&amp;</span>site)).unwrap();
-<a href=#2803 id=2803 data-nosnippet>2803</a>        <span class="macro">assert_eq!</span>(
-<a href=#2804 id=2804 data-nosnippet>2804</a>            report,
-<a href=#2805 id=2805 data-nosnippet>2805</a>            expand(
-<a href=#2806 id=2806 data-nosnippet>2806</a>                <span class="string">"    12 *-* if 'x' \n\
-<a href=#2807 id=2807 data-nosnippet>2807</a>             Error 34 running /abs/w.rex line 12:  ⟨34⟩\n\
-<a href=#2808 id=2808 data-nosnippet>2808</a>             Error 34.901:  ⟨34.901¦x⟩\n"
-<a href=#2809 id=2809 data-nosnippet>2809</a>            </span>)
-<a href=#2810 id=2810 data-nosnippet>2810</a>        );
-<a href=#2811 id=2811 data-nosnippet>2811</a>        <span class="macro">assert_eq!</span>(raised.exit_code(), <span class="number">222</span>);
-<a href=#2812 id=2812 data-nosnippet>2812</a>    }
-<a href=#2813 id=2813 data-nosnippet>2813</a>
-<a href=#2814 id=2814 data-nosnippet>2814</a>    <span class="doccomment">/// The line number is right-aligned in a six-character field, shown at one,
-<a href=#2815 id=2815 data-nosnippet>2815</a>    /// two and three digits: ` 4`, ` 12`, ` 105`.
-<a href=#2816 id=2816 data-nosnippet>2816</a>    </span><span class="attr">#[test]
-<a href=#2817 id=2817 data-nosnippet>2817</a>    </span><span class="kw">fn </span>the_line_number_field_is_six_wide() {
-<a href=#2818 id=2818 data-nosnippet>2818</a>        <span class="kw">for </span>(line, expected) <span class="kw">in </span>[(<span class="number">4usize</span>, <span class="string">"     4"</span>), (<span class="number">12</span>, <span class="string">"    12"</span>), (<span class="number">105</span>, <span class="string">"   105"</span>)] {
-<a href=#2819 id=2819 data-nosnippet>2819</a>            <span class="kw">let </span>sites = one(line, <span class="string">b"nop"</span>, <span class="number">0</span>);
-<a href=#2820 id=2820 data-nosnippet>2820</a>            <span class="kw">let </span>site = ClauseSite {
-<a href=#2821 id=2821 data-nosnippet>2821</a>                path: <span class="string">b"/p"</span>,
-<a href=#2822 id=2822 data-nosnippet>2822</a>                sites: <span class="kw-2">&amp;</span>sites,
-<a href=#2823 id=2823 data-nosnippet>2823</a>            };
-<a href=#2824 id=2824 data-nosnippet>2824</a>            <span class="kw">let </span>report = Raised::syntax(<span class="number">7</span>, <span class="number">3</span>, <span class="macro">vec!</span>[]).report(<span class="kw-2">&amp;</span>site);
-<a href=#2825 id=2825 data-nosnippet>2825</a>            <span class="kw">let </span>first = String::from_utf8(report).unwrap();
-<a href=#2826 id=2826 data-nosnippet>2826</a>            <span class="kw">let </span>first = first.lines().next().unwrap().to_string();
-<a href=#2827 id=2827 data-nosnippet>2827</a>            <span class="macro">assert_eq!</span>(<span class="kw-2">&amp;</span>first[..<span class="number">6</span>], expected, <span class="string">"line {line}"</span>);
-<a href=#2828 id=2828 data-nosnippet>2828</a>        }
-<a href=#2829 id=2829 data-nosnippet>2829</a>    }
-<a href=#2830 id=2830 data-nosnippet>2830</a>
-<a href=#2831 id=2831 data-nosnippet>2831</a>    <span class="doccomment">/// `256 - major`, over every major the interpreter raises.
-<a href=#2832 id=2832 data-nosnippet>2832</a>    </span><span class="attr">#[test]
-<a href=#2833 id=2833 data-nosnippet>2833</a>    </span><span class="kw">fn </span>the_exit_code_is_256_minus_the_major() {
-<a href=#2834 id=2834 data-nosnippet>2834</a>        <span class="kw">for </span>(major, sub, rc) <span class="kw">in </span>[
-<a href=#2835 id=2835 data-nosnippet>2835</a>            (<span class="number">7u16</span>, <span class="number">3u16</span>, <span class="number">249i32</span>),
-<a href=#2836 id=2836 data-nosnippet>2836</a>            (<span class="number">11</span>, <span class="number">1</span>, <span class="number">245</span>),
-<a href=#2837 id=2837 data-nosnippet>2837</a>            (<span class="number">24</span>, <span class="number">901</span>, <span class="number">232</span>),
-<a href=#2838 id=2838 data-nosnippet>2838</a>            (<span class="number">25</span>, <span class="number">11</span>, <span class="number">231</span>),
-<a href=#2839 id=2839 data-nosnippet>2839</a>            (<span class="number">26</span>, <span class="number">5</span>, <span class="number">230</span>),
-<a href=#2840 id=2840 data-nosnippet>2840</a>            (<span class="number">28</span>, <span class="number">3</span>, <span class="number">228</span>),
-<a href=#2841 id=2841 data-nosnippet>2841</a>            (<span class="number">33</span>, <span class="number">1</span>, <span class="number">223</span>),
-<a href=#2842 id=2842 data-nosnippet>2842</a>            (<span class="number">34</span>, <span class="number">1</span>, <span class="number">222</span>),
-<a href=#2843 id=2843 data-nosnippet>2843</a>            (<span class="number">41</span>, <span class="number">1</span>, <span class="number">215</span>),
-<a href=#2844 id=2844 data-nosnippet>2844</a>            (<span class="number">42</span>, <span class="number">3</span>, <span class="number">214</span>),
-<a href=#2845 id=2845 data-nosnippet>2845</a>            (<span class="number">98</span>, <span class="number">913</span>, <span class="number">158</span>),
-<a href=#2846 id=2846 data-nosnippet>2846</a>        ] {
-<a href=#2847 id=2847 data-nosnippet>2847</a>            <span class="macro">assert_eq!</span>(
-<a href=#2848 id=2848 data-nosnippet>2848</a>                Raised::syntax(major, sub, <span class="macro">vec!</span>[]).exit_code(),
-<a href=#2849 id=2849 data-nosnippet>2849</a>                rc,
-<a href=#2850 id=2850 data-nosnippet>2850</a>                <span class="string">"{major}"
-<a href=#2851 id=2851 data-nosnippet>2851</a>            </span>);
-<a href=#2852 id=2852 data-nosnippet>2852</a>        }
-<a href=#2853 id=2853 data-nosnippet>2853</a>    }
-<a href=#2854 id=2854 data-nosnippet>2854</a>
-<a href=#2855 id=2855 data-nosnippet>2855</a>    <span class="doccomment">/// Every raiser family has catalogue text for both its lines.
-<a href=#2856 id=2856 data-nosnippet>2856</a>    </span><span class="attr">#[test]
-<a href=#2857 id=2857 data-nosnippet>2857</a>    </span><span class="kw">fn </span>every_measured_family_has_catalogue_text() {
-<a href=#2858 id=2858 data-nosnippet>2858</a>        <span class="kw">for </span>(major, sub) <span class="kw">in </span>[
-<a href=#2859 id=2859 data-nosnippet>2859</a>            (<span class="number">7u16</span>, <span class="number">3u16</span>),
-<a href=#2860 id=2860 data-nosnippet>2860</a>            (<span class="number">11</span>, <span class="number">1</span>),
-<a href=#2861 id=2861 data-nosnippet>2861</a>            (<span class="number">24</span>, <span class="number">1</span>),
-<a href=#2862 id=2862 data-nosnippet>2862</a>            (<span class="number">24</span>, <span class="number">901</span>),
-<a href=#2863 id=2863 data-nosnippet>2863</a>            (<span class="number">25</span>, <span class="number">11</span>),
-<a href=#2864 id=2864 data-nosnippet>2864</a>            (<span class="number">26</span>, <span class="number">2</span>),
-<a href=#2865 id=2865 data-nosnippet>2865</a>            (<span class="number">26</span>, <span class="number">3</span>),
-<a href=#2866 id=2866 data-nosnippet>2866</a>            (<span class="number">26</span>, <span class="number">5</span>),
-<a href=#2867 id=2867 data-nosnippet>2867</a>            (<span class="number">26</span>, <span class="number">6</span>),
-<a href=#2868 id=2868 data-nosnippet>2868</a>            (<span class="number">26</span>, <span class="number">8</span>),
-<a href=#2869 id=2869 data-nosnippet>2869</a>            (<span class="number">33</span>, <span class="number">1</span>),
-<a href=#2870 id=2870 data-nosnippet>2870</a>            (<span class="number">34</span>, <span class="number">1</span>),
-<a href=#2871 id=2871 data-nosnippet>2871</a>            (<span class="number">34</span>, <span class="number">2</span>),
-<a href=#2872 id=2872 data-nosnippet>2872</a>            (<span class="number">34</span>, <span class="number">3</span>),
-<a href=#2873 id=2873 data-nosnippet>2873</a>            (<span class="number">34</span>, <span class="number">4</span>),
-<a href=#2874 id=2874 data-nosnippet>2874</a>            (<span class="number">28</span>, <span class="number">1</span>),
-<a href=#2875 id=2875 data-nosnippet>2875</a>            (<span class="number">28</span>, <span class="number">2</span>),
-<a href=#2876 id=2876 data-nosnippet>2876</a>            (<span class="number">28</span>, <span class="number">3</span>),
-<a href=#2877 id=2877 data-nosnippet>2877</a>            (<span class="number">28</span>, <span class="number">4</span>),
-<a href=#2878 id=2878 data-nosnippet>2878</a>            (<span class="number">28</span>, <span class="number">5</span>),
-<a href=#2879 id=2879 data-nosnippet>2879</a>            (<span class="number">34</span>, <span class="number">6</span>),
-<a href=#2880 id=2880 data-nosnippet>2880</a>            (<span class="number">34</span>, <span class="number">901</span>),
-<a href=#2881 id=2881 data-nosnippet>2881</a>            (<span class="number">41</span>, <span class="number">1</span>),
-<a href=#2882 id=2882 data-nosnippet>2882</a>            (<span class="number">42</span>, <span class="number">3</span>),
-<a href=#2883 id=2883 data-nosnippet>2883</a>            (<span class="number">42</span>, <span class="number">901</span>),
-<a href=#2884 id=2884 data-nosnippet>2884</a>            (<span class="number">98</span>, <span class="number">913</span>),
-<a href=#2885 id=2885 data-nosnippet>2885</a>        ] {
-<a href=#2886 id=2886 data-nosnippet>2886</a>            <span class="kw">for </span>(m, s) <span class="kw">in </span>[(major, <span class="number">0</span>), (major, sub)] {
-<a href=#2887 id=2887 data-nosnippet>2887</a>                <span class="kw">let </span>entry = correxxt_inventory::errors::lookup(m, s)
-<a href=#2888 id=2888 data-nosnippet>2888</a>                    .unwrap_or_else(|| <span class="macro">panic!</span>(<span class="string">"no catalogue entry for {m}.{s}"</span>));
-<a href=#2889 id=2889 data-nosnippet>2889</a>                <span class="macro">assert!</span>(!entry.text.is_empty(), <span class="string">"{m}.{s} has empty text"</span>);
-<a href=#2890 id=2890 data-nosnippet>2890</a>            }
-<a href=#2891 id=2891 data-nosnippet>2891</a>        }
-<a href=#2892 id=2892 data-nosnippet>2892</a>    }
-<a href=#2893 id=2893 data-nosnippet>2893</a>
-<a href=#2894 id=2894 data-nosnippet>2894</a>    <span class="doccomment">/// A substitution value containing `&amp;1` is not re-substituted.
-<a href=#2895 id=2895 data-nosnippet>2895</a>    </span><span class="attr">#[test]
-<a href=#2896 id=2896 data-nosnippet>2896</a>    </span><span class="kw">fn </span>a_substitution_value_containing_an_ampersand_digit_is_left_alone() {
-<a href=#2897 id=2897 data-nosnippet>2897</a>        <span class="kw">let </span>raised = Raised::nonnumeric(<span class="string">b"&amp;1"</span>);
-<a href=#2898 id=2898 data-nosnippet>2898</a>        <span class="macro">assert_eq!</span>(raised.message(<span class="number">41</span>, <span class="number">1</span>), expand(<span class="string">"⟨41.1¦&amp;1⟩"</span>).as_bytes());
-<a href=#2899 id=2899 data-nosnippet>2899</a>    }
-<a href=#2900 id=2900 data-nosnippet>2900</a>
-<a href=#2901 id=2901 data-nosnippet>2901</a>    <span class="doccomment">/// An `&amp;` that is not a substitution, and a missing value, both pass
-<a href=#2902 id=2902 data-nosnippet>2902</a>    /// through rather than being swallowed.
-<a href=#2903 id=2903 data-nosnippet>2903</a>    </span><span class="attr">#[test]
-<a href=#2904 id=2904 data-nosnippet>2904</a>    </span><span class="kw">fn </span>a_bare_ampersand_and_a_missing_value_pass_through() {
-<a href=#2905 id=2905 data-nosnippet>2905</a>        <span class="macro">assert_eq!</span>(substitute(<span class="string">"a &amp; b"</span>, <span class="kw-2">&amp;</span>[]), <span class="string">b"a &amp; b"</span>);
-<a href=#2906 id=2906 data-nosnippet>2906</a>        <span class="macro">assert_eq!</span>(substitute(<span class="string">"x &amp;1 y"</span>, <span class="kw-2">&amp;</span>[]), <span class="string">b"x &amp;1 y"</span>);
-<a href=#2907 id=2907 data-nosnippet>2907</a>        <span class="macro">assert_eq!</span>(substitute(<span class="string">"&amp;1 and &amp;2"</span>, <span class="kw-2">&amp;</span>[<span class="string">b"one"</span>.to_vec()]), <span class="string">b"one and &amp;2"</span>);
-<a href=#2908 id=2908 data-nosnippet>2908</a>    }
-<a href=#2909 id=2909 data-nosnippet>2909</a>
-<a href=#2910 id=2910 data-nosnippet>2910</a>    <span class="doccomment">/// A catalogue miss renders visibly instead of panicking or rendering
-<a href=#2911 id=2911 data-nosnippet>2911</a>    /// empty: the error path is the worst place to abort, since it would turn
-<a href=#2912 id=2912 data-nosnippet>2912</a>    /// a reportable condition into a crash.
-<a href=#2913 id=2913 data-nosnippet>2913</a>    </span><span class="attr">#[test]
-<a href=#2914 id=2914 data-nosnippet>2914</a>    </span><span class="kw">fn </span>a_catalogue_miss_is_visible_rather_than_silent() {
-<a href=#2915 id=2915 data-nosnippet>2915</a>        <span class="kw">let </span>raised = Raised::syntax(<span class="number">999</span>, <span class="number">999</span>, <span class="macro">vec!</span>[]);
-<a href=#2916 id=2916 data-nosnippet>2916</a>        <span class="macro">assert_eq!</span>(
-<a href=#2917 id=2917 data-nosnippet>2917</a>            raised.message(<span class="number">999</span>, <span class="number">999</span>),
-<a href=#2918 id=2918 data-nosnippet>2918</a>            <span class="string">b"&lt;no message 999.999 in the catalogue&gt;"
-<a href=#2919 id=2919 data-nosnippet>2919</a>        </span>);
-<a href=#2920 id=2920 data-nosnippet>2920</a>    }
-<a href=#2921 id=2921 data-nosnippet>2921</a>
-<a href=#2922 id=2922 data-nosnippet>2922</a>    <span class="doccomment">/// `site.indent` prefixes the clause echo with that many spaces, and
-<a href=#2923 id=2923 data-nosnippet>2923</a>    /// nothing else on the report moves.
-<a href=#2924 id=2924 data-nosnippet>2924</a>    </span><span class="attr">#[test]
-<a href=#2925 id=2925 data-nosnippet>2925</a>    </span><span class="kw">fn </span>the_indent_field_prefixes_the_clause_echo_with_that_many_spaces() {
-<a href=#2926 id=2926 data-nosnippet>2926</a>        <span class="kw">let </span>raised = Raised::syntax(<span class="number">42</span>, <span class="number">3</span>, <span class="macro">vec!</span>[]);
-<a href=#2927 id=2927 data-nosnippet>2927</a>        <span class="kw">let </span>sites = one(<span class="number">2</span>, <span class="string">b"say 1/0"</span>, <span class="number">2</span>);
-<a href=#2928 id=2928 data-nosnippet>2928</a>        <span class="kw">let </span>site = ClauseSite {
-<a href=#2929 id=2929 data-nosnippet>2929</a>            path: <span class="string">b"/abs/do1.rex"</span>,
-<a href=#2930 id=2930 data-nosnippet>2930</a>            sites: <span class="kw-2">&amp;</span>sites,
-<a href=#2931 id=2931 data-nosnippet>2931</a>        };
-<a href=#2932 id=2932 data-nosnippet>2932</a>        <span class="kw">let </span>report = String::from_utf8(raised.report(<span class="kw-2">&amp;</span>site)).unwrap();
-<a href=#2933 id=2933 data-nosnippet>2933</a>        <span class="macro">assert_eq!</span>(
-<a href=#2934 id=2934 data-nosnippet>2934</a>            report.lines().next().unwrap(),
-<a href=#2935 id=2935 data-nosnippet>2935</a>            <span class="string">"     2 *-*   say 1/0"</span>,
-<a href=#2936 id=2936 data-nosnippet>2936</a>            <span class="string">"two spaces before the clause text, none anywhere else on the line"
-<a href=#2937 id=2937 data-nosnippet>2937</a>        </span>);
-<a href=#2938 id=2938 data-nosnippet>2938</a>    }
-<a href=#2939 id=2939 data-nosnippet>2939</a>
-<a href=#2940 id=2940 data-nosnippet>2940</a>    <span class="doccomment">/// One echo line per entry, innermost first, each carrying its
-<a href=#2941 id=2941 data-nosnippet>2941</a>    /// own line and its own absolute indent -- and the major line naming the
-<a href=#2942 id=2942 data-nosnippet>2942</a>    /// **innermost** entry's line, not the outermost.
-<a href=#2943 id=2943 data-nosnippet>2943</a>    </span><span class="attr">#[test]
-<a href=#2944 id=2944 data-nosnippet>2944</a>    </span><span class="kw">fn </span>the_report_echoes_one_line_per_level_innermost_first() {
-<a href=#2945 id=2945 data-nosnippet>2945</a>        <span class="kw">let </span>raised = Raised::syntax(<span class="number">42</span>, <span class="number">3</span>, <span class="macro">vec!</span>[]);
-<a href=#2946 id=2946 data-nosnippet>2946</a>        <span class="kw">let </span>sites = <span class="macro">vec!</span>[
-<a href=#2947 id=2947 data-nosnippet>2947</a>            FailureSite::Clause {
-<a href=#2948 id=2948 data-nosnippet>2948</a>                line: <span class="number">8</span>,
-<a href=#2949 id=2949 data-nosnippet>2949</a>                text: <span class="string">b"say 1/0"</span>.to_vec(),
-<a href=#2950 id=2950 data-nosnippet>2950</a>                indent: <span class="number">6</span>,
-<a href=#2951 id=2951 data-nosnippet>2951</a>            },
-<a href=#2952 id=2952 data-nosnippet>2952</a>            FailureSite::Clause {
-<a href=#2953 id=2953 data-nosnippet>2953</a>                line: <span class="number">3</span>,
-<a href=#2954 id=2954 data-nosnippet>2954</a>                text: <span class="string">b"call sub1"</span>.to_vec(),
-<a href=#2955 id=2955 data-nosnippet>2955</a>                indent: <span class="number">4</span>,
-<a href=#2956 id=2956 data-nosnippet>2956</a>            },
-<a href=#2957 id=2957 data-nosnippet>2957</a>        ];
-<a href=#2958 id=2958 data-nosnippet>2958</a>        <span class="kw">let </span>site = ClauseSite {
-<a href=#2959 id=2959 data-nosnippet>2959</a>            path: <span class="string">b"/abs/c2.rex"</span>,
-<a href=#2960 id=2960 data-nosnippet>2960</a>            sites: <span class="kw-2">&amp;</span>sites,
-<a href=#2961 id=2961 data-nosnippet>2961</a>        };
-<a href=#2962 id=2962 data-nosnippet>2962</a>        <span class="macro">assert_eq!</span>(
-<a href=#2963 id=2963 data-nosnippet>2963</a>            String::from_utf8(raised.report(<span class="kw-2">&amp;</span>site)).unwrap(),
-<a href=#2964 id=2964 data-nosnippet>2964</a>            expand(<span class="macro">concat!</span>(
-<a href=#2965 id=2965 data-nosnippet>2965</a>                <span class="string">"     8 *-*       say 1/0\n"</span>,
-<a href=#2966 id=2966 data-nosnippet>2966</a>                <span class="string">"     3 *-*     call sub1\n"</span>,
-<a href=#2967 id=2967 data-nosnippet>2967</a>                <span class="string">"Error 42 running /abs/c2.rex line 8:  ⟨42⟩\n"</span>,
-<a href=#2968 id=2968 data-nosnippet>2968</a>                <span class="string">"Error 42.3:  ⟨42.3⟩\n"</span>,
-<a href=#2969 id=2969 data-nosnippet>2969</a>            ))
-<a href=#2970 id=2970 data-nosnippet>2970</a>        );
-<a href=#2971 id=2971 data-nosnippet>2971</a>    }
-<a href=#2972 id=2972 data-nosnippet>2972</a>
-<a href=#2973 id=2973 data-nosnippet>2973</a>    <span class="doccomment">/// The clause echo saturates at 40 columns, and the two error lines do
-<a href=#2974 id=2974 data-nosnippet>2974</a>    /// not move when it does.
-<a href=#2975 id=2975 data-nosnippet>2975</a>    </span><span class="attr">#[test]
-<a href=#2976 id=2976 data-nosnippet>2976</a>    </span><span class="kw">fn </span>the_clause_echo_saturates_at_forty_columns() {
-<a href=#2977 id=2977 data-nosnippet>2977</a>        <span class="kw">for </span>(indent, expected) <span class="kw">in </span>[(<span class="number">36usize</span>, <span class="number">36usize</span>), (<span class="number">38</span>, <span class="number">38</span>), (<span class="number">40</span>, <span class="number">40</span>), (<span class="number">42</span>, <span class="number">40</span>), (<span class="number">50</span>, <span class="number">40</span>)] {
-<a href=#2978 id=2978 data-nosnippet>2978</a>            <span class="kw">let </span>sites = one(<span class="number">9</span>, <span class="string">b"say 1/0"</span>, indent);
-<a href=#2979 id=2979 data-nosnippet>2979</a>            <span class="kw">let </span>site = ClauseSite {
-<a href=#2980 id=2980 data-nosnippet>2980</a>                path: <span class="string">b"/p"</span>,
-<a href=#2981 id=2981 data-nosnippet>2981</a>                sites: <span class="kw-2">&amp;</span>sites,
-<a href=#2982 id=2982 data-nosnippet>2982</a>            };
-<a href=#2983 id=2983 data-nosnippet>2983</a>            <span class="kw">let </span>report = String::from_utf8(Raised::syntax(<span class="number">42</span>, <span class="number">3</span>, <span class="macro">vec!</span>[]).report(<span class="kw-2">&amp;</span>site)).unwrap();
-<a href=#2984 id=2984 data-nosnippet>2984</a>            <span class="kw">let </span>echo = report.lines().next().unwrap();
-<a href=#2985 id=2985 data-nosnippet>2985</a>            <span class="kw">let </span>after_field = <span class="kw-2">&amp;</span>echo[<span class="number">11</span>..];
-<a href=#2986 id=2986 data-nosnippet>2986</a>            <span class="macro">assert_eq!</span>(
-<a href=#2987 id=2987 data-nosnippet>2987</a>                after_field.len() - after_field.trim_start().len(),
-<a href=#2988 id=2988 data-nosnippet>2988</a>                expected,
-<a href=#2989 id=2989 data-nosnippet>2989</a>                <span class="string">"indent {indent}"
-<a href=#2990 id=2990 data-nosnippet>2990</a>            </span>);
-<a href=#2991 id=2991 data-nosnippet>2991</a>            <span class="macro">assert!</span>(
-<a href=#2992 id=2992 data-nosnippet>2992</a>                report.contains(<span class="string">"Error 42 running /p line 9:  "</span>),
-<a href=#2993 id=2993 data-nosnippet>2993</a>                <span class="string">"the clamp moved something other than the echo's indent: {report:?}"
-<a href=#2994 id=2994 data-nosnippet>2994</a>            </span>);
-<a href=#2995 id=2995 data-nosnippet>2995</a>        }
-<a href=#2996 id=2996 data-nosnippet>2996</a>    }
-<a href=#2997 id=2997 data-nosnippet>2997</a>
-<a href=#2998 id=2998 data-nosnippet>2998</a>    <span class="doccomment">/// A `ParseError` becomes the SYNTAX condition raised for it, with the
-<a href=#2999 id=2999 data-nosnippet>2999</a>    /// parser's own major and sub and the matching `256 - major` exit code.
-<a href=#3000 id=3000 data-nosnippet>3000</a>    </span><span class="attr">#[test]
-<a href=#3001 id=3001 data-nosnippet>3001</a>    </span><span class="kw">fn </span>a_parse_error_becomes_the_condition_the_oracle_raises() {
-<a href=#3002 id=3002 data-nosnippet>3002</a>        <span class="kw">let </span>cases = [
-<a href=#3003 id=3003 data-nosnippet>3003</a>            (
-<a href=#3004 id=3004 data-nosnippet>3004</a>                ParseError::raise(correxxt_inventory::errors::E27_901, <span class="number">0</span>, [<span class="string">b"TO"</span>.to_vec()]),
-<a href=#3005 id=3005 data-nosnippet>3005</a>                (<span class="number">27</span>, <span class="number">901</span>),
-<a href=#3006 id=3006 data-nosnippet>3006</a>                <span class="number">229</span>,
-<a href=#3007 id=3007 data-nosnippet>3007</a>            ),
-<a href=#3008 id=3008 data-nosnippet>3008</a>            (
-<a href=#3009 id=3009 data-nosnippet>3009</a>                ParseError::raise(correxxt_inventory::errors::E35_929, <span class="number">0</span>, []),
-<a href=#3010 id=3010 data-nosnippet>3010</a>                (<span class="number">35</span>, <span class="number">929</span>),
-<a href=#3011 id=3011 data-nosnippet>3011</a>                <span class="number">221</span>,
-<a href=#3012 id=3012 data-nosnippet>3012</a>            ),
-<a href=#3013 id=3013 data-nosnippet>3013</a>        ];
-<a href=#3014 id=3014 data-nosnippet>3014</a>        <span class="kw">for </span>(error, code, rc) <span class="kw">in </span>cases {
-<a href=#3015 id=3015 data-nosnippet>3015</a>            <span class="kw">let </span>raised: Raised = (<span class="kw-2">&amp;</span>error).into();
-<a href=#3016 id=3016 data-nosnippet>3016</a>            <span class="macro">assert_eq!</span>((raised.number, raised.sub), code);
-<a href=#3017 id=3017 data-nosnippet>3017</a>            <span class="macro">assert_eq!</span>(raised.exit_code(), rc);
-<a href=#3018 id=3018 data-nosnippet>3018</a>        }
-<a href=#3019 id=3019 data-nosnippet>3019</a>    }
-<a href=#3020 id=3020 data-nosnippet>3020</a>
-<a href=#3021 id=3021 data-nosnippet>3021</a>    <span class="comment">// Instruction-specific raisers live in `run/raised.rs`; this module holds
-<a href=#3022 id=3022 data-nosnippet>3022</a>    // only the ones `eval.rs` also needs.
-<a href=#3023 id=3023 data-nosnippet>3023</a></span>}
+<a href=#2645 id=2645 data-nosnippet>2645</a>            out.extend_from_slice(<span class="kw-2">&amp;</span>message_text(correxxt_inventory::errors::E101_2, []));
+<a href=#2646 id=2646 data-nosnippet>2646</a>            out.push(<span class="string">b' '</span>);
+<a href=#2647 id=2647 data-nosnippet>2647</a>            out.extend_from_slice(named);
+<a href=#2648 id=2648 data-nosnippet>2648</a>            out.push(<span class="string">b':'</span>);
+<a href=#2649 id=2649 data-nosnippet>2649</a>            out
+<a href=#2650 id=2650 data-nosnippet>2650</a>        } <span class="kw">else </span>{
+<a href=#2651 id=2651 data-nosnippet>2651</a>            message_text(
+<a href=#2652 id=2652 data-nosnippet>2652</a>                correxxt_inventory::errors::E101_0,
+<a href=#2653 id=2653 data-nosnippet>2653</a>                [
+<a href=#2654 id=2654 data-nosnippet>2654</a>                    number,
+<a href=#2655 id=2655 data-nosnippet>2655</a>                    named.to_vec(),
+<a href=#2656 id=2656 data-nosnippet>2656</a>                    line.unwrap_or(<span class="number">0</span>).to_string().into_bytes(),
+<a href=#2657 id=2657 data-nosnippet>2657</a>                ],
+<a href=#2658 id=2658 data-nosnippet>2658</a>            )
+<a href=#2659 id=2659 data-nosnippet>2659</a>        };
+<a href=#2660 id=2660 data-nosnippet>2660</a>        out.extend_from_slice(<span class="string">b"  "</span>);
+<a href=#2661 id=2661 data-nosnippet>2661</a>        out.extend_from_slice(<span class="kw-2">&amp;</span><span class="self">self</span>.message(<span class="self">self</span>.number, <span class="number">0</span>));
+<a href=#2662 id=2662 data-nosnippet>2662</a>        lines.push(out);
+<a href=#2663 id=2663 data-nosnippet>2663</a>        <span class="comment">// **Sub `0` prints no second line at all**, measured: `raise syntax
+<a href=#2664 id=2664 data-nosnippet>2664</a>        // 40` gives the major line and stops, where `raise syntax 40.4`
+<a href=#2665 id=2665 data-nosnippet>2665</a>        // gives both. Reachable only through `RAISE`.
+<a href=#2666 id=2666 data-nosnippet>2666</a>        </span><span class="kw">if </span><span class="self">self</span>.sub != <span class="number">0 </span>{
+<a href=#2667 id=2667 data-nosnippet>2667</a>            <span class="kw">let </span><span class="kw-2">mut </span>out = <span class="macro">format!</span>(<span class="string">"Error {}.{}:  "</span>, <span class="self">self</span>.number, <span class="self">self</span>.sub).into_bytes();
+<a href=#2668 id=2668 data-nosnippet>2668</a>            out.extend_from_slice(<span class="kw-2">&amp;</span><span class="self">self</span>.message(<span class="self">self</span>.number, <span class="self">self</span>.sub));
+<a href=#2669 id=2669 data-nosnippet>2669</a>            lines.push(out);
+<a href=#2670 id=2670 data-nosnippet>2670</a>        }
+<a href=#2671 id=2671 data-nosnippet>2671</a>        <span class="comment">// Each line goes through the trace-output display, which sanitises it.
+<a href=#2672 id=2672 data-nosnippet>2672</a>        // That covers the clause echoes too, which carry the program's own
+<a href=#2673 id=2673 data-nosnippet>2673</a>        // source: a raw `0x01` inside a source literal echoes as `?`.
+<a href=#2674 id=2674 data-nosnippet>2674</a>        </span><span class="kw">for </span>line <span class="kw">in </span><span class="kw-2">&amp;mut </span>lines {
+<a href=#2675 id=2675 data-nosnippet>2675</a>            displayable(line);
+<a href=#2676 id=2676 data-nosnippet>2676</a>        }
+<a href=#2677 id=2677 data-nosnippet>2677</a>        lines
+<a href=#2678 id=2678 data-nosnippet>2678</a>    }
+<a href=#2679 id=2679 data-nosnippet>2679</a>
+<a href=#2680 id=2680 data-nosnippet>2680</a>    <span class="doccomment">/// One catalogue entry with this error's substitutions applied.
+<a href=#2681 id=2681 data-nosnippet>2681</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>message(<span class="kw-2">&amp;</span><span class="self">self</span>, major: u16, sub: u16) -&gt; Vec&lt;u8&gt; {
+<a href=#2682 id=2682 data-nosnippet>2682</a>        <span class="kw">match </span>correxxt_inventory::errors::lookup(major, sub) {
+<a href=#2683 id=2683 data-nosnippet>2683</a>            <span class="prelude-val">Some</span>(entry) =&gt; substitute(entry.text, <span class="kw-2">&amp;</span><span class="self">self</span>.additional),
+<a href=#2684 id=2684 data-nosnippet>2684</a>            <span class="prelude-val">None </span>=&gt; <span class="macro">format!</span>(<span class="string">"&lt;no message {major}.{sub} in the catalogue&gt;"</span>).into_bytes(),
+<a href=#2685 id=2685 data-nosnippet>2685</a>        }
+<a href=#2686 id=2686 data-nosnippet>2686</a>    }
+<a href=#2687 id=2687 data-nosnippet>2687</a>}
+<a href=#2688 id=2688 data-nosnippet>2688</a>
+<a href=#2689 id=2689 data-nosnippet>2689</a><span class="doccomment">/// `text` as a traceback line with no source clause: the blank six-wide
+<a href=#2690 id=2690 data-nosnippet>2690</a>/// line-number column, a blank and the `*-*` marker that a clause line has,
+<a href=#2691 id=2691 data-nosnippet>2691</a>/// then `text` (`r[class.stackframe.builtin]`).
+<a href=#2692 id=2692 data-nosnippet>2692</a></span><span class="kw">fn </span>built_in_frame_line(text: Vec&lt;u8&gt;) -&gt; Vec&lt;u8&gt; {
+<a href=#2693 id=2693 data-nosnippet>2693</a>    <span class="kw">let </span><span class="kw-2">mut </span>line = <span class="string">b"       *-* "</span>.to_vec();
+<a href=#2694 id=2694 data-nosnippet>2694</a>    line.extend_from_slice(<span class="kw-2">&amp;</span>text);
+<a href=#2695 id=2695 data-nosnippet>2695</a>    line
+<a href=#2696 id=2696 data-nosnippet>2696</a>}
+<a href=#2697 id=2697 data-nosnippet>2697</a>
+<a href=#2698 id=2698 data-nosnippet>2698</a><span class="doccomment">/// The catalogue text of `msg` with exactly its inserts.
+<a href=#2699 id=2699 data-nosnippet>2699</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>message_text&lt;<span class="kw">const </span>N: usize&gt;(
+<a href=#2700 id=2700 data-nosnippet>2700</a>    msg: correxxt_inventory::errors::Msg&lt;N&gt;,
+<a href=#2701 id=2701 data-nosnippet>2701</a>    inserts: [Substitution; N],
+<a href=#2702 id=2702 data-nosnippet>2702</a>) -&gt; Vec&lt;u8&gt; {
+<a href=#2703 id=2703 data-nosnippet>2703</a>    <span class="kw">let </span>(major, sub) = msg.code();
+<a href=#2704 id=2704 data-nosnippet>2704</a>    <span class="kw">match </span>correxxt_inventory::errors::lookup(major, sub) {
+<a href=#2705 id=2705 data-nosnippet>2705</a>        <span class="prelude-val">Some</span>(entry) =&gt; substitute(entry.text, <span class="kw-2">&amp;</span>inserts),
+<a href=#2706 id=2706 data-nosnippet>2706</a>        <span class="prelude-val">None </span>=&gt; <span class="macro">format!</span>(<span class="string">"&lt;no message {major}.{sub} in the catalogue&gt;"</span>).into_bytes(),
+<a href=#2707 id=2707 data-nosnippet>2707</a>    }
+<a href=#2708 id=2708 data-nosnippet>2708</a>}
+<a href=#2709 id=2709 data-nosnippet>2709</a>
+<a href=#2710 id=2710 data-nosnippet>2710</a><span class="doccomment">/// Replaces `&amp;1`, `&amp;2`, ... with the raiser's substitution values.
+<a href=#2711 id=2711 data-nosnippet>2711</a></span><span class="kw">fn </span>substitute(text: <span class="kw-2">&amp;</span>str, values: <span class="kw-2">&amp;</span>[Substitution]) -&gt; Vec&lt;u8&gt; {
+<a href=#2712 id=2712 data-nosnippet>2712</a>    correxxt_inventory::errors::substitute(text, values)
+<a href=#2713 id=2713 data-nosnippet>2713</a>}
+<a href=#2714 id=2714 data-nosnippet>2714</a>
+<a href=#2715 id=2715 data-nosnippet>2715</a><span class="doccomment">/// The rule for putting arbitrary Rexx bytes on a report line.
+<a href=#2716 id=2716 data-nosnippet>2716</a>/// ```text
+<a href=#2717 id=2717 data-nosnippet>2717</a>/// rendered as ?  :  00-08  0b-0c  0e-1f
+<a href=#2718 id=2718 data-nosnippet>2718</a>/// rendered raw   :  09-0a  0d     20-ff
+<a href=#2719 id=2719 data-nosnippet>2719</a>/// ```
+<a href=#2720 id=2720 data-nosnippet>2720</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>displayable(bytes: <span class="kw-2">&amp;mut </span>[u8]) {
+<a href=#2721 id=2721 data-nosnippet>2721</a>    <span class="kw">for </span>byte <span class="kw">in </span>bytes {
+<a href=#2722 id=2722 data-nosnippet>2722</a>        <span class="kw">if </span><span class="kw-2">*</span>byte &lt; <span class="number">0x20 </span>&amp;&amp; !<span class="macro">matches!</span>(<span class="kw-2">*</span>byte, <span class="string">b'\t' </span>| <span class="string">b'\n' </span>| <span class="string">b'\r'</span>) {
+<a href=#2723 id=2723 data-nosnippet>2723</a>            <span class="kw-2">*</span>byte = <span class="string">b'?'</span>;
+<a href=#2724 id=2724 data-nosnippet>2724</a>        }
+<a href=#2725 id=2725 data-nosnippet>2725</a>    }
+<a href=#2726 id=2726 data-nosnippet>2726</a>}
+<a href=#2727 id=2727 data-nosnippet>2727</a>
+<a href=#2728 id=2728 data-nosnippet>2728</a><span class="attr">#[cfg(test)]
+<a href=#2729 id=2729 data-nosnippet>2729</a></span><span class="kw">mod </span>tests {
+<a href=#2730 id=2730 data-nosnippet>2730</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#2731 id=2731 data-nosnippet>2731</a>    <span class="kw">use </span>correxxt_inventory::errors::expand;
+<a href=#2732 id=2732 data-nosnippet>2732</a>
+<a href=#2733 id=2733 data-nosnippet>2733</a>    <span class="attr">#[test]
+<a href=#2734 id=2734 data-nosnippet>2734</a>    </span><span class="kw">fn </span>a_parse_errors_inserts_render_the_same_secondary_line_through_raised() {
+<a href=#2735 id=2735 data-nosnippet>2735</a>        <span class="kw">let </span>error = ParseError::raise(
+<a href=#2736 id=2736 data-nosnippet>2736</a>            correxxt_inventory::errors::E36_901,
+<a href=#2737 id=2737 data-nosnippet>2737</a>            <span class="number">0</span>,
+<a href=#2738 id=2738 data-nosnippet>2738</a>            [<span class="string">b"5"</span>.to_vec(), <span class="macro">vec!</span>[<span class="number">0x80</span>]],
+<a href=#2739 id=2739 data-nosnippet>2739</a>        );
+<a href=#2740 id=2740 data-nosnippet>2740</a>        <span class="kw">let </span>raised = Raised::from(<span class="kw-2">&amp;</span>error);
+<a href=#2741 id=2741 data-nosnippet>2741</a>        <span class="macro">assert_eq!</span>(raised.message(<span class="number">36</span>, <span class="number">901</span>), error.message());
+<a href=#2742 id=2742 data-nosnippet>2742</a>        <span class="macro">assert_eq!</span>(raised.additional, error.inserts());
+<a href=#2743 id=2743 data-nosnippet>2743</a>    }
+<a href=#2744 id=2744 data-nosnippet>2744</a>
+<a href=#2745 id=2745 data-nosnippet>2745</a>    <span class="doccomment">/// One `FailureSite`, for the tests that predate the stack.
+<a href=#2746 id=2746 data-nosnippet>2746</a>    </span><span class="kw">fn </span>one(line: usize, text: <span class="kw-2">&amp;</span>[u8], indent: usize) -&gt; Vec&lt;FailureSite&gt; {
+<a href=#2747 id=2747 data-nosnippet>2747</a>        <span class="macro">vec!</span>[FailureSite::Clause {
+<a href=#2748 id=2748 data-nosnippet>2748</a>            line,
+<a href=#2749 id=2749 data-nosnippet>2749</a>            text: text.to_vec(),
+<a href=#2750 id=2750 data-nosnippet>2750</a>            indent,
+<a href=#2751 id=2751 data-nosnippet>2751</a>        }]
+<a href=#2752 id=2752 data-nosnippet>2752</a>    }
+<a href=#2753 id=2753 data-nosnippet>2753</a>
+<a href=#2754 id=2754 data-nosnippet>2754</a>    <span class="doccomment">/// The 7.3 transcript, captured with `cat -A` so the trailing bytes are
+<a href=#2755 id=2755 data-nosnippet>2755</a>    /// exact and not a guess.
+<a href=#2756 id=2756 data-nosnippet>2756</a>    </span><span class="attr">#[test]
+<a href=#2757 id=2757 data-nosnippet>2757</a>    </span><span class="kw">fn </span>the_7_3_report_matches_the_oracle_byte_for_byte() {
+<a href=#2758 id=2758 data-nosnippet>2758</a>        <span class="kw">let </span>raised = Raised::syntax(<span class="number">7</span>, <span class="number">3</span>, <span class="macro">vec!</span>[]);
+<a href=#2759 id=2759 data-nosnippet>2759</a>        <span class="kw">let </span>sites = one(<span class="number">4</span>, <span class="string">b"end"</span>, <span class="number">0</span>);
+<a href=#2760 id=2760 data-nosnippet>2760</a>        <span class="kw">let </span>site = ClauseSite {
+<a href=#2761 id=2761 data-nosnippet>2761</a>            path: <span class="string">b"/abs/path/f.rex"</span>,
+<a href=#2762 id=2762 data-nosnippet>2762</a>            sites: <span class="kw-2">&amp;</span>sites,
+<a href=#2763 id=2763 data-nosnippet>2763</a>        };
+<a href=#2764 id=2764 data-nosnippet>2764</a>        <span class="macro">assert_eq!</span>(
+<a href=#2765 id=2765 data-nosnippet>2765</a>            String::from_utf8(raised.report(<span class="kw-2">&amp;</span>site)).unwrap(),
+<a href=#2766 id=2766 data-nosnippet>2766</a>            expand(
+<a href=#2767 id=2767 data-nosnippet>2767</a>                <span class="string">"     4 *-* end\n\
+<a href=#2768 id=2768 data-nosnippet>2768</a>             Error 7 running /abs/path/f.rex line 4:  ⟨7⟩\n\
+<a href=#2769 id=2769 data-nosnippet>2769</a>             Error 7.3:  ⟨7.3⟩\n"
+<a href=#2770 id=2770 data-nosnippet>2770</a>            </span>)
+<a href=#2771 id=2771 data-nosnippet>2771</a>        );
+<a href=#2772 id=2772 data-nosnippet>2772</a>        <span class="macro">assert_eq!</span>(raised.exit_code(), <span class="number">249</span>);
+<a href=#2773 id=2773 data-nosnippet>2773</a>    }
+<a href=#2774 id=2774 data-nosnippet>2774</a>
+<a href=#2775 id=2775 data-nosnippet>2775</a>    <span class="doccomment">/// The frame of the report's first line is message 101.0 with the error
+<a href=#2776 id=2776 data-nosnippet>2776</a>    /// number, the program and the line as its inserts
+<a href=#2777 id=2777 data-nosnippet>2777</a>    /// (`r[conv.error.text]` specifies the frame).
+<a href=#2778 id=2778 data-nosnippet>2778</a>    </span><span class="attr">#[test]
+<a href=#2779 id=2779 data-nosnippet>2779</a>    </span><span class="kw">fn </span>the_reports_frame_is_message_101_0() {
+<a href=#2780 id=2780 data-nosnippet>2780</a>        <span class="kw">let </span>raised = Raised::syntax(<span class="number">7</span>, <span class="number">3</span>, <span class="macro">vec!</span>[]);
+<a href=#2781 id=2781 data-nosnippet>2781</a>        <span class="kw">let </span>sites = one(<span class="number">4</span>, <span class="string">b"end"</span>, <span class="number">0</span>);
+<a href=#2782 id=2782 data-nosnippet>2782</a>        <span class="kw">let </span>site = ClauseSite {
+<a href=#2783 id=2783 data-nosnippet>2783</a>            path: <span class="string">b"/abs/path/f.rex"</span>,
+<a href=#2784 id=2784 data-nosnippet>2784</a>            sites: <span class="kw-2">&amp;</span>sites,
+<a href=#2785 id=2785 data-nosnippet>2785</a>        };
+<a href=#2786 id=2786 data-nosnippet>2786</a>        <span class="kw">let </span>report = String::from_utf8(raised.report(<span class="kw-2">&amp;</span>site)).unwrap();
+<a href=#2787 id=2787 data-nosnippet>2787</a>        <span class="kw">let </span>frame = expand(<span class="string">"⟨101.0¦7¦/abs/path/f.rex¦4⟩"</span>);
+<a href=#2788 id=2788 data-nosnippet>2788</a>        <span class="kw">let </span>major = report.lines().nth(<span class="number">1</span>).expect(<span class="string">"the major line"</span>);
+<a href=#2789 id=2789 data-nosnippet>2789</a>        <span class="macro">assert!</span>(
+<a href=#2790 id=2790 data-nosnippet>2790</a>            major.starts_with(<span class="kw-2">&amp;</span><span class="macro">format!</span>(<span class="string">"{frame}  "</span>)),
+<a href=#2791 id=2791 data-nosnippet>2791</a>            <span class="string">"{major:?} does not start with {frame:?}"
+<a href=#2792 id=2792 data-nosnippet>2792</a>        </span>);
+<a href=#2793 id=2793 data-nosnippet>2793</a>    }
+<a href=#2794 id=2794 data-nosnippet>2794</a>
+<a href=#2795 id=2795 data-nosnippet>2795</a>    <span class="doccomment">/// A substituted message, and a clause echo that keeps its trailing space.
+<a href=#2796 id=2796 data-nosnippet>2796</a>    </span><span class="attr">#[test]
+<a href=#2797 id=2797 data-nosnippet>2797</a>    </span><span class="kw">fn </span>a_substituted_message_and_a_clause_echo_that_keeps_its_trailing_space() {
+<a href=#2798 id=2798 data-nosnippet>2798</a>        <span class="kw">let </span>raised = Raised::not_logical(<span class="string">b"x"</span>);
+<a href=#2799 id=2799 data-nosnippet>2799</a>        <span class="kw">let </span>sites = one(<span class="number">12</span>, <span class="string">b"if 'x' "</span>, <span class="number">0</span>);
+<a href=#2800 id=2800 data-nosnippet>2800</a>        <span class="kw">let </span>site = ClauseSite {
+<a href=#2801 id=2801 data-nosnippet>2801</a>            path: <span class="string">b"/abs/w.rex"</span>,
+<a href=#2802 id=2802 data-nosnippet>2802</a>            sites: <span class="kw-2">&amp;</span>sites,
+<a href=#2803 id=2803 data-nosnippet>2803</a>        };
+<a href=#2804 id=2804 data-nosnippet>2804</a>        <span class="kw">let </span>report = String::from_utf8(raised.report(<span class="kw-2">&amp;</span>site)).unwrap();
+<a href=#2805 id=2805 data-nosnippet>2805</a>        <span class="macro">assert_eq!</span>(
+<a href=#2806 id=2806 data-nosnippet>2806</a>            report,
+<a href=#2807 id=2807 data-nosnippet>2807</a>            expand(
+<a href=#2808 id=2808 data-nosnippet>2808</a>                <span class="string">"    12 *-* if 'x' \n\
+<a href=#2809 id=2809 data-nosnippet>2809</a>             Error 34 running /abs/w.rex line 12:  ⟨34⟩\n\
+<a href=#2810 id=2810 data-nosnippet>2810</a>             Error 34.901:  ⟨34.901¦x⟩\n"
+<a href=#2811 id=2811 data-nosnippet>2811</a>            </span>)
+<a href=#2812 id=2812 data-nosnippet>2812</a>        );
+<a href=#2813 id=2813 data-nosnippet>2813</a>        <span class="macro">assert_eq!</span>(raised.exit_code(), <span class="number">222</span>);
+<a href=#2814 id=2814 data-nosnippet>2814</a>    }
+<a href=#2815 id=2815 data-nosnippet>2815</a>
+<a href=#2816 id=2816 data-nosnippet>2816</a>    <span class="doccomment">/// The line number is right-aligned in a six-character field, shown at one,
+<a href=#2817 id=2817 data-nosnippet>2817</a>    /// two and three digits: ` 4`, ` 12`, ` 105`.
+<a href=#2818 id=2818 data-nosnippet>2818</a>    </span><span class="attr">#[test]
+<a href=#2819 id=2819 data-nosnippet>2819</a>    </span><span class="kw">fn </span>the_line_number_field_is_six_wide() {
+<a href=#2820 id=2820 data-nosnippet>2820</a>        <span class="kw">for </span>(line, expected) <span class="kw">in </span>[(<span class="number">4usize</span>, <span class="string">"     4"</span>), (<span class="number">12</span>, <span class="string">"    12"</span>), (<span class="number">105</span>, <span class="string">"   105"</span>)] {
+<a href=#2821 id=2821 data-nosnippet>2821</a>            <span class="kw">let </span>sites = one(line, <span class="string">b"nop"</span>, <span class="number">0</span>);
+<a href=#2822 id=2822 data-nosnippet>2822</a>            <span class="kw">let </span>site = ClauseSite {
+<a href=#2823 id=2823 data-nosnippet>2823</a>                path: <span class="string">b"/p"</span>,
+<a href=#2824 id=2824 data-nosnippet>2824</a>                sites: <span class="kw-2">&amp;</span>sites,
+<a href=#2825 id=2825 data-nosnippet>2825</a>            };
+<a href=#2826 id=2826 data-nosnippet>2826</a>            <span class="kw">let </span>report = Raised::syntax(<span class="number">7</span>, <span class="number">3</span>, <span class="macro">vec!</span>[]).report(<span class="kw-2">&amp;</span>site);
+<a href=#2827 id=2827 data-nosnippet>2827</a>            <span class="kw">let </span>first = String::from_utf8(report).unwrap();
+<a href=#2828 id=2828 data-nosnippet>2828</a>            <span class="kw">let </span>first = first.lines().next().unwrap().to_string();
+<a href=#2829 id=2829 data-nosnippet>2829</a>            <span class="macro">assert_eq!</span>(<span class="kw-2">&amp;</span>first[..<span class="number">6</span>], expected, <span class="string">"line {line}"</span>);
+<a href=#2830 id=2830 data-nosnippet>2830</a>        }
+<a href=#2831 id=2831 data-nosnippet>2831</a>    }
+<a href=#2832 id=2832 data-nosnippet>2832</a>
+<a href=#2833 id=2833 data-nosnippet>2833</a>    <span class="doccomment">/// `256 - major`, over every major the interpreter raises.
+<a href=#2834 id=2834 data-nosnippet>2834</a>    </span><span class="attr">#[test]
+<a href=#2835 id=2835 data-nosnippet>2835</a>    </span><span class="kw">fn </span>the_exit_code_is_256_minus_the_major() {
+<a href=#2836 id=2836 data-nosnippet>2836</a>        <span class="kw">for </span>(major, sub, rc) <span class="kw">in </span>[
+<a href=#2837 id=2837 data-nosnippet>2837</a>            (<span class="number">7u16</span>, <span class="number">3u16</span>, <span class="number">249i32</span>),
+<a href=#2838 id=2838 data-nosnippet>2838</a>            (<span class="number">11</span>, <span class="number">1</span>, <span class="number">245</span>),
+<a href=#2839 id=2839 data-nosnippet>2839</a>            (<span class="number">24</span>, <span class="number">901</span>, <span class="number">232</span>),
+<a href=#2840 id=2840 data-nosnippet>2840</a>            (<span class="number">25</span>, <span class="number">11</span>, <span class="number">231</span>),
+<a href=#2841 id=2841 data-nosnippet>2841</a>            (<span class="number">26</span>, <span class="number">5</span>, <span class="number">230</span>),
+<a href=#2842 id=2842 data-nosnippet>2842</a>            (<span class="number">28</span>, <span class="number">3</span>, <span class="number">228</span>),
+<a href=#2843 id=2843 data-nosnippet>2843</a>            (<span class="number">33</span>, <span class="number">1</span>, <span class="number">223</span>),
+<a href=#2844 id=2844 data-nosnippet>2844</a>            (<span class="number">34</span>, <span class="number">1</span>, <span class="number">222</span>),
+<a href=#2845 id=2845 data-nosnippet>2845</a>            (<span class="number">41</span>, <span class="number">1</span>, <span class="number">215</span>),
+<a href=#2846 id=2846 data-nosnippet>2846</a>            (<span class="number">42</span>, <span class="number">3</span>, <span class="number">214</span>),
+<a href=#2847 id=2847 data-nosnippet>2847</a>            (<span class="number">98</span>, <span class="number">913</span>, <span class="number">158</span>),
+<a href=#2848 id=2848 data-nosnippet>2848</a>        ] {
+<a href=#2849 id=2849 data-nosnippet>2849</a>            <span class="macro">assert_eq!</span>(
+<a href=#2850 id=2850 data-nosnippet>2850</a>                Raised::syntax(major, sub, <span class="macro">vec!</span>[]).exit_code(),
+<a href=#2851 id=2851 data-nosnippet>2851</a>                rc,
+<a href=#2852 id=2852 data-nosnippet>2852</a>                <span class="string">"{major}"
+<a href=#2853 id=2853 data-nosnippet>2853</a>            </span>);
+<a href=#2854 id=2854 data-nosnippet>2854</a>        }
+<a href=#2855 id=2855 data-nosnippet>2855</a>    }
+<a href=#2856 id=2856 data-nosnippet>2856</a>
+<a href=#2857 id=2857 data-nosnippet>2857</a>    <span class="doccomment">/// Every raiser family has catalogue text for both its lines.
+<a href=#2858 id=2858 data-nosnippet>2858</a>    </span><span class="attr">#[test]
+<a href=#2859 id=2859 data-nosnippet>2859</a>    </span><span class="kw">fn </span>every_measured_family_has_catalogue_text() {
+<a href=#2860 id=2860 data-nosnippet>2860</a>        <span class="kw">for </span>(major, sub) <span class="kw">in </span>[
+<a href=#2861 id=2861 data-nosnippet>2861</a>            (<span class="number">7u16</span>, <span class="number">3u16</span>),
+<a href=#2862 id=2862 data-nosnippet>2862</a>            (<span class="number">11</span>, <span class="number">1</span>),
+<a href=#2863 id=2863 data-nosnippet>2863</a>            (<span class="number">24</span>, <span class="number">1</span>),
+<a href=#2864 id=2864 data-nosnippet>2864</a>            (<span class="number">24</span>, <span class="number">901</span>),
+<a href=#2865 id=2865 data-nosnippet>2865</a>            (<span class="number">25</span>, <span class="number">11</span>),
+<a href=#2866 id=2866 data-nosnippet>2866</a>            (<span class="number">26</span>, <span class="number">2</span>),
+<a href=#2867 id=2867 data-nosnippet>2867</a>            (<span class="number">26</span>, <span class="number">3</span>),
+<a href=#2868 id=2868 data-nosnippet>2868</a>            (<span class="number">26</span>, <span class="number">5</span>),
+<a href=#2869 id=2869 data-nosnippet>2869</a>            (<span class="number">26</span>, <span class="number">6</span>),
+<a href=#2870 id=2870 data-nosnippet>2870</a>            (<span class="number">26</span>, <span class="number">8</span>),
+<a href=#2871 id=2871 data-nosnippet>2871</a>            (<span class="number">33</span>, <span class="number">1</span>),
+<a href=#2872 id=2872 data-nosnippet>2872</a>            (<span class="number">34</span>, <span class="number">1</span>),
+<a href=#2873 id=2873 data-nosnippet>2873</a>            (<span class="number">34</span>, <span class="number">2</span>),
+<a href=#2874 id=2874 data-nosnippet>2874</a>            (<span class="number">34</span>, <span class="number">3</span>),
+<a href=#2875 id=2875 data-nosnippet>2875</a>            (<span class="number">34</span>, <span class="number">4</span>),
+<a href=#2876 id=2876 data-nosnippet>2876</a>            (<span class="number">28</span>, <span class="number">1</span>),
+<a href=#2877 id=2877 data-nosnippet>2877</a>            (<span class="number">28</span>, <span class="number">2</span>),
+<a href=#2878 id=2878 data-nosnippet>2878</a>            (<span class="number">28</span>, <span class="number">3</span>),
+<a href=#2879 id=2879 data-nosnippet>2879</a>            (<span class="number">28</span>, <span class="number">4</span>),
+<a href=#2880 id=2880 data-nosnippet>2880</a>            (<span class="number">28</span>, <span class="number">5</span>),
+<a href=#2881 id=2881 data-nosnippet>2881</a>            (<span class="number">34</span>, <span class="number">6</span>),
+<a href=#2882 id=2882 data-nosnippet>2882</a>            (<span class="number">34</span>, <span class="number">901</span>),
+<a href=#2883 id=2883 data-nosnippet>2883</a>            (<span class="number">41</span>, <span class="number">1</span>),
+<a href=#2884 id=2884 data-nosnippet>2884</a>            (<span class="number">42</span>, <span class="number">3</span>),
+<a href=#2885 id=2885 data-nosnippet>2885</a>            (<span class="number">42</span>, <span class="number">901</span>),
+<a href=#2886 id=2886 data-nosnippet>2886</a>            (<span class="number">98</span>, <span class="number">913</span>),
+<a href=#2887 id=2887 data-nosnippet>2887</a>        ] {
+<a href=#2888 id=2888 data-nosnippet>2888</a>            <span class="kw">for </span>(m, s) <span class="kw">in </span>[(major, <span class="number">0</span>), (major, sub)] {
+<a href=#2889 id=2889 data-nosnippet>2889</a>                <span class="kw">let </span>entry = correxxt_inventory::errors::lookup(m, s)
+<a href=#2890 id=2890 data-nosnippet>2890</a>                    .unwrap_or_else(|| <span class="macro">panic!</span>(<span class="string">"no catalogue entry for {m}.{s}"</span>));
+<a href=#2891 id=2891 data-nosnippet>2891</a>                <span class="macro">assert!</span>(!entry.text.is_empty(), <span class="string">"{m}.{s} has empty text"</span>);
+<a href=#2892 id=2892 data-nosnippet>2892</a>            }
+<a href=#2893 id=2893 data-nosnippet>2893</a>        }
+<a href=#2894 id=2894 data-nosnippet>2894</a>    }
+<a href=#2895 id=2895 data-nosnippet>2895</a>
+<a href=#2896 id=2896 data-nosnippet>2896</a>    <span class="doccomment">/// A substitution value containing `&amp;1` is not re-substituted.
+<a href=#2897 id=2897 data-nosnippet>2897</a>    </span><span class="attr">#[test]
+<a href=#2898 id=2898 data-nosnippet>2898</a>    </span><span class="kw">fn </span>a_substitution_value_containing_an_ampersand_digit_is_left_alone() {
+<a href=#2899 id=2899 data-nosnippet>2899</a>        <span class="kw">let </span>raised = Raised::nonnumeric(<span class="string">b"&amp;1"</span>);
+<a href=#2900 id=2900 data-nosnippet>2900</a>        <span class="macro">assert_eq!</span>(raised.message(<span class="number">41</span>, <span class="number">1</span>), expand(<span class="string">"⟨41.1¦&amp;1⟩"</span>).as_bytes());
+<a href=#2901 id=2901 data-nosnippet>2901</a>    }
+<a href=#2902 id=2902 data-nosnippet>2902</a>
+<a href=#2903 id=2903 data-nosnippet>2903</a>    <span class="doccomment">/// An `&amp;` that is not a substitution, and a missing value, both pass
+<a href=#2904 id=2904 data-nosnippet>2904</a>    /// through rather than being swallowed.
+<a href=#2905 id=2905 data-nosnippet>2905</a>    </span><span class="attr">#[test]
+<a href=#2906 id=2906 data-nosnippet>2906</a>    </span><span class="kw">fn </span>a_bare_ampersand_and_a_missing_value_pass_through() {
+<a href=#2907 id=2907 data-nosnippet>2907</a>        <span class="macro">assert_eq!</span>(substitute(<span class="string">"a &amp; b"</span>, <span class="kw-2">&amp;</span>[]), <span class="string">b"a &amp; b"</span>);
+<a href=#2908 id=2908 data-nosnippet>2908</a>        <span class="macro">assert_eq!</span>(substitute(<span class="string">"x &amp;1 y"</span>, <span class="kw-2">&amp;</span>[]), <span class="string">b"x &amp;1 y"</span>);
+<a href=#2909 id=2909 data-nosnippet>2909</a>        <span class="macro">assert_eq!</span>(substitute(<span class="string">"&amp;1 and &amp;2"</span>, <span class="kw-2">&amp;</span>[<span class="string">b"one"</span>.to_vec()]), <span class="string">b"one and &amp;2"</span>);
+<a href=#2910 id=2910 data-nosnippet>2910</a>    }
+<a href=#2911 id=2911 data-nosnippet>2911</a>
+<a href=#2912 id=2912 data-nosnippet>2912</a>    <span class="doccomment">/// A catalogue miss renders visibly instead of panicking or rendering
+<a href=#2913 id=2913 data-nosnippet>2913</a>    /// empty: the error path is the worst place to abort, since it would turn
+<a href=#2914 id=2914 data-nosnippet>2914</a>    /// a reportable condition into a crash.
+<a href=#2915 id=2915 data-nosnippet>2915</a>    </span><span class="attr">#[test]
+<a href=#2916 id=2916 data-nosnippet>2916</a>    </span><span class="kw">fn </span>a_catalogue_miss_is_visible_rather_than_silent() {
+<a href=#2917 id=2917 data-nosnippet>2917</a>        <span class="kw">let </span>raised = Raised::syntax(<span class="number">999</span>, <span class="number">999</span>, <span class="macro">vec!</span>[]);
+<a href=#2918 id=2918 data-nosnippet>2918</a>        <span class="macro">assert_eq!</span>(
+<a href=#2919 id=2919 data-nosnippet>2919</a>            raised.message(<span class="number">999</span>, <span class="number">999</span>),
+<a href=#2920 id=2920 data-nosnippet>2920</a>            <span class="string">b"&lt;no message 999.999 in the catalogue&gt;"
+<a href=#2921 id=2921 data-nosnippet>2921</a>        </span>);
+<a href=#2922 id=2922 data-nosnippet>2922</a>    }
+<a href=#2923 id=2923 data-nosnippet>2923</a>
+<a href=#2924 id=2924 data-nosnippet>2924</a>    <span class="doccomment">/// `site.indent` prefixes the clause echo with that many spaces, and
+<a href=#2925 id=2925 data-nosnippet>2925</a>    /// nothing else on the report moves.
+<a href=#2926 id=2926 data-nosnippet>2926</a>    </span><span class="attr">#[test]
+<a href=#2927 id=2927 data-nosnippet>2927</a>    </span><span class="kw">fn </span>the_indent_field_prefixes_the_clause_echo_with_that_many_spaces() {
+<a href=#2928 id=2928 data-nosnippet>2928</a>        <span class="kw">let </span>raised = Raised::syntax(<span class="number">42</span>, <span class="number">3</span>, <span class="macro">vec!</span>[]);
+<a href=#2929 id=2929 data-nosnippet>2929</a>        <span class="kw">let </span>sites = one(<span class="number">2</span>, <span class="string">b"say 1/0"</span>, <span class="number">2</span>);
+<a href=#2930 id=2930 data-nosnippet>2930</a>        <span class="kw">let </span>site = ClauseSite {
+<a href=#2931 id=2931 data-nosnippet>2931</a>            path: <span class="string">b"/abs/do1.rex"</span>,
+<a href=#2932 id=2932 data-nosnippet>2932</a>            sites: <span class="kw-2">&amp;</span>sites,
+<a href=#2933 id=2933 data-nosnippet>2933</a>        };
+<a href=#2934 id=2934 data-nosnippet>2934</a>        <span class="kw">let </span>report = String::from_utf8(raised.report(<span class="kw-2">&amp;</span>site)).unwrap();
+<a href=#2935 id=2935 data-nosnippet>2935</a>        <span class="macro">assert_eq!</span>(
+<a href=#2936 id=2936 data-nosnippet>2936</a>            report.lines().next().unwrap(),
+<a href=#2937 id=2937 data-nosnippet>2937</a>            <span class="string">"     2 *-*   say 1/0"</span>,
+<a href=#2938 id=2938 data-nosnippet>2938</a>            <span class="string">"two spaces before the clause text, none anywhere else on the line"
+<a href=#2939 id=2939 data-nosnippet>2939</a>        </span>);
+<a href=#2940 id=2940 data-nosnippet>2940</a>    }
+<a href=#2941 id=2941 data-nosnippet>2941</a>
+<a href=#2942 id=2942 data-nosnippet>2942</a>    <span class="doccomment">/// One echo line per entry, innermost first, each carrying its
+<a href=#2943 id=2943 data-nosnippet>2943</a>    /// own line and its own absolute indent -- and the major line naming the
+<a href=#2944 id=2944 data-nosnippet>2944</a>    /// **innermost** entry's line, not the outermost.
+<a href=#2945 id=2945 data-nosnippet>2945</a>    </span><span class="attr">#[test]
+<a href=#2946 id=2946 data-nosnippet>2946</a>    </span><span class="kw">fn </span>the_report_echoes_one_line_per_level_innermost_first() {
+<a href=#2947 id=2947 data-nosnippet>2947</a>        <span class="kw">let </span>raised = Raised::syntax(<span class="number">42</span>, <span class="number">3</span>, <span class="macro">vec!</span>[]);
+<a href=#2948 id=2948 data-nosnippet>2948</a>        <span class="kw">let </span>sites = <span class="macro">vec!</span>[
+<a href=#2949 id=2949 data-nosnippet>2949</a>            FailureSite::Clause {
+<a href=#2950 id=2950 data-nosnippet>2950</a>                line: <span class="number">8</span>,
+<a href=#2951 id=2951 data-nosnippet>2951</a>                text: <span class="string">b"say 1/0"</span>.to_vec(),
+<a href=#2952 id=2952 data-nosnippet>2952</a>                indent: <span class="number">6</span>,
+<a href=#2953 id=2953 data-nosnippet>2953</a>            },
+<a href=#2954 id=2954 data-nosnippet>2954</a>            FailureSite::Clause {
+<a href=#2955 id=2955 data-nosnippet>2955</a>                line: <span class="number">3</span>,
+<a href=#2956 id=2956 data-nosnippet>2956</a>                text: <span class="string">b"call sub1"</span>.to_vec(),
+<a href=#2957 id=2957 data-nosnippet>2957</a>                indent: <span class="number">4</span>,
+<a href=#2958 id=2958 data-nosnippet>2958</a>            },
+<a href=#2959 id=2959 data-nosnippet>2959</a>        ];
+<a href=#2960 id=2960 data-nosnippet>2960</a>        <span class="kw">let </span>site = ClauseSite {
+<a href=#2961 id=2961 data-nosnippet>2961</a>            path: <span class="string">b"/abs/c2.rex"</span>,
+<a href=#2962 id=2962 data-nosnippet>2962</a>            sites: <span class="kw-2">&amp;</span>sites,
+<a href=#2963 id=2963 data-nosnippet>2963</a>        };
+<a href=#2964 id=2964 data-nosnippet>2964</a>        <span class="macro">assert_eq!</span>(
+<a href=#2965 id=2965 data-nosnippet>2965</a>            String::from_utf8(raised.report(<span class="kw-2">&amp;</span>site)).unwrap(),
+<a href=#2966 id=2966 data-nosnippet>2966</a>            expand(<span class="macro">concat!</span>(
+<a href=#2967 id=2967 data-nosnippet>2967</a>                <span class="string">"     8 *-*       say 1/0\n"</span>,
+<a href=#2968 id=2968 data-nosnippet>2968</a>                <span class="string">"     3 *-*     call sub1\n"</span>,
+<a href=#2969 id=2969 data-nosnippet>2969</a>                <span class="string">"Error 42 running /abs/c2.rex line 8:  ⟨42⟩\n"</span>,
+<a href=#2970 id=2970 data-nosnippet>2970</a>                <span class="string">"Error 42.3:  ⟨42.3⟩\n"</span>,
+<a href=#2971 id=2971 data-nosnippet>2971</a>            ))
+<a href=#2972 id=2972 data-nosnippet>2972</a>        );
+<a href=#2973 id=2973 data-nosnippet>2973</a>    }
+<a href=#2974 id=2974 data-nosnippet>2974</a>
+<a href=#2975 id=2975 data-nosnippet>2975</a>    <span class="doccomment">/// The clause echo saturates at 40 columns, and the two error lines do
+<a href=#2976 id=2976 data-nosnippet>2976</a>    /// not move when it does.
+<a href=#2977 id=2977 data-nosnippet>2977</a>    </span><span class="attr">#[test]
+<a href=#2978 id=2978 data-nosnippet>2978</a>    </span><span class="kw">fn </span>the_clause_echo_saturates_at_forty_columns() {
+<a href=#2979 id=2979 data-nosnippet>2979</a>        <span class="kw">for </span>(indent, expected) <span class="kw">in </span>[(<span class="number">36usize</span>, <span class="number">36usize</span>), (<span class="number">38</span>, <span class="number">38</span>), (<span class="number">40</span>, <span class="number">40</span>), (<span class="number">42</span>, <span class="number">40</span>), (<span class="number">50</span>, <span class="number">40</span>)] {
+<a href=#2980 id=2980 data-nosnippet>2980</a>            <span class="kw">let </span>sites = one(<span class="number">9</span>, <span class="string">b"say 1/0"</span>, indent);
+<a href=#2981 id=2981 data-nosnippet>2981</a>            <span class="kw">let </span>site = ClauseSite {
+<a href=#2982 id=2982 data-nosnippet>2982</a>                path: <span class="string">b"/p"</span>,
+<a href=#2983 id=2983 data-nosnippet>2983</a>                sites: <span class="kw-2">&amp;</span>sites,
+<a href=#2984 id=2984 data-nosnippet>2984</a>            };
+<a href=#2985 id=2985 data-nosnippet>2985</a>            <span class="kw">let </span>report = String::from_utf8(Raised::syntax(<span class="number">42</span>, <span class="number">3</span>, <span class="macro">vec!</span>[]).report(<span class="kw-2">&amp;</span>site)).unwrap();
+<a href=#2986 id=2986 data-nosnippet>2986</a>            <span class="kw">let </span>echo = report.lines().next().unwrap();
+<a href=#2987 id=2987 data-nosnippet>2987</a>            <span class="kw">let </span>after_field = <span class="kw-2">&amp;</span>echo[<span class="number">11</span>..];
+<a href=#2988 id=2988 data-nosnippet>2988</a>            <span class="macro">assert_eq!</span>(
+<a href=#2989 id=2989 data-nosnippet>2989</a>                after_field.len() - after_field.trim_start().len(),
+<a href=#2990 id=2990 data-nosnippet>2990</a>                expected,
+<a href=#2991 id=2991 data-nosnippet>2991</a>                <span class="string">"indent {indent}"
+<a href=#2992 id=2992 data-nosnippet>2992</a>            </span>);
+<a href=#2993 id=2993 data-nosnippet>2993</a>            <span class="macro">assert!</span>(
+<a href=#2994 id=2994 data-nosnippet>2994</a>                report.contains(<span class="string">"Error 42 running /p line 9:  "</span>),
+<a href=#2995 id=2995 data-nosnippet>2995</a>                <span class="string">"the clamp moved something other than the echo's indent: {report:?}"
+<a href=#2996 id=2996 data-nosnippet>2996</a>            </span>);
+<a href=#2997 id=2997 data-nosnippet>2997</a>        }
+<a href=#2998 id=2998 data-nosnippet>2998</a>    }
+<a href=#2999 id=2999 data-nosnippet>2999</a>
+<a href=#3000 id=3000 data-nosnippet>3000</a>    <span class="doccomment">/// A `ParseError` becomes the SYNTAX condition raised for it, with the
+<a href=#3001 id=3001 data-nosnippet>3001</a>    /// parser's own major and sub and the matching `256 - major` exit code.
+<a href=#3002 id=3002 data-nosnippet>3002</a>    </span><span class="attr">#[test]
+<a href=#3003 id=3003 data-nosnippet>3003</a>    </span><span class="kw">fn </span>a_parse_error_becomes_the_condition_the_oracle_raises() {
+<a href=#3004 id=3004 data-nosnippet>3004</a>        <span class="kw">let </span>cases = [
+<a href=#3005 id=3005 data-nosnippet>3005</a>            (
+<a href=#3006 id=3006 data-nosnippet>3006</a>                ParseError::raise(correxxt_inventory::errors::E27_901, <span class="number">0</span>, [<span class="string">b"TO"</span>.to_vec()]),
+<a href=#3007 id=3007 data-nosnippet>3007</a>                (<span class="number">27</span>, <span class="number">901</span>),
+<a href=#3008 id=3008 data-nosnippet>3008</a>                <span class="number">229</span>,
+<a href=#3009 id=3009 data-nosnippet>3009</a>            ),
+<a href=#3010 id=3010 data-nosnippet>3010</a>            (
+<a href=#3011 id=3011 data-nosnippet>3011</a>                ParseError::raise(correxxt_inventory::errors::E35_929, <span class="number">0</span>, []),
+<a href=#3012 id=3012 data-nosnippet>3012</a>                (<span class="number">35</span>, <span class="number">929</span>),
+<a href=#3013 id=3013 data-nosnippet>3013</a>                <span class="number">221</span>,
+<a href=#3014 id=3014 data-nosnippet>3014</a>            ),
+<a href=#3015 id=3015 data-nosnippet>3015</a>        ];
+<a href=#3016 id=3016 data-nosnippet>3016</a>        <span class="kw">for </span>(error, code, rc) <span class="kw">in </span>cases {
+<a href=#3017 id=3017 data-nosnippet>3017</a>            <span class="kw">let </span>raised: Raised = (<span class="kw-2">&amp;</span>error).into();
+<a href=#3018 id=3018 data-nosnippet>3018</a>            <span class="macro">assert_eq!</span>((raised.number, raised.sub), code);
+<a href=#3019 id=3019 data-nosnippet>3019</a>            <span class="macro">assert_eq!</span>(raised.exit_code(), rc);
+<a href=#3020 id=3020 data-nosnippet>3020</a>        }
+<a href=#3021 id=3021 data-nosnippet>3021</a>    }
+<a href=#3022 id=3022 data-nosnippet>3022</a>
+<a href=#3023 id=3023 data-nosnippet>3023</a>    <span class="comment">// Instruction-specific raisers live in `run/raised.rs`; this module holds
+<a href=#3024 id=3024 data-nosnippet>3024</a>    // only the ones `eval.rs` also needs.
+<a href=#3025 id=3025 data-nosnippet>3025</a></span>}
 </code></pre></div></section></main></body></html>

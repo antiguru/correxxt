@@ -962,7 +962,8 @@ rule</a>), the answers of SysGetMessage for the
 interpreter's own catalog and of SysGeterrnomsg, the C API's functions that
 answer the text of an error, the usage texts of the commands, and the messages
 of the utility programs. What is specified is the code, and for the report
-the frame that names the error number, the program and the line (<code>Error N running F line L:</code>, or <code>Error N.M:</code> where no line applies). A message exists
+the frame that names the error number, the program and the line (<code>Error N running F line L:</code>, <code>Error N.M:</code> where no line applies, or <code>Error N:</code> where
+no position applies, as for a built-in method started on its own). A message exists
 for a number or it does not, as the <a href="builtins/errortext.html#r-bif.errortext.result">ERRORTEXT rules</a>
 say, and an example in this book shows a message only by whether it is the
 null string or equals another message, never by its words. The words <code>Error</code>,
