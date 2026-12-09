@@ -87,7 +87,8 @@ pub fn cut_announcement_texts(bytes: &[u8]) -> Vec<u8> {
 /// after the report line compared, so the two builds differ visibly. A line
 /// that has the shape of a report, leaves a quote open and does not end with
 /// a period, which only a program that writes such a line itself produces,
-/// drops the unstructured lines after it up to the next structured line.
+/// drops the unstructured lines after it up to the first that closes the
+/// quote or ends with a period, or the next structured line.
 fn cut(bytes: &[u8], announcements: bool) -> Vec<u8> {
     let had_trailing_newline = bytes.last() == Some(&b'\n');
     let mut lines: Vec<&[u8]> = bytes.split(|&b| b == b'\n').collect();
@@ -170,9 +171,8 @@ pub fn has_odd_quotes(bytes: &[u8]) -> bool {
 /// line number, a blank, and a three-character tag (`*-*`, `+++`, or `>`, a
 /// character and `>`, or `<`, a character and `<`) that ends the line or is
 /// followed by a blank (`r[instr.trace.line]`, `r[instr.trace.tags]`). The
-/// tags matched are
-/// deliberately wider than the set of trace flags: this only decides where a
-/// text stops, and stopping early leaves a line compared.
+/// tags matched are deliberately wider than the set of trace flags: this only
+/// decides where a text stops, and stopping early leaves a line compared.
 fn is_structured_line(line: &[u8]) -> bool {
     if report_text(line).is_some() || line.starts_with(b"+++") {
         return true;
