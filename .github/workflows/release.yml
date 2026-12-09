@@ -210,7 +210,7 @@ jobs:
         with:
           cache: false
       - name: Install cargo-deb
-        run: cargo install cargo-deb --locked
+        run: cargo install cargo-deb --locked --version 3.8.0
       - name: Build the package
         run: cargo deb -p correxxt
       - name: Check the package
