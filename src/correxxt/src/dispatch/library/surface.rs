@@ -908,7 +908,7 @@ impl Surface for Interp {
             Raised {
                 description,
                 original_code: code.map(|code| Box::new(Bytes::from_vec(code))),
-                ..Raised::syntax(major, minor, substitutions)
+                ..Raised::syntax_named(major, minor, substitutions)
             }
         } else {
             if !thrown

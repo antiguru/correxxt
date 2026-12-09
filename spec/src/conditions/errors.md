@@ -73,6 +73,27 @@ x = d2c(-1)                93.927 93
 x = "abc"~substr(0)        93.924 93
 ```
 
+r[cond.errors.no-900]
+Subcode 900 belongs to programs. Every error that the language, its built-in
+functions, its classes or the packages it ships raise carries a subcode naming
+its fault, never 900. A program reports a fault of its own under a fitting
+major number with subcode 900, through [RAISE](r:instr.raise.number),
+[THROW](r:instr.throw.number) or a raising call of the native API; the
+secondary message of such an error is its first substitution.
+
+```rexx
+signal on syntax name e
+raise syntax 40.900 array ('the widget is jammed')
+e: o = condition('o')
+say o~code
+say o~message
+```
+
+```output
+40.900
+the widget is jammed.
+```
+
 ## The numbers
 
 > Each entry gives the major number, a short label, constructs that raise it

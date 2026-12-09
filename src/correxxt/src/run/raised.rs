@@ -124,7 +124,7 @@ pub(crate) fn raised_for_code(code: u64, additional: Vec<Vec<u8>>) -> Raised {
         .zip(u16::try_from(sub).ok())
         .filter(|&(major, sub)| correxxt_inventory::errors::lookup(major, sub).is_some());
     if let Some((major, sub)) = known {
-        return Raised::syntax(major, sub, additional);
+        return Raised::syntax_named(major, sub, additional);
     }
     Raised::syntax(98, 941, vec![format!("{major}.{sub}").into_bytes()])
 }

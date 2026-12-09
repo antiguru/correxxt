@@ -230,8 +230,21 @@ impl Raised {
     }
 
     /// A `SYNTAX` condition with an ordinary delivery -- the shape every
-    /// raiser outside `RAISE` itself has.
+    /// raiser outside `RAISE` itself has. The interpreter never raises a
+    /// subcode 900 (`r[cond.errors.no-900]`); a code a program names goes
+    /// through [`Raised::syntax_named`].
     pub(crate) fn syntax(number: u16, sub: u16, additional: Vec<Substitution>) -> Raised {
+        debug_assert_ne!(
+            sub, 900,
+            "the interpreter raised {number}.900 (r[cond.errors.no-900])"
+        );
+        Raised::syntax_named(number, sub, additional)
+    }
+
+    /// [`Raised::syntax`] for a code a program names, as `RAISE`, `THROW` and
+    /// the raising calls of the API do: any code with a message, 900
+    /// subcodes included.
+    pub(crate) fn syntax_named(number: u16, sub: u16, additional: Vec<Substitution>) -> Raised {
         Raised {
             condition: Cow::Borrowed("SYNTAX"),
             number,
