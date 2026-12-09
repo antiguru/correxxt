@@ -307,7 +307,7 @@ fn a_fragments_activation_base_survives_every_indent_writer_inside_it() {
              interpret \"do jj = 1 to 1; leave zz; end\"\n\
              end\n",
             concat!(
-                "     2 *-*   leave zz;\n",
+                "     2 *-*     leave zz;\n",
                 "     2 *-*   interpret \"do jj = 1 to 1; leave zz; end\"\n",
                 "Error 28 running {path} line 2:  ⟨28⟩\n",
                 "Error 28.3:  ⟨28.3¦ZZ⟩\n",

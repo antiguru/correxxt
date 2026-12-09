@@ -738,13 +738,11 @@ impl Interp {
             // program -- nothing anywhere, at any nesting depth, ever
             // matched it. This is the exhausted-search family, 28.1 (bare
             // `LEAVE`)/28.2 (bare `ITERATE`)/28.3 (named `LEAVE`)/28.4
-            // (named `ITERATE`). `origin.indent` already holds this family's
-            // own answer by the time it gets here -- every `Select`/`Do`
-            // frame the search walked through on the way up has already
-            // reset it to its own `static_indent` as it forwarded past
-            // (`LeaveOrigin`'s own doc comment has the rule: it is **not**
-            // always zero, only when every popped
-            // frame along the way happened to sit at top level). 28.5 (a
+            // (named `ITERATE`). `origin.indent` is the `LEAVE`/`ITERATE`
+            // clause's own indent, captured as it stepped: the
+            // `Select`/`Do` constructs the search walked through on the way
+            // up forwarded the origin unchanged, so the report shows the
+            // clause at its own depth. 28.5 (a
             // named `ITERATE` that *did* match something, just not a loop)
             // is a different family, raised where the match was found, in
             // `Select`/`Do`'s own arms, and never reaches here.
