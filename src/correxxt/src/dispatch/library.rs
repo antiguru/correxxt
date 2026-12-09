@@ -2454,10 +2454,9 @@ impl Host for Interp {
         if class == Class::Class {
             return self.is_class_object(object);
         }
-        let (Some(held), Some(wanted)) = (
-            self.class_of_value(object),
-            self.classes().lookup(class.id()),
-        ) else {
+        let (Some(held), Some(wanted)) =
+            (self.class_of_value(object), self.native_class(class.id()))
+        else {
             return false;
         };
         self.classes().is_a(held, wanted)

@@ -2820,19 +2820,14 @@ fn a_held_native_class_is_the_class_the_registry_finds_for_its_id() {
         "Queue",
         "StackFrame",
         "Pointer",
+        "Buffer",
+        "MutableBuffer",
     ] {
         let found = interp.classes().lookup(id);
         assert!(found.is_some(), "{id} is a native class");
         assert_eq!(interp.object_model().held_class(id), found, "{id}");
     }
-    for id in [
-        "Bag",
-        "Buffer",
-        "MutableBuffer",
-        "ARRAY",
-        "array",
-        "NoSuchClass",
-    ] {
+    for id in ["Bag", "ARRAY", "array", "NoSuchClass"] {
         assert_eq!(interp.object_model().held_class(id), None, "{id}");
         let found = interp.classes().lookup(id);
         assert_eq!(interp.native_class(id), found, "{id}");
