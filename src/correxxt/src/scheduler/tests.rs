@@ -2222,3 +2222,20 @@ fn an_arena_with_a_block_larger_than_the_default_is_not_pooled() {
     assert_eq!(stdout(&outcome), THREE_STARTS_OUTPUT);
     assert_eq!(adopted, 0);
 }
+
+/// A built-in method started on its own that fails reports its error with no
+/// program or line: no level of the activity has a line, and the report
+/// takes its frame from the innermost one that does (`r[conv.error.text]`).
+#[test]
+fn a_started_built_in_method_reports_its_error_with_no_program_or_line() {
+    let outcome = run("m = .array~new~start('put')\nm~wait\nsay m~hasError\n");
+    assert_eq!(outcome.exit_code, 0, "{}", stderr(&outcome));
+    assert_eq!(stdout(&outcome), "1\n");
+    let report = stderr(&outcome);
+    let numbers: Vec<&str> = report
+        .lines()
+        .filter(|line| line.starts_with("Error "))
+        .map(|line| line.split_once(':').map_or(line, |(numbers, _)| numbers))
+        .collect();
+    assert_eq!(numbers, ["Error 93", "Error 93.901"], "{report}");
+}

@@ -808,7 +808,8 @@ interpreter's own catalog and of SysGeterrnomsg, the C API's functions that
 answer the text of an error, the usage texts of the commands, and the messages
 of the utility programs. What is specified is the code, and for the report
 the frame that names the error number, the program and the line (`Error
-N running F line L:`, or `Error N.M:` where no line applies). A message exists
+N running F line L:`, `Error N.M:` where no line applies, or `Error N:` where
+no position applies, as for a built-in method started on its own). A message exists
 for a number or it does not, as the [ERRORTEXT rules](r:bif.errortext.result)
 say, and an example in this book shows a message only by whether it is the
 null string or equals another message, never by its words. The words `Error`,

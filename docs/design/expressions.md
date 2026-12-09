@@ -446,7 +446,8 @@ clause it never reaches. So the widths split by what they bound, read from the r
   the caller's `SIGNAL ON SYNTAX` traps it. For an `INTERPRET` string it is raised at the
   `INTERPRET` instruction, where the running body's trap sees it, as it sees a syntax error in the
   string. A main program that passes one ends with Error 5 before its first clause, as one that
-  fails to parse ends with its error. The arena's `u32` ids and offsets are of this kind, and
+  fails to parse ends with its error, and its report names no program or line (`Error 5:`), since
+  no clause of the body has a position yet. The arena's `u32` ids and offsets are of this kind, and
   raise when the body is parsed (see [Representation](#representation)). A body is compiled once
   per trace setting, and a traced chunk carries trace ops, so a body near a width can fit under
   one setting and not another; the bound is the implementation's, as above.

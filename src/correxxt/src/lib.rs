@@ -4726,7 +4726,7 @@ fn report_late_failures(
     path: &[u8],
     exit_code: &mut i32,
 ) {
-    for (failure, mut sites) in failures {
+    for (failure, sites) in failures {
         match failure {
             // A started activity answers `Ok` for this variant, exactly as a
             // send does; the arm is what makes this match exhaustive and
@@ -4749,13 +4749,8 @@ fn report_late_failures(
                 *exit_code = NOT_IMPLEMENTED_EXIT;
             }
             Failure::Raised(raised) => {
-                if sites.is_empty() {
-                    sites.push(FailureSite::Clause {
-                        line: 0,
-                        text: b"<no failing clause recorded>".to_vec(),
-                        indent: 0,
-                    });
-                }
+                // An empty stack names no program or line, as for the main
+                // body (`Raised::report_lines`).
                 let site = ClauseSite {
                     path,
                     sites: &sites,
@@ -5186,7 +5181,7 @@ fn execute_kept(
             // `run_activation` records the site on the way out. An empty
             // stack, as for a main program whose body is past a width of its
             // compiled form (`docs/design/expressions.md`, "Where Error 5 is
-            // raised"), names the program with no line.
+            // raised"), names no program or line.
             let site = ClauseSite {
                 path,
                 sites: &failure_sites,
