@@ -199,6 +199,8 @@ use construct::{
 // `Object`'s own methods, `run`/`send`/`start`, and the `Message` readers.
 mod object_protocol;
 pub(crate) use object_protocol::start_trace_delivery;
+#[cfg(test)]
+use object_protocol::string_hash;
 use object_protocol::{
     ArrayArgument, array_argument, array_argument_object, decode_message_name, hash_value,
     invoke_executable, native_class, native_copy, native_default_name, native_has_method,
@@ -211,7 +213,7 @@ use object_protocol::{
     native_object_concat, native_object_concat_blank, native_object_different,
     native_object_identical, native_object_name, native_object_name_set, native_request,
     native_run, native_send, native_send_with, native_set_method, native_start, native_start_with,
-    native_string, native_unset_method, operator_argument, string_hash,
+    native_string, native_unset_method, operator_argument,
 };
 
 // The required-string protocol and the string conversion behind it.

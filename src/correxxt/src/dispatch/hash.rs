@@ -305,7 +305,7 @@ enum Keys {
     /// `EqualityHashContents`: `equalValue`, hashed by `hash()`.
     Equality,
     /// `StringHashContents`: the index's STRING VALUE, compared as bytes and
-    /// hashed by the string hash.
+    /// hashed by the seed's store hash, which no `HASHCODE` answer meets.
     StringValue,
 }
 
@@ -363,7 +363,7 @@ fn object_hash_code(text: &[u8]) -> u64 {
 fn hash_of(interp: &mut Interp, keys: Keys, index: ObjRef) -> Result<u64, Failure> {
     if keys == Keys::StringValue {
         let text = interp.to_text(index).into_owned();
-        return Ok(super::string_hash(interp.hash_seed, &text));
+        return Ok(interp.hash_seed.store_hash(&text));
     }
     // `r[class.table.indexes.sends]` sends `HASHCODE`; for an index of a base
     // class that runs `Object`'s primitive, which answers this hash value.
@@ -1205,7 +1205,7 @@ impl<'a> Key<'a> {
     pub(crate) fn new(seed: correxxt_core::HashSeed, name: &'a [u8]) -> Key<'a> {
         Key {
             name,
-            hash: super::string_hash(seed, name),
+            hash: seed.store_hash(name),
         }
     }
 }
