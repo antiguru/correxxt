@@ -2609,16 +2609,19 @@ three
 ```
 
 r[env.debugging.deviation.151]
-A line that runs RAISE SYNTAX is an error of the line like any other
-([the rule](r:env.debugging.input.error) gives them), and so is a line whose
-RAISE HALT becomes its error ([a line's conditions](r:env.debugging.input.raise)):
-it is reported, and the tracing, the stops and the traps of the program go on
-as before. After either line ooRexx writes no more lines of clauses, and in
-the first example it does not stop again either, so that the program runs to
-its end without a read. After a RAISE HALT ooRexx also reports the error of a
-later clause as one of a line read at a stop: in the second example no trap
-takes the error of `x = 1 + 'a'`, and the program ends there with return
-code 0. The examples are not run against it.
+A line that runs RAISE SYNTAX without RETURN is an error of the line like any
+other ([the rule](r:env.debugging.input.error) gives them), and so is a line
+whose RAISE HALT without RETURN becomes its error ([a line's
+conditions](r:env.debugging.input.raise)), also where the RAISE is in an
+internal routine that the line calls: it is reported, and the tracing, the
+stops and the traps of the program go on as before. After either line ooRexx
+writes no more lines of clauses, and in the first example it does not stop
+again either, so that the program runs to its end without a read. ooRexx also
+reports the error of a later clause as one of a line read at a stop: in the
+second example no trap takes the error of `x = 1 + 'a'`, and the program ends
+there with return code 0, and it does the same after a typed RAISE SYNTAX. A
+RAISE with RETURN behaves the same on both
+([Deviation 151](../deviations.md)). The examples are not run against it.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('raise syntax 93.900', '', '', '', '')))
