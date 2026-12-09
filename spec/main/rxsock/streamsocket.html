@@ -186,8 +186,9 @@ What its stream methods do once it is made is not specified yet.</p>
 <p><code>new</code> takes either one argument, a <code>Socket</code>, or a host, a port and an optional
 buffer size. Made from a <code>Socket</code> that is connected, the stream is open on that
 connection: its <code>state</code> is <code>READY</code> and what it writes goes to the peer. Made
-from a host and a port, the stream makes a socket of its own and is not open
-yet; <code>open</code> connects that socket to the host and port and answers <code>READY:</code>.
+from a host and a port, the stream makes a socket of its own that is not
+connected yet, though its <code>state</code> is already <code>READY</code>; <code>open</code> connects that
+socket to the host and port and answers <code>READY:</code>.
 Made from a <code>Socket</code> that has no peer, <code>new</code> raises <code>SYNTAX 97.1</code>, and made from
 one argument that is not a <code>Socket</code>, it raises <code>SYNTAX 93.914</code>.</p>
 <pre><code class="language-rexx">srv = .Socket~new
