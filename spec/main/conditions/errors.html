@@ -234,16 +234,17 @@ x = "abc"~substr(0)        93.924 93
 functions, its classes or the packages it ships raise carries a subcode naming
 its fault, never 900. A program reports a fault of its own under a fitting
 major number with subcode 900, through <a href="../instructions/raise.html#r-instr.raise.number">RAISE</a>,
-<a href="../instructions/throw.html#r-instr.throw.number">THROW</a> or a raising call of the native API; the
-secondary message of such an error is its first substitution.</p>
+<a href="../instructions/throw.html#r-instr.throw.number">THROW</a> or a raising call of the native API, and the
+substitutions it gives reach the condition object's <code>ADDITIONAL</code> array
+unchanged.</p>
 <pre><code class="language-rexx">signal on syntax name e
 raise syntax 40.900 array ('the widget is jammed')
 e: o = condition('o')
 say o~code
-say o~message
+say o~additional[1]
 </code></pre>
 <pre><code class="language-output">40.900
-the widget is jammed.
+the widget is jammed
 </code></pre>
 <h2 id="the-numbers"><a class="header" href="#the-numbers">The numbers</a></h2>
 <blockquote>
