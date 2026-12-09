@@ -291,10 +291,11 @@ required (`SYNTAX 93.901`) and a third raises `SYNTAX 93.902`. The name is
 read as [the name rule](r:class.commandhandler.name) says, and is kept in
 upper case, so a handler is found by the name in any case; a name with a blank
 is allowed, and the null string and an object that is not a string raise
-`SYNTAX 93.900`. `handler` must be an object of a class that inherits
+`SYNTAX 93.911`. `handler` must be an object of a class that inherits
 `CommandHandler`: the object is asked `isA` with `.CommandHandler` as the
 argument, once, after the name was read, and it is accepted when the answer is
-true; `.nil`, a class and an object of another class raise `SYNTAX 93.900`.
+true; `.nil` raises `SYNTAX 93.903`, without being asked, and a class and an
+object of another class raise `SYNTAX 93.948`.
 The handler it covers is not lost: it comes back into use when this one is
 removed by [`deregister`](r:class.commandhandler.deregister), and `handlers`
 lists it. The same object can be registered more than once, under several
@@ -353,12 +354,12 @@ b
 .commandhandler~register('spec_ch_register') 93.901
 .commandhandler~register 93.901
 .commandhandler~register('spec_ch_register', a, 1) 93.902
-.commandhandler~register('', a) 93.900
-.commandhandler~register(.nil, a) 93.900
-.commandhandler~register(.object~new, a) 93.900
-.commandhandler~register('spec_ch_register', .nil) 93.900
-.commandhandler~register('spec_ch_register', .object~new) 93.900
-.commandhandler~register('spec_ch_register', .echo) 93.900
+.commandhandler~register('', a) 93.911
+.commandhandler~register(.nil, a) 93.911
+.commandhandler~register(.object~new, a) 93.911
+.commandhandler~register('spec_ch_register', .nil) 93.903
+.commandhandler~register('spec_ch_register', .object~new) 93.948
+.commandhandler~register('spec_ch_register', .echo) 93.948
 0
 ```
 
@@ -368,12 +369,12 @@ answers it. The handler that it covered is in use again; when none is left, a
 command that names the environment finds nothing to run it and raises FAILURE
 with the return code `30`, as [the status rule](r:instr.command.status) shows
 for a name that has no environment. A name that is not the name of an
-environment, one that was already removed included, raises `SYNTAX 93.900`. The
+environment, one that was already removed included, raises `SYNTAX 98.956`. The
 name is required (`SYNTAX 93.901`) and a second argument raises `SYNTAX 93.902`;
 it is read as [the name rule](r:class.commandhandler.name) says, and its case
 plays no part. `deregister` always takes the handler in use; there is no way to
 remove one that is covered by another. Registering the same handler again is
-allowed. The null string raises `SYNTAX 93.900` as it does for `register`,
+allowed. The null string raises `SYNTAX 93.911` as it does for `register`,
 although `handler('')` answers an environment
 ([`environments`](r:class.commandhandler.environments)).
 
@@ -422,11 +423,11 @@ rc 0
 a
 0 1
 FAILURE 30
-.commandhandler~deregister('spec_ch_dereg') 93.900
+.commandhandler~deregister('spec_ch_dereg') 98.956
 .commandhandler~deregister 93.901
 .commandhandler~deregister('x', 1) 93.902
-.commandhandler~deregister(.nil) 93.900
-.commandhandler~deregister('') 93.900
+.commandhandler~deregister(.nil) 93.911
+.commandhandler~deregister('') 93.911
 ```
 
 r[class.commandhandler.handler]
@@ -589,7 +590,7 @@ the answer, when it is a string, is the name; the `request` of `Object` answers
 what `makeString` does, so an object that has `makeString`, an `Array` or a
 `MutableBuffer` is read through it. A number is read as the string that it is.
 An object that does not answer a string is no name: `register` and `deregister`
-raise `SYNTAX 93.900` for it, and `handler` and `handlers` raise
+raise `SYNTAX 93.911` for it, and `handler` and `handlers` raise
 `SYNTAX 88.909`.
 
 ```rexx
@@ -634,8 +635,8 @@ ECHO | request String
 ECHO
 .commandhandler~handler(.nil) 88.909
 .commandhandler~handlers(.object~new) 88.909
-.commandhandler~register(.nil, .echo~new) 93.900
-.commandhandler~deregister(.object~new) 93.900
+.commandhandler~register(.nil, .echo~new) 93.911
+.commandhandler~deregister(.object~new) 93.911
 ```
 
 r[class.commandhandler.register.sends]
@@ -676,7 +677,7 @@ refused: say 'refused' condition('o')~code .environment~log
 
 ```output
  request String isA CommandHandler
-refused 93.900  isA CommandHandler
+refused 93.948  isA CommandHandler
 ```
 
 ## Deviations

@@ -92,9 +92,7 @@ impl Surface for Interp {
         let name = name.to_ascii_uppercase();
         // `RaiseCondition` has no error number to give a `SYNTAX` condition.
         if name == b"SYNTAX" {
-            self.hold_api_misuse(
-                b"RaiseCondition cannot raise a SYNTAX condition; use RaiseException or RaiseConditionObject",
-            );
+            self.hold_raised(Raised::raise_condition_syntax(), None, None, None);
             return;
         }
         let description = description.map(|text| self.unsent_string_value_text(text));
@@ -851,7 +849,7 @@ impl Surface for Interp {
     /// The condition a copy of `condition` describes, with its description,
     /// additional information, result and `RC`; a `SYNTAX` one by its `CODE`,
     /// with the `RC`, `ERRORTEXT` and `MESSAGE` that follow from it. An object
-    /// that describes no condition is 93.900. `thrown`, for `ThrowObject`, the
+    /// that describes no condition is 93.983. `thrown`, for `ThrowObject`, the
     /// condition is thrown and the calling activation's `::OPTIONS` do not
     /// turn it into an error (`r[native.calls.throw-object]`); an error the
     /// object is, is raised.
@@ -862,7 +860,7 @@ impl Surface for Interp {
         let entry =
             |interp: &mut Interp, name: &[u8]| Surface::directory_entry(interp, condition, name);
         let Some(name) = entry(self, b"CONDITION").filter(|&name| self.is_string(name)) else {
-            self.hold_api_misuse(b"the condition object has no CONDITION name");
+            self.hold_raised(Raised::condition_object_no_name(), None, None, None);
             return true;
         };
         let name = self.unsent_string_value_text(name).to_ascii_uppercase();
@@ -877,9 +875,7 @@ impl Surface for Interp {
                 .filter(|&code| self.is_string(code))
                 .map(|code| self.unsent_string_value_text(code));
             let Some((major, minor)) = code.as_deref().and_then(valid_error_code) else {
-                self.hold_api_misuse(
-                    b"the CODE of a SYNTAX condition object must be a valid error number",
-                );
+                self.hold_raised(Raised::syntax_condition_code(), None, None, None);
                 return true;
             };
             let substitutions = match additional {
@@ -893,9 +889,8 @@ impl Surface for Interp {
                         })
                         .collect(),
                     _ => {
-                        self.hold_api_misuse(
-                            b"the ADDITIONAL of a SYNTAX condition object must be an array",
-                        );
+                        let raised = Raised::syntax_condition_additional();
+                        self.hold_raised(raised, None, None, None);
                         return true;
                     }
                 },
@@ -954,7 +949,7 @@ impl Surface for Interp {
 
     /// `Throw`: the condition `name` names thrown, as `THROW` throws it, where
     /// its arguments are those of a `THROW` that accepts them; otherwise the
-    /// error they are is raised, 93.900 where `THROW` would not take them and
+    /// error they are is raised, one of 93.979 to 93.982 where `THROW` would not take them and
     /// the error `THROW SYNTAX` gives for a code it does not take
     /// (`r[native.calls.throw]`).
     fn throw(
@@ -1019,10 +1014,8 @@ impl Interp {
         description: Option<ObjRef>,
         additional: Option<ObjRef>,
     ) -> Result<(Raised, Option<ObjRef>, Option<ObjRef>), Failure> {
-        let misuse =
-            |message: &[u8]| Failure::from(Raised::syntax(93, 900, vec![message.to_vec()]));
         let Some(name) = name else {
-            return Err(misuse(b"Throw requires a condition name"));
+            return Err(Raised::invalid_condition_name(b"").into());
         };
         let upper = name.to_ascii_uppercase();
         let words: Vec<&[u8]> = upper
@@ -1032,30 +1025,18 @@ impl Interp {
         let name = match words.as_slice() {
             [b"USER", user] => [b"USER ".as_slice(), user].concat(),
             [single] if THROWABLE.contains(single) => single.to_vec(),
-            _ => {
-                let mut message = b"Throw must name a condition THROW accepts; found \"".to_vec();
-                message.extend_from_slice(name);
-                message.push(b'"');
-                return Err(misuse(&message));
-            }
+            _ => return Err(Raised::invalid_condition_name(name).into()),
         };
         let coded = matches!(name.as_slice(), b"ERROR" | b"FAILURE" | b"SYNTAX");
         let rc = match (rc, coded) {
-            (None, true) => {
-                return Err(misuse(
-                    b"Throw requires an RC for an ERROR, FAILURE or SYNTAX condition",
-                ));
-            }
-            (Some(_), false) => {
-                return Err(misuse(
-                    b"Throw must not have an RC for a condition other than ERROR, FAILURE or SYNTAX",
-                ));
-            }
+            (None, true) => return Err(Raised::condition_rc_missing(&name).into()),
+            (Some(_), false) => return Err(Raised::condition_rc_extra(&name).into()),
             (rc, _) => rc,
         };
         let description = match description {
             Some(object) if !Surface::is_string(self, object) => {
-                return Err(misuse(b"The description of Throw must be a string"));
+                let found = self.native_found(object);
+                return Err(Raised::condition_description_not_string(&found).into());
             }
             Some(object) => Some(self.unsent_string_value_text(object)),
             None => None,
@@ -1093,17 +1074,6 @@ impl Interp {
         frame.condition = condition;
         frame.callee = false;
         frame.levels = None;
-    }
-
-    /// The 93.900 user-defined-method error with `message`, which the
-    /// condition APIs raise for a request they cannot serve.
-    fn hold_api_misuse(&mut self, message: &[u8]) {
-        self.hold_raised(
-            Raised::syntax(93, 900, vec![message.to_vec()]),
-            None,
-            None,
-            None,
-        );
     }
 
     /// the `SYNTAX` error the calling activation's `::OPTIONS` make of the

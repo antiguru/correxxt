@@ -90,13 +90,13 @@ that was given, so that an array stays an array and the null string stays the
 null string. A context that `new` makes belongs to no command: `isValid`
 answers `0` from the start, and the methods that [the validity
 rule](r:class.commandcontext.valid) lists as working with the code that sent a
-command raise `SYNTAX 98.900` as they do once the command has ended, while
+command raise `SYNTAX 98.954` as they do once the command has ended, while
 `environment`, `isValid` and `copy` work. A message `init` that is sent to a
 context a second time replaces what `environment` answers and answers nothing,
 so that using its answer as a value raises `SYNTAX 91.999`. When the context
 belongs to a command that is running, the second `init` also detaches it from
 the command: `isValid` answers `0` from then on, and the methods of [the
-validity rule](r:class.commandcontext.valid) raise `SYNTAX 98.900`, as they do
+validity rule](r:class.commandcontext.valid) raise `SYNTAX 98.954`, as they do
 once the command has ended. A subclass of `CommandContext` gets the same,
 through its own `init` when it has one and `forward class (super)` or
 `self~init:super(first, name)`. What a hand-made context may be passed to is
@@ -151,14 +151,14 @@ Env 0 Env
 1 [] Array
 c~init(1, 'Other') 91.999
 Other
-c~getVar('x') 98.900
-c~hasVar('x') 98.900
-c['x'] 98.900
-c~setVar('x', 1) 98.900
-c~variables 98.900
-c~isRedirected('I') 98.900
-c~input 98.900
-c~raiseError(5) 98.900
+c~getVar('x') 98.954
+c~hasVar('x') 98.954
+c['x'] 98.954
+c~setVar('x', 1) 98.954
+c~variables 98.954
+c~isRedirected('I') 98.954
+c~input 98.954
+c~raiseError(5) 98.954
 .commandcontext~new(1) 93.901
 .commandcontext~new(1,) 93.901
 .commandcontext~new(,2) 93.903
@@ -190,7 +190,7 @@ bad: say 'getVar' condition('o')~code
 ```output
 1 SPEC_CC_REINIT 0
 0 Z
-getVar 98.900
+getVar 98.954
 ```
 
 r[class.commandcontext.valid]
@@ -200,12 +200,12 @@ while the command runs, and `0` once the handler has returned. It takes no
 argument (`SYNTAX 88.922`). After the command, every method that works with the
 code that sent it, `[]`, `getVar`, `hasVar`, `setVar`, `[]=`, `dropVar`,
 `variables`, `isRedirected`, `raise`, `raiseError` and `raiseFailure`, raises
-`SYNTAX 98.900`, and so do the methods that read from the stream that `input`
+`SYNTAX 98.954`, and so do the methods that read from the stream that `input`
 answered and `lineOut` with a string, of the streams that `output` and `error`
 answered, and `input`, `output` and `error` themselves when they were not asked
 during the command; one that was asked answers the same object again.
 `environment` and `isValid` work after the command, and they work on another
-activity too, where the methods of the first list raise `SYNTAX 98.900` also
+activity too, where the methods of the first list raise `SYNTAX 98.954` also
 while the command runs, and `input`, `output` and `error` behave as they do
 after the command; `copy` works in both cases. The example keeps the context,
 asks it from another activity that a message starts, and asks it again after the
@@ -272,22 +272,22 @@ e: return r 'hasVar' condition('o')~code
 
 ```output
 running: 1
-other activity: 1 SPEC_CC_VALID 1 CommandInput hasVar 98.900
+other activity: 1 SPEC_CC_VALID 1 CommandInput hasVar 98.954
 after the command: 0 SPEC_CC_VALID
-hasVar 98.900
-getVar 98.900
-variables 98.900
-isRedirected 98.900
+hasVar 98.954
+getVar 98.954
+variables 98.954
+isRedirected 98.954
 input answered CommandInput
 output answered CommandOutput
 error answered CommandOutput
-raiseError 98.900
+raiseError 98.954
 copy answered CommandContext
 streams:
-linein 98.900
-lines 98.900
-chars 98.900
-charin 98.900
+linein 98.954
+lines 98.954
+chars 98.954
+charin 98.954
 88.922
 ```
 
@@ -346,7 +346,7 @@ name as it is; another object, an instance of a subclass of `String` apart
 what it answers to the message `request` with the argument `String`. The
 `request` of `Object` answers what `makeString` answers, so an object with a
 `makeString`, an `Array` or a `MutableBuffer` is read through it. A name is
-refused with `SYNTAX 93.900` when it is no variable name: the null string, a
+refused with `SYNTAX 93.985` when it is no variable name: the null string, a
 string that starts with a digit or with a period, a string with a blank or with
 a character that no symbol can have, a number, and an object that does not
 answer a string. A name of a compound variable has its tail resolved in the
@@ -396,18 +396,18 @@ compound compound simple abc my rc
 request String
 simple abc abc
 <ABSENT> <STEM.> <STEM.A.B>
-<> 93.900
-<1x> 93.900
-<.x> 93.900
-<a b> 93.900
-<a-b> 93.900
-< > 93.900
-<3> 93.900
-<a+> 93.900
-<.nil> 93.900
-<12> 93.900
-<The NIL object> 93.900
-<an Object> 93.900
+<> 93.985
+<1x> 93.985
+<.x> 93.985
+<a b> 93.985
+<a-b> 93.985
+< > 93.985
+<3> 93.985
+<a+> 93.985
+<.nil> 93.985
+<12> 93.985
+<The NIL object> 93.985
+<an Object> 93.985
 compound !X?_ X..Y
 ```
 
@@ -517,7 +517,7 @@ bad: say x condition('o')~code
 1 0
 caller~hasVar 93.901
 caller~hasVar('a', 'b') 93.902
-caller~hasVar('a b') 93.900
+caller~hasVar('a b') 93.985
 ```
 
 r[class.commandcontext.setvar]
@@ -537,7 +537,7 @@ omitted argument and the value is present: `setVar(, 1)` and `[]=(, 'x')`, while
 `setVar('x', )` and `[]=(1, )` raise `93.901`. The name is
 read as [the name rule](r:class.commandcontext.name) says, and the value is not
 read at all. Both answer nothing, so that using the answer as a value raises
-`SYNTAX 91.999`. A name that is no variable name raises `SYNTAX 93.900`, and
+`SYNTAX 91.999`. A name that is no variable name raises `SYNTAX 93.985`, and
 nothing is assigned. The program sees the new values when the command is over,
 and the handler at once.
 
@@ -584,9 +584,9 @@ caller~setVar('a') 93.901
 caller~'[]='('a') 93.901
 caller~setVar 93.901
 caller~setVar('a', 1, 2) 93.902
-caller~setVar('1x', 1) 93.900
-caller~'[]='(1, '1x') 93.900
-caller~setVar('', 1) 93.900
+caller~setVar('1x', 1) 93.985
+caller~'[]='(1, '1x') 93.985
+caller~setVar('', 1) 93.985
 caller~setVar(, 1) 93.903
 caller~'[]='(, 'x') 93.903
 caller~setVar('x', ) 93.901
@@ -646,7 +646,7 @@ bad: say x condition('o')~code
 0 A 0 S.1 two 0
 caller~dropVar 93.901
 caller~dropVar('a', 'b') 93.902
-caller~dropVar('1x') 93.900
+caller~dropVar('1x') 93.985
 x = caller~dropVar('b') 91.999
 LIT LIT VAR LIT S.1 two VAR T.1 T.9
 ```
@@ -711,7 +711,7 @@ The target is the same when both redirections name the same stem, the same
 stream, or the same object, whether either appends or replaces. `S` is `0` when
 only one of them is redirected. `which` is required (`SYNTAX 88.901`) and one
 more argument raises `SYNTAX 88.922`. A `which` that starts with another letter
-or has none, the null string and a number among them, raises `SYNTAX 93.900`.
+or has none, the null string and a number among them, raises `SYNTAX 93.914`.
 An object that is not a string and answers no string to `request` with
 `STRING`, `.nil` and an `Object` among them, raises `SYNTAX 88.909`. A call
 with more than one of these faults, such as `isRedirected(.nil, 1)`, raises the
@@ -779,9 +779,9 @@ two objects        I 0 O 1 E 1 S 0 words 0 1 1 0 0
 all                I 1 O 1 E 1 S 0 words 1 1 1 0 1
 caller~isRedirected => 88.901
 caller~isRedirected('I', 1) => 88.922
-caller~isRedirected('') => 93.900
-caller~isRedirected('X') => 93.900
-caller~isRedirected(1) => 93.900
+caller~isRedirected('') => 93.914
+caller~isRedirected('X') => 93.914
+caller~isRedirected(1) => 93.914
 caller~isRedirected(.mutablebuffer~new('output')) => 1
 ```
 
@@ -845,7 +845,7 @@ r[class.commandcontext.input]
 `input` answers the [`CommandInput`](commandinput.md) that reads the source of
 `WITH INPUT`, the same object each time it is asked during the command. A
 command that was sent without `WITH INPUT` has no such stream, and `input`
-raises `SYNTAX 98.900`, which
+raises `SYNTAX 98.955`, which
 [`isRedirected('Input')`](r:class.commandcontext.isredirected) tells beforehand.
 Arguments to the method are ignored. The source is read line by line, as [the
 page of the stream](commandinput.md) says; the example reads what `USING` gave.
@@ -877,15 +877,15 @@ bad: say command ':' condition('o')~code
 
 ```output
 with input : CommandInput 1 first second 0
-without input : 98.900
-only output : 98.900
+without input : 98.955
+only output : 98.955
 ```
 
 r[class.commandcontext.output]
 `output` answers the [`CommandOutput`](commandoutput.md) that writes to the
 target of `WITH OUTPUT`, the same object each time it is asked during the
 command. A command that was sent without `WITH OUTPUT` has no such stream, and
-`output` raises `SYNTAX 98.900`, and a handler that is to write anyway uses
+`output` raises `SYNTAX 98.955`, and a handler that is to write anyway uses
 `SAY` or a stream of its own. Arguments to the method are ignored.
 
 ```rexx
@@ -917,14 +917,14 @@ bad: say command ':' condition('o')~code
 ```output
 same object 1 CommandOutput
 2 from a second line
-b : 98.900
+b : 98.955
 0 LIT
 ```
 
 r[class.commandcontext.error]
 `error` answers the [`CommandOutput`](commandoutput.md) that writes to the
 target of `WITH ERROR`, the same object each time it is asked during the
-command, and raises `SYNTAX 98.900` for a command that was sent without
+command, and raises `SYNTAX 98.955` for a command that was sent without
 `WITH ERROR`. It is a different object from the one that `output` answers also
 when both go to the same target; the lines that a handler writes through the
 two go to the target in the order in which it wrote them. Arguments to the
@@ -957,7 +957,7 @@ bad: say command ':' condition('o')~code
 ```output
 0 1 CommandOutput
 3 one two three
-b : 98.900
+b : 98.955
 ```
 
 ## Raising conditions
@@ -1004,7 +1004,9 @@ call with a wrong number of arguments and a bad `condition`, such as
 `raise('BOGUS')`, raises the error of one of them, as [the precedence
 rule](r:conv.error.precedence) says. A `condition` that is none of the forms
 above, `ANY`, `NONE`, `PROPAGATE`, `USER` with no name or with more than one,
-any other text, the null string and `.nil` among them, raises `SYNTAX 93.900`.
+`SYNTAX` followed by another word, any other text and the null string among
+them, raises `SYNTAX 93.979`, and an object that answers no string to `request`
+with `String`, `.nil` among them, raises `SYNTAX 93.938`.
 A call that raises an error does not use up the command's one condition, which
 [the second rule](r:class.commandcontext.raise.once) says.
 
@@ -1178,15 +1180,15 @@ raise('ERROR') 93.901
 raise(, 1) 93.903
 raise('ERROR', , 'text') 93.903
 raise('ERROR', 1, 'd', 'a', 'x') 93.902
-raise('FOO', 1) 93.900
-raise('ANY', 1) 93.900
-raise('NONE', 1) 93.900
-raise('PROPAGATE', 1) 93.900
-raise('USER', 1) 93.900
-raise('USER a b', 1) 93.900
-raise('', 1) 93.900
-raise(.nil, 1) 93.900
-raise('SYNTAX', 98.900, 1, 2) 93.900
+raise('FOO', 1) 93.979
+raise('ANY', 1) 93.979
+raise('NONE', 1) 93.979
+raise('PROPAGATE', 1) 93.979
+raise('USER', 1) 93.979
+raise('USER a b', 1) 93.979
+raise('', 1) 93.979
+raise(.nil, 1) 93.938
+raise('SYNTAX', 98.900, 1, 2) 93.902
 raiseError 93.901
 raiseFailure 93.901
 raiseError(1, 2) 93.902
@@ -1318,8 +1320,7 @@ went on 2
 r[class.commandcontext.raise.syntax]
 `raise('SYNTAX', code, additional)` makes the command raise a `SYNTAX` error
 instead of the conditions of [the first form](r:class.commandcontext.raise), and
-it takes at most three arguments, so that a fourth makes the call the first
-form, which refuses `SYNTAX` with `SYNTAX 93.900`. The error is raised in the
+it takes at most three arguments: a fourth raises `SYNTAX 93.902`. The error is raised in the
 code that sent the command, at the clause that sent it, when `command` returns,
 as an error of a built-in function would be: the error number is `code`, the
 clause is the one that holds the position of the error, and no frame of the
@@ -1331,7 +1332,7 @@ for any `SYNTAX` condition. `code` is the number of the error as [a
 digits after the point are one whole number, so `40.003` and `40.03` are the
 error `40.3`, with these differences: the point and a subcode from 1 to 999 are
 required, and the major number is from 1 to 99. A `code` of any other form, `98`
-and `40.0` and `100.1` and `40.1000` and `x` among them, raises `SYNTAX 93.900`
+and `40.0` and `100.1` and `40.1000` and `x` among them, raises `SYNTAX 93.986`
 in the handler and raises nothing in the command. A well formed `code` for which
 no error has a message raises `SYNTAX 98.941` at the clause. Its `ADDITIONAL`
 array contains just that code, written as `major.sub`. For a code that has a
@@ -1340,7 +1341,7 @@ order, and any other object supplies one value, so the `ADDITIONAL` entry of the
 condition is always an `Array`, empty when `additional` is omitted or `.nil`.
 The text of the message is not specified. `code` is required (`SYNTAX 93.901`).
 The method reads a string by its own characters and sends other code objects
-`REQUEST('String')`. If the request gives no string, it raises `93.900` in
+`REQUEST('String')`. If the request gives no string, it raises `93.986` in
 the handler. The object's `STRING` method does not provide a fallback
 ([Deviation 183](r:class.commandcontext.deviation.183)).
 
@@ -1388,15 +1389,15 @@ refused:
 5.5      raised 98.941 98 at line 10 handler in the traceback: 0
   after raise, the handler goes on: 98.900
 98.900   raised 98.900 98 at line 10 handler in the traceback: 0
-  refused 98      93.900
+  refused 98      93.986
 98       went through, rc 0
-  refused 40.0    93.900
+  refused 40.0    93.986
 40.0     went through, rc 0
-  refused 40.1000 93.900
+  refused 40.1000 93.986
 40.1000  went through, rc 0
-  refused 100.1   93.900
+  refused 100.1   93.986
 100.1    went through, rc 0
-  refused x       93.900
+  refused x       93.986
 x        went through, rc 0
 ```
 
@@ -1448,7 +1449,7 @@ exact 98.941 Array 2 a|b
 r[class.commandcontext.raise.once]
 A command raises at most one condition. After a call of `raise`, `raiseError`
 or `raiseFailure` that was accepted, in either form of `raise`, another call
-of any of them for the same command raises `SYNTAX 93.900`, and the first
+of any of them for the same command raises `SYNTAX 98.957`, and the first
 condition stays as it was asked for. A call that raised an error, because its
 arguments were wrong or its condition unknown, asked for nothing, and a good
 call may follow it. The condition is raised in the code that sent the command
@@ -1486,13 +1487,13 @@ bad: say x '=>' condition('o')~code
 ```
 
 ```output
-raise('FOO', 3) => 93.900
+raise('FOO', 3) => 93.979
 raise('ERROR') => 93.901
 raise('ERROR', 4, 'the first') => answered 4
-raise('ERROR', 5, 'the second') => 93.900
-raiseError(6) => 93.900
-raiseFailure(7) => 93.900
-raise('SYNTAX', 98.900) => 93.900
+raise('ERROR', 5, 'the second') => 98.957
+raiseError(6) => 98.957
+raiseFailure(7) => 98.957
+raise('SYNTAX', 98.900) => 98.957
 handler ends
 trap ERROR <the first> 4
 rc 4 1
@@ -1561,9 +1562,9 @@ a stream reads from the same source and writes to the same target, so that a
 line that one reads is not read by the other. A copy keeps its own record of the
 one condition. The record starts as the record of the object that was copied, as
 it is at that time, so that a copy made after the original asked for a condition
-refuses one with `SYNTAX 93.900`. From then on the two are apart: a copy answers
+refuses one with `SYNTAX 98.957`. From then on the two are apart: a copy answers
 `raise`, `raiseError` and `raiseFailure` as the original does, refuses a second
-one with `SYNTAX 93.900`, and does not count against the original, but the
+one with `SYNTAX 98.957`, and does not count against the original, but the
 condition that a copy asks for is never raised, and the command raises only what
 the original asked for. When only a copy asked, what `command` answers is the
 return code. The second example asks for a condition through the copy and
@@ -1646,10 +1647,10 @@ copy-first: rc 2 -1
   trap ERROR <original-first> 1
 original-first: rc 1 1
   first 1
-  second refused 93.900
+  second refused 98.957
 copy-twice: rc 0 0
   first 1
-  second refused 93.900
+  second refused 98.957
   trap ERROR <copy-later> 1
 copy-later: rc 1 1
 ```

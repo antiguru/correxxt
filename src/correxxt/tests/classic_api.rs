@@ -2004,7 +2004,7 @@ fn the_rxsock_group_matches_the_oracles_counts() {
     let outcome = run_group("extensions/rxsock", "socketClass", library_path(false));
     assert_eq!(
         (outcome.ran, outcome.assertions, outcome.failed.len()),
-        (30, 172, 0),
+        (30, 173, 0),
         "{}",
         outcome.stdout
     );
@@ -2265,7 +2265,7 @@ fn decode_condition_info_reports_a_number_description_the_oracle_leaves_out() {
 /// or `NOMETHOD` is an error, `SYNTAX` cannot be raised by name, the call answers the
 /// condition's `RESULT` or else its own return value, the object raised is a copy of the one
 /// given with its `RC` and what a `SYNTAX` code implies, the caller's `::OPTIONS ERROR SYNTAX`
-/// applies, and an object that describes no condition is 93.900. The expected output is the
+/// applies, and an object that describes no condition is 93.983. The expected output is the
 /// oracle's.
 #[test]
 fn raise_condition_and_raise_condition_object_raise_as_the_oracle_does() {
@@ -2284,7 +2284,7 @@ fn raise_condition_and_raise_condition_object_raise_as_the_oracle_does() {
          nomS2 SYNTAX | 97.1 | 97 |  | array 2 receiver | The NIL object | 1 | ⟨97⟩ | ⟨97.1¦an Array¦FOO⟩\n\
          userS NIL\n\
          continue 1\n\
-         syntaxX SYNTAX | 93.900 | 93 |  | array 1 RaiseCondition cannot raise a SYNTAX condition; use RaiseException or RaiseConditionObject | The NIL object | 1 | ⟨93⟩ | ⟨93.900¦RaiseCondition cannot raise a SYNTAX condition; use RaiseException or RaiseConditionObject⟩\n\
+         syntaxX SYNTAX | 93.984 | 93 |  | array 0 The NIL object | The NIL object | 1 | ⟨93⟩ | ⟨93.984⟩\n\
          ret1 0\n\
          ret2 7\n\
          ret3 0\n\
@@ -2305,10 +2305,10 @@ fn raise_condition_and_raise_condition_object_raise_as_the_oracle_does() {
          opt2 NIL\n\
          err1 SYNTAX | 93.911 | 93 |  | array 1 1 | The NIL object | 1 | ⟨93⟩ | ⟨93.911¦1⟩\n\
          err2 SYNTAX | 93.948 | 93 |  | array 2 1 | The NIL object | 1 | ⟨93⟩ | ⟨93.948¦1¦Directory⟩\n\
-         err3 SYNTAX | 93.900 | 93 |  | array 1 the condition object has no CONDITION name | The NIL object | 1 | ⟨93⟩ | ⟨93.900¦the condition object has no CONDITION name⟩\n\
-         err4 SYNTAX | 93.900 | 93 |  | array 1 the CODE of a SYNTAX condition object must be a valid error number | The NIL object | 1 | ⟨93⟩ | ⟨93.900¦the CODE of a SYNTAX condition object must be a valid error number⟩\n\
-         err5 SYNTAX | 93.900 | 93 |  | array 1 the CODE of a SYNTAX condition object must be a valid error number | The NIL object | 1 | ⟨93⟩ | ⟨93.900¦the CODE of a SYNTAX condition object must be a valid error number⟩\n\
-         err6 SYNTAX | 93.900 | 93 |  | array 1 the ADDITIONAL of a SYNTAX condition object must be an array | The NIL object | 1 | ⟨93⟩ | ⟨93.900¦the ADDITIONAL of a SYNTAX condition object must be an array⟩\n"
+         err3 SYNTAX | 93.983 | 93 |  | array 2 CONDITION | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CONDITION¦a string⟩\n\
+         err4 SYNTAX | 93.983 | 93 |  | array 2 CODE | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CODE¦a valid error number for a SYNTAX condition⟩\n\
+         err5 SYNTAX | 93.983 | 93 |  | array 2 CODE | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦CODE¦a valid error number for a SYNTAX condition⟩\n\
+         err6 SYNTAX | 93.983 | 93 |  | array 2 ADDITIONAL | The NIL object | 1 | ⟨93⟩ | ⟨93.983¦ADDITIONAL¦an array for a SYNTAX condition⟩\n"
         )
     );
 }

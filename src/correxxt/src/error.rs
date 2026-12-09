@@ -1254,17 +1254,77 @@ impl Raised {
         Raised::syntax(93, 900, vec![text.as_bytes().to_vec()])
     }
 
+    /// 93.979: a condition name that the raise or throw it was given to does
+    /// not accept. `found` is the name as given.
+    pub(crate) fn invalid_condition_name(found: &[u8]) -> Raised {
+        Raised::syntax(93, 979, vec![found.to_vec()])
+    }
+
+    /// 93.980: a condition that carries a return code thrown without one.
+    pub(crate) fn condition_rc_missing(condition: &[u8]) -> Raised {
+        Raised::syntax(93, 980, vec![condition.to_vec()])
+    }
+
+    /// 93.981: a condition that carries no return code thrown with one.
+    pub(crate) fn condition_rc_extra(condition: &[u8]) -> Raised {
+        Raised::syntax(93, 981, vec![condition.to_vec()])
+    }
+
+    /// 93.982: a condition description that is not a string. `found` is the
+    /// object's string value.
+    pub(crate) fn condition_description_not_string(found: &[u8]) -> Raised {
+        Raised::syntax(93, 982, vec![found.to_vec()])
+    }
+
+    /// 93.983: an entry of a condition object that does not hold what the
+    /// condition needs. `entry` names the entry and `wanted` what it must be.
+    fn condition_object_entry(entry: &str, wanted: &str) -> Raised {
+        Raised::syntax(
+            93,
+            983,
+            vec![entry.as_bytes().to_vec(), wanted.as_bytes().to_vec()],
+        )
+    }
+
+    /// 93.983 for a condition object whose `CONDITION` is not a string.
+    pub(crate) fn condition_object_no_name() -> Raised {
+        Raised::condition_object_entry("CONDITION", "a string")
+    }
+
+    /// 93.983 for a `SYNTAX` condition object whose `CODE` is not a string
+    /// naming a valid error number.
+    pub(crate) fn syntax_condition_code() -> Raised {
+        Raised::condition_object_entry("CODE", "a valid error number for a SYNTAX condition")
+    }
+
+    /// 93.983 for a `SYNTAX` condition object whose `ADDITIONAL` is not an
+    /// `Array`.
+    pub(crate) fn syntax_condition_additional() -> Raised {
+        Raised::condition_object_entry("ADDITIONAL", "an array for a SYNTAX condition")
+    }
+
+    /// 93.984: `RaiseCondition` asked for a `SYNTAX` condition, which needs an
+    /// error number it has no way to give.
+    pub(crate) fn raise_condition_syntax() -> Raised {
+        Raised::syntax(93, 984, Vec::new())
+    }
+
+    /// 93.985: a name given for a variable that is not a variable's name.
+    pub(crate) fn invalid_variable_name(found: &[u8]) -> Raised {
+        Raised::syntax(93, 985, vec![found.to_vec()])
+    }
+
+    /// 98.954: a `CommandContext` used after its command ended, or from an
+    /// activity other than its command's. `when` says which.
+    pub(crate) fn command_context_unusable(when: &str) -> Raised {
+        Raised::syntax(98, 954, vec![when.as_bytes().to_vec()])
+    }
+
     /// 98.907: a native method run on a receiver of a kind it cannot work
     /// on, reached by borrowing the method onto an object of another class.
     /// `class` names the class, or classes, the receiver has to be one of.
     pub(crate) fn receiver_kind(class: &str) -> Raised {
         Raised::syntax(98, 907, vec![class.as_bytes().to_vec()])
-    }
-
-    /// 98.900: `Error_Execution_user_defined`, whose whole message the raise
-    /// site supplies.
-    pub(crate) fn execution_user_defined(text: &str) -> Raised {
-        Raised::syntax(98, 900, vec![text.as_bytes().to_vec()])
     }
 
     /// 98.994: the object `SUPPLIER` answered for a methods argument is not a

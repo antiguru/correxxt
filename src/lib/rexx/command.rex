@@ -23,15 +23,16 @@
 
 -- r[class.commandhandler.register], r[class.commandhandler.name],
 -- r[class.commandhandler.register.sends]: the name is read first, then the
--- handler is asked isA, once.
+-- handler is asked isA, once; `.nil` is told apart without a send to it.
 ::method register class
   use strict arg name, handler
   if name~isInstanceOf(.string) then name = name~makeString:.string
   else name = name~request('String')
-  if name == .nil | \name~isA(.string) then raise syntax 93.900 array('name')
-  if name == '' then raise syntax 93.900 array('name')
+  if name == .nil | \name~isA(.string) then raise syntax 93.911 array(1)
+  if name == '' then raise syntax 93.911 array(1)
+  if .nil == handler then raise syntax 93.903 array(2)
   accepted = handler~isA(.CommandHandler)
-  if accepted \== 1 then raise syntax 93.900 array('handler')
+  if accepted \== 1 then raise syntax 93.948 array(2, 'CommandHandler')
   return self~!register(name, handler)
 
 -- r[class.commandhandler.deregister]
@@ -39,10 +40,9 @@
   use strict arg name
   if name~isInstanceOf(.string) then name = name~makeString:.string
   else name = name~request('String')
-  if name == .nil | \name~isA(.string) then raise syntax 93.900 array('name')
-  if name == '' then raise syntax 93.900 array('name')
-  if self~handler(name) == .nil then raise syntax 93.900,
-    array('deregister: there is no command environment named' name)
+  if name == .nil | \name~isA(.string) then raise syntax 93.911 array(1)
+  if name == '' then raise syntax 93.911 array(1)
+  if self~handler(name) == .nil then raise syntax 98.956 array(name)
   return self~!deregister(name)
 
 
@@ -88,7 +88,7 @@
   use arg name
   if name~isInstanceOf(.string) then name = name~makeString:.string
   else name = name~request('String')
-  if name == .nil | \name~isA(.string) then raise syntax 93.900 array('name')
+  if name == .nil | \name~isA(.string) then raise syntax 93.985 array(arg(1))
   return name
 
 -- The text of a variable that has no value: its name in upper case, with
@@ -151,7 +151,7 @@
 ::method input
   expose cself inStream
   if inStream \== .nil then return inStream
-  if \self~isRedirected('Input') then raise syntax 98.900 array('input')
+  if \self~isRedirected('Input') then raise syntax 98.955 array('INPUT', 'Input')
   inStream = .CommandInput~new(cself)
   return inStream
 
@@ -159,7 +159,7 @@
 ::method output
   expose cself outStream
   if outStream \== .nil then return outStream
-  if \self~isRedirected('Output') then raise syntax 98.900 array('output')
+  if \self~isRedirected('Output') then raise syntax 98.955 array('OUTPUT', 'Output')
   outStream = .CommandOutput~new(cself, 'O')
   return outStream
 
@@ -167,7 +167,7 @@
 ::method error
   expose cself errStream
   if errStream \== .nil then return errStream
-  if \self~isRedirected('Error') then raise syntax 98.900 array('error')
+  if \self~isRedirected('Error') then raise syntax 98.955 array('ERROR', 'Error')
   errStream = .CommandOutput~new(cself, 'E')
   return errStream
 
@@ -184,38 +184,38 @@
   expose pending
   use strict arg condition, rc, description = .nil, additional = .nil
   self~!check
-  if condition~isInstanceOf(.string) then kind = condition~makeString:.string
-  else kind = condition~request('String')
-  if kind == .nil | \kind~isA(.string) then raise syntax 93.900 array('condition')
-  kind = space(translate(kind, ' ', '09'x), 1)~upper
+  if pending \== .nil then raise syntax 98.957
+  if condition~isInstanceOf(.string) then given = condition~makeString:.string
+  else given = condition~request('String')
+  if given == .nil | \given~isA(.string) then raise syntax 93.938 array(1)
+  kind = space(translate(given, ' ', '09'x), 1)~upper
   wordcount = kind~words
   select
     when wordcount = 1 & 'ERROR FAILURE HALT LOSTDIGITS NOMETHOD NOSTRING NOTREADY NOVALUE'~wordpos(kind) > 0 then nop
     when wordcount = 2 & kind~word(1) == 'USER' then nop
-    when kind == 'SYNTAX' & \arg(4, 'E') then do
+    when kind == 'SYNTAX' then do
+      if arg(4, 'E') then raise syntax 93.902 array(3)
       -- The second form: `description` holds `additional`.
       -- The number is major * 1000 + minor, as the interpreter reads it.
       if rc~isInstanceOf(.string) then text = rc~makeString:.string
       else text = rc~request('String')
-      if text == .nil | \text~isA(.string) then raise syntax 93.900 array('code')
+      if text == .nil | \text~isA(.string) then raise syntax 93.986 array(2, rc)
       parse value text with major '.' minor
-      if text~countStr('.') \= 1 then raise syntax 93.900 array('code')
-      if major == '' | verify(major, '0123456789') > 0 then raise syntax 93.900 array('code')
-      if minor == '' | verify(minor, '0123456789') > 0 then raise syntax 93.900 array('code')
+      if text~countStr('.') \= 1 then raise syntax 93.986 array(2, text)
+      if major == '' | verify(major, '0123456789') > 0 then raise syntax 93.986 array(2, text)
+      if minor == '' | verify(minor, '0123456789') > 0 then raise syntax 93.986 array(2, text)
       major = major~strip('L', '0')
       minor = minor~strip('L', '0')
-      if major == '' | major~length > 2 then raise syntax 93.900 array('code')
-      if minor == '' | minor~length > 3 then raise syntax 93.900 array('code')
+      if major == '' | major~length > 2 then raise syntax 93.986 array(2, text)
+      if minor == '' | minor~length > 3 then raise syntax 93.986 array(2, text)
       number = major * 1000 + minor
-      if pending \== .nil then raise syntax 93.900 array('condition')
       if description == .nil then description = .array~new
       else if \description~isA(.array) then description = .array~of(description)
       pending = .array~of('SYNTAX', number, .nil, description)
       return rc
     end
-    otherwise raise syntax 93.900 array('condition')
+    otherwise raise syntax 93.979 array(given)
   end
-  if pending \== .nil then raise syntax 93.900 array('condition')
   pending = .array~of(kind, rc, description, additional)
   return rc
 
@@ -246,7 +246,7 @@
 -- Takes the next line of the command's input into the queue and answers its
 -- length with the line end, or 0 when the input is all taken. Asking the
 -- command is also how a stream finds out that its command is over: then the
--- stream raises SYNTAX 98.900. Text that is already in `q` or `buf` is read
+-- stream raises SYNTAX 98.954. Text that is already in `q` or `buf` is read
 -- without asking (r[class.commandinput.valid]).
 ::method '!nextline' private
   expose q

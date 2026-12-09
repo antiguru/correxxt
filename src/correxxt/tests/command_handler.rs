@@ -191,9 +191,9 @@ x: return condition("O")~code condition("O")~additional~makeString('l', ',')
                             ERROR 5 exit 5\n\
                             after 5\n\
                             1 1\n\
-                            z 93.900 isRedirected: the argument must be Input, Output, Error or Same\n\
-                            93.900 deregister: there is no command environment named nosuchname\n\
-                            98.900 this CommandContext belongs to a command that has ended\n";
+                            z 93.914 1,Input, Output, Error, or Same,zz\n\
+                            98.956 nosuchname\n\
+                            98.954 after its command has ended\n";
     let run = scratch("forward");
     std::fs::write(run.join("forward.rex"), PROGRAM).expect("the program");
     let output = run_rexx(&["forward.rex"], &run, None);
@@ -241,4 +241,37 @@ bad:
         String::from_utf8_lossy(&output.stderr),
         expand(&STDERR.replace("{path}", &path.display().to_string()))
     );
+}
+
+/// A `NativeCommandHandler` native run on an object that stands for no native handler raises
+/// 98.907 naming the class, as any borrowed native does (`r[class.object.borrowed-native]`):
+/// `kind` defined on another class, and a context's `!forward` given another object.
+#[test]
+fn a_native_handler_method_on_another_object_raises_98_907() {
+    const PROGRAM: &str = r#".holder~define('K', .NativeCommandHandler~method('KIND'))
+signal on syntax name bad
+say .holder~new~k
+bad: say 'kind' condition('o')~code condition('o')~additional~makeString('l', ',')
+.CommandHandler~register('spec_native_other', .Sender~new)
+address spec_native_other 'x'
+exit
+::class holder
+::class Sender inherit CommandHandler
+::method command
+  use arg command, caller
+  signal on syntax name refused
+  x = caller~'!forward'(.object~new, command)
+  return 0
+refused:
+  say 'forward' condition('o')~code condition('o')~additional~makeString('l', ',')
+  return 0
+"#;
+    // Measured, oracle, exit status 0 and nothing on stderr.
+    const STDOUT: &str = "kind 98.907 NativeCommandHandler\nforward 98.907 NativeCommandHandler\n";
+    let run = scratch("other");
+    std::fs::write(run.join("other.rex"), PROGRAM).expect("the program");
+    let output = run_rexx(&["other.rex"], &run, None);
+    assert_eq!(String::from_utf8_lossy(&output.stdout), STDOUT);
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    assert_eq!(output.status.code(), Some(0), "the exit status");
 }

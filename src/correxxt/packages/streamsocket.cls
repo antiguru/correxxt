@@ -35,7 +35,7 @@
   socket = .Socket~new
   if socket~errno \= 0 then do
     state = 'ERROR'
-    raise syntax 5.900 array('System resources exhausted: Socket' socket~errno)
+    raise syntax 48.001 array('socket (' || socket~errno || ')')
   end
 
 ::method open

@@ -25,7 +25,7 @@ mod collector;
 mod environments;
 
 use collector::collect;
-pub(crate) use environments::{Environments, NATIVE_AT, NativeKind};
+pub(crate) use environments::{COMMAND_ENDED, Environments, NATIVE_AT, NativeKind};
 
 /// A return code's whole-number value under the default precision, or `None`
 /// where it has none, which is what the `+++ "RC(n)"` line is gated on.

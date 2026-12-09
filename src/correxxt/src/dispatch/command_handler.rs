@@ -10,7 +10,7 @@ use super::string::subclass_text;
 use super::{Cleared, class_protocol::new_instance, hash, required_string_argument};
 use crate::activation::ActivationId;
 use crate::builtin::datatype::{SymbolKind, classify};
-use crate::command::NATIVE_AT;
+use crate::command::{COMMAND_ENDED, NATIVE_AT};
 use crate::error::Raised;
 use crate::{Failure, Interp, Loud};
 
@@ -105,7 +105,7 @@ impl Interp {
     }
 
     /// The variable retriever for `name` run against `issuer`: `serve` with
-    /// that activation swapped in as the running one, or 93.900 for a name
+    /// that activation swapped in as the running one, or 93.985 for a name
     /// that is not a variable's.
     fn in_issuer<R>(
         &mut self,
@@ -118,19 +118,10 @@ impl Interp {
             classify(&upper),
             SymbolKind::Name | SymbolKind::Stem | SymbolKind::CompoundName
         ) {
-            let text = format!(
-                "not a Rexx variable name: {}",
-                String::from_utf8_lossy(name)
-            );
-            return Err(Raised::method_user_defined(&text).into());
+            return Err(Raised::invalid_variable_name(name).into());
         }
         self.in_activation(issuer, |interp| serve(interp, &upper))
-            .ok_or_else(|| {
-                Raised::execution_user_defined(
-                    "this CommandContext belongs to a command that has ended",
-                )
-                .into()
-            })
+            .ok_or_else(|| Raised::command_context_unusable(COMMAND_ENDED).into())
     }
 }
 
@@ -206,7 +197,7 @@ pub(super) fn deregister(
 /// `cmdcontext_isRedirected(which)`: by its first letter, `Input`, `Output`,
 /// `Error` or `Same`. The checks run in the order of
 /// `r[class.commandcontext.isredirected]`: `which` present (88.901), a string
-/// (88.909), the argument count (88.922), then the letter (93.900).
+/// (88.909), the argument count (88.922), then the letter (93.914).
 pub(super) fn is_redirected(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -235,8 +226,10 @@ pub(super) fn is_redirected(
         Some(b'E') => error,
         Some(b'S') => same,
         _ => {
-            return Err(Raised::method_user_defined(
-                "isRedirected: the argument must be Input, Output, Error or Same",
+            return Err(Raised::method_argument_not_in_list(
+                1,
+                "Input, Output, Error, or Same",
+                &which,
             )
             .into());
         }
@@ -256,7 +249,7 @@ pub(super) fn is_valid(
     flag(interp, running)
 }
 
-/// `cmdcontext_check`: nothing, or the live-state check's 98.900.
+/// `cmdcontext_check`: nothing, or the live-state check's 98.954.
 pub(super) fn check(
     interp: &mut Interp,
     _cleared: Cleared,
@@ -345,12 +338,7 @@ pub(super) fn variables(
     let issuer = interp.command_issuer(at);
     interp
         .in_activation(issuer, |interp| super::context::local_variables(interp, 0))
-        .unwrap_or_else(|| {
-            Err(Raised::execution_user_defined(
-                "this CommandContext belongs to a command that has ended",
-            )
-            .into())
-        })
+        .unwrap_or_else(|| Err(Raised::command_context_unusable(COMMAND_ENDED).into()))
         .map(Some)
 }
 

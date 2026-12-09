@@ -1067,7 +1067,9 @@ The description, where there is one, is a String, a number included
 order, and then a SYNTAX code and its additional object are checked as THROW
 SYNTAX checks them. Where an argument fails a check, the call raises an error
 in the routine or method instead of throwing a condition, and does not return:
-`SYNTAX 93.900` where the name, the RC or the description fails, and the error
+`SYNTAX 93.979` where the name fails, `SYNTAX 93.980` where the RC is missing,
+`SYNTAX 93.981` where an RC is given that the condition does not take,
+`SYNTAX 93.982` where the description fails, and the error
 [THROW SYNTAX](r:instr.throw.number) raises for a code or an additional object
 it does not take.
 
@@ -1089,15 +1091,15 @@ end
 ```
 
 ```output
-93.900 0
-93.900 0
-93.900 0
-93.900 0
-93.900 0
-93.900 0
+93.979 0
+93.979 0
+93.979 0
+93.980 0
+93.981 0
+93.982 0
 33.905 0
 98.940 0
-93.900 0
+93.982 0
 98.939 0
 40.1 1
 ```
@@ -1251,7 +1253,7 @@ f: procedure
 ```output
 again 1 ran on 0
 caught 5 1
-93.900 0
+93.983 0
 ```
 
 ```rexx

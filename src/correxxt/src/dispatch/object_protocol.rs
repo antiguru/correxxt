@@ -1746,7 +1746,7 @@ impl Interp {
     /// from them in `object`, the copy `result` raises and never the object
     /// `errorCondition` answers (`r[class.message.errorcondition.fixed]`),
     /// and a `CODE` that is not a string naming a valid error
-    /// number, or an `ADDITIONAL` that is not an `Array`, is 93.900 here
+    /// number, or an `ADDITIONAL` that is not an `Array`, is 93.983 here
     /// instead (`r[class.message.result.changed]`). A code with no message is
     /// raised as `RAISE SYNTAX` raises it, 98.941.
     pub(crate) fn rebuilt_kept_syntax(
@@ -1764,10 +1764,7 @@ impl Interp {
             })
             .and_then(|code| crate::run::raised::syntax_code(&self.to_text(code)));
         let Some(code) = code else {
-            return Err(Raised::method_user_defined(
-                "the CODE of a SYNTAX condition object must be a valid error number",
-            )
-            .into());
+            return Err(Raised::syntax_condition_code().into());
         };
         let items = match self.condition_entry_held(object, b"ADDITIONAL") {
             // A SYNTAX condition always has the entry: one Rexx code removed
@@ -1780,10 +1777,7 @@ impl Interp {
             Some(additional) => match self.array_slots_of(additional) {
                 Some(items) => items,
                 None => {
-                    return Err(Raised::method_user_defined(
-                        "the ADDITIONAL of a SYNTAX condition object must be an array",
-                    )
-                    .into());
+                    return Err(Raised::syntax_condition_additional().into());
                 }
             },
         };

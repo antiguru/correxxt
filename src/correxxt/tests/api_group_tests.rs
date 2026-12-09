@@ -63,9 +63,12 @@ const RECORDED: &[(&str, bool)] = &[
     ("CONVERSION.TESTISSTRING", true),
     // Deviation 173: expects the oracle's false from `IsString` for `1`.
     ("METHOD.TESTISSTRING01", true),
-    // The text of a 93.900 message is the program's, and its own here
-    // (`r[conv.error.text]`): Throw's argument errors.
+    // The texts of 93.979 to 93.982 differ (`r[conv.error.text]`): Throw's
+    // argument errors.
     ("METHOD.TESTTHROW06", true),
+    // The text of 93.984 differs (`r[conv.error.text]`): `RaiseCondition` of
+    // `SYNTAX`.
+    ("METHOD.TESTRAISECONDITIONSYNTAX", true),
     // The text of 4.901 differs (`r[conv.error.text]`): the uncaught report of
     // a condition native code threw.
     ("METHOD.TESTTHROW07", true),
