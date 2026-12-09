@@ -36,7 +36,13 @@ lib=${REXX_LIB_DIR:-$oracle_root/lib}
 [ -n "$out" ] || out=$(mktemp -d)
 mkdir -p "$out/stage"
 out=$(cd "$out" && pwd)
-PROGRAMS=${PROGRAMS:-$(sed -n '/^PROGRAMS="/,/"$/p' "$here/callgrind.sh" | tr -d '"' | sed 's/^PROGRAMS=//')}
+if [ -z "${PROGRAMS:-}" ]; then
+    # callgrind.sh names the pingpong programs through $PINGPONG; here they
+    # are paths under pingpong/, which prog() resolves.
+    pingpong=$(sed -n 's/^PINGPONG="\(.*\)"$/\1/p' "$here/callgrind.sh")
+    PROGRAMS=$(sed -n '/^PROGRAMS="/,/"$/p' "$here/callgrind.sh" | tr -d '"' | sed 's/^PROGRAMS=//')
+    PROGRAMS=${PROGRAMS//\$PINGPONG/$(printf 'pingpong/%s ' $pingpong)}
+fi
 prog() {
     if [ "$1" = rexxcps ]; then echo "$here/../rexxcps/rexxcps.rex"; else echo "$here/$1.rex"; fi
 }
