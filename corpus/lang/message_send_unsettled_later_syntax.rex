@@ -1,6 +1,6 @@
-/* A send that failed with USER stays unsettled when a SYNTAX that has nothing
-   to do with it later leaves a block with a FINALLY clause in the code that
-   made the send. ooRexx settles the message with that SYNTAX (#1317). */
+/* A send that failed with USER stays unsettled when the code that made it
+   later takes an unrelated SYNTAX condition. The oracle settles the message
+   with that SYNTAX, with or without a block or a FINALLY clause (#1317). */
 o = .t~new
 m = .message~new(o, 'boom')
 do
