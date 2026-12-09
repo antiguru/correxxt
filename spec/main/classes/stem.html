@@ -301,7 +301,9 @@ case counts, <code>01</code> and <code>1</code> are two tails, and blanks stay (
 rule</a>). An index that is not a string is replaced as
 <a href="../conventions.html#r-conv.string.object">the conversion rule</a> says: the answer of its <code>request</code>
 with the argument <code>STRING</code>, and when that is not a string, of its <code>string</code>
-method; so <code>.nil</code> is the tail <code>The NIL object</code>. With no index at all the
+method; so <code>.nil</code> is the tail <code>The NIL object</code>. An index whose <code>string</code> method
+answers an object with no string value is the tail of its default string value,
+as <a href="../conventions.html#r-conv.string.answer">the answer rule</a> says. With no index at all the
 methods name the default of the stem and not a tail.</p>
 <pre><code class="language-rexx">s = .stem~new('N.')
 s['a'] = 1
@@ -333,6 +335,18 @@ say s~allIndexes[1] s['REQ']
   return 'REQ'
 </code></pre>
 <pre><code class="language-output">REQ v
+</code></pre>
+<pre><code class="language-rexx">s = .stem~new('N.')
+s['a NOSTR'] = 'named'
+say s[.nostr~new] s~hasIndex(.nostr~new) s~hasIndex(.nostr~new, 'x')
+s[.nostr~new, 'x'] = 'two'
+say s['a NOSTR.x']
+::class nostr
+::method string
+  return .object~new
+</code></pre>
+<pre><code class="language-output">named 1 0
+two
 </code></pre>
 <pre><code class="language-rexx">s = .stem~new('N.')
 s[] = 'D'
