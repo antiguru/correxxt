@@ -2536,7 +2536,7 @@ pub(crate) fn compile_value(
     let mut registers = Registers::new(widths.registers);
     let mut hints = Hints::new();
     let mut calls = Calls::new();
-    let mut stack = Vec::new();
+    let mut stack = PendingStack::take();
     let echoes_values = !settled || trace.intermediates();
     compile_value_region(
         &mut ops,
