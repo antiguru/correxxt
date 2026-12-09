@@ -884,6 +884,7 @@ fn pass_of(
         if unweighed
             .iter()
             .any(|clauses| clauses.contains(&usize::cast_from(index)))
+            || hands_the_pass_back(code, index)
         {
             idle.push(from..steps.len());
         }
@@ -898,7 +899,9 @@ fn pass_of(
     // pass of this loop, two calls to the host, is.
     // A CATCH clause, and the handlers of the loop being compiled, run only
     // after the driver took a condition or ended the loop, so they cost a
-    // pass nothing.
+    // pass nothing. Nor does a clause that hands the pass back to the driver
+    // (`hands_the_pass_back`), such as the operands of a RAISE on a branch
+    // the loop rarely takes.
     let mut hosted = 0;
     let mut native = 0;
     let mut inner = 0usize;
@@ -1015,6 +1018,32 @@ fn handler_clauses(code: &Code<'_>, do_index: u32) -> Option<Vec<std::ops::Range
         }
     }
     Some(clauses)
+}
+
+/// Whether the clause at instruction `index` gives the loop up to the driver
+/// whenever it runs, so that the passes compiled code speeds up are the ones
+/// that do not run it: a RAISE, which ends the code that holds it
+/// (`r[instr.raise.leave]`), a THROW, which a CATCH clause, a trap or a
+/// caller takes (`r[instr.throw.propagation]`), a SIGNAL to a label, an EXIT
+/// and a RETURN. A loop that runs such a clause on every pass anyway, such as
+/// a THROW that a CATCH clause inside the body takes, leaves its compiled code
+/// and enters it again on each pass; the weighing does not guard against
+/// that, and a body whose other steps outweighed the clause was compiled so
+/// before.
+fn hands_the_pass_back(code: &Code<'_>, index: u32) -> bool {
+    match kind_at(code, index) {
+        Some(
+            InstructionKind::Raise(_)
+            | InstructionKind::Throw(_)
+            | InstructionKind::Exit { .. }
+            | InstructionKind::Return { .. },
+        ) => true,
+        Some(InstructionKind::Signal(signal)) => matches!(
+            **signal,
+            correxxt_parse::Signal::Label(_) | correxxt_parse::Signal::Value(_)
+        ),
+        _ => false,
+    }
 }
 
 /// The `END` of the `DO`, `LOOP` or `SELECT` at instruction `index`.

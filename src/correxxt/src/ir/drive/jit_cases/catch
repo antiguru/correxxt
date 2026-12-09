@@ -395,3 +395,91 @@ say t n f last i
 ----
 8854 3 10000 41.1 10001
 compiled: line 2
+
+# a small hot loop holding a THROW with operands on a branch it rarely takes
+run
+t = 0
+do i = 1 to 10000
+  t = t + i
+  if i = 9500 then throw user stop description ('at' i)
+catch user stop
+  say 'caught' condition('d') t
+end
+say t i
+----
+caught at 9500 45129750
+45129750 9500
+compiled: line 2
+
+# a small hot loop holding a RAISE with operands on a branch it rarely takes
+run
+t = 0
+do i = 1 to 10000
+  t = t + i
+  if i = 9500 then raise syntax 93.900 array('at' i)
+catch syntax
+  say 'caught' condition('o')~code condition('o')~additional[1] t
+end
+say t i
+----
+caught 93.900 at 9500 45129750
+45129750 9500
+compiled: line 2
+
+# a small hot loop holding a RETURN with an expression on a branch it rarely takes
+run
+call f
+say result
+exit
+f:
+  t = 0
+  do i = 1 to 10000
+    t = t + i
+    if i = 9500 then return t ('at' i) copies('-', 3)
+  end
+  return 'not reached'
+----
+45129750 at 9500 ---
+compiled: line 6
+
+# a small hot loop holding a SIGNAL VALUE on a branch it rarely takes
+run
+t = 0
+do i = 1 to 10000
+  t = t + i
+  if i = 9500 then signal value ('DO' || 'NE') || ''
+end
+say 'not reached'
+exit
+done:
+  say t i
+----
+45129750 9500
+compiled: line 2
+
+# a small hot loop holding an EXIT with an expression on a branch it rarely takes
+run
+say f()
+::routine f
+  t = 0
+  do i = 1 to 10000
+    t = t + i
+    if i = 9500 then exit t ('at' i) copies('-', 3)
+  end
+  return 'not reached'
+----
+45129750 at 9500 ---
+compiled: line 4
+
+# a small hot loop holding a SIGNAL to a label on a branch it rarely takes
+run
+do i = 1 to 10000
+  if i = 9500 then signal done
+end
+say 'not reached'
+exit
+done:
+  say i
+----
+9500
+compiled: line 1
