@@ -2,7 +2,7 @@
 //! nothing on top.
 
 mod probe;
-use probe::{probe, probe_in};
+use probe::{probe, probe_in, probe_keyed};
 
 mod store;
 pub(crate) use store::PoolNames;
@@ -153,9 +153,22 @@ fn kind_of_class(interp: &mut Interp, class: ObjRef) -> HashKind {
     kind
 }
 
+#[cfg(test)]
+thread_local! {
+    static KIND_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many times [`kind_of`] has run on this thread.
+#[cfg(test)]
+pub(super) fn kind_reads() -> usize {
+    KIND_READS.with(std::cell::Cell::get)
+}
+
 /// The [`HashKind`] of `receiver`'s class; none of the bits for a value with
 /// no class.
 fn kind_of(interp: &mut Interp, receiver: ObjRef) -> HashKind {
+    #[cfg(test)]
+    KIND_READS.with(|reads| reads.set(reads.get() + 1));
     // An instance's class is in its body, which is where `class_of_value`
     // would find it after classifying the receiver.
     if let Some(Body::Instance { class, .. }) = interp.heap.get(receiver).map(|object| &object.body)
@@ -305,13 +318,19 @@ pub(crate) fn string_keyed(interp: &mut Interp, receiver: ObjRef) -> bool {
 }
 
 fn keys_of(interp: &mut Interp, receiver: ObjRef) -> Keys {
-    let kind = kind_of(interp, receiver);
-    if kind.has(HashKind::STRING_KEYED) {
-        Keys::StringValue
-    } else if kind.has(HashKind::IDENTITY) {
-        Keys::Identity
-    } else {
-        Keys::Equality
+    Keys::of(kind_of(interp, receiver))
+}
+
+impl Keys {
+    /// The key protocol of a class whose [`HashKind`] is `kind`.
+    fn of(kind: HashKind) -> Keys {
+        if kind.has(HashKind::STRING_KEYED) {
+            Keys::StringValue
+        } else if kind.has(HashKind::IDENTITY) {
+            Keys::Identity
+        } else {
+            Keys::Equality
+        }
     }
 }
 
@@ -475,19 +494,27 @@ fn merged_get(
     receiver: ObjRef,
     index: ObjRef,
 ) -> Result<Option<ObjRef>, Failure> {
-    merged_get_with(interp, receiver, index, |interp, name, stored, args| {
-        run_stored_method(interp, receiver, name, stored, args)
-    })
+    let keys = keys_of(interp, receiver);
+    merged_get_with(
+        interp,
+        receiver,
+        keys,
+        index,
+        |interp, name, stored, args| run_stored_method(interp, receiver, name, stored, args),
+    )
 }
 
-/// [`merged_get`], with `run` handling the chosen entry method, if any.
+/// [`merged_get`] for a receiver whose key protocol is `keys`, with `run`
+/// handling the chosen entry method, if any.
 fn merged_get_with(
     interp: &mut Interp,
     receiver: ObjRef,
+    keys: Keys,
     index: ObjRef,
     run: impl FnOnce(&mut Interp, &[u8], ObjRef, &[Option<ObjRef>]) -> Result<ObjRef, Failure>,
 ) -> Result<Option<ObjRef>, Failure> {
-    let (store, found) = probe(interp, receiver, index)?;
+    let store = store_of(interp, receiver)?;
+    let (store, found) = probe_keyed(interp, receiver, CONTENTS, store, index, keys)?;
     if let Some(slot) = found.found() {
         return Ok(Some(item_at(interp, &store, slot)?.unwrap_or(ObjRef::NIL)));
     }
@@ -643,26 +670,36 @@ fn validated_index(
     receiver: ObjRef,
     index: ObjRef,
 ) -> Result<ObjRef, Failure> {
-    if keys_of(interp, receiver) == Keys::StringValue {
+    let keys = keys_of(interp, receiver);
+    validated_index_for(interp, keys, index)
+}
+
+/// [`validated_index`] for a receiver whose key protocol is `keys`.
+fn validated_index_for(interp: &mut Interp, keys: Keys, index: ObjRef) -> Result<ObjRef, Failure> {
+    if keys == Keys::StringValue {
         return super::required_string_named_argument(interp, index, "index");
     }
     Ok(index)
 }
 
-/// `~at` and `[]`: the item under that index, or `.nil`.
+/// `~at` and `[]`: the item under that index, or `.nil`, for a receiver
+/// whose class's [`HashKind`] is `kind`.
 #[inline(always)]
 fn store_at(
     interp: &mut Interp,
     receiver: ObjRef,
+    kind: HashKind,
     args: &[Option<ObjRef>],
     entry_level: Option<&[u8]>,
 ) -> Result<Option<ObjRef>, Failure> {
+    let keys = Keys::of(kind);
     let index = index_argument(args, 1)?;
-    let index = validated_index(interp, receiver, index)?;
+    let index = validated_index_for(interp, keys, index)?;
     let item = match entry_level {
         Some(level) => merged_get_with(
             interp,
             receiver,
+            keys,
             index,
             |interp, name, stored, method_args| {
                 interp.primitive_level(receiver, level, args, |interp| {
@@ -670,7 +707,13 @@ fn store_at(
                 })
             },
         ),
-        None => merged_get(interp, receiver, index),
+        None => merged_get_with(
+            interp,
+            receiver,
+            keys,
+            index,
+            |interp, name, stored, args| run_stored_method(interp, receiver, name, stored, args),
+        ),
     }?;
     Ok(Some(item.unwrap_or(ObjRef::NIL)))
 }
@@ -1294,15 +1337,22 @@ pub(crate) fn holds_owed_entry(interp: &mut Interp, table: ObjRef) -> bool {
     })
 }
 
-/// The `UNKNOWN` entry read, over the store rather than the environment's map.
-pub(super) fn store_entry_read(
+/// The `UNKNOWN` entry read, over the store rather than the environment's
+/// map, for a receiver whose class's [`HashKind`] is `kind`.
+fn store_entry_read(
     interp: &mut Interp,
     receiver: ObjRef,
+    kind: HashKind,
     index: ObjRef,
 ) -> Result<Option<ObjRef>, Failure> {
-    Ok(Some(
-        merged_get(interp, receiver, index)?.unwrap_or(ObjRef::NIL),
-    ))
+    let read = merged_get_with(
+        interp,
+        receiver,
+        Keys::of(kind),
+        index,
+        |interp, name, stored, args| run_stored_method(interp, receiver, name, stored, args),
+    )?;
+    Ok(Some(read.unwrap_or(ObjRef::NIL)))
 }
 
 /// [`store_entry_read`]'s other half.
@@ -1381,11 +1431,13 @@ fn hash_at(
         }
         // String-keyed lookup sends nothing while comparing keys. Only an
         // entry method can need the primitive's level for this index.
+        // Nothing above sent anything, so the receiver's kind is the one
+        // read for it.
         if kind.has(HashKind::STRING_KEYED) {
-            return store_at(interp, receiver, args, Some(name));
+            return store_at(interp, receiver, kind, args, Some(name));
         }
         return interp.deferred_level(receiver, name, args, |interp| {
-            store_at(interp, receiver, args, None)
+            store_at(interp, receiver, kind, args, None)
         });
     }
     let index = hash_index(interp, args, 1)?;
@@ -1403,7 +1455,8 @@ fn leveled_store_at(
     name: &[u8],
 ) -> Result<Option<ObjRef>, Failure> {
     interp.primitive_level(receiver, name, args, |interp| {
-        store_at(interp, receiver, args, None)
+        let kind = kind_of(interp, receiver);
+        store_at(interp, receiver, kind, args, None)
     })
 }
 
@@ -1492,30 +1545,28 @@ pub(super) fn unknown_entry_read(
     receiver: ObjRef,
     name: &[u8],
 ) -> Result<Option<ObjRef>, Failure> {
-    let store = !matches!(
-        interp.heap.get(receiver).map(|object| &object.body),
-        Some(Body::Native(_))
-    ) && owns(interp, receiver);
+    let store = owned_kind(interp, receiver);
     let mut upper = interp.take_result_buffer();
     upper.extend_from_slice(name);
     upper.make_ascii_uppercase();
     entry_read_upper(interp, receiver, upper, store)
 }
 
-/// The entry an upper-cased `name` reads: from the store when `store`, and
-/// otherwise from `NativeObject`'s map.
+/// The entry an upper-cased `name` reads: from the store when `store` holds
+/// the receiver's [`HashKind`], and otherwise from `NativeObject`'s map.
 fn entry_read_upper(
     interp: &mut Interp,
     receiver: ObjRef,
     name: Vec<u8>,
-    store: bool,
+    store: Option<HashKind>,
 ) -> Result<Option<ObjRef>, Failure> {
-    if store {
+    if let Some(kind) = store {
         // Rooted for the write's reason in [`hash_unknown`]: a read may build
-        // the store.
+        // the store. Building the index runs no Rexx code, so the receiver's
+        // kind is still the one read for it.
         let index = interp.text_built(name);
         interp.roots.activity_mut().push_temp(index);
-        return store_entry_read(interp, receiver, index);
+        return store_entry_read(interp, receiver, kind, index);
     }
     Ok(Some(interp.hash_entry_read(receiver, &name)))
 }
@@ -1542,10 +1593,7 @@ pub(super) fn hash_unknown(
     // Measured, a `.Directory` given
     // `setEntry('alpha', 42)` answers `d~alpha` as `42`, and `d~beta = 7`
     // stores under `BETA`.
-    let store = !matches!(
-        interp.heap.get(receiver).map(|object| &object.body),
-        Some(Body::Native(_))
-    ) && owns(interp, receiver);
+    let store = owned_kind(interp, receiver);
     name.make_ascii_uppercase();
     if name.pop_if(|last| *last == b'=').is_none() {
         return entry_read_upper(interp, receiver, name, store);
@@ -1557,7 +1605,7 @@ pub(super) fn hash_unknown(
     else {
         return Err(Loud::entry_method_without_a_value(&index).into());
     };
-    if store {
+    if store.is_some() {
         // **Rooted**: a long name is an object of its own, and putting it in
         // may build or grow the store, which allocates. The caller's frame
         // pops it.

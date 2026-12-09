@@ -578,3 +578,30 @@ fn a_chain_that_loses_its_last_entry_frees_its_slot() {
     // The same index probes the same slots, so it takes the freed one.
     assert_eq!(filed_slots(&mut interp, refilled), [1]);
 }
+
+/// A directory's `[]` read and an entry read through its `UNKNOWN` each read
+/// the receiver's class's kind once.
+#[test]
+fn a_directory_read_reads_the_receivers_kind_once() {
+    let mut interp = Interp::new();
+    let directory = run_returning(&mut interp, "d = .directory~new\nd~put(1, 'A')\nreturn d\n");
+    interp.roots.activity_mut().push_temp(directory);
+    let index = interp.text(b"A");
+    for (name, args) in [(&b"[]"[..], vec![Some(index)]), (&b"A"[..], vec![])] {
+        let before = kind_reads();
+        let caller = interp.caller();
+        let read = interp
+            .send_message(directory, name, None, &args, caller)
+            .expect("the read runs");
+        assert_eq!(
+            read.map(|value| interp.to_text(value).to_vec()),
+            Some(b"1".to_vec())
+        );
+        assert_eq!(
+            kind_reads() - before,
+            1,
+            "{}",
+            String::from_utf8_lossy(name)
+        );
+    }
+}
