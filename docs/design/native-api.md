@@ -210,7 +210,7 @@ Raising and throwing differ, as in ooRexx:
   forwards each to `librexx.so.4`, which it names as `NEEDED` and finds through a `$ORIGIN` rpath.
 * On macOS the two are `librexx.4.dylib` and `librexxapi.4.dylib`, with install names under
   `@rpath`; `librexxapi` records `@loader_path/librexx.4.dylib` as a load command and opens it by
-  that path. `src/api/src/library_names.rs` holds the names of each host.
+  that path. `src/names/src/lib.rs` holds the names of each host.
 * On Windows, `rexxapi.dll` forwards to `rexx.dll` in its own directory.
 * The `rexx` executable loads its companion interpreter library and calls a private,
   versioned CLI entry. A native extension's C API calls then share the CLI's process-local

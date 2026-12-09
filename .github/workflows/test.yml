@@ -388,6 +388,28 @@ jobs:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --locked --workspace --no-deps --lib
 
+  # Every publishable crate builds from its packaged tarball, as the release job publishes it:
+  # no file read from outside the package, and no versioned dev-dependency cycle.
+  packaging:
+    name: packaged crates build
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          # See the doctest job.
+          cache-key: no-submodule
+      - name: Assert the upstream tier is absent
+        # See the build job.
+        run: |
+          rmdir third_party/ooRexx
+          rmdir third_party
+          test ! -e third_party
+          test ! -e build && test ! -L build
+      - run: cargo publish --locked --workspace --dry-run
+
   # The `pinning` feature's reports, which the archive above is not built with: the
   # PinReport witnesses (which Rust frames keep an activity pinned where it parks), the
   # scheduler's unit tests under the feature, and the pinning report over the corpus.
@@ -738,12 +760,12 @@ jobs:
   test:
     name: cargo test # the name branch protection requires; keep it
     if: always()
-    needs: [shard, upstream-tier, msrv-standalone, spec-oracle, attached-stress, bsf4oorexx, doctest, pinning, upstream-interface, clippy, fmt, jit, macos-build, i686-check, i686]
+    needs: [shard, upstream-tier, msrv-standalone, spec-oracle, attached-stress, bsf4oorexx, doctest, pinning, packaging, upstream-interface, clippy, fmt, jit, macos-build, i686-check, i686]
     runs-on: ubuntu-26.04
     steps:
       - name: Every test job succeeded
         run: |
-          echo "shards: ${{ needs.shard.result }}, upstream tier: ${{ needs.upstream-tier.result }}, msrv standalone: ${{ needs.msrv-standalone.result }}, spec oracle: ${{ needs.spec-oracle.result }}, attached stress: ${{ needs.attached-stress.result }}, bsf4oorexx: ${{ needs.bsf4oorexx.result }}, doc tests: ${{ needs.doctest.result }}, pinning: ${{ needs.pinning.result }}, upstream interface: ${{ needs.upstream-interface.result }}, clippy: ${{ needs.clippy.result }}, fmt: ${{ needs.fmt.result }}, jit: ${{ needs.jit.result }}, macOS build: ${{ needs.macos-build.result }}, i686 check: ${{ needs.i686-check.result }}, i686: ${{ needs.i686.result }}"
+          echo "shards: ${{ needs.shard.result }}, upstream tier: ${{ needs.upstream-tier.result }}, msrv standalone: ${{ needs.msrv-standalone.result }}, spec oracle: ${{ needs.spec-oracle.result }}, attached stress: ${{ needs.attached-stress.result }}, bsf4oorexx: ${{ needs.bsf4oorexx.result }}, doc tests: ${{ needs.doctest.result }}, pinning: ${{ needs.pinning.result }}, packaging: ${{ needs.packaging.result }}, upstream interface: ${{ needs.upstream-interface.result }}, clippy: ${{ needs.clippy.result }}, fmt: ${{ needs.fmt.result }}, jit: ${{ needs.jit.result }}, macOS build: ${{ needs.macos-build.result }}, i686 check: ${{ needs.i686-check.result }}, i686: ${{ needs.i686.result }}"
           test "${{ needs.shard.result }}" = success
           test "${{ needs.upstream-tier.result }}" = success
           test "${{ needs.msrv-standalone.result }}" = success
@@ -752,6 +774,7 @@ jobs:
           test "${{ needs.bsf4oorexx.result }}" = success
           test "${{ needs.doctest.result }}" = success
           test "${{ needs.pinning.result }}" = success
+          test "${{ needs.packaging.result }}" = success
           test "${{ needs.upstream-interface.result }}" = success
           test "${{ needs.clippy.result }}" = success
           test "${{ needs.fmt.result }}" = success

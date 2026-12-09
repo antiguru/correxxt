@@ -17,6 +17,7 @@ correxxt-classes = { path = "src/classes", version = "0.1.0" }
 correxxt-core = { path = "src/core", version = "0.1.0" }
 correxxt-inventory = { path = "src/inventory", version = "0.1.0" }
 correxxt-lib = { path = "src/lib", version = "0.1.0" }
+correxxt-names = { path = "src/names", version = "0.1.0" }
 correxxt-num = { path = "src/num", version = "0.1.0" }
 correxxt-oracle = { path = "src/oracle", version = "0.1.0" }
 correxxt-parse = { path = "src/parse", version = "0.1.0" }

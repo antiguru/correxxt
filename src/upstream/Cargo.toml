@@ -6,7 +6,6 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Regenerates and checks the interface tables derived from the pinned ooRexx sources"
-publish = false
 
 [dependencies]
 # Reads the message catalogue.

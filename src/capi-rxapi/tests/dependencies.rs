@@ -22,6 +22,7 @@ const BUILT_FROM: &[&str] = &[
     "correxxt-cast",
     "correxxt-core",
     "correxxt-inventory",
+    "correxxt-names",
     "correxxt-num",
 ];
 

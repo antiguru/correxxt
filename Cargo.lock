@@ -248,6 +248,7 @@ version = "0.1.0"
 dependencies = [
  "correxxt-cast",
  "correxxt-core",
+ "correxxt-names",
  "correxxt-upstream",
  "libc",
  "libloading",
@@ -271,6 +272,7 @@ dependencies = [
  "correxxt",
  "correxxt-api",
  "correxxt-cast",
+ "correxxt-names",
  "libc",
 ]
 
@@ -280,6 +282,7 @@ version = "0.1.0"
 dependencies = [
  "correxxt-api",
  "correxxt-cast",
+ "correxxt-names",
  "libc",
  "serde_json",
  "windows-sys 0.61.2",
@@ -331,6 +334,10 @@ version = "0.1.0"
 dependencies = [
  "correxxt-parse",
 ]
+
+[[package]]
+name = "correxxt-names"
+version = "0.1.0"
 
 [[package]]
 name = "correxxt-num"

@@ -1,0 +1,32 @@
+[workspace]
+# Publish only when the commit on main is a merged release pull request, not on every push.
+release_always = false
+# Every crate shares the workspace version: one changelog, one tag and one GitHub release,
+# all carried by the `correxxt` package below.
+changelog_update = false
+git_tag_enable = false
+git_release_enable = false
+
+[[package]]
+name = "correxxt"
+changelog_update = true
+changelog_path = "./CHANGELOG.md"
+changelog_include = [
+    "correxxt-api",
+    "correxxt-capi",
+    "correxxt-capi-rxapi",
+    "correxxt-cast",
+    "correxxt-classes",
+    "correxxt-core",
+    "correxxt-inventory",
+    "correxxt-lib",
+    "correxxt-names",
+    "correxxt-num",
+    "correxxt-parse",
+    "correxxt-rxapi",
+    "correxxt-upstream",
+]
+git_tag_enable = true
+git_tag_name = "v{{ version }}"
+git_release_enable = true
+git_release_name = "v{{ version }}"
