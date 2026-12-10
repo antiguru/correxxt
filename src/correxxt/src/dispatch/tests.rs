@@ -1583,6 +1583,65 @@ fn a_directory_files_its_indexes_under_the_interpreters_seed() {
     }
 }
 
+/// A `Relation` method that a subclass of `Directory` defines runs on the
+/// directory's string-keyed store (r[class.object.borrowed-native]) and looks
+/// its index up by the store hash the interpreter's seed keys, as the
+/// directory's own `put` filed it: under another seed the index is not found,
+/// and under the first seed it is found again.
+#[test]
+fn a_relation_method_on_a_directory_looks_up_under_the_interpreters_seed() {
+    let mut interp = Interp::new();
+    let first = correxxt_core::HashSeed::new(5, 6);
+    let second = correxxt_core::HashSeed::new(7, 8);
+    interp.hash_seed = first;
+    let send = |interp: &mut Interp, receiver: ObjRef, name: &[u8], args: &[Option<ObjRef>]| {
+        interp
+            .send_message(receiver, name, None, args, no_caller())
+            .expect("the send runs")
+            .expect("the send answers a value")
+    };
+    let directory_class = interp
+        .classes()
+        .lookup("Directory")
+        .expect("Directory is native");
+    let relation_class = interp
+        .classes()
+        .lookup("Relation")
+        .expect("Relation is native");
+    let name = interp.text(b"D");
+    let class = send(&mut interp, directory_class, b"SUBCLASS", &[Some(name)]);
+    let method_name = interp.text(b"ITEMS");
+    let method = send(&mut interp, relation_class, b"METHOD", &[Some(method_name)]);
+    let defined_name = interp.text(b"RELATIONITEMS");
+    interp
+        .send_message(
+            class,
+            b"DEFINE",
+            None,
+            &[Some(defined_name), Some(method)],
+            no_caller(),
+        )
+        .expect("define runs");
+    let directory = send(&mut interp, class, b"NEW", &[]);
+    let item = interp.text(b"item");
+    let index = interp.text(b"abc");
+    interp
+        .send_message(
+            directory,
+            b"PUT",
+            None,
+            &[Some(item), Some(index)],
+            no_caller(),
+        )
+        .expect("put runs");
+    for (seed, expect) in [(first, &b"1"[..]), (second, b"0"), (first, b"1")] {
+        interp.hash_seed = seed;
+        let index = interp.text(b"abc");
+        let answered = send(&mut interp, directory, b"RELATIONITEMS", &[Some(index)]);
+        assert_eq!(interp.to_text(answered).as_ref(), expect);
+    }
+}
+
 /// Keys that all collide under the unkeyed `31 * h + byte` polynomial,
 /// built from the blocks `Aa` and `BB`, which hash alike under it. Under the
 /// keyed hash a string's hash code is, and under the store hash a
