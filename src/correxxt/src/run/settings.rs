@@ -304,8 +304,8 @@ impl Interp {
         ending: impl FnOnce() -> Option<ObjRef>,
         returned: bool,
     ) {
-        // A `RAISE`'s `EXIT` that left no fragment ends with the method or
-        // routine it ended; one from an internal call goes on to its caller.
+        // A `RAISE`'s `EXIT` ends with the method or routine it ended; one
+        // from an internal call goes on to its caller.
         if self.activation().entry != crate::activation::Entry::InternalCall {
             self.activity.exit_raised = false;
         }

@@ -306,8 +306,8 @@ pub(crate) struct Activity {
     /// any of them.
     pub(crate) fragment_depth: usize,
     /// Whether the `EXIT` now leaving clauses came from a `RAISE` rather than
-    /// from an `EXIT` instruction. The `INTERPRET` fragment it leaves takes it,
-    /// and so does the end of the method or routine it ends.
+    /// from an `EXIT` instruction. Every `INTERPRET` fragment it leaves reads
+    /// it, and the end of the method or routine it ends clears it.
     pub(crate) exit_raised: bool,
     /// The activation whose running clause turned interactive tracing on
     /// through a call of the `TRACE` function, so that the clause owes a stop

@@ -919,29 +919,34 @@ fn an_exit_frame_after_a_reply_or_an_exit_in_interpret() {
     );
 }
 
-/// A `RAISE`'s `EXIT` in an `INTERPRET` text, or in an internal routine that
-/// text calls, shows the `INTERPRET` clause at its own indent, as a `RETURN`
-/// there does. One outside any text has closed its blocks, as an `EXIT`
+/// A `RAISE`'s `EXIT` in an `INTERPRET` text, in an internal routine that
+/// text calls, or in a text inside either, shows the outermost `INTERPRET`
+/// clause at its own indent, as a `RETURN` there does. One outside any text has closed its blocks, as an `EXIT`
 /// instruction does, and an `EXIT` instruction in a text that runs later still
 /// shows the `INTERPRET` clause at the level's own indent. The condition is
 /// left untrapped, so each `RAISE` ends its routine with a plain `EXIT`.
 #[test]
 fn an_exit_frame_after_a_raise_exit_in_interpret() {
     let frames = exit_frames(
-        "call r\ncall s\ncall p\ncall q",
+        "call r\ncall s\ncall t\ncall u\ncall p\ncall q",
         "::routine r\n  trace r\n  do 1\n    interpret 'raise user x exit'\n  end\n\
          ::routine s\n  trace r\n  do 1\n    interpret 'call sub'\n  end\n  return\n\
          sub:\n  raise user x exit\n\
+         ::routine t\n  trace r\n  do 1\n    interpret 'call sub'\n  end\n  return\n\
+         sub:\n  interpret 'raise user x exit'\n\
+         ::routine u\n  trace r\n  do 1\n    interpret 'interpret \"raise user x exit\"'\n  end\n\
          ::routine p\n  trace r\n  do 1\n    raise user x exit\n  end\n\
          ::routine q\n  trace r\n  do 1\n    interpret 'exit'\n  end\n",
     );
     assert_eq!(
         frames,
         [
-            "[    30 *-*   interpret 'raise user x exit'] 30",
-            "[    35 *-*   interpret 'call sub'] 35",
-            "[    43 *-* raise user x exit] 43",
-            "[    48 *-* interpret 'exit'] 48",
+            "[    32 *-*   interpret 'raise user x exit'] 32",
+            "[    37 *-*   interpret 'call sub'] 37",
+            "[    45 *-*   interpret 'call sub'] 45",
+            "[    53 *-*   interpret 'interpret \"raise user x exit\"'] 53",
+            "[    58 *-* raise user x exit] 58",
+            "[    63 *-* interpret 'exit'] 63",
         ]
     );
 }
