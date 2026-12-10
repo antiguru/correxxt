@@ -279,6 +279,15 @@ impl Interp {
         });
     }
 
+    /// An EXIT at the current clause still owes a FINALLY in this activation.
+    pub(crate) fn owes_finally_in_activation(&self) -> bool {
+        self.guards_open()
+            && self.activity.frames.iter().any(|frame| {
+                matches!(&frame.kind, FrameKind::Guard(guard)
+                if guard.activation == self.activation().id && guard.finally_owed())
+            })
+    }
+
     /// Whether any guard is open on this activity's frame stack.
     pub(super) fn guards_open(&self) -> bool {
         self.activity.frames.guards_open()

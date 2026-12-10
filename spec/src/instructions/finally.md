@@ -552,6 +552,37 @@ r
 halt 5 HALT
 ```
 
+> If the ERROR handler fails before any EXIT, FINALLY starts with an error
+> pending. The NOTREADY handler's EXIT then raises 98.953 on both interpreters.
+
+```rexx
+do
+  call r
+catch syntax
+  say 'main caught' condition('o')~code
+end
+exit
+::routine r
+address system
+call on notready name n
+call on error name e
+do
+  'exit 3' || left(linein('no-such-file.txt'), 0)
+  say 'not reached'
+finally
+  say 'fin'
+end
+return
+n: say 'n'; exit 5
+e: say 'e'; y = 1 + 'a'; return
+```
+
+```output
+e
+n
+main caught 98.953
+```
+
 r[instr.finally.replace]
 A condition raised in the clause, and not caught inside it, ends the clause:
 what was waiting is discarded, and the new condition goes on from the block
@@ -1123,7 +1154,7 @@ handlers still to be called for the clause where the program, `::ROUTINE` or
 method goes on to call them
 ([`r[cond.traps.call.exit]`](r:cond.traps.call.exit)), and the EXIT completes
 when it reaches its END, with the value of the last EXIT that ran: the first
-example below ends with code 6. Where one of those handlers raises an error
+example below ends with code 5. Where one of those handlers raises an error
 that the activation does not take, the FINALLY clause runs before the error
 goes on to the caller, or ends the program in the main program,
 ([`r[cond.traps.call.exit.syntax]`](r:cond.traps.call.exit.syntax)), as the
@@ -1132,8 +1163,8 @@ same. Where one is, it calls the rest from the FINALLY clause as it starts, as
 for a condition that leaves the block
 ([the handlers rule](r:instr.finally.handlers)), so an EXIT in one raises
 `SYNTAX 98.953` and an error one raises ends the FINALLY clause before its
-first instruction: for the first example it prints `n` and `e` and ends with
-error 98.953, and for the second it prints `n`, `e` and `main caught 41.1`. In
+first instruction: for the first example it prints `e` and `n` and ends with
+error 98.953, and for the second it prints `e`, `n` and `main caught 41.1`. In
 an internal routine, or where the whole block is in the text of an INTERPRET,
 the rest are not called, and the FINALLY clause runs before the EXIT ends the
 program, as the third and fourth examples show; ooRexx calls the rest there
@@ -1157,9 +1188,9 @@ n: say 'n'; exit 5
 e: say 'e'; exit 6
 ```
 
-```output rc=6
-n
+```output rc=5
 e
+n
 fin
 ```
 
@@ -1181,13 +1212,13 @@ finally
   say 'fin'
 end
 return
-n: say 'n'; exit 5
-e: say 'e'; y = 1 + 'a'; return
+n: say 'n'; y = 1 + 'a'; return
+e: say 'e'; exit 5
 ```
 
 ```output
-n
 e
+n
 fin
 main caught 41.1
 ```
@@ -1211,8 +1242,8 @@ n: say 'n'; exit 5
 e: say 'e'; exit 6
 ```
 
-```output rc=5
-n
+```output rc=6
+e
 fin
 ```
 
@@ -1227,7 +1258,36 @@ n: say 'n'; exit 5
 e: say 'e'; exit 6
 ```
 
-```output rc=5
+```output rc=6
+e
+fin
+```
+
+> The last EXIT result is also returned from a method after its FINALLY runs.
+
+```rexx
+say .worker~new~run
+exit
+::class worker
+::method run
+address system
+call on notready name n
+call on error name e
+do
+  'exit 3' || left(linein('no-such-file.txt'), 0)
+  say 'not reached'
+finally
+  say 'fin'
+end
+say 'after'
+exit
+n: say 'n'; exit 5
+e: say 'e'; exit 6
+```
+
+```output
+e
 n
 fin
+5
 ```

@@ -185,7 +185,7 @@ pub(crate) struct HandlerExit(Option<ObjRef>);
 
 impl HandlerExit {
     /// The value the handler exited with.
-    pub(crate) fn value(self) -> Option<ObjRef> {
+    pub(crate) fn value(&self) -> Option<ObjRef> {
         self.0
     }
 
