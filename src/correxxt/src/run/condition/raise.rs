@@ -457,7 +457,7 @@ impl Interp {
     /// condition that fails here is on its way to the caller's `SIGNAL ON`
     /// trap or CATCH clause, and stands (`r[env.security.stream.close.taken]`).
     /// An `EXIT` it ends with is marked as a `RAISE`'s
-    /// ([`Activity::exit_raised`](crate::activity::Activity::exit_raised)).
+    /// ([`ActivationCold::exit_raised`](crate::activation::ActivationCold::exit_raised)).
     fn raise_held(
         &mut self,
         raise: &Raise,
@@ -466,7 +466,7 @@ impl Interp {
     ) -> Result<Flow, Failure> {
         let mut raised = self.raise_held_unmarked(raise, held, thrown);
         if matches!(raised, Ok(Flow::Exit(_))) {
-            self.activity.exit_raised = true;
+            self.activation_mut().cold_mut().exit_raised = true;
         }
         // A `PROPAGATE` marks what it passes on itself, in `raise_propagate`.
         if let Err(Failure::Raised(failure)) = &mut raised

@@ -304,11 +304,6 @@ impl Interp {
         ending: impl FnOnce() -> Option<ObjRef>,
         returned: bool,
     ) {
-        // A `RAISE`'s `EXIT` ends with the method or routine it ended; one
-        // from an internal call goes on to its caller.
-        if self.activation().entry != crate::activation::Entry::InternalCall {
-            self.activity.exit_raised = false;
-        }
         let entry = self.activation().trace_entry;
         if !matches!(entry, TraceEntry::Done | TraceEntry::External) {
             return;
@@ -342,9 +337,10 @@ impl Interp {
         // A body that returned, exited or ran off its end has closed its
         // blocks, so the `<I<` line's frame shows its clause at the level's
         // own indent. A failure leaves the clause at the indent it failed at,
-        // a `RETURN`, or a `RAISE`'s `EXIT`, in an `INTERPRET` fragment at the
-        // `INTERPRET` clause's, and a `REPLY`, whose body has not ended, at the
-        // `REPLY`'s own.
+        // a `RETURN` in an `INTERPRET` fragment, or a `RAISE`'s `EXIT` that
+        // left a fragment or an internal call, at the `INTERPRET` or calling
+        // clause's, and a `REPLY`, whose body has not ended, at the `REPLY`'s
+        // own.
         let in_fragment = self
             .activation()
             .cold

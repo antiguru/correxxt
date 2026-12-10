@@ -1238,6 +1238,17 @@ impl Interp {
                 }
             }
             TailKind::Label | TailKind::Routine => {
+                // A `RAISE`'s `EXIT` that ends an internal call goes on to end
+                // the caller, which it leaves stopped on the calling clause as
+                // that call's `RETURN` would.
+                if kind == TailKind::Label
+                    && matches!(ended, Ok(Ended::Exited(_)) | Err(Failure::Exited(_)))
+                    && callee.cold.as_deref().is_some_and(|cold| cold.exit_raised)
+                {
+                    let cold = self.activation_mut().cold_mut();
+                    cold.exit_raised = true;
+                    cold.ended_in_fragment = true;
+                }
                 // **The two halves of "was the pool shared" are one bool, and
                 // both are needed.** A `PROCEDURE` callee pushed a frame of its
                 // own, so that frame is popped here -- on the error path as

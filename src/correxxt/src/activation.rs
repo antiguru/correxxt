@@ -696,11 +696,16 @@ pub(crate) struct ActivationCold {
     /// reaches it (`r[instr.signal.ends]`). `None` when the run last landed
     /// outside every block, or never did.
     pub(crate) landed_at: Option<usize>,
-    /// Whether a `RETURN`, or a `RAISE`'s `EXIT`, in an `INTERPRET` fragment
-    /// ended this activation, which leaves it stopped on the `INTERPRET`
-    /// clause at that clause's indent, where a body's own `RETURN`, and an
-    /// `EXIT` instruction anywhere, has closed its blocks.
+    /// Whether a `RETURN` in an `INTERPRET` fragment, or a `RAISE`'s `EXIT`
+    /// that left a fragment or an internal call, ended this activation. That
+    /// leaves it stopped on the `INTERPRET` or calling clause at that clause's
+    /// indent, where a body's own `RETURN`, and an `EXIT` instruction
+    /// anywhere, has closed its blocks.
     pub(crate) ended_in_fragment: bool,
+    /// Whether the `EXIT` now ending this activation came from a `RAISE`
+    /// rather than from an `EXIT` instruction: a `RAISE` run here, or one that
+    /// ended an internal call made from here.
+    pub(crate) exit_raised: bool,
 }
 
 /// A `USE LOCAL` method's object pool and the names it keeps local.
@@ -1311,8 +1316,9 @@ impl Activation {
             delayed,
             // A clause index.
             landed_at: _,
-            // A flag.
+            // Flags.
             ended_in_fragment: _,
+            exit_raised: _,
         }) = cold.as_deref()
         {
             if let Some(TrappedCondition {

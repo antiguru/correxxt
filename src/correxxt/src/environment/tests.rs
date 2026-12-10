@@ -919,35 +919,48 @@ fn an_exit_frame_after_a_reply_or_an_exit_in_interpret() {
     );
 }
 
-/// A `RAISE`'s `EXIT` in an `INTERPRET` text, in an internal routine that
-/// text calls, or in a text inside either, shows the outermost `INTERPRET`
-/// clause at its own indent, as a `RETURN` there does. One outside any text
-/// has closed its blocks, as an `EXIT` instruction does, and an `EXIT`
-/// instruction in a text that runs later still shows the `INTERPRET` clause at
-/// the level's own indent. The condition is left untrapped, so each `RAISE`
-/// ends its routine with a plain `EXIT`.
+/// A `RAISE`'s `EXIT` in an `INTERPRET` text, in an internal routine or
+/// function a text or the body calls, or in a text inside either, shows the
+/// outermost `INTERPRET` or calling clause at its own indent, as a `RETURN`
+/// there does. One directly in the body has closed its blocks, as an `EXIT`
+/// instruction anywhere does, and an `EXIT` instruction in a text that runs
+/// later still shows the `INTERPRET` clause at the level's own indent. The
+/// condition is left untrapped, so each `RAISE` ends its routine with a plain
+/// `EXIT`.
 #[test]
 fn an_exit_frame_after_a_raise_exit_in_interpret() {
     let frames = exit_frames(
-        "call r\ncall s\ncall t\ncall u\ncall p\ncall q",
+        "call r\ncall s\ncall t\ncall u\ncall a\ncall b\ncall c\ncall d\ncall p\ncall q",
         "::routine r\n  trace r\n  do 1\n    interpret 'raise user x exit'\n  end\n\
          ::routine s\n  trace r\n  do 1\n    interpret 'call sub'\n  end\n  return\n\
          sub:\n  raise user x exit\n\
          ::routine t\n  trace r\n  do 1\n    interpret 'call sub'\n  end\n  return\n\
          sub:\n  interpret 'raise user x exit'\n\
          ::routine u\n  trace r\n  do 1\n    interpret 'interpret \"raise user x exit\"'\n  end\n\
+         ::routine a\n  trace r\n  do 1\n    interpret 'x = f()'\n  end\n  return\n\
+         f:\n  raise user x exit 7\n\
+         ::routine b\n  trace r\n  do 1\n    x = f()\n  end\n  return\n\
+         f:\n  raise user x exit 7\n\
+         ::routine c\n  trace r\n  do 1\n    call sub\n  end\n  return\n\
+         sub:\n  raise user x exit\n\
+         ::routine d\n  trace r\n  do 1\n    x = f()\n  end\n  return\n\
+         f:\n  exit 7\n\
          ::routine p\n  trace r\n  do 1\n    raise user x exit\n  end\n\
          ::routine q\n  trace r\n  do 1\n    interpret 'exit'\n  end\n",
     );
     assert_eq!(
         frames,
         [
-            "[    32 *-*   interpret 'raise user x exit'] 32",
-            "[    37 *-*   interpret 'call sub'] 37",
-            "[    45 *-*   interpret 'call sub'] 45",
-            "[    53 *-*   interpret 'interpret \"raise user x exit\"'] 53",
-            "[    58 *-* raise user x exit] 58",
-            "[    63 *-* interpret 'exit'] 63",
+            "[    36 *-*   interpret 'raise user x exit'] 36",
+            "[    41 *-*   interpret 'call sub'] 41",
+            "[    49 *-*   interpret 'call sub'] 49",
+            "[    57 *-*   interpret 'interpret \"raise user x exit\"'] 57",
+            "[    62 *-*   interpret 'x = f()'] 62",
+            "[    70 *-*   x = f()] 70",
+            "[    78 *-*   call sub] 78",
+            "[    86 *-* x = f()] 86",
+            "[    94 *-* raise user x exit] 94",
+            "[    99 *-* interpret 'exit'] 99",
         ]
     );
 }
