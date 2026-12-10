@@ -1223,6 +1223,10 @@ impl Activation {
 
     /// The cold part, allocated on the first ask.
     pub(crate) fn cold_mut(&mut self) -> &mut ActivationCold {
+        #[cfg(test)]
+        if self.cold.is_none() {
+            crate::ir::drive::count_cold_part();
+        }
         self.cold.get_or_insert_with(Box::default)
     }
 
