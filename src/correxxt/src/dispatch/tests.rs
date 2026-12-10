@@ -1584,10 +1584,13 @@ fn a_directory_files_its_indexes_under_the_interpreters_seed() {
 }
 
 /// A `Relation` method that a subclass of `Directory` defines runs on the
-/// directory's string-keyed store (r[class.object.borrowed-native]) and looks
-/// its index up by the store hash the interpreter's seed keys, as the
-/// directory's own `put` filed it: under another seed the index is not found,
-/// and under the first seed it is found again.
+/// directory's string-keyed store and looks its index up by the store hash the
+/// interpreter's seed keys, as the directory's own `put` filed it: under
+/// another seed the index is not found, and under the first seed it is found
+/// again. That `ITEMS` can work on a `Directory` at all is this
+/// implementation's choice, as the hash stores share a layout; the spec
+/// (r[class.object.borrowed-native]) does not require it, so a ruling that
+/// this receiver raises 98.907 would need another route to the string arm.
 #[test]
 fn a_relation_method_on_a_directory_looks_up_under_the_interpreters_seed() {
     let mut interp = Interp::new();
