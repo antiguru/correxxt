@@ -45,20 +45,19 @@ impl Interp {
     /// The printed indent of the clause at `index` that ended this
     /// activation, as a failed stream close's traceback line and the `<I<`
     /// frame show it. A body that ran off its end has left every block, so it
-    /// is `ran_off`'s indent there. Otherwise it is the indent of
-    /// [`close_indent_clause`]'s clause, with `unwound` saying whether an
-    /// `EXIT` or `RETURN`, or the clause that ran one in a callee or an
-    /// `INTERPRET`, left the blocks holding it (`r[env.security.stream.close]`).
+    /// is `ran_off`'s indent there. Otherwise the `EXIT` or `RETURN`, or the
+    /// clause that ran one in a callee or an `INTERPRET`, has left the blocks
+    /// holding it, and it is the indent of [`close_indent_clause`]'s clause
+    /// (`r[env.security.stream.close]`).
     pub(crate) fn ending_clause_indent(
         &self,
         code: &Code<'_>,
         index: usize,
         ran_off: Option<usize>,
-        unwound: bool,
     ) -> usize {
         match ran_off {
             Some(indent) => indent,
-            None => self.printed_indent(code, close_indent_clause(code, index, unwound)),
+            None => self.printed_indent(code, close_indent_clause(code, index)),
         }
     }
 }

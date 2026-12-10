@@ -4214,12 +4214,7 @@ impl Interp {
                         if ran_off {
                             index = clause_run_last(code, index);
                         }
-                        let indent = self.ending_clause_indent(
-                            code,
-                            index,
-                            ran_off.then_some(0),
-                            matches!(ended, Ok(_) | Err(Failure::Exited(_))),
-                        );
+                        let indent = self.ending_clause_indent(code, index, ran_off.then_some(0));
                         if let Some(instruction) = code.body.instructions.get(index) {
                             self.record_failure_at(source, instruction, indent);
                         }

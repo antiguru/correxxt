@@ -318,7 +318,7 @@ impl Interp {
             symbols: &activation.program.symbols,
             plan: Some(&activation.plan),
         };
-        self.ending_clause_indent(&code, index, ran_off, true)
+        self.ending_clause_indent(&code, index, ran_off)
     }
 
     /// `<I<` on every way a traced routine activation can end, after any

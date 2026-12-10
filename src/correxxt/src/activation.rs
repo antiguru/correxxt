@@ -553,9 +553,10 @@ impl ActivationFlags {
     }
 
     /// An `EXIT` or `RETURN` a FINALLY clause held, or an `EXIT` from a
-    /// `CALL ON` handler or a called routine, has left a block: the level
-    /// ends at the `END` of the outermost block with a FINALLY clause
-    /// (`r[env.security.stream.close]`).
+    /// `CALL ON` handler or a called routine, has left a block: the running
+    /// clause is that block's `END`, but the level ended at the clause that
+    /// left the block, whose line its `<I<` frame and a stream table that
+    /// fails to close report (`r[env.security.stream.close]`).
     pub(crate) fn left_finally(self) -> bool {
         self.0 & Self::LEFT_FINALLY != 0
     }

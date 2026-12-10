@@ -4516,11 +4516,10 @@ pub(crate) fn clause_run_last(code: &Code<'_>, index: usize) -> usize {
 
 /// The clause whose indent a failed stream close's traceback line takes
 /// when the close is reported at `index`: the outermost loop, labelled
-/// block or `SELECT` holding that clause, or the clause itself where none
-/// does. Where an `EXIT` or `RETURN` left the blocks holding it
-/// (`unwound`), a block with CATCH or FINALLY clauses counts as well
+/// block, block with CATCH or FINALLY clauses or `SELECT` holding that
+/// clause, or the clause itself where none does
 /// (`r[env.security.stream.close]`).
-pub(crate) fn close_indent_clause(code: &Code<'_>, index: usize, unwound: bool) -> usize {
+pub(crate) fn close_indent_clause(code: &Code<'_>, index: usize) -> usize {
     code.body.instructions[..index.min(code.body.instructions.len())]
         .iter()
         .enumerate()
@@ -4529,7 +4528,7 @@ pub(crate) fn close_indent_clause(code: &Code<'_>, index: usize, unwound: bool) 
                 block_holds(*at, body.end, index)
                     && (body.kind != LoopKind::Simple
                         || body.label.is_some()
-                        || unwound && body.handlers.is_some())
+                        || body.handlers.is_some())
             }
             InstructionKind::Select { end, .. } => block_holds(*at, *end, index),
             _ => false,

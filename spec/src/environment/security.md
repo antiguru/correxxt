@@ -871,8 +871,8 @@ second, third and tenth examples show. A block with CATCH or FINALLY clauses
 that the `EXIT` or `RETURN` left counts as well, a simple `DO` included, as the
 ninth and eleventh examples show. Where FINALLY clauses ran as the `EXIT` or
 `RETURN` left their blocks, the clause named is still the one that ended the
-owner. The condition's `POSITION` and the owner's
-stack frame name the line of that clause too, as the eleventh example shows.
+owner. The condition's `POSITION` and the owner's stack frame name the line of
+that clause too, as the eleventh example shows.
 Where the `CLOSE` method is Rexx code that fails, its own lines come first in
 the traceback, above the owner's, as the ninth and tenth examples show. Where
 the close replaces an error the owner was ending on, the report, the
