@@ -2558,14 +2558,15 @@ The methods of `File` that use the object's state are `absoluteFile`,
 `isCaseSensitive`, `isDirectory`, `isFile`, `isHidden`, `lastAccessed`,
 `lastAccessed=`, `lastModified`, `lastModified=`, `length`, `list`, `makeDir`,
 `makeString`, `name`, `parent`, `path`, `renameTo`, `setReadOnly`,
-`setWritable` and `string`. Each raises `SYNTAX 98.907` where it runs in a
-scope other than that of `File`, as [the Object rule](r:class.object.deviation.206)
-says, so an instance of a subclass that is given one of them by `setMethod`
-refuses it. `compareTo`, `extension`, `listFiles`, `makeDirs`, `parentFile`,
-`separator` and `pathSeparator` use none of the state and run wherever they are
-given. ooRexx runs the borrowed methods with the variables of the scope they
-run in: given to a plain object, most of them raise `SYNTAX 97.1`, and `path`
-and `string` answer `PATH`.
+`setWritable` and `string`. Each raises `SYNTAX 98.907` where it is given to
+an object that is not a `File`, as [the Object
+rule](r:class.object.deviation.206) says, and an instance of a subclass that
+is given one of them by `setMethod` runs it in the scope of `File`.
+`compareTo`, `extension`, `listFiles`, `makeDirs`, `parentFile`, `separator`
+and `pathSeparator` use none of the state and run wherever they are given.
+ooRexx runs the borrowed methods with the variables of the scope they run in:
+given to a plain object, most of them raise `SYNTAX 97.1`, and `path` and
+`string` answer `PATH`.
 
 ```rexx
 call try .File~method('ABSOLUTEPATH')

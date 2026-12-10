@@ -432,7 +432,7 @@ fn written_state(program: &Program, index: usize) -> Option<bool> {
 /// working: an instance of a subclass, a `Message` whose scope is the class,
 /// a class inheriting the mixins, a `Singleton` class, the collection mixins
 /// copied by `inheritInstanceMethods`, and a stateless method borrowed. The
-/// same method given to the subclass's instance by `setMethod` refuses.
+/// same method given to the subclass's instance by `setMethod` answers too.
 #[test]
 fn the_class_scope_routes_keep_working() {
     let output = run("f = .fsub~new('/tmp')\n\
@@ -450,10 +450,7 @@ fn the_class_scope_routes_keep_working() {
          say .array~of(1, 3, 2)~sortWith(.isub~new(.numericComparator~new))~toString(, ',')\n\
          say .timespan~fromMinutes(61)~hours .datetime~new(2020, 1, 2)~isoDate\n\
          f~sm('N', .file~method('NAME'))\n\
-         signal on syntax\n\
          say f~n\n\
-         exit\n\
-         syntax: say 'SYNTAX' condition('o')~code condition('o')~message\n\
          ::class fsub subclass file\n\
          ::method sm\n\
          \x20 self~setMethod(arg(1), arg(2))\n\
@@ -471,7 +468,7 @@ fn the_class_scope_routes_keep_working() {
          ::class sg metaclass Singleton\n");
     let lines: Vec<&str> = output.lines().collect();
     assert_eq!(
-        lines[..lines.len() - 1],
+        lines,
         [
             "tmp 1 /tmp",
             "tmp",
@@ -484,12 +481,10 @@ fn the_class_scope_routes_keep_working() {
             "ba,ab",
             "3,2,1",
             "1 2020-01-02T00:00:00.000000",
+            "tmp",
         ],
         "{output}"
     );
-    let last = lines.last().copied().unwrap_or_default();
-    assert!(last.starts_with("SYNTAX 98.907 "), "{output}");
-    assert!(last.contains("File"), "the error names the class: {last}");
 }
 
 /// A method that uses no state answers where it is borrowed, as
@@ -517,6 +512,105 @@ fn a_stateless_borrowed_method_answers() {
          \x20 return 'plain'\n",
     );
     assert_eq!(output, "0\nplain\nSYNTAX 98.907\n");
+}
+
+/// A stateful library method borrowed onto an instance of its class or of a
+/// subclass runs in its class's scope and reads the object's state there, by
+/// every route that borrows it: `setMethod` with `FLOAT` and with `OBJECT`,
+/// `run`, `define` on the subclass and `enhanced` on the class and on the
+/// subclass, for a Rexx body, a generated accessor and an `EXTERNAL` method
+/// alike. The same methods given to a plain object still refuse.
+#[test]
+fn a_method_borrowed_onto_its_class_runs_in_its_scope() {
+    let output = run("f = .fsub~new('/tmp')\n\
+         f~sm('N', .file~method('NAME'), 'FLOAT')\n\
+         f~sm('D', .file~method('ISDIRECTORY'), 'OBJECT')\n\
+         f~sm('P', .file~method('PATH'), 'FLOAT')\n\
+         say f~n f~d f~p f~runIt(.file~method('PARENT'))\n\
+         .fsub~define('DN', .file~method('NAME'))\n\
+         say f~dn .fsub~new('/var/log')~dn\n\
+         e = .fsub~enhanced(.directory~of(('E', .file~method('NAME'))), '/etc')\n\
+         g = .file~enhanced(.directory~of(('E', .file~method('NAME'))), '/usr')\n\
+         say e~e g~e\n\
+         s = .ssub~new('/tmp/abc')\n\
+         s~sm('Q', .stream~method('QUALIFY'))\n\
+         say s~q\n\
+         call try 'NAME'\n\
+         call try 'PATH'\n\
+         call try 'QUALIFY', .stream\n\
+         exit\n\
+         try: procedure\n\
+         \x20 use arg name, class = (.file)\n\
+         \x20 o = .object~enhanced(.directory~of(('X', class~method(name))))\n\
+         \x20 signal on syntax\n\
+         \x20 say o~x\n\
+         \x20 return\n\
+         syntax: say name condition('o')~code\n\
+         \x20 return\n\
+         ::class fsub subclass file\n\
+         ::method sm\n\
+         \x20 self~setMethod(arg(1), arg(2), arg(3))\n\
+         ::method runIt\n\
+         \x20 return self~run(arg(1))\n\
+         ::class ssub subclass stream\n\
+         ::method sm\n\
+         \x20 self~setMethod(arg(1), arg(2))\n");
+    assert_eq!(
+        output,
+        "tmp 1 /tmp /\n\
+         tmp log\n\
+         etc usr\n\
+         /tmp/abc\n\
+         NAME 98.907\n\
+         PATH 98.907\n\
+         QUALIFY 98.907\n"
+    );
+}
+
+/// A borrowed method that runs in its class's scope sees `SUPER` behind the
+/// class, as a method the object inherits does: `CircularQueue`'s `queue`,
+/// given to an instance of a subclass that has its own `queue`, passes to
+/// `Queue`'s without running the subclass's, and its `init`, which `define`
+/// gave the subclass, passes to `Queue`'s rather than to its own again. The
+/// subclass's own variables of the same names stay its own: the borrowed
+/// `resize`, `size` and `init` read and write the queue's limit, and the
+/// subclass's methods still read theirs.
+#[test]
+fn a_borrowed_method_sees_super_behind_its_class_and_not_the_subclass_variables() {
+    let output = run("c = .csub~new(2)\n\
+         c~sm('Q', .circularQueue~method('QUEUE'))\n\
+         c~sm('R', .circularQueue~method('RESIZE'))\n\
+         c~sm('S', .circularQueue~method('SIZE'))\n\
+         do i = 1 to 3; c~q(i); end\n\
+         say c~makeArray~toString(, ',')\n\
+         c~r(3)\n\
+         do i = 4 to 5; c~q(i); end\n\
+         say c~makeArray~toString(, ',') c~s c~size\n\
+         say c~limit '|' c~givenLimit\n\
+         .csub~define('REINIT', .circularQueue~method('INIT'))\n\
+         d = .csub~new(2)\n\
+         d~reinit(4)\n\
+         say d~size d~limit\n\
+         ::class csub subclass circularQueue\n\
+         ::method init\n\
+         \x20 expose limit givenLimit\n\
+         \x20 limit = 'own limit'; givenLimit = 'own given'\n\
+         \x20 forward class (super)\n\
+         ::method limit\n\
+         \x20 expose limit\n\
+         \x20 return limit\n\
+         ::method givenLimit\n\
+         \x20 expose givenLimit\n\
+         \x20 return givenLimit\n\
+         ::method queue\n\
+         \x20 say 'own queue' arg(1)\n\
+         \x20 forward class (super)\n\
+         ::method sm\n\
+         \x20 self~setMethod(arg(1), arg(2))\n");
+    assert_eq!(
+        output,
+        "2,3\n3,4,5 3 3\nown limit | own given\n4 own limit\n"
+    );
 }
 
 /// Every library directive the rule checks lies in the file of the class it

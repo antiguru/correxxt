@@ -2030,14 +2030,15 @@ message, where it runs in a scope other than that of `TimeSpan`, as [the rule
 for the library's classes](r:class.object.deviation.206) says ([Deviation
 206](../deviations.md)). Every instance method of the class uses it but
 `makeString` and `/`, which only send messages to the receiver and so run
-wherever they are given, as in ooRexx. The check sends the receiver nothing, and
-an instance of a subclass of `TimeSpan` is a `TimeSpan`: the method runs on it
-as it runs on any span when it is reached through the class, by an ordinary
-send or one to the superclass, and raises the error where it runs in another
-scope, as when `define` gave it to the subclass or `setMethod` to one of the
-subclass's instances, as the third example shows; ooRexx raises `SYNTAX 40.11`
-and `97.1` for its two borrowed methods. The
-methods of the class itself, such as `fromDays`, are not checked. ooRexx reads
+wherever they are given, as in ooRexx. The check sends the receiver nothing,
+and an instance of a subclass of `TimeSpan` is a `TimeSpan`: the method runs on
+it in the scope of `TimeSpan`, as it runs on any span, both where it is reached
+through the class, by an ordinary send or one to the superclass, and where
+`define` gave it to the subclass or `setMethod` to one of the subclass's
+instances, as the third example shows; ooRexx raises `SYNTAX 40.11` for the
+borrowed `hours`, `97.1` for `am` sent to the span made before `define` ran,
+and `41.1` for `am` sent to one made after. The methods of the class itself,
+such as `fromDays`, are not checked. ooRexx reads
 such a receiver as a span: most of the methods raise one of `SYNTAX 40.11`,
 `41.1`, `88.914`, `93.943`, `93.948` and `97.1` from inside the class, and
 `totalMicroseconds`, `compareTo` and `hashCode` answer with no error.
@@ -2101,6 +2102,7 @@ s~borrow('H', .timespan~method('HOURS'))
 call show 's~h'
 .st~define('AM', .timespan~method('ADDMINUTES'))
 call show 's~am(1)'
+call show '.st~fromMinutes(301)~am(1)'
 exit
 show:
   signal on syntax name failed
@@ -2119,6 +2121,7 @@ failed: say '=>' condition('o')~code
 5
 05:02:00.000000
 tally 1
-=> 98.907
-=> 98.907
+5
+05:02:00.000000
+05:02:00.000000
 ```

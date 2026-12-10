@@ -2722,9 +2722,10 @@ rule](r:class.timespan.deviation.206) say ([Deviation
 `weekNumberDate`, `weekNumberYear` and `weeksInYear`, which only send messages
 to the receiver and so run wherever they are given, as in ooRexx; the last
 lines of the example show `string`. An instance of a subclass of `DateTime` is
-a `DateTime`, and the methods of the class itself, such as `fromBaseDate`, are
-not checked. ooRexx raises `SYNTAX 40.19` for the borrowed `year` and `hours`
-of the example, and answers as shown for `string`.
+a `DateTime`, and a method given to it runs in the scope of `DateTime`, as the
+borrowed `hours` of the example does, and the methods of the class itself, such
+as `fromBaseDate`, are not checked. ooRexx raises `SYNTAX 40.19` for the
+borrowed `year` and `hours` of the example, and answers as shown for `string`.
 
 ```rexx
 p = .w~new
@@ -2760,7 +2761,7 @@ failed: say '=>' condition('o')~code
 => 98.907
 5
 tally 2020
-=> 98.907
+5
 2020-03-04T05:06:07.000000
 => 97.1
 ```

@@ -146,47 +146,55 @@ pub(crate) fn uses_object_state(program: &Program, index: usize) -> bool {
 }
 
 impl Interp {
-    /// `SYNTAX 98.907` where an instance method of a Rexx-written library
-    /// class that uses its object's state is entered in a scope other than
-    /// the class's own, as one borrowed by `define`, `setMethod`, `enhanced`
-    /// or `run` can be, on an instance of the class or on any other object
-    /// (r[class.object.deviation.206]): the method's variables are those of
-    /// the class's scope, which no other scope's pool holds. The check sends
-    /// the receiver nothing, and the error is the sender's: no activation of
-    /// the method has begun.
+    /// Where an instance method of a Rexx-written library class that uses its
+    /// object's state, entered in scope `scope` on `receiver`, runs
+    /// (r[class.object.library-scope], r[class.object.deviation.206]):
+    /// `Ok(None)` in `scope`, as resolved; `Ok(Some(class))` in the scope of
+    /// `class`, the method's own, where it was borrowed by `define`,
+    /// `setMethod`, `enhanced` or `run` onto an object whose classes include
+    /// `class`, which then holds the object's state in that scope; and
+    /// `SYNTAX 98.907` on any other object, whose scopes hold none of the
+    /// variables the method uses. The check sends the receiver nothing, and
+    /// the error is the sender's: no activation of the method has begun.
     ///
-    /// The scope is all that is checked: a send whose scope is the class's
-    /// own reaches only an instance of the class, since a scope outside the
-    /// receiver's classes is refused before any method runs (`SYNTAX
-    /// 93.957`, for a message to the superclass, `FORWARD CLASS` and a
-    /// `Message` with a scope alike).
+    /// A send whose scope is the class's own runs as resolved: it reaches
+    /// only an object whose classes include the class, since a scope outside
+    /// them is refused before any method runs (`SYNTAX 93.957`, for a message
+    /// to the superclass, `FORWARD CLASS` and a `Message` with a scope alike),
+    /// and the same predicate decides that refusal and this switch.
     #[inline]
     pub(crate) fn check_library_scope(
         &mut self,
         program: ProgramId,
         directive: usize,
         scope: ObjRef,
-    ) -> Result<(), Failure> {
+        receiver: ObjRef,
+    ) -> Result<Option<ObjRef>, Failure> {
         match &self.library_checks {
             Some(checks) if checks.program == program => {
-                self.check_library_scope_slow(directive, scope)
+                self.check_library_scope_slow(directive, scope, receiver)
             }
-            _ => Ok(()),
+            _ => Ok(None),
         }
     }
 
     /// [`Interp::check_library_scope`] for a directive of the library
     /// program.
     #[inline(never)]
-    fn check_library_scope_slow(&mut self, directive: usize, scope: ObjRef) -> Result<(), Failure> {
+    fn check_library_scope_slow(
+        &mut self,
+        directive: usize,
+        scope: ObjRef,
+        receiver: ObjRef,
+    ) -> Result<Option<ObjRef>, Failure> {
         let Some(slot) = self.library_verdict(directive) else {
-            return Ok(());
+            return Ok(None);
         };
         let Some(class) = self.library_class_object(slot) else {
-            return Ok(());
+            return Ok(None);
         };
         if class == scope {
-            return Ok(());
+            return Ok(None);
         }
         let copied = self
             .library_checks
@@ -194,7 +202,10 @@ impl Interp {
             .and_then(|checks| checks.classes.get(slot))
             .is_some_and(|checked| checked.copies.contains(&scope));
         if copied {
-            return Ok(());
+            return Ok(None);
+        }
+        if self.receiver_has_scope(receiver, class) {
+            return Ok(Some(class));
         }
         let kind = self.scope_id(class);
         Err(Raised::receiver_kind(&kind).into())

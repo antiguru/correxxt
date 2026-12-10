@@ -89,7 +89,24 @@ impl Interp {
         if self.nesting_depth() >= MAX_ACTIVATION_DEPTH || self.stack_exhausted(&raw const probe) {
             return Err(Raised::insufficient_stack().into());
         }
-        self.check_library_scope(installed.program, installed.directive, resolution.scope)?;
+        // A library method borrowed onto an object of its own class runs in
+        // the class's scope, its `SUPER` behind the class as for a method the
+        // object inherits (r[class.object.library-scope]).
+        let (resolution, super_scope) = match self.check_library_scope(
+            installed.program,
+            installed.directive,
+            resolution.scope,
+            receiver,
+        )? {
+            Some(scope) => (
+                Resolution {
+                    scope,
+                    ..resolution
+                },
+                SuperScope::OfReceiver,
+            ),
+            None => (resolution, super_scope),
+        };
         // A memoized send got here after ordinary receiver and security dispatch.
         // If the manager ran, keep the normal method entry even if it allowed
         // the send. Otherwise a quiet leaf can answer through the same
