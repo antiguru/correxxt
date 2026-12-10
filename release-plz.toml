@@ -32,5 +32,5 @@ git_release_enable = true
 git_release_name = "v{{ version }}"
 # Immutable releases are on for this repository: a published release takes no new assets. So
 # the release starts as a draft, `release.yml` attaches the assets to it, and the owner publishes
-# it once the notes are written.
+# it once that run's "Attach to the release" job has passed and the notes are written.
 git_release_draft = true
