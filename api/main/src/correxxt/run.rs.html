@@ -4514,48 +4514,25 @@
 <a href=#4514 id=4514 data-nosnippet>4514</a>        .unwrap_or(index)
 <a href=#4515 id=4515 data-nosnippet>4515</a>}
 <a href=#4516 id=4516 data-nosnippet>4516</a>
-<a href=#4517 id=4517 data-nosnippet>4517</a><span class="doccomment">/// The `END` of the outermost block holding the clause at `index` that has a
-<a href=#4518 id=4518 data-nosnippet>4518</a>/// FINALLY clause, or `None` where none does. An `EXIT` or `RETURN` that
-<a href=#4519 id=4519 data-nosnippet>4519</a>/// leaves such a block runs each FINALLY on the way out, so the level ends at
-<a href=#4520 id=4520 data-nosnippet>4520</a>/// that `END`, whose indent a failed stream close's traceback line takes
+<a href=#4517 id=4517 data-nosnippet>4517</a><span class="doccomment">/// The clause whose indent a failed stream close's traceback line takes
+<a href=#4518 id=4518 data-nosnippet>4518</a>/// when the close is reported at `index`: the outermost loop, labelled
+<a href=#4519 id=4519 data-nosnippet>4519</a>/// block, block with CATCH or FINALLY clauses or `SELECT` holding that
+<a href=#4520 id=4520 data-nosnippet>4520</a>/// clause, or the clause itself where none does
 <a href=#4521 id=4521 data-nosnippet>4521</a>/// (`r[env.security.stream.close]`).
-<a href=#4522 id=4522 data-nosnippet>4522</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>finally_block_end(code: <span class="kw-2">&amp;</span>Code&lt;<span class="lifetime">'_</span>&gt;, index: usize) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
+<a href=#4522 id=4522 data-nosnippet>4522</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>close_indent_clause(code: <span class="kw-2">&amp;</span>Code&lt;<span class="lifetime">'_</span>&gt;, index: usize) -&gt; usize {
 <a href=#4523 id=4523 data-nosnippet>4523</a>    code.body.instructions[..index.min(code.body.instructions.len())]
 <a href=#4524 id=4524 data-nosnippet>4524</a>        .iter()
 <a href=#4525 id=4525 data-nosnippet>4525</a>        .enumerate()
-<a href=#4526 id=4526 data-nosnippet>4526</a>        .find_map(|(at, opener)| {
-<a href=#4527 id=4527 data-nosnippet>4527</a>            <span class="kw">let </span>(end, handlers) = <span class="kw">match </span><span class="kw-2">&amp;</span>opener.kind {
-<a href=#4528 id=4528 data-nosnippet>4528</a>                InstructionKind::Do(body) | InstructionKind::Loop(body) =&gt; {
-<a href=#4529 id=4529 data-nosnippet>4529</a>                    (body.end, <span class="kw-2">&amp;</span>body.handlers)
-<a href=#4530 id=4530 data-nosnippet>4530</a>                }
-<a href=#4531 id=4531 data-nosnippet>4531</a>                InstructionKind::Select { end, handlers, .. } =&gt; (<span class="kw-2">*</span>end, handlers),
-<a href=#4532 id=4532 data-nosnippet>4532</a>                <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">None</span>,
-<a href=#4533 id=4533 data-nosnippet>4533</a>            };
-<a href=#4534 id=4534 data-nosnippet>4534</a>            handlers
-<a href=#4535 id=4535 data-nosnippet>4535</a>                .as_ref()
-<a href=#4536 id=4536 data-nosnippet>4536</a>                .is_some_and(|handlers| handlers.finally.is_some())
-<a href=#4537 id=4537 data-nosnippet>4537</a>                .then_some(())
-<a href=#4538 id=4538 data-nosnippet>4538</a>                .filter(|()| block_holds(at, end, index))
-<a href=#4539 id=4539 data-nosnippet>4539</a>                .and(end)
-<a href=#4540 id=4540 data-nosnippet>4540</a>        })
-<a href=#4541 id=4541 data-nosnippet>4541</a>}
-<a href=#4542 id=4542 data-nosnippet>4542</a>
-<a href=#4543 id=4543 data-nosnippet>4543</a><span class="doccomment">/// The clause whose indent a failed stream close's traceback line takes
-<a href=#4544 id=4544 data-nosnippet>4544</a>/// when the close is reported at `index`: the outermost loop, labelled
-<a href=#4545 id=4545 data-nosnippet>4545</a>/// block or `SELECT` holding that clause, or the clause itself where none
-<a href=#4546 id=4546 data-nosnippet>4546</a>/// does (`r[env.security.stream.close]`).
-<a href=#4547 id=4547 data-nosnippet>4547</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>close_indent_clause(code: <span class="kw-2">&amp;</span>Code&lt;<span class="lifetime">'_</span>&gt;, index: usize) -&gt; usize {
-<a href=#4548 id=4548 data-nosnippet>4548</a>    code.body.instructions[..index.min(code.body.instructions.len())]
-<a href=#4549 id=4549 data-nosnippet>4549</a>        .iter()
-<a href=#4550 id=4550 data-nosnippet>4550</a>        .enumerate()
-<a href=#4551 id=4551 data-nosnippet>4551</a>        .find(|(at, opener)| <span class="kw">match </span><span class="kw-2">&amp;</span>opener.kind {
-<a href=#4552 id=4552 data-nosnippet>4552</a>            InstructionKind::Do(body) | InstructionKind::Loop(body) =&gt; {
-<a href=#4553 id=4553 data-nosnippet>4553</a>                block_holds(<span class="kw-2">*</span>at, body.end, index)
-<a href=#4554 id=4554 data-nosnippet>4554</a>                    &amp;&amp; (body.kind != LoopKind::Simple || body.label.is_some())
-<a href=#4555 id=4555 data-nosnippet>4555</a>            }
-<a href=#4556 id=4556 data-nosnippet>4556</a>            InstructionKind::Select { end, .. } =&gt; block_holds(<span class="kw-2">*</span>at, <span class="kw-2">*</span>end, index),
-<a href=#4557 id=4557 data-nosnippet>4557</a>            <span class="kw">_ </span>=&gt; <span class="bool-val">false</span>,
-<a href=#4558 id=4558 data-nosnippet>4558</a>        })
-<a href=#4559 id=4559 data-nosnippet>4559</a>        .map_or(index, |(at, <span class="kw">_</span>)| at)
-<a href=#4560 id=4560 data-nosnippet>4560</a>}
+<a href=#4526 id=4526 data-nosnippet>4526</a>        .find(|(at, opener)| <span class="kw">match </span><span class="kw-2">&amp;</span>opener.kind {
+<a href=#4527 id=4527 data-nosnippet>4527</a>            InstructionKind::Do(body) | InstructionKind::Loop(body) =&gt; {
+<a href=#4528 id=4528 data-nosnippet>4528</a>                block_holds(<span class="kw-2">*</span>at, body.end, index)
+<a href=#4529 id=4529 data-nosnippet>4529</a>                    &amp;&amp; (body.kind != LoopKind::Simple
+<a href=#4530 id=4530 data-nosnippet>4530</a>                        || body.label.is_some()
+<a href=#4531 id=4531 data-nosnippet>4531</a>                        || body.handlers.is_some())
+<a href=#4532 id=4532 data-nosnippet>4532</a>            }
+<a href=#4533 id=4533 data-nosnippet>4533</a>            InstructionKind::Select { end, .. } =&gt; block_holds(<span class="kw-2">*</span>at, <span class="kw-2">*</span>end, index),
+<a href=#4534 id=4534 data-nosnippet>4534</a>            <span class="kw">_ </span>=&gt; <span class="bool-val">false</span>,
+<a href=#4535 id=4535 data-nosnippet>4535</a>        })
+<a href=#4536 id=4536 data-nosnippet>4536</a>        .map_or(index, |(at, <span class="kw">_</span>)| at)
+<a href=#4537 id=4537 data-nosnippet>4537</a>}
 </code></pre></div></section></main></body></html>

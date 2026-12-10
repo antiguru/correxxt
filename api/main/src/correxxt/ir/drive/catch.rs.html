@@ -822,9 +822,9 @@
 <a href=#822 id=822 data-nosnippet>822</a>            GuardState::Finally(finally) =&gt; (finally.pending, finally.clause),
 <a href=#823 id=823 data-nosnippet>823</a>        };
 <a href=#824 id=824 data-nosnippet>824</a>        <span class="comment">// An `EXIT` or `RETURN` going on from here ends the level at the
-<a href=#825 id=825 data-nosnippet>825</a>        // clause that left the block, which a stream table that fails to
-<a href=#826 id=826 data-nosnippet>826</a>        // close names, at an indent worked out from the `END` of the outermost
-<a href=#827 id=827 data-nosnippet>827</a>        // block with a FINALLY clause (`r[env.security.stream.close]`).
+<a href=#825 id=825 data-nosnippet>825</a>        // clause that left the block, whose line the level's `&lt;I&lt;` frame and
+<a href=#826 id=826 data-nosnippet>826</a>        // a stream table that fails to close report
+<a href=#827 id=827 data-nosnippet>827</a>        // (`r[env.security.stream.close]`).
 <a href=#828 id=828 data-nosnippet>828</a>        </span><span class="kw">if </span>pending.ends_level() {
 <a href=#829 id=829 data-nosnippet>829</a>            <span class="self">self</span>.activity.clause_state.current_clause_index = clause;
 <a href=#830 id=830 data-nosnippet>830</a>            <span class="self">self</span>.activation_mut().flags.set_left_finally(<span class="bool-val">true</span>);
