@@ -10,6 +10,7 @@ on:
     paths:
       - .github/workflows/oosqlite-nightly.yml
       - scripts/run-oosqlite.sh
+      - scripts/apt-install.sh
       - ci/oosqlite-examples.txt
       - ci/oosqlite-expected-differences.txt
 

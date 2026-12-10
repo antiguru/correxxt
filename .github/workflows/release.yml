@@ -53,6 +53,7 @@ on:
       - release-plz.toml
       - scripts/stage-release.sh
       - scripts/check-glibc-floor.sh
+      - scripts/apt-install.sh
       - src/correxxt/Cargo.toml
 
 env:
