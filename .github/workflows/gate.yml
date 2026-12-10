@@ -98,14 +98,14 @@ jobs:
           key: ${{ steps.key.outputs.key }}
       - name: Install oracle build dependencies
         if: steps.cache.outputs.cache-hit != 'true'
-        run: sudo apt-get update && sudo apt-get install -y cmake subversion libxml2-dev libncurses-dev
+        run: scripts/apt-install.sh cmake subversion libxml2-dev libncurses-dev
       - name: Build third-party trees
         if: steps.cache.outputs.cache-hit != 'true'
         run: scripts/setup-third-party.sh
       - name: Install svn
         # The extractor tests ask the oodocs working copy for its revision.
         if: steps.cache.outputs.cache-hit == 'true'
-        run: sudo apt-get update && sudo apt-get install -y subversion
+        run: scripts/apt-install.sh subversion
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-key: gate
