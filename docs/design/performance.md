@@ -38,8 +38,9 @@ budget is a small whole-process percentage per program, so cumulative drift is v
   `rexx-bench-suite` counts cycles and instructions on the same runs as the wall times.
 * Report a figure with its date, both builds' identities and the ooRexx optimisation level, in
   the pull request or issue it supports: a figure is true of the two builds it was taken on.
-* Where correxxt is slower, compare instruction counts before cycles: correxxt's gaps to ooRexx
-  have been in the instructions it executes, not in stalls.
+* Where correxxt is slower, look first at what correxxt itself executes, with an instruction
+  profile of correxxt alone (step 6 above), and then at stalls; the comparison between the two
+  stays in cycles or wall clock.
 
 ## The bench suite
 
