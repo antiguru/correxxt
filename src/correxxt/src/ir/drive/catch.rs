@@ -580,15 +580,6 @@ impl Interp {
             false => None,
             true => self.claim_in_flight(&failure),
         };
-        // A trap taken here is still `ON` while the `CALL ON` routines the
-        // failing clause owes run, so that an error one of them raises and
-        // does not take itself reaches it, as it does where the block has no
-        // FINALLY clause (`r[instr.finally.handlers]`). It goes off when they
-        // have returned.
-        let kept = match &claim {
-            Some(claim) if !claimed => Some(self.keep_claimed_trap(claim)),
-            _ => None,
-        };
         self.unwind_frames(at + 1);
         // The FINALLY clause, and its own indentation, which its handlers
         // run at.
@@ -598,13 +589,13 @@ impl Interp {
         };
         let indent = finally.map(|finally| self.printed_indent(code, finally) + 2);
         let site = self.activity.failure_site.clone();
-        // Where a trap took the condition, its handlers run as at any clause
-        // boundary, before the FINALLY clause is reached; otherwise the
-        // FINALLY clause starts first, and is traced ahead of them
-        // (`r[instr.finally.trace]`).
-        let traced_first = finally.filter(|_| claim.is_none());
+        let transferring = claim.is_some();
         let held = self.hold_failure(failure, claim);
         let entry = self.open_finally(code, source, super::finally::Pending::Failure(held))?;
+        if transferring {
+            self.defer_pending_calls();
+            return Ok(Caught::At(entry));
+        }
         // The `CALL ON` handlers the failing clause queued run at its
         // boundary, which is the start of the FINALLY clause: they run before
         // its first instruction, called from inside it
@@ -615,31 +606,7 @@ impl Interp {
         if let Some(indent) = indent {
             self.activity.clause_state.current_value_indent = indent;
         }
-        let delivered = self.deliver_failed_clause_traps_at_finally(code, source, traced_first);
-        // The trap is off again for the FINALLY clause's instructions
-        // (`r[instr.finally.replace]`), unless it takes a condition one of
-        // the routines raised, which ends the clause and replaces the held
-        // failure as one the clause raised would.
-        if let Some(name) = kept {
-            let taken = match &delivered {
-                Err(Failure::Raised(raised)) => {
-                    self.trap_entry_taking(raised) == Some(name.clone())
-                }
-                _ => false,
-            };
-            if taken {
-                // The FINALLY clause is reached on the way to the trap's
-                // label, and traced there, though none of its instructions
-                // runs (`r[instr.finally.trace]`). Nothing reaches it again,
-                // so no echo is left to skip.
-                if let Some(index) = finally {
-                    self.echo_clause_early(code, source, index);
-                    self.activity.catch_echoed = None;
-                }
-            } else {
-                self.activation_mut().traps.remove(&name);
-            }
-        }
+        let delivered = self.deliver_failed_clause_traps_at_finally(code, source, finally);
         match delivered {
             Ok(Some(exit)) => Ok(Caught::Exit(exit.value())),
             Ok(None) => Ok(Caught::At(entry)),

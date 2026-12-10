@@ -253,7 +253,7 @@ impl Interp {
         debug_assert!(
             self.activity.clause_state.current_clause_line == line
                 || !self.activity.pending_traps.iter().any(|pending| {
-                    !pending.queued_during_delivery
+                    pending.boundary == crate::TrapBoundary::Current
                         && pending.activation == self.activation().id
                         && pending.fragment_depth == self.activity.fragment_depth
                 }),

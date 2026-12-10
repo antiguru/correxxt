@@ -2955,6 +2955,20 @@ impl Interp {
             InstructionKind::Do(_) | InstructionKind::Loop(_) | InstructionKind::Iterate { .. } => {
                 self.leave_clause_without_boundary(entry.entry, ran)
             }
+            // Labels and the CATCH header precede the executable clause
+            // that delivers calls postponed by a transfer.
+            InstructionKind::Label { .. }
+            | InstructionKind::Catch(_)
+            | InstructionKind::Finally { .. }
+                if !self.clause_exits
+                    && self.activity.pending_traps.iter().any(|pending| {
+                        pending.activation == self.activation().id
+                            && pending.fragment_depth == self.activity.fragment_depth
+                            && pending.boundary == crate::TrapBoundary::AfterTransfer
+                    }) =>
+            {
+                self.leave_clause_without_boundary(entry.entry, ran)
+            }
             InstructionKind::Leave { name }
                 if (self.clause_exits || !self.activity.pending_traps.is_empty())
                     && leave_finds_no_target(code, index, *name) =>

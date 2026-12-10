@@ -1718,18 +1718,12 @@ for the sends that share one condition on 2026-12-04 (#1255).
 
 ## 190. EXIT in a CALL trap's internal routine while a SIGNAL trap waits
 
-When a clause raised a condition that a `SIGNAL ON` trap takes and one that a
-`CALL ON` trap answered, the routine of the CALL trap runs before control goes
-to the label of the SIGNAL trap. Where that routine is an internal routine, an
-EXIT in it, in an internal routine it calls, or at a label that a trap of the
-routine moves control to, ends the program as an EXIT does anywhere else;
-where the clause leaves a block with a FINALLY clause, the routine runs in
-that clause and the EXIT raises `SYNTAX 98.953`, as any EXIT that would leave
-a running FINALLY clause does. ooRexx ignores the EXIT: the routine ends, and
-control goes on to the label of the SIGNAL trap with the condition the clause
-raised, without running the FINALLY clause where there is one. An EXIT in a
-`::routine` or external routine ends only that routine on both
-([rule](r:cond.traps.deviation.190)). Ruled by the owner on 2026-12-03.
+When a SIGNAL transfer crosses a FINALLY clause, its first executable
+instruction runs before the pending CALL handler. If the internal handler
+executes EXIT, correxxt ends the program with the supplied result. ooRexx
+r13929 raises 98.953. An EXIT in a separate routine ends that routine on
+both interpreters ([rule](r:cond.traps.deviation.190)). The owner retained
+the clean EXIT and adopted the upstream ordering on 2026-12-10.
 
 ## 191. CALL trap handlers an INTERPRET clause owes to a CATCH or FINALLY clause
 

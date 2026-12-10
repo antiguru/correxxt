@@ -101,7 +101,7 @@ impl Interp {
                 for mut pending in held {
                     pending.activation = here;
                     pending.fragment_depth = self.activity.fragment_depth;
-                    pending.queued_during_delivery = false;
+                    pending.boundary = crate::TrapBoundary::Current;
                     self.activity.pending_traps.push_back(pending);
                 }
                 Ok(Flow::Next)
@@ -279,7 +279,7 @@ impl Interp {
                     // caller because its own activation is being popped;
                     // nothing is popped here.
                     activation: trapping,
-                    queued_during_delivery: false,
+                    boundary: crate::TrapBoundary::Current,
                     request: false,
                     polled: false,
                     fragment_depth: self.activity.fragment_depth,
@@ -731,15 +731,8 @@ impl Interp {
         let Failure::Raised(raised) = failure else {
             unreachable!("matched Failure::Raised immediately above")
         };
-        // Removed when it fires (`Activation::traps`' own doc comment has
-        // the two probes). Only the entry that matched goes: the condition's
-        // own entry when there is one (`trap_for` prefers it), else `ANY`.
-        // Each trap keeps its own state, so a specific trap that fires leaves
-        // `ANY` on to answer a later condition. A claimed trap is out
-        // already. It goes once the `CALL ON` routines the clause owes have
-        // run, which they do with the trap still `ON`, so that an error one
-        // of them leaves untrapped is offered to it as an error from the
-        // clause is (r[cond.traps.signal.call]).
+        // Only the entry that fired goes off; a specific trap leaves ANY
+        // on. A FINALLY claim has already removed its entry.
         let fired = (!from_claim).then(|| raised.condition.as_bytes().to_vec());
         match self.take_trapped_condition(raised, false, fired.as_deref(), None) {
             Ok(Some(exit)) => Ok(Flow::Exit(exit)),
@@ -922,15 +915,9 @@ impl Interp {
             sites,
             replied,
         }));
-        // **The failed clause's own boundary, and the one place it can
-        // happen**. `Op::Clause`'s region ends a *completing* clause; a clause
-        // that raised has not completed, and at that moment nothing yet knows
-        // whether it will be trapped here or unwind the activation. This is the
-        // point where that is decided in favour of "trapped here, execution
-        // continues", so it is the point where a `CALL ON` handler queued by
-        // the same clause is owed its run. A halt request waits for the label's
-        // clause: an untrapped one is reported there, and `SIGL` names it for a
-        // trapped one.
+        // The trapping level decides where pending calls are due. A SIGNAL
+        // takes control immediately. A CATCH can still owe the boundary of
+        // the failed clause, unless a previous handler initiated the transfer.
         // The trapped condition takes the place of a heap-limit raise the
         // clause owes (r[env.invocation.heap-limit.raise]), which would
         // otherwise fall on the handler's first clause, past this trap. The
@@ -945,7 +932,12 @@ impl Interp {
         // (`r[instr.catch.handlers]`). A CATCH clause starts before they
         // run: it is traced, and paused after in interactive tracing, ahead of
         // them (`r[instr.catch.trace]`).
-        let opens = opening.is_some() && self.owes_pending_handler();
+        let delayed = self.activity.pending_traps.iter().any(|pending| {
+            pending.activation == self.activation().id
+                && pending.fragment_depth == self.activity.fragment_depth
+                && pending.boundary == crate::TrapBoundary::AfterTransfer
+        });
+        let opens = opening.is_some() && !delayed && self.owes_pending_handler();
         let opened = match opening {
             Some(opening) if opens => self.open_catch_clause(opening),
             _ => Ok(()),
@@ -961,7 +953,16 @@ impl Interp {
                 self.activity.catch_paused.take(),
             )
         });
-        let delivered = opened.and_then(|()| self.deliver_pending(false));
+        // A SIGNAL trap transfers immediately. Its first completed clause
+        // delivers the calls that remain pending at this activation.
+        let delivered = opened.and_then(|()| {
+            if catch && !delayed {
+                self.deliver_pending(false)
+            } else {
+                self.defer_pending_calls();
+                Ok(None)
+            }
+        });
         if delivered.is_ok() {
             if let Some((echoed, paused)) = held {
                 self.activity.catch_echoed = echoed;
@@ -1087,11 +1088,20 @@ impl Interp {
         delivered
     }
 
-    /// Runs every handler this clause boundary owes, in the order the
-    /// conditions were queued. A handler that exits ends the activation, and
-    /// where that is the program's own, a `::ROUTINE`'s or a method's, outside
-    /// an `INTERPRET` fragment, the rest are run first and the last exit
-    /// stands (`r[cond.traps.call.exit]`); elsewhere the exit stops the rest.
+    /// A transfer leaves the remaining calls at their activation and fragment
+    /// until the first executable clause at the destination.
+    pub(crate) fn defer_pending_calls(&mut self) {
+        let here = self.activation().id;
+        let depth = self.activity.fragment_depth;
+        for pending in &mut self.activity.pending_traps {
+            if pending.activation == here && pending.fragment_depth == depth {
+                pending.boundary = crate::TrapBoundary::AfterTransfer;
+            }
+        }
+    }
+
+    /// Delivers the calls owed at this boundary in condition priority order.
+    /// An EXIT from a handler ends the activation and discards its remaining calls.
     pub(crate) fn deliver_pending_traps(&mut self) -> Result<Option<HandlerExit>, Failure> {
         self.deliver_pending(true)
     }
@@ -1102,9 +1112,6 @@ impl Interp {
         // Snapshotted rather than re-read, so that anything a handler queues
         // lands beyond the prefix this boundary is answering for.
         let mut owed = self.activity.pending_traps.len();
-        // The exit of a handler that ended this activation, where the rest
-        // are still owed: only the last one's value stands.
-        let mut exited = None;
         while owed > 0 {
             // Only the activation whose trap table matched delivers, and only
             // once it is running again -- `PendingTrap::activation`'s own doc
@@ -1126,13 +1133,25 @@ impl Interp {
             // the clause owes, whichever was queued first
             // (`r[conc.halt.pending.handlers]`).
             let queue = &self.activity.pending_traps;
-            let Some(at) = queue
+            let Some((at, _)) = queue
                 .iter()
                 .take(owed)
-                .position(|pending| owes(pending) && (pending.polled || !pending.request))
-                .or_else(|| queue.iter().take(owed).position(owes))
+                .enumerate()
+                .filter(|(_, pending)| owes(pending))
+                .min_by_key(|(_, pending)| {
+                    if pending.request && !pending.polled {
+                        return 5;
+                    }
+                    match pending.condition.as_ref() {
+                        b"HALT" => 0,
+                        b"FAILURE" => 1,
+                        b"ERROR" => 2,
+                        b"NOTREADY" => 3,
+                        _ => 4,
+                    }
+                })
             else {
-                return Ok(exited);
+                return Ok(None);
             };
             let pending = self
                 .activity
@@ -1150,49 +1169,17 @@ impl Interp {
                 )?;
                 continue;
             }
-            let delivered = match self.deliver_one_pending_trap(pending) {
-                Err(Failure::Raised(mut raised))
-                    if exited.is_some() && raised.condition == "SYNTAX" =>
-                {
-                    // A later handler's error, reaching an activation an
-                    // earlier handler's `EXIT` has already ended: its own
-                    // `SIGNAL ON` trap takes it and the `EXIT` stands, and
-                    // nothing else of it does, a `CATCH` included; the
-                    // error goes on to its caller
-                    // (`r[cond.traps.call.exit.syntax]`).
-                    if self
-                        .trap_for(b"SYNTAX")
-                        .is_some_and(|trap| !trap.call && !trap.catch)
-                    {
-                        continue;
-                    }
-                    raised.delivery.search = Search::Caller;
-                    return Err(Failure::Raised(raised));
-                }
-                delivered => delivered?,
-            };
-            if let Some(exit) = delivered {
-                // An internal routine's queue, or a fragment's, is dropped
-                // with it (`r[cond.traps.call.exit]`).
-                // The depth counts the activity's fragments, so a routine
-                // called from one is at a depth above zero too: only the
-                // running activation's own fragments count here.
-                if self.fragments_within(0) > 0 || self.activation().entry == Entry::InternalCall {
-                    // Dropped now rather than when the activation is gone:
-                    // a FINALLY clause the `EXIT` leaves runs first, in this
-                    // activation, and must not deliver them
-                    // (`r[instr.finally.deviation.200]`).
-                    self.activity.pending_traps.retain(|pending| {
-                        pending.request
-                            || pending.activation != here
-                            || pending.fragment_depth != depth
-                    });
-                    return Ok(Some(exit));
-                }
-                exited = Some(exit);
+            let delivery = self.deliver_one_pending_trap(pending).inspect_err(|_| {
+                self.defer_pending_calls();
+            })?;
+            if let Some(exit) = delivery {
+                self.activity.pending_traps.retain(|pending| {
+                    pending.request || pending.activation != here || pending.fragment_depth != depth
+                });
+                return Ok(Some(exit));
             }
         }
-        Ok(exited)
+        Ok(None)
     }
 
     /// One queued condition's handler, run at the boundary that owes it, and
@@ -1378,15 +1365,11 @@ impl Interp {
         // interrupted clause owes, and `in_clause`'s tripwire has to be able
         // to tell the two apart -- see the field's own doc comment.
         for pending in self.activity.pending_traps.iter_mut().skip(queued_before) {
-            pending.queued_during_delivery = true;
+            pending.boundary = crate::TrapBoundary::Later;
         }
         self.activation_mut().replace_condition(enclosing_condition);
-        // The delay is lifted again, unless the handler exited: the activation then
-        // ends, and the handlers it still owes to other traps run first
-        // (`r[cond.traps.call.exit]`) with this trap still `DELAY`, so it answers
-        // nothing more. The `if let` tests the handler for null before
-        // enabling it; nothing a Rexx program can do removes the entry between here and
-        // the delay above, so the arm is structural rather than a case anything reaches.
+        // A returning or failing handler leaves its trap enabled. EXIT
+        // discards the pending calls for the activation it ended.
         if !matches!(ended, Ok(Ended::Exited(_)))
             && let Some(trap) = self.activation_mut().traps.get_mut(&delayed)
         {
@@ -1418,11 +1401,7 @@ impl Interp {
                 self.activation_mut().cold_mut().active_condition = enclosing;
                 Err(failure)
             }
-            // `EXIT` inside the handler ends the activation, exactly as it
-            // does inside any other called routine; what was held for the
-            // trap is dropped with it. The handlers still owed run before it
-            // ends, and each sets the condition it runs under itself, so
-            // `active_condition` is left as it is.
+            // The calling activation drops its pending calls on this exit.
             Ok(exited @ Ended::Exited(_)) => Ok((HandlerExit::from_ended(exited), Vec::new())),
         }
     }
