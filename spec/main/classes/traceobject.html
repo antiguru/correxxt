@@ -394,9 +394,10 @@ method or a routine, flagged <code>&gt;I&gt;</code>, adds <code>CALLERSTACKFRAME
 code that called it. A line that shows a variable being read or assigned adds <code>VARIABLE</code>,
 a <code>StringTable</code> with the entries <code>NAME</code>, <code>VALUE</code> and <code>ASSIGNMENT</code>, which is <code>1</code>
 for an assignment and <code>0</code> for a read. Which clause the <code>STACKFRAME</code> of the <code>&gt;I&gt;</code>
-line shows, in its <code>LINE</code> and its <code>TRACELINE</code>, and the values of <code>HASSCOPELOCK</code>
-and <code>SCOPELOCKCOUNT</code> of the lines that follow an <code>EXPOSE</code> in a method, are not
-specified. The <code>NAME</code> of the <code>STACKFRAME</code> of a <code>&gt;I&gt;</code> line is what
+line, and of the <code>&lt;I&lt;</code> line that ends a method or a routine, shows, in its <code>LINE</code>
+and its <code>TRACELINE</code>, how far that <code>TRACELINE</code> is indented, and the values of
+<code>HASSCOPELOCK</code> and <code>SCOPELOCKCOUNT</code> of the lines that follow an <code>EXPOSE</code> in a
+method, are not specified. The <code>NAME</code> of the <code>STACKFRAME</code> of a <code>&gt;I&gt;</code> line is what
 <a href="stackframe.html#r-class.stackframe.name"><code>name</code></a> answers for the level it announces, the name a
 routine was called by or the message name of a method. The first example shows
 each set of entries once, with the first word of the line that has it, and the
