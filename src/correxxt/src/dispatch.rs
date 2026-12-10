@@ -186,6 +186,7 @@ use class_protocol::{
     native_superclass, native_superclasses, native_uninherit, new_instance, scoped_method,
 };
 pub(crate) use class_protocol::{array_store, builds_in_place, charge_class, new_subclass};
+pub(crate) use collection::supplier::SupplierNames;
 
 // The native constructors, and `Pointer`'s and `WeakReference`'s methods,
 // chained the same way.

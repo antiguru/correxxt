@@ -1797,6 +1797,9 @@ struct Interp {
     /// The names a hash store binds in its receiver's pool, made once and
     /// shared by every store.
     hash_names: dispatch::hash::PoolNames,
+    /// The names a supplier binds for its state, made once and shared by
+    /// every supplier.
+    supplier_names: dispatch::SupplierNames,
     /// `SAY`'s route as of [`Interp::route_generation`]: `None` writes
     /// straight to the buffer. Deciding it afresh costs 764 instructions a
     /// line -- measured, `sayloop` at 1.40x -- and both halves of that are
@@ -2680,6 +2683,7 @@ impl Interp {
             hash_kinds: Default::default(),
             frameless_classes: None,
             hash_names: Default::default(),
+            supplier_names: Default::default(),
             output_route: None,
             collect_at: COLLECT_FLOOR,
             bytes_due: COLLECT_BYTES_FLOOR,
@@ -3858,6 +3862,7 @@ impl Interp {
             frameless_classes: _,
             // Names, not objects.
             hash_names: _,
+            supplier_names: _,
             // The route it names is `.local`'s own entry, which that global
             // root holds; this caches the decision, not the object.
             output_route: _,
