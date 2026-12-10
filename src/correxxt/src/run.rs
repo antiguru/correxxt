@@ -2559,7 +2559,10 @@ impl Interp {
         self.activity.fragment_depth -= 1;
         self.leave_fragment_level();
         self.leave_fragment(saved_entry);
-        if matches!(&flow, Ok(Flow::Return(_))) {
+        // A `RAISE`'s `EXIT` leaves the frame where its `RETURN` would.
+        let exit_raised = std::mem::take(&mut self.activity.exit_raised);
+        if matches!(&flow, Ok(Flow::Return(_))) || exit_raised && matches!(&flow, Ok(Flow::Exit(_)))
+        {
             self.activation_mut().cold_mut().ended_in_fragment = true;
         }
         // The `INTERPRET` clause is the one stopped on again.

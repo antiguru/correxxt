@@ -305,6 +305,10 @@ pub(crate) struct Activity {
     /// How many `INTERPRET` fragments are running, counted from zero outside
     /// any of them.
     pub(crate) fragment_depth: usize,
+    /// Whether the `EXIT` now leaving clauses came from a `RAISE` rather than
+    /// from an `EXIT` instruction. The `INTERPRET` fragment it leaves takes it,
+    /// and so does the end of the method or routine it ends.
+    pub(crate) exit_raised: bool,
     /// The activation whose running clause turned interactive tracing on
     /// through a call of the `TRACE` function, so that the clause owes a stop
     /// at its end (`r[env.debugging.start]`). Keyed by activation because the
@@ -704,6 +708,7 @@ impl Activity {
             failure_reraised: _,
             clause_line_override: _,
             fragment_depth: _,
+            exit_raised: _,
             debug_stop_owed: _,
             fragments: _,
             fragment_clause: _,
@@ -875,6 +880,7 @@ impl Activity {
             input_dispatch_syntax: None,
             clause_line_override: None,
             fragment_depth: 0,
+            exit_raised: false,
             debug_stop_owed: None,
             fragments: Vec::new(),
             fragment_clause: 0,
@@ -1087,6 +1093,7 @@ impl Activity {
             input_dispatch_syntax: _,
             clause_line_override: _,
             fragment_depth: _,
+            exit_raised: _,
             debug_stop_owed: _,
             fragments: _,
             fragment_clause: _,
