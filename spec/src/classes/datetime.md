@@ -1068,6 +1068,32 @@ d~weekDay(1) => 93.902
 d~isLeapYear(1) => 93.902
 ```
 
+r[class.datetime.period]
+`startOf(period, shift, timeOption)` and `endOf(period, shift, timeOption)`
+return a DateTime at the start or end of the selected minute, hour, day,
+week, month, quarter, year, decade, century or millennium. The whole-number
+shift defaults to zero and counts periods. For a week or longer, Start takes
+midnight, End takes the last microsecond of the day, and Respect keeps the
+receiver's time. The default is Start for `startOf` and End for `endOf`.
+`setStartOfWeek` changes the receiver's first weekday. A Class scope also
+sets the initial weekday for subsequently created instances. Monday is 1 and
+Sunday is 7. Locale selects the host's first weekday.
+
+```rexx
+d = .datetime~new(2026, 12, 8, 13, 47, 26, 123456, 0)
+say d~startOf('hour', 1)
+say d~endOf('quarter', -2)
+say d~setStartOfWeek('Thursday') d~startOf('week', , 'Respect')
+say d~startOf('decade', , 'End') d~endOf('decade')
+```
+
+```output
+2026-12-08T14:00:00.000000
+2026-06-30T23:59:59.999999
+4 2026-12-03T13:47:26.123456
+2020-01-01T23:59:59.999999 2029-12-31T23:59:59.999999
+```
+
 r[class.datetime.isoweek]
 The ISO 8601 week of a day is numbered by the week that holds the Thursday of
 it. `weekNumber` answers the number of the week, 1 to 53, `weekNumberYear` the

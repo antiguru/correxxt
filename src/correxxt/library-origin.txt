@@ -257,6 +257,7 @@ DATETIME.instance.DAYSECONDS replacement:datetime.rex
 DATETIME.instance.DAYSINMONTH replacement:datetime.rex
 DATETIME.instance.DAYSINYEAR replacement:datetime.rex
 DATETIME.instance.ELAPSED replacement:datetime.rex
+DATETIME.instance.ENDOF replacement:datetime.rex
 DATETIME.instance.EUROPEANDATE replacement:datetime.rex
 DATETIME.instance.FULLDATE replacement:datetime.rex
 DATETIME.instance.HASHCODE replacement:datetime.rex
@@ -276,9 +277,12 @@ DATETIME.instance.NORMALTIME replacement:datetime.rex
 DATETIME.instance.OFFSET replacement:datetime.rex
 DATETIME.instance.ORDEREDDATE replacement:datetime.rex
 DATETIME.instance.ORDINALDATE replacement:datetime.rex
+DATETIME.instance.PERIODBOUNDARY replacement:datetime.rex
 DATETIME.instance.SECONDS replacement:datetime.rex
+DATETIME.instance.SETSTARTOFWEEK replacement:datetime.rex
 DATETIME.instance.SETTIMESTAMP replacement:datetime.rex
 DATETIME.instance.STANDARDDATE replacement:datetime.rex
+DATETIME.instance.STARTOF replacement:datetime.rex
 DATETIME.instance.STRING replacement:datetime.rex
 DATETIME.instance.TICKS replacement:datetime.rex
 DATETIME.instance.TIMEOFDAY replacement:datetime.rex
@@ -309,9 +313,12 @@ DATETIME.class.FROMTICKS replacement:datetime.rex
 DATETIME.class.FROMUSADATE replacement:datetime.rex
 DATETIME.class.FROMUTCISODATE replacement:datetime.rex
 DATETIME.class.FROMWEEKNUMBERDATE replacement:datetime.rex
+DATETIME.class.LOCALEWEEKSTART replacement:datetime.rex
 DATETIME.class.MAXDATE replacement:datetime.rex
 DATETIME.class.MINDATE replacement:datetime.rex
 DATETIME.class.TODAY replacement:datetime.rex
+DATETIME.class.WEEKSTART replacement:datetime.rex
+DATETIME.class.WEEKSTART= replacement:datetime.rex
 DESCENDINGCOMPARATOR.instance.COMPARE replacement:ordering.rex
 DIRECTORY.instance.ALLINDEXES same-as:BAG.instance.ALLINDEXES
 DIRECTORY.instance.ALLITEMS same-as:BAG.instance.ALLITEMS
