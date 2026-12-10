@@ -153,8 +153,8 @@ impl Interp {
     /// `class`, the method's own, where it was borrowed by `define`,
     /// `setMethod`, `enhanced` or `run` onto an object whose classes include
     /// `class`, which then holds the object's state in that scope; and
-    /// `SYNTAX 98.907` on any other object, whose scopes hold none of the
-    /// variables the method uses. The check sends the receiver nothing, and
+    /// `SYNTAX 98.907` on any other object, a class object among them, whose
+    /// scopes hold none of the variables the method uses. The check sends the receiver nothing, and
     /// the error is the sender's: no activation of the method has begun.
     ///
     /// A send whose scope is the class's own runs as resolved: it reaches
@@ -204,7 +204,11 @@ impl Interp {
         if copied {
             return Ok(None);
         }
-        if self.receiver_has_scope(receiver, class) {
+        // A class object's behaviour holds the scopes of its superclasses'
+        // class methods, so the predicate admits the class object of a
+        // subclass, which is no instance of `class`: its variables of that
+        // scope are its class-side state.
+        if !self.is_class_object(receiver) && self.receiver_has_scope(receiver, class) {
             return Ok(Some(class));
         }
         let kind = self.scope_id(class);

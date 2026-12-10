@@ -613,6 +613,34 @@ fn a_borrowed_method_sees_super_behind_its_class_and_not_the_subclass_variables(
     );
 }
 
+/// The class object of a subclass is no instance of the class, though its
+/// class-side behaviour holds the class's scope for the class's own class
+/// methods: a stateful method given to it refuses, rather than reading the
+/// class object's variables of that scope.
+#[test]
+fn a_class_object_given_an_instance_method_refuses() {
+    let output = run("say .csub~csm('S', .circularQueue~method('SIZE'))\n\
+         say .fsub~fsm('N', .file~method('NAME'))\n\
+         call try '.csub~s'\n\
+         call try '.fsub~n'\n\
+         exit\n\
+         try:\n\
+         \x20 signal on syntax\n\
+         \x20 interpret 'say' arg(1)\n\
+         \x20 return\n\
+         syntax: say arg(1) condition('o')~code\n\
+         \x20 return\n\
+         ::class csub subclass circularQueue\n\
+         ::method csm class\n\
+         \x20 self~setMethod(arg(1), arg(2))\n\
+         \x20 return 'set'\n\
+         ::class fsub subclass file\n\
+         ::method fsm class\n\
+         \x20 self~setMethod(arg(1), arg(2))\n\
+         \x20 return 'set'\n");
+    assert_eq!(output, "set\nset\n.csub~s 98.907\n.fsub~n 98.907\n");
+}
+
 /// Every library directive the rule checks lies in the file of the class it
 /// is charged to, after that class's `::CLASS` and before the next one, so a
 /// directive the next file starts with, a floating `::METHOD` included, is
