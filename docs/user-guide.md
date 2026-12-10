@@ -148,8 +148,9 @@ counts as a major one, as Cargo reads it.
   and Windows runs the API libraries' tests and smoke runs of the
   interpreter. correxxt may build elsewhere, but nothing checks it there.
   Host-specific routines vary by platform. The Linux release archives and the
-  Debian package need glibc 2.39 or newer, as on Ubuntu 24.04 and Debian 13;
-  they do not load on older systems such as Debian 12.
+  Debian package are built on Ubuntu 24.04 and checked to need glibc 2.39 at
+  most, so they run on Ubuntu 24.04 and newer and on Debian 13. Older systems,
+  such as Debian 12, are not supported.
   [Test workflow](../.github/workflows/test.yml),
   [macOS tests](../.github/workflows/macos-nightly.yml),
   [Windows checks](../.github/workflows/windows-check.yml),
