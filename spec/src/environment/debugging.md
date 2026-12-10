@@ -1215,8 +1215,8 @@ the first word of the line that ends in a colon, and the other words are not
 specified; the interpreter then stops again and reads another line. Errors that are found when the line is read, such as an
 expression that cannot be parsed or a DO that is not closed, and errors that
 happen when it runs, such as a division by zero or a call of a routine that
-does not exist, are all reported that way, and so is one that RAISE SYNTAX
-in a line causes ([Deviation 151](r:env.debugging.deviation.151)); the empty
+does not exist, are all reported that way, and so is a RAISE that becomes
+the line's error ([Deviation 151](r:env.debugging.deviation.151)); the empty
 line after any of them is read as any other ([Deviation
 152](r:env.debugging.deviation.152)). The error is not
 [trapped](r:cond.traps.signal), even when the program has a trap for its
@@ -1394,9 +1394,9 @@ neither the CATCH clauses of the blocks that the code is stopped in nor its
 traps take it. Any
 other condition that the line raises and does not take, such as a NOVALUE or
 a condition that a routine the line calls raises and does not trap, ends with
-the line, and the pause goes on. A RAISE SYNTAX in a line is an error of the
-line ([Deviation 151](r:env.debugging.deviation.151)), and so is a THROW in a
-line that the line does not take, shown at the pause as the error that
+the line, and the pause goes on. A RAISE that becomes the line's error is an
+error of the line ([Deviation 151](r:env.debugging.deviation.151)), and so is a
+THROW in a line that the line does not take, shown at the pause as the error that
 [an untrapped THROW](r:instr.throw.untrapped) is reported as. In the example
 the first line catches its own NOVALUE, and the second ends the routine
 `body`, so that the caller's trap takes the condition.
@@ -2610,10 +2610,10 @@ three
 
 r[env.debugging.deviation.151]
 A line whose RAISE without RETURN becomes its error, whatever the condition, is
-in error like any other line ([the rule](r:env.debugging.input.error) gives
-them, and [a line's conditions](r:env.debugging.input.raise) say which RAISE
-becomes the line's error), also where the RAISE is in an INTERPRET in the line
-or in an internal routine that the line calls: it is reported, and the
+in error like any other line, as [the rule](r:env.debugging.input.error) says,
+and [a line's conditions](r:env.debugging.input.raise) say which RAISE becomes
+the line's error. That holds also where the RAISE is in an INTERPRET in the
+line or in an internal routine that the line calls: it is reported, and the
 tracing, the stops and the traps of the program go on as before. After such a
 line ooRexx writes no more lines of clauses, and in the first example it does
 not stop again either, so that the program runs to its end without a read.

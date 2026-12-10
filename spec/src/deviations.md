@@ -1236,7 +1236,7 @@ The clauses of a string that an INTERPRET in such a line runs are not traced,
 like the rest of the line, and no stop follows them. ooRexx traces them and
 stops after each of them before the interpreter reads the next line.
 
-## 151. A RAISE raised by a line read at an interactive trace stop
+## 151. A RAISE in a line read at an interactive trace stop
 
 A RAISE without RETURN that becomes the line's error, whatever its condition,
 also one in an INTERPRET in the line or in an internal routine that the line
@@ -1245,8 +1245,9 @@ program's traps go on as before. In ooRexx the clauses that follow are no
 longer shown, and the program may run on without a stop. ooRexx also reports
 the error of a later clause as an error of a typed line: no trap takes it, and
 the program ends with return code 0. A RAISE with RETURN is not part of this
-Deviation ([rule](r:env.debugging.deviation.151)). Widened by the owner on
-2026-12-10 to RAISE HALT (#1398) and to a RAISE of any condition (#1509).
+Deviation ([rule](r:env.debugging.deviation.151)). Widened by the owner to
+RAISE HALT (#1398, recorded on 2026-12-09 and confirmed on 2026-12-10), and on
+2026-12-10 to a RAISE of any condition (#1509).
 
 ## 152. An empty line after a line that failed as it was read
 
