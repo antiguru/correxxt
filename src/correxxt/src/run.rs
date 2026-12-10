@@ -2563,6 +2563,18 @@ impl Interp {
         self.activity.fragment_depth -= 1;
         self.leave_fragment_level();
         self.leave_fragment(saved_entry);
+        // A `RAISE`'s `EXIT` leaves the frame where its `RETURN` would. One
+        // that ended an internal call made in the fragment has already marked
+        // this activation, when that call returned.
+        let exit_raised = self
+            .activation()
+            .cold
+            .as_deref()
+            .is_some_and(|cold| cold.exit_raised);
+        if matches!(&flow, Ok(Flow::Return(_))) || exit_raised && matches!(&flow, Ok(Flow::Exit(_)))
+        {
+            self.activation_mut().cold_mut().ended_in_fragment = true;
+        }
         // The `INTERPRET` clause is the one stopped on again.
         self.activity.clause_state.current_value_indent = base_indent;
         self.activity.activation_indent = saved_base;

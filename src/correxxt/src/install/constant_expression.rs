@@ -161,7 +161,7 @@ impl Interp {
                 }
                 Ok(value)
             });
-        self.trace_invocation_exit(|| result.as_ref().ok().copied());
+        self.trace_invocation_exit(|| result.as_ref().ok().copied(), result.is_ok());
         self.guard_off_at_end();
         self.activity.call_context = saved_context;
         self.pop_activation();

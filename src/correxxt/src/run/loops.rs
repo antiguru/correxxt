@@ -1695,6 +1695,7 @@ impl Interp {
             }
             DoOutcome::FellThrough => {
                 flat.header_clause = HeaderClause::End;
+                self.enter_clause_index(flat.end_index);
                 // `END` echoes for a pass that fell through to it and for no
                 // other, as every repeating loop's trace requires.
                 if echoing

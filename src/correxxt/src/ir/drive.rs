@@ -4153,6 +4153,9 @@ impl Interp {
                             next = Next::Body;
                         }
                     };
+                    if ran_off {
+                        self.activation_mut().cold_mut().ran_off = true;
+                    }
                     // A replied activation's table goes with it to the
                     // continuation, which closes it where the rest of the
                     // body ends, so a close that fails is an error after the

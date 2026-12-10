@@ -843,3 +843,177 @@ fn a_package_table_that_cannot_be_made_fails() {
         Err(Failure::Raised(_))
     ));
 }
+
+/// Runs `body`, which traces into a `collect` destination as `d`, followed by
+/// the directives `directives`, and answers the `TRACELINE` and the `LINE` of
+/// the frame of each `<I<` line.
+fn exit_frames(body: &str, directives: &str) -> Vec<String> {
+    let source = format!(
+        "d = .collect~new\n.traceOutput~destination(d)\n{body}\n\
+         .traceOutput~destination(.stderr)\ndo line over d~seen\n  say line\nend\nexit\n\
+         ::class collect\n::method init\n  expose seen\n  seen = .array~new\n\
+         ::method seen\n  expose seen\n  return seen\n::method lineout\n  expose seen\n\
+         \x20 use arg t\n  if pos('<I<', t~makeString) > 0 then do\n\
+         \x20   f = t['STACKFRAME']\n    seen~append('['f['TRACELINE']'] 'f['LINE'])\n  end\n\
+         \x20 return 0\n{directives}"
+    );
+    let outcome = crate::run_program("/t.rex", source.into_bytes(), crate::Invocation::none());
+    let stdout = String::from_utf8(outcome.stdout).expect("the lines are text");
+    assert_eq!(outcome.exit_code, 0, "{stdout}");
+    stdout.lines().map(str::to_owned).collect()
+}
+
+/// The `<I<` line's frame shows the clause the body ended on: at the level's
+/// own indent once the body ran off its end, or returned or exited from inside
+/// a loop or `SELECT` that starts at the level's own indent, an `END` its last
+/// loop fell through to, at the `INTERPRET` clause's indent for a `RETURN` in
+/// its text, and at the clause's own indent for a failure. The lines are the
+/// pinned oracle's for the same program.
+#[test]
+fn an_exit_frame_shows_the_clause_its_body_ended_on() {
+    let frames = exit_frames(
+        ".t~new~a\n.t~new~b\nx = .t~new~c\ncall r\nx = .t~new~e\n\
+         signal on syntax name failed\n.t~new~f\nfailed: signal off syntax",
+        "::class t\n\
+         ::method a\n  trace r\n  if 1 then nop\n\
+         ::method b\n  trace r\n  do 1\n    if 1 then nop\n  end\n\
+         ::method c\n  trace r\n  do i = 1 to 2\n    if i = 2 then return 1\n  end\n\
+         ::method e\n  trace r\n  do 1\n    interpret 'return 5'\n  end\n\
+         ::method f\n  trace r\n  do 1\n    if 1 then x = 1 + 'a'\n  end\n\
+         ::routine r\n  trace r\n  do 1\n    select; when 1 then exit; end\n  end\n",
+    );
+    assert_eq!(
+        frames,
+        [
+            "[    34 *-* nop] 34",
+            "[    39 *-* end] 39",
+            "[    43 *-* return 1] 43",
+            "[    58 *-* exit;] 58",
+            "[    48 *-*   interpret 'return 5'] 48",
+            "[    53 *-*       x = 1 + 'a'] 53",
+        ]
+    );
+}
+
+/// An `EXIT` or `RETURN` leaves the loops, labelled blocks and `SELECT`s
+/// holding it and no other block, so the `<I<` line's frame shows it at the
+/// indent of the outermost of them, or at its own where none holds it. So does
+/// the clause that ran one in an internal call, an internal routine that ran
+/// off its end included, or in an `INTERPRET` text. The lines are the pinned
+/// oracle's for the same program.
+#[test]
+fn an_exit_frame_outside_a_loop_keeps_the_clauses_indent() {
+    let frames = exit_frames(
+        "call r1\ncall r2\ncall r3\ncall r4\ncall r5\ncall r6\nx = .t~new~m",
+        "::routine r1\n  trace r\n  if 1 then exit\n\
+         ::routine r2\n  trace r\n  do\n    exit\n  end\n\
+         ::routine r3\n  trace r\n  if 1 then do\n    do 1\n      exit\n    end\n  end\n\
+         ::routine r4\n  trace r\n  do label lab\n    exit\n  end\n\
+         ::routine r5\n  trace r\n  if 1 then call sub\n  return\nsub:\n  nop\n\
+         ::routine r6\n  trace r\n  if 1 then interpret 'exit'\n\
+         ::class t\n::method m\n  trace r\n  if 1 then return 5\n",
+    );
+    assert_eq!(
+        frames,
+        [
+            "[    32 *-*     exit] 32",
+            "[    36 *-*   exit] 36",
+            "[    42 *-*       exit] 42",
+            "[    48 *-* exit] 48",
+            "[    52 *-*     call sub] 52",
+            "[    58 *-*     interpret 'exit'] 58",
+            "[    62 *-*     return 5] 62",
+        ]
+    );
+}
+
+/// An `EXIT` that a FINALLY clause holds shows at the indent of the
+/// outermost block with one, a simple `DO` included. Only the clause and its
+/// indent are checked: which line the frame reports is not specified
+/// (`r[class.traceobject.entries]`). The indent is the pinned oracle's.
+#[test]
+fn an_exit_frame_held_by_a_finally_takes_its_blocks_indent() {
+    let frames = exit_frames(
+        "call r",
+        "::routine r\n  trace r\n  if 1 then do\n    exit\n  finally\n    nop\n  end\n",
+    );
+    let [frame] = frames.as_slice() else {
+        panic!("one <I< line: {frames:?}");
+    };
+    let clause = frame
+        .split_once("*-*")
+        .and_then(|(_, rest)| rest.split_once(']'))
+        .map(|(clause, _)| clause);
+    assert_eq!(clause, Some("     exit"), "{frame}");
+}
+
+/// A `REPLY` shows itself at its own indent, since its body has not ended,
+/// and an `EXIT` in an `INTERPRET` text, or in an internal routine that text
+/// calls, shows the `INTERPRET` clause at the indent of the loop holding it,
+/// as an `EXIT` there would. The `REPLY`'s rest turns tracing off, so
+/// it writes no `<I<` line of its own.
+#[test]
+fn an_exit_frame_after_a_reply_or_an_exit_in_interpret() {
+    let frames = exit_frames(
+        "say .t~new~g\ncall x\ncall y",
+        "::class t\n\
+         ::method g\n  trace r\n  do 1\n    if 1 then reply 5\n  end\n  trace off\n\
+         ::routine x\n  trace r\n  do 1\n    if 1 then interpret 'exit'\n  end\n\
+         ::routine y\n  trace r\n  do 1\n    interpret 'call z'\n  end\n  return\nz:\n  exit\n",
+    );
+    assert_eq!(
+        frames,
+        [
+            "5",
+            "[    30 *-*       reply 5] 30",
+            "[    36 *-* interpret 'exit'] 36",
+            "[    41 *-* interpret 'call z'] 41",
+        ]
+    );
+}
+
+/// A `RAISE`'s `EXIT` in an `INTERPRET` text, in an internal routine or
+/// function a text or the body calls, or in a text inside either, shows the
+/// outermost `INTERPRET` or calling clause at its own indent, as a `RETURN`
+/// there does. One directly in the body has closed its blocks, as an `EXIT`
+/// instruction anywhere does, and an `EXIT` instruction in a text that runs
+/// later still shows the `INTERPRET` clause at the level's own indent. The
+/// condition is left untrapped, so each `RAISE` ends its routine with a plain
+/// `EXIT`.
+#[test]
+fn an_exit_frame_after_a_raise_exit_in_interpret() {
+    let frames = exit_frames(
+        "call r\ncall s\ncall t\ncall u\ncall a\ncall b\ncall c\ncall d\ncall p\ncall q",
+        "::routine r\n  trace r\n  do 1\n    interpret 'raise user x exit'\n  end\n\
+         ::routine s\n  trace r\n  do 1\n    interpret 'call sub'\n  end\n  return\n\
+         sub:\n  raise user x exit\n\
+         ::routine t\n  trace r\n  do 1\n    interpret 'call sub'\n  end\n  return\n\
+         sub:\n  interpret 'raise user x exit'\n\
+         ::routine u\n  trace r\n  do 1\n    interpret 'interpret \"raise user x exit\"'\n  end\n\
+         ::routine a\n  trace r\n  do 1\n    interpret 'x = f()'\n  end\n  return\n\
+         f:\n  raise user x exit 7\n\
+         ::routine b\n  trace r\n  do 1\n    x = f()\n  end\n  return\n\
+         f:\n  raise user x exit 7\n\
+         ::routine c\n  trace r\n  do 1\n    call sub\n  end\n  return\n\
+         sub:\n  raise user x exit\n\
+         ::routine d\n  trace r\n  do 1\n    x = f()\n  end\n  return\n\
+         f:\n  exit 7\n\
+         ::routine p\n  trace r\n  do 1\n    raise user x exit\n  end\n\
+         ::routine q\n  trace r\n  do 1\n    interpret 'exit'\n  end\n",
+    );
+    assert_eq!(
+        frames,
+        [
+            "[    36 *-*   interpret 'raise user x exit'] 36",
+            "[    41 *-*   interpret 'call sub'] 41",
+            "[    49 *-*   interpret 'call sub'] 49",
+            "[    57 *-*   interpret 'interpret \"raise user x exit\"'] 57",
+            "[    62 *-*   interpret 'x = f()'] 62",
+            "[    70 *-*   x = f()] 70",
+            "[    78 *-*   call sub] 78",
+            "[    86 *-* x = f()] 86",
+            "[    94 *-* raise user x exit] 94",
+            "[    99 *-* interpret 'exit'] 99",
+        ]
+    );
+}
