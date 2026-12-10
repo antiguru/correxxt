@@ -2561,11 +2561,18 @@ three
      7 *-* exit
 </code></pre>
 <div class="rule" id="r-env.debugging.deviation.151"><a href="#r-env.debugging.deviation.151">[env.debugging.deviation.151]</a></div>
-<p>A line that runs RAISE SYNTAX is an error of the line like any other
-(<a href="#r-env.debugging.input.error">the rule</a> gives them): it is reported, and the
-tracing and the stops go on as before. After the line ooRexx writes no more
-lines of clauses, and in the example it does not stop again either, so that
-the program runs to its end without a read. The example is not run against it.</p>
+<p>A line whose RAISE SYNTAX or RAISE HALT without RETURN becomes its error is in
+error like any other line (<a href="#r-env.debugging.input.error">the rule</a> and <a href="#r-env.debugging.input.raise">a
+line's conditions</a> give them), also where the
+RAISE is in an internal routine that the line calls: it is reported, and the
+tracing, the stops and the traps of the program go on as before. After either
+line ooRexx writes no more lines of clauses, and in the first example it does
+not stop again either, so that the program runs to its end without a read.
+ooRexx also reports the error of a later clause as one of a line read at a
+stop: in the second example no trap takes the error of <code>x = 1 + 'a'</code>, and the
+program ends there with return code 0, and it does the same after a typed RAISE
+SYNTAX. A RAISE with RETURN typed in the line itself behaves the same on both
+(<a href="../deviations.html">Deviation 151</a>). The examples are not run against it.</p>
 <pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('raise syntax 93.900', '', '', '', '')))
 .traceoutput~destination(.show~new)
 trace ?a
@@ -2615,6 +2622,60 @@ two
 three
 [read 4: ]
      7 *-* exit
+</code></pre>
+<pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('raise halt', '', '', '')))
+.traceoutput~destination(.show~new)
+signal on syntax name trapped
+trace ?a
+say 'one'
+x = 1 + 'a'
+say 'two'
+exit
+trapped:
+say 'trapped' rc
+exit
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i &gt; a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then do
+      do k = 2 to l~words
+        if l~word(k)~right(1) = ':' then leave
+      end
+      if k &gt; l~words then .stdout~lineout('&lt;notice&gt;')
+      else say 'error' l~word(k)~strip('T', ':')
+    end
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+</code></pre>
+<pre><code class="language-output">     5 *-* say 'one'
+one
+&lt;notice&gt;
+[read 1: raise halt]
+error 4
+error 4.1
+[read 2: ]
+     6 *-* x = 1 + 'a'
+     9 *-* trapped:
+[read 3: ]
+    10 *-* say 'trapped' rc
+trapped 41
+[read 4: ]
+    11 *-* exit
 </code></pre>
 <div class="rule" id="r-env.debugging.deviation.152"><a href="#r-env.debugging.deviation.152">[env.debugging.deviation.152]</a></div>
 <p>An empty line that comes after a line that failed as it was read, such as
