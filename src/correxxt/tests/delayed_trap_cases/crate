@@ -227,8 +227,8 @@ out> hn 1 NOTREADY no_such_file_zz3.txt
 out> hn 2 NOTREADY no_such_file_zz4.txt
 out> after two, n = 2
 
-# NOTREADY raised after a USER condition the same clause queued under a
-# CALL ON ANY trap is held, and calls the handler again
+# A single CALL ON ANY handler answers NOTREADY before USER, even when
+# the clause raised USER first.
 program
 call on any name ha
 m = 0
@@ -242,8 +242,8 @@ ha:
   return
 ----
 rc> 0
-out> ha 1 USER U one
-out> ha 2 NOTREADY no_such_file_zz.txt
+out> ha 1 NOTREADY no_such_file_zz.txt
+out> ha 2 USER U one
 out> after a, m = 2
 
 # a NOTREADY inside an internal routine the clause calls after queueing

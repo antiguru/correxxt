@@ -41,6 +41,14 @@ struct LicensedDivergence {
 /// with the transcript its row records.
 const LICENSED_DIVERGENCES: &[LicensedDivergence] = &[
     LicensedDivergence {
+        name: "raise-at-trace-stop",
+        program: include_str!("../../../corpus/lang/debug_pause_halt_line.rex"),
+        exit_code: 0,
+        stderr: "",
+        oracle_stdout: include_str!("data/debug_pause_halt_line.oracle.out"),
+        crate_stdout: include_str!("data/debug_pause_halt_line.crate.out"),
+    },
+    LicensedDivergence {
         name: "driven-collection-reaches-a-new-object",
         // Eight padding clauses, one short of the nine allocations that reach
         // the oracle's threshold. The padding is the only thing that may sit

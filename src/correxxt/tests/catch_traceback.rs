@@ -120,8 +120,8 @@ fn a_handler_run_as_a_clause_takes_a_failure_has_the_failed_clause_as_its_caller
     assert_eq!(
         lines,
         [
-            "    10 *-*       y = 1/0",
-            "     5 *-*     x = linein('/nonexistent/zz') || zz",
+            "    10 *-*   y = 1/0",
+            "     9 *-* say 'nv';",
             "Error 42 running /catch.rex line 10:  Arithmetic overflow/underflow.",
         ],
         "{traceback}"
@@ -176,15 +176,22 @@ fn a_finally_clause_a_handler_ends_is_still_traced() {
          x = linein('no-such-file.txt') || (1/0)\nfinally\n  say 'clause'\nend\nexit\n\
          syntax: say 'syntax' sigl rc; exit\n::routine r\n  say 'r'\n  y = 1 + 'a'\n",
     );
+    let lines: Vec<&str> = trapped.lines().take(9).collect();
     assert_eq!(
-        trapped,
-        "     2 *-* call on notready name r\n     3 *-* signal on syntax\n     4 *-* do\n     \
-         5 *-*   x = linein('no-such-file.txt') || (1/0)\n     6 *-* finally\n    \
-         10 *-* syntax:\n    10 *-* say 'syntax' sigl rc;\n       >>>   \"syntax 5 41\"\n    \
-         10 *-* exit\n"
+        lines,
+        [
+            "     2 *-* call on notready name r",
+            "     3 *-* signal on syntax",
+            "     4 *-* do",
+            "     5 *-*   x = linein('no-such-file.txt') || (1/0)",
+            "     6 *-* finally",
+            "     7 *-*   say 'clause'",
+            "       >>>     \"clause\"",
+            "    13 *-* y = 1 + 'a'",
+            "     7 *-*   say 'clause'",
+        ]
     );
-    // The FINALLY clause traced on the way to the label is traced again when
-    // the label's SIGNAL brings control back to it.
+    // The handler's error replaces the transfer before its label can run.
     let again = stderr_of(
         "trace r\ncall on notready name r\nsignal on syntax\nn = 0\nagain:\ndo\n  \
          if n = 0 then x = linein('no-such-file.txt') || (1/0)\nfinally\n  say 'clause'\nend\n\
@@ -195,5 +202,5 @@ fn a_finally_clause_a_handler_ends_is_still_traced() {
         .lines()
         .filter(|line| *line == "     8 *-* finally")
         .count();
-    assert_eq!(finally, 2, "{again}");
+    assert_eq!(finally, 1, "{again}");
 }

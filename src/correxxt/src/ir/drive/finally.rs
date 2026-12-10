@@ -404,12 +404,19 @@ impl Interp {
                 }) if levels.contains(activation) => {
                     // Deviation 190. An internal CALL handler may end the program
                     // while the interrupted clause transfers to a SIGNAL trap.
+                    let transferring =
+                        matches!(&finally.pending, Pending::Failure(held) if held.claim.is_some());
                     let handler_exit = keyword == "EXIT"
-                        && matches!(&finally.pending, Pending::Failure(held) if held.claim.is_some())
-                        && self.frames().any(|frame| frame.id == *activation
-                            && frame.cold.as_deref().is_some_and(|cold| cold.delayed.is_some()));
+                        && transferring
+                        && self.frames().any(|frame| {
+                            frame.id == *activation
+                                && frame
+                                    .cold
+                                    .as_deref()
+                                    .is_some_and(|cold| cold.delayed.is_some())
+                        });
                     (!handler_exit).then_some(finally.line)
-                },
+                }
                 _ => None,
             });
         match running {

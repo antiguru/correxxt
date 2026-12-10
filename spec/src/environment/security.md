@@ -1649,8 +1649,8 @@ caller caught USER DONE
 close failed
 caller caught USER DONE
 close failed
-handler ran
 caller caught 40.1
+handler ran
 close failed
 caller caught 40.1
 ```

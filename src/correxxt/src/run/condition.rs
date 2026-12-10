@@ -1094,7 +1094,7 @@ impl Interp {
         let here = self.activation().id;
         let depth = self.activity.fragment_depth;
         for pending in &mut self.activity.pending_traps {
-            if pending.activation == here && pending.fragment_depth == depth {
+            if !pending.request && pending.activation == here && pending.fragment_depth == depth {
                 pending.boundary = crate::TrapBoundary::AfterTransfer;
             }
         }
@@ -1133,23 +1133,27 @@ impl Interp {
             // the clause owes, whichever was queued first
             // (`r[conc.halt.pending.handlers]`).
             let queue = &self.activity.pending_traps;
-            let Some((at, _)) = queue
+            // A polled interrupt occupies its original place at the boundary.
+            // Condition priority orders the calls ahead of it.
+            let polled = queue
                 .iter()
                 .take(owed)
+                .position(|pending| owes(pending) && pending.request && pending.polled);
+            let Some(at) = queue
+                .iter()
+                .take(polled.unwrap_or(owed))
                 .enumerate()
-                .filter(|(_, pending)| owes(pending))
-                .min_by_key(|(_, pending)| {
-                    if pending.request && !pending.polled {
-                        return 5;
-                    }
-                    match pending.condition.as_ref() {
-                        b"HALT" => 0,
-                        b"FAILURE" => 1,
-                        b"ERROR" => 2,
-                        b"NOTREADY" => 3,
-                        _ => 4,
-                    }
+                .filter(|(_, pending)| owes(pending) && !pending.request)
+                .min_by_key(|(_, pending)| match pending.condition.as_ref() {
+                    b"HALT" => 0,
+                    b"FAILURE" => 1,
+                    b"ERROR" => 2,
+                    b"NOTREADY" => 3,
+                    _ => 4,
                 })
+                .map(|(at, _)| at)
+                .or(polled)
+                .or_else(|| queue.iter().take(owed).position(owes))
             else {
                 return Ok(None);
             };

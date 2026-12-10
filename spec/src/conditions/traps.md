@@ -1309,8 +1309,9 @@ handler without PROCEDURE was left by that trap, so that its CALL trap stays
 `DELAY`, and the program later goes back to the clause, which raises the same
 condition for the CALL trap and a SYNTAX condition again, ooRexx answers that
 second SYNTAX condition again at the next EXIT, with the same `SIGL` and code
-([Deviation 195](../deviations.md)). Below, ooRexx goes on to print
-`syntax 3 5 42 42.3` and `end 3`.
+([Deviation 195](../deviations.md), measured on the earlier pin).
+With r13929's transfer order, the following program prints `r` and stops
+with 41.1 on both interpreters before it can return to the label.
 
 ```rexx
 call on notready name r
@@ -1330,11 +1331,8 @@ r:
   return
 ```
 
-```output
+```output rc=215
 r
-syntax 1 14 41 41.1
-syntax 2 5 42 42.3
-end 2
 ```
 
 r[cond.traps.deviation.198]
@@ -1345,11 +1343,10 @@ the CALL trap is `ON` again
 ([`r[cond.traps.call.state]`](r:cond.traps.call.state)): a condition raised
 for it later calls the routine again. ooRexx keeps the trap `DELAY` after such
 a handler, so it calls the routine no more until a CALL ON or CALL OFF for the
-condition; for the first example below it prints `r`, `syntax 1 5 41 41.1`,
-`syntax 2 5 42 42.3` and `end 2` ([Deviation 198](../deviations.md)). Where a
-CATCH clause around the clause takes the error, ooRexx also drops the error
-itself and goes on as if the handler had returned, so for the second example
-it prints `r`, `pass 1`, `pass 2` and `end`.
+condition ([Deviation 198](../deviations.md)). In the first example the
+handler's error terminates the program on both interpreters. In the second,
+r13929 prints `r`, `caught 1 41.1`, `pass 2` and `end`. correxxt also
+calls the handler when the second iteration raises NOTREADY.
 
 ```rexx
 call on notready name r
@@ -1371,12 +1368,8 @@ r: procedure
   return
 ```
 
-```output
+```output rc=215
 r
-syntax 1 5 41 41.1
-r
-syntax 2 5 41 41.1
-end 2
 ```
 
 ```rexx

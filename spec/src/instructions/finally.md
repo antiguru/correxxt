@@ -454,30 +454,13 @@ done
 ```
 
 r[instr.finally.handlers]
-Where the clause that a condition leaves the block from also raised conditions
-that `CALL ON` traps took, their handlers run when the FINALLY clause starts,
-before its first instruction, in the order the conditions were raised, as they
-would at the end of that clause. They are called from the FINALLY clause: an
-EXIT in one raises `SYNTAX 98.953` (`r[instr.finally.dynamic]`, [Deviation
-190](r:cond.traps.deviation.190)), and a
-condition one raises replaces the one the block is left for. The traceback of
-such a condition that nothing takes ends with the clause the block is left
-from, as the handler's caller, at the indentation of the instructions of the
-FINALLY clause. A `SIGNAL ON` trap that takes the condition the block is left
-for is still `ON` while they run, as it is where the clause leaves no FINALLY
-clause (`r[cond.traps.signal.call]`): an internal routine starts with it `ON`,
-and a condition that one of them raises and does not take itself reaches it as
-one the FINALLY clause raised. The trap answers that condition, which ends the
-FINALLY clause before its first instruction, with `SIGL` the line of the
-clause the block is left from. The trap goes off once they have all returned,
-before the first instruction of the FINALLY clause
-(`r[instr.finally.replace]`). The second example's routine raises an error
-that the trap takes; in the third, the handler's own copy of the trap takes
-the handler's error, and the trap of the program the condition the block is
-left for, after the FINALLY clause has run. The trap that waits goes off as
-well where another trap takes a routine's condition: in the fourth example,
-`SIGNAL ON HALT` takes the routine's `HALT`, and the error at its label is not
-trapped.
+When a failing clause leaves a block with pending CALL handlers, the FINALLY
+clause is traced first. If a SIGNAL trap takes the condition, the first
+executable clause of FINALLY runs before the handlers. The SIGNAL trap has
+already been taken. An error from a handler can replace the held condition.
+An internal handler's EXIT ends the program under [Deviation 190](r:cond.traps.deviation.190).
+Without a SIGNAL transfer the handlers run before the first FINALLY
+instruction. The failed clause is then the handler's caller in a traceback.
 
 ```rexx
 call on notready
@@ -514,9 +497,9 @@ syntax:
   y = 1 + 'a'
 ```
 
-```output
+```output rc=215
+clause
 routine
-syntax 4 41 41.1
 ```
 
 ```rexx
@@ -537,11 +520,9 @@ notready:
   return
 ```
 
-```output
-handler 4
-syntax 14 41 41.1
+```output rc=215
 clause
-syntax 4 42 42.3
+handler 6
 ```
 
 ```rexx
@@ -801,11 +782,9 @@ the block is traced when the clause reaches it. A loop traces its END after
 each iteration and its header once more for the test that ends it, as without
 the clause, and then the FINALLY. In interactive tracing, the program does not
 pause after the FINALLY itself, only after the instructions of its clause.
-Where the clause the block is left from queued `CALL ON` handlers
-(`r[instr.finally.handlers]`), the FINALLY clause is traced before they run,
-unless a `SIGNAL ON` trap took the condition the block is left for: the
-handlers then run first, as at the end of any clause, and the FINALLY clause
-is traced after them, on the way to the trap's label.
+The FINALLY clause is traced before pending handlers run. When a SIGNAL
+trap takes the condition, the first instruction is traced and executed
+before the handler runs (see [pending handlers](r:instr.finally.handlers)).
 
 ```rexx
 .traceoutput~destination(.output)
@@ -879,8 +858,7 @@ caught
     13 *-* exit
 ```
 
-> With a `SIGNAL ON SYNTAX` trap, the handler runs before the FINALLY clause
-> is traced.
+> With a `SIGNAL ON SYNTAX` trap, the handler runs after the first FINALLY instruction.
 
 ```rexx
 .traceoutput~destination(.output)
@@ -900,15 +878,15 @@ notready: say 'h'; return
 ```output
      5 *-* do
      6 *-*   x = linein('no-such-file.txt') || (1/0)
+     7 *-* finally
+     8 *-*   say 'fin'
+       >>>     "fin"
+fin
     12 *-*     notready:
     12 *-*     say 'h';
        >>>       "h"
 h
     12 *-*     return
-     7 *-* finally
-     8 *-*   say 'fin'
-       >>>     "fin"
-fin
      9 *-* end
     11 *-* syntax:
     11 *-* say 'sig';
@@ -1113,16 +1091,10 @@ clause
 ```
 
 r[instr.finally.deviation.194]
-A condition that a `CALL ON` handler run as a FINALLY clause starts raises,
-and that neither the handler nor the `SIGNAL ON` trap still on for the
-condition the block is left for takes, goes on as one the FINALLY clause
-raised ([the handlers rule](r:instr.finally.handlers),
-[Deviation 194](../deviations.md)): here nothing takes the handler's error, so
-it ends the program. ooRexx drops the error, whether the handler is a
-`::routine` or an internal routine: the handler ends at it, and the trap
-answers the condition the block is left for, with `SIGL` the line of the
-clause the block is left from. Where the clause leaves no FINALLY clause, both
-end the program with the error.
+An untrapped error in a pending handler replaces the condition held by
+FINALLY ([pending handlers](r:instr.finally.handlers)). Earlier ooRexx
+releases dropped the handler's error ([Deviation 194](../deviations.md)).
+Both interpreters now print `clause` and `r` and end with error 41.1.
 
 ```rexx
 call on notready name r
@@ -1140,6 +1112,7 @@ novalue: say 'novalue' sigl; exit
 ```
 
 ```output rc=215
+clause
 r
 ```
 
