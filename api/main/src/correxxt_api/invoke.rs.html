@@ -488,13 +488,16 @@
 <a href=#488 id=488 data-nosnippet>488</a><span class="doccomment">/// A descriptor holding nothing, which is what a `type` of zero and a zeroed
 <a href=#489 id=489 data-nosnippet>489</a>/// value word describe: the descriptor [`values::descriptor`] makes of
 <a href=#490 id=490 data-nosnippet>490</a>/// [`Value::Omitted`] under [`ARGUMENT_TERMINATOR`], written as a constant so
-<a href=#491 id=491 data-nosnippet>491</a>/// filling a call's array is a run of stores.
-<a href=#492 id=492 data-nosnippet>492</a></span><span class="kw">const </span>EMPTY: ValueDescriptor = ValueDescriptor {
-<a href=#493 id=493 data-nosnippet>493</a>    value: ValueUnion { value_int64_t: <span class="number">0 </span>},
-<a href=#494 id=494 data-nosnippet>494</a>    r#type: ARGUMENT_TERMINATOR,
-<a href=#495 id=495 data-nosnippet>495</a>    flags: <span class="number">0</span>,
-<a href=#496 id=496 data-nosnippet>496</a>};
-<a href=#497 id=497 data-nosnippet>497</a>
-<a href=#498 id=498 data-nosnippet>498</a><span class="attr">#[cfg(test)]
-<a href=#499 id=499 data-nosnippet>499</a></span><span class="kw">mod </span>tests;
+<a href=#491 id=491 data-nosnippet>491</a>/// filling a call's array is a run of stores. It follows `Value::as_union`,
+<a href=#492 id=492 data-nosnippet>492</a>/// which writes an omitted value as the zeroed word, and
+<a href=#493 id=493 data-nosnippet>493</a>/// [`values::argument_type`], which keeps a type of zero: a change to either
+<a href=#494 id=494 data-nosnippet>494</a>/// has to be made here too.
+<a href=#495 id=495 data-nosnippet>495</a></span><span class="kw">const </span>EMPTY: ValueDescriptor = ValueDescriptor {
+<a href=#496 id=496 data-nosnippet>496</a>    value: ValueUnion { value_int64_t: <span class="number">0 </span>},
+<a href=#497 id=497 data-nosnippet>497</a>    r#type: ARGUMENT_TERMINATOR,
+<a href=#498 id=498 data-nosnippet>498</a>    flags: <span class="number">0</span>,
+<a href=#499 id=499 data-nosnippet>499</a>};
+<a href=#500 id=500 data-nosnippet>500</a>
+<a href=#501 id=501 data-nosnippet>501</a><span class="attr">#[cfg(test)]
+<a href=#502 id=502 data-nosnippet>502</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>
