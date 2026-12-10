@@ -450,6 +450,56 @@ say 'unreached'
 </code></pre>
 <pre><code class="language-output rc=236"></code></pre>
 <p class="example-status">No output. Exit code 236.</p>
+<div class="rule" id="r-instr.leave.error.report"><a href="#r-instr.leave.error.report">[instr.leave.error.report]</a></div>
+<p>The error report of a LEAVE that raises <code>SYNTAX 28.1</code> or <code>28.3</code> shows the
+LEAVE at its own indent, inside every block that holds it, however many of
+those blocks the search for its target passed. An ITERATE that fails with
+<code>28.2</code>, <code>28.4</code> or <code>28.5</code> is shown the same way. In the first example the
+LEAVE is in a WHEN, in a SELECT, in a loop, and none of them is its target; in
+the second the ITERATE names no loop and is in an IF, in two loops. Where this
+indent differs from ooRexx's, <a href="trace.html#r-instr.trace.deviation.0">Deviation 0</a>
+covers it.</p>
+<pre><code class="language-rexx">.error~destination(.show~new)
+do i = 1 to 3
+  select
+    when i = 1 then leave nope
+    otherwise nop
+  end
+end
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  if l~pos(' running ') &gt; 0 then l = l~left(l~pos(' running ') - 1)
+  if l~left(6) = 'Error ' &amp; l~pos(':') &gt; 0 then l = l~left(l~pos(':'))
+  .stdout~lineout(l)
+  return 0
+</code></pre>
+<pre><code class="language-output rc=228">     4 *-*         leave nope
+Error 28
+Error 28.3:
+</code></pre>
+<p class="example-status">Exit code 228.</p>
+<pre><code class="language-rexx">.error~destination(.show~new)
+do i = 1 to 3
+  do j = 1 to 3
+    if j = 2 then iterate nope
+  end
+end
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  if l~pos(' running ') &gt; 0 then l = l~left(l~pos(' running ') - 1)
+  if l~left(6) = 'Error ' &amp; l~pos(':') &gt; 0 then l = l~left(l~pos(':'))
+  .stdout~lineout(l)
+  return 0
+</code></pre>
+<pre><code class="language-output rc=228">     4 *-*         iterate nope
+Error 28
+Error 28.4:
+</code></pre>
+<p class="example-status">Exit code 228.</p>
 <div class="rule" id="r-instr.leave.error.trap"><a href="#r-instr.leave.error.trap">[instr.leave.error.trap]</a></div>
 <p>A LEAVE that raises <code>SYNTAX 28.1</code> or <code>28.3</code> fails as it runs, so it reaches
 no clause boundary, and a CALL trap that is waiting when it runs is not
