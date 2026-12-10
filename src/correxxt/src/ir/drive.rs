@@ -218,8 +218,7 @@ struct Park {
 /// One construct the driver has open: a `SELECT` branch that is running, and
 /// everything an escaping `Flow` needs in order to leave it.
 pub(crate) struct SelectFrame {
-    /// The `SELECT` instruction this branch belongs to, which is the position
-    /// `pop_search_frame` resets a forwarded `LEAVE`'s indent to.
+    /// The `SELECT` instruction this branch belongs to.
     select: usize,
     /// `SELECT LABEL name`'s own label.
     label: Option<SymbolId>,
@@ -337,9 +336,6 @@ impl std::ops::DerefMut for Frames {
 
 /// What an open labelled block needs to answer an escaping `Flow`.
 pub(crate) struct BlockFrame {
-    /// The `DO` instruction, which `pop_search_frame` resets a forwarded
-    /// `LEAVE`'s indent to.
-    index: usize,
     label: Option<SymbolId>,
     /// The instruction after the block's `END`, where a `LEAVE` naming the
     /// label resumes.
@@ -371,7 +367,6 @@ impl Frame {
             start: index + 1,
             end: body_end,
             kind: FrameKind::Block(BlockFrame {
-                index,
                 label,
                 resume: end_index + 1,
             }),
@@ -5667,8 +5662,7 @@ impl Interp {
                                 done: frame.resume,
                                 left: frame.resume,
                             };
-                            flow =
-                                self.leave_select(code, frame.index, frame.label, resume, other)?;
+                            flow = self.leave_select(code, frame.label, resume, other)?;
                         }
                         FrameKind::Guard(guard) => match self.settle_guard(
                             code,
@@ -5747,7 +5741,7 @@ impl Interp {
                 );
             }
         };
-        let flow = self.leave_select(code, frame.select, frame.label, frame.resume, flow)?;
+        let flow = self.leave_select(code, frame.label, frame.resume, flow)?;
         // A `LEAVE` or `ITERATE` that nothing around this `SELECT` can select
         // fails as it runs, so its branch never finishes and owes no boundary
         // (`r[instr.leave.error.trap]`).

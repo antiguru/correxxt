@@ -153,7 +153,8 @@ pub(crate) enum Flow {
     Exit(Option<ObjRef>),
     /// `RETURN`, with the expression's value or `None` for the bare form.
     Return(Option<ObjRef>),
-    /// `LEAVE`, bare (`None`) or by name.
+    /// `LEAVE`, bare (`None`) or by name, with where the instruction itself
+    /// sits (see `LeaveOrigin`).
     Leave(Option<SymbolId>, Box<LeaveOrigin>),
     /// `ITERATE`, bare or by name. See `Leave`'s own doc comment; the two
     /// variants are handled by nearly identical logic in `Do`/`Select`'s own
@@ -354,8 +355,10 @@ impl Repin {
 }
 
 /// Where a `LEAVE`/`ITERATE` instruction itself sits, captured the instant
-/// it steps rather than reconstructed later -- see `Flow::Leave`'s own doc
-/// comment for why eagerly.
+/// it steps rather than reconstructed later. A search that ends in 28.1 to
+/// 28.5 reports this clause, at this indent, only after control has unwound
+/// past every construct the search walked out through, so neither can be
+/// read back by then.
 pub(crate) struct LeaveOrigin {
     /// `None` only when `source` was `None` at the moment this instruction
     /// stepped, which **no caller produces**: `run_fragment` passes its own
@@ -363,6 +366,9 @@ pub(crate) struct LeaveOrigin {
     /// real site and becomes the report's innermost echo. See
     /// `Interp::clause_site`.
     site: Option<(usize, Vec<u8>)>,
+    /// The clause's own indent, as `failure_indent` gives it where the
+    /// instruction steps. The constructs the search is forwarded past leave
+    /// it unchanged.
     indent: usize,
     /// This `LEAVE`/`ITERATE` clause's own line, captured the same way and at
     /// the same moment as `site` and `indent`, and for the same reason.
@@ -738,13 +744,11 @@ impl Interp {
             // program -- nothing anywhere, at any nesting depth, ever
             // matched it. This is the exhausted-search family, 28.1 (bare
             // `LEAVE`)/28.2 (bare `ITERATE`)/28.3 (named `LEAVE`)/28.4
-            // (named `ITERATE`). `origin.indent` already holds this family's
-            // own answer by the time it gets here -- every `Select`/`Do`
-            // frame the search walked through on the way up has already
-            // reset it to its own `static_indent` as it forwarded past
-            // (`LeaveOrigin`'s own doc comment has the rule: it is **not**
-            // always zero, only when every popped
-            // frame along the way happened to sit at top level). 28.5 (a
+            // (named `ITERATE`). `origin.indent` is the `LEAVE`/`ITERATE`
+            // clause's own indent, captured as it stepped: the
+            // `Select`/`Do` constructs the search walked through on the way
+            // up forwarded the origin unchanged, so the report shows the
+            // clause at its own depth. 28.5 (a
             // named `ITERATE` that *did* match something, just not a loop)
             // is a different family, raised where the match was found, in
             // `Select`/`Do`'s own arms, and never reaches here.
@@ -3220,9 +3224,7 @@ impl Interp {
 
     /// Captures a `LEAVE`/`ITERATE` instruction's own clause site and static
     /// indent the instant it steps, before any propagation -- see
-    /// `Flow::Leave`'s own doc comment for why eagerly, and `LeaveOrigin`'s
-    /// own doc comment for why `indent` is computed here rather than read
-    /// back later. `clause_site` is the free function `record_failure_site`
+    /// `LeaveOrigin` for why then. `clause_site` is the free function `record_failure_site`
     /// itself resolves through, shared rather than duplicated: this needs
     /// the same (line, text) pair, just held onto instead of assigned to
     /// `self.failure_site` immediately, since a `LEAVE`/`ITERATE` might

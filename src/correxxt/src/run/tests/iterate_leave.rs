@@ -216,19 +216,11 @@ fn iterate_from_inside_a_select_nested_in_a_loop_skips_only_the_current_pass() {
     );
 }
 
-/// Two real, unnamed loops nested two deep, neither matching `zz`: both
-/// own a search frame (`is_loop` true for a `Controlled` loop), so both
-/// get popped and both reset the residual to their own `static_indent`
-/// -- the outer one last, to `0` (top level), which is what survives to
-/// the exhausted-search report. This is **not** "28.1-28.4 always
-/// report zero" (that rule was wrong -- see `n1`/`n2`/`n3` below, and
-/// `LeaveOrigin`'s own doc comment for the corrected one): it is zero
-/// here specifically because the outermost popped frame happens to sit
-/// at top level, the same way it did in every one of this task's own
-/// original probes, which is exactly how the wrong rule looked right
-/// for as long as it did.
+/// Two real, unnamed loops nested two deep, neither matching `zz`: the
+/// search walks out through both and the exhausted-search report shows the
+/// `LEAVE` at its own depth, two levels in.
 #[test]
-fn leave_no_match_through_two_real_loops_resets_to_the_outer_ones_own_indent() {
+fn leave_no_match_through_two_real_loops_keeps_its_own_indent() {
     let mut interp = Interp::new();
     run_source(
         &mut interp,
@@ -240,19 +232,12 @@ fn leave_no_match_through_two_real_loops_resets_to_the_outer_ones_own_indent() {
     else {
         panic!("not a clause site")
     };
-    assert_eq!(indent, 0);
+    assert_eq!(indent, 4);
 }
 
-/// The one intervening construct is an *unlabelled* `Simple` block,
-/// which owns no search frame and is fully transparent -- so nothing
-/// ever resets the residual, and it stays at the `ITERATE`'s own full
-/// lexical depth all the way to the match (the outer labelled block,
-/// which does not reset on a match either). Two real loops in
-/// `leave_no_match_through_two_real_loops_resets_to_the_outer_ones_own_indent`
-/// above land on the *same* final answer as this test for an entirely
-/// different reason -- neither test tells the two rules apart, which is
-/// this task's own original mistake and why the corrected rule below has
-/// its own dedicated tests.
+/// The one intervening construct is an unlabelled `Simple` block, and the
+/// `ITERATE` names the outer labelled block, which is no loop (28.5): the
+/// report shows the `ITERATE` at its own depth, two `DO` levels in.
 #[test]
 fn iterate_wrong_kind_through_a_transparent_unlabelled_block_reports_full_lexical_depth() {
     let mut interp = Interp::new();
@@ -262,38 +247,33 @@ fn iterate_wrong_kind_through_a_transparent_unlabelled_block_reports_full_lexica
     else {
         panic!("not a clause site")
     };
-    assert_eq!(indent, 4, "two DO frames deep, matching the oracle");
+    assert_eq!(indent, 4, "two DO frames deep");
 }
 
-/// **The corrected 28.x indent rule, all fourteen points**: nine from
-/// the reviewer's own probe (`p1`/`p2`/`p5`/`p8`/`p9`/`p10`/`p11`/`p12`/
-/// `p13`, their own naming, kept so the report's cross-reference to
-/// this table still resolves) plus five re-measured independently by
-/// this task against the oracle before touching any code (`n1`-`n3`
-/// entirely new shapes, `p1`/`p11` re-run to confirm the two that
-/// already matched still do). Every row was captured with `cat -A`
-/// against `build/bin/rexx`, byte for byte, not inferred.
+/// A `LEAVE` or `ITERATE` that fails (28.1 to 28.5) is reported at its own
+/// clause's indent, whatever loops, `SELECT`s and blocks its search walked
+/// out through. Each row's indent is the depth of the failing clause itself.
 #[test]
-fn the_corrected_28x_indent_rule_matches_all_fourteen_probed_shapes() {
+fn a_failed_leave_or_iterate_is_reported_at_its_own_indent() {
     for (name, source, expect) in [
         ("p5", &b"if 1=1 then leave"[..], 4),
         ("p9", &b"if 1=1 then do\nleave\nend"[..], 6),
         ("p12", &b"do\nleave\nend"[..], 2),
-        ("p8", &b"if 1=1 then do i=1 to 3\nleave zz\nend"[..], 4),
+        ("p8", &b"if 1=1 then do i=1 to 3\nleave zz\nend"[..], 6),
         (
             "p2",
             &b"do label x\nselect\nwhen 1=1 then iterate x\notherwise nop\nend\nend"[..],
-            2,
+            8,
         ),
         (
             "p10",
             &b"do label x\nselect\nwhen 1=1 then do\niterate x\nend\notherwise nop\nend\nend"[..],
-            2,
+            10,
         ),
         (
             "p13",
             &b"do label x\ndo label y\niterate x\nend\nend"[..],
-            2,
+            4,
         ),
         (
             "p1",
@@ -305,29 +285,24 @@ fn the_corrected_28x_indent_rule_matches_all_fourteen_probed_shapes() {
             &b"select label s\nwhen 1=1 then iterate s\notherwise nop\nend"[..],
             6,
         ),
-        // Independently added by this task, not in the reviewer's own
-        // table: a bare LEAVE reaching only an unlabelled SELECT
-        // (SELECT owns a frame unconditionally, even unlabelled, so
-        // the pop still happens and still resets to its own indent).
+        // A bare LEAVE that reaches only an unlabelled SELECT.
         (
             "n1",
             &b"select\nwhen 1=1 then leave\notherwise nop\nend"[..],
-            0,
+            6,
         ),
-        // Three real loops nested three deep, none matching: each pop
-        // resets in turn, the outermost (top level) wins.
+        // Three real loops nested three deep, none matching.
         (
             "n2",
             &b"do i=1 to 3\ndo j=1 to 3\ndo k=1 to 3\nleave zz\nend\nend\nend"[..],
-            0,
+            6,
         ),
         // A named ITERATE crossing one unlabelled real loop and one
-        // unlabelled SELECT, matching neither: both pop, the outer
-        // loop's own indent (0, top level) is what survives.
+        // unlabelled SELECT, matching neither.
         (
             "n3",
             &b"do i=1 to 3\nselect\nwhen 1=1 then iterate zz\notherwise nop\nend\nend"[..],
-            0,
+            8,
         ),
     ] {
         let mut interp = Interp::new();

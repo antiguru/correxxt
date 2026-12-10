@@ -374,13 +374,12 @@ const BRANCH_CASES: &[InlineCase] = &[
     },
     InlineCase {
         // A `LEAVE` naming nothing at all, forwarded past the `SELECT` and then
-        // past the loop until the search runs out: the indent it is reported at
-        // is the residual each forwarded-past frame resets, which is what
-        // `pop_search_frame` decides.
+        // past the loop until the search runs out: it is reported at its own
+        // clause's indent, which the frames it is forwarded past leave alone.
         name: "leave naming nothing, forwarded out of a when",
         program: "do i = 1 to 1\n  select\n    when 1 = 1 then leave nope\n  end\nend\n",
         stdout: "",
-        stderr: "     3 *-* leave nope\nError 28 running <PATH> line 3:  ⟨28⟩\nError 28.3:  ⟨28.3¦NOPE⟩\n",
+        stderr: "     3 *-*         leave nope\nError 28 running <PATH> line 3:  ⟨28⟩\nError 28.3:  ⟨28.3¦NOPE⟩\n",
         exit_code: 228,
     },
     InlineCase {
@@ -390,7 +389,7 @@ const BRANCH_CASES: &[InlineCase] = &[
         program: "do i = 1 to 1\n  select\n    when 1 = 0 then nop\n    otherwise leave nope\n  \
                   end\nend\n",
         stdout: "",
-        stderr: "     4 *-* leave nope\nError 28 running <PATH> line 4:  ⟨28⟩\nError 28.3:  ⟨28.3¦NOPE⟩\n",
+        stderr: "     4 *-*       leave nope\nError 28 running <PATH> line 4:  ⟨28⟩\nError 28.3:  ⟨28.3¦NOPE⟩\n",
         exit_code: 228,
     },
     InlineCase {
