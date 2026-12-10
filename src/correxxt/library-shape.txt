@@ -412,11 +412,11 @@ class FILE public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMPARABLE,
   instance PARENT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance PARENTFILE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance PATH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
-  instance PATHSEPARATOR private=0 protected=0 guarded=0 abstract=0 constant=1 attribute=0 package=0 entry=-
+  instance PATHSEPARATOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_path_separator
   instance QUALIFYIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_qualify
   instance RENAMETO private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance RENAMETOIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_rename
-  instance SEPARATOR private=0 protected=0 guarded=0 abstract=0 constant=1 attribute=0 package=0 entry=-
+  instance SEPARATOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_separator
   instance SETLASTACCESSEDIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_set_last_accessed
   instance SETLASTMODIFIEDIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_set_last_modified
   instance SETREADONLY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
@@ -431,12 +431,12 @@ class FILE public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMPARABLE,
   class GETSEPARATOR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_separator
   class ISCASESENSITIVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_case_sensitive
   class LISTROOTS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_list_roots
-  class PATHSEPARATOR private=0 protected=0 guarded=0 abstract=0 constant=1 attribute=0 package=0 entry=-
+  class PATHSEPARATOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_path_separator
   class READCHARS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class READLINES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class SEARCHPATH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class SEARCHPATHIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_search_path_impl
-  class SEPARATOR private=0 protected=0 guarded=0 abstract=0 constant=1 attribute=0 package=0 entry=-
+  class SEPARATOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_separator
   class TEMPORARYPATH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class WRITECHARS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class WRITELINES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-

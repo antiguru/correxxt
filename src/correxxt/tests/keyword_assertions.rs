@@ -32,7 +32,7 @@ const GATE_ENV: &str = "REXX_KEYWORD_GATE";
 /// `ootest/` is git-ignored and is an SVN working copy, not checked-in test
 /// data, so it can move with nothing in this repository changing; read it
 /// back with `svn info ootest`.
-const OOTEST_REVISION: &str = "r13880";
+const OOTEST_REVISION: &str = "r13914";
 
 fn gate_mode() -> bool {
     match env::var(GATE_ENV) {
