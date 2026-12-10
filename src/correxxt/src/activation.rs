@@ -706,6 +706,9 @@ pub(crate) struct ActivationCold {
     /// rather than from an `EXIT` instruction: a `RAISE` run here, or one that
     /// ended an internal call made from here.
     pub(crate) exit_raised: bool,
+    /// Whether this activation's body ended by running off its end, rather
+    /// than at an `EXIT`, a `RETURN` or an error.
+    pub(crate) ran_off: bool,
 }
 
 /// A `USE LOCAL` method's object pool and the names it keeps local.
@@ -1319,6 +1322,7 @@ impl Activation {
             // Flags.
             ended_in_fragment: _,
             exit_raised: _,
+            ran_off: _,
         }) = cold.as_deref()
         {
             if let Some(TrappedCondition {

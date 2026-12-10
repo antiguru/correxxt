@@ -295,6 +295,45 @@ impl Interp {
             .is_some_and(|body| body.instructions.is_empty())
     }
 
+    /// The indent the `<I<` frame of a body that returned, exited or ran off
+    /// its end shows its clause at. One that ran off its end has left every
+    /// block, so it is the level's own. Otherwise the `EXIT` or `RETURN`, or
+    /// the clause that ran one in a callee or an `INTERPRET`, has left the
+    /// loops, labelled blocks and `SELECT`s holding it and no other block: it
+    /// is the indent of the outermost of them, or the clause's own where none
+    /// holds it. Where a FINALLY clause held it, the outermost block with one
+    /// counts as well. A directive's body is the level's own.
+    fn ending_indent(&self) -> usize {
+        let activation = self.activation();
+        let level = self.activity.activation_indent;
+        let cold = activation.cold.as_deref();
+        if cold.is_some_and(|cold| cold.ran_off || cold.directive_clause.is_some()) {
+            return level;
+        }
+        let Some(body) = crate::activation::body_of(&activation.program, activation.body) else {
+            return level;
+        };
+        let index = self.activity.clause_state.current_clause_index;
+        if index >= body.instructions.len() {
+            return level;
+        }
+        let code = Code {
+            body,
+            symbols: &activation.program.symbols,
+            plan: Some(&activation.plan),
+        };
+        let clause = match activation
+            .flags
+            .left_finally()
+            .then(|| super::finally_block_end(&code, index))
+            .flatten()
+        {
+            Some(end) => super::close_indent_clause(&code, end),
+            None => super::close_indent_clause(&code, index),
+        };
+        self.printed_indent(&code, clause)
+    }
+
     /// `<I<` on every way a traced routine activation can end, after any
     /// external entry still due. The value from `ending` stays rooted while
     /// the lines are delivered. `returned` is whether the body returned,
@@ -334,13 +373,12 @@ impl Interp {
         if entry == TraceEntry::External {
             self.trace_invocation_entry();
         }
-        // A body that returned, exited or ran off its end has closed its
-        // blocks, so the `<I<` line's frame shows its clause at the level's
-        // own indent. A failure leaves the clause at the indent it failed at,
-        // a `RETURN` in an `INTERPRET` fragment, or a `RAISE`'s `EXIT` that
-        // left a fragment or an internal call, at the `INTERPRET` or calling
-        // clause's, and a `REPLY`, whose body has not ended, at the `REPLY`'s
-        // own.
+        // A body that returned, exited or ran off its end shows its clause at
+        // the indent of [`Interp::ending_indent`]. A failure leaves the clause
+        // at the indent it failed at, a `RETURN` in an `INTERPRET` fragment,
+        // or a `RAISE`'s `EXIT` that left a fragment or an internal call, at
+        // the `INTERPRET` or calling clause's, and a `REPLY`, whose body has
+        // not ended, at the `REPLY`'s own.
         let in_fragment = self
             .activation()
             .cold
@@ -348,8 +386,8 @@ impl Interp {
             .is_some_and(|cold| cold.ended_in_fragment);
         let replying = self.activation().replied.is_some();
         let clause_indent = (returned && !in_fragment && !replying).then(|| {
-            let level = self.activity.activation_indent;
-            std::mem::replace(&mut self.activity.clause_state.current_value_indent, level)
+            let indent = self.ending_indent();
+            std::mem::replace(&mut self.activity.clause_state.current_value_indent, indent)
         });
         self.trace_invocation("<I<", &subject, &package);
         if let Some(indent) = clause_indent {

@@ -864,10 +864,11 @@ fn exit_frames(body: &str, directives: &str) -> Vec<String> {
 }
 
 /// The `<I<` line's frame shows the clause the body ended on: at the level's
-/// own indent once the body returned, exited or ran off its end, an `END` its
-/// last loop fell through to, at the `INTERPRET` clause's indent for a
-/// `RETURN` in its text, and at the clause's own indent for a failure. The
-/// lines are the pinned oracle's for the same program.
+/// own indent once the body ran off its end, or returned or exited from inside
+/// a loop or `SELECT` that starts at the level's own indent, an `END` its last
+/// loop fell through to, at the `INTERPRET` clause's indent for a `RETURN` in
+/// its text, and at the clause's own indent for a failure. The lines are the
+/// pinned oracle's for the same program.
 #[test]
 fn an_exit_frame_shows_the_clause_its_body_ended_on() {
     let frames = exit_frames(
@@ -894,10 +895,62 @@ fn an_exit_frame_shows_the_clause_its_body_ended_on() {
     );
 }
 
+/// An `EXIT` or `RETURN` leaves the loops, labelled blocks and `SELECT`s
+/// holding it and no other block, so the `<I<` line's frame shows it at the
+/// indent of the outermost of them, or at its own where none holds it. So does
+/// the clause that ran one in an internal call, an internal routine that ran
+/// off its end included, or in an `INTERPRET` text. The lines are the pinned
+/// oracle's for the same program.
+#[test]
+fn an_exit_frame_outside_a_loop_keeps_the_clauses_indent() {
+    let frames = exit_frames(
+        "call r1\ncall r2\ncall r3\ncall r4\ncall r5\ncall r6\nx = .t~new~m",
+        "::routine r1\n  trace r\n  if 1 then exit\n\
+         ::routine r2\n  trace r\n  do\n    exit\n  end\n\
+         ::routine r3\n  trace r\n  if 1 then do\n    do 1\n      exit\n    end\n  end\n\
+         ::routine r4\n  trace r\n  do label lab\n    exit\n  end\n\
+         ::routine r5\n  trace r\n  if 1 then call sub\n  return\nsub:\n  nop\n\
+         ::routine r6\n  trace r\n  if 1 then interpret 'exit'\n\
+         ::class t\n::method m\n  trace r\n  if 1 then return 5\n",
+    );
+    assert_eq!(
+        frames,
+        [
+            "[    32 *-*     exit] 32",
+            "[    36 *-*   exit] 36",
+            "[    42 *-*       exit] 42",
+            "[    48 *-* exit] 48",
+            "[    52 *-*     call sub] 52",
+            "[    58 *-*     interpret 'exit'] 58",
+            "[    62 *-*     return 5] 62",
+        ]
+    );
+}
+
+/// An `EXIT` that a FINALLY clause holds shows at the indent of the
+/// outermost block with one, a simple `DO` included. Only the clause and its
+/// indent are checked: which line the frame reports is not specified
+/// (`r[class.traceobject.entries]`). The indent is the pinned oracle's.
+#[test]
+fn an_exit_frame_held_by_a_finally_takes_its_blocks_indent() {
+    let frames = exit_frames(
+        "call r",
+        "::routine r\n  trace r\n  if 1 then do\n    exit\n  finally\n    nop\n  end\n",
+    );
+    let [frame] = frames.as_slice() else {
+        panic!("one <I< line: {frames:?}");
+    };
+    let clause = frame
+        .split_once("*-*")
+        .and_then(|(_, rest)| rest.split_once(']'))
+        .map(|(clause, _)| clause);
+    assert_eq!(clause, Some("     exit"), "{frame}");
+}
+
 /// A `REPLY` shows itself at its own indent, since its body has not ended,
 /// and an `EXIT` in an `INTERPRET` text, or in an internal routine that text
-/// calls, shows the `INTERPRET` clause at the level's own indent, as any
-/// `EXIT` closes the body's blocks. The `REPLY`'s rest turns tracing off, so
+/// calls, shows the `INTERPRET` clause at the indent of the loop holding it,
+/// as an `EXIT` there would. The `REPLY`'s rest turns tracing off, so
 /// it writes no `<I<` line of its own.
 #[test]
 fn an_exit_frame_after_a_reply_or_an_exit_in_interpret() {
