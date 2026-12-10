@@ -139,32 +139,18 @@ const DIFFERING: &[(&str, &str, &str, &str, &str)] = &[
         "Deviation 36: TEST_COPY_IMAGE_OBJECT_VARIABLES sets OBJECTNAME of .true, a String, which is refused",
     ),
     (
-        "base/keyword/RAISE.testGroup",
-        "whole",
-        "normal",
-        "failure, assertions 182, rc 1, last started TEST_SYNTAX_NUMBER_SURVIVES_A_GARBAGE_COLLECTION, failing [TEST_RAISE_SYNTAX_BAD_CODE TEST_RAISE_SYNTAX_UNKNOWN_CODE]",
-        "the message texts of 33.904 and 98.941, whose wording is unspecified (r[conv.error.text])",
-    ),
-    (
-        "base/keyword/RAISE.testGroup",
-        "whole",
-        "every",
-        "failure, assertions 182, rc 1, last started TEST_SYNTAX_NUMBER_SURVIVES_A_GARBAGE_COLLECTION, failing [TEST_RAISE_SYNTAX_BAD_CODE TEST_RAISE_SYNTAX_UNKNOWN_CODE]",
-        "the message texts of 33.904 and 98.941, whose wording is unspecified (r[conv.error.text])",
-    ),
-    (
         "base/keyword/FINALLY.testGroup",
         "whole",
         "normal",
-        "failure, assertions 352, rc 1, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing [TEST_CHILD_UNHANDLED TEST_TRACE_PAUSE_RAISE_HALT TEST_TRACE_PAUSE_RAISE_SYNTAX]",
-        "Deviation 40: TEST_CHILD_UNHANDLED expects a child's merged OUTPUT and ERROR to show the FINALLY clauses' lines before the error report; Deviation 151: typed HALT unwinds; r[conv.error.text]: the typed SYNTAX notice uses lowercase error",
+        "failure, assertions 352, rc 1, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing [TEST_CHILD_UNHANDLED TEST_TRACE_PAUSE_RAISE_HALT]",
+        "Deviation 40: TEST_CHILD_UNHANDLED expects a child's merged OUTPUT and ERROR to show the FINALLY clauses' lines before the error report; Deviation 151: typed HALT unwinds",
     ),
     (
         "base/keyword/FINALLY.testGroup",
         "whole",
         "every",
-        "failure, assertions 352, rc 1, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing [TEST_CHILD_UNHANDLED TEST_TRACE_PAUSE_RAISE_HALT TEST_TRACE_PAUSE_RAISE_SYNTAX]",
-        "Deviation 40: TEST_CHILD_UNHANDLED expects a child's merged OUTPUT and ERROR to show the FINALLY clauses' lines before the error report; Deviation 151: typed HALT unwinds; r[conv.error.text]: the typed SYNTAX notice uses lowercase error",
+        "failure, assertions 352, rc 1, last started TEST_WHOLE_BLOCK_IN_ONE_LINE, failing [TEST_CHILD_UNHANDLED TEST_TRACE_PAUSE_RAISE_HALT]",
+        "Deviation 40: TEST_CHILD_UNHANDLED expects a child's merged OUTPUT and ERROR to show the FINALLY clauses' lines before the error report; Deviation 151: typed HALT unwinds",
     ),
 ];
 
