@@ -373,8 +373,8 @@ say 'done'
 /// The `TraceObject`s of the lines one clause traces carry frames whose
 /// `TRACELINE` is one string, rendered once for the clause; another
 /// clause renders its own. Which strings are one object is unspecified
-/// (Deviation 4), so sharing it is the implementation's to choose; ooRexx
-/// answers a fresh string for each frame.
+/// (Deviation 4), so sharing it is the implementation's to choose; the
+/// pinned oracle answers a fresh string for each frame.
 #[test]
 fn the_frames_of_one_clauses_trace_lines_share_its_traceback_line() {
     let source = r#"d = .collect~new
@@ -421,6 +421,63 @@ end
     assert_eq!(hashes["4"].len(), 1, "{stdout}");
     assert_eq!(hashes["5"].len(), 1, "{stdout}");
     assert_ne!(hashes["4"], hashes["5"], "{stdout}");
+}
+
+/// A trace destination that keeps each line's frame `TRACELINE`, bracketed,
+/// for the program to print once tracing is off.
+const TRACELINE_COLLECTOR: &str = "::class collect
+::method init
+  expose seen
+  seen = .array~new
+::method seen
+  expose seen
+  return seen
+::method lineout
+  expose seen
+  use arg t
+  seen~append('['t['STACKFRAME']['TRACELINE']']')
+  return 0
+";
+
+/// Runs `body`, which traces into a `collect` destination as `d`, and answers
+/// the `TRACELINE`s that destination kept.
+fn collected_trace_lines(body: &str) -> Vec<String> {
+    let source = format!(
+        "d = .collect~new\n.traceOutput~destination(d)\n{body}\n\
+         .traceOutput~destination(.stderr)\ndo line over d~seen\n  say line\nend\nexit\n\
+         {TRACELINE_COLLECTOR}"
+    );
+    let outcome = crate::run_program("/t.rex", source.into_bytes(), crate::Invocation::none());
+    let stdout = String::from_utf8(outcome.stdout).expect("the lines are text");
+    assert_eq!(outcome.exit_code, 0, "{stdout}");
+    stdout.lines().map(str::to_owned).collect()
+}
+
+/// Two routines whose clauses sit at the same line, index and margin of
+/// their own sources render their own traceback lines. The lines are the
+/// pinned oracle's for the same program.
+#[test]
+fn clauses_of_two_programs_at_one_position_render_their_own_traceback_lines() {
+    let lines = collected_trace_lines(
+        "r1 = .routine~new('r1', 'trace i; nop; return 1 + 1')\n\
+         r2 = .routine~new('r2', 'nop; trace i; return 2')\n\
+         x = r1~call\nx = r2~call",
+    );
+    let mut expected = vec!["[     1 *-* trace i;]", "[     1 *-* nop;]"];
+    expected.extend(["[     1 *-* return 1 + 1]"; 6]);
+    expected.extend(["[     1 *-* return 2]"; 3]);
+    assert_eq!(lines, expected);
+}
+
+/// Two clauses on one line render their own traceback lines. The lines are
+/// the pinned oracle's for the same program.
+#[test]
+fn two_clauses_on_one_line_render_their_own_traceback_lines() {
+    let lines = collected_trace_lines("trace i\na = 1 + 2; b = 3 + 4\ntrace off");
+    let mut expected = vec!["[     4 *-* a = 1 + 2;]"; 6];
+    expected.extend(["[     4 *-* b = 3 + 4]"; 6]);
+    expected.push("[     5 *-* trace off]");
+    assert_eq!(lines, expected);
 }
 
 /// A clause traced again at another indent renders its traceback line again:
@@ -480,10 +537,8 @@ r: procedure
 
 /// Two method bodies on one line each trace their own first clause, the one
 /// straight after the other: the clauses share the program, the line, the
-/// clause index and the indent, and differ only in the body. The pinned oracle
-/// shows the same lines and one more `return self~b;` before them, for `A`'s
-/// `>I>` line, whose frame correxxt reports as the caller's, with no clause
-/// text.
+/// clause index and the indent, and differ only in the body. The lines are the
+/// pinned oracle's for the same program.
 #[test]
 fn a_clause_of_another_body_on_the_same_line_renders_its_own_traceback_line() {
     let source = r#"d = .collect~new
@@ -526,6 +581,7 @@ exit
         traced,
         [
             "[    24 *-* return self~b;]",
+            "[    24 *-* return self~b;]",
             "[    24 *-* return 'bbbbbb']",
             "[    24 *-* return 'bbbbbb']",
             "[    24 *-* return 'bbbbbb']",
@@ -534,6 +590,172 @@ exit
             "[    24 *-* return self~b;]",
         ],
         "{stdout}"
+    );
+}
+
+/// A body a package's `::OPTIONS TRACE` announces with `>I>` reports its own
+/// first clause as that line's frame, at the margin, wherever the sending
+/// clause stands: here a clause of the main program inside two blocks, a
+/// method's clause, and a routine's call. The lines are the pinned oracle's for
+/// the same program.
+#[test]
+fn an_announced_body_reports_its_first_clause_as_its_entry_frame() {
+    let source = r#"d = .collect~new
+.traceOutput~destination(d)
+do 1
+  if 1 then do
+    x = .t~new~a
+    x = .t~new~b
+    call r
+  end
+end
+.traceOutput~destination(.stderr)
+do line over d~seen
+  say line
+end
+exit
+::class collect
+::method init
+  expose seen
+  seen = .array~new
+::method seen
+  expose seen
+  return seen
+::method lineout
+  expose seen
+  use arg t
+  if t['TRACELINE']~pos('>I>') > 0 then
+    seen~append('['t['STACKFRAME']['TRACELINE']'] 't['STACKFRAME']['LINE'])
+  return 0
+::options trace r
+::class t
+::method a
+  expose q
+  return 'aaa'
+::method b
+  return self~a
+::routine r
+  nop
+"#;
+    let outcome = crate::run_program(
+        "/t.rex",
+        source.as_bytes().to_vec(),
+        crate::Invocation::none(),
+    );
+    let stdout = String::from_utf8(outcome.stdout).expect("the lines are text");
+    assert_eq!(outcome.exit_code, 0, "{stdout}");
+    assert_eq!(
+        stdout.lines().collect::<Vec<_>>(),
+        [
+            "[    31 *-* expose q] 31",
+            "[    34 *-* return self~a] 34",
+            "[    31 *-* expose q] 31",
+            "[    36 *-* nop] 36",
+        ],
+        "{stdout}"
+    );
+}
+
+/// A package made at run time announces its prologue with its first clause as
+/// the `>I>` line's frame, and a `::CONSTANT` expression it installs, which
+/// runs no clause of a body, with its directive. Both lines are the pinned
+/// oracle's for the same program.
+#[test]
+fn a_package_prologue_and_a_constant_expression_report_their_own_entry_frames() {
+    let source = r#"d = .collect~new
+.traceOutput~destination(d)
+lines = .array~of('nop', '::options trace r', '::class t public', '::constant k (1 + 2)')
+p = .package~new('x', lines)
+.traceOutput~destination(.stderr)
+do line over d~seen
+  say line
+end
+exit
+::class collect
+::method init
+  expose seen
+  seen = .array~new
+::method seen
+  expose seen
+  return seen
+::method lineout
+  expose seen
+  use arg t
+  if t['TRACELINE']~pos('>I>') > 0 then seen~append(t['STACKFRAME']['TRACELINE'])
+  return 0
+"#;
+    let outcome = crate::run_program(
+        "/t.rex",
+        source.as_bytes().to_vec(),
+        crate::Invocation::none(),
+    );
+    let stdout = String::from_utf8(outcome.stdout).expect("the lines are text");
+    assert_eq!(outcome.exit_code, 0, "{stdout}");
+    let lines: Vec<&str> = stdout.lines().collect();
+    assert_eq!(lines.len(), 2, "{stdout}");
+    assert_eq!(lines[0], "     4 *-* ::constant k (1 + 2)", "{stdout}");
+    assert_eq!(lines[1], "     1 *-* nop", "{stdout}");
+}
+
+/// Runs `body`, which traces into a `collect` destination as `d`, followed by
+/// the directives `directives`, and answers the marker, the `TRACELINE` and
+/// the `LINE` of the frame of each `>I>` and `<I<` line.
+fn invocation_frames(body: &str, directives: &str) -> Vec<String> {
+    let source = format!(
+        "d = .collect~new\n.traceOutput~destination(d)\n{body}\n\
+         .traceOutput~destination(.stderr)\ndo line over d~seen\n  say line\nend\nexit\n\
+         ::class collect\n::method init\n  expose seen\n  seen = .array~new\n\
+         ::method seen\n  expose seen\n  return seen\n::method lineout\n  expose seen\n\
+         \x20 use arg t\n  marker = left(strip(t~makeString), 3)\n\
+         \x20 if marker == '>I>' | marker == '<I<' then do\n\
+         \x20   f = t['STACKFRAME']\n    seen~append(marker '['f['TRACELINE']'] 'f['LINE'])\n  end\n\
+         \x20 return 0\n{directives}"
+    );
+    let outcome = crate::run_program("/t.rex", source.into_bytes(), crate::Invocation::none());
+    let stdout = String::from_utf8(outcome.stdout).expect("the lines are text");
+    assert_eq!(outcome.exit_code, 0, "{stdout}");
+    stdout.lines().map(str::to_owned).collect()
+}
+
+/// An announced body with no clause, a method's or a package prologue's, has
+/// `>I>` and `<I<` frames with no `TRACELINE` and the line 1. The lines are
+/// the pinned oracle's for the same program.
+#[test]
+fn an_announced_body_with_no_clause_reports_no_clause_as_its_entry_frame() {
+    let frames = invocation_frames(
+        ".t~new~m\np = .package~new('x', .array~of('::options trace r', '::routine z'))",
+        "::options trace r\n::class t\n::method m\n",
+    );
+    assert_eq!(
+        frames,
+        [
+            ">I> [The NIL object] 1",
+            "<I< [The NIL object] 1",
+            ">I> [The NIL object] 1",
+            "<I< [The NIL object] 1",
+        ]
+    );
+}
+
+/// A body that its own `TRACE` announces reports its first clause as the
+/// `>I>` line's frame, here an `EXPOSE` before the `TRACE`, and its last
+/// clause as the `<I<` line's. The lines are the pinned oracle's for the same
+/// program.
+#[test]
+fn a_body_its_trace_instruction_announces_reports_its_first_clause() {
+    let frames = invocation_frames(
+        "x = .t~new~m\nx = .t~new~n",
+        "::class t\n::method m\n  expose z\n  trace r\n  return 2\n\
+         ::method n\n  trace r\n  return 3\n",
+    );
+    assert_eq!(
+        frames,
+        [
+            ">I> [    28 *-* expose z] 28",
+            "<I< [    30 *-* return 2] 30",
+            ">I> [    32 *-* trace r] 32",
+            "<I< [    33 *-* return 3] 33",
+        ]
     );
 }
 
@@ -620,4 +842,199 @@ fn a_package_table_that_cannot_be_made_fails() {
         interp.package_string_table_for_write(package, PackageTable::Routines),
         Err(Failure::Raised(_))
     ));
+}
+
+/// Runs `body`, which traces into a `collect` destination as `d`, followed by
+/// the directives `directives`, and answers the `TRACELINE` and the `LINE` of
+/// the frame of each `<I<` line.
+fn exit_frames(body: &str, directives: &str) -> Vec<String> {
+    let source = format!(
+        "d = .collect~new\n.traceOutput~destination(d)\n{body}\n\
+         .traceOutput~destination(.stderr)\ndo line over d~seen\n  say line\nend\nexit\n\
+         ::class collect\n::method init\n  expose seen\n  seen = .array~new\n\
+         ::method seen\n  expose seen\n  return seen\n::method lineout\n  expose seen\n\
+         \x20 use arg t\n  if pos('<I<', t~makeString) > 0 then do\n\
+         \x20   f = t['STACKFRAME']\n    seen~append('['f['TRACELINE']'] 'f['LINE'])\n  end\n\
+         \x20 return 0\n{directives}"
+    );
+    let outcome = crate::run_program("/t.rex", source.into_bytes(), crate::Invocation::none());
+    let stdout = String::from_utf8(outcome.stdout).expect("the lines are text");
+    assert_eq!(outcome.exit_code, 0, "{stdout}");
+    stdout.lines().map(str::to_owned).collect()
+}
+
+/// The `<I<` line's frame shows the clause the body ended on: at the level's
+/// own indent once the body ran off its end, or returned or exited from inside
+/// a loop or `SELECT` that starts at the level's own indent, an `END` its last
+/// loop fell through to, at the `INTERPRET` clause's indent for a `RETURN` in
+/// its text, and at the clause's own indent for a failure. The lines are the
+/// pinned oracle's for the same program.
+#[test]
+fn an_exit_frame_shows_the_clause_its_body_ended_on() {
+    let frames = exit_frames(
+        ".t~new~a\n.t~new~b\nx = .t~new~c\ncall r\nx = .t~new~e\n\
+         signal on syntax name failed\n.t~new~f\nfailed: signal off syntax",
+        "::class t\n\
+         ::method a\n  trace r\n  if 1 then nop\n\
+         ::method b\n  trace r\n  do 1\n    if 1 then nop\n  end\n\
+         ::method c\n  trace r\n  do i = 1 to 2\n    if i = 2 then return 1\n  end\n\
+         ::method e\n  trace r\n  do 1\n    interpret 'return 5'\n  end\n\
+         ::method f\n  trace r\n  do 1\n    if 1 then x = 1 + 'a'\n  end\n\
+         ::routine r\n  trace r\n  do 1\n    select; when 1 then exit; end\n  end\n",
+    );
+    assert_eq!(
+        frames,
+        [
+            "[    34 *-* nop] 34",
+            "[    39 *-* end] 39",
+            "[    43 *-* return 1] 43",
+            "[    58 *-* exit;] 58",
+            "[    48 *-*   interpret 'return 5'] 48",
+            "[    53 *-*       x = 1 + 'a'] 53",
+        ]
+    );
+}
+
+/// An `EXIT` or `RETURN` leaves the loops, labelled blocks and `SELECT`s
+/// holding it and no other block, so the `<I<` line's frame shows it at the
+/// indent of the outermost of them, or at its own where none holds it. So does
+/// the clause that ran one in an internal call, an internal routine that ran
+/// off its end included, or in an `INTERPRET` text. The lines are the pinned
+/// oracle's for the same program.
+#[test]
+fn an_exit_frame_outside_a_loop_keeps_the_clauses_indent() {
+    let frames = exit_frames(
+        "call r1\ncall r2\ncall r3\ncall r4\ncall r5\ncall r6\nx = .t~new~m",
+        "::routine r1\n  trace r\n  if 1 then exit\n\
+         ::routine r2\n  trace r\n  do\n    exit\n  end\n\
+         ::routine r3\n  trace r\n  if 1 then do\n    do 1\n      exit\n    end\n  end\n\
+         ::routine r4\n  trace r\n  do label lab\n    exit\n  end\n\
+         ::routine r5\n  trace r\n  if 1 then call sub\n  return\nsub:\n  nop\n\
+         ::routine r6\n  trace r\n  if 1 then interpret 'exit'\n\
+         ::class t\n::method m\n  trace r\n  if 1 then return 5\n",
+    );
+    assert_eq!(
+        frames,
+        [
+            "[    32 *-*     exit] 32",
+            "[    36 *-*   exit] 36",
+            "[    42 *-*       exit] 42",
+            "[    48 *-* exit] 48",
+            "[    52 *-*     call sub] 52",
+            "[    58 *-*     interpret 'exit'] 58",
+            "[    62 *-*     return 5] 62",
+        ]
+    );
+}
+
+/// An `EXIT` or `RETURN` that leaves a block with CATCH or FINALLY clauses
+/// shows at the indent of the outermost such block, a simple `DO` included,
+/// unless a loop holds that block. Where FINALLY clauses ran, the frame still
+/// reports the `EXIT`'s or `RETURN`'s line. An `EXIT` in a `CALL ON` handler
+/// shows the clause that raised the condition, at the indent of the loop
+/// holding it. The lines are the pinned oracle's for the same program.
+#[test]
+fn an_exit_frame_held_by_a_catch_or_finally_takes_its_blocks_indent() {
+    let frames = exit_frames(
+        "call h1\ncall h2\ncall h3\ncall h4\ncall h5\ncall h6\ncall h7\ncall h8\ncall h9",
+        "::routine h1\n  trace r\n  call on user x name hnd\n  if 1 then raise user x\n  return\n\
+         hnd:\n  exit\n\
+         ::routine h2\n  trace r\n  call on user x name hnd\n  do 1\n    if 1 then raise user x\n\
+         \x20 end\n  return\nhnd:\n  do 1\n    exit\n  end\n\
+         ::routine h3\n  trace r\n  if 1 then do\n    exit\n  catch syntax\n    nop\n  end\n\
+         ::routine h4\n  trace r\n  do\n    if 1 then exit\n  catch syntax\n    nop\n  end\n\
+         ::routine h5\n  trace r\n  if 1 then do\n    exit\n  finally\n    nop\n  end\n\
+         ::routine h6\n  trace r\n  do 1\n    if 1 then return 3\n  finally\n    nop\n  end\n\
+         ::routine h7\n  trace r\n  if 1 then do\n    do 2\n      exit\n    end\n\
+         \x20 catch syntax\n    nop\n  end\n\
+         ::routine h8\n  trace r\n  do 1\n    if 1 then do\n      exit\n    catch syntax\n\
+         \x20     nop\n    end\n  end\n\
+         ::routine h9\n  trace r\n  if 1 then do\n    raise syntax 40.1\n  catch syntax\n\
+         \x20   if 1 then return 4\n  end\n",
+    );
+    assert_eq!(
+        frames,
+        [
+            "[    35 *-*     raise user x] 35",
+            "[    43 *-* raise user x] 43",
+            "[    53 *-*     exit] 53",
+            "[    60 *-* exit] 60",
+            "[    67 *-*     exit] 67",
+            "[    74 *-* return 3] 74",
+            "[    82 *-*     exit] 82",
+            "[    91 *-* exit] 91",
+            "[   101 *-*     return 4] 101",
+        ]
+    );
+}
+
+/// A `REPLY` shows itself at its own indent, since its body has not ended,
+/// and an `EXIT` in an `INTERPRET` text, or in an internal routine that text
+/// calls, shows the `INTERPRET` clause at the indent of the loop holding it,
+/// as an `EXIT` there would. The `REPLY`'s rest turns tracing off, so
+/// it writes no `<I<` line of its own.
+#[test]
+fn an_exit_frame_after_a_reply_or_an_exit_in_interpret() {
+    let frames = exit_frames(
+        "say .t~new~g\ncall x\ncall y",
+        "::class t\n\
+         ::method g\n  trace r\n  do 1\n    if 1 then reply 5\n  end\n  trace off\n\
+         ::routine x\n  trace r\n  do 1\n    if 1 then interpret 'exit'\n  end\n\
+         ::routine y\n  trace r\n  do 1\n    interpret 'call z'\n  end\n  return\nz:\n  exit\n",
+    );
+    assert_eq!(
+        frames,
+        [
+            "5",
+            "[    30 *-*       reply 5] 30",
+            "[    36 *-* interpret 'exit'] 36",
+            "[    41 *-* interpret 'call z'] 41",
+        ]
+    );
+}
+
+/// A `RAISE`'s `EXIT` in an `INTERPRET` text, in an internal routine or
+/// function a text or the body calls, or in a text inside either, shows the
+/// outermost `INTERPRET` or calling clause at its own indent, as a `RETURN`
+/// there does. One directly in the body has closed its blocks, as an `EXIT`
+/// instruction anywhere does, and an `EXIT` instruction in a text that runs
+/// later still shows the `INTERPRET` clause at the level's own indent. The
+/// condition is left untrapped, so each `RAISE` ends its routine with a plain
+/// `EXIT`.
+#[test]
+fn an_exit_frame_after_a_raise_exit_in_interpret() {
+    let frames = exit_frames(
+        "call r\ncall s\ncall t\ncall u\ncall a\ncall b\ncall c\ncall d\ncall p\ncall q",
+        "::routine r\n  trace r\n  do 1\n    interpret 'raise user x exit'\n  end\n\
+         ::routine s\n  trace r\n  do 1\n    interpret 'call sub'\n  end\n  return\n\
+         sub:\n  raise user x exit\n\
+         ::routine t\n  trace r\n  do 1\n    interpret 'call sub'\n  end\n  return\n\
+         sub:\n  interpret 'raise user x exit'\n\
+         ::routine u\n  trace r\n  do 1\n    interpret 'interpret \"raise user x exit\"'\n  end\n\
+         ::routine a\n  trace r\n  do 1\n    interpret 'x = f()'\n  end\n  return\n\
+         f:\n  raise user x exit 7\n\
+         ::routine b\n  trace r\n  do 1\n    x = f()\n  end\n  return\n\
+         f:\n  raise user x exit 7\n\
+         ::routine c\n  trace r\n  do 1\n    call sub\n  end\n  return\n\
+         sub:\n  raise user x exit\n\
+         ::routine d\n  trace r\n  do 1\n    x = f()\n  end\n  return\n\
+         f:\n  exit 7\n\
+         ::routine p\n  trace r\n  do 1\n    raise user x exit\n  end\n\
+         ::routine q\n  trace r\n  do 1\n    interpret 'exit'\n  end\n",
+    );
+    assert_eq!(
+        frames,
+        [
+            "[    36 *-*   interpret 'raise user x exit'] 36",
+            "[    41 *-*   interpret 'call sub'] 41",
+            "[    49 *-*   interpret 'call sub'] 49",
+            "[    57 *-*   interpret 'interpret \"raise user x exit\"'] 57",
+            "[    62 *-*   interpret 'x = f()'] 62",
+            "[    70 *-*   x = f()] 70",
+            "[    78 *-*   call sub] 78",
+            "[    86 *-* x = f()] 86",
+            "[    94 *-* raise user x exit] 94",
+            "[    99 *-* interpret 'exit'] 99",
+        ]
+    );
 }

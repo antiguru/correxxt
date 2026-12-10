@@ -163,7 +163,14 @@ impl Interp {
     /// returns before -- and sets no flags and calls nothing.
     fn announce_entry_after_trace(&mut self, code: &Code<'_>) {
         self.allow_entry_after_exposes(code);
+        // The line's `STACKFRAME` is the body's first clause, as on the
+        // package route, whichever clause the `TRACE` is.
+        let trace_clause = self.save_clause_state();
+        let entered = self.enter_first_clause();
         self.trace_invocation_entry();
+        if entered {
+            self.restore_clause_state(trace_clause);
+        }
     }
 
     /// The entry announcement stays allowed past an `EXPOSE`, so a `TRACE` that
@@ -229,13 +236,100 @@ impl Interp {
         let package = self
             .program_display_name(self.activation().program_id)
             .to_vec();
+        // The line's `STACKFRAME` is the entered body's, stopped on its first
+        // clause, which no clause of its own has made the running one yet.
+        let caller_clause = self.save_clause_state();
+        let entered = self.enter_first_clause();
         self.trace_invocation(">I>", &subject, &package);
+        if entered {
+            self.restore_clause_state(caller_clause);
+        }
+    }
+
+    /// Makes the running activation's first clause the one its frame reports,
+    /// at the margin every announced body starts its clauses at, and answers
+    /// whether it did. An empty body's frame reports line 1 and no clause.
+    /// A `::CONSTANT` expression's level, which is stopped on its directive,
+    /// is left as it stands.
+    fn enter_first_clause(&mut self) -> bool {
+        if self.runs_empty_body() {
+            // The index names no instruction, so the frame has no clause.
+            self.enter_directive_clause(1);
+            return true;
+        }
+        let activation = self.activation();
+        if activation
+            .cold
+            .as_deref()
+            .is_some_and(|cold| cold.directive_clause.is_some())
+        {
+            return false;
+        }
+        let Some(body) = crate::activation::body_of(&activation.program, activation.body) else {
+            return false;
+        };
+        let Some(instruction) = body.instructions.first() else {
+            return false;
+        };
+        let line = activation
+            .plan
+            .line_at(instruction, &activation.program.source, 0);
+        self.enter_directive_clause(line);
+        self.activity.clause_state.current_clause_index = 0;
+        true
+    }
+
+    /// Whether the running activation is a body with no clause, a method's or
+    /// a package prologue's. A `::CONSTANT` expression's level, which is
+    /// stopped on its directive, is not one.
+    fn runs_empty_body(&self) -> bool {
+        let activation = self.activation();
+        if activation
+            .cold
+            .as_deref()
+            .is_some_and(|cold| cold.directive_clause.is_some())
+        {
+            return false;
+        }
+        crate::activation::body_of(&activation.program, activation.body)
+            .is_some_and(|body| body.instructions.is_empty())
+    }
+
+    /// The indent the `<I<` frame of a body that returned, exited or ran off
+    /// its end shows its clause at: [`Interp::ending_clause_indent`], with
+    /// the level's own indent for a body that ran off its end.
+    fn ending_indent(&self) -> usize {
+        let activation = self.activation();
+        let level = self.activity.activation_indent;
+        let ran_off = activation
+            .cold
+            .as_deref()
+            .is_some_and(|cold| cold.ran_off)
+            .then_some(level);
+        let Some(body) = crate::activation::body_of(&activation.program, activation.body) else {
+            return level;
+        };
+        let index = self.activity.clause_state.current_clause_index;
+        if index >= body.instructions.len() {
+            return level;
+        }
+        let code = Code {
+            body,
+            symbols: &activation.program.symbols,
+            plan: Some(&activation.plan),
+        };
+        self.ending_clause_indent(&code, index, ran_off)
     }
 
     /// `<I<` on every way a traced routine activation can end, after any
     /// external entry still due. The value from `ending` stays rooted while
-    /// the lines are delivered.
-    pub(crate) fn trace_invocation_exit(&mut self, ending: impl FnOnce() -> Option<ObjRef>) {
+    /// the lines are delivered. `returned` is whether the body returned,
+    /// exited or ran off its end, rather than failed.
+    pub(crate) fn trace_invocation_exit(
+        &mut self,
+        ending: impl FnOnce() -> Option<ObjRef>,
+        returned: bool,
+    ) {
         let entry = self.activation().trace_entry;
         if !matches!(entry, TraceEntry::Done | TraceEntry::External) {
             return;
@@ -256,10 +350,39 @@ impl Interp {
             .roots
             .activity_mut()
             .park(ending().into_iter().collect());
+        // An empty body ran no clause of its own, so both of its lines' frames
+        // report line 1 and no clause rather than the caller's clause.
+        let caller_clause = self.runs_empty_body().then(|| {
+            let saved = self.save_clause_state();
+            self.enter_directive_clause(1);
+            saved
+        });
         if entry == TraceEntry::External {
             self.trace_invocation_entry();
         }
+        // A body that returned, exited or ran off its end shows its clause at
+        // the indent of [`Interp::ending_indent`]. A failure leaves the clause
+        // at the indent it failed at, a `RETURN` in an `INTERPRET` fragment,
+        // or a `RAISE`'s `EXIT` that left a fragment or an internal call, at
+        // the `INTERPRET` or calling clause's, and a `REPLY`, whose body has
+        // not ended, at the `REPLY`'s own.
+        let in_fragment = self
+            .activation()
+            .cold
+            .as_deref()
+            .is_some_and(|cold| cold.ended_in_fragment);
+        let replying = self.activation().replied.is_some();
+        let clause_indent = (returned && !in_fragment && !replying).then(|| {
+            let indent = self.ending_indent();
+            std::mem::replace(&mut self.activity.clause_state.current_value_indent, indent)
+        });
         self.trace_invocation("<I<", &subject, &package);
+        if let Some(indent) = clause_indent {
+            self.activity.clause_state.current_value_indent = indent;
+        }
+        if let Some(saved) = caller_clause {
+            self.restore_clause_state(saved);
+        }
         self.roots.activity_mut().release(parked);
     }
 

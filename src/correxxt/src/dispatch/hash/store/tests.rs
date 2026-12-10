@@ -579,6 +579,41 @@ fn a_chain_that_loses_its_last_entry_frees_its_slot() {
     assert_eq!(filed_slots(&mut interp, refilled), [1]);
 }
 
+/// A Table's `put` reads the receiver's kind once on entry and once in the
+/// probe that places the entry, and `remove` once on entry and once in its
+/// probe: the entry read is handed to everything the send does before the
+/// probe.
+#[test]
+fn a_table_put_and_remove_read_the_receivers_kind_once_each_before_the_probe() {
+    let mut interp = Interp::new();
+    let table = run_returning(&mut interp, "t = .table~new\nt[1] = 'a'\nreturn t\n");
+    interp.roots.activity_mut().push_temp(table);
+    let index = interp.counted(2);
+    let item = interp.text(b"b");
+    for (name, args, reads) in [
+        (&b"PUT"[..], vec![Some(item), Some(index)], 2),
+        (&b"REMOVE"[..], vec![Some(index)], 2),
+    ] {
+        let before = kind_reads();
+        let caller = interp.caller();
+        interp
+            .send_message(table, name, None, &args, caller)
+            .expect("the send runs");
+        assert_eq!(
+            kind_reads() - before,
+            reads,
+            "{}",
+            String::from_utf8_lossy(name)
+        );
+    }
+    let caller = interp.caller();
+    let items = interp
+        .send_message(table, b"ITEMS", None, &[], caller)
+        .expect("ITEMS runs")
+        .expect("ITEMS answers");
+    assert_eq!(interp.to_text(items).to_vec(), b"1".to_vec());
+}
+
 /// A directory's `[]` read and an entry read through its `UNKNOWN` each read
 /// the receiver's class's kind once.
 #[test]

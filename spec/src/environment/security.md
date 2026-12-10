@@ -867,12 +867,12 @@ trap is reported at the clause that ended the owner: the `EXIT` or `RETURN`,
 or the clause that called the routine or ran the `INTERPRET` holding it. Its
 traceback line has the indent of the outermost loop, labelled `DO` or `SELECT`
 holding that clause, or the clause's own indent where none does, as the
-second, third and tenth examples show. Where FINALLY clauses ran as the `EXIT`
-or `RETURN` left their blocks, the clause named is still the one that ended the
-owner, and its indent is worked out in the same way from the `END` of the
-outermost block with a FINALLY clause holding it, the last clause the owner
-ran, as the ninth example shows. The condition's `POSITION` and the owner's
-stack frame name the line of that clause too, as the eleventh example shows.
+second, third and tenth examples show. A block with CATCH or FINALLY clauses
+that the `EXIT` or `RETURN` left counts as well, a simple `DO` included, as the
+ninth and eleventh examples show. Where FINALLY clauses ran as the `EXIT` or
+`RETURN` left their blocks, the clause named is still the one that ended the
+owner. The condition's `POSITION` and the owner's stack frame name the line of
+that clause too, as the eleventh example shows.
 Where the `CLOSE` method is Rexx code that fails, its own lines come first in
 the traceback, above the owner's, as the ninth and tenth examples show. Where
 the close replaces an error the owner was ending on, the report, the
@@ -1306,6 +1306,8 @@ line = 'call lineout "envsec_held.tmp", "a line"'
 call try .array~of(line, 'do', 'exit', 'finally', 'nop', 'end')
 call try .array~of(line, 'do i = 1 to 1', 'do', 'exit 5', 'finally', 'nop', 'end', -
   'end')
+call try .array~of(line, 'if 1 then do', 'exit', 'catch syntax', 'nop', 'end')
+call try .array~of(line, 'if 1 then do', 'do', 'exit', 'catch syntax', 'nop', 'end', 'end')
 exit
 try: procedure
   use arg src
@@ -1339,6 +1341,12 @@ failed:
 3
 97.1 4
      4 *-* exit 5
+4
+97.1 3
+     3 *-*     exit
+3
+97.1 4
+     4 *-*       exit
 4
 ```
 

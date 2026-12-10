@@ -1396,10 +1396,10 @@ other condition that the line raises and does not take, such as a NOVALUE or
 a condition that a routine the line calls raises and does not trap, ends with
 the line, and the pause goes on. A RAISE that becomes the line's error is an
 error of the line ([Deviation 151](r:env.debugging.deviation.151)), and so is a
-THROW in a line that the line does not take, shown at the pause as the error that
-[an untrapped THROW](r:instr.throw.untrapped) is reported as. In the example
-the first line catches its own NOVALUE, and the second ends the routine
-`body`, so that the caller's trap takes the condition.
+THROW in a line that the line does not take, shown at the pause as the error
+that [an untrapped THROW](r:instr.throw.untrapped) is reported as. In the
+example the first line catches its own NOVALUE, and the second ends the
+routine `body`, so that the caller's trap takes the condition.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('do; x = zz_q; catch novalue; say "line caught" condition("c"); end', 'raise user boom', '')))
@@ -2621,7 +2621,8 @@ ooRexx also reports the error of a later clause as one of a line read at a
 stop: in the second example no trap takes the error of `x = 1 + 'a'`, and the
 program ends there with return code 0, and it does the same after a typed RAISE
 SYNTAX or after the RAISE NOMETHOD that the INTERPRET in the third example
-runs. A RAISE with RETURN typed in the line itself behaves the same on both
+runs, where, as [Deviation 150](r:env.debugging.deviation.150) says, ooRexx
+also traces the clause that the INTERPRET runs. A RAISE with RETURN typed in the line itself behaves the same on both
 ([Deviation 151](../deviations.md)). The examples are not run against it.
 
 ```rexx

@@ -524,7 +524,7 @@ fn a_classic_row_publishes_no_signature_and_calls_nothing() {
     let held = entry.held();
     assert_eq!(held.signature(&bare, MAX_NATIVE_ARGUMENTS + 1), None);
     let mut descriptors: [ValueDescriptor; MAX_NATIVE_ARGUMENTS] =
-        std::array::from_fn(|_| super::empty());
+        [super::EMPTY; MAX_NATIVE_ARGUMENTS];
     let _ = held.call(&bare, &mut descriptors, None);
     assert_eq!(
         events(),

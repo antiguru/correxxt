@@ -1544,9 +1544,50 @@ fn a_string_hash_code_is_the_keyed_hash_under_the_interpreters_seed() {
     }
 }
 
+/// A `Directory` files an index under the store hash the interpreter's seed
+/// keys, so under another seed the same index is not found, and under the
+/// first seed it is found again.
+#[test]
+fn a_directory_files_its_indexes_under_the_interpreters_seed() {
+    let mut interp = Interp::new();
+    let first = correxxt_core::HashSeed::new(1, 2);
+    let second = correxxt_core::HashSeed::new(3, 4);
+    interp.hash_seed = first;
+    let class = interp
+        .classes()
+        .lookup("Directory")
+        .expect("Directory is native");
+    let directory = interp
+        .send_message(class, b"NEW", None, &[], no_caller())
+        .expect("Directory~new runs")
+        .expect("Directory~new answers the directory");
+    let item = interp.text(b"item");
+    let index = interp.text(b"abc");
+    interp
+        .send_message(
+            directory,
+            b"PUT",
+            None,
+            &[Some(item), Some(index)],
+            no_caller(),
+        )
+        .expect("put runs");
+    for (seed, expect) in [(first, &b"1"[..]), (second, b"0"), (first, b"1")] {
+        interp.hash_seed = seed;
+        let index = interp.text(b"abc");
+        let answered = interp
+            .send_message(directory, b"HASINDEX", None, &[Some(index)], no_caller())
+            .expect("hasIndex runs")
+            .expect("hasIndex answers a value");
+        assert_eq!(interp.to_text(answered).as_ref(), expect);
+    }
+}
+
 /// Keys that all collide under the unkeyed `31 * h + byte` polynomial,
 /// built from the blocks `Aa` and `BB`, which hash alike under it. Under the
-/// keyed hash they spread, so they do not share one probe path.
+/// keyed hash a string's hash code is, and under the store hash a
+/// string-keyed store files its indexes by, they spread, so they do not share
+/// one probe path.
 #[test]
 fn colliding_polynomial_keys_do_not_share_a_slot_path() {
     fn polynomial(bytes: &[u8]) -> u64 {
@@ -1565,14 +1606,20 @@ fn colliding_polynomial_keys_do_not_share_a_slot_path() {
         keys.iter().map(|key| polynomial(key)).collect();
     assert_eq!(colliding.len(), 1, "the keys collide unkeyed");
     let seed = correxxt_core::HashSeed::new(0x5eed, 0xcafe);
-    let hashes: std::collections::HashSet<u64> =
-        keys.iter().map(|key| string_hash(seed, key)).collect();
-    assert!(
-        hashes.len() * 100 >= keys.len() * 99,
-        "{} distinct hashes for {} keys",
-        hashes.len(),
-        keys.len()
-    );
+    let hashed: [(&str, fn(correxxt_core::HashSeed, &[u8]) -> u64); 2] = [
+        ("hash code", string_hash),
+        ("store hash", correxxt_core::HashSeed::store_hash),
+    ];
+    for (name, hash) in hashed {
+        let hashes: std::collections::HashSet<u64> =
+            keys.iter().map(|key| hash(seed, key)).collect();
+        assert!(
+            hashes.len() * 100 >= keys.len() * 99,
+            "{name}: {} distinct hashes for {} keys",
+            hashes.len(),
+            keys.len()
+        );
+    }
 }
 
 /// `==` and not `=`, and `numeric digits 20` rather than the default:

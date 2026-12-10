@@ -251,9 +251,10 @@ method or a routine, flagged `>I>`, adds `CALLERSTACKFRAME`, the frame of the
 code that called it. A line that shows a variable being read or assigned adds `VARIABLE`,
 a `StringTable` with the entries `NAME`, `VALUE` and `ASSIGNMENT`, which is `1`
 for an assignment and `0` for a read. Which clause the `STACKFRAME` of the `>I>`
-line shows, in its `LINE` and its `TRACELINE`, and the values of `HASSCOPELOCK`
-and `SCOPELOCKCOUNT` of the lines that follow an `EXPOSE` in a method, are not
-specified. The `NAME` of the `STACKFRAME` of a `>I>` line is what
+line, and of the `<I<` line that ends a method or a routine, shows, in its `LINE`
+and its `TRACELINE`, how far that `TRACELINE` is indented, and the values of
+`HASSCOPELOCK` and `SCOPELOCKCOUNT` of the lines that follow an `EXPOSE` in a
+method, are not specified. The `NAME` of the `STACKFRAME` of a `>I>` line is what
 [`name`](r:class.stackframe.name) answers for the level it announces, the name a
 routine was called by or the message name of a method. The first example shows
 each set of entries once, with the first word of the line that has it, and the

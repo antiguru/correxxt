@@ -126,11 +126,13 @@ are [the entries that the object rule of CONDITION](r:bif.condition.object)
 names. `PACKAGE` is the package that holds the code that raised the condition,
 and `PROGRAM` its name. `POSITION` is the number of the line on which the
 clause that raised the condition starts, in that code, and a NOTREADY that the
-interpreter raised has none. `PROPAGATED` is `1` when the condition left the
-level that raised it and `0` otherwise, as
-[the propagated rule](r:cond.information.propagated) specifies, which leaves
-it unspecified for a condition that a built-in function or method, or a method
-of the class library, raised itself.
+interpreter raised has none. A condition that no level positions has no
+`POSITION` or `PACKAGE`, and its `PROGRAM` is as
+[the unpositioned rule](r:cond.information.object.unpositioned) says.
+`PROPAGATED` is `1` when the condition left the level that raised it and `0`
+otherwise, as [the propagated rule](r:cond.information.propagated) specifies,
+which leaves it unspecified for a condition that a built-in function or method,
+or a method of the class library, raised itself.
 `THROWN` is `1` for a condition that THROW threw and `0` for any other, as
 [the thrown rule](r:cond.information.object.thrown) says.
 `STACKFRAMES` and `TRACEBACK` are lists with one item for each active level of Rexx code at
@@ -264,6 +266,53 @@ h: say arg(1)~hasindex('ADDITIONAL')
 ```output
 1 0
 0
+```
+
+r[cond.information.object.unpositioned]
+A condition that no level of Rexx code positions has no `POSITION` or
+`PACKAGE` entry. It has no `PROGRAM` entry either, so its object answers `.nil`
+for `POSITION` and `PROGRAM`, unless none of the levels it left was Rexx code:
+a built-in method that [`start`](r:class.message.start) began, with no Rexx
+code in its activity, gives a `PROGRAM` that is the null string. The second
+example shows this for a build in which `put` has no level of its own, which
+[the built-in method rule](r:class.stackframe.builtin) leaves open. No level
+positions a SYNTAX that RAISE PROPAGATE passes on out of the last level of an
+activity that `start` began, from the method or from an internal routine of it,
+as there is no caller to raise it again in, nor a SYNTAX that such a method
+raises before its first clause runs, as a `SYNTAX 5` raised for want of
+resources to run its body is. The first example shows a message's
+[`errorCondition`](r:class.message.errorcondition) for the first case.
+
+```rexx
+m = .message~new(.t~new, 'm')
+m~start
+m~wait
+c = m~errorCondition
+say c~code c~propagated (c~position == .nil) (c~program == .nil)
+say c~hasindex('POSITION') c~hasindex('PROGRAM') c~hasindex('PACKAGE')
+::class t
+::method m
+  signal on syntax
+  x = 1 + 'a'
+  return
+syntax:
+  raise propagate
+```
+
+```output
+41.1 1 1 1
+0 0 0
+```
+
+```rexx
+m = .array~new~start('put')
+m~wait
+c = m~errorCondition
+say c~code c~hasindex('POSITION') c~hasindex('PACKAGE') '['c~program']'
+```
+
+```output
+93.901 0 0 []
 ```
 
 r[cond.information.object.thrown]

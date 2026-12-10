@@ -1199,13 +1199,11 @@ impl Interp {
     fn do_body_outcome(
         &mut self,
         code: &Code<'_>,
-        do_index: usize,
         label: Option<SymbolId>,
         is_loop: bool,
         resume: usize,
         flow: Flow,
     ) -> Result<DoOutcome, Failure> {
-        let owns_frame = is_loop || label.is_some();
         match flow {
             Flow::Next => Ok(DoOutcome::FellThrough),
             Flow::Leave(name, origin) => {
@@ -1215,11 +1213,6 @@ impl Interp {
                 };
                 if matched {
                     Ok(DoOutcome::Escaped(Flow::Goto(resume)))
-                } else if owns_frame {
-                    Ok(DoOutcome::Escaped(Flow::Leave(
-                        name,
-                        self.pop_search_frame(code, do_index, origin),
-                    )))
                 } else {
                     Ok(DoOutcome::Escaped(Flow::Leave(name, origin)))
                 }
@@ -1230,14 +1223,7 @@ impl Interp {
                     Some(n) => label == Some(n),
                 };
                 if !matched {
-                    return Ok(DoOutcome::Escaped(Flow::Iterate(
-                        name,
-                        if owns_frame {
-                            self.pop_search_frame(code, do_index, origin)
-                        } else {
-                            origin
-                        },
-                    )));
+                    return Ok(DoOutcome::Escaped(Flow::Iterate(name, origin)));
                 }
                 if !is_loop {
                     let name = name.expect(
@@ -1699,7 +1685,7 @@ impl Interp {
         let outcome = if matches!(arrival, Flow::Next) {
             DoOutcome::FellThrough
         } else {
-            self.do_body_outcome(code, flat.do_index, flat.label, true, flat.resume, arrival)?
+            self.do_body_outcome(code, flat.label, true, flat.resume, arrival)?
         };
         match outcome {
             DoOutcome::Escaped(escape) => return Ok(FlatStep::Done(escape)),
@@ -1709,6 +1695,7 @@ impl Interp {
             }
             DoOutcome::FellThrough => {
                 flat.header_clause = HeaderClause::End;
+                self.enter_clause_index(flat.end_index);
                 // `END` echoes for a pass that fell through to it and for no
                 // other, as every repeating loop's trace requires.
                 if echoing

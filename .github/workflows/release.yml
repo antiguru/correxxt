@@ -1,0 +1,284 @@
+name: Release assets
+
+# Builds correxxt for every supported platform, and the Debian package, for a `v*` tag, and
+# attaches them with their SHA-256 sums to the tag's GitHub release (#634). The supported
+# platforms are the ones CI tests: Linux on x86-64 and 32-bit x86, macOS 15 on Apple silicon, and
+# Windows x64 (`docs/user-guide.md`, Known limits). The Linux builds run on Ubuntu 24.04, not on
+# the Ubuntu 26.04 that CI tests on, so that they load with glibc 2.39 or newer (Ubuntu 24.04,
+# Debian 13): a binary needs the glibc versions of the system that linked it. A step checks that
+# floor on every Linux build.
+#
+# Three ways start it:
+#  * a tag pushed by a person;
+#  * the release-plz workflow, through `workflow_call`, once its release job has made the tag and
+#    the release: those are made with `GITHUB_TOKEN`, whose events start no workflows, so the push
+#    of that tag does not;
+#  * by hand (`workflow_dispatch`) for a tag that already exists, to rebuild its assets.
+#
+# A pull request that changes this workflow, its two scripts, the release-plz setup or the
+# `correxxt` manifest (which lists the Debian package's files) runs the builds as a dry run, on its
+# own commit, with `dry-run` in place of the tag; the tag check and the release are skipped.
+#
+# Immutable releases are on for this repository, so a published release takes no new assets. The
+# assets go to a draft: release-plz makes its release as one (`git_release_draft` in
+# `release-plz.toml`), and the last job makes one when the tag has none. A draft gets the assets
+# added or replaced; a published release is refused before anything is uploaded. The release is
+# left as a draft for the owner to publish once its notes are written. The builds use no cache,
+# take no secrets and have read access only; only the last job can write, and it runs no code
+# from the repository.
+
+permissions: {}
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The existing tag to build and attach assets for, such as v0.1.0
+        required: true
+        type: string
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag the release-plz workflow made
+        required: true
+        type: string
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/release.yml
+      - .github/workflows/release-plz.yml
+      - release-plz.toml
+      - scripts/stage-release.sh
+      - scripts/check-glibc-floor.sh
+      - src/correxxt/Cargo.toml
+
+env:
+  DRY_RUN: ${{ github.event_name == 'pull_request' }}
+  TAG: ${{ inputs.tag || (github.event_name == 'pull_request' && 'dry-run' || github.ref_name) }}
+  REF: ${{ github.event_name == 'pull_request' && github.sha || format('refs/tags/{0}', inputs.tag || github.ref_name) }}
+
+jobs:
+  # The tag names a release of the workspace's version: `vX.Y.Z` with X.Y.Z the `correxxt`
+  # package's version at that commit.
+  check:
+    name: Check the tag
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+          submodules: false
+          persist-credentials: false
+      - name: The tag matches the package version
+        if: env.DRY_RUN != 'true'
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$TAG is not a vX.Y.Z tag"
+            exit 1
+          fi
+          version=$(cargo metadata --no-deps --format-version 1 --locked |
+            jq -r '.packages[] | select(.name == "correxxt") | .version')
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::the tag is $TAG, the correxxt package is $version"
+            exit 1
+          fi
+
+  # Linux and macOS archives: the commands, the shared libraries and the API headers under one
+  # prefix (`scripts/stage-release.sh`). Release builds with no debug info: the Debian job below
+  # keeps it, for its separate debug symbols package.
+  unix:
+    name: Archive (${{ matrix.target }})
+    needs: check
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-24.04
+          # As the `i686` job of the test workflow builds: Rust's i686 toolchain as the host, with
+          # the 32-bit C compilers first on `PATH`.
+          - target: i686-unknown-linux-gnu
+            runner: ubuntu-24.04
+            toolchain: stable-i686-unknown-linux-gnu
+          - target: aarch64-apple-darwin
+            runner: macos-15
+    env:
+      CARGO_PROFILE_RELEASE_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+          submodules: false
+          persist-credentials: false
+      - name: Install the 32-bit toolchain
+        if: matrix.toolchain != ''
+        env:
+          RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
+        run: |
+          echo "RUSTUP_TOOLCHAIN=$RUSTUP_TOOLCHAIN" >> "$GITHUB_ENV"
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y gcc-multilib g++-multilib zlib1g:i386
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --force-non-host
+          rustc -vV | grep -qx 'host: i686-unknown-linux-gnu'
+          echo "$PWD/ci/m32" >> "$GITHUB_PATH"
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        if: matrix.toolchain == ''
+        with:
+          cache: false
+      - name: The host is the target
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          rustc -vV | grep -qx "host: $TARGET"
+      - name: Build
+        run: >-
+          cargo build --release --locked
+          -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bins
+      - name: The Linux binaries need glibc 2.39 at most
+        if: runner.os == 'Linux'
+        run: scripts/check-glibc-floor.sh 2.39 target/release
+      - name: Stage and pack
+        run: >-
+          scripts/stage-release.sh --build target/release
+          --name "correxxt-$TAG-${{ matrix.target }}" --out dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Windows x64: what the Windows checks build and stage, in release: the commands beside the two
+  # DLLs, where the launcher looks for its library, their MSVC import libraries and the headers.
+  windows:
+    name: Archive (x86_64-pc-windows-msvc)
+    needs: check
+    runs-on: windows-2025
+    permissions:
+      contents: read
+    env:
+      CARGO_PROFILE_RELEASE_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+          submodules: false
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          cache: false
+      - name: Build
+        run: cargo build --release --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi -p correxxt-rxapi --lib --bin rexx --bin rxapi --bin rxqueue --bin rxsubcom
+      - name: Stage, check and pack
+        shell: pwsh
+        run: |
+          $name = "correxxt-$env:TAG-x86_64-pc-windows-msvc"
+          $tree = Join-Path $env:RUNNER_TEMP $name
+          New-Item -ItemType Directory -Path "$tree/bin", "$tree/lib" | Out-Null
+          Copy-Item -Recurse include "$tree/include"
+          Copy-Item target/release/rexx.exe, target/release/rxapi.exe, target/release/rxqueue.exe, target/release/rxsubcom.exe "$tree/bin"
+          foreach ($library in 'rexx', 'rexxapi') {
+            Copy-Item "target/release/$library.dll" "$tree/bin"
+            $import = @("target/release/$library.dll.lib", "target/release/$library.lib") |
+              Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $import) { throw "Missing the $library MSVC import library" }
+            Copy-Item $import "$tree/lib/$library.lib"
+          }
+          Copy-Item README.md, NOTICE, LICENSE-MIT, LICENSE-APACHE $tree
+          $answer = @(& "$tree/bin/rexx.exe" -e 'say 2 + 2')
+          if ($LASTEXITCODE -ne 0 -or $answer.Count -ne 1 -or $answer[0] -cne '4') {
+            throw "The staged rexx.exe answered '$($answer -join '|')' (exit $LASTEXITCODE)"
+          }
+          New-Item -ItemType Directory -Path dist | Out-Null
+          Compress-Archive -Path $tree -DestinationPath "dist/$name.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-x86_64-pc-windows-msvc
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # The Debian package for x86-64, as the README builds it, with its debug symbols package.
+  debian:
+    name: Debian package (amd64)
+    needs: check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.REF }}
+          submodules: false
+          persist-credentials: false
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+        with:
+          cache: false
+      - name: Install cargo-deb
+        run: cargo install cargo-deb --locked --version 3.8.0
+      - name: Build the package
+        run: cargo deb -p correxxt
+      - name: Check the package
+        run: |
+          deb=$(ls target/debian/correxxt_*.deb)
+          dpkg-deb --contents "$deb"
+          dpkg-deb --contents "$deb" | grep -q ' \./usr/bin/rexx$'
+          dpkg-deb --contents "$deb" | grep -q ' \./usr/lib/librexx\.so\.4 -> librexx\.so$'
+          mkdir -p dist
+          cp target/debian/correxxt_*.deb target/debian/correxxt-dbgsym_*.ddeb dist/
+      - name: The package's programs need glibc 2.39 at most
+        run: scripts/check-glibc-floor.sh 2.39 target/release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-debian
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Attaches every asset, and a SHA256SUMS file over them, to the tag's draft release. It checks
+  # out nothing and runs only `gh` and `sha256sum` on the files the jobs above made.
+  publish:
+    name: Attach to the release
+    needs: [unix, windows, debian]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    concurrency:
+      group: release-assets-${{ inputs.tag || github.ref_name }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch the assets of this run
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/dist
+      - name: Sum the assets
+        run: |
+          cd "$RUNNER_TEMP/dist"
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Make the draft release if the tag has none, and check that it is a draft
+        run: |
+          if ! gh release view "$TAG" > /dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --draft --title "$TAG" --notes ""
+          fi
+          if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" != true ]; then
+            echo "::error::The release $TAG is published, and immutable releases take no new assets"
+            exit 1
+          fi
+      - name: Attach the assets
+        run: gh release upload "$TAG" --clobber "$RUNNER_TEMP"/dist/*

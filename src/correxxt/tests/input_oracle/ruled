@@ -496,3 +496,12 @@ out> notified sent again: USER X 0 1
 out> notified sent again: no error
 out> sent again: good
 out> caught USER X 0 good
+
+run
+lang/message_send_unsettled_later_syntax.rex
+----
+rc> 0
+out> caught user; completed 0 hasError 0
+out> caught syntax
+out> finally: completed 0 hasError 0
+out> end: completed 0 hasError 0

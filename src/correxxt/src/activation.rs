@@ -553,9 +553,10 @@ impl ActivationFlags {
     }
 
     /// An `EXIT` or `RETURN` a FINALLY clause held, or an `EXIT` from a
-    /// `CALL ON` handler or a called routine, has left a block: the level
-    /// ends at the `END` of the outermost block with a FINALLY clause
-    /// (`r[env.security.stream.close]`).
+    /// `CALL ON` handler or a called routine, has left a block: the running
+    /// clause is that block's `END`, but the level ended at the clause that
+    /// left the block, whose line its `<I<` frame and a stream table that
+    /// fails to close report (`r[env.security.stream.close]`).
     pub(crate) fn left_finally(self) -> bool {
         self.0 & Self::LEFT_FINALLY != 0
     }
@@ -696,6 +697,19 @@ pub(crate) struct ActivationCold {
     /// reaches it (`r[instr.signal.ends]`). `None` when the run last landed
     /// outside every block, or never did.
     pub(crate) landed_at: Option<usize>,
+    /// Whether a `RETURN` in an `INTERPRET` fragment, or a `RAISE`'s `EXIT`
+    /// that left a fragment or an internal call, ended this activation. That
+    /// leaves it stopped on the `INTERPRET` or calling clause at that clause's
+    /// indent, where a body's own `RETURN`, and an `EXIT` instruction
+    /// anywhere, has closed its blocks.
+    pub(crate) ended_in_fragment: bool,
+    /// Whether the `EXIT` now ending this activation came from a `RAISE`
+    /// rather than from an `EXIT` instruction: a `RAISE` run here, or one that
+    /// ended an internal call made from here.
+    pub(crate) exit_raised: bool,
+    /// Whether this activation's body ended by running off its end, rather
+    /// than at an `EXIT`, a `RETURN` or an error.
+    pub(crate) ran_off: bool,
 }
 
 /// A `USE LOCAL` method's object pool and the names it keeps local.
@@ -1306,6 +1320,10 @@ impl Activation {
             delayed,
             // A clause index.
             landed_at: _,
+            // Flags.
+            ended_in_fragment: _,
+            exit_raised: _,
+            ran_off: _,
         }) = cold.as_deref()
         {
             if let Some(TrappedCondition {

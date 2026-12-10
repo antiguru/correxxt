@@ -1797,6 +1797,9 @@ struct Interp {
     /// The names a hash store binds in its receiver's pool, made once and
     /// shared by every store.
     hash_names: dispatch::hash::PoolNames,
+    /// The names a supplier binds for its state, made once and shared by
+    /// every supplier.
+    supplier_names: dispatch::SupplierNames,
     /// `SAY`'s route as of [`Interp::route_generation`]: `None` writes
     /// straight to the buffer. Deciding it afresh costs 764 instructions a
     /// line -- measured, `sayloop` at 1.40x -- and both halves of that are
@@ -2680,6 +2683,7 @@ impl Interp {
             hash_kinds: Default::default(),
             frameless_classes: None,
             hash_names: Default::default(),
+            supplier_names: Default::default(),
             output_route: None,
             collect_at: COLLECT_FLOOR,
             bytes_due: COLLECT_BYTES_FLOOR,
@@ -3263,6 +3267,12 @@ impl Interp {
             )
         });
         self.push_activation(main);
+        // The `>I>` line's `STACKFRAME` names the program by the name it was
+        // called by (`r[class.stackframe.name]`), so the calling convention is
+        // in place before either announcement below.
+        if own_level || external_trace {
+            self.record_call_convention();
+        }
         // `traceEntry()` before the first clause, which a body this
         // announces makes under its package's `::OPTIONS TRACE`, even an
         // empty one.
@@ -3321,10 +3331,13 @@ impl Interp {
             self.capture_activation_frame(failure);
         }
         if own_level {
-            self.trace_invocation_exit(|| match &exit {
-                Ok(value) | Err(Failure::Exited(value)) => *value,
-                Err(_) => None,
-            });
+            self.trace_invocation_exit(
+                || match &exit {
+                    Ok(value) | Err(Failure::Exited(value)) => *value,
+                    Err(_) => None,
+                },
+                matches!(exit, Ok(_) | Err(Failure::Exited(_))),
+            );
         }
         // Main's untrapped failure gives its failed sends their object while
         // main's level is still live, as it is built at the raise.
@@ -3504,6 +3517,10 @@ impl Interp {
     /// with `>I>` as a `TRACE` setting of its package would. Not the library bootstrap's.
     pub(crate) fn start_external_trace(&mut self) {
         if !self.library_bootstrap && self.external_trace_enabled() {
+            // The `>I>` line's `STACKFRAME` names the routine by the name it
+            // was called by (`r[class.stackframe.name]`), from the calling
+            // convention the call has just put in place.
+            self.record_call_convention();
             self.begin_external_trace();
             self.trace_package_invocation_entry();
         }
@@ -3848,6 +3865,7 @@ impl Interp {
             frameless_classes: _,
             // Names, not objects.
             hash_names: _,
+            supplier_names: _,
             // The route it names is `.local`'s own entry, which that global
             // root holds; this caches the decision, not the object.
             output_route: _,

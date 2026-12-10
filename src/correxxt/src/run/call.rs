@@ -1213,11 +1213,14 @@ impl Interp {
         // Before the pop, because both halves of `<I<`'s gate are the callee's
         // own -- its `trace_entry` state and its `TRACE` setting. It is part of
         // termination, which is likewise inside the activation.
-        self.trace_invocation_exit(|| match &ended {
-            Ok(ended) => ended.value_ref(),
-            Err(Failure::Exited(value)) => *value,
-            Err(_) => None,
-        });
+        self.trace_invocation_exit(
+            || match &ended {
+                Ok(ended) => ended.value_ref(),
+                Err(Failure::Exited(value)) => *value,
+                Err(_) => None,
+            },
+            matches!(ended, Ok(_) | Err(Failure::Exited(_))),
+        );
 
         // Popped on both paths, and unconditionally: `run_activation`'s own
         // loop asserts the activation stack is where it found it after every
@@ -1235,6 +1238,17 @@ impl Interp {
                 }
             }
             TailKind::Label | TailKind::Routine => {
+                // A `RAISE`'s `EXIT` that ends an internal call goes on to end
+                // the caller, which it leaves stopped on the calling clause as
+                // that call's `RETURN` would.
+                if kind == TailKind::Label
+                    && matches!(ended, Ok(Ended::Exited(_)) | Err(Failure::Exited(_)))
+                    && callee.cold.as_deref().is_some_and(|cold| cold.exit_raised)
+                {
+                    let cold = self.activation_mut().cold_mut();
+                    cold.exit_raised = true;
+                    cold.ended_in_fragment = true;
+                }
                 // **The two halves of "was the pool shared" are one bool, and
                 // both are needed.** A `PROCEDURE` callee pushed a frame of its
                 // own, so that frame is popped here -- on the error path as

@@ -695,6 +695,18 @@ impl Interp {
         let frameless = unwound.is_some_and(|unwound| {
             unwound.origin.is_none() && unwound.sites.iter().all(|site| site.line().is_none())
         }) && self.running_program().is_none();
+        // A failure that no level positions, with no level running, as for
+        // a `RAISE PROPAGATE` out of the last level of an activity or a body
+        // refused before its first clause, has no `POSITION`, `PROGRAM` or
+        // `PACKAGE`, as its report names no program or line
+        // (`r[cond.information.object.unpositioned]`). The same test as
+        // `Raised::report_lines`'s positionless frame.
+        let unpositioned = !frameless
+            && self.running_program().is_none()
+            && unwound.is_some_and(|unwound| {
+                raised.delivery.positionless || !unwound.sites.iter().any(FailureSite::positions)
+            });
+        let placed = placed && !unpositioned;
         if !frameless && placed {
             let package = self.package_object(origin)?;
             self.roots.activity_mut().push_temp(package);

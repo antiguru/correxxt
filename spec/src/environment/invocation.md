@@ -127,11 +127,11 @@ An option word `-o` takes the next word as a string of options for the
 program, and `-o` with no word after it is the usage text. The string is read
 as an `::OPTIONS` directive that stands at the head of the program. If the
 byte after its first non-blank byte is a colon, the string is the text of that
-directive as it is given, and it is refused with `SYNTAX 93.900` unless it
+directive as it is given, and it is refused with `SYNTAX 88.939` unless it
 begins, after its blanks, with two colons; otherwise the command puts
 `::OPTIONS` and a blank before it. Only its first 511 bytes are read. An empty
 string followed by a word that begins with a colon is refused with `SYNTAX
-93.900`; followed by any other word, it sets nothing. A directive other than
+88.908`; followed by any other word, it sets nothing. A directive other than
 `::OPTIONS` is read too, but what it defines does not reach the program. A
 second `-o` replaces the first: its string, and whether the letter `d` follows
 the `o`. The options apply to the main program only, and `-od`, with the
@@ -140,10 +140,38 @@ during the run as well, one that a [`::REQUIRES`](r:dir.requires.create)
 directive loads or one that is called by name. An `::OPTIONS` directive of the
 program itself comes after them and replaces what it sets. A string that is
 refused ends the command before the program is looked for, with [the status of
-an error](r:env.invocation.status) for the error it raises, as an `::OPTIONS`
-directive in the program would: 231 for `bogus 9` (`SYNTAX 25.924`), 230 for
-`digits x` (`SYNTAX 26.5`), and 163 for a string that is no directive (`SYNTAX
-93.900`).
+an error](r:env.invocation.status) for the error it raises: 231 for `bogus 9`
+(`SYNTAX 25.924`) and 230 for `digits x` (`SYNTAX 26.5`), as an `::OPTIONS`
+directive in the program would, and 168 for a string that is no directive
+(`SYNTAX 88.939`) or the empty string that comes before a colon (`SYNTAX
+88.908`).
+
+```rexx
+f = SysTempFileName('env-optstring-????.rex')
+call lineout f, "say 'ran'"
+call lineout f
+call refused "-o 'x:foo'" f
+call refused "-o '' ':x'" f
+call SysFileDelete f
+exit
+refused:
+  address system 'rexx' arg(1) with output stem out. error stem err.
+  say rc out.0
+  do i = 1 to err.0
+    if err.i~pos('Error 88.') = 1 then do
+      parse var err.i 'Error ' code ':'
+      say code
+    end
+  end
+  return
+```
+
+```output
+168 0
+88.939
+168 0
+88.908
+```
 
 ## The program
 

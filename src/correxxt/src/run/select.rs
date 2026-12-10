@@ -1,8 +1,8 @@
 //! `SELECT`'s own clauses, and where `IF`, `WHEN` and `SELECT` send control.
 
 use super::{
-    Code, Failure, Flow, Instruction, InstructionKind, Interp, LeaveOrigin, Loop, ObjRef, SymbolId,
-    raised_iterate_wrong_kind, raised_when_case_not_logical, static_indent,
+    Code, Failure, Flow, Instruction, InstructionKind, Interp, Loop, ObjRef, SymbolId,
+    raised_iterate_wrong_kind, raised_when_case_not_logical,
 };
 use correxxt_parse::Handlers;
 
@@ -72,7 +72,7 @@ impl Interp {
             "an OTHERWISE branch was run over a range that is not its own"
         );
         let resume = otherwise_resume(code.body.instructions.len(), end);
-        self.leave_select(code, index, label, resume, flow)
+        self.leave_select(code, label, resume, flow)
     }
 
     /// Turns the `Flow` a `SELECT`'s own matched `WHEN` or `OTHERWISE` body
@@ -80,7 +80,6 @@ impl Interp {
     pub(crate) fn leave_select(
         &mut self,
         code: &Code<'_>,
-        index: usize,
         label: Option<SymbolId>,
         resume: SelectResume,
         flow: Flow,
@@ -92,44 +91,12 @@ impl Interp {
                 self.record_leave_failure(&origin);
                 Err(raised_iterate_wrong_kind(code.symbols.name(name).as_bytes()).into())
             }
-            // Not consumed: this SELECT is being "popped" by the search,
-            // so its own indent becomes the new residual before the flow
-            // continues outward.
-            Flow::Leave(name, origin) => Ok(Flow::Leave(
-                name,
-                self.pop_search_frame(code, index, origin),
-            )),
-            Flow::Iterate(name, origin) => Ok(Flow::Iterate(
-                name,
-                self.pop_search_frame(code, index, origin),
-            )),
+            // Not consumed: the search goes on outward. The origin keeps the
+            // `LEAVE`/`ITERATE`'s own site, line and indent however many
+            // constructs it is forwarded past, so a search that ends in 28.1
+            // to 28.4 reports the clause at its own depth.
             other => Ok(other),
         }
-    }
-
-    /// Resets `origin.indent` to `index`'s own `static_indent`, for a
-    /// `SELECT`/`DO`/`LOOP` that owns a search frame and is being forwarded
-    /// past (not matched) -- the update `LeaveOrigin`'s own doc comment
-    /// describes as "restoring the indent to the value saved when that
-    /// frame was pushed." Shared by `leave_select` (always calls it, since
-    /// a `SELECT` always owns a frame) and `do_body_outcome` (calls it only
-    /// when the `Do`/`Loop` in question owns one, i.e. skips an unlabelled
-    /// `Simple` block).
-    pub(super) fn pop_search_frame(
-        &self,
-        code: &Code<'_>,
-        index: usize,
-        mut origin: Box<LeaveOrigin>,
-    ) -> Box<LeaveOrigin> {
-        origin.indent =
-            static_indent(&code.body.instructions, index) + self.activity.activation_indent;
-        // `site` and `clause_line` are left alone: this resets the *indent*
-        // the search reports at, and the clause line stays the
-        // `LEAVE`/`ITERATE`'s own however many frames it is forwarded past --
-        // measured, `iterate lab` inside an inner loop attributes the outer
-        // loop's re-test to the `ITERATE`'s line, not to anything about the
-        // frames in between.
-        origin
     }
 }
 

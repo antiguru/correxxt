@@ -1245,9 +1245,9 @@ program's traps go on as before. In ooRexx the clauses that follow are no
 longer shown, and the program may run on without a stop. ooRexx also reports
 the error of a later clause as an error of a typed line: no trap takes it, and
 the program ends with return code 0. A RAISE with RETURN is not part of this
-Deviation ([rule](r:env.debugging.deviation.151)). Widened by the owner to
-RAISE HALT (#1398, recorded on 2026-12-09 and confirmed on 2026-12-10), and on
-2026-12-10 to a RAISE of any condition (#1509).
+Deviation ([rule](r:env.debugging.deviation.151)). Widened by the owner on
+2026-12-09 to RAISE HALT (#1398), and on 2026-12-10 to a RAISE of any
+condition (#1509).
 
 ## 152. An empty line after a line that failed as it was read
 
@@ -1926,3 +1926,12 @@ settings at the trap and in the FINALLY clauses on the way to it, unless the
 condition is a `SYNTAX` that a RAISE instruction raised
 ([rule](r:instr.interpret.deviation.207)). Ruled by the owner on 2026-12-08
 (#1389).
+
+## 208. CommandHandler~register and a handler's `==`
+
+`CommandHandler~register` tells a `.nil` handler apart by its identity and
+sends the handler no `==`. ooRexx sends the handler `==` with `.nil` first, so
+an override sees the comparison, and a handler whose `==` answers true is
+refused with `SYNTAX 93.903`
+([rule](r:class.commandhandler.deviation.208)). Ruled by the owner on
+2026-12-09 (#1457).
