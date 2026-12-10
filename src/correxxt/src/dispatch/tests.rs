@@ -1544,6 +1544,45 @@ fn a_string_hash_code_is_the_keyed_hash_under_the_interpreters_seed() {
     }
 }
 
+/// A `Directory` files an index under the store hash the interpreter's seed
+/// keys, so under another seed the same index is not found, and under the
+/// first seed it is found again.
+#[test]
+fn a_directory_files_its_indexes_under_the_interpreters_seed() {
+    let mut interp = Interp::new();
+    let first = correxxt_core::HashSeed::new(1, 2);
+    let second = correxxt_core::HashSeed::new(3, 4);
+    interp.hash_seed = first;
+    let class = interp
+        .classes()
+        .lookup("Directory")
+        .expect("Directory is native");
+    let directory = interp
+        .send_message(class, b"NEW", None, &[], no_caller())
+        .expect("Directory~new runs")
+        .expect("Directory~new answers the directory");
+    let item = interp.text(b"item");
+    let index = interp.text(b"abc");
+    interp
+        .send_message(
+            directory,
+            b"PUT",
+            None,
+            &[Some(item), Some(index)],
+            no_caller(),
+        )
+        .expect("put runs");
+    for (seed, expect) in [(first, &b"1"[..]), (second, b"0"), (first, b"1")] {
+        interp.hash_seed = seed;
+        let index = interp.text(b"abc");
+        let answered = interp
+            .send_message(directory, b"HASINDEX", None, &[Some(index)], no_caller())
+            .expect("hasIndex runs")
+            .expect("hasIndex answers a value");
+        assert_eq!(interp.to_text(answered).as_ref(), expect);
+    }
+}
+
 /// Keys that all collide under the unkeyed `31 * h + byte` polynomial,
 /// built from the blocks `Aa` and `BB`, which hash alike under it. Under the
 /// keyed hash a string's hash code is, and under the store hash a
