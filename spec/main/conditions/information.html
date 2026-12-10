@@ -277,11 +277,13 @@ are <a href="../builtins/condition.html#r-bif.condition.object">the entries that
 names. <code>PACKAGE</code> is the package that holds the code that raised the condition,
 and <code>PROGRAM</code> its name. <code>POSITION</code> is the number of the line on which the
 clause that raised the condition starts, in that code, and a NOTREADY that the
-interpreter raised has none. <code>PROPAGATED</code> is <code>1</code> when the condition left the
-level that raised it and <code>0</code> otherwise, as
-<a href="#r-cond.information.propagated">the propagated rule</a> specifies, which leaves
-it unspecified for a condition that a built-in function or method, or a method
-of the class library, raised itself.
+interpreter raised has none. A condition that no level positions has no
+<code>POSITION</code> or <code>PACKAGE</code>, and its <code>PROGRAM</code> is as
+<a href="#r-cond.information.object.unpositioned">the unpositioned rule</a> says.
+<code>PROPAGATED</code> is <code>1</code> when the condition left the level that raised it and <code>0</code>
+otherwise, as <a href="#r-cond.information.propagated">the propagated rule</a> specifies,
+which leaves it unspecified for a condition that a built-in function or method,
+or a method of the class library, raised itself.
 <code>THROWN</code> is <code>1</code> for a condition that THROW threw and <code>0</code> for any other, as
 <a href="#r-cond.information.object.thrown">the thrown rule</a> says.
 <code>STACKFRAMES</code> and <code>TRACEBACK</code> are lists with one item for each active level of Rexx code at
@@ -403,6 +405,44 @@ h: say arg(1)~hasindex('ADDITIONAL')
 </code></pre>
 <pre><code class="language-output">1 0
 0
+</code></pre>
+<div class="rule" id="r-cond.information.object.unpositioned"><a href="#r-cond.information.object.unpositioned">[cond.information.object.unpositioned]</a></div>
+<p>A condition that no level of Rexx code positions has no <code>POSITION</code> or
+<code>PACKAGE</code> entry. It has no <code>PROGRAM</code> entry either, so its object answers <code>.nil</code>
+for <code>POSITION</code> and <code>PROGRAM</code>, unless none of the levels it left was Rexx code:
+a built-in method that <a href="../classes/message.html#r-class.message.start"><code>start</code></a> began, with no Rexx
+code in its activity, gives a <code>PROGRAM</code> that is the null string. The second
+example shows this for a build in which <code>put</code> has no level of its own, which
+<a href="../classes/stackframe.html#r-class.stackframe.builtin">the built-in method rule</a> leaves open. No level
+positions a SYNTAX that RAISE PROPAGATE passes on out of the last level of an
+activity that <code>start</code> began, from the method or from an internal routine of it,
+as there is no caller to raise it again in, nor a SYNTAX that such a method
+raises before its first clause runs, as a <code>SYNTAX 5</code> raised for want of
+resources to run its body is. The first example shows a message's
+<a href="../classes/message.html#r-class.message.errorcondition"><code>errorCondition</code></a> for the first case.</p>
+<pre><code class="language-rexx">m = .message~new(.t~new, 'm')
+m~start
+m~wait
+c = m~errorCondition
+say c~code c~propagated (c~position == .nil) (c~program == .nil)
+say c~hasindex('POSITION') c~hasindex('PROGRAM') c~hasindex('PACKAGE')
+::class t
+::method m
+  signal on syntax
+  x = 1 + 'a'
+  return
+syntax:
+  raise propagate
+</code></pre>
+<pre><code class="language-output">41.1 1 1 1
+0 0 0
+</code></pre>
+<pre><code class="language-rexx">m = .array~new~start('put')
+m~wait
+c = m~errorCondition
+say c~code c~hasindex('POSITION') c~hasindex('PACKAGE') '['c~program']'
+</code></pre>
+<pre><code class="language-output">93.901 0 0 []
 </code></pre>
 <div class="rule" id="r-cond.information.object.thrown"><a href="#r-cond.information.object.thrown">[cond.information.object.thrown]</a></div>
 <p><code>THROWN</code> is <code>1</code> in the object of a condition that <a href="../instructions/throw.html">THROW</a>

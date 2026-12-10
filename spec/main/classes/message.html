@@ -777,7 +777,11 @@ SYNTAX condition, as <a href="../conditions/information.html#r-cond.information.
 them: for the division by zero of the example <code>CODE</code> is <code>42.3</code>, <code>RC</code> is <code>42</code>
 and <code>CONDITION</code> is <code>SYNTAX</code>; for a message that no method of the target
 understands <code>CODE</code> is <code>97.1</code> and the last item of the entry <code>ADDITIONAL</code> is the
-name, which says what the target did not understand. It takes no argument.</p>
+name, which says what the target did not understand. Where no level
+positions the error, as for one that <code>RAISE PROPAGATE</code> passed on out of the
+method that <code>start</code> ran, the object has no <code>POSITION</code> or <code>PACKAGE</code>, and its
+<code>PROGRAM</code> is as <a href="../conditions/information.html#r-cond.information.object.unpositioned">the unpositioned rule</a>
+says. It takes no argument.</p>
 <pre><code class="language-rexx">t = .t~new
 m = .message~new(t, 'boom')
 say m~errorCondition~isNil

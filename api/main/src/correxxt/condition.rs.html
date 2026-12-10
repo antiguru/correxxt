@@ -695,362 +695,374 @@
 <a href=#695 id=695 data-nosnippet>695</a>        </span><span class="kw">let </span>frameless = unwound.is_some_and(|unwound| {
 <a href=#696 id=696 data-nosnippet>696</a>            unwound.origin.is_none() &amp;&amp; unwound.sites.iter().all(|site| site.line().is_none())
 <a href=#697 id=697 data-nosnippet>697</a>        }) &amp;&amp; <span class="self">self</span>.running_program().is_none();
-<a href=#698 id=698 data-nosnippet>698</a>        <span class="kw">if </span>!frameless &amp;&amp; placed {
-<a href=#699 id=699 data-nosnippet>699</a>            <span class="kw">let </span>package = <span class="self">self</span>.package_object(origin)<span class="question-mark">?</span>;
-<a href=#700 id=700 data-nosnippet>700</a>            <span class="self">self</span>.roots.activity_mut().push_temp(package);
-<a href=#701 id=701 data-nosnippet>701</a>            entries.push((key::PACKAGE, package));
-<a href=#702 id=702 data-nosnippet>702</a>        }
-<a href=#703 id=703 data-nosnippet>703</a>        <span class="comment">// There is no `POSITION` where the frame the package comes from is
-<a href=#704 id=704 data-nosnippet>704</a>        // native, which has no line.
-<a href=#705 id=705 data-nosnippet>705</a>        </span><span class="kw">let </span>reraised = unwound.is_some_and(|unwound| unwound.reraised);
-<a href=#706 id=706 data-nosnippet>706</a>        <span class="comment">// A level the condition left with a package of its own was where it
-<a href=#707 id=707 data-nosnippet>707</a>        // was raised, and names the line.
-<a href=#708 id=708 data-nosnippet>708</a>        </span><span class="kw">let </span>packaged_native = native
-<a href=#709 id=709 data-nosnippet>709</a>            &amp;&amp; unwound_origin.is_none()
-<a href=#710 id=710 data-nosnippet>710</a>            &amp;&amp; <span class="self">self
-<a href=#711 id=711 data-nosnippet>711</a>                </span>.activity
-<a href=#712 id=712 data-nosnippet>712</a>                .native_handles
-<a href=#713 id=713 data-nosnippet>713</a>                .last()
-<a href=#714 id=714 data-nosnippet>714</a>                .is_some_and(|frame| frame.packaged);
-<a href=#715 id=715 data-nosnippet>715</a>        <span class="kw">let </span>position = <span class="kw">if </span>packaged_native || frameless || !placed {
-<a href=#716 id=716 data-nosnippet>716</a>            <span class="prelude-val">None
-<a href=#717 id=717 data-nosnippet>717</a>        </span>} <span class="kw">else if </span>raised.position != <span class="number">0 </span>&amp;&amp; !reraised {
-<a href=#718 id=718 data-nosnippet>718</a>            <span class="comment">// Captured at the raise, which is the only correct source when
-<a href=#719 id=719 data-nosnippet>719</a>            // the raising activation has since unwound.
-<a href=#720 id=720 data-nosnippet>720</a>            </span><span class="prelude-val">Some</span>(<span class="self">self</span>.counted(usize::cast_from(raised.position)))
-<a href=#721 id=721 data-nosnippet>721</a>        } <span class="kw">else </span>{
-<a href=#722 id=722 data-nosnippet>722</a>            <span class="kw">match </span>(unwound_origin, frame_line) {
-<a href=#723 id=723 data-nosnippet>723</a>                (<span class="prelude-val">Some</span>((<span class="kw">_</span>, line)), <span class="kw">_</span>) =&gt; line.map(|line| <span class="self">self</span>.counted(line)),
-<a href=#724 id=724 data-nosnippet>724</a>                (<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(line)) =&gt; <span class="prelude-val">Some</span>(line),
-<a href=#725 id=725 data-nosnippet>725</a>                <span class="comment">// No frame at all, which a raise from outside any activation
-<a href=#726 id=726 data-nosnippet>726</a>                // would be; the clause state is the only line there is.
-<a href=#727 id=727 data-nosnippet>727</a>                </span>(<span class="prelude-val">None</span>, <span class="prelude-val">None</span>) =&gt; <span class="prelude-val">Some</span>(<span class="self">self</span>.counted(<span class="self">self</span>.activity.clause_state.line())),
-<a href=#728 id=728 data-nosnippet>728</a>            }
-<a href=#729 id=729 data-nosnippet>729</a>        };
-<a href=#730 id=730 data-nosnippet>730</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(position) = position {
-<a href=#731 id=731 data-nosnippet>731</a>            <span class="self">self</span>.roots.activity_mut().push_temp(position);
-<a href=#732 id=732 data-nosnippet>732</a>            entries.push((key::POSITION, position));
-<a href=#733 id=733 data-nosnippet>733</a>        }
-<a href=#734 id=734 data-nosnippet>734</a>        <span class="kw">let </span>program = <span class="kw">match </span>origin {
-<a href=#735 id=735 data-nosnippet>735</a>            <span class="kw">_ if </span>frameless =&gt; Vec::new(),
-<a href=#736 id=736 data-nosnippet>736</a>            Package::Program(id) =&gt; <span class="self">self</span>.program_display_name(id).to_vec(),
-<a href=#737 id=737 data-nosnippet>737</a>            Package::Rexx =&gt; <span class="kw">crate</span>::LIBRARY_PACKAGE_NAME.to_vec(),
-<a href=#738 id=738 data-nosnippet>738</a>        };
-<a href=#739 id=739 data-nosnippet>739</a>        <span class="kw">if </span>placed {
-<a href=#740 id=740 data-nosnippet>740</a>            <span class="kw">let </span>program = <span class="self">self</span>.text_built(program);
-<a href=#741 id=741 data-nosnippet>741</a>            <span class="self">self</span>.roots.activity_mut().push_temp(program);
-<a href=#742 id=742 data-nosnippet>742</a>            entries.push((key::PROGRAM, program));
-<a href=#743 id=743 data-nosnippet>743</a>        }
-<a href=#744 id=744 data-nosnippet>744</a>        <span class="kw">let </span>propagated = <span class="kw">match </span>unwound.is_some_and(|unwound| unwound.propagated) {
-<a href=#745 id=745 data-nosnippet>745</a>            <span class="bool-val">true </span>=&gt; <span class="kw">crate</span>::eval::LOGICAL_TRUE,
-<a href=#746 id=746 data-nosnippet>746</a>            <span class="bool-val">false </span>=&gt; <span class="kw">crate</span>::eval::LOGICAL_FALSE,
-<a href=#747 id=747 data-nosnippet>747</a>        };
-<a href=#748 id=748 data-nosnippet>748</a>        entries.push((key::PROPAGATED, propagated));
-<a href=#749 id=749 data-nosnippet>749</a>        <span class="comment">// r[cond.information.object.thrown]
-<a href=#750 id=750 data-nosnippet>750</a>        </span><span class="kw">let </span>thrown = <span class="kw">match </span>raised.delivery.marks.thrown() {
-<a href=#751 id=751 data-nosnippet>751</a>            <span class="bool-val">true </span>=&gt; <span class="kw">crate</span>::eval::LOGICAL_TRUE,
-<a href=#752 id=752 data-nosnippet>752</a>            <span class="bool-val">false </span>=&gt; <span class="kw">crate</span>::eval::LOGICAL_FALSE,
-<a href=#753 id=753 data-nosnippet>753</a>        };
-<a href=#754 id=754 data-nosnippet>754</a>        entries.push((key::THROWN, thrown));
-<a href=#755 id=755 data-nosnippet>755</a>        <span class="self">self</span>.roots.activity_mut().push_temp(frames);
-<a href=#756 id=756 data-nosnippet>756</a>        entries.push((key::STACKFRAMES, frames));
-<a href=#757 id=757 data-nosnippet>757</a>        <span class="self">self</span>.roots.activity_mut().push_temp(traceback);
-<a href=#758 id=758 data-nosnippet>758</a>        entries.push((key::TRACEBACK, traceback));
-<a href=#759 id=759 data-nosnippet>759</a>
-<a href=#760 id=760 data-nosnippet>760</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(rc) = <span class="self">self</span>.activity.pending_rc.take() {
-<a href=#761 id=761 data-nosnippet>761</a>            <span class="self">self</span>.roots.activity_mut().push_temp(rc);
-<a href=#762 id=762 data-nosnippet>762</a>            entries.push((key::RC, rc));
-<a href=#763 id=763 data-nosnippet>763</a>        } <span class="kw">else if let </span><span class="prelude-val">Some</span>(rc) = raised.rc.as_deref() {
-<a href=#764 id=764 data-nosnippet>764</a>            <span class="kw">let </span>rc = <span class="self">self</span>.text(rc);
-<a href=#765 id=765 data-nosnippet>765</a>            <span class="self">self</span>.roots.activity_mut().push_temp(rc);
-<a href=#766 id=766 data-nosnippet>766</a>            entries.push((key::RC, rc));
-<a href=#767 id=767 data-nosnippet>767</a>        }
-<a href=#768 id=768 data-nosnippet>768</a>        <span class="comment">// The same bytes as `RC`, which is why `Raised` carries a flag
-<a href=#769 id=769 data-nosnippet>769</a>        // rather than the value.
-<a href=#770 id=770 data-nosnippet>770</a>        </span><span class="kw">if </span>raised.result_is_rc
-<a href=#771 id=771 data-nosnippet>771</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(rc) = raised.rc.as_deref()
-<a href=#772 id=772 data-nosnippet>772</a>        {
-<a href=#773 id=773 data-nosnippet>773</a>            <span class="kw">let </span>result = <span class="self">self</span>.text(rc);
-<a href=#774 id=774 data-nosnippet>774</a>            <span class="self">self</span>.roots.activity_mut().push_temp(result);
-<a href=#775 id=775 data-nosnippet>775</a>            entries.push((key::RESULT, result));
-<a href=#776 id=776 data-nosnippet>776</a>        }
-<a href=#777 id=777 data-nosnippet>777</a>        <span class="kw">if </span>syntax {
-<a href=#778 id=778 data-nosnippet>778</a>            <span class="kw">let </span>code = <span class="kw">match </span>raised.original_code.as_deref() {
-<a href=#779 id=779 data-nosnippet>779</a>                <span class="prelude-val">Some</span>(code) =&gt; <span class="self">self</span>.text(code),
-<a href=#780 id=780 data-nosnippet>780</a>                <span class="prelude-val">None </span>=&gt; <span class="self">self</span>.text(<span class="macro">format!</span>(<span class="string">"{}.{}"</span>, raised.number, raised.sub).as_bytes()),
-<a href=#781 id=781 data-nosnippet>781</a>            };
-<a href=#782 id=782 data-nosnippet>782</a>            <span class="self">self</span>.roots.activity_mut().push_temp(code);
-<a href=#783 id=783 data-nosnippet>783</a>            entries.push((key::CODE, code));
-<a href=#784 id=784 data-nosnippet>784</a>            <span class="kw">let </span>errortext = raised.message(raised.number, <span class="number">0</span>);
-<a href=#785 id=785 data-nosnippet>785</a>            <span class="kw">let </span>errortext = <span class="self">self</span>.text_built(errortext);
-<a href=#786 id=786 data-nosnippet>786</a>            <span class="self">self</span>.roots.activity_mut().push_temp(errortext);
-<a href=#787 id=787 data-nosnippet>787</a>            entries.push((key::ERRORTEXT, errortext));
-<a href=#788 id=788 data-nosnippet>788</a>            <span class="comment">// A code with no sub has no secondary message: measured, `raise
-<a href=#789 id=789 data-nosnippet>789</a>            // syntax 93` carries `MESSAGE` `.nil`.
-<a href=#790 id=790 data-nosnippet>790</a>            </span><span class="kw">let </span>message = <span class="kw">match </span>raised.sub {
-<a href=#791 id=791 data-nosnippet>791</a>                <span class="number">0 </span>=&gt; ObjRef::NIL,
-<a href=#792 id=792 data-nosnippet>792</a>                sub =&gt; {
-<a href=#793 id=793 data-nosnippet>793</a>                    <span class="kw">let </span>message = raised.message(raised.number, sub);
-<a href=#794 id=794 data-nosnippet>794</a>                    <span class="self">self</span>.text_built(message)
-<a href=#795 id=795 data-nosnippet>795</a>                }
-<a href=#796 id=796 data-nosnippet>796</a>            };
-<a href=#797 id=797 data-nosnippet>797</a>            <span class="self">self</span>.roots.activity_mut().push_temp(message);
-<a href=#798 id=798 data-nosnippet>798</a>            entries.push((key::MESSAGE, message));
-<a href=#799 id=799 data-nosnippet>799</a>        }
-<a href=#800 id=800 data-nosnippet>800</a>        <span class="comment">// **Rendered bytes, not the object the raise named.** `Raised`
-<a href=#801 id=801 data-nosnippet>801</a>        // carries its substitutions as bytes, so a `RAISE ... ADDITIONAL (an
-<a href=#802 id=802 data-nosnippet>802</a>        // array)` rebuilds an Array of that array's strings rather than
-<a href=#803 id=803 data-nosnippet>803</a>        // handing back the original. Right for `SYNTAX`, whose substitutions
-<a href=#804 id=804 data-nosnippet>804</a>        // are text to begin with; an approximation for `USER`.
-<a href=#805 id=805 data-nosnippet>805</a>        </span><span class="kw">if let </span><span class="prelude-val">Some</span>(result) = <span class="self">self</span>.activity.pending_result.take() {
-<a href=#806 id=806 data-nosnippet>806</a>            <span class="self">self</span>.roots.activity_mut().push_temp(result);
-<a href=#807 id=807 data-nosnippet>807</a>            entries.push((key::RESULT, result));
-<a href=#808 id=808 data-nosnippet>808</a>        }
-<a href=#809 id=809 data-nosnippet>809</a>        <span class="kw">match </span><span class="self">self</span>.activity.pending_additional.take() {
-<a href=#810 id=810 data-nosnippet>810</a>            <span class="comment">// The raise's own object, whatever its class.
-<a href=#811 id=811 data-nosnippet>811</a>            </span><span class="prelude-val">Some</span>(object) =&gt; {
-<a href=#812 id=812 data-nosnippet>812</a>                <span class="self">self</span>.roots.activity_mut().push_temp(object);
-<a href=#813 id=813 data-nosnippet>813</a>                entries.push((key::ADDITIONAL, object));
-<a href=#814 id=814 data-nosnippet>814</a>            }
-<a href=#815 id=815 data-nosnippet>815</a>            <span class="comment">// A `SYNTAX` condition always carries the entry, as the Array its
-<a href=#816 id=816 data-nosnippet>816</a>            // substitutions make -- empty for one raised with none, measured
-<a href=#817 id=817 data-nosnippet>817</a>            // as an `Array` of no items rather than `.NIL`.
-<a href=#818 id=818 data-nosnippet>818</a>            </span><span class="prelude-val">None </span><span class="kw">if </span>syntax =&gt; {
-<a href=#819 id=819 data-nosnippet>819</a>                <span class="kw">let </span>additional = <span class="self">self</span>.additional_array(<span class="kw-2">&amp;</span>raised.additional);
-<a href=#820 id=820 data-nosnippet>820</a>                <span class="self">self</span>.roots.activity_mut().push_temp(additional);
-<a href=#821 id=821 data-nosnippet>821</a>                entries.push((key::ADDITIONAL, additional));
-<a href=#822 id=822 data-nosnippet>822</a>            }
-<a href=#823 id=823 data-nosnippet>823</a>            <span class="prelude-val">None </span>=&gt; {}
-<a href=#824 id=824 data-nosnippet>824</a>        }
-<a href=#825 id=825 data-nosnippet>825</a>
-<a href=#826 id=826 data-nosnippet>826</a>        <span class="kw">let </span>order = key::order(syntax);
-<a href=#827 id=827 data-nosnippet>827</a>        entries.sort_by_key(|(name, <span class="kw">_</span>)| order.iter().position(|k| k == name));
-<a href=#828 id=828 data-nosnippet>828</a>        <span class="kw">let </span>object = <span class="self">self</span>.store_directory(<span class="kw-2">&amp;</span>entries)<span class="question-mark">?</span>;
-<a href=#829 id=829 data-nosnippet>829</a>        <span class="comment">// The condition object an extension raised the condition from keeps
-<a href=#830 id=830 data-nosnippet>830</a>        // every entry the condition does not set
-<a href=#831 id=831 data-nosnippet>831</a>        // (`r[native.calls.condition-object.entries]`).
-<a href=#832 id=832 data-nosnippet>832</a>        </span><span class="kw">if let </span><span class="prelude-val">Some</span>(supplied) = supplied {
-<a href=#833 id=833 data-nosnippet>833</a>            <span class="kw">for </span>index <span class="kw">in </span><span class="kw">crate</span>::dispatch::hash::store_indexes(<span class="self">self</span>, supplied) {
-<a href=#834 id=834 data-nosnippet>834</a>                <span class="kw">let </span>name = <span class="self">self</span>.unsent_string_value_text(index);
-<a href=#835 id=835 data-nosnippet>835</a>                <span class="kw">if </span>entries.iter().any(|<span class="kw-2">&amp;</span>(built, <span class="kw">_</span>)| built == name.as_slice()) {
-<a href=#836 id=836 data-nosnippet>836</a>                    <span class="kw">continue</span>;
-<a href=#837 id=837 data-nosnippet>837</a>                }
-<a href=#838 id=838 data-nosnippet>838</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(item) = <span class="kw">crate</span>::dispatch::hash::store_item(<span class="self">self</span>, supplied, index) {
-<a href=#839 id=839 data-nosnippet>839</a>                    <span class="kw">crate</span>::dispatch::hash::store_insert(<span class="self">self</span>, object, index, item)<span class="question-mark">?</span>;
-<a href=#840 id=840 data-nosnippet>840</a>                }
-<a href=#841 id=841 data-nosnippet>841</a>            }
-<a href=#842 id=842 data-nosnippet>842</a>        }
-<a href=#843 id=843 data-nosnippet>843</a>        <span class="self">self</span>.roots.activity_mut().pop_frame(frame);
-<a href=#844 id=844 data-nosnippet>844</a>        <span class="self">self</span>.roots.activity_mut().push_temp(object);
-<a href=#845 id=845 data-nosnippet>845</a>        <span class="prelude-val">Ok</span>(object)
-<a href=#846 id=846 data-nosnippet>846</a>    }
-<a href=#847 id=847 data-nosnippet>847</a>
-<a href=#848 id=848 data-nosnippet>848</a>    <span class="doccomment">/// A copy of the entries `directory` holds, for the condition object of
-<a href=#849 id=849 data-nosnippet>849</a>    /// a condition an extension raises from it
-<a href=#850 id=850 data-nosnippet>850</a>    /// (`r[native.calls.condition-object.entries]`): taken at the raise, as
-<a href=#851 id=851 data-nosnippet>851</a>    /// the condition object is not the directory itself.
-<a href=#852 id=852 data-nosnippet>852</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>condition_entries_copy(<span class="kw-2">&amp;mut </span><span class="self">self</span>, directory: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#853 id=853 data-nosnippet>853</a>        <span class="kw">let </span>indexes = <span class="kw">crate</span>::dispatch::hash::store_indexes(<span class="self">self</span>, directory);
-<a href=#854 id=854 data-nosnippet>854</a>        <span class="kw">let </span>copy = <span class="kw">crate</span>::dispatch::hash::new_directory(<span class="self">self</span>, indexes.len())<span class="question-mark">?</span>;
-<a href=#855 id=855 data-nosnippet>855</a>        <span class="self">self</span>.roots.activity_mut().push_temp(copy);
-<a href=#856 id=856 data-nosnippet>856</a>        <span class="kw">for </span>index <span class="kw">in </span>indexes {
-<a href=#857 id=857 data-nosnippet>857</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(item) = <span class="kw">crate</span>::dispatch::hash::store_item(<span class="self">self</span>, directory, index) {
-<a href=#858 id=858 data-nosnippet>858</a>                <span class="kw">crate</span>::dispatch::hash::store_insert(<span class="self">self</span>, copy, index, item)<span class="question-mark">?</span>;
-<a href=#859 id=859 data-nosnippet>859</a>            }
-<a href=#860 id=860 data-nosnippet>860</a>        }
-<a href=#861 id=861 data-nosnippet>861</a>        <span class="prelude-val">Ok</span>(copy)
-<a href=#862 id=862 data-nosnippet>862</a>    }
-<a href=#863 id=863 data-nosnippet>863</a>
-<a href=#864 id=864 data-nosnippet>864</a>    <span class="doccomment">/// `conditionobj-&gt;copy()`, what `CONDITION('O')` answers.
-<a href=#865 id=865 data-nosnippet>865</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>condition_copy(<span class="kw-2">&amp;mut </span><span class="self">self</span>, object: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#866 id=866 data-nosnippet>866</a>        <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#867 id=867 data-nosnippet>867</a>        <span class="kw">let </span>copy = <span class="self">self
-<a href=#868 id=868 data-nosnippet>868</a>            </span>.send_message(object, <span class="string">b"COPY"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)<span class="question-mark">?
-<a href=#869 id=869 data-nosnippet>869</a>            </span>.unwrap_or(ObjRef::NIL);
-<a href=#870 id=870 data-nosnippet>870</a>        <span class="self">self</span>.roots.activity_mut().push_temp(copy);
-<a href=#871 id=871 data-nosnippet>871</a>        <span class="prelude-val">Ok</span>(copy)
-<a href=#872 id=872 data-nosnippet>872</a>    }
-<a href=#873 id=873 data-nosnippet>873</a>
-<a href=#874 id=874 data-nosnippet>874</a>    <span class="doccomment">/// A store-backed `Directory` holding `entries`, put in their order. The
-<a href=#875 id=875 data-nosnippet>875</a>    /// caller roots every value.
-<a href=#876 id=876 data-nosnippet>876</a>    </span><span class="kw">fn </span>store_directory(<span class="kw-2">&amp;mut </span><span class="self">self</span>, entries: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>[u8], ObjRef)]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#877 id=877 data-nosnippet>877</a>        <span class="kw">let </span>class = <span class="self">self
-<a href=#878 id=878 data-nosnippet>878</a>            </span>.classes()
-<a href=#879 id=879 data-nosnippet>879</a>            .lookup(<span class="string">"Directory"</span>)
-<a href=#880 id=880 data-nosnippet>880</a>            .expect(<span class="string">"Directory is a native class"</span>);
-<a href=#881 id=881 data-nosnippet>881</a>        <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#882 id=882 data-nosnippet>882</a>        <span class="kw">let </span>object = <span class="self">self
-<a href=#883 id=883 data-nosnippet>883</a>            </span>.send_message(class, <span class="string">b"NEW"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)<span class="question-mark">?
-<a href=#884 id=884 data-nosnippet>884</a>            </span>.expect(<span class="string">"Directory~new answers an instance"</span>);
-<a href=#885 id=885 data-nosnippet>885</a>        <span class="self">self</span>.roots.activity_mut().push_temp(object);
-<a href=#886 id=886 data-nosnippet>886</a>        <span class="kw">for </span><span class="kw-2">&amp;</span>(name, value) <span class="kw">in </span>entries {
-<a href=#887 id=887 data-nosnippet>887</a>            <span class="kw">let </span>index = <span class="self">self</span>.text(name);
-<a href=#888 id=888 data-nosnippet>888</a>            <span class="self">self</span>.roots.activity_mut().push_temp(index);
-<a href=#889 id=889 data-nosnippet>889</a>            <span class="kw">crate</span>::dispatch::hash::store_insert(<span class="self">self</span>, object, index, value)<span class="question-mark">?</span>;
-<a href=#890 id=890 data-nosnippet>890</a>        }
-<a href=#891 id=891 data-nosnippet>891</a>        <span class="prelude-val">Ok</span>(object)
-<a href=#892 id=892 data-nosnippet>892</a>    }
-<a href=#893 id=893 data-nosnippet>893</a>
-<a href=#894 id=894 data-nosnippet>894</a>    <span class="doccomment">/// The `STACKFRAMES` and `TRACEBACK` pair, innermost first. Both walk the
-<a href=#895 id=895 data-nosnippet>895</a>    /// same frames: the first holds the `StackFrame` objects and the second
-<a href=#896 id=896 data-nosnippet>896</a>    /// the trace line each one renders as, which is why they print alike and
-<a href=#897 id=897 data-nosnippet>897</a>    /// answer different classes.
-<a href=#898 id=898 data-nosnippet>898</a>    </span><span class="kw">fn </span>condition_frames(
-<a href=#899 id=899 data-nosnippet>899</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#900 id=900 data-nosnippet>900</a>        native: bool,
-<a href=#901 id=901 data-nosnippet>901</a>        unwound: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Unwound&lt;<span class="lifetime">'_</span>&gt;&gt;,
-<a href=#902 id=902 data-nosnippet>902</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(ObjRef, ObjRef, <span class="prelude-ty">Option</span>&lt;ObjRef&gt;), Failure&gt; {
-<a href=#903 id=903 data-nosnippet>903</a>        <span class="kw">let </span>list_class = <span class="self">self
-<a href=#904 id=904 data-nosnippet>904</a>            </span>.classes()
-<a href=#905 id=905 data-nosnippet>905</a>            .lookup(<span class="string">"List"</span>)
-<a href=#906 id=906 data-nosnippet>906</a>            .expect(<span class="string">"List is a native class"</span>);
-<a href=#907 id=907 data-nosnippet>907</a>        <span class="comment">// **`NEW` rather than `native_instance`.** A `List` is a
-<a href=#908 id=908 data-nosnippet>908</a>        // `Body::Instance` carrying the class's behaviour, which is what
-<a href=#909 id=909 data-nosnippet>909</a>        // `is_list`'s `class_of_value`/`is_a` pair asks about; a
-<a href=#910 id=910 data-nosnippet>910</a>        // `Body::Native` of class `List` matches no `Primitive` arm and every
-<a href=#911 id=911 data-nosnippet>911</a>        // send to it is refused as "one of the interpreter's own objects".
-<a href=#912 id=912 data-nosnippet>912</a>        // Measured: building them that way refused before the program touched
-<a href=#913 id=913 data-nosnippet>913</a>        // the object at all.
-<a href=#914 id=914 data-nosnippet>914</a>        </span><span class="kw">let </span>frames = <span class="self">self</span>.new_list(list_class)<span class="question-mark">?</span>;
-<a href=#915 id=915 data-nosnippet>915</a>        <span class="kw">let </span>lines = <span class="self">self</span>.new_list(list_class)<span class="question-mark">?</span>;
-<a href=#916 id=916 data-nosnippet>916</a>        <span class="comment">// `POSITION` is the **innermost frame's** line, not
-<a href=#917 id=917 data-nosnippet>917</a>        // `clause_state.line()`. By the time a raise is trapped from a called
-<a href=#918 id=918 data-nosnippet>918</a>        // routine the clause state has moved to the caller -- 4 for a `RAISE
-<a href=#919 id=919 data-nosnippet>919</a>        // ERROR 5` inside a routine where the caller's own clause is line 2.
-<a href=#920 id=920 data-nosnippet>920</a>        // The frame already carries the right number, so it is read back rather
-<a href=#921 id=921 data-nosnippet>921</a>        // than derived a second way.
-<a href=#922 id=922 data-nosnippet>922</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>position = <span class="prelude-val">None</span>;
-<a href=#923 id=923 data-nosnippet>923</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(unwound) = unwound {
-<a href=#924 id=924 data-nosnippet>924</a>            <span class="kw">for </span><span class="kw-2">&amp;</span>frame <span class="kw">in </span><span class="kw-2">&amp;</span>unwound.frames {
-<a href=#925 id=925 data-nosnippet>925</a>                <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#926 id=926 data-nosnippet>926</a>                <span class="self">self</span>.send_message(frames, <span class="string">b"APPEND"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(frame)], caller)<span class="question-mark">?</span>;
-<a href=#927 id=927 data-nosnippet>927</a>            }
-<a href=#928 id=928 data-nosnippet>928</a>            <span class="kw">for </span>site <span class="kw">in </span>unwound.sites {
-<a href=#929 id=929 data-nosnippet>929</a>                <span class="kw">let </span><span class="kw-2">mut </span>text = Vec::new();
-<a href=#930 id=930 data-nosnippet>930</a>                site.push_trace_line(<span class="kw-2">&amp;mut </span>text);
-<a href=#931 id=931 data-nosnippet>931</a>                <span class="kw">let </span>line = <span class="self">self</span>.text_built(text);
-<a href=#932 id=932 data-nosnippet>932</a>                <span class="self">self</span>.roots.activity_mut().push_temp(line);
-<a href=#933 id=933 data-nosnippet>933</a>                <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#934 id=934 data-nosnippet>934</a>                <span class="self">self</span>.send_message(lines, <span class="string">b"APPEND"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(line)], caller)<span class="question-mark">?</span>;
-<a href=#935 id=935 data-nosnippet>935</a>            }
-<a href=#936 id=936 data-nosnippet>936</a>        }
-<a href=#937 id=937 data-nosnippet>937</a>        <span class="kw">let </span><span class="kw-2">mut </span>levels = <span class="kw">crate</span>::dispatch::context::live_levels(<span class="self">self</span>);
-<a href=#938 id=938 data-nosnippet>938</a>        <span class="comment">// A native call's own condition leads with its frame even where no
-<a href=#939 id=939 data-nosnippet>939</a>        // activation called it.
-<a href=#940 id=940 data-nosnippet>940</a>        </span><span class="kw">if </span>native
-<a href=#941 id=941 data-nosnippet>941</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(row) = <span class="self">self</span>.activity.native_handles.len().checked_sub(<span class="number">1</span>)
-<a href=#942 id=942 data-nosnippet>942</a>            &amp;&amp; !levels.contains(<span class="kw-2">&amp;</span>LiveLevel::Native(row))
-<a href=#943 id=943 data-nosnippet>943</a>        {
-<a href=#944 id=944 data-nosnippet>944</a>            levels.insert(<span class="number">0</span>, LiveLevel::Native(row));
-<a href=#945 id=945 data-nosnippet>945</a>        }
-<a href=#946 id=946 data-nosnippet>946</a>        <span class="kw">for </span>level <span class="kw">in </span>levels {
-<a href=#947 id=947 data-nosnippet>947</a>            <span class="kw">let </span>frame = <span class="kw">crate</span>::dispatch::context::build_live_frame(<span class="self">self</span>, level)<span class="question-mark">?</span>;
-<a href=#948 id=948 data-nosnippet>948</a>            <span class="self">self</span>.roots.activity_mut().push_temp(frame);
-<a href=#949 id=949 data-nosnippet>949</a>            <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#950 id=950 data-nosnippet>950</a>            <span class="self">self</span>.send_message(frames, <span class="string">b"APPEND"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(frame)], caller)<span class="question-mark">?</span>;
-<a href=#951 id=951 data-nosnippet>951</a>            <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#952 id=952 data-nosnippet>952</a>            <span class="kw">let </span>line = <span class="self">self
-<a href=#953 id=953 data-nosnippet>953</a>                </span>.send_message(frame, <span class="string">b"TRACELINE"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)<span class="question-mark">?
-<a href=#954 id=954 data-nosnippet>954</a>                </span>.unwrap_or(ObjRef::NIL);
-<a href=#955 id=955 data-nosnippet>955</a>            <span class="self">self</span>.roots.activity_mut().push_temp(line);
-<a href=#956 id=956 data-nosnippet>956</a>            <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#957 id=957 data-nosnippet>957</a>            <span class="self">self</span>.send_message(lines, <span class="string">b"APPEND"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(line)], caller)<span class="question-mark">?</span>;
-<a href=#958 id=958 data-nosnippet>958</a>            <span class="kw">if </span>level == LiveLevel::Activation(<span class="number">0</span>) {
-<a href=#959 id=959 data-nosnippet>959</a>                <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#960 id=960 data-nosnippet>960</a>                position = <span class="self">self</span>.send_message(frame, <span class="string">b"LINE"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)<span class="question-mark">?</span>;
-<a href=#961 id=961 data-nosnippet>961</a>            }
-<a href=#962 id=962 data-nosnippet>962</a>        }
-<a href=#963 id=963 data-nosnippet>963</a>        <span class="kw">for </span>frame <span class="kw">in </span><span class="kw">crate</span>::dispatch::context::owner_live_frames(<span class="self">self</span>)<span class="question-mark">? </span>{
-<a href=#964 id=964 data-nosnippet>964</a>            <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#965 id=965 data-nosnippet>965</a>            <span class="self">self</span>.send_message(frames, <span class="string">b"APPEND"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(frame)], caller)<span class="question-mark">?</span>;
-<a href=#966 id=966 data-nosnippet>966</a>            <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#967 id=967 data-nosnippet>967</a>            <span class="kw">let </span>line = <span class="self">self
-<a href=#968 id=968 data-nosnippet>968</a>                </span>.send_message(frame, <span class="string">b"TRACELINE"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)<span class="question-mark">?
-<a href=#969 id=969 data-nosnippet>969</a>                </span>.unwrap_or(ObjRef::NIL);
-<a href=#970 id=970 data-nosnippet>970</a>            <span class="self">self</span>.roots.activity_mut().push_temp(line);
-<a href=#971 id=971 data-nosnippet>971</a>            <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#972 id=972 data-nosnippet>972</a>            <span class="self">self</span>.send_message(lines, <span class="string">b"APPEND"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(line)], caller)<span class="question-mark">?</span>;
-<a href=#973 id=973 data-nosnippet>973</a>        }
-<a href=#974 id=974 data-nosnippet>974</a>        <span class="prelude-val">Ok</span>((frames, lines, position))
-<a href=#975 id=975 data-nosnippet>975</a>    }
-<a href=#976 id=976 data-nosnippet>976</a>
-<a href=#977 id=977 data-nosnippet>977</a>    <span class="doccomment">/// An empty `List`, built the way a program's `.List~new` builds one so
-<a href=#978 id=978 data-nosnippet>978</a>    /// that its body kind and behaviour are the ones the collection methods
-<a href=#979 id=979 data-nosnippet>979</a>    /// expect.
-<a href=#980 id=980 data-nosnippet>980</a>    </span><span class="kw">fn </span>new_list(<span class="kw-2">&amp;mut </span><span class="self">self</span>, list_class: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
-<a href=#981 id=981 data-nosnippet>981</a>        <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#982 id=982 data-nosnippet>982</a>        <span class="kw">let </span>list = <span class="self">self
-<a href=#983 id=983 data-nosnippet>983</a>            </span>.send_message(list_class, <span class="string">b"NEW"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)<span class="question-mark">?
-<a href=#984 id=984 data-nosnippet>984</a>            </span>.expect(<span class="string">"List~new answers an instance"</span>);
-<a href=#985 id=985 data-nosnippet>985</a>        <span class="self">self</span>.roots.activity_mut().push_temp(list);
-<a href=#986 id=986 data-nosnippet>986</a>        <span class="prelude-val">Ok</span>(list)
+<a href=#698 id=698 data-nosnippet>698</a>        <span class="comment">// A failure that no level positions, with no level running, as for
+<a href=#699 id=699 data-nosnippet>699</a>        // a `RAISE PROPAGATE` out of the last level of an activity or a body
+<a href=#700 id=700 data-nosnippet>700</a>        // refused before its first clause, has no `POSITION`, `PROGRAM` or
+<a href=#701 id=701 data-nosnippet>701</a>        // `PACKAGE`, as its report names no program or line
+<a href=#702 id=702 data-nosnippet>702</a>        // (`r[cond.information.object.unpositioned]`). The same test as
+<a href=#703 id=703 data-nosnippet>703</a>        // `Raised::report_lines`'s positionless frame.
+<a href=#704 id=704 data-nosnippet>704</a>        </span><span class="kw">let </span>unpositioned = !frameless
+<a href=#705 id=705 data-nosnippet>705</a>            &amp;&amp; <span class="self">self</span>.running_program().is_none()
+<a href=#706 id=706 data-nosnippet>706</a>            &amp;&amp; unwound.is_some_and(|unwound| {
+<a href=#707 id=707 data-nosnippet>707</a>                raised.delivery.positionless || !unwound.sites.iter().any(FailureSite::positions)
+<a href=#708 id=708 data-nosnippet>708</a>            });
+<a href=#709 id=709 data-nosnippet>709</a>        <span class="kw">let </span>placed = placed &amp;&amp; !unpositioned;
+<a href=#710 id=710 data-nosnippet>710</a>        <span class="kw">if </span>!frameless &amp;&amp; placed {
+<a href=#711 id=711 data-nosnippet>711</a>            <span class="kw">let </span>package = <span class="self">self</span>.package_object(origin)<span class="question-mark">?</span>;
+<a href=#712 id=712 data-nosnippet>712</a>            <span class="self">self</span>.roots.activity_mut().push_temp(package);
+<a href=#713 id=713 data-nosnippet>713</a>            entries.push((key::PACKAGE, package));
+<a href=#714 id=714 data-nosnippet>714</a>        }
+<a href=#715 id=715 data-nosnippet>715</a>        <span class="comment">// There is no `POSITION` where the frame the package comes from is
+<a href=#716 id=716 data-nosnippet>716</a>        // native, which has no line.
+<a href=#717 id=717 data-nosnippet>717</a>        </span><span class="kw">let </span>reraised = unwound.is_some_and(|unwound| unwound.reraised);
+<a href=#718 id=718 data-nosnippet>718</a>        <span class="comment">// A level the condition left with a package of its own was where it
+<a href=#719 id=719 data-nosnippet>719</a>        // was raised, and names the line.
+<a href=#720 id=720 data-nosnippet>720</a>        </span><span class="kw">let </span>packaged_native = native
+<a href=#721 id=721 data-nosnippet>721</a>            &amp;&amp; unwound_origin.is_none()
+<a href=#722 id=722 data-nosnippet>722</a>            &amp;&amp; <span class="self">self
+<a href=#723 id=723 data-nosnippet>723</a>                </span>.activity
+<a href=#724 id=724 data-nosnippet>724</a>                .native_handles
+<a href=#725 id=725 data-nosnippet>725</a>                .last()
+<a href=#726 id=726 data-nosnippet>726</a>                .is_some_and(|frame| frame.packaged);
+<a href=#727 id=727 data-nosnippet>727</a>        <span class="kw">let </span>position = <span class="kw">if </span>packaged_native || frameless || !placed {
+<a href=#728 id=728 data-nosnippet>728</a>            <span class="prelude-val">None
+<a href=#729 id=729 data-nosnippet>729</a>        </span>} <span class="kw">else if </span>raised.position != <span class="number">0 </span>&amp;&amp; !reraised {
+<a href=#730 id=730 data-nosnippet>730</a>            <span class="comment">// Captured at the raise, which is the only correct source when
+<a href=#731 id=731 data-nosnippet>731</a>            // the raising activation has since unwound.
+<a href=#732 id=732 data-nosnippet>732</a>            </span><span class="prelude-val">Some</span>(<span class="self">self</span>.counted(usize::cast_from(raised.position)))
+<a href=#733 id=733 data-nosnippet>733</a>        } <span class="kw">else </span>{
+<a href=#734 id=734 data-nosnippet>734</a>            <span class="kw">match </span>(unwound_origin, frame_line) {
+<a href=#735 id=735 data-nosnippet>735</a>                (<span class="prelude-val">Some</span>((<span class="kw">_</span>, line)), <span class="kw">_</span>) =&gt; line.map(|line| <span class="self">self</span>.counted(line)),
+<a href=#736 id=736 data-nosnippet>736</a>                (<span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(line)) =&gt; <span class="prelude-val">Some</span>(line),
+<a href=#737 id=737 data-nosnippet>737</a>                <span class="comment">// No frame at all, which a raise from outside any activation
+<a href=#738 id=738 data-nosnippet>738</a>                // would be; the clause state is the only line there is.
+<a href=#739 id=739 data-nosnippet>739</a>                </span>(<span class="prelude-val">None</span>, <span class="prelude-val">None</span>) =&gt; <span class="prelude-val">Some</span>(<span class="self">self</span>.counted(<span class="self">self</span>.activity.clause_state.line())),
+<a href=#740 id=740 data-nosnippet>740</a>            }
+<a href=#741 id=741 data-nosnippet>741</a>        };
+<a href=#742 id=742 data-nosnippet>742</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(position) = position {
+<a href=#743 id=743 data-nosnippet>743</a>            <span class="self">self</span>.roots.activity_mut().push_temp(position);
+<a href=#744 id=744 data-nosnippet>744</a>            entries.push((key::POSITION, position));
+<a href=#745 id=745 data-nosnippet>745</a>        }
+<a href=#746 id=746 data-nosnippet>746</a>        <span class="kw">let </span>program = <span class="kw">match </span>origin {
+<a href=#747 id=747 data-nosnippet>747</a>            <span class="kw">_ if </span>frameless =&gt; Vec::new(),
+<a href=#748 id=748 data-nosnippet>748</a>            Package::Program(id) =&gt; <span class="self">self</span>.program_display_name(id).to_vec(),
+<a href=#749 id=749 data-nosnippet>749</a>            Package::Rexx =&gt; <span class="kw">crate</span>::LIBRARY_PACKAGE_NAME.to_vec(),
+<a href=#750 id=750 data-nosnippet>750</a>        };
+<a href=#751 id=751 data-nosnippet>751</a>        <span class="kw">if </span>placed {
+<a href=#752 id=752 data-nosnippet>752</a>            <span class="kw">let </span>program = <span class="self">self</span>.text_built(program);
+<a href=#753 id=753 data-nosnippet>753</a>            <span class="self">self</span>.roots.activity_mut().push_temp(program);
+<a href=#754 id=754 data-nosnippet>754</a>            entries.push((key::PROGRAM, program));
+<a href=#755 id=755 data-nosnippet>755</a>        }
+<a href=#756 id=756 data-nosnippet>756</a>        <span class="kw">let </span>propagated = <span class="kw">match </span>unwound.is_some_and(|unwound| unwound.propagated) {
+<a href=#757 id=757 data-nosnippet>757</a>            <span class="bool-val">true </span>=&gt; <span class="kw">crate</span>::eval::LOGICAL_TRUE,
+<a href=#758 id=758 data-nosnippet>758</a>            <span class="bool-val">false </span>=&gt; <span class="kw">crate</span>::eval::LOGICAL_FALSE,
+<a href=#759 id=759 data-nosnippet>759</a>        };
+<a href=#760 id=760 data-nosnippet>760</a>        entries.push((key::PROPAGATED, propagated));
+<a href=#761 id=761 data-nosnippet>761</a>        <span class="comment">// r[cond.information.object.thrown]
+<a href=#762 id=762 data-nosnippet>762</a>        </span><span class="kw">let </span>thrown = <span class="kw">match </span>raised.delivery.marks.thrown() {
+<a href=#763 id=763 data-nosnippet>763</a>            <span class="bool-val">true </span>=&gt; <span class="kw">crate</span>::eval::LOGICAL_TRUE,
+<a href=#764 id=764 data-nosnippet>764</a>            <span class="bool-val">false </span>=&gt; <span class="kw">crate</span>::eval::LOGICAL_FALSE,
+<a href=#765 id=765 data-nosnippet>765</a>        };
+<a href=#766 id=766 data-nosnippet>766</a>        entries.push((key::THROWN, thrown));
+<a href=#767 id=767 data-nosnippet>767</a>        <span class="self">self</span>.roots.activity_mut().push_temp(frames);
+<a href=#768 id=768 data-nosnippet>768</a>        entries.push((key::STACKFRAMES, frames));
+<a href=#769 id=769 data-nosnippet>769</a>        <span class="self">self</span>.roots.activity_mut().push_temp(traceback);
+<a href=#770 id=770 data-nosnippet>770</a>        entries.push((key::TRACEBACK, traceback));
+<a href=#771 id=771 data-nosnippet>771</a>
+<a href=#772 id=772 data-nosnippet>772</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(rc) = <span class="self">self</span>.activity.pending_rc.take() {
+<a href=#773 id=773 data-nosnippet>773</a>            <span class="self">self</span>.roots.activity_mut().push_temp(rc);
+<a href=#774 id=774 data-nosnippet>774</a>            entries.push((key::RC, rc));
+<a href=#775 id=775 data-nosnippet>775</a>        } <span class="kw">else if let </span><span class="prelude-val">Some</span>(rc) = raised.rc.as_deref() {
+<a href=#776 id=776 data-nosnippet>776</a>            <span class="kw">let </span>rc = <span class="self">self</span>.text(rc);
+<a href=#777 id=777 data-nosnippet>777</a>            <span class="self">self</span>.roots.activity_mut().push_temp(rc);
+<a href=#778 id=778 data-nosnippet>778</a>            entries.push((key::RC, rc));
+<a href=#779 id=779 data-nosnippet>779</a>        }
+<a href=#780 id=780 data-nosnippet>780</a>        <span class="comment">// The same bytes as `RC`, which is why `Raised` carries a flag
+<a href=#781 id=781 data-nosnippet>781</a>        // rather than the value.
+<a href=#782 id=782 data-nosnippet>782</a>        </span><span class="kw">if </span>raised.result_is_rc
+<a href=#783 id=783 data-nosnippet>783</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(rc) = raised.rc.as_deref()
+<a href=#784 id=784 data-nosnippet>784</a>        {
+<a href=#785 id=785 data-nosnippet>785</a>            <span class="kw">let </span>result = <span class="self">self</span>.text(rc);
+<a href=#786 id=786 data-nosnippet>786</a>            <span class="self">self</span>.roots.activity_mut().push_temp(result);
+<a href=#787 id=787 data-nosnippet>787</a>            entries.push((key::RESULT, result));
+<a href=#788 id=788 data-nosnippet>788</a>        }
+<a href=#789 id=789 data-nosnippet>789</a>        <span class="kw">if </span>syntax {
+<a href=#790 id=790 data-nosnippet>790</a>            <span class="kw">let </span>code = <span class="kw">match </span>raised.original_code.as_deref() {
+<a href=#791 id=791 data-nosnippet>791</a>                <span class="prelude-val">Some</span>(code) =&gt; <span class="self">self</span>.text(code),
+<a href=#792 id=792 data-nosnippet>792</a>                <span class="prelude-val">None </span>=&gt; <span class="self">self</span>.text(<span class="macro">format!</span>(<span class="string">"{}.{}"</span>, raised.number, raised.sub).as_bytes()),
+<a href=#793 id=793 data-nosnippet>793</a>            };
+<a href=#794 id=794 data-nosnippet>794</a>            <span class="self">self</span>.roots.activity_mut().push_temp(code);
+<a href=#795 id=795 data-nosnippet>795</a>            entries.push((key::CODE, code));
+<a href=#796 id=796 data-nosnippet>796</a>            <span class="kw">let </span>errortext = raised.message(raised.number, <span class="number">0</span>);
+<a href=#797 id=797 data-nosnippet>797</a>            <span class="kw">let </span>errortext = <span class="self">self</span>.text_built(errortext);
+<a href=#798 id=798 data-nosnippet>798</a>            <span class="self">self</span>.roots.activity_mut().push_temp(errortext);
+<a href=#799 id=799 data-nosnippet>799</a>            entries.push((key::ERRORTEXT, errortext));
+<a href=#800 id=800 data-nosnippet>800</a>            <span class="comment">// A code with no sub has no secondary message: measured, `raise
+<a href=#801 id=801 data-nosnippet>801</a>            // syntax 93` carries `MESSAGE` `.nil`.
+<a href=#802 id=802 data-nosnippet>802</a>            </span><span class="kw">let </span>message = <span class="kw">match </span>raised.sub {
+<a href=#803 id=803 data-nosnippet>803</a>                <span class="number">0 </span>=&gt; ObjRef::NIL,
+<a href=#804 id=804 data-nosnippet>804</a>                sub =&gt; {
+<a href=#805 id=805 data-nosnippet>805</a>                    <span class="kw">let </span>message = raised.message(raised.number, sub);
+<a href=#806 id=806 data-nosnippet>806</a>                    <span class="self">self</span>.text_built(message)
+<a href=#807 id=807 data-nosnippet>807</a>                }
+<a href=#808 id=808 data-nosnippet>808</a>            };
+<a href=#809 id=809 data-nosnippet>809</a>            <span class="self">self</span>.roots.activity_mut().push_temp(message);
+<a href=#810 id=810 data-nosnippet>810</a>            entries.push((key::MESSAGE, message));
+<a href=#811 id=811 data-nosnippet>811</a>        }
+<a href=#812 id=812 data-nosnippet>812</a>        <span class="comment">// **Rendered bytes, not the object the raise named.** `Raised`
+<a href=#813 id=813 data-nosnippet>813</a>        // carries its substitutions as bytes, so a `RAISE ... ADDITIONAL (an
+<a href=#814 id=814 data-nosnippet>814</a>        // array)` rebuilds an Array of that array's strings rather than
+<a href=#815 id=815 data-nosnippet>815</a>        // handing back the original. Right for `SYNTAX`, whose substitutions
+<a href=#816 id=816 data-nosnippet>816</a>        // are text to begin with; an approximation for `USER`.
+<a href=#817 id=817 data-nosnippet>817</a>        </span><span class="kw">if let </span><span class="prelude-val">Some</span>(result) = <span class="self">self</span>.activity.pending_result.take() {
+<a href=#818 id=818 data-nosnippet>818</a>            <span class="self">self</span>.roots.activity_mut().push_temp(result);
+<a href=#819 id=819 data-nosnippet>819</a>            entries.push((key::RESULT, result));
+<a href=#820 id=820 data-nosnippet>820</a>        }
+<a href=#821 id=821 data-nosnippet>821</a>        <span class="kw">match </span><span class="self">self</span>.activity.pending_additional.take() {
+<a href=#822 id=822 data-nosnippet>822</a>            <span class="comment">// The raise's own object, whatever its class.
+<a href=#823 id=823 data-nosnippet>823</a>            </span><span class="prelude-val">Some</span>(object) =&gt; {
+<a href=#824 id=824 data-nosnippet>824</a>                <span class="self">self</span>.roots.activity_mut().push_temp(object);
+<a href=#825 id=825 data-nosnippet>825</a>                entries.push((key::ADDITIONAL, object));
+<a href=#826 id=826 data-nosnippet>826</a>            }
+<a href=#827 id=827 data-nosnippet>827</a>            <span class="comment">// A `SYNTAX` condition always carries the entry, as the Array its
+<a href=#828 id=828 data-nosnippet>828</a>            // substitutions make -- empty for one raised with none, measured
+<a href=#829 id=829 data-nosnippet>829</a>            // as an `Array` of no items rather than `.NIL`.
+<a href=#830 id=830 data-nosnippet>830</a>            </span><span class="prelude-val">None </span><span class="kw">if </span>syntax =&gt; {
+<a href=#831 id=831 data-nosnippet>831</a>                <span class="kw">let </span>additional = <span class="self">self</span>.additional_array(<span class="kw-2">&amp;</span>raised.additional);
+<a href=#832 id=832 data-nosnippet>832</a>                <span class="self">self</span>.roots.activity_mut().push_temp(additional);
+<a href=#833 id=833 data-nosnippet>833</a>                entries.push((key::ADDITIONAL, additional));
+<a href=#834 id=834 data-nosnippet>834</a>            }
+<a href=#835 id=835 data-nosnippet>835</a>            <span class="prelude-val">None </span>=&gt; {}
+<a href=#836 id=836 data-nosnippet>836</a>        }
+<a href=#837 id=837 data-nosnippet>837</a>
+<a href=#838 id=838 data-nosnippet>838</a>        <span class="kw">let </span>order = key::order(syntax);
+<a href=#839 id=839 data-nosnippet>839</a>        entries.sort_by_key(|(name, <span class="kw">_</span>)| order.iter().position(|k| k == name));
+<a href=#840 id=840 data-nosnippet>840</a>        <span class="kw">let </span>object = <span class="self">self</span>.store_directory(<span class="kw-2">&amp;</span>entries)<span class="question-mark">?</span>;
+<a href=#841 id=841 data-nosnippet>841</a>        <span class="comment">// The condition object an extension raised the condition from keeps
+<a href=#842 id=842 data-nosnippet>842</a>        // every entry the condition does not set
+<a href=#843 id=843 data-nosnippet>843</a>        // (`r[native.calls.condition-object.entries]`).
+<a href=#844 id=844 data-nosnippet>844</a>        </span><span class="kw">if let </span><span class="prelude-val">Some</span>(supplied) = supplied {
+<a href=#845 id=845 data-nosnippet>845</a>            <span class="kw">for </span>index <span class="kw">in </span><span class="kw">crate</span>::dispatch::hash::store_indexes(<span class="self">self</span>, supplied) {
+<a href=#846 id=846 data-nosnippet>846</a>                <span class="kw">let </span>name = <span class="self">self</span>.unsent_string_value_text(index);
+<a href=#847 id=847 data-nosnippet>847</a>                <span class="kw">if </span>entries.iter().any(|<span class="kw-2">&amp;</span>(built, <span class="kw">_</span>)| built == name.as_slice()) {
+<a href=#848 id=848 data-nosnippet>848</a>                    <span class="kw">continue</span>;
+<a href=#849 id=849 data-nosnippet>849</a>                }
+<a href=#850 id=850 data-nosnippet>850</a>                <span class="kw">if let </span><span class="prelude-val">Some</span>(item) = <span class="kw">crate</span>::dispatch::hash::store_item(<span class="self">self</span>, supplied, index) {
+<a href=#851 id=851 data-nosnippet>851</a>                    <span class="kw">crate</span>::dispatch::hash::store_insert(<span class="self">self</span>, object, index, item)<span class="question-mark">?</span>;
+<a href=#852 id=852 data-nosnippet>852</a>                }
+<a href=#853 id=853 data-nosnippet>853</a>            }
+<a href=#854 id=854 data-nosnippet>854</a>        }
+<a href=#855 id=855 data-nosnippet>855</a>        <span class="self">self</span>.roots.activity_mut().pop_frame(frame);
+<a href=#856 id=856 data-nosnippet>856</a>        <span class="self">self</span>.roots.activity_mut().push_temp(object);
+<a href=#857 id=857 data-nosnippet>857</a>        <span class="prelude-val">Ok</span>(object)
+<a href=#858 id=858 data-nosnippet>858</a>    }
+<a href=#859 id=859 data-nosnippet>859</a>
+<a href=#860 id=860 data-nosnippet>860</a>    <span class="doccomment">/// A copy of the entries `directory` holds, for the condition object of
+<a href=#861 id=861 data-nosnippet>861</a>    /// a condition an extension raises from it
+<a href=#862 id=862 data-nosnippet>862</a>    /// (`r[native.calls.condition-object.entries]`): taken at the raise, as
+<a href=#863 id=863 data-nosnippet>863</a>    /// the condition object is not the directory itself.
+<a href=#864 id=864 data-nosnippet>864</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>condition_entries_copy(<span class="kw-2">&amp;mut </span><span class="self">self</span>, directory: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#865 id=865 data-nosnippet>865</a>        <span class="kw">let </span>indexes = <span class="kw">crate</span>::dispatch::hash::store_indexes(<span class="self">self</span>, directory);
+<a href=#866 id=866 data-nosnippet>866</a>        <span class="kw">let </span>copy = <span class="kw">crate</span>::dispatch::hash::new_directory(<span class="self">self</span>, indexes.len())<span class="question-mark">?</span>;
+<a href=#867 id=867 data-nosnippet>867</a>        <span class="self">self</span>.roots.activity_mut().push_temp(copy);
+<a href=#868 id=868 data-nosnippet>868</a>        <span class="kw">for </span>index <span class="kw">in </span>indexes {
+<a href=#869 id=869 data-nosnippet>869</a>            <span class="kw">if let </span><span class="prelude-val">Some</span>(item) = <span class="kw">crate</span>::dispatch::hash::store_item(<span class="self">self</span>, directory, index) {
+<a href=#870 id=870 data-nosnippet>870</a>                <span class="kw">crate</span>::dispatch::hash::store_insert(<span class="self">self</span>, copy, index, item)<span class="question-mark">?</span>;
+<a href=#871 id=871 data-nosnippet>871</a>            }
+<a href=#872 id=872 data-nosnippet>872</a>        }
+<a href=#873 id=873 data-nosnippet>873</a>        <span class="prelude-val">Ok</span>(copy)
+<a href=#874 id=874 data-nosnippet>874</a>    }
+<a href=#875 id=875 data-nosnippet>875</a>
+<a href=#876 id=876 data-nosnippet>876</a>    <span class="doccomment">/// `conditionobj-&gt;copy()`, what `CONDITION('O')` answers.
+<a href=#877 id=877 data-nosnippet>877</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>condition_copy(<span class="kw-2">&amp;mut </span><span class="self">self</span>, object: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#878 id=878 data-nosnippet>878</a>        <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#879 id=879 data-nosnippet>879</a>        <span class="kw">let </span>copy = <span class="self">self
+<a href=#880 id=880 data-nosnippet>880</a>            </span>.send_message(object, <span class="string">b"COPY"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)<span class="question-mark">?
+<a href=#881 id=881 data-nosnippet>881</a>            </span>.unwrap_or(ObjRef::NIL);
+<a href=#882 id=882 data-nosnippet>882</a>        <span class="self">self</span>.roots.activity_mut().push_temp(copy);
+<a href=#883 id=883 data-nosnippet>883</a>        <span class="prelude-val">Ok</span>(copy)
+<a href=#884 id=884 data-nosnippet>884</a>    }
+<a href=#885 id=885 data-nosnippet>885</a>
+<a href=#886 id=886 data-nosnippet>886</a>    <span class="doccomment">/// A store-backed `Directory` holding `entries`, put in their order. The
+<a href=#887 id=887 data-nosnippet>887</a>    /// caller roots every value.
+<a href=#888 id=888 data-nosnippet>888</a>    </span><span class="kw">fn </span>store_directory(<span class="kw-2">&amp;mut </span><span class="self">self</span>, entries: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span>[u8], ObjRef)]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#889 id=889 data-nosnippet>889</a>        <span class="kw">let </span>class = <span class="self">self
+<a href=#890 id=890 data-nosnippet>890</a>            </span>.classes()
+<a href=#891 id=891 data-nosnippet>891</a>            .lookup(<span class="string">"Directory"</span>)
+<a href=#892 id=892 data-nosnippet>892</a>            .expect(<span class="string">"Directory is a native class"</span>);
+<a href=#893 id=893 data-nosnippet>893</a>        <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#894 id=894 data-nosnippet>894</a>        <span class="kw">let </span>object = <span class="self">self
+<a href=#895 id=895 data-nosnippet>895</a>            </span>.send_message(class, <span class="string">b"NEW"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)<span class="question-mark">?
+<a href=#896 id=896 data-nosnippet>896</a>            </span>.expect(<span class="string">"Directory~new answers an instance"</span>);
+<a href=#897 id=897 data-nosnippet>897</a>        <span class="self">self</span>.roots.activity_mut().push_temp(object);
+<a href=#898 id=898 data-nosnippet>898</a>        <span class="kw">for </span><span class="kw-2">&amp;</span>(name, value) <span class="kw">in </span>entries {
+<a href=#899 id=899 data-nosnippet>899</a>            <span class="kw">let </span>index = <span class="self">self</span>.text(name);
+<a href=#900 id=900 data-nosnippet>900</a>            <span class="self">self</span>.roots.activity_mut().push_temp(index);
+<a href=#901 id=901 data-nosnippet>901</a>            <span class="kw">crate</span>::dispatch::hash::store_insert(<span class="self">self</span>, object, index, value)<span class="question-mark">?</span>;
+<a href=#902 id=902 data-nosnippet>902</a>        }
+<a href=#903 id=903 data-nosnippet>903</a>        <span class="prelude-val">Ok</span>(object)
+<a href=#904 id=904 data-nosnippet>904</a>    }
+<a href=#905 id=905 data-nosnippet>905</a>
+<a href=#906 id=906 data-nosnippet>906</a>    <span class="doccomment">/// The `STACKFRAMES` and `TRACEBACK` pair, innermost first. Both walk the
+<a href=#907 id=907 data-nosnippet>907</a>    /// same frames: the first holds the `StackFrame` objects and the second
+<a href=#908 id=908 data-nosnippet>908</a>    /// the trace line each one renders as, which is why they print alike and
+<a href=#909 id=909 data-nosnippet>909</a>    /// answer different classes.
+<a href=#910 id=910 data-nosnippet>910</a>    </span><span class="kw">fn </span>condition_frames(
+<a href=#911 id=911 data-nosnippet>911</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#912 id=912 data-nosnippet>912</a>        native: bool,
+<a href=#913 id=913 data-nosnippet>913</a>        unwound: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>Unwound&lt;<span class="lifetime">'_</span>&gt;&gt;,
+<a href=#914 id=914 data-nosnippet>914</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;(ObjRef, ObjRef, <span class="prelude-ty">Option</span>&lt;ObjRef&gt;), Failure&gt; {
+<a href=#915 id=915 data-nosnippet>915</a>        <span class="kw">let </span>list_class = <span class="self">self
+<a href=#916 id=916 data-nosnippet>916</a>            </span>.classes()
+<a href=#917 id=917 data-nosnippet>917</a>            .lookup(<span class="string">"List"</span>)
+<a href=#918 id=918 data-nosnippet>918</a>            .expect(<span class="string">"List is a native class"</span>);
+<a href=#919 id=919 data-nosnippet>919</a>        <span class="comment">// **`NEW` rather than `native_instance`.** A `List` is a
+<a href=#920 id=920 data-nosnippet>920</a>        // `Body::Instance` carrying the class's behaviour, which is what
+<a href=#921 id=921 data-nosnippet>921</a>        // `is_list`'s `class_of_value`/`is_a` pair asks about; a
+<a href=#922 id=922 data-nosnippet>922</a>        // `Body::Native` of class `List` matches no `Primitive` arm and every
+<a href=#923 id=923 data-nosnippet>923</a>        // send to it is refused as "one of the interpreter's own objects".
+<a href=#924 id=924 data-nosnippet>924</a>        // Measured: building them that way refused before the program touched
+<a href=#925 id=925 data-nosnippet>925</a>        // the object at all.
+<a href=#926 id=926 data-nosnippet>926</a>        </span><span class="kw">let </span>frames = <span class="self">self</span>.new_list(list_class)<span class="question-mark">?</span>;
+<a href=#927 id=927 data-nosnippet>927</a>        <span class="kw">let </span>lines = <span class="self">self</span>.new_list(list_class)<span class="question-mark">?</span>;
+<a href=#928 id=928 data-nosnippet>928</a>        <span class="comment">// `POSITION` is the **innermost frame's** line, not
+<a href=#929 id=929 data-nosnippet>929</a>        // `clause_state.line()`. By the time a raise is trapped from a called
+<a href=#930 id=930 data-nosnippet>930</a>        // routine the clause state has moved to the caller -- 4 for a `RAISE
+<a href=#931 id=931 data-nosnippet>931</a>        // ERROR 5` inside a routine where the caller's own clause is line 2.
+<a href=#932 id=932 data-nosnippet>932</a>        // The frame already carries the right number, so it is read back rather
+<a href=#933 id=933 data-nosnippet>933</a>        // than derived a second way.
+<a href=#934 id=934 data-nosnippet>934</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>position = <span class="prelude-val">None</span>;
+<a href=#935 id=935 data-nosnippet>935</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(unwound) = unwound {
+<a href=#936 id=936 data-nosnippet>936</a>            <span class="kw">for </span><span class="kw-2">&amp;</span>frame <span class="kw">in </span><span class="kw-2">&amp;</span>unwound.frames {
+<a href=#937 id=937 data-nosnippet>937</a>                <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#938 id=938 data-nosnippet>938</a>                <span class="self">self</span>.send_message(frames, <span class="string">b"APPEND"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(frame)], caller)<span class="question-mark">?</span>;
+<a href=#939 id=939 data-nosnippet>939</a>            }
+<a href=#940 id=940 data-nosnippet>940</a>            <span class="kw">for </span>site <span class="kw">in </span>unwound.sites {
+<a href=#941 id=941 data-nosnippet>941</a>                <span class="kw">let </span><span class="kw-2">mut </span>text = Vec::new();
+<a href=#942 id=942 data-nosnippet>942</a>                site.push_trace_line(<span class="kw-2">&amp;mut </span>text);
+<a href=#943 id=943 data-nosnippet>943</a>                <span class="kw">let </span>line = <span class="self">self</span>.text_built(text);
+<a href=#944 id=944 data-nosnippet>944</a>                <span class="self">self</span>.roots.activity_mut().push_temp(line);
+<a href=#945 id=945 data-nosnippet>945</a>                <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#946 id=946 data-nosnippet>946</a>                <span class="self">self</span>.send_message(lines, <span class="string">b"APPEND"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(line)], caller)<span class="question-mark">?</span>;
+<a href=#947 id=947 data-nosnippet>947</a>            }
+<a href=#948 id=948 data-nosnippet>948</a>        }
+<a href=#949 id=949 data-nosnippet>949</a>        <span class="kw">let </span><span class="kw-2">mut </span>levels = <span class="kw">crate</span>::dispatch::context::live_levels(<span class="self">self</span>);
+<a href=#950 id=950 data-nosnippet>950</a>        <span class="comment">// A native call's own condition leads with its frame even where no
+<a href=#951 id=951 data-nosnippet>951</a>        // activation called it.
+<a href=#952 id=952 data-nosnippet>952</a>        </span><span class="kw">if </span>native
+<a href=#953 id=953 data-nosnippet>953</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(row) = <span class="self">self</span>.activity.native_handles.len().checked_sub(<span class="number">1</span>)
+<a href=#954 id=954 data-nosnippet>954</a>            &amp;&amp; !levels.contains(<span class="kw-2">&amp;</span>LiveLevel::Native(row))
+<a href=#955 id=955 data-nosnippet>955</a>        {
+<a href=#956 id=956 data-nosnippet>956</a>            levels.insert(<span class="number">0</span>, LiveLevel::Native(row));
+<a href=#957 id=957 data-nosnippet>957</a>        }
+<a href=#958 id=958 data-nosnippet>958</a>        <span class="kw">for </span>level <span class="kw">in </span>levels {
+<a href=#959 id=959 data-nosnippet>959</a>            <span class="kw">let </span>frame = <span class="kw">crate</span>::dispatch::context::build_live_frame(<span class="self">self</span>, level)<span class="question-mark">?</span>;
+<a href=#960 id=960 data-nosnippet>960</a>            <span class="self">self</span>.roots.activity_mut().push_temp(frame);
+<a href=#961 id=961 data-nosnippet>961</a>            <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#962 id=962 data-nosnippet>962</a>            <span class="self">self</span>.send_message(frames, <span class="string">b"APPEND"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(frame)], caller)<span class="question-mark">?</span>;
+<a href=#963 id=963 data-nosnippet>963</a>            <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#964 id=964 data-nosnippet>964</a>            <span class="kw">let </span>line = <span class="self">self
+<a href=#965 id=965 data-nosnippet>965</a>                </span>.send_message(frame, <span class="string">b"TRACELINE"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)<span class="question-mark">?
+<a href=#966 id=966 data-nosnippet>966</a>                </span>.unwrap_or(ObjRef::NIL);
+<a href=#967 id=967 data-nosnippet>967</a>            <span class="self">self</span>.roots.activity_mut().push_temp(line);
+<a href=#968 id=968 data-nosnippet>968</a>            <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#969 id=969 data-nosnippet>969</a>            <span class="self">self</span>.send_message(lines, <span class="string">b"APPEND"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(line)], caller)<span class="question-mark">?</span>;
+<a href=#970 id=970 data-nosnippet>970</a>            <span class="kw">if </span>level == LiveLevel::Activation(<span class="number">0</span>) {
+<a href=#971 id=971 data-nosnippet>971</a>                <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#972 id=972 data-nosnippet>972</a>                position = <span class="self">self</span>.send_message(frame, <span class="string">b"LINE"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)<span class="question-mark">?</span>;
+<a href=#973 id=973 data-nosnippet>973</a>            }
+<a href=#974 id=974 data-nosnippet>974</a>        }
+<a href=#975 id=975 data-nosnippet>975</a>        <span class="kw">for </span>frame <span class="kw">in </span><span class="kw">crate</span>::dispatch::context::owner_live_frames(<span class="self">self</span>)<span class="question-mark">? </span>{
+<a href=#976 id=976 data-nosnippet>976</a>            <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#977 id=977 data-nosnippet>977</a>            <span class="self">self</span>.send_message(frames, <span class="string">b"APPEND"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(frame)], caller)<span class="question-mark">?</span>;
+<a href=#978 id=978 data-nosnippet>978</a>            <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#979 id=979 data-nosnippet>979</a>            <span class="kw">let </span>line = <span class="self">self
+<a href=#980 id=980 data-nosnippet>980</a>                </span>.send_message(frame, <span class="string">b"TRACELINE"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)<span class="question-mark">?
+<a href=#981 id=981 data-nosnippet>981</a>                </span>.unwrap_or(ObjRef::NIL);
+<a href=#982 id=982 data-nosnippet>982</a>            <span class="self">self</span>.roots.activity_mut().push_temp(line);
+<a href=#983 id=983 data-nosnippet>983</a>            <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#984 id=984 data-nosnippet>984</a>            <span class="self">self</span>.send_message(lines, <span class="string">b"APPEND"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(line)], caller)<span class="question-mark">?</span>;
+<a href=#985 id=985 data-nosnippet>985</a>        }
+<a href=#986 id=986 data-nosnippet>986</a>        <span class="prelude-val">Ok</span>((frames, lines, position))
 <a href=#987 id=987 data-nosnippet>987</a>    }
 <a href=#988 id=988 data-nosnippet>988</a>
-<a href=#989 id=989 data-nosnippet>989</a>    <span class="doccomment">/// The `STACKFRAMES` and `TRACEBACK` entries of `supplied`, the Directory
-<a href=#990 id=990 data-nosnippet>990</a>    /// an extension raised a condition from, where both are instances of List
-<a href=#991 id=991 data-nosnippet>991</a>    /// itself: the condition object keeps those lists in place of its own,
-<a href=#992 id=992 data-nosnippet>992</a>    /// and an untrapped `SYNTAX` condition is reported with that `TRACEBACK`
-<a href=#993 id=993 data-nosnippet>993</a>    /// (`r[native.calls.condition-object.frames]`).
-<a href=#994 id=994 data-nosnippet>994</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>supplied_condition_frames(
-<a href=#995 id=995 data-nosnippet>995</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
-<a href=#996 id=996 data-nosnippet>996</a>        supplied: ObjRef,
-<a href=#997 id=997 data-nosnippet>997</a>    ) -&gt; <span class="prelude-ty">Option</span>&lt;(ObjRef, ObjRef)&gt; {
-<a href=#998 id=998 data-nosnippet>998</a>        <span class="kw">let </span>list = <span class="self">self</span>.classes().lookup(<span class="string">"List"</span>)<span class="question-mark">?</span>;
-<a href=#999 id=999 data-nosnippet>999</a>        <span class="kw">let </span>list_entry = |interp: <span class="kw-2">&amp;mut </span>Interp, name: <span class="kw-2">&amp;</span>[u8]| {
-<a href=#1000 id=1000 data-nosnippet>1000</a>            interp
-<a href=#1001 id=1001 data-nosnippet>1001</a>                .condition_entry_held(supplied, name)
-<a href=#1002 id=1002 data-nosnippet>1002</a>                .filter(|<span class="kw-2">&amp;</span>entry| interp.class_of_value(entry) == <span class="prelude-val">Some</span>(list))
-<a href=#1003 id=1003 data-nosnippet>1003</a>        };
-<a href=#1004 id=1004 data-nosnippet>1004</a>        <span class="kw">let </span>frames = list_entry(<span class="self">self</span>, key::STACKFRAMES)<span class="question-mark">?</span>;
-<a href=#1005 id=1005 data-nosnippet>1005</a>        <span class="kw">let </span>traceback = list_entry(<span class="self">self</span>, key::TRACEBACK)<span class="question-mark">?</span>;
-<a href=#1006 id=1006 data-nosnippet>1006</a>        <span class="prelude-val">Some</span>((frames, traceback))
-<a href=#1007 id=1007 data-nosnippet>1007</a>    }
-<a href=#1008 id=1008 data-nosnippet>1008</a>
-<a href=#1009 id=1009 data-nosnippet>1009</a>    <span class="doccomment">/// One entry of a condition object, or `None` where it has none.
-<a href=#1010 id=1010 data-nosnippet>1010</a>    /// `CONDITION('A')` reads `ADDITIONAL` back through this rather than
-<a href=#1011 id=1011 data-nosnippet>1011</a>    /// re-deriving it, so the two cannot disagree.
-<a href=#1012 id=1012 data-nosnippet>1012</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>condition_entry(<span class="kw-2">&amp;mut </span><span class="self">self</span>, object: ObjRef, name: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;ObjRef&gt; {
-<a href=#1013 id=1013 data-nosnippet>1013</a>        <span class="kw">let </span>index = <span class="self">self</span>.text(name);
-<a href=#1014 id=1014 data-nosnippet>1014</a>        <span class="self">self</span>.roots.activity_mut().push_temp(index);
-<a href=#1015 id=1015 data-nosnippet>1015</a>        <span class="kw">let </span>caller = <span class="self">self</span>.caller();
-<a href=#1016 id=1016 data-nosnippet>1016</a>        <span class="self">self</span>.send_message(object, <span class="string">b"AT"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(index)], caller)
-<a href=#1017 id=1017 data-nosnippet>1017</a>            .ok()
-<a href=#1018 id=1018 data-nosnippet>1018</a>            .flatten()
-<a href=#1019 id=1019 data-nosnippet>1019</a>            .filter(|answer| <span class="kw-2">*</span>answer != ObjRef::NIL)
-<a href=#1020 id=1020 data-nosnippet>1020</a>    }
-<a href=#1021 id=1021 data-nosnippet>1021</a>
-<a href=#1022 id=1022 data-nosnippet>1022</a>    <span class="doccomment">/// `object`'s entry for `name`, `.nil` included, or `None` where it has
-<a href=#1023 id=1023 data-nosnippet>1023</a>    /// none.
-<a href=#1024 id=1024 data-nosnippet>1024</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>condition_entry_held(<span class="kw-2">&amp;mut </span><span class="self">self</span>, object: ObjRef, name: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;ObjRef&gt; {
+<a href=#989 id=989 data-nosnippet>989</a>    <span class="doccomment">/// An empty `List`, built the way a program's `.List~new` builds one so
+<a href=#990 id=990 data-nosnippet>990</a>    /// that its body kind and behaviour are the ones the collection methods
+<a href=#991 id=991 data-nosnippet>991</a>    /// expect.
+<a href=#992 id=992 data-nosnippet>992</a>    </span><span class="kw">fn </span>new_list(<span class="kw-2">&amp;mut </span><span class="self">self</span>, list_class: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef, Failure&gt; {
+<a href=#993 id=993 data-nosnippet>993</a>        <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#994 id=994 data-nosnippet>994</a>        <span class="kw">let </span>list = <span class="self">self
+<a href=#995 id=995 data-nosnippet>995</a>            </span>.send_message(list_class, <span class="string">b"NEW"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[], caller)<span class="question-mark">?
+<a href=#996 id=996 data-nosnippet>996</a>            </span>.expect(<span class="string">"List~new answers an instance"</span>);
+<a href=#997 id=997 data-nosnippet>997</a>        <span class="self">self</span>.roots.activity_mut().push_temp(list);
+<a href=#998 id=998 data-nosnippet>998</a>        <span class="prelude-val">Ok</span>(list)
+<a href=#999 id=999 data-nosnippet>999</a>    }
+<a href=#1000 id=1000 data-nosnippet>1000</a>
+<a href=#1001 id=1001 data-nosnippet>1001</a>    <span class="doccomment">/// The `STACKFRAMES` and `TRACEBACK` entries of `supplied`, the Directory
+<a href=#1002 id=1002 data-nosnippet>1002</a>    /// an extension raised a condition from, where both are instances of List
+<a href=#1003 id=1003 data-nosnippet>1003</a>    /// itself: the condition object keeps those lists in place of its own,
+<a href=#1004 id=1004 data-nosnippet>1004</a>    /// and an untrapped `SYNTAX` condition is reported with that `TRACEBACK`
+<a href=#1005 id=1005 data-nosnippet>1005</a>    /// (`r[native.calls.condition-object.frames]`).
+<a href=#1006 id=1006 data-nosnippet>1006</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>supplied_condition_frames(
+<a href=#1007 id=1007 data-nosnippet>1007</a>        <span class="kw-2">&amp;mut </span><span class="self">self</span>,
+<a href=#1008 id=1008 data-nosnippet>1008</a>        supplied: ObjRef,
+<a href=#1009 id=1009 data-nosnippet>1009</a>    ) -&gt; <span class="prelude-ty">Option</span>&lt;(ObjRef, ObjRef)&gt; {
+<a href=#1010 id=1010 data-nosnippet>1010</a>        <span class="kw">let </span>list = <span class="self">self</span>.classes().lookup(<span class="string">"List"</span>)<span class="question-mark">?</span>;
+<a href=#1011 id=1011 data-nosnippet>1011</a>        <span class="kw">let </span>list_entry = |interp: <span class="kw-2">&amp;mut </span>Interp, name: <span class="kw-2">&amp;</span>[u8]| {
+<a href=#1012 id=1012 data-nosnippet>1012</a>            interp
+<a href=#1013 id=1013 data-nosnippet>1013</a>                .condition_entry_held(supplied, name)
+<a href=#1014 id=1014 data-nosnippet>1014</a>                .filter(|<span class="kw-2">&amp;</span>entry| interp.class_of_value(entry) == <span class="prelude-val">Some</span>(list))
+<a href=#1015 id=1015 data-nosnippet>1015</a>        };
+<a href=#1016 id=1016 data-nosnippet>1016</a>        <span class="kw">let </span>frames = list_entry(<span class="self">self</span>, key::STACKFRAMES)<span class="question-mark">?</span>;
+<a href=#1017 id=1017 data-nosnippet>1017</a>        <span class="kw">let </span>traceback = list_entry(<span class="self">self</span>, key::TRACEBACK)<span class="question-mark">?</span>;
+<a href=#1018 id=1018 data-nosnippet>1018</a>        <span class="prelude-val">Some</span>((frames, traceback))
+<a href=#1019 id=1019 data-nosnippet>1019</a>    }
+<a href=#1020 id=1020 data-nosnippet>1020</a>
+<a href=#1021 id=1021 data-nosnippet>1021</a>    <span class="doccomment">/// One entry of a condition object, or `None` where it has none.
+<a href=#1022 id=1022 data-nosnippet>1022</a>    /// `CONDITION('A')` reads `ADDITIONAL` back through this rather than
+<a href=#1023 id=1023 data-nosnippet>1023</a>    /// re-deriving it, so the two cannot disagree.
+<a href=#1024 id=1024 data-nosnippet>1024</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>condition_entry(<span class="kw-2">&amp;mut </span><span class="self">self</span>, object: ObjRef, name: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;ObjRef&gt; {
 <a href=#1025 id=1025 data-nosnippet>1025</a>        <span class="kw">let </span>index = <span class="self">self</span>.text(name);
 <a href=#1026 id=1026 data-nosnippet>1026</a>        <span class="self">self</span>.roots.activity_mut().push_temp(index);
-<a href=#1027 id=1027 data-nosnippet>1027</a>        <span class="kw">crate</span>::dispatch::hash::store_item(<span class="self">self</span>, object, index)
-<a href=#1028 id=1028 data-nosnippet>1028</a>    }
-<a href=#1029 id=1029 data-nosnippet>1029</a>
-<a href=#1030 id=1030 data-nosnippet>1030</a>    <span class="doccomment">/// `ADDITIONAL`: an Array of the raise's substitutions, empty for a
-<a href=#1031 id=1031 data-nosnippet>1031</a>    /// `SYNTAX` condition that carried none -- measured, `1/0` answers an
-<a href=#1032 id=1032 data-nosnippet>1032</a>    /// Array with no items rather than `.NIL`.
-<a href=#1033 id=1033 data-nosnippet>1033</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>additional_array(<span class="kw-2">&amp;mut </span><span class="self">self</span>, values: <span class="kw-2">&amp;</span>[Vec&lt;u8&gt;]) -&gt; ObjRef {
-<a href=#1034 id=1034 data-nosnippet>1034</a>        <span class="kw">let </span>frame = <span class="self">self</span>.roots.activity_mut().push_frame();
-<a href=#1035 id=1035 data-nosnippet>1035</a>        <span class="kw">let </span><span class="kw-2">mut </span>slots = Vec::with_capacity(values.len());
-<a href=#1036 id=1036 data-nosnippet>1036</a>        <span class="kw">for </span>value <span class="kw">in </span>values {
-<a href=#1037 id=1037 data-nosnippet>1037</a>            <span class="kw">let </span>item = <span class="self">self</span>.text(value);
-<a href=#1038 id=1038 data-nosnippet>1038</a>            <span class="self">self</span>.roots.activity_mut().push_temp(item);
-<a href=#1039 id=1039 data-nosnippet>1039</a>            slots.push(<span class="prelude-val">Some</span>(item));
-<a href=#1040 id=1040 data-nosnippet>1040</a>        }
-<a href=#1041 id=1041 data-nosnippet>1041</a>        <span class="kw">let </span>array = <span class="self">self</span>.alloc_charged(
-<a href=#1042 id=1042 data-nosnippet>1042</a>            correxxt_core::BehaviourId::ARRAY,
-<a href=#1043 id=1043 data-nosnippet>1043</a>            correxxt_core::Body::array(slots),
-<a href=#1044 id=1044 data-nosnippet>1044</a>        );
-<a href=#1045 id=1045 data-nosnippet>1045</a>        <span class="self">self</span>.roots.activity_mut().pop_frame(frame);
-<a href=#1046 id=1046 data-nosnippet>1046</a>        <span class="self">self</span>.roots.activity_mut().push_temp(array);
-<a href=#1047 id=1047 data-nosnippet>1047</a>        array
-<a href=#1048 id=1048 data-nosnippet>1048</a>    }
-<a href=#1049 id=1049 data-nosnippet>1049</a>}
-<a href=#1050 id=1050 data-nosnippet>1050</a>
-<a href=#1051 id=1051 data-nosnippet>1051</a><span class="attr">#[cfg(test)]
-<a href=#1052 id=1052 data-nosnippet>1052</a></span><span class="kw">mod </span>tests;
-<a href=#1053 id=1053 data-nosnippet>1053</a>
-<a href=#1054 id=1054 data-nosnippet>1054</a><span class="attr">#[cfg(test)]
-<a href=#1055 id=1055 data-nosnippet>1055</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">mod </span>settlement_observer;
+<a href=#1027 id=1027 data-nosnippet>1027</a>        <span class="kw">let </span>caller = <span class="self">self</span>.caller();
+<a href=#1028 id=1028 data-nosnippet>1028</a>        <span class="self">self</span>.send_message(object, <span class="string">b"AT"</span>, <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>[<span class="prelude-val">Some</span>(index)], caller)
+<a href=#1029 id=1029 data-nosnippet>1029</a>            .ok()
+<a href=#1030 id=1030 data-nosnippet>1030</a>            .flatten()
+<a href=#1031 id=1031 data-nosnippet>1031</a>            .filter(|answer| <span class="kw-2">*</span>answer != ObjRef::NIL)
+<a href=#1032 id=1032 data-nosnippet>1032</a>    }
+<a href=#1033 id=1033 data-nosnippet>1033</a>
+<a href=#1034 id=1034 data-nosnippet>1034</a>    <span class="doccomment">/// `object`'s entry for `name`, `.nil` included, or `None` where it has
+<a href=#1035 id=1035 data-nosnippet>1035</a>    /// none.
+<a href=#1036 id=1036 data-nosnippet>1036</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>condition_entry_held(<span class="kw-2">&amp;mut </span><span class="self">self</span>, object: ObjRef, name: <span class="kw-2">&amp;</span>[u8]) -&gt; <span class="prelude-ty">Option</span>&lt;ObjRef&gt; {
+<a href=#1037 id=1037 data-nosnippet>1037</a>        <span class="kw">let </span>index = <span class="self">self</span>.text(name);
+<a href=#1038 id=1038 data-nosnippet>1038</a>        <span class="self">self</span>.roots.activity_mut().push_temp(index);
+<a href=#1039 id=1039 data-nosnippet>1039</a>        <span class="kw">crate</span>::dispatch::hash::store_item(<span class="self">self</span>, object, index)
+<a href=#1040 id=1040 data-nosnippet>1040</a>    }
+<a href=#1041 id=1041 data-nosnippet>1041</a>
+<a href=#1042 id=1042 data-nosnippet>1042</a>    <span class="doccomment">/// `ADDITIONAL`: an Array of the raise's substitutions, empty for a
+<a href=#1043 id=1043 data-nosnippet>1043</a>    /// `SYNTAX` condition that carried none -- measured, `1/0` answers an
+<a href=#1044 id=1044 data-nosnippet>1044</a>    /// Array with no items rather than `.NIL`.
+<a href=#1045 id=1045 data-nosnippet>1045</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>additional_array(<span class="kw-2">&amp;mut </span><span class="self">self</span>, values: <span class="kw-2">&amp;</span>[Vec&lt;u8&gt;]) -&gt; ObjRef {
+<a href=#1046 id=1046 data-nosnippet>1046</a>        <span class="kw">let </span>frame = <span class="self">self</span>.roots.activity_mut().push_frame();
+<a href=#1047 id=1047 data-nosnippet>1047</a>        <span class="kw">let </span><span class="kw-2">mut </span>slots = Vec::with_capacity(values.len());
+<a href=#1048 id=1048 data-nosnippet>1048</a>        <span class="kw">for </span>value <span class="kw">in </span>values {
+<a href=#1049 id=1049 data-nosnippet>1049</a>            <span class="kw">let </span>item = <span class="self">self</span>.text(value);
+<a href=#1050 id=1050 data-nosnippet>1050</a>            <span class="self">self</span>.roots.activity_mut().push_temp(item);
+<a href=#1051 id=1051 data-nosnippet>1051</a>            slots.push(<span class="prelude-val">Some</span>(item));
+<a href=#1052 id=1052 data-nosnippet>1052</a>        }
+<a href=#1053 id=1053 data-nosnippet>1053</a>        <span class="kw">let </span>array = <span class="self">self</span>.alloc_charged(
+<a href=#1054 id=1054 data-nosnippet>1054</a>            correxxt_core::BehaviourId::ARRAY,
+<a href=#1055 id=1055 data-nosnippet>1055</a>            correxxt_core::Body::array(slots),
+<a href=#1056 id=1056 data-nosnippet>1056</a>        );
+<a href=#1057 id=1057 data-nosnippet>1057</a>        <span class="self">self</span>.roots.activity_mut().pop_frame(frame);
+<a href=#1058 id=1058 data-nosnippet>1058</a>        <span class="self">self</span>.roots.activity_mut().push_temp(array);
+<a href=#1059 id=1059 data-nosnippet>1059</a>        array
+<a href=#1060 id=1060 data-nosnippet>1060</a>    }
+<a href=#1061 id=1061 data-nosnippet>1061</a>}
+<a href=#1062 id=1062 data-nosnippet>1062</a>
+<a href=#1063 id=1063 data-nosnippet>1063</a><span class="attr">#[cfg(test)]
+<a href=#1064 id=1064 data-nosnippet>1064</a></span><span class="kw">mod </span>tests;
+<a href=#1065 id=1065 data-nosnippet>1065</a>
+<a href=#1066 id=1066 data-nosnippet>1066</a><span class="attr">#[cfg(test)]
+<a href=#1067 id=1067 data-nosnippet>1067</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">mod </span>settlement_observer;
 </code></pre></div></section></main></body></html>
