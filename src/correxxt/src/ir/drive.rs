@@ -36,7 +36,9 @@ use super::counters::{
     trace_op_echoes, value_region_ends, value_region_runs,
 };
 #[cfg(test)]
-pub(crate) use super::counters::{counting, resume_counters, suspend_counters};
+pub(crate) use super::counters::{
+    cold_parts, count_cold_part, counting, resume_counters, suspend_counters,
+};
 
 /// What a body that runs off its own end answers.
 const END_OF_BODY: Ended = Ended::Exited(None);
@@ -4152,7 +4154,17 @@ impl Interp {
                             next = Next::Body;
                         }
                     };
-                    if ran_off {
+                    // Read only by a `<I<` line, which a body owes once it
+                    // has announced `>I>` or may still be made to: one whose
+                    // entry is `Pending` or `Spent` here owes none, so it
+                    // allocates no cold part for the flag.
+                    if ran_off
+                        && !matches!(
+                            self.activation().trace_entry,
+                            crate::activation::TraceEntry::Pending
+                                | crate::activation::TraceEntry::Spent
+                        )
+                    {
                         self.activation_mut().cold_mut().ran_off = true;
                     }
                     // A replied activation's table goes with it to the
