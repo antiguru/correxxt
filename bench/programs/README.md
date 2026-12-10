@@ -16,8 +16,8 @@ One `.rex` file per performance dimension, each sized to run roughly 0.5-2s unde
 | `parse.rex` | `PARSE` in the shapes a real program uses: a positional pattern, a **variable** pattern, and `PARSE VAR` with several targets. |
 | `textnum.rex` | Values that arrive as **text** and are then used as numbers, with fresh handles each iteration so a handle-keyed cache cannot answer from the previous one. |
 | `bigdigits.rex` | Arithmetic at `NUMERIC DIGITS 1000` (issue #58): a modular multiply-and-remainder loop over 77-digit values, 20,000 passes, then a series and a Newton iteration whose quotients fill all 1000 digits, and powers. The one axis where an operation's cost grows with its operands. 1.5s on the oracle |
-| `decloop.rex` | A **decimal-controlled** `DO` -- `do j=1.1 to 2.2 by 1.1`. `emptyloop.rex` and every other loop here use integer control, and the two are not the same axis: integer control is 1.22x the oracle and decimal control 1.63x |
-| `decrender.rex` | The same decimal control plus the renderings a real program performs on the control value (`length(j)`, `j='foobar'`), which is `rexxcps`' inner-loop shape. **1.99x**, the worst ratio in the suite, and the construct that carries `rexxcps` above every other primitive it exercises |
+| `decloop.rex` | A **decimal-controlled** `DO` -- `do j=1.1 to 2.2 by 1.1`. `emptyloop.rex` and every other loop here use integer control, and the two are not the same axis |
+| `decrender.rex` | The same decimal control plus the renderings a real program performs on the control value (`length(j)`, `j='foobar'`), which is `rexxcps`' inner-loop shape |
 | `nop.rex` | The fixed cost every clause pays: a counted loop whose body is 100 `nop` clauses, one per line, so the loop step is amortised over them. 1,000,000 passes |
 | `assign.rex` | The same shape with 100 `x = y` clauses, `y` assigned once before the loop: the per-clause cost plus one variable read and one write. 1,000,000 passes |
 | `fibcall.rex` | Recursive fib(22) by internal `CALL`, 30 times |
