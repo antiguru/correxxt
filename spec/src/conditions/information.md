@@ -130,9 +130,9 @@ interpreter raised has none. A condition that no level positions has no
 `POSITION` or `PACKAGE`, and its `PROGRAM` is as
 [the unpositioned rule](r:cond.information.object.unpositioned) says.
 `PROPAGATED` is `1` when the condition left the level that raised it and `0`
-otherwise, as [the propagated rule](r:cond.information.propagated) specifies, which leaves
-it unspecified for a condition that a built-in function or method, or a method
-of the class library, raised itself.
+otherwise, as [the propagated rule](r:cond.information.propagated) specifies,
+which leaves it unspecified for a condition that a built-in function or method,
+or a method of the class library, raised itself.
 `THROWN` is `1` for a condition that THROW threw and `0` for any other, as
 [the thrown rule](r:cond.information.object.thrown) says.
 `STACKFRAMES` and `TRACEBACK` are lists with one item for each active level of Rexx code at
