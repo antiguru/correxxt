@@ -19,9 +19,8 @@ use crate::run::interpret::Pause;
 use crate::run::{
     Absorbed, ConditionTrace, Ended, Flow, LoopHeaderValues, QueueKeyword, Resolved, ReturnKeyword,
     SelectEscape, SelectResume, SiteCall, SiteKeep, Started, SteppedClause, absorb,
-    clause_run_last, close_indent_clause, escape_finds_no_target, finally_block_end,
-    mark_level_left, otherwise_range, otherwise_resume, select_escape, select_parts, when_resume,
-    when_targets,
+    clause_run_last, escape_finds_no_target, mark_level_left, otherwise_range, otherwise_resume,
+    select_escape, select_parts, when_resume, when_targets,
 };
 use crate::scheduler::{ExecOutcome, Scheduler};
 use crate::{Code, Failure, Interp, Loud, Raised};
@@ -4179,11 +4178,10 @@ impl Interp {
                     }
                     // A FINALLY clause that held the `EXIT` or `RETURN` left
                     // the running clause at its block's `END`. The level
-                    // ended at the `EXIT` or `RETURN`, so a close that fails
-                    // has that clause's line as its position and its frame's
-                    // (`r[env.security.stream.close]`).
-                    if self.activation().streams.is_some()
-                        && self.activation().flags.left_finally()
+                    // ended at the `EXIT` or `RETURN`, so its `<I<` frame and
+                    // a close that fails have that clause's line as their
+                    // position (`r[env.security.stream.close]`).
+                    if self.activation().flags.left_finally()
                         && matches!(ended, Ok(_) | Err(Failure::Exited(_)))
                         && let Some(code) = code.as_ref()
                         && let Some(instruction) = code
@@ -4207,26 +4205,21 @@ impl Interp {
                         // activation, which is this level's line in the
                         // report: the `EXIT` or `RETURN`, or the clause that
                         // ran one in a callee or an `INTERPRET`, at the indent
-                        // of the outermost loop, labelled block or `SELECT`
-                        // holding it; or, where the body
-                        // ran off its end, the last clause it ran, at no
-                        // indent, as every block has been left. Where a
-                        // FINALLY clause held the `EXIT` or `RETURN`, the
-                        // level ends at the `END` of the outermost block with
-                        // one, and the indent is worked out from that `END`
+                        // of the outermost loop, labelled block, `SELECT` or
+                        // block with CATCH or FINALLY clauses holding it; or,
+                        // where the body ran off its end, the last clause it
+                        // ran, at no indent, as every block has been left
                         // (`r[env.security.stream.close]`).
                         let mut index = self.activity.clause_state.current_clause_index;
-                        let indent = if ran_off {
+                        if ran_off {
                             index = clause_run_last(code, index);
-                            0
-                        } else if self.activation().flags.left_finally()
-                            && matches!(ended, Ok(_) | Err(Failure::Exited(_)))
-                            && let Some(end) = finally_block_end(code, index)
-                        {
-                            self.printed_indent(code, close_indent_clause(code, end))
-                        } else {
-                            self.printed_indent(code, close_indent_clause(code, index))
-                        };
+                        }
+                        let indent = self.ending_clause_indent(
+                            code,
+                            index,
+                            ran_off.then_some(0),
+                            matches!(ended, Ok(_) | Err(Failure::Exited(_))),
+                        );
                         if let Some(instruction) = code.body.instructions.get(index) {
                             self.record_failure_at(source, instruction, indent);
                         }

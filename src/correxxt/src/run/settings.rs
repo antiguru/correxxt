@@ -296,20 +296,16 @@ impl Interp {
     }
 
     /// The indent the `<I<` frame of a body that returned, exited or ran off
-    /// its end shows its clause at. One that ran off its end has left every
-    /// block, so it is the level's own. Otherwise the `EXIT` or `RETURN`, or
-    /// the clause that ran one in a callee or an `INTERPRET`, has left the
-    /// loops, labelled blocks and `SELECT`s holding it and no other block: it
-    /// is the indent of the outermost of them, or the clause's own where none
-    /// holds it. Where a FINALLY clause held it, the outermost block with one
-    /// counts as well. A directive's body is the level's own.
+    /// its end shows its clause at: [`Interp::ending_clause_indent`], with
+    /// the level's own indent for a body that ran off its end.
     fn ending_indent(&self) -> usize {
         let activation = self.activation();
         let level = self.activity.activation_indent;
-        let cold = activation.cold.as_deref();
-        if cold.is_some_and(|cold| cold.ran_off || cold.directive_clause.is_some()) {
-            return level;
-        }
+        let ran_off = activation
+            .cold
+            .as_deref()
+            .is_some_and(|cold| cold.ran_off)
+            .then_some(level);
         let Some(body) = crate::activation::body_of(&activation.program, activation.body) else {
             return level;
         };
@@ -322,16 +318,7 @@ impl Interp {
             symbols: &activation.program.symbols,
             plan: Some(&activation.plan),
         };
-        let clause = match activation
-            .flags
-            .left_finally()
-            .then(|| super::finally_block_end(&code, index))
-            .flatten()
-        {
-            Some(end) => super::close_indent_clause(&code, end),
-            None => super::close_indent_clause(&code, index),
-        };
-        self.printed_indent(&code, clause)
+        self.ending_clause_indent(&code, index, ran_off, true)
     }
 
     /// `<I<` on every way a traced routine activation can end, after any
