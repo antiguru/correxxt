@@ -1551,34 +1551,14 @@ body caught 4
 body returned 1
 ```
 
-> In the next example the routine `body` is stopped in a block with a FINALLY
-> clause and no CATCH clause: the RAISE HALT of the line runs the FINALLY
-> clause and leaves `body`, and the CATCH clause of its caller takes the
-> error. Then the routine `interp` is stopped in INTERPRET text: the RAISE
-> NOMETHOD of the line ends the INTERPRET, and the trap of `interp` takes the
-> error.
+> The FINALLY-only RAISE HALT case is covered by [Deviation 151](r:env.debugging.deviation.151).
+> Here RAISE NOMETHOD ends the stopped INTERPRET text and its caller takes the error.
 
 ```rexx
 .traceoutput~destination(.quiet~new)
-.debuginput~destination(.in~new(.array~of('raise halt')))
-do
-  call body
-catch syntax
-  say 'caller caught' rc
-end
 .debuginput~destination(.in~new(.array~of('raise nomethod')))
 say 'interp returned' interp()
 exit
-::routine body
-  do
-    trace ?r
-    nop
-    say 'not reached'
-  finally
-    trace off
-    say 'finally ran'
-  end
-  return
 ::routine interp
   signal on syntax name trapped
   interpret 'trace ?r; nop; say "not reached"'
@@ -1602,9 +1582,6 @@ trapped:
 ```
 
 ```output
-[read 1: raise halt]
-finally ran
-caller caught 4
 [read 1: raise nomethod]
 interp returned trapped 97
 ```
@@ -2614,6 +2591,11 @@ A line that runs RAISE SYNTAX is an error of the line like any other
 tracing and the stops go on as before. After the line ooRexx writes no more
 lines of clauses, and in the example it does not stop again either, so that
 the program runs to its end without a read. The example is not run against it.
+When an untrapped RAISE HALT is typed at a stop in a block with a FINALLY
+clause and no local CATCH, the condition acts at the stopped clause. The
+block unwinds, its FINALLY runs, and the caller can catch error 4. At this
+stop ooRexx continues with the next clause of the body and runs the FINALLY
+when the block ends.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('raise syntax 93.900', '', '', '', '')))
@@ -2667,6 +2649,47 @@ two
 three
 [read 4: ]
      7 *-* exit
+```
+
+```rexx
+.traceoutput~destination(.quiet~new)
+.debuginput~destination(.in~new(.array~of('raise halt')))
+do
+  call body
+catch syntax
+  say 'caller caught' rc
+end
+exit
+::routine body
+  do
+    trace ?r
+    nop
+    say 'not reached'
+  finally
+    trace off
+    say 'finally ran'
+  end
+  return
+::class quiet
+::method lineout
+  return 0
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+```
+
+```output
+[read 1: raise halt]
+finally ran
+caller caught 4
 ```
 
 r[env.debugging.deviation.152]

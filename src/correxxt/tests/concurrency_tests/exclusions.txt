@@ -27,6 +27,7 @@ extensions/sockets/Certificates.testGroup TEST_A_SERVERS_CERTIFICATE_AS_A_CLIENT
 extensions/sockets/Certificates.testGroup TEST_TRUSTING_A_CLIENTS_OWN_CERTIFICATE_THAT_AN_AUTHORITY_ISSUED -- native extension
 extensions/sockets/Certificates.testGroup TEST_PROTOCOL_AND_CIPHER_MAKE_THE_HANDSHAKE -- native extension
 extensions/sockets/Certificates.testGroup TEST_PROTOCOL_AND_A_HANDSHAKE_THAT_FAILS -- native extension
+extensions/sockets/Certificates.testGroup TEST_A_CLIENT_WITH_SEVERAL_CERTIFICATES -- native extension
 extensions/sockets/Certificates.testGroup TEST_ACCEPTEDISSUERS -- native extension
 extensions/sockets/Certificates.testGroup TEST_ACCEPTEDISSUERS_OF_A_SERVER_THAT_DOES_NOT_ASK -- native extension
 extensions/sockets/Certificates.testGroup TEST_ACCEPTEDISSUERS_AFTER_STARTTLS -- native extension
@@ -92,6 +93,7 @@ extensions/sockets/DTLSSocket.testGroup TEST_OPTIONS_OF_A_SERVER -- native exten
 extensions/sockets/DTLSSocket.testGroup TEST_AN_ACCEPTED_SOCKET_HAS_NO_OPTIONS -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_OPTIONS_OF_CLOSED_DTLS_SOCKETS -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_THE_PEERS_CERTIFICATE -- native extension
+extensions/sockets/DTLSSocket.testGroup TEST_A_CLIENT_WITH_SEVERAL_CERTIFICATES -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_A_CLIENT_CERTIFICATE -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_REQUIRE_AND_A_CLIENT_WITHOUT_ONE -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_A_CLIENT_CERTIFICATE_THAT_IS_NOT_TRUSTED -- native extension

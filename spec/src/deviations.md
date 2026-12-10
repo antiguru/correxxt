@@ -1236,11 +1236,15 @@ The clauses of a string that an INTERPRET in such a line runs are not traced,
 like the rest of the line, and no stop follows them. ooRexx traces them and
 stops after each of them before the interpreter reads the next line.
 
-## 151. RAISE SYNTAX in a line read at an interactive trace stop
+## 151. RAISE in a line read at an interactive trace stop
 
 A RAISE SYNTAX in such a line is reported as any error of the line is, and
 tracing and the stops go on as before. In ooRexx the clauses that follow are
 no longer shown, and the program may run on without a stop.
+
+A RAISE HALT typed in a FINALLY-protected block with no local CATCH acts at
+the stopped clause. The FINALLY runs before the caller catches error 4.
+ooRexx resumes the body and runs the FINALLY at the end of the block.
 
 ## 152. An empty line after a line that failed as it was read
 
