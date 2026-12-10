@@ -921,10 +921,11 @@ fn an_exit_frame_after_a_reply_or_an_exit_in_interpret() {
 
 /// A `RAISE`'s `EXIT` in an `INTERPRET` text, in an internal routine that
 /// text calls, or in a text inside either, shows the outermost `INTERPRET`
-/// clause at its own indent, as a `RETURN` there does. One outside any text has closed its blocks, as an `EXIT`
-/// instruction does, and an `EXIT` instruction in a text that runs later still
-/// shows the `INTERPRET` clause at the level's own indent. The condition is
-/// left untrapped, so each `RAISE` ends its routine with a plain `EXIT`.
+/// clause at its own indent, as a `RETURN` there does. One outside any text
+/// has closed its blocks, as an `EXIT` instruction does, and an `EXIT`
+/// instruction in a text that runs later still shows the `INTERPRET` clause at
+/// the level's own indent. The condition is left untrapped, so each `RAISE`
+/// ends its routine with a plain `EXIT`.
 #[test]
 fn an_exit_frame_after_a_raise_exit_in_interpret() {
     let frames = exit_frames(
