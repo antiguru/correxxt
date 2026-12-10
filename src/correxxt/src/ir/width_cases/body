@@ -116,3 +116,33 @@ x = f()
 rc> 0
 out> 1
 err> Error 5:  System resources exhausted.
+
+# the condition of a method started past the width has no POSITION or PROGRAM
+# No level positions it, so its object has no POSITION, PROGRAM or PACKAGE,
+# as its report names no program or line.
+program call_sites=100
+m = .c~new~start('m')
+m~wait
+c = m~errorCondition
+say c~code c~position (c~program == .nil)
+say c~hasindex('POSITION') c~hasindex('PROGRAM') c~hasindex('PACKAGE')
+exit
+::class c
+::method m
+say 'in m'
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f() f() f() f() f() f() f() f() f() f()
+x = f()
+----
+rc> 0
+out> 5.0 The NIL object 1
+out> 0 0 0
+err> Error 5:  System resources exhausted.
