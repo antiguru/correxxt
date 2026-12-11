@@ -1119,7 +1119,8 @@ impl Interp {
     }
 
     /// Evaluates the `::CONSTANT` expressions among `attached`, in source
-    /// order, and records what each answered.
+    /// order, and records what each answered. They all run on one level,
+    /// opened for the first of them (`r[dir.constant.expression.shared]`).
     fn resolve_constants(
         &mut self,
         id: ProgramId,
@@ -1128,6 +1129,14 @@ impl Interp {
         attached: &[usize],
         last_class: Option<&Directive>,
     ) -> Result<(), Failure> {
+        let level = last_class.and_then(|class| {
+            program
+                .directives
+                .iter()
+                .position(|declared| std::ptr::eq(declared, class))
+        });
+        let mut opened = None;
+        let mut last = ObjRef::NIL;
         for &index in attached {
             let directive = &program.directives[index];
             let DirectiveKind::Constant(constant) = &directive.kind else {
@@ -1136,50 +1145,76 @@ impl Interp {
             let ConstantValue::Expression { exprs, root } = &constant.value else {
                 continue;
             };
-            let level = last_class.and_then(|class| {
-                program
-                    .directives
-                    .iter()
-                    .position(|declared| std::ptr::eq(declared, class))
-            });
-            let run = ConstantRun {
-                name: b"::CONSTANT",
-                receiver: class,
-                scope: class,
-                executable: None,
-                arguments: &[],
-            };
-            match self.eval_constant_expression(id, program, run, index, (exprs, *root), level) {
-                Ok(value) => self.record_constant_value(id, index, value),
-                Err(failure) => {
-                    // Two clause echoes, innermost first, for `::class K` /
-                    // `::constant c (1/0)`:
-                    // ```text
-                    //      4 *-* ::constant c (1/0)
-                    //      3 *-* ::class K
-                    // ```
-                    // ```text
-                    //      5 *-* return 1/0
-                    //      6 *-* ::constant c (self~m)
-                    //      3 *-* ::class K
-                    // ```
-                    // `ConstantDirective`'s method runs as `::CONSTANT`.
-                    if !self.seal_constant_level(&failure, id, program, index, b"::CONSTANT", &[]) {
-                        return Err(failure);
+            if opened.is_none() {
+                let run = ConstantRun {
+                    name: b"::CONSTANT",
+                    receiver: class,
+                    scope: class,
+                    executable: None,
+                    arguments: &[],
+                };
+                match self.open_constant_level(id, program, run, index, level) {
+                    Ok(on_level) => opened = Some(on_level),
+                    Err(failure) => {
+                        return Err(self.constant_failed(failure, id, program, index, last_class));
                     }
-                    self.blame_directive(
-                        id,
-                        program,
-                        last_class.expect(
-                            "the first pass already refused an expression with no \
-                             preceding ::CLASS",
-                        ),
-                    );
-                    return Err(failure);
+                }
+            }
+            let on_level = opened.as_mut().expect("opened above");
+            match self.run_on_constant_level(id, program, on_level, index, (exprs, *root)) {
+                Ok(value) => {
+                    self.record_constant_value(id, index, value);
+                    last = value;
+                }
+                Err(failure) => {
+                    if let Some(on_level) = opened.take() {
+                        self.close_constant_level(on_level, None);
+                    }
+                    return Err(self.constant_failed(failure, id, program, index, last_class));
                 }
             }
         }
+        if let Some(on_level) = opened {
+            self.close_constant_level(on_level, Some(last));
+        }
         Ok(())
+    }
+
+    /// The failure of `program`'s `::CONSTANT` directive `index` while the
+    /// package installs, with the level it leaves recorded and the `::CLASS`
+    /// installed last, `last_class`, blamed.
+    fn constant_failed(
+        &mut self,
+        failure: Failure,
+        id: ProgramId,
+        program: &Rc<Program>,
+        index: usize,
+        last_class: Option<&Directive>,
+    ) -> Failure {
+        // Two clause echoes, innermost first, for `::class K` /
+        // `::constant c (1/0)`:
+        // ```text
+        //      4 *-* ::constant c (1/0)
+        //      3 *-* ::class K
+        // ```
+        // ```text
+        //      5 *-* return 1/0
+        //      6 *-* ::constant c (self~m)
+        //      3 *-* ::class K
+        // ```
+        // `ConstantDirective`'s method runs as `::CONSTANT`.
+        if !self.seal_constant_level(&failure, id, program, index, b"::CONSTANT", &[]) {
+            return failure;
+        }
+        self.blame_directive(
+            id,
+            program,
+            last_class.expect(
+                "the first pass already refused an expression with no \
+                 preceding ::CLASS",
+            ),
+        );
+        failure
     }
 
     /// Records what a `::CONSTANT` accessor answers, which its package holds.
