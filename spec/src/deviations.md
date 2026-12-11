@@ -1955,4 +1955,4 @@ refused with `SYNTAX 93.903`
 until a command has been answered, as the rxsock book says. ooRexx leaves the
 attribute unset, so that it answers its own name
 ([rule](r:rxsock.smtp.deviation.216)). Ruled by the owner on 2026-12-11
-(decision batch 2, item 6, #1550).
+(#1550).
