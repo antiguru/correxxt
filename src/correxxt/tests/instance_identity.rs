@@ -459,7 +459,9 @@ fn set_thread_trace_traces_a_routine_entered_after_its_first_call() {
 
 /// A `SetThreadTrace` is kept for the activity whose call made it: while the call waits for a
 /// thread of its own that attaches to the instance, a method that the main program started runs
-/// its loop, and its clauses are not traced. The main program's clause after the call is.
+/// its loop, and its clauses are not traced. The main program's clause after the call is. The
+/// method's own request, which its next clause serves while the call still waits, leaves the
+/// main program's request standing.
 // spec: native.threads.trace
 #[test]
 fn set_thread_trace_reaches_only_the_calling_activity() {
