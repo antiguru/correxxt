@@ -111,11 +111,10 @@
     end
   return .false
 
+/* An authid or password left out is the null string, not the one set before. */
 ::method connect
   expose stream host port authid password localhost debug
-  use strict arg target, newAuthid = .nil, newPassword = .nil
-  if arg(2, 'E') then authid = newAuthid
-  if arg(3, 'E') then password = newPassword
+  use strict arg target, authid = '', password = ''
   parse var target host ':' port
   if port == '' then port = 25
   if \datatype(port, 'W') then return -1
