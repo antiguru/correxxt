@@ -1215,8 +1215,8 @@ the first word of the line that ends in a colon, and the other words are not
 specified; the interpreter then stops again and reads another line. Errors that are found when the line is read, such as an
 expression that cannot be parsed or a DO that is not closed, and errors that
 happen when it runs, such as a division by zero or a call of a routine that
-does not exist, are all reported that way, and so is one that RAISE SYNTAX
-in a line causes ([Deviation 151](r:env.debugging.deviation.151)); the empty
+does not exist, are all reported that way, and so is a RAISE that becomes
+the line's error ([Deviation 151](r:env.debugging.deviation.151)); the empty
 line after any of them is read as any other ([Deviation
 152](r:env.debugging.deviation.152)). The error is not
 [trapped](r:cond.traps.signal), even when the program has a trap for its
@@ -1394,12 +1394,12 @@ neither the CATCH clauses of the blocks that the code is stopped in nor its
 traps take it. Any
 other condition that the line raises and does not take, such as a NOVALUE or
 a condition that a routine the line calls raises and does not trap, ends with
-the line, and the pause goes on. A RAISE SYNTAX in a line is an error of the
-line ([Deviation 151](r:env.debugging.deviation.151)), and so is a THROW in a
-line that the line does not take, shown at the pause as the error that
-[an untrapped THROW](r:instr.throw.untrapped) is reported as. In the example
-the first line catches its own NOVALUE, and the second ends the routine
-`body`, so that the caller's trap takes the condition.
+the line, and the pause goes on. A RAISE that becomes the line's error is an
+error of the line ([Deviation 151](r:env.debugging.deviation.151)), and so is a
+THROW in a line that the line does not take, shown at the pause as the error
+that [an untrapped THROW](r:instr.throw.untrapped) is reported as. In the
+example the first line catches its own NOVALUE, and the second ends the
+routine `body`, so that the caller's trap takes the condition.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('do; x = zz_q; catch novalue; say "line caught" condition("c"); end', 'raise user boom', '')))
@@ -2586,16 +2586,21 @@ three
 ```
 
 r[env.debugging.deviation.151]
-A line that runs RAISE SYNTAX is an error of the line like any other
-([the rule](r:env.debugging.input.error) gives them): it is reported, and the
-tracing and the stops go on as before. After the line ooRexx writes no more
-lines of clauses, and in the example it does not stop again either, so that
-the program runs to its end without a read. The example is not run against it.
-When an untrapped RAISE HALT is typed at a stop in a block with a FINALLY
-clause and no local CATCH, the condition acts at the stopped clause. The
-block unwinds, its FINALLY runs, and the caller can catch error 4. At this
-stop ooRexx continues with the next clause of the body and runs the FINALLY
-when the block ends.
+A line whose RAISE without RETURN becomes its error, whatever the condition, is
+in error like any other line, as [the rule](r:env.debugging.input.error) says,
+and [a line's conditions](r:env.debugging.input.raise) say which RAISE becomes
+the line's error. That holds also where the RAISE is in an INTERPRET in the
+line or in an internal routine that the line calls: it is reported, and the
+tracing, the stops and the traps of the program go on as before. After such a
+line ooRexx writes no more lines of clauses, and in the first example it does
+not stop again either, so that the program runs to its end without a read.
+ooRexx also reports the error of a later clause as one of a line read at a
+stop: in the second example no trap takes the error of `x = 1 + 'a'`, and the
+program ends there with return code 0, and it does the same after a typed RAISE
+SYNTAX or after the RAISE NOMETHOD that the INTERPRET in the third example
+runs, where, as [Deviation 150](r:env.debugging.deviation.150) says, ooRexx
+also traces the clause that the INTERPRET runs. A RAISE with RETURN typed in the line itself behaves the same on both
+([Deviation 151](../deviations.md)). The examples are not run against it.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('raise syntax 93.900', '', '', '', '')))
@@ -2650,6 +2655,126 @@ three
 [read 4: ]
      7 *-* exit
 ```
+
+```rexx
+.debuginput~destination(.in~new(.array~of('raise halt', '', '', '')))
+.traceoutput~destination(.show~new)
+signal on syntax name trapped
+trace ?a
+say 'one'
+x = 1 + 'a'
+say 'two'
+exit
+trapped:
+say 'trapped' rc
+exit
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then do
+      do k = 2 to l~words
+        if l~word(k)~right(1) = ':' then leave
+      end
+      if k > l~words then .stdout~lineout('<notice>')
+      else say 'error' l~word(k)~strip('T', ':')
+    end
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+```
+
+```output
+     5 *-* say 'one'
+one
+<notice>
+[read 1: raise halt]
+error 4
+error 4.1
+[read 2: ]
+     6 *-* x = 1 + 'a'
+     9 *-* trapped:
+[read 3: ]
+    10 *-* say 'trapped' rc
+trapped 41
+[read 4: ]
+    11 *-* exit
+```
+
+```rexx
+.debuginput~destination(.in~new(.array~of('interpret ''raise nomethod''', '', '', '')))
+.traceoutput~destination(.show~new)
+signal on syntax name trapped
+trace ?a
+say 'one'
+x = 1 + 'a'
+say 'two'
+exit
+trapped:
+say 'trapped' rc
+exit
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  select
+    when l~strip~left(5) = '+++ "' then nop
+    when l~strip~left(3) = '+++' then do
+      do k = 2 to l~words
+        if l~word(k)~right(1) = ':' then leave
+      end
+      if k > l~words then .stdout~lineout('<notice>')
+      else say 'error' l~word(k)~strip('T', ':')
+    end
+    otherwise .stdout~lineout(l)
+  end
+  return 0
+```
+
+```output
+     5 *-* say 'one'
+one
+<notice>
+[read 1: interpret 'raise nomethod']
+error 97
+error 97.5
+[read 2: ]
+     6 *-* x = 1 + 'a'
+     9 *-* trapped:
+[read 3: ]
+    10 *-* say 'trapped' rc
+trapped 41
+[read 4: ]
+    11 *-* exit
+```
+
+> With no local CATCH, a HALT typed in a FINALLY-protected block unwinds the
+> block before the caller catches error 4. On r13929 the body resumes and
+> reaches FINALLY at the end of the block.
 
 ```rexx
 .traceoutput~destination(.quiet~new)

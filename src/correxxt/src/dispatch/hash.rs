@@ -720,9 +720,11 @@ fn store_at(
 
 /// `~put` and `[]=`: **the item comes first and the index second**, the
 /// opposite of the reading order of `t['k'] = 'v'`. `kind` is the receiver's
-/// [`HashKind`], read once by the caller: a program cannot change it while a
-/// send runs, since `inherit` and `uninherit` take only mixin classes whose
-/// base is already a superclass of the class.
+/// [`HashKind`], read once by the caller. A program cannot change it while a
+/// send runs: `inherit` takes only a mixin class whose base class is already
+/// an ancestor of the class (r[class.class.inherit]), and `uninherit` takes
+/// out only such a mixin (r[class.class.uninherit]), so neither changes which
+/// of the hash classes the class descends from.
 pub(super) fn store_put(
     interp: &mut Interp,
     receiver: ObjRef,

@@ -279,6 +279,15 @@ impl Interp {
         });
     }
 
+    /// An EXIT at the current clause still owes a FINALLY in this activation.
+    pub(crate) fn owes_finally_in_activation(&self) -> bool {
+        self.guards_open()
+            && self.activity.frames.iter().any(|frame| {
+                matches!(&frame.kind, FrameKind::Guard(guard)
+                if guard.activation == self.activation().id && guard.finally_owed())
+            })
+    }
+
     /// Whether any guard is open on this activity's frame stack.
     pub(super) fn guards_open(&self) -> bool {
         self.activity.frames.guards_open()
@@ -789,9 +798,9 @@ impl Interp {
             GuardState::Finally(finally) => (finally.pending, finally.clause),
         };
         // An `EXIT` or `RETURN` going on from here ends the level at the
-        // clause that left the block, which a stream table that fails to
-        // close names, at an indent worked out from the `END` of the outermost
-        // block with a FINALLY clause (`r[env.security.stream.close]`).
+        // clause that left the block, whose line the level's `<I<` frame and
+        // a stream table that fails to close report
+        // (`r[env.security.stream.close]`).
         if pending.ends_level() {
             self.activity.clause_state.current_clause_index = clause;
             self.activation_mut().flags.set_left_finally(true);

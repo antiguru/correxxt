@@ -2,8 +2,8 @@
 
 use super::super::{CALL_SITE_CACHE, QUICKENING};
 use super::{
-    arith_hint_skips, call_site_hits, clause_op_entries, condition_runs, const_builds, exec_splits,
-    forget_value_regions, frame_floor_high_water, load_constant_builds, loop_tests,
+    arith_hint_skips, call_site_hits, clause_op_entries, cold_parts, condition_runs, const_builds,
+    exec_splits, forget_value_regions, frame_floor_high_water, load_constant_builds, loop_tests,
     run_chunk_entries, stackless_entries, trace_op_echoes, value_region_ends, value_region_runs,
 };
 use crate::scheduler::{Scripted, script, take_scripted};
@@ -1446,4 +1446,48 @@ refused:
     {
         assert!(line.contains(&format!("\"{keyword}\" =>")), "{line}");
     }
+}
+
+/// Runs `program` on this thread and answers how many activations had their
+/// cold part allocated.
+fn cold_parts_of(program: String) -> usize {
+    let before = cold_parts();
+    let outcome = execute(
+        TEST_PATH,
+        program.into_bytes(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    assert_eq!(outcome.exit_code, 0, "stderr: {:?}", outcome.stderr);
+    cold_parts() - before
+}
+
+/// A routine or a method whose body runs off its end, untraced, allocates no
+/// cold part: what it records for the `<I<` line of a traced call is not
+/// recorded when no `<I<` can follow. That holds for a body of two clauses,
+/// whose trace entry is spent by then, and for an empty one, whose entry is
+/// still pending. So running ten more of each call allocates no more cold
+/// parts.
+#[test]
+fn an_untraced_body_that_runs_off_its_end_allocates_no_cold_part() {
+    let program = |calls: usize| {
+        format!(
+            "o = .c~new\n\
+             do {calls}\n  call rtn 1\n  o~m(1)\n  call none\n  o~nothing\nend\n\
+             exit\n\
+             ::routine rtn\n  x = arg(1)\n  y = x\n\
+             ::routine none\n\
+             ::class c\n::method m\n  x = arg(1)\n  y = x\n\
+             ::method nothing\n"
+        )
+    };
+    let few = cold_parts_of(program(1));
+    let more = cold_parts_of(program(11));
+    assert_eq!(
+        more,
+        few,
+        "ten more calls of routines and methods that run off their ends \
+         allocated {} more cold parts",
+        more - few
+    );
 }

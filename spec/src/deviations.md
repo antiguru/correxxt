@@ -1236,11 +1236,18 @@ The clauses of a string that an INTERPRET in such a line runs are not traced,
 like the rest of the line, and no stop follows them. ooRexx traces them and
 stops after each of them before the interpreter reads the next line.
 
-## 151. RAISE in a line read at an interactive trace stop
+## 151. A RAISE in a line read at an interactive trace stop
 
-A RAISE SYNTAX in such a line is reported as any error of the line is, and
-tracing and the stops go on as before. In ooRexx the clauses that follow are
-no longer shown, and the program may run on without a stop.
+A RAISE without RETURN that becomes the line's error, whatever its condition,
+also one in an INTERPRET in the line or in an internal routine that the line
+calls, is reported as any error of the line is, and tracing, the stops and the
+program's traps go on as before. In ooRexx the clauses that follow are no
+longer shown, and the program may run on without a stop. ooRexx also reports
+the error of a later clause as an error of a typed line: no trap takes it, and
+the program ends with return code 0. A RAISE with RETURN is not part of this
+Deviation ([rule](r:env.debugging.deviation.151)). Widened by the owner on
+2026-12-09 to RAISE HALT (#1398), and on 2026-12-10 to a RAISE of any
+condition (#1509).
 
 A RAISE HALT typed in a FINALLY-protected block with no local CATCH acts at
 the stopped clause. The FINALLY runs before the caller catches error 4.
@@ -1721,7 +1728,8 @@ for the sends that share one condition on 2026-12-04 (#1255).
 When a SIGNAL transfer crosses a FINALLY clause, its first executable
 instruction runs before the pending CALL handler. If the internal handler
 executes EXIT, correxxt ends the program with the supplied result. ooRexx
-r13929 raises 98.953. An EXIT in a separate routine ends that routine on
+r13929 raises 98.953. At r13934 the pending handler waits through FINALLY
+and runs after the first executable clause of the original SIGNAL label. An EXIT in a separate routine ends that routine on
 both interpreters ([rule](r:cond.traps.deviation.190)). The owner retained
 the clean EXIT and adopted the upstream ordering on 2026-12-10.
 
@@ -1830,10 +1838,8 @@ be called for the clause where the program, `::ROUTINE` or method calls them,
 and the EXIT completes at its END; an error one of them raises that the
 activation does not take goes on to the caller, or ends the program in the main
 program, after the FINALLY clause has run. In an internal routine, or where the
-block is in the text of an INTERPRET, the rest are not called. Where handlers
-are still owed, ooRexx calls them from the FINALLY clause as it starts, in an
-internal routine and in such a text too, so an EXIT in one raises error 98.953
-and an error one raises ends the clause before its first instruction
+block is in the text of an INTERPRET, the rest are not called. ooRexx r13934 discards the old queue on EXIT in all these activations
+and runs FINALLY
 ([rule](r:instr.finally.deviation.200)). Ruled by the owner on 2026-12-04.
 
 ## 201. Where a CALL trap handler's RAISE of SYNTAX is taken
@@ -1927,7 +1933,15 @@ refused with `SYNTAX 93.903`
 ([rule](r:class.commandhandler.deviation.208)). Ruled by the owner on
 2026-12-09 (#1457).
 
-## 209. A DateTime period boundary outside the range
+## 209. A separate CALL handler raises HALT or USER from FINALLY
+
+When the handler raises HALT or USER, correxxt takes the enclosing SIGNAL
+trap before the next instruction, just as it does for a plain routine call.
+For a handler first queued inside FINALLY, ooRexx r13929 and r13934 run one
+more FINALLY instruction first and report its line in SIGL
+([rule](r:instr.finally.deviation.209)). Ruled by the owner on 2026-12-11.
+
+## 210. A DateTime period boundary outside the range
 
 `DateTime`'s `startOf` and `endOf` raise `SYNTAX 88.917` exactly where the
 boundary they answer lies outside the range of a `DateTime`, and answer the
@@ -1935,12 +1949,12 @@ last microsecond of 9999 as the end of a period that ends then. ooRexx raises
 `SYNTAX 40.19` from an inner DATE call where the boundary of a minute, hour,
 day, week, month or quarter is outside the range, and refuses `endOf` for a
 period that ends at the last microsecond of 9999
-([rule](r:class.datetime.deviation.209)). Ruled by
+([rule](r:class.datetime.deviation.210)). Ruled by
 the owner on 2026-12-11 (#1456).
 
-## 210. DateTime endOf's day abbreviation
+## 211. DateTime endOf's day abbreviation
 
 `DateTime`'s `endOf` takes the abbreviations of a period that `startOf`
 takes, so `D` names a day. ooRexx's `endOf` raises `SYNTAX 88.916` for `D`
-and needs `DA` ([rule](r:class.datetime.deviation.210)). Ruled by the owner
+and needs `DA` ([rule](r:class.datetime.deviation.211)). Ruled by the owner
 on 2026-12-11 (#1456).

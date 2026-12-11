@@ -610,6 +610,8 @@ At a clause boundary the pending CALL handlers run in the order HALT, FAILURE,
 ERROR and NOTREADY, followed by USER conditions in the order raised. A handler
 runs in its own activation. Returning resumes the remaining calls. An EXIT
 that ends the trapping activation discards the calls still pending there.
+A program, separate routine or method that owes a FINALLY clause completes
+the remaining calls before entering it ([Deviation 200](r:instr.finally.deviation.200)).
 An EXIT in a separately called routine ends that routine.
 
 ```rexx
@@ -691,24 +693,6 @@ When the ERROR handler raises SYNTAX, a CATCH that takes it runs its
 first clause before the remaining NOTREADY handler. EXIT in the NOTREADY
 handler ends its activation. Where that activation is a separate routine,
 its caller receives the EXIT result.
-
-```rexx
-address system
-call on notready name n
-call on error name e
-signal on syntax
-'exit 3' || left(linein('no-such-file.txt'), 0)
-say 'not reached'
-exit
-syntax: say 'syntax' rc; exit 7
-n: say 'n'; exit 5
-e: say 'e'; raise syntax 41.1; return
-```
-
-```output rc=5
-e
-n
-```
 
 ```rexx
 address system
@@ -1300,6 +1284,92 @@ syntax:
 clause
 r
 syntax 4 42
+```
+
+> At r13934 the already-queued NOTREADY handler runs after the original
+> SYNTAX label prints its first line. Correxxt delivers the handler after
+> the first FINALLY instruction, including when the handler raises an error.
+
+```rexx
+call on notready name fromRoutine
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc condition('o')~code
+  exit
+::routine fromRoutine
+  say 'routine'
+  y = 1 + 'a'
+```
+
+```output rc=215
+clause
+routine
+```
+
+```rexx
+call on notready
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc condition('o')~code
+  return
+notready:
+  say 'handler' sigl
+  y = 1 + 'a'
+  return
+```
+
+```output rc=215
+clause
+handler 6
+```
+
+> With a `SIGNAL ON SYNTAX` trap, the handler runs after the first FINALLY instruction.
+
+```rexx
+.traceoutput~destination(.output)
+call on notready
+signal on syntax
+trace r
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'fin'
+end
+exit
+syntax: say 'sig'; exit
+notready: say 'h'; return
+```
+
+```output
+     5 *-* do
+     6 *-*   x = linein('no-such-file.txt') || (1/0)
+     7 *-* finally
+     8 *-*   say 'fin'
+       >>>     "fin"
+fin
+    12 *-*     notready:
+    12 *-*     say 'h';
+       >>>       "h"
+h
+    12 *-*     return
+     9 *-* end
+    11 *-* syntax:
+    11 *-* say 'sig';
+       >>>   "sig"
+sig
+    11 *-* exit
 ```
 
 r[cond.traps.deviation.195]

@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 /// The ooTest revision every absolute literal below was measured at. Named in
 /// each failure message so a red count is diagnosable as `svn up` rather than
 /// as a regression in this repository.
-const OOTEST_REVISION: &str = "r13928";
+const OOTEST_REVISION: &str = "r13936";
 
 /// What a red absolute-literal test most likely means, appended to every such
 /// failure.

@@ -1101,7 +1101,7 @@ impl Interp {
     }
 
     /// Delivers the calls owed at this boundary in condition priority order.
-    /// An EXIT from a handler ends the activation and discards its remaining calls.
+    /// Deviation 200 preserves calls that must run before a protected activation exits.
     pub(crate) fn deliver_pending_traps(&mut self) -> Result<Option<HandlerExit>, Failure> {
         self.deliver_pending(true)
     }
@@ -1112,6 +1112,7 @@ impl Interp {
         // Snapshotted rather than re-read, so that anything a handler queues
         // lands beyond the prefix this boundary is answering for.
         let mut owed = self.activity.pending_traps.len();
+        let mut exited = None;
         while owed > 0 {
             // Only the activation whose trap table matched delivers, and only
             // once it is running again -- `PendingTrap::activation`'s own doc
@@ -1155,7 +1156,7 @@ impl Interp {
                 .or(polled)
                 .or_else(|| queue.iter().take(owed).position(owes))
             else {
-                return Ok(None);
+                return Ok(exited);
             };
             let pending = self
                 .activity
@@ -1173,17 +1174,45 @@ impl Interp {
                 )?;
                 continue;
             }
-            let delivery = self.deliver_one_pending_trap(pending).inspect_err(|_| {
-                self.defer_pending_calls();
-            })?;
+            let delivery = match self.deliver_one_pending_trap(pending) {
+                Err(Failure::Raised(mut raised))
+                    if exited.is_some() && raised.condition == "SYNTAX" =>
+                {
+                    if self
+                        .trap_for(b"SYNTAX")
+                        .is_some_and(|trap| !trap.call && !trap.catch)
+                    {
+                        continue;
+                    }
+                    raised.delivery.search = Search::Caller;
+                    return Err(Failure::Raised(raised));
+                }
+                Err(failure) => {
+                    self.defer_pending_calls();
+                    return Err(failure);
+                }
+                Ok(delivery) => delivery,
+            };
             if let Some(exit) = delivery {
+                // Deviation 200: a program, method or separate routine runs
+                // the remaining handlers before entering the FINALLY it owes.
+                if self.activation().entry != Entry::InternalCall
+                    && self.fragments_within(0) == 0
+                    && self.owes_finally_in_activation()
+                {
+                    if let Some(value) = exit.value() {
+                        self.roots.activity_mut().push_temp(value);
+                    }
+                    exited = Some(exit);
+                    continue;
+                }
                 self.activity.pending_traps.retain(|pending| {
                     pending.request || pending.activation != here || pending.fragment_depth != depth
                 });
                 return Ok(Some(exit));
             }
         }
-        Ok(None)
+        Ok(exited)
     }
 
     /// One queued condition's handler, run at the boundary that owes it, and
@@ -1372,8 +1401,7 @@ impl Interp {
             pending.boundary = crate::TrapBoundary::Later;
         }
         self.activation_mut().replace_condition(enclosing_condition);
-        // A returning or failing handler leaves its trap enabled. EXIT
-        // discards the pending calls for the activation it ended.
+        // A returning or failing handler leaves its trap enabled.
         if !matches!(ended, Ok(Ended::Exited(_)))
             && let Some(trap) = self.activation_mut().traps.get_mut(&delayed)
         {
@@ -1405,7 +1433,7 @@ impl Interp {
                 self.activation_mut().cold_mut().active_condition = enclosing;
                 Err(failure)
             }
-            // The calling activation drops its pending calls on this exit.
+            // The caller decides which calls are still owed before its EXIT.
             Ok(exited @ Ended::Exited(_)) => Ok((HandlerExit::from_ended(exited), Vec::new())),
         }
     }

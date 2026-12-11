@@ -10,6 +10,7 @@ on:
     paths:
       - .github/workflows/oosqlite-nightly.yml
       - scripts/run-oosqlite.sh
+      - scripts/apt-install.sh
       - ci/oosqlite-examples.txt
       - ci/oosqlite-expected-differences.txt
 
@@ -49,14 +50,8 @@ jobs:
             oodocs
           key: ${{ steps.key.outputs.key }}
       - name: Install svn and the oracle's build dependencies
-        # Retried, as a mirror can fail for a moment.
-        run: |
-          for attempt in 1 2 3; do
-            sudo apt-get update && sudo apt-get install -y subversion cmake libxml2-dev libncurses-dev && exit 0
-            echo "apt-get failed (attempt $attempt)"
-            sleep 15
-          done
-          exit 1
+        # The script retries, as a mirror can fail for a moment.
+        run: scripts/apt-install.sh subversion cmake libxml2-dev libncurses-dev
       - name: Build the oracle
         if: steps.oracle.outputs.cache-hit != 'true'
         run: scripts/setup-third-party.sh
