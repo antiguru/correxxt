@@ -63,6 +63,7 @@ extensions/sockets/DNS.testGroup TEST_EVERY_SERVER_FAILS -- native extension
 extensions/sockets/DNS.testGroup TEST_SERVFAIL -- native extension
 extensions/sockets/DNS.testGroup TEST_TIMEOUT -- native extension
 extensions/sockets/DNS.testGroup TEST_THE_SERVERS_TIMEOUT -- native extension
+extensions/sockets/DNS.testGroup TEST_NAMESERVERTIMEOUT_AND_NAMESERVERATTEMPTS -- native extension
 extensions/sockets/DNS.testGroup TEST_LOOKUPTIMEOUT_LIMITS_A_LOOKUP_WITHOUT_A_TIMEOUT -- native extension
 extensions/sockets/DNS.testGroup TEST_AN_ANSWER_THAT_CANNOT_BE_READ -- native extension
 extensions/sockets/DNS.testGroup TEST_HALT -- native extension
