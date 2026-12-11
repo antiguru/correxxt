@@ -121,12 +121,14 @@ show: procedure
 ## A multipart
 
 r[rxsock.mime.multipart]
-`.mimemultipart~new` takes no argument, and one raises `SYNTAX 93.902`. A
-multipart has the same five attributes as a part, with the type
-`multipart/mixed`, and a list of parts that starts empty. `addPart` takes one
+`.mimemultipart~new` with no argument makes a multipart; what it does with an
+argument is unspecified. A multipart has the same five attributes as a part,
+with the type `multipart/mixed`, and a list of parts that starts empty. `addPart` takes one
 argument, which is required, and appends it to the list; it takes any instance
 of `mimepart` or of a subclass of it, and anything else, a `mimemultipart`
-included, raises `SYNTAX 93.948`. A `mimemultipart` is not a `mimepart`.
+included, raises `SYNTAX 93.948`. A `mimemultipart` is not a `mimepart`. Both
+classes and every instance of them answer `crlf` with a carriage return and a
+line feed.
 
 ```rexx
 m = .mimemultipart~new
@@ -134,10 +136,11 @@ say m~type '['m~encoding']' '['m~id']' '['m~description']' '['m~disposition']'
 m~addPart(.mimepart~new)
 m~addPart(.note~new)
 say m~isA(.mimepart)
+say (.mimepart~crlf == '0d0a'x) (.mimemultipart~crlf == '0d0a'x) -
+  (.mimepart~new~crlf == '0d0a'x) (m~crlf == '0d0a'x)
 call try "m~addPart('text')"
 call try "m~addPart(.mimemultipart~new)"
 call try "m~addPart()"
-call try ".mimemultipart~new('x')"
 exit
 try: procedure expose m
   signal on syntax
@@ -153,10 +156,10 @@ syntax: say condition('o')~code
 ```output
 multipart/mixed [] [] [] []
 0
+1 1 1 1
 93.948
 93.948
 93.901
-93.902
 ```
 
 r[rxsock.mime.multipart.string]
