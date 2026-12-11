@@ -64,7 +64,9 @@ The message runs at that activity's next clause boundary, or during its wait or
 its call into a native library that is not built in, and the activity goes on
 only once the message has finished. A message that arrives while another runs is
 held until that one returns, waits or calls into such a library, the earliest
-first. One that arrives while another waits runs on top of it, and the earlier
+first, and so is a call back into the interpreter that a routine of such a
+library makes then, among the messages in the order they arrive. One that
+arrives while another waits runs on top of it, and the earlier
 goes on only once the later has finished. A message the thread sends with
 `SendMessage` or one of its variants, whose method needs at its entry a guard
 lock a stopped activity holds, waits for it as in ooRexx, is sent again in the

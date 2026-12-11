@@ -1505,7 +1505,9 @@ boundary, or during a wait of the activity, such as `SysSleep`, a semaphore's
 native library that is not built into the interpreter. The activity goes on
 only once the message has finished, even where its wait or its call ended
 first. A message that arrives while another runs is held until that one has
-returned, waits or calls into such a library, the earliest held first. One
+returned, waits or calls into such a library, the earliest held first, and so
+is a call back into the interpreter that a routine of such a library makes
+then, among the messages in the order they arrive. One
 that arrives while another waits runs on top of it, and the earlier goes on
 only once the later has finished. A message the thread sends with
 `SendMessage` or one of its variants, whose method needs at its entry a guard
@@ -1536,7 +1538,8 @@ another sleeping activity or a call in flight may still end is not reported
 until they are gone. A loop that polls for such a change runs for ever, and
 nothing is said. ooRexx runs each attached thread's messages on that thread,
 alongside the other activities, and each such program completes. Issue #681
-tracks doing the same.
+tracks doing the same. Holding a library routine's call back with the messages
+was ruled by the owner on 2026-12-11 (#765).
 
 ## 179. Withdrawn
 
