@@ -1709,6 +1709,12 @@ that raises a condition leaves the attribute as it was. ooRexx stores the
 refused value before it raises the condition
 (<a href="rxsock/socket.html#r-rxsock.socket.deviation.215">rule</a>). Found in the review of #1532 and
 ruled by the owner on 2026-12-11 (#1557).</p>
+<h2 id="216-an-smtp-sessions-error-number-starts-as-the-null-string"><a class="header" href="#216-an-smtp-sessions-error-number-starts-as-the-null-string">216. An SMTP session's error number starts as the null string</a></h2>
+<p><code>smtperrno</code> of an <code>smtp</code> session from the <code>smtp.cls</code> package is the null string
+until a command has been answered, as the rxsock book says. ooRexx leaves the
+attribute unset, so that it answers its own name
+(<a href="rxsock/smtp.html#r-rxsock.smtp.deviation.216">rule</a>). Ruled by the owner on 2026-12-11
+(#1550).</p>
 
                     </main>
 

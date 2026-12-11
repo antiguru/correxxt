@@ -174,6 +174,7 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="smtpmsg-and-smtp"><a class="header" href="#smtpmsg-and-smtp">smtpmsg and smtp</a></h1>
+<p class="deviations">Deviations: D216</p>
 <p>The classes of <code>smtp.cls</code> send mail over SMTP: an <code>smtpmsg</code> holds a message,
 and an <code>smtp</code> holds one session with a mail server, over a
 <a href="streamsocket.html"><code>StreamSocket</code></a>. The classes are not preloaded. A program
@@ -228,7 +229,8 @@ MIME-Version: 1.0|Content-Type: text/plain||hello||
 <p><code>.smtp~new</code> takes no argument, and one raises <code>SYNTAX 93.902</code>. A session has
 the attributes <code>authid</code> and <code>password</code>, which start as the null string,
 <code>cmdresponse</code>, which starts as an empty <code>Array</code>, <code>debug</code>, which starts as <code>0</code>,
-and <code>smtperrno</code>, which is unspecified until a command has been answered. What
+and <code>smtperrno</code>, which starts as the null string (<a href="#r-rxsock.smtp.deviation.216">the deviation
+rule</a>). What
 <code>localhost</code> and <code>response</code> answer, and what assigning either does, are
 unspecified. <code>send</code> given anything but an <code>smtpmsg</code> raises <code>SYNTAX 93.948</code>, and
 <code>logoff</code> on a session that has never connected raises <code>SYNTAX 97.1</code>.</p>
@@ -536,6 +538,18 @@ QUIT
 0
 EHLO name / MAIL FROM:&lt;me@example.com&gt; / DATA / From: &lt;me@example.com&gt; / Subject: Hi / text / . / QUIT
 0
+</code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-rxsock.smtp.deviation.216"><a href="#r-rxsock.smtp.deviation.216">[rxsock.smtp.deviation.216]</a></div>
+<p><code>smtperrno</code> is the null string from <code>.smtp~new</code> until <code>connect</code> or <code>send</code> has
+had a reply to a command. ooRexx leaves it unset, so that it answers its own
+name, and prints <code>[SMTPERRNO]</code> in the example below (<a href="../deviations.html">Deviation
+216</a>).</p>
+<pre><code class="language-rexx">m = .smtp~new
+say '['m~smtperrno']'
+::requires "smtp.cls"
+</code></pre>
+<pre><code class="language-output">[]
 </code></pre>
 
                     </main>
