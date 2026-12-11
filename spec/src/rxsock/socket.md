@@ -419,7 +419,7 @@ r[rxsock.socket.hostinfo]
 [SockGetHostByAddr](r:rxsock.sockets.host) does, or by its name, as
 `SockGetHostByName` does. For a host that is found, `name` answers the name the
 lookup gives, `address` its first address, `addr` an Array of all its addresses,
-and `alias` an Array of its other names. For a host that is not found, `name`
+and `alias` an Array of the other names the lookup reports. For a host that is not found, `name`
 answers `host` as it was given, `address` the null string, and `addr` and
 `alias` empty Arrays. A `host` that is the null string or is left out raises
 `SYNTAX 93.901`. `makeStem` answers a new stem whose `!NAME`, `!ADDR` and
