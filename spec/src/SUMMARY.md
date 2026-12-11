@@ -223,6 +223,7 @@
 - [The rxsock library](rxsock/index.md)
   - [Sockets](rxsock/sockets.md)
   - [StreamSocket](rxsock/streamsocket.md)
+  - [mimepart and mimemultipart](rxsock/mime.md)
   - [smtpmsg and smtp](rxsock/smtp.md)
 - [Built-in functions](builtins/index.md)
   - [ABBREV](builtins/abbrev.md)
