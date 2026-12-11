@@ -3,7 +3,7 @@ element: FINALLY
 kind: instruction
 syntax: "DO ... [CATCH ...]... [FINALLY [instructions]] END [name]"
 rexxref: "CATCH and FINALLY Blocks > FINALLY Clauses"
-deviations: [187, 188, 194, 200, 209]
+deviations: [187, 188, 209]
 ---
 
 # FINALLY
@@ -455,10 +455,8 @@ done
 
 r[instr.finally.handlers]
 When a failing clause leaves a block with pending CALL handlers, the FINALLY
-clause is traced first. If a SIGNAL trap takes the condition, the first
-executable clause of FINALLY runs before the handlers. The SIGNAL trap has
-already been taken. An error from a handler can replace the held condition.
-An internal handler's EXIT ends the program under [Deviation 190](r:cond.traps.deviation.190).
+clause is traced first. If a SIGNAL trap takes the condition, the pending
+handlers wait until the first executable clause at its label has run.
 Without a SIGNAL transfer the handlers run before the first FINALLY
 instruction. The failed clause is then the handler's caller in a traceback.
 
@@ -1012,11 +1010,8 @@ clause
      8 *-* end
 ```
 
-r[instr.finally.deviation.194]
-An untrapped error in a pending handler replaces the condition held by
-FINALLY ([pending handlers](r:instr.finally.handlers)). Earlier ooRexx
-releases dropped the handler's error ([Deviation 194](../deviations.md)).
-Both interpreters now print `clause` and `r` and end with error 41.1.
+r[instr.finally.handler.after.novalue]
+With a SIGNAL ON NOVALUE trap, a queued handler runs after FINALLY and the first clause at the NOVALUE label. Its untrapped error ends the activation.
 
 ```rexx
 call on notready name r
@@ -1035,27 +1030,17 @@ novalue: say 'novalue' sigl; exit
 
 ```output rc=215
 clause
+novalue 4
 r
 ```
 
-r[instr.finally.deviation.200]
-An EXIT in a `CALL ON` handler that a clause of the block owes leaves the
-block as an EXIT in the clause would, so the FINALLY clause runs, after the
-handlers still to be called for the clause where the program, `::ROUTINE` or
-method goes on to call them
-([`r[cond.traps.call.exit]`](r:cond.traps.call.exit)), and the EXIT completes
-when it reaches its END, with the value of the last EXIT that ran: the first
-example below ends with code 5. Where one of those handlers raises an error
-that the activation does not take, the FINALLY clause runs before the error
-goes on to the caller, or ends the program in the main program,
-([`r[cond.traps.call.exit.syntax]`](r:cond.traps.call.exit.syntax)), as the
-second example shows. ooRexx r13934 discards the pending handlers on EXIT, then runs FINALLY.
-In the first example it prints `e` and `fin` and exits with 6. In the
-second, the discarded handler never raises its error. In an internal routine,
-or where the whole block is in the text of an INTERPRET, both interpreters
-discard the pending handlers, as the third and fourth examples show
-([Deviation 200](../deviations.md)). Where the block is around the INTERPRET
-clause, the rest are not called and the FINALLY clause runs, on both.
+r[instr.finally.handler.exit.queue]
+When a CALL handler executes EXIT, the activation discards its remaining
+queued calls and runs its FINALLY. In the first example both ERROR and
+NOTREADY are queued. Classic condition priority selects ERROR first.
+Its handler `e` executes `EXIT 6`. The NOTREADY handler `n` never runs,
+so FINALLY prints `fin` and the program exits with 6. The same discard
+applies in separate routines, methods, internal routines, and INTERPRET.
 
 ```rexx
 address system
@@ -1073,9 +1058,8 @@ n: say 'n'; exit 5
 e: say 'e'; exit 6
 ```
 
-```output rc=5
+```output rc=6
 e
-n
 fin
 ```
 
@@ -1103,9 +1087,7 @@ e: say 'e'; exit 5
 
 ```output
 e
-n
 fin
-main caught 41.1
 ```
 
 ```rexx
@@ -1172,50 +1154,17 @@ e: say 'e'; exit 6
 
 ```output
 e
-n
 fin
-5
+6
 ```
 
 r[instr.finally.deviation.209]
 When a pending CALL handler runs as a separate routine from a FINALLY clause
 and raises HALT or USER, an enclosing SIGNAL trap takes the new condition at
-once. Its SIGL names the clause that called the handler. At r13929 ooRexx
-executes one more cleanup clause before taking that trap. r13934 still does
-so for a CALL first queued inside FINALLY. A CALL already queued before the
-original SIGNAL instead waits through FINALLY on r13934 and runs after the
-first clause at the original SIGNAL label ([Deviation 209](../deviations.md)).
+once. Its SIGL names the clause that called the handler. See [Deviation 209](../deviations.md).
 
-```rexx
-call on notready name r
-signal on syntax
-signal on halt
-do
-  x = linein('no-such-file.txt') || (1/0)
-finally
-  say 'clause'
-end
-exit
-syntax:
-  say 'syntax' sigl rc
-  exit
-halt:
-  say 'halt' sigl condition('c')
-  say 'next' 1/0
-  exit
-::routine r
-  say 'r'
-  raise halt
-```
-
-```output rc=214
-clause
-r
-halt 7 HALT
-```
-
-> Here the NOTREADY call is first queued inside FINALLY. On both upstream
-> revisions the second cleanup marker is printed and SIGL is 9.
+> The NOTREADY call is first queued inside FINALLY. r13934 prints the second
+> cleanup marker and reports SIGL 9.
 
 ```rexx
 call on notready name pending
@@ -1245,4 +1194,38 @@ fresh:
 cleanup-1
 handler  SIGL
 new-trap USER TEST 8
+```
+
+> A handler delivered after the first clause of the original SIGNAL label also
+> attributes a fresh HALT to the clause just completed. Removing the protected
+> block while preserving line numbers gives the same SIGL on each interpreter:
+> 11 on correxxt and 12 on r13934. Line 12 is the following EXIT.
+
+```rexx
+call on notready name r
+signal on syntax
+signal on halt
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc
+  exit
+halt:
+  say 'halt' sigl condition('c')
+  say 'next' 1/0
+  exit
+::routine r
+  say 'r'
+  raise halt
+```
+
+```output rc=214
+clause
+syntax 5 42
+r
+halt 11 HALT
 ```

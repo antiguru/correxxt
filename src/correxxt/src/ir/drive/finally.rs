@@ -94,6 +94,8 @@ pub(crate) struct HeldFailure {
     /// once the clause has run; lost with the failure where the clause
     /// replaces it.
     claim: Option<ClaimedTrap>,
+    /// Calls queued before the SIGNAL that triggered this cleanup.
+    calls: Vec<crate::PendingTrap>,
 }
 
 /// A trap of an activation that a failure on its way out of a block with a
@@ -139,6 +141,7 @@ impl Frame {
                 if let Failure::Exited(Some(value)) = held.failure {
                     out.push(value);
                 }
+                out.extend(held.calls.iter().filter_map(|call| call.object));
                 out.extend(held.frame);
                 out.extend(held.frames.iter().copied());
                 out.extend(held.objects.iter().flatten().copied());
@@ -155,8 +158,26 @@ impl Interp {
         failure: Failure,
         claim: Option<ClaimedTrap>,
     ) -> Box<HeldFailure> {
+        let here = self.activation().id;
         let activity = &mut self.activity;
+        let depth = activity.fragment_depth;
+        let mut calls = Vec::new();
+        if claim.as_ref().is_some_and(|claim| !claim.trap.call) {
+            for _ in 0..activity.pending_traps.len() {
+                let call = activity.pending_traps.pop_front().unwrap();
+                if call.activation == here
+                    && call.fragment_depth == depth
+                    && !call.request
+                    && call.trace_failure.is_none()
+                {
+                    calls.push(call);
+                } else {
+                    activity.pending_traps.push_back(call);
+                }
+            }
+        }
         Box::new(HeldFailure {
+            calls,
             failure,
             site: activity.failure_site.take(),
             sites: std::mem::take(&mut activity.failure_sites),
@@ -211,8 +232,13 @@ impl Interp {
             clause,
             indent,
             claim,
+            calls,
         } = *held;
         let activity = &mut self.activity;
+        for mut call in calls.into_iter().rev() {
+            call.boundary = crate::TrapBoundary::AfterTransfer;
+            activity.pending_traps.push_front(call);
+        }
         activity.failure_site = site;
         activity.failure_sites = sites;
         activity.failure_frame = frame;
@@ -401,22 +427,7 @@ impl Interp {
                     activation,
                     state: GuardState::Finally(finally),
                     ..
-                }) if levels.contains(activation) => {
-                    // Deviation 190. An internal CALL handler may end the program
-                    // while the interrupted clause transfers to a SIGNAL trap.
-                    let transferring =
-                        matches!(&finally.pending, Pending::Failure(held) if held.claim.is_some());
-                    let handler_exit = keyword == "EXIT"
-                        && transferring
-                        && self.frames().any(|frame| {
-                            frame.id == *activation
-                                && frame
-                                    .cold
-                                    .as_deref()
-                                    .is_some_and(|cold| cold.delayed.is_some())
-                        });
-                    (!handler_exit).then_some(finally.line)
-                }
+                }) if levels.contains(activation) => Some(finally.line),
                 _ => None,
             });
         match running {

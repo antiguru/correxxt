@@ -1072,12 +1072,18 @@ r[class.datetime.period]
 `startOf(period, shift, timeOption)` and `endOf(period, shift, timeOption)`
 return a DateTime at the start or end of the selected minute, hour, day,
 week, month, quarter, year, decade, century or millennium. The whole-number
-shift defaults to zero and counts periods. For a week or longer, Start takes
+shift defaults to zero and counts periods. For startOf a day and for either boundary of a week or longer, Start takes
 midnight, End takes the last microsecond of the day, and Respect keeps the
 receiver's time. The default is Start for `startOf` and End for `endOf`.
 `setStartOfWeek` changes the receiver's first weekday. A Class scope also
 sets the initial weekday for subsequently created instances. Monday is 1 and
 Sunday is 7. Locale selects the host's first weekday.
+Minute and hour boundaries ignore the time option. The end of a day is
+always its last microsecond. Where the option applies, an empty or invalid
+option raises 40.920. A derived DateTime takes the class default weekday.
+A weekday name is read by its first three letters, with Monday as the
+default when omitted. A scope that does not abbreviate Class selects the
+instance. These three methods accept trailing arguments.
 
 ```rexx
 d = .datetime~new(2026, 12, 8, 13, 47, 26, 123456, 0)
@@ -1092,6 +1098,35 @@ say d~startOf('decade', , 'End') d~endOf('decade')
 2026-06-30T23:59:59.999999
 4 2026-12-03T13:47:26.123456
 2020-01-01T23:59:59.999999 2029-12-31T23:59:59.999999
+```
+
+```rexx
+d = .datetime~new(2026,12,9,10,30,15,0,0)
+say d~startOf('day',,'End') d~startOf('day',,'Respect')
+say d~endOf('day',,'bad') d~startOf('hour',,'bad')
+say d~setStartOfWeek(4) d~startOf('week') d~startOf('day')~startOf('week')
+say d~addDays(0)~startOf('week')
+say d~setStartOfWeek('MONXYZ','bogus','extra') d~setStartOfWeek()
+say d~startOf('minute',,'bad','extra') d~endOf('minute',,'bad','extra')
+do x over .array~of("d~startOf('day',,'bad')","d~startOf('day',,'')","d~setStartOfWeek('Mo')")
+  do
+    interpret x
+  catch syntax
+    say condition('o')~code
+  end
+end
+```
+
+```output
+2026-12-09T23:59:59.999999 2026-12-09T10:30:15.000000
+2026-12-09T23:59:59.999999 2026-12-09T10:00:00.000000
+4 2026-12-03T00:00:00.000000 2026-12-07T00:00:00.000000
+2026-12-07T00:00:00.000000
+1 1
+2026-12-09T10:30:00.000000 2026-12-09T10:30:59.999999
+40.920
+40.920
+88.916
 ```
 
 r[class.datetime.isoweek]

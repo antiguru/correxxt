@@ -3,7 +3,7 @@ element: "Condition traps"
 kind: concept
 ansi: "8.2.4, 8.4.1"
 rexxref: "Conditions and Condition Traps > Action Taken when a Condition Is Trapped"
-deviations: [64, 75, 104, 190, 195, 198]
+deviations: [64, 75, 104, 195, 198]
 ---
 
 # Condition traps
@@ -610,8 +610,7 @@ At a clause boundary the pending CALL handlers run in the order HALT, FAILURE,
 ERROR and NOTREADY, followed by USER conditions in the order raised. A handler
 runs in its own activation. Returning resumes the remaining calls. An EXIT
 that ends the trapping activation discards the calls still pending there.
-A program, separate routine or method that owes a FINALLY clause completes
-the remaining calls before entering it ([Deviation 200](r:instr.finally.deviation.200)).
+If the activation owes a FINALLY clause, it runs after the queue is discarded.
 An EXIT in a separately called routine ends that routine.
 
 ```rexx
@@ -689,10 +688,7 @@ main after 6
 ```
 
 r[cond.traps.call.exit.syntax]
-When the ERROR handler raises SYNTAX, a CATCH that takes it runs its
-first clause before the remaining NOTREADY handler. EXIT in the NOTREADY
-handler ends its activation. Where that activation is a separate routine,
-its caller receives the EXIT result.
+When a handler raises SYNTAX and an enclosing CATCH takes it, the first clause of the CATCH runs before delivery of any remaining CALL. EXIT from a pending handler ends its activation. A separate routine returns its EXIT result to its caller.
 
 ```rexx
 address system
@@ -1213,14 +1209,11 @@ start
 handler NOTREADY
 ```
 
-r[cond.traps.deviation.190]
-A SIGNAL transfer runs the first executable clause at its destination before
-the pending CALL handler runs. When a FINALLY clause intervenes, its first
-instruction runs before the handler. An EXIT in the internal handler ends
-the program with its result. In the second example ooRexx r13929 instead
-raises 98.953 after printing `clause` and `handler`
-([Deviation 190](../deviations.md)). An EXIT in a separate `::routine`
-ends that routine and lets the transfer continue.
+r[cond.traps.signal.pending.finally]
+A SIGNAL transfer completes intervening FINALLY clauses and executes the first
+clause at its label before delivering a CALL already queued at the transfer.
+An EXIT in the internal handler ends the program. An EXIT in a separately
+called routine ends that routine.
 
 ```rexx
 call on notready
@@ -1260,6 +1253,7 @@ notready:
 
 ```output rc=3
 clause
+syntax 4 42.3
 handler
 ```
 
@@ -1282,13 +1276,9 @@ syntax:
 
 ```output rc=7
 clause
-r
 syntax 4 42
+r
 ```
-
-> At r13934 the already-queued NOTREADY handler runs after the original
-> SYNTAX label prints its first line. Correxxt delivers the handler after
-> the first FINALLY instruction, including when the handler raises an error.
 
 ```rexx
 call on notready name fromRoutine
@@ -1309,6 +1299,7 @@ syntax:
 
 ```output rc=215
 clause
+syntax 4 42 42.3
 routine
 ```
 
@@ -1332,10 +1323,11 @@ notready:
 
 ```output rc=215
 clause
-handler 6
+syntax 4 42 42.3
+handler 10
 ```
 
-> With a `SIGNAL ON SYNTAX` trap, the handler runs after the first FINALLY instruction.
+> The trace places the pending handler between the two executable clauses at the SYNTAX label.
 
 ```rexx
 .traceoutput~destination(.output)
@@ -1359,29 +1351,36 @@ notready: say 'h'; return
      8 *-*   say 'fin'
        >>>     "fin"
 fin
-    12 *-*     notready:
-    12 *-*     say 'h';
-       >>>       "h"
-h
-    12 *-*     return
      9 *-* end
     11 *-* syntax:
     11 *-* say 'sig';
        >>>   "sig"
 sig
+    12 *-*   notready:
+    12 *-*   say 'h';
+       >>>     "h"
+h
+    12 *-*   return
     11 *-* exit
 ```
 
 r[cond.traps.deviation.195]
 A SYNTAX condition that a `SIGNAL ON SYNTAX` trap answered is answered once
-([`r[cond.traps.signal]`](r:cond.traps.signal)). Where an internal `CALL ON`
-handler without PROCEDURE was left by that trap, so that its CALL trap stays
-`DELAY`, and the program later goes back to the clause, which raises the same
-condition for the CALL trap and a SYNTAX condition again, ooRexx answers that
-second SYNTAX condition again at the next EXIT, with the same `SIGL` and code
-([Deviation 195](../deviations.md), measured on the earlier pin).
-With r13929's transfer order, the following program prints `r` and stops
-with 41.1 on both interpreters before it can return to the label.
+([`r[cond.traps.signal]`](r:cond.traps.signal)). A later EXIT does not take the same condition again.
+
+```rexx
+signal on syntax
+x = 1/0
+syntax: say condition('o')~code
+exit 6
+```
+
+```output rc=6
+42.3
+```
+
+r[cond.traps.handler.error.exit]
+A handler error that escapes the activation terminates it before control can return to the SIGNAL label.
 
 ```rexx
 call on notready name r
@@ -1405,18 +1404,8 @@ r:
 r
 ```
 
-r[cond.traps.deviation.198]
-When an error leaves a `CALL ON` handler and a `SIGNAL ON` trap or a CATCH
-clause of an activation the error reaches takes it, the handler has stopped
-running, and
-the CALL trap is `ON` again
-([`r[cond.traps.call.state]`](r:cond.traps.call.state)): a condition raised
-for it later calls the routine again. ooRexx keeps the trap `DELAY` after such
-a handler, so it calls the routine no more until a CALL ON or CALL OFF for the
-condition ([Deviation 198](../deviations.md)). In the first example the
-handler's error terminates the program on both interpreters. In the second,
-r13929 prints `r`, `caught 1 41.1`, `pass 2` and `end`. correxxt also
-calls the handler when the second iteration raises NOTREADY.
+r[cond.traps.handler.error.untrapped]
+An untrapped handler error ends the activation before another iteration can deliver NOTREADY.
 
 ```rexx
 call on notready name r
@@ -1441,6 +1430,18 @@ r: procedure
 ```output rc=215
 r
 ```
+
+r[cond.traps.deviation.198]
+When an error leaves a `CALL ON` handler and a `SIGNAL ON` trap or a CATCH
+clause of an activation the error reaches takes it, the handler has stopped
+running, and
+the CALL trap is `ON` again
+([`r[cond.traps.call.state]`](r:cond.traps.call.state)): a condition raised
+for it later calls the routine again. ooRexx keeps the trap `DELAY` after such
+a handler, so it calls the routine no more until a CALL ON or CALL OFF for the
+condition ([Deviation 198](../deviations.md)). In the loop below,
+r13934 prints `r`, `caught 1 41.1`, `pass 2` and `end`. correxxt also
+calls the handler when the second iteration raises NOTREADY.
 
 ```rexx
 call on notready name r

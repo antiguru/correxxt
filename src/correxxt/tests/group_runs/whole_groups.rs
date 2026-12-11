@@ -139,20 +139,6 @@ const DIFFERING: &[(&str, &str, &str, &str, &str)] = &[
         "Deviation 36: TEST_COPY_IMAGE_OBJECT_VARIABLES sets OBJECTNAME of .true, a String, which is refused",
     ),
     (
-        "base/keyword/CALL.testGroup",
-        "whole",
-        "normal",
-        "failure, assertions 227, rc 1, last started TEST_SYMBOL, failing [TEST_2217_FINALLY_EXIT_IN_HANDLER TEST_2217_FINALLY_SIGNAL_FIRST TEST_2217_FINALLY_SIGNAL_FIRST_RAISED_IN_FINALLY]",
-        "Deviation 200 runs the program's owed handler before EXIT completes; Deviation 190 delivers the old queue after the first FINALLY clause",
-    ),
-    (
-        "base/keyword/CALL.testGroup",
-        "whole",
-        "every",
-        "failure, assertions 227, rc 1, last started TEST_SYMBOL, failing [TEST_2217_FINALLY_EXIT_IN_HANDLER TEST_2217_FINALLY_SIGNAL_FIRST TEST_2217_FINALLY_SIGNAL_FIRST_RAISED_IN_FINALLY]",
-        "Deviation 200 runs the program's owed handler before EXIT completes; Deviation 190 delivers the old queue after the first FINALLY clause",
-    ),
-    (
         "base/keyword/FINALLY.testGroup",
         "whole",
         "normal",

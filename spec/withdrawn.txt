@@ -50,3 +50,9 @@ class.rexxinfo.version.deviation.179
 instr.parse.version.deviation.179
 instr.catch.deviation.187
 class.message.deviation.107
+instr.interpret.deviation.191
+instr.catch.deviation.192
+env.debugging.deviation.205
+cond.traps.deviation.190
+instr.finally.deviation.194
+instr.finally.deviation.200

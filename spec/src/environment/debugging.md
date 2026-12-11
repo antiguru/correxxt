@@ -1,7 +1,7 @@
 ---
 element: "Debugging"
 kind: concept
-deviations: [150, 151, 152, 181, 182, 205]
+deviations: [150, 151, 152, 181, 182]
 rexxref: "Debugging Aids; Debugging Aids > Interactive Debugging of Programs; Debugging Aids > RXTRACE Variable"
 ---
 
@@ -1389,7 +1389,7 @@ traced clause, and a line typed at one of those stops runs there; with none,
 the error goes on as the clause ends and no further line is read before it.
 Otherwise, and whenever the
 RAISE has RETURN, the error is an error of the line: it is shown at the pause
-([Deviation 205](r:env.debugging.deviation.205)), the pause goes on, and
+([the CATCH rule](r:env.debugging.input.raise.catch)), the pause goes on, and
 neither the CATCH clauses of the blocks that the code is stopped in nor its
 traps take it. Any
 other condition that the line raises and does not take, such as a NOVALUE or
@@ -2773,7 +2773,7 @@ trapped 41
 ```
 
 > With no local CATCH, a HALT typed in a FINALLY-protected block unwinds the
-> block before the caller catches error 4. On r13929 the body resumes and
+> block before the caller catches error 4. On r13934 the body resumes and
 > reaches FINALLY at the end of the block.
 
 ```rexx
@@ -2995,7 +2995,7 @@ two
      6 *-* exit
 ```
 
-r[env.debugging.deviation.205]
+r[env.debugging.input.raise.catch]
 The error that an untrapped HALT or NOMETHOD of a line typed at a pause
 becomes is an error of the line also where a CATCH clause for SYNTAX or ANY
 of a block that the program, routine or method itself is stopped in would
@@ -3006,8 +3006,6 @@ error is shown at the pause, the
 CATCH clause does not run, a FINALLY clause runs only when its block ends,
 and the pause goes on. In the example the line `raise halt` is shown as error
 4.1, the next line is read, and the FINALLY clause runs when its block ends.
-ooRexx shows nothing for the line there, and the pause goes on as here. The
-example is not run against ooRexx.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('raise halt', 'say "next line"', '')))
