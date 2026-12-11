@@ -25782,6 +25782,75 @@ say "prolog" / ::class k / ::constant a (undefined_xyz()) =&gt; 43.1
 ::class k / ::constant a (1 +) =&gt; 35.1
 ::class k / ::constant a (1)) =&gt; 21.913
 </code></pre>
+<div class="rule" id="r-dir.constant.expression.shared"><a href="directives/constant.html#r-dir.constant.expression.shared">[dir.constant.expression.shared]</a></div>
+<p>The expressions of one class run in one activation, which starts at the
+class's first expression and ends after its last. A variable that one
+expression sets is a variable in the ones after it, and a trace that is on as
+the activation starts writes one entry line before the first and one exit line
+after the last. Each expression
+still has its own directive's line and traceback line, and its own method
+(<a href="directives/constant.html#r-dir.constant.deviation.69">Deviation 69</a>). Another class's expressions run
+in an activation of their own. An error in a later expression ends the
+activation that the ones before it ran in, as the second example shows: the
+exit line follows the clause that raised it, and the error has that clause's
+line.</p>
+<pre><code class="language-rexx">.traceOutput~destination(.show~new)
+src = .array~of('::options trace r', '::class t public', -
+  '::constant a (value("Q", 7))', '::constant b (symbol("Q"))', -
+  '::constant c (.context~variables~items)', '::class u public', -
+  '::constant d (symbol("Q"))')
+p = .package~new('spec-dir-constant-shared', src)
+t = p~findClass('T')
+say t~a t~b t~c p~findClass('U')~d
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  if l~word(1) = '&gt;I&gt;' | l~word(1) = '&lt;I&lt;' then l = l~word(1) l~word(2)
+  .stdout~lineout(l~strip)
+  return 0
+</code></pre>
+<pre><code class="language-output">&gt;I&gt; Method
+3 *-* ::constant a (value("Q", 7))
+&gt;&gt;&gt;   "Q"
+4 *-* ::constant b (symbol("Q"))
+&gt;&gt;&gt;   "VAR"
+5 *-* ::constant c (.context~variables~items)
+&gt;&gt;&gt;   "3"
+&lt;I&lt; Method
+&gt;I&gt; Method
+7 *-* ::constant d (symbol("Q"))
+&gt;&gt;&gt;   "LIT"
+&lt;I&lt; Method
+&gt;I&gt; Routine
+&lt;I&lt; Routine
+Q VAR 3 LIT
+</code></pre>
+<pre><code class="language-rexx">.traceOutput~destination(.show~new)
+src = .array~of('::options trace r', '::class t public', -
+  '::constant a (value("Q", 7))', '::constant b (q/0)')
+signal on syntax
+p = .package~new('spec-dir-constant-shared-error', src)
+say 'no error'
+exit
+syntax:
+  say 'error' condition('o')~code 'line' condition('o')~position
+  exit
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  if l~word(1) = '&gt;I&gt;' | l~word(1) = '&lt;I&lt;' then l = l~word(1) l~word(2)
+  .stdout~lineout(l~strip)
+  return 0
+</code></pre>
+<pre><code class="language-output">&gt;I&gt; Method
+3 *-* ::constant a (value("Q", 7))
+&gt;&gt;&gt;   "Q"
+4 *-* ::constant b (q/0)
+&lt;I&lt; Method
+error 42.3 line 4
+</code></pre>
 <div class="rule" id="r-dir.constant.order"><a href="directives/constant.html#r-dir.constant.order">[dir.constant.order]</a></div>
 <p>An expression that reads another constant sees its value only when that
 constant is already evaluated. A constant whose value is a literal, a symbol
