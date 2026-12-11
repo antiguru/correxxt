@@ -1151,93 +1151,94 @@
 <a href=#1151 id=1151 data-nosnippet>1151</a>        }
 <a href=#1152 id=1152 data-nosnippet>1152</a>        <span class="kw">let </span>frame = activation.frame;
 <a href=#1153 id=1153 data-nosnippet>1153</a>        <span class="kw">let </span>slot = <span class="self">self</span>.roots.activity_mut().grow_slots_of(frame, <span class="number">1</span>);
-<a href=#1154 id=1154 data-nosnippet>1154</a>        <span class="self">self</span>.activation_mut().extra.insert(name.into(), slot);
-<a href=#1155 id=1155 data-nosnippet>1155</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(auto) =
-<a href=#1156 id=1156 data-nosnippet>1156</a>            (<span class="self">self</span>.activation().cold.as_deref()).and_then(|cold| cold.auto_expose.clone())
-<a href=#1157 id=1157 data-nosnippet>1157</a>        {
-<a href=#1158 id=1158 data-nosnippet>1158</a>            <span class="self">self</span>.auto_expose_slot(<span class="kw-2">&amp;</span>auto, slot, name.into());
-<a href=#1159 id=1159 data-nosnippet>1159</a>        }
-<a href=#1160 id=1160 data-nosnippet>1160</a>        slot
-<a href=#1161 id=1161 data-nosnippet>1161</a>    }
-<a href=#1162 id=1162 data-nosnippet>1162</a>
-<a href=#1163 id=1163 data-nosnippet>1163</a>    <span class="doccomment">/// Resolves a fragment's own `SymbolId`s to slots in the **enclosing**
-<a href=#1164 id=1164 data-nosnippet>1164</a>    /// frame. Out of line: inlined into `Interp::run_fragment`, the register
-<a href=#1165 id=1165 data-nosnippet>1165</a>    /// allocation of its loops moves with unrelated changes to the interpreter.
-<a href=#1166 id=1166 data-nosnippet>1166</a>    </span><span class="attr">#[inline(never)]
-<a href=#1167 id=1167 data-nosnippet>1167</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>fragment_plan(<span class="kw-2">&amp;mut </span><span class="self">self</span>, fragment: <span class="kw-2">&amp;</span>Fragment) -&gt; Plan {
-<a href=#1168 id=1168 data-nosnippet>1168</a>        <span class="comment">// The same upfront pass, run against the fragment's own body, which
-<a href=#1169 id=1169 data-nosnippet>1169</a>        // numbers its names 0..n in walk order. Those numbers are local to the
-<a href=#1170 id=1170 data-nosnippet>1170</a>        // fragment and mean nothing to the enclosing frame; the loop below is
-<a href=#1171 id=1171 data-nosnippet>1171</a>        // what translates them.
-<a href=#1172 id=1172 data-nosnippet>1172</a>        // `BodyKind::Plain` whatever body the `INTERPRET` sits in: this plan
-<a href=#1173 id=1173 data-nosnippet>1173</a>        // is a numbering of the *fragment's* names, and every name in it is
-<a href=#1174 id=1174 data-nosnippet>1174</a>        // resolved against the enclosing frame below. `SELF` and `SUPER` are
-<a href=#1175 id=1175 data-nosnippet>1175</a>        // already bound there when that frame is a method's, so asking for
-<a href=#1176 id=1176 data-nosnippet>1176</a>        // them here would allocate nothing and change nothing -- and when it
-<a href=#1177 id=1177 data-nosnippet>1177</a>        // is not a method's, it would grow the enclosing frame by two slots
-<a href=#1178 id=1178 data-nosnippet>1178</a>        // that nothing writes.
-<a href=#1179 id=1179 data-nosnippet>1179</a>        </span><span class="kw">let </span>local = Plan::build(<span class="kw-2">&amp;</span>fragment.body, <span class="kw-2">&amp;</span>fragment.symbols, <span class="prelude-val">None</span>, BodyKind::Plain);
-<a href=#1180 id=1180 data-nosnippet>1180</a>
-<a href=#1181 id=1181 data-nosnippet>1181</a>        <span class="comment">// Walk order, recovered from the local numbering rather than from
-<a href=#1182 id=1182 data-nosnippet>1182</a>        // iterating the map, because a `HashMap`'s order varies run to run and
-<a href=#1183 id=1183 data-nosnippet>1183</a>        // the enclosing frame's slots would then be allocated in a different
-<a href=#1184 id=1184 data-nosnippet>1184</a>        // order each time. Nothing observable depends on that order today,
-<a href=#1185 id=1185 data-nosnippet>1185</a>        // which is the reason to fix it now rather than after something does.
-<a href=#1186 id=1186 data-nosnippet>1186</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>by_local: Vec&lt;<span class="kw-2">&amp;</span>[u8]&gt; = <span class="macro">vec!</span>[<span class="string">b""</span>; local.len()];
-<a href=#1187 id=1187 data-nosnippet>1187</a>        <span class="kw">for </span>(name, slot) <span class="kw">in </span><span class="kw-2">&amp;</span>local.names {
-<a href=#1188 id=1188 data-nosnippet>1188</a>            by_local[<span class="kw-2">*</span>slot] = name;
-<a href=#1189 id=1189 data-nosnippet>1189</a>        }
-<a href=#1190 id=1190 data-nosnippet>1190</a>        <span class="kw">let </span>enclosing: Vec&lt;usize&gt; = by_local.iter().map(|name| <span class="self">self</span>.slot_of(name)).collect();
-<a href=#1191 id=1191 data-nosnippet>1191</a>
-<a href=#1192 id=1192 data-nosnippet>1192</a>        <span class="comment">// **The same plan with every slot it names moved into the enclosing
-<a href=#1193 id=1193 data-nosnippet>1193</a>        // frame**, which is what lets a fragment compile at all: a chunk's
-<a href=#1194 id=1194 data-nosnippet>1194</a>        // `Op::Load` and `Op::Store` carry plan slots, and a fragment's own
-<a href=#1195 id=1195 data-nosnippet>1195</a>        // numbering means nothing in the frame those ops write.
-<a href=#1196 id=1196 data-nosnippet>1196</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>compiled = local;
-<a href=#1197 id=1197 data-nosnippet>1197</a>        compiled.names = compiled
-<a href=#1198 id=1198 data-nosnippet>1198</a>            .names
-<a href=#1199 id=1199 data-nosnippet>1199</a>            .iter()
-<a href=#1200 id=1200 data-nosnippet>1200</a>            .map(|(name, slot)| (name.clone(), enclosing[<span class="kw-2">*</span>slot]))
-<a href=#1201 id=1201 data-nosnippet>1201</a>            .collect();
-<a href=#1202 id=1202 data-nosnippet>1202</a>        <span class="kw">for </span>entry <span class="kw">in </span>compiled.by_symbol.iter_mut() {
-<a href=#1203 id=1203 data-nosnippet>1203</a>            <span class="kw-2">*</span>entry = entry.map(|local_slot| enclosing[local_slot]);
-<a href=#1204 id=1204 data-nosnippet>1204</a>        }
-<a href=#1205 id=1205 data-nosnippet>1205</a>        <span class="comment">// Prepared writes use the same local numbering and must move with
-<a href=#1206 id=1206 data-nosnippet>1206</a>        // the ordinary stores. Fall back to the template walk if a caller
-<a href=#1207 id=1207 data-nosnippet>1207</a>        // slot cannot fit in the prepared op's u32 operand.
-<a href=#1208 id=1208 data-nosnippet>1208</a>        </span>compiled.literal_parses.retain_mut(|(<span class="kw">_</span>, writes)| {
-<a href=#1209 id=1209 data-nosnippet>1209</a>            writes.iter_mut().all(|(slot, <span class="kw">_</span>)| {
-<a href=#1210 id=1210 data-nosnippet>1210</a>                <span class="kw">let </span>local_slot = usize::cast_from(<span class="kw-2">*</span>slot);
-<a href=#1211 id=1211 data-nosnippet>1211</a>                <span class="kw">let </span><span class="prelude-val">Ok</span>(enclosing_slot) = u32::try_from(enclosing[local_slot]) <span class="kw">else </span>{
-<a href=#1212 id=1212 data-nosnippet>1212</a>                    <span class="kw">return </span><span class="bool-val">false</span>;
-<a href=#1213 id=1213 data-nosnippet>1213</a>                };
-<a href=#1214 id=1214 data-nosnippet>1214</a>                <span class="kw-2">*</span>slot = enclosing_slot;
-<a href=#1215 id=1215 data-nosnippet>1215</a>                <span class="bool-val">true
-<a href=#1216 id=1216 data-nosnippet>1216</a>            </span>})
-<a href=#1217 id=1217 data-nosnippet>1217</a>        });
-<a href=#1218 id=1218 data-nosnippet>1218</a>        compiled.result_slot = compiled.result_slot.map(|slot| enclosing[slot]);
-<a href=#1219 id=1219 data-nosnippet>1219</a>        compiled.sigl_slot = compiled.sigl_slot.map(|slot| enclosing[slot]);
-<a href=#1220 id=1220 data-nosnippet>1220</a>        compiled.self_slot = compiled.self_slot.map(|slot| enclosing[slot]);
-<a href=#1221 id=1221 data-nosnippet>1221</a>        compiled.super_slot = compiled.super_slot.map(|slot| enclosing[slot]);
-<a href=#1222 id=1222 data-nosnippet>1222</a>        <span class="kw">for </span>entry <span class="kw">in </span>compiled.compounds.iter_mut().flatten() {
-<a href=#1223 id=1223 data-nosnippet>1223</a>            entry.stem_at = <span class="prelude-val">None</span>;
-<a href=#1224 id=1224 data-nosnippet>1224</a>            <span class="kw">for </span>tail <span class="kw">in </span>entry.tails.iter_mut() {
-<a href=#1225 id=1225 data-nosnippet>1225</a>                <span class="kw">if let </span>TailPiece::Variable { at, .. } = tail {
-<a href=#1226 id=1226 data-nosnippet>1226</a>                    <span class="kw-2">*</span>at = <span class="prelude-val">None</span>;
-<a href=#1227 id=1227 data-nosnippet>1227</a>                }
-<a href=#1228 id=1228 data-nosnippet>1228</a>            }
-<a href=#1229 id=1229 data-nosnippet>1229</a>        }
-<a href=#1230 id=1230 data-nosnippet>1230</a>
-<a href=#1231 id=1231 data-nosnippet>1231</a>        compiled
-<a href=#1232 id=1232 data-nosnippet>1232</a>    }
-<a href=#1233 id=1233 data-nosnippet>1233</a>}
-<a href=#1234 id=1234 data-nosnippet>1234</a>
-<a href=#1235 id=1235 data-nosnippet>1235</a><span class="doccomment">/// Whether a call names the `TRACE()` builtin, which sets the running
-<a href=#1236 id=1236 data-nosnippet>1236</a>/// activation's own `TRACE` setting where every other call cannot.
-<a href=#1237 id=1237 data-nosnippet>1237</a></span><span class="kw">fn </span>names_trace(name: <span class="kw-2">&amp;</span>[u8]) -&gt; bool {
-<a href=#1238 id=1238 data-nosnippet>1238</a>    name.eq_ignore_ascii_case(<span class="string">b"TRACE"</span>)
-<a href=#1239 id=1239 data-nosnippet>1239</a>}
-<a href=#1240 id=1240 data-nosnippet>1240</a>
-<a href=#1241 id=1241 data-nosnippet>1241</a><span class="attr">#[cfg(test)]
-<a href=#1242 id=1242 data-nosnippet>1242</a></span><span class="kw">mod </span>tests;
+<a href=#1154 id=1154 data-nosnippet>1154</a>        <span class="kw">let </span>seed = <span class="self">self</span>.hash_seed;
+<a href=#1155 id=1155 data-nosnippet>1155</a>        <span class="self">self</span>.activation_mut().extra.insert(seed, name.into(), slot);
+<a href=#1156 id=1156 data-nosnippet>1156</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(auto) =
+<a href=#1157 id=1157 data-nosnippet>1157</a>            (<span class="self">self</span>.activation().cold.as_deref()).and_then(|cold| cold.auto_expose.clone())
+<a href=#1158 id=1158 data-nosnippet>1158</a>        {
+<a href=#1159 id=1159 data-nosnippet>1159</a>            <span class="self">self</span>.auto_expose_slot(<span class="kw-2">&amp;</span>auto, slot, name.into());
+<a href=#1160 id=1160 data-nosnippet>1160</a>        }
+<a href=#1161 id=1161 data-nosnippet>1161</a>        slot
+<a href=#1162 id=1162 data-nosnippet>1162</a>    }
+<a href=#1163 id=1163 data-nosnippet>1163</a>
+<a href=#1164 id=1164 data-nosnippet>1164</a>    <span class="doccomment">/// Resolves a fragment's own `SymbolId`s to slots in the **enclosing**
+<a href=#1165 id=1165 data-nosnippet>1165</a>    /// frame. Out of line: inlined into `Interp::run_fragment`, the register
+<a href=#1166 id=1166 data-nosnippet>1166</a>    /// allocation of its loops moves with unrelated changes to the interpreter.
+<a href=#1167 id=1167 data-nosnippet>1167</a>    </span><span class="attr">#[inline(never)]
+<a href=#1168 id=1168 data-nosnippet>1168</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>fragment_plan(<span class="kw-2">&amp;mut </span><span class="self">self</span>, fragment: <span class="kw-2">&amp;</span>Fragment) -&gt; Plan {
+<a href=#1169 id=1169 data-nosnippet>1169</a>        <span class="comment">// The same upfront pass, run against the fragment's own body, which
+<a href=#1170 id=1170 data-nosnippet>1170</a>        // numbers its names 0..n in walk order. Those numbers are local to the
+<a href=#1171 id=1171 data-nosnippet>1171</a>        // fragment and mean nothing to the enclosing frame; the loop below is
+<a href=#1172 id=1172 data-nosnippet>1172</a>        // what translates them.
+<a href=#1173 id=1173 data-nosnippet>1173</a>        // `BodyKind::Plain` whatever body the `INTERPRET` sits in: this plan
+<a href=#1174 id=1174 data-nosnippet>1174</a>        // is a numbering of the *fragment's* names, and every name in it is
+<a href=#1175 id=1175 data-nosnippet>1175</a>        // resolved against the enclosing frame below. `SELF` and `SUPER` are
+<a href=#1176 id=1176 data-nosnippet>1176</a>        // already bound there when that frame is a method's, so asking for
+<a href=#1177 id=1177 data-nosnippet>1177</a>        // them here would allocate nothing and change nothing -- and when it
+<a href=#1178 id=1178 data-nosnippet>1178</a>        // is not a method's, it would grow the enclosing frame by two slots
+<a href=#1179 id=1179 data-nosnippet>1179</a>        // that nothing writes.
+<a href=#1180 id=1180 data-nosnippet>1180</a>        </span><span class="kw">let </span>local = Plan::build(<span class="kw-2">&amp;</span>fragment.body, <span class="kw-2">&amp;</span>fragment.symbols, <span class="prelude-val">None</span>, BodyKind::Plain);
+<a href=#1181 id=1181 data-nosnippet>1181</a>
+<a href=#1182 id=1182 data-nosnippet>1182</a>        <span class="comment">// Walk order, recovered from the local numbering rather than from
+<a href=#1183 id=1183 data-nosnippet>1183</a>        // iterating the map, because a `HashMap`'s order varies run to run and
+<a href=#1184 id=1184 data-nosnippet>1184</a>        // the enclosing frame's slots would then be allocated in a different
+<a href=#1185 id=1185 data-nosnippet>1185</a>        // order each time. Nothing observable depends on that order today,
+<a href=#1186 id=1186 data-nosnippet>1186</a>        // which is the reason to fix it now rather than after something does.
+<a href=#1187 id=1187 data-nosnippet>1187</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>by_local: Vec&lt;<span class="kw-2">&amp;</span>[u8]&gt; = <span class="macro">vec!</span>[<span class="string">b""</span>; local.len()];
+<a href=#1188 id=1188 data-nosnippet>1188</a>        <span class="kw">for </span>(name, slot) <span class="kw">in </span><span class="kw-2">&amp;</span>local.names {
+<a href=#1189 id=1189 data-nosnippet>1189</a>            by_local[<span class="kw-2">*</span>slot] = name;
+<a href=#1190 id=1190 data-nosnippet>1190</a>        }
+<a href=#1191 id=1191 data-nosnippet>1191</a>        <span class="kw">let </span>enclosing: Vec&lt;usize&gt; = by_local.iter().map(|name| <span class="self">self</span>.slot_of(name)).collect();
+<a href=#1192 id=1192 data-nosnippet>1192</a>
+<a href=#1193 id=1193 data-nosnippet>1193</a>        <span class="comment">// **The same plan with every slot it names moved into the enclosing
+<a href=#1194 id=1194 data-nosnippet>1194</a>        // frame**, which is what lets a fragment compile at all: a chunk's
+<a href=#1195 id=1195 data-nosnippet>1195</a>        // `Op::Load` and `Op::Store` carry plan slots, and a fragment's own
+<a href=#1196 id=1196 data-nosnippet>1196</a>        // numbering means nothing in the frame those ops write.
+<a href=#1197 id=1197 data-nosnippet>1197</a>        </span><span class="kw">let </span><span class="kw-2">mut </span>compiled = local;
+<a href=#1198 id=1198 data-nosnippet>1198</a>        compiled.names = compiled
+<a href=#1199 id=1199 data-nosnippet>1199</a>            .names
+<a href=#1200 id=1200 data-nosnippet>1200</a>            .iter()
+<a href=#1201 id=1201 data-nosnippet>1201</a>            .map(|(name, slot)| (name.clone(), enclosing[<span class="kw-2">*</span>slot]))
+<a href=#1202 id=1202 data-nosnippet>1202</a>            .collect();
+<a href=#1203 id=1203 data-nosnippet>1203</a>        <span class="kw">for </span>entry <span class="kw">in </span>compiled.by_symbol.iter_mut() {
+<a href=#1204 id=1204 data-nosnippet>1204</a>            <span class="kw-2">*</span>entry = entry.map(|local_slot| enclosing[local_slot]);
+<a href=#1205 id=1205 data-nosnippet>1205</a>        }
+<a href=#1206 id=1206 data-nosnippet>1206</a>        <span class="comment">// Prepared writes use the same local numbering and must move with
+<a href=#1207 id=1207 data-nosnippet>1207</a>        // the ordinary stores. Fall back to the template walk if a caller
+<a href=#1208 id=1208 data-nosnippet>1208</a>        // slot cannot fit in the prepared op's u32 operand.
+<a href=#1209 id=1209 data-nosnippet>1209</a>        </span>compiled.literal_parses.retain_mut(|(<span class="kw">_</span>, writes)| {
+<a href=#1210 id=1210 data-nosnippet>1210</a>            writes.iter_mut().all(|(slot, <span class="kw">_</span>)| {
+<a href=#1211 id=1211 data-nosnippet>1211</a>                <span class="kw">let </span>local_slot = usize::cast_from(<span class="kw-2">*</span>slot);
+<a href=#1212 id=1212 data-nosnippet>1212</a>                <span class="kw">let </span><span class="prelude-val">Ok</span>(enclosing_slot) = u32::try_from(enclosing[local_slot]) <span class="kw">else </span>{
+<a href=#1213 id=1213 data-nosnippet>1213</a>                    <span class="kw">return </span><span class="bool-val">false</span>;
+<a href=#1214 id=1214 data-nosnippet>1214</a>                };
+<a href=#1215 id=1215 data-nosnippet>1215</a>                <span class="kw-2">*</span>slot = enclosing_slot;
+<a href=#1216 id=1216 data-nosnippet>1216</a>                <span class="bool-val">true
+<a href=#1217 id=1217 data-nosnippet>1217</a>            </span>})
+<a href=#1218 id=1218 data-nosnippet>1218</a>        });
+<a href=#1219 id=1219 data-nosnippet>1219</a>        compiled.result_slot = compiled.result_slot.map(|slot| enclosing[slot]);
+<a href=#1220 id=1220 data-nosnippet>1220</a>        compiled.sigl_slot = compiled.sigl_slot.map(|slot| enclosing[slot]);
+<a href=#1221 id=1221 data-nosnippet>1221</a>        compiled.self_slot = compiled.self_slot.map(|slot| enclosing[slot]);
+<a href=#1222 id=1222 data-nosnippet>1222</a>        compiled.super_slot = compiled.super_slot.map(|slot| enclosing[slot]);
+<a href=#1223 id=1223 data-nosnippet>1223</a>        <span class="kw">for </span>entry <span class="kw">in </span>compiled.compounds.iter_mut().flatten() {
+<a href=#1224 id=1224 data-nosnippet>1224</a>            entry.stem_at = <span class="prelude-val">None</span>;
+<a href=#1225 id=1225 data-nosnippet>1225</a>            <span class="kw">for </span>tail <span class="kw">in </span>entry.tails.iter_mut() {
+<a href=#1226 id=1226 data-nosnippet>1226</a>                <span class="kw">if let </span>TailPiece::Variable { at, .. } = tail {
+<a href=#1227 id=1227 data-nosnippet>1227</a>                    <span class="kw-2">*</span>at = <span class="prelude-val">None</span>;
+<a href=#1228 id=1228 data-nosnippet>1228</a>                }
+<a href=#1229 id=1229 data-nosnippet>1229</a>            }
+<a href=#1230 id=1230 data-nosnippet>1230</a>        }
+<a href=#1231 id=1231 data-nosnippet>1231</a>
+<a href=#1232 id=1232 data-nosnippet>1232</a>        compiled
+<a href=#1233 id=1233 data-nosnippet>1233</a>    }
+<a href=#1234 id=1234 data-nosnippet>1234</a>}
+<a href=#1235 id=1235 data-nosnippet>1235</a>
+<a href=#1236 id=1236 data-nosnippet>1236</a><span class="doccomment">/// Whether a call names the `TRACE()` builtin, which sets the running
+<a href=#1237 id=1237 data-nosnippet>1237</a>/// activation's own `TRACE` setting where every other call cannot.
+<a href=#1238 id=1238 data-nosnippet>1238</a></span><span class="kw">fn </span>names_trace(name: <span class="kw-2">&amp;</span>[u8]) -&gt; bool {
+<a href=#1239 id=1239 data-nosnippet>1239</a>    name.eq_ignore_ascii_case(<span class="string">b"TRACE"</span>)
+<a href=#1240 id=1240 data-nosnippet>1240</a>}
+<a href=#1241 id=1241 data-nosnippet>1241</a>
+<a href=#1242 id=1242 data-nosnippet>1242</a><span class="attr">#[cfg(test)]
+<a href=#1243 id=1243 data-nosnippet>1243</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

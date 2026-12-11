@@ -1164,7 +1164,7 @@
 <a href=#1164 id=1164 data-nosnippet>1164</a>        <span class="kw">let </span><span class="kw-2">mut </span>extra = ExtraNames::default();
 <a href=#1165 id=1165 data-nosnippet>1165</a>        <span class="kw">for </span>(name, slot, <span class="kw">_</span>) <span class="kw">in </span>bindings {
 <a href=#1166 id=1166 data-nosnippet>1166</a>            <span class="kw">if </span>plan.slot_of(<span class="kw-2">&amp;</span>name).is_none() {
-<a href=#1167 id=1167 data-nosnippet>1167</a>                extra.insert(name, slot);
+<a href=#1167 id=1167 data-nosnippet>1167</a>                extra.insert(<span class="self">self</span>.hash_seed, name, slot);
 <a href=#1168 id=1168 data-nosnippet>1168</a>            }
 <a href=#1169 id=1169 data-nosnippet>1169</a>        }
 <a href=#1170 id=1170 data-nosnippet>1170</a>

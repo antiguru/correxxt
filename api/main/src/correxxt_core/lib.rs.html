@@ -32,7 +32,7 @@
 <a href=#32 id=32 data-nosnippet>32</a><span class="kw">pub use </span>handle::{
 <a href=#33 id=33 data-nosnippet>33</a>    Decoded, GENERATION_MAX, INLINE_TEXT, InlineText, ObjRef, SMALL_INT_MAX, SMALL_INT_MIN,
 <a href=#34 id=34 data-nosnippet>34</a>};
-<a href=#35 id=35 data-nosnippet>35</a><span class="kw">pub use </span>hash_seed::HashSeed;
+<a href=#35 id=35 data-nosnippet>35</a><span class="kw">pub use </span>hash_seed::{HashSeed, KeyedHasher};
 <a href=#36 id=36 data-nosnippet>36</a><span class="attr">#[cfg(feature = <span class="string">"sharing"</span>)]
 <a href=#37 id=37 data-nosnippet>37</a></span><span class="kw">pub use </span>heap::SharingCount;
 <a href=#38 id=38 data-nosnippet>38</a><span class="kw">pub use </span>heap::{CollectStats, Heap};
@@ -53,4 +53,9 @@
 <a href=#53 id=53 data-nosnippet>53</a>
 <a href=#54 id=54 data-nosnippet>54</a><span class="doccomment">/// A map keyed by a name out of the program text.
 <a href=#55 id=55 data-nosnippet>55</a></span><span class="kw">pub type </span>NameMap&lt;K, V&gt; = std::collections::HashMap&lt;K, V, NameHasher&gt;;
+<a href=#56 id=56 data-nosnippet>56</a>
+<a href=#57 id=57 data-nosnippet>57</a><span class="doccomment">/// A map keyed by a name a program makes at run time, by `INTERPRET`, `VALUE`
+<a href=#58 id=58 data-nosnippet>58</a>/// or an `EXPOSE` of a compound variable, which hashes with the interpreter's
+<a href=#59 id=59 data-nosnippet>59</a>/// seed.
+<a href=#60 id=60 data-nosnippet>60</a></span><span class="kw">pub type </span>KeyedNameMap&lt;K, V&gt; = std::collections::HashMap&lt;K, V, KeyedHasher&gt;;
 </code></pre></div></section></main></body></html>
