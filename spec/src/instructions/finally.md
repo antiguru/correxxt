@@ -3,7 +3,7 @@ element: FINALLY
 kind: instruction
 syntax: "DO ... [CATCH ...]... [FINALLY [instructions]] END [name]"
 rexxref: "CATCH and FINALLY Blocks > FINALLY Clauses"
-deviations: [187, 188, 194, 200]
+deviations: [187, 188, 194, 200, 209]
 ---
 
 # FINALLY
@@ -523,33 +523,6 @@ notready:
 ```output rc=215
 clause
 handler 6
-```
-
-```rexx
-call on notready name r
-signal on syntax
-signal on halt
-do
-  x = linein('no-such-file.txt') || (1/0)
-finally
-  say 'clause'
-end
-exit
-syntax:
-  say 'syntax' sigl rc
-  exit
-halt:
-  say 'halt' sigl condition('c')
-  say 'next' 1/0
-  exit
-::routine r
-  say 'r'
-  raise halt
-```
-
-```output rc=214
-r
-halt 5 HALT
 ```
 
 > If the ERROR handler fails before any EXIT, FINALLY starts with an error
@@ -1290,4 +1263,74 @@ e
 n
 fin
 5
+```
+
+r[instr.finally.deviation.209]
+When a pending CALL handler runs as a separate routine from a FINALLY clause
+and raises HALT or USER, an enclosing SIGNAL trap takes the new condition at
+once. Its SIGL names the clause that called the handler. At r13929 ooRexx
+executes one more cleanup clause before taking that trap. r13934 still does
+so for a CALL first queued inside FINALLY. A CALL already queued before the
+original SIGNAL instead waits through FINALLY on r13934 and runs after the
+first clause at the original SIGNAL label ([Deviation 209](../deviations.md)).
+
+```rexx
+call on notready name r
+signal on syntax
+signal on halt
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc
+  exit
+halt:
+  say 'halt' sigl condition('c')
+  say 'next' 1/0
+  exit
+::routine r
+  say 'r'
+  raise halt
+```
+
+```output rc=214
+clause
+r
+halt 7 HALT
+```
+
+> Here the NOTREADY call is first queued inside FINALLY. On both upstream
+> revisions the second cleanup marker is printed and SIGL is 9.
+
+```rexx
+call on notready name pending
+signal on syntax name original
+signal on user test name fresh
+do
+ x=1/0
+finally
+ say 'cleanup-1'
+ x=linein('absent.file')
+ say 'cleanup-2'
+end
+exit 12
+original:
+ say 'original-first' condition('c') sigl
+ say 'original-second'
+ exit 13
+fresh:
+ say 'new-trap' condition('c') sigl
+ exit 14
+::routine pending
+ say 'handler' condition('c') sigl
+ raise user test
+```
+
+```output rc=14
+cleanup-1
+handler  SIGL
+new-trap USER TEST 8
 ```

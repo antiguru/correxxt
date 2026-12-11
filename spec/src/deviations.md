@@ -1933,3 +1933,11 @@ an override sees the comparison, and a handler whose `==` answers true is
 refused with `SYNTAX 93.903`
 ([rule](r:class.commandhandler.deviation.208)). Ruled by the owner on
 2026-12-09 (#1457).
+
+## 209. A separate CALL handler raises HALT or USER from FINALLY
+
+When the handler raises HALT or USER, correxxt takes the enclosing SIGNAL
+trap before the next instruction, just as it does for a plain routine call.
+For a handler first queued inside FINALLY, ooRexx r13929 and r13934 run one
+more FINALLY instruction first and report its line in SIGL
+([rule](r:instr.finally.deviation.209)). Ruled by the owner on 2026-12-11.
