@@ -224,6 +224,7 @@
   - [Sockets](rxsock/sockets.md)
   - [Socket, InetAddress and HostInfo](rxsock/socket.md)
   - [StreamSocket](rxsock/streamsocket.md)
+  - [mimepart and mimemultipart](rxsock/mime.md)
 - [Built-in functions](builtins/index.md)
   - [ABBREV](builtins/abbrev.md)
   - [ABS](builtins/abs.md)

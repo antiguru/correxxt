@@ -84,12 +84,14 @@
     raise syntax 93.948 array('MIMEPART')
   parts~append(part)
 
+/* Unlike a part's, the Content-Type line is written also where the type is   */
+/* the null string, since it carries the boundary                             */
+/* (r[rxsock.mime.multipart.string]).                                         */
 ::method string
   expose type parts
   boundary = '===ooRexx=Mime=Part===' || c2x(date('B') || time('L')) || '=='
   text = 'MIME-Version: 1.0' || self~crlf
-  if type \== '' then
-    text = text || 'Content-Type:' type || '; boundary="' || boundary || '"' || self~crlf
+  text = text || 'Content-Type:' type || '; boundary="' || boundary || '"' || self~crlf
   text = text || headers(self) || self~crlf
   if parts~items = 0 then return text
   do part over parts
