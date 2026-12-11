@@ -733,8 +733,8 @@ signal on syntax name e1
 msg~content = .object~new
 e1: say condition('o')~code
 m = .smtp~new
-say m~smtperrno '['m~authid']['m~password']['m~response']' m~cmdresponse~items m~debug m~localhost
-say m~connect('127.0.0.1:1') m~cmdresponse~toString('L', '|') '['m~smtperrno']'
+say '['m~authid']['m~password']['m~response']' m~cmdresponse~items m~debug m~localhost
+say m~connect('127.0.0.1:1') '['m~cmdresponse~toString('L', '|')']'
 say m~connect('127.0.0.1:x')
 signal on syntax name e2
 m~send('x')
@@ -753,13 +753,28 @@ rc 0
 plain
 MIME-Version: 1.0|Content-Type: text/plain|||
 93.948
-SMTPERRNO [][][] 0 0 a HOSTINFO
--1  [SMTPERRNO]
+[][][] 0 0 a HOSTINFO
+-1 []
 -1
 93.948
 myhost
 -1
 String 1
+[stderr]
+
+# smtp.cls's smtperrno is the null string until a command has been answered,
+# also after a refused connection; the oracle answers SMTPERRNO, the
+# attribute's name (Deviation 216).
+ruled
+m = .smtp~new
+say '['m~smtperrno']'
+say m~connect('127.0.0.1:1') '['m~smtperrno']'
+::requires 'smtp.cls'
+----
+rc 0
+[stdout]
+[]
+-1 []
 [stderr]
 
 # smtp.cls connect sets an authid or password it is not given to the null
