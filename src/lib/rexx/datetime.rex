@@ -553,7 +553,7 @@ whole: procedure
   select
     when abbrev('MINUTE', unit, 3) then size = 60000000
     when abbrev('HOUR', unit, 1) then size = 3600000000
-    when abbrev('DAY', unit, 1 + ending) then size = daySize
+    when abbrev('DAY', unit, 1) then size = daySize
     when abbrev('WEEK', unit, 1) then size = 7 * daySize
     when abbrev('MONTH', unit, 2) then months = 1
     when abbrev('QUARTER', unit, 1) then months = 3

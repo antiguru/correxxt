@@ -1926,3 +1926,21 @@ an override sees the comparison, and a handler whose `==` answers true is
 refused with `SYNTAX 93.903`
 ([rule](r:class.commandhandler.deviation.208)). Ruled by the owner on
 2026-12-09 (#1457).
+
+## 209. A DateTime period boundary outside the range
+
+`DateTime`'s `startOf` and `endOf` raise `SYNTAX 88.917` exactly where the
+boundary they answer lies outside the range of a `DateTime`, and answer the
+last microsecond of 9999 as the end of a period that ends then. ooRexx raises
+`SYNTAX 40.19` from an inner DATE call where the boundary of a minute, hour,
+day, week, month or quarter is outside the range, and refuses `endOf` for a
+period that ends at the last microsecond of 9999
+([rule](r:class.datetime.deviation.209)). Ruled by
+the owner on 2026-12-11 (#1456).
+
+## 210. DateTime endOf's day abbreviation
+
+`DateTime`'s `endOf` takes the abbreviations of a period that `startOf`
+takes, so `D` names a day. ooRexx's `endOf` raises `SYNTAX 88.916` for `D`
+and needs `DA` ([rule](r:class.datetime.deviation.210)). Ruled by the owner
+on 2026-12-11 (#1456).
