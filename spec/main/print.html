@@ -111008,7 +111008,10 @@ its own, as <a href="native/../builtins/trace.html#r-bif.trace.scope">the scope 
 reached by a request to turn tracing on at its first clause announces its
 entry, even if that clause returns. It announces its exit if the setting
 still traces labels when it leaves. Turned off, every activity runs on
-untraced from its next clause. An <a href="native/threads.html#r-native.threads.attach">attached
+untraced from its next clause. A request that native code makes through the
+thread context of the call it runs in, <code>SetThreadTrace</code>, takes effect from
+the clause after the one that made the call, which ends under the setting it
+started with. An <a href="native/threads.html#r-native.threads.attach">attached
 thread</a> whose activity runs no message when the trace
 is turned on or off is not reached: the next message it sends runs with its
 method's own setting. A request made after the interpreter has ended does
