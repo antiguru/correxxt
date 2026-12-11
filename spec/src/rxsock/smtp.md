@@ -145,10 +145,11 @@ is no recipient; the line `Subject:`, a blank and the subject; the `content`,
 with a line end after it; and a line `.`. Where the server's reply to that line
 starts with `2`, `send` answers `0`. Every command and every line of every
 reply, the greeting included, is appended to `cmdresponse`, but not the lines
-of the message. `smtperrno` is the code of the reply to the last command, so
-after `send` it is the code the server answered to `DATA`. `logoff` sends
-`QUIT`, closes the connection and answers `0`; it sets `authid`, `password`,
-`cmdresponse` and `debug` back to how `new` left them.
+of the message. `smtperrno` is the code of the reply to the last command that
+`connect` or `send` sent, so after `send` it is the code the server answered to
+`DATA`. `logoff` sends `QUIT`, closes the connection without checking the reply
+and answers `0`; it leaves `smtperrno` as it was, and sets `authid`,
+`password`, `cmdresponse` and `debug` back to how `new` left them.
 
 ```rexx
 srv = .Socket~new
