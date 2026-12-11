@@ -8232,7 +8232,12 @@ In cases like the three below, ooRexx drops it: the handler ends at the error,
 and the program goes on with the clause's own condition, or with the next
 clause, as if the handler had returned. It prints <code>h 4</code>, <code>inner 42.3</code>, <code>fin</code>
 and <code>done</code> for the first, <code>syntax 4 42 42.3</code> for the second, and <code>h 3</code> and
-<code>done</code> for the third (<a href="instructions/../deviations.html">Deviation 192</a>).</p>
+<code>done</code> for the third (<a href="instructions/../deviations.html">Deviation 192</a>). The same holds for a
+condition that the handler raises with a RAISE with RETURN, such as a <code>USER</code>
+condition, where a CATCH clause for it encloses the clause that owed the
+handler: the CATCH clause takes it. ooRexx drops it there too, even where a
+<code>CALL ON</code> trap for it is also set, and for the fourth example prints <code>h1 3</code>,
+<code>in block</code> and <code>after</code>.</p>
 <pre><code class="language-rexx">call on notready
 do
   do
@@ -8288,6 +8293,25 @@ notready:
 <pre><code class="language-output">h 3
 caught 41.1
 done
+</code></pre>
+<pre><code class="language-rexx">call on user c1 name h1
+do
+  zq = raiser()
+  say 'in block'
+catch user c2
+  say 'caught' condition('c')
+end
+say 'after'
+exit
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  raise user c2 return 1
+</code></pre>
+<pre><code class="language-output">h1 3
+caught USER C2
+after
 </code></pre>
 <div class="rule" id="r-instr.catch.deviation.196"><a href="instructions/catch.html#r-instr.catch.deviation.196">[instr.catch.deviation.196]</a></div>
 <p>A condition that meets a <code>SIGNAL ON ... NAME</code> trap whose label is missing
@@ -9805,8 +9829,9 @@ numeric digits 8; do 4294967296; leave; end =&gt; 26.2
 an instance of any other collection class, so that a <code>MAKEARRAY</code> of the subclass
 is used and its answer decides the items. ooRexx uses the items such an
 instance holds and sends it no <code>MAKEARRAY</code>, unlike the subclasses of the other
-collection classes. In the example the subclasses answer other items than they
-hold.</p>
+collection classes. The same holds for a <code>List</code> that <code>enhanced</code> gave a
+<code>MAKEARRAY</code> of its own. In the examples the instances answer other items than
+they hold.</p>
 <pre><code class="language-rexx">do x over .llist~of('held')
   say x
 end
@@ -9825,6 +9850,18 @@ end
 <pre><code class="language-output">makearray sent
 answered
 makearray sent
+answered
+</code></pre>
+<pre><code class="language-rexx">l = .List~enhanced(.methods)
+l~append('held')
+do x over l
+  say x
+end
+::method makearray
+  say 'makearray sent'
+  return .array~of('answered')
+</code></pre>
+<pre><code class="language-output">makearray sent
 answered
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="drop"><a class="header" href="#drop">DROP</a></h1>
@@ -17958,7 +17995,11 @@ routine and the SYNTAX goes on to a trap of the clause that called that
 routine, or where no trap takes it, both engines agree. A trap that an
 internal-routine handler inherits counts as its own: where such a handler calls
 a <code>::ROUTINE</code> that raises, the inherited trap takes the SYNTAX at that CALL,
-with <code>SIGL</code> its line, on both engines.</p>
+with <code>SIGL</code> its line, on both engines. The same holds for any condition that a
+RAISE with RETURN raises in a <code>CALL ON</code> handler, whichever condition called the
+handler: a <code>SIGNAL ON</code> trap of the unit takes it before the unit's next clause
+runs, with <code>SIGL</code> the line of the clause that owed the handler, where ooRexx
+again runs the next clause first.</p>
 <pre><code class="language-rexx">address system
 call on error name e
 signal on syntax
@@ -17986,6 +18027,22 @@ say 'e'; raise syntax 41.1
 syntax 4 41
 </code></pre>
 <p class="example-status">Exit code 9.</p>
+<pre><code class="language-rexx">signal on user c2 name s2
+call on user c1 name h1
+zq = raiser()
+say 'next'
+exit
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  raise user c2 return 1
+s2: say 's2' sigl condition('c') condition('i'); exit 3
+</code></pre>
+<pre><code class="language-output rc=3">h1 3
+s2 3 USER C2 SIGNAL
+</code></pre>
+<p class="example-status">Exit code 3.</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="reply"><a class="header" href="#reply">REPLY</a></h1>
 <pre><code>REPLY [expression]
 </code></pre>
@@ -29406,8 +29463,12 @@ after 3
 <p>When an EXIT inside an internal routine ends the program while a CALL trap is
 pending, the routine of the trap is called before the program ends, as for an
 EXIT in the main program, and it sees the variables of the routine that holds
-the EXIT, with <code>SIGL</code> the line of the EXIT. ooRexx ends the program without
-calling it.</p>
+the EXIT, with <code>SIGL</code> the line of the EXIT. The same holds for an EXIT in the
+text of an INTERPRET in the main program, in an internal routine or in a
+<code>::ROUTINE</code>, where the EXIT ends the routine and the trap is the routine's own;
+an EXIT among the <code>::ROUTINE</code>'s own clauses calls the trap in ooRexx too.
+ooRexx ends the program, or the routine, without calling it, and in the second,
+third and fourth examples prints nothing from the handler.</p>
 <pre><code class="language-rexx">call on notready name h
 say 'start'
 call r
@@ -29420,6 +29481,50 @@ h: say 'handler' condition('c')
 </code></pre>
 <pre><code class="language-output">start
 handler NOTREADY
+</code></pre>
+<pre><code class="language-rexx">call on user c1 name h1
+interpret "exit raiser()"
+exit
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  return
+</code></pre>
+<pre><code class="language-output rc=5">h1 2
+</code></pre>
+<p class="example-status">Exit code 5.</p>
+<pre><code class="language-rexx">call on user c1 name h1
+call r
+say 'not reached'
+exit
+r:
+  interpret "exit raiser()"
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  return
+</code></pre>
+<pre><code class="language-output rc=5">h1 6
+</code></pre>
+<p class="example-status">Exit code 5.</p>
+<pre><code class="language-rexx">call r
+say 'after' result
+exit
+::routine r
+  call on user c1 name h1
+  interpret "exit raiser()"
+  say 'not reached'
+  exit
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  return
+</code></pre>
+<pre><code class="language-output">h1 6
+after 5
 </code></pre>
 <div class="rule" id="r-cond.traps.deviation.190"><a href="conditions/traps.html#r-cond.traps.deviation.190">[cond.traps.deviation.190]</a></div>
 <p>When a clause raised a condition that a <code>SIGNAL ON</code> trap takes and one that a
@@ -77349,7 +77454,7 @@ say w~value v~value
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="variablereference"><a class="header" href="#variablereference">VariableReference</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; VariableReference Class; Builtin Classes &gt; Utility Classes &gt; VariableReference Class &gt; name; Builtin Classes &gt; Utility Classes &gt; VariableReference Class &gt; request; Builtin Classes &gt; Utility Classes &gt; VariableReference Class &gt; unknown; Builtin Classes &gt; Utility Classes &gt; VariableReference Class &gt; value (Attribute)</p>
-<p class="deviations">Deviations: D72, D118, D124</p>
+<p class="deviations">Deviations: D72, D118, D124, D213</p>
 <p>A <code>VariableReference</code> stands for a variable, not for the value the variable
 holds at some moment: it can be read and assigned through the reference at any
 later time, after the variable has changed and after the routine or method
@@ -77843,6 +77948,34 @@ bad: say arg(1) '=&gt;' condition('o')~code
   return .queue~of('x')
 </code></pre>
 <pre><code class="language-output">ref~unknown('SUBSTR', .ans~new) =&gt; 98.913
+</code></pre>
+<div class="rule" id="r-class.variablereference.deviation.213"><a href="classes/variablereference.html#r-class.variablereference.deviation.213">[class.variablereference.deviation.213]</a></div>
+<p>A reference stands in for its value also where an array is read from it:
+<code>DO OVER</code> a reference iterates the items of the array the variable holds,
+<code>Method~new</code> and <code>Routine~new</code> given a reference as the source read the lines
+of that array, and <code>sendWith</code> given a reference as the arguments reads them from
+that array, as <a href="classes/variablereference.html#r-class.variablereference.unknown">the unknown rule</a> sends
+the request on to the value. ooRexx raises <code>SYNTAX 98.913</code> for <code>DO OVER</code>,
+<code>SYNTAX 93.961</code> for <code>Method~new</code> and <code>Routine~new</code>, and <code>SYNTAX 88.913</code> for
+<code>sendWith</code>.</p>
+<pre><code class="language-rexx">a = .array~of('say "one"', 'say "two"')
+e = .array~of(2)
+call f &gt;a, &gt;e
+exit
+f:
+  do i over arg(1)
+    say 'over' i
+  end
+  say .method~new('m', arg(1))~source~items
+  say .routine~new('r', arg(1))~source~items
+  say 'abc'~sendWith('substr', arg(2))
+  return
+</code></pre>
+<pre><code class="language-output">over say "one"
+over say "two"
+2
+2
+bc
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="file"><a class="header" href="#file">File</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; File Class; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; listRoots (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; searchPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; temporaryPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; absoluteFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; absolutePath; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canRead; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canWrite; Builtin Classes &gt; Utility Classes &gt; File Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; delete; Builtin Classes &gt; Utility Classes &gt; File Class &gt; exists; Builtin Classes &gt; Utility Classes &gt; File Class &gt; extension; Builtin Classes &gt; Utility Classes &gt; File Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; File Class &gt; init; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isDirectory; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isHidden; Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastAccessed (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastModified (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; length; Builtin Classes &gt; Utility Classes &gt; File Class &gt; list; Builtin Classes &gt; Utility Classes &gt; File Class &gt; listFiles; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDir; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDirs; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; File Class &gt; name; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parent; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parentFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; path; Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; renameTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setReadOnly; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setWritable; Builtin Classes &gt; Utility Classes &gt; File Class &gt; string; Builtin Classes &gt; Utility Classes &gt; Orderable Class &gt; Comparison Methods</p>
@@ -80889,7 +81022,8 @@ wherever levels are listed or shown: in the array of <code>stackFrames</code>, i
 report of an error and in the output of tracing, and so is whether a condition
 that a built-in function or method, or a method of the class library, raised
 itself is <code>PROPAGATED</code> (<a href="classes/../conditions/information.html#r-cond.information.propagated">the propagated rule</a>).
-A level of Rexx code, of a
+A method that a library defines in native code counts as a built-in method
+here. A level of Rexx code, of a
 program or of the class library, is always there, so the level of a method that
 a built-in method ran is the first of its own <code>stackFrames</code>, and the main part
 of the program is the last.</p>
@@ -87118,34 +87252,20 @@ FAILURE 30
 .commandhandler~deregister('') 93.911
 </code></pre>
 <div class="rule" id="r-class.commandhandler.deregister.sends"><a href="classes/commandhandler.html#r-class.commandhandler.deregister.sends">[class.commandhandler.deregister.sends]</a></div>
-<p><code>deregister</code> sends the handler in use <code>==</code> with <code>.nil</code>, and where that answers
-true it raises <code>SYNTAX 98.956</code>, as for a name that is not the name of an
-environment. In the example the handler's <code>==</code> answers
-false while it is registered and true when <code>deregister</code> asks.</p>
-<pre><code class="language-rexx">h = .flip~new
+<p><code>deregister</code> tells an environment that has no handler apart by identity, and
+sends the handler in use no message before it takes it off, as <code>register</code> does
+(<a href="classes/commandhandler.html#r-class.commandhandler.deviation.208">Deviation 208</a>). It answers the handler
+it takes off.</p>
+<pre><code class="language-rexx">h = .plain~new
 x = .commandhandler~register('spec_ch_dereg_eq', h)
-h~log = 'sent:'
-h~answer = 1
-signal on syntax name refused
-x = .commandhandler~deregister('spec_ch_dereg_eq')
-say 'not reached'
-exit
-refused: say 'refused' condition('o')~code h~log
-::class flip inherit CommandHandler
-::attribute log
-::attribute answer
-::method init
-  expose log answer
-  log = ''
-  answer = 0
-::method '=='
-  expose log answer
-  log = log '==' arg(1)~string
-  return answer
+say .commandhandler~deregister('spec_ch_dereg_eq') == h
+say .commandhandler~handler('spec_ch_dereg_eq')
+::class plain inherit CommandHandler
 ::method command
   return 0
 </code></pre>
-<pre><code class="language-output">refused 98.956 sent: == The NIL object
+<pre><code class="language-output">1
+The NIL object
 </code></pre>
 <div class="rule" id="r-class.commandhandler.handler"><a href="classes/commandhandler.html#r-class.commandhandler.handler">[class.commandhandler.handler]</a></div>
 <p><code>handler(name)</code> answers the handler in use for the environment <code>name</code>, the one
@@ -87428,21 +87548,21 @@ ECHO 0
 1
 </code></pre>
 <div class="rule" id="r-class.commandhandler.deviation.208"><a href="classes/commandhandler.html#r-class.commandhandler.deviation.208">[class.commandhandler.deviation.208]</a></div>
-<p><code>register</code> tells a <code>.nil</code> handler apart by its identity and sends the handler
-no message for it (<a href="classes/commandhandler.html#r-class.commandhandler.register.sends">the rule</a>). ooRexx
-first sends the handler <code>==</code> with <code>.nil</code>, and refuses a handler whose <code>==</code>
-answers true with <code>SYNTAX 93.903</code>. <code>deregister</code> sends <code>==</code> with <code>.nil</code> to the
-handler in use and refuses it with <code>SYNTAX 98.956</code> where that answers true
-(<a href="classes/commandhandler.html#r-class.commandhandler.deregister.sends">the rule</a>). In the example <code>==</code>
-answers true and logs its argument: the handler is registered, and
-<code>deregister</code> then refuses it.</p>
+<p><code>register</code> and <code>deregister</code> tell a <code>.nil</code> handler apart by its identity and
+send the handler no message for it
+(<a href="classes/commandhandler.html#r-class.commandhandler.register.sends">register</a>,
+<a href="classes/commandhandler.html#r-class.commandhandler.deregister.sends">deregister</a>).
+ooRexx first sends the handler <code>==</code> with <code>.nil</code> in both: <code>register</code> refuses a
+handler whose <code>==</code> answers true with <code>SYNTAX 93.903</code>, and <code>deregister</code> takes
+such a handler off and then raises <code>SYNTAX 98.956</code>. In the example <code>==</code> answers
+true and logs its argument: the handler is registered and deregistered, and is
+sent nothing. ooRexx refuses the <code>register</code> with <code>SYNTAX 93.903</code>, so the
+example ends there with that error.</p>
 <pre><code class="language-rexx">.environment~log = 'sent:'
 x = .commandhandler~register('spec_ch_dev208', .same~new)
 say 'registered' .commandhandler~handler('spec_ch_dev208')~class~id .environment~log
-signal on syntax name refused
 x = .commandhandler~deregister('spec_ch_dev208')
-exit
-refused: say 'refused' condition('o')~code .environment~log
+say 'deregistered' x~class~id .environment~log
 ::class same inherit CommandHandler
 ::method '=='
   .environment~log = .environment~log '==' arg(1)~string
@@ -87451,7 +87571,7 @@ refused: say 'refused' condition('o')~code .environment~log
   return 0
 </code></pre>
 <pre><code class="language-output">registered SAME sent:
-refused 98.956 sent: == The NIL object
+deregistered SAME sent:
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="nativecommandhandler"><a class="header" href="#nativecommandhandler">NativeCommandHandler</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; command; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; kind; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; name</p>
@@ -105182,8 +105302,12 @@ interpret 'x = trace(''n'')'         reads 1 setting N
 takes no stop and reads no line, the routines and methods it calls included, and
 in all else runs as it would in the program. A method that the line starts runs
 on an activity of its own, which the untraced state does not follow, so it is
-traced as it would be in the program. In the example the line <code>call sub</code> is read
-once, and the routine's clauses are not shown. ooRexx traces the routine and
+traced as it would be in the program. A SIGNAL in such a routine stays in it:
+the label it reaches and the clauses after it are part of the routine and run
+untraced too, until the routine returns to the line. In the example the line
+<code>call sub</code> is read
+once, and the routine's clauses are not shown, the label <code>there</code> that its
+SIGNAL reaches and the clause after it included. ooRexx traces the routine and
 stops after its clauses, reading lines for them; the ANSI standard (8.2.4) has
 no tracing and no stop while the line runs, which includes the routines it
 calls. The example is not run against ooRexx.</p>
@@ -105197,6 +105321,10 @@ sub: procedure
   say 'in sub' trace()
   trace off
   say 'after off' trace()
+  signal there
+  say 'skipped'
+there:
+  say 'at there' trace()
   return
 ::class in
 ::method init
@@ -105226,6 +105354,7 @@ one
 [read 1: call sub]
 in sub ?A
 after off ?A
+at there ?A
 [read 2: ]
      5 *-* say 'two'
 two
@@ -142598,12 +142727,16 @@ unspecified (<a href="conventions.html#r-conv.error.precedence">the precedence r
 starts, as after the instruction <code>trace ?</code> at the start of a program: the
 question mark turns interactive tracing on and the letter stays <code>N</code>, the
 default. ooRexx answers the null string.</p>
-<h2 id="104-a-pending-call-trap-at-an-exit-in-an-internal-routine"><a class="header" href="#104-a-pending-call-trap-at-an-exit-in-an-internal-routine">104. A pending CALL trap at an EXIT in an internal routine</a></h2>
+<h2 id="104-a-pending-call-trap-at-an-exit-in-an-internal-routine-or-interpret-text"><a class="header" href="#104-a-pending-call-trap-at-an-exit-in-an-internal-routine-or-interpret-text">104. A pending CALL trap at an EXIT in an internal routine or INTERPRET text</a></h2>
 <p>When an EXIT inside an internal routine ends the program while a CALL trap is
 pending, the routine of the trap is called before the program ends, as for an
 EXIT in the main program, and it sees the variables of the routine that holds
-the EXIT, with <code>SIGL</code> the line of the EXIT. ooRexx ends the program without
-calling it.</p>
+the EXIT, with <code>SIGL</code> the line of the EXIT. The same holds for an EXIT in the
+text of an INTERPRET in the main program, in an internal routine or in a
+<code>::ROUTINE</code>, whose EXIT ends the routine with its own trap pending. ooRexx ends
+the program, or the routine, without calling it
+(<a href="conditions/traps.html#r-cond.traps.deviation.104">rule</a>). Ruled by the owner on 2026-12-11, with
+the INTERPRET case (#1353).</p>
 <h2 id="105-access-checks-of-started-messages"><a class="header" href="#105-access-checks-of-started-messages">105. Access checks of started messages</a></h2>
 <p>A message sent with START is checked for PRIVATE and PACKAGE access as the
 same message sent directly by the code that starts it. A method of a class may
@@ -142715,7 +142848,10 @@ the <code>unknown</code> of a <code>Stem</code>, a <code>VariableReference</code
 <code>StringTable</code> or a <code>Monitor</code>, <code>File~writeLines</code> and <code>File~searchPath</code> with a
 path that is no string) send it <code>request</code>, so an override is used. ooRexx
 sends such an instance neither message and uses the items it holds, unlike the
-subclasses of the other collection classes.</p>
+subclasses of the other collection classes. <code>DO OVER</code> treats a <code>List</code> that
+<code>enhanced</code> gave methods of its own the same way, and ooRexx again uses the
+items it holds (<a href="instructions/do.html#r-instr.do.deviation.118">rule</a>); widened by the owner's
+ruling on 2026-12-11 (#1097).</p>
 <h2 id="119-a-second-cancel-of-an-alarm-or-a-ticker-sends-nothing"><a class="header" href="#119-a-second-cancel-of-an-alarm-or-a-ticker-sends-nothing">119. A second cancel of an Alarm or a Ticker sends nothing</a></h2>
 <p>A notification target of an <code>Alarm</code> or a <code>Ticker</code> is sent <code>cancel</code> once, when
 the alarm or ticker is cancelled while it is waiting; a second <code>cancel</code> of the
@@ -143202,7 +143338,9 @@ no clause and takes no stop, and a TRACE instruction in it is ignored. A method
 that the line starts runs on an activity of its own and is traced as it would
 be in the program. ooRexx traces the routine and stops after its clauses,
 reading a line at each. The ANSI standard (8.2.4) has no tracing while the line
-runs. Ruled by the owner on 2026-11-16 (#758).</p>
+runs. A SIGNAL in such a routine stays in the routine, so the label it reaches
+and the clauses after it run untraced as well, until the routine returns to the
+line (#1531). Ruled by the owner on 2026-11-16 (#758).</p>
 <h2 id="183-built-in-method-arguments-are-read-as-strings"><a class="header" href="#183-built-in-method-arguments-are-read-as-strings">183. Built-in method arguments are read as strings</a></h2>
 <p>The option of <code>Stream</code>'s <code>arrayIn</code>, <code>makeArray</code> and <code>arrayOut</code> is read as a
 string argument, as the option of <code>open</code> is: through its <code>makeString</code> method,
@@ -143349,7 +143487,7 @@ FINALLY clause starts, called from the INTERPRET clause. ooRexx drops them,
 for a CATCH clause and for a FINALLY clause alike, though it runs them where a
 <code>SIGNAL ON</code> trap takes the condition
 (<a href="instructions/interpret.html#r-instr.interpret.deviation.191">rule</a>). Ruled by the owner on 2026-12-03.</p>
-<h2 id="192-an-error-a-call-traps-handler-raises-while-a-catch-clause-encloses-its-clause"><a class="header" href="#192-an-error-a-call-traps-handler-raises-while-a-catch-clause-encloses-its-clause">192. An error a CALL trap's handler raises while a CATCH clause encloses its clause</a></h2>
+<h2 id="192-a-condition-a-call-traps-handler-raises-where-a-catch-would-take-it"><a class="header" href="#192-a-condition-a-call-traps-handler-raises-where-a-catch-would-take-it">192. A condition a CALL trap's handler raises where a CATCH would take it</a></h2>
 <p>An error that a <code>CALL ON</code> handler raises and does not take itself, where a
 block with a CATCH clause encloses the clause that owed the handler, goes past
 a CATCH clause that is starting, through the block's FINALLY clause, to a CATCH
@@ -143361,8 +143499,12 @@ handler had returned. Around a clause that raises a condition, with a
 doesn't drop the handler's error. When the clause raises nothing and the
 handler runs as the clause ends, a CATCH clause around the clause takes the
 error, and ooRexx drops it and goes on with the next clause, with a
-<code>SIGNAL ON SYNTAX</code> trap too (<a href="instructions/catch.html#r-instr.catch.deviation.192">rule</a>). Ruled by the
-owner on 2026-12-03.</p>
+<code>SIGNAL ON SYNTAX</code> trap too (<a href="instructions/catch.html#r-instr.catch.deviation.192">rule</a>). The same
+holds for a condition the handler raises with a RAISE with RETURN where a CATCH
+clause for it encloses the clause: correxxt's CATCH clause takes it, and ooRexx
+drops it, also where a <code>CALL ON</code> trap for it is set. Ruled by the owner on
+2026-12-03, and widened to the conditions a RAISE with RETURN raises on
+2026-12-11 (#1359).</p>
 <h2 id="193-a-hosts-halt-at-a-call-traps-internal-routine-inside-a-catch-halt-block"><a class="header" href="#193-a-hosts-halt-at-a-call-traps-internal-routine-inside-a-catch-halt-block">193. A host's HALT at a CALL trap's internal routine inside a CATCH HALT block</a></h2>
 <p>A request to halt that the host answers at the end of a clause that also
 raised a condition whose <code>CALL ON</code> trap calls an internal routine is raised as
@@ -143432,13 +143574,15 @@ are still owed, ooRexx calls them from the FINALLY clause as it starts, in an
 internal routine and in such a text too, so an EXIT in one raises error 98.953
 and an error one raises ends the clause before its first instruction
 (<a href="instructions/finally.html#r-instr.finally.deviation.200">rule</a>). Ruled by the owner on 2026-12-04.</p>
-<h2 id="201-where-a-call-trap-handlers-raise-of-syntax-is-taken"><a class="header" href="#201-where-a-call-trap-handlers-raise-of-syntax-is-taken">201. Where a CALL trap handler's RAISE of SYNTAX is taken</a></h2>
+<h2 id="201-where-a-condition-a-call-traps-handler-raises-is-taken"><a class="header" href="#201-where-a-condition-a-call-traps-handler-raises-is-taken">201. Where a condition a CALL trap's handler raises is taken</a></h2>
 <p>A SYNTAX that a RAISE with EXIT raises in a <code>CALL ON</code> handler, or in a routine
 it calls, and that no trap of the handler's own takes (one it inherits counts),
 reaches the clause that owed the handler, so the unit's <code>SIGNAL ON SYNTAX</code> trap
 takes it before the unit's next clause runs. ooRexx runs that next clause first
-and reports its line in <code>SIGL</code> (<a href="instructions/raise.html#r-instr.raise.deviation.201">rule</a>). Ruled by
-the owner on 2026-12-04.</p>
+and reports its line in <code>SIGL</code> (<a href="instructions/raise.html#r-instr.raise.deviation.201">rule</a>). The same
+holds for any condition that a RAISE with RETURN raises in a <code>CALL ON</code> handler
+and that a <code>SIGNAL ON</code> trap of the unit takes. Ruled by the owner on 2026-12-04,
+and widened to the conditions a RAISE with RETURN raises on 2026-12-11 (#1361).</p>
 <h2 id="202-the-clause-a-close-error-names-after-the-code-ran-off-its-end"><a class="header" href="#202-the-clause-a-close-error-names-after-the-code-ran-off-its-end">202. The clause a close error names after the code ran off its end</a></h2>
 <p>Where a stream replacement's close error that the owner does not trap is
 reported after the code ran off its end, correxxt names the last clause that
@@ -143513,13 +143657,22 @@ settings at the trap and in the FINALLY clauses on the way to it, unless the
 condition is a <code>SYNTAX</code> that a RAISE instruction raised
 (<a href="instructions/interpret.html#r-instr.interpret.deviation.207">rule</a>). Ruled by the owner on 2026-12-08
 (#1389).</p>
-<h2 id="208-commandhandlerregister-and-a-handlers-"><a class="header" href="#208-commandhandlerregister-and-a-handlers-">208. CommandHandler~register and a handler's <code>==</code></a></h2>
-<p><code>CommandHandler~register</code> tells a <code>.nil</code> handler apart by its identity and
-sends the handler no <code>==</code>. ooRexx sends the handler <code>==</code> with <code>.nil</code> first, so
-an override sees the comparison, and a handler whose <code>==</code> answers true is
-refused with <code>SYNTAX 93.903</code>
+<h2 id="208-commandhandlerregister-deregister-and-a-handlers-"><a class="header" href="#208-commandhandlerregister-deregister-and-a-handlers-">208. CommandHandler~register, deregister and a handler's <code>==</code></a></h2>
+<p><code>CommandHandler~register</code> and <code>deregister</code> tell a <code>.nil</code> handler apart by its
+identity and send the handler no <code>==</code>. ooRexx sends the handler <code>==</code> with <code>.nil</code>
+first, so an override sees the comparison: <code>register</code> refuses a handler whose
+<code>==</code> answers true with <code>SYNTAX 93.903</code>, and <code>deregister</code> takes such a handler
+off and then raises <code>SYNTAX 98.956</code>
 (<a href="classes/commandhandler.html#r-class.commandhandler.deviation.208">rule</a>). Ruled by the owner on
-2026-12-09 (#1457).</p>
+2026-12-09 (#1457), and for <code>deregister</code> on 2026-12-11 (#1510).</p>
+<h2 id="213-an-array-read-from-a-variablereference"><a class="header" href="#213-an-array-read-from-a-variablereference">213. An array read from a VariableReference</a></h2>
+<p>Where an array is read from a <code>VariableReference</code>, it is read from the value of
+the variable: <code>DO OVER</code> a reference iterates the items of the array the variable
+holds, and <code>Method~new</code>, <code>Routine~new</code> and <code>sendWith</code> read their source or
+arguments from it. ooRexx raises <code>SYNTAX 98.913</code> for <code>DO OVER</code>, <code>SYNTAX 93.961</code>
+for <code>Method~new</code> and <code>Routine~new</code>, and <code>SYNTAX 88.913</code> for <code>sendWith</code>
+(<a href="classes/variablereference.html#r-class.variablereference.deviation.213">rule</a>).
+Ruled by the owner on 2026-12-11 (#1097).</p>
 
                     </main>
 

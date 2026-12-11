@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="variablereference"><a class="header" href="#variablereference">VariableReference</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; VariableReference Class; Builtin Classes &gt; Utility Classes &gt; VariableReference Class &gt; name; Builtin Classes &gt; Utility Classes &gt; VariableReference Class &gt; request; Builtin Classes &gt; Utility Classes &gt; VariableReference Class &gt; unknown; Builtin Classes &gt; Utility Classes &gt; VariableReference Class &gt; value (Attribute)</p>
-<p class="deviations">Deviations: D72, D118, D124</p>
+<p class="deviations">Deviations: D72, D118, D124, D213</p>
 <p>A <code>VariableReference</code> stands for a variable, not for the value the variable
 holds at some moment: it can be read and assigned through the reference at any
 later time, after the variable has changed and after the routine or method
@@ -669,6 +669,34 @@ bad: say arg(1) '=&gt;' condition('o')~code
   return .queue~of('x')
 </code></pre>
 <pre><code class="language-output">ref~unknown('SUBSTR', .ans~new) =&gt; 98.913
+</code></pre>
+<div class="rule" id="r-class.variablereference.deviation.213"><a href="#r-class.variablereference.deviation.213">[class.variablereference.deviation.213]</a></div>
+<p>A reference stands in for its value also where an array is read from it:
+<code>DO OVER</code> a reference iterates the items of the array the variable holds,
+<code>Method~new</code> and <code>Routine~new</code> given a reference as the source read the lines
+of that array, and <code>sendWith</code> given a reference as the arguments reads them from
+that array, as <a href="#r-class.variablereference.unknown">the unknown rule</a> sends
+the request on to the value. ooRexx raises <code>SYNTAX 98.913</code> for <code>DO OVER</code>,
+<code>SYNTAX 93.961</code> for <code>Method~new</code> and <code>Routine~new</code>, and <code>SYNTAX 88.913</code> for
+<code>sendWith</code>.</p>
+<pre><code class="language-rexx">a = .array~of('say "one"', 'say "two"')
+e = .array~of(2)
+call f &gt;a, &gt;e
+exit
+f:
+  do i over arg(1)
+    say 'over' i
+  end
+  say .method~new('m', arg(1))~source~items
+  say .routine~new('r', arg(1))~source~items
+  say 'abc'~sendWith('substr', arg(2))
+  return
+</code></pre>
+<pre><code class="language-output">over say "one"
+over say "two"
+2
+2
+bc
 </code></pre>
 
                     </main>

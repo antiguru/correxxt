@@ -2847,8 +2847,12 @@ interpret 'x = trace(''n'')'         reads 1 setting N
 takes no stop and reads no line, the routines and methods it calls included, and
 in all else runs as it would in the program. A method that the line starts runs
 on an activity of its own, which the untraced state does not follow, so it is
-traced as it would be in the program. In the example the line <code>call sub</code> is read
-once, and the routine's clauses are not shown. ooRexx traces the routine and
+traced as it would be in the program. A SIGNAL in such a routine stays in it:
+the label it reaches and the clauses after it are part of the routine and run
+untraced too, until the routine returns to the line. In the example the line
+<code>call sub</code> is read
+once, and the routine's clauses are not shown, the label <code>there</code> that its
+SIGNAL reaches and the clause after it included. ooRexx traces the routine and
 stops after its clauses, reading lines for them; the ANSI standard (8.2.4) has
 no tracing and no stop while the line runs, which includes the routines it
 calls. The example is not run against ooRexx.</p>
@@ -2862,6 +2866,10 @@ sub: procedure
   say 'in sub' trace()
   trace off
   say 'after off' trace()
+  signal there
+  say 'skipped'
+there:
+  say 'at there' trace()
   return
 ::class in
 ::method init
@@ -2891,6 +2899,7 @@ one
 [read 1: call sub]
 in sub ?A
 after off ?A
+at there ?A
 [read 2: ]
      5 *-* say 'two'
 two

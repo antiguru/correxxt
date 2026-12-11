@@ -1270,7 +1270,12 @@ In cases like the three below, ooRexx drops it: the handler ends at the error,
 and the program goes on with the clause's own condition, or with the next
 clause, as if the handler had returned. It prints <code>h 4</code>, <code>inner 42.3</code>, <code>fin</code>
 and <code>done</code> for the first, <code>syntax 4 42 42.3</code> for the second, and <code>h 3</code> and
-<code>done</code> for the third (<a href="../deviations.html">Deviation 192</a>).</p>
+<code>done</code> for the third (<a href="../deviations.html">Deviation 192</a>). The same holds for a
+condition that the handler raises with a RAISE with RETURN, such as a <code>USER</code>
+condition, where a CATCH clause for it encloses the clause that owed the
+handler: the CATCH clause takes it. ooRexx drops it there too, even where a
+<code>CALL ON</code> trap for it is also set, and for the fourth example prints <code>h1 3</code>,
+<code>in block</code> and <code>after</code>.</p>
 <pre><code class="language-rexx">call on notready
 do
   do
@@ -1326,6 +1331,25 @@ notready:
 <pre><code class="language-output">h 3
 caught 41.1
 done
+</code></pre>
+<pre><code class="language-rexx">call on user c1 name h1
+do
+  zq = raiser()
+  say 'in block'
+catch user c2
+  say 'caught' condition('c')
+end
+say 'after'
+exit
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  raise user c2 return 1
+</code></pre>
+<pre><code class="language-output">h1 3
+caught USER C2
+after
 </code></pre>
 <div class="rule" id="r-instr.catch.deviation.196"><a href="#r-instr.catch.deviation.196">[instr.catch.deviation.196]</a></div>
 <p>A condition that meets a <code>SIGNAL ON ... NAME</code> trap whose label is missing

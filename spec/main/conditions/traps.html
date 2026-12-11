@@ -1217,8 +1217,12 @@ after 3
 <p>When an EXIT inside an internal routine ends the program while a CALL trap is
 pending, the routine of the trap is called before the program ends, as for an
 EXIT in the main program, and it sees the variables of the routine that holds
-the EXIT, with <code>SIGL</code> the line of the EXIT. ooRexx ends the program without
-calling it.</p>
+the EXIT, with <code>SIGL</code> the line of the EXIT. The same holds for an EXIT in the
+text of an INTERPRET in the main program, in an internal routine or in a
+<code>::ROUTINE</code>, where the EXIT ends the routine and the trap is the routine's own;
+an EXIT among the <code>::ROUTINE</code>'s own clauses calls the trap in ooRexx too.
+ooRexx ends the program, or the routine, without calling it, and in the second,
+third and fourth examples prints nothing from the handler.</p>
 <pre><code class="language-rexx">call on notready name h
 say 'start'
 call r
@@ -1231,6 +1235,50 @@ h: say 'handler' condition('c')
 </code></pre>
 <pre><code class="language-output">start
 handler NOTREADY
+</code></pre>
+<pre><code class="language-rexx">call on user c1 name h1
+interpret "exit raiser()"
+exit
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  return
+</code></pre>
+<pre><code class="language-output rc=5">h1 2
+</code></pre>
+<p class="example-status">Exit code 5.</p>
+<pre><code class="language-rexx">call on user c1 name h1
+call r
+say 'not reached'
+exit
+r:
+  interpret "exit raiser()"
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  return
+</code></pre>
+<pre><code class="language-output rc=5">h1 6
+</code></pre>
+<p class="example-status">Exit code 5.</p>
+<pre><code class="language-rexx">call r
+say 'after' result
+exit
+::routine r
+  call on user c1 name h1
+  interpret "exit raiser()"
+  say 'not reached'
+  exit
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  return
+</code></pre>
+<pre><code class="language-output">h1 6
+after 5
 </code></pre>
 <div class="rule" id="r-cond.traps.deviation.190"><a href="#r-cond.traps.deviation.190">[cond.traps.deviation.190]</a></div>
 <p>When a clause raised a condition that a <code>SIGNAL ON</code> trap takes and one that a

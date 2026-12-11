@@ -560,34 +560,20 @@ FAILURE 30
 .commandhandler~deregister('') 93.911
 </code></pre>
 <div class="rule" id="r-class.commandhandler.deregister.sends"><a href="#r-class.commandhandler.deregister.sends">[class.commandhandler.deregister.sends]</a></div>
-<p><code>deregister</code> sends the handler in use <code>==</code> with <code>.nil</code>, and where that answers
-true it raises <code>SYNTAX 98.956</code>, as for a name that is not the name of an
-environment. In the example the handler's <code>==</code> answers
-false while it is registered and true when <code>deregister</code> asks.</p>
-<pre><code class="language-rexx">h = .flip~new
+<p><code>deregister</code> tells an environment that has no handler apart by identity, and
+sends the handler in use no message before it takes it off, as <code>register</code> does
+(<a href="#r-class.commandhandler.deviation.208">Deviation 208</a>). It answers the handler
+it takes off.</p>
+<pre><code class="language-rexx">h = .plain~new
 x = .commandhandler~register('spec_ch_dereg_eq', h)
-h~log = 'sent:'
-h~answer = 1
-signal on syntax name refused
-x = .commandhandler~deregister('spec_ch_dereg_eq')
-say 'not reached'
-exit
-refused: say 'refused' condition('o')~code h~log
-::class flip inherit CommandHandler
-::attribute log
-::attribute answer
-::method init
-  expose log answer
-  log = ''
-  answer = 0
-::method '=='
-  expose log answer
-  log = log '==' arg(1)~string
-  return answer
+say .commandhandler~deregister('spec_ch_dereg_eq') == h
+say .commandhandler~handler('spec_ch_dereg_eq')
+::class plain inherit CommandHandler
 ::method command
   return 0
 </code></pre>
-<pre><code class="language-output">refused 98.956 sent: == The NIL object
+<pre><code class="language-output">1
+The NIL object
 </code></pre>
 <div class="rule" id="r-class.commandhandler.handler"><a href="#r-class.commandhandler.handler">[class.commandhandler.handler]</a></div>
 <p><code>handler(name)</code> answers the handler in use for the environment <code>name</code>, the one
@@ -870,21 +856,21 @@ ECHO 0
 1
 </code></pre>
 <div class="rule" id="r-class.commandhandler.deviation.208"><a href="#r-class.commandhandler.deviation.208">[class.commandhandler.deviation.208]</a></div>
-<p><code>register</code> tells a <code>.nil</code> handler apart by its identity and sends the handler
-no message for it (<a href="#r-class.commandhandler.register.sends">the rule</a>). ooRexx
-first sends the handler <code>==</code> with <code>.nil</code>, and refuses a handler whose <code>==</code>
-answers true with <code>SYNTAX 93.903</code>. <code>deregister</code> sends <code>==</code> with <code>.nil</code> to the
-handler in use and refuses it with <code>SYNTAX 98.956</code> where that answers true
-(<a href="#r-class.commandhandler.deregister.sends">the rule</a>). In the example <code>==</code>
-answers true and logs its argument: the handler is registered, and
-<code>deregister</code> then refuses it.</p>
+<p><code>register</code> and <code>deregister</code> tell a <code>.nil</code> handler apart by its identity and
+send the handler no message for it
+(<a href="#r-class.commandhandler.register.sends">register</a>,
+<a href="#r-class.commandhandler.deregister.sends">deregister</a>).
+ooRexx first sends the handler <code>==</code> with <code>.nil</code> in both: <code>register</code> refuses a
+handler whose <code>==</code> answers true with <code>SYNTAX 93.903</code>, and <code>deregister</code> takes
+such a handler off and then raises <code>SYNTAX 98.956</code>. In the example <code>==</code> answers
+true and logs its argument: the handler is registered and deregistered, and is
+sent nothing. ooRexx refuses the <code>register</code> with <code>SYNTAX 93.903</code>, so the
+example ends there with that error.</p>
 <pre><code class="language-rexx">.environment~log = 'sent:'
 x = .commandhandler~register('spec_ch_dev208', .same~new)
 say 'registered' .commandhandler~handler('spec_ch_dev208')~class~id .environment~log
-signal on syntax name refused
 x = .commandhandler~deregister('spec_ch_dev208')
-exit
-refused: say 'refused' condition('o')~code .environment~log
+say 'deregistered' x~class~id .environment~log
 ::class same inherit CommandHandler
 ::method '=='
   .environment~log = .environment~log '==' arg(1)~string
@@ -893,7 +879,7 @@ refused: say 'refused' condition('o')~code .environment~log
   return 0
 </code></pre>
 <pre><code class="language-output">registered SAME sent:
-refused 98.956 sent: == The NIL object
+deregistered SAME sent:
 </code></pre>
 
                     </main>

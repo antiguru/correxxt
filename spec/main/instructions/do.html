@@ -1351,8 +1351,9 @@ numeric digits 8; do 4294967296; leave; end =&gt; 26.2
 an instance of any other collection class, so that a <code>MAKEARRAY</code> of the subclass
 is used and its answer decides the items. ooRexx uses the items such an
 instance holds and sends it no <code>MAKEARRAY</code>, unlike the subclasses of the other
-collection classes. In the example the subclasses answer other items than they
-hold.</p>
+collection classes. The same holds for a <code>List</code> that <code>enhanced</code> gave a
+<code>MAKEARRAY</code> of its own. In the examples the instances answer other items than
+they hold.</p>
 <pre><code class="language-rexx">do x over .llist~of('held')
   say x
 end
@@ -1371,6 +1372,18 @@ end
 <pre><code class="language-output">makearray sent
 answered
 makearray sent
+answered
+</code></pre>
+<pre><code class="language-rexx">l = .List~enhanced(.methods)
+l~append('held')
+do x over l
+  say x
+end
+::method makearray
+  say 'makearray sent'
+  return .array~of('answered')
+</code></pre>
+<pre><code class="language-output">makearray sent
 answered
 </code></pre>
 

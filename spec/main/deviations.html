@@ -757,12 +757,16 @@ unspecified (<a href="conventions.html#r-conv.error.precedence">the precedence r
 starts, as after the instruction <code>trace ?</code> at the start of a program: the
 question mark turns interactive tracing on and the letter stays <code>N</code>, the
 default. ooRexx answers the null string.</p>
-<h2 id="104-a-pending-call-trap-at-an-exit-in-an-internal-routine"><a class="header" href="#104-a-pending-call-trap-at-an-exit-in-an-internal-routine">104. A pending CALL trap at an EXIT in an internal routine</a></h2>
+<h2 id="104-a-pending-call-trap-at-an-exit-in-an-internal-routine-or-interpret-text"><a class="header" href="#104-a-pending-call-trap-at-an-exit-in-an-internal-routine-or-interpret-text">104. A pending CALL trap at an EXIT in an internal routine or INTERPRET text</a></h2>
 <p>When an EXIT inside an internal routine ends the program while a CALL trap is
 pending, the routine of the trap is called before the program ends, as for an
 EXIT in the main program, and it sees the variables of the routine that holds
-the EXIT, with <code>SIGL</code> the line of the EXIT. ooRexx ends the program without
-calling it.</p>
+the EXIT, with <code>SIGL</code> the line of the EXIT. The same holds for an EXIT in the
+text of an INTERPRET in the main program, in an internal routine or in a
+<code>::ROUTINE</code>, whose EXIT ends the routine with its own trap pending. ooRexx ends
+the program, or the routine, without calling it
+(<a href="conditions/traps.html#r-cond.traps.deviation.104">rule</a>). Ruled by the owner on 2026-12-11, with
+the INTERPRET case (#1353).</p>
 <h2 id="105-access-checks-of-started-messages"><a class="header" href="#105-access-checks-of-started-messages">105. Access checks of started messages</a></h2>
 <p>A message sent with START is checked for PRIVATE and PACKAGE access as the
 same message sent directly by the code that starts it. A method of a class may
@@ -874,7 +878,10 @@ the <code>unknown</code> of a <code>Stem</code>, a <code>VariableReference</code
 <code>StringTable</code> or a <code>Monitor</code>, <code>File~writeLines</code> and <code>File~searchPath</code> with a
 path that is no string) send it <code>request</code>, so an override is used. ooRexx
 sends such an instance neither message and uses the items it holds, unlike the
-subclasses of the other collection classes.</p>
+subclasses of the other collection classes. <code>DO OVER</code> treats a <code>List</code> that
+<code>enhanced</code> gave methods of its own the same way, and ooRexx again uses the
+items it holds (<a href="instructions/do.html#r-instr.do.deviation.118">rule</a>); widened by the owner's
+ruling on 2026-12-11 (#1097).</p>
 <h2 id="119-a-second-cancel-of-an-alarm-or-a-ticker-sends-nothing"><a class="header" href="#119-a-second-cancel-of-an-alarm-or-a-ticker-sends-nothing">119. A second cancel of an Alarm or a Ticker sends nothing</a></h2>
 <p>A notification target of an <code>Alarm</code> or a <code>Ticker</code> is sent <code>cancel</code> once, when
 the alarm or ticker is cancelled while it is waiting; a second <code>cancel</code> of the
@@ -1361,7 +1368,9 @@ no clause and takes no stop, and a TRACE instruction in it is ignored. A method
 that the line starts runs on an activity of its own and is traced as it would
 be in the program. ooRexx traces the routine and stops after its clauses,
 reading a line at each. The ANSI standard (8.2.4) has no tracing while the line
-runs. Ruled by the owner on 2026-11-16 (#758).</p>
+runs. A SIGNAL in such a routine stays in the routine, so the label it reaches
+and the clauses after it run untraced as well, until the routine returns to the
+line (#1531). Ruled by the owner on 2026-11-16 (#758).</p>
 <h2 id="183-built-in-method-arguments-are-read-as-strings"><a class="header" href="#183-built-in-method-arguments-are-read-as-strings">183. Built-in method arguments are read as strings</a></h2>
 <p>The option of <code>Stream</code>'s <code>arrayIn</code>, <code>makeArray</code> and <code>arrayOut</code> is read as a
 string argument, as the option of <code>open</code> is: through its <code>makeString</code> method,
@@ -1508,7 +1517,7 @@ FINALLY clause starts, called from the INTERPRET clause. ooRexx drops them,
 for a CATCH clause and for a FINALLY clause alike, though it runs them where a
 <code>SIGNAL ON</code> trap takes the condition
 (<a href="instructions/interpret.html#r-instr.interpret.deviation.191">rule</a>). Ruled by the owner on 2026-12-03.</p>
-<h2 id="192-an-error-a-call-traps-handler-raises-while-a-catch-clause-encloses-its-clause"><a class="header" href="#192-an-error-a-call-traps-handler-raises-while-a-catch-clause-encloses-its-clause">192. An error a CALL trap's handler raises while a CATCH clause encloses its clause</a></h2>
+<h2 id="192-a-condition-a-call-traps-handler-raises-where-a-catch-would-take-it"><a class="header" href="#192-a-condition-a-call-traps-handler-raises-where-a-catch-would-take-it">192. A condition a CALL trap's handler raises where a CATCH would take it</a></h2>
 <p>An error that a <code>CALL ON</code> handler raises and does not take itself, where a
 block with a CATCH clause encloses the clause that owed the handler, goes past
 a CATCH clause that is starting, through the block's FINALLY clause, to a CATCH
@@ -1520,8 +1529,12 @@ handler had returned. Around a clause that raises a condition, with a
 doesn't drop the handler's error. When the clause raises nothing and the
 handler runs as the clause ends, a CATCH clause around the clause takes the
 error, and ooRexx drops it and goes on with the next clause, with a
-<code>SIGNAL ON SYNTAX</code> trap too (<a href="instructions/catch.html#r-instr.catch.deviation.192">rule</a>). Ruled by the
-owner on 2026-12-03.</p>
+<code>SIGNAL ON SYNTAX</code> trap too (<a href="instructions/catch.html#r-instr.catch.deviation.192">rule</a>). The same
+holds for a condition the handler raises with a RAISE with RETURN where a CATCH
+clause for it encloses the clause: correxxt's CATCH clause takes it, and ooRexx
+drops it, also where a <code>CALL ON</code> trap for it is set. Ruled by the owner on
+2026-12-03, and widened to the conditions a RAISE with RETURN raises on
+2026-12-11 (#1359).</p>
 <h2 id="193-a-hosts-halt-at-a-call-traps-internal-routine-inside-a-catch-halt-block"><a class="header" href="#193-a-hosts-halt-at-a-call-traps-internal-routine-inside-a-catch-halt-block">193. A host's HALT at a CALL trap's internal routine inside a CATCH HALT block</a></h2>
 <p>A request to halt that the host answers at the end of a clause that also
 raised a condition whose <code>CALL ON</code> trap calls an internal routine is raised as
@@ -1591,13 +1604,15 @@ are still owed, ooRexx calls them from the FINALLY clause as it starts, in an
 internal routine and in such a text too, so an EXIT in one raises error 98.953
 and an error one raises ends the clause before its first instruction
 (<a href="instructions/finally.html#r-instr.finally.deviation.200">rule</a>). Ruled by the owner on 2026-12-04.</p>
-<h2 id="201-where-a-call-trap-handlers-raise-of-syntax-is-taken"><a class="header" href="#201-where-a-call-trap-handlers-raise-of-syntax-is-taken">201. Where a CALL trap handler's RAISE of SYNTAX is taken</a></h2>
+<h2 id="201-where-a-condition-a-call-traps-handler-raises-is-taken"><a class="header" href="#201-where-a-condition-a-call-traps-handler-raises-is-taken">201. Where a condition a CALL trap's handler raises is taken</a></h2>
 <p>A SYNTAX that a RAISE with EXIT raises in a <code>CALL ON</code> handler, or in a routine
 it calls, and that no trap of the handler's own takes (one it inherits counts),
 reaches the clause that owed the handler, so the unit's <code>SIGNAL ON SYNTAX</code> trap
 takes it before the unit's next clause runs. ooRexx runs that next clause first
-and reports its line in <code>SIGL</code> (<a href="instructions/raise.html#r-instr.raise.deviation.201">rule</a>). Ruled by
-the owner on 2026-12-04.</p>
+and reports its line in <code>SIGL</code> (<a href="instructions/raise.html#r-instr.raise.deviation.201">rule</a>). The same
+holds for any condition that a RAISE with RETURN raises in a <code>CALL ON</code> handler
+and that a <code>SIGNAL ON</code> trap of the unit takes. Ruled by the owner on 2026-12-04,
+and widened to the conditions a RAISE with RETURN raises on 2026-12-11 (#1361).</p>
 <h2 id="202-the-clause-a-close-error-names-after-the-code-ran-off-its-end"><a class="header" href="#202-the-clause-a-close-error-names-after-the-code-ran-off-its-end">202. The clause a close error names after the code ran off its end</a></h2>
 <p>Where a stream replacement's close error that the owner does not trap is
 reported after the code ran off its end, correxxt names the last clause that
@@ -1672,13 +1687,22 @@ settings at the trap and in the FINALLY clauses on the way to it, unless the
 condition is a <code>SYNTAX</code> that a RAISE instruction raised
 (<a href="instructions/interpret.html#r-instr.interpret.deviation.207">rule</a>). Ruled by the owner on 2026-12-08
 (#1389).</p>
-<h2 id="208-commandhandlerregister-and-a-handlers-"><a class="header" href="#208-commandhandlerregister-and-a-handlers-">208. CommandHandler~register and a handler's <code>==</code></a></h2>
-<p><code>CommandHandler~register</code> tells a <code>.nil</code> handler apart by its identity and
-sends the handler no <code>==</code>. ooRexx sends the handler <code>==</code> with <code>.nil</code> first, so
-an override sees the comparison, and a handler whose <code>==</code> answers true is
-refused with <code>SYNTAX 93.903</code>
+<h2 id="208-commandhandlerregister-deregister-and-a-handlers-"><a class="header" href="#208-commandhandlerregister-deregister-and-a-handlers-">208. CommandHandler~register, deregister and a handler's <code>==</code></a></h2>
+<p><code>CommandHandler~register</code> and <code>deregister</code> tell a <code>.nil</code> handler apart by its
+identity and send the handler no <code>==</code>. ooRexx sends the handler <code>==</code> with <code>.nil</code>
+first, so an override sees the comparison: <code>register</code> refuses a handler whose
+<code>==</code> answers true with <code>SYNTAX 93.903</code>, and <code>deregister</code> takes such a handler
+off and then raises <code>SYNTAX 98.956</code>
 (<a href="classes/commandhandler.html#r-class.commandhandler.deviation.208">rule</a>). Ruled by the owner on
-2026-12-09 (#1457).</p>
+2026-12-09 (#1457), and for <code>deregister</code> on 2026-12-11 (#1510).</p>
+<h2 id="213-an-array-read-from-a-variablereference"><a class="header" href="#213-an-array-read-from-a-variablereference">213. An array read from a VariableReference</a></h2>
+<p>Where an array is read from a <code>VariableReference</code>, it is read from the value of
+the variable: <code>DO OVER</code> a reference iterates the items of the array the variable
+holds, and <code>Method~new</code>, <code>Routine~new</code> and <code>sendWith</code> read their source or
+arguments from it. ooRexx raises <code>SYNTAX 98.913</code> for <code>DO OVER</code>, <code>SYNTAX 93.961</code>
+for <code>Method~new</code> and <code>Routine~new</code>, and <code>SYNTAX 88.913</code> for <code>sendWith</code>
+(<a href="classes/variablereference.html#r-class.variablereference.deviation.213">rule</a>).
+Ruled by the owner on 2026-12-11 (#1097).</p>
 
                     </main>
 
