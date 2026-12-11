@@ -3,7 +3,7 @@ element: "Condition traps"
 kind: concept
 ansi: "8.2.4, 8.4.1"
 rexxref: "Conditions and Condition Traps > Action Taken when a Condition Is Trapped"
-deviations: [64, 75, 104, 190, 195, 198]
+deviations: [64, 75, 104, 198]
 ---
 
 # Condition traps
@@ -293,31 +293,12 @@ a SYNTAX OFF
 ```
 
 r[cond.traps.signal.call]
-When the clause that a SIGNAL trap ends also raised a condition that a [CALL
-trap](r:cond.traps.call) answered, the routine of that trap is called before
-control goes to the label, from that clause: `SIGL` there is its line, and the
-traceback of a condition that the routine raises and that nothing takes ends
-with that clause, as the routine's caller, at its indentation. The SIGNAL
-trap is still `ON` while the routine runs, so an internal routine starts with
-it `ON` as [the scope rule](r:cond.traps.scope) says, and a condition that the
-routine raises and does not take itself reaches the trap as one that the clause
-raised: the trap answers that condition in place of the first. The trap
-becomes `OFF`, and `SIGL` and `RC` are set, when control goes to the label
-after the routine has returned, so the routine sees the `RC` that was there
-before the clause, and the label sees the line of the clause and the `RC` of
-the condition, whatever the routine set. An EXIT in the routine, where it is
-an internal routine, ends the program as any other EXIT does
-([Deviation 190](r:cond.traps.deviation.190)).
-Where the clause leaves a block that
-has a FINALLY clause, the routine is called from that FINALLY clause instead,
-as [the FINALLY page](r:instr.finally.handlers) says, and the trap is `ON`
-there too until the routine has returned. The clause may be one of the text of
-an INTERPRET: the routine is then called from the INTERPRET clause, whose line
-`SIGL` has, before control goes to the label, as the last example shows. Where
-a CATCH or FINALLY clause takes the condition of such a clause instead, the
-routine runs where that clause starts, as for a clause written directly
-([Deviation 191](r:instr.interpret.deviation.191)). The first example writes
-the traceback lines that the error report gives.
+When a clause raises a condition for a CALL trap and then a SIGNAL trap takes
+another condition, control goes to the SIGNAL label immediately. Pending calls
+stay with their activation and run after the first executable clause at that
+label. The handler's `SIGL` names that clause. A handler that raises a further
+condition runs under the trap settings in force after the SIGNAL transfer.
+Where a FINALLY clause intervenes, see [its handlers rule](r:instr.finally.handlers).
 
 ```rexx
 .traceoutput~destination(.echoes~new)
@@ -341,9 +322,10 @@ notready:
 ```
 
 ```output rc=214
-handler 6
-    14 *-*       y = 1/0
-     6 *-*     x = linein('no-such-file.txt') || zz
+not reached
+handler 11
+    14 *-*   y = 1/0
+    11 *-* say 'not reached'
 ```
 
 ```rexx
@@ -365,11 +347,10 @@ notready:
 twice: return arg(1) * 2
 ```
 
-```output
-handler 3
-sigl now 11
-syntax 13 41 13
+```output rc=215
 syntax 3 42 3
+handler 7
+sigl now 11
 ```
 
 ```rexx
@@ -387,9 +368,9 @@ syntax:
   say 'not reached either'
 ```
 
-```output
+```output rc=215
+syntax 3 42 3
 routine
-syntax 3 41 11
 ```
 
 ```rexx
@@ -407,8 +388,8 @@ notready:
 ```
 
 ```output
-handler before
 label 42
+handler 42
 ```
 
 ```rexx
@@ -426,8 +407,8 @@ notready:
 ```
 
 ```output
-handler 3
 syntax 3 42
+handler 7
 ```
 
 r[cond.traps.signal.label]
@@ -625,20 +606,12 @@ after SIGL
 ```
 
 r[cond.traps.call.exit]
-One clause can raise conditions that several CALL traps answer, and their
-routines are called one after the other, in the order the conditions were
-raised. An EXIT in one of them that is an internal routine ends the program,
-or the `::ROUTINE` or method that the clause is in, as an EXIT there would.
-Where the clause is one of the program itself, of a `::ROUTINE` or of a
-method, the routines still to be called for it are called first, and then it
-ends with the value of the last EXIT that ran, or with none where that EXIT
-had none. The trap whose routine exited stays `DELAY` while they run, so it
-answers nothing more. Where the clause is one of an internal routine or of the
-text of an INTERPRET, the routines still to be called for it are not called,
-as the second and third examples show. A clause of a `::ROUTINE` that the
-text of an INTERPRET calls is a clause of that routine, not of the text, so
-the routines still to be called for it are called, as the fourth example
-shows.
+At a clause boundary the pending CALL handlers run in the order HALT, FAILURE,
+ERROR and NOTREADY, followed by USER conditions in the order raised. A handler
+runs in its own activation. Returning resumes the remaining calls. An EXIT
+that ends the trapping activation discards the calls still pending there.
+If the activation owes a FINALLY clause, it runs after the queue is discarded.
+An EXIT in a separately called routine ends that routine.
 
 ```rexx
 address system
@@ -655,9 +628,8 @@ e: say 'e' condition('c') rc
 ```
 
 ```output rc=5
-n NOTREADY
 e ERROR 3
-e again
+n NOTREADY
 ```
 
 ```rexx
@@ -674,6 +646,7 @@ e: say 'e'; return
 ```
 
 ```output rc=5
+e
 n
 ```
 
@@ -689,6 +662,7 @@ e: say 'e'; return
 ```
 
 ```output rc=5
+e
 n
 ```
 
@@ -708,44 +682,13 @@ e: say 'e'; exit 6
 ```
 
 ```output
-n
 e
 interp after 6
 main after 6
 ```
 
 r[cond.traps.call.exit.syntax]
-After an EXIT that [the rule above](r:cond.traps.call.exit) lets stand, a
-SYNTAX error that one of the routines still to be called raises is answered
-first by the traps of that routine, as any error is, and an internal routine
-has the traps it inherited from the activation the EXIT ended among them. An
-error that none of them takes reaches that activation, and so does a RAISE
-SYNTAX with EXIT in an internal routine, which is raised at the level of the
-activation, not in the routine ([the RAISE rule](r:instr.raise.exit)). A
-SIGNAL ON trap of that activation then takes the error and drops it, so that
-the EXIT stands. Where that activation has no such trap, nothing else of it
-takes the error, not even a CATCH there: the error goes on to the caller of
-the `::ROUTINE` or method, whose traps take it as any error that leaves a
-routine, and where the activation is the program itself it ends the program as
-an untrapped error. The three examples below show these three cases.
-
-```rexx
-address system
-call on notready name n
-call on error name e
-signal on syntax
-'exit 3' || left(linein('no-such-file.txt'), 0)
-say 'not reached'
-exit
-syntax: say 'syntax' rc; exit 7
-n: say 'n'; exit 5
-e: say 'e'; raise syntax 41.1; return
-```
-
-```output rc=5
-n
-e
-```
+When a handler raises SYNTAX and an enclosing CATCH takes it, the first clause of the CATCH runs before delivery of any remaining CALL. EXIT from a pending handler ends its activation. A separate routine returns its EXIT result to its caller.
 
 ```rexx
 address system
@@ -762,9 +705,10 @@ n: say 'n'; exit 5
 e: say 'e'; x = 1 + 'a'; return
 ```
 
-```output rc=215
-n
+```output rc=5
 e
+caught 41.1
+n
 ```
 
 ```rexx
@@ -791,9 +735,10 @@ e: say 'e'; y = 1 + 'a'; return
 ```
 
 ```output
-n
 e
-main caught 41.1
+r caught
+n
+main after 5
 ```
 
 r[cond.traps.call.state]
@@ -1322,24 +1267,11 @@ h1 6
 after 5
 ```
 
-r[cond.traps.deviation.190]
-When a clause raised a condition that a `SIGNAL ON` trap takes and one that a
-`CALL ON` trap answered with an internal routine, an EXIT in that routine, in
-an internal routine it calls, or at a label that a trap of the routine moves
-control to, ends the program as an EXIT does anywhere else
-([`r[cond.traps.signal.call]`](r:cond.traps.signal.call)). Where the clause
-leaves no block with a FINALLY clause, control does not reach the label of the
-SIGNAL trap. Where it leaves a block that has a FINALLY clause, the routine is
-called from that clause, and the EXIT raises `SYNTAX 98.953` there
-([the FINALLY page](r:instr.finally.dynamic)), which a trap may take as any
-other error. ooRexx ignores the EXIT in both cases: the routine ends, and
-control goes on to the label of the SIGNAL trap with the condition the clause
-raised, without running the FINALLY clause where there is one. In the first
-example ooRexx prints `syntax 3 42`, and in the second `handler` and
-`syntax 4 42.3` only ([Deviation 190](../deviations.md)). Where the trap's
-routine is a `::routine` or an external routine, an EXIT in it ends only that
-routine, as an EXIT of an external routine does anywhere, and control goes on
-as if the routine had returned; the third example prints the same on both.
+r[cond.traps.signal.pending.finally]
+A SIGNAL transfer completes intervening FINALLY clauses and executes the first
+clause at its label before delivering a CALL already queued at the transfer.
+An EXIT in the internal handler ends the program. An EXIT in a separately
+called routine ends that routine.
 
 ```rexx
 call on notready
@@ -1356,6 +1288,7 @@ notready:
 ```
 
 ```output rc=3
+syntax 3 42
 handler
 ```
 
@@ -1376,11 +1309,10 @@ notready:
   exit 3
 ```
 
-```output
-handler
-syntax 14 98.953
+```output rc=3
 clause
 syntax 4 42.3
+handler
 ```
 
 ```rexx
@@ -1401,20 +1333,112 @@ syntax:
 ```
 
 ```output rc=7
-r
 clause
 syntax 4 42
+r
 ```
 
-r[cond.traps.deviation.195]
+```rexx
+call on notready name fromRoutine
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc condition('o')~code
+  exit
+::routine fromRoutine
+  say 'routine'
+  y = 1 + 'a'
+```
+
+```output rc=215
+clause
+syntax 4 42 42.3
+routine
+```
+
+```rexx
+call on notready
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc condition('o')~code
+  return
+notready:
+  say 'handler' sigl
+  y = 1 + 'a'
+  return
+```
+
+```output rc=215
+clause
+syntax 4 42 42.3
+handler 10
+```
+
+> The trace places the pending handler between the two executable clauses at the SYNTAX label.
+
+```rexx
+.traceoutput~destination(.output)
+call on notready
+signal on syntax
+trace r
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'fin'
+end
+exit
+syntax: say 'sig'; exit
+notready: say 'h'; return
+```
+
+```output
+     5 *-* do
+     6 *-*   x = linein('no-such-file.txt') || (1/0)
+     7 *-* finally
+     8 *-*   say 'fin'
+       >>>     "fin"
+fin
+     9 *-* end
+    11 *-* syntax:
+    11 *-* say 'sig';
+       >>>   "sig"
+sig
+    12 *-*   notready:
+    12 *-*   say 'h';
+       >>>     "h"
+h
+    12 *-*   return
+    11 *-* exit
+```
+
+r[cond.traps.syntax.once]
 A SYNTAX condition that a `SIGNAL ON SYNTAX` trap answered is answered once
-([`r[cond.traps.signal]`](r:cond.traps.signal)). Where an internal `CALL ON`
-handler without PROCEDURE was left by that trap, so that its CALL trap stays
-`DELAY`, and the program later goes back to the clause, which raises the same
-condition for the CALL trap and a SYNTAX condition again, ooRexx answers that
-second SYNTAX condition again at the next EXIT, with the same `SIGL` and code
-([Deviation 195](../deviations.md)). Below, ooRexx goes on to print
-`syntax 3 5 42 42.3` and `end 3`.
+([`r[cond.traps.signal]`](r:cond.traps.signal)). A later EXIT does not take the same condition again.
+
+```rexx
+signal on syntax
+x = 1/0
+syntax: say condition('o')~code
+exit 6
+```
+
+```output rc=6
+42.3
+```
+
+r[cond.traps.handler.error.exit]
+A handler error that escapes the activation terminates it before control can return to the SIGNAL label.
 
 ```rexx
 call on notready name r
@@ -1434,26 +1458,12 @@ r:
   return
 ```
 
-```output
+```output rc=215
 r
-syntax 1 14 41 41.1
-syntax 2 5 42 42.3
-end 2
 ```
 
-r[cond.traps.deviation.198]
-When an error leaves a `CALL ON` handler and a `SIGNAL ON` trap or a CATCH
-clause of an activation the error reaches takes it, the handler has stopped
-running, and
-the CALL trap is `ON` again
-([`r[cond.traps.call.state]`](r:cond.traps.call.state)): a condition raised
-for it later calls the routine again. ooRexx keeps the trap `DELAY` after such
-a handler, so it calls the routine no more until a CALL ON or CALL OFF for the
-condition; for the first example below it prints `r`, `syntax 1 5 41 41.1`,
-`syntax 2 5 42 42.3` and `end 2` ([Deviation 198](../deviations.md)). Where a
-CATCH clause around the clause takes the error, ooRexx also drops the error
-itself and goes on as if the handler had returned, so for the second example
-it prints `r`, `pass 1`, `pass 2` and `end`.
+r[cond.traps.handler.error.untrapped]
+An untrapped handler error ends the activation before another iteration can deliver NOTREADY.
 
 ```rexx
 call on notready name r
@@ -1475,13 +1485,21 @@ r: procedure
   return
 ```
 
-```output
+```output rc=215
 r
-syntax 1 5 41 41.1
-r
-syntax 2 5 41 41.1
-end 2
 ```
+
+r[cond.traps.deviation.198]
+When an error leaves a `CALL ON` handler and a `SIGNAL ON` trap or a CATCH
+clause of an activation the error reaches takes it, the handler has stopped
+running, and
+the CALL trap is `ON` again
+([`r[cond.traps.call.state]`](r:cond.traps.call.state)): a condition raised
+for it later calls the routine again. ooRexx keeps the trap `DELAY` after such
+a handler, so it calls the routine no more until a CALL ON or CALL OFF for the
+condition ([Deviation 198](../deviations.md)). In the loop below,
+r13934 prints `r`, `caught 1 41.1`, `pass 2` and `end`. correxxt also
+calls the handler when the second iteration raises NOTREADY.
 
 ```rexx
 call on notready name r

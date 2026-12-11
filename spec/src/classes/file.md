@@ -448,7 +448,7 @@ r[class.file.separators]
 `pathSeparator` the string that separates the directories of a search path. On
 a Unix-like system they are `/` and `:`. Each is an instance method and a
 class method, and answers the same on both sides, a string. They take no
-argument; one raises `SYNTAX 93.902`. The class methods are the ones of [the
+argument; one raises `SYNTAX 88.922`. The class methods are the ones of [the
 class-side rule](r:class.file.separators.class-side).
 
 ```rexx
@@ -464,14 +464,14 @@ b2: say condition('o')~code
 
 ```output
 / : String
-93.902
-93.902
+88.922
+88.922
 ```
 
 r[class.file.separators.class-side]
 The class methods `separator` and `pathSeparator` answer the same strings as
 the instance methods ([the separators rule](r:class.file.separators)). They
-take no argument; one raises `SYNTAX 93.902`.
+take no argument; one raises `SYNTAX 88.922`.
 
 ```rexx
 say .file~separator .file~pathSeparator
@@ -489,8 +489,8 @@ b2: say condition('o')~code
 / :
 1
 1
-93.902
-93.902
+88.922
+88.922
 ```
 
 r[class.file.iscasesensitive]

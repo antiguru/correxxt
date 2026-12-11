@@ -4,7 +4,7 @@ kind: instruction
 syntax: "INTERPRET expression"
 ansi: "6.3.2.62, 8.3.10"
 rexxref: "Keyword Instructions > INTERPRET"
-deviations: [51, 66, 76, 191, 199, 207]
+deviations: [51, 66, 76, 199]
 ---
 
 # INTERPRET
@@ -576,16 +576,14 @@ say c~code c~stackFrames~items f~type (f~name == .context~package~name)
 16.1 1 PROGRAM 1
 ```
 
-r[instr.interpret.deviation.191]
+r[instr.interpret.pending.handlers]
 A clause of the text of an INTERPRET that raises a condition a CATCH or
 FINALLY clause takes, and conditions that `CALL ON` traps took, owes the
 handlers of those traps as a clause written directly does: they run where the
 CATCH clause starts ([`r[instr.catch.handlers]`](r:instr.catch.handlers)), or
 where the FINALLY clause starts that the block is left through
 ([`r[instr.finally.handlers]`](r:instr.finally.handlers)), called from the
-INTERPRET clause, whose line `SIGL` has. ooRexx does not run them: in the
-first example it prints `caught` only, and in the second `fin` and `caught 42`
-([Deviation 191](../deviations.md)).
+INTERPRET clause, whose line `SIGL` has.
 
 ```rexx
 call on notready
@@ -714,24 +712,28 @@ h2 3
 at lab 3
 ```
 
-r[instr.interpret.deviation.207]
+r[instr.interpret.settings.transfer]
 A TRACE or ADDRESS setting that the text makes stays in force when a condition
 or an EXIT ends the text, as it does when the text ends in any other way ([the
 TRACE setting](r:bif.trace.scope), [the ADDRESS
 setting](r:bif.address.scope.interpret)). A CATCH or FINALLY clause that the
 end of the text runs in the code that holds the INTERPRET, the label that a
 `SIGNAL ON` trap goes to, and the code after them, run with that setting.
-ooRexx puts back the settings from before the INTERPRET in the CATCH and
-FINALLY clauses that the end of the text runs and in the code after a CATCH
-clause. Where a `SIGNAL ON` trap takes the condition, it keeps the text's
-settings at the trap and in the FINALLY clauses on the way to it, as correxxt
-does, unless the condition is a `SYNTAX` that a RAISE instruction raised. So
-ooRexx prints `catch N BAR`, `finally O BAR` and `trap O BAR`. The trapped
-conditions for which it keeps them were checked for `SYNTAX`, `NOVALUE`,
-`NOTREADY` and `LOSTDIGITS` that the language raised, `ERROR` and `FAILURE`
-that a command raised, the error 98.918 of a `RAISE PROPAGATE` with no caller,
-and a condition that THROW raised ([Deviation 207](../deviations.md)). Both
-keep a NUMERIC setting that the text makes.
+
+```rexx
+do
+  interpret "address foo; raise syntax 40.4"
+catch syntax
+  say address()
+end
+```
+
+```output
+FOO
+```
+
+r[instr.interpret.settings.trap]
+The enclosing CATCH, FINALLY and SIGNAL clauses observe the settings established by the interpreted text in the following cases.
 
 ```rexx
 address bar

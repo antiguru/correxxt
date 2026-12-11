@@ -278,6 +278,7 @@ class DATETIME public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMPARA
   instance DAYSINMONTH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance DAYSINYEAR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance ELAPSED private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance ENDOF private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance EUROPEANDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance FULLDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance HASHCODE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
@@ -297,9 +298,12 @@ class DATETIME public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMPARA
   instance OFFSET private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance ORDEREDDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance ORDINALDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance PERIODBOUNDARY private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance SECONDS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance SETSTARTOFWEEK private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance SETTIMESTAMP private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance STANDARDDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  instance STARTOF private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance STRING private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance TICKS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance TIMEOFDAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
@@ -330,9 +334,12 @@ class DATETIME public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMPARA
   class FROMUSADATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class FROMUTCISODATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class FROMWEEKNUMBERDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class LOCALEWEEKSTART private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class MAXDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class MINDATE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class TODAY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
+  class WEEKSTART private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
+  class WEEKSTART= private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
 class DESCENDINGCOMPARATOR public=1 mixin=1 abstract=0 metaclass=CLASS supers=COMPARATOR annotations=- identity=1 env=same
   instance COMPARE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
 class DIRECTORY public=native mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,MAPCOLLECTION annotations=- identity=1 env=same
@@ -412,11 +419,11 @@ class FILE public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMPARABLE,
   instance PARENT private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance PARENTFILE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance PATH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=1 package=0 entry=-
-  instance PATHSEPARATOR private=0 protected=0 guarded=0 abstract=0 constant=1 attribute=0 package=0 entry=-
+  instance PATHSEPARATOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_path_separator
   instance QUALIFYIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_qualify
   instance RENAMETO private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   instance RENAMETOIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_rename
-  instance SEPARATOR private=0 protected=0 guarded=0 abstract=0 constant=1 attribute=0 package=0 entry=-
+  instance SEPARATOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_separator
   instance SETLASTACCESSEDIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_set_last_accessed
   instance SETLASTMODIFIEDIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_set_last_modified
   instance SETREADONLY private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
@@ -431,12 +438,12 @@ class FILE public=1 mixin=0 abstract=0 metaclass=CLASS supers=OBJECT,COMPARABLE,
   class GETSEPARATOR private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_separator
   class ISCASESENSITIVE private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_case_sensitive
   class LISTROOTS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_list_roots
-  class PATHSEPARATOR private=0 protected=0 guarded=0 abstract=0 constant=1 attribute=0 package=0 entry=-
+  class PATHSEPARATOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_path_separator
   class READCHARS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class READLINES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class SEARCHPATH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class SEARCHPATHIMPL private=1 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_search_path_impl
-  class SEPARATOR private=0 protected=0 guarded=0 abstract=0 constant=1 attribute=0 package=0 entry=-
+  class SEPARATOR private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=file_separator
   class TEMPORARYPATH private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class WRITECHARS private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-
   class WRITELINES private=0 protected=0 guarded=1 abstract=0 constant=0 attribute=0 package=0 entry=-

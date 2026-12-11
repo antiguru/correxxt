@@ -288,8 +288,6 @@ const CLASS_ONLY_RECEIVERS: &[&str] = &[
     "file_list_roots",
     "file_search_path_impl",
     "file_temporary_path",
-    "file_separator",
-    "file_path_separator",
     "rexx_create_queue",
     "rexx_delete_queue",
     "rexx_queue_exists",

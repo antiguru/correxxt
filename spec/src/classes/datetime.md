@@ -1068,6 +1068,102 @@ d~weekDay(1) => 93.902
 d~isLeapYear(1) => 93.902
 ```
 
+r[class.datetime.period]
+`startOf(period, shift, timeOption)` and `endOf(period, shift, timeOption)`
+return a DateTime at the start or end of the selected minute, hour, day,
+week, month, quarter, year, decade, century or millennium. The whole-number
+shift defaults to zero and counts periods. For startOf a day and for either boundary of a week or longer, Start takes
+midnight, End takes the last microsecond of the day, and Respect keeps the
+receiver's time. The default is Start for `startOf` and End for `endOf`.
+`setStartOfWeek` changes the receiver's first weekday. A Class scope also
+sets the initial weekday for subsequently created instances. Monday is 1 and
+Sunday is 7. Locale selects the host's first weekday.
+Minute and hour boundaries ignore the time option. The end of a day is
+always its last microsecond. Where the option applies, an empty or invalid
+option raises 40.920. A derived DateTime takes the class default weekday.
+A weekday name is read by its first three letters, with Monday as the
+default when omitted. A scope that does not abbreviate Class selects the
+instance. These three methods accept trailing arguments.
+
+```rexx
+d = .datetime~new(2026, 12, 8, 13, 47, 26, 123456, 0)
+say d~startOf('hour', 1)
+say d~endOf('quarter', -2)
+say d~setStartOfWeek('Thursday') d~startOf('week', , 'Respect')
+say d~startOf('decade', , 'End') d~endOf('decade')
+```
+
+```output
+2026-12-08T14:00:00.000000
+2026-06-30T23:59:59.999999
+4 2026-12-03T13:47:26.123456
+2020-01-01T23:59:59.999999 2029-12-31T23:59:59.999999
+```
+
+```rexx
+d = .datetime~new(2026,12,9,10,30,15,0,0)
+say d~startOf('day',,'End') d~startOf('day',,'Respect')
+say d~endOf('day',,'bad') d~startOf('hour',,'bad')
+say d~setStartOfWeek(4) d~startOf('week') d~startOf('day')~startOf('week')
+say d~addDays(0)~startOf('week')
+say d~setStartOfWeek('MONXYZ','bogus','extra') d~setStartOfWeek()
+say d~startOf('minute',,'bad','extra') d~endOf('minute',,'bad','extra')
+do x over .array~of("d~startOf('day',,'bad')","d~startOf('day',,'')","d~setStartOfWeek('Mo')")
+  do
+    interpret x
+  catch syntax
+    say condition('o')~code
+  end
+end
+```
+
+```output
+2026-12-09T23:59:59.999999 2026-12-09T10:30:15.000000
+2026-12-09T23:59:59.999999 2026-12-09T10:00:00.000000
+4 2026-12-03T00:00:00.000000 2026-12-07T00:00:00.000000
+2026-12-07T00:00:00.000000
+1 1
+2026-12-09T10:30:00.000000 2026-12-09T10:30:59.999999
+40.920
+40.920
+88.916
+```
+
+> A numeric weekday accepted as whole is stored at the setter's precision.
+> The setter returns the supplied value. Class scope gives new instances the
+> same rounded weekday.
+
+```rexx
+d = .datetime~new(2026, 12, 9)
+do start over .array~of(7.000000001, 7.0000000001, 6.9999999999, 1.000000001, -
+    4.0000000004, 5.00000000000000000001, 4)
+  say d~setStartOfWeek(start) d~startOf('week')~standardDate d~endOf('week')~standardDate
+end
+say d~setStartOfWeek(4, 'Class')
+say d~setStartOfWeek(1.000000001, 'Class')
+e = .datetime~new(2026, 12, 9)
+say e~startOf('week')~standardDate e~endOf('week')~standardDate
+do
+  d~setStartOfWeek(-1.5)
+catch syntax
+  say condition('o')~code
+end
+```
+
+```output
+7.000000001 20261206 20261212
+7.0000000001 20261206 20261212
+6.9999999999 20261206 20261212
+1.000000001 20261207 20261213
+4.0000000004 20261203 20261209
+5.00000000000000000001 20261204 20261210
+4 20261203 20261209
+4
+1.000000001
+20261207 20261213
+88.916
+```
+
 r[class.datetime.isoweek]
 The ISO 8601 week of a day is numbered by the week that holds the Thursday of
 it. `weekNumber` answers the number of the week, 1 to 53, `weekNumberYear` the

@@ -2522,7 +2522,7 @@ impl Interp {
         // directly, and run where that condition is taken: before control
         // goes to a SIGNAL trap's label (`r[cond.traps.signal.call]`), or
         // where the CATCH or FINALLY clause that takes it starts
-        // (`r[instr.interpret.deviation.191]`). A `RETURN` in the text ends
+        // (`r[instr.interpret.pending.handlers]`). A `RETURN` in the text ends
         // the INTERPRET clause's own activation, and a `SIGNAL` goes to its
         // label, and in both the clause's boundary delivers it first. One
         // left when the fragment ends by `EXIT` dies with it, as every
@@ -2953,6 +2953,20 @@ impl Interp {
         // The check runs only when the boundary has something to do.
         let outcome = match &instruction.kind {
             InstructionKind::Do(_) | InstructionKind::Loop(_) | InstructionKind::Iterate { .. } => {
+                self.leave_clause_without_boundary(entry.entry, ran)
+            }
+            // Labels and the CATCH header precede the executable clause
+            // that delivers calls postponed by a transfer.
+            InstructionKind::Label { .. }
+            | InstructionKind::Catch(_)
+            | InstructionKind::Finally { .. }
+                if !self.clause_exits
+                    && self.activity.pending_traps.iter().any(|pending| {
+                        pending.activation == self.activation().id
+                            && pending.fragment_depth == self.activity.fragment_depth
+                            && pending.boundary == crate::TrapBoundary::AfterTransfer
+                    }) =>
+            {
                 self.leave_clause_without_boundary(entry.entry, ran)
             }
             InstructionKind::Leave { name }

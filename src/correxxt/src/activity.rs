@@ -1258,7 +1258,7 @@ impl Activity {
             description: _,
             object,
             activation: _,
-            queued_during_delivery: _,
+            boundary: _,
             request: _,
             polled: _,
             fragment_depth: _,

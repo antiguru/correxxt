@@ -4099,7 +4099,11 @@ impl Interp {
                     description,
                     object: Some(object),
                     activation: owner,
-                    queued_during_delivery: owner == running,
+                    boundary: if owner == running {
+                        crate::TrapBoundary::Later
+                    } else {
+                        crate::TrapBoundary::Current
+                    },
                     request: false,
                     polled: false,
                     fragment_depth: self.activity.fragment_depth,
@@ -4384,7 +4388,7 @@ fn request_halt(
         description,
         object: description_is_nil.then_some(ObjRef::NIL),
         activation,
-        queued_during_delivery: true,
+        boundary: crate::TrapBoundary::Later,
         request: true,
         polled,
         fragment_depth: target.fragment_depth,

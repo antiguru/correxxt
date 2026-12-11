@@ -3,7 +3,7 @@ element: FINALLY
 kind: instruction
 syntax: "DO ... [CATCH ...]... [FINALLY [instructions]] END [name]"
 rexxref: "CATCH and FINALLY Blocks > FINALLY Clauses"
-deviations: [187, 188, 194, 200]
+deviations: [187, 188, 209]
 ---
 
 # FINALLY
@@ -454,30 +454,11 @@ done
 ```
 
 r[instr.finally.handlers]
-Where the clause that a condition leaves the block from also raised conditions
-that `CALL ON` traps took, their handlers run when the FINALLY clause starts,
-before its first instruction, in the order the conditions were raised, as they
-would at the end of that clause. They are called from the FINALLY clause: an
-EXIT in one raises `SYNTAX 98.953` (`r[instr.finally.dynamic]`, [Deviation
-190](r:cond.traps.deviation.190)), and a
-condition one raises replaces the one the block is left for. The traceback of
-such a condition that nothing takes ends with the clause the block is left
-from, as the handler's caller, at the indentation of the instructions of the
-FINALLY clause. A `SIGNAL ON` trap that takes the condition the block is left
-for is still `ON` while they run, as it is where the clause leaves no FINALLY
-clause (`r[cond.traps.signal.call]`): an internal routine starts with it `ON`,
-and a condition that one of them raises and does not take itself reaches it as
-one the FINALLY clause raised. The trap answers that condition, which ends the
-FINALLY clause before its first instruction, with `SIGL` the line of the
-clause the block is left from. The trap goes off once they have all returned,
-before the first instruction of the FINALLY clause
-(`r[instr.finally.replace]`). The second example's routine raises an error
-that the trap takes; in the third, the handler's own copy of the trap takes
-the handler's error, and the trap of the program the condition the block is
-left for, after the FINALLY clause has run. The trap that waits goes off as
-well where another trap takes a routine's condition: in the fourth example,
-`SIGNAL ON HALT` takes the routine's `HALT`, and the error at its label is not
-trapped.
+When a failing clause leaves a block with pending CALL handlers, the FINALLY
+clause is traced first. If a SIGNAL trap takes the condition, the pending
+handlers wait until the first executable clause at its label has run.
+Without a SIGNAL transfer the handlers run before the first FINALLY
+instruction. The failed clause is then the handler's caller in a traceback.
 
 ```rexx
 call on notready
@@ -497,78 +478,35 @@ handler 3
 clause
 ```
 
-```rexx
-call on notready name fromRoutine
-signal on syntax
-do
-  x = linein('no-such-file.txt') || (1/0)
-finally
-  say 'clause'
-end
-exit
-syntax:
-  say 'syntax' sigl rc condition('o')~code
-  exit
-::routine fromRoutine
-  say 'routine'
-  y = 1 + 'a'
-```
-
-```output
-routine
-syntax 4 41 41.1
-```
+> If the ERROR handler fails before any EXIT, FINALLY starts with an error
+> pending. The NOTREADY handler's EXIT then raises 98.953 on both interpreters.
 
 ```rexx
-call on notready
-signal on syntax
 do
-  x = linein('no-such-file.txt') || (1/0)
-finally
-  say 'clause'
+  call r
+catch syntax
+  say 'main caught' condition('o')~code
 end
 exit
-syntax:
-  say 'syntax' sigl rc condition('o')~code
-  return
-notready:
-  say 'handler' sigl
-  y = 1 + 'a'
-  return
-```
-
-```output
-handler 4
-syntax 14 41 41.1
-clause
-syntax 4 42 42.3
-```
-
-```rexx
-call on notready name r
-signal on syntax
-signal on halt
-do
-  x = linein('no-such-file.txt') || (1/0)
-finally
-  say 'clause'
-end
-exit
-syntax:
-  say 'syntax' sigl rc
-  exit
-halt:
-  say 'halt' sigl condition('c')
-  say 'next' 1/0
-  exit
 ::routine r
-  say 'r'
-  raise halt
+address system
+call on notready name n
+call on error name e
+do
+  'exit 3' || left(linein('no-such-file.txt'), 0)
+  say 'not reached'
+finally
+  say 'fin'
+end
+return
+n: say 'n'; exit 5
+e: say 'e'; y = 1 + 'a'; return
 ```
 
-```output rc=214
-r
-halt 5 HALT
+```output
+e
+n
+main caught 98.953
 ```
 
 r[instr.finally.replace]
@@ -792,6 +730,29 @@ inner clause
 interpret "do; return; finally; say 'inner clause'; end" => 98.953
 ```
 
+> A NOTREADY handler queued inside FINALLY cannot leave it with EXIT. Its
+> EXIT raises 98.953 before the second cleanup instruction can run.
+
+```rexx
+call on notready name n
+signal on syntax
+do
+  x = 1/0
+finally
+  say 'cleanup-1'
+  y = linein('no-such-file.txt')
+  say 'cleanup-2'
+end
+exit
+syntax: say 'syntax' sigl rc; exit
+n: say 'n'; exit 5
+```
+
+```output rc=158
+cleanup-1
+n
+```
+
 ## Tracing
 
 r[instr.finally.trace]
@@ -801,11 +762,9 @@ the block is traced when the clause reaches it. A loop traces its END after
 each iteration and its header once more for the test that ends it, as without
 the clause, and then the FINALLY. In interactive tracing, the program does not
 pause after the FINALLY itself, only after the instructions of its clause.
-Where the clause the block is left from queued `CALL ON` handlers
-(`r[instr.finally.handlers]`), the FINALLY clause is traced before they run,
-unless a `SIGNAL ON` trap took the condition the block is left for: the
-handlers then run first, as at the end of any clause, and the FINALLY clause
-is traced after them, on the way to the trap's label.
+The FINALLY clause is traced before pending handlers run. When a SIGNAL
+trap takes the condition, the first instruction is traced and executed
+before the handler runs (see [pending handlers](r:instr.finally.handlers)).
 
 ```rexx
 .traceoutput~destination(.output)
@@ -877,44 +836,6 @@ fin
 caught
     12 *-* end
     13 *-* exit
-```
-
-> With a `SIGNAL ON SYNTAX` trap, the handler runs before the FINALLY clause
-> is traced.
-
-```rexx
-.traceoutput~destination(.output)
-call on notready
-signal on syntax
-trace r
-do
-  x = linein('no-such-file.txt') || (1/0)
-finally
-  say 'fin'
-end
-exit
-syntax: say 'sig'; exit
-notready: say 'h'; return
-```
-
-```output
-     5 *-* do
-     6 *-*   x = linein('no-such-file.txt') || (1/0)
-    12 *-*     notready:
-    12 *-*     say 'h';
-       >>>       "h"
-h
-    12 *-*     return
-     7 *-* finally
-     8 *-*   say 'fin'
-       >>>     "fin"
-fin
-     9 *-* end
-    11 *-* syntax:
-    11 *-* say 'sig';
-       >>>   "sig"
-sig
-    11 *-* exit
 ```
 
 ## Deviations
@@ -1112,17 +1033,8 @@ clause
      8 *-* end
 ```
 
-r[instr.finally.deviation.194]
-A condition that a `CALL ON` handler run as a FINALLY clause starts raises,
-and that neither the handler nor the `SIGNAL ON` trap still on for the
-condition the block is left for takes, goes on as one the FINALLY clause
-raised ([the handlers rule](r:instr.finally.handlers),
-[Deviation 194](../deviations.md)): here nothing takes the handler's error, so
-it ends the program. ooRexx drops the error, whether the handler is a
-`::routine` or an internal routine: the handler ends at it, and the trap
-answers the condition the block is left for, with `SIGL` the line of the
-clause the block is left from. Where the clause leaves no FINALLY clause, both
-end the program with the error.
+r[instr.finally.handler.after.novalue]
+With a SIGNAL ON NOVALUE trap, a queued handler runs after FINALLY and the first clause at the NOVALUE label. Its untrapped error ends the activation.
 
 ```rexx
 call on notready name r
@@ -1140,33 +1052,18 @@ novalue: say 'novalue' sigl; exit
 ```
 
 ```output rc=215
+clause
+novalue 4
 r
 ```
 
-r[instr.finally.deviation.200]
-An EXIT in a `CALL ON` handler that a clause of the block owes leaves the
-block as an EXIT in the clause would, so the FINALLY clause runs, after the
-handlers still to be called for the clause where the program, `::ROUTINE` or
-method goes on to call them
-([`r[cond.traps.call.exit]`](r:cond.traps.call.exit)), and the EXIT completes
-when it reaches its END, with the value of the last EXIT that ran: the first
-example below ends with code 6. Where one of those handlers raises an error
-that the activation does not take, the FINALLY clause runs before the error
-goes on to the caller, or ends the program in the main program,
-([`r[cond.traps.call.exit.syntax]`](r:cond.traps.call.exit.syntax)), as the
-second example shows. Where no handler is still to be called, ooRexx does the
-same. Where one is, it calls the rest from the FINALLY clause as it starts, as
-for a condition that leaves the block
-([the handlers rule](r:instr.finally.handlers)), so an EXIT in one raises
-`SYNTAX 98.953` and an error one raises ends the FINALLY clause before its
-first instruction: for the first example it prints `n` and `e` and ends with
-error 98.953, and for the second it prints `n`, `e` and `main caught 41.1`. In
-an internal routine, or where the whole block is in the text of an INTERPRET,
-the rest are not called, and the FINALLY clause runs before the EXIT ends the
-program, as the third and fourth examples show; ooRexx calls the rest there
-too, as the FINALLY clause starts, and ends with error 98.953
-([Deviation 200](../deviations.md)). Where the block is around the INTERPRET
-clause, the rest are not called and the FINALLY clause runs, on both.
+r[instr.finally.handler.exit.queue]
+When a CALL handler executes EXIT, the activation discards its remaining
+queued calls and runs its FINALLY. In the first example both ERROR and
+NOTREADY are queued. Classic condition priority selects ERROR first.
+Its handler `e` executes `EXIT 6`. The NOTREADY handler `n` never runs,
+so FINALLY prints `fin` and the program exits with 6. The same discard
+applies in separate routines, methods, internal routines, and INTERPRET.
 
 ```rexx
 address system
@@ -1185,7 +1082,6 @@ e: say 'e'; exit 6
 ```
 
 ```output rc=6
-n
 e
 fin
 ```
@@ -1208,15 +1104,13 @@ finally
   say 'fin'
 end
 return
-n: say 'n'; exit 5
-e: say 'e'; y = 1 + 'a'; return
+n: say 'n'; y = 1 + 'a'; return
+e: say 'e'; exit 5
 ```
 
 ```output
-n
 e
 fin
-main caught 41.1
 ```
 
 ```rexx
@@ -1238,8 +1132,8 @@ n: say 'n'; exit 5
 e: say 'e'; exit 6
 ```
 
-```output rc=5
-n
+```output rc=6
+e
 fin
 ```
 
@@ -1254,7 +1148,109 @@ n: say 'n'; exit 5
 e: say 'e'; exit 6
 ```
 
-```output rc=5
-n
+```output rc=6
+e
 fin
+```
+
+> The last EXIT result is also returned from a method after its FINALLY runs.
+
+```rexx
+say .worker~new~run
+exit
+::class worker
+::method run
+address system
+call on notready name n
+call on error name e
+do
+  'exit 3' || left(linein('no-such-file.txt'), 0)
+  say 'not reached'
+finally
+  say 'fin'
+end
+say 'after'
+exit
+n: say 'n'; exit 5
+e: say 'e'; exit 6
+```
+
+```output
+e
+fin
+6
+```
+
+r[instr.finally.deviation.209]
+When a pending CALL handler runs as a separate routine from a FINALLY clause
+and raises HALT or USER, an enclosing SIGNAL trap takes the new condition at
+once. Its SIGL names the clause that called the handler. When an already-queued
+handler runs between clauses and raises HALT, SIGL names the executable clause
+just completed, including when a SIGNAL label was reached through FINALLY. See [Deviation 209](../deviations.md).
+
+> The NOTREADY call is first queued inside FINALLY. r13934 prints the second
+> cleanup marker and reports SIGL 9.
+
+```rexx
+call on notready name pending
+signal on syntax name original
+signal on user test name fresh
+do
+ x=1/0
+finally
+ say 'cleanup-1'
+ x=linein('absent.file')
+ say 'cleanup-2'
+end
+exit 12
+original:
+ say 'original-first' condition('c') sigl
+ say 'original-second'
+ exit 13
+fresh:
+ say 'new-trap' condition('c') sigl
+ exit 14
+::routine pending
+ say 'handler' condition('c') sigl
+ raise user test
+```
+
+```output rc=14
+cleanup-1
+handler  SIGL
+new-trap USER TEST 8
+```
+
+> A handler delivered after the first clause of the original SIGNAL label also
+> attributes a fresh HALT to the clause just completed. Removing the protected
+> block while preserving line numbers gives the same SIGL on each interpreter:
+> 11 on correxxt and 12 on r13934. Line 12 is the following EXIT.
+
+```rexx
+call on notready name r
+signal on syntax
+signal on halt
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc
+  exit
+halt:
+  say 'halt' sigl condition('c')
+  say 'next' 1/0
+  exit
+::routine r
+  say 'r'
+  raise halt
+```
+
+```output rc=214
+clause
+syntax 5 42
+r
+halt 11 HALT
 ```

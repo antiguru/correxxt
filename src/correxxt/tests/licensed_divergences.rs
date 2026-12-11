@@ -41,6 +41,14 @@ struct LicensedDivergence {
 /// with the transcript its row records.
 const LICENSED_DIVERGENCES: &[LicensedDivergence] = &[
     LicensedDivergence {
+        name: "raise-at-trace-stop",
+        program: include_str!("../../../corpus/lang/debug_pause_halt_line.rex"),
+        exit_code: 0,
+        stderr: "",
+        oracle_stdout: include_str!("data/debug_pause_halt_line.oracle.out"),
+        crate_stdout: include_str!("data/debug_pause_halt_line.crate.out"),
+    },
+    LicensedDivergence {
         name: "driven-collection-reaches-a-new-object",
         // Eight padding clauses, one short of the nine allocations that reach
         // the oracle's threshold. The padding is the only thing that may sit
@@ -500,4 +508,84 @@ fn the_deviations_table_and_this_table_name_the_same_divergences() {
          run; a name only on the right is a witness for a divergence nothing licenses.",
         support::deviations::TABLE
     );
+}
+
+/// Start each late trace-prompt example at its own input queue so an earlier
+/// condition cannot terminate the oracle before the input is read.
+#[test]
+fn late_trace_pause_cases_run_independently() {
+    let source = include_str!("../../../corpus/lang/debug_pause_halt_line.rex");
+    let (main, routines) = source.split_once("\nexit\ninner:").unwrap();
+    let oracle = locate();
+    for (label, caller, expected, upstream) in [
+        (
+            "ri",
+            "say 'ri returned'",
+            "[read 1: trace off; call r]\nri caught 4\nri returned 3\n",
+            "[read 1: trace off; call r]\nri caught 4\nri returned 3\n",
+        ),
+        (
+            "rf",
+            "call rf\n",
+            "[read 1: raise halt]\nrf finally\nrf failed 4\n",
+            "[read 1: raise halt]\nerror 4\nerror 4.1\nrf not done\nrf finally\n",
+        ),
+        (
+            "mf",
+            "say 'mf returned'",
+            "[read 1: raise nomethod]\nmf finally\nmf returned mf trapped 97\n",
+            "[read 1: raise nomethod]\nerror 97\nerror 97.5\nmf not done\nmf finally\nmf returned mf not trapped\n",
+        ),
+        (
+            "rx",
+            "say 'rx returned'",
+            "[read 1: raise halt]\nrx finally\nrx returned rx trapped 41\n",
+            "[read 1: raise halt]\nerror 4\nerror 4.1\nrx not done\nrx finally\nrx returned rx trapped 41\n",
+        ),
+        (
+            "rn",
+            "say 'rn returned'",
+            "[read 1: raise halt]\nrn inner finally\nrn outer finally\nrn returned rn trapped 4\n",
+            "[read 1: raise halt]\nerror 4\nerror 4.1\nrn not done\nrn inner finally\nrn outer finally\nrn returned rn not trapped\n",
+        ),
+    ] {
+        let input = main
+            .split("\n.debuginput~destination")
+            .find(|part| part.contains(caller))
+            .unwrap();
+        let program = format!(
+            ".traceoutput~destination(.sh~new)\n.debuginput~destination{input}\nexit\ninner:{routines}"
+        );
+        let path = fresh_run_dir(label).join("case.rex");
+        fs::write(&path, program).unwrap();
+        let ours = run_crate(&path);
+        let theirs = oracle.run(&path);
+        assert_eq!(ours.stdout, expected.as_bytes(), "{label}");
+        assert_eq!(theirs.stdout, upstream.as_bytes(), "{label}");
+        assert!(
+            ours.stderr.is_empty() && theirs.stderr.is_empty(),
+            "{label}"
+        );
+        assert_eq!(wrapped_exit_code(ours.exit_code), 0, "{label}");
+        assert_eq!(theirs.expect_exit_code(), 0, "{label}");
+    }
+}
+
+/// The same between-clause transfer as the post-FINALLY example of
+/// r[instr.finally.deviation.209], with no protected block.
+#[test]
+fn a_pending_handler_attributes_halt_to_the_completed_clause() {
+    let source = "call on notready name r\nsignal on syntax\nsignal on halt\n\n\
+        x = linein('no-such-file.txt') || (1/0)\n\n\n\nexit\nsyntax:\n\
+        say 'syntax' sigl rc\nexit\nhalt:\nsay 'halt' sigl condition('c')\nexit\n\
+        ::routine r\nsay 'r'\nraise halt\n";
+    let path = fresh_run_dir("pending-halt-sigl").join("case.rex");
+    fs::write(&path, source).unwrap();
+    let ours = run_crate(&path);
+    let theirs = locate().run(&path);
+    assert_eq!(ours.stdout, b"syntax 5 42\nr\nhalt 11 HALT\n");
+    assert_eq!(theirs.stdout, b"syntax 5 42\nr\nhalt 12 HALT\n");
+    assert!(ours.stderr.is_empty() && theirs.stderr.is_empty());
+    assert_eq!(wrapped_exit_code(ours.exit_code), 0);
+    assert_eq!(theirs.expect_exit_code(), 0);
 }

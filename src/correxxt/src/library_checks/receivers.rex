@@ -48,7 +48,7 @@ do e over 'correxxt_file_string', 'file_qualify', 'file_exists', 'file_isFile', 
     'file_isHidden', 'file_length', 'file_can_read', 'file_can_write', 'this_file_case_sensitive', -
     'file_get_last_modified', 'file_get_last_accessed', 'file_list', 'file_delete_directory', -
     'file_delete_file', 'file_make_dir', 'file_set_read_only', 'file_set_writable', 'file_rename', -
-    'file_set_last_modified', 'file_set_last_accessed'
+    'file_set_last_modified', 'file_set_last_accessed', 'file_separator', 'file_path_separator'
   a = make('FILE', .fa); b = makeu('FILE'); call t e, a, b
 end
 
@@ -204,6 +204,10 @@ syntax: return 'SYNTAX' condition('o')~code
   return self~correxxt_string('abc')
 ::method 'E.file_qualify'
   return self~qualifyImpl(.fb)~right(5)
+::method 'E.file_separator'
+  return self~separator
+::method 'E.file_path_separator'
+  return self~pathSeparator
 ::method 'E.file_exists'
   return self~existsImpl(.fb)
 ::method 'E.file_isFile'

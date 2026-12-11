@@ -1116,7 +1116,7 @@ impl Interp {
                     description: held.description.clone(),
                     object: Some(object),
                     activation: self.activation().id,
-                    queued_during_delivery: false,
+                    boundary: crate::TrapBoundary::Current,
                     request: false,
                     polled: false,
                     fragment_depth: self.activity.fragment_depth,

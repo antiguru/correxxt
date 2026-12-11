@@ -306,7 +306,8 @@ unreadable:
 -- r[class.datetime.new.init-again]. The count of the arguments picks the form;
 -- the argument types and conversions follow r[class.datetime.sends.new].
 ::method init
-  expose stamp zone
+  expose stamp zone weekStart
+  weekStart = .DateTime~weekStart
   numeric digits 18
   count = arg()
   if count > 8 then raise syntax 93.902 array(8)
@@ -471,6 +472,131 @@ whole: procedure
   use strict arg
   numeric digits 18
   return self~daySeconds * 1000000 + self~microseconds
+
+-- r[class.datetime.period]
+::attribute weekStart class private get
+  expose weekStart
+  if \var('WEEKSTART') then weekStart = 1
+  return weekStart
+::attribute weekStart class private set
+
+::method setStartOfWeek
+  expose weekStart
+  use arg start = 1, scope = 'Instance'
+  upperStart = translate(start)
+  if upperStart == 'LOCALE' then first = .DateTime~localeWeekStart
+  else if datatype(start, 'W') then first = start
+  else first = wordpos(left(upperStart, 3), 'MON TUE WED THU FRI SAT SUN')
+  if first < 0 | first > 7 | (first = 0 & \datatype(start, 'W')) then
+    raise syntax 88.916 array(1, 'weekday name, number or Locale', start)
+  weekStart = +first
+  if abbrev('CLASS', translate(scope), 1) then .DateTime~weekStart = weekStart
+  return first
+
+::method localeWeekStart class private
+  expose localeDay
+  if var('LOCALEDAY') then return localeDay
+  platform = translate(word(SysVersion(), 1))
+  select
+    when platform == 'WINDOWS' then do
+      address system 'powershell -NoProfile -Command "[int][cultureinfo]::CurrentCulture.DateTimeFormat.FirstDayOfWeek"' with output stem answer. error stem errors.
+      if rc \= 0 | answer.0 = 0 then raise syntax 48.002
+      day = answer.1
+      if \datatype(day, 'W') then raise syntax 48.002
+      if day = 0 then day = 7
+    end
+    when platform == 'DARWIN' then do
+      command = "osascript -l JavaScript -e 'ObjC.import(" || '"Foundation"' || "); $.NSCalendar.currentCalendar.firstWeekday'"
+      address system command with output stem answer. error stem errors.
+      if rc \= 0 | answer.0 = 0 then raise syntax 48.002
+      if \datatype(answer.1, 'W') then raise syntax 48.002
+      day = (answer.1 + 5) // 7 + 1
+    end
+    otherwise do
+      address system 'locale -k LC_TIME' with output stem answer. error stem errors.
+      if rc \= 0 then raise syntax 48.002
+      do i = 1 to answer.0
+        parse var answer.i key '=' value
+        if key == 'week-1stday' then anchor = value
+        if key == 'first_weekday' then ordinal = value
+      end
+      if \var('ANCHOR') | \var('ORDINAL') then raise syntax 48.002
+      day = (date('B', anchor, 'S') + ordinal - 1) // 7 + 1
+    end
+  end
+  if day < 1 | day > 7 then raise syntax 48.002
+  localeDay = day
+  return day
+
+::method startOf
+  use arg period = '', shift = 0, timeOption = 'Start'
+  return self~periodBoundary(period, shift, timeOption, 0)
+
+::method endOf
+  use arg period = '', shift = 0, timeOption = 'End'
+  return self~periodBoundary(period, shift, timeOption, 1)
+
+::method periodBoundary private
+  expose stamp zone weekStart
+  use strict arg period, shift, timeOption, ending
+  numeric digits 18
+  if \var('STAMP') then parse value 0 0 with stamp zone
+  if \var('WEEKSTART') then weekStart = .DateTime~weekStart
+  unit = translate(period)
+  if ending then operation = 'endOf'
+  else operation = 'startOf'
+  if \datatype(shift, 'W') then raise syntax 88.903 array(operation'_shift', shift)
+  daySize = 86400000000
+  days = stamp % daySize
+  limit = 3652059 * daySize
+  size = 0
+  select
+    when abbrev('MINUTE', unit, 3) then size = 60000000
+    when abbrev('HOUR', unit, 1) then size = 3600000000
+    when abbrev('DAY', unit, 1 + ending) then size = daySize
+    when abbrev('WEEK', unit, 1) then size = 7 * daySize
+    when abbrev('MONTH', unit, 2) then months = 1
+    when abbrev('QUARTER', unit, 1) then months = 3
+    when abbrev('YEAR', unit, 1) then months = 12
+    when abbrev('DECADE', unit, 2) then months = 120
+    when abbrev('CENTURY', unit, 1) then months = 1200
+    when abbrev('MILLENNIUM', unit, 3) then months = 12000
+    otherwise raise syntax 88.916 array('period', 'calendar period', period)
+  end
+  if abs(shift) > 5258966400 then signal outside
+  if size = 0 then do
+    serial = self~year * 12 + self~month - 1
+    serial = (serial % months + shift + ending) * months
+    if serial = 120000 & ending then days = 3652059
+    else do
+      year = serial % 12
+      if year < 1 | year > 9999 then signal outside
+      month = serial // 12 + 1
+      days = date('B', right(year, 4, 0) || right(month, 2, 0) || '01', 'S')
+    end
+    days -= ending
+    count = days * daySize
+  end
+  else if size < daySize then
+    count = (stamp % size + shift + ending) * size - ending
+  else do
+    if size = 7 * daySize then days -= (self~weekDay - weekStart + 7) // 7
+    count = days * daySize + (shift + ending) * size - ending * daySize
+  end
+  if size = 0 | size >= daySize then do
+    option = translate(timeOption)
+    select
+      when ending & size == daySize then count += daySize - 1
+      when abbrev('START', option, 1) then nop
+      when abbrev('END', option, 1) then count += daySize - 1
+      when abbrev('RESPECT', option, 1) then count += stamp // daySize
+      otherwise raise syntax 40.920 array('StartOf/EndOf', 'TimeOption', 'Respect, Start or End', timeOption)
+    end
+  end
+  if count < 0 | count >= limit then signal outside
+  return self~class~new(count, self~offset)
+outside:
+  raise syntax 88.917 array(2, 'period shift outside the DateTime range')
 
 -- r[class.datetime.calendar]
 ::method weekDay

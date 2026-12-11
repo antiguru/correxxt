@@ -1969,7 +1969,7 @@ the native stack overflows. The same loop through Rexx code
 This crate raises 11.1 (`r[class.object.native-recursion]`). No upstream
 ticket.
 
-At r13878 it still crashes: SIGSEGV, rc 139, stdout and stderr empty, 3 of 3
+Recorded on r13878 (not rerun on r13934): SIGSEGV, rc 139, stdout and stderr empty, 3 of 3
 from fresh directories on an r13878 build under the standard wrapper's
 `ulimit -v`, `memcap 8G` and `timeout 20`.
 
@@ -2018,7 +2018,7 @@ program finishes and the caller traps 40.1 (measured once, in the #1425
 review). Found while reviewing #1409. This crate writes `close failed` and the
 caller traps USER DONE (`r[env.security.stream.close.kept]`). No upstream ticket.
 
-At r13878 it still aborts: rc 134 after `close failed` and the same message, 3
+Recorded on r13878 (not rerun on r13934): rc 134 after `close failed` and the same message, 3
 of 3 from fresh directories on an r13878 build under the standard wrapper's
 `ulimit -v`, `memcap 8G` and `timeout 20`.
 
@@ -2050,7 +2050,7 @@ and ends with rc 0 (`r[class.message.start.report]`,
 `a_notifier_failing_in_a_started_activity_replaces_its_failure` pins it. Cause
 not investigated; no upstream ticket.
 
-At r13878 it still crashes: SIGSEGV, rc 139, 3 of 3 from fresh directories on
+Recorded on r13878 (not rerun on r13934): SIGSEGV, rc 139, 3 of 3 from fresh directories on
 an r13878 build under the standard wrapper's `ulimit -v`, `memcap 8G` and
 `timeout 20`. In one of the three, `main 1 1 42.3` is written before the crash.
 

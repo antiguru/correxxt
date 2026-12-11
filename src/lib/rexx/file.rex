@@ -12,10 +12,11 @@
 
 ::class "File" public inherit Comparable Orderable
 
--- r[class.file.separators]: a constant is both an instance and a class
--- method, so each answers the same on both sides.
-::constant separator "/"
-::constant pathSeparator ":"
+-- r[class.file.separators], r[class.file.separators.class-side]
+::method separator external "LIBRARY REXX file_separator"
+::method separator class external "LIBRARY REXX file_separator"
+::method pathSeparator external "LIBRARY REXX file_path_separator"
+::method pathSeparator class external "LIBRARY REXX file_path_separator"
 
 -- r[class.file.new], r[class.file.new.sends], r[class.file.string-args]
 ::method init
@@ -495,7 +496,7 @@
 ::method correxxt_string class private external "LIBRARY REXX correxxt_file_string"
 ::method searchPathImpl class private external "LIBRARY REXX file_search_path_impl"
 ::method file_temporary_path class private external "LIBRARY REXX file_temporary_path"
--- Unsent: the separators are constants. They are kept because user code
+-- These private methods are kept because user code
 -- binds the same entry points by name, so the registry holds them anyway.
 ::method getSeparator class private external "LIBRARY REXX file_separator"
 ::method getPathSeparator class private external "LIBRARY REXX file_path_separator"

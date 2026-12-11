@@ -1256,6 +1256,10 @@ Deviation ([rule](r:env.debugging.deviation.151)). Widened by the owner on
 2026-12-09 to RAISE HALT (#1398), and on 2026-12-10 to a RAISE of any
 condition (#1509).
 
+A RAISE HALT typed in a FINALLY-protected block with no local CATCH acts at
+the stopped clause. The FINALLY runs before the caller catches error 4.
+ooRexx resumes the body and runs the FINALLY at the end of the block.
+
 ## 152. An empty line after a line that failed as it was read
 
 An empty line that follows a line that failed as it was read, such as
@@ -1728,50 +1732,17 @@ send runs, whose condition ends that send too, the other message's object
 ([rule](r:class.message.deviation.189)). Ruled by the owner on 2026-12-01, and
 for the sends that share one condition on 2026-12-04 (#1255).
 
-## 190. EXIT in a CALL trap's internal routine while a SIGNAL trap waits
+## 190. Withdrawn
 
-When a clause raised a condition that a `SIGNAL ON` trap takes and one that a
-`CALL ON` trap answered, the routine of the CALL trap runs before control goes
-to the label of the SIGNAL trap. Where that routine is an internal routine, an
-EXIT in it, in an internal routine it calls, or at a label that a trap of the
-routine moves control to, ends the program as an EXIT does anywhere else;
-where the clause leaves a block with a FINALLY clause, the routine runs in
-that clause and the EXIT raises `SYNTAX 98.953`, as any EXIT that would leave
-a running FINALLY clause does. ooRexx ignores the EXIT: the routine ends, and
-control goes on to the label of the SIGNAL trap with the condition the clause
-raised, without running the FINALLY clause where there is one. An EXIT in a
-`::routine` or external routine ends only that routine on both
-([rule](r:cond.traps.deviation.190)). Ruled by the owner on 2026-12-03.
+r13934 holds the old queue until the original SIGNAL label executes its first clause. The internal handler then exits cleanly with 3. This fixes the earlier 98.953 in this case. See the [rule](r:cond.traps.signal.pending.finally).
 
-## 191. CALL trap handlers an INTERPRET clause owes to a CATCH or FINALLY clause
+## 191. Withdrawn
 
-A clause of the text of an INTERPRET that raises a condition a CATCH or
-FINALLY clause takes, and conditions that `CALL ON` traps took, owes their
-handlers as a clause written directly does: they run where the CATCH or
-FINALLY clause starts, called from the INTERPRET clause. ooRexx drops them,
-for a CATCH clause and for a FINALLY clause alike, though it runs them where a
-`SIGNAL ON` trap takes the condition
-([rule](r:instr.interpret.deviation.191)). Ruled by the owner on 2026-12-03.
+The r13934 oracle delivers the pending handler in both INTERPRET examples, at the CATCH and at the FINALLY. See the [rule](r:instr.interpret.pending.handlers).
 
-## 192. A condition a CALL trap's handler raises where a CATCH would take it
+## 192. Withdrawn
 
-An error that a `CALL ON` handler raises and does not take itself, where a
-block with a CATCH clause encloses the clause that owed the handler, goes past
-a CATCH clause that is starting, through the block's FINALLY clause, to a CATCH
-clause further out that takes it, or to a `SIGNAL ON` trap in place of the
-clause's own condition. In some such cases ooRexx drops the error: the handler
-ends at it, and the program goes on with the clause's own condition as if the
-handler had returned. Around a clause that raises a condition, with a
-`SIGNAL ON SYNTAX` trap and a CATCH SYNTAX clause around the clause, ooRexx
-doesn't drop the handler's error. When the clause raises nothing and the
-handler runs as the clause ends, a CATCH clause around the clause takes the
-error, and ooRexx drops it and goes on with the next clause, with a
-`SIGNAL ON SYNTAX` trap too ([rule](r:instr.catch.deviation.192)). The same
-holds for a condition the handler raises with a RAISE with RETURN where a CATCH
-clause for it encloses the clause: correxxt's CATCH clause takes it, and ooRexx
-drops it, also where a `CALL ON` trap for it is set. Ruled by the owner on
-2026-12-03, and widened to the conditions a RAISE with RETURN raises on
-2026-12-11 (#1359).
+All three examples transfer the handler's condition on r13934. The separate RETURN witness in #1359 also reaches the enclosing CATCH. See the [rule](r:instr.catch.handler.error.transfer).
 
 ## 193. A host's HALT at a CALL trap's internal routine inside a CATCH HALT block
 
@@ -1784,32 +1755,18 @@ the routine, and goes on with the block's next clause without running the
 CATCH clause ([rule](r:cond.halt.deviation.193)). Ruled by the owner on
 2026-12-03.
 
-## 194. A CALL trap handler's error that a FINALLY clause's waiting SIGNAL trap doesn't take
+## 194. Withdrawn
 
-Where a clause raises a condition that a `SIGNAL ON` trap takes and leaves a
-block with a FINALLY clause, the `CALL ON` handlers the clause owes run as the
-FINALLY clause starts, with the SIGNAL trap still on. An error one of them
-raises that neither it nor that trap takes is raised in the FINALLY clause,
-and with nothing to take it ends the program. ooRexx drops the error and goes
-on to the trap's label as if the handler had returned
-([rule](r:instr.finally.deviation.194)). Ruled by the owner on 2026-12-04.
+After FINALLY and the first NOVALUE label clause, both interpreters deliver the queued handler and end with its untrapped 41.1. See the [rule](r:instr.finally.handler.after.novalue).
 
-## 195. A SYNTAX condition answered again at EXIT after a CALL trap was left delayed
+## 195. Withdrawn
 
-Where a `SIGNAL ON SYNTAX` trap leaves an internal `CALL ON` handler without
-PROCEDURE, the CALL trap stays `DELAY`. When the program goes back and the
-same clause raises the trap's condition and a SYNTAX condition again, the
-SYNTAX condition is answered once. ooRexx answers it a second time at the
-program's next EXIT, with the `SIGL` and code of the first answer
-([rule](r:cond.traps.deviation.195)). Ruled by the owner on 2026-12-04.
+On r13934 the documented EXIT example takes SYNTAX once. The historical delayed-handler example ends earlier with 41.1. See the [rule](r:cond.traps.syntax.once).
 
 ## 196. A missing SIGNAL trap label in a block whose CATCH clause takes SYNTAX 16.1
 
 A condition that meets a `SIGNAL ON ... NAME` trap whose label is missing
-raises `SYNTAX 16.1` wherever the clause is. ooRexx drops that error where a
-block around the clause has a CATCH clause that would take `SYNTAX 16.1`, and
-goes on with the next clause; where no CATCH clause around the clause would take
-it, ooRexx raises the error as correxxt does
+raises `SYNTAX 16.1` wherever the clause is. On r13934 the enclosing CATCH takes the error: the witness prints `caught`, `fin`, and `after` and exits 0. Correxxt raises the missing-label error outside that CATCH
 ([rule](r:instr.catch.deviation.196)). Ruled by the owner on 2026-12-04.
 
 ## 197. The CALL trap handlers after an EXIT typed at a CATCH clause's pause
@@ -1844,19 +1801,9 @@ then, with that clause's line in `SIGL`; the condition is lost when the
 activation ends first. Where the text ends with an EXIT, both drop it
 ([rule](r:instr.interpret.deviation.199)). Ruled by the owner on 2026-12-04.
 
-## 200. A FINALLY clause that a CALL trap handler's EXIT leaves
+## 200. Withdrawn
 
-An EXIT in a `CALL ON` handler that a clause of a block with a FINALLY clause
-owes leaves the block, so the FINALLY clause runs, after the handlers still to
-be called for the clause where the program, `::ROUTINE` or method calls them,
-and the EXIT completes at its END; an error one of them raises that the
-activation does not take goes on to the caller, or ends the program in the main
-program, after the FINALLY clause has run. In an internal routine, or where the
-block is in the text of an INTERPRET, the rest are not called. Where handlers
-are still owed, ooRexx calls them from the FINALLY clause as it starts, in an
-internal routine and in such a text too, so an EXIT in one raises error 98.953
-and an error one raises ends the clause before its first instruction
-([rule](r:instr.finally.deviation.200)). Ruled by the owner on 2026-12-04.
+On handler EXIT both interpreters discard the remaining old queue in every activation and run the FINALLY they owe. The ERROR handler supplies exit 6 in the stacked-handler example. See the [rule](r:instr.finally.handler.exit.queue).
 
 ## 201. Where a condition a CALL trap's handler raises is taken
 
@@ -1905,17 +1852,9 @@ at the socket's number again. ooRexx leaves the call waiting after the close
 a close from another activity of the same instance, and widened to a close from
 another interpreter instance on 2026-12-08 (#1448).
 
-## 205. No notice for a typed line's HALT inside a block that catches SYNTAX or ANY
+## 205. Withdrawn
 
-The SYNTAX error that an untrapped HALT or NOMETHOD raised by a line typed
-at an interactive trace pause becomes is reported at the pause, and the pause
-goes on, also where the program, routine or method itself is stopped in a
-block with a CATCH clause for SYNTAX or ANY, whose CATCH clause does not run.
-This does not cover INTERPRET text or an internal routine that is stopped:
-the error ends that code on both engines. ooRexx shows no notice
-for the line there; the CATCH clause does not run and the pause goes on there
-too ([rule](r:env.debugging.deviation.205)). Ruled by the owner on
-2026-12-05.
+The r13934 oracle reports error 4.1 at the prompt and reads the next line with a CATCH around the paused clause. The FINALLY-only block is covered by Deviation 151. See the [rule](r:env.debugging.input.raise.catch).
 
 ## 206. A library method that uses its object's state, run in another scope
 
@@ -1942,18 +1881,9 @@ every Rexx-written library method that uses its object's state on 2026-12-09
 (#1436), and narrowed on 2026-12-10 (#1436) so a method borrowed onto an
 instance of its class or a subclass runs in the class's scope.
 
-## 207. TRACE and ADDRESS after INTERPRET text that a condition ends
+## 207. Withdrawn
 
-A TRACE or ADDRESS setting that the text of an INTERPRET makes stays in force
-when a condition or an EXIT ends the text: in a CATCH or FINALLY clause that
-the end of the text runs, at the label of a `SIGNAL ON` trap and after them.
-ooRexx puts back the settings from before the INTERPRET in the CATCH and
-FINALLY clauses that the end of the text runs, and in the code after a CATCH
-clause. Where a `SIGNAL ON` trap takes the condition, it keeps the text's
-settings at the trap and in the FINALLY clauses on the way to it, unless the
-condition is a `SYNTAX` that a RAISE instruction raised
-([rule](r:instr.interpret.deviation.207)). Ruled by the owner on 2026-12-08
-(#1389).
+The recorded r13934 examples preserve TRACE and ADDRESS when control leaves interpreted text. See the [rule](r:instr.interpret.settings.transfer).
 
 ## 208. CommandHandler~register, deregister and a handler's `==`
 
@@ -1964,6 +1894,19 @@ first, so an override sees the comparison: `register` refuses a handler whose
 off and then raises `SYNTAX 98.956`
 ([rule](r:class.commandhandler.deviation.208)). Ruled by the owner on
 2026-12-09 (#1457), and for `deregister` on 2026-12-11 (#1510).
+
+## 209. SIGNAL timing and SIGL when a separate CALL handler raises a condition
+
+When the handler raises HALT or USER, correxxt takes the enclosing SIGNAL
+trap before the next instruction, just as it does for a plain routine call.
+For a handler first queued inside FINALLY, ooRexx r13929 and r13934 run one
+more FINALLY instruction first and report its line in SIGL
+([rule](r:instr.finally.deviation.209)). Ruled by the owner on 2026-12-11.
+
+When an already-queued handler runs after the first executable clause at a
+SIGNAL label and raises HALT, correxxt reports the completed clause in SIGL.
+On r13934 SIGL names the next clause. The control gives 11 on correxxt and
+12 on r13934 both with and without an intervening FINALLY.
 
 ## 213. An array read from a VariableReference
 

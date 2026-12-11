@@ -1,8 +1,8 @@
 count 47
-/* The CALL ON handlers that the clause leaving a block with a FINALLY clause
-   queued run as the FINALLY clause starts, in the order raised, before its
-   first instruction: with a CATCH clause further out, with a SIGNAL ON trap
-   that takes the condition afterwards, and for an EXIT from a function. */
+/* A failing clause queues a CALL before leaving a protected block.
+   On the SIGNAL path the original label executes its first clause
+   before the pending handler runs. The outer-CATCH and function EXIT
+   cases below also record where the handler runs relative to cleanup. */
 call on notready
 call caughtOutside
 call trapped

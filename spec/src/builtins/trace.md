@@ -172,8 +172,7 @@ caller's setting, and the caller has its own back when the routine returns,
 whatever the routine set. A method, and a [`::ROUTINE`](r:dir.routine.create),
 starts with `N` whatever the caller's setting is, and its setting is lost on
 return as well. Code run by INTERPRET shares the setting of the code that runs
-it, also when a condition ends the text ([Deviation
-207](r:instr.interpret.deviation.207)).
+it, also when a condition ends the text ([INTERPRET settings](r:instr.interpret.settings.transfer)).
 
 ```rexx
 call trace 'E'

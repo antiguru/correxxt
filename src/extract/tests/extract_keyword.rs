@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 /// The ooTest revision every absolute literal below was measured at. Named
 /// in each failure message so a red count is diagnosable as `svn up` rather
 /// than as a regression in this repository.
-const OOTEST_REVISION: &str = "r13880";
+const OOTEST_REVISION: &str = "r13936";
 
 /// What a red absolute-literal test most likely means, appended to every
 /// such failure.
@@ -69,7 +69,7 @@ const PER_GROUP: &[(&str, usize, usize)] = &[
     ("ADDRESS", 241, 19),
     ("ASSIGNMENT", 265, 265),
     ("Assignments", 0, 0),
-    ("CALL", 139, 50),
+    ("CALL", 147, 50),
     ("CATCH", 69, 23),
     ("DO", 510, 507),
     ("DoControlled", 0, 0),
@@ -81,7 +81,7 @@ const PER_GROUP: &[(&str, usize, usize)] = &[
     ("FORWARD", 2, 0),
     ("GUARD", 19, 0),
     ("IF", 167, 29),
-    ("INTERPRET", 10, 3),
+    ("INTERPRET", 15, 3),
     ("ITERATE", 21, 20),
     ("LABEL", 0, 0),
     ("LEAVE", 17, 17),
@@ -95,7 +95,7 @@ const PER_GROUP: &[(&str, usize, usize)] = &[
     ("NOP", 3, 3),
     ("NUMERIC", 68, 63),
     ("PARSE", 792, 778),
-    ("RAISE", 22, 2),
+    ("RAISE", 26, 2),
     ("REPLY", 11, 0),
     ("SAY", 3, 0),
     ("SELECT", 12, 8),
@@ -113,11 +113,11 @@ const PER_GROUP: &[(&str, usize, usize)] = &[
 /// `.testGroup` files scanned.
 const TOTAL_FILES: usize = 42;
 /// Exact-spelling `self~assertSame` occurrences across all of them.
-const TOTAL_CALLS: usize = 2660;
+const TOTAL_CALLS: usize = 2677;
 /// Calls carried by a body this extractor turned into a runnable program.
 const TOTAL_ROWS: usize = 1811;
 /// Calls in a method this extractor could not turn into one.
-const TOTAL_DROPPED: usize = 849;
+const TOTAL_DROPPED: usize = 866;
 
 /// **Criterion 2, the absolute literals.** Everything a percentage would
 /// hide: the file count, the independently-counted call total, the row and
@@ -215,7 +215,7 @@ fn the_drop_reasons_account_for_every_call_outside_the_population() {
         (DropReason::ContinuedLine, 2, 3),
         (DropReason::AssertSameList, 0, 0),
         (DropReason::OtherAssertion, 138, 169),
-        (DropReason::MessageSend, 192, 659),
+        (DropReason::MessageSend, 207, 676),
         (DropReason::UnparsedCallShape, 0, 0),
         (DropReason::NotAClause, 0, 0),
     ];

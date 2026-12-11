@@ -1,7 +1,7 @@
 ---
 element: "Debugging"
 kind: concept
-deviations: [150, 151, 152, 181, 182, 205]
+deviations: [150, 151, 152, 181, 182]
 rexxref: "Debugging Aids; Debugging Aids > Interactive Debugging of Programs; Debugging Aids > RXTRACE Variable"
 ---
 
@@ -1389,7 +1389,7 @@ traced clause, and a line typed at one of those stops runs there; with none,
 the error goes on as the clause ends and no further line is read before it.
 Otherwise, and whenever the
 RAISE has RETURN, the error is an error of the line: it is shown at the pause
-([Deviation 205](r:env.debugging.deviation.205)), the pause goes on, and
+([the CATCH rule](r:env.debugging.input.raise.catch)), the pause goes on, and
 neither the CATCH clauses of the blocks that the code is stopped in nor its
 traps take it. Any
 other condition that the line raises and does not take, such as a NOVALUE or
@@ -1551,34 +1551,14 @@ body caught 4
 body returned 1
 ```
 
-> In the next example the routine `body` is stopped in a block with a FINALLY
-> clause and no CATCH clause: the RAISE HALT of the line runs the FINALLY
-> clause and leaves `body`, and the CATCH clause of its caller takes the
-> error. Then the routine `interp` is stopped in INTERPRET text: the RAISE
-> NOMETHOD of the line ends the INTERPRET, and the trap of `interp` takes the
-> error.
+> The FINALLY-only RAISE HALT case is covered by [Deviation 151](r:env.debugging.deviation.151).
+> Here RAISE NOMETHOD ends the stopped INTERPRET text and its caller takes the error.
 
 ```rexx
 .traceoutput~destination(.quiet~new)
-.debuginput~destination(.in~new(.array~of('raise halt')))
-do
-  call body
-catch syntax
-  say 'caller caught' rc
-end
 .debuginput~destination(.in~new(.array~of('raise nomethod')))
 say 'interp returned' interp()
 exit
-::routine body
-  do
-    trace ?r
-    nop
-    say 'not reached'
-  finally
-    trace off
-    say 'finally ran'
-  end
-  return
 ::routine interp
   signal on syntax name trapped
   interpret 'trace ?r; nop; say "not reached"'
@@ -1602,9 +1582,6 @@ trapped:
 ```
 
 ```output
-[read 1: raise halt]
-finally ran
-caller caught 4
 [read 1: raise nomethod]
 interp returned trapped 97
 ```
@@ -2795,6 +2772,51 @@ trapped 41
     11 *-* exit
 ```
 
+> With no local CATCH, a HALT typed in a FINALLY-protected block unwinds the
+> block before the caller catches error 4. On r13934 the body resumes and
+> reaches FINALLY at the end of the block.
+
+```rexx
+.traceoutput~destination(.quiet~new)
+.debuginput~destination(.in~new(.array~of('raise halt')))
+do
+  call body
+catch syntax
+  say 'caller caught' rc
+end
+exit
+::routine body
+  do
+    trace ?r
+    nop
+    say 'not reached'
+  finally
+    trace off
+    say 'finally ran'
+  end
+  return
+::class quiet
+::method lineout
+  return 0
+::class in
+::method init
+  expose a i
+  use arg a
+  i = 0
+::method linein
+  expose a i
+  i += 1
+  if i > a~items then return ''
+  say '[read' i':' a[i]']'
+  return a[i]
+```
+
+```output
+[read 1: raise halt]
+finally ran
+caller caught 4
+```
+
 r[env.debugging.deviation.152]
 An empty line that comes after a line that failed as it was read, such as
 `trace 1.5`, whose setting does not exist, or an expression that cannot be
@@ -2982,7 +3004,7 @@ two
      6 *-* exit
 ```
 
-r[env.debugging.deviation.205]
+r[env.debugging.input.raise.catch]
 The error that an untrapped HALT or NOMETHOD of a line typed at a pause
 becomes is an error of the line also where a CATCH clause for SYNTAX or ANY
 of a block that the program, routine or method itself is stopped in would
@@ -2993,8 +3015,6 @@ error is shown at the pause, the
 CATCH clause does not run, a FINALLY clause runs only when its block ends,
 and the pause goes on. In the example the line `raise halt` is shown as error
 4.1, the next line is read, and the FINALLY clause runs when its block ends.
-ooRexx shows nothing for the line there, and the pause goes on as here. The
-example is not run against ooRexx.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('raise halt', 'say "next line"', '')))

@@ -367,6 +367,8 @@ not (
   | (binary_id(=correxxt::library_routine_memory) & test(=imported_routines_sent_in_a_loop_run_under_the_oracles_memory_cap))
   | (binary_id(=correxxt::library_routine_memory) & test(=interpreted_calls_to_fresh_routine_copies_run_under_the_oracles_memory_cap))
   | (binary_id(=correxxt::licensed_divergences) & test(=the_licensed_divergences_still_diverge_exactly_as_recorded))
+  | (binary_id(=correxxt::licensed_divergences) & test(=late_trace_pause_cases_run_independently))
+  | (binary_id(=correxxt::licensed_divergences) & test(=a_pending_handler_attributes_halt_to_the_completed_clause))
   | (binary_id(=correxxt::method_bodies) & test(=a_stem_of_several_tails_answers_as_the_oracle_does_up_to_order))
   | (binary_id(=correxxt::method_bodies) & test(=no_row_started_diverging_or_stopped_answering_00))
   | (binary_id(=correxxt::method_bodies) & test(=no_row_started_diverging_or_stopped_answering_01))
