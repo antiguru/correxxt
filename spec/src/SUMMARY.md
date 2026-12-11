@@ -222,6 +222,7 @@
   - [Users, groups and services](rxunixsys/databases.md)
 - [The rxsock library](rxsock/index.md)
   - [Sockets](rxsock/sockets.md)
+  - [Socket, InetAddress and HostInfo](rxsock/socket.md)
   - [StreamSocket](rxsock/streamsocket.md)
   - [mimepart and mimemultipart](rxsock/mime.md)
   - [smtpmsg and smtp](rxsock/smtp.md)
