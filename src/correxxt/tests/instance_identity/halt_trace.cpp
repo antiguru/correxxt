@@ -3,8 +3,11 @@
 // `::requires 'halttrace' LIBRARY` or, part-way through a run, with `loadLibrary`. `HtSave`
 // keeps the instance its thread context links, `HtHalt` and `HtTrace` call `Halt` and
 // `SetTrace` through it from a thread of their own and wait for that thread. `HtThreadTrace`
-// calls the thread context member `SetThreadTrace` on the thread of the call.
+// calls the thread context member `SetThreadTrace` on the thread of the call. `HtThreadTraceRace`
+// does too, while a thread of its own attaches to the instance and makes one call through it, so
+// that another activity runs while the call waits.
 #include <pthread.h>
+#include <unistd.h>
 #include "oorexxapi.h"
 
 static RexxInstance *saved = NULL;
@@ -56,11 +59,37 @@ RexxRoutine1(int, HtThreadTrace, int, on)
     return 0;
 }
 
+static void *attacher(void *instance)
+{
+    RexxThreadContext *thread;
+    if (((RexxInstance *)instance)->AttachThread(&thread))
+    {
+        thread->NullString();
+        thread->DetachThread();
+    }
+    return NULL;
+}
+
+RexxRoutine0(int, HtThreadTraceRace)
+{
+    pthread_t thread;
+    bool started = pthread_create(&thread, NULL, attacher, context->threadContext->instance) == 0;
+    usleep(300000);
+    context->threadContext->SetThreadTrace(true);
+    usleep(300000);
+    if (started)
+    {
+        pthread_join(thread, NULL);
+    }
+    return 0;
+}
+
 static RexxRoutineEntry routines[] = {
     REXX_TYPED_ROUTINE(HtSave, HtSave),
     REXX_TYPED_ROUTINE(HtHalt, HtHalt),
     REXX_TYPED_ROUTINE(HtTrace, HtTrace),
     REXX_TYPED_ROUTINE(HtThreadTrace, HtThreadTrace),
+    REXX_TYPED_ROUTINE(HtThreadTraceRace, HtThreadTraceRace),
     REXX_LAST_ROUTINE()
 };
 

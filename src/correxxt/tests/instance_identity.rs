@@ -257,6 +257,17 @@ fn whole(answer: Answer) -> Answer {
     answer
 }
 
+/// An answer with only the clause, result and keyword lines of its stderr, without the source
+/// banner and the interactive notice.
+fn clause_lines((stdout, stderr, code): Answer) -> Answer {
+    let lines: String = stderr
+        .lines()
+        .filter(|line| line.contains("*-*") || line.contains(">>>") || line.contains(">K>"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    (stdout, lines, code)
+}
+
 /// An answer with only the `>K>` lines of its stderr.
 fn keyword_lines((stdout, stderr, code): Answer) -> Answer {
     let lines: String = stderr
@@ -420,14 +431,6 @@ fn set_trace_leaves_header_lines_out_of_a_routine_already_running() {
 // spec: native.threads.trace, native.threads.trace.deviation.166
 #[test]
 fn set_thread_trace_traces_a_routine_entered_after_its_first_call() {
-    fn clause_lines((stdout, stderr, code): Answer) -> Answer {
-        let lines: String = stderr
-            .lines()
-            .filter(|line| line.contains("*-*") || line.contains(">>>") || line.contains(">K>"))
-            .map(|line| format!("{line}\n"))
-            .collect();
-        (stdout, lines, code)
-    }
     assert_eq!(
         run_halt_trace("trace-thread", "trace_thread.rex", clause_lines),
         (
@@ -448,6 +451,25 @@ fn set_thread_trace_traces_a_routine_entered_after_its_first_call() {
              \x20      >>>     \"3\"\n\
              \x20   15 *-* call htthreadtrace 0\n\
              \x20      >>>   \"0\"\n"
+                .to_owned(),
+            0
+        )
+    );
+}
+
+/// A `SetThreadTrace` is kept for the activity whose call made it: while the call waits for a
+/// thread of its own that attaches to the instance, a method that the main program started runs
+/// its loop, and its clauses are not traced. The main program's clause after the call is.
+// spec: native.threads.trace
+#[test]
+fn set_thread_trace_reaches_only_the_calling_activity() {
+    assert_eq!(
+        run_halt_trace("trace-thread-race", "trace_thread_race.rex", clause_lines),
+        (
+            "A after\nB done\n".to_owned(),
+            "     7 *-* say 'A after'\n\
+             \x20      >>>   \"A after\"\n\
+             \x20    8 *-* exit\n"
                 .to_owned(),
             0
         )

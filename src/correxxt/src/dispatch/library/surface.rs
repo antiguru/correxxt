@@ -845,17 +845,18 @@ impl Surface for Interp {
     ///
     /// A `SetThreadTrace` (not `all`) takes effect from the activity's next clause, as a
     /// request from another thread does: the clause that called it ends under the setting it
-    /// started with, and the end of the native call has that clause's boundary serve it
-    /// (`r[native.threads.trace]`). Where the activity runs no Rexx code, nothing is reached.
+    /// started with, and that clause's boundary serves it (`r[native.threads.trace]`). The
+    /// request is kept on the calling activity, not posted to the interpreter's inbox, so that
+    /// another activity that runs while the call has the baton vacated does not serve it. Where
+    /// the activity runs no Rexx code, nothing is reached.
     fn set_trace(&mut self, all: bool, on: bool) {
         self.make_trace_switchable();
         if all || self.program_frame_depth().is_none() {
             self.set_external_trace(on);
             return;
         }
-        let inbox = self.timer.inbox_ref();
-        inbox.post(crate::timer::Posted::Trace(on));
-        inbox.requests().set(crate::timer::BOUNDARY);
+        self.activity.trace_request = Some((on, self.activation_depth()));
+        self.clause_exits = true;
     }
 
     /// The condition a copy of `condition` describes, with its description,

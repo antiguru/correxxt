@@ -91,6 +91,7 @@ impl Interp {
     /// another reason is done.
     pub(crate) fn restore_clause_exits(&mut self) {
         self.clause_exits = self.boundary_posts.is_some()
+            || self.activity.trace_request.is_some()
             || self.heap_over_limit
             || self.exit_installed(exit_code::HLT)
             || self.exit_installed(exit_code::TRC);
@@ -298,6 +299,14 @@ impl Interp {
             self.boundary_posts = None;
             self.restore_clause_exits();
             self.drain_completions(crate::scheduler::DrainAt::MidRun);
+        }
+        // A `SetThreadTrace` of a call this activity made, under the same rule.
+        if let Some((on, depth)) = self.activity.trace_request
+            && self.activation_depth() <= depth
+        {
+            self.activity.trace_request = None;
+            self.restore_clause_exits();
+            self.set_external_trace(on);
         }
         if !self.exit_installed(exit_code::HLT) && !self.exit_installed(exit_code::TRC) {
             return Ok(());

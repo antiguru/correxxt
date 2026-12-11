@@ -1575,6 +1575,11 @@ impl Interp {
         self.heap.share_as(self.activity.sharing_tag);
         let outgoing = std::mem::replace(&mut table.running, next);
         table.switches += 1;
+        // A request the incoming activity holds for its next clause boundary, which the
+        // outgoing one may have left `clause_exits` without.
+        if self.activity.trace_request.is_some() {
+            self.clause_exits = true;
+        }
         if ended {
             table.pool_frames(&mut idle.roots);
             table.retired.extend(idle.activity.thread.take());
@@ -2929,6 +2934,10 @@ impl Interp {
         self.heap.share_as(self.activity.sharing_tag);
         table.idle[running.index()] = Some(idle);
         table.running = next;
+        // As in `switch_to`.
+        if self.activity.trace_request.is_some() {
+            self.clause_exits = true;
+        }
     }
 
     /// Whether an activity other than the running one is alive.

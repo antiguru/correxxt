@@ -310,6 +310,11 @@ pub(crate) struct Activity {
     /// at its end (`r[env.debugging.start]`). Keyed by activation because the
     /// lines the clause traces can run another activation's clauses first.
     pub(crate) debug_stop_owed: Option<crate::activation::ActivationId>,
+    /// A `SetThreadTrace` that native code made through the thread context of a call this
+    /// activity runs: the setting, on or off, and the activation depth of the clause that
+    /// made the call. The clause boundary that ends that clause, or one of an activation it
+    /// returns to, serves it on this activity alone (`r[native.threads.trace]`).
+    pub(crate) trace_request: Option<(bool, usize)>,
     /// Each running fragment, outermost first.
     pub(crate) fragments: Vec<FragmentLevel>,
     /// The index, in the innermost running fragment's body, of its clause
@@ -705,6 +710,7 @@ impl Activity {
             clause_line_override: _,
             fragment_depth: _,
             debug_stop_owed: _,
+            trace_request: _,
             fragments: _,
             fragment_clause: _,
             delivering: _,
@@ -876,6 +882,7 @@ impl Activity {
             clause_line_override: None,
             fragment_depth: 0,
             debug_stop_owed: None,
+            trace_request: None,
             fragments: Vec::new(),
             fragment_clause: 0,
             routing_trace: false,
@@ -1088,6 +1095,7 @@ impl Activity {
             clause_line_override: _,
             fragment_depth: _,
             debug_stop_owed: _,
+            trace_request: _,
             fragments: _,
             fragment_clause: _,
             routing_trace: _,
