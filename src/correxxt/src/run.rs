@@ -4322,8 +4322,9 @@ impl Interp {
             self.roots.activity_mut().push_temp(object);
         }
         // The program's own close replaces the error it ends on, but not a program that a
-        // `CALL` ran as an external routine, whose error goes back to its caller
-        // (`r[env.security.stream.close]`). A run abandoned at its deadline reached no error.
+        // caller ran (by `CALL`, a function call or `::REQUIRES`), whose error goes back to
+        // its caller (`r[env.security.stream.close]`). A run abandoned at its deadline
+        // reached no error.
         let failure_stands = kept
             || matches!(ended, Err(Failure::Deadline | Failure::Slice))
             || (self.activation().entry == Entry::TopLevel

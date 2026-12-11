@@ -865,7 +865,9 @@ same holds for the program, with the same exceptions: a close that fails as
 the program ends replaces an untrapped error that the main program raised
 itself, as the thirteenth example shows, and an error that came back to it,
 such as from an internal routine or an `INTERPRET` string, stands, as the
-fourteenth shows. A close
+fourteenth shows. So does an untrapped error of a program that a caller ran,
+by `CALL`, by a function call or by `::REQUIRES`: the error goes back to the
+caller. A close
 error that the owner does not trap is reported at the clause that ended the
 owner: the `EXIT` or `RETURN`,
 or the clause that called the routine or ran the `INTERPRET` holding it. Its
