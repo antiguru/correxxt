@@ -1534,11 +1534,9 @@ pub(crate) fn get_peer_name(interp: &mut Interp, args: &[Option<ObjRef>]) -> Res
 /// Fills a host stem from `host`.
 fn write_host(interp: &mut Interp, stem: &Stem, host: &hosts::Host) {
     stem.set_text(interp, b"NAME", &host.name);
-    let aliases = i64::try_from(host.aliases.len()).unwrap_or(i64::MAX);
-    stem.set_number(interp, b"ALIAS.0", aliases);
-    for (index, alias) in host.aliases.iter().enumerate() {
-        stem.set_text(interp, format!("ALIAS.{}", index + 1).as_bytes(), alias);
-    }
+    // A lookup reports no other names of the host
+    // (`r[rxsock.sockets.deviation.214]`).
+    stem.set_number(interp, b"ALIAS.0", 0);
     stem.set_text(interp, b"ADDRTYPE", b"AF_INET");
     if let Some(first) = host.addresses.first() {
         stem.set_text(interp, b"ADDR", first.to_string().as_bytes());

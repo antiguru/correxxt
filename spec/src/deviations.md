@@ -1948,3 +1948,13 @@ an override sees the comparison, and a handler whose `==` answers true is
 refused with `SYNTAX 93.903`
 ([rule](r:class.commandhandler.deviation.208)). Ruled by the owner on
 2026-12-09 (#1457).
+
+## 214. Other names of a host
+
+A host lookup of the `rxsock` library reports no other names of the host:
+`SockGetHostByName` and `SockGetHostByAddr` set `alias.0` to `0`, and a
+`HostInfo`'s `alias` is an empty Array. ooRexx reports the other names the
+system's `gethostbyname` and `gethostbyaddr` give, which depend on the host's
+name service configuration and, for a DNS alias chain, on how the domain is
+served at the time ([rule](r:rxsock.sockets.deviation.214)). Ruled by the
+owner on 2026-12-11.
