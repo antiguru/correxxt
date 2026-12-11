@@ -1140,17 +1140,18 @@ lies outside the range of a `DateTime`, whatever the period, and answer every
 boundary inside it, so `endOf` answers the last microsecond of 9999 for a
 period that ends then ([Deviation 210](../deviations.md)). ooRexx raises
 `SYNTAX 40.19` where the boundary of a minute, hour, day, week, month or
-quarter is outside the range. It also refuses `endOf` for some boundaries
-inside it: for a period that ends at the last microsecond of 9999, with
-`SYNTAX 40.19` for a minute to a quarter and `88.917` for a year or longer, and
-for the first decade, century or millennium, which starts before year 1, with
-`88.917`.
+quarter is outside the range. It also refuses some boundaries inside it. It
+refuses `endOf` for a period that ends at the last microsecond of 9999, with
+`SYNTAX 40.19` for a minute to a quarter and `88.917` for a year or longer. And
+it refuses `startOf` and `endOf`, whatever the shift, where the receiver's own
+week, decade, century or millennium starts before year 1, with `SYNTAX 40.19`
+for the week and `88.917` for the longer periods.
 
 ```rexx
 hi = .datetime~new(9999, 12, 31, 23, 0, 0, 0, 0)
 lo = .datetime~new(1, 1, 1, 0, 30, 0, 0, 0)
 say hi~endOf('day') hi~endOf('millennium')
-say lo~endOf('decade') lo~endOf('millennium')
+say lo~endOf('decade') lo~endOf('decade', 1)
 call show 'hi~startOf("hour", 1)'
 call show 'hi~endOf("week")'
 call show 'lo~startOf("minute", -31)'
@@ -1166,7 +1167,7 @@ failed: say '=>' condition('o')~code
 
 ```output
 9999-12-31T23:59:59.999999 9999-12-31T23:59:59.999999
-0009-12-31T23:59:59.999999 0999-12-31T23:59:59.999999
+0009-12-31T23:59:59.999999 0019-12-31T23:59:59.999999
 => 88.917
 => 88.917
 => 88.917
