@@ -1917,7 +1917,16 @@ of the message's error included, the HALT is raised in the destination's
 `LINEOUT`, which runs as part of that activity ([the owner
 rule](r:instr.trace.delivery.owner)), and so the destination refuses the line.
 In the third example the report's first line is refused, and the report goes
-to standard output as [the report rule](r:env.objects.error.report) says.
+to standard output as [the report rule](r:env.objects.error.report) says. In
+the fourth example the message is sent, by a method that `start` ran, and the
+HALT is raised while the destination takes a trace line of the sent method:
+that line goes to standard output, and the error `4.1` of the destination's
+`LINEOUT` comes back through the sent method to the method that sent it, whose
+HALT trap does not run, so that the started message ends with that error. The
+report goes to the destination, which leaves out the lines of the class library
+and of `send`, whose form is not specified ([the library
+rule](r:cond.information.library), [the built-in
+rule](r:class.stackframe.builtin)).
 
 ```rexx
 g = .gate~new
@@ -2037,6 +2046,69 @@ destination:      1 *-* x = 1/0
 Error 42 running divide line 1:  Arithmetic overflow/underflow.
 Error 42.3:  Arithmetic overflow; divisor must not be zero.
 halt 1 error 42.3
+```
+
+```rexx
+.local~gate = .gate~new
+code = .array~of( -
+  "use arg line", -
+  "if wordpos(word(line, 1), '>I> <I<') > 0 then return 0", -
+  "if pos('Monitor', line) > 0 | pos('SEND', line) > 0 then return 0", -
+  ".output~lineout('destination:' line)", -
+  "if \ .local~hasentry('SPUN') then do", -
+  "  .local~spun = 1", -
+  "  .local~gate~open", -
+  "  do 20000000", -
+  "  end", -
+  "end", -
+  "return 0")
+.traceoutput~destination(.slow~new(code))
+o = .worker~new
+m = .message~new(o, 'divide')
+w = o~start('go', m)
+.local~gate~await
+say 'halt' m~halt
+w~wait
+say 'go' w~hasError w~errorCondition~code
+::class worker
+::method go
+  use arg m
+  signal on halt
+  m~send
+  say 'after send'
+  return
+halt:
+  say 'worker halted'
+  return
+::method divide
+  trace r
+  x = 1
+  say 'divide done'
+::class gate
+::method await unguarded
+  expose up
+  guard on when up == .true
+::method open
+  expose up
+  up = .true
+::class slow
+::method init
+  use arg code
+  m = .method~new('lineout', code)
+  m~setUnguarded
+  self~setMethod('LINEOUT', m)
+```
+
+```output
+destination:     34 *-* x = 1
+halt 1
+    34 *-* x = 1
+destination:      9 *-*         end
+destination:     34 *-* x = 1
+destination:     26 *-* m~send
+destination: Error 4 running lineout line 9:  Program interrupted.
+destination: Error 4.1:  Program interrupted with HALT condition.
+go 1 4.1
 ```
 
 ```rexx
