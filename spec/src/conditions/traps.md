@@ -1286,6 +1286,92 @@ r
 syntax 4 42
 ```
 
+> At r13934 the already-queued NOTREADY handler runs after the original
+> SYNTAX label prints its first line. Correxxt delivers the handler after
+> the first FINALLY instruction, including when the handler raises an error.
+
+```rexx
+call on notready name fromRoutine
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc condition('o')~code
+  exit
+::routine fromRoutine
+  say 'routine'
+  y = 1 + 'a'
+```
+
+```output rc=215
+clause
+routine
+```
+
+```rexx
+call on notready
+signal on syntax
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'clause'
+end
+exit
+syntax:
+  say 'syntax' sigl rc condition('o')~code
+  return
+notready:
+  say 'handler' sigl
+  y = 1 + 'a'
+  return
+```
+
+```output rc=215
+clause
+handler 6
+```
+
+> With a `SIGNAL ON SYNTAX` trap, the handler runs after the first FINALLY instruction.
+
+```rexx
+.traceoutput~destination(.output)
+call on notready
+signal on syntax
+trace r
+do
+  x = linein('no-such-file.txt') || (1/0)
+finally
+  say 'fin'
+end
+exit
+syntax: say 'sig'; exit
+notready: say 'h'; return
+```
+
+```output
+     5 *-* do
+     6 *-*   x = linein('no-such-file.txt') || (1/0)
+     7 *-* finally
+     8 *-*   say 'fin'
+       >>>     "fin"
+fin
+    12 *-*     notready:
+    12 *-*     say 'h';
+       >>>       "h"
+h
+    12 *-*     return
+     9 *-* end
+    11 *-* syntax:
+    11 *-* say 'sig';
+       >>>   "sig"
+sig
+    11 *-* exit
+```
+
 r[cond.traps.deviation.195]
 A SYNTAX condition that a `SIGNAL ON SYNTAX` trap answered is answered once
 ([`r[cond.traps.signal]`](r:cond.traps.signal)). Where an internal `CALL ON`

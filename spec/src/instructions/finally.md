@@ -480,51 +480,6 @@ handler 3
 clause
 ```
 
-```rexx
-call on notready name fromRoutine
-signal on syntax
-do
-  x = linein('no-such-file.txt') || (1/0)
-finally
-  say 'clause'
-end
-exit
-syntax:
-  say 'syntax' sigl rc condition('o')~code
-  exit
-::routine fromRoutine
-  say 'routine'
-  y = 1 + 'a'
-```
-
-```output rc=215
-clause
-routine
-```
-
-```rexx
-call on notready
-signal on syntax
-do
-  x = linein('no-such-file.txt') || (1/0)
-finally
-  say 'clause'
-end
-exit
-syntax:
-  say 'syntax' sigl rc condition('o')~code
-  return
-notready:
-  say 'handler' sigl
-  y = 1 + 'a'
-  return
-```
-
-```output rc=215
-clause
-handler 6
-```
-
 > If the ERROR handler fails before any EXIT, FINALLY starts with an error
 > pending. The NOTREADY handler's EXIT then raises 98.953 on both interpreters.
 
@@ -862,43 +817,6 @@ caught
     13 *-* exit
 ```
 
-> With a `SIGNAL ON SYNTAX` trap, the handler runs after the first FINALLY instruction.
-
-```rexx
-.traceoutput~destination(.output)
-call on notready
-signal on syntax
-trace r
-do
-  x = linein('no-such-file.txt') || (1/0)
-finally
-  say 'fin'
-end
-exit
-syntax: say 'sig'; exit
-notready: say 'h'; return
-```
-
-```output
-     5 *-* do
-     6 *-*   x = linein('no-such-file.txt') || (1/0)
-     7 *-* finally
-     8 *-*   say 'fin'
-       >>>     "fin"
-fin
-    12 *-*     notready:
-    12 *-*     say 'h';
-       >>>       "h"
-h
-    12 *-*     return
-     9 *-* end
-    11 *-* syntax:
-    11 *-* say 'sig';
-       >>>   "sig"
-sig
-    11 *-* exit
-```
-
 ## Deviations
 
 r[instr.finally.deviation.187]
@@ -1131,17 +1049,11 @@ example below ends with code 5. Where one of those handlers raises an error
 that the activation does not take, the FINALLY clause runs before the error
 goes on to the caller, or ends the program in the main program,
 ([`r[cond.traps.call.exit.syntax]`](r:cond.traps.call.exit.syntax)), as the
-second example shows. Where no handler is still to be called, ooRexx does the
-same. Where one is, it calls the rest from the FINALLY clause as it starts, as
-for a condition that leaves the block
-([the handlers rule](r:instr.finally.handlers)), so an EXIT in one raises
-`SYNTAX 98.953` and an error one raises ends the FINALLY clause before its
-first instruction: for the first example it prints `e` and `n` and ends with
-error 98.953, and for the second it prints `e`, `n` and `main caught 41.1`. In
-an internal routine, or where the whole block is in the text of an INTERPRET,
-the rest are not called, and the FINALLY clause runs before the EXIT ends the
-program, as the third and fourth examples show; ooRexx calls the rest there
-too, as the FINALLY clause starts, and ends with error 98.953
+second example shows. ooRexx r13934 discards the pending handlers on EXIT, then runs FINALLY.
+In the first example it prints `e` and `fin` and exits with 6. In the
+second, the discarded handler never raises its error. In an internal routine,
+or where the whole block is in the text of an INTERPRET, both interpreters
+discard the pending handlers, as the third and fourth examples show
 ([Deviation 200](../deviations.md)). Where the block is around the INTERPRET
 clause, the rest are not called and the FINALLY clause runs, on both.
 

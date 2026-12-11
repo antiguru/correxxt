@@ -1728,7 +1728,8 @@ for the sends that share one condition on 2026-12-04 (#1255).
 When a SIGNAL transfer crosses a FINALLY clause, its first executable
 instruction runs before the pending CALL handler. If the internal handler
 executes EXIT, correxxt ends the program with the supplied result. ooRexx
-r13929 raises 98.953. An EXIT in a separate routine ends that routine on
+r13929 raises 98.953. At r13934 the pending handler waits through FINALLY
+and runs after the first executable clause of the original SIGNAL label. An EXIT in a separate routine ends that routine on
 both interpreters ([rule](r:cond.traps.deviation.190)). The owner retained
 the clean EXIT and adopted the upstream ordering on 2026-12-10.
 
@@ -1837,10 +1838,8 @@ be called for the clause where the program, `::ROUTINE` or method calls them,
 and the EXIT completes at its END; an error one of them raises that the
 activation does not take goes on to the caller, or ends the program in the main
 program, after the FINALLY clause has run. In an internal routine, or where the
-block is in the text of an INTERPRET, the rest are not called. Where handlers
-are still owed, ooRexx calls them from the FINALLY clause as it starts, in an
-internal routine and in such a text too, so an EXIT in one raises error 98.953
-and an error one raises ends the clause before its first instruction
+block is in the text of an INTERPRET, the rest are not called. ooRexx r13934 discards the old queue on EXIT in all these activations
+and runs FINALLY
 ([rule](r:instr.finally.deviation.200)). Ruled by the owner on 2026-12-04.
 
 ## 201. Where a CALL trap handler's RAISE of SYNTAX is taken
