@@ -1320,8 +1320,9 @@ r[instr.do.deviation.118]
 an instance of any other collection class, so that a `MAKEARRAY` of the subclass
 is used and its answer decides the items. ooRexx uses the items such an
 instance holds and sends it no `MAKEARRAY`, unlike the subclasses of the other
-collection classes. In the example the subclasses answer other items than they
-hold.
+collection classes. The same holds for a `List` that `enhanced` gave a
+`MAKEARRAY` of its own. In the examples the instances answer other items than
+they hold.
 
 ```rexx
 do x over .llist~of('held')
@@ -1343,6 +1344,22 @@ end
 ```output
 makearray sent
 answered
+makearray sent
+answered
+```
+
+```rexx
+l = .List~enhanced(.methods)
+l~append('held')
+do x over l
+  say x
+end
+::method makearray
+  say 'makearray sent'
+  return .array~of('answered')
+```
+
+```output
 makearray sent
 answered
 ```

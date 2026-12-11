@@ -2,7 +2,7 @@
 element: "VariableReference"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > VariableReference Class; Builtin Classes > Utility Classes > VariableReference Class > name; Builtin Classes > Utility Classes > VariableReference Class > request; Builtin Classes > Utility Classes > VariableReference Class > unknown; Builtin Classes > Utility Classes > VariableReference Class > value (Attribute)"
-deviations: [72, 118, 124]
+deviations: [72, 118, 124, 213]
 ---
 
 # VariableReference
@@ -574,4 +574,37 @@ bad: say arg(1) '=>' condition('o')~code
 
 ```output
 ref~unknown('SUBSTR', .ans~new) => 98.913
+```
+
+r[class.variablereference.deviation.213]
+A reference stands in for its value also where an array is read from it:
+`DO OVER` a reference iterates the items of the array the variable holds,
+`Method~new` and `Routine~new` given a reference as the source read the lines
+of that array, and `sendWith` given a reference as the arguments reads them from
+that array, as [the unknown rule](r:class.variablereference.unknown) sends
+the request on to the value. ooRexx raises `SYNTAX 98.913` for `DO OVER`,
+`SYNTAX 93.961` for `Method~new` and `Routine~new`, and `SYNTAX 88.913` for
+`sendWith`.
+
+```rexx
+a = .array~of('say "one"', 'say "two"')
+e = .array~of(2)
+call f >a, >e
+exit
+f:
+  do i over arg(1)
+    say 'over' i
+  end
+  say .method~new('m', arg(1))~source~items
+  say .routine~new('r', arg(1))~source~items
+  say 'abc'~sendWith('substr', arg(2))
+  return
+```
+
+```output
+over say "one"
+over say "two"
+2
+2
+bc
 ```
