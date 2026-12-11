@@ -125010,8 +125010,8 @@ first reply that does not have it they stop and answer <code>-1</code>, without 
 the rest. <code>smtperrno</code> is then the code of that reply, but where the server
 refuses the message after its <code>.</code> line, <code>smtperrno</code> stays the code it answered
 to <code>DATA</code>. The code of the greeting is not checked. Where <code>debug</code> is set to
-anything but <code>0</code>, <code>connect</code> and <code>send</code> write lines to standard output whose text
-is unspecified.</p>
+anything but <code>0</code>, <code>connect</code> and <code>send</code> may write lines to standard output, and
+how many they write and what the lines say are unspecified.</p>
 <pre><code class="language-rexx">srv = .Socket~new
 say srv~bind(.InetAddress~new('127.0.0.1', 0)) srv~listen(5)
 port = srv~getSockName~port
