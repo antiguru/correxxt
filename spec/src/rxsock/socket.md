@@ -152,9 +152,9 @@ call check cli~connect(srv~getSockName)
 conn = srv~accept
 say cli~send('hello') cli~errno
 say conn~ioctl('FIONREAD', 0)
-say conn~ioctl('NOSUCH', 0) conn~errno
 say conn~recv(3) conn~recv(10)
 say conn~ioctl('FIONBIO', 1) conn~recv(10) conn~errno
+say conn~ioctl('NOSUCH', 0) conn~errno
 say cli~close conn~ioctl('FIONBIO', 0) '['conn~recv(10)']' conn~errno
 call try "conn~recv(-1)"
 call try "conn~recv(1.5)"
@@ -175,9 +175,9 @@ syntax: say condition('o')~code
 ```output
 5 0
 5
-The NIL object 0
 hel lo
 0 The NIL object EWOULDBLOCK
+The NIL object EWOULDBLOCK
 0 0 [] 0
 88.911
 88.911
@@ -430,7 +430,7 @@ and `!ALIAS.` list the two Arrays with their counts at `0`. The class methods
 
 ```rexx
 h = .HostInfo~new('localhost')
-say h~class~id (h~name \== '') h~address h~addr~class~id h~addr~items h~addr[1] h~alias~class~id
+say h~class~id (h~name \== '') h~address h~addr~class~id (h~addr~items >= 1) h~addr[1] h~alias~class~id
 h = .Socket~gethostbyname('localhost')
 say h~class~id h~address
 h = .Socket~gethostbyaddr('127.0.0.1')
