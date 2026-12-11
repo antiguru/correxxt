@@ -3,7 +3,7 @@ element: "Condition traps"
 kind: concept
 ansi: "8.2.4, 8.4.1"
 rexxref: "Conditions and Condition Traps > Action Taken when a Condition Is Trapped"
-deviations: [64, 75, 104, 195, 198]
+deviations: [64, 75, 104, 198]
 ---
 
 # Condition traps
@@ -1364,7 +1364,7 @@ h
     11 *-* exit
 ```
 
-r[cond.traps.deviation.195]
+r[cond.traps.syntax.once]
 A SYNTAX condition that a `SIGNAL ON SYNTAX` trap answered is answered once
 ([`r[cond.traps.signal]`](r:cond.traps.signal)). A later EXIT does not take the same condition again.
 

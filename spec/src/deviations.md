@@ -1733,7 +1733,7 @@ The r13934 oracle delivers the pending handler in both INTERPRET examples, at th
 
 ## 192. Withdrawn
 
-All three examples transfer the handler’s condition on r13934. The separate RETURN witness in #1359 also reaches the enclosing CATCH. See the [rule](r:instr.catch.handler.error.transfer).
+All three examples transfer the handler's condition on r13934. The separate RETURN witness in #1359 also reaches the enclosing CATCH. See the [rule](r:instr.catch.handler.error.transfer).
 
 ## 193. A host's HALT at a CALL trap's internal routine inside a CATCH HALT block
 
@@ -1750,9 +1750,9 @@ CATCH clause ([rule](r:cond.halt.deviation.193)). Ruled by the owner on
 
 After FINALLY and the first NOVALUE label clause, both interpreters deliver the queued handler and end with its untrapped 41.1. See the [rule](r:instr.finally.handler.after.novalue).
 
-## 195. A SYNTAX condition answered again at EXIT after a CALL trap was left delayed
+## 195. Withdrawn
 
-An earlier pin answered a trapped SYNTAX condition a second time at EXIT after a CALL trap was left delayed. On r13934 the example ends with the handler’s 41.1 before it can reach EXIT. It establishes the [handler-error rule](r:cond.traps.handler.error.exit), but does not exercise the historical second delivery. The owner’s original rule was to take each condition once ([rule](r:cond.traps.deviation.195), 2026-12-04).
+On r13934 the documented EXIT example takes SYNTAX once. The historical delayed-handler example ends earlier with 41.1. See the [rule](r:cond.traps.syntax.once).
 
 ## 196. A missing SIGNAL trap label in a block whose CATCH clause takes SYNTAX 16.1
 
@@ -1857,9 +1857,9 @@ of several kinds or answer with no error
 [rule](r:class.datetime.deviation.206)). Ruled by the owner on 2026-12-08
 (#1401, #1432 and #1433).
 
-## 207. TRACE and ADDRESS after INTERPRET text that a condition ends
+## 207. Withdrawn
 
-Earlier pins restored the previous TRACE and ADDRESS settings on some transfers out of INTERPRET. The CATCH, FINALLY and SIGNAL paths in the [executable example](r:instr.interpret.settings.trap) all preserve the documented settings on r13934. The owner’s ruling also covers EXIT and explicit RAISE SYNTAX ([rule](r:instr.interpret.deviation.207), #1389).
+The recorded r13934 examples preserve TRACE and ADDRESS when control leaves interpreted text. See the [rule](r:instr.interpret.settings.transfer).
 
 ## 208. CommandHandler~register and a handler's `==`
 
@@ -1870,10 +1870,15 @@ refused with `SYNTAX 93.903`
 ([rule](r:class.commandhandler.deviation.208)). Ruled by the owner on
 2026-12-09 (#1457).
 
-## 209. A separate CALL handler raises HALT or USER from FINALLY
+## 209. SIGNAL timing and SIGL when a separate CALL handler raises a condition
 
 When the handler raises HALT or USER, correxxt takes the enclosing SIGNAL
 trap before the next instruction, just as it does for a plain routine call.
 For a handler first queued inside FINALLY, ooRexx r13929 and r13934 run one
 more FINALLY instruction first and report its line in SIGL
 ([rule](r:instr.finally.deviation.209)). Ruled by the owner on 2026-12-11.
+
+When an already-queued handler runs after the first executable clause at a
+SIGNAL label and raises HALT, correxxt reports the completed clause in SIGL.
+On r13934 SIGL names the next clause. The control gives 11 on correxxt and
+12 on r13934 both with and without an intervening FINALLY.

@@ -1,6 +1,6 @@
 # The oracle on ootest group extensions/platform/unix/rxunixsys/SysUnix, ootest
-# revision 13880, two runs, with the oracle built from ooRexx r13878, the pinned
-# revision. TEST_SYSCRYPT fails on both: the call raises 43.1. Every other test
+# revision 13880, two runs, with the oracle built from ooRexx r13878, the revision
+# used for this recording. TEST_SYSCRYPT fails on both: the call raises 43.1. Every other test
 # passes on the oracle, the six TEST_SYSSTAT_* tests included: they stat the
 # oracle's rxapi socket XDG_RUNTIME_DIR/.ooRexx-5.3.0-64-USER.service, which run
 # 1's runtime directory holds while its daemon runs. (A try with a runtime

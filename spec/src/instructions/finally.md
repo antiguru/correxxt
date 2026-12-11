@@ -732,6 +732,29 @@ interpret "do; return; finally; say 'inner clause'; end" => 98.953
 
 ## Tracing
 
+> A NOTREADY handler queued inside FINALLY cannot leave it with EXIT. Its
+> EXIT raises 98.953 before the second cleanup instruction can run.
+
+```rexx
+call on notready name n
+signal on syntax
+do
+  x = 1/0
+finally
+  say 'cleanup-1'
+  y = linein('no-such-file.txt')
+  say 'cleanup-2'
+end
+exit
+syntax: say 'syntax' sigl rc; exit
+n: say 'n'; exit 5
+```
+
+```output rc=158
+cleanup-1
+n
+```
+
 r[instr.finally.trace]
 The FINALLY clause is traced once, when control reaches it, at the
 indentation of its block, and its instructions one level deeper; the END of

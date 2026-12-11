@@ -4,7 +4,7 @@ kind: instruction
 syntax: "INTERPRET expression"
 ansi: "6.3.2.62, 8.3.10"
 rexxref: "Keyword Instructions > INTERPRET"
-deviations: [51, 66, 76, 199, 207]
+deviations: [51, 66, 76, 199]
 ---
 
 # INTERPRET
@@ -712,7 +712,7 @@ h2 3
 at lab 3
 ```
 
-r[instr.interpret.deviation.207]
+r[instr.interpret.settings.transfer]
 A TRACE or ADDRESS setting that the text makes stays in force when a condition
 or an EXIT ends the text, as it does when the text ends in any other way ([the
 TRACE setting](r:bif.trace.scope), [the ADDRESS

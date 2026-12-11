@@ -56,3 +56,5 @@ env.debugging.deviation.205
 cond.traps.deviation.190
 instr.finally.deviation.194
 instr.finally.deviation.200
+cond.traps.deviation.195
+instr.interpret.deviation.207
