@@ -1167,19 +1167,15 @@ impl Interp {
                     last = value;
                 }
                 Err(failure) => {
-                    let result = Err(failure);
                     if let Some(on_level) = opened.take() {
-                        self.close_constant_level(on_level, &result);
+                        self.close_constant_level(on_level, None);
                     }
-                    let Err(failure) = result else {
-                        unreachable!("built as an error above")
-                    };
                     return Err(self.constant_failed(failure, id, program, index, last_class));
                 }
             }
         }
         if let Some(on_level) = opened {
-            self.close_constant_level(on_level, &Ok(last));
+            self.close_constant_level(on_level, Some(last));
         }
         Ok(())
     }

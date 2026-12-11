@@ -252,8 +252,9 @@ say "prolog" / ::class k / ::constant a (undefined_xyz()) => 43.1
 r[dir.constant.expression.shared]
 The expressions of one class run in one activation, which starts at the
 class's first expression and ends after its last. A variable that one
-expression sets is a variable in the ones after it, and a trace writes one
-entry line before the first and one exit line after the last. Each expression
+expression sets is a variable in the ones after it, and a trace that is on as
+the activation starts writes one entry line before the first and one exit line
+after the last. Each expression
 still has its own directive's line and traceback line, and its own method
 ([Deviation 69](r:dir.constant.deviation.69)). Another class's expressions run
 in an activation of their own. An error in a later expression ends the
