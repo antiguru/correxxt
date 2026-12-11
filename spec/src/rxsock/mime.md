@@ -10,8 +10,9 @@ part with its headers and its lines of content, and a `mimemultipart` joins
 parts under one header. Neither sends anything; a program sends the text, for
 instance with `smtp.cls` or over a [`StreamSocket`](streamsocket.md). The
 classes are not preloaded. A program makes them available with
-`::requires "mime.cls"`, and the file is part of every installation. Every line these classes write ends in a carriage return and a
-line feed (`'0d0a'x`).
+`::requires "mime.cls"`, and the file is part of every installation. Every
+line these classes write ends in a carriage return and a line feed
+(`'0d0a'x`).
 
 ## A part
 
@@ -75,6 +76,8 @@ p~addContent('hello')
 call show p~string
 p~type = 'text/html; charset=utf-8'
 p~encoding = '7bit'
+p~id = '<part1@example.com>'
+p~description = 'greeting'
 p~disposition = 'inline'
 call show p~string
 p~type = ''
@@ -99,12 +102,16 @@ show: procedure
 >MIME-Version: 1.0
 >Content-Type: text/html; charset=utf-8
 >Content-Transfer-Encoding: 7bit
+>Content-ID: <part1@example.com>
+>Content-Description: greeting
 >Content-Disposition: inline
 >
 >hello
 >
 >MIME-Version: 1.0
 >Content-Transfer-Encoding: 7bit
+>Content-ID: <part1@example.com>
+>Content-Description: greeting
 >Content-Disposition: inline
 >
 >hello
