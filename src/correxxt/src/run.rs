@@ -4321,9 +4321,7 @@ impl Interp {
         for object in replacements.iter().copied().chain(returned) {
             self.roots.activity_mut().push_temp(object);
         }
-        let failure_stands = kept
-            || self.activation().entry == Entry::TopLevel
-                && matches!(ended, Err(failure) if !matches!(failure, Failure::Exited(_)));
+        let failure_stands = kept;
         let previous = match ended {
             Ok(_) | Err(Failure::Exited(_)) => None,
             Err(_) => Some(self.take_stream_close_condition()),
