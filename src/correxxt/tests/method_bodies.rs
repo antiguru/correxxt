@@ -286,13 +286,14 @@ fn method_name_literal(name: &str) -> &str {
 
 /// Sends whose answer is a string's hash code, which this crate keys by the
 /// hash seed drawn for each run (`r[class.string.hashcode]`), so that two
-/// runs answer differently by specification. `DateTime` and `File` answer the
-/// hash code of a string of their own. Such a row is `unstable` in this
+/// runs answer differently by specification. `DateTime`, `File` and
+/// `TimeSpan` answer the hash code of a string of their own. Such a row is `unstable` in this
 /// crate, and reaching that from `answers` is not the row stopping.
 const SEEDED_SENDS: &[(&str, &str)] = &[
     ("String", "hashCode"),
     ("DateTime", "hashCode"),
     ("File", "hashCode"),
+    ("TimeSpan", "hashCode"),
 ];
 
 /// Rows whose answer is a path naming the interpreter that ran, so neither
