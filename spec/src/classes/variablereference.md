@@ -588,16 +588,16 @@ the request on to the value. ooRexx raises `SYNTAX 98.913` for `DO OVER`,
 
 ```rexx
 a = .array~of('say "one"', 'say "two"')
-e = .array~new
+e = .array~of(2)
 call f >a, >e
 exit
 f:
-  use arg >r, >q
   do i over arg(1)
     say 'over' i
   end
   say .method~new('m', arg(1))~source~items
-  say .array~new~sendWith('items', arg(2))
+  say .routine~new('r', arg(1))~source~items
+  say 'abc'~sendWith('substr', arg(2))
   return
 ```
 
@@ -605,5 +605,6 @@ f:
 over say "one"
 over say "two"
 2
-0
+2
+bc
 ```
