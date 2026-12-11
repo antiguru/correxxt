@@ -41,6 +41,17 @@ fn the_string_hash_code_differs_between_seeds() {
     assert_ne!(one, two);
 }
 
+/// A span's hash code is keyed like a string's, so a program cannot choose
+/// many spans that share one probe path either.
+#[test]
+fn the_timespan_hash_code_differs_between_seeds() {
+    const SPAN: &str = "say c2x(.timespan~fromSeconds(5)~hashCode)";
+    let one = stdout(SPAN, &[("REXX_HASH_SEED", "1")]);
+    let two = stdout(SPAN, &[("REXX_HASH_SEED", "2")]);
+    assert_ne!(one, two);
+    assert_eq!(one, stdout(SPAN, &[("REXX_HASH_SEED", "1")]));
+}
+
 #[test]
 fn the_string_hash_code_is_stable_within_a_run() {
     assert_eq!(

@@ -1306,7 +1306,7 @@ TimeSpan	addWeeks	instance	answers	rc 163
 TimeSpan	compareTo	instance	answers	rc 163
 TimeSpan	days	instance	answers	rc 0
 TimeSpan	duration	instance	answers	rc 0
-TimeSpan	hashCode	instance	answers	rc 0
+TimeSpan	hashCode	instance	unstable	this crate
 TimeSpan	hours	instance	answers	rc 0
 TimeSpan	makeString	instance	answers	rc 0
 TimeSpan	microseconds	instance	answers	rc 0
