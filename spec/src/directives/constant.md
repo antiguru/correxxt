@@ -249,6 +249,51 @@ say "prolog" / ::class k / ::constant a (undefined_xyz()) => 43.1
 ::class k / ::constant a (1)) => 21.913
 ```
 
+r[dir.constant.expression.shared]
+The expressions of one class run in one activation, which starts at the
+class's first expression and ends after its last. A variable that one
+expression sets is a variable in the ones after it, and a trace writes one
+entry line before the first and one exit line after the last. Each expression
+still has its own directive's line and traceback line, and its own method
+([Deviation 69](r:dir.constant.deviation.69)). Another class's expressions run
+in an activation of their own.
+
+```rexx
+.traceOutput~destination(.show~new)
+src = .array~of('::options trace r', '::class t public', -
+  '::constant a (value("Q", 7))', '::constant b (symbol("Q"))', -
+  '::constant c (.context~variables~items)', '::class u public', -
+  '::constant d (symbol("Q"))')
+p = .package~new('spec-dir-constant-shared', src)
+t = p~findClass('T')
+say t~a t~b t~c p~findClass('U')~d
+::class show
+::method lineout
+  use arg l
+  l = '' || l
+  if l~word(1) = '>I>' | l~word(1) = '<I<' then l = l~word(1) l~word(2)
+  .stdout~lineout(l~strip)
+  return 0
+```
+
+```output
+>I> Method
+3 *-* ::constant a (value("Q", 7))
+>>>   "Q"
+4 *-* ::constant b (symbol("Q"))
+>>>   "VAR"
+5 *-* ::constant c (.context~variables~items)
+>>>   "3"
+<I< Method
+>I> Method
+7 *-* ::constant d (symbol("Q"))
+>>>   "LIT"
+<I< Method
+>I> Routine
+<I< Routine
+Q VAR 3 LIT
+```
+
 r[dir.constant.order]
 An expression that reads another constant sees its value only when that
 constant is already evaluated. A constant whose value is a literal, a symbol
