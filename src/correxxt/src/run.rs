@@ -4528,36 +4528,11 @@ pub(crate) fn clause_run_last(code: &Code<'_>, index: usize) -> usize {
         .unwrap_or(index)
 }
 
-/// The `END` of the outermost block holding the clause at `index` that has a
-/// FINALLY clause, or `None` where none does. An `EXIT` or `RETURN` that
-/// leaves such a block runs each FINALLY on the way out, so the level ends at
-/// that `END`, whose indent a failed stream close's traceback line takes
-/// (`r[env.security.stream.close]`).
-pub(crate) fn finally_block_end(code: &Code<'_>, index: usize) -> Option<usize> {
-    code.body.instructions[..index.min(code.body.instructions.len())]
-        .iter()
-        .enumerate()
-        .find_map(|(at, opener)| {
-            let (end, handlers) = match &opener.kind {
-                InstructionKind::Do(body) | InstructionKind::Loop(body) => {
-                    (body.end, &body.handlers)
-                }
-                InstructionKind::Select { end, handlers, .. } => (*end, handlers),
-                _ => return None,
-            };
-            handlers
-                .as_ref()
-                .is_some_and(|handlers| handlers.finally.is_some())
-                .then_some(())
-                .filter(|()| block_holds(at, end, index))
-                .and(end)
-        })
-}
-
 /// The clause whose indent a failed stream close's traceback line takes
 /// when the close is reported at `index`: the outermost loop, labelled
-/// block or `SELECT` holding that clause, or the clause itself where none
-/// does (`r[env.security.stream.close]`).
+/// block, block with CATCH or FINALLY clauses or `SELECT` holding that
+/// clause, or the clause itself where none does
+/// (`r[env.security.stream.close]`).
 pub(crate) fn close_indent_clause(code: &Code<'_>, index: usize) -> usize {
     code.body.instructions[..index.min(code.body.instructions.len())]
         .iter()
@@ -4565,7 +4540,9 @@ pub(crate) fn close_indent_clause(code: &Code<'_>, index: usize) -> usize {
         .find(|(at, opener)| match &opener.kind {
             InstructionKind::Do(body) | InstructionKind::Loop(body) => {
                 block_holds(*at, body.end, index)
-                    && (body.kind != LoopKind::Simple || body.label.is_some())
+                    && (body.kind != LoopKind::Simple
+                        || body.label.is_some()
+                        || body.handlers.is_some())
             }
             InstructionKind::Select { end, .. } => block_holds(*at, *end, index),
             _ => false,

@@ -488,7 +488,10 @@ fn bounded(read: impl FnOnce(usize) -> Option<Signature>) -> Result<Signature, F
 /// A descriptor holding nothing, which is what a `type` of zero and a zeroed
 /// value word describe: the descriptor [`values::descriptor`] makes of
 /// [`Value::Omitted`] under [`ARGUMENT_TERMINATOR`], written as a constant so
-/// filling a call's array is a run of stores.
+/// filling a call's array is a run of stores. It follows `Value::as_union`,
+/// which writes an omitted value as the zeroed word, and
+/// [`values::argument_type`], which keeps a type of zero: a change to either
+/// has to be made here too.
 const EMPTY: ValueDescriptor = ValueDescriptor {
     value: ValueUnion { value_int64_t: 0 },
     r#type: ARGUMENT_TERMINATOR,

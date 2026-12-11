@@ -36,7 +36,11 @@ budget is a small whole-process percentage per program, so cumulative drift is v
 * Interleave the two interpreters run by run, from a fresh empty directory, with the same memory
   cap on both. `bench/programs/wallclock.sh -x PROGRAMS` adds an `oracle` arm;
   `rexx-bench-suite` counts cycles and instructions on the same runs as the wall times.
-* Report a figure with its date, both builds' identities and the ooRexx optimisation level.
+* Report a figure with its date, both builds' identities and the ooRexx optimisation level, in
+  the pull request or issue it supports: a figure is true of the two builds it was taken on.
+* Where correxxt is slower, look first at what correxxt itself executes, with an instruction
+  profile of correxxt alone (step 6 above), and then at stalls; the comparison between the two
+  stays in cycles or wall clock.
 
 ## The bench suite
 
@@ -54,26 +58,6 @@ identical work. Each program's output is deterministic, and the README says what
 `src/bench` has the tools: `rexx-bench-suite` (interleaved correxxt against ooRexx
 with counters), `rexx-arms` (two builds of correxxt, instruction counts), `rexx-time` (cold
 start) and `rexx-bench-band` (run-to-run spread of one comparison).
-
-## Current figures
-
-Wall clock against an ooRexx 5.3 build, measured 2026-09-10 at `8565dcfa8`; interleaved, three
-repetitions, median. Below 1.00x correxxt is faster.
-
-| program | ratio | program | ratio |
-|---|---:|---|---:|
-| `emptyloop` | 0.61x | `dispatch` | 1.78x |
-| `alloc4c` | 0.62x | `strings` | 1.80x |
-| `compound` | 0.63x | `dispatchclass` | 1.81x |
-| `varlookup` | 0.76x | `alloc` | 1.81x |
-| `arith` | 1.17x | `rexxcps` (clauses/s) | 1.97x |
-| `startup` | 1.73x | | |
-
-The most recent run counting cycles on both sides (2026-08-20, at `d90de68e3`) gave cycle ratios of
-0.57x `alloc4c`, 0.53x `compound`, 0.60x `emptyloop`, 0.71x `varlookup`, 1.15x `arith` and 1.23x
-`strings`. Where correxxt is slower the gap is retired instructions in value operations
-(allocation, string materialisation, `PARSE`, decimal loop control); it has fewer cache and branch
-misses than ooRexx on every axis measured except L1i.
 
 ## Measured ceilings
 

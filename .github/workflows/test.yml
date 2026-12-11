@@ -38,7 +38,7 @@ jobs:
           key: ${{ steps.key.outputs.key }}
       - name: Install oracle build dependencies
         if: steps.cache.outputs.cache-hit != 'true'
-        run: sudo apt-get update && sudo apt-get install -y cmake subversion libxml2-dev libncurses-dev
+        run: scripts/apt-install.sh cmake subversion libxml2-dev libncurses-dev
       - name: Build third-party trees
         if: steps.cache.outputs.cache-hit != 'true'
         run: scripts/setup-third-party.sh
@@ -161,7 +161,7 @@ jobs:
           tool: nextest@0.9.150
       - name: Install svn
         # The extractor tests ask the oodocs working copy for its revision.
-        run: sudo apt-get update && sudo apt-get install -y subversion
+        run: scripts/apt-install.sh subversion
       - name: Cargo nextest
         run: >
           cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap .
@@ -313,14 +313,8 @@ jobs:
           key: bsf4oorexx-sources-${{ steps.source.outputs.id }}
       - name: Install svn
         if: steps.sources.outputs.cache-hit != 'true'
-        # Retried, as a mirror can fail for a moment.
-        run: |
-          for attempt in 1 2 3; do
-            sudo apt-get update && sudo apt-get install -y subversion && exit 0
-            echo "apt-get failed (attempt $attempt)"
-            sleep 15
-          done
-          exit 1
+        # The script retries, as a mirror can fail for a moment.
+        run: scripts/apt-install.sh subversion
       - id: fetch
         name: Export the BSF4ooRexx sources
         if: steps.sources.outputs.cache-hit != 'true'
@@ -438,7 +432,7 @@ jobs:
         with:
           tool: nextest@0.9.150
       - name: Install svn
-        run: sudo apt-get update && sudo apt-get install -y subversion
+        run: scripts/apt-install.sh subversion
       - name: Cargo clippy with pinning
         run: cargo clippy --locked -p correxxt --all-targets --features pinning -- -D warnings
       - name: Pinning tests
@@ -519,7 +513,7 @@ jobs:
           tool: nextest@0.9.150
       - name: Install svn
         # The extractor tests ask the oodocs working copy for its revision.
-        run: sudo apt-get update && sudo apt-get install -y subversion
+        run: scripts/apt-install.sh subversion
       - name: Cargo nextest
         run: >
           cargo nextest run --archive-file "$ARCHIVE" --extract-to . --extract-overwrite --workspace-remap .
@@ -590,7 +584,7 @@ jobs:
           tool: nextest@0.9.150
       - name: Install svn
         # The extractor tests ask the oodocs working copy for its revision.
-        run: sudo apt-get update && sudo apt-get install -y subversion
+        run: scripts/apt-install.sh subversion
       - name: Cargo build
         run: cargo build --locked --workspace --all-targets
       - name: Cargo nextest
@@ -618,8 +612,7 @@ jobs:
         # zlib is the one library the i686 compiler itself needs beyond the C library.
         run: |
           sudo dpkg --add-architecture i386
-          sudo apt-get update
-          sudo apt-get install -y gcc-multilib g++-multilib zlib1g:i386
+          scripts/apt-install.sh gcc-multilib g++-multilib zlib1g:i386
       - name: Install the i686 toolchain
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --force-non-host
@@ -674,8 +667,7 @@ jobs:
         # zlib is the one library the i686 compiler itself needs beyond the C library.
         run: |
           sudo dpkg --add-architecture i386
-          sudo apt-get update
-          sudo apt-get install -y gcc-multilib g++-multilib zlib1g:i386 subversion time
+          scripts/apt-install.sh gcc-multilib g++-multilib zlib1g:i386 subversion time
       - name: Install the i686 toolchain
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --force-non-host

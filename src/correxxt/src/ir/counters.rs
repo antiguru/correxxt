@@ -319,3 +319,23 @@ pub(super) fn count_loop_test() {
 pub(super) fn loop_tests() -> usize {
     LOOP_TESTS.with(std::cell::Cell::get)
 }
+
+// Test-only instrumentation: how many activations on this thread have had
+// their cold part allocated.
+#[cfg(test)]
+thread_local! {
+    static COLD_PARTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+pub(crate) fn count_cold_part() {
+    if !counting() {
+        return;
+    }
+    COLD_PARTS.with(|parts| parts.set(parts.get() + 1));
+}
+
+#[cfg(test)]
+pub(crate) fn cold_parts() -> usize {
+    COLD_PARTS.with(std::cell::Cell::get)
+}

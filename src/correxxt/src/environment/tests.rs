@@ -927,24 +927,45 @@ fn an_exit_frame_outside_a_loop_keeps_the_clauses_indent() {
     );
 }
 
-/// An `EXIT` that a FINALLY clause holds shows at the indent of the
-/// outermost block with one, a simple `DO` included. Only the clause and its
-/// indent are checked: which line the frame reports is not specified
-/// (`r[class.traceobject.entries]`). The indent is the pinned oracle's.
+/// An `EXIT` or `RETURN` that leaves a block with CATCH or FINALLY clauses
+/// shows at the indent of the outermost such block, a simple `DO` included,
+/// unless a loop holds that block. Where FINALLY clauses ran, the frame still
+/// reports the `EXIT`'s or `RETURN`'s line. An `EXIT` in a `CALL ON` handler
+/// shows the clause that raised the condition, at the indent of the loop
+/// holding it. The lines are the pinned oracle's for the same program.
 #[test]
-fn an_exit_frame_held_by_a_finally_takes_its_blocks_indent() {
+fn an_exit_frame_held_by_a_catch_or_finally_takes_its_blocks_indent() {
     let frames = exit_frames(
-        "call r",
-        "::routine r\n  trace r\n  if 1 then do\n    exit\n  finally\n    nop\n  end\n",
+        "call h1\ncall h2\ncall h3\ncall h4\ncall h5\ncall h6\ncall h7\ncall h8\ncall h9",
+        "::routine h1\n  trace r\n  call on user x name hnd\n  if 1 then raise user x\n  return\n\
+         hnd:\n  exit\n\
+         ::routine h2\n  trace r\n  call on user x name hnd\n  do 1\n    if 1 then raise user x\n\
+         \x20 end\n  return\nhnd:\n  do 1\n    exit\n  end\n\
+         ::routine h3\n  trace r\n  if 1 then do\n    exit\n  catch syntax\n    nop\n  end\n\
+         ::routine h4\n  trace r\n  do\n    if 1 then exit\n  catch syntax\n    nop\n  end\n\
+         ::routine h5\n  trace r\n  if 1 then do\n    exit\n  finally\n    nop\n  end\n\
+         ::routine h6\n  trace r\n  do 1\n    if 1 then return 3\n  finally\n    nop\n  end\n\
+         ::routine h7\n  trace r\n  if 1 then do\n    do 2\n      exit\n    end\n\
+         \x20 catch syntax\n    nop\n  end\n\
+         ::routine h8\n  trace r\n  do 1\n    if 1 then do\n      exit\n    catch syntax\n\
+         \x20     nop\n    end\n  end\n\
+         ::routine h9\n  trace r\n  if 1 then do\n    raise syntax 40.1\n  catch syntax\n\
+         \x20   if 1 then return 4\n  end\n",
     );
-    let [frame] = frames.as_slice() else {
-        panic!("one <I< line: {frames:?}");
-    };
-    let clause = frame
-        .split_once("*-*")
-        .and_then(|(_, rest)| rest.split_once(']'))
-        .map(|(clause, _)| clause);
-    assert_eq!(clause, Some("     exit"), "{frame}");
+    assert_eq!(
+        frames,
+        [
+            "[    35 *-*     raise user x] 35",
+            "[    43 *-* raise user x] 43",
+            "[    53 *-*     exit] 53",
+            "[    60 *-* exit] 60",
+            "[    67 *-*     exit] 67",
+            "[    74 *-* return 3] 74",
+            "[    82 *-*     exit] 82",
+            "[    91 *-* exit] 91",
+            "[   101 *-*     return 4] 101",
+        ]
+    );
 }
 
 /// A `REPLY` shows itself at its own indent, since its body has not ended,
