@@ -1982,3 +1982,11 @@ that raises a condition leaves the attribute as it was. ooRexx stores the
 refused value before it raises the condition
 ([rule](r:rxsock.socket.deviation.215)). Found in the review of #1532 and
 ruled by the owner on 2026-12-11 (#1557).
+
+## 216. An SMTP session's error number starts as the null string
+
+`smtperrno` of an `smtp` session from the `smtp.cls` package is the null string
+until a command has been answered, as the rxsock book says. ooRexx leaves the
+attribute unset, so that it answers its own name
+([rule](r:rxsock.smtp.deviation.216)). Ruled by the owner on 2026-12-11
+(#1550).
