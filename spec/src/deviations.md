@@ -1964,6 +1964,6 @@ on 2026-12-11 (#1456).
 
 `DateTime`'s `setStartOfWeek` raises `SYNTAX 88.916` for a negative number, as
 for any other number outside 0 to 7. ooRexx takes a negative whole number and
-starts the week on the day it names counted back from 7, while it refuses 8
-and over ([rule](r:class.datetime.deviation.212)). Ruled by the owner on
-2026-12-11 (#1456).
+starts the week on the day it names modulo 7, while it refuses 8 and over
+([rule](r:class.datetime.deviation.212)). Ruled by the owner on 2026-12-11
+(#1456).

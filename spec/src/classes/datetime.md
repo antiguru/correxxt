@@ -1077,9 +1077,11 @@ midnight, End takes the last microsecond of the day, and Respect keeps the
 receiver's time. The default is Start for `startOf` and End for `endOf`.
 `setStartOfWeek` changes the receiver's first weekday. A Class scope also
 sets the initial weekday for subsequently created instances. Monday is 1 and
-Sunday is 7, and 0 also names Sunday. Locale selects the host's first weekday.
-Any other first weekday, a negative number included, raises `SYNTAX 88.916`
-([Deviation 212](r:class.datetime.deviation.212)).
+Sunday is 7, and 0 also names Sunday. A word names a day by its first three
+letters, those of the day's English name in any case, so `mon`, `Monday` and
+`MONXYZ` each name Monday. Locale, in any case, selects the host's first
+weekday. Any other first weekday, a negative number included, raises
+`SYNTAX 88.916` ([Deviation 212](r:class.datetime.deviation.212)).
 `setStartOfWeek` answers the first weekday it sets: a number as given, or the
 number of the named day or of the host's first weekday.
 
@@ -1101,10 +1103,12 @@ say d~startOf('decade', , 'End') d~endOf('decade')
 ```rexx
 d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
 say d~setStartOfWeek(0) d~startOf('week')
+say d~setStartOfWeek('Fridays') d~startOf('week')
 ```
 
 ```output
 0 2026-12-06T00:00:00.000000
+5 2026-12-04T00:00:00.000000
 ```
 
 r[class.datetime.period.names]
@@ -1194,8 +1198,8 @@ r[class.datetime.deviation.212]
 `setStartOfWeek` raises `SYNTAX 88.916` for a negative number, as for any
 other number outside 0 to 7 ([Deviation 212](../deviations.md)). ooRexx takes
 a negative whole number, answers it, and starts the week on the day it names
-counted back from 7, so -1 names Saturday, while it raises `SYNTAX 88.916` for
-8 and over.
+modulo 7, so -1 and -8 name Saturday, while it raises `SYNTAX 88.916` for 8
+and over.
 
 ```rexx
 d = .datetime~new(2026, 12, 9, 10, 30, 15, 0, 0)
