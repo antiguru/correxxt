@@ -38,6 +38,8 @@ d = .Socket~new('af_inet', 'sock_dgram', 'ipproto_udp')
 say s~class~id (s~string > 2) (d~string > 2) (s~string \= d~string) s~errno
 t = .Socket~new(1000000)
 say t~string t~close t~errno s~close
+p = .Socket~new('AF_INET', 'SOCK_STREAM', 'IPPROTO_TCP')
+say (p~string > 2) p~getOption('SO_TYPE') p~close
 call try ".Socket~new('AF_INET6', 'SOCK_STREAM')"
 call try ".Socket~new('AF_INET', 'SOCK_SEQPACKET')"
 call try ".Socket~new('AF_INET', 'SOCK_STREAM', 'IPPROTO_SCTP')"
@@ -60,6 +62,7 @@ syntax: say condition('o')~code
 ```output
 Socket 1 1 1 0
 1000000 -1 9 0
+1 STREAM 0
 93.914
 93.914
 93.914
@@ -81,8 +84,9 @@ that is not a whole number of at least `0` raises `SYNTAX 88.904`. `accept`
 answers a new `Socket` for the connection it takes, or `.nil` where it fails.
 `getSockName` and `getPeerName` answer an `InetAddress` with the socket's own
 address or its peer's, or `.nil` where the call fails, as `getPeerName` does for
-a socket with no peer. The methods take no argument they do not list: one more
-raises `SYNTAX 93.902`.
+a socket with no peer. The methods of a `Socket` take no argument they do not
+list: one more raises `SYNTAX 93.902`. Every argument they list is required, and
+leaving one out raises `SYNTAX 93.901`.
 
 ```rexx
 srv = .Socket~new
@@ -134,9 +138,11 @@ r[rxsock.socket.send]
 `length` bytes of what arrived, the null string at the end of the stream, and
 `.nil` where the call fails, as it does on a socket in non-blocking mode that
 has nothing to read. A `length` that is not a whole number of at least `0`
-raises `SYNTAX 88.911`. `ioctl(command, data)` answers, for `FIONREAD`, the
-number of bytes that can be read without waiting; for any other command it
-passes `data` on and answers `0`. Where the call fails it answers `.nil`.
+raises `SYNTAX 88.911`. `ioctl(command, data)` sets the mode for `FIONBIO` as
+[SockIoctl](r:rxsock.sockets.ioctl) does and answers `0`, and answers for
+`FIONREAD` the number of bytes that can be read without waiting. Any other
+command answers `.nil` and leaves `errno` as it was. Where the call fails it
+answers `.nil`.
 
 ```rexx
 srv = .Socket~new
@@ -146,6 +152,7 @@ call check cli~connect(srv~getSockName)
 conn = srv~accept
 say cli~send('hello') cli~errno
 say conn~ioctl('FIONREAD', 0)
+say conn~ioctl('NOSUCH', 0) conn~errno
 say conn~recv(3) conn~recv(10)
 say conn~ioctl('FIONBIO', 1) conn~recv(10) conn~errno
 say cli~close conn~ioctl('FIONBIO', 0) '['conn~recv(10)']' conn~errno
@@ -168,6 +175,7 @@ syntax: say condition('o')~code
 ```output
 5 0
 5
+The NIL object 0
 hel lo
 0 The NIL object EWOULDBLOCK
 0 0 [] 0
@@ -211,8 +219,9 @@ the call fails. A name is one of `SO_DEBUG`, `SO_REUSEADDR`, `SO_TYPE`,
 `SO_KEEPALIVE`, `SO_OOBINLINE`, `SO_LINGER`, `SO_RCVLOWAT`, `SO_SNDLOWAT`,
 `SO_RCVTIMEO`, `SO_SNDTIMEO` and `SO_USELOOPBACK`, read in either case, and any
 other name raises `SYNTAX 93.914`. The value of `SO_LINGER` is two words,
-whether to linger and for how many seconds; the value of any other option is a
-whole number, and one that is not raises `SYNTAX 93.907`.
+whether to linger and for how many seconds, and what a value that is not two
+whole numbers sets is unspecified; the value of any other option is a whole
+number, and one that is not raises `SYNTAX 93.907`.
 
 ```rexx
 s = .Socket~new
@@ -319,6 +328,9 @@ r = .array~of(srv)
 say srv~select(r, w, e, 0) r~items w~items e~items
 call try "srv~select('x', w, e, 0)"
 call try "srv~select(r, w, .list~new, 0)"
+t = .Socket~new
+call check t~close
+say t~select(.array~new, .array~of(cli), .array~new, 0)
 say conn~close cli~close srv~close
 exit
 check: return
@@ -338,6 +350,7 @@ syntax: say condition('o')~code
 0 0 0 0
 88.914
 88.914
+1
 0 0 0
 ```
 
@@ -346,14 +359,15 @@ syntax: say condition('o')~code
 r[rxsock.socket.inetaddress]
 `.InetAddress~new(address, port, family)` makes an address. `address` is a
 dotted decimal address, a host name, which is replaced by the address that a
-lookup finds for it, or `INADDR_ANY`, which is kept as it is given. A name that
-the lookup does not find raises `SYNTAX 93.953`. `port` is a whole number from
-`0` to `65535`, and any other value raises `SYNTAX 88.907`. `family` is
-`AF_INET`, read in either case, which is also its value when it is omitted, and
-any other family raises `SYNTAX 93.914`. `address` and `port` are required:
-leaving one out raises `SYNTAX 93.901`. The attributes `address`, `port` and
-`family` answer the three, and assigning one checks it as `new` does. `makeStem`
-answers a new stem whose `!ADDR`, `!PORT` and `!FAMILY` hold the three.
+lookup finds for it, or `INADDR_ANY`, read in either case and kept as it is
+given. A name that the lookup does not find raises `SYNTAX 93.953`. `port` is a
+whole number from `0` to `65535`, and any other value raises `SYNTAX 88.907`.
+`family` is `AF_INET`, read in either case, which is also its value when it is
+omitted, and any other family raises `SYNTAX 93.914`. `address` and `port` are
+required: leaving one out raises `SYNTAX 93.901`. The attributes `address`,
+`port` and `family` answer the three, and assigning one checks it as `new` does.
+`makeStem` answers a new stem whose `!ADDR`, `!PORT` and `!FAMILY` hold the
+three.
 
 ```rexx
 a = .InetAddress~new('127.0.0.1', 80)
