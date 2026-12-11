@@ -74,16 +74,17 @@ READY READY:
 
 r[rxsock.streamsocket.write]
 `lineOut(string)` sends `string` followed by a carriage return and a line feed,
-and `say(string)` does the same; `charOut(string)` sends `string` alone. Each
-sends all of the string, one send after another, and `lineOut` and `charOut`
-answer `0` once it has gone, which makes the stream `READY`. `lineOut` with no
-string sends the line end alone, and `charOut` of the null string sends nothing
-and answers `0`. A send that fails makes the stream `NOTREADY` with the socket's
-`errno` in its `description`; `lineOut` then answers `1` and `charOut` the
-number of characters it did not send, and both raise `NOTREADY`, with an
-`ADDITIONAL` that is an Array holding the string `Socket`. `say` answers nothing
-and raises nothing. A stream that has been closed is not opened again, so a
-write after `close` fails with the `errno` `9`.
+and `say(string)` does the same, though its string is required;
+`charOut(string)` sends `string` alone. Each sends all of the string, one send
+after another, and `lineOut` and `charOut` answer `0` once it has gone, which
+makes the stream `READY`. `lineOut` with no string sends the line end alone, and
+`charOut` of the null string sends nothing and answers `0`. A send that fails
+makes the stream `NOTREADY` with the socket's `errno` in its `description`;
+`lineOut` then answers `1` and `charOut` the number of characters it did not
+send, and both raise `NOTREADY`, with an `ADDITIONAL` that is an Array holding
+the string `Socket`. `say` answers nothing and raises nothing. A stream that has
+been closed is not opened again, so a write after `close` fails with the `errno`
+`9`.
 
 ```rexx
 srv = .Socket~new
@@ -100,11 +101,19 @@ call on notready
 say s~close
 say s~lineOut('more') s~charOut('more') s~state s~description
 s~say('more')
+call try "s~say()"
 say conn~close srv~close
 exit
 notready: say 'NOTREADY' condition('a')~items condition('a')[1]
   return
 check: return
+try: procedure expose s
+  signal on syntax
+  interpret arg(1)
+  say 'answered'
+  return
+syntax: say condition('o')~code
+  return
 ::requires "streamsocket.cls"
 ```
 
@@ -116,6 +125,7 @@ READY:
 1 4 NOTREADY NOTREADY: 9
 NOTREADY 1 Socket
 NOTREADY 1 Socket
+93.901
 0 0
 ```
 
@@ -133,7 +143,8 @@ come, which may be fewer characters than `length` or none; either of them then
 makes the stream `NOTREADY` and raises `NOTREADY` as a failed write does. A
 count of `0` for `lineIn` and a `length` of `0` for `charIn` answer the null
 string. A count above `1` raises `SYNTAX 93.908`, and a negative `length` raises
-`SYNTAX 93.906`.
+`SYNTAX 93.906`; what a negative count and a `length` that is not a whole number
+do is unspecified.
 
 ```rexx
 srv = .Socket~new
@@ -153,11 +164,11 @@ say '['s~lineIn']' s~state
 call try "s~lineIn(, 2)"
 call try "s~charIn(, -1)"
 u = .StreamSocket~new('127.0.0.1', srv~getSockName~port)
-call check u~open
+say u~chars '['u~charIn(, 0)']' u~chars
 peer = srv~accept
-call check peer~send('ab')
+call check peer~send('a' || '0d0a'x || 'b')
 call check peer~close
-say u~charIn(, 5)
+say u~charIn(, 5)~c2x
 say s~close u~close srv~close
 exit
 notready: say 'NOTREADY'
@@ -181,7 +192,8 @@ tail
 NOTREADY
 93.908
 93.906
-ab
+0 [] 1
+610D0A62
 NOTREADY
 READY: READY: 0
 ```
