@@ -2,7 +2,7 @@
 element: "Monitor"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > Monitor Class; Builtin Classes > Utility Classes > Monitor Class > current; Builtin Classes > Utility Classes > Monitor Class > destination; Builtin Classes > Utility Classes > Monitor Class > init; Builtin Classes > Utility Classes > Monitor Class > unknown"
-deviations: [118, 124]
+deviations: [118, 124, 206]
 ---
 
 # Monitor
@@ -594,4 +594,30 @@ bad: say condition('o')~code
 
 ```output
 98.946
+```
+
+r[class.monitor.deviation.206]
+The methods of `Monitor` that use the object's state are `current`,
+`destination`, `init` and `unknown`. Each raises `SYNTAX 98.907` where it is
+given to an object that is not a `Monitor`, as [the Object
+rule](r:class.object.deviation.206) says. ooRexx runs the borrowed methods with
+the variables of the scope they run in: given to a plain object, `current` and
+`destination` raise `SYNTAX 97.1`, and `init` answers nothing.
+
+```rexx
+call try .monitor~method('CURRENT')
+call try .monitor~method('DESTINATION')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+```
+
+```output
+SYNTAX 98.907
+SYNTAX 98.907
 ```

@@ -1,7 +1,7 @@
 ---
 element: "Ticker"
 kind: class
-deviations: [109, 119, 135, 183]
+deviations: [109, 119, 135, 183, 206]
 rexxref: "Builtin Classes > Utility Classes > Ticker Class; Builtin Classes > Utility Classes > Ticker Class > attachment; Builtin Classes > Utility Classes > Ticker Class > cancel; Builtin Classes > Utility Classes > Ticker Class > canceled/cancelled; Builtin Classes > Utility Classes > Ticker Class > init; Builtin Classes > Utility Classes > Ticker Class > interval"
 ---
 
@@ -679,4 +679,33 @@ o~cancel => 98.901
 o~canceled => 98.901
 o~cancelled => 98.901
 o~interval => 98.901
+```
+
+r[class.ticker.deviation.206]
+The methods of `Ticker` that use the object's state are `attachment`, `cancel`,
+`canceled`, `cancelled`, `init` and `interval`. Each raises `SYNTAX 98.907`
+where it is given to an object that is not a `Ticker`, as [the Object
+rule](r:class.object.deviation.206) says. ooRexx runs the borrowed methods with
+the variables of the scope they run in: given to a plain object, `attachment`,
+`canceled`, `cancelled` and `interval` answer the names of variables, and
+`cancel` raises `SYNTAX 97.1`.
+
+```rexx
+call try .ticker~method('ATTACHMENT')
+call try .ticker~method('CANCEL')
+call try .ticker~method('INTERVAL')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+```
+
+```output
+SYNTAX 98.907
+SYNTAX 98.907
+SYNTAX 98.907
 ```

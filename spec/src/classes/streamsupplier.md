@@ -1,7 +1,7 @@
 ---
 element: "StreamSupplier"
 kind: class
-deviations: [138]
+deviations: [138, 206]
 rexxref: "Builtin Classes > Utility Classes > StreamSupplier Class; Builtin Classes > Utility Classes > StreamSupplier Class > available; Builtin Classes > Utility Classes > StreamSupplier Class > index; Builtin Classes > Utility Classes > StreamSupplier Class > init; Builtin Classes > Utility Classes > StreamSupplier Class > item; Builtin Classes > Utility Classes > StreamSupplier Class > next"
 ---
 
@@ -489,4 +489,32 @@ call sysfiledelete g
 ```output
 l1,l2,l3
 x1 x1,x2
+```
+
+r[class.streamsupplier.deviation.206]
+The methods of `StreamSupplier` that use the object's state are `available`,
+`index`, `init`, `item`, `next` and `supplier`. Each raises `SYNTAX 98.907`
+where it is given to an object that is not a `StreamSupplier`, as [the Object
+rule](r:class.object.deviation.206) says. ooRexx runs the borrowed methods with
+the variables of the scope they run in: given to a plain object, `available`
+answers `AVAILABLE`, and `index`, `item` and `next` raise `SYNTAX 34.901`.
+
+```rexx
+call try .streamSupplier~method('AVAILABLE')
+call try .streamSupplier~method('ITEM')
+call try .streamSupplier~method('NEXT')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+```
+
+```output
+SYNTAX 98.907
+SYNTAX 98.907
+SYNTAX 98.907
 ```

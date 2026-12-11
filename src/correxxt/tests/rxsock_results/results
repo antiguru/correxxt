@@ -762,6 +762,26 @@ myhost
 String 1
 [stderr]
 
+# smtp.cls connect sets an authid or password it is not given to the null
+# string, also where it fails before connecting (#1349, measured on ooRexx
+# r13878 with its own smtp.cls).
+program
+m = .smtp~new
+m~authid = 'user'; m~password = 'secret'
+say m~connect('127.0.0.1:1') '['m~authid']['m~password']'
+m~authid = 'user'; m~password = 'secret'
+say m~connect('127.0.0.1:x', 'a') '['m~authid']['m~password']'
+m~authid = 'user'; m~password = 'secret'
+say m~connect('127.0.0.1:1', , 'b') '['m~authid']['m~password']'
+::requires 'smtp.cls'
+----
+rc 0
+[stdout]
+-1 [][]
+-1 [a][]
+-1 [][b]
+[stderr]
+
 # The interpreter's own descriptors (the timer's wake socket the signal
 # handler writes to, its deadline timer) sit at 1000 and above and are not
 # a program's to close: closing every lower number and refilling it with

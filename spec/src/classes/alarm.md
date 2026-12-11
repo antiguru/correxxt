@@ -1,7 +1,7 @@
 ---
 element: "Alarm"
 kind: class
-deviations: [109, 119, 135, 183]
+deviations: [109, 119, 135, 183, 206]
 rexxref: "Builtin Classes > Utility Classes > Alarm Class; Builtin Classes > Utility Classes > Alarm Class > attachment; Builtin Classes > Utility Classes > Alarm Class > cancel; Builtin Classes > Utility Classes > Alarm Class > canceled/cancelled; Builtin Classes > Utility Classes > Alarm Class > init; Builtin Classes > Utility Classes > Alarm Class > scheduledTime; Builtin Classes > Utility Classes > Alarm Class > triggered"
 ---
 
@@ -948,4 +948,33 @@ o~canceled => 98.901
 o~cancelled => 98.901
 o~scheduledTime => 98.901
 o~triggered => 98.901
+```
+
+r[class.alarm.deviation.206]
+The methods of `Alarm` that use the object's state are `attachment`, `cancel`,
+`canceled`, `cancelled`, `init`, `scheduledTime` and `triggered`. Each raises
+`SYNTAX 98.907` where it is given to an object that is not an `Alarm`, as [the
+Object rule](r:class.object.deviation.206) says. ooRexx runs the borrowed
+methods with the variables of the scope they run in: given to a plain object,
+`attachment`, `canceled`, `cancelled`, `scheduledTime` and `triggered` answer
+the names of variables, and `cancel` raises `SYNTAX 34.902`.
+
+```rexx
+call try .alarm~method('ATTACHMENT')
+call try .alarm~method('CANCEL')
+call try .alarm~method('TRIGGERED')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+```
+
+```output
+SYNTAX 98.907
+SYNTAX 98.907
+SYNTAX 98.907
 ```

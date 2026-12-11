@@ -2053,3 +2053,24 @@ not investigated; no upstream ticket.
 Recorded on r13878 (not rerun on r13934): SIGSEGV, rc 139, 3 of 3 from fresh directories on
 an r13878 build under the standard wrapper's `ulimit -v`, `memcap 8G` and
 `timeout 20`. In one of the three, `main 1 1 42.3` is written before the crash.
+
+## 76. RexxQueue's `empty` given to a plain object and run there
+
+    o = .object~enhanced(.directory~of(('X', .rexxqueue~method('EMPTY'))))
+    signal on syntax
+    say o~x
+    exit
+    syntax: say 'SYNTAX' condition('o')~code
+
+Effect: SIGSEGV, rc 139, 1 of 1 at r13878 from a fresh directory, with stdout
+empty; stderr was not kept. The build is a git-submodule build, whose `rexx -v`
+reports `5.3.0 r0` whatever its revision. The run was outside the standard
+wrapper, under `ulimit -v 8388608` and `timeout 120` with fresh
+`XDG_RUNTIME_DIR` and `REXX_API_DIR` directories, and was not repeated. The
+same program with each of the class's other instance methods in place of
+`EMPTY` (delete, get, init, lineIn, lineOut, makeArray, pull, push, queue,
+queued, say and set) ended with rc 0, 1 run each.
+
+This crate raises `SYNTAX 98.907` naming `RexxQueue`
+(`r[class.rexxqueue.deviation.206]`, `r[class.object.deviation.206]`). Cause
+not investigated; no upstream ticket.
