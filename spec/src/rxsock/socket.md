@@ -140,7 +140,7 @@ r[rxsock.socket.send]
 has nothing to read. A `length` that is not a whole number of at least `0`
 raises `SYNTAX 88.911`. `ioctl(command, data)` sets the mode for `FIONBIO` as
 [SockIoctl](r:rxsock.sockets.ioctl) does and answers `0`, and answers for
-`FIONREAD` the number of bytes that can be read without waiting. Any other
+`FIONREAD` the number of bytes already received and not yet read. Any other
 command answers `.nil` and leaves `errno` as it was. Where the call fails it
 answers `.nil`.
 
@@ -365,8 +365,9 @@ whole number from `0` to `65535`, and any other value raises `SYNTAX 88.907`.
 `family` is `AF_INET`, read in either case, which is also its value when it is
 omitted, and any other family raises `SYNTAX 93.914`. `address` and `port` are
 required: leaving one out raises `SYNTAX 93.901`. The attributes `address`,
-`port` and `family` answer the three, and assigning one checks it as `new` does.
-`makeStem` answers a new stem whose `!ADDR`, `!PORT` and `!FAMILY` hold the
+`port` and `family` answer the three, and assigning one checks it as `new` does;
+after an assignment that raises a condition, that attribute's value is
+unspecified. `makeStem` answers a new stem whose `!ADDR`, `!PORT` and `!FAMILY` hold the
 three.
 
 ```rexx
@@ -384,7 +385,7 @@ call try ".InetAddress~new('127.0.0.1')"
 call try ".InetAddress~new('127.0.0.1', 65536)"
 call try ".InetAddress~new('127.0.0.1', 'http')"
 call try ".InetAddress~new('127.0.0.1', 80, 'AF_INET6')"
-call try ".InetAddress~new('no-such-host.invalid', 80)"
+call try ".InetAddress~new(copies('a', 64)'.invalid', 80)"
 call try "a~port = -1"
 exit
 try: procedure expose a
@@ -435,8 +436,9 @@ h = .Socket~gethostbyname('localhost')
 say h~class~id h~address
 h = .Socket~gethostbyaddr('127.0.0.1')
 say h~class~id h~address
-h = .HostInfo~new('no-such-host.invalid')
-say h~name '['h~address']' h~addr~items h~alias~items
+bad = copies('a', 64)'.invalid'
+h = .HostInfo~new(bad)
+say (h~name == bad) '['h~address']' h~addr~items h~alias~items
 stem. = .HostInfo~new('127.0.0.1')~makeStem
 say (stem.!name \== '') stem.!addr stem.!addrtype stem.!addr.0 stem.!addr.1
 say (.Socket~gethostname == SockGetHostName())
@@ -458,7 +460,7 @@ syntax: say condition('o')~code
 HOSTINFO 1 127.0.0.1 Array 1 127.0.0.1 Array
 HOSTINFO 127.0.0.1
 HOSTINFO 127.0.0.1
-no-such-host.invalid [] 0 0
+1 [] 0 0
 1 127.0.0.1 AF_INET 1 127.0.0.1
 1
 93.901
