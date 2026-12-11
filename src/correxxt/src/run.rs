@@ -1164,7 +1164,7 @@ impl Interp {
         let mut extra = ExtraNames::default();
         for (name, slot, _) in bindings {
             if plan.slot_of(&name).is_none() {
-                extra.insert(name, slot);
+                extra.insert(self.hash_seed, name, slot);
             }
         }
 

@@ -32,7 +32,7 @@ pub use frame::{FrameArena, FrameBlock, ParkedFrame, RegFrame};
 pub use handle::{
     Decoded, GENERATION_MAX, INLINE_TEXT, InlineText, ObjRef, SMALL_INT_MAX, SMALL_INT_MIN,
 };
-pub use hash_seed::HashSeed;
+pub use hash_seed::{HashSeed, KeyedHasher};
 #[cfg(feature = "sharing")]
 pub use heap::SharingCount;
 pub use heap::{CollectStats, Heap};
@@ -53,3 +53,8 @@ pub type NameHasher = name_hash::WideFxBuildHasher;
 
 /// A map keyed by a name out of the program text.
 pub type NameMap<K, V> = std::collections::HashMap<K, V, NameHasher>;
+
+/// A map keyed by a name a program makes at run time, by `INTERPRET`, `VALUE`
+/// or an `EXPOSE` of a compound variable, which hashes with the interpreter's
+/// seed.
+pub type KeyedNameMap<K, V> = std::collections::HashMap<K, V, KeyedHasher>;
