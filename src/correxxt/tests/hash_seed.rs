@@ -41,6 +41,17 @@ fn the_string_hash_code_differs_between_seeds() {
     assert_ne!(one, two);
 }
 
+/// A span's hash code is keyed like a string's, so a program cannot choose
+/// many spans that share one probe path either.
+#[test]
+fn the_timespan_hash_code_differs_between_seeds() {
+    const SPAN: &str = "say c2x(.timespan~fromSeconds(5)~hashCode)";
+    let one = stdout(SPAN, &[("REXX_HASH_SEED", "1")]);
+    let two = stdout(SPAN, &[("REXX_HASH_SEED", "2")]);
+    assert_ne!(one, two);
+    assert_eq!(one, stdout(SPAN, &[("REXX_HASH_SEED", "1")]));
+}
+
 #[test]
 fn the_string_hash_code_is_stable_within_a_run() {
     assert_eq!(
@@ -157,4 +168,22 @@ fn a_named_seed_is_recorded_for_a_replay() {
     assert_eq!(replayed, String::from_utf8_lossy(&recorded.stdout));
     assert_ne!(replayed, stdout(CODE, &[("REXX_SWITCH_MODE", "sim:7")]));
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The variables a program makes at run time are listed by `.context`'s
+/// `variables` in the order they were made, whatever the seed: their table is
+/// keyed by the seed, and its own order differs between seeds.
+#[test]
+fn context_variables_list_names_made_at_run_time_in_the_same_order_for_any_seed() {
+    let program = "do i = 1 to 12; call value 'V'i, i; end; \
+                   out = ''; do n over .context~variables~allIndexes; out = out n; end; \
+                   say out";
+    let one = stdout(program, &[("REXX_HASH_SEED", "1")]);
+    assert_eq!(
+        one,
+        " RESULT I OUT V1 V2 V3 V4 V5 V6 V7 V8 V9 V10 V11 V12\n"
+    );
+    for seed in ["2", "3", "4"] {
+        assert_eq!(stdout(program, &[("REXX_HASH_SEED", seed)]), one, "{seed}");
+    }
 }

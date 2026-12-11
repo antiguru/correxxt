@@ -1189,8 +1189,12 @@ r[cond.traps.deviation.104]
 When an EXIT inside an internal routine ends the program while a CALL trap is
 pending, the routine of the trap is called before the program ends, as for an
 EXIT in the main program, and it sees the variables of the routine that holds
-the EXIT, with `SIGL` the line of the EXIT. ooRexx ends the program without
-calling it.
+the EXIT, with `SIGL` the line of the EXIT. The same holds for an EXIT in the
+text of an INTERPRET in the main program, in an internal routine or in a
+`::ROUTINE`, where the EXIT ends the routine and the trap is the routine's own;
+an EXIT among the `::ROUTINE`'s own clauses calls the trap in ooRexx too.
+ooRexx ends the program, or the routine, without calling it, and in the second,
+third and fourth examples prints nothing from the handler.
 
 ```rexx
 call on notready name h
@@ -1207,6 +1211,60 @@ h: say 'handler' condition('c')
 ```output
 start
 handler NOTREADY
+```
+
+```rexx
+call on user c1 name h1
+interpret "exit raiser()"
+exit
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  return
+```
+
+```output rc=5
+h1 2
+```
+
+```rexx
+call on user c1 name h1
+call r
+say 'not reached'
+exit
+r:
+  interpret "exit raiser()"
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  return
+```
+
+```output rc=5
+h1 6
+```
+
+```rexx
+call r
+say 'after' result
+exit
+::routine r
+  call on user c1 name h1
+  interpret "exit raiser()"
+  say 'not reached'
+  exit
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  return
+```
+
+```output
+h1 6
+after 5
 ```
 
 r[cond.traps.signal.pending.finally]

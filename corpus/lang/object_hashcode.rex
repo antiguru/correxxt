@@ -16,7 +16,7 @@
  *
  * DateTime and TimeSpan answer through their own Rexx-level hashCode in the
  * embedded core library: DateTime the hash code of its instant as a number,
- * TimeSpan an unkeyed hash it computes itself, so two equal values agree.
+ * TimeSpan the hash code of its count, so two equal values agree.
  */
 
 strings = .array~of('', 'a', 'abc', 'abcdefghijklmnopqrstuvwxyz0123456789', 'ff'x, '80'x, '7f'x)

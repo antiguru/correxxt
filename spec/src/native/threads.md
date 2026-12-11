@@ -374,7 +374,10 @@ its own, as [the scope of the setting](r:bif.trace.scope) says. A `::ROUTINE`
 reached by a request to turn tracing on at its first clause announces its
 entry, even if that clause returns. It announces its exit if the setting
 still traces labels when it leaves. Turned off, every activity runs on
-untraced from its next clause. An [attached
+untraced from its next clause. A request that native code makes through the
+thread context of the call it runs in, `SetThreadTrace`, takes effect from
+the clause after the one that made the call, which ends under the setting it
+started with. An [attached
 thread](r:native.threads.attach) whose activity runs no message when the trace
 is turned on or off is not reached: the next message it sends runs with its
 method's own setting. A request made after the interpreter has ended does

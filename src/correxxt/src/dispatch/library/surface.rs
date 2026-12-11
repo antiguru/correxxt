@@ -842,9 +842,21 @@ impl Surface for Interp {
     /// off. An idle activity's frame is not reached. From the first such request on, every
     /// body compiles without settling a clause's trace setting, as after a `SetTrace`
     /// ([`Interp::make_trace_switchable`], `r[native.threads.trace.deviation.166]`).
-    fn set_trace(&mut self, _all: bool, on: bool) {
+    ///
+    /// A `SetThreadTrace` (not `all`) takes effect from the activity's next clause, as a
+    /// request from another thread does: the clause that called it ends under the setting it
+    /// started with, and that clause's boundary serves it (`r[native.threads.trace]`). The
+    /// request is kept on the calling activity, not posted to the interpreter's inbox, so that
+    /// another activity that runs while the call has the baton vacated does not serve it. Where
+    /// the activity runs no Rexx code, nothing is reached.
+    fn set_trace(&mut self, all: bool, on: bool) {
         self.make_trace_switchable();
-        self.set_external_trace(on);
+        if all || self.program_frame_depth().is_none() {
+            self.set_external_trace(on);
+            return;
+        }
+        self.activity.trace_request = Some((on, self.activation_depth()));
+        self.clause_exits = true;
     }
 
     /// The condition a copy of `condition` describes, with its description,

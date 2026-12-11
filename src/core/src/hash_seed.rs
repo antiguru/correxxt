@@ -84,6 +84,31 @@ impl std::hash::BuildHasher for HashSeed {
     }
 }
 
+/// The hasher of a [`crate::KeyedNameMap`]: a keyed hash keyed from an
+/// interpreter's seed, the one a stem's map from tails to ordinals uses, for a
+/// map keyed by names a program makes at run time. Such a program could
+/// otherwise choose many names that land on one probe path. It has no
+/// default, so a map of the kind cannot be built unkeyed.
+#[derive(Clone, Debug)]
+pub struct KeyedHasher(ahash::RandomState);
+
+impl KeyedHasher {
+    /// The hasher keyed from `seed`.
+    pub fn of(seed: HashSeed) -> KeyedHasher {
+        let [k0, k1, k2, k3] = seed.four_keys();
+        KeyedHasher(ahash::RandomState::with_seeds(k0, k1, k2, k3))
+    }
+}
+
+impl std::hash::BuildHasher for KeyedHasher {
+    type Hasher = ahash::AHasher;
+
+    #[inline]
+    fn build_hasher(&self) -> ahash::AHasher {
+        std::hash::BuildHasher::build_hasher(&self.0)
+    }
+}
+
 /// One splitmix64 step: advances `state` and answers the mixed output.
 const fn splitmix64(state: &mut u64) -> u64 {
     *state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -119,6 +144,22 @@ mod tests {
             HashSeed::from_u64(1).store_hash(b"abc"),
             HashSeed::from_u64(1).store_hash(b"abc")
         );
+    }
+
+    /// A map of the kind lists its names in an order that depends on the
+    /// seed, which an unkeyed hash would make the same for every seed.
+    #[test]
+    fn two_seeds_order_a_keyed_name_map_differently() {
+        let order = |seed: u64| {
+            let mut map =
+                crate::KeyedNameMap::with_hasher(KeyedHasher::of(HashSeed::from_u64(seed)));
+            for n in 0..64u32 {
+                map.insert(format!("V{n}").into_bytes(), n);
+            }
+            map.into_values().collect::<Vec<u32>>()
+        };
+        assert_eq!(order(1), order(1));
+        assert_ne!(order(1), order(2));
     }
 
     #[test]

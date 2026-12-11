@@ -88,7 +88,7 @@ pub enum Body {
         /// each naming that stem: an exposed compound element's real element.
         /// Such a tail is also in `tails`, as a tombstone, so that it keeps its
         /// place and holds no value of its own.
-        exposed: Option<Box<crate::NameMap<Vec<u8>, ObjRef>>>,
+        exposed: Option<Box<crate::KeyedNameMap<Vec<u8>, ObjRef>>>,
     },
     /// An array's slots, in index order, `None` for a slot that holds no
     /// object at all.

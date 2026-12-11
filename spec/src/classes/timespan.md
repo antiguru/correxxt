@@ -1133,8 +1133,9 @@ r[class.timespan.hashcode]
 from the count of the span. Two spans of the same count have the same hash
 code, so that equal spans are the same entry of a `Set` or `Table`, and an
 instance has the hash code of its copy; spans of different counts may have
-different ones. The bytes are not specified. Any argument raises
-`SYNTAX 93.902`.
+different ones. The bytes are not specified, and the same span may have
+different ones in another run, as a string may ([the string
+rule](r:class.string.hashcode)). Any argument raises `SYNTAX 93.902`.
 
 ```rexx
 a = .timespan~new(1, 2, 3, 4, 5)

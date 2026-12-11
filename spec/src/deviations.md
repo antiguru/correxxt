@@ -801,13 +801,17 @@ starts, as after the instruction `trace ?` at the start of a program: the
 question mark turns interactive tracing on and the letter stays `N`, the
 default. ooRexx answers the null string.
 
-## 104. A pending CALL trap at an EXIT in an internal routine
+## 104. A pending CALL trap at an EXIT in an internal routine or INTERPRET text
 
 When an EXIT inside an internal routine ends the program while a CALL trap is
 pending, the routine of the trap is called before the program ends, as for an
 EXIT in the main program, and it sees the variables of the routine that holds
-the EXIT, with `SIGL` the line of the EXIT. ooRexx ends the program without
-calling it.
+the EXIT, with `SIGL` the line of the EXIT. The same holds for an EXIT in the
+text of an INTERPRET in the main program, in an internal routine or in a
+`::ROUTINE`, whose EXIT ends the routine with its own trap pending. ooRexx ends
+the program, or the routine, without calling it
+([rule](r:cond.traps.deviation.104)). Ruled by the owner on 2026-12-11, with
+the INTERPRET case (#1353).
 
 ## 105. Access checks of started messages
 
@@ -947,7 +951,10 @@ the `unknown` of a `Stem`, a `VariableReference`, a `Directory`, a
 `StringTable` or a `Monitor`, `File~writeLines` and `File~searchPath` with a
 path that is no string) send it `request`, so an override is used. ooRexx
 sends such an instance neither message and uses the items it holds, unlike the
-subclasses of the other collection classes.
+subclasses of the other collection classes. `DO OVER` treats a `List` that
+`enhanced` gave methods of its own the same way, and ooRexx again uses the
+items it holds ([rule](r:instr.do.deviation.118)); widened by the owner's
+ruling on 2026-12-11 (#1097).
 
 ## 119. A second cancel of an Alarm or a Ticker sends nothing
 
@@ -1570,7 +1577,9 @@ no clause and takes no stop, and a TRACE instruction in it is ignored. A method
 that the line starts runs on an activity of its own and is traced as it would
 be in the program. ooRexx traces the routine and stops after its clauses,
 reading a line at each. The ANSI standard (8.2.4) has no tracing while the line
-runs. Ruled by the owner on 2026-11-16 (#758).
+runs. A SIGNAL in such a routine stays in the routine, so the label it reaches
+and the clauses after it run untraced as well, until the routine returns to the
+line (#1531). Ruled by the owner on 2026-11-16 (#758).
 
 ## 183. Built-in method arguments are read as strings
 
@@ -1796,14 +1805,16 @@ activation ends first. Where the text ends with an EXIT, both drop it
 
 On handler EXIT both interpreters discard the remaining old queue in every activation and run the FINALLY they owe. The ERROR handler supplies exit 6 in the stacked-handler example. See the [rule](r:instr.finally.handler.exit.queue).
 
-## 201. Where a CALL trap handler's RAISE of SYNTAX is taken
+## 201. Where a condition a CALL trap's handler raises is taken
 
 A SYNTAX that a RAISE with EXIT raises in a `CALL ON` handler, or in a routine
 it calls, and that no trap of the handler's own takes (one it inherits counts),
 reaches the clause that owed the handler, so the unit's `SIGNAL ON SYNTAX` trap
 takes it before the unit's next clause runs. ooRexx runs that next clause first
-and reports its line in `SIGL` ([rule](r:instr.raise.deviation.201)). Ruled by
-the owner on 2026-12-04.
+and reports its line in `SIGL` ([rule](r:instr.raise.deviation.201)). The same
+holds for any condition that a RAISE with RETURN raises in a `CALL ON` handler
+and that a `SIGNAL ON` trap of the unit takes. Ruled by the owner on 2026-12-04,
+and widened to the conditions a RAISE with RETURN raises on 2026-12-11 (#1361).
 
 ## 202. The clause a close error names after the code ran off its end
 
@@ -1874,14 +1885,15 @@ instance of its class or a subclass runs in the class's scope.
 
 The recorded r13934 examples preserve TRACE and ADDRESS when control leaves interpreted text. See the [rule](r:instr.interpret.settings.transfer).
 
-## 208. CommandHandler~register and a handler's `==`
+## 208. CommandHandler~register, deregister and a handler's `==`
 
-`CommandHandler~register` tells a `.nil` handler apart by its identity and
-sends the handler no `==`. ooRexx sends the handler `==` with `.nil` first, so
-an override sees the comparison, and a handler whose `==` answers true is
-refused with `SYNTAX 93.903`
+`CommandHandler~register` and `deregister` tell a `.nil` handler apart by its
+identity and send the handler no `==`. ooRexx sends the handler `==` with `.nil`
+first, so an override sees the comparison: `register` refuses a handler whose
+`==` answers true with `SYNTAX 93.903`, and `deregister` takes such a handler
+off and then raises `SYNTAX 98.956`
 ([rule](r:class.commandhandler.deviation.208)). Ruled by the owner on
-2026-12-09 (#1457).
+2026-12-09 (#1457), and for `deregister` on 2026-12-11 (#1510).
 
 ## 209. SIGNAL timing and SIGL when a separate CALL handler raises a condition
 
@@ -1895,3 +1907,21 @@ When an already-queued handler runs after the first executable clause at a
 SIGNAL label and raises HALT, correxxt reports the completed clause in SIGL.
 On r13934 SIGL names the next clause. The control gives 11 on correxxt and
 12 on r13934 both with and without an intervening FINALLY.
+
+## 213. An array read from a VariableReference
+
+Where an array is read from a `VariableReference`, it is read from the value of
+the variable: `DO OVER` a reference iterates the items of the array the variable
+holds, and `Method~new`, `Routine~new` and `sendWith` read their source or
+arguments from it. ooRexx raises `SYNTAX 98.913` for `DO OVER`, `SYNTAX 93.961`
+for `Method~new` and `Routine~new`, and `SYNTAX 88.913` for `sendWith`
+([rule](r:class.variablereference.deviation.213)).
+Ruled by the owner on 2026-12-11 (#1097).
+
+## 215. An InetAddress keeps its value after a refused assignment
+
+An assignment to an attribute of an `InetAddress` from the `socket.cls` package
+that raises a condition leaves the attribute as it was. ooRexx stores the
+refused value before it raises the condition
+([rule](r:rxsock.socket.deviation.215)). Found in the review of #1532 and
+ruled by the owner on 2026-12-11 (#1557).

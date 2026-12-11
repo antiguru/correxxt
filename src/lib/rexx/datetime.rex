@@ -489,8 +489,8 @@ whole: procedure
   else first = wordpos(left(upperStart, 3), 'MON TUE WED THU FRI SAT SUN')
   if first < 0 | first > 7 | (first = 0 & \datatype(start, 'W')) then
     raise syntax 88.916 array(1, 'weekday name, number or Locale', start)
-  weekStart = first
-  if abbrev('CLASS', translate(scope), 1) then .DateTime~weekStart = first
+  weekStart = +first
+  if abbrev('CLASS', translate(scope), 1) then .DateTime~weekStart = weekStart
   return first
 
 ::method localeWeekStart class private

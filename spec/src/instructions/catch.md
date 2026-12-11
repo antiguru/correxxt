@@ -1233,6 +1233,7 @@ it, or to a `SIGNAL ON` trap in place of the clause's own condition
 raises nothing, the handler runs as the clause ends, inside the block, and a
 CATCH clause around the clause, the block's own or one further out, takes the
 error ([`r[instr.catch.covers]`](r:instr.catch.covers)).
+A USER condition raised with RETURN by that handler is likewise taken by an enclosing matching CATCH.
 
 ```rexx
 call on notready
@@ -1300,6 +1301,29 @@ notready:
 h 3
 caught 41.1
 done
+```
+
+```rexx
+call on user c1 name h1
+do
+  zq = raiser()
+  say 'in block'
+catch user c2
+  say 'caught' condition('c')
+end
+say 'after'
+exit
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  raise user c2 return 1
+```
+
+```output
+h1 3
+caught USER C2
+after
 ```
 
 r[instr.catch.deviation.196]

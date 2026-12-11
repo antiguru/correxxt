@@ -1129,6 +1129,41 @@ end
 88.916
 ```
 
+> A numeric weekday accepted as whole is stored at the setter's precision.
+> The setter returns the supplied value. Class scope gives new instances the
+> same rounded weekday.
+
+```rexx
+d = .datetime~new(2026, 12, 9)
+do start over .array~of(7.000000001, 7.0000000001, 6.9999999999, 1.000000001, -
+    4.0000000004, 5.00000000000000000001, 4)
+  say d~setStartOfWeek(start) d~startOf('week')~standardDate d~endOf('week')~standardDate
+end
+say d~setStartOfWeek(4, 'Class')
+say d~setStartOfWeek(1.000000001, 'Class')
+e = .datetime~new(2026, 12, 9)
+say e~startOf('week')~standardDate e~endOf('week')~standardDate
+do
+  d~setStartOfWeek(-1.5)
+catch syntax
+  say condition('o')~code
+end
+```
+
+```output
+7.000000001 20261206 20261212
+7.0000000001 20261206 20261212
+6.9999999999 20261206 20261212
+1.000000001 20261207 20261213
+4.0000000004 20261203 20261209
+5.00000000000000000001 20261204 20261210
+4 20261203 20261209
+4
+1.000000001
+20261207 20261213
+88.916
+```
+
 r[class.datetime.isoweek]
 The ISO 8601 week of a day is numbered by the week that holds the Thursday of
 it. `weekNumber` answers the number of the week, 1 to 53, `weekNumberYear` the

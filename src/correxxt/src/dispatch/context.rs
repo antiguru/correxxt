@@ -387,12 +387,20 @@ pub(crate) fn local_variable_entries(
     let activation = interp
         .frame_at(depth)
         .ok_or_else(|| Failure::from(Raised::context_not_active()))?;
+    // The names made at run time come in the order they were made, which is
+    // their slots' order: their table's own order depends on the run's seed.
+    let mut extra: Vec<(&[u8], usize)> = activation
+        .extra
+        .iter()
+        .map(|(name, slot)| (&**name, *slot))
+        .collect();
+    extra.sort_unstable_by_key(|(_, slot)| *slot);
     let named = activation
         .plan
         .names
         .iter()
         .map(|(name, slot)| (&**name, *slot))
-        .chain(activation.extra.iter().map(|(name, slot)| (&**name, *slot)));
+        .chain(extra);
     let mut entries = Vec::new();
     for (name, slot) in named {
         if let Some(value) = interp.variable_in(activation, slot) {

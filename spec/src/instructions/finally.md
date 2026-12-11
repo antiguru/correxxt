@@ -730,8 +730,6 @@ inner clause
 interpret "do; return; finally; say 'inner clause'; end" => 98.953
 ```
 
-## Tracing
-
 > A NOTREADY handler queued inside FINALLY cannot leave it with EXIT. Its
 > EXIT raises 98.953 before the second cleanup instruction can run.
 
@@ -754,6 +752,8 @@ n: say 'n'; exit 5
 cleanup-1
 n
 ```
+
+## Tracing
 
 r[instr.finally.trace]
 The FINALLY clause is traced once, when control reaches it, at the
@@ -1184,7 +1184,9 @@ fin
 r[instr.finally.deviation.209]
 When a pending CALL handler runs as a separate routine from a FINALLY clause
 and raises HALT or USER, an enclosing SIGNAL trap takes the new condition at
-once. Its SIGL names the clause that called the handler. See [Deviation 209](../deviations.md).
+once. Its SIGL names the clause that called the handler. When an already-queued
+handler runs between clauses and raises HALT, SIGL names the executable clause
+just completed, including when a SIGNAL label was reached through FINALLY. See [Deviation 209](../deviations.md).
 
 > The NOTREADY call is first queued inside FINALLY. r13934 prints the second
 > cleanup marker and reports SIGL 9.

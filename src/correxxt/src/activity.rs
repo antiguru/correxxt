@@ -310,6 +310,11 @@ pub(crate) struct Activity {
     /// at its end (`r[env.debugging.start]`). Keyed by activation because the
     /// lines the clause traces can run another activation's clauses first.
     pub(crate) debug_stop_owed: Option<crate::activation::ActivationId>,
+    /// A `SetThreadTrace` that native code made through the thread context of a call this
+    /// activity runs: the setting, on or off, and the activation depth of the clause that
+    /// made the call. The clause boundary that ends that clause, or one of an activation it
+    /// returns to, serves it on this activity alone (`r[native.threads.trace]`).
+    pub(crate) trace_request: Option<(bool, usize)>,
     /// Each running fragment, outermost first.
     pub(crate) fragments: Vec<FragmentLevel>,
     /// The index, in the innermost running fragment's body, of its clause
@@ -392,6 +397,10 @@ pub(crate) struct Activity {
     pub(crate) first: Option<crate::scheduler::First>,
     /// Where a started activity records its send's outcome.
     pub(crate) root_then: Option<crate::dispatch::Then>,
+    /// The started message whose failure the activity is reporting, once its outcome is
+    /// recorded and `root_then` is spent: a `Message~halt` of it reaches the report's delivery
+    /// (`r[instr.trace.delivery.owner]`).
+    pub(crate) reporting_for: Option<ObjRef>,
     /// The floor of the driver a parked activity left, `None` where it parked
     /// outside one.
     pub(crate) drive_floor: Option<usize>,
@@ -705,6 +714,7 @@ impl Activity {
             clause_line_override: _,
             fragment_depth: _,
             debug_stop_owed: _,
+            trace_request: _,
             fragments: _,
             fragment_clause: _,
             delivering: _,
@@ -733,6 +743,7 @@ impl Activity {
             resuming: _,
             first: _,
             root_then: _,
+            reporting_for: _,
             drive_floor: _,
             sliced: _,
             root_end: _,
@@ -876,6 +887,7 @@ impl Activity {
             clause_line_override: None,
             fragment_depth: 0,
             debug_stop_owed: None,
+            trace_request: None,
             fragments: Vec::new(),
             fragment_clause: 0,
             routing_trace: false,
@@ -905,6 +917,7 @@ impl Activity {
             resuming: false,
             first: None,
             root_then: None,
+            reporting_for: None,
             drive_floor: None,
             sliced: None,
             root_end: None,
@@ -1088,6 +1101,7 @@ impl Activity {
             clause_line_override: _,
             fragment_depth: _,
             debug_stop_owed: _,
+            trace_request: _,
             fragments: _,
             fragment_clause: _,
             routing_trace: _,
@@ -1117,6 +1131,7 @@ impl Activity {
             resuming: _,
             first,
             root_then,
+            reporting_for,
             drive_floor: _,
             sliced: _,
             root_end,
@@ -1224,6 +1239,7 @@ impl Activity {
         if let Some(then) = root_then {
             then.object_roots(out);
         }
+        out.extend(*reporting_for);
         // Everything a native call has been handed, and the receiver it is
         // writing object variables through. Held here rather than by the
         // collector's other routes because an extension's handle is the only
