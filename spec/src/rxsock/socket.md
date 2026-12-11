@@ -1,6 +1,7 @@
 ---
 element: "Socket"
 kind: class
+deviations: [215]
 ---
 
 # Socket, InetAddress and HostInfo
@@ -366,9 +367,9 @@ whole number from `0` to `65535`, and any other value raises `SYNTAX 88.907`.
 omitted, and any other family raises `SYNTAX 93.914`. `address` and `port` are
 required: leaving one out raises `SYNTAX 93.901`. The attributes `address`,
 `port` and `family` answer the three, and assigning one checks it as `new` does;
-after an assignment that raises a condition, that attribute's value is
-unspecified. `makeStem` answers a new stem whose `!ADDR`, `!PORT` and `!FAMILY` hold the
-three.
+an assignment that raises a condition leaves the attribute as it was
+([the deviation rule](r:rxsock.socket.deviation.215)). `makeStem` answers a new
+stem whose `!ADDR`, `!PORT` and `!FAMILY` hold the three.
 
 ```rexx
 a = .InetAddress~new('127.0.0.1', 80)
@@ -466,4 +467,39 @@ HOSTINFO 127.0.0.1
 93.901
 93.901
 93.901
+```
+
+## Deviations
+
+r[rxsock.socket.deviation.215]
+An assignment to the `address`, `port` or `family` attribute of an
+`InetAddress` that raises a condition leaves the attribute's value as it was.
+ooRexx keeps the refused value and then raises the condition: in the example
+below it prints `-1`, `http`, `AF_INET6` and the long name in place of the
+values that came before ([Deviation 215](../deviations.md)).
+
+```rexx
+a = .InetAddress~new('127.0.0.1', 80)
+call try 'a~port = -1'
+call try "a~port = 'http'"
+call try "a~family = 'AF_INET6'"
+call try "a~address = copies('a', 64)'.invalid'"
+say a~address a~port a~family
+exit
+try: procedure expose a
+  signal on syntax
+  interpret arg(1)
+  say 'done'
+  return
+syntax: say condition('o')~code a~address a~port a~family
+  return
+::requires "socket.cls"
+```
+
+```output
+88.907 127.0.0.1 80 AF_INET
+88.907 127.0.0.1 80 AF_INET
+93.914 127.0.0.1 80 AF_INET
+93.953 127.0.0.1 80 AF_INET
+127.0.0.1 80 AF_INET
 ```

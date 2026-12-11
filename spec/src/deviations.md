@@ -1948,3 +1948,11 @@ an override sees the comparison, and a handler whose `==` answers true is
 refused with `SYNTAX 93.903`
 ([rule](r:class.commandhandler.deviation.208)). Ruled by the owner on
 2026-12-09 (#1457).
+
+## 215. An InetAddress keeps its value after a refused assignment
+
+An assignment to an attribute of an `InetAddress` from the `socket.cls` package
+that raises a condition leaves the attribute as it was. ooRexx stores the
+refused value before it raises the condition
+([rule](r:rxsock.socket.deviation.215)). Ruled by the owner on 2026-12-11
+(decision batch 2, item 2).
