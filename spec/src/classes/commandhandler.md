@@ -776,7 +776,8 @@ ooRexx first sends the handler `==` with `.nil` in both: `register` refuses a
 handler whose `==` answers true with `SYNTAX 93.903`, and `deregister` takes
 such a handler off and then raises `SYNTAX 98.956`. In the example `==` answers
 true and logs its argument: the handler is registered and deregistered, and is
-sent nothing. ooRexx prints `refused 93.903 sent: == The NIL object`.
+sent nothing. ooRexx refuses the `register` with `SYNTAX 93.903`, so the
+example ends there with that error.
 
 ```rexx
 .environment~log = 'sent:'

@@ -807,9 +807,11 @@ When an EXIT inside an internal routine ends the program while a CALL trap is
 pending, the routine of the trap is called before the program ends, as for an
 EXIT in the main program, and it sees the variables of the routine that holds
 the EXIT, with `SIGL` the line of the EXIT. The same holds for an EXIT in the
-text of an INTERPRET, wherever the INTERPRET is. ooRexx ends the program
-without calling it ([rule](r:cond.traps.deviation.104)). Ruled by the owner on
-2026-12-11, with the INTERPRET case (#1353).
+text of an INTERPRET in the main program or an internal routine, and in a
+`::ROUTINE`, whose EXIT ends the routine with its own trap pending. ooRexx ends
+the program, or the routine, without calling it
+([rule](r:cond.traps.deviation.104)). Ruled by the owner on 2026-12-11, with
+the INTERPRET case (#1353).
 
 ## 105. Access checks of started messages
 
