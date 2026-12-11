@@ -2908,7 +2908,11 @@ impl Interp {
         self.complete_send(started)
     }
 
-    fn receiver_has_scope(&mut self, receiver: ObjRef, scope: ObjRef) -> bool {
+    /// Whether `scope` is folded into the behaviour `receiver` resolves
+    /// against: what a scope override asks before its search starts there
+    /// (`SYNTAX 93.957`), and what lets a borrowed library method run in its
+    /// class's scope (r[class.object.library-scope]).
+    pub(crate) fn receiver_has_scope(&mut self, receiver: ObjRef, scope: ObjRef) -> bool {
         match self.receiver_behaviour(receiver) {
             Ok(Behaviour::Instance { methods, .. }) => {
                 self.classes().behaviour_has_scope(methods, scope)
@@ -3052,6 +3056,9 @@ impl Interp {
         if let Some(entry) = self.native_externals.get(&template).copied() {
             self.native_externals.insert(method, entry);
         }
+        if let Some(directive) = self.library_external_directives.get(&template).copied() {
+            self.library_external_directives.insert(method, directive);
+        }
         if let Some(binding) = self.library_externals.get(&template).cloned() {
             self.library_externals.insert(method, binding);
         }
@@ -3088,6 +3095,7 @@ impl Interp {
         self.method_bodies.remove(&method);
         self.generated_methods.remove(&method);
         self.native_externals.remove(&method);
+        self.library_external_directives.remove(&method);
         self.library_externals.remove(&method);
         self.external_packages.remove(&method);
         self.defined_library_codes.remove(&method);
@@ -3458,6 +3466,7 @@ impl Interp {
         name: &[u8],
         args: &[Option<ObjRef>],
     ) -> Result<Started<Option<ObjRef>>, Failure> {
+        let resolution = self.check_other_library_scope(&invocable, resolution, receiver)?;
         let guard = self.other_guard(&invocable, resolution, receiver);
         if let Some(key) = guard
             && let crate::guards::Reserve::Contended(owner) = self.take_guard(key)
@@ -3474,6 +3483,39 @@ impl Interp {
             return self.wait_for_other_guard(owner, send);
         }
         self.run_other_guarded(guard, invocable, cleared, resolution, receiver, name, args)
+    }
+
+    /// [`Interp::check_library_scope`] for a generated accessor or an
+    /// `EXTERNAL` method, before its guard lock is taken: `resolution`, with
+    /// the scope the method runs in.
+    fn check_other_library_scope(
+        &mut self,
+        invocable: &Invocable,
+        resolution: Resolution,
+        receiver: ObjRef,
+    ) -> Result<Resolution, Failure> {
+        let site = match invocable {
+            Invocable::Generated(generated) => Some((generated.program, generated.directive)),
+            Invocable::External(_) => self
+                .library_external_directives
+                .get(&resolution.method)
+                .copied()
+                .zip(self.library_checks.as_ref().map(|checks| checks.program))
+                .map(|(directive, program)| (program, directive)),
+            Invocable::Rexx(_) | Invocable::Native(_) | Invocable::Library(_) => None,
+        };
+        let Some((program, directive)) = site else {
+            return Ok(resolution);
+        };
+        Ok(
+            match self.check_library_scope(program, directive, resolution.scope, receiver)? {
+                Some(scope) => Resolution {
+                    scope,
+                    ..resolution
+                },
+                None => resolution,
+            },
+        )
     }
 
     /// The guard lock a send to `invocable` reserves: a generated getter,

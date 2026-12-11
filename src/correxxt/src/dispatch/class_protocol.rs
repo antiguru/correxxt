@@ -1024,6 +1024,7 @@ pub(super) fn native_inherit_instance_methods(
     };
     let source = class_receiver(interp, source)?;
     interp.classes().inherit_instance_methods(class, source);
+    interp.note_library_copy(source, class);
     interp.classes().update_subclasses_of(class);
     interp.classes().check_uninit(class);
     interp.flag_class_uninit(class);

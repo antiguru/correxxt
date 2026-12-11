@@ -1,7 +1,7 @@
 ---
 element: "CommandOutput"
 kind: class
-deviations: [109]
+deviations: [109, 206]
 rexxref: "Builtin Classes > Utility Classes > CommandOutput Class"
 ---
 
@@ -476,4 +476,30 @@ x = .commandhandler~deregister('spec_co_dev109')
 
 ```output
 2 <own> <own> 0
+```
+
+r[class.commandoutput.deviation.206]
+The methods of `CommandOutput` that use the object's state are `charOut`,
+`close`, `flush`, `init` and `lineOut`. Each raises `SYNTAX 98.907` where it is
+given to an object that is not a `CommandOutput`, as [the Object
+rule](r:class.object.deviation.206) says. ooRexx runs the borrowed methods with
+the variables of the scope they run in: given to a plain object, `charOut`
+answers `0`, and `close`, `flush` and `lineOut` raise `SYNTAX 97.1`.
+
+```rexx
+call try .commandOutput~method('CHAROUT')
+call try .commandOutput~method('LINEOUT')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+```
+
+```output
+SYNTAX 98.907
+SYNTAX 98.907
 ```

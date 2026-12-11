@@ -2,7 +2,7 @@
 element: "CircularQueue"
 kind: class
 rexxref: "Builtin Classes > Collection Classes > CircularQueue Class; Builtin Classes > Collection Classes > CircularQueue Class > of (Class Method); Builtin Classes > Collection Classes > CircularQueue Class > init; Builtin Classes > Collection Classes > CircularQueue Class > append; Builtin Classes > Collection Classes > CircularQueue Class > insert; Builtin Classes > Collection Classes > CircularQueue Class > intersection; Builtin Classes > Collection Classes > CircularQueue Class > makeArray; Builtin Classes > Collection Classes > CircularQueue Class > makeString; Builtin Classes > Collection Classes > CircularQueue Class > push; Builtin Classes > Collection Classes > CircularQueue Class > queue; Builtin Classes > Collection Classes > CircularQueue Class > resize; Builtin Classes > Collection Classes > CircularQueue Class > section; Builtin Classes > Collection Classes > CircularQueue Class > size; Builtin Classes > Collection Classes > CircularQueue Class > string; Builtin Classes > Collection Classes > CircularQueue Class > supplier; Builtin Classes > Collection Classes > CircularQueue Class > union; Builtin Classes > Collection Classes > CircularQueue Class > xor"
-deviations: [109, 121, 183]
+deviations: [109, 121, 183, 206]
 ---
 
 # CircularQueue
@@ -1783,4 +1783,35 @@ q~put("x", 4) => 93.966
 q~put("x", 20) => 93.966
 q~put("x", 1000) => 93.966
 a,b,c
+```
+
+r[class.circularqueue.deviation.206]
+The methods of `CircularQueue` that use the object's state are `append`, `init`,
+`insert`, `intersection`, `push`, `queue`, `resize`, `section`, `size`, `union`
+and `xor`. Each raises `SYNTAX 98.907` where it is given to an object that is
+not a `CircularQueue`, as [the Object rule](r:class.object.deviation.206) says.
+`makeArray`, `makeString`, `string` and `supplier` use none of the state and run
+wherever they are given; the methods that `Queue` defines are not written in
+Rexx and keep the rules of that class. ooRexx runs the borrowed methods with the
+variables of the scope they run in: given to a plain object, `size` answers
+`SIZE`, and the others raise errors of other kinds from inside the class.
+
+```rexx
+call try .circularQueue~method('SIZE')
+call try .circularQueue~method('RESIZE')
+call try .circularQueue~method('MAKESTRING')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+```
+
+```output
+SYNTAX 98.907
+SYNTAX 98.907
+enhanced Object
 ```

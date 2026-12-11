@@ -2,7 +2,7 @@
 element: "Object"
 kind: class
 rexxref: "Builtin Classes > Fundamental Classes > Object Class; Builtin Classes > Fundamental Classes > Object Class > new (Class Method); Builtin Classes > Fundamental Classes > Object Class > Comparison Methods; Builtin Classes > Fundamental Classes > Object Class > Concatenation Methods; Builtin Classes > Fundamental Classes > Object Class > class; Builtin Classes > Fundamental Classes > Object Class > copy; Builtin Classes > Fundamental Classes > Object Class > defaultName; Builtin Classes > Fundamental Classes > Object Class > hashCode; Builtin Classes > Fundamental Classes > Object Class > hasMethod; Builtin Classes > Fundamental Classes > Object Class > identityHash; Builtin Classes > Fundamental Classes > Object Class > init; Builtin Classes > Fundamental Classes > Object Class > instanceMethod; Builtin Classes > Fundamental Classes > Object Class > instanceMethods; Builtin Classes > Fundamental Classes > Object Class > isA; Builtin Classes > Fundamental Classes > Object Class > isInstanceOf; Builtin Classes > Fundamental Classes > Object Class > isNil; Builtin Classes > Fundamental Classes > Object Class > objectName; Builtin Classes > Fundamental Classes > Object Class > objectName=; Builtin Classes > Fundamental Classes > Object Class > request; Builtin Classes > Fundamental Classes > Object Class > run (Private Method); Builtin Classes > Fundamental Classes > Object Class > send; Builtin Classes > Fundamental Classes > Object Class > sendWith; Builtin Classes > Fundamental Classes > Object Class > setMethod (Private Method); Builtin Classes > Fundamental Classes > Object Class > start; Builtin Classes > Fundamental Classes > Object Class > startWith; Builtin Classes > Fundamental Classes > Object Class > string; Builtin Classes > Fundamental Classes > Object Class > unsetMethod (Private Method)"
-deviations: [4, 28, 32, 33, 36, 105, 107, 109, 110, 118, 124, 183]
+deviations: [4, 28, 32, 33, 36, 105, 107, 109, 110, 118, 124, 183, 206]
 ---
 
 # Object
@@ -2062,6 +2062,10 @@ SYNTAX 98.907
 > **Note.** A `String` method is one of these: run on an object that is no
 > string, it raises `SYNTAX 98.907` too, and does not work on the object's
 > string value.
+>
+> A method of a class that the library writes in Rexx follows [a rule of its
+> own](r:class.object.deviation.206): it is checked by the object it is given
+> to.
 
 ```rexx
 o = .w~new
@@ -2079,6 +2083,197 @@ bad: say 'SYNTAX' condition('o')~code
 
 ```output no-oracle
 SYNTAX 98.907
+```
+
+r[class.object.deviation.206]
+An instance method of a class that the interpreter's library writes in Rexx,
+and that uses its object's state, raises `SYNTAX 98.907` before it does
+anything else, at the clause that sent the message, where `define`,
+`setMethod`, `enhanced` or `run` gave it to an object that is not an instance
+of the class or of a subclass, and it runs there ([Deviation
+206](../deviations.md)); on an instance of the class or of a subclass it runs
+in the class's scope, as [the scope rule](r:class.object.library-scope) says.
+A method uses its object's state where it reads or writes one of the object's
+variables, as an attribute and a method that exposes a variable do, or where
+it is native code that reads the state the class keeps for its receiver, as
+most methods of `Stream`, `RexxQueue`, `CommandContext` and the timers do.
+The error names the method's class, and the check sends the receiver nothing.
+This holds for the methods of `Alarm`, `CaselessColumnComparator`,
+`CircularQueue`, `ColumnComparator`, `CommandContext`, `CommandInput`,
+`CommandOutput`, `DateTime`, `File`, `InvertingComparator`, `Monitor`,
+`NativeCommandHandler`, `NumericComparator`, `RexxQueue`, `Singleton`,
+`Stream`, `StreamSupplier`, `Ticker` and `TimeSpan` that use the state, which
+the page of each class names. It holds as well for the `init` and
+`initInstance` of `LocalServer`, a class of the library that is not public,
+which builds the standard entries of `.local`. ooRexx runs a method borrowed
+onto an object of another class with the variables of the scope it runs in,
+which hold none of the object's state: the method answers the name of a
+variable, raises an error of another kind from inside the class, or works on
+whatever that scope holds; a borrowed `empty` of `RexxQueue` ends the ooRexx
+process (`corpus/oracle-crashes.txt` entry 76).
+
+```rexx
+call try .file~method('ABSOLUTEPATH')
+call try .circularQueue~method('SIZE')
+call try .rexxQueue~method('GET')
+call try .streamSupplier~method('AVAILABLE')
+call try .stream~method('QUALIFY')
+call try .alarm~method('CANCEL')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+```
+
+```output
+SYNTAX 98.907
+SYNTAX 98.907
+SYNTAX 98.907
+SYNTAX 98.907
+SYNTAX 98.907
+SYNTAX 98.907
+```
+
+> **Note.** A method of `File` that `setMethod` or `run` gives to an instance
+> of a subclass, or `enhanced` to an instance of `File` itself, runs in the
+> scope of `File` and answers as the class does, as ooRexx answers. The second
+> example gives `File`'s `path`, `CircularQueue`'s `size` and `DateTime`'s
+> `year` to instances of subclasses, and they answer too; ooRexx answers
+> `PATH` and `SIZE` for the first two and raises `SYNTAX 40.19` for the third.
+
+```rexx
+f = .fsub~new('/tmp')
+say f~name f~isDirectory
+say .message~new(f, ('NAME', .file))~send
+f~sm('N', .file~method('NAME'))
+f~sm('D', .file~method('ISDIRECTORY'))
+say f~n f~d f~runIt(.file~method('PARENT'))
+g = .file~enhanced(.directory~of(('N', .file~method('NAME'))), '/usr')
+say g~n
+exit
+::class fsub subclass file
+::method sm
+  self~setMethod(arg(1), arg(2))
+::method runIt
+  return self~run(arg(1))
+```
+
+```output
+tmp 1
+tmp
+tmp 1 /
+usr
+```
+
+```rexx
+f = .fsub~new('/tmp')
+f~sm('P', .file~method('PATH'))
+c = .csub~new(2)
+c~queue('a')
+c~sm('S', .circularQueue~method('SIZE'))
+d = .dsub~new(2024, 2, 10)
+d~sm('Y', .datetime~method('YEAR'))
+call show 'f~p'
+call show 'c~s'
+call show 'd~y'
+exit
+show:
+  signal on syntax name bad
+  interpret 'say' arg(1)
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+::class fsub subclass file
+::method sm
+  self~setMethod(arg(1), arg(2))
+::class csub subclass circularQueue
+::method sm
+  self~setMethod(arg(1), arg(2))
+::class dsub subclass datetime
+::method sm
+  self~setMethod(arg(1), arg(2))
+```
+
+```output no-oracle
+/tmp
+2
+2024
+```
+
+r[class.object.library-scope]
+A method runs in its class's own scope where it is reached through the class:
+by an ordinary send to an instance of the class or of a subclass, by a message
+to the superclass, and by a `Message` sent with the class as its scope. A
+class that inherits a mixin class runs the mixin's methods in the mixin's
+scope, so a class whose metaclass is `Singleton`, or that inherits
+`Comparable`, `Orderable` or a comparator, keeps all of their methods, and the
+collection classes run the methods they copy from the library's mixin classes
+as their own. A method of a class the library writes in Rexx that uses its
+object's state runs in its class's scope as well where `define`, `setMethod`,
+`enhanced` or `run` gave it to an instance of the class or of a subclass: it
+reads and writes the object's variables of that scope, a message to `SUPER`
+from it starts the search behind the class, as from a method the object
+inherits, and the variables of the same names that the subclass's own methods
+use stay in the subclass's scope. The `FLOAT` or `OBJECT` option of
+`setMethod` decides where the search finds the method, not the scope it runs in.
+A class object is an instance of its metaclass, as `isInstanceOf` answers: a
+class whose metaclass is `Singleton` runs a `new` given to it in `Singleton`'s
+scope, and the class object of a subclass of `File` is no `File`, though it
+inherits `File`'s class methods, so a method of an instance of `File` given to
+it raises `SYNTAX 98.907`. A method of a class the program defines runs in the
+scope it was given, as in ooRexx. An instance whose `init` did not run is an
+instance of the class: its methods raise the errors their own rules give. A
+method of a class the library writes in Rexx that uses none of its object's
+state runs wherever it is given: `Comparable`'s `compareTo`, the operators of
+`Orderable`, the methods of the collection mixin classes but for two private
+native methods of `SupplierMixin` that read a supplier's state, and those of
+`TimeSpan` and `DateTime` that only send messages to the receiver, such as
+`DateTime`'s `string` and `daysInMonth` and `TimeSpan`'s `makeString` and `/`,
+as in ooRexx. The two methods of `SupplierMixin`, whose copies `Supplier` runs
+as its own, are this implementation's own: like the methods that [the rule for
+the library's classes](r:class.object.deviation.206) names, they raise
+`SYNTAX 98.907` at the clause that sent the message where they are given to an
+object that is not an instance of `SupplierMixin` or of a subclass of it, a
+`Supplier` among them, since `Supplier` copies the methods rather than
+inheriting the class. The methods of the class itself, such as `File`'s
+`listRoots`, run on the class.
+
+```rexx
+o = .object~enhanced(.directory~of(('X', .comparable~method('COMPARETO'))))
+say o~x(o)
+k = .object~subclass('K')
+k~define('LESS', .orderable~method('<'))
+k~define('COMPARETO', 'return -1')
+say k~new~less(1)
+a = .one~new
+say a == .one~new
+d = .dt~new(2024, 2, 10)
+d~sm('S', .datetime~method('STRING'))
+d~sm('M', .datetime~method('DAYSINMONTH'))
+say d~s d~m
+t = .ts~fromHours(3)
+t~sm('K', .timespan~method('MAKESTRING'))
+t~sm('D', .timespan~method('/'))
+say t~k t~d(2)
+::class one metaclass singleton
+::class dt subclass datetime
+::method sm
+  self~setMethod(arg(1), arg(2))
+::class ts subclass timespan
+::method sm
+  self~setMethod(arg(1), arg(2))
+```
+
+```output
+0
+1
+1
+2024-02-10T00:00:00.000000 29
+03:00:00.000000 01:30:00.000000
 ```
 
 r[class.object.native-recursion]

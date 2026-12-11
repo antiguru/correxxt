@@ -47,44 +47,6 @@ impl Interp {
             && (matches!(leaf, LeafReturn::Empty) || self.clause_countdown > 1)
     }
 
-    /// `SYNTAX 98.907` where an instance method of the library's `TimeSpan`
-    /// or `DateTime` is entered in a scope other than the class's own, as one
-    /// borrowed by `define`, `setMethod`, `enhanced` or `run` can be, on an
-    /// instance of the class or on any other object
-    /// (r[class.timespan.deviation.206], r[class.datetime.deviation.206]):
-    /// the method's variables are those of the class's scope, which no other
-    /// scope's pool holds. The check sends the receiver nothing, and the
-    /// error is the sender's: no activation of the method has begun.
-    fn check_library_receiver(
-        &mut self,
-        installed: crate::InstalledMethodBody,
-        kind: &correxxt_parse::DirectiveKind,
-        resolution: Resolution,
-    ) -> Result<(), Failure> {
-        let Some(checked) = self
-            .checked_methods
-            .iter()
-            .find(|checked| {
-                checked.program == installed.program && checked.range.contains(&installed.directive)
-            })
-            .cloned()
-        else {
-            return Ok(());
-        };
-        if matches!(kind, correxxt_parse::DirectiveKind::Method(method) if method.class_method) {
-            return Ok(());
-        }
-        // The scope is all that is checked: a send whose scope is the class's
-        // own reaches only an instance of the class, since a scope outside
-        // the receiver's classes is refused before any method runs
-        // (`SYNTAX 93.957`, for a message to the superclass, `FORWARD CLASS`
-        // and a `Message` with a scope alike).
-        if self.rexx_package_class(checked.class) == Some(resolution.scope) {
-            return Ok(());
-        }
-        Err(Raised::receiver_kind(checked.kind).into())
-    }
-
     /// Pushes one `::METHOD` body's activation and the [`CallTail`] its
     /// sender's level state goes into, up to the point the body would run.
     ///
@@ -127,7 +89,24 @@ impl Interp {
         if self.nesting_depth() >= MAX_ACTIVATION_DEPTH || self.stack_exhausted(&raw const probe) {
             return Err(Raised::insufficient_stack().into());
         }
-        self.check_library_receiver(installed, &directive.kind, resolution)?;
+        // A library method borrowed onto an object of its own class runs in
+        // the class's scope, its `SUPER` behind the class as for a method the
+        // object inherits (r[class.object.library-scope]).
+        let (resolution, super_scope) = match self.check_library_scope(
+            installed.program,
+            installed.directive,
+            resolution.scope,
+            receiver,
+        )? {
+            Some(scope) => (
+                Resolution {
+                    scope,
+                    ..resolution
+                },
+                SuperScope::OfReceiver,
+            ),
+            None => (resolution, super_scope),
+        };
         // A memoized send got here after ordinary receiver and security dispatch.
         // If the manager ran, keep the normal method entry even if it allowed
         // the send. Otherwise a quiet leaf can answer through the same

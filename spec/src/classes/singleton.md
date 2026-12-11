@@ -1,6 +1,7 @@
 ---
 element: "Singleton"
 kind: class
+deviations: [206]
 rexxref: "Builtin Classes > Utility Classes > Singleton Class (Metaclass); Builtin Classes > Utility Classes > Singleton Class (Metaclass) > new (Class Method)"
 ---
 
@@ -214,4 +215,38 @@ PLAIN1 []
 PLAIN1 [COPY]
 return self
 1 0 PLAIN1
+```
+
+## Deviations
+
+r[class.singleton.deviation.206]
+The `new` method of `Singleton` uses the state of the class it is sent to, and
+raises `SYNTAX 98.907` where `setMethod`, `enhanced` or `run` gave it to an
+object that is not a `Singleton`, as [the Object
+rule](r:class.object.deviation.206) says, a class whose metaclass is another
+class among them. A class whose metaclass is `Singleton` is a `Singleton`: it
+reaches `new` through `Singleton`'s scope and keeps it, as [the metaclass
+rule](r:class.singleton.creation) says, and a `new` given to it by `setMethod`
+or `run` runs in that scope too. Once the class's own `new` has made the class's
+one instance, the borrowed `new` answers it; before that, it forwards its own
+message name to `Class`, which answers where `Class` has a method of that name,
+as `NEW` does, and otherwise raises `SYNTAX 97.1`. ooRexx runs a borrowed `new`
+with the variables of the scope it runs in: given to a plain object it raises
+`SYNTAX 97.1`, and given to a class whose metaclass is `Singleton` it forwards
+its message name to `Class` in the same way.
+
+```rexx
+call try .singleton~method('NEW')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+```
+
+```output
+SYNTAX 98.907
 ```
