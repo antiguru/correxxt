@@ -763,9 +763,9 @@ String 1
 [stderr]
 
 # smtp.cls's smtperrno is the null string until a command has been answered,
-# also after a refused connection; the oracle answers SMTPERRNO, the
-# attribute's name (Deviation 216).
-ruled
+# also after a refused connection (Deviation 216: ooRexx's own smtp.cls
+# answers SMTPERRNO, the attribute's name, but both sides run this crate's).
+program
 m = .smtp~new
 say '['m~smtperrno']'
 say m~connect('127.0.0.1:1') '['m~smtperrno']'
