@@ -1208,8 +1208,9 @@ a \&gt;&gt; .nil =&gt; 93.973
 from the count of the span. Two spans of the same count have the same hash
 code, so that equal spans are the same entry of a <code>Set</code> or <code>Table</code>, and an
 instance has the hash code of its copy; spans of different counts may have
-different ones. The bytes are not specified. Any argument raises
-<code>SYNTAX 93.902</code>.</p>
+different ones. The bytes are not specified, and the same span may have
+different ones in another run, as a string may (<a href="string.html#r-class.string.hashcode">the string
+rule</a>). Any argument raises <code>SYNTAX 93.902</code>.</p>
 <pre><code class="language-rexx">a = .timespan~new(1, 2, 3, 4, 5)
 b = .timespan~fromMicroseconds(a~totalMicroseconds)
 c = .timespan~new(1, 2, 3, 4, 6)
