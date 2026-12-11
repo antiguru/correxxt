@@ -644,9 +644,15 @@ fn a_class_object_given_an_instance_method_refuses() {
 /// A class whose metaclass is `Singleton` is an instance of `Singleton`, so
 /// `Singleton`'s `new` given to it by `setMethod` or `run` runs in the scope of
 /// `Singleton` and answers the one instance the class's own `new` made.
+/// Before the class has its instance, the borrowed `new` forwards its own
+/// name to `Class` to make one and so raises `SYNTAX 97.1`, not 98.907.
 #[test]
 fn a_class_whose_metaclass_is_the_class_runs_its_borrowed_method() {
-    let output = run("a = .sg~new\n\
+    let output = run("signal on syntax name early\n\
+         say .fresh~viaSet\n\
+         early: say 'early' condition('o')~code\n\
+         signal off syntax\n\
+         a = .sg~new\n\
          b = .sg~viaSet\n\
          say 'setMethod:' (a == b) b~class~id\n\
          c = .sg~viaRun\n\
@@ -657,8 +663,12 @@ fn a_class_whose_metaclass_is_the_class_runs_its_borrowed_method() {
          \x20 self~setMethod('N2', .singleton~method('NEW'))\n\
          \x20 return self~n2\n\
          ::method viaRun class\n\
-         \x20 return self~run(.singleton~method('NEW'))\n");
-    assert_eq!(output, "setMethod: 1 SG\nrun: 1 SG\n");
+         \x20 return self~run(.singleton~method('NEW'))\n\
+         ::class fresh metaclass Singleton\n\
+         ::method viaSet class\n\
+         \x20 self~setMethod('N2', .singleton~method('NEW'))\n\
+         \x20 return self~n2\n");
+    assert_eq!(output, "early 97.1\nsetMethod: 1 SG\nrun: 1 SG\n");
 }
 
 /// Every library directive the rule checks lies in the file of the class it

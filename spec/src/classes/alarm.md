@@ -953,7 +953,7 @@ o~triggered => 98.901
 r[class.alarm.deviation.206]
 The methods of `Alarm` that use the object's state are `attachment`, `cancel`,
 `canceled`, `cancelled`, `init`, `scheduledTime` and `triggered`. Each raises
-`SYNTAX 98.907` where it is given to an object that is not a `Alarm`, as [the
+`SYNTAX 98.907` where it is given to an object that is not an `Alarm`, as [the
 Object rule](r:class.object.deviation.206) says. ooRexx runs the borrowed
 methods with the variables of the scope they run in: given to a plain object,
 `attachment`, `canceled`, `cancelled`, `scheduledTime` and `triggered` answer
