@@ -1183,6 +1183,13 @@ struct ActiveCondition {
     replied: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TrapBoundary {
+    Current,
+    Later,
+    AfterTransfer,
+}
+
 /// A condition waiting for the current clause to finish before its `CALL ON`
 /// handler runs.
 struct PendingTrap {
@@ -1207,10 +1214,10 @@ struct PendingTrap {
     /// The activation this may be delivered to: the raising activation's
     /// **caller**, which is the one whose trap table matched.
     activation: ActivationId,
-    /// Whether this was queued by a **handler** running at a clause boundary,
-    /// or by a `HALT` request served there, rather than by that clause's own
-    /// work.
-    queued_during_delivery: bool,
+    /// May wait across the start of the next clause: a trap queued during
+    /// handler delivery, an asynchronous request, or a call left pending
+    /// when SIGNAL transfers control to its label.
+    boundary: TrapBoundary,
     /// A `HALT` `Message~halt` asked of this activity rather than a condition
     /// raised: delivered by raising it (`Interp::raise_requested_halt`).
     request: bool,

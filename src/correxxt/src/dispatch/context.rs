@@ -815,6 +815,19 @@ pub(crate) fn build_frame_with(
     let mut snapshot = read_snapshot(interp, depth)?;
     if !arguments {
         snapshot.arguments.clear();
+        // A RAISE unwinding through INTERPRET leaves its immediately
+        // enclosing internal-call frame unnamed. Outer calls keep their names.
+        let previous_kind = interp
+            .activity
+            .failure_frames
+            .last()
+            .and_then(|frame| frame_entry(interp, *frame, key::TYPE).ok());
+        if previous_kind.is_some_and(|kind| {
+            matches!(interp.heap.get(kind).map(|object| &object.body),
+                Some(Body::Text { bytes, .. }) if bytes.as_slice() == b"INTERPRET")
+        }) {
+            snapshot.name.clear();
+        }
     }
     let frame = interp.roots.activity_mut().push_frame();
     if let Some(executable) = executable {

@@ -874,7 +874,7 @@ fn a_call_handler_restores_the_condition_it_interrupted() {
         "the SYNTAX condition the SIGNAL handler is running for, not the \
          USER one the CALL handler was delivered with, and not 98.918"
     );
-    assert_eq!(interp.out, b"UH ran 3\nSH ran 3\n".to_vec());
+    assert_eq!(interp.out, b"SH ran 3\nUH ran 12\n".to_vec());
 }
 
 // ---- a loop header is a clause too ----

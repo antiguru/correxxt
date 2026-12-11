@@ -94,6 +94,8 @@ pub(crate) struct HeldFailure {
     /// once the clause has run; lost with the failure where the clause
     /// replaces it.
     claim: Option<ClaimedTrap>,
+    /// Calls queued before the SIGNAL that triggered this cleanup.
+    calls: Vec<crate::PendingTrap>,
 }
 
 /// A trap of an activation that a failure on its way out of a block with a
@@ -103,9 +105,8 @@ pub(crate) struct HeldFailure {
 /// `Activity::finally_claim` between the clause's end and the trap
 /// or the next FINALLY clause the failure reaches.
 pub(crate) struct ClaimedTrap {
-    activation: ActivationId,
-    /// The entry of the trap table it was taken from.
     name: Box<[u8]>,
+    activation: ActivationId,
     pub(crate) trap: Trap,
 }
 
@@ -140,6 +141,7 @@ impl Frame {
                 if let Failure::Exited(Some(value)) = held.failure {
                     out.push(value);
                 }
+                out.extend(held.calls.iter().filter_map(|call| call.object));
                 out.extend(held.frame);
                 out.extend(held.frames.iter().copied());
                 out.extend(held.objects.iter().flatten().copied());
@@ -156,8 +158,26 @@ impl Interp {
         failure: Failure,
         claim: Option<ClaimedTrap>,
     ) -> Box<HeldFailure> {
+        let here = self.activation().id;
         let activity = &mut self.activity;
+        let depth = activity.fragment_depth;
+        let mut calls = Vec::new();
+        if claim.as_ref().is_some_and(|claim| !claim.trap.call) {
+            for _ in 0..activity.pending_traps.len() {
+                let call = activity.pending_traps.pop_front().unwrap();
+                if call.activation == here
+                    && call.fragment_depth == depth
+                    && !call.request
+                    && call.trace_failure.is_none()
+                {
+                    calls.push(call);
+                } else {
+                    activity.pending_traps.push_back(call);
+                }
+            }
+        }
         Box::new(HeldFailure {
+            calls,
             failure,
             site: activity.failure_site.take(),
             sites: std::mem::take(&mut activity.failure_sites),
@@ -212,8 +232,13 @@ impl Interp {
             clause,
             indent,
             claim,
+            calls,
         } = *held;
         let activity = &mut self.activity;
+        for mut call in calls.into_iter().rev() {
+            call.boundary = crate::TrapBoundary::AfterTransfer;
+            activity.pending_traps.push_front(call);
+        }
         activity.failure_site = site;
         activity.failure_sites = sites;
         activity.failure_frame = frame;
@@ -463,37 +488,6 @@ impl Interp {
             name,
             trap,
         })
-    }
-
-    /// Puts the trap `claim` took back in the running activation's trap
-    /// table, where it is `ON` while the `CALL ON` routines the failing
-    /// clause owes run (`r[instr.finally.handlers]`), and answers the entry
-    /// it is under.
-    pub(super) fn keep_claimed_trap(&mut self, claim: &ClaimedTrap) -> Box<[u8]> {
-        self.activation_mut()
-            .traps
-            .insert(claim.name.clone(), claim.trap.clone());
-        claim.name.clone()
-    }
-
-    /// The entry of the running activation's trap table that holds the
-    /// `SIGNAL ON` trap that takes `raised`, if one does: the condition's own
-    /// entry, or else `ANY`, as [`Interp::claim_trap`] takes it.
-    pub(super) fn trap_entry_taking(&self, raised: &Raised) -> Option<Box<[u8]>> {
-        let trap =
-            self.trap_or_catch_for(raised.condition.as_bytes(), super::RaisedCode::of(raised))?;
-        if trap.call || trap.catch {
-            return None;
-        }
-        let condition = raised.condition.as_bytes();
-        let traps = &self.activation().traps;
-        if traps.get(condition).is_some() {
-            Some(condition.into())
-        } else if traps.get(b"ANY").is_some() {
-            Some(b"ANY".as_slice().into())
-        } else {
-            None
-        }
     }
 
     /// The trap that took `failure`, a failure of the running activation a

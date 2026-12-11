@@ -27,6 +27,7 @@ extensions/sockets/Certificates.testGroup TEST_A_SERVERS_CERTIFICATE_AS_A_CLIENT
 extensions/sockets/Certificates.testGroup TEST_TRUSTING_A_CLIENTS_OWN_CERTIFICATE_THAT_AN_AUTHORITY_ISSUED -- native extension
 extensions/sockets/Certificates.testGroup TEST_PROTOCOL_AND_CIPHER_MAKE_THE_HANDSHAKE -- native extension
 extensions/sockets/Certificates.testGroup TEST_PROTOCOL_AND_A_HANDSHAKE_THAT_FAILS -- native extension
+extensions/sockets/Certificates.testGroup TEST_A_CLIENT_WITH_SEVERAL_CERTIFICATES -- native extension
 extensions/sockets/Certificates.testGroup TEST_ACCEPTEDISSUERS -- native extension
 extensions/sockets/Certificates.testGroup TEST_ACCEPTEDISSUERS_OF_A_SERVER_THAT_DOES_NOT_ASK -- native extension
 extensions/sockets/Certificates.testGroup TEST_ACCEPTEDISSUERS_AFTER_STARTTLS -- native extension
@@ -62,6 +63,7 @@ extensions/sockets/DNS.testGroup TEST_EVERY_SERVER_FAILS -- native extension
 extensions/sockets/DNS.testGroup TEST_SERVFAIL -- native extension
 extensions/sockets/DNS.testGroup TEST_TIMEOUT -- native extension
 extensions/sockets/DNS.testGroup TEST_THE_SERVERS_TIMEOUT -- native extension
+extensions/sockets/DNS.testGroup TEST_NAMESERVERTIMEOUT_AND_NAMESERVERATTEMPTS -- native extension
 extensions/sockets/DNS.testGroup TEST_LOOKUPTIMEOUT_LIMITS_A_LOOKUP_WITHOUT_A_TIMEOUT -- native extension
 extensions/sockets/DNS.testGroup TEST_AN_ANSWER_THAT_CANNOT_BE_READ -- native extension
 extensions/sockets/DNS.testGroup TEST_HALT -- native extension
@@ -92,12 +94,16 @@ extensions/sockets/DTLSSocket.testGroup TEST_OPTIONS_OF_A_SERVER -- native exten
 extensions/sockets/DTLSSocket.testGroup TEST_AN_ACCEPTED_SOCKET_HAS_NO_OPTIONS -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_OPTIONS_OF_CLOSED_DTLS_SOCKETS -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_THE_PEERS_CERTIFICATE -- native extension
+extensions/sockets/DTLSSocket.testGroup TEST_A_CLIENT_WITH_SEVERAL_CERTIFICATES -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_A_CLIENT_CERTIFICATE -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_REQUIRE_AND_A_CLIENT_WITHOUT_ONE -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_A_CLIENT_CERTIFICATE_THAT_IS_NOT_TRUSTED -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_PROTOCOL_AND_CIPHER_WAIT_FOR_THE_HANDSHAKE -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_ACCEPTEDISSUERS -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_PIN -- native extension
+extensions/sockets/DTLSSocket.testGroup TEST_ALPN_OVER_DTLS -- native extension
+extensions/sockets/DTLSSocket.testGroup TEST_ALPN_OVER_DTLS_NONE_IN_COMMON -- native extension
+extensions/sockets/DTLSSocket.testGroup TEST_SNI_OVER_DTLS -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_SEND_AFTER_CLOSE -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_A_NAME_SERVES_ON_EVERY_ADDRESS -- native extension
 extensions/sockets/DTLSSocket.testGroup TEST_EVERY_ADDRESS_SERVES_FROM_THE_ADDRESS_ITS_CLIENT_CAME_TO -- native extension
@@ -235,6 +241,14 @@ extensions/sockets/TLSServerSocket.testGroup TEST_PEEK_THEN_STARTTLSSERVER -- na
 extensions/sockets/TLSServerSocket.testGroup TEST_PEEK_OVER_TLS -- native extension
 extensions/sockets/TLSServerSocket.testGroup TEST_STARTTLSSERVER_AFTER_SHUTDOWNINPUT -- native extension
 extensions/sockets/TLSServerSocket.testGroup TEST_SHUTDOWNINPUT_OVER_TLS -- native extension
+extensions/sockets/TLSServerSocket.testGroup TEST_ALPN_THE_SERVERS_CHOICE -- native extension
+extensions/sockets/TLSServerSocket.testGroup TEST_ALPN_ONE_END_OFFERS_NONE -- native extension
+extensions/sockets/TLSServerSocket.testGroup TEST_ALPN_NONE_IN_COMMON -- native extension
+extensions/sockets/TLSServerSocket.testGroup TEST_SNI_CHOOSES_THE_CERTIFICATE -- native extension
+extensions/sockets/TLSServerSocket.testGroup TEST_SNI_A_NAME_WITH_A_DOT_AT_THE_END -- native extension
+extensions/sockets/TLSServerSocket.testGroup TEST_SNI_THE_FIRST_CERTIFICATE_OTHERWISE -- native extension
+extensions/sockets/TLSServerSocket.testGroup TEST_SNI_NAMES_GIVEN -- native extension
+extensions/sockets/TLSServerSocket.testGroup TEST_STARTTLSSERVER_WITH_ALPN_AND_SNI -- native extension
 extensions/sockets/TLSSocket.testGroup TEST_ECHO_TRUSTING_THE_CA -- native extension
 extensions/sockets/TLSSocket.testGroup TEST_A_LOCAL_ADDRESS_AND_PORT -- native extension
 extensions/sockets/TLSSocket.testGroup TEST_A_PLAIN_SOCKET_IS_NOT_SECURE -- native extension
@@ -314,6 +328,7 @@ extensions/sockets/UDPSocket.testGroup TEST_RECEIVE_AFTER_CLOSE -- native extens
 extensions/sockets/UDPSocket.testGroup TEST_CLOSE_WAKES_A_BLOCKED_RECEIVE -- native extension
 extensions/sockets/UDPSocket.testGroup TEST_BROADCAST -- native extension
 extensions/sockets/UDPSocket.testGroup TEST_BAD_BROADCAST_VALUE -- native extension
+extensions/sockets/UnixSocket.testGroup TEST_STARTTLS_OVER_A_UNIX_SOCKET -- native extension
 samples/scclient.testGroup TEST_04_SCCLIENT.REX -- native sample
 samples/scserver.testGroup TEST_04_SCSERVER.REX -- native sample
 samples/sfclient.testGroup TEST_04_SFCLIENT.REX -- native sample

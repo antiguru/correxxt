@@ -651,7 +651,7 @@ impl Interp {
                     // Set by `deliver_pending_traps` if this turns out to have
                     // been queued while a handler was running, which is not
                     // knowable here: this is the raise, not the delivery.
-                    queued_during_delivery: false,
+                    boundary: crate::TrapBoundary::Current,
                     request: false,
                     polled: false,
                     // Which `INTERPRET` fragment's queue this joins. The
@@ -1109,7 +1109,7 @@ impl Interp {
                     description: raised.description.clone(),
                     object,
                     activation: caller,
-                    queued_during_delivery: false,
+                    boundary: crate::TrapBoundary::Current,
                     request: false,
                     polled: false,
                     fragment_depth: self.sender_fragment_depth(&sender),

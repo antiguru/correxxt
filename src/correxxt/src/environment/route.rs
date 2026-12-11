@@ -336,7 +336,7 @@ impl Interp {
             description: None,
             object: None,
             activation,
-            queued_during_delivery: true,
+            boundary: crate::TrapBoundary::Later,
             request: false,
             polled: false,
             fragment_depth: self.activity.fragment_depth,

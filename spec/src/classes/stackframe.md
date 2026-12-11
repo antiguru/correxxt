@@ -229,7 +229,7 @@ package ([the name rule of `Package`](r:class.package.name)). For `ROUTINE` it
 is the name by which the routine was called: for a `::ROUTINE` in upper case,
 for a routine that `Routine~new` made the name it was given. For `METHOD` it
 is the name of the method in upper case, which is the message name, and for
-`INTERNALCALL` the label in upper case. For `INTERPRET` it is the null string.
+`INTERNALCALL` the label in upper case. When a RAISE unwinds interpreted text, the immediately enclosing internal-call frame in the condition’s STACKFRAMES has the null string for its name. Outer internal-call frames retain their labels. For `INTERPRET` the name is the null string.
 A frame of type `COMPILE` has the name of the text that was being translated;
 for the text of an INTERPRET that is the name of the package.
 

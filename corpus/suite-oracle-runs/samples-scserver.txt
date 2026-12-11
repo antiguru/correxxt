@@ -1,5 +1,5 @@
 # The oracle on ootest group samples/scserver, ootest revision 13880, four runs,
-# with the oracle built from ooRexx r13878, the pinned revision. The group's
+# with the oracle built from ooRexx r13878, the revision used for this recording. The group's
 # TEST_04 drives the sample's socket server or client on the fixed port 50010.
 # Run 1 ran the four socket sample groups at once; runs 2 and 4 are the suite
 # gate's, which runs those groups one at a time; run 3 ran the four alone, one
