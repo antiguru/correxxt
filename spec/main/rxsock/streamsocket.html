@@ -178,9 +178,8 @@
 library</a>: a program reads and writes it with the methods of a stream,
 and the bytes go over the connection. The class is not preloaded. A program
 makes it available with <code>::requires "streamsocket.cls"</code>, which also makes the
-<code>Socket</code> and <code>InetAddress</code> classes of <code>socket.cls</code> available, and both files
-are part of every installation. This page states how a <code>StreamSocket</code> is made.
-What its stream methods do once it is made is not specified yet.</p>
+<code>Socket</code> and <code>InetAddress</code> classes of <code>socket.cls</code> available, and both files are
+part of every installation.</p>
 <h2 id="making-a-stream"><a class="header" href="#making-a-stream">Making a stream</a></h2>
 <div class="rule" id="r-rxsock.streamsocket.new"><a href="#r-rxsock.streamsocket.new">[rxsock.streamsocket.new]</a></div>
 <p><code>new</code> takes either one argument, a <code>Socket</code>, or a host, a port and an optional
@@ -232,6 +231,207 @@ READY READY:
 1
 97.1
 93.914
+</code></pre>
+<h2 id="writing"><a class="header" href="#writing">Writing</a></h2>
+<div class="rule" id="r-rxsock.streamsocket.write"><a href="#r-rxsock.streamsocket.write">[rxsock.streamsocket.write]</a></div>
+<p><code>lineOut(string)</code> sends <code>string</code> followed by a carriage return and a line feed,
+and <code>say(string)</code> does the same, though its string is required;
+<code>charOut(string)</code> sends <code>string</code> alone. Each sends all of the string, one send
+after another, and <code>lineOut</code> and <code>charOut</code> answer <code>0</code> once it has gone, which
+makes the stream <code>READY</code>. <code>lineOut</code> with no string sends the line end alone, and
+<code>charOut</code> of the null string sends nothing and answers <code>0</code>. A send that fails
+makes the stream <code>NOTREADY</code> with the socket's <code>errno</code> in its <code>description</code>;
+<code>lineOut</code> then answers <code>1</code> and <code>charOut</code> the number of characters it did not
+send, and both raise <code>NOTREADY</code>, with an <code>ADDITIONAL</code> that is an Array holding
+the string <code>Socket</code>. <code>say</code> answers nothing and raises nothing. A stream that has
+been closed is not opened again, so a write after <code>close</code> fails with the <code>errno</code>
+<code>9</code>.</p>
+<pre><code class="language-rexx">srv = .Socket~new
+call check srv~bind(.InetAddress~new('127.0.0.1', 0)), srv~listen(1)
+cli = .Socket~new
+call check cli~connect(srv~getSockName)
+conn = srv~accept
+s = .StreamSocket~new(cli)
+say s~lineOut('abc') s~charOut('xy') s~charOut('') s~lineOut()
+s~say('z')
+say s~state s~description
+say conn~recv(100)~changestr('0d0a'x, '|')
+call on notready
+say s~close
+say s~lineOut('more') s~charOut('more') s~state s~description
+s~say('more')
+call try "s~say()"
+say conn~close srv~close
+exit
+notready: say 'NOTREADY' condition('a')~items condition('a')[1]
+  return
+check: return
+try: procedure expose s
+  signal on syntax
+  interpret arg(1)
+  say 'answered'
+  return
+syntax: say condition('o')~code
+  return
+::requires "streamsocket.cls"
+</code></pre>
+<pre><code class="language-output">0 0 0 0
+READY READY:
+abc|xy|z|
+READY:
+1 4 NOTREADY NOTREADY: 9
+NOTREADY 1 Socket
+NOTREADY 1 Socket
+93.901
+0 0
+</code></pre>
+<h2 id="reading"><a class="header" href="#reading">Reading</a></h2>
+<div class="rule" id="r-rxsock.streamsocket.read"><a href="#r-rxsock.streamsocket.read">[rxsock.streamsocket.read]</a></div>
+<p><code>lineIn</code> answers the next line of what has arrived, waiting for more while no
+line end has come. A line ends at a line feed, and a carriage return just before
+it is not part of the line. <code>charIn(, length)</code> answers the next <code>length</code>
+characters, one when <code>length</code> is omitted, waiting until that many have come; it
+answers carriage returns and line feeds as they are. When the connection has
+ended, what is left is the last line, a carriage return at its end left out.
+After that, <code>lineIn</code> answers the null string, and <code>charIn</code> answers what has
+come, which may be fewer characters than <code>length</code> or none; either of them then
+makes the stream <code>NOTREADY</code> and raises <code>NOTREADY</code> as a failed write does. A
+count of <code>0</code> for <code>lineIn</code> and a <code>length</code> of <code>0</code> for <code>charIn</code> answer the null
+string. A count above <code>1</code> raises <code>SYNTAX 93.908</code>, and a negative <code>length</code> raises
+<code>SYNTAX 93.906</code>; what a negative count and a <code>length</code> that is not a whole number
+do is unspecified.</p>
+<pre><code class="language-rexx">srv = .Socket~new
+call check srv~bind(.InetAddress~new('127.0.0.1', 0)), srv~listen(2)
+cli = .Socket~new
+call check cli~connect(srv~getSockName)
+conn = srv~accept
+s = .StreamSocket~new(cli)
+data = 'one' || '0d0a'x || 'two' || '0a'x || 'abcdef' || '0d0a'x
+call check conn~send(data || 'tail' || '0d'x)
+call on notready
+say s~lineIn s~lineIn s~charIn(, 3) s~charIn
+say '['s~charIn(, 0)']' '['s~lineIn(, 0)']' s~lineIn s~state
+call check conn~close
+say s~lineIn
+say '['s~lineIn']' s~state
+call try "s~lineIn(, 2)"
+call try "s~charIn(, -1)"
+u = .StreamSocket~new('127.0.0.1', srv~getSockName~port)
+say u~chars '['u~charIn(, 0)']' u~chars
+peer = srv~accept
+call check peer~send('a' || '0d0a'x || 'b')
+call check peer~close
+say u~charIn(, 5)~c2x
+say s~close u~close srv~close
+exit
+notready: say 'NOTREADY'
+  return
+check: return
+try: procedure expose s
+  signal on syntax
+  interpret 'x =' arg(1)
+  say 'answered' x
+  return
+syntax: say condition('o')~code
+  return
+::requires "streamsocket.cls"
+</code></pre>
+<pre><code class="language-output">one two abc d
+[] [] ef READY
+tail
+[] NOTREADY
+NOTREADY
+93.908
+93.906
+0 [] 1
+610D0A62
+NOTREADY
+READY: READY: 0
+</code></pre>
+<h2 id="opening"><a class="header" href="#opening">Opening</a></h2>
+<div class="rule" id="r-rxsock.streamsocket.open"><a href="#r-rxsock.streamsocket.open">[rxsock.streamsocket.open]</a></div>
+<p>A stream made from a host and a port connects at <code>open</code>, or at the first read or
+write, which opens it first; until then <code>chars</code> and <code>lines</code> answer <code>0</code>, and once
+it is open they answer <code>1</code>. Where the connection fails, <code>open</code> answers
+<code>NOTREADY:</code> followed by the socket's <code>errno</code>, and the stream is <code>NOTREADY</code> with
+that <code>description</code>. A write on a stream that cannot be opened answers as if
+nothing was sent, <code>1</code> for <code>lineOut</code> and the length of the string for <code>charOut</code>,
+a read answers the null string, and none of them raises <code>NOTREADY</code>.</p>
+<pre><code class="language-rexx">srv = .Socket~new
+call check srv~bind(.InetAddress~new('127.0.0.1', 0)), srv~listen(1)
+port = srv~getSockName~port
+t = .StreamSocket~new('127.0.0.1', port)
+say t~chars t~lines t~lineOut('hi') t~chars t~lines
+conn = srv~accept
+say conn~recv(100)~changestr('0d0a'x, '|')
+idle = .Socket~new
+call check idle~bind(.InetAddress~new('127.0.0.1', 0))
+call on notready
+f = .StreamSocket~new('127.0.0.1', idle~getSockName~port)
+say f~open
+say f~state f~description
+say f~lineOut('x') f~charOut('abc') '['f~lineIn']' '['f~charIn(, 2)']'
+f~say('x')
+say t~close f~close conn~close idle~close srv~close
+exit
+notready: say 'NOTREADY'
+  return
+check: return
+::requires "streamsocket.cls"
+</code></pre>
+<pre><code class="language-output">0 0 0 1 1
+hi|
+NOTREADY: ECONNREFUSED
+NOTREADY NOTREADY: ECONNREFUSED
+1 3 [] []
+READY: READY: 0 0 0
+</code></pre>
+<h2 id="state-and-closing"><a class="header" href="#state-and-closing">State and closing</a></h2>
+<div class="rule" id="r-rxsock.streamsocket.state"><a href="#r-rxsock.streamsocket.state">[rxsock.streamsocket.state]</a></div>
+<p><code>state</code> answers <code>READY</code>, <code>NOTREADY</code> or <code>ERROR</code>, and <code>description</code> answers the
+state and a colon, followed after a failure by the socket's <code>errno</code>. <code>string</code>
+answers the host and the port joined by a colon: the peer's address and port for
+a stream made from a <code>Socket</code>, and the host and port as given for one made from
+them. <code>close</code> closes the socket of an open stream and answers <code>READY:</code>, as it
+does for a stream never opened; where closing the socket fails, as it does for a
+stream already closed, the stream is <code>ERROR</code> and <code>close</code> answers its
+<code>description</code>. <code>arrayIn</code>, <code>arrayOut</code> and <code>position</code> raise <code>SYNTAX 93.963</code>.</p>
+<pre><code class="language-rexx">srv = .Socket~new
+call check srv~bind(.InetAddress~new('127.0.0.1', 0)), srv~listen(1)
+port = srv~getSockName~port
+cli = .Socket~new
+call check cli~connect(.InetAddress~new('127.0.0.1', port))
+conn = srv~accept
+s = .StreamSocket~new(cli)
+parse value s~string with host ':' p
+say host (p = port)
+t = .StreamSocket~new('localhost', 80)
+say t~string t~close t~state t~description
+call try "s~arrayIn"
+call try "s~arrayOut(.array~of('x'))"
+call try "s~position"
+say s~close s~state
+say s~close s~state s~description
+say conn~close srv~close
+exit
+check: return
+try: procedure expose s
+  signal on syntax
+  interpret 'x =' arg(1)
+  say 'answered' x
+  return
+syntax: say condition('o')~code
+  return
+::requires "streamsocket.cls"
+</code></pre>
+<pre><code class="language-output">127.0.0.1 1
+localhost:80 READY: READY READY:
+93.963
+93.963
+93.963
+READY: READY
+ERROR: 9 ERROR ERROR: 9
+0 0
 </code></pre>
 
                     </main>
