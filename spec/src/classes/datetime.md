@@ -1078,9 +1078,10 @@ receiver's time. The default is Start for `startOf` and End for `endOf`.
 `setStartOfWeek` changes the receiver's first weekday. A Class scope also
 sets the initial weekday for subsequently created instances. Monday is 1 and
 Sunday is 7, and 0 also names Sunday. A word names a day by its first three
-letters, those of the day's English name in any case, so `mon`, `Monday` and
-`MONXYZ` each name Monday, and an omitted weekday is Monday. Locale, in any
-case, selects the host's first weekday. Any other first weekday, a negative
+characters, which must be the first three letters of the day's English name in
+any case, so `mon`, `Monday` and `MONXYZ` each name Monday but ` mon` names no
+day, and an omitted weekday is Monday. Locale, in any case, selects the host's
+first weekday. Any other first weekday, a negative
 number included, raises `SYNTAX 88.916`
 ([Deviation 212](r:class.datetime.deviation.212)).
 `setStartOfWeek` answers the first weekday it sets: a number as given, or the
