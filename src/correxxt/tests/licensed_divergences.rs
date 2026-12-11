@@ -41,6 +41,14 @@ struct LicensedDivergence {
 /// with the transcript its row records.
 const LICENSED_DIVERGENCES: &[LicensedDivergence] = &[
     LicensedDivergence {
+        name: "pending-call-during-finally",
+        program: include_str!("../../../corpus/lang/finally_call_on_queued_by_failure.rex"),
+        exit_code: 3,
+        stderr: "",
+        oracle_stdout: include_str!("data/finally_call_on_queued_by_failure.oracle.out"),
+        crate_stdout: include_str!("data/finally_call_on_queued_by_failure.crate.out"),
+    },
+    LicensedDivergence {
         name: "raise-at-trace-stop",
         program: include_str!("../../../corpus/lang/debug_pause_halt_line.rex"),
         exit_code: 0,
