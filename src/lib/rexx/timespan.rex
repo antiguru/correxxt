@@ -511,12 +511,10 @@
   numeric digits 40
   if arg() > 0 then raise syntax 93.902 array (0)
   if datatype(us, 'W') = 0 then us = 0
-  /* a 64-bit hash of the decimal text of the count, least significant byte first */
-  h = 0
-  do i = 1 to length(us)
-    h = (h * 31 + c2d(substr(us, i, 1))) // 18446744073709551616
-  end
-  return reverse(d2c(h, 8))
+  /* the string hash code of the decimal text of the count, keyed per run as
+     every string's is (r[class.string.hashcode]), so that a program cannot
+     choose many spans that share one probe path */
+  return us~hashCode
 
 /* r[class.index.string]: a number argument is read as a builtin reads one,
    by the string value r[conv.string.answer] gives it. */

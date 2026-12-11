@@ -257,6 +257,17 @@ fn whole(answer: Answer) -> Answer {
     answer
 }
 
+/// An answer with only the clause, result and keyword lines of its stderr, without the source
+/// banner and the interactive notice.
+fn clause_lines((stdout, stderr, code): Answer) -> Answer {
+    let lines: String = stderr
+        .lines()
+        .filter(|line| line.contains("*-*") || line.contains(">>>") || line.contains(">K>"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    (stdout, lines, code)
+}
+
 /// An answer with only the `>K>` lines of its stderr.
 fn keyword_lines((stdout, stderr, code): Answer) -> Answer {
     let lines: String = stderr
@@ -412,19 +423,55 @@ fn set_trace_leaves_header_lines_out_of_a_routine_already_running() {
 
 /// `SetThreadTrace`, the thread context's own member, switches the trace as `SetTrace` does: its
 /// first call, from the main program, comes before `r` is entered, so `r`, which turns its trace
-/// on with a second call, prints every line, the `>K>` lines of its `DO` header among them. Only
-/// the `>K>` lines are compared: the `>>>` line of each call's own clause is printed under a
-/// different setting on the two sides.
-// spec: native.threads.trace.deviation.166
+/// on with a second call, prints every line, the `>K>` lines of its `DO` header among them. Each
+/// call takes effect from the next clause, so the clause that makes it ends under the setting it
+/// started with: the main program's first call echoes no `>>>` line, and the last call in `r`,
+/// which turns the trace off, echoes its own. The clause and result lines are compared, without
+/// the source banner and the interactive notice.
+// spec: native.threads.trace, native.threads.trace.deviation.166
 #[test]
 fn set_thread_trace_traces_a_routine_entered_after_its_first_call() {
     assert_eq!(
-        run_halt_trace("trace-thread", "trace_thread.rex", keyword_lines),
+        run_halt_trace("trace-thread", "trace_thread.rex", clause_lines),
         (
             "end\n".to_owned(),
-            "       >K>   \"TO\" => \"2\"\n\
+            "    12 *-* do i = 1 to 2 by 1 for 2\n\
+             \x20      >K>   \"TO\" => \"2\"\n\
              \x20      >K>   \"BY\" => \"1\"\n\
-             \x20      >K>   \"FOR\" => \"2\"\n"
+             \x20      >K>   \"FOR\" => \"2\"\n\
+             \x20   13 *-*   nop\n\
+             \x20   14 *-* end\n\
+             \x20   12 *-* do i = 1 to 2 by 1 for 2\n\
+             \x20      >>>     \"1\"\n\
+             \x20      >>>     \"2\"\n\
+             \x20   13 *-*   nop\n\
+             \x20   14 *-* end\n\
+             \x20   12 *-* do i = 1 to 2 by 1 for 2\n\
+             \x20      >>>     \"2\"\n\
+             \x20      >>>     \"3\"\n\
+             \x20   15 *-* call htthreadtrace 0\n\
+             \x20      >>>   \"0\"\n"
+                .to_owned(),
+            0
+        )
+    );
+}
+
+/// A `SetThreadTrace` is kept for the activity whose call made it: while the call waits for a
+/// thread of its own that attaches to the instance, a method that the main program started runs
+/// its loop, and its clauses are not traced. The main program's clause after the call is. The
+/// method's own request, which its next clause serves while the call still waits, leaves the
+/// main program's request standing.
+// spec: native.threads.trace
+#[test]
+fn set_thread_trace_reaches_only_the_calling_activity() {
+    assert_eq!(
+        run_halt_trace("trace-thread-race", "trace_thread_race.rex", clause_lines),
+        (
+            "A after\nB done\n".to_owned(),
+            "     8 *-* say 'A after'\n\
+             \x20      >>>   \"A after\"\n\
+             \x20    9 *-* exit\n"
                 .to_owned(),
             0
         )
@@ -435,7 +482,7 @@ fn set_thread_trace_traces_a_routine_entered_after_its_first_call() {
 /// an internal routine the main program calls afterwards prints every line: `sub` turns its trace
 /// on, and the `>K>` lines of its `DO` header are printed. An internal routine runs in its caller's
 /// body, and the chunk the caller was running when the first `SetTrace` was served leaves those
-/// lines out. Only the `>K>` lines are compared, as for `SetThreadTrace`.
+/// lines out. Only the `>K>` lines are compared.
 // spec: native.threads.trace, native.threads.trace.deviation.166
 #[test]
 fn set_trace_traces_an_internal_routine_entered_after_the_first() {

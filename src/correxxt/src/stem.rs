@@ -31,7 +31,7 @@ pub(crate) type HeldTail = (ObjRef, usize, u64);
 /// `exposed` belong to, if one did.
 #[inline(always)]
 pub(crate) fn exposed_home(
-    exposed: &Option<Box<correxxt_core::NameMap<Vec<u8>, ObjRef>>>,
+    exposed: &Option<Box<correxxt_core::KeyedNameMap<Vec<u8>, ObjRef>>>,
     key: &[u8],
 ) -> Option<ObjRef> {
     exposed
@@ -692,8 +692,13 @@ impl Interp {
             // Held as a tail with no value of its own, which keeps its place
             // among the stem's tails and leaves it out of `items`.
             tails.insert_if_absent(self.hash_seed, key, None);
+            let seed = self.hash_seed;
             exposed
-                .get_or_insert_with(Default::default)
+                .get_or_insert_with(|| {
+                    Box::new(correxxt_core::KeyedNameMap::with_hasher(
+                        correxxt_core::KeyedHasher::of(seed),
+                    ))
+                })
                 .insert(key.to_vec(), home);
         }
         self.record_exposer(home, local);
@@ -970,6 +975,35 @@ mod tests {
         assert_eq!(interp.stem_get(b"HOME.", b"2").0, value);
         interp.stem_set(b"LOCAL.", b"1", value);
         assert_eq!(interp.stem_get(b"HOME.", b"1").0, value);
+    }
+
+    /// The table of a stem's exposed tails hashes the tails with the run's
+    /// seed, because a program chooses the tails at run time: it lists them
+    /// in an order that differs from seed to seed, where an unkeyed hash
+    /// would list them alike for every seed.
+    #[test]
+    fn the_exposed_tails_hash_with_the_seed() {
+        let order = |seed: u64| {
+            let mut interp = Interp::new();
+            interp.hash_seed = correxxt_core::HashSeed::from_u64(seed);
+            activated(&mut interp);
+            let home = interp.read_stem(b"HOME.");
+            for at in 0..64 {
+                interp.expose_tail(home, b"LOCAL.", at.to_string().as_bytes());
+            }
+            let local = interp.read_stem(b"LOCAL.");
+            let Some(Body::Stem {
+                exposed: Some(exposed),
+                ..
+            }) = interp.heap.get(local).map(|object| &object.body)
+            else {
+                panic!("LOCAL. holds a stem with exposed tails");
+            };
+            exposed.keys().cloned().collect::<Vec<Vec<u8>>>()
+        };
+        assert_eq!(order(1).len(), 64);
+        assert_eq!(order(1), order(1));
+        assert_ne!(order(1), order(2));
     }
 
     #[test]

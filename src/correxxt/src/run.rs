@@ -1164,7 +1164,7 @@ impl Interp {
         let mut extra = ExtraNames::default();
         for (name, slot, _) in bindings {
             if plan.slot_of(&name).is_none() {
-                extra.insert(name, slot);
+                extra.insert(self.hash_seed, name, slot);
             }
         }
 
@@ -4321,9 +4321,15 @@ impl Interp {
         for object in replacements.iter().copied().chain(returned) {
             self.roots.activity_mut().push_temp(object);
         }
+        // The program's own close replaces the error it ends on, but not a program that a
+        // caller ran (by `CALL`, a function call or `::REQUIRES`), whose error goes back to
+        // its caller (`r[env.security.stream.close]`). A run abandoned at its deadline
+        // reached no error.
         let failure_stands = kept
-            || self.activation().entry == Entry::TopLevel
-                && matches!(ended, Err(failure) if !matches!(failure, Failure::Exited(_)));
+            || matches!(ended, Err(Failure::Deadline | Failure::Slice))
+            || (self.activation().entry == Entry::TopLevel
+                && !self.activity.suspended.is_empty()
+                && matches!(ended, Err(failure) if !matches!(failure, Failure::Exited(_))));
         let previous = match ended {
             Ok(_) | Err(Failure::Exited(_)) => None,
             Err(_) => Some(self.take_stream_close_condition()),

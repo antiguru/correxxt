@@ -288,8 +288,8 @@ first reply that does not have it they stop and answer `-1`, without sending
 the rest. `smtperrno` is then the code of that reply, but where the server
 refuses the message after its `.` line, `smtperrno` stays the code it answered
 to `DATA`. The code of the greeting is not checked. Where `debug` is set to
-anything but `0`, `connect` and `send` write lines to standard output whose text
-is unspecified.
+anything but `0`, `connect` and `send` may write lines to standard output, and
+how many they write and what the lines say are unspecified.
 
 ```rexx
 srv = .Socket~new
