@@ -346,17 +346,22 @@ impl Interp {
             .is_some_and(|exits| exits.root == Some(program))
     }
 
+    /// The depth of the innermost frame that is the program's own, not a library's: the frame
+    /// whose external trace a request sets. `None` where the activity runs none.
+    pub(crate) fn program_frame_depth(&self) -> Option<usize> {
+        (0..self.activation_depth()).find(|&depth| {
+            self.frame_at(depth)
+                .is_some_and(|frame| !self.library_programs.contains(&frame.program_id))
+        })
+    }
+
     /// The external trace of the innermost frame that is the program's own, `TRACE ?R` on and
     /// `TRACE O` off. A request is served at a clause boundary wherever the activity is, which
     /// can be a library method that a trace line's delivery or a send is running; that code
     /// keeps its own setting, and the program's takes the request. An idle activity's frame is
     /// not reached.
     pub(crate) fn set_external_trace(&mut self, on: bool) {
-        let program = (0..self.activation_depth()).find(|&depth| {
-            self.frame_at(depth)
-                .is_some_and(|frame| !self.library_programs.contains(&frame.program_id))
-        });
-        let Some(depth) = program else {
+        let Some(depth) = self.program_frame_depth() else {
             return;
         };
         let mode = if on {
