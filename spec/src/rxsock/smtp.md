@@ -70,8 +70,10 @@ string, `cmdresponse`, which starts as an empty `Array`, `debug`, which starts
 as `0`, and `smtperrno`, which is unspecified until a command has been
 answered. Its `localhost` is the `HostInfo` of `127.0.0.1` until a program sets
 it: set to a `HostInfo`, it keeps that `HostInfo`'s `name`, and set to anything
-else, it keeps what it is given. `send` given anything but an `smtpmsg` raises
-`SYNTAX 93.948`.
+else, it keeps what it is given. Once a program has set it, `connect` raises
+`SYNTAX 97.1` after it reads the server's greeting, until `logoff` sets it back.
+`send` given anything but an `smtpmsg` raises `SYNTAX 93.948`, and `logoff` on
+a session that has never connected raises `SYNTAX 97.1`.
 
 ```rexx
 m = .smtp~new
@@ -84,6 +86,7 @@ m~localhost = h
 say m~localhost~class~id (m~localhost == h~name)
 call try "m~send('not a message')"
 call try ".smtp~new(1)"
+call try ".smtp~new~logoff"
 exit
 try: procedure expose m
   signal on syntax
@@ -102,6 +105,7 @@ here
 String 1
 93.948
 93.902
+97.1
 ```
 
 r[rxsock.smtp.connect]
@@ -145,25 +149,26 @@ syntax: say condition('o')~code
 
 r[rxsock.smtp.session]
 Once connected, `connect` reads the server's greeting, then sends `EHLO`, a
-blank and the `name` of `localhost`. Where a line of the reply has `AUTH` after
-its code and names `LOGIN`, it then sends `AUTH LOGIN`, the authid encoded in
-Base64 and the password encoded in Base64, each after the server's reply to
-the one before; it answers `0`. `send` then sends `MAIL FROM:` and the `from`
-of the message, `RCPT TO:`, a blank and each recipient in turn, `DATA`, and then
-the message: the line `From:`, a blank and the `from`; the line `To:`, a blank
-and the first recipient, and each further recipient on a line of its own after
-four blanks, every recipient but the last followed by a comma; the line
-`Subject:`, a blank and the subject; the `content`; and a line `.`. Where the
-server's reply to that line starts with `2`, `send` answers `0`. Every command
-and every line of every reply, the greeting included, is appended to
-`cmdresponse`, but not the lines of the message. `smtperrno` is the code of the
-reply to the last command, so after `send` it is the code the server answered
-to `DATA`. `logoff` sends `QUIT`, closes the connection and answers `0`; it sets
-every attribute but `smtperrno` back to how `new` left it.
+blank and the `name` of `localhost`. Where a line that `cmdresponse` then holds,
+the greeting included, has `AUTH` after its code and names `LOGIN`, it then
+sends `AUTH LOGIN`, the authid encoded in Base64 and the password encoded in
+Base64, each after the server's reply to the one before; it answers `0`. `send`
+then sends `MAIL FROM:` and the `from` of the message, `RCPT TO:`, a blank and
+each recipient in turn, `DATA`, and then the message: the line `From:`, a blank
+and the `from`; the line `To:`, a blank and the first recipient, and each
+further recipient on a line of its own after four blanks, every recipient but
+the last followed by a comma; the line `Subject:`, a blank and the subject; the
+`content`, with a line end after it; and a line `.`. Where the server's reply to
+that line starts with `2`, `send` answers `0`. Every command and every line of
+every reply, the greeting included, is appended to `cmdresponse`, but not the
+lines of the message. `smtperrno` is the code of the reply to the last command,
+so after `send` it is the code the server answered to `DATA`. `logoff` sends
+`QUIT`, closes the connection and answers `0`; it sets every attribute but
+`smtperrno` back to how `new` left it.
 
 ```rexx
 srv = .Socket~new
-say srv~bind(.InetAddress~new('127.0.0.1', 0)) srv~listen(1)
+say srv~bind(.InetAddress~new('127.0.0.1', 0)) srv~listen(2)
 port = srv~getSockName~port
 fake = .fake~new(srv, .array~of('220 ready', '250-hi|250 AUTH PLAIN LOGIN', -
   '334 VXNlcm5hbWU6', '334 UGFzc3dvcmQ6', '235 ok', '250 ok', '250 ok', '250 ok', -
@@ -188,6 +193,11 @@ say m~logoff m~smtperrno m~cmdresponse~items '['m~authid']'
 do line over fake~seen
   say 'server|'line
 end
+fake = .fake~new(srv, .array~of('220 AUTH LOGIN here', '250 hi', '334 a', '334 b', -
+  '235 ok'))
+fake~serve
+say m~connect('127.0.0.1:'port, 'me', 'pw') m~logoff
+say fake~seen~toString('L', ' / ')
 say srv~close
 ::requires "smtp.cls"
 ::class fake
@@ -203,7 +213,7 @@ say srv~close
   call answer conn, replies[1]
   i = 1
   indata = .false
-  do forever
+  do while replies~items > 1
     line = conn~lineIn
     if line == '' & conn~state \== 'READY' then leave
     if line~word(1) == 'EHLO' then line = 'EHLO name'
@@ -272,6 +282,8 @@ server|
 server|
 server|.
 server|QUIT
+0 0
+EHLO name / AUTH LOGIN / bWU= / cHc= / QUIT
 0
 ```
 
@@ -288,7 +300,7 @@ is unspecified.
 
 ```rexx
 srv = .Socket~new
-say srv~bind(.InetAddress~new('127.0.0.1', 0)) srv~listen(2)
+say srv~bind(.InetAddress~new('127.0.0.1', 0)) srv~listen(5)
 port = srv~getSockName~port
 fake = .fake~new(srv, .array~of('220 ready', '250-hi|250 SIZE 1000', '250 ok', '550 no such user'))
 fake~serve
@@ -316,6 +328,16 @@ say m~connect('127.0.0.1:'port) m~smtperrno
 m~debug = 1
 m~localhost = 'here'
 say m~logoff m~debug m~localhost~class~id
+fake = .fake~new(srv, .array~of('220 ready', '250 AUTH LOGIN', '334 a', '334 b', '535 bad'))
+fake~serve
+say m~connect('127.0.0.1:'port, 'me', 'pw') m~smtperrno
+say m~logoff
+fake = .fake~new(srv, .array~of('220 ready'))
+fake~serve
+m~localhost = m~localhost
+signal on syntax
+say m~connect('127.0.0.1:'port)
+syntax: say condition('o')~code
 say srv~close
 ::requires "smtp.cls"
 ::class fake
@@ -331,7 +353,7 @@ say srv~close
   call answer conn, replies[1]
   i = 1
   indata = .false
-  do forever
+  do while replies~items > 1
     line = conn~lineIn
     if line == '' & conn~state \== 'READY' then leave
     if line~word(1) == 'EHLO' then line = 'EHLO name'
@@ -371,5 +393,8 @@ server|QUIT
 QUIT
 -1 500
 0 0 HOSTINFO
+-1 535
+0
+97.1
 0
 ```
