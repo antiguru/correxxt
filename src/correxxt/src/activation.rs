@@ -4,7 +4,7 @@ use crate::Interp;
 use crate::options::ConditionSyntax;
 use crate::plan::{BodyKey, Plan, ProgramId};
 use crate::trace::TraceMode;
-use correxxt_core::{NameMap, ObjRef, SlotFrame};
+use correxxt_core::{HashSeed, KeyedHasher, KeyedNameMap, NameMap, ObjRef, SlotFrame};
 use correxxt_num::Settings;
 use correxxt_parse::{CodeBody, DirectiveKind, Program};
 use rustc_hash::FxHashMap;
@@ -634,15 +634,20 @@ impl ActivationFlags {
 /// it binds a new name. Empty tables need no allocation.
 #[derive(Clone, Default)]
 #[cfg_attr(test, derive(PartialEq, Eq))]
-pub(crate) struct ExtraNames(Option<Rc<NameMap<Box<[u8]>, usize>>>);
+pub(crate) struct ExtraNames(Option<Rc<KeyedNameMap<Box<[u8]>, usize>>>);
 
 impl ExtraNames {
     pub(crate) fn get(&self, name: &[u8]) -> Option<usize> {
         self.0.as_deref()?.get(name).copied()
     }
 
-    pub(crate) fn insert(&mut self, name: Box<[u8]>, slot: usize) {
-        Rc::make_mut(self.0.get_or_insert_with(Rc::default)).insert(name, slot);
+    /// Binds `name` to `slot`. The table hashes with `seed`, the
+    /// interpreter's, because a program chooses these names at run time.
+    pub(crate) fn insert(&mut self, seed: HashSeed, name: Box<[u8]>, slot: usize) {
+        let names = self
+            .0
+            .get_or_insert_with(|| Rc::new(KeyedNameMap::with_hasher(KeyedHasher::of(seed))));
+        Rc::make_mut(names).insert(name, slot);
     }
 
     pub(crate) fn iter(&self) -> impl Iterator<Item = (&Box<[u8]>, &usize)> {
@@ -2005,6 +2010,32 @@ mod frame_tests {
 }
 
 #[cfg(test)]
+mod extra_names_tests {
+    use super::ExtraNames;
+    use correxxt_core::HashSeed;
+
+    /// The names a program makes at run time hash with the run's seed, so the
+    /// table lists them in an order that differs from seed to seed, where an
+    /// unkeyed hash would list them alike for every seed.
+    #[test]
+    fn the_names_hash_with_the_seed() {
+        let order = |seed: u64| {
+            let mut names = ExtraNames::default();
+            for slot in 0..64usize {
+                names.insert(
+                    HashSeed::from_u64(seed),
+                    format!("V{slot}").into_bytes().into(),
+                    slot,
+                );
+            }
+            names.iter().map(|(_, slot)| *slot).collect::<Vec<usize>>()
+        };
+        assert_eq!(order(1), order(1));
+        assert_ne!(order(1), order(2));
+    }
+}
+
+#[cfg(test)]
 mod address_tests {
     use super::AddressState;
     use std::rc::Rc;
@@ -2130,7 +2161,11 @@ mod method_tests {
     /// Moves every field of `activation` that a run can change off the
     /// value a fresh one holds.
     fn dirty(activation: &mut Activation) {
-        activation.extra.insert(Box::from(&b"X"[..]), 7);
+        activation.extra.insert(
+            correxxt_core::HashSeed::from_u64(1),
+            Box::from(&b"X"[..]),
+            7,
+        );
         activation.owns_frame = false;
         activation.entry = Entry::InternalCall;
         activation.rs = Some(1);

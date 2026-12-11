@@ -31,7 +31,7 @@ pub(crate) type HeldTail = (ObjRef, usize, u64);
 /// `exposed` belong to, if one did.
 #[inline(always)]
 pub(crate) fn exposed_home(
-    exposed: &Option<Box<correxxt_core::NameMap<Vec<u8>, ObjRef>>>,
+    exposed: &Option<Box<correxxt_core::KeyedNameMap<Vec<u8>, ObjRef>>>,
     key: &[u8],
 ) -> Option<ObjRef> {
     exposed
@@ -692,8 +692,13 @@ impl Interp {
             // Held as a tail with no value of its own, which keeps its place
             // among the stem's tails and leaves it out of `items`.
             tails.insert_if_absent(self.hash_seed, key, None);
+            let seed = self.hash_seed;
             exposed
-                .get_or_insert_with(Default::default)
+                .get_or_insert_with(|| {
+                    Box::new(correxxt_core::KeyedNameMap::with_hasher(
+                        correxxt_core::KeyedHasher::of(seed),
+                    ))
+                })
                 .insert(key.to_vec(), home);
         }
         self.record_exposer(home, local);
