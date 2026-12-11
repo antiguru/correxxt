@@ -145,7 +145,8 @@ wherever levels are listed or shown: in the array of `stackFrames`, in the
 report of an error and in the output of tracing, and so is whether a condition
 that a built-in function or method, or a method of the class library, raised
 itself is `PROPAGATED` ([the propagated rule](r:cond.information.propagated)).
-A level of Rexx code, of a
+A method that a library defines in native code counts as a built-in method
+here (#1187). A level of Rexx code, of a
 program or of the class library, is always there, so the level of a method that
 a built-in method ran is the first of its own `stackFrames`, and the main part
 of the program is the last.

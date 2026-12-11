@@ -431,38 +431,24 @@ FAILURE 30
 ```
 
 r[class.commandhandler.deregister.sends]
-`deregister` sends the handler in use `==` with `.nil`, and where that answers
-true it raises `SYNTAX 98.956`, as for a name that is not the name of an
-environment. In the example the handler's `==` answers
-false while it is registered and true when `deregister` asks.
+`deregister` tells an environment that has no handler apart by identity, and
+sends the handler in use no message before it takes it off, as `register` does
+([Deviation 208](r:class.commandhandler.deviation.208)). It answers the handler
+it takes off.
 
 ```rexx
-h = .flip~new
+h = .plain~new
 x = .commandhandler~register('spec_ch_dereg_eq', h)
-h~log = 'sent:'
-h~answer = 1
-signal on syntax name refused
-x = .commandhandler~deregister('spec_ch_dereg_eq')
-say 'not reached'
-exit
-refused: say 'refused' condition('o')~code h~log
-::class flip inherit CommandHandler
-::attribute log
-::attribute answer
-::method init
-  expose log answer
-  log = ''
-  answer = 0
-::method '=='
-  expose log answer
-  log = log '==' arg(1)~string
-  return answer
+say .commandhandler~deregister('spec_ch_dereg_eq') == h
+say .commandhandler~handler('spec_ch_dereg_eq')
+::class plain inherit CommandHandler
 ::method command
   return 0
 ```
 
 ```output
-refused 98.956 sent: == The NIL object
+1
+The NIL object
 ```
 
 r[class.commandhandler.handler]
@@ -782,23 +768,22 @@ ECHO 0
 ```
 
 r[class.commandhandler.deviation.208]
-`register` tells a `.nil` handler apart by its identity and sends the handler
-no message for it ([the rule](r:class.commandhandler.register.sends)). ooRexx
-first sends the handler `==` with `.nil`, and refuses a handler whose `==`
-answers true with `SYNTAX 93.903`. `deregister` sends `==` with `.nil` to the
-handler in use and refuses it with `SYNTAX 98.956` where that answers true
-([the rule](r:class.commandhandler.deregister.sends)). In the example `==`
-answers true and logs its argument: the handler is registered, and
-`deregister` then refuses it.
+`register` and `deregister` tell a `.nil` handler apart by its identity and
+send the handler no message for it
+([register](r:class.commandhandler.register.sends),
+[deregister](r:class.commandhandler.deregister.sends)).
+ooRexx first sends the handler `==` with `.nil` in both: `register` refuses a
+handler whose `==` answers true with `SYNTAX 93.903`, and `deregister` takes
+such a handler off and then raises `SYNTAX 98.956`. In the example `==` answers
+true and logs its argument: the handler is registered and deregistered, and is
+sent nothing. ooRexx prints `refused 93.903 sent: == The NIL object`.
 
 ```rexx
 .environment~log = 'sent:'
 x = .commandhandler~register('spec_ch_dev208', .same~new)
 say 'registered' .commandhandler~handler('spec_ch_dev208')~class~id .environment~log
-signal on syntax name refused
 x = .commandhandler~deregister('spec_ch_dev208')
-exit
-refused: say 'refused' condition('o')~code .environment~log
+say 'deregistered' x~class~id .environment~log
 ::class same inherit CommandHandler
 ::method '=='
   .environment~log = .environment~log '==' arg(1)~string
@@ -809,5 +794,5 @@ refused: say 'refused' condition('o')~code .environment~log
 
 ```output
 registered SAME sent:
-refused 98.956 sent: == The NIL object
+deregistered SAME sent:
 ```

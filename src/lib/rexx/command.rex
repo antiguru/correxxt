@@ -42,7 +42,7 @@
   else name = name~request('String')
   if name == .nil | \name~isA(.string) then raise syntax 93.911 array(1)
   if name == '' then raise syntax 93.911 array(1)
-  if self~handler(name) == .nil then raise syntax 98.956 array(name)
+  if .nil == self~handler(name) then raise syntax 98.956 array(name)
   return self~!deregister(name)
 
 

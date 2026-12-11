@@ -1237,7 +1237,12 @@ In cases like the three below, ooRexx drops it: the handler ends at the error,
 and the program goes on with the clause's own condition, or with the next
 clause, as if the handler had returned. It prints `h 4`, `inner 42.3`, `fin`
 and `done` for the first, `syntax 4 42 42.3` for the second, and `h 3` and
-`done` for the third ([Deviation 192](../deviations.md)).
+`done` for the third ([Deviation 192](../deviations.md)). The same holds for a
+condition that the handler raises with a RAISE with RETURN, such as a `USER`
+condition, where a CATCH clause for it encloses the clause that owed the
+handler: the CATCH clause takes it. ooRexx drops it there too, even where a
+`CALL ON` trap for it is also set, and for the fourth example prints `h1 3`,
+`in block` and `after`.
 
 ```rexx
 call on notready
@@ -1305,6 +1310,29 @@ notready:
 h 3
 caught 41.1
 done
+```
+
+```rexx
+call on user c1 name h1
+do
+  zq = raiser()
+  say 'in block'
+catch user c2
+  say 'caught' condition('c')
+end
+say 'after'
+exit
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  raise user c2 return 1
+```
+
+```output
+h1 3
+caught USER C2
+after
 ```
 
 r[instr.catch.deviation.196]

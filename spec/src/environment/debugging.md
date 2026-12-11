@@ -2918,7 +2918,10 @@ A routine or method that a line calls runs untraced: it writes no trace line,
 takes no stop and reads no line, the routines and methods it calls included, and
 in all else runs as it would in the program. A method that the line starts runs
 on an activity of its own, which the untraced state does not follow, so it is
-traced as it would be in the program. In the example the line `call sub` is read
+traced as it would be in the program. A SIGNAL in such a routine stays in it:
+the label it reaches and the clauses after it are part of the routine and run
+untraced too, until the routine returns to the line. In the example the line
+`call sub` is read
 once, and the routine's clauses are not shown. ooRexx traces the routine and
 stops after its clauses, reading lines for them; the ANSI standard (8.2.4) has
 no tracing and no stop while the line runs, which includes the routines it
