@@ -337,7 +337,8 @@ say SockBind(other, 'name.') errno
 say SockClose(other)
 say SockClose(conn) SockClose(cli) SockClose(srv)
 late = SockSocket('AF_INET', 'SOCK_STREAM', 0)
-say SockConnect(late, 'name.') errno
+none.family = 'AF_INET'; none.port = 1; none.addr = '127.0.0.1'
+say SockConnect(late, 'none.') errno
 say SockClose(late)
 ::requires 'rxsock' library
 </code></pre>
