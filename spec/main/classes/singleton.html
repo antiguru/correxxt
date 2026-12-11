@@ -175,6 +175,7 @@
                     <main>
                         <h1 id="singleton"><a class="header" href="#singleton">Singleton</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; Singleton Class (Metaclass); Builtin Classes &gt; Utility Classes &gt; Singleton Class (Metaclass) &gt; new (Class Method)</p>
+<p class="deviations">Deviations: D206</p>
 <p><code>Singleton</code> is a metaclass for the programs that want a class with one
 instance. A class that names it in the <code>METACLASS</code> option of its
 <a href="../directives/class.html"><code>::CLASS</code></a> directive makes one object, the first
@@ -346,6 +347,34 @@ own: procedure
 PLAIN1 [COPY]
 return self
 1 0 PLAIN1
+</code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-class.singleton.deviation.206"><a href="#r-class.singleton.deviation.206">[class.singleton.deviation.206]</a></div>
+<p>The <code>new</code> method of <code>Singleton</code> uses the state of the class it is sent to, and
+raises <code>SYNTAX 98.907</code> where <code>setMethod</code>, <code>enhanced</code> or <code>run</code> gave it to an
+object that is not a <code>Singleton</code>, as <a href="object.html#r-class.object.deviation.206">the Object
+rule</a> says, a class whose metaclass is another
+class among them. A class whose metaclass is <code>Singleton</code> is a <code>Singleton</code>: it
+reaches <code>new</code> through <code>Singleton</code>'s scope and keeps it, as <a href="#r-class.singleton.creation">the metaclass
+rule</a> says, and a <code>new</code> given to it by <code>setMethod</code>
+or <code>run</code> runs in that scope too. Once the class's own <code>new</code> has made the class's
+one instance, the borrowed <code>new</code> answers it; before that, it forwards its own
+message name to <code>Class</code>, which answers where <code>Class</code> has a method of that name,
+as <code>NEW</code> does, and otherwise raises <code>SYNTAX 97.1</code>. ooRexx runs a borrowed <code>new</code>
+with the variables of the scope it runs in: given to a plain object it raises
+<code>SYNTAX 97.1</code>, and given to a class whose metaclass is <code>Singleton</code> it forwards
+its message name to <code>Class</code> in the same way.</p>
+<pre><code class="language-rexx">call try .singleton~method('NEW')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">SYNTAX 98.907
 </code></pre>
 
                     </main>

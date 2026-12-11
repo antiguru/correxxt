@@ -175,6 +175,7 @@
                     <main>
                         <h1 id="nativecommandhandler"><a class="header" href="#nativecommandhandler">NativeCommandHandler</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; command; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; kind; Builtin Classes &gt; Utility Classes &gt; NativeCommandHandler Class &gt; name</p>
+<p class="deviations">Deviations: D206</p>
 <p>Some command environments are not written in Rexx: the environment <code>SYSTEM</code>,
 which runs commands in the host's shell, the environments that name a shell,
 and those that an application that hosts the interpreter adds. A
@@ -430,6 +431,28 @@ through the name
 rc 0
 through command
 rc 2
+</code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-class.nativecommandhandler.deviation.206"><a href="#r-class.nativecommandhandler.deviation.206">[class.nativecommandhandler.deviation.206]</a></div>
+<p>The <code>kind</code> and <code>name</code> methods of <code>NativeCommandHandler</code> use the object's state,
+and each raises <code>SYNTAX 98.907</code> where it is given to an object that is not a
+<code>NativeCommandHandler</code>, as <a href="object.html#r-class.object.deviation.206">the Object rule</a> says.
+<code>command</code> checks its arguments and sends the receiver a message of the class,
+and runs wherever it is given. ooRexx raises <code>SYNTAX 98.907</code> for a borrowed
+<code>kind</code>, and a borrowed <code>name</code> answers <code>NAME</code>.</p>
+<pre><code class="language-rexx">call try .nativeCommandHandler~method('KIND')
+call try .nativeCommandHandler~method('NAME')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">SYNTAX 98.907
+SYNTAX 98.907
 </code></pre>
 
                     </main>

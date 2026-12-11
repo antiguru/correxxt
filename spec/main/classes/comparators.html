@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="comparators"><a class="header" href="#comparators">Comparators</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; Comparator Classes; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; Comparator Class; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; Comparator Class &gt; compare; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; CaselessComparator Class; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; CaselessComparator Class &gt; compare; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; ColumnComparator Class; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; ColumnComparator Class &gt; compare; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; ColumnComparator Class &gt; init; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; CaselessColumnComparator Class; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; CaselessColumnComparator Class &gt; compare; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; CaselessColumnComparator Class &gt; init; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; DescendingComparator Class; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; DescendingComparator Class &gt; compare; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; CaselessDescendingComparator Class; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; CaselessDescendingComparator Class &gt; compare; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; InvertingComparator Class; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; InvertingComparator Class &gt; compare; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; InvertingComparator Class &gt; init; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; NumericComparator Class; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; NumericComparator Class &gt; compare; Builtin Classes &gt; Utility Classes &gt; Comparator Classes &gt; NumericComparator Class &gt; init</p>
-<p class="deviations">Deviations: D109</p>
+<p class="deviations">Deviations: D109, D206</p>
 <p>A comparator is an object that orders two others. It has one method,
 <code>compare</code>, which takes two objects and answers a number: negative when the
 first is to come before the second, 0 when the order does not tell them apart,
@@ -954,6 +954,40 @@ say 'sends' .local~sent
 0
 -1
 sends 0
+</code></pre>
+<div class="rule" id="r-class.comparators.deviation.206"><a href="#r-class.comparators.deviation.206">[class.comparators.deviation.206]</a></div>
+<p>The <code>compare</code> and <code>init</code> methods of <code>ColumnComparator</code>,
+<code>CaselessColumnComparator</code>, <code>InvertingComparator</code> and <code>NumericComparator</code> use
+the object's state. Each raises <code>SYNTAX 98.907</code> where it is given to an object
+that is not an instance of its class, as <a href="object.html#r-class.object.deviation.206">the Object
+rule</a> says, so a class that inherits one of these
+classes keeps them. The methods of <code>Comparator</code>, <code>CaselessComparator</code>,
+<code>DescendingComparator</code> and <code>CaselessDescendingComparator</code> use no state and run
+wherever they are given. ooRexx runs the borrowed methods with the variables of
+the scope they run in, which hold none of the columns, the comparator or the
+digits of the object.</p>
+<pre><code class="language-rexx">o = .object~enhanced(.directory~of(('C', .columnComparator~method('COMPARE'))))
+call try "o~c('ab', 'ac')"
+o = .object~enhanced(.directory~of(('C', .invertingComparator~method('COMPARE'))))
+call try "o~c('ab', 'ac')"
+o = .object~enhanced(.directory~of(('C', .comparator~method('COMPARE'))))
+call try "o~c('ab', 'ac')"
+say .columnComparator~new(2, 1)~compare('ab', 'ac')
+say .sub~new(.comparator~new)~compare('ab', 'ac')
+exit
+try:
+  signal on syntax name bad
+  interpret 'say' arg(1)
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+::class sub subclass invertingComparator
+</code></pre>
+<pre><code class="language-output">SYNTAX 98.907
+SYNTAX 98.907
+-1
+-1
+1
 </code></pre>
 
                     </main>

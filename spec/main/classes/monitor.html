@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="monitor"><a class="header" href="#monitor">Monitor</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; Monitor Class; Builtin Classes &gt; Utility Classes &gt; Monitor Class &gt; current; Builtin Classes &gt; Utility Classes &gt; Monitor Class &gt; destination; Builtin Classes &gt; Utility Classes &gt; Monitor Class &gt; init; Builtin Classes &gt; Utility Classes &gt; Monitor Class &gt; unknown</p>
-<p class="deviations">Deviations: D118, D124</p>
+<p class="deviations">Deviations: D118, D124, D206</p>
 <p>A <code>Monitor</code> stands in for another object. A message that the monitor does not
 have a method for is sent on to the object that is the monitor's current
 destination, with the same name and the same arguments, and what that answers
@@ -705,6 +705,27 @@ bad: say condition('o')~code
   return .queue~of('x')
 </code></pre>
 <pre><code class="language-output">98.946
+</code></pre>
+<div class="rule" id="r-class.monitor.deviation.206"><a href="#r-class.monitor.deviation.206">[class.monitor.deviation.206]</a></div>
+<p>The methods of <code>Monitor</code> that use the object's state are <code>current</code>,
+<code>destination</code>, <code>init</code> and <code>unknown</code>. Each raises <code>SYNTAX 98.907</code> where it is
+given to an object that is not a <code>Monitor</code>, as <a href="object.html#r-class.object.deviation.206">the Object
+rule</a> says. ooRexx runs the borrowed methods with
+the variables of the scope they run in: given to a plain object, <code>current</code> and
+<code>destination</code> raise <code>SYNTAX 97.1</code>, and <code>init</code> answers nothing.</p>
+<pre><code class="language-rexx">call try .monitor~method('CURRENT')
+call try .monitor~method('DESTINATION')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">SYNTAX 98.907
+SYNTAX 98.907
 </code></pre>
 
                     </main>

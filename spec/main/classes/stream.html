@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="stream"><a class="header" href="#stream">Stream</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Stream Classes &gt; Stream Class; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; new (Inherited Class Method); Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; arrayIn; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; arrayOut; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; charIn; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; charOut; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; chars; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; close; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; command; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; description; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; flush; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; init; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; lineIn; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; lineOut; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; lines; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; makeArray; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; open; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; position; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; qualify; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; query; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; say; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; seek; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; state; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; string; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; supplier; Builtin Classes &gt; Stream Classes &gt; Stream Class &gt; uninit</p>
-<p class="deviations">Deviations: D55, D58, D59, D62, D109, D135, D139, D140, D142, D183</p>
+<p class="deviations">Deviations: D55, D58, D59, D62, D109, D135, D139, D140, D142, D183, D206</p>
 <p>A <code>Stream</code> is an object that stands for a stream: the file, or the standard
 stream, that its name denotes. Its methods do what the stream built-in
 functions do, with the stream as the receiver in place of a name argument, and
@@ -2957,6 +2957,33 @@ one READY
 two
 READY: READY:
 UNKNOWN UNKNOWN
+</code></pre>
+<div class="rule" id="r-class.stream.deviation.206"><a href="#r-class.stream.deviation.206">[class.stream.deviation.206]</a></div>
+<p>The methods of <code>Stream</code> that use the object's state are <code>arrayOut</code>, <code>charIn</code>,
+<code>charOut</code>, <code>chars</code>, <code>close</code>, <code>description</code>, <code>flush</code>, <code>init</code>, <code>lineIn</code>,
+<code>lineOut</code>, <code>lines</code>, <code>open</code>, <code>position</code>, <code>qualify</code>, <code>seek</code>, <code>state</code>, <code>string</code> and
+<code>uninit</code>. Each raises <code>SYNTAX 98.907</code> where it is given to an object that is not
+a <code>Stream</code>, as <a href="object.html#r-class.object.deviation.206">the Object rule</a> says. <code>arrayIn</code>,
+<code>command</code>, <code>makeArray</code>, <code>query</code>, <code>say</code> and <code>supplier</code> use none of the state and
+run wherever they are given; what they send to the receiver decides what they
+do. ooRexx runs the borrowed methods with the variables of the scope they run
+in: given to a plain object, most of them raise <code>SYNTAX 48.1</code>, <code>string</code> answers
+<code>STREAM_NAME</code> and <code>close</code> answers nothing.</p>
+<pre><code class="language-rexx">call try .stream~method('QUALIFY')
+call try .stream~method('STRING')
+call try .stream~method('CLOSE')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">SYNTAX 98.907
+SYNTAX 98.907
+SYNTAX 98.907
 </code></pre>
 
                     </main>

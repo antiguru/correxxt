@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="file"><a class="header" href="#file">File</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; File Class; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; listRoots (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; readLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; searchPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; temporaryPath (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeChars (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; writeLines (Class Method); Builtin Classes &gt; Utility Classes &gt; File Class &gt; absoluteFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; absolutePath; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canRead; Builtin Classes &gt; Utility Classes &gt; File Class &gt; canWrite; Builtin Classes &gt; Utility Classes &gt; File Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; delete; Builtin Classes &gt; Utility Classes &gt; File Class &gt; exists; Builtin Classes &gt; Utility Classes &gt; File Class &gt; extension; Builtin Classes &gt; Utility Classes &gt; File Class &gt; hashCode; Builtin Classes &gt; Utility Classes &gt; File Class &gt; init; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isCaseSensitive; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isDirectory; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; isHidden; Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastAccessed (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; lastModified (Attribute); Builtin Classes &gt; Utility Classes &gt; File Class &gt; length; Builtin Classes &gt; Utility Classes &gt; File Class &gt; list; Builtin Classes &gt; Utility Classes &gt; File Class &gt; listFiles; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDir; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeDirs; Builtin Classes &gt; Utility Classes &gt; File Class &gt; makeString; Builtin Classes &gt; Utility Classes &gt; File Class &gt; name; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parent; Builtin Classes &gt; Utility Classes &gt; File Class &gt; parentFile; Builtin Classes &gt; Utility Classes &gt; File Class &gt; path; Builtin Classes &gt; Utility Classes &gt; File Class &gt; pathSeparator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; renameTo; Builtin Classes &gt; Utility Classes &gt; File Class &gt; separator; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setReadOnly; Builtin Classes &gt; Utility Classes &gt; File Class &gt; setWritable; Builtin Classes &gt; Utility Classes &gt; File Class &gt; string; Builtin Classes &gt; Utility Classes &gt; Orderable Class &gt; Comparison Methods</p>
-<p class="deviations">Deviations: D109, D118, D126, D137, D183</p>
+<p class="deviations">Deviations: D109, D118, D126, D137, D183, D206</p>
 <p>A <code>File</code> holds a path, and its methods ask about or change the file or
 directory that the path names. The path may name something that does not
 exist: the methods look at the file system when they are called.
@@ -2469,6 +2469,37 @@ second
 98.913
 first
 98.913
+</code></pre>
+<div class="rule" id="r-class.file.deviation.206"><a href="#r-class.file.deviation.206">[class.file.deviation.206]</a></div>
+<p>The methods of <code>File</code> that use the object's state are <code>absoluteFile</code>,
+<code>absolutePath</code>, <code>canRead</code>, <code>canWrite</code>, <code>delete</code>, <code>exists</code>, <code>hashCode</code>, <code>init</code>,
+<code>isCaseSensitive</code>, <code>isDirectory</code>, <code>isFile</code>, <code>isHidden</code>, <code>lastAccessed</code>,
+<code>lastAccessed=</code>, <code>lastModified</code>, <code>lastModified=</code>, <code>length</code>, <code>list</code>, <code>makeDir</code>,
+<code>makeString</code>, <code>name</code>, <code>parent</code>, <code>path</code>, <code>renameTo</code>, <code>setReadOnly</code>,
+<code>setWritable</code> and <code>string</code>. Each raises <code>SYNTAX 98.907</code> where it is given to
+an object that is not a <code>File</code>, as <a href="object.html#r-class.object.deviation.206">the Object
+rule</a> says, and an instance of a subclass that
+is given one of them by <code>setMethod</code> runs it in the scope of <code>File</code>.
+<code>compareTo</code>, <code>extension</code>, <code>listFiles</code>, <code>makeDirs</code>, <code>parentFile</code>, <code>separator</code>
+and <code>pathSeparator</code> use none of the state and run wherever they are given.
+ooRexx runs the borrowed methods with the variables of the scope they run in:
+given to a plain object, most of them raise <code>SYNTAX 97.1</code>, and <code>path</code> and
+<code>string</code> answer <code>PATH</code>.</p>
+<pre><code class="language-rexx">call try .File~method('ABSOLUTEPATH')
+call try .File~method('NAME')
+call try .File~method('PATH')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">SYNTAX 98.907
+SYNTAX 98.907
+SYNTAX 98.907
 </code></pre>
 
                     </main>

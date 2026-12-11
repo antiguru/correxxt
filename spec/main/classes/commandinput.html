@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="commandinput"><a class="header" href="#commandinput">CommandInput</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; CommandInput Class</p>
-<p class="deviations">Deviations: D183</p>
+<p class="deviations">Deviations: D183, D206</p>
 <p>A <code>CommandInput</code> is the stream from which a handler written in Rexx reads the
 input of a command that was sent with <code>ADDRESS ... WITH INPUT</code>. The handler
 gets it from <a href="commandcontext.html#r-class.commandcontext.input"><code>input</code></a> of the
@@ -650,6 +650,27 @@ c~charin &lt;b&gt;
 c~linein &lt;&gt;
 c~linein 98.954
 c~linein(, 0) &lt;&gt;
+</code></pre>
+<div class="rule" id="r-class.commandinput.deviation.206"><a href="#r-class.commandinput.deviation.206">[class.commandinput.deviation.206]</a></div>
+<p>The methods of <code>CommandInput</code> that use the object's state are <code>charIn</code>, <code>chars</code>,
+<code>init</code>, <code>lineIn</code> and <code>lines</code>. Each raises <code>SYNTAX 98.907</code> where it is given to
+an object that is not a <code>CommandInput</code>, as <a href="object.html#r-class.object.deviation.206">the Object
+rule</a> says. ooRexx runs the borrowed methods with
+the variables of the scope they run in: given to a plain object, they read the
+name of a variable as the text, so <code>lineIn</code> answers <code>BUFFER</code>.</p>
+<pre><code class="language-rexx">call try .commandInput~method('LINEIN')
+call try .commandInput~method('CHARS')
+exit
+try:
+  o = .object~enhanced(.directory~of(('X', arg(1))))
+  signal on syntax name bad
+  say o~x
+  return
+bad: say 'SYNTAX' condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">SYNTAX 98.907
+SYNTAX 98.907
 </code></pre>
 
                     </main>
