@@ -1703,6 +1703,12 @@ arguments from it. ooRexx raises <code>SYNTAX 98.913</code> for <code>DO OVER</c
 for <code>Method~new</code> and <code>Routine~new</code>, and <code>SYNTAX 88.913</code> for <code>sendWith</code>
 (<a href="classes/variablereference.html#r-class.variablereference.deviation.213">rule</a>).
 Ruled by the owner on 2026-12-11 (#1097).</p>
+<h2 id="215-an-inetaddress-keeps-its-value-after-a-refused-assignment"><a class="header" href="#215-an-inetaddress-keeps-its-value-after-a-refused-assignment">215. An InetAddress keeps its value after a refused assignment</a></h2>
+<p>An assignment to an attribute of an <code>InetAddress</code> from the <code>socket.cls</code> package
+that raises a condition leaves the attribute as it was. ooRexx stores the
+refused value before it raises the condition
+(<a href="rxsock/socket.html#r-rxsock.socket.deviation.215">rule</a>). Found in the review of #1532 and
+ruled by the owner on 2026-12-11 (#1557).</p>
 
                     </main>
 
