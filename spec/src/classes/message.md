@@ -1912,6 +1912,12 @@ that `send` ran gets the HALT raised in the activity that sent it, with the
 description, and that activity ends with error `4.1` when nothing traps it,
 and for a message that was started nothing happens, so that `hasError`,
 `hasResult` and `result` stay as they were. The second example shows both.
+While the activity sends a line to the trace destination, a line of the report
+of the message's error included, the HALT is raised in the destination's
+`LINEOUT`, which runs as part of that activity ([the owner
+rule](r:instr.trace.delivery.owner)), and so the destination refuses the line.
+In the third example the report's first line is refused, and the report goes
+to standard output as [the report rule](r:env.objects.error.report) says.
 
 ```rexx
 g = .gate~new
@@ -1986,6 +1992,51 @@ halted:  HALT
 1
 1 4.1 SYNTAX
 result raises 4.1
+```
+
+```rexx
+.local~gate = .gate~new
+.traceoutput~destination(.slow~new)
+o = .worker~new(.method~new('divide', 'x = 1/0'))
+m = o~start('divide')
+.local~gate~await
+h = m~halt
+signal on syntax
+m~result
+exit
+syntax:
+  say 'halt' h 'error' condition('o')~code
+  exit
+::class worker
+::method init
+  use arg code
+  self~setMethod('DIVIDE', code)
+::class gate
+::method await unguarded
+  expose up
+  guard on when up == .true
+::method open
+  expose up
+  up = .true
+::class slow
+::method lineout unguarded
+  use arg line
+  .output~lineout('destination:' line)
+  if \ .local~hasentry('SPUN') then do
+    .local~spun = 1
+    .local~gate~open
+    do 20000000
+    end
+  end
+  return 0
+```
+
+```output
+destination:      1 *-* x = 1/0
+     1 *-* x = 1/0
+Error 42 running divide line 1:  Arithmetic overflow/underflow.
+Error 42.3:  Arithmetic overflow; divisor must not be zero.
+halt 1 error 42.3
 ```
 
 ```rexx

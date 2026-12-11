@@ -3479,7 +3479,9 @@ impl Interp {
         // The report is written before the message has ended: its
         // `messageComplete` targets are sent it, and a waiter goes on, after
         // the report (`r[class.message.start.report]`).
+        self.activity.reporting_for = started;
         self.report_started_failure(&failed);
+        self.activity.reporting_for = None;
         self.settle_failed_sends(&failed)?;
         if let Some(message) = started.filter(|_| !notified) {
             let replaced = match self.notify_failed_send(message, false) {
@@ -3492,7 +3494,9 @@ impl Interp {
                 self.activity.failed_sends.push(message);
                 self.message_outcomes
                     .insert(message, Some(replaced.clone()));
+                self.activity.reporting_for = Some(message);
                 self.report_started_failure(&replaced);
+                self.activity.reporting_for = None;
                 self.settle_failed_sends(&replaced)?;
             }
         }
@@ -4105,43 +4109,50 @@ impl Interp {
     /// `Message~halt`: false for a message never started or sent and for an
     /// activity already asked; true where the request is queued for the
     /// running activation of the activity that started or sent it, and where
-    /// that activity has no Rexx frame to make it to, which drops it.
+    /// that activity has no Rexx frame to make it to, which drops it. An
+    /// activity whose trace line is being delivered is halted in the delivery,
+    /// which runs as part of it, as a signal's halt reaches it
+    /// (`r[instr.trace.delivery.owner]`).
     pub(crate) fn halt_message(&mut self, message: ObjRef, description: Option<Vec<u8>>) -> bool {
-        if !self.started_messages.contains(&message) {
-            let Some(&sender) = self.activities.senders.get(&message) else {
-                return false;
-            };
-            let target = if sender == self.activities.running {
-                Some(&mut self.activity)
-            } else {
-                match self.activities.idle.get_mut(sender.index()) {
-                    Some(Some(idle)) => Some(&mut idle.activity),
-                    _ => None,
-                }
-            };
-            return match target {
-                Some(target) => request_halt(target, description, false, false) != Some(false),
-                None => true,
-            };
-        }
         let runs = |activity: &Activity| {
             matches!(
                 activity.root_then,
                 Some(Then::Started(started)) if started == message
-            )
+            ) || activity.reporting_for == Some(message)
         };
-        let target = if runs(&self.activity) {
-            Some(&mut self.activity)
+        let target = if !self.started_messages.contains(&message) {
+            let Some(&sender) = self.activities.senders.get(&message) else {
+                return false;
+            };
+            Some(sender)
+        } else if runs(&self.activity) {
+            Some(self.activities.running)
         } else {
             self.activities
                 .idle
-                .iter_mut()
-                .flatten()
-                .map(|idle| &mut idle.activity)
-                .find(|activity| runs(activity))
+                .iter()
+                .position(|idle| idle.as_ref().is_some_and(|idle| runs(&idle.activity)))
+                .map(|index| ActivityId(u32::try_from(index).expect("handles fit u32")))
         };
-        match target {
-            Some(target) => request_halt(target, description, false, false) != Some(false),
+        let Some(target) = target else {
+            return true;
+        };
+        let target = self
+            .activities
+            .delivery_owners
+            .iter()
+            .find(|(_, owner)| **owner == target)
+            .map_or(target, |(delivery, _)| *delivery);
+        let record = if target == self.activities.running {
+            Some(&mut self.activity)
+        } else {
+            match self.activities.idle.get_mut(target.index()) {
+                Some(Some(idle)) => Some(&mut idle.activity),
+                _ => None,
+            }
+        };
+        match record {
+            Some(record) => request_halt(record, description, false, false) != Some(false),
             None => true,
         }
     }

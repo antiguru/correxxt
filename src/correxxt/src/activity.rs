@@ -392,6 +392,10 @@ pub(crate) struct Activity {
     pub(crate) first: Option<crate::scheduler::First>,
     /// Where a started activity records its send's outcome.
     pub(crate) root_then: Option<crate::dispatch::Then>,
+    /// The started message whose failure the activity is reporting, once its outcome is
+    /// recorded and `root_then` is spent: a `Message~halt` of it reaches the report's delivery
+    /// (`r[instr.trace.delivery.owner]`).
+    pub(crate) reporting_for: Option<ObjRef>,
     /// The floor of the driver a parked activity left, `None` where it parked
     /// outside one.
     pub(crate) drive_floor: Option<usize>,
@@ -733,6 +737,7 @@ impl Activity {
             resuming: _,
             first: _,
             root_then: _,
+            reporting_for: _,
             drive_floor: _,
             sliced: _,
             root_end: _,
@@ -905,6 +910,7 @@ impl Activity {
             resuming: false,
             first: None,
             root_then: None,
+            reporting_for: None,
             drive_floor: None,
             sliced: None,
             root_end: None,
@@ -1117,6 +1123,7 @@ impl Activity {
             resuming: _,
             first,
             root_then,
+            reporting_for,
             drive_floor: _,
             sliced: _,
             root_end,
@@ -1224,6 +1231,7 @@ impl Activity {
         if let Some(then) = root_then {
             then.object_roots(out);
         }
+        out.extend(*reporting_for);
         // Everything a native call has been handed, and the receiver it is
         // writing object variables through. Held here rather than by the
         // collector's other routes because an extension's handle is the only
