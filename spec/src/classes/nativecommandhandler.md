@@ -301,12 +301,12 @@ rc 2
 ## Deviations
 
 r[class.nativecommandhandler.deviation.206]
-The `kind` and `name` methods of `NativeCommandHandler` use the object's
-state, and each raises `SYNTAX 98.907` where it runs in a scope other than that
-of `NativeCommandHandler`, as [the Object rule](r:class.object.deviation.206)
-says. `command` checks its arguments and sends the receiver a message of the
-class, and runs wherever it is given. ooRexx raises `SYNTAX 98.907` for a
-borrowed `kind`, and a borrowed `name` answers `NAME`.
+The `kind` and `name` methods of `NativeCommandHandler` use the object's state,
+and each raises `SYNTAX 98.907` where it is given to an object that is not a
+`NativeCommandHandler`, as [the Object rule](r:class.object.deviation.206) says.
+`command` checks its arguments and sends the receiver a message of the class,
+and runs wherever it is given. ooRexx raises `SYNTAX 98.907` for a borrowed
+`kind`, and a borrowed `name` answers `NAME`.
 
 ```rexx
 call try .nativeCommandHandler~method('KIND')

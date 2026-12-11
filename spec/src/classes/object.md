@@ -2219,19 +2219,23 @@ reads and writes the object's variables of that scope, a message to `SUPER`
 from it starts the search behind the class, as from a method the object
 inherits, and the variables of the same names that the subclass's own methods
 use stay in the subclass's scope. The `FLOAT` or `OBJECT` option of
-`setMethod` decides where the search finds the method, not the scope it runs
-in. A method of a class the program defines runs in the scope it was given, as
-in ooRexx. An instance whose `init` did not run is an instance of the class:
-its methods raise the errors their own rules give. A method of a class the
-library writes in Rexx that uses none of its object's state runs wherever it
-is given: `Comparable`'s `compareTo`, the operators of `Orderable`, the
-methods of the collection mixin classes but for two private native methods of
-`SupplierMixin` that read a supplier's state, and those of `TimeSpan` and
-`DateTime` that only send messages to the receiver, such as `DateTime`'s
-`string` and `daysInMonth` and `TimeSpan`'s `makeString` and `/`, as in
-ooRexx. The two methods of `SupplierMixin`, whose copies `Supplier` runs as its
-own, are this implementation's own: like the methods that [the rule for the
-library's classes](r:class.object.deviation.206) names, they raise
+`setMethod` decides where the search finds the method, not the scope it runs in.
+A class object is an instance of its metaclass, as `isInstanceOf` answers: a
+class whose metaclass is `Singleton` runs a `new` given to it in `Singleton`'s
+scope, and the class object of a subclass of `File` is no `File`, though it
+inherits `File`'s class methods, so a method of an instance of `File` given to
+it raises `SYNTAX 98.907`. A method of a class the program defines runs in the
+scope it was given, as in ooRexx. An instance whose `init` did not run is an
+instance of the class: its methods raise the errors their own rules give. A
+method of a class the library writes in Rexx that uses none of its object's
+state runs wherever it is given: `Comparable`'s `compareTo`, the operators of
+`Orderable`, the methods of the collection mixin classes but for two private
+native methods of `SupplierMixin` that read a supplier's state, and those of
+`TimeSpan` and `DateTime` that only send messages to the receiver, such as
+`DateTime`'s `string` and `daysInMonth` and `TimeSpan`'s `makeString` and `/`,
+as in ooRexx. The two methods of `SupplierMixin`, whose copies `Supplier` runs
+as its own, are this implementation's own: like the methods that [the rule for
+the library's classes](r:class.object.deviation.206) names, they raise
 `SYNTAX 98.907` at the clause that sent the message where they are given to an
 object that is not an instance of `SupplierMixin` or of a subclass of it, a
 `Supplier` among them, since `Supplier` copies the methods rather than

@@ -1274,13 +1274,12 @@ o~set('x') => 98.901
 r[class.rexxqueue.deviation.206]
 The methods of `RexxQueue` that use the object's state are `delete`, `empty`,
 `get`, `init`, `lineIn`, `pull`, `push`, `queue`, `queued` and `set`. Each
-raises `SYNTAX 98.907` where it runs in a scope other than that of
-`RexxQueue`, as [the Object rule](r:class.object.deviation.206) says.
-`lineOut`, `makeArray` and `say` use none of the state and run wherever they are
-given. ooRexx runs the borrowed methods with the variables of the scope they
-run in: given to a plain object, `get` answers `NAMED_QUEUE`, most of the
-others raise `SYNTAX 98.901`, and `empty` ends the ooRexx process
-(`corpus/oracle-crashes.txt` entry 76).
+raises `SYNTAX 98.907` where it is given to an object that is not a `RexxQueue`,
+as [the Object rule](r:class.object.deviation.206) says. `lineOut`, `makeArray`
+and `say` use none of the state and run wherever they are given. ooRexx runs the
+borrowed methods with the variables of the scope they run in: given to a plain
+object, `get` answers `NAMED_QUEUE`, most of the others raise `SYNTAX 98.901`,
+and `empty` ends the ooRexx process (`corpus/oracle-crashes.txt` entry 76).
 
 ```rexx
 call try .rexxQueue~method('GET')

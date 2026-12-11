@@ -153,8 +153,8 @@ impl Interp {
     /// `class`, the method's own, where it was borrowed by `define`,
     /// `setMethod`, `enhanced` or `run` onto an object whose classes include
     /// `class`, which then holds the object's state in that scope; and
-    /// `SYNTAX 98.907` on any other object, a class object among them, whose
-    /// scopes hold none of the variables the method uses. The check sends the receiver nothing, and
+    /// `SYNTAX 98.907` on any other object, whose scopes hold none of the
+    /// variables the method uses. The check sends the receiver nothing, and
     /// the error is the sender's: no activation of the method has begun.
     ///
     /// A send whose scope is the class's own runs as resolved: it reaches
@@ -204,15 +204,28 @@ impl Interp {
         if copied {
             return Ok(None);
         }
-        // A class object's behaviour holds the scopes of its superclasses'
-        // class methods, so the predicate admits the class object of a
-        // subclass, which is no instance of `class`: its variables of that
-        // scope are its class-side state.
-        if !self.is_class_object(receiver) && self.receiver_has_scope(receiver, class) {
+        if self.is_instance_of_scope(receiver, class) {
             return Ok(Some(class));
         }
         let kind = self.scope_id(class);
         Err(Raised::receiver_kind(&kind).into())
+    }
+
+    /// Whether `receiver` is an instance of `class` or of a subclass, as a
+    /// borrowed library method of `class` asks before it runs in that class's
+    /// scope. An ordinary object is asked whether its behaviour folds in the
+    /// scope, as a scope override asks (`SYNTAX 93.957`). A class object is
+    /// asked as `isInstanceOf` asks, by its metaclass: its class-side
+    /// behaviour also folds in the scope of each superclass whose class
+    /// methods it inherits, which makes the class object of a subclass of
+    /// `class` no instance of it, while a class whose metaclass is `class` is
+    /// one.
+    fn is_instance_of_scope(&mut self, receiver: ObjRef, class: ObjRef) -> bool {
+        if !self.is_class_object(receiver) {
+            return self.receiver_has_scope(receiver, class);
+        }
+        self.class_of_value(receiver)
+            .is_some_and(|metaclass| self.classes().is_a(metaclass, class))
     }
 
     /// The class whose state library directive `directive` uses, as an index

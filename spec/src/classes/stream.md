@@ -3080,16 +3080,16 @@ UNKNOWN UNKNOWN
 ```
 
 r[class.stream.deviation.206]
-The methods of `Stream` that use the object's state are `arrayOut`,
-`charIn`, `charOut`, `chars`, `close`, `description`, `flush`, `init`,
-`lineIn`, `lineOut`, `lines`, `open`, `position`, `qualify`, `seek`, `state`,
-`string` and `uninit`. Each raises `SYNTAX 98.907` where it runs in a scope
-other than that of `Stream`, as [the Object rule](r:class.object.deviation.206)
-says. `arrayIn`, `command`, `makeArray`, `query`, `say` and `supplier` use none
-of the state and run wherever they are given; what they send to the receiver
-decides what they do. ooRexx runs the borrowed methods with the variables of
-the scope they run in: given to a plain object, most of them raise
-`SYNTAX 48.1`, `string` answers `STREAM_NAME` and `close` answers nothing.
+The methods of `Stream` that use the object's state are `arrayOut`, `charIn`,
+`charOut`, `chars`, `close`, `description`, `flush`, `init`, `lineIn`,
+`lineOut`, `lines`, `open`, `position`, `qualify`, `seek`, `state`, `string` and
+`uninit`. Each raises `SYNTAX 98.907` where it is given to an object that is not
+a `Stream`, as [the Object rule](r:class.object.deviation.206) says. `arrayIn`,
+`command`, `makeArray`, `query`, `say` and `supplier` use none of the state and
+run wherever they are given; what they send to the receiver decides what they
+do. ooRexx runs the borrowed methods with the variables of the scope they run
+in: given to a plain object, most of them raise `SYNTAX 48.1`, `string` answers
+`STREAM_NAME` and `close` answers nothing.
 
 ```rexx
 call try .stream~method('QUALIFY')

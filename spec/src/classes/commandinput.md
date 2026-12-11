@@ -541,12 +541,12 @@ c~linein(, 0) <>
 ```
 
 r[class.commandinput.deviation.206]
-The methods of `CommandInput` that use the object's state are `charIn`,
-`chars`, `init`, `lineIn` and `lines`. Each raises `SYNTAX 98.907` where it runs
-in a scope other than that of `CommandInput`, as [the Object
-rule](r:class.object.deviation.206) says. ooRexx runs the borrowed methods
-with the variables of the scope they run in: given to a plain object, they read
-the name of a variable as the text, so `lineIn` answers `BUFFER`.
+The methods of `CommandInput` that use the object's state are `charIn`, `chars`,
+`init`, `lineIn` and `lines`. Each raises `SYNTAX 98.907` where it is given to
+an object that is not a `CommandInput`, as [the Object
+rule](r:class.object.deviation.206) says. ooRexx runs the borrowed methods with
+the variables of the scope they run in: given to a plain object, they read the
+name of a variable as the text, so `lineIn` answers `BUFFER`.
 
 ```rexx
 call try .commandInput~method('LINEIN')

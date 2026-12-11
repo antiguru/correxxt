@@ -879,13 +879,14 @@ sends 0
 r[class.comparators.deviation.206]
 The `compare` and `init` methods of `ColumnComparator`,
 `CaselessColumnComparator`, `InvertingComparator` and `NumericComparator` use
-the object's state. Each raises `SYNTAX 98.907` where it runs in a scope other
-than that of its class, as [the Object rule](r:class.object.deviation.206)
-says, so a class that inherits one of these classes keeps them. The methods of
-`Comparator`, `CaselessComparator`, `DescendingComparator` and
-`CaselessDescendingComparator` use no state and run wherever they are given.
-ooRexx runs the borrowed methods with the variables of the scope they run in,
-which hold none of the columns, the comparator or the digits of the object.
+the object's state. Each raises `SYNTAX 98.907` where it is given to an object
+that is not an instance of its class, as [the Object
+rule](r:class.object.deviation.206) says, so a class that inherits one of these
+classes keeps them. The methods of `Comparator`, `CaselessComparator`,
+`DescendingComparator` and `CaselessDescendingComparator` use no state and run
+wherever they are given. ooRexx runs the borrowed methods with the variables of
+the scope they run in, which hold none of the columns, the comparator or the
+digits of the object.
 
 ```rexx
 o = .object~enhanced(.directory~of(('C', .columnComparator~method('COMPARE'))))

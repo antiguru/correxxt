@@ -1791,17 +1791,17 @@ own 0
 ```
 
 r[class.commandcontext.deviation.206]
-The methods of `CommandContext` that use the object's state are
-`environment`, `error`, `finish`, `init`, `input`, `isRedirected`, `isValid`,
-`output`, `pending`, `raise` and `variables`. Each raises `SYNTAX 98.907`
-where it runs in a scope other than that of `CommandContext`, as [the Object
+The methods of `CommandContext` that use the object's state are `environment`,
+`error`, `finish`, `init`, `input`, `isRedirected`, `isValid`, `output`,
+`pending`, `raise` and `variables`. Each raises `SYNTAX 98.907` where it is
+given to an object that is not a `CommandContext`, as [the Object
 rule](r:class.object.deviation.206) says. `[]`, `[]=`, `dropVar`, `getVar`,
-`hasVar`, `raiseError`, `raiseFailure` and `setVar` use none of the state:
-they check their arguments and then send the receiver messages of the class,
-which an object of another class does not have. ooRexx runs the borrowed
-methods with the variables of the scope they run in: given to a plain object,
-`environment`, `error`, `input`, `output` and `pending` answer the names of
-variables, `isValid` answers `0`, and `isRedirected` raises `SYNTAX 88.901`.
+`hasVar`, `raiseError`, `raiseFailure` and `setVar` use none of the state: they
+check their arguments and then send the receiver messages of the class, which an
+object of another class does not have. ooRexx runs the borrowed methods with the
+variables of the scope they run in: given to a plain object, `environment`,
+`error`, `input`, `output` and `pending` answer the names of variables,
+`isValid` answers `0`, and `isRedirected` raises `SYNTAX 88.901`.
 
 ```rexx
 call try .commandContext~method('ENVIRONMENT')

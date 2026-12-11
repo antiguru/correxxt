@@ -221,12 +221,15 @@ return self
 
 r[class.singleton.deviation.206]
 The `new` method of `Singleton` uses the state of the class it is sent to, and
-raises `SYNTAX 98.907` where it runs in a scope other than that of
-`Singleton`, as [the Object rule](r:class.object.deviation.206) says: given to
-an object by `setMethod` or `enhanced`. A class whose metaclass is `Singleton`
+raises `SYNTAX 98.907` where `setMethod`, `enhanced` or `run` gave it to an
+object that is not a `Singleton`, as [the Object
+rule](r:class.object.deviation.206) says, a class whose metaclass is another
+class among them. A class whose metaclass is `Singleton` is a `Singleton`: it
 reaches `new` through `Singleton`'s scope and keeps it, as [the metaclass
-rule](r:class.singleton.creation) says. ooRexx runs a borrowed `new` with the
-variables of the scope it runs in: given to a plain object, it raises
+rule](r:class.singleton.creation) says, and a `new` given to it by `setMethod`
+or `run` runs in that scope too and answers the class's one instance. ooRexx
+runs a borrowed `new` with the variables of the scope it runs in: given to a
+plain object or to a class whose metaclass is `Singleton`, it raises
 `SYNTAX 97.1`.
 
 ```rexx

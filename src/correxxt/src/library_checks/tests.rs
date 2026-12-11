@@ -641,6 +641,26 @@ fn a_class_object_given_an_instance_method_refuses() {
     assert_eq!(output, "set\nset\n.csub~s 98.907\n.fsub~n 98.907\n");
 }
 
+/// A class whose metaclass is `Singleton` is an instance of `Singleton`, so
+/// `Singleton`'s `new` given to it by `setMethod` or `run` runs in the scope of
+/// `Singleton` and answers the one instance the class's own `new` made.
+#[test]
+fn a_class_whose_metaclass_is_the_class_runs_its_borrowed_method() {
+    let output = run("a = .sg~new\n\
+         b = .sg~viaSet\n\
+         say 'setMethod:' (a == b) b~class~id\n\
+         c = .sg~viaRun\n\
+         say 'run:' (a == c) c~class~id\n\
+         exit\n\
+         ::class sg metaclass Singleton\n\
+         ::method viaSet class\n\
+         \x20 self~setMethod('N2', .singleton~method('NEW'))\n\
+         \x20 return self~n2\n\
+         ::method viaRun class\n\
+         \x20 return self~run(.singleton~method('NEW'))\n");
+    assert_eq!(output, "setMethod: 1 SG\nrun: 1 SG\n");
+}
+
 /// Every library directive the rule checks lies in the file of the class it
 /// is charged to, after that class's `::CLASS` and before the next one, so a
 /// directive the next file starts with, a floating `::METHOD` included, is

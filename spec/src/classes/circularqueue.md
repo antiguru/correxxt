@@ -1786,16 +1786,15 @@ a,b,c
 ```
 
 r[class.circularqueue.deviation.206]
-The methods of `CircularQueue` that use the object's state are `append`,
-`init`, `insert`, `intersection`, `push`, `queue`, `resize`, `section`, `size`,
-`union` and `xor`. Each raises `SYNTAX 98.907` where it runs in a scope other
-than that of `CircularQueue`, as [the Object rule](r:class.object.deviation.206)
-says. `makeArray`, `makeString`, `string` and `supplier` use none of the state
-and run wherever they are given; the methods that `Queue` defines are not
-written in Rexx and keep the rules of that class. ooRexx runs the borrowed
-methods with the variables of the scope they run in: given to a plain object,
-`size` answers `SIZE`, and the others raise errors of other kinds from inside
-the class.
+The methods of `CircularQueue` that use the object's state are `append`, `init`,
+`insert`, `intersection`, `push`, `queue`, `resize`, `section`, `size`, `union`
+and `xor`. Each raises `SYNTAX 98.907` where it is given to an object that is
+not a `CircularQueue`, as [the Object rule](r:class.object.deviation.206) says.
+`makeArray`, `makeString`, `string` and `supplier` use none of the state and run
+wherever they are given; the methods that `Queue` defines are not written in
+Rexx and keep the rules of that class. ooRexx runs the borrowed methods with the
+variables of the scope they run in: given to a plain object, `size` answers
+`SIZE`, and the others raise errors of other kinds from inside the class.
 
 ```rexx
 call try .circularQueue~method('SIZE')

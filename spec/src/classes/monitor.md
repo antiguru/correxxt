@@ -598,11 +598,11 @@ bad: say condition('o')~code
 
 r[class.monitor.deviation.206]
 The methods of `Monitor` that use the object's state are `current`,
-`destination`, `init` and `unknown`. Each raises `SYNTAX 98.907` where it runs
-in a scope other than that of `Monitor`, as [the Object
-rule](r:class.object.deviation.206) says. ooRexx runs the borrowed methods
-with the variables of the scope they run in: given to a plain object,
-`current` and `destination` raise `SYNTAX 97.1`, and `init` answers nothing.
+`destination`, `init` and `unknown`. Each raises `SYNTAX 98.907` where it is
+given to an object that is not a `Monitor`, as [the Object
+rule](r:class.object.deviation.206) says. ooRexx runs the borrowed methods with
+the variables of the scope they run in: given to a plain object, `current` and
+`destination` raise `SYNTAX 97.1`, and `init` answers nothing.
 
 ```rexx
 call try .monitor~method('CURRENT')

@@ -480,11 +480,11 @@ x = .commandhandler~deregister('spec_co_dev109')
 
 r[class.commandoutput.deviation.206]
 The methods of `CommandOutput` that use the object's state are `charOut`,
-`close`, `flush`, `init` and `lineOut`. Each raises `SYNTAX 98.907` where it
-runs in a scope other than that of `CommandOutput`, as [the Object
-rule](r:class.object.deviation.206) says. ooRexx runs the borrowed methods
-with the variables of the scope they run in: given to a plain object,
-`charOut` answers `0`, and `close`, `flush` and `lineOut` raise `SYNTAX 97.1`.
+`close`, `flush`, `init` and `lineOut`. Each raises `SYNTAX 98.907` where it is
+given to an object that is not a `CommandOutput`, as [the Object
+rule](r:class.object.deviation.206) says. ooRexx runs the borrowed methods with
+the variables of the scope they run in: given to a plain object, `charOut`
+answers `0`, and `close`, `flush` and `lineOut` raise `SYNTAX 97.1`.
 
 ```rexx
 call try .commandOutput~method('CHAROUT')

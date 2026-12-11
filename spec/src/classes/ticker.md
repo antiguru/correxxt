@@ -682,13 +682,13 @@ o~interval => 98.901
 ```
 
 r[class.ticker.deviation.206]
-The methods of `Ticker` that use the object's state are `attachment`,
-`cancel`, `canceled`, `cancelled`, `init` and `interval`. Each raises
-`SYNTAX 98.907` where it runs in a scope other than that of `Ticker`, as [the
-Object rule](r:class.object.deviation.206) says. ooRexx runs the borrowed
-methods with the variables of the scope they run in: given to a plain object,
-`attachment`, `canceled`, `cancelled` and `interval` answer the names of
-variables, and `cancel` raises `SYNTAX 97.1`.
+The methods of `Ticker` that use the object's state are `attachment`, `cancel`,
+`canceled`, `cancelled`, `init` and `interval`. Each raises `SYNTAX 98.907`
+where it is given to an object that is not a `Ticker`, as [the Object
+rule](r:class.object.deviation.206) says. ooRexx runs the borrowed methods with
+the variables of the scope they run in: given to a plain object, `attachment`,
+`canceled`, `cancelled` and `interval` answer the names of variables, and
+`cancel` raises `SYNTAX 97.1`.
 
 ```rexx
 call try .ticker~method('ATTACHMENT')

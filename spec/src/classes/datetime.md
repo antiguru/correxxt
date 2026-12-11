@@ -2710,22 +2710,22 @@ say condition('O')~code (d~isoDate d~offset == before) d~isoDate
 ```
 
 r[class.datetime.deviation.206]
-A method of an instance of `DateTime` that uses the date's state, given to an
-object by `define`, `setMethod`, `enhanced` or `run` and run there, raises
-`SYNTAX 98.907` before it does anything else, at the clause that sent the
-message, where it runs in a scope other than that of `DateTime`, as [the rule
-for the library's classes](r:class.object.deviation.206) and [the `TimeSpan`
-rule](r:class.timespan.deviation.206) say ([Deviation
-206](../deviations.md)). Every instance method of the class uses it but
-`dayMicroseconds`, `daysInMonth`, `daysInYear`, `isLeapYear`, `makeString`,
-`ordinalDate`, `string`, `timeOfDay`, `toLocalTime`, `toUtcTime`,
-`weekNumberDate`, `weekNumberYear` and `weeksInYear`, which only send messages
-to the receiver and so run wherever they are given, as in ooRexx; the last
-lines of the example show `string`. An instance of a subclass of `DateTime` is
-a `DateTime`, and a method given to it runs in the scope of `DateTime`, as the
-borrowed `hours` of the example does, and the methods of the class itself, such
-as `fromBaseDate`, are not checked. ooRexx raises `SYNTAX 40.19` for the
-borrowed `year` and `hours` of the example, and answers as shown for `string`.
+A method of an instance of `DateTime` that uses the date's state, given by
+`define`, `setMethod`, `enhanced` or `run` to an object that is not a `DateTime`
+and run there, raises `SYNTAX 98.907` before it does anything else, at the
+clause that sent the message, as [the rule for the library's
+classes](r:class.object.deviation.206) and [the `TimeSpan`
+rule](r:class.timespan.deviation.206) say ([Deviation 206](../deviations.md)).
+Every instance method of the class uses it but `dayMicroseconds`, `daysInMonth`,
+`daysInYear`, `isLeapYear`, `makeString`, `ordinalDate`, `string`, `timeOfDay`,
+`toLocalTime`, `toUtcTime`, `weekNumberDate`, `weekNumberYear` and
+`weeksInYear`, which only send messages to the receiver and so run wherever they
+are given, as in ooRexx; the last lines of the example show `string`. An
+instance of a subclass of `DateTime` is a `DateTime`, and a method given to it
+runs in the scope of `DateTime`, as the borrowed `hours` of the example does,
+and the methods of the class itself, such as `fromBaseDate`, are not checked.
+ooRexx raises `SYNTAX 40.19` for the borrowed `year` and `hours` of the example,
+and answers as shown for `string`.
 
 ```rexx
 p = .w~new
