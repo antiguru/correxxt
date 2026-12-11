@@ -469,9 +469,9 @@ fn set_thread_trace_reaches_only_the_calling_activity() {
         run_halt_trace("trace-thread-race", "trace_thread_race.rex", clause_lines),
         (
             "A after\nB done\n".to_owned(),
-            "     7 *-* say 'A after'\n\
+            "     8 *-* say 'A after'\n\
              \x20      >>>   \"A after\"\n\
-             \x20    8 *-* exit\n"
+             \x20    9 *-* exit\n"
                 .to_owned(),
             0
         )
