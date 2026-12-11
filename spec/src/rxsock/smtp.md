@@ -131,22 +131,22 @@ syntax: say condition('o')~code
 
 r[rxsock.smtp.session]
 Once connected, `connect` reads the server's greeting, then sends `EHLO`, a
-blank and a name for the local host. Where a line that `cmdresponse` then
-holds, the greeting included, has `AUTH` as its fifth to eighth characters and
-`LOGIN` anywhere after them, both in capitals, it then
-sends `AUTH LOGIN`, the authid encoded in Base64 and the password encoded in
-Base64, each after the server's reply to the one before; it answers `0`. `send`
-then sends `MAIL FROM:` and the `from` of the message, `RCPT TO:`, a blank and
-each recipient in turn, `DATA`, and then the message: the line `From:`, a blank
-and the `from`; the line `To:`, a blank and the first recipient, and each
-further recipient on a line of its own after four blanks, every recipient but
-the last followed by a comma, and no such line where there is no recipient;
-the line `Subject:`, a blank and the subject; the
-`content`, with a line end after it; and a line `.`. Where the server's reply to
-that line starts with `2`, `send` answers `0`. Every command and every line of
-every reply, the greeting included, is appended to `cmdresponse`, but not the
-lines of the message. `smtperrno` is the code of the reply to the last command,
-so after `send` it is the code the server answered to `DATA`. `logoff` sends
+blank and a name for the local host. Of the lines that `cmdresponse` then
+holds, the greeting included, it takes the first that has `AUTH` as its fifth
+to eighth characters; where that line has `LOGIN` anywhere after them, both in
+capitals, it then sends `AUTH LOGIN`, the authid encoded in Base64 and the
+password encoded in Base64, each after the server's reply to the one before; it
+answers `0`. `send` then sends `MAIL FROM:` and the `from` of the message,
+`RCPT TO:`, a blank and each recipient in turn, `DATA`, and then the message:
+the line `From:`, a blank and the `from`; the line `To:`, a blank and the first
+recipient, and each further recipient on a line of its own after four blanks,
+every recipient but the last followed by a comma, and no such line where there
+is no recipient; the line `Subject:`, a blank and the subject; the `content`,
+with a line end after it; and a line `.`. Where the server's reply to that line
+starts with `2`, `send` answers `0`. Every command and every line of every
+reply, the greeting included, is appended to `cmdresponse`, but not the lines
+of the message. `smtperrno` is the code of the reply to the last command, so
+after `send` it is the code the server answered to `DATA`. `logoff` sends
 `QUIT`, closes the connection and answers `0`; it sets `authid`, `password`,
 `cmdresponse` and `debug` back to how `new` left them.
 
@@ -179,6 +179,10 @@ do line over fake~seen
 end
 fake = .fake~new(srv, .array~of('220 AUTH LOGIN here', '250 hi', '334 a', '334 b', -
   '235 ok'))
+fake~serve
+say m~connect('127.0.0.1:'port, 'me', 'pw') m~logoff
+say fake~seen~toString('L', ' / ')
+fake = .fake~new(srv, .array~of('220 ready', '250-AUTH PLAIN|250 AUTH LOGIN'))
 fake~serve
 say m~connect('127.0.0.1:'port, 'me', 'pw') m~logoff
 say fake~seen~toString('L', ' / ')
@@ -268,6 +272,8 @@ server|.
 server|QUIT
 0 0
 EHLO name / AUTH LOGIN / bWU= / cHc= / QUIT
+0 0
+EHLO name / QUIT
 0
 ```
 
