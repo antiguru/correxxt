@@ -2366,8 +2366,9 @@ impl Interp {
         }
     }
 
-    /// [`Interp::file_completions`], holding a callback's recall where
-    /// `hold`, and serving the held ones first where not.
+    /// [`Interp::file_completions`], holding a recall where `hold`, an
+    /// attached thread's callback or a pool thread's, and serving the held
+    /// ones first where not.
     fn file_posts(&mut self, mut posted: VecDeque<Posted>, at: DrainAt, hold: bool) {
         if self.sim.is_some() {
             self.sim_screen_posts(&posted);
@@ -2388,17 +2389,15 @@ impl Interp {
                     let retrying = (self.activities.retrying.iter())
                         .position(|(held, _)| Some(*held) == context)
                         .map(|at| self.activities.retrying.swap_remove(at));
-                    if hold && context.is_some() {
-                        self.file_held(recall, retrying);
+                    // A pool thread's recall waits in the same hold as an
+                    // attached thread's callback, so neither is served on top
+                    // of a callback that runs, between two of its clauses.
+                    self.file_held(recall, retrying);
+                    if hold {
                         continue;
                     }
                     self.timer.requeue(std::mem::take(&mut posted));
-                    if hold {
-                        self.serve_recall(recall, at);
-                    } else {
-                        self.file_held(recall, retrying);
-                        self.serve_held(at);
-                    }
+                    self.serve_held(at);
                     posted = self.timer.drain();
                     if self.sim.is_some() {
                         self.sim_screen_posts(&posted);

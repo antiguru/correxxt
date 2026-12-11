@@ -738,6 +738,78 @@ fn a_held_callback_runs_after_an_instance_halt() {
     assert!(worker.join().expect("the held callback ran"));
 }
 
+/// A pool thread's call back into the interpreter, from a native call that
+/// runs off the baton, waits in the same hold as an attached thread's
+/// callback while a callback runs, and the two are served in the order they
+/// arrived once it no longer runs (`r[native.threads.attach.deviation.178]`).
+// spec: native.threads.attach.deviation.178
+#[test]
+fn a_pool_threads_recall_is_held_with_the_callbacks_in_arrival_order() {
+    use super::{DrainAt, Posted, Recall, Recaller};
+    use crate::island::wait_served;
+    use std::sync::{Arc, Mutex};
+
+    /// Posts a recall `by` for a new thread that, once lent the baton,
+    /// writes `tag` to `served` and gives the baton back.
+    fn post(
+        interp: &Interp,
+        by: Recaller,
+        tag: &'static str,
+        served: &Arc<Mutex<Vec<&'static str>>>,
+    ) -> std::thread::JoinHandle<bool> {
+        let baton = crate::sync::Arc::clone(&interp.baton);
+        let served = Arc::clone(served);
+        let worker = std::thread::spawn(move || {
+            let Some(_lent) = wait_served(&baton, true) else {
+                return false;
+            };
+            served.lock().expect("the log").push(tag);
+            true
+        });
+        interp.timer.inbox().post(Posted::Recall(Recall {
+            by,
+            thread: worker.thread().id(),
+            base: None,
+            room: None,
+        }));
+        worker
+    }
+
+    // A pool thread's recall names the running activity's native frame `0`,
+    // which no call has, so its lend makes no other activity the running one.
+    let recaller = |interp: &mut Interp, tag: &str| match tag {
+        "call" => Recaller::Call {
+            activity: interp.activities.running,
+            frame: 0,
+        },
+        _ => Recaller::Context(interp.pending_attached_context().expect("an attachment")),
+    };
+    for order in [["context", "call"], ["call", "context"]] {
+        let mut interp = Interp::new();
+        let served = Arc::new(Mutex::new(Vec::new()));
+        interp.pretend_callback_runs(true);
+        let mut workers = Vec::new();
+        for tag in order {
+            let by = recaller(&mut interp, tag);
+            workers.push(post(&interp, by, tag, &served));
+            interp.drain_completions(DrainAt::MidRun);
+        }
+        assert_eq!(
+            interp.activities.held.len(),
+            2,
+            "a recall was served while a callback ran"
+        );
+        assert!(served.lock().expect("the log").is_empty());
+        interp.pretend_callback_runs(false);
+        interp.drain_completions(DrainAt::Stopped);
+        assert!(interp.activities.held.is_empty());
+        for worker in workers {
+            assert!(worker.join().expect("a held recall ran"));
+        }
+        assert_eq!(*served.lock().expect("the log"), order);
+    }
+}
+
 /// A thread running no native call attaches through the instance while the
 /// interpreter is live, and gets nothing once it has terminated, though the
 /// instance still has its root context (`r[native.threads.end]`).
