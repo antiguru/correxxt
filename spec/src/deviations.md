@@ -1948,7 +1948,8 @@ boundary they answer lies outside the range of a `DateTime`, and answer the
 last microsecond of 9999 as the end of a period that ends then. ooRexx raises
 `SYNTAX 40.19` from an inner DATE call where the boundary of a minute, hour,
 day, week, month or quarter is outside the range, and refuses `endOf` for a
-period that ends at the last microsecond of 9999
+period that ends at the last microsecond of 9999 and for the first decade,
+century or millennium, whose start lies before year 1
 ([rule](r:class.datetime.deviation.210)). Ruled by
 the owner on 2026-12-11 (#1456).
 
