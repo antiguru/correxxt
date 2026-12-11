@@ -1869,7 +1869,7 @@ syntax 4 41
 ```
 
 > With a NOTREADY call still pending, the SIGNAL label executes its first clause
-> before NOTREADY exits. On r13929 the output is `e` then `n`, also with status 5.
+> before NOTREADY exits. On r13934 the output is `e` then `n`, also with status 5.
 
 ```rexx
 address system

@@ -1448,6 +1448,7 @@ lang/catch_command_codes.rex
 lang/finally_after_otherwise.rex
 lang/finally_call_on_handler_exits.rex
 lang/finally_call_on_in_clause.rex
+lang/finally_call_on_queued_by_failure.rex
 lang/finally_catch_raises_clause_sees.rex
 lang/finally_claim_nested_routine.rex
 lang/finally_claimed_any_before_clause_trap.rex

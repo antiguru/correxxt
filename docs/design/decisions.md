@@ -182,7 +182,7 @@ page records why they are the way they are.
   (2026-11-17, #796; ruled by the owner on 2026-11-27, #804). `REXX_CURRENT_LANGUAGE_LEVEL`,
   `LanguageLevel`, `.RexxInfo~languageLevel` and `PARSE VERSION` answer the level whose features
   correxxt has, so a program that asks for the level is not told features are there that are
-  not. correxxt answers 6.07, the pinned ooRexx's level: it has the forms ooRexx r13878's rexxc
+  not. correxxt answers 6.07, the pinned ooRexx's level: it has the forms that rexxc
   records as needing 6.07 (`r[env.invocation.rexxc.required-level]`) and the native `Throw` and
   `ThrowObject` members. A pin of a later level moves correxxt's level once that level's
   features are in.
@@ -254,3 +254,29 @@ Ruled by the owner on 2026-12-03 (#1164). `docs/user-guide.md` states the promis
 * **A `POINTERSTRING` argument is read by the host's `sscanf`** (2026-12-08, #1183). The one
   `unsafe` call this needs is granted to `src/api/src/scan.rs` (D-U6), so a pointer string reads
   as ooRexx reads it on the same host, rather than as one measured C library does.
+
+## Interactive RAISE and FINALLY (#1525)
+
+Moritz gave these rulings during review of the pin bump. They apply to different
+points in condition delivery.
+
+* With no local CATCH, a HALT raised by a line typed at a pause unwinds the
+  stopped block, runs FINALLY, and reaches the caller as error 4. Resuming the
+  body would discard the typed RAISE. This is the protected-block case of
+  Deviation 151. The existing trace-prompt error rules still apply.
+* For a clause that queues NOTREADY and takes SIGNAL ON SYNTAX, adopt r13934.
+  FINALLY runs as part of leaving the block. The first executable clause at
+  the original SIGNAL label runs before the queued CALL. This supersedes the
+  earlier r13929 order recorded under Deviation 190.
+* When a CALL handler exits, discard the remaining old queue in every
+  activation, superseding #1357's Deviation 200 distinction. In the stacked
+  ERROR/NOTREADY example the ERROR handler runs first under #1504 and exits
+  with 6. Earlier correxxt subsequently ran NOTREADY, whose EXIT changed the
+  result to 5. Moritz confirmed the change after comparing those results.
+* When a separate handler raises HALT or USER and a SIGNAL trap is armed,
+  take the SIGNAL immediately (Deviation 209). Only a pending CALL waits for
+  the next clause boundary. With the CALL first queued inside FINALLY, the
+  next cleanup instruction and the trap's SIGL distinguish the two behaviours.
+  The post-FINALLY case follows the same rule as delivery between ordinary
+  clauses. With and without FINALLY, correxxt reports the completed clause
+  (SIGL 11) and r13934 reports the following EXIT (SIGL 12).

@@ -3,7 +3,7 @@ element: CATCH
 kind: instruction
 syntax: "DO ... [CATCH [name =] condition [code] [, condition [code]]... [instructions]]... [FINALLY ...] END [name]"
 rexxref: "CATCH and FINALLY Blocks > CATCH Clauses"
-deviations: [192, 196, 197]
+deviations: [196, 197]
 ---
 
 # CATCH
@@ -1223,7 +1223,7 @@ P11
 
 ## Deviations
 
-r[instr.catch.deviation.192]
+r[instr.catch.handler.error.transfer]
 An error that a `CALL ON` handler raises and does not take itself, where a
 block with a CATCH clause encloses the clause that owed the handler, goes on as
 [the rules](r:instr.catch.handlers) say: past a CATCH clause that is starting,
@@ -1233,10 +1233,6 @@ it, or to a `SIGNAL ON` trap in place of the clause's own condition
 raises nothing, the handler runs as the clause ends, inside the block, and a
 CATCH clause around the clause, the block's own or one further out, takes the
 error ([`r[instr.catch.covers]`](r:instr.catch.covers)).
-[Deviation 192](../deviations.md) records the earlier oracle dropping the
-handler's error. On r13929 both interpreters agree in the three examples.
-In the second, the SIGNAL trap first prints the original division error,
-then the pending routine raises HALT and the program ends with error 4.
 
 ```rexx
 call on notready
@@ -1311,10 +1307,7 @@ A condition that meets a `SIGNAL ON ... NAME` trap whose label is missing
 raises `SYNTAX 16.1` ([`r[cond.traps.signal.label]`](r:cond.traps.signal.label)),
 whether or not the clause is in a block with a CATCH clause that would take
 it: the error is raised where the condition is answered, not in the block, so
-the CATCH clause doesn't take it ([Deviation 196](../deviations.md)). Where a
-CATCH clause of a block around the clause would take `SYNTAX 16.1`, ooRexx
-drops the error, whichever condition met the trap: it goes on with the next
-clause, and here prints `next`, `fin` and `after`, with exit code 0.
+the CATCH clause doesn't take it ([Deviation 196](../deviations.md)). On r13934 the enclosing CATCH takes 16.1; the example prints `caught`, `fin`, and `after` and exits 0.
 
 ```rexx
 signal on novalue name nolab
