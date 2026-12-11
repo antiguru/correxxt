@@ -149,10 +149,9 @@ fn a_finally_clause_traced_ahead_of_a_failing_handler_is_traced_when_next_reache
 
 /// spec: instr.finally.trace, instr.finally.handlers
 ///
-/// A `CALL ON` routine whose error ends the FINALLY clause it runs in leaves
-/// that clause traced: before the routine where no trap took the block's
-/// condition, and after it, on the way to the label, where a `SIGNAL ON`
-/// trap took it and also takes the routine's error. The lines are ooRexx's.
+/// Without a SIGNAL trap the handler runs on entry to FINALLY. With one,
+/// FINALLY finishes and the original label executes its first clause before
+/// the handler runs. Its error traceback names that clause as the caller.
 #[test]
 fn a_finally_clause_a_handler_ends_is_still_traced() {
     let untrapped = stderr_of(
@@ -176,7 +175,7 @@ fn a_finally_clause_a_handler_ends_is_still_traced() {
          x = linein('no-such-file.txt') || (1/0)\nfinally\n  say 'clause'\nend\nexit\n\
          syntax: say 'syntax' sigl rc; exit\n::routine r\n  say 'r'\n  y = 1 + 'a'\n",
     );
-    let lines: Vec<&str> = trapped.lines().take(9).collect();
+    let lines: Vec<&str> = trapped.lines().take(13).collect();
     assert_eq!(
         lines,
         [
@@ -187,11 +186,15 @@ fn a_finally_clause_a_handler_ends_is_still_traced() {
             "     6 *-* finally",
             "     7 *-*   say 'clause'",
             "       >>>     \"clause\"",
+            "     8 *-* end",
+            "    10 *-* syntax:",
+            "    10 *-* say 'syntax' sigl rc;",
+            "       >>>   \"syntax 5 42\"",
             "    13 *-* y = 1 + 'a'",
-            "     7 *-*   say 'clause'",
+            "    10 *-* say 'syntax' sigl rc;",
         ]
     );
-    // The handler's error replaces the transfer before its label can run.
+    // The handler's error ends the first iteration before the label can loop.
     let again = stderr_of(
         "trace r\ncall on notready name r\nsignal on syntax\nn = 0\nagain:\ndo\n  \
          if n = 0 then x = linein('no-such-file.txt') || (1/0)\nfinally\n  say 'clause'\nend\n\
