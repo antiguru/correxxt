@@ -35,14 +35,16 @@
   if accepted \== 1 then raise syntax 93.948 array(2, 'CommandHandler')
   return self~!register(name, handler)
 
--- r[class.commandhandler.deregister]
+-- r[class.commandhandler.deregister],
+-- r[class.commandhandler.deregister.sends]: the handler in use is told apart
+-- from `.nil` without a send to it, so `.nil` leads the comparison.
 ::method deregister class
   use strict arg name
   if name~isInstanceOf(.string) then name = name~makeString:.string
   else name = name~request('String')
   if name == .nil | \name~isA(.string) then raise syntax 93.911 array(1)
   if name == '' then raise syntax 93.911 array(1)
-  if self~handler(name) == .nil then raise syntax 98.956 array(name)
+  if .nil == self~handler(name) then raise syntax 98.956 array(name)
   return self~!deregister(name)
 
 

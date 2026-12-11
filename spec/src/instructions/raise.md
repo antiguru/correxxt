@@ -1833,7 +1833,11 @@ routine and the SYNTAX goes on to a trap of the clause that called that
 routine, or where no trap takes it, both engines agree. A trap that an
 internal-routine handler inherits counts as its own: where such a handler calls
 a `::ROUTINE` that raises, the inherited trap takes the SYNTAX at that CALL,
-with `SIGL` its line, on both engines.
+with `SIGL` its line, on both engines. The same holds for any condition that a
+RAISE with RETURN raises in a `CALL ON` handler, whichever condition called the
+handler: a `SIGNAL ON` trap of the unit takes it before the unit's next clause
+runs, with `SIGL` the line of the clause that owed the handler, where ooRexx
+again runs the next clause first.
 
 ```rexx
 address system
@@ -1866,4 +1870,23 @@ say 'e'; raise syntax 41.1
 ```output rc=9
 e
 syntax 4 41
+```
+
+```rexx
+signal on user c2 name s2
+call on user c1 name h1
+zq = raiser()
+say 'next'
+exit
+raiser:
+  raise user c1 return 5
+h1:
+  say 'h1' sigl
+  raise user c2 return 1
+s2: say 's2' sigl condition('c') condition('i'); exit 3
+```
+
+```output rc=3
+h1 3
+s2 3 USER C2 SIGNAL
 ```
