@@ -1948,3 +1948,11 @@ an override sees the comparison, and a handler whose `==` answers true is
 refused with `SYNTAX 93.903`
 ([rule](r:class.commandhandler.deviation.208)). Ruled by the owner on
 2026-12-09 (#1457).
+
+## 216. An SMTP session's error number starts as the null string
+
+`smtperrno` of an `smtp` session from the `smtp.cls` package is the null string
+until a command has been answered, as the rxsock book says. ooRexx leaves the
+attribute unset, so that it answers its own name
+([rule](r:rxsock.smtp.deviation.216)). Ruled by the owner on 2026-12-11
+(decision batch 2, item 6, #1550).

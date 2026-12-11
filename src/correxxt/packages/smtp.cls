@@ -65,8 +65,11 @@
   if value~isA(.HostInfo) then localhost = value~name
   else localhost = value
 
+/* smtperrno is the null string until a command has been answered.          */
 ::method init
+  expose smtperrno
   use strict arg
+  smtperrno = ''
   self~reset
 
 /* The defaults init and logoff set. smtperrno is not one of them.           */
