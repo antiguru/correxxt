@@ -371,8 +371,10 @@ of these waits for such a halt: the sleep runs its full time, the wait for a
 post or a release goes on until it comes or the time is up, and the guard
 waits until its condition holds, and only then does the activity take the
 HALT. In the examples the worker sleeps for three seconds, or waits up to
-three seconds for a post that never comes, and the last word is 1 when the
-halt ended the wait before two seconds had passed.
+three seconds for a post that never comes, waits for a guard condition that
+never holds, or waits up to three seconds for a mutex that the main activity
+holds, and the last word is 1 when the halt ended the wait before two seconds
+had passed.
 
 ```rexx
 w = .n3zqw~new
@@ -438,6 +440,84 @@ say 'main' condition('c') '/ worker' w~how (time('e') < 2)
   never = .eventsemaphore~new
   ready~post
   never~wait(3)
+  how = 'not halted'
+  done~post
+  return
+h: how = 'halted'
+  done~post
+```
+
+```output
+main HALT / worker halted 1
+```
+
+```rexx
+w = .n3zqw~new
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') < 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::method init
+  expose ready done how go
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  how = 'running'
+  go = .false
+::method nap
+  expose ready done how go
+  signal on halt name h
+  ready~post
+  guard on when go
+  how = 'not halted'
+  done~post
+  return
+h: how = 'halted'
+  done~post
+```
+
+```output
+main HALT / worker halted 1
+```
+
+```rexx
+w = .n3zqw~new
+w~lock~acquire
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') < 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::attribute lock
+::method init
+  expose ready done how lock
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  lock = .mutexsemaphore~new
+  how = 'running'
+::method nap unguarded
+  expose ready done how lock
+  signal on halt name h
+  ready~post
+  lock~acquire(3)
   how = 'not halted'
   done~post
   return
