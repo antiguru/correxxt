@@ -32,7 +32,7 @@ r[class.regularexpression.creation]
 `init`, `uninit`, `parse`, `match`, `pos` and `position`, besides the methods
 that every class has. `uninit` is public (`hasMethod('uninit')` answers 1),
 but what it does is not part of this specification, except for the calls that
-follow it ([Deviation 88](../deviations.md)). The class
+follow it ([Deviation 88](r:class.regularexpression.deviation.88)). The class
 may have private and undocumented methods besides these; they are not part of
 this specification either. Its only superclass is `Object` and it inherits no
 mixin class ([the hierarchy rule](r:class.index.hierarchy)). `new` makes an
@@ -827,7 +827,7 @@ each `|` being a level. A pattern that nests deeper raises `SYNTAX 5`, which
 is no compile error of the pattern: `parse` leaves the expression and `!POS`
 as they were, and `new` makes no expression. ooRexx runs out of stack and
 crashes on such a pattern, and already on one of about 50000 groups
-([Deviation 88](../deviations.md)).
+([Deviation 88](../deviations.md#88-extension-calls-that-crash-oorexx)).
 
 ```rexx
 re = .RegularExpression~new('b')
