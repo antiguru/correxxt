@@ -227,6 +227,62 @@ const LICENSED_DIVERGENCES: &[LicensedDivergence] = &[
                        both nobuffer: <1 write 18, read 1, +3 read 4, =5 write 5, -2 write 3\n",
     },
     LicensedDivergence {
+        name: "undelivered-address-value-switches-first",
+        program: "x = 'oldx'\n\
+              y = 'oldy'\n\
+              address 'BAR'\n\
+              .traceoutput~destination(.sink~new)\n\
+              signal on syntax name caught\n\
+              trace r\n\
+              address value 'FOO'\n\
+              trace off\n\
+              say 'uncaught' address() x y\n\
+              exit\n\
+              caught: trace off\n\
+              .traceoutput~destination(.output)\n\
+              say 'caught' condition('o')~code address() x y\n\
+              exit\n\
+              ::class sink\n\
+              ::method lineout\n\
+              \x20use arg line\n\
+              \x20if pos('>>>', line) > 0 & pos('\"FOO\"', line) > 0 then raise syntax 93.900\n\
+              \x20return 0\n",
+        exit_code: 0,
+        stderr: "",
+        oracle_stdout: "\x20\x20\x20\x20\x20\x20\x20>>>   \"FOO\"\n\
+                       caught 93.900 BAR oldx oldy\n",
+        crate_stdout: "\x20\x20\x20\x20\x20\x20\x20>>>   \"FOO\"\n\
+                      caught 93.900 FOO oldx oldy\n",
+    },
+    LicensedDivergence {
+        name: "undelivered-parse-result-assigns-later-target",
+        program: "x = 'oldx'\n\
+              y = 'oldy'\n\
+              address 'BAR'\n\
+              .traceoutput~destination(.sink~new)\n\
+              signal on syntax name caught\n\
+              trace r\n\
+              parse value 'a b' with x y\n\
+              trace off\n\
+              say 'uncaught' address() x y\n\
+              exit\n\
+              caught: trace off\n\
+              .traceoutput~destination(.output)\n\
+              say 'caught' condition('o')~code address() x y\n\
+              exit\n\
+              ::class sink\n\
+              ::method lineout\n\
+              \x20use arg line\n\
+              \x20if pos('>>>', line) > 0 & pos('\"a\"', line) > 0 then raise syntax 93.900\n\
+              \x20return 0\n",
+        exit_code: 0,
+        stderr: "",
+        oracle_stdout: "\x20\x20\x20\x20\x20\x20\x20>>>   \"a\"\n\
+                       caught 93.900 BAR a oldy\n",
+        crate_stdout: "\x20\x20\x20\x20\x20\x20\x20>>>   \"a\"\n\
+                      caught 93.900 BAR a b\n",
+    },
+    LicensedDivergence {
         name: "context-rs-in-interpret",
         program: "address system 'true'\n\
                   interpret \"address system 'exit 4'; say 'in' .rs .context~rs\"\n\
