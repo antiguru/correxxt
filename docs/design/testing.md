@@ -16,7 +16,10 @@ that compares them tests behaviour nothing promises. A test that needs an error 
 `Error N.M`, or `condition('O')~code`, and not the text after it. The traceback lines of built-in
 methods (`r[class.stackframe.builtin]`) are not compared either. The differential harnesses have
 no way to mark part of a program's output as unspecified and compare every byte, so a
-differential program prints only what the specification fixes.
+differential program prints only what the specification fixes. The one cut they make is on an
+error report line, compared up to the colon after its numbers. Each harness that compares a run's
+error stream makes it there, and the spec makes it on an example's output too, so an output block
+shows a report line without its text.
 
 Precedence is the one exception to that rule. Which of several faults of one operation raises its
 error is unspecified (`r[conv.error.precedence]`), so a difference in it between correxxt and

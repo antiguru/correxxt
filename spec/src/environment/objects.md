@@ -726,8 +726,8 @@ o~divide
 destination 1:      1 *-* x = 1/0
 destination 2:      3 *-* o~divide
      3 *-* o~divide
-Error 42 running divide line 1:  Arithmetic overflow/underflow.
-Error 42.3:  Arithmetic overflow; divisor must not be zero.
+Error 42 running divide line 1:
+Error 42.3:
 ```
 
 ```rexx
@@ -742,17 +742,20 @@ say 'main goes on'
 ::class refuseHeader
 ::method lineout
   use arg line
-  .output~lineout('destination:' line)
+  .output~lineout('destination:')
+  .output~lineout(line)
   if pos('running', line) > 0 then return 1/0
   return 0
 ```
 
 ```output
 main goes on
-destination:      1 *-* x = 1/0
-destination: Error 42 running divide line 1:  Arithmetic overflow/underflow.
-Error 42 running divide line 1:  Arithmetic overflow/underflow.
-Error 42.3:  Arithmetic overflow; divisor must not be zero.
+destination:
+     1 *-* x = 1/0
+destination:
+Error 42 running divide line 1:
+Error 42 running divide line 1:
+Error 42.3:
 ```
 
 r[env.objects.input]

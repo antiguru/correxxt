@@ -6,11 +6,15 @@
 //! specified either (`r[class.stackframe.builtin]`). A comparison of this
 //! crate's output with the oracle's applies [`cut_error_texts`] to both sides'
 //! stderr, so that a difference in wording, or in which built-in levels a
-//! build shows, is not a difference in behaviour. Standard output is compared
-//! whole: a program that prints a message prints its code instead. The cut
-//! recognises a line by its structure, which the specification fixes, and
-//! never by a wording. A file of its own, so that a test binary without the
-//! rest of `support` can include it with `#[path]`.
+//! build shows, is not a difference in behaviour. Standard output is cut
+//! less: where a comparison cuts it at all, [`cut_report_lines`] touches only
+//! the lines of an error report and the built-in levels of a traceback, as the
+//! spec's examples and the group runner compare them, or
+//! [`cut_announcement_texts`] only trace announcements; a program that prints
+//! a message prints its code instead. The cut recognises a line by its
+//! structure, which the specification fixes, and never by a wording. A file
+//! of its own, so that a test binary without the rest of `support` can
+//! include it with `#[path]`.
 
 /// `bytes`, a run's stderr, with the message text of every error report
 /// dropped, so that only an error's code and subcode are observable

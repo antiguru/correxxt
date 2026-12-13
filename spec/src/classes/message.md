@@ -2043,8 +2043,8 @@ syntax:
 ```output
 destination:      1 *-* x = 1/0
      1 *-* x = 1/0
-Error 42 running divide line 1:  Arithmetic overflow/underflow.
-Error 42.3:  Arithmetic overflow; divisor must not be zero.
+Error 42 running divide line 1:
+Error 42.3:
 halt 1 error 42.3
 ```
 
@@ -2054,7 +2054,7 @@ code = .array~of( -
   "use arg line", -
   "if wordpos(word(line, 1), '>I> <I<') > 0 then return 0", -
   "if pos('Monitor', line) > 0 | pos('SEND', line) > 0 then return 0", -
-  ".output~lineout('destination:' line)", -
+  ".output~lineout('destination:'); .output~lineout(line)", -
   "if \ .local~hasentry('SPUN') then do", -
   "  .local~spun = 1", -
   "  .local~gate~open", -
@@ -2100,14 +2100,20 @@ halt:
 ```
 
 ```output
-destination:     34 *-* x = 1
+destination:
+    34 *-* x = 1
 halt 1
     34 *-* x = 1
-destination:      9 *-*         end
-destination:     34 *-* x = 1
-destination:     26 *-* m~send
-destination: Error 4 running lineout line 9:  Program interrupted.
-destination: Error 4.1:  Program interrupted with HALT condition.
+destination:
+     9 *-*         end
+destination:
+    34 *-* x = 1
+destination:
+    26 *-* m~send
+destination:
+Error 4 running lineout line 9:
+destination:
+Error 4.1:
 go 1 4.1
 ```
 
