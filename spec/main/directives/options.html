@@ -319,19 +319,30 @@ lib 15 3 ENGINEERING
 <h2 id="the-numeric-options"><a class="header" href="#the-numeric-options">The numeric options</a></h2>
 <div class="rule" id="r-dir.options.numeric"><a href="#r-dir.options.numeric">[dir.options.numeric]</a></div>
 <p>DIGITS, FUZZ and FORM set the NUMERIC settings that the code of the package
-starts with. DIGITS and FUZZ take a symbol or a string that the <a href="../numbers/settings.html#r-num.settings.digits">NUMERIC
-instruction</a> would accept as its value, so that <code>"7"</code>,
-<code>05</code>, <code>1e2</code> and <code>5.0</code> are whole numbers. A value that is not a whole
-number of at least 1 raises <code>SYNTAX 26.5</code> for DIGITS, and one that is not a
-whole number of at least 0 raises <code>26.6</code> for FUZZ. A symbol is never looked
-up as a variable. A missing value, or one that is not a symbol or a string,
-such as a sign or parentheses, raises <code>19.917</code> for DIGITS and <code>19.918</code> for
-FUZZ. FORM takes the symbol SCIENTIFIC or ENGINEERING in any case, and no
-abbreviation. A missing value or a string raises <code>SYNTAX 20.925</code>, and any
-other symbol <code>25.938</code>. The faults are found when the program is read.</p>
+starts with. DIGITS and FUZZ take a symbol or a string whose value is read as
+a <a href="../conventions.html#r-conv.whole.digits">whole-number argument</a> is, at 18 digits whatever the
+NUMERIC settings, so that <code>"7"</code>, <code>05</code>, <code>1e2</code>, <code>5.0</code> and
+<code>10.0000000000000000001</code> are whole numbers and <code>10.000000000001</code> is not. The
+value is not checked against what the
+<a href="../numbers/settings.html#r-num.settings.digits">NUMERIC instruction</a> accepts: DIGITS takes <code>1e9</code> and
+<code>999999999999999999</code>, which NUMERIC DIGITS refuses at the default settings,
+and refuses <code>10.000000000001</code>, which NUMERIC DIGITS takes. A value that is not
+a whole number of at least 1 raises <code>SYNTAX 26.5</code> for DIGITS, and one that is
+not a whole number of at least 0 raises <code>26.6</code> for FUZZ; a value of 10**18
+or more is not a whole number here. A symbol is never looked up as a variable.
+A missing value, or one that is not a symbol or a string, such as a sign or
+parentheses, raises <code>19.917</code> for DIGITS and <code>19.918</code> for FUZZ. FORM takes the
+symbol SCIENTIFIC or ENGINEERING in any case, and no abbreviation. A missing
+value or a string raises <code>SYNTAX 20.925</code>, and any other symbol <code>25.938</code>. The
+faults are found when the program is read.</p>
 <pre><code class="language-rexx">call try '::options digits "7" fuzz 05'
 call try '::options digits 1e2'
 call try '::options digits 5.0'
+call try '::options digits 1e9'
+call try '::options digits 999999999999999999'
+call try '::options digits 10.0000000000000000001'
+call try '::options digits 10.000000000001'
+call try '::options digits 1000000000000000000'
 call try '::options digits abc'
 call try '::options digits 1.5'
 call try '::options digits 0'
@@ -361,6 +372,14 @@ e: say arg(1) '=&gt;' condition('o')~code
 ::options digits 1e2 =&gt; ok
 5 0 SCIENTIFIC
 ::options digits 5.0 =&gt; ok
+1000000000 0 SCIENTIFIC
+::options digits 1e9 =&gt; ok
+999999999999999999 0 SCIENTIFIC
+::options digits 999999999999999999 =&gt; ok
+10 0 SCIENTIFIC
+::options digits 10.0000000000000000001 =&gt; ok
+::options digits 10.000000000001 =&gt; 26.5
+::options digits 1000000000000000000 =&gt; 26.5
 ::options digits abc =&gt; 26.5
 ::options digits 1.5 =&gt; 26.5
 ::options digits 0 =&gt; 26.5

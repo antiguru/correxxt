@@ -27171,19 +27171,30 @@ lib 15 3 ENGINEERING
 <h2 id="the-numeric-options"><a class="header" href="#the-numeric-options">The numeric options</a></h2>
 <div class="rule" id="r-dir.options.numeric"><a href="directives/options.html#r-dir.options.numeric">[dir.options.numeric]</a></div>
 <p>DIGITS, FUZZ and FORM set the NUMERIC settings that the code of the package
-starts with. DIGITS and FUZZ take a symbol or a string that the <a href="directives/../numbers/settings.html#r-num.settings.digits">NUMERIC
-instruction</a> would accept as its value, so that <code>"7"</code>,
-<code>05</code>, <code>1e2</code> and <code>5.0</code> are whole numbers. A value that is not a whole
-number of at least 1 raises <code>SYNTAX 26.5</code> for DIGITS, and one that is not a
-whole number of at least 0 raises <code>26.6</code> for FUZZ. A symbol is never looked
-up as a variable. A missing value, or one that is not a symbol or a string,
-such as a sign or parentheses, raises <code>19.917</code> for DIGITS and <code>19.918</code> for
-FUZZ. FORM takes the symbol SCIENTIFIC or ENGINEERING in any case, and no
-abbreviation. A missing value or a string raises <code>SYNTAX 20.925</code>, and any
-other symbol <code>25.938</code>. The faults are found when the program is read.</p>
+starts with. DIGITS and FUZZ take a symbol or a string whose value is read as
+a <a href="directives/../conventions.html#r-conv.whole.digits">whole-number argument</a> is, at 18 digits whatever the
+NUMERIC settings, so that <code>"7"</code>, <code>05</code>, <code>1e2</code>, <code>5.0</code> and
+<code>10.0000000000000000001</code> are whole numbers and <code>10.000000000001</code> is not. The
+value is not checked against what the
+<a href="directives/../numbers/settings.html#r-num.settings.digits">NUMERIC instruction</a> accepts: DIGITS takes <code>1e9</code> and
+<code>999999999999999999</code>, which NUMERIC DIGITS refuses at the default settings,
+and refuses <code>10.000000000001</code>, which NUMERIC DIGITS takes. A value that is not
+a whole number of at least 1 raises <code>SYNTAX 26.5</code> for DIGITS, and one that is
+not a whole number of at least 0 raises <code>26.6</code> for FUZZ; a value of 10**18
+or more is not a whole number here. A symbol is never looked up as a variable.
+A missing value, or one that is not a symbol or a string, such as a sign or
+parentheses, raises <code>19.917</code> for DIGITS and <code>19.918</code> for FUZZ. FORM takes the
+symbol SCIENTIFIC or ENGINEERING in any case, and no abbreviation. A missing
+value or a string raises <code>SYNTAX 20.925</code>, and any other symbol <code>25.938</code>. The
+faults are found when the program is read.</p>
 <pre><code class="language-rexx">call try '::options digits "7" fuzz 05'
 call try '::options digits 1e2'
 call try '::options digits 5.0'
+call try '::options digits 1e9'
+call try '::options digits 999999999999999999'
+call try '::options digits 10.0000000000000000001'
+call try '::options digits 10.000000000001'
+call try '::options digits 1000000000000000000'
 call try '::options digits abc'
 call try '::options digits 1.5'
 call try '::options digits 0'
@@ -27213,6 +27224,14 @@ e: say arg(1) '=&gt;' condition('o')~code
 ::options digits 1e2 =&gt; ok
 5 0 SCIENTIFIC
 ::options digits 5.0 =&gt; ok
+1000000000 0 SCIENTIFIC
+::options digits 1e9 =&gt; ok
+999999999999999999 0 SCIENTIFIC
+::options digits 999999999999999999 =&gt; ok
+10 0 SCIENTIFIC
+::options digits 10.0000000000000000001 =&gt; ok
+::options digits 10.000000000001 =&gt; 26.5
+::options digits 1000000000000000000 =&gt; 26.5
 ::options digits abc =&gt; 26.5
 ::options digits 1.5 =&gt; 26.5
 ::options digits 0 =&gt; 26.5
@@ -49026,8 +49045,8 @@ syntax:
 </code></pre>
 <pre><code class="language-output">destination:      1 *-* x = 1/0
      1 *-* x = 1/0
-Error 42 running divide line 1:  Arithmetic overflow/underflow.
-Error 42.3:  Arithmetic overflow; divisor must not be zero.
+Error 42 running divide line 1:
+Error 42.3:
 halt 1 error 42.3
 </code></pre>
 <pre><code class="language-rexx">.local~gate = .gate~new
@@ -49035,7 +49054,7 @@ code = .array~of( -
   "use arg line", -
   "if wordpos(word(line, 1), '&gt;I&gt; &lt;I&lt;') &gt; 0 then return 0", -
   "if pos('Monitor', line) &gt; 0 | pos('SEND', line) &gt; 0 then return 0", -
-  ".output~lineout('destination:' line)", -
+  ".output~lineout('destination:'); .output~lineout(line)", -
   "if \ .local~hasentry('SPUN') then do", -
   "  .local~spun = 1", -
   "  .local~gate~open", -
@@ -49079,14 +49098,20 @@ halt:
   m~setUnguarded
   self~setMethod('LINEOUT', m)
 </code></pre>
-<pre><code class="language-output">destination:     34 *-* x = 1
+<pre><code class="language-output">destination:
+    34 *-* x = 1
 halt 1
     34 *-* x = 1
-destination:      9 *-*         end
-destination:     34 *-* x = 1
-destination:     26 *-* m~send
-destination: Error 4 running lineout line 9:  Program interrupted.
-destination: Error 4.1:  Program interrupted with HALT condition.
+destination:
+     9 *-*         end
+destination:
+    34 *-* x = 1
+destination:
+    26 *-* m~send
+destination:
+Error 4 running lineout line 9:
+destination:
+Error 4.1:
 go 1 4.1
 </code></pre>
 <pre><code class="language-rexx">t = .t~new
@@ -98168,8 +98193,8 @@ o~divide
 <pre><code class="language-output rc=214">destination 1:      1 *-* x = 1/0
 destination 2:      3 *-* o~divide
      3 *-* o~divide
-Error 42 running divide line 1:  Arithmetic overflow/underflow.
-Error 42.3:  Arithmetic overflow; divisor must not be zero.
+Error 42 running divide line 1:
+Error 42.3:
 </code></pre>
 <p class="example-status">Exit code 214.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.refuseHeader~new)
@@ -98183,15 +98208,18 @@ say 'main goes on'
 ::class refuseHeader
 ::method lineout
   use arg line
-  .output~lineout('destination:' line)
+  .output~lineout('destination:')
+  .output~lineout(line)
   if pos('running', line) &gt; 0 then return 1/0
   return 0
 </code></pre>
 <pre><code class="language-output">main goes on
-destination:      1 *-* x = 1/0
-destination: Error 42 running divide line 1:  Arithmetic overflow/underflow.
-Error 42 running divide line 1:  Arithmetic overflow/underflow.
-Error 42.3:  Arithmetic overflow; divisor must not be zero.
+destination:
+     1 *-* x = 1/0
+destination:
+Error 42 running divide line 1:
+Error 42 running divide line 1:
+Error 42.3:
 </code></pre>
 <div class="rule" id="r-env.objects.input"><a href="environment/objects.html#r-env.objects.input">[env.objects.input]</a></div>
 <p>The stream builtins that name the standard input send their messages to the

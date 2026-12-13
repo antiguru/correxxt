@@ -788,8 +788,8 @@ o~divide
 <pre><code class="language-output rc=214">destination 1:      1 *-* x = 1/0
 destination 2:      3 *-* o~divide
      3 *-* o~divide
-Error 42 running divide line 1:  Arithmetic overflow/underflow.
-Error 42.3:  Arithmetic overflow; divisor must not be zero.
+Error 42 running divide line 1:
+Error 42.3:
 </code></pre>
 <p class="example-status">Exit code 214.</p>
 <pre><code class="language-rexx">.traceoutput~destination(.refuseHeader~new)
@@ -803,15 +803,18 @@ say 'main goes on'
 ::class refuseHeader
 ::method lineout
   use arg line
-  .output~lineout('destination:' line)
+  .output~lineout('destination:')
+  .output~lineout(line)
   if pos('running', line) &gt; 0 then return 1/0
   return 0
 </code></pre>
 <pre><code class="language-output">main goes on
-destination:      1 *-* x = 1/0
-destination: Error 42 running divide line 1:  Arithmetic overflow/underflow.
-Error 42 running divide line 1:  Arithmetic overflow/underflow.
-Error 42.3:  Arithmetic overflow; divisor must not be zero.
+destination:
+     1 *-* x = 1/0
+destination:
+Error 42 running divide line 1:
+Error 42 running divide line 1:
+Error 42.3:
 </code></pre>
 <div class="rule" id="r-env.objects.input"><a href="#r-env.objects.input">[env.objects.input]</a></div>
 <p>The stream builtins that name the standard input send their messages to the
