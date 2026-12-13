@@ -132,6 +132,7 @@ fn a_flush_into_a_full_device_is_error_28() {
 /// A standard output closed when `rexx` starts is `/dev/null` here, so a write
 /// answers `0` and the stream `READY:`, where the oracle answers
 /// `1 ERROR:9 Bad file descriptor`.
+// spec: bif.lineout.deviation.73
 #[test]
 fn a_standard_output_closed_at_start_is_dev_null() {
     let (dir, path) = program(

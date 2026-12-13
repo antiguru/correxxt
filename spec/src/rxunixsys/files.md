@@ -1,6 +1,7 @@
 ---
 element: "SysStat"
 kind: chapter
+deviations: [92]
 syntax: "SysMkdirUnix(dir, mode); SysRmdirUnix(dir); SysUmask(mask); SysChmod(file, mode); SysChown(file, uid, gid); SysLchown(file, uid, gid); SysStat(file, option); SysAccess(file, mode); SysEuidaccess(file, mode); SysSymlink(target, link); SysLink(file, link); SysUnlink(file); SysGetdirlist(dir); SysClose(fd); SysChroot(dir)"
 rexxref: "Unix extensions > File and File System Functions"
 ---
@@ -404,3 +405,14 @@ say SysChroot('c1zqnone') SysGeterrno()
 -1 9
 -1 2
 ```
+
+## Deviations
+
+r[rxunixsys.files.deviation.92]
+The interpreter's own descriptors, such as those of the streams a program has
+open, are numbered 1000 or above. They are not the program's to close:
+`SysClose` answers `-1` with the error `9` for each, `SockClose` answers `-1`,
+and the interpreter goes on using them. ooRexx numbers its descriptors from 3,
+and a program can close them ([Deviation
+92](../deviations.md#92-the-interpreters-own-descriptors)). A test shows this in
+a process of its own, since it tries to close every one of them.

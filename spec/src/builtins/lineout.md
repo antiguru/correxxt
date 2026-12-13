@@ -4,7 +4,7 @@ kind: builtin
 syntax: "LINEOUT([name] [, [string] [, line]])"
 ansi: "9.7.5"
 rexxref: "Functions > Built-in Functions > LINEOUT (Line Output)"
-deviations: [56, 60]
+deviations: [56, 60, 73, 82]
 ---
 
 # LINEOUT
@@ -430,3 +430,18 @@ call sysfiledelete f
 ```output
 61621A63640A
 ```
+
+r[bif.lineout.deviation.73]
+A standard output that is closed when the interpreter starts is open on
+`/dev/null`, so a LINEOUT to it answers 0 and the stream is `READY:`. In
+ooRexx the write answers 1 and the stream is `ERROR:9` ([Deviation
+73](../deviations.md#73-a-standard-descriptor-closed-at-start)). The examples
+of this book run with a standard output open, so a test shows this.
+
+r[bif.lineout.deviation.82]
+A LINEOUT that closes a FIFO, which this program opened by writing to it,
+answers 0 and consumes none of what is in the FIFO, so a reader gets every
+line written. ooRexx answers 1 and consumes one byte: the reader of a line
+`hello` that was written before the close gets `ello` ([Deviation
+82](../deviations.md#82-closing-lineout-on-a-fifo)). A test shows this, since an
+example has no reader to hold the FIFO open.
