@@ -766,3 +766,4 @@
 999	16	131	Error_RXQUE_syntax	0	-
 999	17	132	Error_RXQUE_memfail	0	-
 999	0	115	Error_RXSUBC_general	0	-
+101	27	0	Correxxt_external_routine_invocation	1	1

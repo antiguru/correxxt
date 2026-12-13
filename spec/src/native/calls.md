@@ -285,7 +285,7 @@ say fxraise('final')
 ```
 
 ```rexx
-do number over .array~of(40999, 93009, 2001, 41001)
+do number over .array~of(40999, 93009, 2001, 41001, 101027)
   say number '=>' raised(number)
 end
 exit
@@ -304,6 +304,7 @@ syntax: o = condition('o')
 93009 => 98.941 93.9
 2001 => 98.941 2.1
 41001 => 41.1
+101027 => 98.941 101.27
 ```
 
 r[native.calls.condition]

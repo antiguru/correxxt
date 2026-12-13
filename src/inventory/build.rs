@@ -76,6 +76,14 @@ fn generate_errors(table: &errors::Table, texts: &HashMap<(u16, u16), String>) -
         .expect("writing to a String cannot fail");
     }
     out.push_str("];\n\n");
+    writeln!(
+        out,
+        "/// The message number of correxxt's own messages, which no catalogued\n\
+         /// message has.\n\
+         pub const OWN_MESSAGE_NUMBER: u16 = {};\n",
+        errors::OWN_MESSAGE_NUMBER
+    )
+    .expect("writing to a String cannot fail");
     out.push_str(
         "/// One message, typed by how many inserts it takes: `N` is the row's\n\
          /// `inserts` column in `data/errors.tsv`. Its text may show fewer.\n\

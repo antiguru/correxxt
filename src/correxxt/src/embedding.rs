@@ -61,11 +61,14 @@ fn message_texts() -> &'static [std::ffi::CString] {
 }
 
 /// The text of the message whose code (major times 1000 plus minor) is
-/// `code`.
+/// `code`. correxxt's own messages are not ooRexx's codes, so none is found.
 pub fn error_message(code: i32) -> Option<&'static std::ffi::CStr> {
     let at = correxxt_inventory::errors::MESSAGES
         .iter()
-        .position(|message| i32::from(message.major) * 1000 + i32::from(message.sub) == code)?;
+        .position(|message| {
+            message.number != correxxt_inventory::errors::OWN_MESSAGE_NUMBER
+                && i32::from(message.major) * 1000 + i32::from(message.sub) == code
+        })?;
     message_texts().get(at).map(std::ffi::CString::as_c_str)
 }
 
