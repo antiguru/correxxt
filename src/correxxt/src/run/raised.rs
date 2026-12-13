@@ -110,8 +110,16 @@ pub(super) fn names_no_error(text: &[u8]) -> bool {
     let known = u16::try_from(major)
         .ok()
         .zip(u16::try_from(sub).ok())
-        .is_some_and(|(major, sub)| correxxt_inventory::errors::lookup(major, sub).is_some());
+        .is_some_and(|(major, sub)| names_an_error(major, sub));
     !known
+}
+
+/// Whether the catalogue has an error `major.sub` that a program can raise.
+/// correxxt's own messages carry no ooRexx code, so a code that only one of
+/// them has names no error.
+fn names_an_error(major: u16, sub: u16) -> bool {
+    correxxt_inventory::errors::lookup(major, sub)
+        .is_some_and(|message| message.number != correxxt_inventory::errors::OWN_MESSAGE_NUMBER)
 }
 
 /// The `SYNTAX` condition for error `code`, `major * 1000 + sub`, or 98.941
@@ -122,7 +130,7 @@ pub(crate) fn raised_for_code(code: u64, additional: Vec<Vec<u8>>) -> Raised {
     let known = u16::try_from(major)
         .ok()
         .zip(u16::try_from(sub).ok())
-        .filter(|&(major, sub)| correxxt_inventory::errors::lookup(major, sub).is_some());
+        .filter(|&(major, sub)| names_an_error(major, sub));
     if let Some((major, sub)) = known {
         return Raised::syntax_named(major, sub, additional);
     }

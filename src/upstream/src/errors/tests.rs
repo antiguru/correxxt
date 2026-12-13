@@ -113,6 +113,19 @@ fn a_catalogue_code_correxxt_took_is_refused() {
 }
 
 #[test]
+#[should_panic(expected = "which marks correxxt's own")]
+fn a_catalogued_message_numbered_as_correxxts_own_is_refused() {
+    let message = Message {
+        major: 3,
+        sub: 1,
+        number: OWN_MESSAGE_NUMBER,
+        symbol: "Error_Catalogued".to_string(),
+        text: "Catalogued.".to_string(),
+    };
+    Table::from_messages(&[message]);
+}
+
+#[test]
 fn errors_table_survives_its_text() {
     let table = Table::parse(SYNTHETIC);
     let text = table.to_tsv("0123abc");
