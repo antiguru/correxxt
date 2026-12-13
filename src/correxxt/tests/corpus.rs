@@ -278,7 +278,10 @@ const HASH_ORDERED_STDOUT: &[&str] = &["lang/package_writes.rex"];
 /// announcement cut, as `stderr` is: a trace line that its destination fails
 /// to take is written to standard output, and an announcement's text is not
 /// specified (`r[instr.trace.tags]`).
-const TRACED_STDOUT: &[&str] = &["lang/trace_output_invalid_destination.rex"];
+const TRACED_STDOUT: &[&str] = &[
+    "lang/trace_output_invalid_destination.rex",
+    "lang/trace_entry_refused.rex",
+];
 
 /// The `stdout` comparison one corpus entry gets, and no entry may ask for two.
 fn stdout_mode(rel_path: &str) -> StdoutComparison {
