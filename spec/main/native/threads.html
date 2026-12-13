@@ -174,7 +174,7 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="threads-and-halting"><a class="header" href="#threads-and-halting">Threads and halting</a></h1>
-<p class="deviations">Deviations: D19, D166, D176, D177, D178</p>
+<p class="deviations">Deviations: D10, D19, D166, D176, D177, D178</p>
 <p>Native code may start threads of its own, and may ask the interpreter to halt
 activities. This page states what a program sees of both. The examples use
 <a href="index.html#the-fixture-libraries">the fixture library <code>specfixture</code></a>. The ones
@@ -494,6 +494,157 @@ h: how = 'halted'
   done~post
 </code></pre>
 <pre><code class="language-output">main HALT / worker not halted
+</code></pre>
+<div class="rule" id="r-native.threads.halt.deviation.10"><a href="#r-native.threads.halt.deviation.10">[native.threads.halt.deviation.10]</a></div>
+<p>When native code asks the interpreter to halt every activity, an activity
+that waits in <code>SysSleep</code>, for a <code>GUARD ... WHEN</code> condition, for the post of an
+<code>EventSemaphore</code> or for a <code>MutexSemaphore</code> stops waiting and takes the HALT at
+once, as for <a href="../concurrency/halt.html#r-conc.halt.deviation.10">a HALT that a signal asks for</a>
+(<a href="../deviations.html#10-signals-halt-and-wake">Deviation 10</a>). ooRexx ends none
+of these waits for such a halt: the sleep runs its full time, the wait for a
+post or a release goes on until it comes or the time is up, and the guard
+waits until its condition holds, and only then does the activity take the
+HALT. In the examples the worker sleeps for three seconds, or waits up to
+three seconds for a post that never comes, waits for a guard condition that
+never holds, or waits up to three seconds for a mutex that the main activity
+holds, and the last word is 1 when the halt ended the wait before two seconds
+had passed.</p>
+<pre><code class="language-rexx">w = .n3zqw~new
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') &lt; 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::method init
+  expose ready done how
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  how = 'running'
+::method nap unguarded
+  expose ready done how
+  signal on halt name h
+  ready~post
+  call syssleep 3
+  how = 'not halted'
+  done~post
+  return
+h: how = 'halted'
+  done~post
+</code></pre>
+<pre><code class="language-output">main HALT / worker halted 1
+</code></pre>
+<pre><code class="language-rexx">w = .n3zqw~new
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') &lt; 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::method init
+  expose ready done how
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  how = 'running'
+::method nap unguarded
+  expose ready done how
+  signal on halt name h
+  never = .eventsemaphore~new
+  ready~post
+  never~wait(3)
+  how = 'not halted'
+  done~post
+  return
+h: how = 'halted'
+  done~post
+</code></pre>
+<pre><code class="language-output">main HALT / worker halted 1
+</code></pre>
+<pre><code class="language-rexx">w = .n3zqw~new
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') &lt; 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::method init
+  expose ready done how go
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  how = 'running'
+  go = .false
+::method nap
+  expose ready done how go
+  signal on halt name h
+  ready~post
+  guard on when go
+  how = 'not halted'
+  done~post
+  return
+h: how = 'halted'
+  done~post
+</code></pre>
+<pre><code class="language-output">main HALT / worker halted 1
+</code></pre>
+<pre><code class="language-rexx">w = .n3zqw~new
+w~lock~acquire
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') &lt; 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::attribute lock
+::method init
+  expose ready done how lock
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  lock = .mutexsemaphore~new
+  how = 'running'
+::method nap unguarded
+  expose ready done how lock
+  signal on halt name h
+  ready~post
+  lock~acquire(3)
+  how = 'not halted'
+  done~post
+  return
+h: how = 'halted'
+  done~post
+</code></pre>
+<pre><code class="language-output">main HALT / worker halted 1
 </code></pre>
 <h2 id="tracing"><a class="header" href="#tracing">Tracing</a></h2>
 <div class="rule" id="r-native.threads.trace"><a href="#r-native.threads.trace">[native.threads.trace]</a></div>

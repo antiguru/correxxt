@@ -2230,296 +2230,305 @@
 <a href=#2230 id=2230 data-nosnippet>2230</a>    </span><span class="kw">if </span>!ensure_open(interp, receiver, <span class="bool-val">false</span>, <span class="string">b"0"</span>)<span class="question-mark">? </span>{
 <a href=#2231 id=2231 data-nosnippet>2231</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(<span class="string">b"0"</span>)));
 <a href=#2232 id=2232 data-nosnippet>2232</a>    }
-<a href=#2233 id=2233 data-nosnippet>2233</a>    <span class="comment">// The pointers were chosen by the mode before the open, and everything
-<a href=#2234 id=2234 data-nosnippet>2234</a>    // below by the mode the open left.
-<a href=#2235 id=2235 data-nosnippet>2235</a>    </span><span class="kw">let </span>mode = require(interp, receiver)<span class="question-mark">?</span>.mode;
-<a href=#2236 id=2236 data-nosnippet>2236</a>    <span class="kw">let </span>record_length = <span class="kw">if </span>mode.record_based {
-<a href=#2237 id=2237 data-nosnippet>2237</a>        mode.record_length
-<a href=#2238 id=2238 data-nosnippet>2238</a>    } <span class="kw">else </span>{
-<a href=#2239 id=2239 data-nosnippet>2239</a>        <span class="number">0
-<a href=#2240 id=2240 data-nosnippet>2240</a>    </span>};
-<a href=#2241 id=2241 data-nosnippet>2241</a>    <span class="kw">if </span>!parsed.by_char &amp;&amp; !parsed.by_line {
-<a href=#2242 id=2242 data-nosnippet>2242</a>        parsed.by_char = <span class="bool-val">true</span>;
-<a href=#2243 id=2243 data-nosnippet>2243</a>    }
-<a href=#2244 id=2244 data-nosnippet>2244</a>    <span class="kw">let </span>offset = <span class="kw">if </span>parsed.style == SeekFrom::Backward {
-<a href=#2245 id=2245 data-nosnippet>2245</a>        -offset
-<a href=#2246 id=2246 data-nosnippet>2246</a>    } <span class="kw">else </span>{
-<a href=#2247 id=2247 data-nosnippet>2247</a>        offset
-<a href=#2248 id=2248 data-nosnippet>2248</a>    };
-<a href=#2249 id=2249 data-nosnippet>2249</a>    <span class="kw">let </span>state = require_mut(interp, receiver)<span class="question-mark">?</span>;
-<a href=#2250 id=2250 data-nosnippet>2250</a>    <span class="kw">let </span>extent = state.append_extent;
-<a href=#2251 id=2251 data-nosnippet>2251</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(open) = state.open.as_mut() <span class="kw">else </span>{
-<a href=#2252 id=2252 data-nosnippet>2252</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(<span class="string">b"0"</span>)));
-<a href=#2253 id=2253 data-nosnippet>2253</a>    };
-<a href=#2254 id=2254 data-nosnippet>2254</a>    <span class="kw">let </span>landed = seek_open(open, <span class="kw-2">&amp;</span>parsed, offset, mode, record_length, extent);
-<a href=#2255 id=2255 data-nosnippet>2255</a>    seek_answer(interp, receiver, landed)
-<a href=#2256 id=2256 data-nosnippet>2256</a>}
-<a href=#2257 id=2257 data-nosnippet>2257</a>
-<a href=#2258 id=2258 data-nosnippet>2258</a><span class="doccomment">/// What a SEEK did to an open stream's positions.
-<a href=#2259 id=2259 data-nosnippet>2259</a></span><span class="kw">enum </span>Seeked {
-<a href=#2260 id=2260 data-nosnippet>2260</a>    <span class="doccomment">/// It moved to this character or line.
-<a href=#2261 id=2261 data-nosnippet>2261</a>    </span>Landed(u64),
-<a href=#2262 id=2262 data-nosnippet>2262</a>    <span class="doccomment">/// [`invalid_seek`]'s case.
-<a href=#2263 id=2263 data-nosnippet>2263</a>    </span>Invalid,
-<a href=#2264 id=2264 data-nosnippet>2264</a>    <span class="doccomment">/// Counting lines failed with this errno.
-<a href=#2265 id=2265 data-nosnippet>2265</a>    </span>Failed(i32),
-<a href=#2266 id=2266 data-nosnippet>2266</a>}
-<a href=#2267 id=2267 data-nosnippet>2267</a>
-<a href=#2268 id=2268 data-nosnippet>2268</a><span class="doccomment">/// [`position`]'s answer for what [`seek_open`] did.
-<a href=#2269 id=2269 data-nosnippet>2269</a></span><span class="kw">fn </span>seek_answer(
-<a href=#2270 id=2270 data-nosnippet>2270</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#2271 id=2271 data-nosnippet>2271</a>    receiver: ObjRef,
-<a href=#2272 id=2272 data-nosnippet>2272</a>    seeked: Seeked,
-<a href=#2273 id=2273 data-nosnippet>2273</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#2274 id=2274 data-nosnippet>2274</a>    <span class="kw">match </span>seeked {
-<a href=#2275 id=2275 data-nosnippet>2275</a>        Seeked::Landed(at) =&gt; <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text_built(at.to_string().into_bytes()))),
-<a href=#2276 id=2276 data-nosnippet>2276</a>        Seeked::Invalid =&gt; invalid_seek(interp, receiver),
-<a href=#2277 id=2277 data-nosnippet>2277</a>        Seeked::Failed(errno) =&gt; {
-<a href=#2278 id=2278 data-nosnippet>2278</a>            notready(interp, receiver, StreamStatus::Error(errno), <span class="string">b"0"</span>.to_vec())
-<a href=#2279 id=2279 data-nosnippet>2279</a>        }
-<a href=#2280 id=2280 data-nosnippet>2280</a>    }
-<a href=#2281 id=2281 data-nosnippet>2281</a>}
-<a href=#2282 id=2282 data-nosnippet>2282</a>
-<a href=#2283 id=2283 data-nosnippet>2283</a><span class="doccomment">/// A SEEK of `.STDIN` when standard input is a regular file, which is a
-<a href=#2284 id=2284 data-nosnippet>2284</a>/// persistent stream open for reading: its read position moves.
-<a href=#2285 id=2285 data-nosnippet>2285</a></span><span class="attr">#[cold]
-<a href=#2286 id=2286 data-nosnippet>2286</a>#[inline(never)]
-<a href=#2287 id=2287 data-nosnippet>2287</a></span><span class="kw">fn </span>seek_standard_input(
-<a href=#2288 id=2288 data-nosnippet>2288</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#2289 id=2289 data-nosnippet>2289</a>    receiver: ObjRef,
-<a href=#2290 id=2290 data-nosnippet>2290</a>    <span class="kw-2">mut </span>parsed: Positioning,
-<a href=#2291 id=2291 data-nosnippet>2291</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#2292 id=2292 data-nosnippet>2292</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(offset) = parsed.offset <span class="kw">else </span>{
-<a href=#2293 id=2293 data-nosnippet>2293</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_argument_named(<span class="string">"SEEK"</span>).into());
-<a href=#2294 id=2294 data-nosnippet>2294</a>    };
-<a href=#2295 id=2295 data-nosnippet>2295</a>    require_mut(interp, receiver)<span class="question-mark">?</span>.status = StreamStatus::Ready;
-<a href=#2296 id=2296 data-nosnippet>2296</a>    <span class="kw">if </span>parsed.write {
-<a href=#2297 id=2297 data-nosnippet>2297</a>        <span class="kw">return </span>invalid_seek(interp, receiver);
-<a href=#2298 id=2298 data-nosnippet>2298</a>    }
-<a href=#2299 id=2299 data-nosnippet>2299</a>    parsed.read = <span class="bool-val">true</span>;
-<a href=#2300 id=2300 data-nosnippet>2300</a>    <span class="kw">if </span>!parsed.by_char &amp;&amp; !parsed.by_line {
-<a href=#2301 id=2301 data-nosnippet>2301</a>        parsed.by_char = <span class="bool-val">true</span>;
-<a href=#2302 id=2302 data-nosnippet>2302</a>    }
-<a href=#2303 id=2303 data-nosnippet>2303</a>    <span class="kw">let </span>offset = <span class="kw">if </span>parsed.style == SeekFrom::Backward {
-<a href=#2304 id=2304 data-nosnippet>2304</a>        -offset
-<a href=#2305 id=2305 data-nosnippet>2305</a>    } <span class="kw">else </span>{
-<a href=#2306 id=2306 data-nosnippet>2306</a>        offset
-<a href=#2307 id=2307 data-nosnippet>2307</a>    };
-<a href=#2308 id=2308 data-nosnippet>2308</a>    <span class="kw">let </span>mode = correxxt_core::OpenMode {
-<a href=#2309 id=2309 data-nosnippet>2309</a>        read_only: <span class="bool-val">true</span>,
-<a href=#2310 id=2310 data-nosnippet>2310</a>        ..correxxt_core::OpenMode::default()
-<a href=#2311 id=2311 data-nosnippet>2311</a>    };
-<a href=#2312 id=2312 data-nosnippet>2312</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(open) = interp.input_file() <span class="kw">else </span>{
-<a href=#2313 id=2313 data-nosnippet>2313</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(<span class="string">b"0"</span>)));
-<a href=#2314 id=2314 data-nosnippet>2314</a>    };
-<a href=#2315 id=2315 data-nosnippet>2315</a>    <span class="kw">let </span>seeked = seek_open(open, <span class="kw-2">&amp;</span>parsed, offset, mode, <span class="number">0</span>, <span class="number">0</span>);
-<a href=#2316 id=2316 data-nosnippet>2316</a>    seek_answer(interp, receiver, seeked)
-<a href=#2317 id=2317 data-nosnippet>2317</a>}
-<a href=#2318 id=2318 data-nosnippet>2318</a>
-<a href=#2319 id=2319 data-nosnippet>2319</a><span class="doccomment">/// [`position`]'s move of `open`'s positions, once the stream is open and
-<a href=#2320 id=2320 data-nosnippet>2320</a>/// the pointers and unit are chosen.
-<a href=#2321 id=2321 data-nosnippet>2321</a></span><span class="kw">fn </span>seek_open(
-<a href=#2322 id=2322 data-nosnippet>2322</a>    open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile,
-<a href=#2323 id=2323 data-nosnippet>2323</a>    parsed: <span class="kw-2">&amp;</span>Positioning,
-<a href=#2324 id=2324 data-nosnippet>2324</a>    offset: i64,
-<a href=#2325 id=2325 data-nosnippet>2325</a>    mode: correxxt_core::OpenMode,
-<a href=#2326 id=2326 data-nosnippet>2326</a>    record_length: u64,
-<a href=#2327 id=2327 data-nosnippet>2327</a>    extent: u64,
-<a href=#2328 id=2328 data-nosnippet>2328</a>) -&gt; Seeked {
-<a href=#2329 id=2329 data-nosnippet>2329</a>    <span class="kw">let </span>from = <span class="kw">if </span>parsed.read {
-<a href=#2330 id=2330 data-nosnippet>2330</a>        open.read_position
-<a href=#2331 id=2331 data-nosnippet>2331</a>    } <span class="kw">else </span>{
-<a href=#2332 id=2332 data-nosnippet>2332</a>        open.write_position
-<a href=#2333 id=2333 data-nosnippet>2333</a>    };
-<a href=#2334 id=2334 data-nosnippet>2334</a>    <span class="kw">let </span>size = as_position(size_of(open.flushed()));
-<a href=#2335 id=2335 data-nosnippet>2335</a>    <span class="kw">if </span>parsed.by_char {
-<a href=#2336 id=2336 data-nosnippet>2336</a>        <span class="comment">// `+` and `-` move from the position the command names
-<a href=#2337 id=2337 data-nosnippet>2337</a>        // (Deviation 49).
-<a href=#2338 id=2338 data-nosnippet>2338</a>        </span><span class="kw">let </span>landed = <span class="kw">match </span>parsed.style {
-<a href=#2339 id=2339 data-nosnippet>2339</a>            SeekFrom::Start =&gt; offset,
-<a href=#2340 id=2340 data-nosnippet>2340</a>            SeekFrom::End =&gt; size - offset + <span class="number">1</span>,
-<a href=#2341 id=2341 data-nosnippet>2341</a>            SeekFrom::Forward | SeekFrom::Backward =&gt; from + offset,
-<a href=#2342 id=2342 data-nosnippet>2342</a>        };
-<a href=#2343 id=2343 data-nosnippet>2343</a>        <span class="kw">if </span>landed &lt; <span class="number">1 </span>|| (parsed.write &amp;&amp; within_append_extent(extent, landed)) {
-<a href=#2344 id=2344 data-nosnippet>2344</a>            <span class="kw">return </span>Seeked::Invalid;
-<a href=#2345 id=2345 data-nosnippet>2345</a>        }
-<a href=#2346 id=2346 data-nosnippet>2346</a>        <span class="kw">if </span>parsed.read {
-<a href=#2347 id=2347 data-nosnippet>2347</a>            open.read_position = landed;
-<a href=#2348 id=2348 data-nosnippet>2348</a>        }
-<a href=#2349 id=2349 data-nosnippet>2349</a>        <span class="kw">if </span>parsed.write {
-<a href=#2350 id=2350 data-nosnippet>2350</a>            open.write_position = landed;
-<a href=#2351 id=2351 data-nosnippet>2351</a>        }
-<a href=#2352 id=2352 data-nosnippet>2352</a>        <span class="kw">return </span>Seeked::Landed(landed.cast_unsigned());
-<a href=#2353 id=2353 data-nosnippet>2353</a>    }
-<a href=#2354 id=2354 data-nosnippet>2354</a>    <span class="comment">// Line positioning on a text stream open only for writing is an error
-<a href=#2355 id=2355 data-nosnippet>2355</a>    // (rexxref funct.xml:4454-4455); a record stream's lines are character
-<a href=#2356 id=2356 data-nosnippet>2356</a>    // positions.
-<a href=#2357 id=2357 data-nosnippet>2357</a>    </span><span class="kw">if </span>!(mode.read_write || mode.read_only) &amp;&amp; record_length == <span class="number">0 </span>{
-<a href=#2358 id=2358 data-nosnippet>2358</a>        <span class="kw">return </span>Seeked::Invalid;
-<a href=#2359 id=2359 data-nosnippet>2359</a>    }
-<a href=#2360 id=2360 data-nosnippet>2360</a>    <span class="kw">let </span>lines = <span class="kw">match </span>parsed.style {
-<a href=#2361 id=2361 data-nosnippet>2361</a>        SeekFrom::Start =&gt; <span class="prelude-val">Ok</span>(offset),
-<a href=#2362 id=2362 data-nosnippet>2362</a>        SeekFrom::End =&gt; line_count(open, record_length).map(|count| as_position(count) - offset),
-<a href=#2363 id=2363 data-nosnippet>2363</a>        SeekFrom::Forward | SeekFrom::Backward =&gt; {
-<a href=#2364 id=2364 data-nosnippet>2364</a>            line_of(open, from, record_length).map(|current| current + offset)
-<a href=#2365 id=2365 data-nosnippet>2365</a>        }
-<a href=#2366 id=2366 data-nosnippet>2366</a>    };
-<a href=#2367 id=2367 data-nosnippet>2367</a>    <span class="kw">let </span>target = <span class="kw">match </span>lines {
-<a href=#2368 id=2368 data-nosnippet>2368</a>        <span class="prelude-val">Ok</span>(target) =&gt; target,
-<a href=#2369 id=2369 data-nosnippet>2369</a>        <span class="prelude-val">Err</span>(error) =&gt; <span class="kw">return </span>Seeked::Failed(error.raw_os_error().unwrap_or(<span class="number">0</span>)),
-<a href=#2370 id=2370 data-nosnippet>2370</a>    };
-<a href=#2371 id=2371 data-nosnippet>2371</a>    <span class="kw">if </span>target &lt; <span class="number">1 </span>{
-<a href=#2372 id=2372 data-nosnippet>2372</a>        <span class="kw">return </span>Seeked::Invalid;
-<a href=#2373 id=2373 data-nosnippet>2373</a>    }
-<a href=#2374 id=2374 data-nosnippet>2374</a>    <span class="kw">let </span>(line, at) = seek_line(open, target, record_length);
-<a href=#2375 id=2375 data-nosnippet>2375</a>    <span class="kw">if </span>parsed.write &amp;&amp; within_append_extent(extent, at) {
-<a href=#2376 id=2376 data-nosnippet>2376</a>        <span class="kw">return </span>Seeked::Invalid;
-<a href=#2377 id=2377 data-nosnippet>2377</a>    }
-<a href=#2378 id=2378 data-nosnippet>2378</a>    <span class="kw">if </span>parsed.read {
-<a href=#2379 id=2379 data-nosnippet>2379</a>        open.read_position = at;
-<a href=#2380 id=2380 data-nosnippet>2380</a>    }
-<a href=#2381 id=2381 data-nosnippet>2381</a>    <span class="kw">if </span>parsed.write {
-<a href=#2382 id=2382 data-nosnippet>2382</a>        open.write_position = at;
-<a href=#2383 id=2383 data-nosnippet>2383</a>    }
-<a href=#2384 id=2384 data-nosnippet>2384</a>    Seeked::Landed(line)
-<a href=#2385 id=2385 data-nosnippet>2385</a>}
-<a href=#2386 id=2386 data-nosnippet>2386</a>
-<a href=#2387 id=2387 data-nosnippet>2387</a><span class="doccomment">/// A SEEK to a position the stream does not have: below 1, the write
-<a href=#2388 id=2388 data-nosnippet>2388</a>/// position of a READ stream, a line of a stream open only for writing, or a
-<a href=#2389 id=2389 data-nosnippet>2389</a>/// write position within an APPEND stream's file as it was opened.
-<a href=#2390 id=2390 data-nosnippet>2390</a>/// It answers 0, raises `NOTREADY`, and moves nothing.
-<a href=#2391 id=2391 data-nosnippet>2391</a></span><span class="attr">#[cold]
-<a href=#2392 id=2392 data-nosnippet>2392</a>#[inline(never)]
-<a href=#2393 id=2393 data-nosnippet>2393</a></span><span class="kw">fn </span>invalid_seek(interp: <span class="kw-2">&amp;mut </span>Interp, receiver: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#2394 id=2394 data-nosnippet>2394</a>    notready(interp, receiver, StreamStatus::NotReady, <span class="string">b"0"</span>.to_vec())
-<a href=#2395 id=2395 data-nosnippet>2395</a>}
-<a href=#2396 id=2396 data-nosnippet>2396</a>
-<a href=#2397 id=2397 data-nosnippet>2397</a><span class="doccomment">/// `stream_close`: `READY:` for a stream that was open, and the null string
-<a href=#2398 id=2398 data-nosnippet>2398</a>/// for one that never was. Either way the state goes back to `UNKNOWN`.
-<a href=#2399 id=2399 data-nosnippet>2399</a>///
-<a href=#2400 id=2400 data-nosnippet>2400</a>/// A standard stream answers from its state instead of taking its
-<a href=#2401 id=2401 data-nosnippet>2401</a>/// [`correxxt_core::OpenFile`], which an owned persistent stdout alias retains. Measured, and the three rows agree on one rule --
-<a href=#2402 id=2402 data-nosnippet>2402</a>/// anything but `UNKNOWN` closes as `READY:`: the first close answers
-<a href=#2403 id=2403 data-nosnippet>2403</a>/// `READY:` and the second the null string, a write after a close makes the
-<a href=#2404 id=2404 data-nosnippet>2404</a>/// next close `READY:` again, and an exhausted `.STDIN` sitting at `NOTREADY`
-<a href=#2405 id=2405 data-nosnippet>2405</a>/// also closes as `READY:`.
-<a href=#2406 id=2406 data-nosnippet>2406</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>close(
-<a href=#2407 id=2407 data-nosnippet>2407</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#2408 id=2408 data-nosnippet>2408</a>    _cleared: Cleared,
-<a href=#2409 id=2409 data-nosnippet>2409</a>    receiver: ObjRef,
-<a href=#2410 id=2410 data-nosnippet>2410</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#2411 id=2411 data-nosnippet>2411</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#2412 id=2412 data-nosnippet>2412</a>    <span class="comment">// A stream `uninit` has dropped the state of closes as nothing and
-<a href=#2413 id=2413 data-nosnippet>2413</a>    // answers no value, as a second `uninit` does (`r[class.stream.uninit]`);
-<a href=#2414 id=2414 data-nosnippet>2414</a>    // one `init` never set up is refused as the other methods refuse it.
-<a href=#2415 id=2415 data-nosnippet>2415</a>    </span><span class="kw">if </span>interp.stream(receiver).is_none() {
-<a href=#2416 id=2416 data-nosnippet>2416</a>        <span class="kw">return match </span>no_state(interp, receiver) {
-<a href=#2417 id=2417 data-nosnippet>2417</a>            Failure::Raised(raised) <span class="kw">if </span>(raised.number, raised.sub) == (<span class="number">48</span>, <span class="number">1</span>) =&gt; <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>),
-<a href=#2418 id=2418 data-nosnippet>2418</a>            refused =&gt; <span class="prelude-val">Err</span>(refused),
-<a href=#2419 id=2419 data-nosnippet>2419</a>        };
-<a href=#2420 id=2420 data-nosnippet>2420</a>    }
-<a href=#2421 id=2421 data-nosnippet>2421</a>    release_held(interp, receiver)<span class="question-mark">?</span>;
-<a href=#2422 id=2422 data-nosnippet>2422</a>    <span class="kw">let </span>state = require_mut(interp, receiver)<span class="question-mark">?</span>;
-<a href=#2423 id=2423 data-nosnippet>2423</a>    <span class="kw">let </span>was_open = <span class="kw">if </span>state.standard.is_some() {
-<a href=#2424 id=2424 data-nosnippet>2424</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(open) = state.open.as_mut() {
-<a href=#2425 id=2425 data-nosnippet>2425</a>            <span class="kw">let _ </span>= open.flush();
-<a href=#2426 id=2426 data-nosnippet>2426</a>        }
-<a href=#2427 id=2427 data-nosnippet>2427</a>        state.status != StreamStatus::Unknown
-<a href=#2428 id=2428 data-nosnippet>2428</a>    } <span class="kw">else </span>{
-<a href=#2429 id=2429 data-nosnippet>2429</a>        state.open.take().is_some()
-<a href=#2430 id=2430 data-nosnippet>2430</a>    };
-<a href=#2431 id=2431 data-nosnippet>2431</a>    state.status = StreamStatus::Unknown;
-<a href=#2432 id=2432 data-nosnippet>2432</a>    <span class="kw">let </span>answer: <span class="kw-2">&amp;</span>[u8] = <span class="kw">if </span>was_open { <span class="string">b"READY:" </span>} <span class="kw">else </span>{ <span class="string">b"" </span>};
-<a href=#2433 id=2433 data-nosnippet>2433</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(answer)))
-<a href=#2434 id=2434 data-nosnippet>2434</a>}
-<a href=#2435 id=2435 data-nosnippet>2435</a>
-<a href=#2436 id=2436 data-nosnippet>2436</a><span class="doccomment">/// `stream_flush`: writes what the stream holds and answers `READY:`,
-<a href=#2437 id=2437 data-nosnippet>2437</a>/// including for a stream nothing has opened -- measured, and it leaves the
-<a href=#2438 id=2438 data-nosnippet>2438</a>/// state alone. A write that fails is `NOTREADY` answering `ERROR:n`
-<a href=#2439 id=2439 data-nosnippet>2439</a>/// (`StreamInfo::streamFlush`).
-<a href=#2440 id=2440 data-nosnippet>2440</a>///
-<a href=#2441 id=2441 data-nosnippet>2441</a>/// A standard output or error stream hands the interpreter's buffer for its
-<a href=#2442 id=2442 data-nosnippet>2442</a>/// descriptor over. A buffered one whose held writes that hand-over refused
-<a href=#2443 id=2443 data-nosnippet>2443</a>/// answers the descriptor's error, and so does every flush after it until the
-<a href=#2444 id=2444 data-nosnippet>2444</a>/// stream writes again: the refused bytes are kept and each retry fails.
-<a href=#2445 id=2445 data-nosnippet>2445</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>flush(
-<a href=#2446 id=2446 data-nosnippet>2446</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#2447 id=2447 data-nosnippet>2447</a>    _cleared: Cleared,
-<a href=#2448 id=2448 data-nosnippet>2448</a>    receiver: ObjRef,
-<a href=#2449 id=2449 data-nosnippet>2449</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#2450 id=2450 data-nosnippet>2450</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#2451 id=2451 data-nosnippet>2451</a>    <span class="kw">let </span>state = require(interp, receiver)<span class="question-mark">?</span>;
-<a href=#2452 id=2452 data-nosnippet>2452</a>    <span class="kw">let </span>buffered = state.handle.is_none() &amp;&amp; !state.mode.nobuffer;
-<a href=#2453 id=2453 data-nosnippet>2453</a>    <span class="kw">let </span>releasing =
-<a href=#2454 id=2454 data-nosnippet>2454</a>        buffered &amp;&amp; (!state.held.is_empty() || <span class="macro">matches!</span>(state.status, StreamStatus::Error(<span class="kw">_</span>)));
-<a href=#2455 id=2455 data-nosnippet>2455</a>    <span class="kw">let </span>sink = <span class="kw">match </span>state.standard {
-<a href=#2456 id=2456 data-nosnippet>2456</a>        <span class="prelude-val">Some</span>(StandardStream::Out) =&gt; <span class="prelude-val">Some</span>(<span class="number">0</span>),
-<a href=#2457 id=2457 data-nosnippet>2457</a>        <span class="prelude-val">Some</span>(StandardStream::Err) =&gt; <span class="prelude-val">Some</span>(<span class="number">1</span>),
-<a href=#2458 id=2458 data-nosnippet>2458</a>        <span class="prelude-val">Some</span>(StandardStream::In) | <span class="prelude-val">None </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#2459 id=2459 data-nosnippet>2459</a>    };
-<a href=#2460 id=2460 data-nosnippet>2460</a>    release_held(interp, receiver)<span class="question-mark">?</span>;
-<a href=#2461 id=2461 data-nosnippet>2461</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(sink) = sink {
-<a href=#2462 id=2462 data-nosnippet>2462</a>        <span class="kw">match </span>sink {
-<a href=#2463 id=2463 data-nosnippet>2463</a>            <span class="number">0 </span>=&gt; interp.hand_over_stdout(),
-<a href=#2464 id=2464 data-nosnippet>2464</a>            <span class="kw">_ </span>=&gt; interp.hand_over_stderr(),
-<a href=#2465 id=2465 data-nosnippet>2465</a>        }
-<a href=#2466 id=2466 data-nosnippet>2466</a>        <span class="kw">if </span>releasing &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(errno) = interp.sink_errors[sink] {
-<a href=#2467 id=2467 data-nosnippet>2467</a>            <span class="kw">let </span>answer = <span class="macro">format!</span>(<span class="string">"ERROR:{errno}"</span>).into_bytes();
-<a href=#2468 id=2468 data-nosnippet>2468</a>            <span class="kw">return </span>notready(interp, receiver, StreamStatus::Error(errno), answer);
-<a href=#2469 id=2469 data-nosnippet>2469</a>        }
-<a href=#2470 id=2470 data-nosnippet>2470</a>    }
-<a href=#2471 id=2471 data-nosnippet>2471</a>    <span class="kw">let </span>state = require_mut(interp, receiver)<span class="question-mark">?</span>;
-<a href=#2472 id=2472 data-nosnippet>2472</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(<span class="prelude-val">Err</span>(error)) = state.open.as_mut().map(correxxt_core::OpenFile::flush) {
-<a href=#2473 id=2473 data-nosnippet>2473</a>        <span class="kw">let </span>errno = error.raw_os_error().unwrap_or(<span class="number">0</span>);
-<a href=#2474 id=2474 data-nosnippet>2474</a>        <span class="kw">let </span>answer = <span class="macro">format!</span>(<span class="string">"ERROR:{errno}"</span>).into_bytes();
-<a href=#2475 id=2475 data-nosnippet>2475</a>        <span class="kw">return </span>notready(interp, receiver, StreamStatus::Error(errno), answer);
-<a href=#2476 id=2476 data-nosnippet>2476</a>    }
-<a href=#2477 id=2477 data-nosnippet>2477</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(<span class="string">b"READY:"</span>)))
-<a href=#2478 id=2478 data-nosnippet>2478</a>}
-<a href=#2479 id=2479 data-nosnippet>2479</a>
-<a href=#2480 id=2480 data-nosnippet>2480</a><span class="doccomment">/// `stream_uninit`: drops the state block, after which every entry point here
-<a href=#2481 id=2481 data-nosnippet>2481</a>/// raises 48.1. **Answers nothing**, so a value context is 91.999: which
-<a href=#2482 id=2482 data-nosnippet>2482</a>/// returns no result either.
-<a href=#2483 id=2483 data-nosnippet>2483</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>uninit(
-<a href=#2484 id=2484 data-nosnippet>2484</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
-<a href=#2485 id=2485 data-nosnippet>2485</a>    _cleared: Cleared,
-<a href=#2486 id=2486 data-nosnippet>2486</a>    receiver: ObjRef,
-<a href=#2487 id=2487 data-nosnippet>2487</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
-<a href=#2488 id=2488 data-nosnippet>2488</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
-<a href=#2489 id=2489 data-nosnippet>2489</a>    <span class="kw">if </span>require(interp, receiver).is_ok() {
-<a href=#2490 id=2490 data-nosnippet>2490</a>        release_held(interp, receiver)<span class="question-mark">?</span>;
-<a href=#2491 id=2491 data-nosnippet>2491</a>    }
-<a href=#2492 id=2492 data-nosnippet>2492</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(object) = interp.heap.get_mut(receiver) {
-<a href=#2493 id=2493 data-nosnippet>2493</a>        <span class="kw">let </span>before = object.body.held_bytes();
-<a href=#2494 id=2494 data-nosnippet>2494</a>        <span class="kw">if let </span>Body::Instance { native, .. } = <span class="kw-2">&amp;mut </span>object.body {
-<a href=#2495 id=2495 data-nosnippet>2495</a>            <span class="kw-2">*</span>native = <span class="prelude-val">None</span>;
-<a href=#2496 id=2496 data-nosnippet>2496</a>        }
-<a href=#2497 id=2497 data-nosnippet>2497</a>        <span class="kw">let </span>after = object.body.held_bytes();
-<a href=#2498 id=2498 data-nosnippet>2498</a>        interp.heap.rehold_body_bytes(before, after);
-<a href=#2499 id=2499 data-nosnippet>2499</a>    }
-<a href=#2500 id=2500 data-nosnippet>2500</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)
-<a href=#2501 id=2501 data-nosnippet>2501</a>}
-<a href=#2502 id=2502 data-nosnippet>2502</a>
-<a href=#2503 id=2503 data-nosnippet>2503</a><span class="attr">#[cfg(windows)]
-<a href=#2504 id=2504 data-nosnippet>2504</a></span><span class="kw">fn </span>is_transient(file: <span class="kw-2">&amp;</span>std::fs::File) -&gt; bool {
-<a href=#2505 id=2505 data-nosnippet>2505</a>    <span class="kw">crate</span>::host::transient(file)
-<a href=#2506 id=2506 data-nosnippet>2506</a>}
-<a href=#2507 id=2507 data-nosnippet>2507</a>
-<a href=#2508 id=2508 data-nosnippet>2508</a><span class="attr">#[cfg(windows)]
-<a href=#2509 id=2509 data-nosnippet>2509</a></span><span class="kw">fn </span>is_device(file: <span class="kw-2">&amp;</span>std::fs::File) -&gt; bool {
-<a href=#2510 id=2510 data-nosnippet>2510</a>    <span class="kw">crate</span>::host::file_kind(file) == windows_sys::Win32::Storage::FileSystem::FILE_TYPE_CHAR
-<a href=#2511 id=2511 data-nosnippet>2511</a>}
-<a href=#2512 id=2512 data-nosnippet>2512</a>
-<a href=#2513 id=2513 data-nosnippet>2513</a><span class="attr">#[cfg(windows)]
-<a href=#2514 id=2514 data-nosnippet>2514</a></span><span class="kw">fn </span>descriptor_file(descriptor: i32) -&gt; std::io::Result&lt;std::fs::File&gt; {
-<a href=#2515 id=2515 data-nosnippet>2515</a>    <span class="kw">crate</span>::host::standard_file(descriptor)
-<a href=#2516 id=2516 data-nosnippet>2516</a>}
-<a href=#2517 id=2517 data-nosnippet>2517</a>
-<a href=#2518 id=2518 data-nosnippet>2518</a><span class="attr">#[cfg(windows)]
-<a href=#2519 id=2519 data-nosnippet>2519</a></span><span class="kw">fn </span>descriptor_mode(_file: <span class="kw-2">&amp;</span>std::fs::File) -&gt; correxxt_core::OpenMode {
-<a href=#2520 id=2520 data-nosnippet>2520</a>    correxxt_core::OpenMode {
-<a href=#2521 id=2521 data-nosnippet>2521</a>        read_write: <span class="bool-val">true</span>,
-<a href=#2522 id=2522 data-nosnippet>2522</a>        ..Default::default()
-<a href=#2523 id=2523 data-nosnippet>2523</a>    }
-<a href=#2524 id=2524 data-nosnippet>2524</a>}
+<a href=#2233 id=2233 data-nosnippet>2233</a>    <span class="comment">// The open may have found a transient stream, which refuses the first
+<a href=#2234 id=2234 data-nosnippet>2234</a>    // SEEK as any later one (Deviation 80). The stream stays open.
+<a href=#2235 id=2235 data-nosnippet>2235</a>    </span><span class="kw">if </span>require(interp, receiver)<span class="question-mark">?
+<a href=#2236 id=2236 data-nosnippet>2236</a>        </span>.open
+<a href=#2237 id=2237 data-nosnippet>2237</a>        .as_ref()
+<a href=#2238 id=2238 data-nosnippet>2238</a>        .is_some_and(|open| open.transient)
+<a href=#2239 id=2239 data-nosnippet>2239</a>    {
+<a href=#2240 id=2240 data-nosnippet>2240</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::transient_positioning().into());
+<a href=#2241 id=2241 data-nosnippet>2241</a>    }
+<a href=#2242 id=2242 data-nosnippet>2242</a>    <span class="comment">// The pointers were chosen by the mode before the open, and everything
+<a href=#2243 id=2243 data-nosnippet>2243</a>    // below by the mode the open left.
+<a href=#2244 id=2244 data-nosnippet>2244</a>    </span><span class="kw">let </span>mode = require(interp, receiver)<span class="question-mark">?</span>.mode;
+<a href=#2245 id=2245 data-nosnippet>2245</a>    <span class="kw">let </span>record_length = <span class="kw">if </span>mode.record_based {
+<a href=#2246 id=2246 data-nosnippet>2246</a>        mode.record_length
+<a href=#2247 id=2247 data-nosnippet>2247</a>    } <span class="kw">else </span>{
+<a href=#2248 id=2248 data-nosnippet>2248</a>        <span class="number">0
+<a href=#2249 id=2249 data-nosnippet>2249</a>    </span>};
+<a href=#2250 id=2250 data-nosnippet>2250</a>    <span class="kw">if </span>!parsed.by_char &amp;&amp; !parsed.by_line {
+<a href=#2251 id=2251 data-nosnippet>2251</a>        parsed.by_char = <span class="bool-val">true</span>;
+<a href=#2252 id=2252 data-nosnippet>2252</a>    }
+<a href=#2253 id=2253 data-nosnippet>2253</a>    <span class="kw">let </span>offset = <span class="kw">if </span>parsed.style == SeekFrom::Backward {
+<a href=#2254 id=2254 data-nosnippet>2254</a>        -offset
+<a href=#2255 id=2255 data-nosnippet>2255</a>    } <span class="kw">else </span>{
+<a href=#2256 id=2256 data-nosnippet>2256</a>        offset
+<a href=#2257 id=2257 data-nosnippet>2257</a>    };
+<a href=#2258 id=2258 data-nosnippet>2258</a>    <span class="kw">let </span>state = require_mut(interp, receiver)<span class="question-mark">?</span>;
+<a href=#2259 id=2259 data-nosnippet>2259</a>    <span class="kw">let </span>extent = state.append_extent;
+<a href=#2260 id=2260 data-nosnippet>2260</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(open) = state.open.as_mut() <span class="kw">else </span>{
+<a href=#2261 id=2261 data-nosnippet>2261</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(<span class="string">b"0"</span>)));
+<a href=#2262 id=2262 data-nosnippet>2262</a>    };
+<a href=#2263 id=2263 data-nosnippet>2263</a>    <span class="kw">let </span>landed = seek_open(open, <span class="kw-2">&amp;</span>parsed, offset, mode, record_length, extent);
+<a href=#2264 id=2264 data-nosnippet>2264</a>    seek_answer(interp, receiver, landed)
+<a href=#2265 id=2265 data-nosnippet>2265</a>}
+<a href=#2266 id=2266 data-nosnippet>2266</a>
+<a href=#2267 id=2267 data-nosnippet>2267</a><span class="doccomment">/// What a SEEK did to an open stream's positions.
+<a href=#2268 id=2268 data-nosnippet>2268</a></span><span class="kw">enum </span>Seeked {
+<a href=#2269 id=2269 data-nosnippet>2269</a>    <span class="doccomment">/// It moved to this character or line.
+<a href=#2270 id=2270 data-nosnippet>2270</a>    </span>Landed(u64),
+<a href=#2271 id=2271 data-nosnippet>2271</a>    <span class="doccomment">/// [`invalid_seek`]'s case.
+<a href=#2272 id=2272 data-nosnippet>2272</a>    </span>Invalid,
+<a href=#2273 id=2273 data-nosnippet>2273</a>    <span class="doccomment">/// Counting lines failed with this errno.
+<a href=#2274 id=2274 data-nosnippet>2274</a>    </span>Failed(i32),
+<a href=#2275 id=2275 data-nosnippet>2275</a>}
+<a href=#2276 id=2276 data-nosnippet>2276</a>
+<a href=#2277 id=2277 data-nosnippet>2277</a><span class="doccomment">/// [`position`]'s answer for what [`seek_open`] did.
+<a href=#2278 id=2278 data-nosnippet>2278</a></span><span class="kw">fn </span>seek_answer(
+<a href=#2279 id=2279 data-nosnippet>2279</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#2280 id=2280 data-nosnippet>2280</a>    receiver: ObjRef,
+<a href=#2281 id=2281 data-nosnippet>2281</a>    seeked: Seeked,
+<a href=#2282 id=2282 data-nosnippet>2282</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#2283 id=2283 data-nosnippet>2283</a>    <span class="kw">match </span>seeked {
+<a href=#2284 id=2284 data-nosnippet>2284</a>        Seeked::Landed(at) =&gt; <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text_built(at.to_string().into_bytes()))),
+<a href=#2285 id=2285 data-nosnippet>2285</a>        Seeked::Invalid =&gt; invalid_seek(interp, receiver),
+<a href=#2286 id=2286 data-nosnippet>2286</a>        Seeked::Failed(errno) =&gt; {
+<a href=#2287 id=2287 data-nosnippet>2287</a>            notready(interp, receiver, StreamStatus::Error(errno), <span class="string">b"0"</span>.to_vec())
+<a href=#2288 id=2288 data-nosnippet>2288</a>        }
+<a href=#2289 id=2289 data-nosnippet>2289</a>    }
+<a href=#2290 id=2290 data-nosnippet>2290</a>}
+<a href=#2291 id=2291 data-nosnippet>2291</a>
+<a href=#2292 id=2292 data-nosnippet>2292</a><span class="doccomment">/// A SEEK of `.STDIN` when standard input is a regular file, which is a
+<a href=#2293 id=2293 data-nosnippet>2293</a>/// persistent stream open for reading: its read position moves.
+<a href=#2294 id=2294 data-nosnippet>2294</a></span><span class="attr">#[cold]
+<a href=#2295 id=2295 data-nosnippet>2295</a>#[inline(never)]
+<a href=#2296 id=2296 data-nosnippet>2296</a></span><span class="kw">fn </span>seek_standard_input(
+<a href=#2297 id=2297 data-nosnippet>2297</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#2298 id=2298 data-nosnippet>2298</a>    receiver: ObjRef,
+<a href=#2299 id=2299 data-nosnippet>2299</a>    <span class="kw-2">mut </span>parsed: Positioning,
+<a href=#2300 id=2300 data-nosnippet>2300</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#2301 id=2301 data-nosnippet>2301</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(offset) = parsed.offset <span class="kw">else </span>{
+<a href=#2302 id=2302 data-nosnippet>2302</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(Raised::missing_argument_named(<span class="string">"SEEK"</span>).into());
+<a href=#2303 id=2303 data-nosnippet>2303</a>    };
+<a href=#2304 id=2304 data-nosnippet>2304</a>    require_mut(interp, receiver)<span class="question-mark">?</span>.status = StreamStatus::Ready;
+<a href=#2305 id=2305 data-nosnippet>2305</a>    <span class="kw">if </span>parsed.write {
+<a href=#2306 id=2306 data-nosnippet>2306</a>        <span class="kw">return </span>invalid_seek(interp, receiver);
+<a href=#2307 id=2307 data-nosnippet>2307</a>    }
+<a href=#2308 id=2308 data-nosnippet>2308</a>    parsed.read = <span class="bool-val">true</span>;
+<a href=#2309 id=2309 data-nosnippet>2309</a>    <span class="kw">if </span>!parsed.by_char &amp;&amp; !parsed.by_line {
+<a href=#2310 id=2310 data-nosnippet>2310</a>        parsed.by_char = <span class="bool-val">true</span>;
+<a href=#2311 id=2311 data-nosnippet>2311</a>    }
+<a href=#2312 id=2312 data-nosnippet>2312</a>    <span class="kw">let </span>offset = <span class="kw">if </span>parsed.style == SeekFrom::Backward {
+<a href=#2313 id=2313 data-nosnippet>2313</a>        -offset
+<a href=#2314 id=2314 data-nosnippet>2314</a>    } <span class="kw">else </span>{
+<a href=#2315 id=2315 data-nosnippet>2315</a>        offset
+<a href=#2316 id=2316 data-nosnippet>2316</a>    };
+<a href=#2317 id=2317 data-nosnippet>2317</a>    <span class="kw">let </span>mode = correxxt_core::OpenMode {
+<a href=#2318 id=2318 data-nosnippet>2318</a>        read_only: <span class="bool-val">true</span>,
+<a href=#2319 id=2319 data-nosnippet>2319</a>        ..correxxt_core::OpenMode::default()
+<a href=#2320 id=2320 data-nosnippet>2320</a>    };
+<a href=#2321 id=2321 data-nosnippet>2321</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(open) = interp.input_file() <span class="kw">else </span>{
+<a href=#2322 id=2322 data-nosnippet>2322</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(<span class="string">b"0"</span>)));
+<a href=#2323 id=2323 data-nosnippet>2323</a>    };
+<a href=#2324 id=2324 data-nosnippet>2324</a>    <span class="kw">let </span>seeked = seek_open(open, <span class="kw-2">&amp;</span>parsed, offset, mode, <span class="number">0</span>, <span class="number">0</span>);
+<a href=#2325 id=2325 data-nosnippet>2325</a>    seek_answer(interp, receiver, seeked)
+<a href=#2326 id=2326 data-nosnippet>2326</a>}
+<a href=#2327 id=2327 data-nosnippet>2327</a>
+<a href=#2328 id=2328 data-nosnippet>2328</a><span class="doccomment">/// [`position`]'s move of `open`'s positions, once the stream is open and
+<a href=#2329 id=2329 data-nosnippet>2329</a>/// the pointers and unit are chosen.
+<a href=#2330 id=2330 data-nosnippet>2330</a></span><span class="kw">fn </span>seek_open(
+<a href=#2331 id=2331 data-nosnippet>2331</a>    open: <span class="kw-2">&amp;mut </span>correxxt_core::OpenFile,
+<a href=#2332 id=2332 data-nosnippet>2332</a>    parsed: <span class="kw-2">&amp;</span>Positioning,
+<a href=#2333 id=2333 data-nosnippet>2333</a>    offset: i64,
+<a href=#2334 id=2334 data-nosnippet>2334</a>    mode: correxxt_core::OpenMode,
+<a href=#2335 id=2335 data-nosnippet>2335</a>    record_length: u64,
+<a href=#2336 id=2336 data-nosnippet>2336</a>    extent: u64,
+<a href=#2337 id=2337 data-nosnippet>2337</a>) -&gt; Seeked {
+<a href=#2338 id=2338 data-nosnippet>2338</a>    <span class="kw">let </span>from = <span class="kw">if </span>parsed.read {
+<a href=#2339 id=2339 data-nosnippet>2339</a>        open.read_position
+<a href=#2340 id=2340 data-nosnippet>2340</a>    } <span class="kw">else </span>{
+<a href=#2341 id=2341 data-nosnippet>2341</a>        open.write_position
+<a href=#2342 id=2342 data-nosnippet>2342</a>    };
+<a href=#2343 id=2343 data-nosnippet>2343</a>    <span class="kw">let </span>size = as_position(size_of(open.flushed()));
+<a href=#2344 id=2344 data-nosnippet>2344</a>    <span class="kw">if </span>parsed.by_char {
+<a href=#2345 id=2345 data-nosnippet>2345</a>        <span class="comment">// `+` and `-` move from the position the command names
+<a href=#2346 id=2346 data-nosnippet>2346</a>        // (Deviation 49).
+<a href=#2347 id=2347 data-nosnippet>2347</a>        </span><span class="kw">let </span>landed = <span class="kw">match </span>parsed.style {
+<a href=#2348 id=2348 data-nosnippet>2348</a>            SeekFrom::Start =&gt; offset,
+<a href=#2349 id=2349 data-nosnippet>2349</a>            SeekFrom::End =&gt; size - offset + <span class="number">1</span>,
+<a href=#2350 id=2350 data-nosnippet>2350</a>            SeekFrom::Forward | SeekFrom::Backward =&gt; from + offset,
+<a href=#2351 id=2351 data-nosnippet>2351</a>        };
+<a href=#2352 id=2352 data-nosnippet>2352</a>        <span class="kw">if </span>landed &lt; <span class="number">1 </span>|| (parsed.write &amp;&amp; within_append_extent(extent, landed)) {
+<a href=#2353 id=2353 data-nosnippet>2353</a>            <span class="kw">return </span>Seeked::Invalid;
+<a href=#2354 id=2354 data-nosnippet>2354</a>        }
+<a href=#2355 id=2355 data-nosnippet>2355</a>        <span class="kw">if </span>parsed.read {
+<a href=#2356 id=2356 data-nosnippet>2356</a>            open.read_position = landed;
+<a href=#2357 id=2357 data-nosnippet>2357</a>        }
+<a href=#2358 id=2358 data-nosnippet>2358</a>        <span class="kw">if </span>parsed.write {
+<a href=#2359 id=2359 data-nosnippet>2359</a>            open.write_position = landed;
+<a href=#2360 id=2360 data-nosnippet>2360</a>        }
+<a href=#2361 id=2361 data-nosnippet>2361</a>        <span class="kw">return </span>Seeked::Landed(landed.cast_unsigned());
+<a href=#2362 id=2362 data-nosnippet>2362</a>    }
+<a href=#2363 id=2363 data-nosnippet>2363</a>    <span class="comment">// Line positioning on a text stream open only for writing is an error
+<a href=#2364 id=2364 data-nosnippet>2364</a>    // (rexxref funct.xml:4454-4455); a record stream's lines are character
+<a href=#2365 id=2365 data-nosnippet>2365</a>    // positions.
+<a href=#2366 id=2366 data-nosnippet>2366</a>    </span><span class="kw">if </span>!(mode.read_write || mode.read_only) &amp;&amp; record_length == <span class="number">0 </span>{
+<a href=#2367 id=2367 data-nosnippet>2367</a>        <span class="kw">return </span>Seeked::Invalid;
+<a href=#2368 id=2368 data-nosnippet>2368</a>    }
+<a href=#2369 id=2369 data-nosnippet>2369</a>    <span class="kw">let </span>lines = <span class="kw">match </span>parsed.style {
+<a href=#2370 id=2370 data-nosnippet>2370</a>        SeekFrom::Start =&gt; <span class="prelude-val">Ok</span>(offset),
+<a href=#2371 id=2371 data-nosnippet>2371</a>        SeekFrom::End =&gt; line_count(open, record_length).map(|count| as_position(count) - offset),
+<a href=#2372 id=2372 data-nosnippet>2372</a>        SeekFrom::Forward | SeekFrom::Backward =&gt; {
+<a href=#2373 id=2373 data-nosnippet>2373</a>            line_of(open, from, record_length).map(|current| current + offset)
+<a href=#2374 id=2374 data-nosnippet>2374</a>        }
+<a href=#2375 id=2375 data-nosnippet>2375</a>    };
+<a href=#2376 id=2376 data-nosnippet>2376</a>    <span class="kw">let </span>target = <span class="kw">match </span>lines {
+<a href=#2377 id=2377 data-nosnippet>2377</a>        <span class="prelude-val">Ok</span>(target) =&gt; target,
+<a href=#2378 id=2378 data-nosnippet>2378</a>        <span class="prelude-val">Err</span>(error) =&gt; <span class="kw">return </span>Seeked::Failed(error.raw_os_error().unwrap_or(<span class="number">0</span>)),
+<a href=#2379 id=2379 data-nosnippet>2379</a>    };
+<a href=#2380 id=2380 data-nosnippet>2380</a>    <span class="kw">if </span>target &lt; <span class="number">1 </span>{
+<a href=#2381 id=2381 data-nosnippet>2381</a>        <span class="kw">return </span>Seeked::Invalid;
+<a href=#2382 id=2382 data-nosnippet>2382</a>    }
+<a href=#2383 id=2383 data-nosnippet>2383</a>    <span class="kw">let </span>(line, at) = seek_line(open, target, record_length);
+<a href=#2384 id=2384 data-nosnippet>2384</a>    <span class="kw">if </span>parsed.write &amp;&amp; within_append_extent(extent, at) {
+<a href=#2385 id=2385 data-nosnippet>2385</a>        <span class="kw">return </span>Seeked::Invalid;
+<a href=#2386 id=2386 data-nosnippet>2386</a>    }
+<a href=#2387 id=2387 data-nosnippet>2387</a>    <span class="kw">if </span>parsed.read {
+<a href=#2388 id=2388 data-nosnippet>2388</a>        open.read_position = at;
+<a href=#2389 id=2389 data-nosnippet>2389</a>    }
+<a href=#2390 id=2390 data-nosnippet>2390</a>    <span class="kw">if </span>parsed.write {
+<a href=#2391 id=2391 data-nosnippet>2391</a>        open.write_position = at;
+<a href=#2392 id=2392 data-nosnippet>2392</a>    }
+<a href=#2393 id=2393 data-nosnippet>2393</a>    Seeked::Landed(line)
+<a href=#2394 id=2394 data-nosnippet>2394</a>}
+<a href=#2395 id=2395 data-nosnippet>2395</a>
+<a href=#2396 id=2396 data-nosnippet>2396</a><span class="doccomment">/// A SEEK to a position the stream does not have: below 1, the write
+<a href=#2397 id=2397 data-nosnippet>2397</a>/// position of a READ stream, a line of a stream open only for writing, or a
+<a href=#2398 id=2398 data-nosnippet>2398</a>/// write position within an APPEND stream's file as it was opened.
+<a href=#2399 id=2399 data-nosnippet>2399</a>/// It answers 0, raises `NOTREADY`, and moves nothing.
+<a href=#2400 id=2400 data-nosnippet>2400</a></span><span class="attr">#[cold]
+<a href=#2401 id=2401 data-nosnippet>2401</a>#[inline(never)]
+<a href=#2402 id=2402 data-nosnippet>2402</a></span><span class="kw">fn </span>invalid_seek(interp: <span class="kw-2">&amp;mut </span>Interp, receiver: ObjRef) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#2403 id=2403 data-nosnippet>2403</a>    notready(interp, receiver, StreamStatus::NotReady, <span class="string">b"0"</span>.to_vec())
+<a href=#2404 id=2404 data-nosnippet>2404</a>}
+<a href=#2405 id=2405 data-nosnippet>2405</a>
+<a href=#2406 id=2406 data-nosnippet>2406</a><span class="doccomment">/// `stream_close`: `READY:` for a stream that was open, and the null string
+<a href=#2407 id=2407 data-nosnippet>2407</a>/// for one that never was. Either way the state goes back to `UNKNOWN`.
+<a href=#2408 id=2408 data-nosnippet>2408</a>///
+<a href=#2409 id=2409 data-nosnippet>2409</a>/// A standard stream answers from its state instead of taking its
+<a href=#2410 id=2410 data-nosnippet>2410</a>/// [`correxxt_core::OpenFile`], which an owned persistent stdout alias retains. Measured, and the three rows agree on one rule --
+<a href=#2411 id=2411 data-nosnippet>2411</a>/// anything but `UNKNOWN` closes as `READY:`: the first close answers
+<a href=#2412 id=2412 data-nosnippet>2412</a>/// `READY:` and the second the null string, a write after a close makes the
+<a href=#2413 id=2413 data-nosnippet>2413</a>/// next close `READY:` again, and an exhausted `.STDIN` sitting at `NOTREADY`
+<a href=#2414 id=2414 data-nosnippet>2414</a>/// also closes as `READY:`.
+<a href=#2415 id=2415 data-nosnippet>2415</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>close(
+<a href=#2416 id=2416 data-nosnippet>2416</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#2417 id=2417 data-nosnippet>2417</a>    _cleared: Cleared,
+<a href=#2418 id=2418 data-nosnippet>2418</a>    receiver: ObjRef,
+<a href=#2419 id=2419 data-nosnippet>2419</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#2420 id=2420 data-nosnippet>2420</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#2421 id=2421 data-nosnippet>2421</a>    <span class="comment">// A stream `uninit` has dropped the state of closes as nothing and
+<a href=#2422 id=2422 data-nosnippet>2422</a>    // answers no value, as a second `uninit` does (`r[class.stream.uninit]`);
+<a href=#2423 id=2423 data-nosnippet>2423</a>    // one `init` never set up is refused as the other methods refuse it.
+<a href=#2424 id=2424 data-nosnippet>2424</a>    </span><span class="kw">if </span>interp.stream(receiver).is_none() {
+<a href=#2425 id=2425 data-nosnippet>2425</a>        <span class="kw">return match </span>no_state(interp, receiver) {
+<a href=#2426 id=2426 data-nosnippet>2426</a>            Failure::Raised(raised) <span class="kw">if </span>(raised.number, raised.sub) == (<span class="number">48</span>, <span class="number">1</span>) =&gt; <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>),
+<a href=#2427 id=2427 data-nosnippet>2427</a>            refused =&gt; <span class="prelude-val">Err</span>(refused),
+<a href=#2428 id=2428 data-nosnippet>2428</a>        };
+<a href=#2429 id=2429 data-nosnippet>2429</a>    }
+<a href=#2430 id=2430 data-nosnippet>2430</a>    release_held(interp, receiver)<span class="question-mark">?</span>;
+<a href=#2431 id=2431 data-nosnippet>2431</a>    <span class="kw">let </span>state = require_mut(interp, receiver)<span class="question-mark">?</span>;
+<a href=#2432 id=2432 data-nosnippet>2432</a>    <span class="kw">let </span>was_open = <span class="kw">if </span>state.standard.is_some() {
+<a href=#2433 id=2433 data-nosnippet>2433</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(open) = state.open.as_mut() {
+<a href=#2434 id=2434 data-nosnippet>2434</a>            <span class="kw">let _ </span>= open.flush();
+<a href=#2435 id=2435 data-nosnippet>2435</a>        }
+<a href=#2436 id=2436 data-nosnippet>2436</a>        state.status != StreamStatus::Unknown
+<a href=#2437 id=2437 data-nosnippet>2437</a>    } <span class="kw">else </span>{
+<a href=#2438 id=2438 data-nosnippet>2438</a>        state.open.take().is_some()
+<a href=#2439 id=2439 data-nosnippet>2439</a>    };
+<a href=#2440 id=2440 data-nosnippet>2440</a>    state.status = StreamStatus::Unknown;
+<a href=#2441 id=2441 data-nosnippet>2441</a>    <span class="kw">let </span>answer: <span class="kw-2">&amp;</span>[u8] = <span class="kw">if </span>was_open { <span class="string">b"READY:" </span>} <span class="kw">else </span>{ <span class="string">b"" </span>};
+<a href=#2442 id=2442 data-nosnippet>2442</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(answer)))
+<a href=#2443 id=2443 data-nosnippet>2443</a>}
+<a href=#2444 id=2444 data-nosnippet>2444</a>
+<a href=#2445 id=2445 data-nosnippet>2445</a><span class="doccomment">/// `stream_flush`: writes what the stream holds and answers `READY:`,
+<a href=#2446 id=2446 data-nosnippet>2446</a>/// including for a stream nothing has opened -- measured, and it leaves the
+<a href=#2447 id=2447 data-nosnippet>2447</a>/// state alone. A write that fails is `NOTREADY` answering `ERROR:n`
+<a href=#2448 id=2448 data-nosnippet>2448</a>/// (`StreamInfo::streamFlush`).
+<a href=#2449 id=2449 data-nosnippet>2449</a>///
+<a href=#2450 id=2450 data-nosnippet>2450</a>/// A standard output or error stream hands the interpreter's buffer for its
+<a href=#2451 id=2451 data-nosnippet>2451</a>/// descriptor over. A buffered one whose held writes that hand-over refused
+<a href=#2452 id=2452 data-nosnippet>2452</a>/// answers the descriptor's error, and so does every flush after it until the
+<a href=#2453 id=2453 data-nosnippet>2453</a>/// stream writes again: the refused bytes are kept and each retry fails.
+<a href=#2454 id=2454 data-nosnippet>2454</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>flush(
+<a href=#2455 id=2455 data-nosnippet>2455</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#2456 id=2456 data-nosnippet>2456</a>    _cleared: Cleared,
+<a href=#2457 id=2457 data-nosnippet>2457</a>    receiver: ObjRef,
+<a href=#2458 id=2458 data-nosnippet>2458</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#2459 id=2459 data-nosnippet>2459</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#2460 id=2460 data-nosnippet>2460</a>    <span class="kw">let </span>state = require(interp, receiver)<span class="question-mark">?</span>;
+<a href=#2461 id=2461 data-nosnippet>2461</a>    <span class="kw">let </span>buffered = state.handle.is_none() &amp;&amp; !state.mode.nobuffer;
+<a href=#2462 id=2462 data-nosnippet>2462</a>    <span class="kw">let </span>releasing =
+<a href=#2463 id=2463 data-nosnippet>2463</a>        buffered &amp;&amp; (!state.held.is_empty() || <span class="macro">matches!</span>(state.status, StreamStatus::Error(<span class="kw">_</span>)));
+<a href=#2464 id=2464 data-nosnippet>2464</a>    <span class="kw">let </span>sink = <span class="kw">match </span>state.standard {
+<a href=#2465 id=2465 data-nosnippet>2465</a>        <span class="prelude-val">Some</span>(StandardStream::Out) =&gt; <span class="prelude-val">Some</span>(<span class="number">0</span>),
+<a href=#2466 id=2466 data-nosnippet>2466</a>        <span class="prelude-val">Some</span>(StandardStream::Err) =&gt; <span class="prelude-val">Some</span>(<span class="number">1</span>),
+<a href=#2467 id=2467 data-nosnippet>2467</a>        <span class="prelude-val">Some</span>(StandardStream::In) | <span class="prelude-val">None </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#2468 id=2468 data-nosnippet>2468</a>    };
+<a href=#2469 id=2469 data-nosnippet>2469</a>    release_held(interp, receiver)<span class="question-mark">?</span>;
+<a href=#2470 id=2470 data-nosnippet>2470</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(sink) = sink {
+<a href=#2471 id=2471 data-nosnippet>2471</a>        <span class="kw">match </span>sink {
+<a href=#2472 id=2472 data-nosnippet>2472</a>            <span class="number">0 </span>=&gt; interp.hand_over_stdout(),
+<a href=#2473 id=2473 data-nosnippet>2473</a>            <span class="kw">_ </span>=&gt; interp.hand_over_stderr(),
+<a href=#2474 id=2474 data-nosnippet>2474</a>        }
+<a href=#2475 id=2475 data-nosnippet>2475</a>        <span class="kw">if </span>releasing &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(errno) = interp.sink_errors[sink] {
+<a href=#2476 id=2476 data-nosnippet>2476</a>            <span class="kw">let </span>answer = <span class="macro">format!</span>(<span class="string">"ERROR:{errno}"</span>).into_bytes();
+<a href=#2477 id=2477 data-nosnippet>2477</a>            <span class="kw">return </span>notready(interp, receiver, StreamStatus::Error(errno), answer);
+<a href=#2478 id=2478 data-nosnippet>2478</a>        }
+<a href=#2479 id=2479 data-nosnippet>2479</a>    }
+<a href=#2480 id=2480 data-nosnippet>2480</a>    <span class="kw">let </span>state = require_mut(interp, receiver)<span class="question-mark">?</span>;
+<a href=#2481 id=2481 data-nosnippet>2481</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(<span class="prelude-val">Err</span>(error)) = state.open.as_mut().map(correxxt_core::OpenFile::flush) {
+<a href=#2482 id=2482 data-nosnippet>2482</a>        <span class="kw">let </span>errno = error.raw_os_error().unwrap_or(<span class="number">0</span>);
+<a href=#2483 id=2483 data-nosnippet>2483</a>        <span class="kw">let </span>answer = <span class="macro">format!</span>(<span class="string">"ERROR:{errno}"</span>).into_bytes();
+<a href=#2484 id=2484 data-nosnippet>2484</a>        <span class="kw">return </span>notready(interp, receiver, StreamStatus::Error(errno), answer);
+<a href=#2485 id=2485 data-nosnippet>2485</a>    }
+<a href=#2486 id=2486 data-nosnippet>2486</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(interp.text(<span class="string">b"READY:"</span>)))
+<a href=#2487 id=2487 data-nosnippet>2487</a>}
+<a href=#2488 id=2488 data-nosnippet>2488</a>
+<a href=#2489 id=2489 data-nosnippet>2489</a><span class="doccomment">/// `stream_uninit`: drops the state block, after which every entry point here
+<a href=#2490 id=2490 data-nosnippet>2490</a>/// raises 48.1. **Answers nothing**, so a value context is 91.999: which
+<a href=#2491 id=2491 data-nosnippet>2491</a>/// returns no result either.
+<a href=#2492 id=2492 data-nosnippet>2492</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>uninit(
+<a href=#2493 id=2493 data-nosnippet>2493</a>    interp: <span class="kw-2">&amp;mut </span>Interp,
+<a href=#2494 id=2494 data-nosnippet>2494</a>    _cleared: Cleared,
+<a href=#2495 id=2495 data-nosnippet>2495</a>    receiver: ObjRef,
+<a href=#2496 id=2496 data-nosnippet>2496</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
+<a href=#2497 id=2497 data-nosnippet>2497</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
+<a href=#2498 id=2498 data-nosnippet>2498</a>    <span class="kw">if </span>require(interp, receiver).is_ok() {
+<a href=#2499 id=2499 data-nosnippet>2499</a>        release_held(interp, receiver)<span class="question-mark">?</span>;
+<a href=#2500 id=2500 data-nosnippet>2500</a>    }
+<a href=#2501 id=2501 data-nosnippet>2501</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(object) = interp.heap.get_mut(receiver) {
+<a href=#2502 id=2502 data-nosnippet>2502</a>        <span class="kw">let </span>before = object.body.held_bytes();
+<a href=#2503 id=2503 data-nosnippet>2503</a>        <span class="kw">if let </span>Body::Instance { native, .. } = <span class="kw-2">&amp;mut </span>object.body {
+<a href=#2504 id=2504 data-nosnippet>2504</a>            <span class="kw-2">*</span>native = <span class="prelude-val">None</span>;
+<a href=#2505 id=2505 data-nosnippet>2505</a>        }
+<a href=#2506 id=2506 data-nosnippet>2506</a>        <span class="kw">let </span>after = object.body.held_bytes();
+<a href=#2507 id=2507 data-nosnippet>2507</a>        interp.heap.rehold_body_bytes(before, after);
+<a href=#2508 id=2508 data-nosnippet>2508</a>    }
+<a href=#2509 id=2509 data-nosnippet>2509</a>    <span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>)
+<a href=#2510 id=2510 data-nosnippet>2510</a>}
+<a href=#2511 id=2511 data-nosnippet>2511</a>
+<a href=#2512 id=2512 data-nosnippet>2512</a><span class="attr">#[cfg(windows)]
+<a href=#2513 id=2513 data-nosnippet>2513</a></span><span class="kw">fn </span>is_transient(file: <span class="kw-2">&amp;</span>std::fs::File) -&gt; bool {
+<a href=#2514 id=2514 data-nosnippet>2514</a>    <span class="kw">crate</span>::host::transient(file)
+<a href=#2515 id=2515 data-nosnippet>2515</a>}
+<a href=#2516 id=2516 data-nosnippet>2516</a>
+<a href=#2517 id=2517 data-nosnippet>2517</a><span class="attr">#[cfg(windows)]
+<a href=#2518 id=2518 data-nosnippet>2518</a></span><span class="kw">fn </span>is_device(file: <span class="kw-2">&amp;</span>std::fs::File) -&gt; bool {
+<a href=#2519 id=2519 data-nosnippet>2519</a>    <span class="kw">crate</span>::host::file_kind(file) == windows_sys::Win32::Storage::FileSystem::FILE_TYPE_CHAR
+<a href=#2520 id=2520 data-nosnippet>2520</a>}
+<a href=#2521 id=2521 data-nosnippet>2521</a>
+<a href=#2522 id=2522 data-nosnippet>2522</a><span class="attr">#[cfg(windows)]
+<a href=#2523 id=2523 data-nosnippet>2523</a></span><span class="kw">fn </span>descriptor_file(descriptor: i32) -&gt; std::io::Result&lt;std::fs::File&gt; {
+<a href=#2524 id=2524 data-nosnippet>2524</a>    <span class="kw">crate</span>::host::standard_file(descriptor)
+<a href=#2525 id=2525 data-nosnippet>2525</a>}
+<a href=#2526 id=2526 data-nosnippet>2526</a>
+<a href=#2527 id=2527 data-nosnippet>2527</a><span class="attr">#[cfg(windows)]
+<a href=#2528 id=2528 data-nosnippet>2528</a></span><span class="kw">fn </span>descriptor_mode(_file: <span class="kw-2">&amp;</span>std::fs::File) -&gt; correxxt_core::OpenMode {
+<a href=#2529 id=2529 data-nosnippet>2529</a>    correxxt_core::OpenMode {
+<a href=#2530 id=2530 data-nosnippet>2530</a>        read_write: <span class="bool-val">true</span>,
+<a href=#2531 id=2531 data-nosnippet>2531</a>        ..Default::default()
+<a href=#2532 id=2532 data-nosnippet>2532</a>    }
+<a href=#2533 id=2533 data-nosnippet>2533</a>}
 </code></pre></div></section></main></body></html>

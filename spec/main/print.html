@@ -111234,7 +111234,7 @@ say o~peek o~speek o~oget('V') o~soget('V') o~oget('W')
 1 2 1 2 (unset)
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="threads-and-halting"><a class="header" href="#threads-and-halting">Threads and halting</a></h1>
-<p class="deviations">Deviations: D19, D166, D176, D177, D178</p>
+<p class="deviations">Deviations: D10, D19, D166, D176, D177, D178</p>
 <p>Native code may start threads of its own, and may ask the interpreter to halt
 activities. This page states what a program sees of both. The examples use
 <a href="native/index.html#the-fixture-libraries">the fixture library <code>specfixture</code></a>. The ones
@@ -111554,6 +111554,157 @@ h: how = 'halted'
   done~post
 </code></pre>
 <pre><code class="language-output">main HALT / worker not halted
+</code></pre>
+<div class="rule" id="r-native.threads.halt.deviation.10"><a href="native/threads.html#r-native.threads.halt.deviation.10">[native.threads.halt.deviation.10]</a></div>
+<p>When native code asks the interpreter to halt every activity, an activity
+that waits in <code>SysSleep</code>, for a <code>GUARD ... WHEN</code> condition, for the post of an
+<code>EventSemaphore</code> or for a <code>MutexSemaphore</code> stops waiting and takes the HALT at
+once, as for <a href="native/../concurrency/halt.html#r-conc.halt.deviation.10">a HALT that a signal asks for</a>
+(<a href="native/../deviations.html#10-signals-halt-and-wake">Deviation 10</a>). ooRexx ends none
+of these waits for such a halt: the sleep runs its full time, the wait for a
+post or a release goes on until it comes or the time is up, and the guard
+waits until its condition holds, and only then does the activity take the
+HALT. In the examples the worker sleeps for three seconds, or waits up to
+three seconds for a post that never comes, waits for a guard condition that
+never holds, or waits up to three seconds for a mutex that the main activity
+holds, and the last word is 1 when the halt ended the wait before two seconds
+had passed.</p>
+<pre><code class="language-rexx">w = .n3zqw~new
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') &lt; 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::method init
+  expose ready done how
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  how = 'running'
+::method nap unguarded
+  expose ready done how
+  signal on halt name h
+  ready~post
+  call syssleep 3
+  how = 'not halted'
+  done~post
+  return
+h: how = 'halted'
+  done~post
+</code></pre>
+<pre><code class="language-output">main HALT / worker halted 1
+</code></pre>
+<pre><code class="language-rexx">w = .n3zqw~new
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') &lt; 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::method init
+  expose ready done how
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  how = 'running'
+::method nap unguarded
+  expose ready done how
+  signal on halt name h
+  never = .eventsemaphore~new
+  ready~post
+  never~wait(3)
+  how = 'not halted'
+  done~post
+  return
+h: how = 'halted'
+  done~post
+</code></pre>
+<pre><code class="language-output">main HALT / worker halted 1
+</code></pre>
+<pre><code class="language-rexx">w = .n3zqw~new
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') &lt; 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::method init
+  expose ready done how go
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  how = 'running'
+  go = .false
+::method nap
+  expose ready done how go
+  signal on halt name h
+  ready~post
+  guard on when go
+  how = 'not halted'
+  done~post
+  return
+h: how = 'halted'
+  done~post
+</code></pre>
+<pre><code class="language-output">main HALT / worker halted 1
+</code></pre>
+<pre><code class="language-rexx">w = .n3zqw~new
+w~lock~acquire
+w~start('nap')
+w~ready~wait
+signal on halt name h
+call time 'r'
+call fxhaltall
+do i = 1 to 1000000; nop; end
+say 'main not halted'
+h: w~done~wait
+say 'main' condition('c') '/ worker' w~how (time('e') &lt; 2)
+::requires 'specfixture' LIBRARY
+::class n3zqw
+::attribute ready
+::attribute done
+::attribute how
+::attribute lock
+::method init
+  expose ready done how lock
+  ready = .eventsemaphore~new
+  done = .eventsemaphore~new
+  lock = .mutexsemaphore~new
+  how = 'running'
+::method nap unguarded
+  expose ready done how lock
+  signal on halt name h
+  ready~post
+  lock~acquire(3)
+  how = 'not halted'
+  done~post
+  return
+h: how = 'halted'
+  done~post
+</code></pre>
+<pre><code class="language-output">main HALT / worker halted 1
 </code></pre>
 <h2 id="tracing-2"><a class="header" href="#tracing-2">Tracing</a></h2>
 <div class="rule" id="r-native.threads.trace"><a href="native/threads.html#r-native.threads.trace">[native.threads.trace]</a></div>
@@ -126805,8 +126956,7 @@ does</a>, with NOTREADY and the number of
 characters it did not write as its answer. The examples of
 this book run with a pipe as standard input and as standard output. What a
 standard stream that is connected to anything else does with a start is not
-specified either. Named transient streams, such as FIFOs and devices, are not
-specified in this chapter.</p>
+specified either.</p>
 <pre><code class="language-rexx">signal on syntax name a
 say charin(, 1)
 a: say condition('o')~code
@@ -126824,6 +126974,30 @@ d: say wordpos(condition('o')~code, '40.13 40.14') &gt; 0
 93.958
 93.958
 1
+</code></pre>
+<div class="rule" id="r-bif.index.stream.transient.named"><a href="builtins/index.html#r-bif.index.stream.transient.named">[bif.index.stream.transient.named]</a></div>
+<p>A stream that a name opens is transient too when the name is a named pipe (a
+FIFO) or a character device, such as <code>/dev/null</code>. A start or line number given
+to it raises <code>SYNTAX 93.958</code> as for a standard stream, whether or not the
+stream was open before, and so does a <code>SEEK</code> of it (<a href="builtins/stream.html#r-bif.stream.deviation.80">Deviation
+80</a>).</p>
+<pre><code class="language-rexx">signal on syntax name a
+say charin('/dev/null', 1)
+a: say condition('o')~code
+signal on syntax name b
+say linein('/dev/zero', 1)
+b: say condition('o')~code
+signal on syntax name c
+say charout('/dev/null', 'x', 3)
+c: say condition('o')~code
+signal on syntax name d
+say lineout('/dev/null', 'x', 1)
+d: say condition('o')~code
+</code></pre>
+<pre><code class="language-output">93.958
+93.958
+93.958
+93.958
 </code></pre>
 <div class="rule" id="r-bif.index.stream.open"><a href="builtins/index.html#r-bif.index.stream.open">[bif.index.stream.open]</a></div>
 <p>A stream builtin opens its stream when it first uses it, and the program does
@@ -137363,7 +137537,7 @@ say (space(s) == s) (space('x  y') == 'x y')
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: D49, D55, D57, D59, D62, D74, D79, D98, D100, D145, D167, D168, D171</p>
+<p class="deviations">Deviations: D49, D55, D57, D59, D62, D74, D79, D80, D98, D100, D145, D167, D168, D171</p>
 <p>STREAM asks a <a href="builtins/index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -138007,8 +138181,9 @@ raises <a href="builtins/index.html#r-bif.index.stream.notready">NOTREADY</a>, l
 creates nothing. An offset that is not a whole number or is too large for 63
 bits, an option that is not one of these, a word given twice, <code>READ</code> with <code>WRITE</code>, <code>CHAR</code> with
 <code>LINE</code>, a second offset, and a second prefix raise <code>SYNTAX 93.0</code>, and a
-missing offset <code>SYNTAX 93.903</code>. A <code>SEEK</code> of a stream that is open and
-<a href="builtins/index.html#r-bif.index.stream.transient">transient</a> raises <code>SYNTAX 93.958</code>.</p>
+missing offset <code>SYNTAX 93.903</code>. A <code>SEEK</code> of a stream that is
+<a href="builtins/index.html#r-bif.index.stream.transient">transient</a> raises <code>SYNTAX 93.958</code>, also when
+the <code>SEEK</code> itself opened it (<a href="builtins/stream.html#r-bif.stream.deviation.80">Deviation 80</a>).</p>
 <pre><code class="language-rexx">f = 'spec-stream-seek.tmp'
 call sysfiledelete f
 call charout f, '0123456789'
@@ -138720,6 +138895,21 @@ call sysfiledelete f
 1 17
 0
 [abcdefghijklmx  abc]
+</code></pre>
+<div class="rule" id="r-bif.stream.deviation.80"><a href="builtins/stream.html#r-bif.stream.deviation.80">[bif.stream.deviation.80]</a></div>
+<p>A <code>SEEK</code> or <code>POSITION</code> of a <a href="builtins/index.html#r-bif.index.stream.transient">transient</a> stream
+that nothing has opened opens the stream and then raises <code>SYNTAX 93.958</code>, as
+any positioning of a transient stream does. The stream stays open. ooRexx
+answers 1 to that first <code>SEEK</code>, and raises <code>SYNTAX 93.958</code> only from the
+second.</p>
+<pre><code class="language-rexx">signal on syntax
+say stream('/dev/null', 'c', 'seek 1')
+exit
+syntax: say condition('o')~code
+say stream('/dev/null')
+</code></pre>
+<pre><code class="language-output">93.958
+READY
 </code></pre>
 <div class="rule" id="r-bif.stream.deviation.98"><a href="builtins/stream.html#r-bif.stream.deviation.98">[bif.stream.deviation.98]</a></div>
 <p><code>CLOSE</code> of the standard output or error closes it as it
@@ -142888,7 +143078,9 @@ under <code>nohup</code>; ooRexx installs no handler then and the signal kills i
 that a signal asks for wakes an activity that waits in SysSleep, for a GUARD
 WHEN condition or for a semaphore, which ooRexx can leave waiting for ever; a
 wait for the result or the end of a message, or for a lock, is not woken. A
-halted wait for a command sets RC to -4, where ooRexx's RC is unpredictable.</p>
+halted wait for a command sets RC to -4, where ooRexx's RC is unpredictable.
+When native code asks for a halt of every activity, that halt wakes the same
+waits, and ooRexx leaves them waiting as it does for a signal.</p>
 <h2 id="11-sigpipe-in-a-commands-child"><a class="header" href="#11-sigpipe-in-a-commands-child">11. SIGPIPE in a command's child</a></h2>
 <p>A command started by ADDRESS starts with SIGPIPE at its default action. Under
 ooRexx the child inherits SIGPIPE ignored, so a pipeline such as

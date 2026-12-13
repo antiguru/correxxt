@@ -177,7 +177,7 @@
 <pre><code>STREAM(name [, operation [, command]])
 </code></pre>
 <p class="references">ANSI: 9.7.8; rexxref: Functions &gt; Built-in Functions &gt; STREAM</p>
-<p class="deviations">Deviations: D49, D55, D57, D59, D62, D74, D79, D98, D100, D145, D167, D168, D171</p>
+<p class="deviations">Deviations: D49, D55, D57, D59, D62, D74, D79, D80, D98, D100, D145, D167, D168, D171</p>
 <p>STREAM asks a <a href="index.html#r-bif.index.stream.name">stream</a> for its state, describes the
 state, or carries out a command on the stream: opening and closing it,
 moving its positions, and asking about the file behind it. The other stream
@@ -821,8 +821,9 @@ raises <a href="index.html#r-bif.index.stream.notready">NOTREADY</a>, leaves the
 creates nothing. An offset that is not a whole number or is too large for 63
 bits, an option that is not one of these, a word given twice, <code>READ</code> with <code>WRITE</code>, <code>CHAR</code> with
 <code>LINE</code>, a second offset, and a second prefix raise <code>SYNTAX 93.0</code>, and a
-missing offset <code>SYNTAX 93.903</code>. A <code>SEEK</code> of a stream that is open and
-<a href="index.html#r-bif.index.stream.transient">transient</a> raises <code>SYNTAX 93.958</code>.</p>
+missing offset <code>SYNTAX 93.903</code>. A <code>SEEK</code> of a stream that is
+<a href="index.html#r-bif.index.stream.transient">transient</a> raises <code>SYNTAX 93.958</code>, also when
+the <code>SEEK</code> itself opened it (<a href="#r-bif.stream.deviation.80">Deviation 80</a>).</p>
 <pre><code class="language-rexx">f = 'spec-stream-seek.tmp'
 call sysfiledelete f
 call charout f, '0123456789'
@@ -1534,6 +1535,21 @@ call sysfiledelete f
 1 17
 0
 [abcdefghijklmx  abc]
+</code></pre>
+<div class="rule" id="r-bif.stream.deviation.80"><a href="#r-bif.stream.deviation.80">[bif.stream.deviation.80]</a></div>
+<p>A <code>SEEK</code> or <code>POSITION</code> of a <a href="index.html#r-bif.index.stream.transient">transient</a> stream
+that nothing has opened opens the stream and then raises <code>SYNTAX 93.958</code>, as
+any positioning of a transient stream does. The stream stays open. ooRexx
+answers 1 to that first <code>SEEK</code>, and raises <code>SYNTAX 93.958</code> only from the
+second.</p>
+<pre><code class="language-rexx">signal on syntax
+say stream('/dev/null', 'c', 'seek 1')
+exit
+syntax: say condition('o')~code
+say stream('/dev/null')
+</code></pre>
+<pre><code class="language-output">93.958
+READY
 </code></pre>
 <div class="rule" id="r-bif.stream.deviation.98"><a href="#r-bif.stream.deviation.98">[bif.stream.deviation.98]</a></div>
 <p><code>CLOSE</code> of the standard output or error closes it as it

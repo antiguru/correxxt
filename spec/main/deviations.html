@@ -239,7 +239,9 @@ under <code>nohup</code>; ooRexx installs no handler then and the signal kills i
 that a signal asks for wakes an activity that waits in SysSleep, for a GUARD
 WHEN condition or for a semaphore, which ooRexx can leave waiting for ever; a
 wait for the result or the end of a message, or for a lock, is not woken. A
-halted wait for a command sets RC to -4, where ooRexx's RC is unpredictable.</p>
+halted wait for a command sets RC to -4, where ooRexx's RC is unpredictable.
+When native code asks for a halt of every activity, that halt wakes the same
+waits, and ooRexx leaves them waiting as it does for a signal.</p>
 <h2 id="11-sigpipe-in-a-commands-child"><a class="header" href="#11-sigpipe-in-a-commands-child">11. SIGPIPE in a command's child</a></h2>
 <p>A command started by ADDRESS starts with SIGPIPE at its default action. Under
 ooRexx the child inherits SIGPIPE ignored, so a pipeline such as

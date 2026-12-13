@@ -1367,8 +1367,7 @@ does</a>, with NOTREADY and the number of
 characters it did not write as its answer. The examples of
 this book run with a pipe as standard input and as standard output. What a
 standard stream that is connected to anything else does with a start is not
-specified either. Named transient streams, such as FIFOs and devices, are not
-specified in this chapter.</p>
+specified either.</p>
 <pre><code class="language-rexx">signal on syntax name a
 say charin(, 1)
 a: say condition('o')~code
@@ -1386,6 +1385,30 @@ d: say wordpos(condition('o')~code, '40.13 40.14') &gt; 0
 93.958
 93.958
 1
+</code></pre>
+<div class="rule" id="r-bif.index.stream.transient.named"><a href="#r-bif.index.stream.transient.named">[bif.index.stream.transient.named]</a></div>
+<p>A stream that a name opens is transient too when the name is a named pipe (a
+FIFO) or a character device, such as <code>/dev/null</code>. A start or line number given
+to it raises <code>SYNTAX 93.958</code> as for a standard stream, whether or not the
+stream was open before, and so does a <code>SEEK</code> of it (<a href="stream.html#r-bif.stream.deviation.80">Deviation
+80</a>).</p>
+<pre><code class="language-rexx">signal on syntax name a
+say charin('/dev/null', 1)
+a: say condition('o')~code
+signal on syntax name b
+say linein('/dev/zero', 1)
+b: say condition('o')~code
+signal on syntax name c
+say charout('/dev/null', 'x', 3)
+c: say condition('o')~code
+signal on syntax name d
+say lineout('/dev/null', 'x', 1)
+d: say condition('o')~code
+</code></pre>
+<pre><code class="language-output">93.958
+93.958
+93.958
+93.958
 </code></pre>
 <div class="rule" id="r-bif.index.stream.open"><a href="#r-bif.index.stream.open">[bif.index.stream.open]</a></div>
 <p>A stream builtin opens its stream when it first uses it, and the program does
