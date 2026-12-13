@@ -143284,10 +143284,11 @@ other answer, a computed <code>1</code> included.</p>
 <p>Entering <code>=</code> at the debug pause after a DO with no passes runs the DO again
 and continues. ooRexx damages its record of open blocks and later raises
 <code>10.1</code> at a valid END.</p>
-<h2 id="27-a-debuginput-answer-that-is-not-a-string"><a class="header" href="#27-a-debuginput-answer-that-is-not-a-string">27. A <code>.DebugInput</code> answer that is not a string</a></h2>
-<p>An answer that is not a string is read as its text: an Array as its lines,
-any other object as its default string. ooRexx reads the object as if it
-were a string, running garbage or crashing.</p>
+<h2 id="27-withdrawn"><a class="header" href="#27-withdrawn">27. Withdrawn</a></h2>
+<p>A <code>.DebugInput</code> answer that is not a string is read alike by correxxt and
+ooRexx r13878: an Array, a <code>MutableBuffer</code>, a stem, a directory, a class and
+an object with only a <code>string</code> method each give the same result on both.
+Withdrawn by the owner on 2026-12-13 (#1618).</p>
 <h2 id="28-a-written-entry-or-answer-of-the-wrong-class"><a class="header" href="#28-a-written-entry-or-answer-of-the-wrong-class">28. A written entry or answer of the wrong class</a></h2>
 <p>A <code>.ROUTINES</code> entry written to a package that is not a routine is refused when
 it is called, exit code 120. ooRexx casts the object unchecked and crashes.
