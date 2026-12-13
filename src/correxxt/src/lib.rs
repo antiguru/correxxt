@@ -513,7 +513,17 @@ fn ends_a_line(bytes: &[u8]) -> bool {
 }
 
 /// What one interpreter run produced.
+///
+/// Marked `#[non_exhaustive]` so that a release can add a field without
+/// breaking code that reads it; build one outside this crate with
+/// [`Outcome::new`]:
+///
+/// ```compile_fail,E0639
+/// let base = correxxt::Outcome::new(0, Vec::new(), Vec::new());
+/// let outcome = correxxt::Outcome { exit_code: 1, ..base };
+/// ```
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Outcome {
     pub exit_code: i32,
     /// The string the program returned or exited with, `None` for none.
@@ -567,9 +577,45 @@ pub struct SharingReport {
 #[cfg(feature = "sharing")]
 pub use correxxt_core::SharingCount;
 
+impl Outcome {
+    /// The outcome of a run that ended with `exit_code` and wrote `stdout`
+    /// and `stderr`, returning nothing, with every count empty: what a host
+    /// that ends a run itself answers, such as a watchdog that stops waiting
+    /// for one.
+    ///
+    /// ```
+    /// let outcome = correxxt::Outcome::new(124, Vec::new(), b"gave up\n".to_vec());
+    /// assert_eq!(outcome.exit_code, 124);
+    /// assert_eq!(outcome.result, None);
+    /// assert_eq!(outcome.stack.max_depth, 0);
+    /// ```
+    pub fn new(exit_code: i32, stdout: Vec<u8>, stderr: Vec<u8>) -> Outcome {
+        Outcome {
+            exit_code,
+            result: None,
+            error: None,
+            stdout,
+            stderr,
+            stack: StackSpan::default(),
+            collections: 0,
+            #[cfg(test)]
+            peak_body_bytes: 0,
+            #[cfg(test)]
+            failure_level_roots: 0,
+            chunks_refused: 0,
+            sim: None,
+            #[cfg(feature = "pinning")]
+            pinning: PinReport::default(),
+            #[cfg(feature = "sharing")]
+            sharing: SharingReport::default(),
+        }
+    }
+}
+
 /// How many call and send levels were in flight at once, at most, and how
 /// much stack the chain that reached that many took.
 #[derive(Copy, Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct StackSpan {
     /// The most call and send levels the run had in flight at once.
     pub max_depth: usize,

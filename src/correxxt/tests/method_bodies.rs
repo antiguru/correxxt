@@ -16,7 +16,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use correxxt::{Invocation, Outcome, StackSpan};
+use correxxt::{Invocation, Outcome};
 use gate_tables::{
     Descriptors, Report, Structural, assert_no_structural_failures, compare_raw, excerpt, is_loud,
     refused_construct, verdict,
@@ -554,21 +554,7 @@ fn run_crate_in_zone(abs: &Path, zone: &str) -> Outcome {
                 abs.display()
             )
         });
-    Outcome {
-        exit_code: out.status.code().unwrap_or(-1),
-        result: None,
-        error: None,
-        stdout: out.stdout,
-        stderr: out.stderr,
-        stack: StackSpan::default(),
-        collections: 0,
-        chunks_refused: 0,
-        sim: None,
-        #[cfg(feature = "pinning")]
-        pinning: correxxt::PinReport::default(),
-        #[cfg(feature = "sharing")]
-        sharing: correxxt::SharingReport::default(),
-    }
+    Outcome::new(out.status.code().unwrap_or(-1), out.stdout, out.stderr)
 }
 
 /// A row this crate answered, held between the oracle's first run and the

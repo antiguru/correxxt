@@ -159,6 +159,9 @@ pub struct Sinks {
 
 /// Where `.input` -- the position `PULL`, `PARSE PULL` and `PARSE LINEIN` all
 /// advance -- reads its lines from.
+///
+/// Marked `#[non_exhaustive]` so that a release can add a place to read from.
+#[non_exhaustive]
 pub enum ProgramInput {
     /// Nothing to read: every line read answers the null string.
     Nothing,
