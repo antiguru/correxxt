@@ -6,7 +6,7 @@
 use std::sync::mpsc;
 use std::time::Duration;
 
-use correxxt::{DEADLINE_EXIT, Invocation, Outcome, StackSpan, run_program};
+use correxxt::{DEADLINE_EXIT, Invocation, Outcome, run_program};
 
 /// The file criterion 6's runs append each run's sharing counts to, one
 /// line each: the path, then the bootstrap's objects and shared objects, then
@@ -84,21 +84,11 @@ pub fn run_bounded_with(
 
 /// The outcome of a run this harness gave up waiting for.
 pub fn abandoned(path: &str, after: Duration) -> Outcome {
-    Outcome {
-        exit_code: DEADLINE_EXIT,
-        result: None,
-        error: None,
-        stdout: Vec::new(),
-        stderr: format!("rexx-watchdog: {path} was abandoned after {after:?}\n").into_bytes(),
-        stack: StackSpan::default(),
-        collections: 0,
-        chunks_refused: 0,
-        sim: None,
-        #[cfg(feature = "pinning")]
-        pinning: correxxt::PinReport::default(),
-        #[cfg(feature = "sharing")]
-        sharing: correxxt::SharingReport::default(),
-    }
+    Outcome::new(
+        DEADLINE_EXIT,
+        Vec::new(),
+        format!("rexx-watchdog: {path} was abandoned after {after:?}\n").into_bytes(),
+    )
 }
 
 /// Whether `outcome` is a run that did not finish -- either layer's.

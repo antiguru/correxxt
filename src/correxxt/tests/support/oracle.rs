@@ -530,7 +530,7 @@ mod tests {
         classify_termination, descriptor_diffs_modes, descriptor_diffs_with, did_not_finish,
         stdout_multiset,
     };
-    use correxxt::{Outcome, StackSpan};
+    use correxxt::Outcome;
     use correxxt_inventory::errors::expand;
 
     /// [`DescriptorDiff::labels`] names exactly the channels whose field is
@@ -562,21 +562,7 @@ mod tests {
     }
 
     fn outcome(stderr: &[u8]) -> Outcome {
-        Outcome {
-            exit_code: 0,
-            result: None,
-            error: None,
-            stdout: Vec::new(),
-            stderr: stderr.to_vec(),
-            stack: StackSpan::default(),
-            collections: 0,
-            chunks_refused: 0,
-            sim: None,
-            #[cfg(feature = "pinning")]
-            pinning: correxxt::PinReport::default(),
-            #[cfg(feature = "sharing")]
-            sharing: correxxt::SharingReport::default(),
-        }
+        Outcome::new(0, Vec::new(), stderr.to_vec())
     }
 
     fn cpp_outcome(stderr: &[u8]) -> CppOutcome {
@@ -714,21 +700,7 @@ mod tests {
     }
 
     fn stdout_outcome(stdout: &[u8]) -> Outcome {
-        Outcome {
-            exit_code: 0,
-            result: None,
-            error: None,
-            stdout: stdout.to_vec(),
-            stderr: Vec::new(),
-            stack: StackSpan::default(),
-            collections: 0,
-            chunks_refused: 0,
-            sim: None,
-            #[cfg(feature = "pinning")]
-            pinning: correxxt::PinReport::default(),
-            #[cfg(feature = "sharing")]
-            sharing: correxxt::SharingReport::default(),
-        }
+        Outcome::new(0, stdout.to_vec(), Vec::new())
     }
 
     fn cpp_stdout_outcome(stdout: &[u8]) -> CppOutcome {
