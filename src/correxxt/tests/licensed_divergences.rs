@@ -66,6 +66,18 @@ const LICENSED_DIVERGENCES: &[LicensedDivergence] = &[
         crate_stdout: "start\nuninit ran\nafter-gc\n",
     },
     LicensedDivergence {
+        name: "first-seek-of-a-transient-stream",
+        // `/dev/null` rather than a named pipe: opening a pipe that has no
+        // writer for reading waits on the oracle.
+        program: "signal on syntax\nsay stream('/dev/null', 'c', 'seek 1')\n\
+                  say stream('/dev/null')\nexit\n\
+                  syntax: say 'syntax' condition('o')~code\nsay stream('/dev/null')\n",
+        exit_code: 0,
+        stderr: "",
+        oracle_stdout: "1\nREADY\n",
+        crate_stdout: "syntax 93.958\nREADY\n",
+    },
+    LicensedDivergence {
         name: "do-compare-computed-true",
         program: "do i = .c~new to 3 for 3\n  say 'pass'\nend\nsay 'end'\n\
               ::class c\n::method '+'\n  return self\n\

@@ -4,7 +4,7 @@ kind: builtin
 syntax: "STREAM(name [, operation [, command]])"
 ansi: "9.7.8"
 rexxref: "Functions > Built-in Functions > STREAM"
-deviations: [49, 55, 57, 59, 62, 74, 79, 98, 100, 145, 167, 168, 171]
+deviations: [49, 55, 57, 59, 62, 74, 79, 80, 98, 100, 145, 167, 168, 171]
 ---
 
 # STREAM
@@ -745,8 +745,9 @@ raises [NOTREADY](r:bif.index.stream.notready), leaves the state `ERROR`, and
 creates nothing. An offset that is not a whole number or is too large for 63
 bits, an option that is not one of these, a word given twice, `READ` with `WRITE`, `CHAR` with
 `LINE`, a second offset, and a second prefix raise `SYNTAX 93.0`, and a
-missing offset `SYNTAX 93.903`. A `SEEK` of a stream that is open and
-[transient](r:bif.index.stream.transient) raises `SYNTAX 93.958`.
+missing offset `SYNTAX 93.903`. A `SEEK` of a stream that is
+[transient](r:bif.index.stream.transient) raises `SYNTAX 93.958`, also when
+the `SEEK` itself opened it ([Deviation 80](r:bif.stream.deviation.80)).
 
 ```rexx
 f = 'spec-stream-seek.tmp'
@@ -1574,6 +1575,26 @@ READY:
 1 17
 0
 [abcdefghijklmx  abc]
+```
+
+r[bif.stream.deviation.80]
+A `SEEK` or `POSITION` of a [transient](r:bif.index.stream.transient) stream
+that nothing has opened opens the stream and then raises `SYNTAX 93.958`, as
+any positioning of a transient stream does. The stream stays open. ooRexx
+answers 1 to that first `SEEK`, and raises `SYNTAX 93.958` only from the
+second.
+
+```rexx
+signal on syntax
+say stream('/dev/null', 'c', 'seek 1')
+exit
+syntax: say condition('o')~code
+say stream('/dev/null')
+```
+
+```output
+93.958
+READY
 ```
 
 r[bif.stream.deviation.98]

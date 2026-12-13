@@ -1431,8 +1431,7 @@ does](r:bif.charout.fail), with NOTREADY and the number of
 characters it did not write as its answer. The examples of
 this book run with a pipe as standard input and as standard output. What a
 standard stream that is connected to anything else does with a start is not
-specified either. Named transient streams, such as FIFOs and devices, are not
-specified in this chapter.
+specified either.
 
 ```rexx
 signal on syntax name a
@@ -1454,6 +1453,35 @@ d: say wordpos(condition('o')~code, '40.13 40.14') > 0
 93.958
 93.958
 1
+```
+
+r[bif.index.stream.transient.named]
+A stream that a name opens is transient too when the name is a named pipe (a
+FIFO) or a character device, such as `/dev/null`. A start or line number given
+to it raises `SYNTAX 93.958` as for a standard stream, whether or not the
+stream was open before, and so does a `SEEK` of it ([Deviation
+80](r:bif.stream.deviation.80)).
+
+```rexx
+signal on syntax name a
+say charin('/dev/null', 1)
+a: say condition('o')~code
+signal on syntax name b
+say linein('/dev/zero', 1)
+b: say condition('o')~code
+signal on syntax name c
+say charout('/dev/null', 'x', 3)
+c: say condition('o')~code
+signal on syntax name d
+say lineout('/dev/null', 'x', 1)
+d: say condition('o')~code
+```
+
+```output
+93.958
+93.958
+93.958
+93.958
 ```
 
 r[bif.index.stream.open]

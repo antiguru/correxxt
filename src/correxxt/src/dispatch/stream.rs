@@ -2230,6 +2230,15 @@ pub(super) fn position(
     if !ensure_open(interp, receiver, false, b"0")? {
         return Ok(Some(interp.text(b"0")));
     }
+    // The open may have found a transient stream, which refuses the first
+    // SEEK as any later one (Deviation 80). The stream stays open.
+    if require(interp, receiver)?
+        .open
+        .as_ref()
+        .is_some_and(|open| open.transient)
+    {
+        return Err(Raised::transient_positioning().into());
+    }
     // The pointers were chosen by the mode before the open, and everything
     // below by the mode the open left.
     let mode = require(interp, receiver)?.mode;
