@@ -171,11 +171,13 @@ An argument that a function reads as a whole number, such as a process number,
 a signal, a mode or a file descriptor, is a number that has a whole value and
 lies from `-2147483648` to `2147483647`. It may be written as any
 [number](r:num.formats.operand) with a whole value, as `2.0`, `' 2 '`, `+2`
-and `1E0` are, and with blanks around it. Anything else raises `SYNTAX 88.907`:
-a number with a fraction, a number outside that range, the null string and a
-string that is not a number. An object other than a string is replaced as [the
-argument rule](r:rxunixsys.index.args) says, and one with no string value raises
-`SYNTAX 88.907` here.
+and `1E0` are, and with blanks around it. Anything else raises `SYNTAX
+88.907`: a number with a fraction, a number outside that range, the null
+string and a string that is not a number. An object other than a string is
+replaced as [the argument rule](r:rxunixsys.index.args) says, except that one
+with no string value is replaced by what its `string` method answers, after
+the `NOSTRING` condition is raised, as for [an
+operand](r:cond.nostring.raise).
 
 ```rexx
 call try "SysGeterrnomsg(2.0)"
@@ -237,6 +239,26 @@ SysUmask('x') -> 88.907
 SysGetpwuid('x', 'n') -> 88.907
 SysClose('x') -> 88.907
 1 1 1 1 1 1 1
+```
+
+```rexx
+say SysGeterrnomsg(.two~new) == SysGeterrnomsg(2)
+signal on nostring
+say SysGeterrnomsg(.two~new)
+exit
+nostring: say 'NOSTRING' condition('d')
+::requires 'rxunixsys' library
+::class two
+::method string
+  say 'string sent'
+  return 2
+```
+
+```output
+string sent
+1
+string sent
+NOSTRING 2
 ```
 
 r[rxunixsys.index.option]

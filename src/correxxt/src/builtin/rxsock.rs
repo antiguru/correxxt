@@ -208,9 +208,12 @@ fn socket_arg(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<SocketId> 
                 SocketId::try_from(n).ok()
             }
         }
-        _ => interp
-            .blamed_string_conversion(value)?
-            .and_then(|text| parse_socket(&interp.to_text(text))),
+        // As `native_args::int` reads one: an object with no `makeString`
+        // by its `string`, offering NOSTRING (`r[rxunixsys.index.whole]`).
+        _ => {
+            let text = interp.required_string_value(value)?;
+            parse_socket(&interp.to_text(text))
+        }
     };
     parsed.ok_or_else(|| {
         let found = interp.native_found(value);

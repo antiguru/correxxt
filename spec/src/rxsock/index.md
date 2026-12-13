@@ -114,13 +114,15 @@ e: say condition('o')~code
 r[rxsock.index.args]
 The functions follow [the native call rule](r:bif.index.call.native), as the
 [RexxUtil](../rexxutil/index.md) functions do. A required argument that is not
-given, or is omitted, raises `SYNTAX 88.901`, and an argument past the last one
-of the function raises `SYNTAX 88.922`. A socket, a flag and a count are given
-as [whole numbers](r:rxunixsys.index.whole), and one that is not raises `SYNTAX
-88.907`. A name of a domain, a type, a protocol, a level or an option is read
-in either case. One that the function does not know raises `SYNTAX 40.1` where
-the page of the function says so, and is otherwise a failed call that [the
-error rule](r:rxsock.index.errors) describes.
+given, or is omitted, raises `SYNTAX 88.901`, and an argument past the last
+one of the function raises `SYNTAX 88.922`. A socket, a flag and a count are
+given as [whole numbers](r:rxunixsys.index.whole), and one that is not raises
+`SYNTAX 88.907`. A [`Socket`](socket.md) given for a socket is read as that
+rule reads an object with no string value, by its `string`, which answers its
+descriptor. A name of a domain, a type, a protocol, a level or an option is
+read in either case. One that the function does not know raises `SYNTAX 40.1`
+where the page of the function says so, and is otherwise a failed call that
+[the error rule](r:rxsock.index.errors) describes.
 
 ```rexx
 call try "SockSocket('AF_INET', 'SOCK_STREAM')"
@@ -170,6 +172,19 @@ e: say condition('o')~code
 88.922
 88.922
 88.922
+```
+
+```rexx
+s = .Socket~new
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+say SockBind(s, 'a.') (s~getSockName~port > 0)
+say SockClose(s)
+::requires 'socket.cls'
+```
+
+```output
+0 1
+0
 ```
 
 ## Errors
