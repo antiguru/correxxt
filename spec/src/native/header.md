@@ -1,6 +1,7 @@
 ---
 element: "The header files"
 kind: concept
+deviations: [185]
 rexxref: "Rexx C++ Application Programming Interfaces"
 ---
 
@@ -511,3 +512,16 @@ In C++, `BEGIN_EXTERN_C()` opens a block of declarations with C linkage and
 null object reference and `NO_CSTRING` the null `CSTRING`, both `NULL`;
 `CONSTANT_STRING` is another name of `CSTRING` and `CONSTANT_RXSTRING` of
 `CONSTRXSTRING`.
+
+## Deviations
+
+r[native.header.deviation.185]
+`RexxAddMacro` and `RexxReorderMacro` take only the search positions
+`RXMACRO_SEARCH_BEFORE` and `RXMACRO_SEARCH_AFTER`. Any other position answers
+`RXMACRO_INVALID_POSITION` and changes nothing: a macro of that name keeps its
+position, and no macro is added. `RexxAddMacro` answers so
+before it looks for the file. A macrospace file that holds a macro of any
+other position loads as a file cut short just before that macro does, with the
+macros before it, so `RexxQueryMacro` answers only `RXMACRO_SEARCH_BEFORE` or
+`RXMACRO_SEARCH_AFTER` for a macro it finds ([Deviation
+185](../deviations.md#185-a-macros-search-position)).

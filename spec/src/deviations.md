@@ -110,7 +110,8 @@ ooRexx the child inherits SIGPIPE ignored, so a pipeline such as
 A halt ends the wait for a command and for a read of the default input
 stream, but not a read of another stream; the halt is taken when that read
 returns. For a redirected command interrupted by a signal, ooRexx raises
-`98.923`, while correxxt keeps the output so far and raises `4.1`.
+`98.923`, while correxxt keeps the output so far and raises `4.1`
+([rule](r:conc.halt.deviation.12)).
 
 ## 13. Reading the default input stream
 
@@ -534,7 +535,7 @@ the program's name. ooRexx reports that frame's name as the null string.
 
 The error report of a started message names the line that raised the
 condition. ooRexx's report races with the waiter's re-raise and often names
-the waiter's line.
+the waiter's line ([rule](r:conc.activities.deviation.67)).
 
 ## 68. UNKNOWN of a Stem subclass
 
@@ -661,7 +662,8 @@ integer, a string of at most 7 bytes or `.nil` (Deviation 95), is that same
 value in every instance.
 ooRexx keeps the objects of every instance in a process in one space, so an
 extension that holds an object it got from one instance, as BSF4ooRexx does
-for the objects it hands to Java, can use it from any other.
+for the objects it hands to Java, can use it from any other
+([rule](r:env.objects.deviation.85)).
 
 ## 86. The API daemon
 
@@ -719,7 +721,8 @@ ooRexx also performs shell expansions, including command substitution.
 ## 91. A command whose child was already reaped
 
 A command whose process was reaped before the wait answers RC -10 as an
-ERROR. ooRexx answers an unpredictable negative value.
+ERROR. ooRexx answers an unpredictable negative value, or 0
+([rule](r:env.commands.rc.deviation.91)).
 
 ## 92. The interpreter's own descriptors
 
@@ -749,7 +752,8 @@ always names it. A reference whose object has since been collected ends
 the program with exit code 120 and a message that the handle names no live
 object. The API does not define such a use; ooRexx may reach the object that
 replaced it. An address that is no reference at all may read as such a carried
-value rather than be refused; ooRexx does not define that use either.
+value rather than be refused; ooRexx does not define that use either
+([rule](r:native.calls.deviation.95)).
 
 ## 96. Version and library banners
 
@@ -1690,7 +1694,8 @@ return code of 0, and its `RexxQueryMacro` answers the stored position through
 an `unsigned short`, so a macro added at 65537 reads back as 1. A position other
 than 1 or 2 names no place in the search for a routine, so such a macro is
 reported as present but no call finds it. The RexxUtil functions take `B` and
-`A` only, on both interpreters. Accepted by the owner on 2026-11-26 (#1056).
+`A` only, on both interpreters ([rule](r:native.header.deviation.185)).
+Accepted by the owner on 2026-11-26 (#1056).
 
 ## 186. Experimental language features
 

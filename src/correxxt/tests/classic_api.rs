@@ -1462,6 +1462,7 @@ fn a_program_rexxstart_runs_announces_no_entry_for_any_call_type() {
 /// Review Focus 5: two instances in one process. `.local` is each instance's own, and so is
 /// `.environment` (Deviation 85; the oracle's second instance sees the first's entry), and a
 /// SIGINT to the process halts a program running in each.
+// spec: env.objects.deviation.85
 #[test]
 fn two_instances_keep_their_environments_and_both_take_a_halt() {
     let output = run_driver(
@@ -1499,6 +1500,31 @@ fn two_instances_keep_their_environments_and_both_take_a_halt() {
         ],
         "{stdout}"
     );
+}
+
+/// An object of one instance used in another (Deviation 85): a message sent to it there answers
+/// `NULLOBJECT` and raises nothing, and passed to a program there it is an omitted argument, while
+/// a string of 3 bytes, which the reference carries, is the same value in both. The instance that
+/// made the object still uses it. The oracle, with the same driver built against it, answers
+/// `second items 3` and `second program 2 1 1 abc`.
+// spec: env.objects.deviation.85
+#[test]
+fn an_object_of_another_instance_names_nothing_there() {
+    let output = run_driver(
+        "foreign",
+        &[
+            ("make.rex", "return .array~of('a', 'b', 'c')\n"),
+            ("see.rex", "return arg() arg(1, 'e') arg(2, 'e') arg(2)\n"),
+        ],
+        &["make.rex", "see.rex"],
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "first items 3\nsecond items (none) condition 0\nsecond program 2 0 1 abc\n\
+         first program 2 1 1 abc\ndone\n",
+        "{output:?}"
+    );
+    assert!(output.status.success(), "{output:?}");
 }
 
 /// The rest of the classic family, from a driver: `RexxGetErrorMessage`,

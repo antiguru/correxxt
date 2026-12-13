@@ -888,6 +888,7 @@ fn sigint_ends_a_semaphore_wait() {
 /// Ctrl-C at a redirected command kills the child, and the halt ends the
 /// wait. The oracle's pipe read returns `EINTR` and it raises 98.923
 /// "Interrupted system call" instead. DEVIATIONS entry 12.
+// spec: conc.halt.deviation.12
 #[test]
 fn ctrl_c_halts_a_redirected_command() {
     halts_at_once(
@@ -914,6 +915,7 @@ fn ctrl_c_halts_a_redirected_command() {
 /// one's, `RC` -4, and the target keeps the lines the command had already
 /// written. These bytes are this crate's: the oracle's pipe read returns
 /// `EINTR` and it raises 98.923 (DEVIATIONS entries 10 and 12).
+// spec: conc.halt.deviation.12
 #[test]
 fn sigint_keeps_what_a_redirected_command_wrote() {
     halts_after(
@@ -936,6 +938,7 @@ fn sigint_keeps_what_a_redirected_command_wrote() {
 /// licenses: 4.1 at the clause, so the `SIGNAL ON HALT` handler runs and the
 /// target's 42.3 is dropped. These bytes are this crate's; the oracle raises
 /// 98.923.
+// spec: conc.halt.deviation.12
 #[test]
 fn sigint_drops_a_condition_a_redirected_target_raised() {
     halts_after(
@@ -961,6 +964,7 @@ fn sigint_drops_a_condition_a_redirected_target_raised() {
 /// outer command runs on and still offers its later line, and the condition
 /// is raised at the outer clause once its child has ended. The oracle's own
 /// shape, with 4.1 where it raises 98.923 (DEVIATIONS entry 12).
+// spec: conc.halt.deviation.12
 #[test]
 fn sigint_at_a_nested_redirected_command_is_raised_at_the_outer_clause() {
     halts_after(

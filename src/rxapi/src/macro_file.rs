@@ -119,6 +119,7 @@ mod tests {
 
     /// A macro whose position is neither before nor after stops the read as
     /// a cut file does, with the macros before it.
+    // spec: native.header.deviation.185
     #[test]
     fn a_macro_of_no_search_position_stops_the_read() {
         for position in [0, 3, 65537] {
