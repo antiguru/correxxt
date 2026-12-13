@@ -177,7 +177,7 @@
 <pre><code>SockSocket(domain, type, protocol); SockClose(socket); SockSoClose(socket); SockShutDown(socket, how); SockBind(socket, address); SockListen(socket, backlog); SockConnect(socket, address); SockAccept(socket [, address]); SockGetSockName(socket, address); SockGetPeerName(socket, address); SockSend(socket, data [, flags]); SockSendTo(socket, data [, flags], address); SockRecv(socket, variable, length [, flags]); SockRecvFrom(socket, variable, length [, flags], address); SockGetSockOpt(socket, level, option, variable); SockSetSockOpt(socket, level, option, value); SockIoctl(socket, command, value); SockSelect(read, write, except [, timeout]); SockGetHostByName(name, host); SockGetHostByAddr(address, host); SockGetHostName(); SockGetHostId()
 </code></pre>
 <p class="references">rexxref: Rexx Socket Functions Library (rxsock) &gt; Functions</p>
-<p class="deviations">Deviations: D204</p>
+<p class="deviations">Deviations: D204, D217</p>
 <p>The functions on this page make a socket, give it an address, connect it,
 send and receive, and ask and set its options. What every function of <a href="index.html">the
 rxsock library</a> shares holds here too: <a href="index.html#r-rxsock.index.available">the availability
@@ -612,12 +612,12 @@ form in <code>addr.1</code> and on, <code>addr</code> to the address in <code>ad
 lookup reports, followed by the names in <code>alias.1</code> and on. The order of the
 addresses, and which other names a lookup reports, are unspecified: a lookup
 may report no other names. A host that is given by an address in dotted form is
-its own name and has no other names. <code>SockGetHostName()</code> answers the name
-of this host. <code>SockGetHostId()</code> answers the first IPv4 address outside the
-loopback range in interface-list order, leaving the last IPv4 address out
-of the search. If the list is available and no address qualifies, it raises
-<code>SYNTAX 40.1</code>. If the system cannot read the interface list, it answers
-<code>0.0.0.0</code>.</p>
+its own name and has no other names. <code>SockGetHostName()</code> answers the name of
+this host. <code>SockGetHostId()</code> answers the first IPv4 address outside the
+loopback range in interface-list order, the last interface included
+(<a href="#r-rxsock.sockets.deviation.217">the deviation rule</a>). If the list is
+available and no address qualifies, it raises <code>SYNTAX 40.1</code>. If the system
+cannot read the interface list, it answers <code>0.0.0.0</code>.</p>
 <pre><code class="language-rexx">say SockGetHostByName('127.0.0.1', 'h.') h.name h.addr h.addrtype h.alias.0
 say SockGetHostByName('localhost', 'h.') (h.addr.0 &gt;= 1) (h.addr == h.addr.1)
 say SockGetHostByAddr('127.0.0.1', 'k.') k.addr k.addrtype
@@ -682,6 +682,13 @@ receive 0 []
 accept -1 9
 0
 </code></pre>
+<div class="rule" id="r-rxsock.sockets.deviation.217"><a href="#r-rxsock.sockets.deviation.217">[rxsock.sockets.deviation.217]</a></div>
+<p><code>SockGetHostId</code> examines every entry of the interface list, so it finds an
+address that is outside the loopback range on the last interface alone. ooRexx
+never examines the last entry of the list, whatever its address family: where
+IPv6 is off and the only such address is on the last interface, it answers an
+address that no interface has
+(<a href="../deviations.html#217-sockgethostid-examines-the-last-interface">Deviation 217</a>).</p>
 
                     </main>
 

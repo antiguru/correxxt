@@ -1623,35 +1623,35 @@
 <a href=#1623 id=1623 data-nosnippet>1623</a>}
 <a href=#1624 id=1624 data-nosnippet>1624</a>
 <a href=#1625 id=1625 data-nosnippet>1625</a><span class="doccomment">/// `SockGetHostId()`: the first interface address, in interface-list order,
-<a href=#1626 id=1626 data-nosnippet>1626</a>/// whose text does not begin `127`, the last interface never examined, as
-<a href=#1627 id=1627 data-nosnippet>1627</a>/// ooRexx does; 40.1 where none qualifies, `0.0.0.0` where the list cannot be
-<a href=#1628 id=1628 data-nosnippet>1628</a>/// read.
-<a href=#1629 id=1629 data-nosnippet>1629</a></span><span class="attr">#[cfg(unix)]
-<a href=#1630 id=1630 data-nosnippet>1630</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>get_host_id(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
-<a href=#1631 id=1631 data-nosnippet>1631</a>    check_arity(args, <span class="number">0</span>)<span class="question-mark">?</span>;
-<a href=#1632 id=1632 data-nosnippet>1632</a>    <span class="kw">let </span><span class="prelude-val">Ok</span>(interfaces) = nix::ifaddrs::getifaddrs() <span class="kw">else </span>{
-<a href=#1633 id=1633 data-nosnippet>1633</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(interp.text(<span class="string">b"0.0.0.0"</span>));
-<a href=#1634 id=1634 data-nosnippet>1634</a>    };
-<a href=#1635 id=1635 data-nosnippet>1635</a>    <span class="kw">let </span>addresses: Vec&lt;Ipv4Addr&gt; = interfaces
-<a href=#1636 id=1636 data-nosnippet>1636</a>        .filter_map(|interface| {
-<a href=#1637 id=1637 data-nosnippet>1637</a>            interface
-<a href=#1638 id=1638 data-nosnippet>1638</a>                .address
-<a href=#1639 id=1639 data-nosnippet>1639</a>                .as_ref()
-<a href=#1640 id=1640 data-nosnippet>1640</a>                .and_then(|address| address.as_sockaddr_in().map(|v4| v4.ip()))
-<a href=#1641 id=1641 data-nosnippet>1641</a>        })
-<a href=#1642 id=1642 data-nosnippet>1642</a>        .collect();
-<a href=#1643 id=1643 data-nosnippet>1643</a>    <span class="kw">match </span>host_id(<span class="kw-2">&amp;</span>addresses) {
-<a href=#1644 id=1644 data-nosnippet>1644</a>        <span class="prelude-val">Some</span>(text) =&gt; <span class="prelude-val">Ok</span>(interp.text_built(text.into_bytes())),
-<a href=#1645 id=1645 data-nosnippet>1645</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Err</span>(failed(interp)),
-<a href=#1646 id=1646 data-nosnippet>1646</a>    }
-<a href=#1647 id=1647 data-nosnippet>1647</a>}
-<a href=#1648 id=1648 data-nosnippet>1648</a>
-<a href=#1649 id=1649 data-nosnippet>1649</a><span class="doccomment">/// [`get_host_id`]'s choice among the interfaces' IPv4 `addresses`, in list
-<a href=#1650 id=1650 data-nosnippet>1650</a>/// order: the first whose text does not begin `127`, the last never examined.
-<a href=#1651 id=1651 data-nosnippet>1651</a></span><span class="attr">#[cfg(unix)]
-<a href=#1652 id=1652 data-nosnippet>1652</a></span><span class="kw">fn </span>host_id(addresses: <span class="kw-2">&amp;</span>[Ipv4Addr]) -&gt; <span class="prelude-ty">Option</span>&lt;String&gt; {
-<a href=#1653 id=1653 data-nosnippet>1653</a>    <span class="kw">let </span>examined = addresses.len().saturating_sub(<span class="number">1</span>);
-<a href=#1654 id=1654 data-nosnippet>1654</a>    addresses[..examined]
+<a href=#1626 id=1626 data-nosnippet>1626</a>/// whose text does not begin `127`; 40.1 where none qualifies, `0.0.0.0` where
+<a href=#1627 id=1627 data-nosnippet>1627</a>/// the list cannot be read.
+<a href=#1628 id=1628 data-nosnippet>1628</a></span><span class="attr">#[cfg(unix)]
+<a href=#1629 id=1629 data-nosnippet>1629</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>get_host_id(interp: <span class="kw-2">&amp;mut </span>Interp, args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;]) -&gt; <span class="prelude-ty">Result</span>&lt;ObjRef&gt; {
+<a href=#1630 id=1630 data-nosnippet>1630</a>    check_arity(args, <span class="number">0</span>)<span class="question-mark">?</span>;
+<a href=#1631 id=1631 data-nosnippet>1631</a>    <span class="kw">let </span><span class="prelude-val">Ok</span>(interfaces) = nix::ifaddrs::getifaddrs() <span class="kw">else </span>{
+<a href=#1632 id=1632 data-nosnippet>1632</a>        <span class="kw">return </span><span class="prelude-val">Ok</span>(interp.text(<span class="string">b"0.0.0.0"</span>));
+<a href=#1633 id=1633 data-nosnippet>1633</a>    };
+<a href=#1634 id=1634 data-nosnippet>1634</a>    <span class="kw">let </span>addresses: Vec&lt;Ipv4Addr&gt; = interfaces
+<a href=#1635 id=1635 data-nosnippet>1635</a>        .filter_map(|interface| {
+<a href=#1636 id=1636 data-nosnippet>1636</a>            interface
+<a href=#1637 id=1637 data-nosnippet>1637</a>                .address
+<a href=#1638 id=1638 data-nosnippet>1638</a>                .as_ref()
+<a href=#1639 id=1639 data-nosnippet>1639</a>                .and_then(|address| address.as_sockaddr_in().map(|v4| v4.ip()))
+<a href=#1640 id=1640 data-nosnippet>1640</a>        })
+<a href=#1641 id=1641 data-nosnippet>1641</a>        .collect();
+<a href=#1642 id=1642 data-nosnippet>1642</a>    <span class="kw">match </span>host_id(<span class="kw-2">&amp;</span>addresses) {
+<a href=#1643 id=1643 data-nosnippet>1643</a>        <span class="prelude-val">Some</span>(text) =&gt; <span class="prelude-val">Ok</span>(interp.text_built(text.into_bytes())),
+<a href=#1644 id=1644 data-nosnippet>1644</a>        <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Err</span>(failed(interp)),
+<a href=#1645 id=1645 data-nosnippet>1645</a>    }
+<a href=#1646 id=1646 data-nosnippet>1646</a>}
+<a href=#1647 id=1647 data-nosnippet>1647</a>
+<a href=#1648 id=1648 data-nosnippet>1648</a><span class="doccomment">/// [`get_host_id`]'s choice among the interfaces' IPv4 `addresses`, in list
+<a href=#1649 id=1649 data-nosnippet>1649</a>/// order: the first whose text does not begin `127`.
+<a href=#1650 id=1650 data-nosnippet>1650</a></span><span class="attr">#[cfg(unix)]
+<a href=#1651 id=1651 data-nosnippet>1651</a></span><span class="kw">fn </span>host_id(addresses: <span class="kw-2">&amp;</span>[Ipv4Addr]) -&gt; <span class="prelude-ty">Option</span>&lt;String&gt; {
+<a href=#1652 id=1652 data-nosnippet>1652</a>    <span class="comment">// Every interface is examined, the last included
+<a href=#1653 id=1653 data-nosnippet>1653</a>    // (`r[rxsock.sockets.deviation.217]`).
+<a href=#1654 id=1654 data-nosnippet>1654</a>    </span>addresses
 <a href=#1655 id=1655 data-nosnippet>1655</a>        .iter()
 <a href=#1656 id=1656 data-nosnippet>1656</a>        .map(Ipv4Addr::to_string)
 <a href=#1657 id=1657 data-nosnippet>1657</a>        .find(|text| !text.starts_with(<span class="string">"127"</span>))
@@ -2307,69 +2307,73 @@
 <a href=#2307 id=2307 data-nosnippet>2307</a>    <span class="kw">use super</span>::{EAGAIN, blocks, host_id, try_accept, with_socket};
 <a href=#2308 id=2308 data-nosnippet>2308</a>
 <a href=#2309 id=2309 data-nosnippet>2309</a>    <span class="doccomment">/// `SockGetHostId` answers the first address not beginning `127`, and
-<a href=#2310 id=2310 data-nosnippet>2310</a>    /// never examines the last interface, so an address there alone is not
-<a href=#2311 id=2311 data-nosnippet>2311</a>    /// found.
+<a href=#2310 id=2310 data-nosnippet>2310</a>    /// examines every interface, so an address on the last one alone is found.
+<a href=#2311 id=2311 data-nosnippet>2311</a>    </span><span class="comment">// spec: rxsock.sockets.host rxsock.sockets.deviation.217
 <a href=#2312 id=2312 data-nosnippet>2312</a>    </span><span class="attr">#[test]
-<a href=#2313 id=2313 data-nosnippet>2313</a>    </span><span class="kw">fn </span>the_host_id_skips_loopback_and_never_examines_the_last_interface() {
+<a href=#2313 id=2313 data-nosnippet>2313</a>    </span><span class="kw">fn </span>the_host_id_skips_loopback_and_examines_the_last_interface() {
 <a href=#2314 id=2314 data-nosnippet>2314</a>        <span class="kw">let </span>lo = Ipv4Addr::new(<span class="number">127</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">1</span>);
 <a href=#2315 id=2315 data-nosnippet>2315</a>        <span class="kw">let </span>a = Ipv4Addr::new(<span class="number">10</span>, <span class="number">0</span>, <span class="number">0</span>, <span class="number">5</span>);
 <a href=#2316 id=2316 data-nosnippet>2316</a>        <span class="kw">let </span>b = Ipv4Addr::new(<span class="number">192</span>, <span class="number">168</span>, <span class="number">1</span>, <span class="number">2</span>);
 <a href=#2317 id=2317 data-nosnippet>2317</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[lo, a, b]).as_deref(), <span class="prelude-val">Some</span>(<span class="string">"10.0.0.5"</span>));
 <a href=#2318 id=2318 data-nosnippet>2318</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[a, b]).as_deref(), <span class="prelude-val">Some</span>(<span class="string">"10.0.0.5"</span>));
-<a href=#2319 id=2319 data-nosnippet>2319</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[lo, a]), <span class="prelude-val">None</span>);
-<a href=#2320 id=2320 data-nosnippet>2320</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[a]), <span class="prelude-val">None</span>);
+<a href=#2319 id=2319 data-nosnippet>2319</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[lo, a]).as_deref(), <span class="prelude-val">Some</span>(<span class="string">"10.0.0.5"</span>));
+<a href=#2320 id=2320 data-nosnippet>2320</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[a]).as_deref(), <span class="prelude-val">Some</span>(<span class="string">"10.0.0.5"</span>));
 <a href=#2321 id=2321 data-nosnippet>2321</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[]), <span class="prelude-val">None</span>);
-<a href=#2322 id=2322 data-nosnippet>2322</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[lo, Ipv4Addr::new(<span class="number">127</span>, <span class="number">9</span>, <span class="number">9</span>, <span class="number">9</span>), a]), <span class="prelude-val">None</span>);
-<a href=#2323 id=2323 data-nosnippet>2323</a>    }
-<a href=#2324 id=2324 data-nosnippet>2324</a>
-<a href=#2325 id=2325 data-nosnippet>2325</a>    <span class="doccomment">/// A blocking listening socket whose connection another accept took is
-<a href=#2326 id=2326 data-nosnippet>2326</a>    /// tried without blocking (PR 4 review M3): `EAGAIN` at once, the socket
-<a href=#2327 id=2327 data-nosnippet>2327</a>    /// left blocking, and a later connection accepted.
-<a href=#2328 id=2328 data-nosnippet>2328</a>    </span><span class="attr">#[test]
-<a href=#2329 id=2329 data-nosnippet>2329</a>    </span><span class="kw">fn </span>an_accept_that_finds_no_connection_does_not_block() {
-<a href=#2330 id=2330 data-nosnippet>2330</a>        <span class="kw">let </span>listener = std::net::TcpListener::bind(<span class="string">"127.0.0.1:0"</span>).expect(<span class="string">"a listener"</span>);
-<a href=#2331 id=2331 data-nosnippet>2331</a>        <span class="kw">let </span>fd = listener.as_raw_fd();
-<a href=#2332 id=2332 data-nosnippet>2332</a>        <span class="macro">assert_eq!</span>(try_accept(fd).err(), <span class="prelude-val">Some</span>(EAGAIN));
-<a href=#2333 id=2333 data-nosnippet>2333</a>        <span class="macro">assert_eq!</span>(with_socket(fd, |socket| <span class="prelude-val">Ok</span>(blocks(socket))), <span class="prelude-val">Ok</span>(<span class="bool-val">true</span>));
-<a href=#2334 id=2334 data-nosnippet>2334</a>        <span class="kw">let </span>_client = connected(<span class="kw-2">&amp;</span>listener);
-<a href=#2335 id=2335 data-nosnippet>2335</a>        <span class="macro">assert!</span>(try_accept(fd).is_ok());
-<a href=#2336 id=2336 data-nosnippet>2336</a>    }
-<a href=#2337 id=2337 data-nosnippet>2337</a>
-<a href=#2338 id=2338 data-nosnippet>2338</a>    <span class="doccomment">/// A client connected to `listener`, once the connection is in its accept
-<a href=#2339 id=2339 data-nosnippet>2339</a>    /// queue: it may reach the queue after `connect` returns.
-<a href=#2340 id=2340 data-nosnippet>2340</a>    </span><span class="kw">fn </span>connected(listener: <span class="kw-2">&amp;</span>std::net::TcpListener) -&gt; std::net::TcpStream {
-<a href=#2341 id=2341 data-nosnippet>2341</a>        <span class="kw">let </span>client = std::net::TcpStream::connect(listener.local_addr().expect(<span class="string">"an address"</span>))
-<a href=#2342 id=2342 data-nosnippet>2342</a>            .expect(<span class="string">"a connection"</span>);
-<a href=#2343 id=2343 data-nosnippet>2343</a>        <span class="kw">let </span><span class="kw-2">mut </span>ready = [PollFd::new(listener, PollFlags::IN)];
-<a href=#2344 id=2344 data-nosnippet>2344</a>        <span class="kw">let </span>five_seconds = rustix::event::Timespec {
-<a href=#2345 id=2345 data-nosnippet>2345</a>            tv_sec: <span class="number">5</span>,
-<a href=#2346 id=2346 data-nosnippet>2346</a>            tv_nsec: <span class="number">0</span>,
-<a href=#2347 id=2347 data-nosnippet>2347</a>        };
-<a href=#2348 id=2348 data-nosnippet>2348</a>        rustix::event::poll(<span class="kw-2">&amp;mut </span>ready, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>five_seconds)).expect(<span class="string">"a poll"</span>);
-<a href=#2349 id=2349 data-nosnippet>2349</a>        client
-<a href=#2350 id=2350 data-nosnippet>2350</a>    }
-<a href=#2351 id=2351 data-nosnippet>2351</a>
-<a href=#2352 id=2352 data-nosnippet>2352</a>    <span class="doccomment">/// A blocking listening socket's connection is accepted blocking on every
-<a href=#2353 id=2353 data-nosnippet>2353</a>    /// host, the toggle that tried it without blocking undone. A non-blocking
-<a href=#2354 id=2354 data-nosnippet>2354</a>    /// one's, the program's own choice, is accepted as the host's `accept`
-<a href=#2355 id=2355 data-nosnippet>2355</a>    /// gives it: blocking on Linux, non-blocking where the mode is inherited.
-<a href=#2356 id=2356 data-nosnippet>2356</a>    </span><span class="attr">#[test]
-<a href=#2357 id=2357 data-nosnippet>2357</a>    </span><span class="kw">fn </span>an_accepted_socket_has_the_mode_the_host_gives_it() {
-<a href=#2358 id=2358 data-nosnippet>2358</a>        <span class="kw">use </span>std::os::fd::AsFd <span class="kw">as _</span>;
-<a href=#2359 id=2359 data-nosnippet>2359</a>        <span class="kw">for </span>listener_blocks <span class="kw">in </span>[<span class="bool-val">true</span>, <span class="bool-val">false</span>] {
-<a href=#2360 id=2360 data-nosnippet>2360</a>            <span class="kw">let </span>listener = std::net::TcpListener::bind(<span class="string">"127.0.0.1:0"</span>).expect(<span class="string">"a listener"</span>);
-<a href=#2361 id=2361 data-nosnippet>2361</a>            listener
-<a href=#2362 id=2362 data-nosnippet>2362</a>                .set_nonblocking(!listener_blocks)
-<a href=#2363 id=2363 data-nosnippet>2363</a>                .expect(<span class="string">"the listener's mode"</span>);
-<a href=#2364 id=2364 data-nosnippet>2364</a>            <span class="kw">let </span>_client = connected(<span class="kw-2">&amp;</span>listener);
-<a href=#2365 id=2365 data-nosnippet>2365</a>            <span class="kw">let </span>accepted = try_accept(listener.as_raw_fd()).expect(<span class="string">"the connection"</span>);
-<a href=#2366 id=2366 data-nosnippet>2366</a>            <span class="kw">let </span>expected = listener_blocks || !<span class="kw">crate</span>::host::ACCEPT_INHERITS_NONBLOCK;
-<a href=#2367 id=2367 data-nosnippet>2367</a>            <span class="macro">assert_eq!</span>(
-<a href=#2368 id=2368 data-nosnippet>2368</a>                blocks(accepted.socket.as_fd()),
-<a href=#2369 id=2369 data-nosnippet>2369</a>                expected,
-<a href=#2370 id=2370 data-nosnippet>2370</a>                <span class="string">"listener blocking: {listener_blocks}"
-<a href=#2371 id=2371 data-nosnippet>2371</a>            </span>);
-<a href=#2372 id=2372 data-nosnippet>2372</a>        }
-<a href=#2373 id=2373 data-nosnippet>2373</a>    }
-<a href=#2374 id=2374 data-nosnippet>2374</a>}
+<a href=#2322 id=2322 data-nosnippet>2322</a>        <span class="macro">assert_eq!</span>(host_id(<span class="kw-2">&amp;</span>[lo]), <span class="prelude-val">None</span>);
+<a href=#2323 id=2323 data-nosnippet>2323</a>        <span class="macro">assert_eq!</span>(
+<a href=#2324 id=2324 data-nosnippet>2324</a>            host_id(<span class="kw-2">&amp;</span>[lo, Ipv4Addr::new(<span class="number">127</span>, <span class="number">9</span>, <span class="number">9</span>, <span class="number">9</span>), a]).as_deref(),
+<a href=#2325 id=2325 data-nosnippet>2325</a>            <span class="prelude-val">Some</span>(<span class="string">"10.0.0.5"</span>)
+<a href=#2326 id=2326 data-nosnippet>2326</a>        );
+<a href=#2327 id=2327 data-nosnippet>2327</a>    }
+<a href=#2328 id=2328 data-nosnippet>2328</a>
+<a href=#2329 id=2329 data-nosnippet>2329</a>    <span class="doccomment">/// A blocking listening socket whose connection another accept took is
+<a href=#2330 id=2330 data-nosnippet>2330</a>    /// tried without blocking (PR 4 review M3): `EAGAIN` at once, the socket
+<a href=#2331 id=2331 data-nosnippet>2331</a>    /// left blocking, and a later connection accepted.
+<a href=#2332 id=2332 data-nosnippet>2332</a>    </span><span class="attr">#[test]
+<a href=#2333 id=2333 data-nosnippet>2333</a>    </span><span class="kw">fn </span>an_accept_that_finds_no_connection_does_not_block() {
+<a href=#2334 id=2334 data-nosnippet>2334</a>        <span class="kw">let </span>listener = std::net::TcpListener::bind(<span class="string">"127.0.0.1:0"</span>).expect(<span class="string">"a listener"</span>);
+<a href=#2335 id=2335 data-nosnippet>2335</a>        <span class="kw">let </span>fd = listener.as_raw_fd();
+<a href=#2336 id=2336 data-nosnippet>2336</a>        <span class="macro">assert_eq!</span>(try_accept(fd).err(), <span class="prelude-val">Some</span>(EAGAIN));
+<a href=#2337 id=2337 data-nosnippet>2337</a>        <span class="macro">assert_eq!</span>(with_socket(fd, |socket| <span class="prelude-val">Ok</span>(blocks(socket))), <span class="prelude-val">Ok</span>(<span class="bool-val">true</span>));
+<a href=#2338 id=2338 data-nosnippet>2338</a>        <span class="kw">let </span>_client = connected(<span class="kw-2">&amp;</span>listener);
+<a href=#2339 id=2339 data-nosnippet>2339</a>        <span class="macro">assert!</span>(try_accept(fd).is_ok());
+<a href=#2340 id=2340 data-nosnippet>2340</a>    }
+<a href=#2341 id=2341 data-nosnippet>2341</a>
+<a href=#2342 id=2342 data-nosnippet>2342</a>    <span class="doccomment">/// A client connected to `listener`, once the connection is in its accept
+<a href=#2343 id=2343 data-nosnippet>2343</a>    /// queue: it may reach the queue after `connect` returns.
+<a href=#2344 id=2344 data-nosnippet>2344</a>    </span><span class="kw">fn </span>connected(listener: <span class="kw-2">&amp;</span>std::net::TcpListener) -&gt; std::net::TcpStream {
+<a href=#2345 id=2345 data-nosnippet>2345</a>        <span class="kw">let </span>client = std::net::TcpStream::connect(listener.local_addr().expect(<span class="string">"an address"</span>))
+<a href=#2346 id=2346 data-nosnippet>2346</a>            .expect(<span class="string">"a connection"</span>);
+<a href=#2347 id=2347 data-nosnippet>2347</a>        <span class="kw">let </span><span class="kw-2">mut </span>ready = [PollFd::new(listener, PollFlags::IN)];
+<a href=#2348 id=2348 data-nosnippet>2348</a>        <span class="kw">let </span>five_seconds = rustix::event::Timespec {
+<a href=#2349 id=2349 data-nosnippet>2349</a>            tv_sec: <span class="number">5</span>,
+<a href=#2350 id=2350 data-nosnippet>2350</a>            tv_nsec: <span class="number">0</span>,
+<a href=#2351 id=2351 data-nosnippet>2351</a>        };
+<a href=#2352 id=2352 data-nosnippet>2352</a>        rustix::event::poll(<span class="kw-2">&amp;mut </span>ready, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>five_seconds)).expect(<span class="string">"a poll"</span>);
+<a href=#2353 id=2353 data-nosnippet>2353</a>        client
+<a href=#2354 id=2354 data-nosnippet>2354</a>    }
+<a href=#2355 id=2355 data-nosnippet>2355</a>
+<a href=#2356 id=2356 data-nosnippet>2356</a>    <span class="doccomment">/// A blocking listening socket's connection is accepted blocking on every
+<a href=#2357 id=2357 data-nosnippet>2357</a>    /// host, the toggle that tried it without blocking undone. A non-blocking
+<a href=#2358 id=2358 data-nosnippet>2358</a>    /// one's, the program's own choice, is accepted as the host's `accept`
+<a href=#2359 id=2359 data-nosnippet>2359</a>    /// gives it: blocking on Linux, non-blocking where the mode is inherited.
+<a href=#2360 id=2360 data-nosnippet>2360</a>    </span><span class="attr">#[test]
+<a href=#2361 id=2361 data-nosnippet>2361</a>    </span><span class="kw">fn </span>an_accepted_socket_has_the_mode_the_host_gives_it() {
+<a href=#2362 id=2362 data-nosnippet>2362</a>        <span class="kw">use </span>std::os::fd::AsFd <span class="kw">as _</span>;
+<a href=#2363 id=2363 data-nosnippet>2363</a>        <span class="kw">for </span>listener_blocks <span class="kw">in </span>[<span class="bool-val">true</span>, <span class="bool-val">false</span>] {
+<a href=#2364 id=2364 data-nosnippet>2364</a>            <span class="kw">let </span>listener = std::net::TcpListener::bind(<span class="string">"127.0.0.1:0"</span>).expect(<span class="string">"a listener"</span>);
+<a href=#2365 id=2365 data-nosnippet>2365</a>            listener
+<a href=#2366 id=2366 data-nosnippet>2366</a>                .set_nonblocking(!listener_blocks)
+<a href=#2367 id=2367 data-nosnippet>2367</a>                .expect(<span class="string">"the listener's mode"</span>);
+<a href=#2368 id=2368 data-nosnippet>2368</a>            <span class="kw">let </span>_client = connected(<span class="kw-2">&amp;</span>listener);
+<a href=#2369 id=2369 data-nosnippet>2369</a>            <span class="kw">let </span>accepted = try_accept(listener.as_raw_fd()).expect(<span class="string">"the connection"</span>);
+<a href=#2370 id=2370 data-nosnippet>2370</a>            <span class="kw">let </span>expected = listener_blocks || !<span class="kw">crate</span>::host::ACCEPT_INHERITS_NONBLOCK;
+<a href=#2371 id=2371 data-nosnippet>2371</a>            <span class="macro">assert_eq!</span>(
+<a href=#2372 id=2372 data-nosnippet>2372</a>                blocks(accepted.socket.as_fd()),
+<a href=#2373 id=2373 data-nosnippet>2373</a>                expected,
+<a href=#2374 id=2374 data-nosnippet>2374</a>                <span class="string">"listener blocking: {listener_blocks}"
+<a href=#2375 id=2375 data-nosnippet>2375</a>            </span>);
+<a href=#2376 id=2376 data-nosnippet>2376</a>        }
+<a href=#2377 id=2377 data-nosnippet>2377</a>    }
+<a href=#2378 id=2378 data-nosnippet>2378</a>}
 </code></pre></div></section></main></body></html>
