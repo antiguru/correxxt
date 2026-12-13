@@ -396,8 +396,11 @@ impl Interp {
         semaphore.nest -= 1;
         semaphore.depth -= 1;
         if semaphore.depth == 0 {
-            semaphore.owner = None;
-            self.activities.semaphores.unhold(key, me);
+            // The owner, not `me`: a trace destination releases for the
+            // activity it delivers for, whose held list has the key.
+            if let Some(owner) = semaphore.owner.take() {
+                self.activities.semaphores.unhold(key, owner);
+            }
             self.wake_waiters(key, false);
         }
         true
