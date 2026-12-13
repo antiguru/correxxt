@@ -160,7 +160,18 @@ pub struct Sinks {
 /// Where `.input` -- the position `PULL`, `PARSE PULL` and `PARSE LINEIN` all
 /// advance -- reads its lines from.
 ///
-/// Marked `#[non_exhaustive]` so that a release can add a place to read from.
+/// Marked `#[non_exhaustive]` so that a release can add a place to read from;
+/// a `match` outside this crate needs a wildcard arm:
+///
+/// ```compile_fail,E0004
+/// fn describe(input: &correxxt::ProgramInput) -> &'static str {
+///     match input {
+///         correxxt::ProgramInput::Nothing => "nothing",
+///         correxxt::ProgramInput::Stdin => "stdin",
+///         correxxt::ProgramInput::Bytes(_) => "bytes",
+///     }
+/// }
+/// ```
 #[non_exhaustive]
 pub enum ProgramInput {
     /// Nothing to read: every line read answers the null string.
