@@ -167,7 +167,7 @@ pub fn run_cli(args: &[Vec<u8>]) -> u8 {
     }
 
     let status = if instore {
-        super::instore_status(outcome.exit_code)
+        super::instore_status(super::instore_code(&outcome))
     } else {
         outcome.exit_code
     };

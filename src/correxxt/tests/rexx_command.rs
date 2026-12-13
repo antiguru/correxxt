@@ -176,6 +176,7 @@ fn lay_fixture(dir: &Path) {
         ("obj", "return .array~new"),
         ("33000", "exit 33000"),
         ("70000", "exit 70000"),
+        ("near", "return 1.00000000001"),
     ] {
         file(format!("ret_{name}.rex").as_bytes(), &format!("{body}\n"));
     }

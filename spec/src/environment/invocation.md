@@ -223,16 +223,18 @@ is an entry that is the empty string.
 r[env.invocation.status]
 The command ends with the status of the program: the value of its `EXIT` or of
 the `RETURN` that ended it ([the exit code rule](r:instr.exit.code)), or, when
-an error ended it, `256` minus the major number of the error ([the error
-rule](r:cond.index.syntax)). On Linux the command's status is the low eight
-bits of that integer, so that `exit 300` gives 44 and `exit 70000` gives 112.
-A program that `-e` runs hands on its value as a 16-bit integer: a whole
-number from -32768 to 32767 gives the same status as it does from a file, and
-any other gives 0, so that `exit 33000` gives 0 under `-e` and 232 from a
-file. The errors that the command finds itself have a status of the same
-kind: 253 for a program that cannot be found or read, and that of its error
-for a refused string of `-o`. The usage text, which is no error, has the
-status 255.
+an error ended it, `256` minus the major number of the error
+([the error rule](r:cond.index.syntax)). On Linux the command's status is the
+low eight bits of that integer, so that `exit 300` gives 44 and `exit 70000`
+gives 112. A program that `-e` runs hands on its value as a 16-bit integer,
+read as a whole number at nine digits where a file's is read at eighteen: a
+whole number from -32768 to 32767 gives its status as from a file, a value
+that rounds to such a whole number at nine digits, such as `1.00000000001`,
+gives the status of that number where a file gives 0, and any other value
+gives 0, so that `exit 33000` gives 0 under `-e` and 232 from a file. The
+errors that the command finds itself have a status of the same kind: 253 for a
+program that cannot be found or read, and that of its error for a refused
+string of `-o`. The usage text, which is no error, has the status 255.
 
 ## The start
 

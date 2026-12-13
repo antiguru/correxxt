@@ -232,12 +232,10 @@ pub fn rexx_start(start: Start) -> Started {
             image,
         };
     }
-    let short = outcome
-        .result
-        .as_deref()
-        .and_then(|text| std::str::from_utf8(text).ok())
-        .and_then(|text| text.trim().parse::<i16>().ok())
-        .unwrap_or(0);
+    // The result read as a Rexx whole number, as `rexx -e` reads it, so `5.0`
+    // and `1E1` count. One outside a `short` is 0.
+    let short =
+        i16::try_from(launcher::instore_status(launcher::instore_code(&outcome))).unwrap_or(0);
     Started {
         code: 0,
         result: outcome.result,

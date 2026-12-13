@@ -1232,6 +1232,31 @@ exit -32769
 ----
 rc> 0
 
+# -e reads its value at nine digits and a file at eighteen
+# (env.invocation.status)
+run
+ret_near.rex
+----
+rc> 0
+
+run
+-e
+return 1.00000000001
+----
+rc> 1
+
+run
+-e
+return 0.9999999999
+----
+rc> 1
+
+run
+-e
+exit 32767.0000001
+----
+rc> 255
+
 # a refused -o string ends with the status of the error it raises
 # (env.invocation.optstring)
 run
