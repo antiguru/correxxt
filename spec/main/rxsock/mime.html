@@ -174,6 +174,7 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="mimepart-and-mimemultipart"><a class="header" href="#mimepart-and-mimemultipart">mimepart and mimemultipart</a></h1>
+<p class="deviations">Deviations: D218</p>
 <p>The classes of <code>mime.cls</code> build the text of a MIME message: a <code>mimepart</code> is one
 part with its headers and its lines of content, and a <code>mimemultipart</code> joins
 parts under one header. Neither sends anything; a program sends the text, for
@@ -277,14 +278,15 @@ show: procedure
 </code></pre>
 <h2 id="a-multipart"><a class="header" href="#a-multipart">A multipart</a></h2>
 <div class="rule" id="r-rxsock.mime.multipart"><a href="#r-rxsock.mime.multipart">[rxsock.mime.multipart]</a></div>
-<p><code>.mimemultipart~new</code> with no argument makes a multipart; what it does with an
-argument is unspecified. A multipart has the same five attributes as a part,
-with the type <code>multipart/mixed</code>, and a list of parts that starts empty. <code>addPart</code> takes one
-argument, which is required, and appends it to the list; it takes any instance
-of <code>mimepart</code> or of a subclass of it, and anything else, a <code>mimemultipart</code>
-included, raises <code>SYNTAX 93.948</code>. A <code>mimemultipart</code> is not a <code>mimepart</code>. Both
-classes and every instance of them answer <code>crlf</code> with a carriage return and a
-line feed.</p>
+<p><code>.mimemultipart~new</code> takes an optional type, the whole content type, by
+default <code>multipart/mixed</code> (<a href="#r-rxsock.mime.deviation.218">the deviation rule</a>),
+and a second argument raises <code>SYNTAX 93.902</code>. A multipart has the same five
+attributes as a part, with that type, and a list of parts that starts empty.
+<code>addPart</code> takes one argument, which is required, and appends it to the list;
+it takes any instance of <code>mimepart</code> or of a subclass of it, and anything else,
+a <code>mimemultipart</code> included, raises <code>SYNTAX 93.948</code>. A <code>mimemultipart</code> is not a
+<code>mimepart</code>. Both classes and every instance of them answer <code>crlf</code> with a
+carriage return and a line feed.</p>
 <pre><code class="language-rexx">m = .mimemultipart~new
 say m~type '['m~encoding']' '['m~id']' '['m~description']' '['m~disposition']'
 m~addPart(.mimepart~new)
@@ -295,6 +297,7 @@ say (.mimepart~crlf == '0d0a'x) (.mimemultipart~crlf == '0d0a'x) -
 call try "m~addPart('text')"
 call try "m~addPart(.mimemultipart~new)"
 call try "m~addPart()"
+call try ".mimemultipart~new('multipart/mixed', 'x')"
 exit
 try: procedure expose m
   signal on syntax
@@ -312,6 +315,7 @@ syntax: say condition('o')~code
 93.948
 93.948
 93.901
+93.902
 </code></pre>
 <div class="rule" id="r-rxsock.mime.multipart.string"><a href="#r-rxsock.mime.multipart.string">[rxsock.mime.multipart.string]</a></div>
 <p>The <code>string</code> of a multipart is its text. It starts with the line
@@ -384,6 +388,21 @@ show: procedure
 &gt;Content-Type: ; boundary="B"
 &gt;
 1 0
+</code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-rxsock.mime.deviation.218"><a href="#r-rxsock.mime.deviation.218">[rxsock.mime.deviation.218]</a></div>
+<p><code>.mimemultipart~new</code> with a type makes a multipart of that type, as the rxsock
+book says. ooRexx takes no argument and raises <code>SYNTAX 93.902</code>, and prints
+that code in the example below (<a href="../deviations.html">Deviation 218</a>).</p>
+<pre><code class="language-rexx">signal on syntax
+say .mimemultipart~new~type
+say .mimemultipart~new('multipart/alternative')~type
+exit
+syntax: say condition('o')~code
+::requires "mime.cls"
+</code></pre>
+<pre><code class="language-output">multipart/mixed
+multipart/alternative
 </code></pre>
 
                     </main>

@@ -1709,6 +1709,26 @@ list. ooRexx never examines the last entry, so where the only address outside
 the loopback range is there, it does not find it and answers an address that no
 interface has (<a href="rxsock/sockets.html#r-rxsock.sockets.deviation.217">rule</a>). Ruled by the owner on
 2026-12-11 (#1548).</p>
+<h2 id="218-a-mime-multipart-takes-its-type"><a class="header" href="#218-a-mime-multipart-takes-its-type">218. A MIME multipart takes its type</a></h2>
+<p><code>.mimemultipart~new</code> of the <code>mime.cls</code> package takes an optional content type,
+by default <code>multipart/mixed</code>, as the rxsock book says. ooRexx takes no
+argument and raises <code>SYNTAX 93.902</code> for one
+(<a href="rxsock/mime.html#r-rxsock.mime.deviation.218">rule</a>). Ruled by the owner on 2026-12-13
+(#1550).</p>
+<h2 id="219-an-smtp-sessions-local-host-is-its-name"><a class="header" href="#219-an-smtp-sessions-local-host-is-its-name">219. An SMTP session's local host is its name</a></h2>
+<p><code>localhost</code> of an <code>smtp</code> session from the <code>smtp.cls</code> package answers the local
+host's name as <code>SockGetHostName</code> answers it and cannot be assigned, as the
+rxsock book says. ooRexx answers a <code>HostInfo</code> for <code>127.0.0.1</code> and takes an
+assignment, after which <code>connect</code> raises <code>SYNTAX 97.1</code>
+(<a href="rxsock/smtp.html#r-rxsock.smtp.deviation.219">rule</a>). Ruled by the owner on 2026-12-13
+(#1550).</p>
+<h2 id="220-an-smtp-sessions-response-holds-the-last-reply"><a class="header" href="#220-an-smtp-sessions-response-holds-the-last-reply">220. An SMTP session's response holds the last reply</a></h2>
+<p><code>response</code> of an <code>smtp</code> session from the <code>smtp.cls</code> package holds the text of
+the last reply that <code>connect</code> or <code>send</code> read, after its code, as the rxsock
+book says that it holds the parsed response to the last command. ooRexx leaves
+it the null string after <code>connect</code> and an empty <code>Array</code> after <code>send</code>
+(<a href="rxsock/smtp.html#r-rxsock.smtp.deviation.220">rule</a>). Ruled by the owner on 2026-12-13
+(#1550).</p>
 
                     </main>
 
