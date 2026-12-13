@@ -497,12 +497,12 @@ form in `addr.1` and on, `addr` to the address in `addr.1`, `addrtype` to
 lookup reports, followed by the names in `alias.1` and on. The order of the
 addresses, and which other names a lookup reports, are unspecified: a lookup
 may report no other names. A host that is given by an address in dotted form is
-its own name and has no other names. `SockGetHostName()` answers the name
-of this host. `SockGetHostId()` answers the first IPv4 address outside the
+its own name and has no other names. `SockGetHostName()` answers the name of
+this host. `SockGetHostId()` answers the first IPv4 address outside the
 loopback range in interface-list order, the last interface included
-([the deviation rule](r:rxsock.sockets.deviation.217)). If the list is available and no address qualifies, it raises
-`SYNTAX 40.1`. If the system cannot read the interface list, it answers
-`0.0.0.0`.
+([the deviation rule](r:rxsock.sockets.deviation.217)). If the list is
+available and no address qualifies, it raises `SYNTAX 40.1`. If the system
+cannot read the interface list, it answers `0.0.0.0`.
 
 ```rexx
 say SockGetHostByName('127.0.0.1', 'h.') h.name h.addr h.addrtype h.alias.0
@@ -585,4 +585,5 @@ r[rxsock.sockets.deviation.217]
 address that is outside the loopback range on the last interface alone. ooRexx
 never examines the last entry of the list, whatever its address family: where
 IPv6 is off and the only such address is on the last interface, it answers an
-address that no interface has ([Deviation 217](../deviations.md)).
+address that no interface has
+([Deviation 217](../deviations.md#217-sockgethostid-examines-the-last-interface)).
