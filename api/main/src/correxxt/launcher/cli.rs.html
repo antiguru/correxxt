@@ -167,7 +167,7 @@
 <a href=#167 id=167 data-nosnippet>167</a>    }
 <a href=#168 id=168 data-nosnippet>168</a>
 <a href=#169 id=169 data-nosnippet>169</a>    <span class="kw">let </span>status = <span class="kw">if </span>instore {
-<a href=#170 id=170 data-nosnippet>170</a>        <span class="kw">super</span>::instore_status(outcome.exit_code)
+<a href=#170 id=170 data-nosnippet>170</a>        <span class="kw">super</span>::instore_status(<span class="kw">super</span>::instore_code(<span class="kw-2">&amp;</span>outcome))
 <a href=#171 id=171 data-nosnippet>171</a>    } <span class="kw">else </span>{
 <a href=#172 id=172 data-nosnippet>172</a>        outcome.exit_code
 <a href=#173 id=173 data-nosnippet>173</a>    };
