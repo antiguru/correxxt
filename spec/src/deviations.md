@@ -239,7 +239,7 @@ and continues. ooRexx damages its record of open blocks and later raises
 A `.DebugInput` answer that is not a string is read alike by correxxt and
 ooRexx r13878: an Array, a `MutableBuffer`, a stem, a directory, a class and
 an object with only a `string` method each give the same result on both.
-Withdrawn by the owner on 2026-12-13 (#PR).
+Withdrawn by the owner on 2026-12-13 (#1618).
 
 ## 28. A written entry or answer of the wrong class
 
