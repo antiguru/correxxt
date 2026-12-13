@@ -1998,3 +1998,29 @@ list. ooRexx never examines the last entry, so where the only address outside
 the loopback range is there, it does not find it and answers an address that no
 interface has ([rule](r:rxsock.sockets.deviation.217)). Ruled by the owner on
 2026-12-11 (#1548).
+
+## 218. A MIME multipart takes its type
+
+`.mimemultipart~new` of the `mime.cls` package takes an optional content type,
+by default `multipart/mixed`, as the rxsock book says. ooRexx takes no
+argument and raises `SYNTAX 93.902` for one
+([rule](r:rxsock.mime.deviation.218)). Ruled by the owner on 2026-12-13
+(#1550).
+
+## 219. An SMTP session's local host is its name
+
+`localhost` of an `smtp` session from the `smtp.cls` package answers the local
+host's name as `SockGetHostName` answers it and cannot be assigned, as the
+rxsock book says. ooRexx answers a `HostInfo` for `127.0.0.1` and takes an
+assignment, after which `connect` raises `SYNTAX 97.1`
+([rule](r:rxsock.smtp.deviation.219)). Ruled by the owner on 2026-12-13
+(#1550).
+
+## 220. An SMTP session's response holds the last reply
+
+`response` of an `smtp` session from the `smtp.cls` package holds the text of
+the last reply that `connect` or `send` read, after its code, as the rxsock
+book says that it holds the parsed response to the last command. ooRexx leaves
+it the null string after `connect` and an empty `Array` after `send`
+([rule](r:rxsock.smtp.deviation.220)). Ruled by the owner on 2026-12-13
+(#1550).

@@ -721,7 +721,8 @@ MIME-Version: 1.0|Content-Type: multipart/mixed; boundary="B"||--B|MIME-Version:
 [stderr]
 
 # smtp.cls without a server: its defaults, the content setter, and a
-# refused connection.
+# refused connection. Its localhost, which Deviation 219 makes the host's
+# name with no setter, is on the spec's smtp page.
 program
 msg = .smtpmsg~new
 say '['msg~from']['msg~subject']['msg~content']' msg~recipients~items
@@ -733,18 +734,13 @@ signal on syntax name e1
 msg~content = .object~new
 e1: say condition('o')~code
 m = .smtp~new
-say '['m~authid']['m~password']['m~response']' m~cmdresponse~items m~debug m~localhost
+say '['m~authid']['m~password']['m~response']' m~cmdresponse~items m~debug
 say m~connect('127.0.0.1:1') '['m~cmdresponse~toString('L', '|')']'
 say m~connect('127.0.0.1:x')
 signal on syntax name e2
 m~send('x')
 e2: say condition('o')~code
-m~localhost = 'myhost'
-say m~localhost
 say m~connect('127.0.0.1:1')
-host = .Socket~gethostbyaddr('127.0.0.1')
-m~localhost = host
-say m~localhost~class~id (m~localhost == host~name)
 ::requires 'smtp.cls'
 ----
 rc 0
@@ -753,13 +749,11 @@ rc 0
 plain
 MIME-Version: 1.0|Content-Type: text/plain|||
 93.948
-[][][] 0 0 a HOSTINFO
+[][][] 0 0
 -1 []
 -1
 93.948
-myhost
 -1
-String 1
 [stderr]
 
 # smtp.cls's smtperrno is the null string until a command has been answered,

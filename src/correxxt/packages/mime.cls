@@ -69,8 +69,8 @@
 
 ::method init
   expose type encoding id description disposition parts
-  use strict arg
-  type = 'multipart/mixed'
+  /* The rxsock book's optional type, which ooRexx refuses (Deviation 218).   */
+  use strict arg type = 'multipart/mixed'
   encoding = ''
   id = ''
   description = ''
