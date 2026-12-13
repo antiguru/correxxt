@@ -112,6 +112,51 @@ Without the switch the same test fails when a header differs from what the defin
 `build` CI job also compiles `rexx.h` and `oorexxapi.h` with clang as C and as C++ under
 `-Wall -Wextra -Werror -Wextern-c-compat`.
 
+## Updating the ooRexx pin
+
+Check open PRs and active worktrees for an existing bump. Use one owning branch.
+Record the starting pins. Verify the runtime mirror commit and its SVN revision,
+then verify the ooTest and oodocs revisions independently. Explain
+why the selected revisions belong together. After updating the pins, follow
+[Setup](#setup) to verify the checkouts, regenerate the inventories and documentation
+fixtures, and compare the public interface.
+
+When ooTest changes, regenerate the two concurrency fixtures. From the repository
+root, run the following commands one at a time under the [memory cap](../AGENTS.md).
+The override selects the directory to scan. In this mode the test prints both
+sections and returns before checking the committed files. Use `--nocapture` so
+the rows appear even when the test passes.
+
+```sh
+REXX_CONCURRENCY_ROOT="$PWD/ootest/ooRexx" cargo test -p correxxt --test concurrency_tests the_derived_list_is_the_committed_one -- --exact --nocapture
+```
+
+In the output, copy the rows between `derived:` and `excluded:` into
+[`derived-list.txt`](../src/correxxt/tests/concurrency_tests/derived-list.txt).
+Copy the rows after `excluded:` into
+[`exclusions.txt`](../src/correxxt/tests/concurrency_tests/exclusions.txt).
+Drop both labels and the test harness output, including the trailing test status
+and summary. Review the two diffs. Then run the assertion with the override unset.
+
+```sh
+env -u REXX_CONCURRENCY_ROOT cargo test -p correxxt --test concurrency_tests the_derived_list_is_the_committed_one -- --exact
+```
+
+Both commands must report one test passed. For changed outcomes, run the same
+small program with the correxxt interpreter and the pinned ooRexx oracle under
+equivalent conditions. Compare stdout, stderr, exit status, and relevant condition
+codes or SIGL separately. Check the affected suite harness too. Preserve the
+[standing decisions](design/decisions.md), move matching witnesses into ordinary
+oracle-checked coverage, and take unruled differences to the owner with both
+results. Keep fixture allowances specific to the measured differences.
+
+Follow the [testing guide](design/testing.md) for focused checks. On the exact
+intended bump PR head, inspect the [Gate workflow](../.github/workflows/gate.yml).
+Reuse an existing run for that SHA. Verify that **workspace in gate mode** ran
+with `REXX_CORPUS_GATE=1` and passed. A green decision job can leave the workspace
+job skipped. Report the three pins, tested SHA, run link, pass/fail/ignored
+counts, and outstanding differences.
+
 ## What correct means
 
 The specification is normative; ooRexx is evidence. A program's stdout, stderr and exit status
