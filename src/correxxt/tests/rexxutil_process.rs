@@ -134,16 +134,20 @@ fn competing_child_waiters_accept_either_valid_winner() {
 // spec: env.commands.rc.deviation.91
 #[test]
 fn a_command_whose_process_was_reaped_answers_minus_echild_as_an_error() {
-    let program = "call on error name e\n\
-        call SysSignal 17, 'I'\n\
+    // SysSignal takes the platform's number, which is 20 on macOS.
+    let program = format!(
+        "call on error name e\n\
+        call SysSignal {}, 'I'\n\
         address system 'true'\n\
         say 'rc' rc\n\
         address system 'exit 3'\n\
         say 'rc' rc\n\
         exit\n\
         e: say 'error' rc; return\n\
-        ::requires 'rxunixsys' library\n";
-    let (mut command, dir) = rexx("reaped-command", program);
+        ::requires 'rxunixsys' library\n",
+        libc::SIGCHLD
+    );
+    let (mut command, dir) = rexx("reaped-command", &program);
     let output = command.output().expect("rexx runs");
     let _ = std::fs::remove_dir_all(&dir);
     let minus = -libc::ECHILD;

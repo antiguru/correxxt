@@ -415,7 +415,7 @@ r[env.commands.rc.deviation.91]
 A command whose process was reaped before the interpreter waited for it has no
 exit status that the interpreter can read. Its return code is `-10`, and it
 raises [ERROR](r:cond.error.raise). Every command's process is reaped so while
-the program has the signal `SIGCHLD` (17) ignored with
+the program has the signal `SIGCHLD` (17 on Linux, 20 on macOS) ignored with
 [`SysSignal`](r:rxunixsys.system.signal), and a command's process can be when
 [`SysWait`](../rexxutil/syswait.md) waits at the same time. ooRexx answers
 `0`, or a negative number that varies from run to run, and raises no
