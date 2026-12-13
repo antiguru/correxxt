@@ -58,32 +58,25 @@
 //!
 //! # The rest of the crate root
 //!
-//! These items serve the commands and the tests. An embedding can use the
-//! first two groups; the others are for this repository's own tools and
-//! tests.
-//!
 //! * The environment variables a run reads: [`UNBUFFERED_ENV`],
 //!   [`HEAP_LIMIT_ENV`] and [`HASH_SEED_ENV`], with [`unbuffered_requested`],
 //!   [`parse_heap_limit`] and [`parse_hash_seed`] to read them as a run does.
 //! * The exit codes a run can end with besides the program's own:
 //!   [`NOT_IMPLEMENTED_EXIT`], and [`DEADLINE_EXIT`] with its message
 //!   [`DEADLINE_REPORT`] for a run past [`Invocation::with_deadline`].
-//! * [`launcher`]: the `rexx` and `rexxc` command lines; [`render_ir`]: what
-//!   `rexx-ir` prints.
-//! * The deterministic thread switching the tests run under: [`SwitchMode`],
-//!   [`SimConfig`] and what it holds, the [`SimReport`] a run answers, and
-//!   [`SIM_CHILD_ENV`], which a simulated run sets for the commands it starts.
-//! * For the tests: [`use_api_service`], the API service a test harness's
-//!   programs reach instead of the user's; [`FrameBlock`], the register frame
-//!   blocks [`Invocation::with_frame_block`] sets; [`internal_routine_names`]
-//!   and [`internal_routine_rows`], which a test re-derives from the
-//!   reference build; [`native_entry_points`], every [`NativeEntryPoint`] a
-//!   `LIBRARY REXX` method can bind to; and [`NIGHTLY`], whether this build
-//!   accepts `::OPTIONS EXPERIMENTAL`.
+//! * [`sim`]: the deterministic thread switching the tests run under, and the
+//!   [`sim::SimReport`] a simulated run answers.
 //!
-//! [The user guide][compatibility] promises every public item of these
-//! crates between releases, and says which environment variables stay the
-//! same.
+//! Items hidden from these pages, such as the library half of the `rexx`,
+//! `rexxc` and `rexx-ir` commands, serve this repository's own commands and
+//! tests.
+//!
+//! # What stays the same between releases
+//!
+//! [The user guide][compatibility] promises the items these pages show, built
+//! with the default features, except the [`sim`] module. Hidden items,
+//! [`sim`], what a non-default feature adds, and the other crates, which are
+//! this crate's parts, can change in any release.
 //!
 //! # The other crates
 //!
@@ -136,6 +129,9 @@ macro_rules! unshared {
         answer
     }};
 }
+// Hidden from the documentation: for this repository's own tools and tests,
+// outside the API the user guide promises.
+#[doc(hidden)]
 pub use correxxt_parse::NIGHTLY;
 #[cfg(feature = "pinning")]
 pub use pinning::{ParkKind, PinKind, PinReport};
@@ -156,6 +152,7 @@ use queue::Queue;
 
 // The process's connection to the API service.
 mod rxapi_client;
+#[doc(hidden)]
 pub use rxapi_client::use_api_service;
 pub mod capi;
 mod classic;
@@ -166,8 +163,14 @@ mod exits;
 // it can carry, how a list of words becomes that string, and where `.input`
 // reads from.
 mod invocation;
+#[doc(hidden)]
 pub use correxxt_core::FrameBlock;
-pub use invocation::{Invocation, ProgramInput, Sinks, StartType, SwitchMode, join_command_line};
+pub use invocation::{Invocation, ProgramInput, Sinks, StartType, join_command_line};
+// The simulation mode's types, documented in `sim`; these paths stay for the
+// code written against them.
+#[doc(hidden)]
+pub use invocation::SwitchMode;
+#[doc(hidden)]
 pub use sim::{
     ClockOrigin, Decision, Knobs, Order, Policy, Replay, SIM_CHILD_ENV, SimConfig, SimReport,
 };
@@ -225,7 +228,7 @@ mod semaphores;
 mod timer;
 
 // The deterministic simulation mode: seed, streams and the clock seam.
-mod sim;
+pub mod sim;
 
 // The signal handlers (D-U3).
 #[cfg_attr(windows, path = "signal_windows.rs")]
@@ -279,6 +282,7 @@ mod options;
 use options::PackageOptions;
 
 // The `rexx` and `rexxc` command lines' library half.
+#[doc(hidden)]
 pub mod launcher;
 
 // The compiled program image `rexxc` writes.
@@ -522,6 +526,7 @@ pub struct Outcome {
     /// What the run cost in stack; see `StackSpan`.
     pub stack: StackSpan,
     /// How many times `Heap::collect` ran during this program.
+    #[doc(hidden)]
     pub collections: u64,
     /// `Heap::peak_body_bytes` at the end of the run, for this crate's tests.
     #[cfg(test)]
@@ -536,8 +541,10 @@ pub struct Outcome {
     /// body shape the parser and the image decoder never build. A body or
     /// clause past a width of its compiled form raises `SYNTAX 5` instead and
     /// is not counted.
+    #[doc(hidden)]
     pub chunks_refused: usize,
     /// The simulation mode's report, for a run in it.
+    #[doc(hidden)]
     pub sim: Option<SimReport>,
     /// The would-be park points the run reached.
     #[cfg(feature = "pinning")]
@@ -1189,6 +1196,7 @@ pub(crate) mod packages;
 
 /// Every internal-package routine name, for the test that re-derives them from
 /// the reference build.
+#[doc(hidden)]
 pub fn internal_routine_names() -> Vec<&'static str> {
     internal_routines::INTERNAL_ROUTINES
         .iter()
@@ -1199,6 +1207,7 @@ pub fn internal_routine_names() -> Vec<&'static str> {
 /// Every internal-package routine as `(name, package, runs)`, for the test that
 /// re-derives the two packages from the reference build separately. `runs` is
 /// whether this crate has a body for the row.
+#[doc(hidden)]
 pub fn internal_routine_rows() -> Vec<(&'static str, &'static str, bool)> {
     internal_routines::INTERNAL_ROUTINES
         .iter()
@@ -4738,6 +4747,7 @@ pub fn run_program_collect_every_alloc(
 
 /// Every body of `text`, compiled to a chunk and rendered as text: what the
 /// `rexx-ir` binary prints.
+#[doc(hidden)]
 pub fn render_ir(text: Vec<u8>, setting: &[u8]) -> Result<String, String> {
     let mode = trace::mode_from_setting(setting).map_err(|byte| {
         format!(
@@ -4766,6 +4776,7 @@ pub fn render_ir(text: Vec<u8>, setting: &[u8]) -> Result<String, String> {
 
 /// One row of the `LIBRARY REXX` entry-point registry, for a caller
 /// that walks it.
+#[doc(hidden)]
 pub struct NativeEntryPoint {
     /// The name the `REXX` package exports the entry point under, spelled as
     /// the table spells it. The lookup that matches it is caseless.
@@ -4784,6 +4795,7 @@ pub struct NativeEntryPoint {
 
 /// Every entry point a `::METHOD ... EXTERNAL 'LIBRARY REXX name'` can bind
 /// to. See [`NativeEntryPoint`].
+#[doc(hidden)]
 pub fn native_entry_points() -> Vec<NativeEntryPoint> {
     dispatch::native::entry_points().collect()
 }

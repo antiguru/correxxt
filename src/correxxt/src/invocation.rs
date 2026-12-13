@@ -311,6 +311,7 @@ impl Invocation {
 
     /// The same invocation, carving register frames from blocks of
     /// `frame_block`. The size is validated when the `FrameBlock` is built.
+    #[doc(hidden)]
     pub fn with_frame_block(self, frame_block: FrameBlock) -> Invocation {
         Invocation {
             frame_block,
@@ -320,6 +321,7 @@ impl Invocation {
 
     /// The same invocation, switching activities as `switch_mode` says rather
     /// than when the timer says.
+    #[doc(hidden)]
     pub fn with_switch_mode(self, switch_mode: SwitchMode) -> Invocation {
         Invocation {
             switch_mode: Some(switch_mode),

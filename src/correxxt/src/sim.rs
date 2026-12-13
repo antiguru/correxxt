@@ -19,6 +19,12 @@
 //! sim:7,trace=FILE       the decision trace written to FILE
 //! sim:replay=FILE        the decisions FILE holds taken in place of drawn
 //! ```
+//!
+//! The tests run under this mode, which `REXX_SWITCH_MODE` selects with the
+//! settings above. It is outside the API the user guide promises: any release
+//! may change it.
+
+pub use crate::invocation::SwitchMode;
 
 use correxxt_cast::{CastFrom, CastLossy};
 use std::collections::{BTreeSet, VecDeque};
