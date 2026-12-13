@@ -2069,10 +2069,15 @@ impl Raised {
         ))
     }
 
-    /// The traceback line of an internal package routine called under an
-    /// external binding (r[dir.routine.external.traceback]).
+    /// 101.27, correxxt's own: the traceback line of an internal package
+    /// routine called under an external binding
+    /// (r[dir.routine.external.traceback]), laid out as
+    /// [`Raised::compiled_routine_line`]'s.
     pub(crate) fn external_routine_line(name: &[u8]) -> Vec<u8> {
-        built_in_frame_line([b"Compiled routine \"".as_slice(), name, b"\"."].concat())
+        built_in_frame_line(message_text(
+            correxxt_inventory::errors::E101_27,
+            [name.to_vec()],
+        ))
     }
 
     /// 101.20: the traceback line of a built-in method, laid out as

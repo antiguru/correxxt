@@ -68,7 +68,7 @@ int main()
     const char *eol = strchr(version, '\n');
     printf("version %.*s\n", (int)(eol ? eol - version : strlen(version)), version);
     RexxFreeMemory(version);
-    int codes[] = {3001, 35929, 40001, 0, 3, 99999, 999013};
+    int codes[] = {3001, 35929, 40001, 0, 3, 99999, 999013, 101027};
     for (int code : codes)
     {
         const char *m = RexxGetErrorMessage(code);

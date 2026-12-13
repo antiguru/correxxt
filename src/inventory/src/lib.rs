@@ -11,7 +11,9 @@
 //! A text has no tab and no line break. The build checks every file: its
 //! name is the major of each of its rows, each code is in `errors.tsv`, no
 //! code has two texts, every code has one, and no text uses an insert
-//! outside the rendered set. [`errors::MESSAGES`] carries these texts.
+//! outside the rendered set. [`errors::MESSAGES`] carries these texts. Its
+//! last rows are correxxt's own messages, under codes ooRexx's catalogue does
+//! not have; each has message number [`errors::OWN_MESSAGE_NUMBER`].
 //!
 //! This crate is a part of correxxt. A program that runs Rexx starts at the
 //! [`correxxt`](https://docs.rs/correxxt) crate, which also maps the other

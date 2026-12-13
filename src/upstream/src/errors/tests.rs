@@ -86,6 +86,33 @@ fn errors_parse_synthetic() {
 }
 
 #[test]
+fn correxxt_own_messages_follow_the_catalogue() {
+    let table = Table::parse(SYNTHETIC);
+    let own = &table.rows[table.rows.len() - OWN_MESSAGES.len()..];
+    for (row, message) in own.iter().zip(OWN_MESSAGES) {
+        assert_eq!((row.major, row.sub), (message.major, message.sub));
+        assert_eq!(row.symbol, message.symbol);
+        assert_eq!(row.number, OWN_MESSAGE_NUMBER);
+        assert_eq!(row.inserts, message.inserts);
+        assert_eq!(row.rendered, (1..=message.inserts).collect::<Vec<_>>());
+    }
+}
+
+#[test]
+#[should_panic(expected = "correxxt's own")]
+fn a_catalogue_code_correxxt_took_is_refused() {
+    let own = &OWN_MESSAGES[0];
+    let message = Message {
+        major: own.major,
+        sub: own.sub,
+        number: 1,
+        symbol: "Error_Catalogued".to_string(),
+        text: "Catalogued.".to_string(),
+    };
+    Table::from_messages(&[message]);
+}
+
+#[test]
 fn errors_table_survives_its_text() {
     let table = Table::parse(SYNTHETIC);
     let text = table.to_tsv("0123abc");

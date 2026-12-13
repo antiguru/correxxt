@@ -127,10 +127,13 @@ fn rexx_message(number: i32) -> Option<&'static str> {
 }
 
 /// The message `Message_map_table` maps the message number `number` to.
+/// correxxt's own messages carry number 0 and are not mapped.
 pub(crate) fn mapped_message(number: i32) -> Option<&'static correxxt_inventory::errors::Message> {
-    correxxt_inventory::errors::MESSAGES
-        .iter()
-        .find(|message| message.major < MAPPED_MAJOR_LIMIT && i32::from(message.number) == number)
+    correxxt_inventory::errors::MESSAGES.iter().find(|message| {
+        message.major < MAPPED_MAJOR_LIMIT
+            && message.number != correxxt_inventory::errors::OWN_MESSAGE_NUMBER
+            && i32::from(message.number) == number
+    })
 }
 
 /// Where message formatting reads its substitution values.
