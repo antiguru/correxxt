@@ -1989,3 +1989,11 @@ until a command has been answered, as the rxsock book says. ooRexx leaves the
 attribute unset, so that it answers its own name
 ([rule](r:rxsock.smtp.deviation.216)). Ruled by the owner on 2026-12-11
 (#1550).
+
+## 217. SockGetHostId examines the last interface
+
+`SockGetHostId` of the `rxsock` library examines every entry of the interface
+list. ooRexx never examines the last entry, so where the only address outside
+the loopback range is there, it does not find it and answers an address that no
+interface has ([rule](r:rxsock.sockets.deviation.217)). Ruled by the owner on
+2026-12-11 (#1548).

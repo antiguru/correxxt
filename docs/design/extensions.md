@@ -136,7 +136,7 @@ IPv4 only; a socket is its descriptor number.
   closed socket, a send the count it sent where it sent any and as for a closed socket where
   not, and a receive end-of-stream.
 * `SockSelect` rewrites each participating stem to its ready sockets in order.
-* `SockGetHostId` skips the last interface in the list, as ooRexx does.
+* `SockGetHostId` examines every interface, the last included (Deviation 217).
 * The interpreter's own descriptors sit at 1000 and above (`correxxt_rxapi::reserved`); rxsock and
   rxunixsys answer errno 9 for them, as for a closed descriptor.
 

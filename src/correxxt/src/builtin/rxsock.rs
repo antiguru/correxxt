@@ -1623,9 +1623,8 @@ pub(crate) fn get_host_name(interp: &mut Interp, args: &[Option<ObjRef>]) -> Res
 }
 
 /// `SockGetHostId()`: the first interface address, in interface-list order,
-/// whose text does not begin `127`, the last interface never examined, as
-/// ooRexx does; 40.1 where none qualifies, `0.0.0.0` where the list cannot be
-/// read.
+/// whose text does not begin `127`; 40.1 where none qualifies, `0.0.0.0` where
+/// the list cannot be read.
 #[cfg(unix)]
 pub(crate) fn get_host_id(interp: &mut Interp, args: &[Option<ObjRef>]) -> Result<ObjRef> {
     check_arity(args, 0)?;
@@ -1647,11 +1646,12 @@ pub(crate) fn get_host_id(interp: &mut Interp, args: &[Option<ObjRef>]) -> Resul
 }
 
 /// [`get_host_id`]'s choice among the interfaces' IPv4 `addresses`, in list
-/// order: the first whose text does not begin `127`, the last never examined.
+/// order: the first whose text does not begin `127`.
 #[cfg(unix)]
 fn host_id(addresses: &[Ipv4Addr]) -> Option<String> {
-    let examined = addresses.len().saturating_sub(1);
-    addresses[..examined]
+    // Every interface is examined, the last included
+    // (`r[rxsock.sockets.deviation.217]`).
+    addresses
         .iter()
         .map(Ipv4Addr::to_string)
         .find(|text| !text.starts_with("127"))
@@ -2307,19 +2307,23 @@ mod tests {
     use super::{EAGAIN, blocks, host_id, try_accept, with_socket};
 
     /// `SockGetHostId` answers the first address not beginning `127`, and
-    /// never examines the last interface, so an address there alone is not
-    /// found.
+    /// examines every interface, so an address on the last one alone is found.
+    // spec: rxsock.sockets.host rxsock.sockets.deviation.217
     #[test]
-    fn the_host_id_skips_loopback_and_never_examines_the_last_interface() {
+    fn the_host_id_skips_loopback_and_examines_the_last_interface() {
         let lo = Ipv4Addr::new(127, 0, 0, 1);
         let a = Ipv4Addr::new(10, 0, 0, 5);
         let b = Ipv4Addr::new(192, 168, 1, 2);
         assert_eq!(host_id(&[lo, a, b]).as_deref(), Some("10.0.0.5"));
         assert_eq!(host_id(&[a, b]).as_deref(), Some("10.0.0.5"));
-        assert_eq!(host_id(&[lo, a]), None);
-        assert_eq!(host_id(&[a]), None);
+        assert_eq!(host_id(&[lo, a]).as_deref(), Some("10.0.0.5"));
+        assert_eq!(host_id(&[a]).as_deref(), Some("10.0.0.5"));
         assert_eq!(host_id(&[]), None);
-        assert_eq!(host_id(&[lo, Ipv4Addr::new(127, 9, 9, 9), a]), None);
+        assert_eq!(host_id(&[lo]), None);
+        assert_eq!(
+            host_id(&[lo, Ipv4Addr::new(127, 9, 9, 9), a]).as_deref(),
+            Some("10.0.0.5")
+        );
     }
 
     /// A blocking listening socket whose connection another accept took is
