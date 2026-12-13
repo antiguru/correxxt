@@ -138,7 +138,7 @@ counts as a major one, as Cargo reads it.
 ## Known limits
 
 - Deeply nested calls raise `SYNTAX 11.1`. The implementation caps live call
-  activations at about ten thousand, and available control-stack space can
+  activations at a hundred thousand, and available control-stack space can
   cause the condition earlier.
   [Nesting](../spec/src/expressions/index.md#nesting)
 - The supported platforms are the ones CI tests: Linux on x86-64 and 32-bit
