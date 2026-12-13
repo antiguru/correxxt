@@ -1,8 +1,9 @@
 //! A read that blocks holds every activity (Deviations 13 and 16). Each test
 //! runs `rexx` as a process of its own, starts an activity that counts about
-//! a hundred times a second, and has its main activity read a line that this
-//! test writes a second later. The program prints the line, how far the count
-//! went during the read and whether the read waited.
+//! a hundred times a second, and has its main activity write the file
+//! `reading` and then read a line that this test writes a second after it sees
+//! that file. The program prints the line, how far the count went during the
+//! read and whether the read waited.
 
 #![cfg(unix)]
 #![expect(
@@ -12,8 +13,8 @@
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
 
 /// The program, with `read` as the clause that reads the line into `line`.
 fn program(read: &str) -> String {
@@ -23,6 +24,7 @@ fn program(read: &str) -> String {
          .counter~new~start('run')\n\
          do while .local~n = 0; call syssleep 0.01; end\n\
          a = .local~n\n\
+         call lineout 'reading', 'x'; call lineout 'reading'\n\
          call time 'R'\n\
          {read}\n\
          e = time('E')\n\
@@ -48,16 +50,37 @@ fn fixture(name: &str, source: &str) -> PathBuf {
     dir
 }
 
+/// Starts `rexx` on the fixture in `dir` with `stdin`, and returns it once it
+/// has written the file `reading`, just before its read.
+fn started(dir: &Path, stdin: Stdio) -> Child {
+    let child = Command::new(env!("CARGO_BIN_EXE_rexx"))
+        .arg("p.rex")
+        .current_dir(dir)
+        .stdin(stdin)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("rexx starts");
+    let marker = dir.join("reading");
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while std::fs::read(&marker).map_or(true, |text| text.is_empty()) {
+        assert!(Instant::now() < deadline, "rexx never reached its read");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    child
+}
+
 /// How far the count went during the read, from the program's output, after
 /// checking the line it read and that the read waited.
-fn counted(output: &std::process::Output) -> u64 {
+fn counted(child: Child) -> u64 {
+    let output = child.wait_with_output().expect("rexx ends");
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(output.status.success(), "{output:?}");
-    let rest = stdout
+    let count = stdout
         .strip_prefix("[hello] ")
         .and_then(|rest| rest.strip_suffix(" 1\n"))
         .unwrap_or_else(|| panic!("unexpected output {stdout:?}"));
-    rest.parse().expect("a count")
+    count.parse().expect("a count")
 }
 
 /// While the main activity reads the default input stream, the counting
@@ -66,21 +89,13 @@ fn counted(output: &std::process::Output) -> u64 {
 #[test]
 fn reading_the_default_input_stream_holds_every_activity() {
     let dir = fixture("blocking-read-stdin", &program("parse pull line"));
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rexx"))
-        .arg("p.rex")
-        .current_dir(&dir)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .expect("rexx starts");
+    let mut child = started(&dir, Stdio::piped());
     let mut stdin = child.stdin.take().expect("a piped stdin");
     std::thread::sleep(Duration::from_secs(1));
     stdin.write_all(b"hello\n").expect("the line written");
     drop(stdin);
-    let output = child.wait_with_output().expect("rexx ends");
+    let count = counted(child);
     let _ = std::fs::remove_dir_all(&dir);
-    let count = counted(&output);
     assert!(count < 10, "the count went {count} during the read");
 }
 
@@ -95,24 +110,16 @@ fn a_blocked_stream_builtin_holds_every_activity() {
         .status()
         .expect("mkfifo runs");
     assert!(made.success(), "mkfifo failed");
-    let fifo = dir.join("f");
-    let writer = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_secs(1));
-        // Opening for writing waits until the program opens the FIFO to read.
-        let mut file = std::fs::OpenOptions::new()
-            .write(true)
-            .open(&fifo)
-            .expect("the FIFO opened to write");
-        file.write_all(b"hello\n").expect("the line written");
-    });
-    let output = Command::new(env!("CARGO_BIN_EXE_rexx"))
-        .arg("p.rex")
-        .current_dir(&dir)
-        .stdin(Stdio::null())
-        .output()
-        .expect("rexx runs");
-    writer.join().expect("the writer ends");
+    let child = started(&dir, Stdio::null());
+    std::thread::sleep(Duration::from_secs(1));
+    // Opening for writing waits until the program has opened the FIFO to read.
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .open(dir.join("f"))
+        .expect("the FIFO opened to write");
+    file.write_all(b"hello\n").expect("the line written");
+    drop(file);
+    let count = counted(child);
     let _ = std::fs::remove_dir_all(&dir);
-    let count = counted(&output);
     assert!(count < 10, "the count went {count} during the read");
 }
