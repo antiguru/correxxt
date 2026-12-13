@@ -154,3 +154,29 @@ fn a_standard_output_closed_at_start_is_dev_null() {
     assert_eq!(output.status.code(), Some(0), "{stderr}");
     assert_eq!(stderr, "0 READY:\n");
 }
+
+/// A standard error closed when `rexx` starts is `/dev/null` here too, so a
+/// write answers `0` and the stream `READY:`, where the oracle answers
+/// `1 ERROR:9 Bad file descriptor`.
+// spec: bif.lineout.deviation.73
+#[test]
+fn a_standard_error_closed_at_start_is_dev_null() {
+    let (dir, path) = program(
+        "error-closed-at-start",
+        "r = lineout('STDERR', 'a'); s = stream('STDERR', 'd')\n\
+         call lineout 'STDOUT', r s\n",
+    );
+    let output = Command::new("/bin/sh")
+        .arg("-c")
+        .arg("exec \"$REXX\" \"$PROG\" 2>&-")
+        .env("REXX", env!("CARGO_BIN_EXE_rexx"))
+        .env("PROG", &path)
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .output()
+        .expect("sh runs");
+    let _ = std::fs::remove_dir_all(&dir);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert_eq!(output.status.code(), Some(0), "{stdout}");
+    assert_eq!(stdout, "0 READY:\n");
+}

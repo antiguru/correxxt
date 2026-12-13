@@ -568,8 +568,8 @@ name unless one was set, and raises NOSTRING for it in most positions.
 
 ## 73. A standard descriptor closed at start
 
-A standard descriptor closed when the interpreter starts is open on
-`/dev/null`, so writes to it succeed. In ooRexx they fail with `ERROR:9`
+A standard output or standard error closed when the interpreter starts is
+open on `/dev/null`, so writes to it succeed. In ooRexx they fail with `ERROR:9`
 ([rule](r:bif.lineout.deviation.73)).
 
 ## 74. APPEND on a write-only file

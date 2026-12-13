@@ -432,11 +432,11 @@ call sysfiledelete f
 ```
 
 r[bif.lineout.deviation.73]
-A standard output that is closed when the interpreter starts is open on
-`/dev/null`, so a LINEOUT to it answers 0 and the stream is `READY:`. In
-ooRexx the write answers 1 and the stream is `ERROR:9` ([Deviation
+A standard output or standard error that is closed when the interpreter
+starts is open on `/dev/null`, so a LINEOUT to it answers 0 and the stream is
+`READY:`. In ooRexx the write answers 1 and the stream is `ERROR:9` ([Deviation
 73](../deviations.md#73-a-standard-descriptor-closed-at-start)). The examples
-of this book run with a standard output open, so a test shows this.
+of this book run with both open, so tests show this.
 
 r[bif.lineout.deviation.82]
 A LINEOUT that closes a FIFO, which this program opened by writing to it,
