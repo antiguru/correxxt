@@ -2,7 +2,7 @@
 element: "Activities"
 kind: concept
 rexxref: "Concurrency; Concurrency > Early Reply; Concurrency > Message Objects"
-deviations: [18, 20, 67]
+deviations: [13, 16, 18, 20, 67]
 ---
 
 # Activities
@@ -812,6 +812,20 @@ waited and passed opened
 > second message ran while it waited.
 
 ## Deviations
+
+r[conc.activities.deviation.13]
+While an activity waits to read a line from the default input stream, as a
+PARSE PULL does when the queue is empty, no other activity runs a clause, even
+one whose wait has ended; they go on once the read returns. In ooRexx the other activities run during the
+read ([Deviation 13](../deviations.md#13-reading-the-default-input-stream)).
+The examples of this book have no input to wait for, so a test shows this.
+
+r[conc.activities.deviation.16]
+While a stream builtin waits, such as a LINEIN of a FIFO that no writer has
+written to yet, no other activity runs a clause either; they go on once it
+returns. In ooRexx the other activities run during the wait ([Deviation
+16](../deviations.md#16-blocking-operations-hold-every-activity)). A test shows
+this, since the wait needs a writer outside the program.
 
 r[conc.activities.deviation.18]
 Two activities that each busy-wait inside nested constructs, such as
