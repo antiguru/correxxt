@@ -1143,7 +1143,7 @@ fn deviations_match_rules_and_the_table() {
 /// The active Deviations that still lack a spec rule, a model and a witness, while #1566 adds
 /// their checks. Remove a number once its check lands; no number may be added.
 const AWAITING_CHECKS: &[u32] = &[
-    12, 13, 16, 17, 22, 23, 24, 27, 67, 73, 80, 82, 85, 91, 92, 95, 185,
+    12, 13, 16, 17, 22, 23, 24, 27, 67, 73, 82, 85, 91, 92, 95, 185,
 ];
 
 /// Every active Deviation is checked by something that would catch drift: a spec rule whose ID
@@ -1174,6 +1174,12 @@ fn every_active_deviation_is_checked() {
             problems.push(format!(
                 "Deviation {number} has no rule ending `.deviation.{number}`, no model and no \
                  witness, and is not marked untestable"
+            ));
+        } else if checked && AWAITING_CHECKS.contains(number) {
+            // A check that lands elsewhere must take the number off the list, or the list
+            // stops saying which Deviations are still unchecked.
+            problems.push(format!(
+                "Deviation {number} is checked now; remove it from AWAITING_CHECKS"
             ));
         }
     }
