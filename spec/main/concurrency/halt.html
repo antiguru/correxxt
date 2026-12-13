@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="halt-and-program-end"><a class="header" href="#halt-and-program-end">Halt and program end</a></h1>
 <p class="references">rexxref: Concurrency; Builtin Classes &gt; Fundamental Classes &gt; Message Class &gt; halt; Objects and Classes &gt; Object Destruction and Uninitialization</p>
-<p class="deviations">Deviations: D10, D21, D162</p>
+<p class="deviations">Deviations: D10, D12, D21, D162</p>
 <p>This page specifies three things that reach an activity from outside its own
 clauses: a HALT that another activity or the host asks for, the end of the
 main program while other activities still run, and the message <code>UNINIT</code> that
@@ -1370,6 +1370,18 @@ its flag: the wait for its result is not one that the signal ended. In
 ooRexx that program writes its first line and then waits for ever for the
 result of the first message.</p>
 </blockquote>
+<div class="rule" id="r-conc.halt.deviation.12"><a href="#r-conc.halt.deviation.12">[conc.halt.deviation.12]</a></div>
+<p>A HALT that a signal asks for while the program waits for a command whose
+output or error is redirected ends that wait as it ends the wait for any
+command (<a href="#r-conc.halt.deviation.10">the rule above</a>): <code>RC</code> is <code>-4</code>, the
+target keeps the lines the command wrote before, and
+the clause takes the HALT, as <code>4.1</code> where nothing traps it. A condition that
+the target raised while taking a line is dropped, and the HALT is the one
+taken. A redirected command that a method of the target runs is ended alone,
+and the HALT is taken at the clause that waits for the outer command once that
+command has ended. ooRexx raises <code>98.923</code> for the interrupted read of the
+command's output instead (<a href="../deviations.html#12-reads-a-halt-does-not-end">Deviation
+12</a>).</p>
 <div class="rule" id="r-conc.halt.deviation.21"><a href="#r-conc.halt.deviation.21">[conc.halt.deviation.21]</a></div>
 <p>The program does not wait for an activity that an <code>UNINIT</code> method starts when
 the interpreter sends it at the end of the main program: a message that the

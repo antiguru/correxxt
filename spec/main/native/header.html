@@ -175,6 +175,7 @@
                     <main>
                         <h1 id="the-header-files"><a class="header" href="#the-header-files">The header files</a></h1>
 <p class="references">rexxref: Rexx C++ Application Programming Interfaces</p>
+<p class="deviations">Deviations: D185</p>
 <p>A native library, and a program that embeds the interpreter, is compiled
 against the header files that come with the interpreter, in the directory
 <code>include/</code> of this repository. This page states what those files declare
@@ -667,6 +668,17 @@ Each is an expression.</p>
 null object reference and <code>NO_CSTRING</code> the null <code>CSTRING</code>, both <code>NULL</code>;
 <code>CONSTANT_STRING</code> is another name of <code>CSTRING</code> and <code>CONSTANT_RXSTRING</code> of
 <code>CONSTRXSTRING</code>.</p>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-native.header.deviation.185"><a href="#r-native.header.deviation.185">[native.header.deviation.185]</a></div>
+<p><code>RexxAddMacro</code> and <code>RexxReorderMacro</code> take only the search positions
+<code>RXMACRO_SEARCH_BEFORE</code> and <code>RXMACRO_SEARCH_AFTER</code>. Any other position answers
+<code>RXMACRO_INVALID_POSITION</code> and changes nothing: a macro of that name keeps its
+position, and no macro is added. <code>RexxAddMacro</code> answers so
+before it looks for the file. A macrospace file that holds a macro of any
+other position loads as a file cut short just before that macro does, with the
+macros before it, so <code>RexxQueryMacro</code> answers only <code>RXMACRO_SEARCH_BEFORE</code> or
+<code>RXMACRO_SEARCH_AFTER</code> for a macro it finds (<a href="../deviations.html#185-a-macros-search-position">Deviation
+185</a>).</p>
 
                     </main>
 

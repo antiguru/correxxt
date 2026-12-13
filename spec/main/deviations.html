@@ -253,7 +253,8 @@ ooRexx the child inherits SIGPIPE ignored, so a pipeline such as
 <p>A halt ends the wait for a command and for a read of the default input
 stream, but not a read of another stream; the halt is taken when that read
 returns. For a redirected command interrupted by a signal, ooRexx raises
-<code>98.923</code>, while correxxt keeps the output so far and raises <code>4.1</code>.</p>
+<code>98.923</code>, while correxxt keeps the output so far and raises <code>4.1</code>
+(<a href="concurrency/halt.html#r-conc.halt.deviation.12">rule</a>).</p>
 <h2 id="13-reading-the-default-input-stream"><a class="header" href="#13-reading-the-default-input-stream">13. Reading the default input stream</a></h2>
 <p>While one activity reads the default input stream, every other activity
 waits; in ooRexx they keep running. A halt during the read therefore misses an
@@ -567,7 +568,7 @@ the program's name. ooRexx reports that frame's name as the null string.</p>
 <h2 id="67-the-line-a-started-messages-error-names"><a class="header" href="#67-the-line-a-started-messages-error-names">67. The line a started message's error names</a></h2>
 <p>The error report of a started message names the line that raised the
 condition. ooRexx's report races with the waiter's re-raise and often names
-the waiter's line.</p>
+the waiter's line (<a href="concurrency/activities.html#r-conc.activities.deviation.67">rule</a>).</p>
 <h2 id="68-unknown-of-a-stem-subclass"><a class="header" href="#68-unknown-of-a-stem-subclass">68. UNKNOWN of a Stem subclass</a></h2>
 <p>A Stem subclass's own UNKNOWN method runs. ooRexx forwards the message to the
 stem's value and raises <code>97.1</code>.</p>
@@ -657,7 +658,8 @@ integer, a string of at most 7 bytes or <code>.nil</code> (Deviation 95), is tha
 value in every instance.
 ooRexx keeps the objects of every instance in a process in one space, so an
 extension that holds an object it got from one instance, as BSF4ooRexx does
-for the objects it hands to Java, can use it from any other.</p>
+for the objects it hands to Java, can use it from any other
+(<a href="environment/objects.html#r-env.objects.deviation.85">rule</a>).</p>
 <h2 id="86-the-api-daemon"><a class="header" href="#86-the-api-daemon">86. The API daemon</a></h2>
 <p>The rxapi daemon starts only when a program first needs it, and prints its
 own messages. ooRexx starts it with every interpreter.</p>
@@ -701,7 +703,8 @@ an empty array for text that contains only spaces or tabs.
 ooRexx also performs shell expansions, including command substitution.</p>
 <h2 id="91-a-command-whose-child-was-already-reaped"><a class="header" href="#91-a-command-whose-child-was-already-reaped">91. A command whose child was already reaped</a></h2>
 <p>A command whose process was reaped before the wait answers RC -10 as an
-ERROR. ooRexx answers an unpredictable negative value.</p>
+ERROR. ooRexx answers an unpredictable negative value, or 0
+(<a href="environment/commands.html#r-env.commands.rc.deviation.91">rule</a>).</p>
 <h2 id="92-the-interpreters-own-descriptors"><a class="header" href="#92-the-interpreters-own-descriptors">92. The interpreter's own descriptors</a></h2>
 <p>The interpreter's own descriptors are numbered 1000 or above, and rxsock and
 SysClose calls answer EBADF for them. In ooRexx a program can close them.</p>
@@ -723,7 +726,8 @@ always names it. A reference whose object has since been collected ends
 the program with exit code 120 and a message that the handle names no live
 object. The API does not define such a use; ooRexx may reach the object that
 replaced it. An address that is no reference at all may read as such a carried
-value rather than be refused; ooRexx does not define that use either.</p>
+value rather than be refused; ooRexx does not define that use either
+(<a href="native/calls.html#r-native.calls.deviation.95">rule</a>).</p>
 <h2 id="96-version-and-library-banners"><a class="header" href="#96-version-and-library-banners">96. Version and library banners</a></h2>
 <p>The version banner (<code>rexx -v</code>, <code>rexxc</code>, and what <code>RexxGetVersionInformation</code>
 returns) names correxxt, its version, the ooRexx version it follows and its
@@ -1467,7 +1471,8 @@ return code of 0, and its <code>RexxQueryMacro</code> answers the stored positio
 an <code>unsigned short</code>, so a macro added at 65537 reads back as 1. A position other
 than 1 or 2 names no place in the search for a routine, so such a macro is
 reported as present but no call finds it. The RexxUtil functions take <code>B</code> and
-<code>A</code> only, on both interpreters. Accepted by the owner on 2026-11-26 (#1056).</p>
+<code>A</code> only, on both interpreters (<a href="native/header.html#r-native.header.deviation.185">rule</a>).
+Accepted by the owner on 2026-11-26 (#1056).</p>
 <h2 id="186-experimental-language-features"><a class="header" href="#186-experimental-language-features">186. Experimental language features</a></h2>
 <p>On a nightly build, <code>::OPTIONS EXPERIMENTAL</code> with the name of an experimental
 language feature is accepted, and the package means what the feature's page in

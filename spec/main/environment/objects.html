@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="environment-objects"><a class="header" href="#environment-objects">Environment objects</a></h1>
 <p class="references">rexxref: Rexx Runtime Objects; Rexx Runtime Objects &gt; The Environment Directory (.ENVIRONMENT); Rexx Runtime Objects &gt; The Local Directory (.LOCAL); Rexx Runtime Objects &gt; The Input Monitor (.INPUT); Rexx Runtime Objects &gt; The Output Monitor (.OUTPUT); Rexx Runtime Objects &gt; The Error Monitor (.ERROR); Rexx Runtime Objects &gt; The Trace Output Monitor (.TRACEOUTPUT); Rexx Runtime Objects &gt; The Debug Input Monitor (.DEBUGINPUT); Rexx Runtime Objects &gt; The STDIN Stream (.STDIN); Rexx Runtime Objects &gt; The STDOUT Stream (.STDOUT); Rexx Runtime Objects &gt; The STDERR Stream (.STDERR); Rexx Runtime Objects &gt; The STDQUE Queue (.STDQUE); Rexx Runtime Objects &gt; The SYSCARGS Array (.SYSCARGS); Rexx Runtime Objects &gt; The ENDOFLINE Constant (.ENDOFLINE); Rexx Runtime Objects &gt; The NIL Object (.NIL); Rexx Runtime Objects &gt; The TRUE Constant (.TRUE); Rexx Runtime Objects &gt; The FALSE Constant (.FALSE); Rexx Runtime Objects &gt; The RexxInfo Object (.RexxInfo); Rexx Runtime Objects &gt; The Rexx Context (.CONTEXT); Rexx Runtime Objects &gt; The Line Number (.LINE)</p>
-<p class="deviations">Deviations: D144</p>
+<p class="deviations">Deviations: D85, D144</p>
 <p>A program reaches the objects that the language provides through environment
 symbols: a period followed by a name, such as <code>.output</code>, <code>.true</code> or <code>.array</code>.
 The value of such a symbol is found by a lookup that this page specifies:
@@ -1084,6 +1084,17 @@ two
 three
 </code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-env.objects.deviation.85"><a href="#r-env.objects.deviation.85">[env.objects.deviation.85]</a></div>
+<p>Each interpreter instance that a host creates through the native API has its
+own <code>.environment</code>, as it has its own <code>.local</code>: an entry one instance puts in
+its <code>.environment</code> is not in another's. Each instance also has its own
+objects. A reference to an object of one instance names nothing in another: a
+message sent to it there answers <code>NULLOBJECT</code> and raises nothing, and passed
+there as an argument to a program it is omitted. A reference that carries its
+value, an integer, a string of at most 7 bytes or <code>.nil</code>, is that value in
+every instance. ooRexx shares one <code>.environment</code> and one space of objects
+between every instance in a process (<a href="../deviations.html#85-environment-per-interpreter">Deviation
+85</a>).</p>
 <div class="rule" id="r-env.objects.deviation.144"><a href="#r-env.objects.deviation.144">[env.objects.deviation.144]</a></div>
 <p>LINES in normal mode answers 1 for every answer of the object it sends <code>LINES</code>
 to that does not equal zero as a number: one that is not a number, such as

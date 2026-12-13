@@ -174,7 +174,7 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="native-routines-and-methods"><a class="header" href="#native-routines-and-methods">Native routines and methods</a></h1>
-<p class="deviations">Deviations: D173</p>
+<p class="deviations">Deviations: D95, D173</p>
 <p>A routine or method of a library with a package entry declares the types of
 its arguments and of its result. The interpreter converts each argument to its
 type before the code runs, and converts the result back to a Rexx object after
@@ -1409,6 +1409,17 @@ say o~peek o~speek o~oget('V') o~soget('V') o~oget('W')
 <pre><code class="language-output">1 MSG N2ZQBASE
 1 2 1 2 (unset)
 </code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-native.calls.deviation.95"><a href="#r-native.calls.deviation.95">[native.calls.deviation.95]</a></div>
+<p>An object reference that a native routine or method received or made in one
+call, and that the library keeps and uses in a later call, names the same
+object for as long as the object exists. A reference that carries its value,
+an integer, a string of at most 7 bytes or <code>.nil</code>, names that value in any
+later call. A reference whose object has been collected since ends the program
+with exit code <code>120</code> and a message on the standard error that a handle names no
+live object. The API does not define such a use, and ooRexx may reach the
+object that took the collected one's place (<a href="../deviations.html#95-a-native-handle-used-after-its-object-is-collected">Deviation
+95</a>).</p>
 
                     </main>
 

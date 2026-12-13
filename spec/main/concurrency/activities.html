@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="activities"><a class="header" href="#activities">Activities</a></h1>
 <p class="references">rexxref: Concurrency; Concurrency &gt; Early Reply; Concurrency &gt; Message Objects</p>
-<p class="deviations">Deviations: D18, D20</p>
+<p class="deviations">Deviations: D18, D20, D67</p>
 <p>A program is run by an activity: a thread of control that runs the clauses of
 the program one after another, keeps the calls it has made, each with the
 variables that the rules of its call give it. A program starts with one
@@ -1040,6 +1040,13 @@ call sysfiledelete 'a7zqself.rex'
 <pre><code class="language-output">rc 120
 running
 </code></pre>
+<div class="rule" id="r-conc.activities.deviation.67"><a href="#r-conc.activities.deviation.67">[conc.activities.deviation.67]</a></div>
+<p>An error that ends a started message and that nothing traps is reported by the
+message's activity with the line that raised it, and again by the activity
+that asks for the <a href="../classes/message.html#r-class.message.result"><code>result</code></a>, at its own clause that
+asks, with the traceback of where it was raised. ooRexx's first report races
+with that second raise, and often names the line of the clause that asks
+(<a href="../deviations.html#67-the-line-a-started-messages-error-names">Deviation 67</a>).</p>
 
                     </main>
 
