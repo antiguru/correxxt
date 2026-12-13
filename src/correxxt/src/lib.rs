@@ -513,7 +513,17 @@ fn ends_a_line(bytes: &[u8]) -> bool {
 }
 
 /// What one interpreter run produced.
+///
+/// Marked `#[non_exhaustive]` so that a release can add a field without
+/// breaking code that reads it; build one outside this crate with
+/// [`Outcome::new`]:
+///
+/// ```compile_fail,E0639
+/// let base = correxxt::Outcome::new(0, Vec::new(), Vec::new());
+/// let outcome = correxxt::Outcome { exit_code: 1, ..base };
+/// ```
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Outcome {
     pub exit_code: i32,
     /// The string the program returned or exited with, `None` for none.
@@ -567,9 +577,53 @@ pub struct SharingReport {
 #[cfg(feature = "sharing")]
 pub use correxxt_core::SharingCount;
 
+impl Outcome {
+    /// The outcome of a run that ended with `exit_code` and wrote `stdout`
+    /// and `stderr`, returning nothing, with every count empty: what a host
+    /// that ends a run itself answers, such as a watchdog that stops waiting
+    /// for one.
+    ///
+    /// ```
+    /// let outcome = correxxt::Outcome::new(124, Vec::new(), b"gave up\n".to_vec());
+    /// assert_eq!(outcome.exit_code, 124);
+    /// assert_eq!(outcome.result, None);
+    /// assert_eq!(outcome.stack.max_depth, 0);
+    /// ```
+    pub fn new(exit_code: i32, stdout: Vec<u8>, stderr: Vec<u8>) -> Outcome {
+        Outcome {
+            exit_code,
+            result: None,
+            error: None,
+            stdout,
+            stderr,
+            stack: StackSpan::default(),
+            collections: 0,
+            #[cfg(test)]
+            peak_body_bytes: 0,
+            #[cfg(test)]
+            failure_level_roots: 0,
+            chunks_refused: 0,
+            sim: None,
+            #[cfg(feature = "pinning")]
+            pinning: PinReport::default(),
+            #[cfg(feature = "sharing")]
+            sharing: SharingReport::default(),
+        }
+    }
+}
+
 /// How many call and send levels were in flight at once, at most, and how
 /// much stack the chain that reached that many took.
+///
+/// Marked `#[non_exhaustive]` so that a release can add a measure without
+/// breaking code that reads these; outside this crate, start from
+/// `StackSpan::default()`:
+///
+/// ```compile_fail,E0639
+/// let span = correxxt::StackSpan { max_depth: 0, bytes: 0 };
+/// ```
 #[derive(Copy, Clone, Debug, Default)]
+#[non_exhaustive]
 pub struct StackSpan {
     /// The most call and send levels the run had in flight at once.
     pub max_depth: usize,
@@ -4944,52 +4998,24 @@ fn parse_failure_outcome(path: &[u8], rejected: &correxxt_parse::Rejected) -> Ou
         text,
         indent: 0,
     }];
+    let stderr = raised.report(&ClauseSite {
+        path,
+        sites: &sites,
+    });
     Outcome {
-        exit_code: raised.exit_code(),
-        result: None,
         error: Some(i32::from(raised.number)),
-        stdout: Vec::new(),
-        stderr: raised.report(&ClauseSite {
-            path,
-            sites: &sites,
-        }),
-        stack: StackSpan::default(),
-        collections: 0,
-        #[cfg(test)]
-        peak_body_bytes: 0,
-        #[cfg(test)]
-        failure_level_roots: 0,
-        chunks_refused: 0,
-        sim: None,
-        #[cfg(feature = "pinning")]
-        pinning: PinReport::default(),
-        #[cfg(feature = "sharing")]
-        sharing: SharingReport::default(),
+        ..Outcome::new(raised.exit_code(), Vec::new(), stderr)
     }
 }
 
 /// A simulated run refused before it starts, as the `rexx` command refuses a
 /// `REXX_SWITCH_MODE` it cannot read: `message` on standard error, status 2.
 fn switch_mode_refused(message: &str) -> Outcome {
-    Outcome {
-        exit_code: 2,
-        result: None,
-        error: None,
-        stdout: Vec::new(),
-        stderr: format!("rexx: REXX_SWITCH_MODE: {message}\n").into_bytes(),
-        stack: StackSpan::default(),
-        collections: 0,
-        #[cfg(test)]
-        peak_body_bytes: 0,
-        #[cfg(test)]
-        failure_level_roots: 0,
-        chunks_refused: 0,
-        sim: None,
-        #[cfg(feature = "pinning")]
-        pinning: PinReport::default(),
-        #[cfg(feature = "sharing")]
-        sharing: SharingReport::default(),
-    }
+    Outcome::new(
+        2,
+        Vec::new(),
+        format!("rexx: REXX_SWITCH_MODE: {message}\n").into_bytes(),
+    )
 }
 
 /// The outcome of a program file whose image cannot be restored: the
@@ -5000,23 +5026,8 @@ fn unrestorable_outcome(raised: Raised) -> Outcome {
     let number = i32::from(raised.number);
     let (stderr, exit_code) = launcher::positionless(raised);
     Outcome {
-        exit_code,
-        result: None,
         error: Some(number),
-        stdout: Vec::new(),
-        stderr,
-        stack: StackSpan::default(),
-        collections: 0,
-        #[cfg(test)]
-        peak_body_bytes: 0,
-        #[cfg(test)]
-        failure_level_roots: 0,
-        chunks_refused: 0,
-        sim: None,
-        #[cfg(feature = "pinning")]
-        pinning: PinReport::default(),
-        #[cfg(feature = "sharing")]
-        sharing: SharingReport::default(),
+        ..Outcome::new(exit_code, Vec::new(), stderr)
     }
 }
 
