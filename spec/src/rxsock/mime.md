@@ -1,6 +1,7 @@
 ---
 element: "mimepart"
 kind: class
+deviations: [218]
 ---
 
 # mimepart and mimemultipart
@@ -121,14 +122,15 @@ show: procedure
 ## A multipart
 
 r[rxsock.mime.multipart]
-`.mimemultipart~new` with no argument makes a multipart; what it does with an
-argument is unspecified. A multipart has the same five attributes as a part,
-with the type `multipart/mixed`, and a list of parts that starts empty. `addPart` takes one
-argument, which is required, and appends it to the list; it takes any instance
-of `mimepart` or of a subclass of it, and anything else, a `mimemultipart`
-included, raises `SYNTAX 93.948`. A `mimemultipart` is not a `mimepart`. Both
-classes and every instance of them answer `crlf` with a carriage return and a
-line feed.
+`.mimemultipart~new` takes an optional type, the whole content type, by
+default `multipart/mixed` ([the deviation rule](r:rxsock.mime.deviation.218)),
+and a second argument raises `SYNTAX 93.902`. A multipart has the same five
+attributes as a part, with that type, and a list of parts that starts empty.
+`addPart` takes one argument, which is required, and appends it to the list;
+it takes any instance of `mimepart` or of a subclass of it, and anything else,
+a `mimemultipart` included, raises `SYNTAX 93.948`. A `mimemultipart` is not a
+`mimepart`. Both classes and every instance of them answer `crlf` with a
+carriage return and a line feed.
 
 ```rexx
 m = .mimemultipart~new
@@ -141,6 +143,7 @@ say (.mimepart~crlf == '0d0a'x) (.mimemultipart~crlf == '0d0a'x) -
 call try "m~addPart('text')"
 call try "m~addPart(.mimemultipart~new)"
 call try "m~addPart()"
+call try ".mimemultipart~new('multipart/mixed', 'x')"
 exit
 try: procedure expose m
   signal on syntax
@@ -160,6 +163,7 @@ multipart/mixed [] [] [] []
 93.948
 93.948
 93.901
+93.902
 ```
 
 r[rxsock.mime.multipart.string]
@@ -237,4 +241,25 @@ show: procedure
 >Content-Type: ; boundary="B"
 >
 1 0
+```
+
+## Deviations
+
+r[rxsock.mime.deviation.218]
+`.mimemultipart~new` with a type makes a multipart of that type, as the rxsock
+book says. ooRexx takes no argument and raises `SYNTAX 93.902`, and prints
+that code in the example below ([Deviation 218](../deviations.md)).
+
+```rexx
+signal on syntax
+say .mimemultipart~new~type
+say .mimemultipart~new('multipart/alternative')~type
+exit
+syntax: say condition('o')~code
+::requires "mime.cls"
+```
+
+```output
+multipart/mixed
+multipart/alternative
 ```

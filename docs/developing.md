@@ -50,6 +50,10 @@ REXX_UPSTREAM=$PWD/third_party/ooRexx cargo run -p correxxt-upstream -- write
 differing rows, when a checked-in file differs. The `upstream interface` CI job runs it, so a
 bump without regeneration and a hand-edited row both fail.
 
+`errors.tsv` ends with correxxt's own messages, codes the pinned catalogue does not have. Each is
+listed in `OWN_MESSAGES` in `src/upstream/src/errors.rs`, has message number 0, and is not found
+by `RexxGetErrorMessage` or `SysGetMessage`. A new one is added there and the table regenerated.
+
 A fourth file, `corpus/docs/directive-options.txt`, is derived from `oodocs` and from the
 submodule's `parser/DirectiveParser.cpp`: `cargo run -p correxxt-extract --bin rexx-extract-docs`
 reads that source, so regenerating it needs the submodule. A regular build and test run do not.
