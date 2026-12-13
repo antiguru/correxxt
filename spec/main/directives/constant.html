@@ -396,9 +396,9 @@ say "prolog" / ::class k / ::constant a (undefined_xyz()) =&gt; 43.1
 ::class k / ::constant a (1)) =&gt; 21.913
 </code></pre>
 <div class="rule" id="r-dir.constant.expression.labels"><a href="#r-dir.constant.expression.labels">[dir.constant.expression.labels]</a></div>
-<p>No label is visible from an expression: a function call in it finds a routine,
-a built-in function or an external function, never a label of the main
-program or of a method, whose name is not found or names a routine of its own.</p>
+<p>A function call in an expression never finds a label, whether of the main
+program or of a method: the name finds a routine, a built-in function or an
+external function, or the call raises <code>43.1</code>.</p>
 <pre><code class="language-rexx">call try 'say "prolog"', 'lab: return "a label"', '::class k', -
   '::constant a (lab())'
 call try 'lab: return "a label"', '::routine lab', -
