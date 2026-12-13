@@ -904,6 +904,36 @@ gone~pos('ab') =&gt; 98.901
 gone~parse('ab') =&gt; 98.901
 gone~uninit =&gt; 91.999
 </code></pre>
+<div class="rule" id="r-class.regularexpression.nesting"><a href="#r-class.regularexpression.nesting">[class.regularexpression.nesting]</a></div>
+<p>A pattern may nest groups and alternatives 99999 levels deep, each <code>(</code> and
+each <code>|</code> being a level. A pattern that nests deeper raises <code>SYNTAX 5</code>, which
+is no compile error of the pattern: <code>parse</code> leaves the expression and <code>!POS</code>
+as they were, and <code>new</code> makes no expression. ooRexx runs out of stack and
+crashes on such a pattern, and already on one of about 50000 groups
+(<a href="../deviations.html#88-extension-calls-that-crash-oorexx">Deviation 88</a>).</p>
+<pre><code class="language-rexx">re = .RegularExpression~new('b')
+deep = copies('(', 99999) || 'a' || copies(')', 99999)
+say re~parse(deep) re~position re~match('a')
+say re~parse('a' || copies('|a', 99999))
+x = re~parse(deep)
+signal on syntax name a
+say re~parse('(' || deep || ')')
+a: say condition('o')~code re~position re~match('a')
+signal on syntax name b
+say re~parse('a' || copies('|a', 100000))
+b: say condition('o')~code
+signal on syntax name c
+other = .RegularExpression~new('(' || deep || ')')
+c: say condition('o')~code
+::requires "rxregexp.cls"
+</code></pre>
+<pre><code class="language-output no-oracle">0 199999 1
+0
+5.0 199999 1
+5.0
+5.0
+</code></pre>
+<p class="example-status">Not run on the oracle.</p>
 <div class="rule" id="r-class.regularexpression.deviation.89"><a href="#r-class.regularexpression.deviation.89">[class.regularexpression.deviation.89]</a></div>
 <p><code>rxregexp.cls</code> is written for
 correxxt, so a traceback that runs through it names correxxt's line numbers
