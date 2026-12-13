@@ -2,10 +2,6 @@
 //! holds open on the FIFO before the program runs.
 
 #![cfg(unix)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "this harness makes a FIFO with `mkfifo`"
-)]
 
 use std::io::Read as _;
 use std::os::unix::fs::OpenOptionsExt as _;
