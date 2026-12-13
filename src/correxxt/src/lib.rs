@@ -4956,10 +4956,6 @@ fn parse_failure_outcome(path: &[u8], rejected: &correxxt_parse::Rejected) -> Ou
     }
 }
 
-/// The outcome of a program file whose image cannot be restored: the
-/// condition displayed with no position, as a failure to start.
-#[cold]
-#[inline(never)]
 /// A simulated run refused before it starts, as the `rexx` command refuses a
 /// `REXX_SWITCH_MODE` it cannot read: `message` on standard error, status 2.
 fn switch_mode_refused(message: &str) -> Outcome {
@@ -4984,6 +4980,10 @@ fn switch_mode_refused(message: &str) -> Outcome {
     }
 }
 
+/// The outcome of a program file whose image cannot be restored: the
+/// condition displayed with no position, as a failure to start.
+#[cold]
+#[inline(never)]
 fn unrestorable_outcome(raised: Raised) -> Outcome {
     let number = i32::from(raised.number);
     let (stderr, exit_code) = launcher::positionless(raised);

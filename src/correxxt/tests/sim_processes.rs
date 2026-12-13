@@ -244,3 +244,18 @@ fn a_clause_that_calls_rexx_code_can_lose_an_update() {
     assert_eq!(recorded, count, "{mode}: recording changed the count");
     assert_eq!(replayed, count, "{mode}: replay changed the count");
 }
+
+/// An empty `REXX_SWITCH_MODE` is no switch mode, as an empty
+/// `REXX_HEAP_LIMIT` or `REXX_HASH_SEED` is no setting: the program runs.
+#[test]
+fn an_empty_switch_mode_is_unset() {
+    let output = Command::new(env!("CARGO_BIN_EXE_rexx"))
+        .args(["-e", "say 'ran'"])
+        .env("REXX_SWITCH_MODE", "")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .expect("rexx runs");
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    assert_eq!(output.stdout, b"ran\n");
+    assert_eq!(output.status.code(), Some(0));
+}

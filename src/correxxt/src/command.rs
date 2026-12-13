@@ -521,15 +521,12 @@ fn assign_environment(
 
 /// The return code reported for a finished child: the exit status where there
 /// is one, and the negated signal number where the child died of one (the
-/// `WIFEXITED`/`WTERMSIG` pair, whose `-1` clamp this keeps).
+/// `WIFEXITED`/`WTERMSIG` pair).
 #[cfg(unix)]
 fn exit_code(status: std::process::ExitStatus) -> i32 {
     match status.code() {
         Some(code) => code,
-        None => {
-            let rc = -status.signal().unwrap_or(0);
-            if rc == 1 { -1 } else { rc }
-        }
+        None => -status.signal().unwrap_or(0),
     }
 }
 

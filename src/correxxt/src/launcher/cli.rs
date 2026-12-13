@@ -65,8 +65,10 @@ pub fn run_cli(args: &[Vec<u8>]) -> u8 {
 
     // `REXX_SWITCH_MODE` is the deterministic switch mode, for tests:
     // `every`, `at:K` for the program's K-th clause, or the simulation mode,
-    // `sim`, `sim:SEED[,...]` or `sim:replay=FILE[,trace=FILE]`.
+    // `sim`, `sim:SEED[,...]` or `sim:replay=FILE[,trace=FILE]`. Empty is
+    // unset, as it is for `REXX_HEAP_LIMIT` and `REXX_HASH_SEED`.
     invocation = match std::env::var("REXX_SWITCH_MODE").as_deref() {
+        Ok("") => invocation,
         Ok("every") => invocation.with_switch_mode(crate::SwitchMode::EveryOpportunity),
         Ok(mode) if mode == "sim" || mode.starts_with("sim:") => {
             match crate::SimConfig::parse(mode) {
