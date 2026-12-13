@@ -138,13 +138,33 @@ fn fill_indents(
                     InstructionKind::Select { handlers, .. } => handlers.as_deref(),
                     _ => None,
                 };
-                let branches_end = handlers.and_then(first_handler).unwrap_or(select_end);
-                // The arm's own fallback, written first so the shapes below
-                // overwrite it: a position inside a `SELECT` that matches
-                // none of them keeps the enclosing level rather than
-                // asserting anything about how it got there.
-                for slot in out.iter_mut().take(select_end.min(len)).skip(pc + 1) {
-                    *slot = base;
+                let first_handler_at = handlers.and_then(first_handler);
+                let branches_end = first_handler_at.unwrap_or(select_end);
+                // The arm's own fallback: a position inside a `SELECT` that
+                // matches none of the shapes below keeps the enclosing level
+                // rather than asserting anything about how it got there. It
+                // goes only where no WHEN, OTHERWISE or handler covers, so a
+                // nest of SELECTs writes each position once and not once per
+                // enclosing SELECT.
+                let mut covered: Vec<(usize, usize)> = whens
+                    .iter()
+                    .filter_map(|&when_index| match &instructions[when_index].kind {
+                        InstructionKind::When { false_target, .. }
+                        | InstructionKind::WhenCase { false_target, .. } => {
+                            Some((when_index, false_target.unwrap_or(len)))
+                        }
+                        _ => None,
+                    })
+                    .chain(otherwise.map(|at| (at, branches_end)))
+                    .chain(first_handler_at.map(|at| (at, select_end)))
+                    .collect();
+                covered.sort_unstable();
+                let mut gap = pc + 1;
+                for (from, to) in covered.into_iter().chain([(select_end, select_end)]) {
+                    for slot in out.iter_mut().take(from.min(select_end).min(len)).skip(gap) {
+                        *slot = base;
+                    }
+                    gap = gap.max(to);
                 }
                 if let Some(otherwise_index) = otherwise {
                     fill_indents(

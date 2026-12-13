@@ -547,9 +547,15 @@ fn build_daemon(daemon: &Path) -> Result<(), String> {
 
 /// Output as the spec compares it: the line numbers and the number of levels
 /// of the class library are unspecified (`r[cond.information.library]`), so
-/// a traceback line that shows them is compared without them.
+/// a traceback line that shows them is compared without them. The text of a
+/// message is unspecified too (`r[conv.error.text]`), so an error report line
+/// is compared only up to the colon after its numbers, as the corpus compares
+/// a run's error stream, and a built-in level of a traceback, which a build
+/// may show or not (`r[class.stackframe.builtin]`), is dropped; a trace line
+/// stays whole.
 fn library_lines_normalised(bytes: &[u8]) -> String {
-    String::from_utf8_lossy(&support::normalize_library_lines(bytes)).into_owned()
+    let cut = support::error_text::cut_report_lines(bytes);
+    String::from_utf8_lossy(&support::normalize_library_lines(&cut)).into_owned()
 }
 
 /// Runs one example in process with an empty standard input, bounded as the
@@ -1054,6 +1060,18 @@ fn a_page_selection_matches_whole_path_components() {
     );
     let whole = check_under("builtins");
     assert_eq!(whole.len(), 1, "{}", render(&whole));
+}
+
+/// The words after an error report's numbers are not compared
+/// (`r[conv.error.text]`): an output block may hold other words, or none, but
+/// not other numbers.
+#[test]
+fn an_error_report_line_is_compared_up_to_its_numbers() {
+    let program = "say 'Error 42 running f line 1:  Some words.'; say 'Error 42.3:  More.'";
+    let other_words = check_example(program, "\nError 42 running f line 1:  Other.\nError 42.3:");
+    assert!(other_words.is_empty(), "{}", render(&other_words));
+    let other_code = check_example(program, "\nError 42 running f line 1:\nError 42.2:  More.");
+    assert_eq!(other_code.len(), 1, "{}", render(&other_code));
 }
 
 #[test]

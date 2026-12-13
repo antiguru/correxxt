@@ -1558,6 +1558,43 @@ fn the_classic_family_answers_as_the_oracle_does() {
     );
 }
 
+/// `RexxStart`'s short return code reads the program's result as a whole number at the default
+/// nine digits, as `rexx -e` reads its status: `5.0`, `1E1` and `-7.00` count, a result that
+/// rounds to a whole number at nine digits counts as that number, and one outside a `short`, one
+/// that is not whole and one that is not a number give 0. Standard output is the oracle's, measured
+/// with the same driver built against it.
+#[test]
+fn rexxstart_reads_its_short_as_a_whole_number() {
+    let output = run_driver(
+        "retc",
+        &[("ret.rex", "return arg(1)\n")],
+        &[
+            "5",
+            "5.0",
+            "1e1",
+            "-7.00",
+            "1E+2",
+            "32767",
+            "32768",
+            "-32768",
+            "-32769",
+            "5.5",
+            "1.00000000001",
+            "abc",
+        ],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "5: rc=0 short=5\n5.0: rc=0 short=5\n1e1: rc=0 short=10\n-7.00: rc=0 short=-7\n\
+         1E+2: rc=0 short=100\n32767: rc=0 short=32767\n32768: rc=0 short=0\n\
+         -32768: rc=0 short=-32768\n-32769: rc=0 short=0\n5.5: rc=0 short=0\n\
+         1.00000000001: rc=0 short=1\nabc: rc=0 short=0\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 /// `RexxSetHalt` naming the thread a native function runs on, from a thread the function starts
 /// and joins, in a program `CallProgram` runs (no `RexxStart`): it answers 0 and the function's
 /// activity is halted at its next clause (PR 4 review M6). Before, only a halt naming the calling

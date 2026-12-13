@@ -96,6 +96,8 @@ that a signal asks for wakes an activity that waits in SysSleep, for a GUARD
 WHEN condition or for a semaphore, which ooRexx can leave waiting for ever; a
 wait for the result or the end of a message, or for a lock, is not woken. A
 halted wait for a command sets RC to -4, where ooRexx's RC is unpredictable.
+When native code asks for a halt of every activity, that halt wakes the same
+waits, and ooRexx leaves them waiting as it does for a signal.
 
 ## 11. SIGPIPE in a command's child
 

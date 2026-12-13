@@ -127,16 +127,41 @@ fn status(reply: &Reply) -> u64 {
     }
 }
 
-/// Appends `lines` to the service's session queue.
-fn move_lines(client: &rxapi_client::ApiClient, lines: &mut VecDeque<Vec<u8>>) {
-    for line in std::mem::take(lines) {
-        let _ = client.call(Request::AddQueue {
-            session: client.session(),
-            name: None,
-            data: line,
-            flag: FIFO,
-            time: Default::default(),
-        });
+/// Appends `lines` to the service's session queue, in order, through `add`, which answers the
+/// service's status for one line. At the first line the service refuses, that line and the ones
+/// after it stay in `lines` and the status is the error; the lines before it stay in the service,
+/// so a later move puts the rest behind them in the same order.
+fn move_lines(
+    lines: &mut VecDeque<Vec<u8>>,
+    mut add: impl FnMut(Vec<u8>) -> u64,
+) -> Result<(), u64> {
+    while let Some(line) = lines.pop_front() {
+        let status = add(line.clone());
+        if status != OK {
+            lines.push_front(line);
+            return Err(status);
+        }
+    }
+    Ok(())
+}
+
+/// `line` added at the end of the service's session queue, or with `flag` LIFO at its head:
+/// the service's status.
+fn add_to_session(
+    client: &rxapi_client::ApiClient,
+    name: Option<Vec<u8>>,
+    line: Vec<u8>,
+    flag: u64,
+) -> u64 {
+    match client.call(Request::AddQueue {
+        session: client.session(),
+        name,
+        data: line,
+        flag,
+        time: Default::default(),
+    }) {
+        Ok(reply) => status(&reply),
+        Err(status) => status,
     }
 }
 
@@ -338,7 +363,9 @@ impl Interp {
     }
 
     /// Ends the running activity's wait: its line, or `None` for a failure or, where `halted`,
-    /// a wait the halt ended. A line that arrived as the halt did goes back to the queue's head.
+    /// a wait the halt ended. A line that arrived as the halt did goes back to the queue's head;
+    /// when the service refuses to take it back, it is the answer instead, as the queue is in the
+    /// service and the line has nowhere else to go.
     pub(crate) fn end_queue_wait(&mut self, halted: bool) -> Option<Vec<u8>> {
         let wait = self.activity.queue_wait.take()?;
         let Some(remote) = wait.remote else {
@@ -363,13 +390,11 @@ impl Interp {
         if !halted {
             return Some(line);
         }
-        let _ = client.call(Request::AddQueue {
-            session: client.session(),
-            name: Some(wait.name),
-            data: line,
-            flag: LIFO,
-            time: Default::default(),
-        });
+        // A line the service will not take back is the wait's answer after all, rather than
+        // lost.
+        if add_to_session(client, Some(wait.name), line.clone(), LIFO) != OK {
+            return Some(line);
+        }
         None
     }
 
@@ -381,7 +406,14 @@ impl Interp {
         if self.queue.sharing == Sharing::Local {
             match rxapi_client::client() {
                 Ok(client) => {
-                    move_lines(client, &mut self.queue.lines);
+                    // A line the service refuses raises 48.1, and that line and the ones after
+                    // it stay here. The lines before it have already moved to the service, but
+                    // sharing stays local, so this process does not see them until a later
+                    // share succeeds.
+                    move_lines(&mut self.queue.lines, |line| {
+                        add_to_session(client, None, line, FIFO)
+                    })
+                    .map_err(queue_failure)?;
                     self.queue.sharing = Sharing::Remote;
                 }
                 Err(_) if self.queue.lines.is_empty() => return Ok(()),
@@ -399,6 +431,26 @@ mod tests {
     use crate::{Activation, Interp};
     use correxxt_parse::{Program, parse_program};
     use std::rc::Rc;
+
+    /// A line the service refuses while the session queue moves there stops the move: it and
+    /// the lines after it stay here, in order, and the status is the error.
+    #[test]
+    fn a_refused_line_stays_with_the_lines_after_it() {
+        let mut lines = VecDeque::from([b"a".to_vec(), b"b".to_vec(), b"c".to_vec()]);
+        let mut moved = Vec::new();
+        let refused = move_lines(&mut lines, |line| {
+            if line == b"b" {
+                return QUEUE_BAD_NAME;
+            }
+            moved.push(line);
+            OK
+        });
+        assert_eq!(refused, Err(QUEUE_BAD_NAME));
+        assert_eq!(moved, [b"a".to_vec()]);
+        assert_eq!(lines, VecDeque::from([b"b".to_vec(), b"c".to_vec()]));
+        assert_eq!(move_lines(&mut lines, |_| OK), Ok(()));
+        assert!(lines.is_empty());
+    }
 
     /// The module doc's own probe (`push "a"`, `queue "b"`, `push "c"`),
     /// asserted against the queue type directly rather than through the

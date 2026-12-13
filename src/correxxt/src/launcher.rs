@@ -342,8 +342,32 @@ pub(crate) fn positionless(mut raised: Raised) -> (Vec<u8>, i32) {
     (report, raised.exit_code())
 }
 
+/// The exit code of a run that `RexxStart` started, as `-e` and an embedding
+/// program read it. A run that ended on its value reads it as a whole number
+/// at the default nine digits, where a program run from a file reads it at
+/// eighteen (`Interp::exit_code_for`): `1.00000000001` and `0.9999999999`
+/// give 1 here and 0 from a file, as on ooRexx. Any other run keeps its code.
+pub fn instore_code(outcome: &Outcome) -> i32 {
+    let whole_at = |digits: usize| {
+        outcome
+            .result
+            .as_deref()
+            .and_then(correxxt_num::Number::parse_bytes)
+            .and_then(|number| number.whole_value(digits))
+            .and_then(|whole| i32::try_from(whole).ok())
+            .unwrap_or(0)
+    };
+    // The code a value gives at eighteen digits is the run's own unless an
+    // error, a refusal or a deadline replaced it.
+    if outcome.error.is_none() && whole_at(correxxt_num::ARGUMENT_DIGITS) == outcome.exit_code {
+        whole_at(crate::DEFAULT_DIGITS)
+    } else {
+        outcome.exit_code
+    }
+}
+
 /// The status `RexxStart` hands `-e`'s caller: its `short` return code, so a
-/// result outside that range is 0.
+/// code outside that range is 0.
 pub fn instore_status(exit_code: i32) -> i32 {
     i16::try_from(exit_code).map_or(0, i32::from)
 }
