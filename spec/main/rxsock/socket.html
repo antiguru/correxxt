@@ -189,15 +189,18 @@ example shows only that it is above <code>2</code>.</p>
 <a href="sockets.html#r-rxsock.sockets.socket">SockSocket</a> does. The three arguments are read in
 either case, and when they are omitted they are <code>AF_INET</code>, <code>SOCK_STREAM</code> and
 <code>0</code>. A domain other than <code>AF_INET</code> raises <code>SYNTAX 93.914</code>, and so do a type
-other than <code>SOCK_STREAM</code>, <code>SOCK_DGRAM</code> and <code>SOCK_RAW</code> and a protocol other than
-<code>0</code>, <code>IPPROTO_TCP</code> and <code>IPPROTO_UDP</code>. More than three arguments raise <code>SYNTAX 93.902</code>. Given one argument, <code>new</code> makes a <code>Socket</code> that holds the socket of
-that number, which is how <code>accept</code> makes the socket it answers; an argument that
-is not a whole number above <code>0</code> raises <code>SYNTAX 88.905</code>, so that a domain given
-alone is refused that way. The <code>string</code> of a <code>Socket</code> is its socket's number.
-Its <code>errno</code> is <code>0</code> when <code>new</code> makes a socket; when <code>new</code> is given a socket's
-number, <code>errno</code> is unspecified until a method sets it. After each of its methods
-that calls a function of the library, <code>errno</code> is the value that <a href="index.html#r-rxsock.index.errors">the error
-rule</a> gives <code>errno</code> for that call.</p>
+other than <code>SOCK_STREAM</code>, <code>SOCK_DGRAM</code> and <code>SOCK_RAW</code> and a protocol other
+than <code>0</code>, <code>IPPROTO_TCP</code> and <code>IPPROTO_UDP</code>. More than three arguments raise
+<code>SYNTAX 93.902</code>. Given one argument, <code>new</code> makes a <code>Socket</code> that holds the
+socket of that number, which is how <code>accept</code> makes the socket it answers; an
+argument that is not a whole number above <code>0</code> raises <code>SYNTAX 88.905</code>, so that
+a domain given alone is refused that way. A <code>Socket</code> that <code>new</code> refuses holds
+no socket, so that reclaiming it closes none. The <code>string</code> of a <code>Socket</code> is
+its socket's number. Its <code>errno</code> is <code>0</code> when <code>new</code> makes a socket; when <code>new</code>
+is given a socket's number, <code>errno</code> is unspecified until a method sets it.
+After each of its methods that calls a function of the library, <code>errno</code> is the
+value that <a href="index.html#r-rxsock.index.errors">the error rule</a> gives <code>errno</code> for that
+call.</p>
 <pre><code class="language-rexx">s = .Socket~new
 d = .Socket~new('af_inet', 'sock_dgram', 'ipproto_udp')
 say s~class~id (s~string &gt; 2) (d~string &gt; 2) (s~string \= d~string) s~errno
