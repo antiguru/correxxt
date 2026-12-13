@@ -13,7 +13,8 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// The session's client bytes (extensions-behaviour.md, "smtp.cls"). `{local}` is the local
-/// host's name, which `EHLO` sends: the name of `127.0.0.1` on the host the test runs on.
+/// host's name, which `EHLO` sends: here `SockGetHostName`'s answer, and on the oracle the
+/// name of `127.0.0.1` (Deviation 219).
 const CLIENT_BYTES: &str = "EHLO {local}\r\n\
 AUTH LOGIN\r\n\
 dXNlckB4LmNvbQ==\r\n\
@@ -65,7 +66,10 @@ logoff 0\n";
 
 const PROGRAM: &str = "parse arg port
 smtp = .smtp~new
-say 'local' smtp~localhost~name
+/* ooRexx's localhost is a HostInfo, whose name it sends (Deviation 219). */
+local = smtp~localhost
+if local~isA(.HostInfo) then local = local~name
+say 'local' local
 say 'connect' smtp~connect('127.0.0.1:'port, 'user@x.com', 'secret')
 msg = .smtpmsg~new
 msg~from = '<a@x.com>'
@@ -207,7 +211,7 @@ fn smtp_and_mime_send_the_oracles_bytes_to_a_scripted_server() {
     }
 }
 
-/// The local host's name the program printed first: a name the lookup of `127.0.0.1` gave.
+/// The local host's name the program printed first.
 fn local_name(printed: &str) -> &str {
     let name = printed
         .lines()

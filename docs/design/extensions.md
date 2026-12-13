@@ -162,8 +162,9 @@ IPv4 only; a socket is its descriptor number.
   `READY:`).
 * **`mime.cls`**: `mimepart` and `mimemultipart` render MIME headers and bodies byte for byte; a
   content line `.` is stored as `..`; the multipart boundary is derived from the date and time.
-* **`smtp.cls`**: `smtpmsg` and `smtp`. `localhost` is the `HostInfo` of `127.0.0.1`; setting it
-  keeps a `HostInfo`'s name and anything else as given. `connect` answers -1 without sending
-  anything where the stream cannot be opened, sends `EHLO` with the local host's `name`, logs in
-  with `AUTH LOGIN` when offered, and `send` runs `MAIL FROM`, `RCPT TO`, `DATA` and the message,
-  each step checking the reply's first digit.
+* **`smtp.cls`**: `smtpmsg` and `smtp`. `localhost` is the local host's name as
+  `SockGetHostName` answers it, and has no setter (Deviation 219; ooRexx's is the `HostInfo` of
+  `127.0.0.1`). `connect` answers -1 without sending anything where the stream cannot be opened,
+  sends `EHLO` with that name, logs in with `AUTH LOGIN` when offered, and `send` runs
+  `MAIL FROM`, `RCPT TO`, `DATA` and the message, each step checking the reply's first digit.
+  `response` is the text of the last reply after its code (Deviation 220).

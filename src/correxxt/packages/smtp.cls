@@ -52,18 +52,12 @@
 ::attribute response
 ::attribute smtperrno
 
-/* The local host: a HostInfo until one is set. A HostInfo set in its place  */
-/* is kept as its name, anything else as it is given; connect sends NAME to  */
-/* it, which a string does not understand.                                    */
+/* The local host's name, as SockGetHostName answers it, which EHLO sends.  */
+/* The rxsock book gives no way to set it (Deviation 219).                    */
 ::method localhost
   expose localhost
+  use strict arg
   return localhost
-
-::method 'localhost='
-  expose localhost
-  use strict arg value
-  if value~isA(.HostInfo) then localhost = value~name
-  else localhost = value
 
 /* smtperrno is the null string until a command has been answered.          */
 ::method init
@@ -82,11 +76,12 @@
   debug = .false
   host = ''
   port = 25
-  localhost = .Socket~gethostbyaddr('127.0.0.1')
+  localhost = .Socket~gethostname
 
 /* Reads a reply, every line of it, into cmdresponse; answers its lines.     */
+/* response is the text after the code of its last line (Deviation 220).     */
 ::method reply private
-  expose stream cmdresponse
+  expose stream cmdresponse response
   lines = .array~new
   line = stream~lineIn
   cmdresponse~append(line)
@@ -96,6 +91,7 @@
     cmdresponse~append(line)
     lines~append(line)
   end
+  response = line~substr(5)
   return lines
 
 /* Sends a command and checks its reply's first digit against expected.     */
@@ -124,7 +120,7 @@
   stream = .StreamSocket~new(host, port)
   if stream~open \== 'READY:' then return -1
   self~reply
-  if \self~transact('EHLO' localhost~name, 2) then return -1
+  if \self~transact('EHLO' localhost, 2) then return -1
   types = ''
   do line over self~cmdresponse
     if line~substr(5, 4) == 'AUTH' then do
@@ -148,11 +144,10 @@
   return 0
 
 ::method send
-  expose stream response debug
+  expose stream debug
   use strict arg msg
   if \msg~isA(.smtpmsg) then
     raise syntax 93.948 array(1, 'SMTPMsg')
-  response = .array~new
   if \self~transact('MAIL FROM:' || msg~from, 2) then return -1
   recipients = msg~recipients
   do recipient over recipients

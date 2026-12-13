@@ -46,6 +46,32 @@ pub const ARITY_OVERRIDES: &[((u16, u16), usize)] = &[
     ((99, 906), 1),
 ];
 
+/// A message correxxt adds to the catalogue under a code ooRexx's catalogue
+/// does not have. Its text is correxxt's own, under `messages/` like every
+/// other text, and each of its inserts is shown.
+pub struct OwnMessage {
+    pub major: u16,
+    pub sub: u16,
+    pub symbol: &'static str,
+    pub inserts: usize,
+}
+
+/// The message number of every [`OwnMessage`]. No catalogued message has it,
+/// so a lookup by message number (`SysGetMessage`) never finds one.
+pub const OWN_MESSAGE_NUMBER: u16 = 0;
+
+/// The messages correxxt adds, each after the catalogue's rows.
+pub const OWN_MESSAGES: &[OwnMessage] = &[
+    // The traceback line of an internal package routine called under an
+    // external binding (r[dir.routine.external.traceback]).
+    OwnMessage {
+        major: 101,
+        sub: 27,
+        symbol: "Correxxt_external_routine_invocation",
+        inserts: 1,
+    },
+];
+
 /// One catalogue message as the source gives it, text included.
 #[derive(Default, Clone, Debug, PartialEq, Eq)]
 pub struct Message {
@@ -298,11 +324,36 @@ impl Table {
         Table::from_messages(&parse_messages(xml))
     }
 
-    /// Derives the table from parsed messages.
+    /// Derives the table from parsed messages, then adds correxxt's own
+    /// ([`OWN_MESSAGES`]).
     pub fn from_messages(messages: &[Message]) -> Table {
-        Table {
-            rows: messages.iter().map(Row::from_message).collect(),
+        let mut rows: Vec<Row> = messages.iter().map(Row::from_message).collect();
+        for own in OWN_MESSAGES {
+            // A catalogue that grows a code correxxt took for its own would
+            // make the two messages one; the own message then moves.
+            assert!(
+                !rows
+                    .iter()
+                    .any(|r| (r.major, r.sub) == (own.major, own.sub)),
+                "the catalogue now has {}.{}, which correxxt's own {} uses",
+                own.major,
+                own.sub,
+                own.symbol
+            );
+            assert!(
+                !rows.iter().any(|r| r.number == OWN_MESSAGE_NUMBER),
+                "a catalogued message has number {OWN_MESSAGE_NUMBER}, which marks correxxt's own"
+            );
+            rows.push(Row {
+                major: own.major,
+                sub: own.sub,
+                number: OWN_MESSAGE_NUMBER,
+                symbol: own.symbol.to_string(),
+                inserts: own.inserts,
+                rendered: (1..=own.inserts).collect(),
+            });
         }
+        Table { rows }
     }
 
     /// The table as checked-in text, headed with the source revision.

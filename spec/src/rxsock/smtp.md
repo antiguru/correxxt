@@ -1,7 +1,7 @@
 ---
 element: "smtp"
 kind: class
-deviations: [216]
+deviations: [216, 219, 220]
 ---
 
 # smtpmsg and smtp
@@ -68,15 +68,19 @@ r[rxsock.smtp.new]
 `.smtp~new` takes no argument, and one raises `SYNTAX 93.902`. A session has
 the attributes `authid` and `password`, which start as the null string,
 `cmdresponse`, which starts as an empty `Array`, `debug`, which starts as `0`,
-and `smtperrno`, which starts as the null string ([the deviation
-rule](r:rxsock.smtp.deviation.216)). What
-`localhost` and `response` answer, and what assigning either does, are
-unspecified. `send` given anything but an `smtpmsg` raises `SYNTAX 93.948`, and
-`logoff` on a session that has never connected raises `SYNTAX 97.1`.
+`response`, which starts as the null string, and `smtperrno`, which starts as
+the null string ([the deviation rule](r:rxsock.smtp.deviation.216)). What
+assigning `response` does is unspecified. `localhost` answers the name of the
+local host, as `SockGetHostName` answers it, and has no way to be set, so that
+assigning it raises `SYNTAX 97.1` ([the deviation
+rule](r:rxsock.smtp.deviation.219)). `send` given anything but an `smtpmsg`
+raises `SYNTAX 93.948`, and `logoff` on a session that has never connected
+raises `SYNTAX 97.1`.
 
 ```rexx
 m = .smtp~new
 say '['m~authid']' '['m~password']' m~cmdresponse~class~id m~cmdresponse~items m~debug
+say '['m~response']'
 call try "m~send('not a message')"
 call try ".smtp~new(1)"
 call try ".smtp~new~logoff"
@@ -93,6 +97,7 @@ syntax: say condition('o')~code
 
 ```output
 [] [] Array 0 0
+[]
 93.948
 93.902
 97.1
@@ -133,25 +138,28 @@ syntax: say condition('o')~code
 
 r[rxsock.smtp.session]
 Once connected, `connect` reads the server's greeting, then sends `EHLO`, a
-blank and a name for the local host. Of the lines that `cmdresponse` then
+blank and a name for the local host ([the deviation
+rule](r:rxsock.smtp.deviation.219)). Of the lines that `cmdresponse` then
 holds, the greeting included, it takes the first that has `AUTH` as its fifth
 to eighth characters; where that line has `LOGIN` anywhere after them, both in
 capitals, it then sends `AUTH LOGIN`, the authid encoded in Base64 and the
-password encoded in Base64, each after the server's reply to the one before; it
-answers `0`. `send` then sends `MAIL FROM:` and the `from` of the message,
+password encoded in Base64, each after the server's reply to the one before;
+it answers `0`. `send` then sends `MAIL FROM:` and the `from` of the message,
 `RCPT TO:`, a blank and each recipient in turn, `DATA`, and then the message:
-the line `From:`, a blank and the `from`; the line `To:`, a blank and the first
-recipient, and each further recipient on a line of its own after four blanks,
-every recipient but the last followed by a comma, and no such line where there
-is no recipient; the line `Subject:`, a blank and the subject; the `content`,
-with a line end after it; and a line `.`. Where the server's reply to that line
-starts with `2`, `send` answers `0`. Every command and every line of every
-reply, the greeting included, is appended to `cmdresponse`, but not the lines
-of the message. `smtperrno` is the code of the reply to the last command that
-`connect` or `send` sent, so after `send` it is the code the server answered to
-`DATA`. `logoff` sends `QUIT`, closes the connection without checking the reply
-and answers `0`; it leaves `smtperrno` as it was, and sets `authid`,
-`password`, `cmdresponse` and `debug` back to how `new` left them.
+the line `From:`, a blank and the `from`; the line `To:`, a blank and the
+first recipient, and each further recipient on a line of its own after four
+blanks, every recipient but the last followed by a comma, and no such line
+where there is no recipient; the line `Subject:`, a blank and the subject; the
+`content`, with a line end after it; and a line `.`. Where the server's reply
+to that line starts with `2`, `send` answers `0`. After each reply, `response`
+holds what [the deviation rule](r:rxsock.smtp.deviation.220) says. Every
+command and every line of every reply, the greeting included, is appended to
+`cmdresponse`, but not the lines of the message. `smtperrno` is the code of
+the reply to the last command that `connect` or `send` sent, so after `send`
+it is the code the server answered to `DATA`. `logoff` sends `QUIT`, closes
+the connection without checking the reply and answers `0`; it leaves
+`smtperrno` as it was, and sets `authid`, `password`, `cmdresponse`, `debug`
+and `response` back to how `new` left them.
 
 ```rexx
 srv = .Socket~new
@@ -414,4 +422,99 @@ say '['m~smtperrno']'
 
 ```output
 []
+```
+
+r[rxsock.smtp.deviation.219]
+`localhost` answers the local host's name as `SockGetHostName` answers it, and
+`connect` sends that name after `EHLO`, as the rxsock book says. ooRexx
+answers a `HostInfo` for `127.0.0.1`, sends its name, and takes an assignment,
+after which `connect` raises `SYNTAX 97.1`; it prints `0` and `done` in the
+example below ([Deviation 219](../deviations.md)).
+
+```rexx
+m = .smtp~new
+say m~localhost == .Socket~gethostname
+signal on syntax
+m~localhost = 'here'
+say 'done'
+exit
+syntax: say condition('o')~code
+::requires "smtp.cls"
+```
+
+```output
+1
+97.1
+```
+
+r[rxsock.smtp.deviation.220]
+After each reply that `connect` or `send` reads to a command, and to the
+message, `response` holds that reply, as the rxsock book says that it holds
+the parsed response to the last command: for a reply of one line, the line
+from its fifth character on, the text after the code and the character that
+follows it; for a reply of more than one line, what it holds is unspecified.
+ooRexx leaves it the null string after `connect` and sets it to an empty
+`Array` in `send`, whose string is the null string too, so that it prints
+`0 []` after both in the example below ([Deviation 220](../deviations.md)).
+
+```rexx
+srv = .Socket~new
+say srv~bind(.InetAddress~new('127.0.0.1', 0)) srv~listen(2)
+port = srv~getSockName~port
+fake = .fake~new(srv, .array~of('220 ready', '250 hello there', '250 ok', -
+  '250 ok', '354 go', '250 queued as 5'))
+fake~serve
+m = .smtp~new
+say m~connect('127.0.0.1:'port) '['m~response']'
+msg = .smtpmsg~new
+msg~from = '<me@example.com>'
+msg~addRecipient('<a@example.com>')
+say m~send(msg) '['m~response']'
+say m~logoff '['m~response']'
+say srv~close
+::requires "smtp.cls"
+::class fake
+::method init
+  expose srv replies seen done
+  use arg srv, replies
+  seen = .array~new
+  done = .false
+::method serve
+  expose srv replies seen done
+  reply
+  conn = .StreamSocket~new(srv~accept)
+  call answer conn, replies[1]
+  i = 1
+  indata = .false
+  do while replies~items > 1
+    line = conn~lineIn
+    if line == '' & conn~state \== 'READY' then leave
+    if line~word(1) == 'EHLO' then line = 'EHLO name'
+    seen~append(line)
+    if indata & line \== '.' then iterate
+    if line == 'QUIT' | i = replies~items then leave
+    i = i + 1
+    call answer conn, replies[i]
+    indata = replies[i]~left(3) == '354'
+  end
+  conn~close
+  done = .true
+::method seen
+  expose seen done
+  guard on when done
+  return seen
+::routine answer
+  use arg conn, text
+  do while text \== ''
+    parse var text line '|' text
+    conn~lineOut(line)
+  end
+```
+
+```output
+0 0
+0 [hello there]
+0 [queued as 5]
+0 []
+0
 ```
