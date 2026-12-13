@@ -1,27 +1,33 @@
 # correxxt
 
-A Rust implementation of the ooRexx language. Behaviour is defined differentially: output must match the C++ ooRexx interpreter byte for byte, apart from the deviations in `spec/src/deviations.md`.
+An interpreter for Open Object Rexx (ooRexx) programs, written in Rust. The
+[language specification](https://antiguru.github.io/correxxt/spec/main/) defines
+its behaviour. A program's output and exit status match the C++ ooRexx
+interpreter's byte for byte, except where the specification lists a Deviation
+([`spec/src/deviations.md`](spec/src/deviations.md)) or leaves the difference
+unspecified, as it does for the text of error messages.
 
 It keeps ooRexx's dynamic object model and replaces the execution model: a register IR, stackless activities under a scheduler, and value representations a program cannot observe.
 
 This is an independent project, not affiliated with the Rexx Language Association or the ooRexx project.
 
-For installation, command examples and differences to check when moving from
-ooRexx, see the [user guide](docs/user-guide.md).
+## Install
 
-## Building
-
-On Linux and macOS, build the workspace. The Windows command is below.
+On Linux and macOS, build the workspace with Cargo and Rust 1.95 or later. The
+Windows command is below.
 
 ```sh
 git clone https://github.com/antiguru/correxxt
 cd correxxt
-cargo build --release
+cargo build --release --locked
 ```
 
-The build needs no submodule. Run `target/release/rexx` from the build or install it with
-its companion interpreter library. Building only the `rexx` binary, or using
-`cargo install correxxt` on its own, does not install the library.
+The build needs no submodule. The commands are in `target/release`: `rexx`,
+`rexxc`, `rexx-ir`, and the `rxapi` service with its `rxqueue` and `rxsubcom`
+clients. Beside them are the `librexx` and `librexxapi` libraries. `rexx` loads
+`librexx` from its own directory when it starts and runs nothing without it, so
+copy the commands and the libraries together; building only the `rexx` binary,
+or `cargo install correxxt`, gives a `rexx` that does not run.
 
 ### Windows and macOS installs
 
@@ -32,7 +38,7 @@ cargo build --locked --release -p correxxt -p correxxt-capi -p correxxt-capi-rxa
 ```
 
 Keep `rexx.exe`, `rexx.dll`, `rexxapi.dll`, and `rxapi.exe` together from
-`target/release/`. The Windows CI runtime artifact contains the same set.
+`target/release/`.
 
 On macOS, use the workspace build above. Put `rexx` and `rxapi` in the installation's
 `bin/` directory. Copy `librexx.dylib` and `librexxapi.dylib` into its `lib/` directory
@@ -49,59 +55,44 @@ ln -sf librexxapi.dylib librexxapi.4.dylib
 
 ### Debian package
 
-[cargo-deb](https://github.com/kornelski/cargo-deb) builds a `.deb` from the same tree:
+[cargo-deb](https://github.com/kornelski/cargo-deb) builds a `.deb`. From the repository root:
 
 ```sh
 cargo install cargo-deb --locked
-cd correxxt
 cargo deb -p correxxt
 sudo apt install ./target/debian/correxxt_*.deb
 ```
 
 The package installs `rexx`, `rexxc`, `rexx-ir`, `rxapi`, `rxqueue` and `rxsubcom` into `/usr/bin` and `librexx.so` and `librexxapi.so`, with their `.so.4` SONAME links, into `/usr/lib`. Debug symbols go into a separate `correxxt-dbgsym_*.ddeb` package beside it. It replaces an installed `oorexx` package, whose commands and library names it shares. The `[package.metadata.deb]` table in `src/correxxt/Cargo.toml` lists the contents.
 
-## Testing
+## Run a program
 
-The regular tests on a fresh clone need the ooTest and ooRexx language reference checkouts.
-Fetch both at their pinned revisions from the repository root with
-`scripts/setup-third-party.sh --standalone`. Setup reuses existing checkouts at their current
-revisions. It needs `svn` and skips the ooRexx submodule and build. The preflight checks the
-input files and checkout revisions, and looks for `svn`, `cc`, `c++`, and `g++` on `PATH`.
-Some Linux tests also need `/usr/bin/time` and a non-root user.
-The examples use Linux's memory cap. On macOS, use `scripts/rss-cap.sh 8388608`
-in place of the `systemd-run` prefix. See
-[Developing correxxt](docs/developing.md#running-oorexx-and-correxxt).
+With the commands on your `PATH`:
 
 ```sh
-scripts/setup-third-party.sh --standalone
-python3 scripts/test_preflight.py --standalone
-systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo nextest run --workspace --profile standalone
-systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo test --workspace --doc
+rexx -e "say 2 + 2"
+rexx hello.rex
 ```
 
-The upstream tests and the comparisons against an ooRexx build need the pinned `third_party/ooRexx`
-submodule and its build, which `scripts/setup-third-party.sh` makes. They run in the `ci` profile
-together with the regular tests:
+The [user guide](docs/user-guide.md) covers running and compiling programs, the
+differences to check when moving from ooRexx, what stays the same between
+releases, and the known limits, supported platforms among them.
 
-```sh
-scripts/setup-third-party.sh
-systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo nextest run --workspace --profile ci
-systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo test --workspace --doc
-```
+## Documentation
 
-Install nextest with `cargo install cargo-nextest --locked` or from a prebuilt binary
-(<https://nexte.st>). Run the regular tests through nextest with the `standalone` profile:
-`cargo test --workspace` has no filter, so on a checkout without the submodule it also runs the
-upstream tier, which fails.
-
-See [Contributing](CONTRIBUTING.md) for a smaller first test run and the pull request rules.
-[Developing correxxt](docs/developing.md) covers the full checks, and `docs/design/`
-describes the implementation.
+- [User guide](docs/user-guide.md): installing and running correxxt.
+- [Language specification](https://antiguru.github.io/correxxt/spec/main/)
+  (source in [`spec/src`](spec/src/introduction.md)), with its
+  [deviation list](spec/src/deviations.md).
+- [API documentation](https://antiguru.github.io/correxxt/api/main/) for
+  embedding correxxt from Rust. C and C++ hosts and native extensions use the
+  ooRexx API, whose headers are in [`include/`](include).
+- [Developing correxxt](docs/developing.md) for setup, tests and checks,
+  [Contributing](CONTRIBUTING.md) for a first test run that needs no setup and
+  for pull requests, and
+  [`docs/design/`](docs/design) for how it is built and why.
 
 ## License
 
-MIT OR Apache-2.0. See `NOTICE` for the third-party code that built binaries contain.
-
-CI checks both sides of this. `scripts/check-licence-text.sh` fails when a tracked file names the
-ooRexx licence (`NOTICE` excepted until #47 lands), and `cargo deny check licenses`, run from
-the repository root, fails when a dependency's licence is not one that `deny.toml` allows.
+MIT OR Apache-2.0. See `NOTICE` for how correxxt relates to ooRexx's code, which
+built binaries do not contain.

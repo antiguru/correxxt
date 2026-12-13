@@ -21,6 +21,23 @@ ooTest and the documentation at a fixed revision. The script links the oracle in
 libraries it finds in `build/lib/`. CMake is needed for the setup step, and `clang` and
 `clang++` are needed for the separate interface checks below.
 
+Setup reuses existing checkouts at their current revisions, and fetching them needs `svn`. Some
+Linux tests also need `/usr/bin/time` and a non-root user. On a fresh clone, the regular tests
+run like this, and the upstream tier and the oracle comparisons with the `ci` profile after
+`scripts/setup-third-party.sh` (see [Checks](#checks); on macOS, use `scripts/rss-cap.sh 8388608`
+in place of the `systemd-run` prefix):
+
+```sh
+scripts/setup-third-party.sh --standalone
+python3 scripts/test_preflight.py --standalone
+systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo nextest run --workspace --profile standalone
+systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo test --workspace --doc
+```
+
+Install nextest with `cargo install cargo-nextest --locked` or from a prebuilt binary
+(<https://nexte.st>). `cargo test --workspace` has no filter, so on a checkout without the
+submodule it also runs the upstream tier, which fails there.
+
 Three tables are generated from the pinned sources and checked in: `classes.tsv`, `errors.tsv`
 and `builtins.txt`, in the `data/` directories of `correxxt-classes` and `correxxt-inventory`.
 A regular build reads these files, never the pinned sources. After bumping the `third_party/ooRexx` submodule, regenerate them and commit the result:
@@ -222,6 +239,11 @@ From the repository root, under the memory cap:
   linker's `dl_close` race that two interpreters in one process show.
 * Mutation runs build with `--profile mutation`, so a mutant never overwrites the release binary.
 * `cargo test NAME` exits 0 when nothing matches; check the count of tests that ran.
+* The `licenses` CI workflow runs `scripts/check-licence-text.sh`, which fails when a tracked file
+  names the ooRexx licence; `scripts/check-oorexx-citations.sh`, which fails when a tracked file
+  cites an ooRexx source file by name; and `cargo deny check licenses` from the repository root,
+  with and without `--features correxxt/jit`, which fails when a dependency's licence is not one
+  that `deny.toml` allows.
 
 Editing a `corpus/lang/*.rex` program requires regenerating its recorded source lines; the
 module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.
