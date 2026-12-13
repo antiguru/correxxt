@@ -318,11 +318,12 @@ e: say condition('o')~code
 a signal, a mode or a file descriptor, is a number that has a whole value and
 lies from <code>-2147483648</code> to <code>2147483647</code>. It may be written as any
 <a href="../numbers/formats.html#r-num.formats.operand">number</a> with a whole value, as <code>2.0</code>, <code>' 2 '</code>, <code>+2</code>
-and <code>1E0</code> are, and with blanks around it. Anything else raises <code>SYNTAX 88.907</code>:
-a number with a fraction, a number outside that range, the null string and a
-string that is not a number. An object other than a string is replaced as <a href="#r-rxunixsys.index.args">the
-argument rule</a> says, and one with no string value raises
-<code>SYNTAX 88.907</code> here.</p>
+and <code>1E0</code> are, and with blanks around it. Anything else raises <code>SYNTAX 88.907</code>: a number with a fraction, a number outside that range, the null
+string and a string that is not a number. An object other than a string is
+replaced as <a href="#r-rxunixsys.index.args">the argument rule</a> says, except that one
+with no string value is replaced by what its <code>string</code> method answers, after
+the <code>NOSTRING</code> condition is raised, as for <a href="../conditions/nostring.html#r-cond.nostring.raise">an
+operand</a>.</p>
 <pre><code class="language-rexx">call try "SysGeterrnomsg(2.0)"
 call try "SysGeterrnomsg(' 2 ')"
 call try "SysGeterrnomsg('+2')"
@@ -380,6 +381,22 @@ SysUmask('x') -&gt; 88.907
 SysGetpwuid('x', 'n') -&gt; 88.907
 SysClose('x') -&gt; 88.907
 1 1 1 1 1 1 1
+</code></pre>
+<pre><code class="language-rexx">say SysGeterrnomsg(.two~new) == SysGeterrnomsg(2)
+signal on nostring
+say SysGeterrnomsg(.two~new)
+exit
+nostring: say 'NOSTRING' condition('d')
+::requires 'rxunixsys' library
+::class two
+::method string
+  say 'string sent'
+  return 2
+</code></pre>
+<pre><code class="language-output">string sent
+1
+string sent
+NOSTRING 2
 </code></pre>
 <div class="rule" id="r-rxunixsys.index.option"><a href="#r-rxunixsys.index.option">[rxunixsys.index.option]</a></div>
 <p>An option of a function, such as the second argument of <code>SysStat</code>, is read by

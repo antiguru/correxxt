@@ -122821,11 +122821,12 @@ e: say condition('o')~code
 a signal, a mode or a file descriptor, is a number that has a whole value and
 lies from <code>-2147483648</code> to <code>2147483647</code>. It may be written as any
 <a href="rxunixsys/../numbers/formats.html#r-num.formats.operand">number</a> with a whole value, as <code>2.0</code>, <code>' 2 '</code>, <code>+2</code>
-and <code>1E0</code> are, and with blanks around it. Anything else raises <code>SYNTAX 88.907</code>:
-a number with a fraction, a number outside that range, the null string and a
-string that is not a number. An object other than a string is replaced as <a href="rxunixsys/index.html#r-rxunixsys.index.args">the
-argument rule</a> says, and one with no string value raises
-<code>SYNTAX 88.907</code> here.</p>
+and <code>1E0</code> are, and with blanks around it. Anything else raises <code>SYNTAX 88.907</code>: a number with a fraction, a number outside that range, the null
+string and a string that is not a number. An object other than a string is
+replaced as <a href="rxunixsys/index.html#r-rxunixsys.index.args">the argument rule</a> says, except that one
+with no string value is replaced by what its <code>string</code> method answers, after
+the <code>NOSTRING</code> condition is raised, as for <a href="rxunixsys/../conditions/nostring.html#r-cond.nostring.raise">an
+operand</a>.</p>
 <pre><code class="language-rexx">call try "SysGeterrnomsg(2.0)"
 call try "SysGeterrnomsg(' 2 ')"
 call try "SysGeterrnomsg('+2')"
@@ -122883,6 +122884,22 @@ SysUmask('x') -&gt; 88.907
 SysGetpwuid('x', 'n') -&gt; 88.907
 SysClose('x') -&gt; 88.907
 1 1 1 1 1 1 1
+</code></pre>
+<pre><code class="language-rexx">say SysGeterrnomsg(.two~new) == SysGeterrnomsg(2)
+signal on nostring
+say SysGeterrnomsg(.two~new)
+exit
+nostring: say 'NOSTRING' condition('d')
+::requires 'rxunixsys' library
+::class two
+::method string
+  say 'string sent'
+  return 2
+</code></pre>
+<pre><code class="language-output">string sent
+1
+string sent
+NOSTRING 2
 </code></pre>
 <div class="rule" id="r-rxunixsys.index.option"><a href="rxunixsys/index.html#r-rxunixsys.index.option">[rxunixsys.index.option]</a></div>
 <p>An option of a function, such as the second argument of <code>SysStat</code>, is read by
@@ -123858,12 +123875,15 @@ e: say condition('o')~code
 <div class="rule" id="r-rxsock.index.args"><a href="rxsock/index.html#r-rxsock.index.args">[rxsock.index.args]</a></div>
 <p>The functions follow <a href="rxsock/../builtins/index.html#r-bif.index.call.native">the native call rule</a>, as the
 <a href="rxsock/../rexxutil/index.html">RexxUtil</a> functions do. A required argument that is not
-given, or is omitted, raises <code>SYNTAX 88.901</code>, and an argument past the last one
-of the function raises <code>SYNTAX 88.922</code>. A socket, a flag and a count are given
-as <a href="rxsock/../rxunixsys/index.html#r-rxunixsys.index.whole">whole numbers</a>, and one that is not raises <code>SYNTAX 88.907</code>. A name of a domain, a type, a protocol, a level or an option is read
-in either case. One that the function does not know raises <code>SYNTAX 40.1</code> where
-the page of the function says so, and is otherwise a failed call that <a href="rxsock/index.html#r-rxsock.index.errors">the
-error rule</a> describes.</p>
+given, or is omitted, raises <code>SYNTAX 88.901</code>, and an argument past the last
+one of the function raises <code>SYNTAX 88.922</code>. A socket, a flag and a count are
+given as <a href="rxsock/../rxunixsys/index.html#r-rxunixsys.index.whole">whole numbers</a>, and one that is not raises
+<code>SYNTAX 88.907</code>. A <a href="rxsock/socket.html"><code>Socket</code></a> given for a socket is read as that
+rule reads an object with no string value, by its <code>string</code>, which answers its
+descriptor. A name of a domain, a type, a protocol, a level or an option is
+read in either case. One that the function does not know raises <code>SYNTAX 40.1</code>
+where the page of the function says so, and is otherwise a failed call that
+<a href="rxsock/index.html#r-rxsock.index.errors">the error rule</a> describes.</p>
 <pre><code class="language-rexx">call try "SockSocket('AF_INET', 'SOCK_STREAM')"
 call try "SockSocket('AF_INET', 'SOCK_STREAM', 0, 1)"
 call try "SockClose()"
@@ -123909,6 +123929,15 @@ e: say condition('o')~code
 88.922
 88.922
 88.922
+</code></pre>
+<pre><code class="language-rexx">s = .Socket~new
+a.family = 'AF_INET'; a.port = 0; a.addr = '127.0.0.1'
+say SockBind(s, 'a.') (s~getSockName~port &gt; 0)
+say SockClose(s)
+::requires 'socket.cls'
+</code></pre>
+<pre><code class="language-output">0 1
+0
 </code></pre>
 <h2 id="errors-15"><a class="header" href="#errors-15">Errors</a></h2>
 <div class="rule" id="r-rxsock.index.errors"><a href="rxsock/index.html#r-rxsock.index.errors">[rxsock.index.errors]</a></div>
