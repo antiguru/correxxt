@@ -65,12 +65,15 @@
 ::method init
   expose socket errno
   errno = 0
+  /* A refused socket holds no descriptor, so that its uninit closes none.    */
+  socket = -1
   if arg() = 1 & arg(1, 'E') then do
-    use arg socket
-    if \datatype(socket, 'W') then
-      raise syntax 88.905 array('socket', socket)
-    if socket <= 0 then
-      raise syntax 88.905 array('socket', socket)
+    use arg descriptor
+    if \datatype(descriptor, 'W') then
+      raise syntax 88.905 array('socket', descriptor)
+    if descriptor <= 0 then
+      raise syntax 88.905 array('socket', descriptor)
+    socket = descriptor
     return
   end
   use strict arg domain = 'AF_INET', type = 'SOCK_STREAM', protocol = 0
