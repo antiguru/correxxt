@@ -1437,9 +1437,10 @@ line caught NOVALUE
 trapped USER BOOM
 ```
 
-> In the next example the program is stopped in a block, and a RAISE HALT
-> without RETURN in an internal routine that the line calls is an error of the
-> line: the CATCH clause of the block does not take it, and the pause goes on.
+> **Note.** In the next example the program is stopped in a block, and a RAISE
+> HALT without RETURN in an internal routine that the line calls is an error
+> of the line: the CATCH clause of the block does not take it, and the pause
+> goes on.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('call r', 'trace off')))
@@ -1476,12 +1477,12 @@ r: raise halt
 end
 ```
 
-> In the next example the routine `body` is stopped, and the RAISE HALT of
-> each of the first two lines, in the line's own clauses and in an INTERPRET
-> in the line, is shown as error 4.1; the pause goes on. Then the internal
-> routine `inner` of `body` is stopped, and a RAISE HALT in the line ends it:
-> the CATCH clause of the block in `body` that called it takes the error, and
-> `body` returns.
+> **Note.** In the next example the routine `body` is stopped, and the RAISE
+> HALT of each of the first two lines, in the line's own clauses and in an
+> INTERPRET in the line, is shown as error 4.1; the pause goes on. Then the
+> internal routine `inner` of `body` is stopped, and a RAISE HALT in the line
+> ends it: the CATCH clause of the block in `body` that called it takes the
+> error, and `body` returns.
 
 ```rexx
 .debuginput~destination(.in~new(.array~of('raise halt', "interpret 'raise halt'", 'trace off', 'raise halt')))
@@ -1551,8 +1552,9 @@ body caught 4
 body returned 1
 ```
 
-> The FINALLY-only RAISE HALT case is covered by [Deviation 151](r:env.debugging.deviation.151).
-> Here RAISE NOMETHOD ends the stopped INTERPRET text and its caller takes the error.
+> **Note.** The FINALLY-only RAISE HALT case is covered by [Deviation
+> 151](r:env.debugging.deviation.151). Here RAISE NOMETHOD ends the stopped INTERPRET text and
+> its caller takes the error.
 
 ```rexx
 .traceoutput~destination(.quiet~new)
@@ -1586,10 +1588,10 @@ trapped:
 interp returned trapped 97
 ```
 
-> In the next example the first two lines THROW a condition that nothing in
-> the line takes. Each is shown as error 4.1, or as 4.901 when the THROW gives
-> a description, and the pause goes on: neither the program's trap for `USER
-> BOOM` nor the CATCH clause of the block it is stopped in takes the
+> **Note.** In the next example the first two lines THROW a condition that
+> nothing in the line takes. Each is shown as error 4.1, or as 4.901 when the
+> THROW gives a description, and the pause goes on: neither the program's trap
+> for `USER BOOM` nor the CATCH clause of the block it is stopped in takes the
 > condition. The third line takes its own.
 
 ```rexx
@@ -2772,9 +2774,9 @@ trapped 41
     11 *-* exit
 ```
 
-> With no local CATCH, a HALT typed in a FINALLY-protected block unwinds the
-> block before the caller catches error 4. On r13934 the body resumes and
-> reaches FINALLY at the end of the block.
+> **Note.** With no local CATCH, a HALT typed in a FINALLY-protected block
+> unwinds the block before the caller catches error 4. On r13934 the body
+> resumes and reaches FINALLY at the end of the block.
 
 ```rexx
 .traceoutput~destination(.quiet~new)

@@ -920,6 +920,7 @@ lang/trace_destinations_two_threads.rex
 lang/trace_guarded_destination_two_tracers.rex
 lang/trace_destination_waits_calling_a_method.rex
 lang/trace_destination_waits_calling_a_label.rex
+lang/trace_entry_refused.rex
 lang/platform_value_environment.rex
 lang/platform_qualify_setlocal.rex
 lang/platform_internal_routines.rex

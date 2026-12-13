@@ -6,6 +6,10 @@
 //! message texts are correxxt's own (`messages`). Only the
 //! `correxxt-upstream` binary (`write` and `check`) reads the tree, through
 //! `$REXX_UPSTREAM`.
+//!
+//! This crate is a part of correxxt. A program that runs Rexx starts at the
+//! [`correxxt`](https://docs.rs/correxxt) crate, which also maps the other
+//! parts.
 
 pub mod builtins;
 pub mod classes;

@@ -378,9 +378,9 @@ e: o = condition('o')
  93.009 => 98.941  98 93.9
 ```
 
-> With EXIT in an internal routine, 98.941 is raised in the internal routine,
-> where the trap of the internal routine answers it, and the condition that the
-> clause names is raised at the level of the unit.
+> **Note.** With EXIT in an internal routine, 98.941 is raised in the internal
+> routine, where the trap of the internal routine answers it, and the condition
+> that the clause names is raised at the level of the unit.
 
 ```rexx
 say u('40.999')
@@ -403,8 +403,8 @@ inner
 unit
 ```
 
-> The error 33.904 is raised in the internal routine, where the trap of the
-> internal routine answers it.
+> **Note.** The error 33.904 is raised in the internal routine, where the trap
+> of the internal routine answers it.
 
 ```rexx
 say u('x')
@@ -567,9 +567,9 @@ description [The NIL object] 0
 description [17] 0
 ```
 
-> Each description below is a String in the condition object. The `STRING`
-> method of `counted` runs once, at the RAISE, and not again when the handler
-> reads the description; ADDITIONAL keeps its object.
+> **Note.** Each description below is a String in the condition object. The
+> `STRING` method of `counted` runs once, at the RAISE, and not again when the
+> handler reads the description; ADDITIONAL keeps its object.
 
 ```rexx
 call on user foo name h
@@ -605,8 +605,8 @@ b] 1 Array
 sent 1
 ```
 
-> A `STRING` method that raises an error raises it at the RAISE, and no
-> condition is raised.
+> **Note.** A `STRING` method that raises an error raises it at the RAISE, and
+> no condition is raised.
 
 ```rexx
 signal on syntax name s
@@ -1872,8 +1872,9 @@ e
 syntax 4 41
 ```
 
-> With a NOTREADY call still pending, the SIGNAL label executes its first clause
-> before NOTREADY exits. On r13934 the output is `e` then `n`, also with status 5.
+> **Note.** With a NOTREADY call still pending, the SIGNAL label executes its
+> first clause before NOTREADY exits. On r13934 the output is `e` then `n`, also
+> with status 5.
 
 ```rexx
 address system

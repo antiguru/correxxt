@@ -11,8 +11,8 @@ tables handed in at call time, so an ooRexx-built extension `.so` also loads unc
 states what it declares). Each file is hand-written text around sections between `BEGIN GENERATED`
 and `END GENERATED` lines, which `src/api/src/header.rs` renders from the `#[repr(C)]`
 definitions of `src/api/src/layout.rs`, the constants and the exports, so a change to a Rust
-definition changes the header. The headers of the platform sit under `include/platform/<platform>/`;
-only `unix` exists. The `headers_are_current` test of `correxxt-api` checks every file, and
+definition changes the header. The headers of the platform sit under `include/platform/<platform>/`,
+`unix` and `windows`. The `headers_are_current` test of `correxxt-api` checks every file, and
 `REXX_HEADERS_REFRESH=1` writes the generated sections. The ABI dump (`tests/abi_dump.rs`) compiles
 a program against the headers and measures each offset and size against the Rust layout. The tests
 that compile this repository's own native code build against `include/`, not against ooRexx's
@@ -158,8 +158,11 @@ Raising and throwing differ, as in ooRexx:
 
 ## Loading libraries
 
-* A library name becomes `lib<name>` with the host's suffix (`.so`, `.dylib` on macOS), tried
-  with `dlopen` and then under `/usr/lib`.
+* A library name becomes the host's file name for it (`lib<name>.so`, `lib<name>.dylib` on macOS,
+  `<name>.dll` on Windows), tried in this order (`dlopen_by_name` in `src/api/src/load.rs`): in
+  each directory `LD_LIBRARY_PATH` named when the interpreter started, as the bare name the loader
+  resolves, in the interpreter's current directory, and on Unix under `/usr/lib`. So a copy in the
+  current directory loads where the loader finds none.
 * The package entry is the exported `RexxGetPackage`. A `requiredVersion` above the interpreter's
   raises 98.982. Routines and methods are registered from its tables; its `loader` hook runs after
   registration, and `unloader` hooks run at termination in ooRexx's table order.

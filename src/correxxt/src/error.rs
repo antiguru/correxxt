@@ -363,7 +363,7 @@ impl Raised {
     /// 11.1: "Insufficient control stack space" -- the activation limit
     /// (`MAX_ACTIVATION_DEPTH`) or a stack with too little left
     /// (`Interp::stack_exhausted`). No substitution: the parse-side 11.1
-    /// (nested parens/calls, Deviation 2) carries none either.
+    /// (nested parentheses, r[expr.index.nesting]) carries none either.
     pub(crate) fn insufficient_stack() -> Raised {
         Raised::syntax(11, 1, Vec::new())
     }

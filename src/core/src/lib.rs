@@ -1,4 +1,8 @@
 //! The Rexx object model: handles, the arena heap, tracing, and behaviours.
+//!
+//! This crate is a part of correxxt. A program that runs Rexx starts at the
+//! [`correxxt`](https://docs.rs/correxxt) crate, which also maps the other
+//! parts.
 
 mod behaviour;
 mod body;

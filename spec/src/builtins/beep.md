@@ -208,8 +208,9 @@ a: say 'after' condition('c')
 after SYNTAX
 ```
 
-> Here `.OUTPUT` goes to an object that counts the lines it is sent. The bell
-> still reaches standard output, and the object counts only the `SAY`.
+> **Note.** Here `.OUTPUT` goes to an object that counts the lines it is sent.
+> The bell still reaches standard output, and the object counts only the
+> `SAY`.
 
 ```rexx
 sink = .counter~new
