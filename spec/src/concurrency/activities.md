@@ -2,7 +2,7 @@
 element: "Activities"
 kind: concept
 rexxref: "Concurrency; Concurrency > Early Reply; Concurrency > Message Objects"
-deviations: [18, 20]
+deviations: [18, 20, 67]
 ---
 
 # Activities
@@ -960,3 +960,11 @@ call sysfiledelete 'a7zqself.rex'
 rc 120
 running
 ```
+
+r[conc.activities.deviation.67]
+An error that ends a started message and that nothing traps is reported by the
+message's activity with the line that raised it, and again by the activity
+that asks for the [`result`](r:class.message.result), at its own clause that
+asks, with the traceback of where it was raised. ooRexx's first report races
+with that second raise, and often names the line of the clause that asks
+([Deviation 67](../deviations.md#67-the-line-a-started-messages-error-names)).

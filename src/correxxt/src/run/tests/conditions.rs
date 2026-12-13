@@ -1310,6 +1310,7 @@ fn a_missing_signal_label_inside_interpret_keeps_the_programs_name() {
 /// the line that raised it, and `result` raises it again at its own line.
 /// The oracle's started report races `result`'s re-raise for the condition
 /// object's `POSITION`.
+// spec: conc.activities.deviation.67
 #[test]
 fn a_started_messages_report_names_the_line_that_raised() {
     let outcome = crate::run_program(
@@ -1335,6 +1336,7 @@ fn a_started_messages_report_names_the_line_that_raised() {
 /// The same for a HALT, which an untrapped HALT reports as error 4: the
 /// started activity's report names the line that raised it and the waiter's
 /// its own `result` clause (Deviation 67).
+// spec: conc.activities.deviation.67
 #[test]
 fn a_started_messages_halt_report_names_the_line_that_raised() {
     let outcome = crate::run_program(

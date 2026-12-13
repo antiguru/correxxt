@@ -121,6 +121,7 @@ fn run_with_argument(
 /// the oracle with the same program: this stdout, empty stderr, rc 0. Under a
 /// collection at every allocation, so the answers do not depend on when the
 /// collector runs.
+// spec: native.calls.deviation.95
 #[test]
 fn a_kept_handle_names_its_live_object_in_a_later_call() {
     let dir = fresh_dir("kept-live");
@@ -147,6 +148,7 @@ fn a_kept_handle_names_its_live_object_in_a_later_call() {
 /// program: this stdout, empty stderr, rc 0. On a 32-bit target a value whose
 /// bits the address cannot carry, such as this string, has a numbered handle,
 /// which its call gives back (native-api.md, Handles and lifetimes).
+// spec: native.calls.deviation.95
 #[cfg(target_pointer_width = "64")]
 #[test]
 fn a_kept_handle_carrying_its_value_names_it_in_a_later_call() {
@@ -161,6 +163,7 @@ fn a_kept_handle_carrying_its_value_names_it_in_a_later_call() {
 /// 95): nothing but the extension held the string, and a collection at every
 /// allocation frees it before the later call. The API leaves this use
 /// undefined, so the harness runs no oracle.
+// spec: native.calls.deviation.95
 #[test]
 fn a_kept_handle_whose_object_was_collected_is_refused() {
     let dir = fresh_dir("kept-collected");

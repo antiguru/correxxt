@@ -1297,6 +1297,7 @@ fn save(core: &mut Core, names: Option<&[&str]>) -> Reply {
 /// A macro is added, replaced, found, reordered and dropped. A position other
 /// than before (1) or after (2) is refused with `RXMACRO_INVALID_POSITION`
 /// and changes nothing (Deviation 185).
+// spec: native.header.deviation.185
 #[test]
 fn macros_add_replace_query_reorder_drop() {
     let mut core = Core::new();

@@ -2,7 +2,7 @@
 element: "Environment objects"
 kind: concept
 rexxref: "Rexx Runtime Objects; Rexx Runtime Objects > The Environment Directory (.ENVIRONMENT); Rexx Runtime Objects > The Local Directory (.LOCAL); Rexx Runtime Objects > The Input Monitor (.INPUT); Rexx Runtime Objects > The Output Monitor (.OUTPUT); Rexx Runtime Objects > The Error Monitor (.ERROR); Rexx Runtime Objects > The Trace Output Monitor (.TRACEOUTPUT); Rexx Runtime Objects > The Debug Input Monitor (.DEBUGINPUT); Rexx Runtime Objects > The STDIN Stream (.STDIN); Rexx Runtime Objects > The STDOUT Stream (.STDOUT); Rexx Runtime Objects > The STDERR Stream (.STDERR); Rexx Runtime Objects > The STDQUE Queue (.STDQUE); Rexx Runtime Objects > The SYSCARGS Array (.SYSCARGS); Rexx Runtime Objects > The ENDOFLINE Constant (.ENDOFLINE); Rexx Runtime Objects > The NIL Object (.NIL); Rexx Runtime Objects > The TRUE Constant (.TRUE); Rexx Runtime Objects > The FALSE Constant (.FALSE); Rexx Runtime Objects > The RexxInfo Object (.RexxInfo); Rexx Runtime Objects > The Rexx Context (.CONTEXT); Rexx Runtime Objects > The Line Number (.LINE)"
-deviations: [144]
+deviations: [85, 144]
 ---
 
 # Environment objects
@@ -1060,6 +1060,18 @@ three
 ```
 
 ## Deviations
+
+r[env.objects.deviation.85]
+Each interpreter instance that a host creates through the native API has its
+own `.environment`, as it has its own `.local`: an entry one instance puts in
+its `.environment` is not in another's. Each instance also has its own
+objects. A reference to an object of one instance names nothing in another: a
+message sent to it there answers `NULLOBJECT` and raises nothing, and passed
+there as an argument to a program it is omitted. A reference that carries its
+value, an integer, a string of at most 7 bytes or `.nil`, is that value in
+every instance. ooRexx shares one `.environment` and one space of objects
+between every instance in a process ([Deviation
+85](../deviations.md#85-environment-per-interpreter)).
 
 r[env.objects.deviation.144]
 LINES in normal mode answers 1 for every answer of the object it sends `LINES`

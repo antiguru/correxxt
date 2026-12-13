@@ -2,7 +2,7 @@
 element: "Halt and program end"
 kind: concept
 rexxref: "Concurrency; Builtin Classes > Fundamental Classes > Message Class > halt; Objects and Classes > Object Destruction and Uninitialization"
-deviations: [10, 21, 162]
+deviations: [10, 12, 21, 162]
 ---
 
 # Halt and program end
@@ -1292,6 +1292,19 @@ the sleep ended with HALT
 > its flag: the wait for its result is not one that the signal ended. In
 > ooRexx that program writes its first line and then waits for ever for the
 > result of the first message.
+
+r[conc.halt.deviation.12]
+A HALT that a signal asks for while the program waits for a command whose
+output or error is redirected ends that wait as it ends the wait for any
+command ([the rule above](r:conc.halt.deviation.10)): `RC` is `-4`, the
+target keeps the lines the command wrote before, and
+the clause takes the HALT, as `4.1` where nothing traps it. A condition that
+the target raised while taking a line is dropped, and the HALT is the one
+taken. A redirected command that a method of the target runs is ended alone,
+and the HALT is taken at the clause that waits for the outer command once that
+command has ended. ooRexx raises `98.923` for the interrupted read of the
+command's output instead ([Deviation
+12](../deviations.md#12-reads-a-halt-does-not-end)).
 
 r[conc.halt.deviation.21]
 The program does not wait for an activity that an `UNINIT` method starts when

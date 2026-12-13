@@ -1,7 +1,7 @@
 ---
 element: "Native routines and methods"
 kind: concept
-deviations: [173]
+deviations: [95, 173]
 ---
 
 # Native routines and methods
@@ -1462,3 +1462,16 @@ say o~peek o~speek o~oget('V') o~soget('V') o~oget('W')
 1 MSG N2ZQBASE
 1 2 1 2 (unset)
 ```
+
+## Deviations
+
+r[native.calls.deviation.95]
+An object reference that a native routine or method received or made in one
+call, and that the library keeps and uses in a later call, names the same
+object for as long as the object exists. A reference that carries its value,
+an integer, a string of at most 7 bytes or `.nil`, names that value in any
+later call. A reference whose object has been collected since ends the program
+with exit code `120` and a message on the standard error that a handle names no
+live object. The API does not define such a use, and ooRexx may reach the
+object that took the collected one's place ([Deviation
+95](../deviations.md#95-a-native-handle-used-after-its-object-is-collected)).
