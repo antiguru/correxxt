@@ -234,11 +234,12 @@ Entering `=` at the debug pause after a DO with no passes runs the DO again
 and continues. ooRexx damages its record of open blocks and later raises
 `10.1` at a valid END.
 
-## 27. A `.DebugInput` answer that is not a string
+## 27. Withdrawn
 
-An answer that is not a string is read as its text: an Array as its lines,
-any other object as its default string. ooRexx reads the object as if it
-were a string, running garbage or crashing.
+A `.DebugInput` answer that is not a string is read alike by correxxt and
+ooRexx r13878: an Array, a `MutableBuffer`, a stem, a directory, a class and
+an object with only a `string` method each give the same result on both.
+Withdrawn by the owner on 2026-12-13 (#PR).
 
 ## 28. A written entry or answer of the wrong class
 
