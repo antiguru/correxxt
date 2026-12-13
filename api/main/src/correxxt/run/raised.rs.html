@@ -110,111 +110,119 @@
 <a href=#110 id=110 data-nosnippet>110</a>    <span class="kw">let </span>known = u16::try_from(major)
 <a href=#111 id=111 data-nosnippet>111</a>        .ok()
 <a href=#112 id=112 data-nosnippet>112</a>        .zip(u16::try_from(sub).ok())
-<a href=#113 id=113 data-nosnippet>113</a>        .is_some_and(|(major, sub)| correxxt_inventory::errors::lookup(major, sub).is_some());
+<a href=#113 id=113 data-nosnippet>113</a>        .is_some_and(|(major, sub)| names_an_error(major, sub));
 <a href=#114 id=114 data-nosnippet>114</a>    !known
 <a href=#115 id=115 data-nosnippet>115</a>}
 <a href=#116 id=116 data-nosnippet>116</a>
-<a href=#117 id=117 data-nosnippet>117</a><span class="doccomment">/// The `SYNTAX` condition for error `code`, `major * 1000 + sub`, or 98.941
-<a href=#118 id=118 data-nosnippet>118</a>/// where the catalogue has no text for it, naming the code as `major.sub`
-<a href=#119 id=119 data-nosnippet>119</a>/// (r[instr.raise.number]).
-<a href=#120 id=120 data-nosnippet>120</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>raised_for_code(code: u64, additional: Vec&lt;Vec&lt;u8&gt;&gt;) -&gt; Raised {
-<a href=#121 id=121 data-nosnippet>121</a>    <span class="kw">let </span>(major, sub) = (code / <span class="number">1000</span>, code % <span class="number">1000</span>);
-<a href=#122 id=122 data-nosnippet>122</a>    <span class="kw">let </span>known = u16::try_from(major)
-<a href=#123 id=123 data-nosnippet>123</a>        .ok()
-<a href=#124 id=124 data-nosnippet>124</a>        .zip(u16::try_from(sub).ok())
-<a href=#125 id=125 data-nosnippet>125</a>        .filter(|<span class="kw-2">&amp;</span>(major, sub)| correxxt_inventory::errors::lookup(major, sub).is_some());
-<a href=#126 id=126 data-nosnippet>126</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>((major, sub)) = known {
-<a href=#127 id=127 data-nosnippet>127</a>        <span class="kw">return </span>Raised::syntax_named(major, sub, additional);
-<a href=#128 id=128 data-nosnippet>128</a>    }
-<a href=#129 id=129 data-nosnippet>129</a>    Raised::syntax(<span class="number">98</span>, <span class="number">941</span>, <span class="macro">vec!</span>[<span class="macro">format!</span>(<span class="string">"{major}.{sub}"</span>).into_bytes()])
-<a href=#130 id=130 data-nosnippet>130</a>}
-<a href=#131 id=131 data-nosnippet>131</a>
-<a href=#132 id=132 data-nosnippet>132</a><span class="doccomment">/// [`raised_from_settings`] with the operand's own rendering in place of the
-<a href=#133 id=133 data-nosnippet>133</a>/// string the required-string protocol converted it to.
-<a href=#134 id=134 data-nosnippet>134</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_naming_the_operand(error: SettingsError, operand: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
-<a href=#135 id=135 data-nosnippet>135</a>    <span class="kw">let </span>names_the_operand = <span class="macro">matches!</span>(
-<a href=#136 id=136 data-nosnippet>136</a>        error,
-<a href=#137 id=137 data-nosnippet>137</a>        SettingsError::InvalidForm { .. }
-<a href=#138 id=138 data-nosnippet>138</a>            | SettingsError::DigitsNotWhole { .. }
-<a href=#139 id=139 data-nosnippet>139</a>            | SettingsError::FuzzNotWhole { .. }
-<a href=#140 id=140 data-nosnippet>140</a>    );
-<a href=#141 id=141 data-nosnippet>141</a>    <span class="kw">let </span><span class="kw-2">mut </span>raised = raised_from_settings(error);
-<a href=#142 id=142 data-nosnippet>142</a>    <span class="kw">if </span>names_the_operand {
-<a href=#143 id=143 data-nosnippet>143</a>        raised.additional = <span class="macro">vec!</span>[operand.to_vec()];
-<a href=#144 id=144 data-nosnippet>144</a>    }
-<a href=#145 id=145 data-nosnippet>145</a>    raised
-<a href=#146 id=146 data-nosnippet>146</a>}
-<a href=#147 id=147 data-nosnippet>147</a>
-<a href=#148 id=148 data-nosnippet>148</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>raised_from_settings(error: SettingsError) -&gt; Raised {
-<a href=#149 id=149 data-nosnippet>149</a>    <span class="kw">let </span>additional = <span class="kw">crate</span>::error::into_substitutions(error.additional());
-<a href=#150 id=150 data-nosnippet>150</a>    <span class="kw">let </span>(number, sub): (u16, u16) = <span class="kw">match </span><span class="kw-2">&amp;</span>error {
-<a href=#151 id=151 data-nosnippet>151</a>        SettingsError::InvalidForm { .. } =&gt; (<span class="number">25</span>, <span class="number">11</span>),
-<a href=#152 id=152 data-nosnippet>152</a>        SettingsError::DigitsNotWhole { .. } =&gt; (<span class="number">26</span>, <span class="number">5</span>),
-<a href=#153 id=153 data-nosnippet>153</a>        SettingsError::FuzzNotWhole { .. } =&gt; (<span class="number">26</span>, <span class="number">6</span>),
-<a href=#154 id=154 data-nosnippet>154</a>        SettingsError::FuzzNotBelowDigits { .. } =&gt; (<span class="number">33</span>, <span class="number">1</span>),
-<a href=#155 id=155 data-nosnippet>155</a>    };
-<a href=#156 id=156 data-nosnippet>156</a>    Raised::syntax(number, sub, additional)
-<a href=#157 id=157 data-nosnippet>157</a>}
-<a href=#158 id=158 data-nosnippet>158</a>
-<a href=#159 id=159 data-nosnippet>159</a><span class="doccomment">/// 34.3: a single (non-list) `WHILE` condition is not exactly `0` or `1`.
-<a href=#160 id=160 data-nosnippet>160</a>/// Same shape as `raised_if_not_logical`/`raised_when_not_logical`, with
-<a href=#161 id=161 data-nosnippet>161</a>/// `WHILE`'s own sub-number; a comma-list condition never reaches this
-<a href=#162 id=162 data-nosnippet>162</a>/// raiser (34.6 instead, which its region's `Op::ListTest` raises).
-<a href=#163 id=163 data-nosnippet>163</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_while_not_logical(found: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
-<a href=#164 id=164 data-nosnippet>164</a>    Raised::syntax(<span class="number">34</span>, <span class="number">3</span>, <span class="macro">vec!</span>[found.to_vec()])
+<a href=#117 id=117 data-nosnippet>117</a><span class="doccomment">/// Whether the catalogue has an error `major.sub` that a program can raise.
+<a href=#118 id=118 data-nosnippet>118</a>/// correxxt's own messages carry no ooRexx code, so a code that only one of
+<a href=#119 id=119 data-nosnippet>119</a>/// them has names no error.
+<a href=#120 id=120 data-nosnippet>120</a></span><span class="kw">fn </span>names_an_error(major: u16, sub: u16) -&gt; bool {
+<a href=#121 id=121 data-nosnippet>121</a>    correxxt_inventory::errors::lookup(major, sub)
+<a href=#122 id=122 data-nosnippet>122</a>        .is_some_and(|message| message.number != correxxt_inventory::errors::OWN_MESSAGE_NUMBER)
+<a href=#123 id=123 data-nosnippet>123</a>}
+<a href=#124 id=124 data-nosnippet>124</a>
+<a href=#125 id=125 data-nosnippet>125</a><span class="doccomment">/// The `SYNTAX` condition for error `code`, `major * 1000 + sub`, or 98.941
+<a href=#126 id=126 data-nosnippet>126</a>/// where the catalogue has no text for it, naming the code as `major.sub`
+<a href=#127 id=127 data-nosnippet>127</a>/// (r[instr.raise.number]).
+<a href=#128 id=128 data-nosnippet>128</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>raised_for_code(code: u64, additional: Vec&lt;Vec&lt;u8&gt;&gt;) -&gt; Raised {
+<a href=#129 id=129 data-nosnippet>129</a>    <span class="kw">let </span>(major, sub) = (code / <span class="number">1000</span>, code % <span class="number">1000</span>);
+<a href=#130 id=130 data-nosnippet>130</a>    <span class="kw">let </span>known = u16::try_from(major)
+<a href=#131 id=131 data-nosnippet>131</a>        .ok()
+<a href=#132 id=132 data-nosnippet>132</a>        .zip(u16::try_from(sub).ok())
+<a href=#133 id=133 data-nosnippet>133</a>        .filter(|<span class="kw-2">&amp;</span>(major, sub)| names_an_error(major, sub));
+<a href=#134 id=134 data-nosnippet>134</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>((major, sub)) = known {
+<a href=#135 id=135 data-nosnippet>135</a>        <span class="kw">return </span>Raised::syntax_named(major, sub, additional);
+<a href=#136 id=136 data-nosnippet>136</a>    }
+<a href=#137 id=137 data-nosnippet>137</a>    Raised::syntax(<span class="number">98</span>, <span class="number">941</span>, <span class="macro">vec!</span>[<span class="macro">format!</span>(<span class="string">"{major}.{sub}"</span>).into_bytes()])
+<a href=#138 id=138 data-nosnippet>138</a>}
+<a href=#139 id=139 data-nosnippet>139</a>
+<a href=#140 id=140 data-nosnippet>140</a><span class="doccomment">/// [`raised_from_settings`] with the operand's own rendering in place of the
+<a href=#141 id=141 data-nosnippet>141</a>/// string the required-string protocol converted it to.
+<a href=#142 id=142 data-nosnippet>142</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_naming_the_operand(error: SettingsError, operand: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
+<a href=#143 id=143 data-nosnippet>143</a>    <span class="kw">let </span>names_the_operand = <span class="macro">matches!</span>(
+<a href=#144 id=144 data-nosnippet>144</a>        error,
+<a href=#145 id=145 data-nosnippet>145</a>        SettingsError::InvalidForm { .. }
+<a href=#146 id=146 data-nosnippet>146</a>            | SettingsError::DigitsNotWhole { .. }
+<a href=#147 id=147 data-nosnippet>147</a>            | SettingsError::FuzzNotWhole { .. }
+<a href=#148 id=148 data-nosnippet>148</a>    );
+<a href=#149 id=149 data-nosnippet>149</a>    <span class="kw">let </span><span class="kw-2">mut </span>raised = raised_from_settings(error);
+<a href=#150 id=150 data-nosnippet>150</a>    <span class="kw">if </span>names_the_operand {
+<a href=#151 id=151 data-nosnippet>151</a>        raised.additional = <span class="macro">vec!</span>[operand.to_vec()];
+<a href=#152 id=152 data-nosnippet>152</a>    }
+<a href=#153 id=153 data-nosnippet>153</a>    raised
+<a href=#154 id=154 data-nosnippet>154</a>}
+<a href=#155 id=155 data-nosnippet>155</a>
+<a href=#156 id=156 data-nosnippet>156</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>raised_from_settings(error: SettingsError) -&gt; Raised {
+<a href=#157 id=157 data-nosnippet>157</a>    <span class="kw">let </span>additional = <span class="kw">crate</span>::error::into_substitutions(error.additional());
+<a href=#158 id=158 data-nosnippet>158</a>    <span class="kw">let </span>(number, sub): (u16, u16) = <span class="kw">match </span><span class="kw-2">&amp;</span>error {
+<a href=#159 id=159 data-nosnippet>159</a>        SettingsError::InvalidForm { .. } =&gt; (<span class="number">25</span>, <span class="number">11</span>),
+<a href=#160 id=160 data-nosnippet>160</a>        SettingsError::DigitsNotWhole { .. } =&gt; (<span class="number">26</span>, <span class="number">5</span>),
+<a href=#161 id=161 data-nosnippet>161</a>        SettingsError::FuzzNotWhole { .. } =&gt; (<span class="number">26</span>, <span class="number">6</span>),
+<a href=#162 id=162 data-nosnippet>162</a>        SettingsError::FuzzNotBelowDigits { .. } =&gt; (<span class="number">33</span>, <span class="number">1</span>),
+<a href=#163 id=163 data-nosnippet>163</a>    };
+<a href=#164 id=164 data-nosnippet>164</a>    Raised::syntax(number, sub, additional)
 <a href=#165 id=165 data-nosnippet>165</a>}
 <a href=#166 id=166 data-nosnippet>166</a>
-<a href=#167 id=167 data-nosnippet>167</a><span class="doccomment">/// 34.4: `UNTIL`'s own version of `raised_while_not_logical`.
-<a href=#168 id=168 data-nosnippet>168</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_until_not_logical(found: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
-<a href=#169 id=169 data-nosnippet>169</a>    Raised::syntax(<span class="number">34</span>, <span class="number">4</span>, <span class="macro">vec!</span>[found.to_vec()])
-<a href=#170 id=170 data-nosnippet>170</a>}
-<a href=#171 id=171 data-nosnippet>171</a>
-<a href=#172 id=172 data-nosnippet>172</a><span class="doccomment">/// 26.2: a bare `DO`'s own repetition-count expression is not zero or a
-<a href=#173 id=173 data-nosnippet>173</a>/// positive whole number. `Error_Invalid_expression_do`, measured: `do
-<a href=#174 id=174 data-nosnippet>174</a>/// 'a'`/`do -1`/`do 2.5` all give this, `found` the operand's own
-<a href=#175 id=175 data-nosnippet>175</a>/// unmodified text (`"a"`/`"-1"`/`"2.5"`).
-<a href=#176 id=176 data-nosnippet>176</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_repetition_count_not_whole(found: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
-<a href=#177 id=177 data-nosnippet>177</a>    Raised::syntax(<span class="number">26</span>, <span class="number">2</span>, <span class="macro">vec!</span>[found.to_vec()])
+<a href=#167 id=167 data-nosnippet>167</a><span class="doccomment">/// 34.3: a single (non-list) `WHILE` condition is not exactly `0` or `1`.
+<a href=#168 id=168 data-nosnippet>168</a>/// Same shape as `raised_if_not_logical`/`raised_when_not_logical`, with
+<a href=#169 id=169 data-nosnippet>169</a>/// `WHILE`'s own sub-number; a comma-list condition never reaches this
+<a href=#170 id=170 data-nosnippet>170</a>/// raiser (34.6 instead, which its region's `Op::ListTest` raises).
+<a href=#171 id=171 data-nosnippet>171</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_while_not_logical(found: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
+<a href=#172 id=172 data-nosnippet>172</a>    Raised::syntax(<span class="number">34</span>, <span class="number">3</span>, <span class="macro">vec!</span>[found.to_vec()])
+<a href=#173 id=173 data-nosnippet>173</a>}
+<a href=#174 id=174 data-nosnippet>174</a>
+<a href=#175 id=175 data-nosnippet>175</a><span class="doccomment">/// 34.4: `UNTIL`'s own version of `raised_while_not_logical`.
+<a href=#176 id=176 data-nosnippet>176</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_until_not_logical(found: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
+<a href=#177 id=177 data-nosnippet>177</a>    Raised::syntax(<span class="number">34</span>, <span class="number">4</span>, <span class="macro">vec!</span>[found.to_vec()])
 <a href=#178 id=178 data-nosnippet>178</a>}
 <a href=#179 id=179 data-nosnippet>179</a>
-<a href=#180 id=180 data-nosnippet>180</a><span class="doccomment">/// 26.3: a `DO`/`LOOP`'s `FOR` expression is not zero or a positive whole
-<a href=#181 id=181 data-nosnippet>181</a>/// number. Measured: `do i = 1 to 3 for 'x'`/`for -1`/`for 1.5`.
-<a href=#182 id=182 data-nosnippet>182</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_for_count_not_whole(found: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
-<a href=#183 id=183 data-nosnippet>183</a>    Raised::syntax(<span class="number">26</span>, <span class="number">3</span>, <span class="macro">vec!</span>[found.to_vec()])
-<a href=#184 id=184 data-nosnippet>184</a>}
-<a href=#185 id=185 data-nosnippet>185</a>
-<a href=#186 id=186 data-nosnippet>186</a><span class="doccomment">/// 28.1: a bare `LEAVE` found no repetitive loop or labeled block
-<a href=#187 id=187 data-nosnippet>187</a>/// instruction anywhere on the enclosing chain. No substitution.
-<a href=#188 id=188 data-nosnippet>188</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_leave_no_loop() -&gt; Raised {
-<a href=#189 id=189 data-nosnippet>189</a>    Raised::syntax(<span class="number">28</span>, <span class="number">1</span>, Vec::new())
-<a href=#190 id=190 data-nosnippet>190</a>}
-<a href=#191 id=191 data-nosnippet>191</a>
-<a href=#192 id=192 data-nosnippet>192</a><span class="doccomment">/// 28.2: a bare `ITERATE` found no repetitive loop anywhere on the
-<a href=#193 id=193 data-nosnippet>193</a>/// enclosing chain. No substitution.
-<a href=#194 id=194 data-nosnippet>194</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_iterate_no_loop() -&gt; Raised {
-<a href=#195 id=195 data-nosnippet>195</a>    Raised::syntax(<span class="number">28</span>, <span class="number">2</span>, Vec::new())
-<a href=#196 id=196 data-nosnippet>196</a>}
-<a href=#197 id=197 data-nosnippet>197</a>
-<a href=#198 id=198 data-nosnippet>198</a><span class="doccomment">/// 28.3: a named `LEAVE name` found nothing on the enclosing chain whose own
-<a href=#199 id=199 data-nosnippet>199</a>/// label (`DO LABEL`, or a controlled/`OVER` loop's own control variable)
-<a href=#200 id=200 data-nosnippet>200</a>/// matches `name` -- **an ordinary clause label never matches**, measured:
-<a href=#201 id=201 data-nosnippet>201</a>/// `outer: do i = 1 to 3` then `leave outer` is this, not a hit. `found` is
-<a href=#202 id=202 data-nosnippet>202</a>/// the symbol's own (already-upcased) spelling.
-<a href=#203 id=203 data-nosnippet>203</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_leave_no_match(found: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
-<a href=#204 id=204 data-nosnippet>204</a>    Raised::syntax(<span class="number">28</span>, <span class="number">3</span>, <span class="macro">vec!</span>[found.to_vec()])
-<a href=#205 id=205 data-nosnippet>205</a>}
-<a href=#206 id=206 data-nosnippet>206</a>
-<a href=#207 id=207 data-nosnippet>207</a><span class="doccomment">/// 28.4: `ITERATE`'s own version of `raised_leave_no_match`.
-<a href=#208 id=208 data-nosnippet>208</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_iterate_no_match(found: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
-<a href=#209 id=209 data-nosnippet>209</a>    Raised::syntax(<span class="number">28</span>, <span class="number">4</span>, <span class="macro">vec!</span>[found.to_vec()])
-<a href=#210 id=210 data-nosnippet>210</a>}
-<a href=#211 id=211 data-nosnippet>211</a>
-<a href=#212 id=212 data-nosnippet>212</a><span class="doccomment">/// 28.5: a named `ITERATE name` matched a block on the enclosing chain by
-<a href=#213 id=213 data-nosnippet>213</a>/// label, but that block is not a repetitive loop (a labelled `DO`/plain
-<a href=#214 id=214 data-nosnippet>214</a>/// block, or a `SELECT LABEL` -- `ITERATE` never accepts either, unlike
-<a href=#215 id=215 data-nosnippet>215</a>/// `LEAVE`). Measured: `do label x / say 1 / iterate x / end` gives this,
-<a href=#216 id=216 data-nosnippet>216</a>/// not 28.4, because `x` *did* match something.
-<a href=#217 id=217 data-nosnippet>217</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_iterate_wrong_kind(found: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
-<a href=#218 id=218 data-nosnippet>218</a>    Raised::syntax(<span class="number">28</span>, <span class="number">5</span>, <span class="macro">vec!</span>[found.to_vec()])
-<a href=#219 id=219 data-nosnippet>219</a>}
+<a href=#180 id=180 data-nosnippet>180</a><span class="doccomment">/// 26.2: a bare `DO`'s own repetition-count expression is not zero or a
+<a href=#181 id=181 data-nosnippet>181</a>/// positive whole number. `Error_Invalid_expression_do`, measured: `do
+<a href=#182 id=182 data-nosnippet>182</a>/// 'a'`/`do -1`/`do 2.5` all give this, `found` the operand's own
+<a href=#183 id=183 data-nosnippet>183</a>/// unmodified text (`"a"`/`"-1"`/`"2.5"`).
+<a href=#184 id=184 data-nosnippet>184</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_repetition_count_not_whole(found: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
+<a href=#185 id=185 data-nosnippet>185</a>    Raised::syntax(<span class="number">26</span>, <span class="number">2</span>, <span class="macro">vec!</span>[found.to_vec()])
+<a href=#186 id=186 data-nosnippet>186</a>}
+<a href=#187 id=187 data-nosnippet>187</a>
+<a href=#188 id=188 data-nosnippet>188</a><span class="doccomment">/// 26.3: a `DO`/`LOOP`'s `FOR` expression is not zero or a positive whole
+<a href=#189 id=189 data-nosnippet>189</a>/// number. Measured: `do i = 1 to 3 for 'x'`/`for -1`/`for 1.5`.
+<a href=#190 id=190 data-nosnippet>190</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_for_count_not_whole(found: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
+<a href=#191 id=191 data-nosnippet>191</a>    Raised::syntax(<span class="number">26</span>, <span class="number">3</span>, <span class="macro">vec!</span>[found.to_vec()])
+<a href=#192 id=192 data-nosnippet>192</a>}
+<a href=#193 id=193 data-nosnippet>193</a>
+<a href=#194 id=194 data-nosnippet>194</a><span class="doccomment">/// 28.1: a bare `LEAVE` found no repetitive loop or labeled block
+<a href=#195 id=195 data-nosnippet>195</a>/// instruction anywhere on the enclosing chain. No substitution.
+<a href=#196 id=196 data-nosnippet>196</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_leave_no_loop() -&gt; Raised {
+<a href=#197 id=197 data-nosnippet>197</a>    Raised::syntax(<span class="number">28</span>, <span class="number">1</span>, Vec::new())
+<a href=#198 id=198 data-nosnippet>198</a>}
+<a href=#199 id=199 data-nosnippet>199</a>
+<a href=#200 id=200 data-nosnippet>200</a><span class="doccomment">/// 28.2: a bare `ITERATE` found no repetitive loop anywhere on the
+<a href=#201 id=201 data-nosnippet>201</a>/// enclosing chain. No substitution.
+<a href=#202 id=202 data-nosnippet>202</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_iterate_no_loop() -&gt; Raised {
+<a href=#203 id=203 data-nosnippet>203</a>    Raised::syntax(<span class="number">28</span>, <span class="number">2</span>, Vec::new())
+<a href=#204 id=204 data-nosnippet>204</a>}
+<a href=#205 id=205 data-nosnippet>205</a>
+<a href=#206 id=206 data-nosnippet>206</a><span class="doccomment">/// 28.3: a named `LEAVE name` found nothing on the enclosing chain whose own
+<a href=#207 id=207 data-nosnippet>207</a>/// label (`DO LABEL`, or a controlled/`OVER` loop's own control variable)
+<a href=#208 id=208 data-nosnippet>208</a>/// matches `name` -- **an ordinary clause label never matches**, measured:
+<a href=#209 id=209 data-nosnippet>209</a>/// `outer: do i = 1 to 3` then `leave outer` is this, not a hit. `found` is
+<a href=#210 id=210 data-nosnippet>210</a>/// the symbol's own (already-upcased) spelling.
+<a href=#211 id=211 data-nosnippet>211</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_leave_no_match(found: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
+<a href=#212 id=212 data-nosnippet>212</a>    Raised::syntax(<span class="number">28</span>, <span class="number">3</span>, <span class="macro">vec!</span>[found.to_vec()])
+<a href=#213 id=213 data-nosnippet>213</a>}
+<a href=#214 id=214 data-nosnippet>214</a>
+<a href=#215 id=215 data-nosnippet>215</a><span class="doccomment">/// 28.4: `ITERATE`'s own version of `raised_leave_no_match`.
+<a href=#216 id=216 data-nosnippet>216</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_iterate_no_match(found: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
+<a href=#217 id=217 data-nosnippet>217</a>    Raised::syntax(<span class="number">28</span>, <span class="number">4</span>, <span class="macro">vec!</span>[found.to_vec()])
+<a href=#218 id=218 data-nosnippet>218</a>}
+<a href=#219 id=219 data-nosnippet>219</a>
+<a href=#220 id=220 data-nosnippet>220</a><span class="doccomment">/// 28.5: a named `ITERATE name` matched a block on the enclosing chain by
+<a href=#221 id=221 data-nosnippet>221</a>/// label, but that block is not a repetitive loop (a labelled `DO`/plain
+<a href=#222 id=222 data-nosnippet>222</a>/// block, or a `SELECT LABEL` -- `ITERATE` never accepts either, unlike
+<a href=#223 id=223 data-nosnippet>223</a>/// `LEAVE`). Measured: `do label x / say 1 / iterate x / end` gives this,
+<a href=#224 id=224 data-nosnippet>224</a>/// not 28.4, because `x` *did* match something.
+<a href=#225 id=225 data-nosnippet>225</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>raised_iterate_wrong_kind(found: <span class="kw-2">&amp;</span>[u8]) -&gt; Raised {
+<a href=#226 id=226 data-nosnippet>226</a>    Raised::syntax(<span class="number">28</span>, <span class="number">5</span>, <span class="macro">vec!</span>[found.to_vec()])
+<a href=#227 id=227 data-nosnippet>227</a>}
 </code></pre></div></section></main></body></html>

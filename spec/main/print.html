@@ -110283,7 +110283,7 @@ m: say condition('o')~code '['condition('o')~additional[1]']'
 </code></pre>
 <pre><code class="language-output rc=216"></code></pre>
 <p class="example-status">No output. Exit code 216.</p>
-<pre><code class="language-rexx">do number over .array~of(40999, 93009, 2001, 41001)
+<pre><code class="language-rexx">do number over .array~of(40999, 93009, 2001, 41001, 101027)
   say number '=&gt;' raised(number)
 end
 exit
@@ -110300,6 +110300,7 @@ syntax: o = condition('o')
 93009 =&gt; 98.941 93.9
 2001 =&gt; 98.941 2.1
 41001 =&gt; 41.1
+101027 =&gt; 98.941 101.27
 </code></pre>
 <div class="rule" id="r-native.calls.condition"><a href="native/calls.html#r-native.calls.condition">[native.calls.condition]</a></div>
 <p>A routine may raise a condition by name, with a description and an extra
