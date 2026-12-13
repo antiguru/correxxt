@@ -24,7 +24,7 @@ cargo test -p correxxt-num --lib
 cargo fmt --all -- --check --config error_on_line_overflow=true
 ```
 
-For broader changes, see the [test setup](README.md#testing) and run Clippy
+For broader changes, see the [test setup](docs/developing.md#setup) and run Clippy
 from the repository root with `cargo clippy --workspace --all-targets -- -D warnings`.
 Use the [memory cap](docs/developing.md#running-oorexx-and-correxxt) when
 running either interpreter. For a new regression test, check that it fails

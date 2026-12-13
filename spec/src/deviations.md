@@ -8,10 +8,16 @@ kind: chapter
 A Deviation is a declared difference between correxxt and ooRexx. Every
 example on which the two answer differently belongs to one; any other
 difference is a defect. Each entry says what correxxt does and how ooRexx
-differs. A number is never reused: a withdrawn Deviation keeps its number
-and says what replaced it. This chapter is informative; where a Deviation
-touches a page of this book, that page states it as a rule whose identifier
-ends `deviation.N`.
+differs. A number is never reused: a withdrawn Deviation keeps its number and
+says what replaced it. This chapter is informative; where a Deviation touches
+a page of this book, that page states it as a rule whose identifier ends
+`deviation.N`. An entry the owner ruled on says so, with the date and, in
+parentheses, the issue that records the ruling, or the pull request where no
+issue does; the date stands alone where neither records it. An entry the owner
+accepted only by merging the pull request that added it says so, with that
+pull request and the date it merged. An entry withdrawn or narrowed because
+ooRexx changed names the ooRexx revision and its upstream bugs in the
+parentheses instead.
 
 ## 0. Trace indentation
 
@@ -347,7 +353,7 @@ buffered at a kill or crash is lost, and standard output and standard error
 sharing one pipe interleave differently. The environment variable
 `REXX_UNBUFFERED`, set to anything but the empty string, or `rexx -u`, makes
 both streams unbuffered, which is ooRexx's order, and `.output~flush` hands the
-buffer over from a program (the owner's ruling on #721, 2026-11-15). A write
+buffer over from a program, ruled by the owner on 2026-11-15 (#721). A write
 error on a buffered standard output is reported by the writes after the
 hand-over that met it.
 
@@ -574,7 +580,7 @@ held condition undelivered. ooRexx can also deliver an explicit ERROR raised
 again by its own handler, where correxxt ignores it. ooRexx drops a
 USER or HALT condition that a `::routine` the handler calls raises again with
 RAISE, or an internal routine with RAISE ... RETURN, where correxxt calls the
-handler again when it returns; ruled by the owner on 2026-12-04.
+handler again when it returns; ruled by the owner on 2026-12-04 (#1310).
 
 ## 76. Package of an INTERPRET translation failure
 
@@ -676,8 +682,8 @@ RegularExpression `match` or `pos` with no pattern, and `match`, `pos` or
 `parse` after `uninit`, SysGetgrnam or SysGetgrgid of a missing group,
 SockSelect with a non-numeric entry and SysWordexp of a word list it rejects
 raise a condition. ooRexx crashes. The RegularExpression cases raise
-`SYNTAX 98.901`, ruled by the owner on 2026-12-07. A RegularExpression pattern
-that nests groups and alternatives more than 99999 levels deep raises
+`SYNTAX 98.901`, ruled by the owner on 2026-12-07 (#1396). A RegularExpression
+pattern that nests groups and alternatives more than 99999 levels deep raises
 `SYNTAX 5`, where ooRexx runs out of stack, ruled by the owner on 2026-12-12
 (#1562).
 
@@ -956,8 +962,8 @@ path that is no string) send it `request`, so an override is used. ooRexx
 sends such an instance neither message and uses the items it holds, unlike the
 subclasses of the other collection classes. `DO OVER` treats a `List` that
 `enhanced` gave methods of its own the same way, and ooRexx again uses the
-items it holds ([rule](r:instr.do.deviation.118)); widened by the owner's
-ruling on 2026-12-11 (#1097).
+items it holds ([rule](r:instr.do.deviation.118)); widened by the owner on
+2026-12-11 (#1097).
 
 ## 119. A second cancel of an Alarm or a Ticker sends nothing
 
@@ -1351,7 +1357,7 @@ with a number of arguments that `init` accepts, whatever their values, raises
 cancelled, with its first time, interval, target and attachment. ooRexx sets
 the object up again, without stopping the first setting, and crashes when a
 ticker that runs is set up again. The code was ruled by the owner on
-2026-12-07.
+2026-12-07 (#1396).
 
 ## 163. A failed init of a DateTime or a TimeSpan
 
@@ -1664,7 +1670,8 @@ The normal subclass and constructor rules apply when `TraceObject~subclass`
 creates a class at run time. ooRexx creates the subclass, then raises
 `SYNTAX 41.1` when `NEW` first instantiates it. A class declared with
 `::CLASS ... SUBCLASS TraceObject` can be instantiated on both interpreters
-([example](r:class.traceobject.deviation.184)). Ruled by the owner in #1036.
+([example](r:class.traceobject.deviation.184)). Accepted by the owner on
+2026-11-25 (#1047).
 
 ## 185. A macro's search position
 
@@ -1678,7 +1685,7 @@ return code of 0, and its `RexxQueryMacro` answers the stored position through
 an `unsigned short`, so a macro added at 65537 reads back as 1. A position other
 than 1 or 2 names no place in the search for a routine, so such a macro is
 reported as present but no call finds it. The RexxUtil functions take `B` and
-`A` only, on both interpreters. Ruled by the owner in #1054.
+`A` only, on both interpreters. Accepted by the owner on 2026-11-26 (#1056).
 
 ## 186. Experimental language features
 
@@ -1690,8 +1697,8 @@ that is no feature raises `25.924` on both builds. One entry covers every
 feature of the chapter, whose examples run on a nightly build and are not
 compared with ooRexx ([rule](r:dir.options.deviation.186)). If ooRexx adopts a
 feature like one of them, correxxt follows ooRexx's form and the feature
-leaves this Deviation. Ruled by the owner, who also ruled that the faults of
-a feature use codes ooRexx already defines (25.924, and error 15 for
+leaves this Deviation. Ruled by the owner on 2026-11-28, with the faults of
+a feature using codes ooRexx already defines (25.924, and error 15 for
 `UNICODE_LITERALS`).
 
 ## 187. Traceback and position of a HALT, NOMETHOD or SYNTAX raised below a block with FINALLY
@@ -1759,7 +1766,7 @@ for HALT, the CATCH clause takes it and the block ends, as for any HALT the
 block's clauses raise. ooRexx calls the clear of the host's halt exit, drops
 the routine, and goes on with the block's next clause without running the
 CATCH clause ([rule](r:cond.halt.deviation.193)). Ruled by the owner on
-2026-12-03.
+2026-12-03 (#1285).
 
 ## 194. Withdrawn
 
@@ -1773,7 +1780,8 @@ On r13934 the documented EXIT example takes SYNTAX once. The historical delayed-
 
 A condition that meets a `SIGNAL ON ... NAME` trap whose label is missing
 raises `SYNTAX 16.1` wherever the clause is. On r13934 the enclosing CATCH takes the error: the witness prints `caught`, `fin`, and `after` and exits 0. Correxxt raises the missing-label error outside that CATCH
-([rule](r:instr.catch.deviation.196)). Ruled by the owner on 2026-12-04.
+([rule](r:instr.catch.deviation.196)). Ruled by the owner on 2026-12-04
+(#1313).
 
 ## 197. The CALL trap handlers after an EXIT typed at a CATCH clause's pause
 
@@ -1782,7 +1790,8 @@ the condition came from owes `CALL ON` handlers, ends the program, routine or
 method, as an EXIT in a clause does, after the handlers have run, traced and
 paused as at any other time. ooRexx runs the handler without pausing and traces
 it one level less deep, except where the block is in an internal routine, where
-it runs none ([rule](r:instr.catch.deviation.197)). Ruled by the owner on 2026-12-04.
+it runs none ([rule](r:instr.catch.deviation.197)). Ruled by the owner on
+2026-12-04 (#1295).
 
 ## 198. The state of a CALL trap whose handler an error left
 
@@ -1791,7 +1800,7 @@ clause of an activation the error reaches takes it, the handler has stopped
 running, and the CALL trap is `ON` again, so a condition raised for it later calls the
 routine again. ooRexx keeps the trap `DELAY` until a CALL ON or CALL OFF for
 the condition ([rule](r:cond.traps.deviation.198)). Ruled by the owner on
-2026-12-04.
+2026-12-04 (#1331).
 
 ## 199. A condition left waiting when the text of an INTERPRET ends
 
@@ -1805,7 +1814,8 @@ With no exits, as with its `rexx` command, it defers the condition to the next
 condition that a `CALL ON` trap takes in that activation, and runs its handler
 then, with that clause's line in `SIGL`; the condition is lost when the
 activation ends first. Where the text ends with an EXIT, both drop it
-([rule](r:instr.interpret.deviation.199)). Ruled by the owner on 2026-12-04.
+([rule](r:instr.interpret.deviation.199)). Ruled by the owner on 2026-12-04
+(#1344).
 
 ## 200. Withdrawn
 
@@ -1836,7 +1846,7 @@ under `IF`, it shows that loop's `END`, or a line it names after the loop, a
 level deeper, until a later loop runs. This comes from the indent counter of
 Deviation 0, which there leaves lines a level short
 ([rule](r:env.security.stream.deviation.202)). Ruled by the owner on
-2026-12-05.
+2026-12-05 (#1368).
 
 ## 203. A LEAVE after a SIGNAL into its block, with a CALL trap waiting
 
@@ -1845,7 +1855,7 @@ SELECT, so that the block no longer runs, and a LEAVE inside it that would
 select it then fails, correxxt calls a CALL trap that is waiting when the
 LEAVE runs before it reports the error. ooRexx reports the error without
 calling it, as at any LEAVE that fails ([rule](r:instr.leave.deviation.203)).
-Ruled by the owner on 2026-12-05.
+Ruled by the owner on 2026-12-05 (#1364).
 
 ## 204. A socket wait that a close from another activity ends
 
@@ -1907,7 +1917,8 @@ When the handler raises HALT or USER, correxxt takes the enclosing SIGNAL
 trap before the next instruction, just as it does for a plain routine call.
 For a handler first queued inside FINALLY, ooRexx r13929 and r13934 run one
 more FINALLY instruction first and report its line in SIGL
-([rule](r:instr.finally.deviation.209)). Ruled by the owner on 2026-12-11.
+([rule](r:instr.finally.deviation.209)). Ruled by the owner on 2026-12-11
+(#1525).
 
 When an already-queued handler runs after the first executable clause at a
 SIGNAL label and raises HALT, correxxt reports the completed clause in SIGL.

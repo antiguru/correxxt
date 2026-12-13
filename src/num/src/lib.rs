@@ -1,4 +1,8 @@
 //! Rexx decimal arithmetic.
+//!
+//! This crate is a part of correxxt. A program that runs Rexx starts at the
+//! [`correxxt`](https://docs.rs/correxxt) crate, which also maps the other
+//! parts.
 
 use std::borrow::Cow;
 

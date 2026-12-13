@@ -1,4 +1,8 @@
 //! The C ABI boundary: inbound entry points and outbound library loading.
+//!
+//! This crate is a part of correxxt. A program that runs Rexx starts at the
+//! [`correxxt`](https://docs.rs/correxxt) crate, which also maps the other
+//! parts.
 
 pub mod callbacks;
 pub mod constants;

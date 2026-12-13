@@ -625,7 +625,13 @@ impl Interp {
     ///        >I> <101.19: M, K, /abs/path/p5.rex>$
     ///        <I< <101.19: M, K, /abs/path/p5.rex>$
     /// ```
-    pub(crate) fn trace_invocation(&mut self, prefix: &str, subject: &Announced, package: &[u8]) {
+    /// Answers whether the destination refused the line.
+    pub(crate) fn trace_invocation(
+        &mut self,
+        prefix: &str,
+        subject: &Announced,
+        package: &[u8],
+    ) -> bool {
         let line_start = self.trace.len();
         self.trace.extend(std::iter::repeat_n(b' ', 7));
         self.trace.extend_from_slice(prefix.as_bytes());
@@ -643,7 +649,7 @@ impl Interp {
         self.trace.extend_from_slice(&text);
         self.trace.push(b'\n');
         make_displayable(&mut self.trace, line_start);
-        self.route_trace_line_as(line_start, prefix == ">I>");
+        self.route_trace_line_as(line_start, prefix == ">I>")
     }
 }
 

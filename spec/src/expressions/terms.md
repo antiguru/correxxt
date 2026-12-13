@@ -259,3 +259,30 @@ eval 6
 Array 3 5 7 x
 1 2
 ```
+
+r[expr.terms.array.bare]
+The parentheses can be left out where the commas would separate nothing else,
+that is outside the arguments of a call or a message and outside a
+[logical list](r:instr.if.list): `x = 1, 2` assigns an array of two items, as
+`x = (1, 2)` does. The list is then the array term without its parentheses,
+and what the rule above says of the array term holds for it, an omitted item
+included. The comma binds less tightly than any operator, so each item is a
+whole expression. A comma at the end of a line is still a
+[continuation](r:lex.clauses.continuation.comma), not a separator.
+
+```rexx
+x = n(1) + 2, n(3) * 4, 'a' || 'b'
+say x~class~id x~items x[1] x[2] x[3]
+r = pair()
+say r~items r[2]
+exit
+n: say 'eval' arg(1); return arg(1)
+pair: return 5, 6
+```
+
+```output
+eval 1
+eval 3
+Array 3 3 12 ab
+2 6
+```

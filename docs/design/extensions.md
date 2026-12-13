@@ -3,7 +3,9 @@
 `rxmath`, `rxregexp`, `rxunixsys` and `rxsock` are built into the interpreter as Rust internal
 packages: naming them binds to Rust before any `dlopen`, and no `.so` is involved. The Rexx
 packages that ship with them (`rxregexp.cls`, `socket.cls`, `streamsocket.cls`, `mime.cls`,
-`smtp.cls`) are written for correxxt and found the way any `::REQUIRES` file is. `hostemu` and
+`smtp.cls`) are written for correxxt and compiled into the interpreter
+(`src/correxxt/src/packages.rs`). A `::REQUIRES` finds one only after every search route has
+missed, so a file of that name on the search path is loaded in its place. `hostemu` and
 `orxncurses` stay C extensions, built unmodified from `third_party/ooRexx` against `include/` by
 `scripts/build-extensions.sh` and loaded through the native API. Only the upstream tier of the tests
 builds them.

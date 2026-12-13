@@ -21,6 +21,23 @@ ooTest and the documentation at a fixed revision. The script links the oracle in
 libraries it finds in `build/lib/`. CMake is needed for the setup step, and `clang` and
 `clang++` are needed for the separate interface checks below.
 
+Setup reuses existing checkouts at their current revisions, and fetching them needs `svn`. Some
+Linux tests also need `/usr/bin/time` and a non-root user. On a fresh clone, the regular tests
+run like this, and the upstream tier and the oracle comparisons with the `ci` profile after
+`scripts/setup-third-party.sh` (see [Checks](#checks); on macOS, use `scripts/rss-cap.sh 8388608`
+in place of the `systemd-run` prefix):
+
+```sh
+scripts/setup-third-party.sh --standalone
+python3 scripts/test_preflight.py --standalone
+systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo nextest run --workspace --profile standalone
+systemd-run --user --scope -p MemoryMax=8G -p MemorySwapMax=0 cargo test --workspace --doc
+```
+
+Install nextest with `cargo install cargo-nextest --locked` or from a prebuilt binary
+(<https://nexte.st>). `cargo test --workspace` has no filter, so on a checkout without the
+submodule it also runs the upstream tier, which fails there.
+
 Three tables are generated from the pinned sources and checked in: `classes.tsv`, `errors.tsv`
 and `builtins.txt`, in the `data/` directories of `correxxt-classes` and `correxxt-inventory`.
 A regular build reads these files, never the pinned sources. After bumping the `third_party/ooRexx` submodule, regenerate them and commit the result:
@@ -165,27 +182,27 @@ From the repository root, under the memory cap:
 * `cargo fmt --all -- --check --config error_on_line_overflow=true` and
   `cargo clippy --workspace --all-targets -- -D warnings`.
 * `cargo nextest run --workspace --profile standalone` runs the regular tier, the tests that need
-  nothing of `third_party/`. The profile's `default-filter` in `.config/nextest.toml` holds
-  the upstream tier out, and the comments above the profile give each entry's tier and the path it
+  nothing of `third_party/`. The profile's `default-filter` in `.config/nextest.toml` holds the
+  upstream tier out, and the comments above the profile give each entry's tier and the path it
   needs. A test that needs `third_party/` fails loudly when the tree is absent and does not skip
-  itself; the filter keeps it out of this profile. Two tests that compare against the oracle only
-  in gate mode, `an_unreadable_console_is_end_of_input` and
-  `a_program_that_never_finishes_reddens_at_the_deadline_instead_of_hanging`, print `*** SKIPPED`
-  and return when their gate variable is unset; `.config/nextest.toml` records them as the
-  exception. A new test that reads the submodule or runs the
+  itself; the filter keeps it out of this profile. The tests that compare against the oracle only in
+  gate mode, those of `input_oracle.rs`, `oracle_deadline.rs` and `parse_version_oracle.rs`, print
+  `*** SKIPPED` and return when `REXX_CORPUS_GATE` is unset, and stay in the profile, as the comment
+  above its filter in `.config/nextest.toml` says. A new test that reads the submodule or runs the
   oracle is added to the filter with its tier and reason. The `build` CI job checks every name in
-  the filter against the test archive (`scripts/check_standalone_filter.py`), so a renamed
-  test cannot leave the filter unnoticed. The `build`, `shard`, `doctest`, `clippy` and `jit` CI
-  jobs run on a checkout with no submodule, no `third_party/` directory and no `build` link, each
-  asserting that before it starts, and `build`, `doctest`, `clippy`, `jit` and `msrv-standalone` keep a
-  cargo cache of their own that no job with the submodule saved, where `shard` keeps none. So a
-  build script or test that reads the tree fails there. The six shards run this profile over the archive that `build` made without the submodule; the
-  `upstream-tier` job runs the complement, `--ignore-default-filter -E 'not default()'`, on a
-  checkout with the submodule and the oracle build. The `msrv-standalone` job builds every target,
-  runs this profile's unit tests (`--lib`) and the doc tests on the toolchain `rust-version`
-  declares, on a checkout with no submodule.
-* The `i686` CI job builds every target and runs the `standalone` profile with Rust's i686 Linux
-  toolchain as the host, so 32-bit x86 is built and tested on every pull request. To run it
+  the filter against the test archive (`scripts/check_standalone_filter.py`), so a renamed test
+  cannot leave the filter unnoticed. The `build`, `shard`, `doctest`, `clippy` and `jit` CI jobs run
+  on a checkout with no submodule, no `third_party/` directory and no `build` link, each asserting
+  that before it starts, and `build`, `doctest`, `clippy`, `jit` and `msrv-standalone` keep a cargo
+  cache of their own that no job with the submodule saved, where `shard` keeps none. So a build
+  script or test that reads the tree fails there. The six shards run this profile over the archive
+  that `build` made without the submodule; the `upstream-tier` job runs the complement,
+  `--ignore-default-filter -E 'not default()'`, on a checkout with the submodule and the oracle
+  build. The `msrv-standalone` job builds every target, runs this profile's unit tests (`--lib`) and
+  the doc tests on the toolchain `rust-version` declares, on a checkout with no submodule.
+* The `i686` CI job builds every target with Rust's i686 Linux toolchain as the host and runs the
+  `standalone` profile with it: on a pull request the unit tests and the native API and
+  integration binaries its filter names, and on `main` and by hand the whole profile. To run it
   locally on x86-64 Linux, install the 32-bit C and C++ libraries and zlib (`gcc-multilib`,
   `g++-multilib`, `zlib1g:i386`) and the toolchain (`rustup toolchain install
   stable-i686-unknown-linux-gnu --force-non-host`), then, from the repository root, run
@@ -222,6 +239,11 @@ From the repository root, under the memory cap:
   linker's `dl_close` race that two interpreters in one process show.
 * Mutation runs build with `--profile mutation`, so a mutant never overwrites the release binary.
 * `cargo test NAME` exits 0 when nothing matches; check the count of tests that ran.
+* The `licenses` CI workflow runs `scripts/check-licence-text.sh`, which fails when a tracked file
+  names the ooRexx licence; `scripts/check-oorexx-citations.sh`, which fails when a tracked file
+  cites an ooRexx source file by name; and `cargo deny check licenses` from the repository root,
+  with and without `--features correxxt/jit`, which fails when a dependency's licence is not one
+  that `deny.toml` allows.
 
 Editing a `corpus/lang/*.rex` program requires regenerating its recorded source lines; the
 module comment of `src/parse/tests/sourceline_oracle.rs` has the procedure.

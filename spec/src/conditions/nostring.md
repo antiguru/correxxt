@@ -85,9 +85,10 @@ cols: || abuttal blank ~string parse upper
 4 - - - - - -
 ```
 
-> The next program tries the other positions and the private methods. A
-> comparison or an arithmetic operator with the object on its left is a
-> message to the object, so the operands here stand to the right of a string.
+> **Note.** The next program tries the other positions and the private
+> methods. A comparison or an arithmetic operator with the object on its left
+> is a message to the object, so the operands here stand to the right of a
+> string.
 
 ```rexx
 do j = 1 to 8
@@ -130,10 +131,10 @@ s: return j 'SYNTAX' condition('o')~code
 8 SYNTAX 97.2
 ```
 
-> The last program gives objects their own `request`: one that answers `.nil`,
-> one that answers a string and one that answers another object. The columns
-> are `||`, the length of `~string`, and `upper`; `N` and the description show
-> a raised NOSTRING.
+> **Note.** The last program gives objects their own `request`: one that
+> answers `.nil`, one that answers a string and one that answers another
+> object. The columns are `||`, the length of `~string`, and `upper`; `N` and
+> the description show a raised NOSTRING.
 
 ```rexx
 objs = .array~of(.rn~new, .rs~new, .ro~new)
@@ -354,11 +355,11 @@ bdflt
 NOSTRING [a PLAIN] The Stem class
 ```
 
-> Where NOSTRING is not trapped, ooRexx uses the stem's `STRING`, which is the
-> default's name ([Deviation 81](r:class.stem.deviation.81)). correxxt uses
-> the default's string value, so the two differ for a default whose string
-> value is not its name, such as an Array: here correxxt reads the Array's
-> string value, its one item, where ooRexx reads `an Array`.
+> **Note.** Where NOSTRING is not trapped, ooRexx uses the stem's `STRING`,
+> which is the default's name ([Deviation 81](r:class.stem.deviation.81)).
+> correxxt uses the default's string value, so the two differ for a default
+> whose string value is not its name, such as an Array: here correxxt reads
+> the Array's string value, its one item, where ooRexx reads `an Array`.
 
 ```rexx
 s. = .array~of(1)

@@ -97,18 +97,18 @@ the widget is jammed
 
 ## The numbers
 
-> Each entry gives the major number, a short label, constructs that raise it
-> with the full code, and a rule of this book that raises it where one is
-> written. The grouping is by the usual kind of fault, and a number may have
-> subcodes of another kind. The examples run the listed constructs and print
-> the code that the trap reads.
+> **Note.** Each entry gives the major number, a short label, constructs that
+> raise it with the full code, and a rule of this book that raises it where
+> one is written. The grouping is by the usual kind of fault, and a number may
+> have subcodes of another kind. The examples run the listed constructs and
+> print the code that the trap reads.
 
 ### Faults in the form of the text
 
-> These faults are usually found in the text of a clause, and a clause that is
-> a directive or part of a block can raise them too. A fault in the text of a
-> program is found when the program is read, and in the text of an INTERPRET
-> when it runs, as [the reading rule](r:cond.index.read) says.
+> **Note.** These faults are usually found in the text of a clause, and a
+> clause that is a directive or part of a block can raise them too. A fault in
+> the text of a program is found when the program is read, and in the text of
+> an INTERPRET when it runs, as [the reading rule](r:cond.index.read) says.
 
 r[cond.errors.form]
 The numbers below usually name a fault in the form of the text, and some of
@@ -161,8 +161,8 @@ as 7.3 and 31.2.
 * 47, label in a text that cannot hold one: `x: say 1` 47.1;
   [rule](r:lex.clauses.label).
 
-> The numbers 22 and 23 would apply where a string holds a byte that the
-> character set cannot hold. Every string of this book may hold any of the
+> **Note.** The numbers 22 and 23 would apply where a string holds a byte that
+> the character set cannot hold. Every string of this book may hold any of the
 > 256 character codes, as [the character rule](r:conv.string.chars) says, so
 > this book names no clause that raises them.
 
@@ -290,8 +290,8 @@ x: say 1                                     47.1
 
 ### Faults in the values and the flow
 
-> These faults are found while a clause runs, because a value or the state
-> of the program does not fit the clause.
+> **Note.** These faults are found while a clause runs, because a value or the
+> state of the program does not fit the clause.
 
 r[cond.errors.run]
 The numbers below usually name a fault that the values or the flow of control
@@ -327,8 +327,8 @@ cause, at the clause that meets it.
 * 44, call that gives no value: `x = nothing()` 44.1, `say nothing()` 44.1;
   [rule](r:expr.terms.call.result).
 
-> The number 29 has no rule, and the length at which it is raised is not
-> specified. The number 45 has no construct here: a call made for a value
+> **Note.** The number 29 has no rule, and the length at which it is raised is
+> not specified. The number 45 has no construct here: a call made for a value
 > that reaches a RETURN without one raises 44, in an internal routine, a
 > ::ROUTINE or a program file, as [the call rule](r:expr.terms.call.result)
 > says.
@@ -432,10 +432,10 @@ a program that is stopped, and a request to the system that fails.
 * 48, a request to the system that fails: `call rxqueue 'Set', 'nosuchq'`
   followed by `queue 'x'` 48.1; [rule](r:instr.queue.queue).
 
-> The number 3 comes before any clause runs, so no trap sees it. The numbers
-> 5, 39 and 49 name states that this book does not tie to a clause: how much
-> a program can ask for before 5 is raised, how complex an expression can be
-> before 39, and what 49 reports are not specified. A RAISE HALT is a
+> **Note.** The number 3 comes before any clause runs, so no trap sees it. The
+> numbers 5, 39 and 49 name states that this book does not tie to a clause:
+> how much a program can ask for before 5 is raised, how complex an expression
+> can be before 39, and what 49 reports are not specified. A RAISE HALT is a
 > deterministic way to reach 4.
 
 ```rexx
@@ -498,12 +498,12 @@ directives.
   99.908, `forward to (.nil)` 99.923, `use local a` 99.915,
   `::class a (twice)` 99.901; [rule](r:dir.class.duplicate).
 
-> The numbers 40, 88 and 93 all refuse arguments, and which of them a builtin
-> or a method raises is named on its own page. The number 92 belongs to a
-> platform interface that this book does not specify, so no rule or example
-> raises it. The numbers 98 and 99 differ in when the fault is found: 99 is a
-> fault of form found when the text is read, and 98 is a fault found when
-> the clause or directive takes effect. A directive in the text of an
+> **Note.** The numbers 40, 88 and 93 all refuse arguments, and which of them
+> a builtin or a method raises is named on its own page. The number 92 belongs
+> to a platform interface that this book does not specify, so no rule or
+> example raises it. The numbers 98 and 99 differ in when the fault is found:
+> 99 is a fault of form found when the text is read, and 98 is a fault found
+> when the clause or directive takes effect. A directive in the text of an
 > INTERPRET is no directive, so it raises 99 there.
 
 ```rexx
@@ -556,8 +556,8 @@ forward to (.nil)                            99.923
 use local a                                  99.915
 ```
 
-> The directive constructs run as the source lines of a package, so that the
-> fault is found when the package is built.
+> **Note.** The directive constructs run as the source lines of a package, so
+> that the fault is found when the package is built.
 
 ```rexx
 call pk "::requires 'nonexistent_spec_errors_zz.rex'"
@@ -587,8 +587,8 @@ pe: say left(arg(1), 44) condition('o')~code
 ::class a                                    99.901
 ```
 
-> The numbers 91 and 97.2 need a class to hold the method, so their example
-> is a program of its own.
+> **Note.** The numbers 91 and 97.2 need a class to hold the method, so their
+> example is a program of its own.
 
 ```rexx
 signal on syntax name e1

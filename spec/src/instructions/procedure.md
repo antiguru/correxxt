@@ -362,9 +362,10 @@ VAR VAR VAR x y
 ```
 
 r[instr.procedure.list.error]
-A word in a list that is not a variable symbol raises the error that [the DROP
-list](r:instr.drop.list.error) gives, when the PROCEDURE runs. The routine has
-no variable exposed then. In the example the handler runs in the routine, as
+A word in a list that is not a variable symbol, or a name longer than
+[the DROP list](r:instr.drop.list.error) allows, raises the error that list
+gives, when the PROCEDURE runs. The routine has no variable exposed then. In
+the example the handler runs in the routine, as
 [the rule on a jump out of a routine](r:instr.signal.routine) says, so its
 RETURN leaves the routine and the loop goes on.
 
@@ -393,7 +394,7 @@ c d+e => 20.928
 c => ok
 ```
 
-> The length limit of [the DROP list](r:instr.drop.list.error) holds here too.
+> **Note.** The next example gives a name of 250 characters and one of 251.
 
 ```rexx
 signal on syntax name e

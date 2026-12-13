@@ -1385,7 +1385,8 @@ syntax 4 42 42.3
 handler 10
 ```
 
-> The trace places the pending handler between the two executable clauses at the SYNTAX label.
+> **Note.** The trace places the pending handler between the two executable clauses at the
+> SYNTAX label.
 
 ```rexx
 .traceoutput~destination(.output)

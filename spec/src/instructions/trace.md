@@ -1391,6 +1391,94 @@ C got mutex
 c ok
 ```
 
+r[instr.trace.delivery.mutex.release]
+A destination that releases such a semaphore without acquiring it releases one
+level of the traced code's hold. When that was the last level, the traced code
+no longer holds it: another activity can take it, and the traced code's end
+does not release it again. In the first example A's destination releases the
+semaphore, C acquires it, and A ends while C holds it. In the second A has
+acquired it twice, so after the destination's release C cannot take it and A
+can release it once more.
+
+```rexx
+.local~m = .mutexsemaphore~new
+.local~traced = .eventsemaphore~new
+.local~held = .eventsemaphore~new
+.local~go = .eventsemaphore~new
+a = .a~new~start('run')
+.traced~wait
+c = .c~new~start('run')
+say 'a' a~result
+say 'main acquire(0)' .m~acquire(0)
+.go~post
+say 'c' c~result
+::class a
+::method run
+  .m~acquire
+  .traceoutput~destination(.sink~new)
+  trace r
+  x = 1
+  trace off
+  .traceoutput~destination(.output)
+  .traced~post
+  .held~wait
+  return 'ended'
+::class c
+::method run
+  say 'c acquire' .m~acquire(0)
+  .held~post
+  .go~wait
+  return 'release' .m~release
+::class sink
+::method lineout
+  .m~release
+  return 0
+```
+
+```output
+c acquire 1
+a ended
+main acquire(0) 0
+c release 1
+```
+
+```rexx
+.local~m = .mutexsemaphore~new
+.local~traced = .eventsemaphore~new
+.local~go = .eventsemaphore~new
+.local~lines = 0
+a = .a~new~start('run')
+.traced~wait
+say 'c acquire(0)' .c~new~start('run')~result
+.go~post
+say 'a' a~result
+::class a
+::method run
+  .m~acquire
+  .m~acquire
+  .traceoutput~destination(.sink~new)
+  trace r
+  x = 1
+  trace off
+  .traceoutput~destination(.output)
+  .traced~post
+  .go~wait
+  return 'release' .m~release .m~release
+::class c
+::method run
+  return .m~acquire(0)
+::class sink
+::method lineout
+  .local~lines = .lines + 1
+  if .lines = 1 then .m~release
+  return 0
+```
+
+```output
+c acquire(0) 0
+a release 1 0
+```
+
 r[instr.trace.delivery.context]
 While the destination runs, the code that wrote the line is still active. The
 frames of `.CONTEXT~STACKFRAMES` in the destination are the destination's own
