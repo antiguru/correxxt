@@ -75,12 +75,35 @@ impl Node {
 /// on `a{2000000000}` and on `((a{1000}){1000}){1000}`.
 const STATE_BUDGET: u64 = 2_000_000;
 
-/// A compile error: its code (1 to 6) and the position `!POS` reports.
+/// The most levels a pattern may nest: each `(` and each `|` is one, since
+/// the parser, the automaton's builder and the tree's drop recurse once for
+/// each. Past it, compiling raises `SYNTAX 5` (Deviation 88): the depth is a
+/// limit of the implementation's stack, not of the pattern language, and
+/// ooRexx's own parser runs out of stack between 20000 and 50000 groups. The
+/// interpreter's stack holds about 600000 groups in a release build; the
+/// bound leaves room for a debug build's larger frames.
+const MAX_NESTING: usize = 100_000;
+
+/// A compile error: its code (1 to 6) and the position `!POS` reports, or
+/// [`TOO_DEEP`], which is no compile error of the pattern language but
+/// `SYNTAX 5`.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub(crate) struct CompileError {
     pub(crate) code: u8,
     pub(crate) position: usize,
 }
+
+impl CompileError {
+    /// Whether the pattern nests deeper than [`MAX_NESTING`], which raises
+    /// `SYNTAX 5` rather than answering a compile error code.
+    pub(crate) fn exhausts_resources(&self) -> bool {
+        self.code == TOO_DEEP
+    }
+}
+
+/// The code of a pattern nested past [`MAX_NESTING`]; outside 1 to 6, so no
+/// caller answers it as a compile error.
+const TOO_DEEP: u8 = u8::MAX;
 
 const UNEXPECTED: u8 = 1;
 const MISSING_PAREN: u8 = 2;
@@ -101,6 +124,9 @@ struct Parser<'a> {
     /// The index of the last `{` parsed, which a pattern over the state
     /// budget is blamed on.
     last_count: Option<usize>,
+    /// How many expressions are being parsed, the one in progress included:
+    /// the levels [`MAX_NESTING`] bounds.
+    depth: usize,
 }
 
 impl Parser<'_> {
@@ -112,8 +138,19 @@ impl Parser<'_> {
         CompileError { code, position }
     }
 
-    /// `expression ::= term [ "|" expression ]`.
+    /// `expression ::= term [ "|" expression ]`, one level of nesting.
     fn expression(&mut self) -> Result<Node, CompileError> {
+        if self.depth == MAX_NESTING {
+            return Err(self.error(TOO_DEEP, self.at));
+        }
+        self.depth += 1;
+        let node = self.alternatives();
+        self.depth -= 1;
+        node
+    }
+
+    /// The body of [`Self::expression`].
+    fn alternatives(&mut self) -> Result<Node, CompileError> {
         let term = self.term()?;
         if self.peek() == Some(b'|') {
             self.at += 1;
@@ -376,6 +413,7 @@ pub(crate) fn compile(pattern: &[u8]) -> Result<(Regex, usize), CompileError> {
         pattern: &pattern[..end],
         at: 0,
         last_count: None,
+        depth: 0,
     };
     let node = parser.expression()?;
     // Only a count multiplies states; without one the automaton is linear
@@ -664,7 +702,7 @@ impl Regex {
 mod tests {
     use correxxt_cast::CastFrom;
 
-    use super::{CompileError, ILLEGAL_NUMBER, STATE_BUDGET, compile};
+    use super::{CompileError, ILLEGAL_NUMBER, MAX_NESTING, STATE_BUDGET, TOO_DEEP, compile};
 
     /// A count whose copies would pass the budget is error 5 at its `{`,
     /// found before anything is built; nested counts multiply.
@@ -699,5 +737,44 @@ mod tests {
         let subject = vec![b'a'; 1_000_000];
         assert_eq!(regex.match_maximal(&subject), (true, 1_000_000));
         assert!(!regex.match_maximal(&subject[1..]).0);
+    }
+
+    /// `MAX_NESTING` levels of groups or of alternatives compile, match and
+    /// drop on an interpreter thread's stack, where native methods run; one
+    /// level more is refused before it recurses further, at the byte it
+    /// stopped on.
+    #[test]
+    fn nesting_is_bounded() {
+        std::thread::Builder::new()
+            .stack_size(crate::INTERPRETER_STACK_BYTES)
+            .spawn(|| {
+                let groups = |n: usize| [vec![b'('; n], vec![b'a'], vec![b')'; n]].concat();
+                let alternatives = |n: usize| {
+                    let mut pattern = b"a".to_vec();
+                    pattern.extend(b"|a".repeat(n));
+                    pattern
+                };
+                let (regex, _) = compile(&groups(MAX_NESTING - 1)).expect("within the bound");
+                assert_eq!(regex.match_maximal(b"a"), (true, 1));
+                let (regex, _) = compile(&alternatives(MAX_NESTING - 1)).expect("within the bound");
+                assert_eq!(regex.match_maximal(b"a"), (true, 1));
+                assert_eq!(
+                    compile(&groups(MAX_NESTING)).err(),
+                    Some(CompileError {
+                        code: TOO_DEEP,
+                        position: MAX_NESTING
+                    })
+                );
+                assert_eq!(
+                    compile(&alternatives(MAX_NESTING)).err(),
+                    Some(CompileError {
+                        code: TOO_DEEP,
+                        position: 2 * MAX_NESTING
+                    })
+                );
+            })
+            .expect("spawning a thread")
+            .join()
+            .expect("the thread finishes");
     }
 }

@@ -821,6 +821,40 @@ gone~parse('ab') => 98.901
 gone~uninit => 91.999
 ```
 
+r[class.regularexpression.nesting]
+A pattern may nest groups and alternatives 99999 levels deep, each `(` and
+each `|` being a level. A pattern that nests deeper raises `SYNTAX 5`, which
+is no compile error of the pattern: `parse` leaves the expression and `!POS`
+as they were, and `new` makes no expression. ooRexx runs out of stack and
+crashes on such a pattern, and already on one of about 50000 groups
+([Deviation 88](../deviations.md#88-extension-calls-that-crash-oorexx)).
+
+```rexx
+re = .RegularExpression~new('b')
+deep = copies('(', 99999) || 'a' || copies(')', 99999)
+say re~parse(deep) re~position re~match('a')
+say re~parse('a' || copies('|a', 99999))
+x = re~parse(deep)
+signal on syntax name a
+say re~parse('(' || deep || ')')
+a: say condition('o')~code re~position re~match('a')
+signal on syntax name b
+say re~parse('a' || copies('|a', 100000))
+b: say condition('o')~code
+signal on syntax name c
+other = .RegularExpression~new('(' || deep || ')')
+c: say condition('o')~code
+::requires "rxregexp.cls"
+```
+
+```output no-oracle
+0 199999 1
+0
+5.0 199999 1
+5.0
+5.0
+```
+
 r[class.regularexpression.deviation.89]
 `rxregexp.cls` is written for
 correxxt, so a traceback that runs through it names correxxt's line numbers

@@ -684,7 +684,10 @@ RegularExpression `match` or `pos` with no pattern, and `match`, `pos` or
 `parse` after `uninit`, SysGetgrnam or SysGetgrgid of a missing group,
 SockSelect with a non-numeric entry and SysWordexp of a word list it rejects
 raise a condition. ooRexx crashes. The RegularExpression cases raise
-`SYNTAX 98.901`, ruled by the owner on 2026-12-07 (#1396).
+`SYNTAX 98.901`, ruled by the owner on 2026-12-07 (#1396). A RegularExpression
+pattern that nests groups and alternatives more than 99999 levels deep raises
+`SYNTAX 5`, where ooRexx runs out of stack, ruled by the owner on 2026-12-12
+(#1562).
 
 ## 89. Line numbers of rewritten extension packages
 
