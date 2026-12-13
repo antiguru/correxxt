@@ -4,6 +4,10 @@
 //! use [`with_parser_stack`] or give the parsing thread [`PARSER_STACK_BYTES`]
 //! of stack. On a smaller stack, native stack exhaustion can abort the process
 //! before parsing reaches [`MAX_EXPR_DEPTH`].
+//!
+//! This crate is a part of correxxt. A program that runs Rexx starts at the
+//! [`correxxt`](https://docs.rs/correxxt) crate, which also maps the other
+//! parts.
 
 // A layer's entry
 // point can have no non-test caller. `cargo clippy

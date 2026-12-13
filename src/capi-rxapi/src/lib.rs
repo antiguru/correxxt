@@ -1,6 +1,10 @@
 //! `librexxapi.so.4`: the classic API's queues, registrations, macrospace and memory, as the
 //! public declarations in `api/rexx.h` name them, forwarded to `librexx.so.4`, which owns their
 //! state.
+//!
+//! This crate is a part of correxxt. A program that runs Rexx starts at the
+//! [`correxxt`](https://docs.rs/correxxt) crate, which also maps the other
+//! parts.
 
 // On 64-bit Windows, REXXENTRY (APIENTRY) uses the C ABI. On 32-bit
 // Windows the classic exports would need stdcall signatures.

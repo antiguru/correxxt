@@ -5,6 +5,10 @@
 //! `librexxapi`'s build script hands the names to its source as constants, so
 //! that library uses none of this crate's code at run time. Code that runs on the host reads
 //! [`host_api_libraries`].
+//!
+//! This crate is a part of correxxt. A program that runs Rexx starts at the
+//! [`correxxt`](https://docs.rs/correxxt) crate, which also maps the other
+//! parts.
 
 /// The C API's libraries on one host.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

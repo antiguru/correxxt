@@ -1,4 +1,109 @@
-//! The executor.
+//! The executor: the interpreter that runs Rexx and Open Object Rexx
+//! programs, and the library half of the `rexx`, `rexxc` and `rexx-ir`
+//! commands.
+//!
+//! A Rust program that runs Rexx starts here. The other `correxxt-*` crates
+//! are this crate's parts ([below](#the-other-crates)), and a program that
+//! only runs Rexx does not need them.
+//!
+//! # Running a program
+//!
+//! [`run_program`] runs a program's source text on an interpreter of its own
+//! and answers an [`Outcome`]: the exit code, the result string, the error
+//! the program ended on, and what it wrote to standard output and standard
+//! error. An [`Invocation`] says what a command line would supply: the
+//! argument string ([`Invocation::with_argument`]), standard input
+//! ([`ProgramInput`]), the environment, the working directory, and bounds on
+//! time and memory. [`join_command_line`] makes the argument string from
+//! command-line words as `rexx` does, and [`StartType`] says whether the
+//! program runs as a command, a subroutine or a function.
+//!
+//! ```
+//! use correxxt::{Invocation, run_program};
+//!
+//! let text = b"parse arg who\nsay 'Hello,' who\nreturn 42\n".to_vec();
+//! let invocation = Invocation::with_argument(b"Ada".to_vec());
+//! let outcome = run_program("hello.rex", text, invocation);
+//! assert_eq!(outcome.stdout, b"Hello, Ada\n");
+//! assert_eq!(outcome.result.as_deref(), Some(&b"42"[..]));
+//! assert_eq!(outcome.error, None);
+//! ```
+//!
+//! Without [`Invocation::with_sinks`], standard output and standard error,
+//! a command's included, are collected in the [`Outcome`] rather than written
+//! to this process's own streams; [`Sinks`] hands them over as the run goes.
+//! Each run has its own `.environment` and objects. [`Outcome::stack`]
+//! reports the stack the run's calls took, as a [`StackSpan`].
+//!
+//! * [`run_program_named`] takes a program name that is not UTF-8.
+//! * [`translate_program`] checks a program without running it, and
+//!   [`translate_program_with_image`] also writes the image `rexxc` makes;
+//!   [`compiled`] reads such an image back.
+//! * [`install_signal_handlers`] installs the SIGINT, SIGTERM and SIGHUP
+//!   handlers that halt every running program. A host that does not call it
+//!   keeps its own dispositions.
+//! * [`flush_c_streams`] writes out what native code left in C's standard
+//!   streams, for a sink to call before it writes.
+//! * [`INTERPRETER_STACK_BYTES`] is the stack each interpreter thread asks
+//!   for.
+//!
+//! # Embedding through the C API
+//!
+//! A host written in C or C++, and an extension written for ooRexx, use the C
+//! API instead: the headers in `include/` and the `librexx` library the
+//! `correxxt-capi` crate builds ([what it promises][compatibility]). The
+//! [`embedding`] module (`RexxStart`, `RexxCreateInterpreter`) and the
+//! [`capi`] module (external queues, registrations and the macrospace) are
+//! the safe code behind those exports, in the C API's shapes.
+//!
+//! # The rest of the crate root
+//!
+//! These items serve the commands and the tests. An embedding can use the
+//! first two groups; the others are for this repository's own tools and
+//! tests.
+//!
+//! * The environment variables a run reads: [`UNBUFFERED_ENV`],
+//!   [`HEAP_LIMIT_ENV`] and [`HASH_SEED_ENV`], with [`unbuffered_requested`],
+//!   [`parse_heap_limit`] and [`parse_hash_seed`] to read them as a run does.
+//! * The exit codes a run can end with besides the program's own:
+//!   [`NOT_IMPLEMENTED_EXIT`], and [`DEADLINE_EXIT`] with its message
+//!   [`DEADLINE_REPORT`] for a run past [`Invocation::with_deadline`].
+//! * [`launcher`]: the `rexx` and `rexxc` command lines; [`render_ir`]: what
+//!   `rexx-ir` prints.
+//! * The deterministic thread switching the tests run under: [`SwitchMode`],
+//!   [`SimConfig`] and what it holds, the [`SimReport`] a run answers, and
+//!   [`SIM_CHILD_ENV`], which a simulated run sets for the commands it starts.
+//! * For the tests: [`use_api_service`], the API service a test harness's
+//!   programs reach instead of the user's; [`FrameBlock`], the register frame
+//!   blocks [`Invocation::with_frame_block`] sets; [`internal_routine_names`]
+//!   and [`internal_routine_rows`], which a test re-derives from the
+//!   reference build; [`native_entry_points`], every [`NativeEntryPoint`] a
+//!   `LIBRARY REXX` method can bind to; and [`NIGHTLY`], whether this build
+//!   accepts `::OPTIONS EXPERIMENTAL`.
+//!
+//! [The user guide][compatibility] promises every public item of these
+//! crates between releases, and says which environment variables stay the
+//! same.
+//!
+//! # The other crates
+//!
+//! | crate | holds |
+//! |---|---|
+//! | [`correxxt_num`] | decimal arithmetic under `NUMERIC DIGITS`, `FUZZ` and `FORM` |
+//! | [`correxxt_core`] | object handles, the heap and its collector, register frames |
+//! | [`correxxt_parse`] | the scanner, the clause splitter and the grammar; the syntax tree |
+//! | [`correxxt_classes`] | the class and method-dictionary model |
+//! | [`correxxt_lib`] | the interpreter's own Rexx-written class library |
+//! | [`correxxt_inventory`] | the builtin function and error message tables |
+//! | [`correxxt_api`] | the native API boundary and the loading of libraries |
+//! | [`correxxt_rxapi`] | the API service: external queues, registrations, the macrospace |
+//! | [`correxxt_cast`] | numeric conversions that say what they keep |
+//! | `correxxt-capi` | `librexx`: the C API's entry points |
+//! | `correxxt-capi-rxapi` | `librexxapi`: the classic API's names, forwarded to `librexx` |
+//! | `correxxt-names` | the file names of the two libraries on each host |
+//! | `correxxt-upstream` | the tables derived from the pinned ooRexx sources |
+//!
+//! [compatibility]: https://github.com/antiguru/correxxt/blob/main/docs/user-guide.md#what-stays-the-same-between-releases
 
 // Under `--cfg loom` only `tests/loom.rs` runs: the unit tests would meet
 // `loom`'s primitives outside a model (`sync.rs`).

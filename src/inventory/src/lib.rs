@@ -12,6 +12,10 @@
 //! name is the major of each of its rows, each code is in `errors.tsv`, no
 //! code has two texts, every code has one, and no text uses an insert
 //! outside the rendered set. [`errors::MESSAGES`] carries these texts.
+//!
+//! This crate is a part of correxxt. A program that runs Rexx starts at the
+//! [`correxxt`](https://docs.rs/correxxt) crate, which also maps the other
+//! parts.
 
 pub mod errors {
     include!(concat!(env!("OUT_DIR"), "/errors.rs"));
