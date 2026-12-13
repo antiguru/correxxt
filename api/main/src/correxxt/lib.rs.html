@@ -4956,35 +4956,35 @@
 <a href=#4956 id=4956 data-nosnippet>4956</a>    }
 <a href=#4957 id=4957 data-nosnippet>4957</a>}
 <a href=#4958 id=4958 data-nosnippet>4958</a>
-<a href=#4959 id=4959 data-nosnippet>4959</a><span class="doccomment">/// The outcome of a program file whose image cannot be restored: the
-<a href=#4960 id=4960 data-nosnippet>4960</a>/// condition displayed with no position, as a failure to start.
-<a href=#4961 id=4961 data-nosnippet>4961</a></span><span class="attr">#[cold]
-<a href=#4962 id=4962 data-nosnippet>4962</a>#[inline(never)]
-<a href=#4963 id=4963 data-nosnippet>4963</a></span><span class="doccomment">/// A simulated run refused before it starts, as the `rexx` command refuses a
-<a href=#4964 id=4964 data-nosnippet>4964</a>/// `REXX_SWITCH_MODE` it cannot read: `message` on standard error, status 2.
-<a href=#4965 id=4965 data-nosnippet>4965</a></span><span class="kw">fn </span>switch_mode_refused(message: <span class="kw-2">&amp;</span>str) -&gt; Outcome {
-<a href=#4966 id=4966 data-nosnippet>4966</a>    Outcome {
-<a href=#4967 id=4967 data-nosnippet>4967</a>        exit_code: <span class="number">2</span>,
-<a href=#4968 id=4968 data-nosnippet>4968</a>        result: <span class="prelude-val">None</span>,
-<a href=#4969 id=4969 data-nosnippet>4969</a>        error: <span class="prelude-val">None</span>,
-<a href=#4970 id=4970 data-nosnippet>4970</a>        stdout: Vec::new(),
-<a href=#4971 id=4971 data-nosnippet>4971</a>        stderr: <span class="macro">format!</span>(<span class="string">"rexx: REXX_SWITCH_MODE: {message}\n"</span>).into_bytes(),
-<a href=#4972 id=4972 data-nosnippet>4972</a>        stack: StackSpan::default(),
-<a href=#4973 id=4973 data-nosnippet>4973</a>        collections: <span class="number">0</span>,
-<a href=#4974 id=4974 data-nosnippet>4974</a>        <span class="attr">#[cfg(test)]
-<a href=#4975 id=4975 data-nosnippet>4975</a>        </span>peak_body_bytes: <span class="number">0</span>,
-<a href=#4976 id=4976 data-nosnippet>4976</a>        <span class="attr">#[cfg(test)]
-<a href=#4977 id=4977 data-nosnippet>4977</a>        </span>failure_level_roots: <span class="number">0</span>,
-<a href=#4978 id=4978 data-nosnippet>4978</a>        chunks_refused: <span class="number">0</span>,
-<a href=#4979 id=4979 data-nosnippet>4979</a>        sim: <span class="prelude-val">None</span>,
-<a href=#4980 id=4980 data-nosnippet>4980</a>        <span class="attr">#[cfg(feature = <span class="string">"pinning"</span>)]
-<a href=#4981 id=4981 data-nosnippet>4981</a>        </span>pinning: PinReport::default(),
-<a href=#4982 id=4982 data-nosnippet>4982</a>        <span class="attr">#[cfg(feature = <span class="string">"sharing"</span>)]
-<a href=#4983 id=4983 data-nosnippet>4983</a>        </span>sharing: SharingReport::default(),
-<a href=#4984 id=4984 data-nosnippet>4984</a>    }
-<a href=#4985 id=4985 data-nosnippet>4985</a>}
-<a href=#4986 id=4986 data-nosnippet>4986</a>
-<a href=#4987 id=4987 data-nosnippet>4987</a><span class="kw">fn </span>unrestorable_outcome(raised: Raised) -&gt; Outcome {
+<a href=#4959 id=4959 data-nosnippet>4959</a><span class="doccomment">/// A simulated run refused before it starts, as the `rexx` command refuses a
+<a href=#4960 id=4960 data-nosnippet>4960</a>/// `REXX_SWITCH_MODE` it cannot read: `message` on standard error, status 2.
+<a href=#4961 id=4961 data-nosnippet>4961</a></span><span class="kw">fn </span>switch_mode_refused(message: <span class="kw-2">&amp;</span>str) -&gt; Outcome {
+<a href=#4962 id=4962 data-nosnippet>4962</a>    Outcome {
+<a href=#4963 id=4963 data-nosnippet>4963</a>        exit_code: <span class="number">2</span>,
+<a href=#4964 id=4964 data-nosnippet>4964</a>        result: <span class="prelude-val">None</span>,
+<a href=#4965 id=4965 data-nosnippet>4965</a>        error: <span class="prelude-val">None</span>,
+<a href=#4966 id=4966 data-nosnippet>4966</a>        stdout: Vec::new(),
+<a href=#4967 id=4967 data-nosnippet>4967</a>        stderr: <span class="macro">format!</span>(<span class="string">"rexx: REXX_SWITCH_MODE: {message}\n"</span>).into_bytes(),
+<a href=#4968 id=4968 data-nosnippet>4968</a>        stack: StackSpan::default(),
+<a href=#4969 id=4969 data-nosnippet>4969</a>        collections: <span class="number">0</span>,
+<a href=#4970 id=4970 data-nosnippet>4970</a>        <span class="attr">#[cfg(test)]
+<a href=#4971 id=4971 data-nosnippet>4971</a>        </span>peak_body_bytes: <span class="number">0</span>,
+<a href=#4972 id=4972 data-nosnippet>4972</a>        <span class="attr">#[cfg(test)]
+<a href=#4973 id=4973 data-nosnippet>4973</a>        </span>failure_level_roots: <span class="number">0</span>,
+<a href=#4974 id=4974 data-nosnippet>4974</a>        chunks_refused: <span class="number">0</span>,
+<a href=#4975 id=4975 data-nosnippet>4975</a>        sim: <span class="prelude-val">None</span>,
+<a href=#4976 id=4976 data-nosnippet>4976</a>        <span class="attr">#[cfg(feature = <span class="string">"pinning"</span>)]
+<a href=#4977 id=4977 data-nosnippet>4977</a>        </span>pinning: PinReport::default(),
+<a href=#4978 id=4978 data-nosnippet>4978</a>        <span class="attr">#[cfg(feature = <span class="string">"sharing"</span>)]
+<a href=#4979 id=4979 data-nosnippet>4979</a>        </span>sharing: SharingReport::default(),
+<a href=#4980 id=4980 data-nosnippet>4980</a>    }
+<a href=#4981 id=4981 data-nosnippet>4981</a>}
+<a href=#4982 id=4982 data-nosnippet>4982</a>
+<a href=#4983 id=4983 data-nosnippet>4983</a><span class="doccomment">/// The outcome of a program file whose image cannot be restored: the
+<a href=#4984 id=4984 data-nosnippet>4984</a>/// condition displayed with no position, as a failure to start.
+<a href=#4985 id=4985 data-nosnippet>4985</a></span><span class="attr">#[cold]
+<a href=#4986 id=4986 data-nosnippet>4986</a>#[inline(never)]
+<a href=#4987 id=4987 data-nosnippet>4987</a></span><span class="kw">fn </span>unrestorable_outcome(raised: Raised) -&gt; Outcome {
 <a href=#4988 id=4988 data-nosnippet>4988</a>    <span class="kw">let </span>number = i32::from(raised.number);
 <a href=#4989 id=4989 data-nosnippet>4989</a>    <span class="kw">let </span>(stderr, exit_code) = launcher::positionless(raised);
 <a href=#4990 id=4990 data-nosnippet>4990</a>    Outcome {

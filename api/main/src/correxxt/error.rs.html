@@ -363,7 +363,7 @@
 <a href=#363 id=363 data-nosnippet>363</a>    <span class="doccomment">/// 11.1: "Insufficient control stack space" -- the activation limit
 <a href=#364 id=364 data-nosnippet>364</a>    /// (`MAX_ACTIVATION_DEPTH`) or a stack with too little left
 <a href=#365 id=365 data-nosnippet>365</a>    /// (`Interp::stack_exhausted`). No substitution: the parse-side 11.1
-<a href=#366 id=366 data-nosnippet>366</a>    /// (nested parens/calls, Deviation 2) carries none either.
+<a href=#366 id=366 data-nosnippet>366</a>    /// (nested parentheses, r[expr.index.nesting]) carries none either.
 <a href=#367 id=367 data-nosnippet>367</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>insufficient_stack() -&gt; Raised {
 <a href=#368 id=368 data-nosnippet>368</a>        Raised::syntax(<span class="number">11</span>, <span class="number">1</span>, Vec::new())
 <a href=#369 id=369 data-nosnippet>369</a>    }
