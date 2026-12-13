@@ -187,7 +187,8 @@ control variable. A phrase therefore sees the variables as they were before
 the loop, even `name` itself, and nothing the block does to a variable of a
 phrase affects the loop. A missing STEP is 1. A missing LIMIT means that no
 limit ends the loop, and a missing COUNT means that no count does. A control
-variable written as a string is not specified.
+variable written as a string is not specified. A [refused header trace
+line](r:instr.trace.loop.header.refused) prevents that initial assignment.
 
 ```rexx
 do i = f('init', 1) to f('to', 3) by f('by', 1) for f('for', 5)

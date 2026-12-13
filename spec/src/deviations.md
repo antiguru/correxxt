@@ -426,13 +426,11 @@ reading and writing, counts from the read position. ooRexx counts it from the
 position that the last read, write or SEEK used, and from the write position
 when there has been none since the stream was opened.
 
-## 50. A trace line that cannot be delivered
+## 50. Withdrawn
 
-When the trace destination refuses a line, the same condition as ooRexx's is
-raised. Some clauses still apply the effect described by a refused line
-before raising the condition. For example, correxxt assigns the target
-of `PARSE VALUE` if the destination refuses its `VALUE` line. ooRexx leaves
-the target unchanged.
+A refused loop-header keyword line now stops loop setup, before the next
+operand or the initial control binding. The [TRACE
+rule](r:instr.trace.loop.header.refused) checks the former difference.
 
 ## 51. `.context~rs` inside INTERPRET
 

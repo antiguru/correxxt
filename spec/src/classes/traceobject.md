@@ -2,7 +2,7 @@
 element: "TraceObject"
 kind: class
 rexxref: "Builtin Classes > Utility Classes > TraceObject Class; Builtin Classes > Utility Classes > TraceObject Class > activate (Class Method); Builtin Classes > Utility Classes > TraceObject Class > collector (Class Method); Builtin Classes > Utility Classes > TraceObject Class > collector= (Class Method); Builtin Classes > Utility Classes > TraceObject Class > counter (Class Method); Builtin Classes > Utility Classes > TraceObject Class > makeStringImpl (Class Method); Builtin Classes > Utility Classes > TraceObject Class > new (Class Method); Builtin Classes > Utility Classes > TraceObject Class > notify (Class Method); Builtin Classes > Utility Classes > TraceObject Class > notify= (Class Method); Builtin Classes > Utility Classes > TraceObject Class > option (Class Method); Builtin Classes > Utility Classes > TraceObject Class > option= (Class Method); Builtin Classes > Utility Classes > TraceObject Class > setMakeString (Class Method); Builtin Classes > Utility Classes > TraceObject Class > unsetMakeString (Class Method); Builtin Classes > Utility Classes > TraceObject Class > compareTo; Builtin Classes > Utility Classes > TraceObject Class > makeString"
-deviations: [7, 50, 109, 184]
+deviations: [7, 109, 184]
 ---
 
 # TraceObject
@@ -22,8 +22,8 @@ do: `.traceobject~option = 'S'` sets one. The instance methods are
 `StringTable` and its entries. This page links the rules of [the TRACE
 instruction](r:instr.trace.line) for what a trace line says and for where it
 goes. [Deviation 7](r:instr.trace.deviation.7) covers the order in which
-concurrent activities' lines arrive, and [Deviation
-50](r:instr.trace.deviation.50) a line the destination refuses.
+concurrent activities' lines arrive. The [TRACE destination
+rule](r:instr.trace.destination) describes a line the destination refuses.
 [Deviation 109](r:class.index.deviation.109) applies to every argument below
 that is read as a string.
 
@@ -1391,6 +1391,44 @@ a~compareTo(.array~new) => 93.907
 a~compareTo(.nil) => 97.1
 ```
 
+r[class.traceobject.refused]
+A line that the destination refuses is a `TraceObject` like any other: it is
+made and given to the `collector` before the destination receives it. The
+collector retains the line even though the [refusal stops loop
+setup](r:instr.trace.loop.header.refused).
+
+```rexx
+c = .array~new
+.traceobject~collector = c
+x = 'old'
+.traceoutput~destination(.sink~new)
+signal on syntax name e
+trace o
+trace r
+do x = 1 to 2
+  nop
+end
+exit
+e: trace o
+.traceoutput~destination(.output)
+.traceobject~collector = .nil
+say 'caught' condition('o')~code x '['c[2]~traceline']'
+::class sink
+::method init
+  expose n
+  n = 0
+::method lineout
+  expose n
+  n = n + 1
+  if n = 2 then raise syntax 93.900
+  return 0
+```
+
+```output
+       >K>   "TO" => "2"
+caught 93.900 old [       >K>   "TO" => "2"]
+```
+
 ## Deviations
 
 r[class.traceobject.deviation.7]
@@ -1426,48 +1464,6 @@ say n 'clause lines' c~items 'objects' .traceobject~counter
 
 ```output
 4 clause lines 7 objects 7
-```
-
-r[class.traceobject.deviation.50]
-A line that the destination refuses is a `TraceObject` like any other: it is
-made and given to the `collector` before the destination receives it, as [the
-lines rule](r:class.traceobject.lines) says. When the destination refuses it by
-raising a condition, the clause may have done its own work before the line is
-written, as [Deviation 50](r:instr.trace.deviation.50) states; ooRexx raises
-the condition before applying that effect. In the example the destination
-refuses the `TO` line of a controlled `DO`. Correxxt has bound the variable
-by then and ooRexx keeps its old value. Both collect the refused line.
-
-```rexx
-c = .array~new
-.traceobject~collector = c
-x = 'old'
-.traceoutput~destination(.sink~new)
-signal on syntax name e
-trace o
-trace r
-do x = 1 to 2
-  nop
-end
-exit
-e: trace o
-.traceoutput~destination(.output)
-.traceobject~collector = .nil
-say 'caught' condition('o')~code x '['c[2]~traceline']'
-::class sink
-::method init
-  expose n
-  n = 0
-::method lineout
-  expose n
-  n = n + 1
-  if n = 2 then raise syntax 93.900
-  return 0
-```
-
-```output
-       >K>   "TO" => "2"
-caught 93.900 1 [       >K>   "TO" => "2"]
 ```
 
 r[class.traceobject.deviation.109]

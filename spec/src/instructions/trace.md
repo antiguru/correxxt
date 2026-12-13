@@ -4,7 +4,7 @@ kind: instruction
 syntax: "TRACE [setting | VALUE expression | (expression)]"
 ansi: "6.3.2.85, 8.3.26"
 rexxref: "Keyword Instructions > TRACE; Keyword Instructions > TRACE > The Format of Trace Output"
-deviations: [0, 7, 50]
+deviations: [0, 7]
 ---
 
 # TRACE
@@ -1821,6 +1821,70 @@ nest: procedure
 1
 ```
 
+r[instr.trace.loop.header.refused]
+If the destination refuses a keyword line while a loop header is being set
+up, the condition is raised before that operand is checked or any later
+header expression is evaluated. The loop does not start. In a [controlled
+loop](r:instr.do.control), the interpreter does not perform the initial
+assignment to the control variable. Effects that occurred before the
+refusal are not undone: if the refused line announces the [COUNTER
+reset](r:instr.do.counter), the counter is already zero.
+
+```rexx
+x = 40
+.local~ran = 0
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+do x = 1 to x + 1 by mark()
+  nop
+end
+exit
+caught: trace o
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x .local~ran
+exit
+mark: .local~ran = 1; return 1
+::class sink
+::method lineout
+  use arg line
+  if pos('>K>', line) > 0 & pos('"TO"', line) > 0 then raise syntax 93.900
+  return 0
+```
+
+```output
+       >K>   "TO" => "41"
+caught 93.900 40 0
+```
+
+```rexx
+x = 40
+n = 99
+.local~ran = 0
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+do counter n x = mark() to 2
+  nop
+end
+exit
+caught: trace o
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x n .local~ran
+exit
+mark: .local~ran = 1; return 1
+::class sink
+::method lineout
+  use arg line
+  if pos('>K>', line) > 0 & pos('"COUNTER"', line) > 0 then raise syntax 93.900
+  return 0
+```
+
+```output
+       >K>   "COUNTER" => "0"
+caught 93.900 40 0 0
+```
+
 ## Deviations
 
 r[instr.trace.deviation.0]
@@ -1938,39 +2002,4 @@ say 'caught' condition('o')~code x
 ```output
        >K>   "VALUE" => "new"
 caught 93.900 old
-```
-
-r[instr.trace.deviation.50]
-Some trace lines still raise the destination's condition after the clause has
-applied the effect the line describes. For example, correxxt binds the
-variable of a controlled `DO` before raising a refusal of its `TO` line.
-ooRexx leaves the variable unchanged.
-
-```rexx
-x = 'old'
-.traceoutput~destination(.sink~new)
-signal on syntax name e
-trace o
-trace r
-do x = 1 to 2
-  nop
-end
-exit
-e: trace o
-.traceoutput~destination(.output)
-say 'caught' condition('o')~code x
-::class sink
-::method init
-  expose n
-  n = 0
-::method lineout
-  expose n
-  n = n + 1
-  if n = 2 then raise syntax 93.900
-  return 0
-```
-
-```output
-       >K>   "TO" => "2"
-caught 93.900 1
 ```
