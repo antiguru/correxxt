@@ -33,16 +33,18 @@ pub(super) fn c_string(
 }
 
 /// A 32-bit integer argument: 88.907 for anything that is not a whole number
-/// from -2147483648 to 2147483647.
+/// from -2147483648 to 2147483647. Unlike a string argument, an object with no
+/// `makeString` is read by its `string`, offering NOSTRING, as a built-in
+/// function reads it (`r[rxunixsys.index.whole]`).
 pub(super) fn int(interp: &mut Interp, args: &[Option<ObjRef>], position: usize) -> Result<i32> {
     let value = required(args, position)?;
     let number = match value.decode() {
         Decoded::SmallInt(number) => Some(number),
-        _ => match interp.blamed_string_conversion(value)? {
-            Some(text) => Number::parse_bytes(&interp.to_text(text))
-                .and_then(|number| number.int64_value(DIGITS64)),
-            None => None,
-        },
+        _ => {
+            let text = interp.required_string_value(value)?;
+            Number::parse_bytes(&interp.to_text(text))
+                .and_then(|number| number.int64_value(DIGITS64))
+        }
     };
     if let Some(number) = number.and_then(|number| i32::try_from(number).ok()) {
         return Ok(number);
