@@ -1268,8 +1268,8 @@ trap:
   trap <mb> String
 ```
 
-> A description whose class has a `request` method of its own is read through
-> `request('STRING')`.
+> **Note.** A description whose class has a `request` method of its own is
+> read through `request('STRING')`.
 
 ```rexx
 x = .commandhandler~register('spec_cc_descreq', .raiser~new)

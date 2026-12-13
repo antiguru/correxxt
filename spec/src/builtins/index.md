@@ -169,7 +169,7 @@ one on the syntax line and an argument before it that is omitted or fails its
 own check raises the error of one of them, as [the precedence
 rule](r:conv.error.precedence) says.
 
-> The RexxUtil functions follow this rule too, as [their
+> **Note.** The RexxUtil functions follow this rule too, as [their
 > rule](r:util.index.args) says, and the example raises the errors with them.
 
 ```rexx

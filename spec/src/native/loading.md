@@ -284,7 +284,7 @@ FXCLASSICJOIN:3:a,(),c
 
 ## The lifetime of a library
 
-> A process can hold more than one interpreter instance at a time: the
+> **Note.** A process can hold more than one interpreter instance at a time: the
 > command-line interpreter creates one for the program it runs, and a host
 > creates as many as it likes through the interpreter's C interface. The
 > reference for that interface fixes when a library's loader and unloader run in
@@ -314,9 +314,9 @@ call into the instance it is made through, the thread running the loader
 included. Whether two live instances share one load when the same name finds a
 different file for each is unspecified.
 
-> For example, a host creates two instances, and each loads the test library
-> before the host terminates either. The test library prints `loader` once,
-> while the first instance loads it.
+> **Note.** For example, a host creates two instances, and each loads the test
+> library before the host terminates either. The test library prints `loader`
+> once, while the first instance loads it.
 
 r[native.loading.unload]
 A library's unloader runs once, when the last live instance of the process is
@@ -342,9 +342,10 @@ one copy of a library and of its static storage, as [the shared-load
 rule](r:native.loading.shared) says, so a library is loaded once for all of
 them, and its unloader runs at the end of whichever of them ends last.
 
-> For example, the host of the [shared-load example](r:native.loading.shared)
-> terminates the first instance and then the second. The test library prints
-> `unloader` once, while the second instance is terminated.
+> **Note.** For example, the host of the [shared-load
+> example](r:native.loading.shared) terminates the first instance and then the
+> second. The test library prints `unloader` once, while the second instance
+> is terminated.
 
 r[native.loading.again]
 The last live instance of a process stays live until the unloaders its
@@ -360,7 +361,7 @@ unloaders are still running is created only once they have returned, so a
 loader of the later instance never runs inside an unloader of the earlier ones,
 except where the re-entrancy rule lets it go on.
 
-> For example, after the two instances of the [unload
+> **Note.** For example, after the two instances of the [unload
 > example](r:native.loading.unload) have been terminated, the host creates a
 > third instance, which loads the test library, and terminates it. The host
 > sees `loader`, `unloader`, `loader`, `unloader` in that order, and no other
@@ -407,10 +408,10 @@ returns, and an unloader of the last instance must not wait so for a thread that
 creates an instance: the rules above make such a thread wait for the hook, and
 the two would wait for each other.
 
-> For example, a loader of the test library creates an instance that loads the
-> test library, and terminates it. The host sees `loader` and then the lines of
-> the instance's creation and termination, and the library's loader does not
-> run a second time.
+> **Note.** For example, a loader of the test library creates an instance that
+> loads the test library, and terminates it. The host sees `loader` and then
+> the lines of the instance's creation and termination, and the library's
+> loader does not run a second time.
 
 r[native.loading.static]
 Whether a library's static storage starts afresh when [a later
@@ -427,8 +428,8 @@ the C interface register, no loader and no unloader, and says nothing of when it
 is unloaded: whether it stays loaded after the instance that registered its
 functions ends is unspecified too.
 
-> For example, a library that counted its loads in a static variable could print
-> `2` or `1` at the third instance's load in the [later-instance
+> **Note.** For example, a library that counted its loads in a static variable
+> could print `2` or `1` at the third instance's load in the [later-instance
 > example](r:native.loading.again). The test library therefore prints its lines
 > without counting.
 

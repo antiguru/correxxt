@@ -478,8 +478,9 @@ handler 3
 clause
 ```
 
-> If the ERROR handler fails before any EXIT, FINALLY starts with an error
-> pending. The NOTREADY handler's EXIT then raises 98.953 on both interpreters.
+> **Note.** If the ERROR handler fails before any EXIT, FINALLY starts with an
+> error pending. The NOTREADY handler's EXIT then raises 98.953 on both
+> interpreters.
 
 ```rexx
 do
@@ -730,8 +731,8 @@ inner clause
 interpret "do; return; finally; say 'inner clause'; end" => 98.953
 ```
 
-> A NOTREADY handler queued inside FINALLY cannot leave it with EXIT. Its
-> EXIT raises 98.953 before the second cleanup instruction can run.
+> **Note.** A NOTREADY handler queued inside FINALLY cannot leave it with
+> EXIT. Its EXIT raises 98.953 before the second cleanup instruction can run.
 
 ```rexx
 call on notready name n
@@ -796,8 +797,8 @@ f
      7 *-* end
 ```
 
-> The handler runs after the inner FINALLY clause is traced, and the CATCH
-> clause of the outer block takes the condition afterwards.
+> **Note.** The handler runs after the inner FINALLY clause is traced, and the
+> CATCH clause of the outer block takes the condition afterwards.
 
 ```rexx
 .traceoutput~destination(.output)
@@ -876,8 +877,8 @@ r:
      2 *-*   call r
 ```
 
-> The level of the internal routine that raises the HALT, and that of the
-> INTERPRET text that raises the NOMETHOD, stay in the position and the
+> **Note.** The level of the internal routine that raises the HALT, and that
+> of the INTERPRET text that raises the NOMETHOD, stay in the position and the
 > traceback. ooRexx gives the positions 20 and 29 and drops the first line of
 > each traceback.
 
@@ -975,9 +976,9 @@ position 29
     10 *-*   call q
 ```
 
-> A SYNTAX error that a RAISE raises keeps the same levels. ooRexx gives the
-> positions 20 and 29, drops the first line of each traceback, and shows the
-> `CALL` and the `INTERPRET` one level less indented.
+> **Note.** A SYNTAX error that a RAISE raises keeps the same levels. ooRexx
+> gives the positions 20 and 29, drops the first line of each traceback, and
+> shows the `CALL` and the `INTERPRET` one level less indented.
 
 r[instr.finally.deviation.188]
 A RETURN, EXIT or SIGNAL typed at an interactive pause in a block with a
@@ -1153,7 +1154,8 @@ e
 fin
 ```
 
-> The last EXIT result is also returned from a method after its FINALLY runs.
+> **Note.** The last EXIT result is also returned from a method after its
+> FINALLY runs.
 
 ```rexx
 say .worker~new~run
@@ -1188,8 +1190,8 @@ once. Its SIGL names the clause that called the handler. When an already-queued
 handler runs between clauses and raises HALT, SIGL names the executable clause
 just completed, including when a SIGNAL label was reached through FINALLY. See [Deviation 209](../deviations.md).
 
-> The NOTREADY call is first queued inside FINALLY. r13934 prints the second
-> cleanup marker and reports SIGL 9.
+> **Note.** The NOTREADY call is first queued inside FINALLY. r13934 prints
+> the second cleanup marker and reports SIGL 9.
 
 ```rexx
 call on notready name pending
@@ -1221,10 +1223,11 @@ handler  SIGL
 new-trap USER TEST 8
 ```
 
-> A handler delivered after the first clause of the original SIGNAL label also
-> attributes a fresh HALT to the clause just completed. Removing the protected
-> block while preserving line numbers gives the same SIGL on each interpreter:
-> 11 on correxxt and 12 on r13934. Line 12 is the following EXIT.
+> **Note.** A handler delivered after the first clause of the original SIGNAL
+> label also attributes a fresh HALT to the clause just completed. Removing
+> the protected block while preserving line numbers gives the same SIGL on
+> each interpreter: 11 on correxxt and 12 on r13934. Line 12 is the following
+> EXIT.
 
 ```rexx
 call on notready name r

@@ -299,9 +299,13 @@ A thrown condition other than SYNTAX that leaves the main program, or the code
 that a started message or the rest of a method after REPLY runs, is reported
 as `SYNTAX 4.901` when its description is a string that is not null, the
 message naming the condition and holding the description whole, and as
-`SYNTAX 4.1`, naming the condition, otherwise. The traceback has a line for
-the THROW and for each clause that called outward from there, and the program
-ends with the return code of error 4.
+`SYNTAX 4.1`, naming the condition, otherwise. The description that counts is
+the one the last THROW gave, THROW PROPAGATE's included, or without
+DESCRIPTION the one the condition was raised with, by RAISE as by THROW; a
+change that a handler makes to the `DESCRIPTION` entry of the condition object
+does not count. The traceback has a line for the THROW and for each clause that
+called outward from there, and the program ends with the return code of
+error 4.
 
 ```rexx
 say 'start'
@@ -316,9 +320,9 @@ r: procedure
 start
 ```
 
-> A description that THROW PROPAGATE gives counts the same way: here it is the
-> null string, so the report is `SYNTAX 4.1` although the condition was first
-> thrown with a description that is not null.
+> **Note.** A description that THROW PROPAGATE gives counts the same way: here
+> it is the null string, so the report is `SYNTAX 4.1` although the condition
+> was first thrown with a description that is not null.
 
 ```rexx
 .traceoutput~destination(.errorCodes~new)
@@ -338,11 +342,11 @@ end
 4.1:
 ```
 
-> With no DESCRIPTION on the clause, the description that counts is the one the
-> condition was raised with, by RAISE as by THROW, whether a CATCH clause or the
-> handler of a trap took it. A change that a handler makes to the `DESCRIPTION`
-> entry of the condition object does not reach the report: here the report is
-> `SYNTAX 4.901`, with the description `no port`.
+> **Note.** With no DESCRIPTION on the clause, the description that counts is
+> the one the condition was raised with, by RAISE as by THROW, whether a CATCH
+> clause or the handler of a trap took it. A change that a handler makes to the
+> `DESCRIPTION` entry of the condition object does not reach the report: here
+> the report is `SYNTAX 4.901`, with the description `no port`.
 
 ```rexx
 .traceoutput~destination(.errorCodes~new)

@@ -28,8 +28,9 @@ the book says explicitly that a behavior is not specified.
 
 Rules and examples are normative. Everything else is informative: the
 overview at the top of a page, and every note, which is set as a block
-quote that begins **Note.** A note explains where a rule comes from or how
-another definition of Rexx differs; it never adds to or changes a rule.
+quote that begins **Note.** A note explains where a rule comes from, how
+another definition of Rexx differs or what an example shows; it never adds to
+or changes a rule.
 
 ## Language level
 
