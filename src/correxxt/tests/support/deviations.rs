@@ -11,6 +11,9 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Deviation {
     pub active: bool,
+    /// Active, and marked `untestable`: no rule, model or witness can check
+    /// it in this repository's setup, and its chapter entry says why.
+    pub untestable: bool,
     /// The model tests (`numeric_model`, `stream_model`) and gate tables
     /// (`gate_table_c`) whose oracle departures it licenses.
     pub models: Vec<String>,
@@ -61,13 +64,15 @@ pub fn parse(text: &str) -> Result<BTreeMap<u32, Deviation>, String> {
         let number: u32 = number
             .parse()
             .map_err(|_| format!("line {}: {number:?} is not a number", index + 1))?;
-        let active = match status {
-            "active" => true,
-            "withdrawn" => false,
+        let (active, untestable) = match status {
+            "active" => (true, false),
+            "untestable" => (true, true),
+            "withdrawn" => (false, false),
             _ => return Err(format!("line {}: status {status:?}", index + 1)),
         };
         let row = Deviation {
             active,
+            untestable,
             models: list(models),
             witnesses: list(witnesses),
         };

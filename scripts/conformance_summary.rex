@@ -65,8 +65,10 @@ end
 deviations = .table~new
 do fields over records(inventory(commit, 'deviations.tsv'), 4, 'deviations.tsv')
   status = fields[2]
-  if status \== 'active' & status \== 'withdrawn' then
+  if status \== 'active' & status \== 'untestable' & status \== 'withdrawn' then
     call fail 'deviations.tsv has an unknown status:' status
+  /* An untestable Deviation is an active one that nothing here can check. */
+  if status == 'untestable' then call increment deviations, 'active'
   call increment deviations, status
 end
 counts = .table~new
@@ -107,8 +109,11 @@ say 'These counts describe recorded coverage and exclusions.'
 say
 say '-' programs 'programs are listed in ' || code('differential.txt') || '.'
 say '-' unfiled~items 'programs are outside the differential in ' || code('unfiled.txt') || '.'
+untestable = ''
+if tally(deviations, 'untestable') > 0 then
+  untestable = ' (' || tally(deviations, 'untestable') 'of them untestable)'
 say '- ' || code('deviations.tsv') || ' lists' tally(deviations, 'active') ,
-    'active and' tally(deviations, 'withdrawn') 'withdrawn Deviations.'
+    'active' || untestable 'and' tally(deviations, 'withdrawn') 'withdrawn Deviations.'
 say
 call tableHeader .array~of('Recorded built-in probe status', 'Names', 'Detail')
 do status over builtins~allIndexes~sort

@@ -7,7 +7,10 @@ program's stdout, stderr and exit status on correxxt must match ooRexx's byte fo
 as separate streams. Every intended difference in what the specification fixes is a numbered
 Deviation in `spec/src/deviations.md`; such a difference with no Deviation is a defect on one side,
 settled in the specification before it is settled in code. A new Deviation needs the project
-owner's ruling.
+owner's ruling. Each active Deviation has a check that catches drift: a spec rule ending
+`.deviation.N`, a model test or gate table it licenses, or a witness in `licensed_divergences.rs`,
+recorded in `corpus/deviations.tsv`. One that no test here can show is marked `untestable` in that
+table, and its entry says why (`every_active_deviation_is_checked` in `tests/spec.rs`).
 
 A comparison checks only what the specification fixes. For an error that is the code and the
 subcode (`r[conv.error.name]`): the wording of a message (`r[conv.error.text]`) and the items of

@@ -11,13 +11,16 @@ difference is a defect. Each entry says what correxxt does and how ooRexx
 differs. A number is never reused: a withdrawn Deviation keeps its number and
 says what replaced it. This chapter is informative; where a Deviation touches
 a page of this book, that page states it as a rule whose identifier ends
-`deviation.N`. An entry the owner ruled on says so, with the date and, in
-parentheses, the issue that records the ruling, or the pull request where no
-issue does; the date stands alone where neither records it. An entry the owner
-accepted only by merging the pull request that added it says so, with that
-pull request and the date it merged. An entry withdrawn or narrowed because
-ooRexx changed names the ooRexx revision and its upstream bugs in the
-parentheses instead.
+`deviation.N`. Every active Deviation is checked by such a rule, by a model
+test it licenses or by a witness that runs both interpreters, so that a change
+on either side is caught. One that none of these can check, because neither
+interpreter can show it in a test run, says so in its entry. An entry the
+owner ruled on says so, with the date and, in parentheses, the issue that
+records the ruling, or the pull request where no issue does; the date stands
+alone where neither records it. An entry the owner accepted only by merging
+the pull request that added it says so, with that pull request and the date it
+merged. An entry withdrawn or narrowed because ooRexx changed names the ooRexx
+revision and its upstream bugs in the parentheses instead.
 
 ## 0. Trace indentation
 

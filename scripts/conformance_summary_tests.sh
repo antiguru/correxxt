@@ -22,7 +22,7 @@ printf '%s\n' 13624 > suite-revision.txt
 printf '  # included paths\n\nlang/one.rex\n\tlang/two.rex \t\nlang/three.rex\n \xc2\xa0lang/one.rex\n' > differential.txt
 printf '  # excluded paths\n  lang/four.rex\tRecorded\tDeviation  \n' > unfiled.txt
 printf 'LENGTH\timplemented\nBEEP\tlater-level\n' > builtin-status.txt
-printf '1\tactive\t-\t-\n2\twithdrawn\t-\t-\n' > deviations.tsv
+printf '1\tactive\t-\t-\n2\twithdrawn\t-\t-\n3\tuntestable\t-\t-\n' > deviations.tsv
 cat > suite-licences.txt <<'TSV'
 # ootest revision 13624
 base/bif/LENGTH	TEST_A	Unspecified	Wording is unspecified
@@ -90,7 +90,7 @@ shows "- Correxxt inventory commit \`$commit\`"
 shows "- ooRexx pin \`$pin\` from \`third_party/ooRexx\`"
 shows '- ooTest pin r13624'
 shows '- 3 programs are listed in `differential.txt`.'
-shows '- `deviations.tsv` lists 1 active and 1 withdrawn Deviations.'
+shows '- `deviations.tsv` lists 2 active (1 of them untestable) and 1 withdrawn Deviations.'
 shows '| later-level | 1 | BEEP |'
 shows '| Built-in functions | 0 | 1 | 0 |'
 shows '| Streams | 1 | 0 | 0 |'
@@ -144,7 +144,7 @@ rejects 'incomplete shard report' --run-commit "$commit" --corpus-log invalid.lo
 rejects 'malformed shard report' --run-commit "$commit" --corpus-log invalid.log
 rejects 'cannot read' --run-commit "$commit" --suite-report missing.tsv
 
-printf '3\tretired\t-\t-\n' >> "$repo/corpus/deviations.tsv"
+printf '4\tretired\t-\t-\n' >> "$repo/corpus/deviations.tsv"
 git -C "$repo" -c user.name=Fixture -c user.email=fixture@example.invalid -c commit.gpgsign=false \
     commit -qm 'Invalid deviation' -- corpus/deviations.tsv
 rejects 'deviations.tsv has an unknown status: retired'
