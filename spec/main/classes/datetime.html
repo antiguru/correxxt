@@ -1153,7 +1153,9 @@ first weekday. Any other first weekday, a negative number included, raises
 <code>SYNTAX 88.916</code>
 (<a href="#r-class.datetime.deviation.212">Deviation 212</a>).
 <code>setStartOfWeek</code> answers the first weekday it sets: a number as given, or the
-number of the named day or of the host's first weekday.
+number of the named day or of the host's first weekday. A number is a weekday
+when it is whole at nine digits, and the whole number it rounds to is the
+weekday set, for new instances too where the scope is Class.
 Minute and hour boundaries ignore the time option. The end of a day is
 always its last microsecond. Where the option applies, an empty or invalid
 option raises 40.920. A derived DateTime takes the class default weekday.
@@ -1196,9 +1198,8 @@ end
 88.916
 </code></pre>
 <blockquote>
-<p>A numeric weekday accepted as whole is stored at the setter's precision.
-The setter returns the supplied value. Class scope gives new instances the
-same rounded weekday.</p>
+<p><strong>Note.</strong> The next example gives weekdays close to whole numbers, with the
+instance's scope and with Class.</p>
 </blockquote>
 <pre><code class="language-rexx">d = .datetime~new(2026, 12, 9)
 do start over .array~of(7.000000001, 7.0000000001, 6.9999999999, 1.000000001, -

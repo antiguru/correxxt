@@ -397,7 +397,7 @@ function that RXFUNCADD registered.</p>
 </code></pre>
 <h2 id="the-lifetime-of-a-library"><a class="header" href="#the-lifetime-of-a-library">The lifetime of a library</a></h2>
 <blockquote>
-<p>A process can hold more than one interpreter instance at a time: the
+<p><strong>Note.</strong> A process can hold more than one interpreter instance at a time: the
 command-line interpreter creates one for the program it runs, and a host
 creates as many as it likes through the interpreter's C interface. The
 reference for that interface fixes when a library's loader and unloader run in
@@ -427,9 +427,9 @@ call into the instance it is made through, the thread running the loader
 included. Whether two live instances share one load when the same name finds a
 different file for each is unspecified.</p>
 <blockquote>
-<p>For example, a host creates two instances, and each loads the test library
-before the host terminates either. The test library prints <code>loader</code> once,
-while the first instance loads it.</p>
+<p><strong>Note.</strong> For example, a host creates two instances, and each loads the test
+library before the host terminates either. The test library prints <code>loader</code>
+once, while the first instance loads it.</p>
 </blockquote>
 <div class="rule" id="r-native.loading.unload"><a href="#r-native.loading.unload">[native.loading.unload]</a></div>
 <p>A library's unloader runs once, when the last live instance of the process is
@@ -455,9 +455,10 @@ one copy of a library and of its static storage, as <a href="#r-native.loading.s
 rule</a> says, so a library is loaded once for all of
 them, and its unloader runs at the end of whichever of them ends last.</p>
 <blockquote>
-<p>For example, the host of the <a href="#r-native.loading.shared">shared-load example</a>
-terminates the first instance and then the second. The test library prints
-<code>unloader</code> once, while the second instance is terminated.</p>
+<p><strong>Note.</strong> For example, the host of the <a href="#r-native.loading.shared">shared-load
+example</a> terminates the first instance and then the
+second. The test library prints <code>unloader</code> once, while the second instance
+is terminated.</p>
 </blockquote>
 <div class="rule" id="r-native.loading.again"><a href="#r-native.loading.again">[native.loading.again]</a></div>
 <p>The last live instance of a process stays live until the unloaders its
@@ -473,7 +474,7 @@ unloaders are still running is created only once they have returned, so a
 loader of the later instance never runs inside an unloader of the earlier ones,
 except where the re-entrancy rule lets it go on.</p>
 <blockquote>
-<p>For example, after the two instances of the <a href="#r-native.loading.unload">unload
+<p><strong>Note.</strong> For example, after the two instances of the <a href="#r-native.loading.unload">unload
 example</a> have been terminated, the host creates a
 third instance, which loads the test library, and terminates it. The host
 sees <code>loader</code>, <code>unloader</code>, <code>loader</code>, <code>unloader</code> in that order, and no other
@@ -520,10 +521,10 @@ returns, and an unloader of the last instance must not wait so for a thread that
 creates an instance: the rules above make such a thread wait for the hook, and
 the two would wait for each other.</p>
 <blockquote>
-<p>For example, a loader of the test library creates an instance that loads the
-test library, and terminates it. The host sees <code>loader</code> and then the lines of
-the instance's creation and termination, and the library's loader does not
-run a second time.</p>
+<p><strong>Note.</strong> For example, a loader of the test library creates an instance that
+loads the test library, and terminates it. The host sees <code>loader</code> and then
+the lines of the instance's creation and termination, and the library's
+loader does not run a second time.</p>
 </blockquote>
 <div class="rule" id="r-native.loading.static"><a href="#r-native.loading.static">[native.loading.static]</a></div>
 <p>Whether a library's static storage starts afresh when <a href="#r-native.loading.again">a later
@@ -540,8 +541,8 @@ the C interface register, no loader and no unloader, and says nothing of when it
 is unloaded: whether it stays loaded after the instance that registered its
 functions ends is unspecified too.</p>
 <blockquote>
-<p>For example, a library that counted its loads in a static variable could print
-<code>2</code> or <code>1</code> at the third instance's load in the <a href="#r-native.loading.again">later-instance
+<p><strong>Note.</strong> For example, a library that counted its loads in a static variable
+could print <code>2</code> or <code>1</code> at the third instance's load in the <a href="#r-native.loading.again">later-instance
 example</a>. The test library therefore prints its lines
 without counting.</p>
 </blockquote>

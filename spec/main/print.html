@@ -193,8 +193,9 @@ does not state is not promised, and where a reader might expect a promise
 the book says explicitly that a behavior is not specified.</p>
 <p>Rules and examples are normative. Everything else is informative: the
 overview at the top of a page, and every note, which is set as a block
-quote that begins <strong>Note.</strong> A note explains where a rule comes from or how
-another definition of Rexx differs; it never adds to or changes a rule.</p>
+quote that begins <strong>Note.</strong> A note explains where a rule comes from, how
+another definition of Rexx differs or what an example shows; it never adds to
+or changes a rule.</p>
 <h2 id="language-level"><a class="header" href="#language-level">Language level</a></h2>
 <p>A language level names the features an interpreter implements, as a decimal
 number such as 6.07. An interpreter has one level, the same for every program
@@ -10648,10 +10649,11 @@ VAR LIT VAR VAR
 set LIT VAR
 </code></pre>
 <div class="rule" id="r-instr.expose.list.error"><a href="instructions/expose.html#r-instr.expose.list.error">[instr.expose.list.error]</a></div>
-<p>A word in a list that is not a variable symbol raises the error that <a href="instructions/drop.html#r-instr.drop.list.error">the DROP
-list</a> gives, when the EXPOSE runs. In the example the
-handler runs in the internal routine that called the method, so its RETURN
-leaves the routine and the loop goes on.</p>
+<p>A word in a list that is not a variable symbol, or a name longer than
+<a href="instructions/drop.html#r-instr.drop.list.error">the DROP list</a> allows, raises the error that list
+gives, when the EXPOSE runs. In the example the handler runs in the internal
+routine that called the method, so its RETURN leaves the routine and the loop
+goes on.</p>
 <pre><code class="language-rexx">o = .box~new
 signal on syntax name e
 do w over .array~of('c 3', 'c .x', 'c (d)', 'c "d"', 'c d+e', 'c')
@@ -10682,7 +10684,7 @@ c d+e =&gt; 20.928
 c =&gt; ok
 </code></pre>
 <blockquote>
-<p>The length limit of <a href="instructions/drop.html#r-instr.drop.list.error">the DROP list</a> holds here too.</p>
+<p><strong>Note.</strong> The next example gives a name of 250 characters and one of 251.</p>
 </blockquote>
 <pre><code class="language-rexx">o = .box~new
 signal on syntax name e
@@ -11281,8 +11283,9 @@ clause
 </code></pre>
 <p class="example-status">Exit code 214.</p>
 <blockquote>
-<p>If the ERROR handler fails before any EXIT, FINALLY starts with an error
-pending. The NOTREADY handler's EXIT then raises 98.953 on both interpreters.</p>
+<p><strong>Note.</strong> If the ERROR handler fails before any EXIT, FINALLY starts with an
+error pending. The NOTREADY handler's EXIT then raises 98.953 on both
+interpreters.</p>
 </blockquote>
 <pre><code class="language-rexx">do
   call r
@@ -11502,8 +11505,8 @@ inner clause
 interpret "do; return; finally; say 'inner clause'; end" =&gt; 98.953
 </code></pre>
 <blockquote>
-<p>A NOTREADY handler queued inside FINALLY cannot leave it with EXIT. Its
-EXIT raises 98.953 before the second cleanup instruction can run.</p>
+<p><strong>Note.</strong> A NOTREADY handler queued inside FINALLY cannot leave it with
+EXIT. Its EXIT raises 98.953 before the second cleanup instruction can run.</p>
 </blockquote>
 <pre><code class="language-rexx">call on notready name n
 signal on syntax
@@ -11560,8 +11563,8 @@ f
      7 *-* end
 </code></pre>
 <blockquote>
-<p>The handler runs after the inner FINALLY clause is traced, and the CATCH
-clause of the outer block takes the condition afterwards.</p>
+<p><strong>Note.</strong> The handler runs after the inner FINALLY clause is traced, and the
+CATCH clause of the outer block takes the condition afterwards.</p>
 </blockquote>
 <pre><code class="language-rexx">.traceoutput~destination(.output)
 call on notready
@@ -11631,8 +11634,8 @@ r:
      2 *-*   call r
 </code></pre>
 <blockquote>
-<p>The level of the internal routine that raises the HALT, and that of the
-INTERPRET text that raises the NOMETHOD, stay in the position and the
+<p><strong>Note.</strong> The level of the internal routine that raises the HALT, and that
+of the INTERPRET text that raises the NOMETHOD, stay in the position and the
 traceback. ooRexx gives the positions 20 and 29 and drops the first line of
 each traceback.</p>
 </blockquote>
@@ -11723,9 +11726,9 @@ position 29
     10 *-*   call q
 </code></pre>
 <blockquote>
-<p>A SYNTAX error that a RAISE raises keeps the same levels. ooRexx gives the
-positions 20 and 29, drops the first line of each traceback, and shows the
-<code>CALL</code> and the <code>INTERPRET</code> one level less indented.</p>
+<p><strong>Note.</strong> A SYNTAX error that a RAISE raises keeps the same levels. ooRexx
+gives the positions 20 and 29, drops the first line of each traceback, and
+shows the <code>CALL</code> and the <code>INTERPRET</code> one level less indented.</p>
 </blockquote>
 <div class="rule" id="r-instr.finally.deviation.188"><a href="instructions/finally.html#r-instr.finally.deviation.188">[instr.finally.deviation.188]</a></div>
 <p>A RETURN, EXIT or SIGNAL typed at an interactive pause in a block with a
@@ -11879,7 +11882,8 @@ fin
 </code></pre>
 <p class="example-status">Exit code 6.</p>
 <blockquote>
-<p>The last EXIT result is also returned from a method after its FINALLY runs.</p>
+<p><strong>Note.</strong> The last EXIT result is also returned from a method after its
+FINALLY runs.</p>
 </blockquote>
 <pre><code class="language-rexx">say .worker~new~run
 exit
@@ -11910,8 +11914,8 @@ once. Its SIGL names the clause that called the handler. When an already-queued
 handler runs between clauses and raises HALT, SIGL names the executable clause
 just completed, including when a SIGNAL label was reached through FINALLY. See <a href="instructions/../deviations.html">Deviation 209</a>.</p>
 <blockquote>
-<p>The NOTREADY call is first queued inside FINALLY. r13934 prints the second
-cleanup marker and reports SIGL 9.</p>
+<p><strong>Note.</strong> The NOTREADY call is first queued inside FINALLY. r13934 prints
+the second cleanup marker and reports SIGL 9.</p>
 </blockquote>
 <pre><code class="language-rexx">call on notready name pending
 signal on syntax name original
@@ -11941,10 +11945,11 @@ new-trap USER TEST 8
 </code></pre>
 <p class="example-status">Exit code 14.</p>
 <blockquote>
-<p>A handler delivered after the first clause of the original SIGNAL label also
-attributes a fresh HALT to the clause just completed. Removing the protected
-block while preserving line numbers gives the same SIGL on each interpreter:
-11 on correxxt and 12 on r13934. Line 12 is the following EXIT.</p>
+<p><strong>Note.</strong> A handler delivered after the first clause of the original SIGNAL
+label also attributes a fresh HALT to the clause just completed. Removing
+the protected block while preserving line numbers gives the same SIGL on
+each interpreter: 11 on correxxt and 12 on r13934. Line 12 is the following
+EXIT.</p>
 </blockquote>
 <pre><code class="language-rexx">call on notready name r
 signal on syntax
@@ -16046,9 +16051,10 @@ f: procedure expose (a.i)
 <pre><code class="language-output">VAR VAR VAR x y
 </code></pre>
 <div class="rule" id="r-instr.procedure.list.error"><a href="instructions/procedure.html#r-instr.procedure.list.error">[instr.procedure.list.error]</a></div>
-<p>A word in a list that is not a variable symbol raises the error that <a href="instructions/drop.html#r-instr.drop.list.error">the DROP
-list</a> gives, when the PROCEDURE runs. The routine has
-no variable exposed then. In the example the handler runs in the routine, as
+<p>A word in a list that is not a variable symbol, or a name longer than
+<a href="instructions/drop.html#r-instr.drop.list.error">the DROP list</a> allows, raises the error that list
+gives, when the PROCEDURE runs. The routine has no variable exposed then. In
+the example the handler runs in the routine, as
 <a href="instructions/signal.html#r-instr.signal.routine">the rule on a jump out of a routine</a> says, so its
 RETURN leaves the routine and the loop goes on.</p>
 <pre><code class="language-rexx">signal on syntax name e
@@ -16073,7 +16079,7 @@ c d+e =&gt; 20.928
 c =&gt; ok
 </code></pre>
 <blockquote>
-<p>The length limit of <a href="instructions/drop.html#r-instr.drop.list.error">the DROP list</a> holds here too.</p>
+<p><strong>Note.</strong> The next example gives a name of 250 characters and one of 251.</p>
 </blockquote>
 <pre><code class="language-rexx">signal on syntax name e
 l = copies('a', 250)
@@ -16844,9 +16850,9 @@ e: o = condition('o')
  93.009 =&gt; 98.941  98 93.9
 </code></pre>
 <blockquote>
-<p>With EXIT in an internal routine, 98.941 is raised in the internal routine,
-where the trap of the internal routine answers it, and the condition that the
-clause names is raised at the level of the unit.</p>
+<p><strong>Note.</strong> With EXIT in an internal routine, 98.941 is raised in the internal
+routine, where the trap of the internal routine answers it, and the condition
+that the clause names is raised at the level of the unit.</p>
 </blockquote>
 <pre><code class="language-rexx">say u('40.999')
 say u('40.3')
@@ -16866,8 +16872,8 @@ inner
 unit
 </code></pre>
 <blockquote>
-<p>The error 33.904 is raised in the internal routine, where the trap of the
-internal routine answers it.</p>
+<p><strong>Note.</strong> The error 33.904 is raised in the internal routine, where the trap
+of the internal routine answers it.</p>
 </blockquote>
 <pre><code class="language-rexx">say u('x')
 exit
@@ -17008,9 +17014,9 @@ description [The NIL object] 0
 description [17] 0
 </code></pre>
 <blockquote>
-<p>Each description below is a String in the condition object. The <code>STRING</code>
-method of <code>counted</code> runs once, at the RAISE, and not again when the handler
-reads the description; ADDITIONAL keeps its object.</p>
+<p><strong>Note.</strong> Each description below is a String in the condition object. The
+<code>STRING</code> method of <code>counted</code> runs once, at the RAISE, and not again when the
+handler reads the description; ADDITIONAL keeps its object.</p>
 </blockquote>
 <pre><code class="language-rexx">call on user foo name h
 c = .counted~new
@@ -17043,8 +17049,8 @@ b] 1 Array
 sent 1
 </code></pre>
 <blockquote>
-<p>A <code>STRING</code> method that raises an error raises it at the RAISE, and no
-condition is raised.</p>
+<p><strong>Note.</strong> A <code>STRING</code> method that raises an error raises it at the RAISE, and
+no condition is raised.</p>
 </blockquote>
 <pre><code class="language-rexx">signal on syntax name s
 call on user foo name h
@@ -18106,8 +18112,9 @@ syntax 4 41
 </code></pre>
 <p class="example-status">Exit code 9.</p>
 <blockquote>
-<p>With a NOTREADY call still pending, the SIGNAL label executes its first clause
-before NOTREADY exits. On r13934 the output is <code>e</code> then <code>n</code>, also with status 5.</p>
+<p><strong>Note.</strong> With a NOTREADY call still pending, the SIGNAL label executes its
+first clause before NOTREADY exits. On r13934 the output is <code>e</code> then <code>n</code>, also
+with status 5.</p>
 </blockquote>
 <pre><code class="language-rexx">address system
 call on notready name n
@@ -20207,9 +20214,13 @@ throw syntax 40.1 array ('NOWHERE') description 'not in the report'
 that a started message or the rest of a method after REPLY runs, is reported
 as <code>SYNTAX 4.901</code> when its description is a string that is not null, the
 message naming the condition and holding the description whole, and as
-<code>SYNTAX 4.1</code>, naming the condition, otherwise. The traceback has a line for
-the THROW and for each clause that called outward from there, and the program
-ends with the return code of error 4.</p>
+<code>SYNTAX 4.1</code>, naming the condition, otherwise. The description that counts is
+the one the last THROW gave, THROW PROPAGATE's included, or without
+DESCRIPTION the one the condition was raised with, by RAISE as by THROW; a
+change that a handler makes to the <code>DESCRIPTION</code> entry of the condition object
+does not count. The traceback has a line for the THROW and for each clause that
+called outward from there, and the program ends with the return code of
+error 4.</p>
 <pre><code class="language-rexx">say 'start'
 call r
 say 'not reached'
@@ -20221,9 +20232,9 @@ r: procedure
 </code></pre>
 <p class="example-status">Exit code 252.</p>
 <blockquote>
-<p>A description that THROW PROPAGATE gives counts the same way: here it is the
-null string, so the report is <code>SYNTAX 4.1</code> although the condition was first
-thrown with a description that is not null.</p>
+<p><strong>Note.</strong> A description that THROW PROPAGATE gives counts the same way: here
+it is the null string, so the report is <code>SYNTAX 4.1</code> although the condition
+was first thrown with a description that is not null.</p>
 </blockquote>
 <pre><code class="language-rexx">.traceoutput~destination(.errorCodes~new)
 do
@@ -20241,11 +20252,11 @@ end
 </code></pre>
 <p class="example-status">Exit code 252.</p>
 <blockquote>
-<p>With no DESCRIPTION on the clause, the description that counts is the one the
-condition was raised with, by RAISE as by THROW, whether a CATCH clause or the
-handler of a trap took it. A change that a handler makes to the <code>DESCRIPTION</code>
-entry of the condition object does not reach the report: here the report is
-<code>SYNTAX 4.901</code>, with the description <code>no port</code>.</p>
+<p><strong>Note.</strong> With no DESCRIPTION on the clause, the description that counts is
+the one the condition was raised with, by RAISE as by THROW, whether a CATCH
+clause or the handler of a trap took it. A change that a handler makes to the
+<code>DESCRIPTION</code> entry of the condition object does not reach the report: here
+the report is <code>SYNTAX 4.901</code>, with the description <code>no port</code>.</p>
 </blockquote>
 <pre><code class="language-rexx">.traceoutput~destination(.errorCodes~new)
 do
@@ -29783,7 +29794,8 @@ handler 10
 </code></pre>
 <p class="example-status">Exit code 215.</p>
 <blockquote>
-<p>The trace places the pending handler between the two executable clauses at the SYNTAX label.</p>
+<p><strong>Note.</strong> The trace places the pending handler between the two executable clauses at the
+SYNTAX label.</p>
 </blockquote>
 <pre><code class="language-rexx">.traceoutput~destination(.output)
 call on notready
@@ -31445,9 +31457,10 @@ n: return 'N'
 4 - - - - - -
 </code></pre>
 <blockquote>
-<p>The next program tries the other positions and the private methods. A
-comparison or an arithmetic operator with the object on its left is a
-message to the object, so the operands here stand to the right of a string.</p>
+<p><strong>Note.</strong> The next program tries the other positions and the private
+methods. A comparison or an arithmetic operator with the object on its left
+is a message to the object, so the operands here stand to the right of a
+string.</p>
 </blockquote>
 <pre><code class="language-rexx">do j = 1 to 8
   say probe(j)
@@ -31487,10 +31500,10 @@ s: return j 'SYNTAX' condition('o')~code
 8 SYNTAX 97.2
 </code></pre>
 <blockquote>
-<p>The last program gives objects their own <code>request</code>: one that answers <code>.nil</code>,
-one that answers a string and one that answers another object. The columns
-are <code>||</code>, the length of <code>~string</code>, and <code>upper</code>; <code>N</code> and the description show
-a raised NOSTRING.</p>
+<p><strong>Note.</strong> The last program gives objects their own <code>request</code>: one that
+answers <code>.nil</code>, one that answers a string and one that answers another
+object. The columns are <code>||</code>, the length of <code>~string</code>, and <code>upper</code>; <code>N</code> and
+the description show a raised NOSTRING.</p>
 </blockquote>
 <pre><code class="language-rexx">objs = .array~of(.rn~new, .rs~new, .ro~new)
 do k = 1 to 3
@@ -31685,11 +31698,11 @@ bdflt
 NOSTRING [a PLAIN] The Stem class
 </code></pre>
 <blockquote>
-<p>Where NOSTRING is not trapped, ooRexx uses the stem's <code>STRING</code>, which is the
-default's name (<a href="conditions/../classes/stem.html#r-class.stem.deviation.81">Deviation 81</a>). correxxt uses
-the default's string value, so the two differ for a default whose string
-value is not its name, such as an Array: here correxxt reads the Array's
-string value, its one item, where ooRexx reads <code>an Array</code>.</p>
+<p><strong>Note.</strong> Where NOSTRING is not trapped, ooRexx uses the stem's <code>STRING</code>,
+which is the default's name (<a href="conditions/../classes/stem.html#r-class.stem.deviation.81">Deviation 81</a>).
+correxxt uses the default's string value, so the two differ for a default
+whose string value is not its name, such as an Array: here correxxt reads
+the Array's string value, its one item, where ooRexx reads <code>an Array</code>.</p>
 </blockquote>
 <pre><code class="language-rexx">s. = .array~of(1)
 say s.
@@ -32335,18 +32348,18 @@ the widget is jammed
 </code></pre>
 <h2 id="the-numbers"><a class="header" href="#the-numbers">The numbers</a></h2>
 <blockquote>
-<p>Each entry gives the major number, a short label, constructs that raise it
-with the full code, and a rule of this book that raises it where one is
-written. The grouping is by the usual kind of fault, and a number may have
-subcodes of another kind. The examples run the listed constructs and print
-the code that the trap reads.</p>
+<p><strong>Note.</strong> Each entry gives the major number, a short label, constructs that
+raise it with the full code, and a rule of this book that raises it where
+one is written. The grouping is by the usual kind of fault, and a number may
+have subcodes of another kind. The examples run the listed constructs and
+print the code that the trap reads.</p>
 </blockquote>
 <h3 id="faults-in-the-form-of-the-text"><a class="header" href="#faults-in-the-form-of-the-text">Faults in the form of the text</a></h3>
 <blockquote>
-<p>These faults are usually found in the text of a clause, and a clause that is
-a directive or part of a block can raise them too. A fault in the text of a
-program is found when the program is read, and in the text of an INTERPRET
-when it runs, as <a href="conditions/index.html#r-cond.index.read">the reading rule</a> says.</p>
+<p><strong>Note.</strong> These faults are usually found in the text of a clause, and a
+clause that is a directive or part of a block can raise them too. A fault in
+the text of a program is found when the program is read, and in the text of
+an INTERPRET when it runs, as <a href="conditions/index.html#r-cond.index.read">the reading rule</a> says.</p>
 </blockquote>
 <div class="rule" id="r-cond.errors.form"><a href="conditions/errors.html#r-cond.errors.form">[cond.errors.form]</a></div>
 <p>The numbers below usually name a fault in the form of the text, and some of
@@ -32401,8 +32414,8 @@ as 7.3 and 31.2.</p>
 <a href="conditions/../lexical/clauses.html#r-lex.clauses.label">rule</a>.</li>
 </ul>
 <blockquote>
-<p>The numbers 22 and 23 would apply where a string holds a byte that the
-character set cannot hold. Every string of this book may hold any of the
+<p><strong>Note.</strong> The numbers 22 and 23 would apply where a string holds a byte that
+the character set cannot hold. Every string of this book may hold any of the
 256 character codes, as <a href="conditions/../conventions.html#r-conv.string.chars">the character rule</a> says, so
 this book names no clause that raises them.</p>
 </blockquote>
@@ -32526,8 +32539,8 @@ x: say 1                                     47.1
 </code></pre>
 <h3 id="faults-in-the-values-and-the-flow"><a class="header" href="#faults-in-the-values-and-the-flow">Faults in the values and the flow</a></h3>
 <blockquote>
-<p>These faults are found while a clause runs, because a value or the state
-of the program does not fit the clause.</p>
+<p><strong>Note.</strong> These faults are found while a clause runs, because a value or the
+state of the program does not fit the clause.</p>
 </blockquote>
 <div class="rule" id="r-cond.errors.run"><a href="conditions/errors.html#r-cond.errors.run">[cond.errors.run]</a></div>
 <p>The numbers below usually name a fault that the values or the flow of control
@@ -32565,8 +32578,8 @@ cause, at the clause that meets it.</p>
 <a href="conditions/../expressions/terms.html#r-expr.terms.call.result">rule</a>.</li>
 </ul>
 <blockquote>
-<p>The number 29 has no rule, and the length at which it is raised is not
-specified. The number 45 has no construct here: a call made for a value
+<p><strong>Note.</strong> The number 29 has no rule, and the length at which it is raised is
+not specified. The number 45 has no construct here: a call made for a value
 that reaches a RETURN without one raises 44, in an internal routine, a
 ::ROUTINE or a program file, as <a href="conditions/../expressions/terms.html#r-expr.terms.call.result">the call rule</a>
 says.</p>
@@ -32667,10 +32680,10 @@ a program that is stopped, and a request to the system that fails.</p>
 followed by <code>queue 'x'</code> 48.1; <a href="conditions/../instructions/queue.html#r-instr.queue.queue">rule</a>.</li>
 </ul>
 <blockquote>
-<p>The number 3 comes before any clause runs, so no trap sees it. The numbers
-5, 39 and 49 name states that this book does not tie to a clause: how much
-a program can ask for before 5 is raised, how complex an expression can be
-before 39, and what 49 reports are not specified. A RAISE HALT is a
+<p><strong>Note.</strong> The number 3 comes before any clause runs, so no trap sees it. The
+numbers 5, 39 and 49 name states that this book does not tie to a clause:
+how much a program can ask for before 5 is raised, how complex an expression
+can be before 39, and what 49 reports are not specified. A RAISE HALT is a
 deterministic way to reach 4.</p>
 </blockquote>
 <pre><code class="language-rexx">call try "call gone; queue 'x'"
@@ -32726,12 +32739,12 @@ directives.</p>
 <code>::class a (twice)</code> 99.901; <a href="conditions/../directives/class.html#r-dir.class.duplicate">rule</a>.</li>
 </ul>
 <blockquote>
-<p>The numbers 40, 88 and 93 all refuse arguments, and which of them a builtin
-or a method raises is named on its own page. The number 92 belongs to a
-platform interface that this book does not specify, so no rule or example
-raises it. The numbers 98 and 99 differ in when the fault is found: 99 is a
-fault of form found when the text is read, and 98 is a fault found when
-the clause or directive takes effect. A directive in the text of an
+<p><strong>Note.</strong> The numbers 40, 88 and 93 all refuse arguments, and which of them
+a builtin or a method raises is named on its own page. The number 92 belongs
+to a platform interface that this book does not specify, so no rule or
+example raises it. The numbers 98 and 99 differ in when the fault is found:
+99 is a fault of form found when the text is read, and 98 is a fault found
+when the clause or directive takes effect. A directive in the text of an
 INTERPRET is no directive, so it raises 99 there.</p>
 </blockquote>
 <pre><code class="language-rexx">call try "x = sysfileexists()"
@@ -32781,8 +32794,8 @@ forward to (.nil)                            99.923
 use local a                                  99.915
 </code></pre>
 <blockquote>
-<p>The directive constructs run as the source lines of a package, so that the
-fault is found when the package is built.</p>
+<p><strong>Note.</strong> The directive constructs run as the source lines of a package, so
+that the fault is found when the package is built.</p>
 </blockquote>
 <pre><code class="language-rexx">call pk "::requires 'nonexistent_spec_errors_zz.rex'"
 call pk "::routine r external 'registered nonezz'"
@@ -32809,8 +32822,8 @@ pe: say left(arg(1), 44) condition('o')~code
 ::class a                                    99.901
 </code></pre>
 <blockquote>
-<p>The numbers 91 and 97.2 need a class to hold the method, so their example
-is a program of its own.</p>
+<p><strong>Note.</strong> The numbers 91 and 97.2 need a class to hold the method, so their
+example is a program of its own.</p>
 </blockquote>
 <pre><code class="language-rexx">signal on syntax name e1
 say 'a' .m~new~bar 'b'
@@ -71289,7 +71302,9 @@ first weekday. Any other first weekday, a negative number included, raises
 <code>SYNTAX 88.916</code>
 (<a href="classes/datetime.html#r-class.datetime.deviation.212">Deviation 212</a>).
 <code>setStartOfWeek</code> answers the first weekday it sets: a number as given, or the
-number of the named day or of the host's first weekday.
+number of the named day or of the host's first weekday. A number is a weekday
+when it is whole at nine digits, and the whole number it rounds to is the
+weekday set, for new instances too where the scope is Class.
 Minute and hour boundaries ignore the time option. The end of a day is
 always its last microsecond. Where the option applies, an empty or invalid
 option raises 40.920. A derived DateTime takes the class default weekday.
@@ -71332,9 +71347,8 @@ end
 88.916
 </code></pre>
 <blockquote>
-<p>A numeric weekday accepted as whole is stored at the setter's precision.
-The setter returns the supplied value. Class scope gives new instances the
-same rounded weekday.</p>
+<p><strong>Note.</strong> The next example gives weekdays close to whole numbers, with the
+instance's scope and with Class.</p>
 </blockquote>
 <pre><code class="language-rexx">d = .datetime~new(2026, 12, 9)
 do start over .array~of(7.000000001, 7.0000000001, 6.9999999999, 1.000000001, -
@@ -89529,8 +89543,8 @@ trap:
   trap &lt;mb&gt; String
 </code></pre>
 <blockquote>
-<p>A description whose class has a <code>request</code> method of its own is read through
-<code>request('STRING')</code>.</p>
+<p><strong>Note.</strong> A description whose class has a <code>request</code> method of its own is
+read through <code>request('STRING')</code>.</p>
 </blockquote>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_descreq', .raiser~new)
 call on error name trap
@@ -104525,9 +104539,10 @@ line caught NOVALUE
 trapped USER BOOM
 </code></pre>
 <blockquote>
-<p>In the next example the program is stopped in a block, and a RAISE HALT
-without RETURN in an internal routine that the line calls is an error of the
-line: the CATCH clause of the block does not take it, and the pause goes on.</p>
+<p><strong>Note.</strong> In the next example the program is stopped in a block, and a RAISE
+HALT without RETURN in an internal routine that the line calls is an error
+of the line: the CATCH clause of the block does not take it, and the pause
+goes on.</p>
 </blockquote>
 <pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('call r', 'trace off')))
 .traceoutput~destination(.quiet~new)
@@ -104561,12 +104576,12 @@ r: raise halt
 end
 </code></pre>
 <blockquote>
-<p>In the next example the routine <code>body</code> is stopped, and the RAISE HALT of
-each of the first two lines, in the line's own clauses and in an INTERPRET
-in the line, is shown as error 4.1; the pause goes on. Then the internal
-routine <code>inner</code> of <code>body</code> is stopped, and a RAISE HALT in the line ends it:
-the CATCH clause of the block in <code>body</code> that called it takes the error, and
-<code>body</code> returns.</p>
+<p><strong>Note.</strong> In the next example the routine <code>body</code> is stopped, and the RAISE
+HALT of each of the first two lines, in the line's own clauses and in an
+INTERPRET in the line, is shown as error 4.1; the pause goes on. Then the
+internal routine <code>inner</code> of <code>body</code> is stopped, and a RAISE HALT in the line
+ends it: the CATCH clause of the block in <code>body</code> that called it takes the
+error, and <code>body</code> returns.</p>
 </blockquote>
 <pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('raise halt', "interpret 'raise halt'", 'trace off', 'raise halt')))
 .traceoutput~destination(.show~new)
@@ -104633,8 +104648,9 @@ body caught 4
 body returned 1
 </code></pre>
 <blockquote>
-<p>The FINALLY-only RAISE HALT case is covered by <a href="environment/debugging.html#r-env.debugging.deviation.151">Deviation 151</a>.
-Here RAISE NOMETHOD ends the stopped INTERPRET text and its caller takes the error.</p>
+<p><strong>Note.</strong> The FINALLY-only RAISE HALT case is covered by <a href="environment/debugging.html#r-env.debugging.deviation.151">Deviation
+151</a>. Here RAISE NOMETHOD ends the stopped INTERPRET text and
+its caller takes the error.</p>
 </blockquote>
 <pre><code class="language-rexx">.traceoutput~destination(.quiet~new)
 .debuginput~destination(.in~new(.array~of('raise nomethod')))
@@ -104665,9 +104681,10 @@ trapped:
 interp returned trapped 97
 </code></pre>
 <blockquote>
-<p>In the next example the first two lines THROW a condition that nothing in
-the line takes. Each is shown as error 4.1, or as 4.901 when the THROW gives
-a description, and the pause goes on: neither the program's trap for <code>USER BOOM</code> nor the CATCH clause of the block it is stopped in takes the
+<p><strong>Note.</strong> In the next example the first two lines THROW a condition that
+nothing in the line takes. Each is shown as error 4.1, or as 4.901 when the
+THROW gives a description, and the pause goes on: neither the program's trap
+for <code>USER BOOM</code> nor the CATCH clause of the block it is stopped in takes the
 condition. The third line takes its own.</p>
 </blockquote>
 <pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('throw user boom', "throw failure 5 description 'no disk'", 'do; throw user boom; catch user boom; say "line caught"; end', '')))
@@ -105754,9 +105771,9 @@ trapped 41
     11 *-* exit
 </code></pre>
 <blockquote>
-<p>With no local CATCH, a HALT typed in a FINALLY-protected block unwinds the
-block before the caller catches error 4. On r13934 the body resumes and
-reaches FINALLY at the end of the block.</p>
+<p><strong>Note.</strong> With no local CATCH, a HALT typed in a FINALLY-protected block
+unwinds the block before the caller catches error 4. On r13934 the body
+resumes and reaches FINALLY at the end of the block.</p>
 </blockquote>
 <pre><code class="language-rexx">.traceoutput~destination(.quiet~new)
 .debuginput~destination(.in~new(.array~of('raise halt')))
@@ -109711,7 +109728,7 @@ function that RXFUNCADD registered.</p>
 </code></pre>
 <h2 id="the-lifetime-of-a-library"><a class="header" href="#the-lifetime-of-a-library">The lifetime of a library</a></h2>
 <blockquote>
-<p>A process can hold more than one interpreter instance at a time: the
+<p><strong>Note.</strong> A process can hold more than one interpreter instance at a time: the
 command-line interpreter creates one for the program it runs, and a host
 creates as many as it likes through the interpreter's C interface. The
 reference for that interface fixes when a library's loader and unloader run in
@@ -109741,9 +109758,9 @@ call into the instance it is made through, the thread running the loader
 included. Whether two live instances share one load when the same name finds a
 different file for each is unspecified.</p>
 <blockquote>
-<p>For example, a host creates two instances, and each loads the test library
-before the host terminates either. The test library prints <code>loader</code> once,
-while the first instance loads it.</p>
+<p><strong>Note.</strong> For example, a host creates two instances, and each loads the test
+library before the host terminates either. The test library prints <code>loader</code>
+once, while the first instance loads it.</p>
 </blockquote>
 <div class="rule" id="r-native.loading.unload"><a href="native/loading.html#r-native.loading.unload">[native.loading.unload]</a></div>
 <p>A library's unloader runs once, when the last live instance of the process is
@@ -109769,9 +109786,10 @@ one copy of a library and of its static storage, as <a href="native/loading.html
 rule</a> says, so a library is loaded once for all of
 them, and its unloader runs at the end of whichever of them ends last.</p>
 <blockquote>
-<p>For example, the host of the <a href="native/loading.html#r-native.loading.shared">shared-load example</a>
-terminates the first instance and then the second. The test library prints
-<code>unloader</code> once, while the second instance is terminated.</p>
+<p><strong>Note.</strong> For example, the host of the <a href="native/loading.html#r-native.loading.shared">shared-load
+example</a> terminates the first instance and then the
+second. The test library prints <code>unloader</code> once, while the second instance
+is terminated.</p>
 </blockquote>
 <div class="rule" id="r-native.loading.again"><a href="native/loading.html#r-native.loading.again">[native.loading.again]</a></div>
 <p>The last live instance of a process stays live until the unloaders its
@@ -109787,7 +109805,7 @@ unloaders are still running is created only once they have returned, so a
 loader of the later instance never runs inside an unloader of the earlier ones,
 except where the re-entrancy rule lets it go on.</p>
 <blockquote>
-<p>For example, after the two instances of the <a href="native/loading.html#r-native.loading.unload">unload
+<p><strong>Note.</strong> For example, after the two instances of the <a href="native/loading.html#r-native.loading.unload">unload
 example</a> have been terminated, the host creates a
 third instance, which loads the test library, and terminates it. The host
 sees <code>loader</code>, <code>unloader</code>, <code>loader</code>, <code>unloader</code> in that order, and no other
@@ -109834,10 +109852,10 @@ returns, and an unloader of the last instance must not wait so for a thread that
 creates an instance: the rules above make such a thread wait for the hook, and
 the two would wait for each other.</p>
 <blockquote>
-<p>For example, a loader of the test library creates an instance that loads the
-test library, and terminates it. The host sees <code>loader</code> and then the lines of
-the instance's creation and termination, and the library's loader does not
-run a second time.</p>
+<p><strong>Note.</strong> For example, a loader of the test library creates an instance that
+loads the test library, and terminates it. The host sees <code>loader</code> and then
+the lines of the instance's creation and termination, and the library's
+loader does not run a second time.</p>
 </blockquote>
 <div class="rule" id="r-native.loading.static"><a href="native/loading.html#r-native.loading.static">[native.loading.static]</a></div>
 <p>Whether a library's static storage starts afresh when <a href="native/loading.html#r-native.loading.again">a later
@@ -109854,8 +109872,8 @@ the C interface register, no loader and no unloader, and says nothing of when it
 is unloaded: whether it stays loaded after the instance that registered its
 functions ends is unspecified too.</p>
 <blockquote>
-<p>For example, a library that counted its loads in a static variable could print
-<code>2</code> or <code>1</code> at the third instance's load in the <a href="native/loading.html#r-native.loading.again">later-instance
+<p><strong>Note.</strong> For example, a library that counted its loads in a static variable
+could print <code>2</code> or <code>1</code> at the third instance's load in the <a href="native/loading.html#r-native.loading.again">later-instance
 example</a>. The test library therefore prints its lines
 without counting.</p>
 </blockquote>
@@ -125719,7 +125737,7 @@ one on the syntax line and an argument before it that is omitted or fails its
 own check raises the error of one of them, as <a href="builtins/../conventions.html#r-conv.error.precedence">the precedence
 rule</a> says.</p>
 <blockquote>
-<p>The RexxUtil functions follow this rule too, as <a href="builtins/../rexxutil/index.html#r-util.index.args">their
+<p><strong>Note.</strong> The RexxUtil functions follow this rule too, as <a href="builtins/../rexxutil/index.html#r-util.index.args">their
 rule</a> says, and the example raises the errors with them.</p>
 </blockquote>
 <pre><code class="language-rexx">call try "SysFileExists()"
@@ -128125,8 +128143,9 @@ a: say 'after' condition('c')
 <pre><code class="language-output">after SYNTAX
 </code></pre>
 <blockquote>
-<p>Here <code>.OUTPUT</code> goes to an object that counts the lines it is sent. The bell
-still reaches standard output, and the object counts only the <code>SAY</code>.</p>
+<p><strong>Note.</strong> Here <code>.OUTPUT</code> goes to an object that counts the lines it is sent.
+The bell still reaches standard output, and the object counts only the
+<code>SAY</code>.</p>
 </blockquote>
 <pre><code class="language-rexx">sink = .counter~new
 .output~destination(sink)
@@ -142805,10 +142824,16 @@ E000 =&gt; ok
 <p>A Deviation is a declared difference between correxxt and ooRexx. Every
 example on which the two answer differently belongs to one; any other
 difference is a defect. Each entry says what correxxt does and how ooRexx
-differs. A number is never reused: a withdrawn Deviation keeps its number
-and says what replaced it. This chapter is informative; where a Deviation
-touches a page of this book, that page states it as a rule whose identifier
-ends <code>deviation.N</code>.</p>
+differs. A number is never reused: a withdrawn Deviation keeps its number and
+says what replaced it. This chapter is informative; where a Deviation touches
+a page of this book, that page states it as a rule whose identifier ends
+<code>deviation.N</code>. An entry the owner ruled on says so, with the date and, in
+parentheses, the issue that records the ruling, or the pull request where no
+issue does; the date stands alone where neither records it. An entry the owner
+accepted only by merging the pull request that added it says so, with that
+pull request and the date it merged. An entry withdrawn or narrowed because
+ooRexx changed names the ooRexx revision and its upstream bugs in the
+parentheses instead.</p>
 <h2 id="0-trace-indentation"><a class="header" href="#0-trace-indentation">0. Trace indentation</a></h2>
 <p>correxxt indents trace lines, and the indentation a program reads back
 through <code>~traceLine</code> or a condition's traceback, by block structure alone.
@@ -143061,7 +143086,7 @@ buffered at a kill or crash is lost, and standard output and standard error
 sharing one pipe interleave differently. The environment variable
 <code>REXX_UNBUFFERED</code>, set to anything but the empty string, or <code>rexx -u</code>, makes
 both streams unbuffered, which is ooRexx's order, and <code>.output~flush</code> hands the
-buffer over from a program (the owner's ruling on #721, 2026-11-15). A write
+buffer over from a program, ruled by the owner on 2026-11-15 (#721). A write
 error on a buffered standard output is reported by the writes after the
 hand-over that met it.</p>
 <h2 id="41-a-damaged-compiled-image"><a class="header" href="#41-a-damaged-compiled-image">41. A damaged compiled image</a></h2>
@@ -143218,7 +143243,7 @@ held condition undelivered. ooRexx can also deliver an explicit ERROR raised
 again by its own handler, where correxxt ignores it. ooRexx drops a
 USER or HALT condition that a <code>::routine</code> the handler calls raises again with
 RAISE, or an internal routine with RAISE ... RETURN, where correxxt calls the
-handler again when it returns; ruled by the owner on 2026-12-04.</p>
+handler again when it returns; ruled by the owner on 2026-12-04 (#1310).</p>
 <h2 id="76-package-of-an-interpret-translation-failure"><a class="header" href="#76-package-of-an-interpret-translation-failure">76. Package of an INTERPRET translation failure</a></h2>
 <p>The condition object of an INTERPRET that fails to translate names the
 running package. ooRexx names another package object.</p>
@@ -143292,7 +143317,7 @@ it is killed. Narrowed by the owner on 2026-11-24 (ooRexx r13624, upstream
 <code>parse</code> after <code>uninit</code>, SysGetgrnam or SysGetgrgid of a missing group,
 SockSelect with a non-numeric entry and SysWordexp of a word list it rejects
 raise a condition. ooRexx crashes. The RegularExpression cases raise
-<code>SYNTAX 98.901</code>, ruled by the owner on 2026-12-07.</p>
+<code>SYNTAX 98.901</code>, ruled by the owner on 2026-12-07 (#1396).</p>
 <h2 id="89-line-numbers-of-rewritten-extension-packages"><a class="header" href="#89-line-numbers-of-rewritten-extension-packages">89. Line numbers of rewritten extension packages</a></h2>
 <p><code>rxregexp.cls</code>, <code>socket.cls</code>, <code>streamsocket.cls</code>, <code>mime.cls</code> and <code>smtp.cls</code>
 are written for correxxt, so a traceback through them names correxxt's
@@ -143508,8 +143533,8 @@ path that is no string) send it <code>request</code>, so an override is used. oo
 sends such an instance neither message and uses the items it holds, unlike the
 subclasses of the other collection classes. <code>DO OVER</code> treats a <code>List</code> that
 <code>enhanced</code> gave methods of its own the same way, and ooRexx again uses the
-items it holds (<a href="instructions/do.html#r-instr.do.deviation.118">rule</a>); widened by the owner's
-ruling on 2026-12-11 (#1097).</p>
+items it holds (<a href="instructions/do.html#r-instr.do.deviation.118">rule</a>); widened by the owner on
+2026-12-11 (#1097).</p>
 <h2 id="119-a-second-cancel-of-an-alarm-or-a-ticker-sends-nothing"><a class="header" href="#119-a-second-cancel-of-an-alarm-or-a-ticker-sends-nothing">119. A second cancel of an Alarm or a Ticker sends nothing</a></h2>
 <p>A notification target of an <code>Alarm</code> or a <code>Ticker</code> is sent <code>cancel</code> once, when
 the alarm or ticker is cancelled while it is waiting; a second <code>cancel</code> of the
@@ -143811,7 +143836,7 @@ with a number of arguments that <code>init</code> accepts, whatever their values
 cancelled, with its first time, interval, target and attachment. ooRexx sets
 the object up again, without stopping the first setting, and crashes when a
 ticker that runs is set up again. The code was ruled by the owner on
-2026-12-07.</p>
+2026-12-07 (#1396).</p>
 <h2 id="163-a-failed-init-of-a-datetime-or-a-timespan"><a class="header" href="#163-a-failed-init-of-a-datetime-or-a-timespan">163. A failed init of a DateTime or a TimeSpan</a></h2>
 <p>An <code>init</code> sent to a <code>DateTime</code> or a <code>TimeSpan</code> that raises an error leaves the
 receiver as it was: every argument is checked before anything is stored.
@@ -144067,7 +144092,8 @@ checking their values. ooRexx sends <code>&lt;</code>, <code>UPPER</code>, <code
 creates a class at run time. ooRexx creates the subclass, then raises
 <code>SYNTAX 41.1</code> when <code>NEW</code> first instantiates it. A class declared with
 <code>::CLASS ... SUBCLASS TraceObject</code> can be instantiated on both interpreters
-(<a href="classes/traceobject.html#r-class.traceobject.deviation.184">example</a>). Ruled by the owner in #1036.</p>
+(<a href="classes/traceobject.html#r-class.traceobject.deviation.184">example</a>). Accepted by the owner on
+2026-11-25 (#1047).</p>
 <h2 id="185-a-macros-search-position"><a class="header" href="#185-a-macros-search-position">185. A macro's search position</a></h2>
 <p>The native API's <code>RexxAddMacro</code> and <code>RexxReorderMacro</code> take only the two
 search positions a macro can have, <code>RXMACRO_SEARCH_BEFORE</code> (1) and
@@ -144079,7 +144105,7 @@ return code of 0, and its <code>RexxQueryMacro</code> answers the stored positio
 an <code>unsigned short</code>, so a macro added at 65537 reads back as 1. A position other
 than 1 or 2 names no place in the search for a routine, so such a macro is
 reported as present but no call finds it. The RexxUtil functions take <code>B</code> and
-<code>A</code> only, on both interpreters. Ruled by the owner in #1054.</p>
+<code>A</code> only, on both interpreters. Accepted by the owner on 2026-11-26 (#1056).</p>
 <h2 id="186-experimental-language-features"><a class="header" href="#186-experimental-language-features">186. Experimental language features</a></h2>
 <p>On a nightly build, <code>::OPTIONS EXPERIMENTAL</code> with the name of an experimental
 language feature is accepted, and the package means what the feature's page in
@@ -144089,8 +144115,8 @@ that is no feature raises <code>25.924</code> on both builds. One entry covers e
 feature of the chapter, whose examples run on a nightly build and are not
 compared with ooRexx (<a href="directives/options.html#r-dir.options.deviation.186">rule</a>). If ooRexx adopts a
 feature like one of them, correxxt follows ooRexx's form and the feature
-leaves this Deviation. Ruled by the owner, who also ruled that the faults of
-a feature use codes ooRexx already defines (25.924, and error 15 for
+leaves this Deviation. Ruled by the owner on 2026-11-28, with the faults of
+a feature using codes ooRexx already defines (25.924, and error 15 for
 <code>UNICODE_LITERALS</code>).</p>
 <h2 id="187-traceback-and-position-of-a-halt-nomethod-or-syntax-raised-below-a-block-with-finally"><a class="header" href="#187-traceback-and-position-of-a-halt-nomethod-or-syntax-raised-below-a-block-with-finally">187. Traceback and position of a HALT, NOMETHOD or SYNTAX raised below a block with FINALLY</a></h2>
 <p>A SYNTAX error that a RAISE SYNTAX with no RETURN raises in an internal routine
@@ -144144,7 +144170,7 @@ for HALT, the CATCH clause takes it and the block ends, as for any HALT the
 block's clauses raise. ooRexx calls the clear of the host's halt exit, drops
 the routine, and goes on with the block's next clause without running the
 CATCH clause (<a href="conditions/halt.html#r-cond.halt.deviation.193">rule</a>). Ruled by the owner on
-2026-12-03.</p>
+2026-12-03 (#1285).</p>
 <h2 id="194-withdrawn"><a class="header" href="#194-withdrawn">194. Withdrawn</a></h2>
 <p>After FINALLY and the first NOVALUE label clause, both interpreters deliver the queued handler and end with its untrapped 41.1. See the <a href="instructions/finally.html#r-instr.finally.handler.after.novalue">rule</a>.</p>
 <h2 id="195-withdrawn"><a class="header" href="#195-withdrawn">195. Withdrawn</a></h2>
@@ -144152,21 +144178,23 @@ CATCH clause (<a href="conditions/halt.html#r-cond.halt.deviation.193">rule</a>)
 <h2 id="196-a-missing-signal-trap-label-in-a-block-whose-catch-clause-takes-syntax-161"><a class="header" href="#196-a-missing-signal-trap-label-in-a-block-whose-catch-clause-takes-syntax-161">196. A missing SIGNAL trap label in a block whose CATCH clause takes SYNTAX 16.1</a></h2>
 <p>A condition that meets a <code>SIGNAL ON ... NAME</code> trap whose label is missing
 raises <code>SYNTAX 16.1</code> wherever the clause is. On r13934 the enclosing CATCH takes the error: the witness prints <code>caught</code>, <code>fin</code>, and <code>after</code> and exits 0. Correxxt raises the missing-label error outside that CATCH
-(<a href="instructions/catch.html#r-instr.catch.deviation.196">rule</a>). Ruled by the owner on 2026-12-04.</p>
+(<a href="instructions/catch.html#r-instr.catch.deviation.196">rule</a>). Ruled by the owner on 2026-12-04
+(#1313).</p>
 <h2 id="197-the-call-trap-handlers-after-an-exit-typed-at-a-catch-clauses-pause"><a class="header" href="#197-the-call-trap-handlers-after-an-exit-typed-at-a-catch-clauses-pause">197. The CALL trap handlers after an EXIT typed at a CATCH clause's pause</a></h2>
 <p>An EXIT typed at the interactive pause after a CATCH clause, where the clause
 the condition came from owes <code>CALL ON</code> handlers, ends the program, routine or
 method, as an EXIT in a clause does, after the handlers have run, traced and
 paused as at any other time. ooRexx runs the handler without pausing and traces
 it one level less deep, except where the block is in an internal routine, where
-it runs none (<a href="instructions/catch.html#r-instr.catch.deviation.197">rule</a>). Ruled by the owner on 2026-12-04.</p>
+it runs none (<a href="instructions/catch.html#r-instr.catch.deviation.197">rule</a>). Ruled by the owner on
+2026-12-04 (#1295).</p>
 <h2 id="198-the-state-of-a-call-trap-whose-handler-an-error-left"><a class="header" href="#198-the-state-of-a-call-trap-whose-handler-an-error-left">198. The state of a CALL trap whose handler an error left</a></h2>
 <p>When an error leaves a <code>CALL ON</code> handler and a <code>SIGNAL ON</code> trap or a CATCH
 clause of an activation the error reaches takes it, the handler has stopped
 running, and the CALL trap is <code>ON</code> again, so a condition raised for it later calls the
 routine again. ooRexx keeps the trap <code>DELAY</code> until a CALL ON or CALL OFF for
 the condition (<a href="conditions/traps.html#r-cond.traps.deviation.198">rule</a>). Ruled by the owner on
-2026-12-04.</p>
+2026-12-04 (#1331).</p>
 <h2 id="199-a-condition-left-waiting-when-the-text-of-an-interpret-ends"><a class="header" href="#199-a-condition-left-waiting-when-the-text-of-an-interpret-ends">199. A condition left waiting when the text of an INTERPRET ends</a></h2>
 <p>A condition that a <code>CALL ON</code> trap took while the handlers owed by the last
 clause of the text of an INTERPRET ran is still waiting when the text ends.
@@ -144178,7 +144206,8 @@ With no exits, as with its <code>rexx</code> command, it defers the condition to
 condition that a <code>CALL ON</code> trap takes in that activation, and runs its handler
 then, with that clause's line in <code>SIGL</code>; the condition is lost when the
 activation ends first. Where the text ends with an EXIT, both drop it
-(<a href="instructions/interpret.html#r-instr.interpret.deviation.199">rule</a>). Ruled by the owner on 2026-12-04.</p>
+(<a href="instructions/interpret.html#r-instr.interpret.deviation.199">rule</a>). Ruled by the owner on 2026-12-04
+(#1344).</p>
 <h2 id="200-withdrawn"><a class="header" href="#200-withdrawn">200. Withdrawn</a></h2>
 <p>On handler EXIT both interpreters discard the remaining old queue in every activation and run the FINALLY they owe. The ERROR handler supplies exit 6 in the stacked-handler example. See the <a href="instructions/finally.html#r-instr.finally.handler.exit.queue">rule</a>.</p>
 <h2 id="201-where-a-condition-a-call-traps-handler-raises-is-taken"><a class="header" href="#201-where-a-condition-a-call-traps-handler-raises-is-taken">201. Where a condition a CALL trap's handler raises is taken</a></h2>
@@ -144203,14 +144232,14 @@ under <code>IF</code>, it shows that loop's <code>END</code>, or a line it names
 level deeper, until a later loop runs. This comes from the indent counter of
 Deviation 0, which there leaves lines a level short
 (<a href="environment/security.html#r-env.security.stream.deviation.202">rule</a>). Ruled by the owner on
-2026-12-05.</p>
+2026-12-05 (#1368).</p>
 <h2 id="203-a-leave-after-a-signal-into-its-block-with-a-call-trap-waiting"><a class="header" href="#203-a-leave-after-a-signal-into-its-block-with-a-call-trap-waiting">203. A LEAVE after a SIGNAL into its block, with a CALL trap waiting</a></h2>
 <p>Where a SIGNAL went to a label inside a loop, a labelled DO or a labelled
 SELECT, so that the block no longer runs, and a LEAVE inside it that would
 select it then fails, correxxt calls a CALL trap that is waiting when the
 LEAVE runs before it reports the error. ooRexx reports the error without
 calling it, as at any LEAVE that fails (<a href="instructions/leave.html#r-instr.leave.deviation.203">rule</a>).
-Ruled by the owner on 2026-12-05.</p>
+Ruled by the owner on 2026-12-05 (#1364).</p>
 <h2 id="204-a-socket-wait-that-a-close-from-another-activity-ends"><a class="header" href="#204-a-socket-wait-that-a-close-from-another-activity-ends">204. A socket wait that a close from another activity ends</a></h2>
 <p>A call of the <code>rxsock</code> library that waits on a socket lets other activities run,
 and a close of that socket from another of them, or from an activity of another
@@ -144260,7 +144289,8 @@ off and then raises <code>SYNTAX 98.956</code>
 trap before the next instruction, just as it does for a plain routine call.
 For a handler first queued inside FINALLY, ooRexx r13929 and r13934 run one
 more FINALLY instruction first and report its line in SIGL
-(<a href="instructions/finally.html#r-instr.finally.deviation.209">rule</a>). Ruled by the owner on 2026-12-11.</p>
+(<a href="instructions/finally.html#r-instr.finally.deviation.209">rule</a>). Ruled by the owner on 2026-12-11
+(#1525).</p>
 <p>When an already-queued handler runs after the first executable clause at a
 SIGNAL label and raises HALT, correxxt reports the completed clause in SIGL.
 On r13934 SIGL names the next clause. The control gives 11 on correxxt and

@@ -177,10 +177,16 @@
 <p>A Deviation is a declared difference between correxxt and ooRexx. Every
 example on which the two answer differently belongs to one; any other
 difference is a defect. Each entry says what correxxt does and how ooRexx
-differs. A number is never reused: a withdrawn Deviation keeps its number
-and says what replaced it. This chapter is informative; where a Deviation
-touches a page of this book, that page states it as a rule whose identifier
-ends <code>deviation.N</code>.</p>
+differs. A number is never reused: a withdrawn Deviation keeps its number and
+says what replaced it. This chapter is informative; where a Deviation touches
+a page of this book, that page states it as a rule whose identifier ends
+<code>deviation.N</code>. An entry the owner ruled on says so, with the date and, in
+parentheses, the issue that records the ruling, or the pull request where no
+issue does; the date stands alone where neither records it. An entry the owner
+accepted only by merging the pull request that added it says so, with that
+pull request and the date it merged. An entry withdrawn or narrowed because
+ooRexx changed names the ooRexx revision and its upstream bugs in the
+parentheses instead.</p>
 <h2 id="0-trace-indentation"><a class="header" href="#0-trace-indentation">0. Trace indentation</a></h2>
 <p>correxxt indents trace lines, and the indentation a program reads back
 through <code>~traceLine</code> or a condition's traceback, by block structure alone.
@@ -433,7 +439,7 @@ buffered at a kill or crash is lost, and standard output and standard error
 sharing one pipe interleave differently. The environment variable
 <code>REXX_UNBUFFERED</code>, set to anything but the empty string, or <code>rexx -u</code>, makes
 both streams unbuffered, which is ooRexx's order, and <code>.output~flush</code> hands the
-buffer over from a program (the owner's ruling on #721, 2026-11-15). A write
+buffer over from a program, ruled by the owner on 2026-11-15 (#721). A write
 error on a buffered standard output is reported by the writes after the
 hand-over that met it.</p>
 <h2 id="41-a-damaged-compiled-image"><a class="header" href="#41-a-damaged-compiled-image">41. A damaged compiled image</a></h2>
@@ -590,7 +596,7 @@ held condition undelivered. ooRexx can also deliver an explicit ERROR raised
 again by its own handler, where correxxt ignores it. ooRexx drops a
 USER or HALT condition that a <code>::routine</code> the handler calls raises again with
 RAISE, or an internal routine with RAISE ... RETURN, where correxxt calls the
-handler again when it returns; ruled by the owner on 2026-12-04.</p>
+handler again when it returns; ruled by the owner on 2026-12-04 (#1310).</p>
 <h2 id="76-package-of-an-interpret-translation-failure"><a class="header" href="#76-package-of-an-interpret-translation-failure">76. Package of an INTERPRET translation failure</a></h2>
 <p>The condition object of an INTERPRET that fails to translate names the
 running package. ooRexx names another package object.</p>
@@ -664,7 +670,7 @@ it is killed. Narrowed by the owner on 2026-11-24 (ooRexx r13624, upstream
 <code>parse</code> after <code>uninit</code>, SysGetgrnam or SysGetgrgid of a missing group,
 SockSelect with a non-numeric entry and SysWordexp of a word list it rejects
 raise a condition. ooRexx crashes. The RegularExpression cases raise
-<code>SYNTAX 98.901</code>, ruled by the owner on 2026-12-07.</p>
+<code>SYNTAX 98.901</code>, ruled by the owner on 2026-12-07 (#1396).</p>
 <h2 id="89-line-numbers-of-rewritten-extension-packages"><a class="header" href="#89-line-numbers-of-rewritten-extension-packages">89. Line numbers of rewritten extension packages</a></h2>
 <p><code>rxregexp.cls</code>, <code>socket.cls</code>, <code>streamsocket.cls</code>, <code>mime.cls</code> and <code>smtp.cls</code>
 are written for correxxt, so a traceback through them names correxxt's
@@ -880,8 +886,8 @@ path that is no string) send it <code>request</code>, so an override is used. oo
 sends such an instance neither message and uses the items it holds, unlike the
 subclasses of the other collection classes. <code>DO OVER</code> treats a <code>List</code> that
 <code>enhanced</code> gave methods of its own the same way, and ooRexx again uses the
-items it holds (<a href="instructions/do.html#r-instr.do.deviation.118">rule</a>); widened by the owner's
-ruling on 2026-12-11 (#1097).</p>
+items it holds (<a href="instructions/do.html#r-instr.do.deviation.118">rule</a>); widened by the owner on
+2026-12-11 (#1097).</p>
 <h2 id="119-a-second-cancel-of-an-alarm-or-a-ticker-sends-nothing"><a class="header" href="#119-a-second-cancel-of-an-alarm-or-a-ticker-sends-nothing">119. A second cancel of an Alarm or a Ticker sends nothing</a></h2>
 <p>A notification target of an <code>Alarm</code> or a <code>Ticker</code> is sent <code>cancel</code> once, when
 the alarm or ticker is cancelled while it is waiting; a second <code>cancel</code> of the
@@ -1183,7 +1189,7 @@ with a number of arguments that <code>init</code> accepts, whatever their values
 cancelled, with its first time, interval, target and attachment. ooRexx sets
 the object up again, without stopping the first setting, and crashes when a
 ticker that runs is set up again. The code was ruled by the owner on
-2026-12-07.</p>
+2026-12-07 (#1396).</p>
 <h2 id="163-a-failed-init-of-a-datetime-or-a-timespan"><a class="header" href="#163-a-failed-init-of-a-datetime-or-a-timespan">163. A failed init of a DateTime or a TimeSpan</a></h2>
 <p>An <code>init</code> sent to a <code>DateTime</code> or a <code>TimeSpan</code> that raises an error leaves the
 receiver as it was: every argument is checked before anything is stored.
@@ -1439,7 +1445,8 @@ checking their values. ooRexx sends <code>&lt;</code>, <code>UPPER</code>, <code
 creates a class at run time. ooRexx creates the subclass, then raises
 <code>SYNTAX 41.1</code> when <code>NEW</code> first instantiates it. A class declared with
 <code>::CLASS ... SUBCLASS TraceObject</code> can be instantiated on both interpreters
-(<a href="classes/traceobject.html#r-class.traceobject.deviation.184">example</a>). Ruled by the owner in #1036.</p>
+(<a href="classes/traceobject.html#r-class.traceobject.deviation.184">example</a>). Accepted by the owner on
+2026-11-25 (#1047).</p>
 <h2 id="185-a-macros-search-position"><a class="header" href="#185-a-macros-search-position">185. A macro's search position</a></h2>
 <p>The native API's <code>RexxAddMacro</code> and <code>RexxReorderMacro</code> take only the two
 search positions a macro can have, <code>RXMACRO_SEARCH_BEFORE</code> (1) and
@@ -1451,7 +1458,7 @@ return code of 0, and its <code>RexxQueryMacro</code> answers the stored positio
 an <code>unsigned short</code>, so a macro added at 65537 reads back as 1. A position other
 than 1 or 2 names no place in the search for a routine, so such a macro is
 reported as present but no call finds it. The RexxUtil functions take <code>B</code> and
-<code>A</code> only, on both interpreters. Ruled by the owner in #1054.</p>
+<code>A</code> only, on both interpreters. Accepted by the owner on 2026-11-26 (#1056).</p>
 <h2 id="186-experimental-language-features"><a class="header" href="#186-experimental-language-features">186. Experimental language features</a></h2>
 <p>On a nightly build, <code>::OPTIONS EXPERIMENTAL</code> with the name of an experimental
 language feature is accepted, and the package means what the feature's page in
@@ -1461,8 +1468,8 @@ that is no feature raises <code>25.924</code> on both builds. One entry covers e
 feature of the chapter, whose examples run on a nightly build and are not
 compared with ooRexx (<a href="directives/options.html#r-dir.options.deviation.186">rule</a>). If ooRexx adopts a
 feature like one of them, correxxt follows ooRexx's form and the feature
-leaves this Deviation. Ruled by the owner, who also ruled that the faults of
-a feature use codes ooRexx already defines (25.924, and error 15 for
+leaves this Deviation. Ruled by the owner on 2026-11-28, with the faults of
+a feature using codes ooRexx already defines (25.924, and error 15 for
 <code>UNICODE_LITERALS</code>).</p>
 <h2 id="187-traceback-and-position-of-a-halt-nomethod-or-syntax-raised-below-a-block-with-finally"><a class="header" href="#187-traceback-and-position-of-a-halt-nomethod-or-syntax-raised-below-a-block-with-finally">187. Traceback and position of a HALT, NOMETHOD or SYNTAX raised below a block with FINALLY</a></h2>
 <p>A SYNTAX error that a RAISE SYNTAX with no RETURN raises in an internal routine
@@ -1516,7 +1523,7 @@ for HALT, the CATCH clause takes it and the block ends, as for any HALT the
 block's clauses raise. ooRexx calls the clear of the host's halt exit, drops
 the routine, and goes on with the block's next clause without running the
 CATCH clause (<a href="conditions/halt.html#r-cond.halt.deviation.193">rule</a>). Ruled by the owner on
-2026-12-03.</p>
+2026-12-03 (#1285).</p>
 <h2 id="194-withdrawn"><a class="header" href="#194-withdrawn">194. Withdrawn</a></h2>
 <p>After FINALLY and the first NOVALUE label clause, both interpreters deliver the queued handler and end with its untrapped 41.1. See the <a href="instructions/finally.html#r-instr.finally.handler.after.novalue">rule</a>.</p>
 <h2 id="195-withdrawn"><a class="header" href="#195-withdrawn">195. Withdrawn</a></h2>
@@ -1524,21 +1531,23 @@ CATCH clause (<a href="conditions/halt.html#r-cond.halt.deviation.193">rule</a>)
 <h2 id="196-a-missing-signal-trap-label-in-a-block-whose-catch-clause-takes-syntax-161"><a class="header" href="#196-a-missing-signal-trap-label-in-a-block-whose-catch-clause-takes-syntax-161">196. A missing SIGNAL trap label in a block whose CATCH clause takes SYNTAX 16.1</a></h2>
 <p>A condition that meets a <code>SIGNAL ON ... NAME</code> trap whose label is missing
 raises <code>SYNTAX 16.1</code> wherever the clause is. On r13934 the enclosing CATCH takes the error: the witness prints <code>caught</code>, <code>fin</code>, and <code>after</code> and exits 0. Correxxt raises the missing-label error outside that CATCH
-(<a href="instructions/catch.html#r-instr.catch.deviation.196">rule</a>). Ruled by the owner on 2026-12-04.</p>
+(<a href="instructions/catch.html#r-instr.catch.deviation.196">rule</a>). Ruled by the owner on 2026-12-04
+(#1313).</p>
 <h2 id="197-the-call-trap-handlers-after-an-exit-typed-at-a-catch-clauses-pause"><a class="header" href="#197-the-call-trap-handlers-after-an-exit-typed-at-a-catch-clauses-pause">197. The CALL trap handlers after an EXIT typed at a CATCH clause's pause</a></h2>
 <p>An EXIT typed at the interactive pause after a CATCH clause, where the clause
 the condition came from owes <code>CALL ON</code> handlers, ends the program, routine or
 method, as an EXIT in a clause does, after the handlers have run, traced and
 paused as at any other time. ooRexx runs the handler without pausing and traces
 it one level less deep, except where the block is in an internal routine, where
-it runs none (<a href="instructions/catch.html#r-instr.catch.deviation.197">rule</a>). Ruled by the owner on 2026-12-04.</p>
+it runs none (<a href="instructions/catch.html#r-instr.catch.deviation.197">rule</a>). Ruled by the owner on
+2026-12-04 (#1295).</p>
 <h2 id="198-the-state-of-a-call-trap-whose-handler-an-error-left"><a class="header" href="#198-the-state-of-a-call-trap-whose-handler-an-error-left">198. The state of a CALL trap whose handler an error left</a></h2>
 <p>When an error leaves a <code>CALL ON</code> handler and a <code>SIGNAL ON</code> trap or a CATCH
 clause of an activation the error reaches takes it, the handler has stopped
 running, and the CALL trap is <code>ON</code> again, so a condition raised for it later calls the
 routine again. ooRexx keeps the trap <code>DELAY</code> until a CALL ON or CALL OFF for
 the condition (<a href="conditions/traps.html#r-cond.traps.deviation.198">rule</a>). Ruled by the owner on
-2026-12-04.</p>
+2026-12-04 (#1331).</p>
 <h2 id="199-a-condition-left-waiting-when-the-text-of-an-interpret-ends"><a class="header" href="#199-a-condition-left-waiting-when-the-text-of-an-interpret-ends">199. A condition left waiting when the text of an INTERPRET ends</a></h2>
 <p>A condition that a <code>CALL ON</code> trap took while the handlers owed by the last
 clause of the text of an INTERPRET ran is still waiting when the text ends.
@@ -1550,7 +1559,8 @@ With no exits, as with its <code>rexx</code> command, it defers the condition to
 condition that a <code>CALL ON</code> trap takes in that activation, and runs its handler
 then, with that clause's line in <code>SIGL</code>; the condition is lost when the
 activation ends first. Where the text ends with an EXIT, both drop it
-(<a href="instructions/interpret.html#r-instr.interpret.deviation.199">rule</a>). Ruled by the owner on 2026-12-04.</p>
+(<a href="instructions/interpret.html#r-instr.interpret.deviation.199">rule</a>). Ruled by the owner on 2026-12-04
+(#1344).</p>
 <h2 id="200-withdrawn"><a class="header" href="#200-withdrawn">200. Withdrawn</a></h2>
 <p>On handler EXIT both interpreters discard the remaining old queue in every activation and run the FINALLY they owe. The ERROR handler supplies exit 6 in the stacked-handler example. See the <a href="instructions/finally.html#r-instr.finally.handler.exit.queue">rule</a>.</p>
 <h2 id="201-where-a-condition-a-call-traps-handler-raises-is-taken"><a class="header" href="#201-where-a-condition-a-call-traps-handler-raises-is-taken">201. Where a condition a CALL trap's handler raises is taken</a></h2>
@@ -1575,14 +1585,14 @@ under <code>IF</code>, it shows that loop's <code>END</code>, or a line it names
 level deeper, until a later loop runs. This comes from the indent counter of
 Deviation 0, which there leaves lines a level short
 (<a href="environment/security.html#r-env.security.stream.deviation.202">rule</a>). Ruled by the owner on
-2026-12-05.</p>
+2026-12-05 (#1368).</p>
 <h2 id="203-a-leave-after-a-signal-into-its-block-with-a-call-trap-waiting"><a class="header" href="#203-a-leave-after-a-signal-into-its-block-with-a-call-trap-waiting">203. A LEAVE after a SIGNAL into its block, with a CALL trap waiting</a></h2>
 <p>Where a SIGNAL went to a label inside a loop, a labelled DO or a labelled
 SELECT, so that the block no longer runs, and a LEAVE inside it that would
 select it then fails, correxxt calls a CALL trap that is waiting when the
 LEAVE runs before it reports the error. ooRexx reports the error without
 calling it, as at any LEAVE that fails (<a href="instructions/leave.html#r-instr.leave.deviation.203">rule</a>).
-Ruled by the owner on 2026-12-05.</p>
+Ruled by the owner on 2026-12-05 (#1364).</p>
 <h2 id="204-a-socket-wait-that-a-close-from-another-activity-ends"><a class="header" href="#204-a-socket-wait-that-a-close-from-another-activity-ends">204. A socket wait that a close from another activity ends</a></h2>
 <p>A call of the <code>rxsock</code> library that waits on a socket lets other activities run,
 and a close of that socket from another of them, or from an activity of another
@@ -1632,7 +1642,8 @@ off and then raises <code>SYNTAX 98.956</code>
 trap before the next instruction, just as it does for a plain routine call.
 For a handler first queued inside FINALLY, ooRexx r13929 and r13934 run one
 more FINALLY instruction first and report its line in SIGL
-(<a href="instructions/finally.html#r-instr.finally.deviation.209">rule</a>). Ruled by the owner on 2026-12-11.</p>
+(<a href="instructions/finally.html#r-instr.finally.deviation.209">rule</a>). Ruled by the owner on 2026-12-11
+(#1525).</p>
 <p>When an already-queued handler runs after the first executable clause at a
 SIGNAL label and raises HALT, correxxt reports the completed clause in SIGL.
 On r13934 SIGL names the next clause. The control gives 11 on correxxt and

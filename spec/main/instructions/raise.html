@@ -509,9 +509,9 @@ e: o = condition('o')
  93.009 =&gt; 98.941  98 93.9
 </code></pre>
 <blockquote>
-<p>With EXIT in an internal routine, 98.941 is raised in the internal routine,
-where the trap of the internal routine answers it, and the condition that the
-clause names is raised at the level of the unit.</p>
+<p><strong>Note.</strong> With EXIT in an internal routine, 98.941 is raised in the internal
+routine, where the trap of the internal routine answers it, and the condition
+that the clause names is raised at the level of the unit.</p>
 </blockquote>
 <pre><code class="language-rexx">say u('40.999')
 say u('40.3')
@@ -531,8 +531,8 @@ inner
 unit
 </code></pre>
 <blockquote>
-<p>The error 33.904 is raised in the internal routine, where the trap of the
-internal routine answers it.</p>
+<p><strong>Note.</strong> The error 33.904 is raised in the internal routine, where the trap
+of the internal routine answers it.</p>
 </blockquote>
 <pre><code class="language-rexx">say u('x')
 exit
@@ -673,9 +673,9 @@ description [The NIL object] 0
 description [17] 0
 </code></pre>
 <blockquote>
-<p>Each description below is a String in the condition object. The <code>STRING</code>
-method of <code>counted</code> runs once, at the RAISE, and not again when the handler
-reads the description; ADDITIONAL keeps its object.</p>
+<p><strong>Note.</strong> Each description below is a String in the condition object. The
+<code>STRING</code> method of <code>counted</code> runs once, at the RAISE, and not again when the
+handler reads the description; ADDITIONAL keeps its object.</p>
 </blockquote>
 <pre><code class="language-rexx">call on user foo name h
 c = .counted~new
@@ -708,8 +708,8 @@ b] 1 Array
 sent 1
 </code></pre>
 <blockquote>
-<p>A <code>STRING</code> method that raises an error raises it at the RAISE, and no
-condition is raised.</p>
+<p><strong>Note.</strong> A <code>STRING</code> method that raises an error raises it at the RAISE, and
+no condition is raised.</p>
 </blockquote>
 <pre><code class="language-rexx">signal on syntax name s
 call on user foo name h
@@ -1771,8 +1771,9 @@ syntax 4 41
 </code></pre>
 <p class="example-status">Exit code 9.</p>
 <blockquote>
-<p>With a NOTREADY call still pending, the SIGNAL label executes its first clause
-before NOTREADY exits. On r13934 the output is <code>e</code> then <code>n</code>, also with status 5.</p>
+<p><strong>Note.</strong> With a NOTREADY call still pending, the SIGNAL label executes its
+first clause before NOTREADY exits. On r13934 the output is <code>e</code> then <code>n</code>, also
+with status 5.</p>
 </blockquote>
 <pre><code class="language-rexx">address system
 call on notready name n

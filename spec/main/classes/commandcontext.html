@@ -1326,8 +1326,8 @@ trap:
   trap &lt;mb&gt; String
 </code></pre>
 <blockquote>
-<p>A description whose class has a <code>request</code> method of its own is read through
-<code>request('STRING')</code>.</p>
+<p><strong>Note.</strong> A description whose class has a <code>request</code> method of its own is
+read through <code>request('STRING')</code>.</p>
 </blockquote>
 <pre><code class="language-rexx">x = .commandhandler~register('spec_cc_descreq', .raiser~new)
 call on error name trap

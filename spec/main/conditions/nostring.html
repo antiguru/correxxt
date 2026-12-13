@@ -248,9 +248,10 @@ n: return 'N'
 4 - - - - - -
 </code></pre>
 <blockquote>
-<p>The next program tries the other positions and the private methods. A
-comparison or an arithmetic operator with the object on its left is a
-message to the object, so the operands here stand to the right of a string.</p>
+<p><strong>Note.</strong> The next program tries the other positions and the private
+methods. A comparison or an arithmetic operator with the object on its left
+is a message to the object, so the operands here stand to the right of a
+string.</p>
 </blockquote>
 <pre><code class="language-rexx">do j = 1 to 8
   say probe(j)
@@ -290,10 +291,10 @@ s: return j 'SYNTAX' condition('o')~code
 8 SYNTAX 97.2
 </code></pre>
 <blockquote>
-<p>The last program gives objects their own <code>request</code>: one that answers <code>.nil</code>,
-one that answers a string and one that answers another object. The columns
-are <code>||</code>, the length of <code>~string</code>, and <code>upper</code>; <code>N</code> and the description show
-a raised NOSTRING.</p>
+<p><strong>Note.</strong> The last program gives objects their own <code>request</code>: one that
+answers <code>.nil</code>, one that answers a string and one that answers another
+object. The columns are <code>||</code>, the length of <code>~string</code>, and <code>upper</code>; <code>N</code> and
+the description show a raised NOSTRING.</p>
 </blockquote>
 <pre><code class="language-rexx">objs = .array~of(.rn~new, .rs~new, .ro~new)
 do k = 1 to 3
@@ -488,11 +489,11 @@ bdflt
 NOSTRING [a PLAIN] The Stem class
 </code></pre>
 <blockquote>
-<p>Where NOSTRING is not trapped, ooRexx uses the stem's <code>STRING</code>, which is the
-default's name (<a href="../classes/stem.html#r-class.stem.deviation.81">Deviation 81</a>). correxxt uses
-the default's string value, so the two differ for a default whose string
-value is not its name, such as an Array: here correxxt reads the Array's
-string value, its one item, where ooRexx reads <code>an Array</code>.</p>
+<p><strong>Note.</strong> Where NOSTRING is not trapped, ooRexx uses the stem's <code>STRING</code>,
+which is the default's name (<a href="../classes/stem.html#r-class.stem.deviation.81">Deviation 81</a>).
+correxxt uses the default's string value, so the two differ for a default
+whose string value is not its name, such as an Array: here correxxt reads
+the Array's string value, its one item, where ooRexx reads <code>an Array</code>.</p>
 </blockquote>
 <pre><code class="language-rexx">s. = .array~of(1)
 say s.

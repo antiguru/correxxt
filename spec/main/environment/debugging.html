@@ -1483,9 +1483,10 @@ line caught NOVALUE
 trapped USER BOOM
 </code></pre>
 <blockquote>
-<p>In the next example the program is stopped in a block, and a RAISE HALT
-without RETURN in an internal routine that the line calls is an error of the
-line: the CATCH clause of the block does not take it, and the pause goes on.</p>
+<p><strong>Note.</strong> In the next example the program is stopped in a block, and a RAISE
+HALT without RETURN in an internal routine that the line calls is an error
+of the line: the CATCH clause of the block does not take it, and the pause
+goes on.</p>
 </blockquote>
 <pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('call r', 'trace off')))
 .traceoutput~destination(.quiet~new)
@@ -1519,12 +1520,12 @@ r: raise halt
 end
 </code></pre>
 <blockquote>
-<p>In the next example the routine <code>body</code> is stopped, and the RAISE HALT of
-each of the first two lines, in the line's own clauses and in an INTERPRET
-in the line, is shown as error 4.1; the pause goes on. Then the internal
-routine <code>inner</code> of <code>body</code> is stopped, and a RAISE HALT in the line ends it:
-the CATCH clause of the block in <code>body</code> that called it takes the error, and
-<code>body</code> returns.</p>
+<p><strong>Note.</strong> In the next example the routine <code>body</code> is stopped, and the RAISE
+HALT of each of the first two lines, in the line's own clauses and in an
+INTERPRET in the line, is shown as error 4.1; the pause goes on. Then the
+internal routine <code>inner</code> of <code>body</code> is stopped, and a RAISE HALT in the line
+ends it: the CATCH clause of the block in <code>body</code> that called it takes the
+error, and <code>body</code> returns.</p>
 </blockquote>
 <pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('raise halt', "interpret 'raise halt'", 'trace off', 'raise halt')))
 .traceoutput~destination(.show~new)
@@ -1591,8 +1592,9 @@ body caught 4
 body returned 1
 </code></pre>
 <blockquote>
-<p>The FINALLY-only RAISE HALT case is covered by <a href="#r-env.debugging.deviation.151">Deviation 151</a>.
-Here RAISE NOMETHOD ends the stopped INTERPRET text and its caller takes the error.</p>
+<p><strong>Note.</strong> The FINALLY-only RAISE HALT case is covered by <a href="#r-env.debugging.deviation.151">Deviation
+151</a>. Here RAISE NOMETHOD ends the stopped INTERPRET text and
+its caller takes the error.</p>
 </blockquote>
 <pre><code class="language-rexx">.traceoutput~destination(.quiet~new)
 .debuginput~destination(.in~new(.array~of('raise nomethod')))
@@ -1623,9 +1625,10 @@ trapped:
 interp returned trapped 97
 </code></pre>
 <blockquote>
-<p>In the next example the first two lines THROW a condition that nothing in
-the line takes. Each is shown as error 4.1, or as 4.901 when the THROW gives
-a description, and the pause goes on: neither the program's trap for <code>USER BOOM</code> nor the CATCH clause of the block it is stopped in takes the
+<p><strong>Note.</strong> In the next example the first two lines THROW a condition that
+nothing in the line takes. Each is shown as error 4.1, or as 4.901 when the
+THROW gives a description, and the pause goes on: neither the program's trap
+for <code>USER BOOM</code> nor the CATCH clause of the block it is stopped in takes the
 condition. The third line takes its own.</p>
 </blockquote>
 <pre><code class="language-rexx">.debuginput~destination(.in~new(.array~of('throw user boom', "throw failure 5 description 'no disk'", 'do; throw user boom; catch user boom; say "line caught"; end', '')))
@@ -2712,9 +2715,9 @@ trapped 41
     11 *-* exit
 </code></pre>
 <blockquote>
-<p>With no local CATCH, a HALT typed in a FINALLY-protected block unwinds the
-block before the caller catches error 4. On r13934 the body resumes and
-reaches FINALLY at the end of the block.</p>
+<p><strong>Note.</strong> With no local CATCH, a HALT typed in a FINALLY-protected block
+unwinds the block before the caller catches error 4. On r13934 the body
+resumes and reaches FINALLY at the end of the block.</p>
 </blockquote>
 <pre><code class="language-rexx">.traceoutput~destination(.quiet~new)
 .debuginput~destination(.in~new(.array~of('raise halt')))

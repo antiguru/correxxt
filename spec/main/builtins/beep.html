@@ -347,8 +347,9 @@ a: say 'after' condition('c')
 <pre><code class="language-output">after SYNTAX
 </code></pre>
 <blockquote>
-<p>Here <code>.OUTPUT</code> goes to an object that counts the lines it is sent. The bell
-still reaches standard output, and the object counts only the <code>SAY</code>.</p>
+<p><strong>Note.</strong> Here <code>.OUTPUT</code> goes to an object that counts the lines it is sent.
+The bell still reaches standard output, and the object counts only the
+<code>SAY</code>.</p>
 </blockquote>
 <pre><code class="language-rexx">sink = .counter~new
 .output~destination(sink)

@@ -248,18 +248,18 @@ the widget is jammed
 </code></pre>
 <h2 id="the-numbers"><a class="header" href="#the-numbers">The numbers</a></h2>
 <blockquote>
-<p>Each entry gives the major number, a short label, constructs that raise it
-with the full code, and a rule of this book that raises it where one is
-written. The grouping is by the usual kind of fault, and a number may have
-subcodes of another kind. The examples run the listed constructs and print
-the code that the trap reads.</p>
+<p><strong>Note.</strong> Each entry gives the major number, a short label, constructs that
+raise it with the full code, and a rule of this book that raises it where
+one is written. The grouping is by the usual kind of fault, and a number may
+have subcodes of another kind. The examples run the listed constructs and
+print the code that the trap reads.</p>
 </blockquote>
 <h3 id="faults-in-the-form-of-the-text"><a class="header" href="#faults-in-the-form-of-the-text">Faults in the form of the text</a></h3>
 <blockquote>
-<p>These faults are usually found in the text of a clause, and a clause that is
-a directive or part of a block can raise them too. A fault in the text of a
-program is found when the program is read, and in the text of an INTERPRET
-when it runs, as <a href="index.html#r-cond.index.read">the reading rule</a> says.</p>
+<p><strong>Note.</strong> These faults are usually found in the text of a clause, and a
+clause that is a directive or part of a block can raise them too. A fault in
+the text of a program is found when the program is read, and in the text of
+an INTERPRET when it runs, as <a href="index.html#r-cond.index.read">the reading rule</a> says.</p>
 </blockquote>
 <div class="rule" id="r-cond.errors.form"><a href="#r-cond.errors.form">[cond.errors.form]</a></div>
 <p>The numbers below usually name a fault in the form of the text, and some of
@@ -314,8 +314,8 @@ as 7.3 and 31.2.</p>
 <a href="../lexical/clauses.html#r-lex.clauses.label">rule</a>.</li>
 </ul>
 <blockquote>
-<p>The numbers 22 and 23 would apply where a string holds a byte that the
-character set cannot hold. Every string of this book may hold any of the
+<p><strong>Note.</strong> The numbers 22 and 23 would apply where a string holds a byte that
+the character set cannot hold. Every string of this book may hold any of the
 256 character codes, as <a href="../conventions.html#r-conv.string.chars">the character rule</a> says, so
 this book names no clause that raises them.</p>
 </blockquote>
@@ -439,8 +439,8 @@ x: say 1                                     47.1
 </code></pre>
 <h3 id="faults-in-the-values-and-the-flow"><a class="header" href="#faults-in-the-values-and-the-flow">Faults in the values and the flow</a></h3>
 <blockquote>
-<p>These faults are found while a clause runs, because a value or the state
-of the program does not fit the clause.</p>
+<p><strong>Note.</strong> These faults are found while a clause runs, because a value or the
+state of the program does not fit the clause.</p>
 </blockquote>
 <div class="rule" id="r-cond.errors.run"><a href="#r-cond.errors.run">[cond.errors.run]</a></div>
 <p>The numbers below usually name a fault that the values or the flow of control
@@ -478,8 +478,8 @@ cause, at the clause that meets it.</p>
 <a href="../expressions/terms.html#r-expr.terms.call.result">rule</a>.</li>
 </ul>
 <blockquote>
-<p>The number 29 has no rule, and the length at which it is raised is not
-specified. The number 45 has no construct here: a call made for a value
+<p><strong>Note.</strong> The number 29 has no rule, and the length at which it is raised is
+not specified. The number 45 has no construct here: a call made for a value
 that reaches a RETURN without one raises 44, in an internal routine, a
 ::ROUTINE or a program file, as <a href="../expressions/terms.html#r-expr.terms.call.result">the call rule</a>
 says.</p>
@@ -580,10 +580,10 @@ a program that is stopped, and a request to the system that fails.</p>
 followed by <code>queue 'x'</code> 48.1; <a href="../instructions/queue.html#r-instr.queue.queue">rule</a>.</li>
 </ul>
 <blockquote>
-<p>The number 3 comes before any clause runs, so no trap sees it. The numbers
-5, 39 and 49 name states that this book does not tie to a clause: how much
-a program can ask for before 5 is raised, how complex an expression can be
-before 39, and what 49 reports are not specified. A RAISE HALT is a
+<p><strong>Note.</strong> The number 3 comes before any clause runs, so no trap sees it. The
+numbers 5, 39 and 49 name states that this book does not tie to a clause:
+how much a program can ask for before 5 is raised, how complex an expression
+can be before 39, and what 49 reports are not specified. A RAISE HALT is a
 deterministic way to reach 4.</p>
 </blockquote>
 <pre><code class="language-rexx">call try "call gone; queue 'x'"
@@ -639,12 +639,12 @@ directives.</p>
 <code>::class a (twice)</code> 99.901; <a href="../directives/class.html#r-dir.class.duplicate">rule</a>.</li>
 </ul>
 <blockquote>
-<p>The numbers 40, 88 and 93 all refuse arguments, and which of them a builtin
-or a method raises is named on its own page. The number 92 belongs to a
-platform interface that this book does not specify, so no rule or example
-raises it. The numbers 98 and 99 differ in when the fault is found: 99 is a
-fault of form found when the text is read, and 98 is a fault found when
-the clause or directive takes effect. A directive in the text of an
+<p><strong>Note.</strong> The numbers 40, 88 and 93 all refuse arguments, and which of them
+a builtin or a method raises is named on its own page. The number 92 belongs
+to a platform interface that this book does not specify, so no rule or
+example raises it. The numbers 98 and 99 differ in when the fault is found:
+99 is a fault of form found when the text is read, and 98 is a fault found
+when the clause or directive takes effect. A directive in the text of an
 INTERPRET is no directive, so it raises 99 there.</p>
 </blockquote>
 <pre><code class="language-rexx">call try "x = sysfileexists()"
@@ -694,8 +694,8 @@ forward to (.nil)                            99.923
 use local a                                  99.915
 </code></pre>
 <blockquote>
-<p>The directive constructs run as the source lines of a package, so that the
-fault is found when the package is built.</p>
+<p><strong>Note.</strong> The directive constructs run as the source lines of a package, so
+that the fault is found when the package is built.</p>
 </blockquote>
 <pre><code class="language-rexx">call pk "::requires 'nonexistent_spec_errors_zz.rex'"
 call pk "::routine r external 'registered nonezz'"
@@ -722,8 +722,8 @@ pe: say left(arg(1), 44) condition('o')~code
 ::class a                                    99.901
 </code></pre>
 <blockquote>
-<p>The numbers 91 and 97.2 need a class to hold the method, so their example
-is a program of its own.</p>
+<p><strong>Note.</strong> The numbers 91 and 97.2 need a class to hold the method, so their
+example is a program of its own.</p>
 </blockquote>
 <pre><code class="language-rexx">signal on syntax name e1
 say 'a' .m~new~bar 'b'

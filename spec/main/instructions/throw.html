@@ -426,9 +426,13 @@ throw syntax 40.1 array ('NOWHERE') description 'not in the report'
 that a started message or the rest of a method after REPLY runs, is reported
 as <code>SYNTAX 4.901</code> when its description is a string that is not null, the
 message naming the condition and holding the description whole, and as
-<code>SYNTAX 4.1</code>, naming the condition, otherwise. The traceback has a line for
-the THROW and for each clause that called outward from there, and the program
-ends with the return code of error 4.</p>
+<code>SYNTAX 4.1</code>, naming the condition, otherwise. The description that counts is
+the one the last THROW gave, THROW PROPAGATE's included, or without
+DESCRIPTION the one the condition was raised with, by RAISE as by THROW; a
+change that a handler makes to the <code>DESCRIPTION</code> entry of the condition object
+does not count. The traceback has a line for the THROW and for each clause that
+called outward from there, and the program ends with the return code of
+error 4.</p>
 <pre><code class="language-rexx">say 'start'
 call r
 say 'not reached'
@@ -440,9 +444,9 @@ r: procedure
 </code></pre>
 <p class="example-status">Exit code 252.</p>
 <blockquote>
-<p>A description that THROW PROPAGATE gives counts the same way: here it is the
-null string, so the report is <code>SYNTAX 4.1</code> although the condition was first
-thrown with a description that is not null.</p>
+<p><strong>Note.</strong> A description that THROW PROPAGATE gives counts the same way: here
+it is the null string, so the report is <code>SYNTAX 4.1</code> although the condition
+was first thrown with a description that is not null.</p>
 </blockquote>
 <pre><code class="language-rexx">.traceoutput~destination(.errorCodes~new)
 do
@@ -460,11 +464,11 @@ end
 </code></pre>
 <p class="example-status">Exit code 252.</p>
 <blockquote>
-<p>With no DESCRIPTION on the clause, the description that counts is the one the
-condition was raised with, by RAISE as by THROW, whether a CATCH clause or the
-handler of a trap took it. A change that a handler makes to the <code>DESCRIPTION</code>
-entry of the condition object does not reach the report: here the report is
-<code>SYNTAX 4.901</code>, with the description <code>no port</code>.</p>
+<p><strong>Note.</strong> With no DESCRIPTION on the clause, the description that counts is
+the one the condition was raised with, by RAISE as by THROW, whether a CATCH
+clause or the handler of a trap took it. A change that a handler makes to the
+<code>DESCRIPTION</code> entry of the condition object does not reach the report: here
+the report is <code>SYNTAX 4.901</code>, with the description <code>no port</code>.</p>
 </blockquote>
 <pre><code class="language-rexx">.traceoutput~destination(.errorCodes~new)
 do

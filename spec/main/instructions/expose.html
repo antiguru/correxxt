@@ -380,10 +380,11 @@ VAR LIT VAR VAR
 set LIT VAR
 </code></pre>
 <div class="rule" id="r-instr.expose.list.error"><a href="#r-instr.expose.list.error">[instr.expose.list.error]</a></div>
-<p>A word in a list that is not a variable symbol raises the error that <a href="drop.html#r-instr.drop.list.error">the DROP
-list</a> gives, when the EXPOSE runs. In the example the
-handler runs in the internal routine that called the method, so its RETURN
-leaves the routine and the loop goes on.</p>
+<p>A word in a list that is not a variable symbol, or a name longer than
+<a href="drop.html#r-instr.drop.list.error">the DROP list</a> allows, raises the error that list
+gives, when the EXPOSE runs. In the example the handler runs in the internal
+routine that called the method, so its RETURN leaves the routine and the loop
+goes on.</p>
 <pre><code class="language-rexx">o = .box~new
 signal on syntax name e
 do w over .array~of('c 3', 'c .x', 'c (d)', 'c "d"', 'c d+e', 'c')
@@ -414,7 +415,7 @@ c d+e =&gt; 20.928
 c =&gt; ok
 </code></pre>
 <blockquote>
-<p>The length limit of <a href="drop.html#r-instr.drop.list.error">the DROP list</a> holds here too.</p>
+<p><strong>Note.</strong> The next example gives a name of 250 characters and one of 251.</p>
 </blockquote>
 <pre><code class="language-rexx">o = .box~new
 signal on syntax name e
