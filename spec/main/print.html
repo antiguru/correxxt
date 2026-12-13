@@ -4293,6 +4293,28 @@ eval 6
 Array 3 5 7 x
 1 2
 </code></pre>
+<div class="rule" id="r-expr.terms.array.bare"><a href="expressions/terms.html#r-expr.terms.array.bare">[expr.terms.array.bare]</a></div>
+<p>The parentheses can be left out where the commas would separate nothing else,
+that is outside the arguments of a call or a message and outside a
+<a href="expressions/../instructions/if.html#r-instr.if.list">logical list</a>: <code>x = 1, 2</code> assigns an array of two items, as
+<code>x = (1, 2)</code> does. The list is then the array term without its parentheses,
+and what the rule above says of the array term holds for it, an omitted item
+included. The comma binds less tightly than any operator, so each item is a
+whole expression. A comma at the end of a line is still a
+<a href="expressions/../lexical/clauses.html#r-lex.clauses.continuation.comma">continuation</a>, not a separator.</p>
+<pre><code class="language-rexx">x = n(1) + 2, n(3) * 4, 'a' || 'b'
+say x~class~id x~items x[1] x[2] x[3]
+r = pair()
+say r~items r[2]
+exit
+n: say 'eval' arg(1); return arg(1)
+pair: return 5, 6
+</code></pre>
+<pre><code class="language-output">eval 1
+eval 3
+Array 3 3 12 ab
+2 6
+</code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="variables"><a class="header" href="#variables">Variables</a></h1>
 <p class="references">ANSI: 7.3, 7.3.1; rexxref: General Concepts &gt; Terms, Expressions, and Operators &gt; Terms and Expressions</p>
 <p>A variable is a named place that holds a string, or any other object. A
@@ -12265,10 +12287,11 @@ mixcls =&gt; mix hi
 <p>Without CONTINUE the running method ends when the message has been sent, so
 the clauses after the FORWARD do not run. The answer of the forwarded message
 is the answer of the original message, and when it has none the original has
-none. A condition that the forwarded message raises is raised in the caller of
-the method, not in the method: a trap in the method does not see it. If the
-receiver has no method of that name, the message is an error in the caller in
-the same way.</p>
+none; after a REPLY it has none to give
+(<a href="instructions/forward.html#r-instr.forward.reply">FORWARD after REPLY</a>). A condition that the forwarded
+message raises is raised in the caller of the method, not in the method: a
+trap in the method does not see it. If the receiver has no method of that
+name, the message is an error in the caller in the same way.</p>
 <pre><code class="language-rexx">d = .d~new
 say d~answer
 signal on syntax name e
@@ -12317,6 +12340,78 @@ h: return 'method trapped' condition('o')~code
 <pre><code class="language-output">after: cba
 result is LIT
 method trapped 97.1
+</code></pre>
+<div class="rule" id="r-instr.forward.reply"><a href="instructions/forward.html#r-instr.forward.reply">[instr.forward.reply]</a></div>
+<p>After a <a href="instructions/reply.html#r-instr.reply.once">REPLY</a> the original message has been answered, so
+a FORWARD without CONTINUE has no answer to give it. After a REPLY with an
+expression such a FORWARD raises <code>SYNTAX 98.937</code>, as an EXIT with an
+expression does, and sends nothing. After a REPLY without one it sends the
+message and the answer goes nowhere. A condition that the forwarded message
+raises then has no caller to go to: it ends the method, a trap in the method
+does not see it, and an error's message goes to standard error while the
+program goes on, as for <a href="instructions/reply.html#r-instr.reply.once">an error after a REPLY</a>. A
+FORWARD with CONTINUE gives its answer to the running method and is not
+affected.</p>
+<pre><code class="language-rexx">log = .array~new
+o = .f~new(log)
+say o~valued
+o~wait
+o~bare
+o~wait
+o~failing
+o~settled
+do l over log; say l; end
+say 'main continues'
+exit
+::class f
+::method init
+  expose log done
+  use arg log
+  done = .false
+::method wait unguarded
+  expose done
+  guard on when done
+  done = .false
+::method settled
+::method valued
+  expose log done
+  signal on syntax name oops
+  reply 'replied'
+  forward message('SEEN') continue
+  log~append('continued with' result)
+  forward message('SEEN')
+oops: log~append('valued' condition('o')~code)
+  done = .true
+::method bare
+  reply
+  forward message('LAST')
+::method failing
+  expose log
+  signal on syntax name oops
+  reply
+  forward message('BAD')
+oops: log~append('failing trapped' condition('o')~code)
+::method seen
+  expose log
+  log~append('seen')
+  return 'answer'
+::method last
+  expose log done
+  log~append('last')
+  done = .true
+  return 'dropped'
+::method bad
+  expose log
+  log~append('bad')
+  return 1 + 'a'
+</code></pre>
+<pre><code class="language-output">replied
+seen
+continued with answer
+valued 98.937
+last
+bad
+main continues
 </code></pre>
 <h2 id="where-forward-may-appear"><a class="header" href="#where-forward-may-appear">Where FORWARD may appear</a></h2>
 <div class="rule" id="r-instr.forward.method"><a href="instructions/forward.html#r-instr.forward.method">[instr.forward.method]</a></div>
@@ -18189,8 +18284,10 @@ B cont
 <div class="rule" id="r-instr.reply.once"><a href="instructions/reply.html#r-instr.reply.once">[instr.reply.once]</a></div>
 <p>One REPLY is allowed in a call; a second raises <code>SYNTAX 98.935</code>. A RETURN with
 an expression after a REPLY raises <code>SYNTAX 98.936</code>, and an EXIT with an
-expression <code>SYNTAX 98.937</code>, because the value has nowhere to go. A RETURN or
-an EXIT without an expression ends the continuation, and the method is over.
+expression <code>SYNTAX 98.937</code>, because the value has nowhere to go; so does a
+FORWARD without CONTINUE after a REPLY with an expression
+(<a href="instructions/forward.html#r-instr.forward.reply">FORWARD after REPLY</a>). A RETURN or an EXIT without an
+expression ends the continuation, and the method is over.
 These errors arise in the continuation, so a trap in the method sees them. An
 error that no trap handles ends the continuation only, with its message on
 standard error: the caller has the answer already, and the program goes on.</p>
@@ -21664,6 +21761,85 @@ say 'c' c~result
 emitter releasing
 C got mutex
 c ok
+</code></pre>
+<div class="rule" id="r-instr.trace.delivery.mutex.release"><a href="instructions/trace.html#r-instr.trace.delivery.mutex.release">[instr.trace.delivery.mutex.release]</a></div>
+<p>A destination that releases such a semaphore without acquiring it releases one
+level of the traced code's hold. When that was the last level, the traced code
+no longer holds it: another activity can take it, and the traced code's end
+does not release it again. In the first example A's destination releases the
+semaphore, C acquires it, and A ends while C holds it. In the second A has
+acquired it twice, so after the destination's release C cannot take it and A
+can release it once more.</p>
+<pre><code class="language-rexx">.local~m = .mutexsemaphore~new
+.local~traced = .eventsemaphore~new
+.local~held = .eventsemaphore~new
+.local~go = .eventsemaphore~new
+a = .a~new~start('run')
+.traced~wait
+c = .c~new~start('run')
+say 'a' a~result
+say 'main acquire(0)' .m~acquire(0)
+.go~post
+say 'c' c~result
+::class a
+::method run
+  .m~acquire
+  .traceoutput~destination(.sink~new)
+  trace r
+  x = 1
+  trace off
+  .traceoutput~destination(.output)
+  .traced~post
+  .held~wait
+  return 'ended'
+::class c
+::method run
+  say 'c acquire' .m~acquire(0)
+  .held~post
+  .go~wait
+  return 'release' .m~release
+::class sink
+::method lineout
+  .m~release
+  return 0
+</code></pre>
+<pre><code class="language-output">c acquire 1
+a ended
+main acquire(0) 0
+c release 1
+</code></pre>
+<pre><code class="language-rexx">.local~m = .mutexsemaphore~new
+.local~traced = .eventsemaphore~new
+.local~go = .eventsemaphore~new
+.local~lines = 0
+a = .a~new~start('run')
+.traced~wait
+say 'c acquire(0)' .c~new~start('run')~result
+.go~post
+say 'a' a~result
+::class a
+::method run
+  .m~acquire
+  .m~acquire
+  .traceoutput~destination(.sink~new)
+  trace r
+  x = 1
+  trace off
+  .traceoutput~destination(.output)
+  .traced~post
+  .go~wait
+  return 'release' .m~release .m~release
+::class c
+::method run
+  return .m~acquire(0)
+::class sink
+::method lineout
+  .local~lines = .lines + 1
+  if .lines = 1 then .m~release
+  return 0
+</code></pre>
+<pre><code class="language-output">c acquire(0) 0
+a release 1 0
 </code></pre>
 <div class="rule" id="r-instr.trace.delivery.context"><a href="instructions/trace.html#r-instr.trace.delivery.context">[instr.trace.delivery.context]</a></div>
 <p>While the destination runs, the code that wrote the line is still active. The

@@ -377,6 +377,28 @@ eval 6
 Array 3 5 7 x
 1 2
 </code></pre>
+<div class="rule" id="r-expr.terms.array.bare"><a href="#r-expr.terms.array.bare">[expr.terms.array.bare]</a></div>
+<p>The parentheses can be left out where the commas would separate nothing else,
+that is outside the arguments of a call or a message and outside a
+<a href="../instructions/if.html#r-instr.if.list">logical list</a>: <code>x = 1, 2</code> assigns an array of two items, as
+<code>x = (1, 2)</code> does. The list is then the array term without its parentheses,
+and what the rule above says of the array term holds for it, an omitted item
+included. The comma binds less tightly than any operator, so each item is a
+whole expression. A comma at the end of a line is still a
+<a href="../lexical/clauses.html#r-lex.clauses.continuation.comma">continuation</a>, not a separator.</p>
+<pre><code class="language-rexx">x = n(1) + 2, n(3) * 4, 'a' || 'b'
+say x~class~id x~items x[1] x[2] x[3]
+r = pair()
+say r~items r[2]
+exit
+n: say 'eval' arg(1); return arg(1)
+pair: return 5, 6
+</code></pre>
+<pre><code class="language-output">eval 1
+eval 3
+Array 3 3 12 ab
+2 6
+</code></pre>
 
                     </main>
 
