@@ -117,8 +117,9 @@ IPv4 only; a socket is its descriptor number.
   name (`'c.x'` uses `C.XFAMILY`). An unnameable stem makes the routine return 0 and do nothing.
 * Address stems hold `FAMILY`, `PORT` (mod 65536) and `ADDR` (classic `inet_aton` text, so
   `127.1` works; `INADDR_ANY`); an unset element zeroes the whole address.
-* Host lookups read `/etc/hosts`, then the resolver, whatever `nsswitch.conf` says; a resolver
-  answer fills no aliases.
+* Host lookups go through the system's resolver (`getaddrinfo`, `getnameinfo`), so every source
+  the host's name service configuration names is consulted; addresses come in the resolver's
+  order and lookups report no aliases, both of which the specification leaves open.
 * Socket options map the `SO_*` names to their Linux numbers; timeouts are in milliseconds;
   `SO_LINGER` is `onoff seconds`.
 * Blocking calls block only the calling activity. A blocking socket's accept and receives give up

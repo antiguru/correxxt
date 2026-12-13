@@ -163,6 +163,20 @@ impl Interp {
     /// returns before -- and sets no flags and calls nothing.
     fn announce_entry_after_trace(&mut self, code: &Code<'_>) {
         self.allow_entry_after_exposes(code);
+        self.announce_entry();
+    }
+
+    /// [`Interp::announce_entry_after_trace`] for the `TRACE()` function,
+    /// which changed the setting from the running activation's own body: it
+    /// announces where the instruction would, in the same clause.
+    pub(crate) fn announce_entry_after_trace_function(&mut self) {
+        self.allow_entry_after_own_exposes();
+        self.announce_entry();
+    }
+
+    /// The `>I>` of [`Interp::announce_entry_after_trace`], once the entry
+    /// state says whether it may still come.
+    fn announce_entry(&mut self) {
         // The line's `STACKFRAME` is the body's first clause, as on the
         // package route, whichever clause the `TRACE` is.
         let trace_clause = self.save_clause_state();
@@ -193,6 +207,32 @@ impl Interp {
         if exposes_only {
             self.activation_mut().trace_entry = TraceEntry::Allowed;
         }
+    }
+
+    /// [`Interp::allow_entry_after_exposes`] over the running activation's own
+    /// body, for a clause that does not hand its code on: the `TRACE()`
+    /// function's and `INTERPRET`'s. Inside a fragment the allowance does not
+    /// apply, as the guard there says, and a level that runs no body has no
+    /// `EXPOSE` before it.
+    pub(super) fn allow_entry_after_own_exposes(&mut self) {
+        let activation = self.activation();
+        if activation
+            .cold
+            .as_deref()
+            .is_some_and(|cold| cold.directive_clause.is_some())
+        {
+            return;
+        }
+        let program = std::rc::Rc::clone(&activation.program);
+        let Some(body) = crate::activation::body_of(&program, activation.body) else {
+            return;
+        };
+        let code = Code {
+            body,
+            symbols: &program.symbols,
+            plan: None,
+        };
+        self.allow_entry_after_exposes(&code);
     }
 
     /// `>I>` while the activation can still announce its entry and its

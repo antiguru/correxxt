@@ -1911,6 +1911,33 @@ SIGNAL label and raises HALT, correxxt reports the completed clause in SIGL.
 On r13934 SIGL names the next clause. The control gives 11 on correxxt and
 12 on r13934 both with and without an intervening FINALLY.
 
+## 210. A DateTime period boundary outside the range
+
+`DateTime`'s `startOf` and `endOf` raise `SYNTAX 88.917` exactly where the
+boundary they answer lies outside the range of a `DateTime`, and answer the
+last microsecond of 9999 as the end of a period that ends then. ooRexx raises
+`SYNTAX 40.19` from an inner DATE call where the boundary of a minute, hour,
+day, week, month or quarter is outside the range, and refuses `endOf` for a
+period that ends at the last microsecond of 9999. It also refuses both
+methods, whatever the shift, where the receiver's own week, decade, century or
+millennium starts before year 1 ([rule](r:class.datetime.deviation.210)).
+Ruled by the owner on 2026-12-11 (#1456).
+
+## 211. DateTime endOf's day abbreviation
+
+`DateTime`'s `endOf` takes the abbreviations of a period that `startOf`
+takes, so `D` names a day. ooRexx's `endOf` raises `SYNTAX 88.916` for `D`
+and needs `DA` ([rule](r:class.datetime.deviation.211)). Ruled by the owner
+on 2026-12-11 (#1456).
+
+## 212. DateTime's negative first weekday
+
+`DateTime`'s `setStartOfWeek` raises `SYNTAX 88.916` for a negative number, as
+for any other number outside 0 to 7. ooRexx takes a negative whole number and
+starts the week on the day it names modulo 7, while it refuses 8 and over
+([rule](r:class.datetime.deviation.212)). Ruled by the owner on 2026-12-11
+(#1456).
+
 ## 213. An array read from a VariableReference
 
 Where an array is read from a `VariableReference`, it is read from the value of
@@ -1920,6 +1947,13 @@ arguments from it. ooRexx raises `SYNTAX 98.913` for `DO OVER`, `SYNTAX 93.961`
 for `Method~new` and `Routine~new`, and `SYNTAX 88.913` for `sendWith`
 ([rule](r:class.variablereference.deviation.213)).
 Ruled by the owner on 2026-12-11 (#1097).
+
+## 214. Withdrawn
+
+The other names a host lookup of the `rxsock` library reports, and the order of
+the host's addresses: the specification leaves both unspecified
+([the host rule](r:rxsock.sockets.host)). Withdrawn by the owner on 2026-12-12
+(#1551).
 
 ## 215. An InetAddress keeps its value after a refused assignment
 

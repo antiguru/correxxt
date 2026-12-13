@@ -646,6 +646,91 @@ fn the_invocation_prefixes_are_not_announced_from_inside_a_nested_construct() {
     }
 }
 
+/// The `TRACE()` function announces the pair where the `TRACE` instruction
+/// would: from the body's first clause, past `EXPOSE`s only, and from an
+/// `INTERPRET` that is that clause; and a `::CONSTANT` level from its first
+/// expression only. Measured on ooRexx r13878, each row alike.
+#[test]
+fn the_trace_function_announces_the_pair_where_the_instruction_would() {
+    const PATH: &str = "/tmp/rtn-function.rex";
+    let routine = expand(&format!(
+        "       >I> ⟨101.18¦RTN¦{PATH}⟩\n\
+         \x20      <I< ⟨101.18¦RTN¦{PATH}⟩\n"
+    ));
+    let method = expand(&format!(
+        "       >I> ⟨101.19¦M¦K¦{PATH}⟩\n\
+         \x20      <I< ⟨101.19¦M¦K¦{PATH}⟩\n"
+    ));
+    let constant = expand(&format!(
+        "       >I> ⟨101.19¦::CONSTANT¦K¦{PATH}⟩\n\
+         \x20      <I< ⟨101.19¦::CONSTANT¦K¦{PATH}⟩\n"
+    ));
+    let routine_case =
+        |body: &str| format!("call rtn\nsay 'after'\n::routine rtn\n{body}\nreturn\n");
+    let method_case =
+        |body: &str| format!(".k~new~m\nsay 'after'\n::class k\n::method m\n{body}\nreturn\n");
+    let cases: Vec<(&str, String, &str)> = vec![
+        ("a first clause", routine_case("x = trace('L')"), &routine),
+        ("a CALL of it", routine_case("call trace 'L'"), &routine),
+        (
+            "an INTERPRET",
+            routine_case("interpret \"x = trace('L')\""),
+            &routine,
+        ),
+        (
+            "a second clause",
+            routine_case("n0 = 0\nx = trace('L')"),
+            "",
+        ),
+        (
+            "an IF then-branch",
+            routine_case("if 1=1 then x = trace('L')"),
+            "",
+        ),
+        ("no argument", routine_case("x = trace()"), ""),
+        (
+            "after EXPOSE",
+            method_case("expose a\nx = trace('L')"),
+            &method,
+        ),
+        (
+            "an INTERPRET of the instruction after EXPOSE",
+            method_case("expose a\ninterpret \"trace l\""),
+            &method,
+        ),
+        (
+            "after EXPOSE and another clause",
+            method_case("expose a\nn0 = 0\nx = trace('L')"),
+            "",
+        ),
+        (
+            "a first constant",
+            "say .k~c\nsay 'after'\n::class k\n::constant c (trace('L'))\n".to_string(),
+            &constant,
+        ),
+        (
+            "a later constant",
+            "say .k~c\nsay 'after'\n::class k\n::constant b 1\n::constant c (1)\n\
+             ::constant d (trace('L'))\n"
+                .to_string(),
+            "",
+        ),
+    ];
+    for (what, source, want) in cases {
+        let outcome = crate::run_program(PATH, source.into_bytes(), crate::Invocation::none());
+        assert_eq!(
+            String::from_utf8_lossy(&outcome.stderr),
+            want,
+            "{what}: stderr"
+        );
+        assert!(
+            outcome.stdout.ends_with(b"after\n"),
+            "{what}: stdout {:?}",
+            String::from_utf8_lossy(&outcome.stdout)
+        );
+    }
+}
+
 /// The five things other than the letter that decide whether the pair is
 /// announced, each with the neighbouring case that is announced.
 #[test]

@@ -2489,6 +2489,10 @@ impl Interp {
         // a flat routine echoes the callee's clause at 6).
         let base_indent = self.activity.clause_state.current_value_indent;
         let base_line = self.clause_site(source, instruction).map(|(line, _)| line);
+        // A fragment that only `EXPOSE`s precede may announce `>I>`, as a
+        // `TRACE` there may; read before the override below marks a fragment
+        // as running.
+        self.allow_entry_after_own_exposes();
         let saved_base = std::mem::replace(&mut self.activity.activation_indent, base_indent);
         let saved_line = std::mem::replace(&mut self.activity.clause_line_override, base_line);
         // **The fragment's own condition queue**, which the depth is the

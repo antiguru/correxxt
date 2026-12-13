@@ -105,9 +105,9 @@ tz-rs = "0.7.3"
 # (`src/host.rs`), and `resource` is `getrusage`, which `SysQueryProcess`
 # reads where there is no `/proc`.
 nix = { version = "0.31.3", default-features = false, features = ["event", "net", "process", "resource", "socket", "user"] }
-# The resolver half of `rxsock`'s host lookups: `getaddrinfo` with the
-# canonical name and `getnameinfo`, which glibc's `gethostbyname` and
-# `gethostbyaddr` reach the DNS through and which no safe crate offers
+# `rxsock`'s host lookups: `getaddrinfo` with the canonical name and
+# `getnameinfo`, through which the system's resolver consults every source the
+# host's name service configuration names, and which no safe crate offers
 # directly (`src/builtin/rxsock/hosts.rs`).
 dns-lookup = "4"
 

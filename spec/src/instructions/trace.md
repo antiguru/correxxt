@@ -805,13 +805,14 @@ sub:
      9 *-* there:
 ```
 
-> **Note.** A method or routine that traces from its first clause also
-> writes a line with the flag `>I>` when it is entered and `<I<` when it
-> returns, and the text of those lines names the package. The book does not
-> specify them. A program that the `rexx` command or an embedding runs
-> writes neither line, whether through `CallProgram` or through `RexxStart`
-> as a command, a subroutine or a function, while a program called as a
-> routine does.
+> **Note.** A method or routine that traces from its first clause also writes a
+> line with the flag `>I>` when it is entered and `<I<` when it returns, and the
+> text of those lines names the package. The book does not specify them. A
+> method or routine also traces from its first clause when the TRACE function,
+> rather than the instruction, turns it on there. A program that the `rexx`
+> command or an embedding runs writes neither line, whether through
+> `CallProgram` or through `RexxStart` as a command, a subroutine or a function,
+> while a program called as a routine does.
 
 ## The tags
 

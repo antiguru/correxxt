@@ -294,6 +294,9 @@ pub(crate) fn trace(interp: &mut Interp, _name: &[u8], args: Args<'_>) -> Result
             interp.activity.debug_stop_owed = Some(interp.activation().id);
             interp.clause_exits = true;
         }
+        // A setting that traces labels announces the activation's entry as
+        // the `TRACE` instruction does, where the instruction could.
+        interp.announce_entry_after_trace_function();
     }
     let mut answer = Vec::with_capacity(2);
     if before.debug {

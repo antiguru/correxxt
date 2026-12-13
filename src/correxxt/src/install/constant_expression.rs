@@ -206,6 +206,13 @@ impl Interp {
         let (line, text) = self.directive_text(id, program, &program.directives[directive]);
         self.activation_mut().cold_mut().directive_clause = Some(directive);
         self.enter_directive_clause(line);
+        // Each expression is a clause of the level's: a `TRACE()` in the first
+        // may announce the level's `>I>`, one in a later expression may not,
+        // as on ooRexx.
+        let activation = self.activation_mut();
+        if activation.trace_entry.steps() {
+            activation.trace_entry = activation.trace_entry.stepped();
+        }
         self.trace_clause(line, 0, &text);
         let constant = self.constant_chunk(id, directive, exprs, root)?;
         // No plan: every read is unresolved and goes by name through
