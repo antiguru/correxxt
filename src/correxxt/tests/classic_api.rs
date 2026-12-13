@@ -2132,8 +2132,12 @@ fn the_rxsock_group_matches_the_oracles_counts() {
 }
 
 /// The `streamSocketClass` group on this crate's own `streamsocket.cls` and `smtp.cls`: the
-/// oracle's counts, recorded from the full checkout. Its sockets are loopback pairs on ports the
-/// system gives; a long write meets a receive in another activity.
+/// oracle's counts, recorded from the full checkout, but for `TEST_SMTP_CONNECT`. Its sockets are
+/// loopback pairs on ports the system gives; a long write meets a receive in another activity.
+/// `TEST_SMTP_CONNECT` sends `NAME` to an SMTP session's `localhost`, which is the host's name
+/// here and no `HostInfo` (Deviation 219), so it raises 97.1 there and makes 6 assertions fewer
+/// than the oracle's 63.
+// spec: rxsock.smtp.deviation.219
 #[test]
 fn the_streamsocket_group_matches_the_oracles_counts() {
     let outcome = run_group(
@@ -2141,9 +2145,10 @@ fn the_streamsocket_group_matches_the_oracles_counts() {
         "streamSocketClass",
         library_path(false),
     );
+    let failed: Vec<&str> = outcome.failed.iter().map(String::as_str).collect();
     assert_eq!(
-        (outcome.ran, outcome.assertions, outcome.failed.len()),
-        (8, 63, 0),
+        (outcome.ran, outcome.assertions, failed),
+        (8, 57, vec!["TEST_SMTP_CONNECT"]),
         "{}",
         outcome.stdout
     );
