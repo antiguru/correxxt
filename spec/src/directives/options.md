@@ -170,21 +170,32 @@ lib 15 3 ENGINEERING
 
 r[dir.options.numeric]
 DIGITS, FUZZ and FORM set the NUMERIC settings that the code of the package
-starts with. DIGITS and FUZZ take a symbol or a string that the [NUMERIC
-instruction](r:num.settings.digits) would accept as its value, so that `"7"`,
-`05`, `1e2` and `5.0` are whole numbers. A value that is not a whole
-number of at least 1 raises `SYNTAX 26.5` for DIGITS, and one that is not a
-whole number of at least 0 raises `26.6` for FUZZ. A symbol is never looked
-up as a variable. A missing value, or one that is not a symbol or a string,
-such as a sign or parentheses, raises `19.917` for DIGITS and `19.918` for
-FUZZ. FORM takes the symbol SCIENTIFIC or ENGINEERING in any case, and no
-abbreviation. A missing value or a string raises `SYNTAX 20.925`, and any
-other symbol `25.938`. The faults are found when the program is read.
+starts with. DIGITS and FUZZ take a symbol or a string whose value is read as
+a [whole-number argument](r:conv.whole.digits) is, at 18 digits whatever the
+NUMERIC settings, so that `"7"`, `05`, `1e2`, `5.0` and
+`10.0000000000000000001` are whole numbers and `10.000000000001` is not. The
+value is not checked against what the
+[NUMERIC instruction](r:num.settings.digits) accepts: DIGITS takes `1e9` and
+`999999999999999999`, which NUMERIC DIGITS refuses at the default settings,
+and refuses `10.000000000001`, which NUMERIC DIGITS takes. A value that is not
+a whole number of at least 1 raises `SYNTAX 26.5` for DIGITS, and one that is
+not a whole number of at least 0 raises `26.6` for FUZZ; a value of 10\*\*18
+or more is not a whole number here. A symbol is never looked up as a variable.
+A missing value, or one that is not a symbol or a string, such as a sign or
+parentheses, raises `19.917` for DIGITS and `19.918` for FUZZ. FORM takes the
+symbol SCIENTIFIC or ENGINEERING in any case, and no abbreviation. A missing
+value or a string raises `SYNTAX 20.925`, and any other symbol `25.938`. The
+faults are found when the program is read.
 
 ```rexx
 call try '::options digits "7" fuzz 05'
 call try '::options digits 1e2'
 call try '::options digits 5.0'
+call try '::options digits 1e9'
+call try '::options digits 999999999999999999'
+call try '::options digits 10.0000000000000000001'
+call try '::options digits 10.000000000001'
+call try '::options digits 1000000000000000000'
 call try '::options digits abc'
 call try '::options digits 1.5'
 call try '::options digits 0'
@@ -216,6 +227,14 @@ e: say arg(1) '=>' condition('o')~code
 ::options digits 1e2 => ok
 5 0 SCIENTIFIC
 ::options digits 5.0 => ok
+1000000000 0 SCIENTIFIC
+::options digits 1e9 => ok
+999999999999999999 0 SCIENTIFIC
+::options digits 999999999999999999 => ok
+10 0 SCIENTIFIC
+::options digits 10.0000000000000000001 => ok
+::options digits 10.000000000001 => 26.5
+::options digits 1000000000000000000 => 26.5
 ::options digits abc => 26.5
 ::options digits 1.5 => 26.5
 ::options digits 0 => 26.5
