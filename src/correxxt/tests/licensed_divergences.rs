@@ -66,6 +66,32 @@ const LICENSED_DIVERGENCES: &[LicensedDivergence] = &[
         crate_stdout: "start\nuninit ran\nafter-gc\n",
     },
     LicensedDivergence {
+        name: "syswordexp-command-substitution",
+        // Deviation 90: correxxt refuses command substitution, which ooRexx's
+        // SysWordexp runs.
+        program: "signal on syntax name s\nw = SysWordexp('a $(echo b c)')\n\
+                  say w~items w[w~items]\nexit\ns: say condition('o')~code\n\
+                  ::requires 'rxunixsys' library\n",
+        exit_code: 0,
+        stderr: "",
+        oracle_stdout: "3 c\n",
+        crate_stdout: "40.1\n",
+    },
+    LicensedDivergence {
+        name: "sysstemsort-emptied-by-string",
+        // Deviation 37: the sort writes its values back by tail, so a stem a
+        // STRING method emptied during the sort holds them again.
+        program: "s.0 = 3; s.1 = 'c'; s.2 = 'a'; s.3 = .t~new('b')\n.local~st = s.\n\
+                  call SysStemSort 's.'\nsay s.0 s.~items\n\
+                  do i = 1 to 3; say i '['s.i']'; end\n\
+                  ::class t\n::method init\n  expose v\n  use arg v\n\
+                  ::method string\n  expose v\n  .local~st~empty\n  return v\n",
+        exit_code: 0,
+        stderr: "",
+        oracle_stdout: "S.0 0\n1 [S.1]\n2 [S.2]\n3 [S.3]\n",
+        crate_stdout: "S.0 3\n1 [a]\n2 [b]\n3 [c]\n",
+    },
+    LicensedDivergence {
         name: "do-compare-computed-true",
         program: "do i = .c~new to 3 for 3\n  say 'pass'\nend\nsay 'end'\n\
               ::class c\n::method '+'\n  return self\n\
