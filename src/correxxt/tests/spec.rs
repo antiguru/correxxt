@@ -1125,7 +1125,7 @@ fn deviations_match_rules_and_the_table() {
 /// The active Deviations that still lack a spec rule, a model and a witness, while #1566 adds
 /// their checks. Remove a number once its check lands; no number may be added.
 const AWAITING_CHECKS: &[u32] = &[
-    12, 13, 16, 17, 22, 23, 24, 27, 37, 67, 73, 80, 82, 85, 90, 91, 92, 95, 185,
+    12, 13, 16, 17, 22, 23, 24, 27, 67, 73, 80, 82, 85, 91, 92, 95, 185,
 ];
 
 /// Every active Deviation is checked by something that would catch drift: a spec rule whose ID
