@@ -250,9 +250,9 @@ say "prolog" / ::class k / ::constant a (undefined_xyz()) => 43.1
 ```
 
 r[dir.constant.expression.labels]
-No label is visible from an expression: a function call in it finds a routine,
-a built-in function or an external function, never a label of the main
-program or of a method, whose name is not found or names a routine of its own.
+A function call in an expression never finds a label, whether of the main
+program or of a method: the name finds a routine, a built-in function or an
+external function, or the call raises `43.1`.
 
 ```rexx
 call try 'say "prolog"', 'lab: return "a label"', '::class k', -
