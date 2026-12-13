@@ -22,16 +22,18 @@ r[rxsock.socket.new]
 [SockSocket](r:rxsock.sockets.socket) does. The three arguments are read in
 either case, and when they are omitted they are `AF_INET`, `SOCK_STREAM` and
 `0`. A domain other than `AF_INET` raises `SYNTAX 93.914`, and so do a type
-other than `SOCK_STREAM`, `SOCK_DGRAM` and `SOCK_RAW` and a protocol other than
-`0`, `IPPROTO_TCP` and `IPPROTO_UDP`. More than three arguments raise `SYNTAX
-93.902`. Given one argument, `new` makes a `Socket` that holds the socket of
-that number, which is how `accept` makes the socket it answers; an argument that
-is not a whole number above `0` raises `SYNTAX 88.905`, so that a domain given
-alone is refused that way. The `string` of a `Socket` is its socket's number.
-Its `errno` is `0` when `new` makes a socket; when `new` is given a socket's
-number, `errno` is unspecified until a method sets it. After each of its methods
-that calls a function of the library, `errno` is the value that [the error
-rule](r:rxsock.index.errors) gives `errno` for that call.
+other than `SOCK_STREAM`, `SOCK_DGRAM` and `SOCK_RAW` and a protocol other
+than `0`, `IPPROTO_TCP` and `IPPROTO_UDP`. More than three arguments raise
+`SYNTAX 93.902`. Given one argument, `new` makes a `Socket` that holds the
+socket of that number, which is how `accept` makes the socket it answers; an
+argument that is not a whole number above `0` raises `SYNTAX 88.905`, so that
+a domain given alone is refused that way. A `Socket` that `new` refuses holds
+no socket, so that reclaiming it closes none. The `string` of a `Socket` is
+its socket's number. Its `errno` is `0` when `new` makes a socket; when `new`
+is given a socket's number, `errno` is unspecified until a method sets it.
+After each of its methods that calls a function of the library, `errno` is the
+value that [the error rule](r:rxsock.index.errors) gives `errno` for that
+call.
 
 ```rexx
 s = .Socket~new
