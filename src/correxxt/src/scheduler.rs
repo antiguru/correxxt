@@ -2136,8 +2136,9 @@ impl Interp {
     }
 
     /// Starts watching a pinned wait for `reason` of the running activity,
-    /// where it is an attached activity's callback and only an activity its
-    /// lend stopped may end it, or where waits are not refused as unending
+    /// where it is a callback, an attached activity's or the host's own held
+    /// call, and only an activity its lend stopped may end it (#1460), or
+    /// where waits are not refused as unending
     /// ([`Interp::refuses_unending_waits`]) and it may turn out to be an
     /// inverted wait. Answers `Some` with the watch it replaced, and `None`
     /// where it left the watch in place. Waits that end by themselves, a
@@ -2159,7 +2160,11 @@ impl Interp {
         // does, so the callback does not stop anything there that was making
         // progress, and a line naming it would point at nothing frozen.
         let root = self.root_call_in_flight().map(|(activity, _)| activity);
-        if let (true, true, Some(lend)) = (endless, self.activity.attached, lend)
+        // Any running activity a lend serves, attached or not: the host's own
+        // held call, served on top of an attached thread's message that
+        // waits, stops that message's activity just as an attached thread's
+        // message would.
+        if let (true, Some(lend)) = (endless, lend)
             && root != Some(lend.lender)
         {
             let lender = lend.lender;

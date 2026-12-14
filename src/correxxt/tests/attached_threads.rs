@@ -1780,6 +1780,26 @@ fn a_callback_wait_is_not_reported_as_stalling_the_instances_root_call() {
     );
 }
 
+/// A thread of an embedding host attaches and calls a routine that runs Rexx clauses for two
+/// seconds and then waits on an event semaphore nothing posts. Meanwhile the thread that created
+/// the instance calls a routine that waits on a second event semaphore, which the attached thread
+/// posts only once its call answers. The host's call is held, then runs on top of the other's
+/// wait, and its own wait can only end through the activity it stopped. After five seconds stderr
+/// says so, as it does for an attached thread's message (#1460), and the run waits until it is
+/// killed.
+// spec: native.threads.attach.deviation.178
+#[test]
+fn the_hosts_held_call_waiting_on_an_activity_it_stopped_is_reported() {
+    let (stdout, stderr, status) = run_driver_for("hostwait", &["held"], "20");
+    assert_eq!((stdout.as_str(), status), ("", KILLED), "stderr: {stderr}");
+    assert_stalled(
+        &stderr,
+        "a callback",
+        "a semaphore",
+        "activity 1, which it stopped",
+    );
+}
+
 /// A thread of an embedding host attaches to an instance the host created and calls a routine that
 /// sends a message whose method waits for that message's own result before it replies, while the
 /// thread that created the instance is outside any call: the wait is refused, the call answers no

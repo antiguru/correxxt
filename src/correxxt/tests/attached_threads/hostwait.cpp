@@ -1,8 +1,8 @@
 // An embedding host whose program waits on something only the host can end.
 //
 // Usage: hostwait instance | hostwait terminate | hostwait self | hostwait selfclear
-//        | hostwait attached | hostwait nested | hostwait stall <ms> | hostwait start <program>
-//        | hostwait late <program>.
+//        | hostwait attached | hostwait nested | hostwait held | hostwait stall <ms>
+//        | hostwait start <program> | hostwait late <program>.
 //
 // * `instance`: the host creates an instance, makes an event semaphore in it, and starts a thread
 //   that waits a while, attaches and posts the semaphore. The creating thread meanwhile calls a
@@ -24,6 +24,12 @@
 //   the second is posted. Once its own call has answered, the attached thread clears the condition
 //   and posts the first semaphore. The creating thread prints what its routine answered, and
 //   calls `Terminate`.
+// * `held`: the host creates an instance and starts a thread that attaches and calls a routine that
+//   runs Rexx clauses for two seconds and then waits on an event semaphore that nothing posts.
+//   Once that call has begun, the creating thread waits 300 ms, so the call is inside its clauses,
+//   and calls a routine that waits on a second event semaphore, which the attached thread posts
+//   only once its own call has answered. The creating thread's call is held while the other runs
+//   and then runs on top of its wait, so neither call ever answers and the host waits for ever.
 // * `stall`: the host creates an instance and makes an event semaphore in it. One thread attaches
 //   and calls a routine that waits on the semaphore, and another waits `<ms>` milliseconds,
 //   attaches and posts it, while the creating thread waits for both outside any call. Then it
@@ -32,6 +38,7 @@
 //   `<program>` on, then runs it there and prints what it answered.
 // * `late`: the host runs `<program>` with `RexxStart`, prints what it answered, waits a second
 //   for the threads the program started, and prints `host done`.
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -300,6 +307,62 @@ static int nested_self_wait()
     return 0;
 }
 
+// Runs Rexx clauses for two seconds, then waits on an event semaphore that nothing posts.
+static const char *busy_waiter = "call time 'R'\n"
+                                "do while time('E') < 2; end\n"
+                                ".eventsemaphore~new~wait\n"
+                                "return 'posted'\n";
+
+// Set by the attached thread of `held` just before it calls its routine.
+static std::atomic<bool> held_calling(false);
+
+static void call_busy_waiter_then_post(RexxInstance *instance, RexxObjectPtr semaphore)
+{
+    RexxThreadContext *context = NULL;
+    if (!instance->AttachThread(&context))
+    {
+        printf("attach failed\n");
+        fflush(stdout);
+        return;
+    }
+    RexxRoutineObject routine = context->NewRoutine("BUSY", busy_waiter, strlen(busy_waiter));
+    held_calling = true;
+    RexxObjectPtr result = context->CallRoutine(routine, context->NewArray(0));
+    printf("thread routine %s\n", result == NULLOBJECT ? "(none)" : context->CString(result));
+    fflush(stdout);
+    context->ClearCondition();
+    context->SendMessage0(semaphore, "POST");
+    context->DetachThread();
+}
+
+static int held_wait()
+{
+    RexxInstance *instance = NULL;
+    RexxThreadContext *context = NULL;
+    if (RexxCreateInterpreter(&instance, &context, NULL) != 1)
+    {
+        return 1;
+    }
+    RexxObjectPtr semaphore = context->SendMessage0(context->FindClass("EVENTSEMAPHORE"), "NEW");
+    semaphore = context->RequestGlobalReference(semaphore);
+    const char *source = "use arg semaphore\nsemaphore~wait\nreturn 'posted'\n";
+    RexxRoutineObject routine = context->NewRoutine("WAITER", source, strlen(source));
+    std::thread caller(call_busy_waiter_then_post, instance, semaphore);
+    while (!held_calling)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    RexxObjectPtr result = context->CallRoutine(routine, context->ArrayOfOne(semaphore));
+    printf("routine %s\n", result == NULLOBJECT ? "(none)" : context->CString(result));
+    fflush(stdout);
+    caller.join();
+    instance->Terminate();
+    printf("terminated\n");
+    fflush(stdout);
+    return 0;
+}
+
 static int attached_self_wait()
 {
     RexxInstance *instance = NULL;
@@ -380,6 +443,10 @@ int main(int argc, char **argv)
     if (argc >= 2 && strcmp(argv[1], "nested") == 0)
     {
         return nested_self_wait();
+    }
+    if (argc >= 2 && strcmp(argv[1], "held") == 0)
+    {
+        return held_wait();
     }
     if (argc >= 3 && strcmp(argv[1], "start") == 0)
     {
