@@ -117,7 +117,8 @@ returns. For a redirected command interrupted by a signal, ooRexx raises
 
 While one activity reads the default input stream, every other activity
 waits; in ooRexx they keep running. A halt during the read therefore misses an
-activity that has not yet started to run.
+activity that has not yet started to run
+([rule](r:conc.activities.deviation.13)).
 
 ## 14. A nested wait only a buried activity can end
 
@@ -145,7 +146,8 @@ A REPLY inside a labelled DO group runs as it does in ooRexx.
 
 While a stream builtin, SAY to a redirected `.OUTPUT`, trace output, ADDRESS
 WITH redirection, condition handling, package loading or a library routine
-call is blocked, every other activity waits. In ooRexx the others run.
+call is blocked, every other activity waits. In ooRexx the others run
+([rule](r:conc.activities.deviation.16)).
 
 ## 17. HALT of an activity with a nested region
 
