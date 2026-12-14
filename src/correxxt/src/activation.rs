@@ -414,8 +414,9 @@ pub(crate) struct Activation {
     pub(crate) call_arguments: Option<Rc<[Option<ObjRef>]>>,
     /// The streams the builtins have opened by name in this activation,
     /// keyed by the **qualified** path, so `./a.txt` and `a.txt` are one
-    /// entry. Only a program or method activation owns one; every other
-    /// kind resolves through its nearest such ancestor. Allocate the table
+    /// entry. Only a method activation or the outermost program activation
+    /// owns one ([`Interp::stream_table`]); every other kind, a program a
+    /// caller ran included, resolves through the owner. Allocate the table
     /// when the owning activation first remembers a named stream.
     pub(crate) streams: Option<Box<StreamTable>>,
 }
@@ -436,7 +437,7 @@ impl StreamEntry {
     }
 }
 
-type StreamTable = NameMap<Box<[u8]>, StreamEntry>;
+pub(crate) type StreamTable = NameMap<Box<[u8]>, StreamEntry>;
 
 /// How control arrived at an activation.
 /// ```text
@@ -1452,39 +1453,69 @@ impl Interp {
             .chain(self.activity.suspended.iter().rev().map(Box::as_ref))
     }
 
-    /// The stream table of the activation that owns one: the running frame
-    /// when it is a program or method, else the nearest such ancestor.
-    /// Internal calls, `PROCEDURE` routines, `::ROUTINE`s and `INTERPRET`
-    /// all borrow their caller's, which is measured -- a routine advances
-    /// the caller's read position where a method call does not.
+    /// The stream table of the activation that owns one: the innermost
+    /// method, else the outermost program. Internal calls, `PROCEDURE`
+    /// routines, `::ROUTINE`s, `INTERPRET` and a program run by `CALL`, by a
+    /// function call or by `::REQUIRES` all borrow their caller's, which is
+    /// measured -- a routine or a called program advances the caller's read
+    /// position, and a stream it leaves open stays open in the caller, where
+    /// a method call does neither (#1615).
     pub(crate) fn stream_table(&self) -> Option<&StreamTable> {
+        let owner = self.stream_owner()?;
         self.frames()
-            .find(|frame| matches!(frame.entry, Entry::TopLevel | Entry::Method))
+            .nth(owner)
             .and_then(|frame| frame.streams.as_deref())
     }
 
-    /// The owning frame's optional table for a caller that inserts or removes.
-    /// Searches the frames innermost first, as [`Interp::stream_table`] does.
+    /// Where the activation that owns the stream table is among
+    /// [`Interp::frames`], innermost first: the innermost method, else the
+    /// outermost program.
+    fn stream_owner(&self) -> Option<usize> {
+        let mut program = None;
+        for (at, frame) in self.frames().enumerate() {
+            match frame.entry {
+                Entry::Method => return Some(at),
+                Entry::TopLevel => program = Some(at),
+                Entry::InternalCall | Entry::Routine => {}
+            }
+        }
+        program
+    }
+
+    /// Gives the running activation, which has nothing below it, the stream
+    /// table that an install's level or a `::REQUIRES` prologue so placed
+    /// left as it ended ([`Activity::outer_streams`]).
+    ///
+    /// [`Activity::outer_streams`]: crate::activity::Activity::outer_streams
+    pub(crate) fn take_outer_streams(&mut self) {
+        if let Some(left) = self.activity.outer_streams.take() {
+            self.activation_mut().streams = Some(left);
+        }
+    }
+
+    /// Keeps the stream table of `ended`, an activation that had nothing
+    /// below it, for the next one so placed to take
+    /// ([`Interp::take_outer_streams`]).
+    pub(crate) fn leave_outer_streams(&mut self, ended: &mut Activation) {
+        self.activity.outer_streams = ended.streams.take();
+    }
+
+    /// The owning frame's optional table for a caller that inserts or removes,
+    /// the one [`Interp::stream_table`] reads.
     pub(crate) fn stream_table_mut(&mut self) -> Option<&mut Option<Box<StreamTable>>> {
-        if self
-            .activity
-            .running
-            .as_deref()
-            .is_some_and(|frame| matches!(frame.entry, Entry::TopLevel | Entry::Method))
-        {
+        let owner = self.stream_owner()?;
+        let running = usize::from(self.activity.running.is_some());
+        if owner < running {
             return self
                 .activity
                 .running
                 .as_deref_mut()
                 .map(|frame| &mut frame.streams);
         }
-        self.activity
-            .suspended
-            .iter_mut()
-            .rev()
-            .map(Box::as_mut)
-            .find(|frame| matches!(frame.entry, Entry::TopLevel | Entry::Method))
-            .map(|frame| &mut frame.streams)
+        let below = owner - running;
+        let suspended = &mut self.activity.suspended;
+        let at = suspended.len().checked_sub(below + 1)?;
+        suspended.get_mut(at).map(|frame| &mut frame.streams)
     }
 
     /// The innermost activation that is not an internal call: the one

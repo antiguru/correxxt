@@ -3401,6 +3401,13 @@ impl Interp {
             )
         });
         self.push_activation(main);
+        // A program with no activation below it owns the stream table, and
+        // takes the one its install left: what the `::REQUIRES` prologues it
+        // ran opened stays open in it, as a called program's streams stay
+        // open in its caller (`r[bif.index.stream.lifetime]`).
+        if self.activity.suspended.is_empty() {
+            self.take_outer_streams();
+        }
         // The `>I>` line's `STACKFRAME` names the program by the name it was
         // called by (`r[class.stackframe.name]`), so the calling convention is
         // in place before either announcement below.
@@ -3485,8 +3492,13 @@ impl Interp {
 
         // Popped whether or not the body raised, so the root set is left the
         // way it was found even on the failure path.
-        let activation = self.pop_activation().expect("the frame just pushed");
+        let mut activation = self.pop_activation().expect("the frame just pushed");
         self.roots.activity_mut().pop_slots(activation.frame);
+        // A prologue run with nothing below it, as a package an embedding
+        // loads is, leaves its table for the program after it.
+        if call_type == CallType::Requires && self.activity.running.is_none() {
+            self.leave_outer_streams(&mut activation);
+        }
         self.restore_clause_state(caller_clause);
         if let Some((base, line)) = caller_levels {
             self.activity.activation_indent = base;

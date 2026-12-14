@@ -1,7 +1,8 @@
 //! Which error a run ends on when the close of a stream a security manager
 //! replaced fails as the program ends (`r[env.security.stream.close]`), for the
-//! two endings that page's examples cannot show: a program that a `CALL` ran as
-//! an external routine, and a run abandoned at its deadline.
+//! endings that page's examples cannot show: a program that a `CALL` ran as an
+//! external routine, ending on an error or leaving its replacement to its
+//! caller, and a run abandoned at its deadline.
 
 use std::time::Duration;
 
@@ -50,6 +51,34 @@ fn a_called_program_keeps_its_error_for_its_caller() {
         !dir.join("stream_close_ending.tmp").exists(),
         "the replaced file was written"
     );
+}
+
+/// A called program borrows its caller's table (#1615), so a replacement it
+/// leaves open closes only when the caller ends: the caller's clauses run first,
+/// and the failed close is reported at the caller's last clause.
+#[test]
+fn a_called_programs_replacement_closes_when_its_caller_ends() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("stream_close_borrowed");
+    std::fs::create_dir_all(&dir).expect("a scratch directory");
+    std::fs::write(dir.join("ext.rex"), holding_a_replacement("exit 3"))
+        .expect("the called program");
+    let caller = dir.join("caller.rex");
+    let text = b"call 'ext.rex'\nsay 'back' result\n".to_vec();
+    std::fs::write(&caller, &text).expect("the caller");
+    let outcome = run_program(
+        caller.to_str().expect("a UTF-8 path"),
+        text,
+        Invocation::none().with_directory(dir.clone()),
+    );
+    let stderr = String::from_utf8_lossy(&outcome.stderr);
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "write a line\nback 3\n",
+        "{stderr}"
+    );
+    assert_eq!(outcome.exit_code, 159, "{stderr}");
+    assert!(stderr.contains("Error 97 running"), "{stderr}");
+    assert!(stderr.contains("2 *-* say 'back' result"), "{stderr}");
 }
 
 /// A run abandoned at its deadline reached no error, so the failed close does

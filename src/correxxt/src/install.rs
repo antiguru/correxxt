@@ -494,6 +494,12 @@ impl Interp {
             installing.cold_mut().security_manager = Some(kept);
         }
         self.push_activation(installing);
+        // The level owns the stream table the prologues above it share where
+        // nothing is below it, and so carries it from one such level to the
+        // next and to the program it installs (#1615).
+        if self.activity.suspended.is_empty() {
+            self.take_outer_streams();
+        }
         self.record_call_convention();
         self.enter_directive_clause(directive_clause(program, &program.directives[directive]).0);
         Some((frame, saved_clause))
@@ -501,7 +507,11 @@ impl Interp {
 
     /// Pops what [`Interp::push_installing_level`] pushed.
     fn pop_installing_level(&mut self, (frame, saved_clause): (SlotFrame, SavedClauseState)) {
-        self.pop_activation();
+        if let Some(mut level) = self.pop_activation()
+            && self.activity.running.is_none()
+        {
+            self.leave_outer_streams(&mut level);
+        }
         self.roots.activity_mut().pop_slots(frame);
         self.restore_clause_state(saved_clause);
     }
