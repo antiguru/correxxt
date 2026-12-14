@@ -84,6 +84,10 @@ releases, and the known limits, supported platforms among them.
 - [Language specification](https://antiguru.github.io/correxxt/spec/main/)
   (source in [`spec/src`](spec/src/introduction.md)), with its
   [deviation list](spec/src/deviations.md).
+- [Conformance summary](https://antiguru.github.io/correxxt/conformance/)
+  against the pinned ooRexx: the ooTest results by area, the differential
+  corpus results, and the recorded exclusions with their reasons, generated
+  by the nightly gate.
 - [API documentation](https://antiguru.github.io/correxxt/api/main/) for
   embedding correxxt from Rust. C and C++ hosts and native extensions use the
   ooRexx API, whose headers are in [`include/`](include).
