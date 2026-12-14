@@ -327,7 +327,7 @@ pub(super) fn method_source_lines(
 /// The array that holds the slots of `value`: the store behind an instance of
 /// an `Array` subclass, and `value` itself for anything else.
 pub(crate) fn array_store(interp: &mut Interp, value: ObjRef) -> ObjRef {
-    let plain_array = interp.object_model().array;
+    let plain_array = interp.object_model().held.array;
     let is_array = interp
         .class_of_value(value)
         .is_some_and(|held| interp.classes().is_a(held, plain_array));
@@ -650,7 +650,7 @@ pub(super) fn native_new_class(
     // receiver for its metaclass: `Class` for `Class~new`, and `Singleton` for
     // `Singleton~new` (r[class.singleton.new.direct]).
     let metaclass = class;
-    let root = interp.object_model().object;
+    let root = interp.object_model().held.object;
     let id = interp.mint_class();
     interp.classes().define_cloned_class(
         id,
@@ -823,8 +823,8 @@ pub(crate) fn charge_class(interp: &mut Interp, class: ObjRef) {
 /// Whether `metaclass`'s `NEW` is `Class`'s own and its instances take
 /// `Object`'s `INIT`, so the `INIT` `Class~new` sends does nothing.
 pub(crate) fn builds_in_place(interp: &mut Interp, metaclass: ObjRef) -> bool {
-    let modelled = interp.object_model().metaclass;
-    let object = interp.object_model().object;
+    let modelled = interp.object_model().held.metaclass;
+    let object = interp.object_model().held.object;
     let classes = interp.classes();
     classes
         .lookup_class_method(metaclass, "NEW")
