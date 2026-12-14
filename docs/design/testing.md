@@ -285,7 +285,8 @@ The `regexp` target splits its input at the first NUL into a pattern and a subje
 `correxxt::exercise_regexp`, which compiles the pattern, runs every matcher of the RxRegExp engine
 on the subject and panics when an answer is out of range, when `pos` and `match` disagree on where
 the first match starts, or when a pass pops more automaton states than four times the subject
-length plus one, times the state count. The same function runs over a generated set of patterns
+length plus one, times the state count. MAXIMAL `pos` makes two passes, so its bound is that of
+one pass over twice the subject plus one byte. The same function runs over a generated set of patterns
 in the unit test `regexp::tests::matchers_agree_and_stay_linear`, so the checks run on stable too.
 A crash or hang a target finds is filed as a defect, with its input from `fuzz/artifacts/`.
 

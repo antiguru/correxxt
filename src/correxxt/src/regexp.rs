@@ -709,7 +709,8 @@ impl Regex {
 
 /// The most states [`Regex::add`] may pop for a pass over `n` bytes with
 /// `states` states: each state is entered at most once per byte for a given
-/// start and popped at most once more per edge into it.
+/// start and popped at most once more per edge into it. MAXIMAL `pos` makes
+/// two passes, so [`exercise`] bounds it as one pass over `2n + 1` bytes.
 #[cfg(any(test, fuzzing))]
 fn work_bound(n: usize, states: usize) -> u64 {
     4 * u64::cast_from(n + 1) * u64::cast_from(states)
@@ -798,6 +799,20 @@ pub fn exercise(pattern: &[u8], subject: &[u8]) {
                     "pos start against the first start with a match"
                 );
                 assert_eq!(regex.match_minimal(&subject[k..]), (true, end - k));
+                // MAXIMAL `pos` ends at the longest whole match from `k`, or
+                // just past a NUL that follows a whole match, the first such.
+                let rest = &subject[k..];
+                let mut expected = k;
+                for j in 0..=rest.len() {
+                    if regex.run(&rest[..j], |at| at == j).0 {
+                        if rest.get(j) == Some(&0) {
+                            expected = k + j + 1;
+                            break;
+                        }
+                        expected = k + j;
+                    }
+                }
+                assert_eq!(longest_end, expected, "maximal pos end");
             }
         }
     }
@@ -896,7 +911,7 @@ mod tests {
             seed ^= seed << 17;
             usize::try_from(seed % u64::cast_from(below)).expect("below a usize")
         };
-        let alphabet = b"ab.?*+|()[]{}2,^-\\:";
+        let alphabet = b"aabbab.?*+|()[]{}2,^-\\:";
         for _ in 0..50_000 {
             let pattern: Vec<u8> = (0..=next(24))
                 .map(|_| alphabet[next(alphabet.len())])
