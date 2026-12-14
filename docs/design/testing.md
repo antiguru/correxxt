@@ -103,6 +103,9 @@ fresh copy with its own API service.
 * Runs are bounded: ooRexx 300 s, correxxt four times ooRexx's time and at least 60 s, under a
   memory cap. The suite revision is pinned in `corpus/suite-revision.txt` and asserted.
 * ooRexx's results are reported beside correxxt's and never gate.
+* The `suite` job of `.github/workflows/gate.yml` runs the gate nightly, and on a pull request
+  that changes that workflow or the pinned ooRexx and ooTest trees. It uploads `target/suite/` as
+  the `suite-gate` artifact.
 
 ## Generate a conformance summary
 

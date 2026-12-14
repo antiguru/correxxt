@@ -2,7 +2,7 @@ name: "Gate"
 # The workspace in gate mode (`REXX_CORPUS_GATE=1`), which compares against the oracle where
 # the regular tiers only run correxxt. Too long for every pull request, so it runs nightly on
 # main, on a change to the pinned ooRexx or its build script, on a pull request labelled `gate`,
-# and by hand.
+# and by hand. The `suite` job runs the ooTest suite gate (`REXX_SUITE_GATE=1`) beside it.
 on:
   schedule:
     - cron: "17 3 * * *"
@@ -31,6 +31,7 @@ jobs:
       actions: read
     outputs:
       run: ${{ steps.decide.outputs.run }}
+      suite: ${{ steps.suite.outputs.suite }}
     steps:
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request' || github.event_name == 'schedule'
@@ -57,6 +58,29 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      # The suite gate runs where the gate runs, except on a pull request: there it runs only
+      # when the pull request changes this workflow or what pins the ooRexx and ooTest trees,
+      # since it takes a runner far longer than the gate. A pull request that changes only the
+      # suite gate's own test code or rows (`src/correxxt/tests/suite.rs`, `tests/suite/`,
+      # `corpus/suite-*`) does not run it, since many do; the nightly finds a mistake there.
+      - id: suite
+        env:
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          ADDED: ${{ github.event.label.name }}
+          RUN: ${{ steps.decide.outputs.run }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "suite=$RUN" >> "$GITHUB_OUTPUT"
+          elif [ "$ACTION" = labeled ]; then
+            echo "suite=false" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BASE...$HEAD" -- .github/workflows/gate.yml third_party/ooRexx scripts/setup-third-party.sh | grep -q .; then
+            echo "suite=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "suite=false" >> "$GITHUB_OUTPUT"
           fi
 
   # One job, not shards: `docs/developing.md` runs the gate with `cargo test` in a debug build,
@@ -116,3 +140,68 @@ jobs:
         env:
           REXX_CORPUS_GATE: "1"
         run: cargo test --locked --workspace --no-fail-fast
+
+  # The ooTest suite gate (`tests/suite.rs`, `docs/design/testing.md`): every ooTest group on
+  # ooRexx and on correxxt, judged against the row files. A job of its own beside the gate, so
+  # neither waits for the other. `every_differing_test_is_fixed_or_has_a_row` reads the per-test
+  # record `l3_core_suite` writes, so it runs after it.
+  suite:
+    name: ooTest suite gate
+    needs: decide
+    if: needs.decide.outputs.suite == 'true'
+    concurrency:
+      group: suite-${{ github.ref }}
+      cancel-in-progress: true
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    env:
+      # As in the gate job: without debug info the test binaries fit on the runner.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      REXX_SUITE_GATE: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - id: key
+        # The gate job's key, so the two share one build of the third-party trees.
+        run: echo "key=third-party-ubuntu-26.04-$(git rev-parse HEAD:third_party/ooRexx)-${{ hashFiles('scripts/setup-third-party.sh') }}-$(printf %s "$GITHUB_WORKSPACE" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            third_party/oracle
+            build
+            ootest
+            oodocs
+          key: ${{ steps.key.outputs.key }}
+      - name: Install oracle build dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: scripts/apt-install.sh cmake subversion libxml2-dev libncurses-dev
+      - name: Build third-party trees
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: scripts/setup-third-party.sh
+      - name: Install svn
+        # The suite gate asks the ootest working copy for its revision.
+        if: steps.cache.outputs.cache-hit == 'true'
+        run: scripts/apt-install.sh subversion
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache-key: suite
+      - name: Build the binaries
+        # Each group run starts `rxapi`, which `cargo test` does not build.
+        run: cargo build --locked --workspace --bins
+      - name: Run the suite gate
+        run: cargo test --locked -p correxxt --test suite -- --exact l3_core_suite
+      - name: List the groups that are not green
+        # Each red group's reasons, in the log, so that reading them needs no artifact download.
+        if: failure()
+        run: awk -F '\t' '$2 != "green"' target/suite/verdicts.tsv
+      - name: Check every differing test is fixed or has a row
+        run: cargo test --locked -p correxxt --test concurrency_tests -- every_differing_test_is_fixed_or_has_a_row
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: suite-gate
+          path: target/suite/
+          if-no-files-found: ignore
