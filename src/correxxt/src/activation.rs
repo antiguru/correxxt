@@ -1454,7 +1454,9 @@ impl Interp {
     }
 
     /// The stream table of the activation that owns one: the innermost
-    /// method, else the outermost program. Internal calls, `PROCEDURE`
+    /// method, else the outermost program, which in an embedding instance is
+    /// whatever the host ran (a program, a routine or a package's prologue)
+    /// on the instance's root. Internal calls, `PROCEDURE`
     /// routines, `::ROUTINE`s, `INTERPRET` and a program run by `CALL`, by a
     /// function call or by `::REQUIRES` all borrow their caller's, which is
     /// measured -- a routine or a called program advances the caller's read
@@ -1469,10 +1471,20 @@ impl Interp {
 
     /// Where the activation that owns the stream table is among
     /// [`Interp::frames`], innermost first: the innermost method, else the
-    /// outermost program.
+    /// outermost program. The instance root an embedding's host calls run on
+    /// stands for ooRexx's native base, which owns no table, so the lowest
+    /// activation above it owns one instead: each `CallProgram`,
+    /// `CallRoutine` or `LoadPackage` of the host starts with a table of its
+    /// own, as in ooRexx, where two `CallProgram`s in a row each read a file
+    /// from its start.
     fn stream_owner(&self) -> Option<usize> {
         let mut program = None;
+        let mut lowest = None;
         for (at, frame) in self.frames().enumerate() {
+            if self.instance_root == Some(frame.program_id) {
+                return lowest;
+            }
+            lowest = Some(at);
             match frame.entry {
                 Entry::Method => return Some(at),
                 Entry::TopLevel => program = Some(at),
@@ -1480,6 +1492,15 @@ impl Interp {
             }
         }
         program
+    }
+
+    /// Whether every activation from depth `from` of [`Interp::frames`] out
+    /// is the instance's root, or there is none: the activation at `from`
+    /// minus one has nothing of the program below it.
+    pub(crate) fn nothing_below(&self, from: usize) -> bool {
+        self.frames()
+            .skip(from)
+            .all(|frame| self.instance_root == Some(frame.program_id))
     }
 
     /// Gives the running activation, which has nothing below it, the stream

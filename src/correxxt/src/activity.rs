@@ -64,10 +64,14 @@ pub(crate) struct Activity {
     /// An ended method activation's emptied `EXPOSE` list, kept for its
     /// allocations until the next `EXPOSE` takes it.
     pub(crate) spare_exposed: Option<Box<crate::activation::Exposures>>,
-    /// The stream table a `::REQUIRES` prologue left as it ended with no
-    /// activation below it, for the next one so placed, and at last the
-    /// program whose install ran it, to take: those prologues and that
+    /// The stream table an installing level left as it ended with no
+    /// activation below it but an embedding's instance root, for the next
+    /// level so placed, and at last the program (or the package's prologue)
+    /// whose install ran them, to take: the `::REQUIRES` prologues and that
     /// program share one table (#1615).
+    /// An outermost run clears it as it starts and where its install fails,
+    /// so nothing passes from one top-level program or loaded package to the
+    /// next.
     pub(crate) outer_streams: Option<Box<crate::activation::StreamTable>>,
     /// The native activations on the stack, innermost last. Each carries the
     /// objects an extension's handles name (D5), rooted by

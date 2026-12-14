@@ -1363,6 +1363,45 @@ fn an_attached_threads_context_and_instance_outlive_terminate() {
     );
 }
 
+// spec: bif.index.stream.lifetime
+/// Each program and package prologue an embedding runs on an instance's thread context opens
+/// its files afresh: a program `CallProgram` runs reads the first line of a file that
+/// `LoadPackage`'s prologue, and an earlier `CallProgram`, also read. A program shares its
+/// streams with the `::REQUIRES` prologue its install ran (the line that prologue wrote is
+/// waiting) and with an external routine it calls (#1615). Measured on the oracle with the same
+/// driver and programs.
+#[test]
+fn each_program_an_embedding_runs_has_its_own_streams() {
+    let output = run_driver(
+        "callprogram_streams",
+        &[
+            ("in.txt", "one\ntwo\nthree\n"),
+            ("pkg.rex", "say 'pkg read:' linein('in.txt')\n"),
+            ("prog.rex", "say 'prog read:' linein('in.txt')\n"),
+            (
+                "req.rex",
+                "say 'req' stream('out.tmp','S') stream('out.tmp','C','QUERY SIZE')\n\
+                 call charout 'out.tmp'\n::requires 'r1.rex'\n",
+            ),
+            ("r1.rex", "call charout 'out.tmp', 'A'\n"),
+            (
+                "caller.rex",
+                "call ext\nsay 'caller read:' linein('in.txt')\n",
+            ),
+            ("ext.rex", "say 'ext read:' linein('in.txt')\n"),
+        ],
+        &[],
+    );
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "pkg read: one\nprog read: one\nprog read: one\nreq READY 1\next read: one\n\
+         caller read: two\n",
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 // spec: instr.trace.setting.labels
 /// A program `CallProgram` runs is not announced under `TRACE R`, as a program the `rexx` command
 /// runs is not: no `>I>` line before its first clause and no `<I<` line after its `EXIT`. A

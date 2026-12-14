@@ -1804,6 +1804,9 @@ struct Interp {
     /// An embedding instance's `INITIAL_ADDRESS_ENVIRONMENT`, the `ADDRESS` a
     /// program `CallProgram` runs starts with; `None` the platform default.
     pub(crate) default_address: Option<Rc<[u8]>>,
+    /// An embedding instance's root program, the one its host calls run on
+    /// ([`INSTANCE_ROOT`]); `None` outside an embedding.
+    pub(crate) instance_root: Option<ProgramId>,
     /// An embedding instance's `REGISTERED_ENVIRONMENTS`: the classic
     /// subcommand handler an upper-cased environment name is served by.
     pub(crate) subcom_aliases: FxHashMap<Vec<u8>, Vec<u8>>,
@@ -2794,6 +2797,7 @@ impl Interp {
             environments: command::Environments::default(),
             leave_next_native: false,
             default_address: None,
+            instance_root: None,
             subcom_aliases: FxHashMap::default(),
             exits: None,
             clause_exits: false,
@@ -3184,6 +3188,12 @@ impl Interp {
         {
             return Err(Raised::insufficient_stack().into());
         }
+        // An outermost run starts with no table handed on: what another
+        // program or package on this thread left is not its own (#1615).
+        let outermost = self.nothing_below(0);
+        if outermost {
+            self.activity.outer_streams = None;
+        }
         let outer = self.install_caller.replace(caller_settings.clone());
         let outer_call = self.install_call.replace(call_type);
         // The activation this installs ahead of keeps the manager its package
@@ -3201,6 +3211,11 @@ impl Interp {
         self.install_caller = outer;
         self.install_call = outer_call;
         if let Err(failure) = installed {
+            // A table the install's prologues left goes with the run that
+            // failed.
+            if outermost {
+                self.activity.outer_streams = None;
+            }
             if called {
                 let arguments = Rc::clone(&self.activity.call_context.arguments);
                 let name = Rc::clone(&self.activity.call_context.name);
@@ -3224,6 +3239,9 @@ impl Interp {
                 .options_of(program_id)
                 .is_some_and(|options| options.suppress_prolog)
         {
+            if outermost {
+                self.activity.outer_streams = None;
+            }
             return Ok(None);
         }
         if call_type == CallType::Requires {
@@ -3401,11 +3419,12 @@ impl Interp {
             )
         });
         self.push_activation(main);
-        // A program with no activation below it owns the stream table, and
-        // takes the one its install left: what the `::REQUIRES` prologues it
-        // ran opened stays open in it, as a called program's streams stay
-        // open in its caller (`r[bif.index.stream.lifetime]`).
-        if self.activity.suspended.is_empty() {
+        // A program with nothing below it, or only an embedding's instance
+        // root, owns the stream table, and takes the one its install left:
+        // what the `::REQUIRES` prologues it ran opened stays open in it, as
+        // a called program's streams stay open in its caller
+        // (`r[bif.index.stream.lifetime]`).
+        if self.nothing_below(1) {
             self.take_outer_streams();
         }
         // The `>I>` line's `STACKFRAME` names the program by the name it was
@@ -3492,13 +3511,8 @@ impl Interp {
 
         // Popped whether or not the body raised, so the root set is left the
         // way it was found even on the failure path.
-        let mut activation = self.pop_activation().expect("the frame just pushed");
+        let activation = self.pop_activation().expect("the frame just pushed");
         self.roots.activity_mut().pop_slots(activation.frame);
-        // A prologue run with nothing below it, as a package an embedding
-        // loads is, leaves its table for the program after it.
-        if call_type == CallType::Requires && self.activity.running.is_none() {
-            self.leave_outer_streams(&mut activation);
-        }
         self.restore_clause_state(caller_clause);
         if let Some((base, line)) = caller_levels {
             self.activity.activation_indent = base;
@@ -3972,6 +3986,7 @@ impl Interp {
             environments,
             leave_next_native: _,
             default_address: _,
+            instance_root: _,
             subcom_aliases: _,
             // Entry points, not objects.
             exits: _,
@@ -5540,6 +5555,7 @@ pub(crate) fn run_instance(
         let program = Rc::new(program);
         let program_id = interp.load_program(Rc::clone(&program));
         interp.set_instance_root(program_id);
+        interp.instance_root = Some(program_id);
         interp.run_loaded(program, program_id, CallType::Command, None, None)
     });
     let mut stderr = Vec::new();

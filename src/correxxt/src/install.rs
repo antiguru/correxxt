@@ -495,9 +495,10 @@ impl Interp {
         }
         self.push_activation(installing);
         // The level owns the stream table the prologues above it share where
-        // nothing is below it, and so carries it from one such level to the
-        // next and to the program it installs (#1615).
-        if self.activity.suspended.is_empty() {
+        // nothing is below it but an embedding's instance root, and so
+        // carries it from one such level to the next and to the program it
+        // installs (#1615).
+        if self.nothing_below(1) {
             self.take_outer_streams();
         }
         self.record_call_convention();
@@ -508,7 +509,7 @@ impl Interp {
     /// Pops what [`Interp::push_installing_level`] pushed.
     fn pop_installing_level(&mut self, (frame, saved_clause): (SlotFrame, SavedClauseState)) {
         if let Some(mut level) = self.pop_activation()
-            && self.activity.running.is_none()
+            && self.nothing_below(0)
         {
             self.leave_outer_streams(&mut level);
         }

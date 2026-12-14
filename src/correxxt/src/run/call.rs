@@ -771,6 +771,11 @@ impl Interp {
             0,
             CallType::Command,
         )?;
+        // Run on the instance's root, the program owns the stream table its
+        // install's `::REQUIRES` prologues left (#1615).
+        if matches!(begun, Begun::Entered) && self.nothing_below(1) {
+            self.take_outer_streams();
+        }
         // An embedding instance's initial environment, which its programs
         // start with as a top-level program starts with the platform's.
         if matches!(begun, Begun::Entered)
