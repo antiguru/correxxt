@@ -1195,7 +1195,7 @@
 <a href=#1195 id=1195 data-nosnippet>1195</a>            <span class="kw">return </span><span class="prelude-val">None</span>;
 <a href=#1196 id=1196 data-nosnippet>1196</a>        }
 <a href=#1197 id=1197 data-nosnippet>1197</a>        <span class="kw">let </span>owner = frame.owner;
-<a href=#1198 id=1198 data-nosnippet>1198</a>        <span class="kw">let </span>scope = <span class="self">self</span>.object_model().object;
+<a href=#1198 id=1198 data-nosnippet>1198</a>        <span class="kw">let </span>scope = <span class="self">self</span>.object_model().held.object;
 <a href=#1199 id=1199 data-nosnippet>1199</a>        <span class="kw">match </span><span class="self">self</span>.pools_of(owner).and_then(|pools| pools.get(scope, <span class="string">b""</span>)) {
 <a href=#1200 id=1200 data-nosnippet>1200</a>            <span class="prelude-val">Some</span>(table) =&gt; <span class="self">self</span>.array_slots_of(table),
 <a href=#1201 id=1201 data-nosnippet>1201</a>            <span class="prelude-val">None </span>=&gt; <span class="prelude-val">Some</span>(Vec::new()),
@@ -1205,7 +1205,7 @@
 <a href=#1205 id=1205 data-nosnippet>1205</a>    <span class="doccomment">/// Replaces [`Interp::object_memory`]'s buffers.
 <a href=#1206 id=1206 data-nosnippet>1206</a>    </span><span class="kw">fn </span>set_object_memory(<span class="kw-2">&amp;mut </span><span class="self">self</span>, buffers: Vec&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;&gt;) -&gt; <span class="prelude-ty">Option</span>&lt;()&gt; {
 <a href=#1207 id=1207 data-nosnippet>1207</a>        <span class="kw">let </span>owner = <span class="self">self</span>.native_frame().owner;
-<a href=#1208 id=1208 data-nosnippet>1208</a>        <span class="kw">let </span>scope = <span class="self">self</span>.object_model().object;
+<a href=#1208 id=1208 data-nosnippet>1208</a>        <span class="kw">let </span>scope = <span class="self">self</span>.object_model().held.object;
 <a href=#1209 id=1209 data-nosnippet>1209</a>        <span class="kw">let </span>table = Surface::new_array(<span class="self">self</span>, <span class="kw-2">&amp;</span>buffers);
 <a href=#1210 id=1210 data-nosnippet>1210</a>        <span class="self">self</span>.roots.activity_mut().push_temp(table);
 <a href=#1211 id=1211 data-nosnippet>1211</a>        <span class="self">self</span>.set_pool_variable(owner, scope, <span class="string">b""</span>, table);

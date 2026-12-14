@@ -113,7 +113,7 @@
 <a href=#113 id=113 data-nosnippet>113</a>    <span class="comment">// The `Array` class the object model resolved at bootstrap, which is what
 <a href=#114 id=114 data-nosnippet>114</a>    // a lookup of the name answers: the registry's names change only with a
 <a href=#115 id=115 data-nosnippet>115</a>    // class defined or collected, and `Array` is never collected.
-<a href=#116 id=116 data-nosnippet>116</a>    </span>interp.object_model().array
+<a href=#116 id=116 data-nosnippet>116</a>    </span>interp.object_model().held.array
 <a href=#117 id=117 data-nosnippet>117</a>}
 <a href=#118 id=118 data-nosnippet>118</a>
 <a href=#119 id=119 data-nosnippet>119</a><span class="comment">// ---- the contents protocol ----
@@ -339,7 +339,7 @@
 <a href=#339 id=339 data-nosnippet>339</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(class) = interp.class_of_value(receiver) <span class="kw">else </span>{
 <a href=#340 id=340 data-nosnippet>340</a>        <span class="kw">return </span><span class="bool-val">false</span>;
 <a href=#341 id=341 data-nosnippet>341</a>    };
-<a href=#342 id=342 data-nosnippet>342</a>    <span class="kw">let </span>queue = interp.object_model().queue;
+<a href=#342 id=342 data-nosnippet>342</a>    <span class="kw">let </span>queue = interp.object_model().held.queue;
 <a href=#343 id=343 data-nosnippet>343</a>    interp.classes().is_a(class, queue)
 <a href=#344 id=344 data-nosnippet>344</a>}
 <a href=#345 id=345 data-nosnippet>345</a>

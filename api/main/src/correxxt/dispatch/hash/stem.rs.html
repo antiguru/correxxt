@@ -143,7 +143,7 @@
 <a href=#143 id=143 data-nosnippet>143</a>    /// entry the `Stem` scope's pool holds, found by the scope alone, which
 <a href=#144 id=144 data-nosnippet>144</a>    /// keeps the test free of a name comparison on the string-value path.
 <a href=#145 id=145 data-nosnippet>145</a>    </span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>stem_store_in(<span class="kw-2">&amp;</span><span class="self">self</span>, pools: <span class="kw-2">&amp;</span>correxxt_core::ScopePools) -&gt; <span class="prelude-ty">Option</span>&lt;ObjRef&gt; {
-<a href=#146 id=146 data-nosnippet>146</a>        <span class="kw">let </span>scope = <span class="self">self</span>.object_model.as_ref()<span class="question-mark">?</span>.stem;
+<a href=#146 id=146 data-nosnippet>146</a>        <span class="kw">let </span>scope = <span class="self">self</span>.object_model.as_ref()<span class="question-mark">?</span>.held.stem;
 <a href=#147 id=147 data-nosnippet>147</a>        pools.entries(scope).first().map(|entry| entry.value)
 <a href=#148 id=148 data-nosnippet>148</a>    }
 <a href=#149 id=149 data-nosnippet>149</a>
@@ -305,7 +305,7 @@
 <a href=#305 id=305 data-nosnippet>305</a>    _args: <span class="kw-2">&amp;</span>[<span class="prelude-ty">Option</span>&lt;ObjRef&gt;],
 <a href=#306 id=306 data-nosnippet>306</a>) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;ObjRef&gt;, Failure&gt; {
 <a href=#307 id=307 data-nosnippet>307</a>    <span class="kw">let </span>receiver = stem_of(interp, receiver, <span class="string">b"TODIRECTORY"</span>)<span class="question-mark">?</span>;
-<a href=#308 id=308 data-nosnippet>308</a>    <span class="kw">let </span>class = interp.object_model().directory;
+<a href=#308 id=308 data-nosnippet>308</a>    <span class="kw">let </span>class = interp.object_model().held.directory;
 <a href=#309 id=309 data-nosnippet>309</a>    <span class="kw">let </span>object = new_instance(interp, class)<span class="question-mark">?</span>;
 <a href=#310 id=310 data-nosnippet>310</a>    interp.roots.activity_mut().push_temp(object);
 <a href=#311 id=311 data-nosnippet>311</a>    <span class="kw">for </span>(name, value) <span class="kw">in </span>stem_live(interp, receiver) {

@@ -890,7 +890,7 @@
 <a href=#890 id=890 data-nosnippet>890</a>    entries: <span class="kw-2">&amp;</span>[(<span class="kw-2">&amp;</span><span class="lifetime">'static </span>[u8], ObjRef)],
 <a href=#891 id=891 data-nosnippet>891</a>    trace_text: <span class="kw">impl </span>Into&lt;Rc&lt;[u8]&gt;&gt;,
 <a href=#892 id=892 data-nosnippet>892</a>) -&gt; ObjRef {
-<a href=#893 id=893 data-nosnippet>893</a>    <span class="kw">let </span>class = interp.object_model().stack_frame;
+<a href=#893 id=893 data-nosnippet>893</a>    <span class="kw">let </span>class = interp.object_model().held.stack_frame;
 <a href=#894 id=894 data-nosnippet>894</a>    <span class="kw">let </span>object = interp.native_instance(class);
 <a href=#895 id=895 data-nosnippet>895</a>    <span class="kw">let </span>held = interp
 <a href=#896 id=896 data-nosnippet>896</a>        .heap

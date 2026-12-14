@@ -77,7 +77,7 @@
 <a href=#77 id=77 data-nosnippet>77</a>/// which the walk reads directly.
 <a href=#78 id=78 data-nosnippet>78</a></span><span class="kw">fn </span>is_supplier(interp: <span class="kw-2">&amp;mut </span>Interp, value: ObjRef) -&gt; bool {
 <a href=#79 id=79 data-nosnippet>79</a>    <span class="kw">let </span>class = interp.class_of_value(value);
-<a href=#80 id=80 data-nosnippet>80</a>    <span class="kw">let </span>wanted = interp.object_model().supplier;
+<a href=#80 id=80 data-nosnippet>80</a>    <span class="kw">let </span>wanted = interp.object_model().held.supplier;
 <a href=#81 id=81 data-nosnippet>81</a>    class.is_some_and(|class| interp.classes().is_a(class, wanted))
 <a href=#82 id=82 data-nosnippet>82</a>}
 </code></pre></div></section></main></body></html>

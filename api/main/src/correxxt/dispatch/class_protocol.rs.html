@@ -327,7 +327,7 @@
 <a href=#327 id=327 data-nosnippet>327</a><span class="doccomment">/// The array that holds the slots of `value`: the store behind an instance of
 <a href=#328 id=328 data-nosnippet>328</a>/// an `Array` subclass, and `value` itself for anything else.
 <a href=#329 id=329 data-nosnippet>329</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>array_store(interp: <span class="kw-2">&amp;mut </span>Interp, value: ObjRef) -&gt; ObjRef {
-<a href=#330 id=330 data-nosnippet>330</a>    <span class="kw">let </span>plain_array = interp.object_model().array;
+<a href=#330 id=330 data-nosnippet>330</a>    <span class="kw">let </span>plain_array = interp.object_model().held.array;
 <a href=#331 id=331 data-nosnippet>331</a>    <span class="kw">let </span>is_array = interp
 <a href=#332 id=332 data-nosnippet>332</a>        .class_of_value(value)
 <a href=#333 id=333 data-nosnippet>333</a>        .is_some_and(|held| interp.classes().is_a(held, plain_array));
@@ -650,7 +650,7 @@
 <a href=#650 id=650 data-nosnippet>650</a>    // receiver for its metaclass: `Class` for `Class~new`, and `Singleton` for
 <a href=#651 id=651 data-nosnippet>651</a>    // `Singleton~new` (r[class.singleton.new.direct]).
 <a href=#652 id=652 data-nosnippet>652</a>    </span><span class="kw">let </span>metaclass = class;
-<a href=#653 id=653 data-nosnippet>653</a>    <span class="kw">let </span>root = interp.object_model().object;
+<a href=#653 id=653 data-nosnippet>653</a>    <span class="kw">let </span>root = interp.object_model().held.object;
 <a href=#654 id=654 data-nosnippet>654</a>    <span class="kw">let </span>id = interp.mint_class();
 <a href=#655 id=655 data-nosnippet>655</a>    interp.classes().define_cloned_class(
 <a href=#656 id=656 data-nosnippet>656</a>        id,
@@ -823,8 +823,8 @@
 <a href=#823 id=823 data-nosnippet>823</a><span class="doccomment">/// Whether `metaclass`'s `NEW` is `Class`'s own and its instances take
 <a href=#824 id=824 data-nosnippet>824</a>/// `Object`'s `INIT`, so the `INIT` `Class~new` sends does nothing.
 <a href=#825 id=825 data-nosnippet>825</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>builds_in_place(interp: <span class="kw-2">&amp;mut </span>Interp, metaclass: ObjRef) -&gt; bool {
-<a href=#826 id=826 data-nosnippet>826</a>    <span class="kw">let </span>modelled = interp.object_model().metaclass;
-<a href=#827 id=827 data-nosnippet>827</a>    <span class="kw">let </span>object = interp.object_model().object;
+<a href=#826 id=826 data-nosnippet>826</a>    <span class="kw">let </span>modelled = interp.object_model().held.metaclass;
+<a href=#827 id=827 data-nosnippet>827</a>    <span class="kw">let </span>object = interp.object_model().held.object;
 <a href=#828 id=828 data-nosnippet>828</a>    <span class="kw">let </span>classes = interp.classes();
 <a href=#829 id=829 data-nosnippet>829</a>    classes
 <a href=#830 id=830 data-nosnippet>830</a>        .lookup_class_method(metaclass, <span class="string">"NEW"</span>)
