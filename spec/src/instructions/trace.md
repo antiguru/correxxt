@@ -2041,8 +2041,9 @@ A destination that refuses a line `PARSE` traces while it assigns raises the
 condition before the next target is assigned. A refused `VAR` keyword line
 or line of the source string stops it before any target; a refused `>=>` or
 `>>>` line of a target keeps that target's assignment; a refused `>.>` line
-of a placeholder stops it before the next target. This is separate from
-refusal of the [`VALUE` keyword
+of a placeholder stops it before the next target; a refused line of a
+pattern stops it before the targets to the pattern's left. This is separate
+from refusal of the [`VALUE` keyword
 line](r:instr.trace.result.parse-value.refused), which comes before the
 string conversion.
 
@@ -2095,6 +2096,31 @@ exit
 ```output
        >>>   "a b"
 caught 93.900 oldx
+```
+
+```rexx
+d = ','
+x = 'oldx'
+y = 'oldy'
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+parse value 'a,b' with x (d) y
+exit
+caught: trace off
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x y
+exit
+::class sink
+::method lineout
+ use arg line
+ if pos('>>>', line) > 0 & pos('","', line) > 0 then raise syntax 93.900
+ return 0
+```
+
+```output
+       >>>   ","
+caught 93.900 oldx oldy
 ```
 
 ```rexx

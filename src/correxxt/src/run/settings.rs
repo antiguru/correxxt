@@ -548,10 +548,11 @@ impl Interp {
         // VALUE` clause.
         let mut text = self.take_result_buffer();
         text.extend_from_slice(&self.to_text(value));
-        self.trace_result(self.activity.clause_state.current_value_indent, &text);
         // A refused `>>>` line stops the clause before the environment
         // changes: measured, `ADDRESS()` still answers the old one.
-        if let Err(failure) = self.raise_refused_trace() {
+        if let Err(failure) =
+            self.trace_result_before_effect(self.activity.clause_state.current_value_indent, &text)
+        {
             self.give_result_buffer(text);
             return Err(failure);
         }
@@ -711,11 +712,6 @@ impl Interp {
             keyword,
             text,
         );
-        if !self.activity.pending_traps.is_empty()
-            && let Some(failure) = self.take_trace_failure()
-        {
-            return Err(failure);
-        }
-        Ok(())
+        self.raise_refused_trace()
     }
 }

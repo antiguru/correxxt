@@ -627,6 +627,9 @@ impl Interp {
                 continue;
             };
             self.apply_trigger(code, regions, trigger, &source, &mut cursor, indent)?;
+            // A refused line of the pattern stops the clause before the
+            // targets to its left are assigned.
+            self.raise_refused_trace()?;
             self.assign_targets(code, regions, trigger, &source, &mut cursor, indent)?;
         }
         // Only on the way out through the bottom: a template that leaves
