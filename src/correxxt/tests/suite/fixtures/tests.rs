@@ -1,5 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsString;
 use std::fs;
+use std::os::unix::ffi::OsStringExt as _;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -198,6 +200,36 @@ fn the_crate_side_finds_its_own_rexx_and_rexxc() {
     assert!(check_path("/usr/bin:/bin", &bin).is_err());
     fs::remove_file(bin.join("rexxc")).expect("the crate's rexxc");
     assert!(check_path(&path, &bin).is_err(), "no rexxc in the bin");
+    fs::remove_dir_all(run.parent().expect("a parent")).expect("cannot remove the run");
+}
+
+#[test]
+fn the_crate_side_loads_a_package_that_requires_its_own_directory() {
+    let run = scratch_run("package-directory");
+    fs::create_dir_all(&run).expect("the run directory");
+    let bin = crate_bin(&run);
+    let program = run.join("requires-parser.rex");
+    fs::write(&program, "say .Rexx.Parser~id\n::requires 'parser.cls'\n").expect("the program");
+    let output = std::process::Command::new(bin.join("rexx"))
+        .arg(&program)
+        .current_dir(&run)
+        .env_clear()
+        .envs(
+            crate_side_environment(&run)
+                .into_iter()
+                .map(|(name, value)| (OsString::from_vec(name), OsString::from_vec(value))),
+        )
+        .env("REXX_API_DIR", run.join("api"))
+        .output()
+        .expect("the crate's rexx runs");
+    assert_eq!(
+        (
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+            output.status.code()
+        ),
+        ("REXX.PARSER\n".to_string(), String::new(), Some(0))
+    );
     fs::remove_dir_all(run.parent().expect("a parent")).expect("cannot remove the run");
 }
 

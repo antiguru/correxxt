@@ -806,12 +806,12 @@ impl<'a> Inst<'a> {
             }
             KW_RAISE => {
                 self.next_real();
-                let raise = self.raise(&RAISE_CODES)?;
+                let raise = self.raise(&RAISE_CODES, block)?;
                 Ok(self.finish(cursor, InstructionKind::Raise(Box::new(raise))))
             }
             KW_THROW => {
                 self.next_real();
-                let throw = self.raise(&THROW_CODES)?;
+                let throw = self.raise(&THROW_CODES, block)?;
                 self.ctx.note_level(RequiredLanguageLevel::V6_07);
                 Ok(self.finish(cursor, InstructionKind::Throw(Box::new(throw))))
             }
@@ -1119,8 +1119,9 @@ impl<'a> Inst<'a> {
     }
 
     /// A condition name, then the options: RAISE's five, or THROW's three,
-    /// with `codes` naming the errors that differ between the two.
-    fn raise(&mut self, codes: &RaiseCodes) -> Result<Raise, ParseError> {
+    /// with `codes` naming the errors that differ between the two. `block`
+    /// is the body the instruction stands in.
+    fn raise(&mut self, codes: &RaiseCodes, block: &Block) -> Result<Raise, ParseError> {
         // Measured as 20.914 for a bare `raise`, 20.937 for a bare `throw`.
         let Some(token) = self.next_real() else {
             return Err(self.error(codes.no_condition, []));
@@ -1219,6 +1220,7 @@ impl<'a> Inst<'a> {
                     if raise.result.is_some() {
                         return Err(self.error(E25_911, []));
                     }
+                    block.raise_result_in_finally(self.clause_byte)?;
                     let value = parse_constant_expression(self.ctx, &mut self.cursor)?;
                     raise.result = Some(RaiseResult {
                         exit: index == SUB_EXIT,

@@ -712,13 +712,27 @@ impl<'a> Block<'a> {
             .kind
             .keyword()
             .expect("each of these instructions has a keyword");
+        Err(self.finally_left(at, keyword, instruction.clause_span.start))
+    }
+
+    /// 99.951 for a RAISE at `byte` whose RETURN or EXIT option has just been
+    /// read, where the RAISE stands inside a FINALLY clause. The fault is
+    /// found at the option's keyword, before its value is parsed, so a
+    /// malformed value does not hide it (`r[instr.finally.static]`; which of
+    /// the two faults is reported is `r[conv.error.precedence]`'s choice).
+    pub(crate) fn raise_result_in_finally(&self, byte: usize) -> Result<(), ParseError> {
+        match self.open_finally.last() {
+            Some(&at) => Err(self.finally_left(at, "RAISE", byte)),
+            None => Ok(()),
+        }
+    }
+
+    /// 99.951 for the instruction `keyword` at `byte`, naming the line of the
+    /// FINALLY clause that the control entry `at` stands for.
+    fn finally_left(&self, at: usize, keyword: &str, byte: usize) -> ParseError {
         let finally = self.control[at].index();
         let line = self.line_insert(self.instructions[finally].clause_span.start);
-        Err(ParseError::raise(
-            E99_951,
-            instruction.clause_span.start,
-            [keyword.as_bytes().to_vec(), line],
-        ))
+        ParseError::raise(E99_951, byte, [keyword.as_bytes().to_vec(), line])
     }
 
     /// The label a LEAVE or ITERATE with a name selects the block `frame`
