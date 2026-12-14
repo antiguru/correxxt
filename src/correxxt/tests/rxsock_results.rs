@@ -168,8 +168,8 @@ fn sockgethostid_answers_for_the_current_interfaces() {
                 })
                 .collect();
             addresses
-                .split_last()
-                .and_then(|(_, candidates)| candidates.iter().find(|ip| !ip.is_loopback()))
+                .iter()
+                .find(|ip| !ip.is_loopback())
                 .map_or_else(|| "SYNTAX 40.1".to_owned(), |address| address.to_string())
         }
     };
