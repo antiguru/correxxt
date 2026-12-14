@@ -2966,6 +2966,7 @@ fn a_held_native_class_is_the_class_the_registry_finds_for_its_id() {
         "Directory",
         "StringTable",
         "Table",
+        "RexxContext",
         "Message",
         "VariableReference",
         "Stem",

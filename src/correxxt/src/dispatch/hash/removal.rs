@@ -110,9 +110,15 @@ pub(super) fn take_merged(
     index: ObjRef,
     removal: Removal,
 ) -> Result<Option<ObjRef>, Failure> {
-    if method_store(interp, receiver)?.is_none() && unknown_method(interp, receiver).is_none() {
+    let alone = contents_alone(interp, receiver);
+    if alone.is_some()
+        || method_store(interp, receiver)?.is_none() && unknown_method(interp, receiver).is_none()
+    {
         interp.bump_route_generation();
-        let (store, found) = probe(interp, receiver, index)?;
+        let (store, found) = match alone {
+            Some(store) => probe_in(interp, receiver, CONTENTS, store, index)?,
+            None => probe(interp, receiver, index)?,
+        };
         let Some(position) = found.found() else {
             return Ok(None);
         };

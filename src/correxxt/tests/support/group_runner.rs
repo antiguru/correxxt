@@ -72,6 +72,12 @@ const TIMINGS: &[&str] = &[
 /// The detail headers whose rest of line is a timestamp.
 const STAMPED: &[&str] = &["[failure] ", "[error] "];
 
+/// Whether `line` opens a `-V 2` failure or error block: one of the
+/// [`STAMPED`] headers.
+pub fn opens_detail(line: &str) -> bool {
+    STAMPED.iter().any(|header| line.starts_with(header))
+}
+
 /// How the crate's side schedules activities.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SwitchMode {
@@ -974,7 +980,7 @@ pub fn failing(run: &Run) -> Vec<String> {
     let mut names = Vec::new();
     let mut detail = false;
     for line in text.lines() {
-        if line.starts_with("[failure] ") || line.starts_with("[error] ") {
+        if opens_detail(line) {
             detail = true;
         } else if let Some(name) = line.trim_start().strip_prefix("Test:").filter(|_| detail) {
             names.push(name.trim().to_string());

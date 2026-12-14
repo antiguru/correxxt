@@ -692,6 +692,10 @@ jobs:
       - name: Cargo nextest (full standalone)
         if: github.event_name != 'pull_request'
         run: cargo nextest run --locked --workspace --profile standalone
+      - name: The jit feature compiles nothing on a 32-bit host
+        # Cranelift has no 32-bit x86 backend, so every loop runs on the driver
+        # (`docs/user-guide.md`). The JIT's other tests expect loops to compile.
+        run: cargo test --locked -p correxxt --features jit --lib -- a_32_bit_host_compiles_nothing
 
   # macOS: every target built, linked and linted on Apple's toolchain, on a checkout without the
   # submodule. Code that only one host compiles (`cfg`) is checked by this job and `clippy`
@@ -752,12 +756,12 @@ jobs:
   test:
     name: cargo test # the name branch protection requires; keep it
     if: always()
-    needs: [shard, upstream-tier, msrv-standalone, spec-oracle, attached-stress, bsf4oorexx, doctest, pinning, packaging, upstream-interface, clippy, fmt, jit, macos-build, i686-check, i686]
+    needs: [shard, upstream-tier, msrv-standalone, spec-oracle, attached-stress, bsf4oorexx, doctest, pinning, packaging, upstream-interface, clippy, fmt, jit, jit-eager, macos-build, i686-check, i686]
     runs-on: ubuntu-26.04
     steps:
       - name: Every test job succeeded
         run: |
-          echo "shards: ${{ needs.shard.result }}, upstream tier: ${{ needs.upstream-tier.result }}, msrv standalone: ${{ needs.msrv-standalone.result }}, spec oracle: ${{ needs.spec-oracle.result }}, attached stress: ${{ needs.attached-stress.result }}, bsf4oorexx: ${{ needs.bsf4oorexx.result }}, doc tests: ${{ needs.doctest.result }}, pinning: ${{ needs.pinning.result }}, packaging: ${{ needs.packaging.result }}, upstream interface: ${{ needs.upstream-interface.result }}, clippy: ${{ needs.clippy.result }}, fmt: ${{ needs.fmt.result }}, jit: ${{ needs.jit.result }}, macOS build: ${{ needs.macos-build.result }}, i686 check: ${{ needs.i686-check.result }}, i686: ${{ needs.i686.result }}"
+          echo "shards: ${{ needs.shard.result }}, upstream tier: ${{ needs.upstream-tier.result }}, msrv standalone: ${{ needs.msrv-standalone.result }}, spec oracle: ${{ needs.spec-oracle.result }}, attached stress: ${{ needs.attached-stress.result }}, bsf4oorexx: ${{ needs.bsf4oorexx.result }}, doc tests: ${{ needs.doctest.result }}, pinning: ${{ needs.pinning.result }}, packaging: ${{ needs.packaging.result }}, upstream interface: ${{ needs.upstream-interface.result }}, clippy: ${{ needs.clippy.result }}, fmt: ${{ needs.fmt.result }}, jit: ${{ needs.jit.result }}, jit eager: ${{ needs.jit-eager.result }}, macOS build: ${{ needs.macos-build.result }}, i686 check: ${{ needs.i686-check.result }}, i686: ${{ needs.i686.result }}"
           test "${{ needs.shard.result }}" = success
           test "${{ needs.upstream-tier.result }}" = success
           test "${{ needs.msrv-standalone.result }}" = success
@@ -771,6 +775,7 @@ jobs:
           test "${{ needs.clippy.result }}" = success
           test "${{ needs.fmt.result }}" = success
           test "${{ needs.jit.result }}" = success
+          test "${{ needs.jit-eager.result }}" = success
           test "${{ needs.macos-build.result }}" = success
           test "${{ needs.i686-check.result }}" = success
           test "${{ needs.i686.result }}" = success
@@ -801,6 +806,48 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets --features correxxt/jit -- -D warnings
       - name: JIT tests, debug
         run: cargo test --locked -p correxxt --features jit --lib -- jit
+
+  # Every loop compiled at its first pass (`--cfg jit_eager`), so that the specification's
+  # examples and the differential corpus, whose loops seldom reach the JIT's threshold, check that
+  # compiled code prints what the interpreter prints. Debug, as in the `jit` job, so the Cranelift
+  # verifier and the JIT's debug checks run on every loop compiled. The corpus runs in gate mode,
+  # against the oracle, under `cargo test` as the gate does. The JIT's own tests are left out:
+  # they expect the real threshold.
+  jit-eager:
+    name: spec and corpus with every loop compiled
+    needs: [third-party]
+    runs-on: ubuntu-26.04
+    env:
+      # See the gate workflow.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache-key: jit-eager
+          # The action's default, `-D warnings`, with the cfg; it sets `RUSTFLAGS` itself, so
+          # the cfg is given here and not in the job's environment.
+          rustflags: -D warnings --cfg jit_eager
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            third_party/oracle
+            build
+            ootest
+            oodocs
+          key: ${{ needs.third-party.outputs.key }}
+          fail-on-cache-miss: true
+      - name: The build compiles every loop
+        # The spec examples and the corpus pass without the JIT too: this fails if the cfg did
+        # not reach the crate.
+        run: cargo test --locked -p correxxt --features jit --lib -- --ignored --exact ir::drive::jit_host::tests::a_short_loop_compiles_under_jit_eager
+      - name: Spec examples and corpus, every loop compiled
+        env:
+          REXX_CORPUS_GATE: "1"
+        run: cargo test --locked -p correxxt --features jit --test spec --test corpus
 
   fmt:
     name: Cargo fmt

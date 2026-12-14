@@ -24,6 +24,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The JIT's cases on Windows x64, where Cranelift's generated code calls the host's helpers
+  # with the Windows calling convention; the `jit` job of `test.yml` runs them as tests on x86-64
+  # Linux. The library's tests do not build on Windows, so the cases run through a `rexx.exe`
+  # built with the feature, which also runs the script that checks them (`ci/jit-cases.rex`).
+  # Debug, so the Cranelift verifier runs on every loop compiled.
+  jit:
+    name: Windows jit tests
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache: false
+      - name: Build rexx.exe with jit
+        run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx --features correxxt/jit
+      - name: JIT cases, debug
+        shell: pwsh
+        run: |
+          $rexx = (Resolve-Path target/debug/rexx.exe).Path
+          $work = Join-Path $env:RUNNER_TEMP 'jit-cases'
+          New-Item -ItemType Directory -Path $work | Out-Null
+          & $rexx ci/jit-cases.rex $rexx $work src/correxxt/src/ir/drive/jit_cases/run src/correxxt/src/ir/drive/jit_cases/catch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
   api-libraries:
     name: Windows interpreter and library tests
     runs-on: windows-2025

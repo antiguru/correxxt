@@ -2074,3 +2074,29 @@ queued, say and set) ended with rc 0, 1 run each.
 This crate raises `SYNTAX 98.907` naming `RexxQueue`
 (`r[class.rexxqueue.deviation.206]`, `r[class.object.deviation.206]`). Cause
 not investigated; no upstream ticket.
+
+## 77. The thread interface's supplier members given the supplier a stream answers
+
+    call lineout 'lines.txt', 'one'
+    call lineout 'lines.txt'
+    p = .stream~new('lines.txt')~supplier
+    say p~available p~item
+    say .T~new~avail(p)
+    ::class T
+    ::method avail external "LIBRARY orxmethod TestSupplierAvailable"
+
+Effect: SIGSEGV, rc 139, 3 of 3 at r13878 from a fresh directory under the
+standard wrapper's `ulimit -v` and `timeout 20`, with `LD_LIBRARY_PATH` naming
+the oracle's library directory, where its `liborxmethod.so` is. The build is a
+git-submodule build, whose `rexx -v` reports `5.3.0 r0`. It writes `1 one`
+first, so the supplier's own methods answer; the crash is in the member. The
+same run with `TestSupplierIndex` in place of `TestSupplierAvailable` crashed
+too, 1 of 1 under the same wrapper. Outside it, under `ulimit -v 8000000` and
+`timeout 30`, so did one with the supplier of a program's subclass of `Stream`,
+and one with a program's subclass of `StreamSupplier` whose `init` never ran,
+1 of 1 each.
+
+This crate runs the supplier's own library methods (`r[native.threads.members]`);
+the test `a_library_method_a_supplier_member_runs_sends_its_messages_by_ordinary_lookup`
+in `tests/attached_threads.rs` pins what they answer. Cause not investigated; no
+upstream ticket.

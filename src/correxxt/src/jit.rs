@@ -32,8 +32,11 @@
 //!    sets from `RootSet::top_window` after every bracketed call into the host
 //!    and which nothing but a call into the host can invalidate; a null window
 //!    is never dereferenced. It writes a slot only as `VarSlot::of` would. The
-//!    unbracketed calls change nothing [`Host::leave`] reads:
-//!    [`Host::push_arg`] appends to the argument stack and touches no frame,
+//!    unbracketed calls change nothing [`Host::leave`] reads but the one
+//!    `push_arg_helper` writes itself: [`Host::push_arg`] appends to the
+//!    argument stack and touches no frame, and a stack with a value on it is
+//!    not steady, so the helper clears `Native::steady` as [`Host::leave`]
+//!    would;
 //!    [`Host::quiet_builtin`] runs a builtin that changes nothing but the
 //!    heap, given arguments that run no Rexx code (`crate::builtin::quiet`),
 //!    and [`Host::quiet_compound`] reads or writes a compound variable whose
@@ -106,7 +109,8 @@ pub(crate) trait Host {
     fn release(&mut self) -> u32;
     /// `Op::PushArg`: register `src`, or an omitted argument, onto the
     /// argument stack. Reads nothing the block holds and changes nothing it
-    /// does, so it is called with no bracket.
+    /// does but whether the interpreter is steady, which its helper clears,
+    /// so it is called with no bracket.
     fn push_arg(&mut self, src: u16);
     /// Whether the block's slot window is still the running frame's: what
     /// [`Host::leave`] would set it to.
@@ -517,6 +521,11 @@ fn run_op<const HAND_BACK: bool>(ctx: &mut Ctx<'_>, clause: u32, pc: u32) -> u32
 extern "C" fn push_arg_helper(ctx: *mut Ctx<'_>, src: u32) -> u32 {
     guarded(ctx, |ctx| {
         ctx.host.push_arg(u16::cast_truncate(src));
+        // A pending argument is not steady (`Driven::steady`): the block says
+        // so, as `Host::leave` would, until the call that takes the argument,
+        // which is bracketed, refreshes it. A quiet builtin's check of the
+        // whole block between the two would otherwise find it changed.
+        ctx.native.steady = 0;
         debug_assert!(
             ctx.host.window_holds(&ctx.native),
             "a push onto the argument stack moved the slot window"

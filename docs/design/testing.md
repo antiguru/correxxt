@@ -105,7 +105,10 @@ fresh copy with its own API service.
 * ooRexx's results are reported beside correxxt's and never gate.
 * The `suite` job of `.github/workflows/gate.yml` runs the gate nightly, and on a pull request
   that changes that workflow or the pinned ooRexx and ooTest trees. It uploads `target/suite/` as
-  the `suite-gate` artifact.
+  the `suite-gate` artifact. When the gate fails, the job's log lists each red group's line of
+  `verdicts.tsv` and prints `failures.txt`: the failure and error blocks of each side's `-V 2`
+  output for every red group, at most 25 blocks a side and 40 lines a block, so that why a group
+  is red can be read without the artifact.
 
 ## Generate a conformance summary
 
@@ -208,7 +211,12 @@ tests compile or run. The oracle tier runs or loads the built ooRexx, `third_par
   the oracle build. The `ci` profile still runs every test in one go. The `spec-oracle` job runs
   the specification's examples on the oracle, and the `pinning` job runs the pinning reports. The `jit` job builds the `jit` feature, runs
   clippy with it, and runs the JIT's own tests in debug, where the Cranelift verifier checks every
-  loop compiled.
+  loop compiled. The `jit-eager` job builds it with `--cfg jit_eager`, which compiles every loop
+  at its first pass and skips the cost gate and retirement, and runs the specification's examples
+  and the corpus in gate mode, so that loops too short to reach the threshold run compiled too.
+  macOS nightly runs the JIT's own tests on AArch64. The Windows checks, where the library's
+  tests do not build, run the JIT's cases through a `rexx.exe` built with the feature
+  (`ci/jit-cases.rex`). The i686 job checks that on 32-bit x86 the feature compiles nothing.
 * The `upstream-interface` CI job needs the submodule and no oracle. It checks the generated
   tables against the pinned sources, the internal routine names, the ABI dump against the pinned
   headers, and the names of `include/` against them.

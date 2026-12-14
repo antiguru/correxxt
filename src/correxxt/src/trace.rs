@@ -244,11 +244,7 @@ impl Interp {
     ) -> Result<(), Failure> {
         if self.traced_mode().results {
             self.trace_result_line(indent, value);
-            if !self.activity.pending_traps.is_empty()
-                && let Some(failure) = self.take_trace_failure()
-            {
-                return Err(failure);
-            }
+            return self.raise_refused_trace();
         }
         Ok(())
     }

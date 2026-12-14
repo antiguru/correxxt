@@ -43,7 +43,7 @@ pub(in crate::dispatch) fn new_supplier(
     items: ObjRef,
     indexes: ObjRef,
 ) -> Result<ObjRef, Failure> {
-    let class = interp.object_model().supplier;
+    let class = interp.object_model().held.supplier;
     let object = new_instance(interp, class)?;
     interp.roots.activity_mut().push_temp(object);
     store_supplier(interp, object, items, indexes, 0);
@@ -57,7 +57,7 @@ fn store_supplier(
     indexes: ObjRef,
     position: usize,
 ) {
-    let scope = interp.object_model().supplier;
+    let scope = interp.object_model().held.supplier;
     let position = interp.counted(position);
     let [items_name, indexes_name, position_name] = interp.supplier_names.0.clone();
     interp.set_pool_variables(
@@ -73,7 +73,7 @@ fn store_supplier(
 
 /// Moves the supplier to `position`, leaving its arrays bound as they are.
 fn store_position(interp: &mut Interp, receiver: ObjRef, position: usize) {
-    let scope = interp.object_model().supplier;
+    let scope = interp.object_model().held.supplier;
     let position = interp.counted(position);
     let name = Rc::clone(&interp.supplier_names.0[2]);
     interp.set_pool_variable_shared(receiver, scope, &name, position);
@@ -101,7 +101,7 @@ fn supplier_state(
     interp: &mut Interp,
     receiver: ObjRef,
 ) -> Result<(ObjRef, ObjRef, usize), Failure> {
-    let scope = interp.object_model().supplier;
+    let scope = interp.object_model().held.supplier;
     let found = match shared_state(interp, receiver, scope) {
         Some([items, indexes, position]) => (Some(items), Some(indexes), Some(position)),
         None => (
@@ -264,7 +264,7 @@ fn native_supplier_init(
         sides.push(supplier_array(interp, value)?);
     }
     store_supplier(interp, receiver, sides[0], sides[1], 0);
-    let scope = interp.object_model().supplier;
+    let scope = interp.object_model().held.supplier;
     interp.set_pool_variable(receiver, scope, SUPPLIER_COLLECTED, ObjRef::NIL);
     Ok(None)
 }
@@ -281,7 +281,7 @@ pub(in crate::dispatch) fn collected(
     receiver: ObjRef,
     args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let scope = interp.object_model().supplier;
+    let scope = interp.object_model().held.supplier;
     match args.first().copied().flatten() {
         Some(pair) => {
             interp.set_pool_variable(receiver, scope, SUPPLIER_COLLECTED, pair);

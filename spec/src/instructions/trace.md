@@ -4,7 +4,7 @@ kind: instruction
 syntax: "TRACE [setting | VALUE expression | (expression)]"
 ansi: "6.3.2.85, 8.3.26"
 rexxref: "Keyword Instructions > TRACE; Keyword Instructions > TRACE > The Format of Trace Output"
-deviations: [0, 7, 50]
+deviations: [0, 7]
 ---
 
 # TRACE
@@ -2004,14 +2004,10 @@ say n 'clause lines'
 4 clause lines
 ```
 
-r[instr.trace.deviation.50]
-When an `ADDRESS VALUE` result line is refused, correxxt changes its active
-environment before raising the condition; ooRexx keeps the old one. When
-a parse target's result line is refused, correxxt assigns later targets
-before raising the condition; ooRexx stops after the target whose line
-was refused. This is separate from refusal of the [`VALUE` keyword
-line](r:instr.trace.result.parse-value.refused), which prevents all
-template assignments on both interpreters.
+r[instr.trace.result.address-value.refused]
+A destination that refuses the result line of `ADDRESS VALUE`, or of
+`ADDRESS (expression)`, raises the condition before the active environment
+changes: `ADDRESS()` still answers the environment the clause began with.
 
 ```rexx
 x = 'oldx'
@@ -2037,8 +2033,19 @@ exit
 
 ```output
        >>>   "FOO"
-caught 93.900 FOO oldx oldy
+caught 93.900 BAR oldx oldy
 ```
+
+r[instr.trace.result.parse.refused]
+A destination that refuses a line `PARSE` traces while it assigns raises the
+condition before the next target is assigned. A refused `VAR` keyword line
+or line of the source string stops it before any target; a refused `>=>` or
+`>>>` line of a target keeps that target's assignment; a refused `>.>` line
+of a placeholder stops it before the next target; a refused line of a
+pattern stops it before the targets to the pattern's left. This is separate
+from refusal of the [`VALUE` keyword
+line](r:instr.trace.result.parse-value.refused), which comes before the
+string conversion.
 
 ```rexx
 x = 'oldx'
@@ -2064,5 +2071,78 @@ exit
 
 ```output
        >>>   "a"
-caught 93.900 BAR a b
+caught 93.900 BAR a oldy
+```
+
+```rexx
+s = 'a b'
+x = 'oldx'
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+parse var s x .
+exit
+caught: trace off
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x
+exit
+::class sink
+::method lineout
+ use arg line
+ if pos('>>>', line) > 0 & pos('"a b"', line) > 0 then raise syntax 93.900
+ return 0
+```
+
+```output
+       >>>   "a b"
+caught 93.900 oldx
+```
+
+```rexx
+d = ','
+x = 'oldx'
+y = 'oldy'
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+parse value 'a,b' with x (d) y
+exit
+caught: trace off
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x y
+exit
+::class sink
+::method lineout
+ use arg line
+ if pos('>>>', line) > 0 & pos('","', line) > 0 then raise syntax 93.900
+ return 0
+```
+
+```output
+       >>>   ","
+caught 93.900 oldx oldy
+```
+
+```rexx
+x = 'oldx'
+z = 'oldz'
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace i
+parse value 'a b c' with x . z
+exit
+caught: trace off
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x z
+exit
+::class sink
+::method lineout
+ use arg line
+ if pos('>.>', line) > 0 then raise syntax 93.900
+ return 0
+```
+
+```output
+       >.>   "b"
+caught 93.900 a oldz
 ```

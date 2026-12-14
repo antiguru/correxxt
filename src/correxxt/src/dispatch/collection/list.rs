@@ -45,7 +45,7 @@ const PREV: usize = 2;
 
 /// The `List` class, which is the scope the chain is bound under.
 fn list_scope(interp: &mut Interp) -> ObjRef {
-    interp.object_model().list
+    interp.object_model().held.list
 }
 
 /// A link or a count as the inline integer the chain stores.

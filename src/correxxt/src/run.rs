@@ -4341,8 +4341,9 @@ impl Interp {
         }
         // The program's own close replaces the error it ends on, but not a program that a
         // caller ran (by `CALL`, a function call or `::REQUIRES`), whose error goes back to
-        // its caller (`r[env.security.stream.close]`). A run abandoned at its deadline
-        // reached no error.
+        // its caller (`r[env.security.stream.close]`). Such a program borrows its caller's
+        // table where a program or method lies below it (#1615), so it closes one here only
+        // where it owns the table itself. A run abandoned at its deadline reached no error.
         let failure_stands = kept
             || matches!(ended, Err(Failure::Deadline | Failure::Slice))
             || (self.activation().entry == Entry::TopLevel

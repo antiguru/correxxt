@@ -758,6 +758,20 @@ pub(super) fn leading_contents(interp: &mut Interp, receiver: ObjRef) -> Option<
     shared_run(pools.leading::<5>(scope)?, &interp.hash_names.contents)
 }
 
+/// The contents' store, when its five entries are all the hash scope binds:
+/// a receiver with no method table and no unknown method, as [`read_parts`]
+/// would find it, without that pass over the pool. `None` says only that this
+/// check could not tell.
+#[inline]
+pub(super) fn contents_alone(interp: &mut Interp, receiver: ObjRef) -> Option<Store> {
+    let scope = hash_scope(interp);
+    let Some(Body::Instance { pools, .. }) = interp.heap.get(receiver).map(|object| &object.body)
+    else {
+        return None;
+    };
+    shared_run(pools.only::<5>(scope)?, &interp.hash_names.contents)?.store()
+}
+
 /// One half's entries, when `entries` starts with that half's shared
 /// names in [`install_store`]'s order. A pool binds a name once, so what this
 /// finds is what the byte-by-byte reading would.
@@ -1294,7 +1308,11 @@ pub(super) fn insert(
 ) -> Result<(), Failure> {
     // A put replaces any method of the same name. Measured: `setMethod('M',
     // 'return 2')` then `d['M'] = 5` answers 5, and `unsetMethod('M')`
-    // afterwards still answers 5.
+    // afterwards still answers 5. A receiver whose pool holds the contents
+    // alone has no method to replace.
+    if let Some(store) = contents_alone(interp, receiver) {
+        return insert_into(interp, receiver, CONTENTS, store, index, item);
+    }
     if method_store(interp, receiver)?.is_some() {
         take_in(interp, receiver, METHODS, index)?;
     }
@@ -1309,9 +1327,21 @@ pub(super) fn insert_in(
     index: ObjRef,
     item: Option<ObjRef>,
 ) -> Result<(), Failure> {
+    let store = store_in(interp, receiver, half)?;
+    insert_into(interp, receiver, half, store, index, item)
+}
+
+/// [`insert_in`] into a store the caller has already read.
+fn insert_into(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    half: Half,
+    store: Store,
+    index: ObjRef,
+    item: Option<ObjRef>,
+) -> Result<(), Failure> {
     // `.local['OUTPUT'] = x` moves a route's far end.
     interp.bump_route_generation();
-    let store = store_in(interp, receiver, half)?;
     let (store, found) = probe_in(interp, receiver, half, store, index)?;
     let place = match found.at {
         Ok(position) => {

@@ -724,14 +724,27 @@ impl Surface for Interp {
             self.hold_native_condition(raised.into());
             return None;
         };
+        // The table the install's prologues leave is the program's alone: one
+        // a failed install left, or an earlier call's, is dropped (#1615).
+        let outermost = self.nothing_below(0);
+        if outermost {
+            self.activity.outer_streams = None;
+        }
         let routine = self.new_file_executable(&path, true, None, true);
-        let routine = self.held(routine)?;
-        self.roots.activity_mut().push_temp(routine);
-        let (program, directive) = self.executable_sources.get(&routine)?.routine?;
-        let installed = crate::InstalledRoutine { program, directive };
+        let routine = self.held(routine);
         let answered =
-            self.on_api_base(|interp| interp.run_routine_as_program(installed, arguments.to_vec()));
-        self.held(answered).flatten()
+            routine.and_then(|routine| {
+                self.roots.activity_mut().push_temp(routine);
+                let (program, directive) = self.executable_sources.get(&routine)?.routine?;
+                let installed = crate::InstalledRoutine { program, directive };
+                Some(self.on_api_base(|interp| {
+                    interp.run_routine_as_program(installed, arguments.to_vec())
+                }))
+            });
+        if outermost {
+            self.activity.outer_streams = None;
+        }
+        self.held(answered?).flatten()
     }
 
     fn call_routine(&mut self, routine: ObjRef, arguments: Option<ObjRef>) -> Option<ObjRef> {
@@ -1182,7 +1195,7 @@ impl Interp {
             return None;
         }
         let owner = frame.owner;
-        let scope = self.object_model().object;
+        let scope = self.object_model().held.object;
         match self.pools_of(owner).and_then(|pools| pools.get(scope, b"")) {
             Some(table) => self.array_slots_of(table),
             None => Some(Vec::new()),
@@ -1192,7 +1205,7 @@ impl Interp {
     /// Replaces [`Interp::object_memory`]'s buffers.
     fn set_object_memory(&mut self, buffers: Vec<Option<ObjRef>>) -> Option<()> {
         let owner = self.native_frame().owner;
-        let scope = self.object_model().object;
+        let scope = self.object_model().held.object;
         let table = Surface::new_array(self, &buffers);
         self.roots.activity_mut().push_temp(table);
         self.set_pool_variable(owner, scope, b"", table);

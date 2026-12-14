@@ -711,12 +711,7 @@ impl Interp {
         // A refused header line stops setup before the next expression
         // or the initial control binding. A COUNTER reset has already
         // stored zero, but the rest of its header must not run either.
-        if !self.activity.pending_traps.is_empty()
-            && let Some(failure) = self.take_trace_failure()
-        {
-            return Err(failure);
-        }
-        Ok(())
+        self.raise_refused_trace()
     }
 
     /// One `Op::LoopHeaderValue`: a `COUNTER`'s reset, or `value` validated
@@ -835,7 +830,7 @@ impl Interp {
         if let Some(supplier) = answered {
             self.roots.activity_mut().push_temp(supplier);
             let class = self.class_of_value(supplier);
-            let wanted = self.object_model().supplier;
+            let wanted = self.object_model().held.supplier;
             if let Some(class) = class
                 && self.classes().is_a(class, wanted)
             {

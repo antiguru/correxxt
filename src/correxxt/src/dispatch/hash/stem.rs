@@ -143,7 +143,7 @@ impl Interp {
     /// entry the `Stem` scope's pool holds, found by the scope alone, which
     /// keeps the test free of a name comparison on the string-value path.
     pub(crate) fn stem_store_in(&self, pools: &correxxt_core::ScopePools) -> Option<ObjRef> {
-        let scope = self.object_model.as_ref()?.stem;
+        let scope = self.object_model.as_ref()?.held.stem;
         pools.entries(scope).first().map(|entry| entry.value)
     }
 
@@ -305,7 +305,7 @@ fn native_stem_to_directory(
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
     let receiver = stem_of(interp, receiver, b"TODIRECTORY")?;
-    let class = interp.object_model().directory;
+    let class = interp.object_model().held.directory;
     let object = new_instance(interp, class)?;
     interp.roots.activity_mut().push_temp(object);
     for (name, value) in stem_live(interp, receiver) {

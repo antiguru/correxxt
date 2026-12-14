@@ -1464,64 +1464,106 @@ pub(crate) struct FramelessClasses {
     string_table: Option<ObjRef>,
 }
 
+/// Declares the native classes the object model holds once, as a table of
+/// field and class id, and generates from it both the struct that holds them
+/// and the two ways in: [`HeldClasses::look_up`], which resolves every field
+/// by its id at bootstrap, and [`HeldClasses::by_id`], which answers a field
+/// for its id. A held field cannot lack its id, and an id cannot name another
+/// field.
+macro_rules! held_classes {
+    ($($(#[$doc:meta])* $vis:vis $field:ident: $id:literal,)*) => {
+        /// The classes a value this crate builds answers to, and `.Class`,
+        /// resolved once at bootstrap. These are handles into `classes` and not a
+        /// second model of it, and holding them buys two things: a send does not
+        /// look its receiver's class up by name (which upcases and allocates) on
+        /// every message, and neither a send nor a `::CLASS` install can be
+        /// redirected by a program that declares a class of one of these names.
+        #[derive(Clone, Debug)]
+        pub(crate) struct HeldClasses {
+            $($(#[$doc])* $vis $field: ObjRef,)*
+        }
+
+        impl HeldClasses {
+            /// Each held class, found by its id in `classes`.
+            fn look_up(classes: &ClassRegistry) -> HeldClasses {
+                HeldClasses {
+                    $($field: classes
+                        .lookup($id)
+                        .expect(concat!($id, " is a native class")),)*
+                }
+            }
+
+            /// The held class whose id is `id`, spelled as the class's own
+            /// id: the class [`ClassRegistry::lookup`] finds for `id`.
+            fn by_id(&self, id: &str) -> Option<ObjRef> {
+                Some(match id {
+                    $($id => self.$field,)*
+                    _ => return None,
+                })
+            }
+        }
+    };
+}
+
+held_classes! {
+    string: "String",
+    object: "Object",
+    metaclass: "Class",
+    array: "Array",
+    package: "Package",
+    method: "Method",
+    routine: "Routine",
+    directory: "Directory",
+    string_table: "StringTable",
+    /// The scope a mapped collection's store is bound under.
+    table: "Table",
+    context: "RexxContext",
+    /// The class `~start` and `~startWith` answer an instance of.
+    message: "Message",
+    /// The class a `>name` term answers an instance of.
+    variable_reference: "VariableReference",
+    /// The class a `Body::Stem` answers, whether a bare stem read produced it
+    /// or `.Stem~new` did.
+    stem: "Stem",
+    /// The scope [`construct::WEAK_REFERENT`] is bound in, so that a subclass's instance
+    /// keeps its referent where `WeakReference~value` looks for it.
+    weak_reference: "WeakReference",
+    /// The scope a `List`'s chain is bound under, which every `List`
+    /// method reaches.
+    list: "List",
+    /// The scope a `Supplier`'s state is bound under, and the class every
+    /// supplier test compares against.
+    pub(crate) supplier: "Supplier",
+    /// The class [`collection::is_queue`] tests against.
+    queue: "Queue",
+    /// The class `.Context~stackFrames` builds its elements from. Reached
+    /// here rather than by name at every build, exactly as `context` beside
+    /// it is.
+    stack_frame: "StackFrame",
+    /// The class a `.Pointer` this crate builds answers to: a timer's handle
+    /// and the C API's `NewPointer`.
+    pointer: "Pointer",
+    /// The classes the C API's `NewBuffer` and `NewMutableBuffer` build
+    /// instances of, and the second the class a typed `MutableBuffer`
+    /// argument is checked against.
+    buffer: "Buffer",
+    mutable_buffer: "MutableBuffer",
+}
+
 /// The class model this crate dispatches against, and the implementations
 /// its `MethodId`s name.
 pub(crate) struct ObjectModel {
     classes: ClassRegistry,
     natives: MethodRows<NativeEntry>,
-    /// The classes a value this crate builds answers to, and `.Class`,
-    /// resolved once at bootstrap. These are handles into `classes` and not a
-    /// second model of it, and holding them buys two things: a send does not
-    /// look its receiver's class up by name (which upcases and allocates) on
-    /// every message, and neither a send nor a `::CLASS` install can be
-    /// redirected by a program that declares a class of one of these names.
-    string: ObjRef,
-    object: ObjRef,
-    metaclass: ObjRef,
-    array: ObjRef,
-    package: ObjRef,
-    method: ObjRef,
-    routine: ObjRef,
-    directory: ObjRef,
-    string_table: ObjRef,
-    /// The scope a mapped collection's store is bound under.
-    table: ObjRef,
-    context: ObjRef,
+    /// The native classes held by id, declared in the one table that
+    /// `held_classes!` takes.
+    pub(crate) held: HeldClasses,
     /// The class the native class set registers with the system and whose
     /// *instance* `.RexxInfo` answers -- see [`Primitive::RexxInfo`].
     /// Reached through `ClassRegistry::system_lookup`, since no `.NAME`
-    /// resolves to it.
+    /// resolves to it, and so kept out of [`HeldClasses`], whose ids
+    /// `ClassRegistry::lookup` finds.
     rexx_info: ObjRef,
-    /// The class `~start` and `~startWith` answer an instance of.
-    message: ObjRef,
-    /// The class a `>name` term answers an instance of.
-    variable_reference: ObjRef,
-    /// The class a `Body::Stem` answers, whether a bare stem read produced it
-    /// or `.Stem~new` did.
-    stem: ObjRef,
-    /// The scope [`construct::WEAK_REFERENT`] is bound in, so that a subclass's instance
-    /// keeps its referent where `WeakReference~value` looks for it.
-    weak_reference: ObjRef,
-    /// The scope a `List`'s chain is bound under, which every `List`
-    /// method reaches.
-    list: ObjRef,
-    /// The scope a `Supplier`'s state is bound under, and the class every
-    /// supplier test compares against.
-    pub(crate) supplier: ObjRef,
-    /// The class [`collection::is_queue`] tests against.
-    queue: ObjRef,
-    /// The class `.Context~stackFrames` builds its elements from. Reached
-    /// here rather than by name at every build, exactly as `context` beside
-    /// it is.
-    stack_frame: ObjRef,
-    /// The class a `.Pointer` this crate builds answers to: a timer's handle
-    /// and the C API's `NewPointer`.
-    pointer: ObjRef,
-    /// The classes the C API's `NewBuffer` and `NewMutableBuffer` build
-    /// instances of, and the second the class a typed `MutableBuffer`
-    /// argument is checked against.
-    buffer: ObjRef,
-    mutable_buffer: ObjRef,
     /// [`hash::STORE_HOLDERS`], resolved.
     store_holders: Vec<ObjRef>,
     /// `.nil`'s own behaviour: `Object`'s with `COPY`, `START` and
@@ -1557,7 +1599,7 @@ impl ObjectModel {
         extra: &[(&str, &str, Arity, NativeMethod)],
     ) -> ObjectModel {
         let mut natives = MethodRows::new();
-        let string = classes.lookup("String").expect("String is a native class");
+        let held = HeldClasses::look_up(&classes);
         for (class_id, method_name, arity, body) in NATIVE_METHODS
             .iter()
             .chain(buffer::NATIVE_METHODS)
@@ -1620,7 +1662,7 @@ impl ObjectModel {
                     body,
                     // The class that defines the method, whichever table
                     // its row sits in and whatever name the row gives.
-                    string_only: definer == string,
+                    string_only: definer == held.string,
                     home: ObjRef::NIL,
                 },
             );
@@ -1692,55 +1734,9 @@ impl ObjectModel {
                 },
             );
         }
-        let string = classes.lookup("String").expect("String is a native class");
-        let object = classes.lookup("Object").expect("Object is a native class");
-        let metaclass = classes.lookup("Class").expect("Class is a native class");
-        let array = classes.lookup("Array").expect("Array is a native class");
-        let package = classes
-            .lookup("Package")
-            .expect("Package is a native class");
-        let method = classes.lookup("Method").expect("Method is a native class");
-        let routine = classes
-            .lookup("Routine")
-            .expect("Routine is a native class");
-        let directory = classes
-            .lookup("Directory")
-            .expect("Directory is a native class");
-        let string_table = classes
-            .lookup("StringTable")
-            .expect("StringTable is a native class");
-        let context = classes
-            .lookup("RexxContext")
-            .expect("RexxContext is a native class");
         let rexx_info = classes
             .system_lookup("RexxInfo")
             .expect("RexxInfo is a native class in the kernel directory");
-        let message = classes
-            .lookup("Message")
-            .expect("Message is a native class");
-        let variable_reference = classes
-            .lookup("VariableReference")
-            .expect("VariableReference is a native class");
-        let stem = classes.lookup("Stem").expect("Stem is a native class");
-        let weak_reference = classes
-            .lookup("WeakReference")
-            .expect("WeakReference is a native class");
-        let list = classes.lookup("List").expect("List is a native class");
-        let supplier = classes
-            .lookup("Supplier")
-            .expect("Supplier is a native class");
-        let queue = classes.lookup("Queue").expect("Queue is a native class");
-        let stack_frame = classes
-            .lookup("StackFrame")
-            .expect("StackFrame is a native class");
-        let table = classes.lookup("Table").expect("Table is a native class");
-        let pointer = classes
-            .lookup("Pointer")
-            .expect("Pointer is a native class");
-        let buffer = classes.lookup("Buffer").expect("Buffer is a native class");
-        let mutable_buffer = classes
-            .lookup("MutableBuffer")
-            .expect("MutableBuffer is a native class");
         let store_holders = hash::STORE_HOLDERS
             .iter()
             .map(|name| {
@@ -1749,7 +1745,8 @@ impl ObjectModel {
                     .unwrap_or_else(|| panic!("{name} is a native class"))
             })
             .collect();
-        let nil_behaviour = classes.hiding_behaviour(object, &["COPY", "START", "OBJECTNAME="]);
+        let nil_behaviour =
+            classes.hiding_behaviour(held.object, &["COPY", "START", "OBJECTNAME="]);
         // Each native class whose instance behaviour answers every one of
         // `BASE_CLASS_MESSAGES` with a primitive is marked. A class that does
         // not understand one of them itself, as `Stem` and `VariableReference`
@@ -1774,29 +1771,8 @@ impl ObjectModel {
         ObjectModel {
             classes,
             natives,
-            string,
-            object,
-            metaclass,
-            array,
-            package,
-            method,
-            routine,
-            directory,
-            string_table,
-            table,
-            context,
+            held,
             rexx_info,
-            message,
-            variable_reference,
-            stem,
-            weak_reference,
-            list,
-            supplier,
-            queue,
-            stack_frame,
-            pointer,
-            buffer,
-            mutable_buffer,
             store_holders,
             nil_behaviour,
         }
@@ -1806,30 +1782,7 @@ impl ObjectModel {
     /// spelled as the class's own id: the class [`ClassRegistry::lookup`]
     /// finds for `id`, without upcasing `id` into a fresh string.
     pub(crate) fn held_class(&self, id: &str) -> Option<ObjRef> {
-        Some(match id {
-            "Object" => self.object,
-            "Class" => self.metaclass,
-            "String" => self.string,
-            "Array" => self.array,
-            "Package" => self.package,
-            "Method" => self.method,
-            "Routine" => self.routine,
-            "Directory" => self.directory,
-            "StringTable" => self.string_table,
-            "Table" => self.table,
-            "Message" => self.message,
-            "VariableReference" => self.variable_reference,
-            "Stem" => self.stem,
-            "WeakReference" => self.weak_reference,
-            "List" => self.list,
-            "Supplier" => self.supplier,
-            "Queue" => self.queue,
-            "StackFrame" => self.stack_frame,
-            "Pointer" => self.pointer,
-            "Buffer" => self.buffer,
-            "MutableBuffer" => self.mutable_buffer,
-            _ => return None,
-        })
+        self.held.by_id(id)
     }
 }
 
@@ -2299,33 +2252,33 @@ impl Interp {
     /// declares.
     pub(crate) fn root_and_metaclass(&mut self) -> (ObjRef, ObjRef) {
         let model = self.object_model();
-        (model.object, model.metaclass)
+        (model.held.object, model.held.metaclass)
     }
 
     /// `.String`: the class every string-valued receiver answers to, and the
     /// scope a forwarded operator's traceback frame names -- see
     /// `eval.rs`'s `Interp::is_forwarding_receiver`.
     pub(crate) fn string_class(&mut self) -> ObjRef {
-        self.object_model().string
+        self.object_model().held.string
     }
 
     /// `.Package`: the class of the object `~package` answers, which
     /// `environment/identities.rs` builds one of per package.
     pub(crate) fn package_class(&mut self) -> ObjRef {
-        self.object_model().package
+        self.object_model().held.package
     }
 
     /// `.Method`: the class of the object `Class~method` answers, which
     /// `environment/identities.rs` builds one of per instance dictionary entry a program
     /// asks for.
     pub(crate) fn method_class(&mut self) -> ObjRef {
-        self.object_model().method
+        self.object_model().held.method
     }
 
     /// `.Routine`: the class of the objects `.ROUTINES` holds and
     /// `Routine~new` answers.
     pub(crate) fn routine_class(&mut self) -> ObjRef {
-        self.object_model().routine
+        self.object_model().held.routine
     }
 
     /// Which native class a value answers to, or the value's own shape when
@@ -2369,7 +2322,7 @@ impl Interp {
                     // does not hold is not a method of `.Package`, and 97.1 is the
                     // right answer rather than a guess.
                     Body::Native(native)
-                        if self.object_model.as_ref().map(|model| model.package)
+                        if self.object_model.as_ref().map(|model| model.held.package)
                             == Some(native.class()) =>
                     {
                         Ok(Primitive::Package)
@@ -2380,13 +2333,13 @@ impl Interp {
                     // it does not hold is not a method of the class -- the
                     // position `.Package` beside them is in.
                     Body::Native(native)
-                        if self.object_model.as_ref().map(|model| model.method)
+                        if self.object_model.as_ref().map(|model| model.held.method)
                             == Some(native.class()) =>
                     {
                         Ok(Primitive::Method)
                     }
                     Body::Native(native)
-                        if self.object_model.as_ref().map(|model| model.routine)
+                        if self.object_model.as_ref().map(|model| model.held.routine)
                             == Some(native.class()) =>
                     {
                         Ok(Primitive::Routine)
@@ -2398,7 +2351,7 @@ impl Interp {
                     // not hold is 97.1 and a name it holds with no row here
                     // is this crate's own gap.
                     Body::Native(native)
-                        if self.object_model.as_ref().map(|model| model.context)
+                        if self.object_model.as_ref().map(|model| model.held.context)
                             == Some(native.class()) =>
                     {
                         Ok(Primitive::Context)
@@ -2419,13 +2372,16 @@ impl Interp {
                     // name it does not hold is 97.1 and a name it holds with
                     // no row here is this crate's own gap.
                     Body::Native(native)
-                        if self.object_model.as_ref().map(|model| model.stack_frame)
+                        if self
+                            .object_model
+                            .as_ref()
+                            .map(|model| model.held.stack_frame)
                             == Some(native.class()) =>
                     {
                         Ok(Primitive::StackFrame)
                     }
                     Body::Native(native)
-                        if self.object_model.as_ref().map(|model| model.message)
+                        if self.object_model.as_ref().map(|model| model.held.message)
                             == Some(native.class()) =>
                     {
                         Ok(Primitive::Message)
@@ -2452,23 +2408,23 @@ impl Interp {
             // resolve against `String`'s instance behaviour exactly as a
             // literal's do. This fold is one of the two sites that would change
             // if that ever stopped being true.
-            Primitive::String | Primitive::SmallInt => model.string,
+            Primitive::String | Primitive::SmallInt => model.held.string,
             Primitive::Object => {
                 return Ok(Behaviour::Instance {
                     methods: model.nil_behaviour,
-                    owner: model.object,
+                    owner: model.held.object,
                 });
             }
-            Primitive::Array => model.array,
-            Primitive::Package => model.package,
-            Primitive::Method => model.method,
-            Primitive::Routine => model.routine,
-            Primitive::Context => model.context,
-            Primitive::StackFrame => model.stack_frame,
+            Primitive::Array => model.held.array,
+            Primitive::Package => model.held.package,
+            Primitive::Method => model.held.method,
+            Primitive::Routine => model.held.routine,
+            Primitive::Context => model.held.context,
+            Primitive::StackFrame => model.held.stack_frame,
             Primitive::RexxInfo => model.rexx_info,
-            Primitive::Message => model.message,
-            Primitive::VariableReference => model.variable_reference,
-            Primitive::Stem => model.stem,
+            Primitive::Message => model.held.message,
+            Primitive::VariableReference => model.held.variable_reference,
+            Primitive::Stem => model.held.stem,
             Primitive::Class(class) => return Ok(Behaviour::ClassSide(class)),
             Primitive::Instance { class, behaviour } => {
                 return Ok(Behaviour::Instance {

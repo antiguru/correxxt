@@ -1543,7 +1543,11 @@ r[bif.index.stream.lifetime]
 A stream stays open, with its positions, until the program closes it or ends.
 The streams that a call of a method opened are closed when the call returns,
 so what the call wrote is in the file then. What it wrote to a name that the
-code which called it also has open is not specified.
+code which called it also has open is not specified. Every other call shares
+the streams of the code that called it: an internal routine, a `::ROUTINE`, an
+`INTERPRET` string, and a program run by `CALL`, by a function call or by
+`::REQUIRES`. A stream that such a call opens and leaves open stays open after
+it returns, with its positions, as the third example shows.
 [CHAROUT given only a name](r:bif.charout.close) closes a stream; the pages of
 the other stream builtins name their forms. The next use of a closed name
 opens the stream again: the read position is at the start and the write
@@ -1589,6 +1593,27 @@ call sysfiledelete f
 
 ```output
 size after call 12
+```
+
+```rexx
+f = 'spec-streams-called.tmp'
+p = 'specstreamscallee.rex'
+call sysfiledelete f
+call sysfiledelete p
+call lineout p, 'use arg f; call charout f, "abc"; say charin(f, 1, 1)'
+call lineout p
+call specstreamscallee f
+say stream(f, 'S') charin(f)
+call charout f, 'd'
+say charin(f, 1, 9)
+call sysfiledelete f
+call sysfiledelete p
+```
+
+```output
+a
+READY b
+abcd
 ```
 
 r[bif.index.stream.lifetime.deviation.98]

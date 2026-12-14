@@ -890,7 +890,7 @@ fn frame_object(
     entries: &[(&'static [u8], ObjRef)],
     trace_text: impl Into<Rc<[u8]>>,
 ) -> ObjRef {
-    let class = interp.object_model().stack_frame;
+    let class = interp.object_model().held.stack_frame;
     let object = interp.native_instance(class);
     let held = interp
         .heap

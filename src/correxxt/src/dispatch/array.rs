@@ -47,7 +47,7 @@ pub(super) fn collection_store(interp: &Interp, receiver: ObjRef) -> ObjRef {
     let Some(model) = interp.object_model.as_ref() else {
         return receiver;
     };
-    let scope = model.array;
+    let scope = model.held.array;
     match interp.heap.get(receiver).map(|object| &object.body) {
         Some(Body::Instance { pools, .. }) => pools.get(scope, b"ITEMS").unwrap_or(receiver),
         _ => receiver,
@@ -61,7 +61,7 @@ impl Interp {
     /// their items in an array of their own, included. Nothing is sent to
     /// `value`.
     pub(crate) fn single_dimensional_size(&mut self, value: ObjRef) -> Option<usize> {
-        let plain_array = self.object_model().array;
+        let plain_array = self.object_model().held.array;
         let is_array = self.array_body(value).is_some()
             || self
                 .class_of_value(value)
@@ -690,7 +690,7 @@ pub(super) fn native_array_new(
 /// and an instance carrying it as a store for any subclass.
 fn array_of_class(interp: &mut Interp, class: ObjRef, body: Body) -> Result<ObjRef, Failure> {
     let store = interp.alloc_charged(BehaviourId::ARRAY, body);
-    if class == interp.object_model().array {
+    if class == interp.object_model().held.array {
         interp.roots.activity_mut().push_temp(store);
         return Ok(store);
     }
