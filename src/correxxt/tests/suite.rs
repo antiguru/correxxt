@@ -645,7 +645,7 @@ fn failure_details(stdout: &[u8]) -> Vec<String> {
     let text = String::from_utf8_lossy(stdout);
     let mut block: Option<Vec<&str>> = None;
     for line in text.lines() {
-        if line.starts_with("[failure] ") || line.starts_with("[error] ") {
+        if group_runner::opens_detail(line) {
             blocks.extend(block.take().map(|lines| lines.join("\n")));
             block = Some(vec![line]);
         } else if line.trim().is_empty() {
@@ -1353,16 +1353,16 @@ fn the_failure_details_are_the_failure_and_error_blocks() {
         .collect();
     let stdout = format!(
         "Interpreter: x\nFailures: 2\n\n\
-         [failure] [20261214 01:02:03.000000]\n  Test:   TEST_ONE\n  Expected: [1]\n\n\
-         [error] [20261214 01:02:04.000000]\n  Test:   TEST_TWO\n\
-         [failure] [20261214 01:02:05.000000]\n{long}\nTotal time: 1\n"
+         [failure] 20261214 01:02:03.000000\n  Test:   TEST_ONE\n  Expected: [1]\n\n\
+         [error] 20261214 01:02:04.000000\n  Test:   TEST_TWO\n\
+         [failure] 20261214 01:02:05.000000\n{long}\nTotal time: 1\n"
     );
     let blocks = failure_details(stdout.as_bytes());
     assert_eq!(
         blocks[..2],
         [
-            "[failure] [20261214 01:02:03.000000]\n  Test:   TEST_ONE\n  Expected: [1]",
-            "[error] [20261214 01:02:04.000000]\n  Test:   TEST_TWO",
+            "[failure] 20261214 01:02:03.000000\n  Test:   TEST_ONE\n  Expected: [1]",
+            "[error] 20261214 01:02:04.000000\n  Test:   TEST_TWO",
         ]
     );
     assert_eq!(blocks.len(), 3);
