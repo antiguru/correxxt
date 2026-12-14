@@ -894,7 +894,7 @@ mod tests {
             seed ^= seed << 13;
             seed ^= seed >> 7;
             seed ^= seed << 17;
-            usize::cast_from(seed % u64::cast_from(below))
+            usize::try_from(seed % u64::cast_from(below)).expect("below a usize")
         };
         let alphabet = b"ab.?*+|()[]{}2,^-\\:";
         for _ in 0..50_000 {
