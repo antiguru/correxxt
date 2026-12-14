@@ -278,6 +278,26 @@ The search is bounded by `--trials` and `--timeout` and may leave some removable
 program runs repeatedly with stdin at EOF, so use a fixture whose state can be reused between runs.
 Use `--rexx` if the original trace was recorded with a binary at a different path.
 
+## Fuzzing
+
+`fuzz/` holds cargo-fuzz targets. It is its own crate outside the workspace, so stable builds and
+`cargo deny` never see libFuzzer; it needs a nightly toolchain and `cargo install cargo-fuzz`.
+Run a target from `fuzz/` under the memory cap, without AddressSanitizer (its shadow memory does
+not fit under `ulimit -v`), with libFuzzer's own limits as well:
+
+```sh
+cargo +nightly fuzz run -s none regexp -- -max_len=1024 -timeout=10 -rss_limit_mb=4096 -max_total_time=600
+```
+
+The `regexp` target splits its input at the first NUL into a pattern and a subject and calls
+`correxxt::exercise_regexp`, which compiles the pattern, runs every matcher of the RxRegExp engine
+on the subject and panics when an answer is out of range, when `pos` and `match` disagree on where
+the first match starts, or when a pass pops more automaton states than four times the subject
+length plus one, times the state count. MAXIMAL `pos` makes two passes, so its bound is that of
+one pass over twice the subject plus one byte. The same function runs over a generated set of patterns
+in the unit test `regexp::tests::matchers_agree_and_stay_linear`, so the checks run on stable too.
+A crash or hang a target finds is filed as a defect, with its input from `fuzz/artifacts/`.
+
 ## The specification checker
 
 `tests/spec.rs` loads every page under `spec/src` through `correxxt-spec` and checks that each rule

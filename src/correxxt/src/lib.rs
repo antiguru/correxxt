@@ -166,6 +166,8 @@ mod invocation;
 #[doc(hidden)]
 pub use correxxt_core::FrameBlock;
 pub use invocation::{Invocation, ProgramInput, Sinks, StartType, join_command_line};
+#[doc(hidden)]
+pub use regexp::exercise as exercise_regexp;
 // The simulation mode's types, documented in `sim`; these paths stay for the
 // code written against them.
 #[doc(hidden)]
