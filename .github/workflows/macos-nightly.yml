@@ -125,3 +125,22 @@ jobs:
           else
             cargo nextest run --locked --workspace --profile standalone --no-fail-fast
           fi
+
+  # The `jit` feature's own tests on Apple silicon, where Cranelift emits AArch64 code; the `jit`
+  # job of `test.yml` runs them on x86-64 Linux. Debug, so the Cranelift verifier runs on every
+  # loop compiled.
+  jit:
+    name: macOS jit tests
+    needs: decide
+    if: needs.decide.outputs.run == 'true'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          # See the standalone job.
+          cache-key: macos-no-submodule-jit
+      - name: JIT tests, debug
+        run: cargo test --locked -p correxxt --features jit --lib -- jit

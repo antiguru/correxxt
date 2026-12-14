@@ -692,6 +692,10 @@ jobs:
       - name: Cargo nextest (full standalone)
         if: github.event_name != 'pull_request'
         run: cargo nextest run --locked --workspace --profile standalone
+      - name: The jit feature compiles nothing on a 32-bit host
+        # Cranelift has no 32-bit x86 backend, so every loop runs on the driver
+        # (`docs/user-guide.md`). The JIT's other tests expect loops to compile.
+        run: cargo test --locked -p correxxt --features jit --lib -- a_32_bit_host_compiles_nothing
 
   # macOS: every target built, linked and linted on Apple's toolchain, on a checkout without the
   # submodule. Code that only one host compiles (`cfg`) is checked by this job and `clippy`

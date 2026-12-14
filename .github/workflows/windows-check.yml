@@ -24,6 +24,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The `jit` feature's own tests on Windows x64, where Cranelift's generated code calls the
+  # host's helpers with the Windows calling convention; the `jit` job of `test.yml` runs them on
+  # x86-64 Linux. Debug, so the Cranelift verifier runs on every loop compiled.
+  jit:
+    name: Windows jit tests
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache: false
+      - name: JIT tests, debug
+        run: cargo test --locked -p correxxt --features jit --lib -- jit
+
   api-libraries:
     name: Windows interpreter and library tests
     runs-on: windows-2025

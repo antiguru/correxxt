@@ -562,3 +562,23 @@ fn a_loop_with_its_own_handlers_compiles() {
     .as_bytes());
     assert_eq!(compiled_runs(), 1, "the loop did not compile, or left");
 }
+
+/// Cranelift has no 32-bit x86 backend, so on such a host `jit::compile`
+/// finds no native target and answers nothing: a loop well past the
+/// threshold runs on the driver alone. The other tests here expect loops to
+/// compile; the i686 job of `test.yml` runs this one.
+#[cfg(target_pointer_width = "32")]
+#[test]
+fn a_32_bit_host_compiles_nothing() {
+    reset_compiled_runs();
+    ran(format!(
+        "t = 0\n\
+         do i = 1 to {}\n\
+         \x20 t = t + i\n\
+         end\n\
+         say t",
+        super::THRESHOLD + 2000
+    )
+    .as_bytes());
+    assert_eq!(compiled_runs(), 0, "a loop compiled on a 32-bit host");
+}

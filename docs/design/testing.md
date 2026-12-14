@@ -208,6 +208,8 @@ tests compile or run. The oracle tier runs or loads the built ooRexx, `third_par
   loop compiled. The `jit-eager` job builds it with `--cfg jit_eager`, which compiles every loop
   at its first pass and skips the cost gate and retirement, and runs the specification's examples
   and the corpus in gate mode, so that loops too short to reach the threshold run compiled too.
+  macOS nightly and the Windows checks run the JIT's own tests on AArch64 and Windows x64, and
+  the i686 job checks that on 32-bit x86 the feature compiles nothing.
 * The `upstream-interface` CI job needs the submodule and no oracle. It checks the generated
   tables against the pinned sources, the internal routine names, the ABI dump against the pinned
   headers, and the names of `include/` against them.
