@@ -498,11 +498,12 @@ reading and writing, counts from the read position. ooRexx counts it from the
 position that the last read, write or SEEK used, and from the write position
 when there has been none since the stream was opened.</p>
 <h2 id="50-a-trace-line-that-cannot-be-delivered"><a class="header" href="#50-a-trace-line-that-cannot-be-delivered">50. A trace line that cannot be delivered</a></h2>
-<p>When the trace destination refuses a line, the same condition as ooRexx's is
-raised. Some clauses still apply the effect described by a refused line
-before raising the condition. For example, correxxt assigns the target
-of <code>PARSE VALUE</code> if the destination refuses its <code>VALUE</code> line. ooRexx leaves
-the target unchanged.</p>
+<p>When the destination refuses the result line of <code>ADDRESS VALUE</code>, correxxt
+switches to the new environment before raising the condition. ooRexx keeps
+the old environment. When a parse target's result line is refused, correxxt
+continues assigning targets before raising the condition. ooRexx keeps the
+assignment whose result was refused but stops before the next target.
+See the <a href="instructions/trace.html#r-instr.trace.deviation.50">examples</a> and #1617.</p>
 <h2 id="51-contextrs-inside-interpret"><a class="header" href="#51-contextrs-inside-interpret">51. <code>.context~rs</code> inside INTERPRET</a></h2>
 <p>Inside an INTERPRET, <code>.context~rs</code> answers the same value as <code>.rs</code>. In ooRexx
 it answers the caller's earlier value until the INTERPRET ends.</p>

@@ -8826,7 +8826,8 @@ control variable. A phrase therefore sees the variables as they were before
 the loop, even <code>name</code> itself, and nothing the block does to a variable of a
 phrase affects the loop. A missing STEP is 1. A missing LIMIT means that no
 limit ends the loop, and a missing COUNT means that no count does. A control
-variable written as a string is not specified.</p>
+variable written as a string is not specified. A <a href="instructions/trace.html#r-instr.trace.loop.header.refused">refused header trace
+line</a> prevents that initial assignment.</p>
 <pre><code class="language-rexx">do i = f('init', 1) to f('to', 3) by f('by', 1) for f('for', 5)
   say 'body' i
 end
@@ -22153,6 +22154,87 @@ nest: procedure
 </code></pre>
 <pre><code class="language-output">1
 </code></pre>
+<div class="rule" id="r-instr.trace.result.parse-value.refused"><a href="instructions/trace.html#r-instr.trace.result.parse-value.refused">[instr.trace.result.parse-value.refused]</a></div>
+<p>A destination that refuses the <code>VALUE</code> keyword line of <code>PARSE VALUE</code> raises
+the condition before the string conversion and template assignments.</p>
+<pre><code class="language-rexx">x = 'old'
+.traceoutput~destination(.sink~new)
+signal on syntax name e
+trace o
+trace r
+parse value 'new' with x
+exit
+e: trace o
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x
+::class sink
+::method init
+  expose n
+  n = 0
+::method lineout
+  expose n
+  n = n + 1
+  if n = 2 then raise syntax 93.900
+  return 0
+</code></pre>
+<pre><code class="language-output">       &gt;K&gt;   "VALUE" =&gt; "new"
+caught 93.900 old
+</code></pre>
+<div class="rule" id="r-instr.trace.loop.header.refused"><a href="instructions/trace.html#r-instr.trace.loop.header.refused">[instr.trace.loop.header.refused]</a></div>
+<p>If the destination refuses a keyword line while a loop header is being set
+up, the condition is raised before that operand is checked or any later
+header expression is evaluated. The loop does not start. In a <a href="instructions/do.html#r-instr.do.control">controlled
+loop</a>, the interpreter does not perform the initial
+assignment to the control variable. Effects that occurred before the
+refusal are not undone: if the refused line announces the <a href="instructions/do.html#r-instr.do.counter">COUNTER
+reset</a>, the counter is already zero.</p>
+<pre><code class="language-rexx">x = 40
+.local~ran = 0
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+do x = 1 to x + 1 by mark()
+  nop
+end
+exit
+caught: trace o
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x .local~ran
+exit
+mark: .local~ran = 1; return 1
+::class sink
+::method lineout
+  use arg line
+  if pos('&gt;K&gt;', line) &gt; 0 &amp; pos('"TO"', line) &gt; 0 then raise syntax 93.900
+  return 0
+</code></pre>
+<pre><code class="language-output">       &gt;K&gt;   "TO" =&gt; "41"
+caught 93.900 40 0
+</code></pre>
+<pre><code class="language-rexx">x = 40
+n = 99
+.local~ran = 0
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+do counter n x = mark() to 2
+  nop
+end
+exit
+caught: trace o
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x n .local~ran
+exit
+mark: .local~ran = 1; return 1
+::class sink
+::method lineout
+  use arg line
+  if pos('&gt;K&gt;', line) &gt; 0 &amp; pos('"COUNTER"', line) &gt; 0 then raise syntax 93.900
+  return 0
+</code></pre>
+<pre><code class="language-output">       &gt;K&gt;   "COUNTER" =&gt; "0"
+caught 93.900 40 0 0
+</code></pre>
 <h2 id="deviations-21"><a class="header" href="#deviations-21">Deviations</a></h2>
 <div class="rule" id="r-instr.trace.deviation.0"><a href="instructions/trace.html#r-instr.trace.deviation.0">[instr.trace.deviation.0]</a></div>
 <p>correxxt indents by the block structure alone, as <a href="instructions/trace.html#r-instr.trace.indent">the indentation
@@ -22230,61 +22312,59 @@ say n 'clause lines'
 </code></pre>
 <pre><code class="language-output">4 clause lines
 </code></pre>
-<div class="rule" id="r-instr.trace.result.parse-value.refused"><a href="instructions/trace.html#r-instr.trace.result.parse-value.refused">[instr.trace.result.parse-value.refused]</a></div>
-<p>A destination that refuses the <code>VALUE</code> keyword line of <code>PARSE VALUE</code> raises
-the condition before the string conversion and template assignments.</p>
-<pre><code class="language-rexx">x = 'old'
-.traceoutput~destination(.sink~new)
-signal on syntax name e
-trace o
-trace r
-parse value 'new' with x
-exit
-e: trace o
-.traceoutput~destination(.output)
-say 'caught' condition('o')~code x
-::class sink
-::method init
-  expose n
-  n = 0
-::method lineout
-  expose n
-  n = n + 1
-  if n = 2 then raise syntax 93.900
-  return 0
-</code></pre>
-<pre><code class="language-output">       &gt;K&gt;   "VALUE" =&gt; "new"
-caught 93.900 old
-</code></pre>
 <div class="rule" id="r-instr.trace.deviation.50"><a href="instructions/trace.html#r-instr.trace.deviation.50">[instr.trace.deviation.50]</a></div>
-<p>Some trace lines still raise the destination's condition after the clause has
-applied the effect the line describes. For example, correxxt binds the
-variable of a controlled <code>DO</code> before raising a refusal of its <code>TO</code> line.
-ooRexx leaves the variable unchanged.</p>
-<pre><code class="language-rexx">x = 'old'
+<p>When an <code>ADDRESS VALUE</code> result line is refused, correxxt changes its active
+environment before raising the condition; ooRexx keeps the old one. When
+a parse target's result line is refused, correxxt assigns later targets
+before raising the condition; ooRexx stops after the target whose line
+was refused. This is separate from refusal of the <a href="instructions/trace.html#r-instr.trace.result.parse-value.refused"><code>VALUE</code> keyword
+line</a>, which prevents all
+template assignments on both interpreters.</p>
+<pre><code class="language-rexx">x = 'oldx'
+y = 'oldy'
+address 'BAR'
 .traceoutput~destination(.sink~new)
-signal on syntax name e
-trace o
+signal on syntax name caught
 trace r
-do x = 1 to 2
-  nop
-end
+address value 'FOO'
+trace off
+say 'uncaught' address() x y
 exit
-e: trace o
+caught: trace off
 .traceoutput~destination(.output)
-say 'caught' condition('o')~code x
+say 'caught' condition('o')~code address() x y
+exit
 ::class sink
-::method init
-  expose n
-  n = 0
 ::method lineout
-  expose n
-  n = n + 1
-  if n = 2 then raise syntax 93.900
-  return 0
+ use arg line
+ if pos('&gt;&gt;&gt;', line) &gt; 0 &amp; pos('"FOO"', line) &gt; 0 then raise syntax 93.900
+ return 0
 </code></pre>
-<pre><code class="language-output">       &gt;K&gt;   "TO" =&gt; "2"
-caught 93.900 1
+<pre><code class="language-output">       &gt;&gt;&gt;   "FOO"
+caught 93.900 FOO oldx oldy
+</code></pre>
+<pre><code class="language-rexx">x = 'oldx'
+y = 'oldy'
+address 'BAR'
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+parse value 'a b' with x y
+trace off
+say 'uncaught' address() x y
+exit
+caught: trace off
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code address() x y
+exit
+::class sink
+::method lineout
+ use arg line
+ if pos('&gt;&gt;&gt;', line) &gt; 0 &amp; pos('"a"', line) &gt; 0 then raise syntax 93.900
+ return 0
+</code></pre>
+<pre><code class="language-output">       &gt;&gt;&gt;   "a"
+caught 93.900 BAR a b
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="use"><a class="header" href="#use">USE</a></h1>
 <pre><code>USE [STRICT] ARG [target [= default]] [, ...] | USE LOCAL [name]...
@@ -82231,7 +82311,7 @@ above give.</p>
 </blockquote>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="traceobject"><a class="header" href="#traceobject">TraceObject</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; TraceObject Class; Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; activate (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; collector (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; collector= (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; counter (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; makeStringImpl (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; new (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; notify (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; notify= (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; option (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; option= (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; setMakeString (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; unsetMakeString (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; makeString</p>
-<p class="deviations">Deviations: D7, D50, D109, D184</p>
+<p class="deviations">Deviations: D7, D109, D184</p>
 <p>Every line that <a href="classes/../instructions/trace.html#r-instr.trace.destination">TRACE</a> writes is first an object,
 a <code>TraceObject</code>: a <a href="classes/stringtable.html"><code>StringTable</code></a> whose entries describe the
 line, the code that produced it and the moment, and whose string value is the
@@ -82246,8 +82326,8 @@ do: <code>.traceobject~option = 'S'</code> sets one. The instance methods are
 <code>StringTable</code> and its entries. This page links the rules of <a href="classes/../instructions/trace.html#r-instr.trace.line">the TRACE
 instruction</a> for what a trace line says and for where it
 goes. <a href="classes/../instructions/trace.html#r-instr.trace.deviation.7">Deviation 7</a> covers the order in which
-concurrent activities' lines arrive, and <a href="classes/../instructions/trace.html#r-instr.trace.deviation.50">Deviation
-50</a> a line the destination refuses.
+concurrent activities' lines arrive. The <a href="classes/../instructions/trace.html#r-instr.trace.destination">TRACE destination
+rule</a> describes a line the destination refuses.
 <a href="classes/index.html#r-class.index.deviation.109">Deviation 109</a> applies to every argument below
 that is read as a string.</p>
 <h2 id="the-class-36"><a class="header" href="#the-class-36">The class</a></h2>
@@ -83488,6 +83568,39 @@ bad: say arg(1) '=&gt;' condition('o')~code
 a~compareTo(.array~new) =&gt; 93.907
 a~compareTo(.nil) =&gt; 97.1
 </code></pre>
+<div class="rule" id="r-class.traceobject.refused"><a href="classes/traceobject.html#r-class.traceobject.refused">[class.traceobject.refused]</a></div>
+<p>A line that the destination refuses is a <code>TraceObject</code> like any other: it is
+made and given to the <code>collector</code> before the destination receives it. The
+collector retains the line even though the <a href="classes/../instructions/trace.html#r-instr.trace.loop.header.refused">refusal stops loop
+setup</a>.</p>
+<pre><code class="language-rexx">c = .array~new
+.traceobject~collector = c
+x = 'old'
+.traceoutput~destination(.sink~new)
+signal on syntax name e
+trace o
+trace r
+do x = 1 to 2
+  nop
+end
+exit
+e: trace o
+.traceoutput~destination(.output)
+.traceobject~collector = .nil
+say 'caught' condition('o')~code x '['c[2]~traceline']'
+::class sink
+::method init
+  expose n
+  n = 0
+::method lineout
+  expose n
+  n = n + 1
+  if n = 2 then raise syntax 93.900
+  return 0
+</code></pre>
+<pre><code class="language-output">       &gt;K&gt;   "TO" =&gt; "2"
+caught 93.900 old [       &gt;K&gt;   "TO" =&gt; "2"]
+</code></pre>
 <h2 id="deviations-65"><a class="header" href="#deviations-65">Deviations</a></h2>
 <div class="rule" id="r-class.traceobject.deviation.7"><a href="classes/traceobject.html#r-class.traceobject.deviation.7">[class.traceobject.deviation.7]</a></div>
 <p>When two activities trace at once, the order in which the <code>TraceObject</code> objects
@@ -83518,43 +83631,6 @@ say n 'clause lines' c~items 'objects' .traceobject~counter
   return 1
 </code></pre>
 <pre><code class="language-output">4 clause lines 7 objects 7
-</code></pre>
-<div class="rule" id="r-class.traceobject.deviation.50"><a href="classes/traceobject.html#r-class.traceobject.deviation.50">[class.traceobject.deviation.50]</a></div>
-<p>A line that the destination refuses is a <code>TraceObject</code> like any other: it is
-made and given to the <code>collector</code> before the destination receives it, as <a href="classes/traceobject.html#r-class.traceobject.lines">the
-lines rule</a> says. When the destination refuses it by
-raising a condition, the clause may have done its own work before the line is
-written, as <a href="classes/../instructions/trace.html#r-instr.trace.deviation.50">Deviation 50</a> states; ooRexx raises
-the condition before applying that effect. In the example the destination
-refuses the <code>TO</code> line of a controlled <code>DO</code>. Correxxt has bound the variable
-by then and ooRexx keeps its old value. Both collect the refused line.</p>
-<pre><code class="language-rexx">c = .array~new
-.traceobject~collector = c
-x = 'old'
-.traceoutput~destination(.sink~new)
-signal on syntax name e
-trace o
-trace r
-do x = 1 to 2
-  nop
-end
-exit
-e: trace o
-.traceoutput~destination(.output)
-.traceobject~collector = .nil
-say 'caught' condition('o')~code x '['c[2]~traceline']'
-::class sink
-::method init
-  expose n
-  n = 0
-::method lineout
-  expose n
-  n = n + 1
-  if n = 2 then raise syntax 93.900
-  return 0
-</code></pre>
-<pre><code class="language-output">       &gt;K&gt;   "TO" =&gt; "2"
-caught 93.900 1 [       &gt;K&gt;   "TO" =&gt; "2"]
 </code></pre>
 <div class="rule" id="r-class.traceobject.deviation.109"><a href="classes/traceobject.html#r-class.traceobject.deviation.109">[class.traceobject.deviation.109]</a></div>
 <p>The argument of <code>option=</code> is read by its own characters when it is an instance
@@ -143648,11 +143724,12 @@ reading and writing, counts from the read position. ooRexx counts it from the
 position that the last read, write or SEEK used, and from the write position
 when there has been none since the stream was opened.</p>
 <h2 id="50-a-trace-line-that-cannot-be-delivered"><a class="header" href="#50-a-trace-line-that-cannot-be-delivered">50. A trace line that cannot be delivered</a></h2>
-<p>When the trace destination refuses a line, the same condition as ooRexx's is
-raised. Some clauses still apply the effect described by a refused line
-before raising the condition. For example, correxxt assigns the target
-of <code>PARSE VALUE</code> if the destination refuses its <code>VALUE</code> line. ooRexx leaves
-the target unchanged.</p>
+<p>When the destination refuses the result line of <code>ADDRESS VALUE</code>, correxxt
+switches to the new environment before raising the condition. ooRexx keeps
+the old environment. When a parse target's result line is refused, correxxt
+continues assigning targets before raising the condition. ooRexx keeps the
+assignment whose result was refused but stops before the next target.
+See the <a href="instructions/trace.html#r-instr.trace.deviation.50">examples</a> and #1617.</p>
 <h2 id="51-contextrs-inside-interpret"><a class="header" href="#51-contextrs-inside-interpret">51. <code>.context~rs</code> inside INTERPRET</a></h2>
 <p>Inside an INTERPRET, <code>.context~rs</code> answers the same value as <code>.rs</code>. In ooRexx
 it answers the caller's earlier value until the INTERPRET ends.</p>

@@ -336,7 +336,8 @@ control variable. A phrase therefore sees the variables as they were before
 the loop, even <code>name</code> itself, and nothing the block does to a variable of a
 phrase affects the loop. A missing STEP is 1. A missing LIMIT means that no
 limit ends the loop, and a missing COUNT means that no count does. A control
-variable written as a string is not specified.</p>
+variable written as a string is not specified. A <a href="trace.html#r-instr.trace.loop.header.refused">refused header trace
+line</a> prevents that initial assignment.</p>
 <pre><code class="language-rexx">do i = f('init', 1) to f('to', 3) by f('by', 1) for f('for', 5)
   say 'body' i
 end

@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="traceobject"><a class="header" href="#traceobject">TraceObject</a></h1>
 <p class="references">rexxref: Builtin Classes &gt; Utility Classes &gt; TraceObject Class; Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; activate (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; collector (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; collector= (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; counter (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; makeStringImpl (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; new (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; notify (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; notify= (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; option (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; option= (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; setMakeString (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; unsetMakeString (Class Method); Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; compareTo; Builtin Classes &gt; Utility Classes &gt; TraceObject Class &gt; makeString</p>
-<p class="deviations">Deviations: D7, D50, D109, D184</p>
+<p class="deviations">Deviations: D7, D109, D184</p>
 <p>Every line that <a href="../instructions/trace.html#r-instr.trace.destination">TRACE</a> writes is first an object,
 a <code>TraceObject</code>: a <a href="stringtable.html"><code>StringTable</code></a> whose entries describe the
 line, the code that produced it and the moment, and whose string value is the
@@ -190,8 +190,8 @@ do: <code>.traceobject~option = 'S'</code> sets one. The instance methods are
 <code>StringTable</code> and its entries. This page links the rules of <a href="../instructions/trace.html#r-instr.trace.line">the TRACE
 instruction</a> for what a trace line says and for where it
 goes. <a href="../instructions/trace.html#r-instr.trace.deviation.7">Deviation 7</a> covers the order in which
-concurrent activities' lines arrive, and <a href="../instructions/trace.html#r-instr.trace.deviation.50">Deviation
-50</a> a line the destination refuses.
+concurrent activities' lines arrive. The <a href="../instructions/trace.html#r-instr.trace.destination">TRACE destination
+rule</a> describes a line the destination refuses.
 <a href="index.html#r-class.index.deviation.109">Deviation 109</a> applies to every argument below
 that is read as a string.</p>
 <h2 id="the-class"><a class="header" href="#the-class">The class</a></h2>
@@ -1432,6 +1432,39 @@ bad: say arg(1) '=&gt;' condition('o')~code
 a~compareTo(.array~new) =&gt; 93.907
 a~compareTo(.nil) =&gt; 97.1
 </code></pre>
+<div class="rule" id="r-class.traceobject.refused"><a href="#r-class.traceobject.refused">[class.traceobject.refused]</a></div>
+<p>A line that the destination refuses is a <code>TraceObject</code> like any other: it is
+made and given to the <code>collector</code> before the destination receives it. The
+collector retains the line even though the <a href="../instructions/trace.html#r-instr.trace.loop.header.refused">refusal stops loop
+setup</a>.</p>
+<pre><code class="language-rexx">c = .array~new
+.traceobject~collector = c
+x = 'old'
+.traceoutput~destination(.sink~new)
+signal on syntax name e
+trace o
+trace r
+do x = 1 to 2
+  nop
+end
+exit
+e: trace o
+.traceoutput~destination(.output)
+.traceobject~collector = .nil
+say 'caught' condition('o')~code x '['c[2]~traceline']'
+::class sink
+::method init
+  expose n
+  n = 0
+::method lineout
+  expose n
+  n = n + 1
+  if n = 2 then raise syntax 93.900
+  return 0
+</code></pre>
+<pre><code class="language-output">       &gt;K&gt;   "TO" =&gt; "2"
+caught 93.900 old [       &gt;K&gt;   "TO" =&gt; "2"]
+</code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-class.traceobject.deviation.7"><a href="#r-class.traceobject.deviation.7">[class.traceobject.deviation.7]</a></div>
 <p>When two activities trace at once, the order in which the <code>TraceObject</code> objects
@@ -1462,43 +1495,6 @@ say n 'clause lines' c~items 'objects' .traceobject~counter
   return 1
 </code></pre>
 <pre><code class="language-output">4 clause lines 7 objects 7
-</code></pre>
-<div class="rule" id="r-class.traceobject.deviation.50"><a href="#r-class.traceobject.deviation.50">[class.traceobject.deviation.50]</a></div>
-<p>A line that the destination refuses is a <code>TraceObject</code> like any other: it is
-made and given to the <code>collector</code> before the destination receives it, as <a href="#r-class.traceobject.lines">the
-lines rule</a> says. When the destination refuses it by
-raising a condition, the clause may have done its own work before the line is
-written, as <a href="../instructions/trace.html#r-instr.trace.deviation.50">Deviation 50</a> states; ooRexx raises
-the condition before applying that effect. In the example the destination
-refuses the <code>TO</code> line of a controlled <code>DO</code>. Correxxt has bound the variable
-by then and ooRexx keeps its old value. Both collect the refused line.</p>
-<pre><code class="language-rexx">c = .array~new
-.traceobject~collector = c
-x = 'old'
-.traceoutput~destination(.sink~new)
-signal on syntax name e
-trace o
-trace r
-do x = 1 to 2
-  nop
-end
-exit
-e: trace o
-.traceoutput~destination(.output)
-.traceobject~collector = .nil
-say 'caught' condition('o')~code x '['c[2]~traceline']'
-::class sink
-::method init
-  expose n
-  n = 0
-::method lineout
-  expose n
-  n = n + 1
-  if n = 2 then raise syntax 93.900
-  return 0
-</code></pre>
-<pre><code class="language-output">       &gt;K&gt;   "TO" =&gt; "2"
-caught 93.900 1 [       &gt;K&gt;   "TO" =&gt; "2"]
 </code></pre>
 <div class="rule" id="r-class.traceobject.deviation.109"><a href="#r-class.traceobject.deviation.109">[class.traceobject.deviation.109]</a></div>
 <p>The argument of <code>option=</code> is read by its own characters when it is an instance

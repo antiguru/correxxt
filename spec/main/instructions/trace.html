@@ -1733,6 +1733,87 @@ nest: procedure
 </code></pre>
 <pre><code class="language-output">1
 </code></pre>
+<div class="rule" id="r-instr.trace.result.parse-value.refused"><a href="#r-instr.trace.result.parse-value.refused">[instr.trace.result.parse-value.refused]</a></div>
+<p>A destination that refuses the <code>VALUE</code> keyword line of <code>PARSE VALUE</code> raises
+the condition before the string conversion and template assignments.</p>
+<pre><code class="language-rexx">x = 'old'
+.traceoutput~destination(.sink~new)
+signal on syntax name e
+trace o
+trace r
+parse value 'new' with x
+exit
+e: trace o
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x
+::class sink
+::method init
+  expose n
+  n = 0
+::method lineout
+  expose n
+  n = n + 1
+  if n = 2 then raise syntax 93.900
+  return 0
+</code></pre>
+<pre><code class="language-output">       &gt;K&gt;   "VALUE" =&gt; "new"
+caught 93.900 old
+</code></pre>
+<div class="rule" id="r-instr.trace.loop.header.refused"><a href="#r-instr.trace.loop.header.refused">[instr.trace.loop.header.refused]</a></div>
+<p>If the destination refuses a keyword line while a loop header is being set
+up, the condition is raised before that operand is checked or any later
+header expression is evaluated. The loop does not start. In a <a href="do.html#r-instr.do.control">controlled
+loop</a>, the interpreter does not perform the initial
+assignment to the control variable. Effects that occurred before the
+refusal are not undone: if the refused line announces the <a href="do.html#r-instr.do.counter">COUNTER
+reset</a>, the counter is already zero.</p>
+<pre><code class="language-rexx">x = 40
+.local~ran = 0
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+do x = 1 to x + 1 by mark()
+  nop
+end
+exit
+caught: trace o
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x .local~ran
+exit
+mark: .local~ran = 1; return 1
+::class sink
+::method lineout
+  use arg line
+  if pos('&gt;K&gt;', line) &gt; 0 &amp; pos('"TO"', line) &gt; 0 then raise syntax 93.900
+  return 0
+</code></pre>
+<pre><code class="language-output">       &gt;K&gt;   "TO" =&gt; "41"
+caught 93.900 40 0
+</code></pre>
+<pre><code class="language-rexx">x = 40
+n = 99
+.local~ran = 0
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+do counter n x = mark() to 2
+  nop
+end
+exit
+caught: trace o
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x n .local~ran
+exit
+mark: .local~ran = 1; return 1
+::class sink
+::method lineout
+  use arg line
+  if pos('&gt;K&gt;', line) &gt; 0 &amp; pos('"COUNTER"', line) &gt; 0 then raise syntax 93.900
+  return 0
+</code></pre>
+<pre><code class="language-output">       &gt;K&gt;   "COUNTER" =&gt; "0"
+caught 93.900 40 0 0
+</code></pre>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
 <div class="rule" id="r-instr.trace.deviation.0"><a href="#r-instr.trace.deviation.0">[instr.trace.deviation.0]</a></div>
 <p>correxxt indents by the block structure alone, as <a href="#r-instr.trace.indent">the indentation
@@ -1810,61 +1891,59 @@ say n 'clause lines'
 </code></pre>
 <pre><code class="language-output">4 clause lines
 </code></pre>
-<div class="rule" id="r-instr.trace.result.parse-value.refused"><a href="#r-instr.trace.result.parse-value.refused">[instr.trace.result.parse-value.refused]</a></div>
-<p>A destination that refuses the <code>VALUE</code> keyword line of <code>PARSE VALUE</code> raises
-the condition before the string conversion and template assignments.</p>
-<pre><code class="language-rexx">x = 'old'
-.traceoutput~destination(.sink~new)
-signal on syntax name e
-trace o
-trace r
-parse value 'new' with x
-exit
-e: trace o
-.traceoutput~destination(.output)
-say 'caught' condition('o')~code x
-::class sink
-::method init
-  expose n
-  n = 0
-::method lineout
-  expose n
-  n = n + 1
-  if n = 2 then raise syntax 93.900
-  return 0
-</code></pre>
-<pre><code class="language-output">       &gt;K&gt;   "VALUE" =&gt; "new"
-caught 93.900 old
-</code></pre>
 <div class="rule" id="r-instr.trace.deviation.50"><a href="#r-instr.trace.deviation.50">[instr.trace.deviation.50]</a></div>
-<p>Some trace lines still raise the destination's condition after the clause has
-applied the effect the line describes. For example, correxxt binds the
-variable of a controlled <code>DO</code> before raising a refusal of its <code>TO</code> line.
-ooRexx leaves the variable unchanged.</p>
-<pre><code class="language-rexx">x = 'old'
+<p>When an <code>ADDRESS VALUE</code> result line is refused, correxxt changes its active
+environment before raising the condition; ooRexx keeps the old one. When
+a parse target's result line is refused, correxxt assigns later targets
+before raising the condition; ooRexx stops after the target whose line
+was refused. This is separate from refusal of the <a href="#r-instr.trace.result.parse-value.refused"><code>VALUE</code> keyword
+line</a>, which prevents all
+template assignments on both interpreters.</p>
+<pre><code class="language-rexx">x = 'oldx'
+y = 'oldy'
+address 'BAR'
 .traceoutput~destination(.sink~new)
-signal on syntax name e
-trace o
+signal on syntax name caught
 trace r
-do x = 1 to 2
-  nop
-end
+address value 'FOO'
+trace off
+say 'uncaught' address() x y
 exit
-e: trace o
+caught: trace off
 .traceoutput~destination(.output)
-say 'caught' condition('o')~code x
+say 'caught' condition('o')~code address() x y
+exit
 ::class sink
-::method init
-  expose n
-  n = 0
 ::method lineout
-  expose n
-  n = n + 1
-  if n = 2 then raise syntax 93.900
-  return 0
+ use arg line
+ if pos('&gt;&gt;&gt;', line) &gt; 0 &amp; pos('"FOO"', line) &gt; 0 then raise syntax 93.900
+ return 0
 </code></pre>
-<pre><code class="language-output">       &gt;K&gt;   "TO" =&gt; "2"
-caught 93.900 1
+<pre><code class="language-output">       &gt;&gt;&gt;   "FOO"
+caught 93.900 FOO oldx oldy
+</code></pre>
+<pre><code class="language-rexx">x = 'oldx'
+y = 'oldy'
+address 'BAR'
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+parse value 'a b' with x y
+trace off
+say 'uncaught' address() x y
+exit
+caught: trace off
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code address() x y
+exit
+::class sink
+::method lineout
+ use arg line
+ if pos('&gt;&gt;&gt;', line) &gt; 0 &amp; pos('"a"', line) &gt; 0 then raise syntax 93.900
+ return 0
+</code></pre>
+<pre><code class="language-output">       &gt;&gt;&gt;   "a"
+caught 93.900 BAR a b
 </code></pre>
 
                     </main>
