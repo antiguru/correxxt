@@ -510,13 +510,13 @@ counter raises 11.1.
 The arena closes the first: `Debug`, `PartialEq`, `Clone`, `Drop` and the image codec are loops over
 flat vectors and use no stack per level, on any thread.
 
-The second was left to the open steps when #69 closed. The parser recurses per level of
-parentheses and argument lists, so the crate's module documentation asks an embedder to parse through `with_parser_stack` or on a thread of
-`PARSER_STACK_BYTES`; on a default thread, nesting a few hundred levels deep parses and nesting
-near `MAX_EXPR_DEPTH` can abort before the counter is reached
-(`a_shallow_paren_nesting_still_parses_on_a_default_stack_thread` in `tests/deep.rs` documents
-the gap). Steps 6 and 7 close it by removing the cause: a parser that uses no native stack per
-nesting level needs neither a sized thread nor a limit.
+The second was left to the open steps when #69 closed. The parser recurses per level of parentheses
+and argument lists, so the crate's module documentation asks an embedder to parse through
+`with_parser_stack` or on a thread of `PARSER_STACK_BYTES`; on a default thread, nesting a few
+hundred levels deep parses and nesting near `MAX_EXPR_DEPTH` can abort before the counter is reached
+(`a_shallow_paren_nesting_still_parses_on_a_default_stack_thread` in `tests/deep.rs` documents the
+gap). Steps 6 and 7 close it by removing the cause: a parser that uses no native stack per nesting
+level needs neither a sized thread nor a limit.
 
 Running a program nests native frames for what is nested at run time, routine calls among them, and
 that depth has the interpreter's own limit and stack probe; it is the run-time limit the nesting
@@ -608,17 +608,17 @@ Each step is a pull request that builds and passes on its own.
 7. **No nesting limit.** `MAX_EXPR_DEPTH`, `PARSER_STACK_BYTES` and `with_parser_stack` go (all
    public in `correxxt-parse`, so this breaks its API, and `compiled.rs` and `tests/deep.rs` use
    them), and the crate's module documentation stops asking for a sized thread, which is the
-   small-stack half #69 left to these steps. An arena past its `u32` widths raises Error 5
-   instead of panicking. The step changes `r[expr.index.nesting]` so that parentheses, argument lists, prefix operators and message sends
-   nest to any depth and an expression that keeps more values pending than the interpreter holds
-   raises `SYNTAX 5`, while routine calls nested at run time keep their limit and 11.1. With it
-   change the list of system faults and the note on 5 in `spec/src/conditions/errors.md`, a new
-   Deviation in `spec/src/deviations.md` (ooRexx raises 11.1 for parentheses nested past its own
-   limit, and correxxt reads them), the 11.1 row of `corpus/errors/parse-errors.tsv`, which
-   `tests/errors.rs` then takes as an accepted program, and the Parsing section of
-   `architecture.md`. Because it changes a rule, its Deviation and a corpus
-   row, this step needs its own ruling when it is picked up. Its tests: parentheses,
-   `f(f(f(...)))` and a mix of argument lists nested past `MAX_EXPR_DEPTH` parse, compile, run and
-   trace on a default thread; `1 + (1 + (...))`, `a~m(a~m(...))` and `f(1, f(1, ...))` nested
-   past the register width raise Error 5 at their clause; and the builder, with its id width
-   lowered under `cfg(test)`, raises Error 5 rather than panicking.
+   small-stack half #69 left to these steps. An arena past its `u32` widths raises Error 5 instead
+   of panicking. The step changes `r[expr.index.nesting]` so that parentheses, argument lists,
+   prefix operators and message sends nest to any depth and an expression that keeps more values
+   pending than the interpreter holds raises `SYNTAX 5`, while routine calls nested at run time keep
+   their limit and 11.1. With it change the list of system faults and the note on 5 in
+   `spec/src/conditions/errors.md`, a new Deviation in `spec/src/deviations.md` (ooRexx raises 11.1
+   for parentheses nested past its own limit, and correxxt reads them), the 11.1 row of
+   `corpus/errors/parse-errors.tsv`, which `tests/errors.rs` then takes as an accepted program, and
+   the Parsing section of `architecture.md`. Because it changes a rule, its Deviation and a corpus
+   row, this step needs its own ruling when it is picked up. Its tests: parentheses, `f(f(f(...)))`
+   and a mix of argument lists nested past `MAX_EXPR_DEPTH` parse, compile, run and trace on a
+   default thread; `1 + (1 + (...))`, `a~m(a~m(...))` and `f(1, f(1, ...))` nested past the register
+   width raise Error 5 at their clause; and the builder, with its id width lowered under
+   `cfg(test)`, raises Error 5 rather than panicking.
