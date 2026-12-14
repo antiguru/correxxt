@@ -258,7 +258,8 @@ returns. For a redirected command interrupted by a signal, ooRexx raises
 <h2 id="13-reading-the-default-input-stream"><a class="header" href="#13-reading-the-default-input-stream">13. Reading the default input stream</a></h2>
 <p>While one activity reads the default input stream, every other activity
 waits; in ooRexx they keep running. A halt during the read therefore misses an
-activity that has not yet started to run.</p>
+activity that has not yet started to run
+(<a href="concurrency/activities.html#r-conc.activities.deviation.13">rule</a>).</p>
 <h2 id="14-a-nested-wait-only-a-buried-activity-can-end"><a class="header" href="#14-a-nested-wait-only-a-buried-activity-can-end">14. A nested wait only a buried activity can end</a></h2>
 <p>An activity waiting inside a nested construct, such as INTERPRET or a method
 that <code>run</code> runs, for something, such as a lock, a result or the change of a
@@ -280,7 +281,8 @@ only while no such code is present.</p>
 <h2 id="16-blocking-operations-hold-every-activity"><a class="header" href="#16-blocking-operations-hold-every-activity">16. Blocking operations hold every activity</a></h2>
 <p>While a stream builtin, SAY to a redirected <code>.OUTPUT</code>, trace output, ADDRESS
 WITH redirection, condition handling, package loading or a library routine
-call is blocked, every other activity waits. In ooRexx the others run.</p>
+call is blocked, every other activity waits. In ooRexx the others run
+(<a href="concurrency/activities.html#r-conc.activities.deviation.16">rule</a>).</p>
 <h2 id="17-halt-of-an-activity-with-a-nested-region"><a class="header" href="#17-halt-of-an-activity-with-a-nested-region">17. HALT of an activity with a nested region</a></h2>
 <p>A HALT sent to an activity that has a nested region running beneath it is
 taken only when that region ends. ooRexx takes it at the activity's next
@@ -589,8 +591,9 @@ value is the referenced value's, and NOSTRING is raised only when that value
 has none. ooRexx uses the object name of the referenced value, its default
 name unless one was set, and raises NOSTRING for it in most positions.</p>
 <h2 id="73-a-standard-descriptor-closed-at-start"><a class="header" href="#73-a-standard-descriptor-closed-at-start">73. A standard descriptor closed at start</a></h2>
-<p>A standard descriptor closed when the interpreter starts is open on
-<code>/dev/null</code>, so writes to it succeed. In ooRexx they fail with <code>ERROR:9</code>.</p>
+<p>A standard output or standard error closed when the interpreter starts is
+open on <code>/dev/null</code>, so writes to it succeed. In ooRexx they fail with <code>ERROR:9</code>
+(<a href="builtins/lineout.html#r-bif.lineout.deviation.73">rule</a>).</p>
 <h2 id="74-append-on-a-write-only-file"><a class="header" href="#74-append-on-a-write-only-file">74. APPEND on a write-only file</a></h2>
 <p>A stream opened APPEND on a file it can only write writes every line at the
 file's current end. ooRexx writes at the end as it was when opened,
@@ -635,7 +638,8 @@ ooRexx uses the default's name in both cases. SAY on an unset compound
 variable converts the default object itself on both interpreters. A trace
 value line shows the default's name.</p>
 <h2 id="82-closing-lineout-on-a-fifo"><a class="header" href="#82-closing-lineout-on-a-fifo">82. Closing LINEOUT on a FIFO</a></h2>
-<p>A LINEOUT that closes a FIFO consumes no input. ooRexx consumes a byte.</p>
+<p>A LINEOUT that closes a FIFO consumes no input. ooRexx consumes a byte
+(<a href="builtins/lineout.html#r-bif.lineout.deviation.82">rule</a>).</p>
 <h2 id="83-withdrawn"><a class="header" href="#83-withdrawn">83. Withdrawn</a></h2>
 <p>RAISE keeps its DESCRIPTION as ooRexx does: the string value of the
 expression, taken at the clause, since ooRexx r13762
@@ -707,7 +711,8 @@ ERROR. ooRexx answers an unpredictable negative value, or 0
 (<a href="environment/commands.html#r-env.commands.rc.deviation.91">rule</a>).</p>
 <h2 id="92-the-interpreters-own-descriptors"><a class="header" href="#92-the-interpreters-own-descriptors">92. The interpreter's own descriptors</a></h2>
 <p>The interpreter's own descriptors are numbered 1000 or above, and rxsock and
-SysClose calls answer EBADF for them. In ooRexx a program can close them.</p>
+SysClose calls answer EBADF for them. In ooRexx a program can close them
+(<a href="rxunixsys/files.html#r-rxunixsys.files.deviation.92">rule</a>).</p>
 <h2 id="93-rxqueue-with-no-session"><a class="header" href="#93-rxqueue-with-no-session">93. rxqueue with no session</a></h2>
 <p>rxqueue run outside a Rexx program, with the session queue as its queue,
 prints an error and exits 9. ooRexx exits 0 and the lines go to a queue no

@@ -177,6 +177,7 @@
 <pre><code>SysMkdirUnix(dir, mode); SysRmdirUnix(dir); SysUmask(mask); SysChmod(file, mode); SysChown(file, uid, gid); SysLchown(file, uid, gid); SysStat(file, option); SysAccess(file, mode); SysEuidaccess(file, mode); SysSymlink(target, link); SysLink(file, link); SysUnlink(file); SysGetdirlist(dir); SysClose(fd); SysChroot(dir)
 </code></pre>
 <p class="references">rexxref: Unix extensions &gt; File and File System Functions</p>
+<p class="deviations">Deviations: D92</p>
 <p>The functions on this page make and remove directories and links, change and
 read the permissions, owner and times of a file, and list a directory. What
 every function of <a href="index.html">the rxunixsys library</a> shares holds here too:
@@ -519,6 +520,15 @@ say SysChroot('c1zqnone') SysGeterrno()
 -1 9
 -1 2
 </code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-rxunixsys.files.deviation.92"><a href="#r-rxunixsys.files.deviation.92">[rxunixsys.files.deviation.92]</a></div>
+<p>The interpreter's own descriptors, such as those of the streams a program has
+open, are numbered 1000 or above. They are not the program's to close:
+<code>SysClose</code> answers <code>-1</code> with the error <code>9</code> for each, <code>SockClose</code> answers <code>-1</code>,
+and the interpreter goes on using them. ooRexx numbers its descriptors from 3,
+and a program can close them (<a href="../deviations.html#92-the-interpreters-own-descriptors">Deviation
+92</a>). A test shows this in
+a process of its own, since it tries to close every one of them.</p>
 
                     </main>
 

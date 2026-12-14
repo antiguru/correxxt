@@ -175,7 +175,7 @@
                     <main>
                         <h1 id="activities"><a class="header" href="#activities">Activities</a></h1>
 <p class="references">rexxref: Concurrency; Concurrency &gt; Early Reply; Concurrency &gt; Message Objects</p>
-<p class="deviations">Deviations: D18, D20, D67</p>
+<p class="deviations">Deviations: D13, D16, D18, D20, D67</p>
 <p>A program is run by an activity: a thread of control that runs the clauses of
 the program one after another, keeps the calls it has made, each with the
 variables that the rules of its call give it. A program starts with one
@@ -910,6 +910,19 @@ first waits on a guard; the first can end only because the program and the
 second message ran while it waited.</p>
 </blockquote>
 <h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-conc.activities.deviation.13"><a href="#r-conc.activities.deviation.13">[conc.activities.deviation.13]</a></div>
+<p>While an activity waits to read a line from the default input stream, as a
+PARSE PULL does when the queue is empty, no other activity runs a clause, even
+one whose wait has ended; they go on once the read returns. In ooRexx the
+other activities run during the read (<a href="../deviations.html#13-reading-the-default-input-stream">Deviation
+13</a>). The examples of
+this book have no input to wait for, so a test shows this.</p>
+<div class="rule" id="r-conc.activities.deviation.16"><a href="#r-conc.activities.deviation.16">[conc.activities.deviation.16]</a></div>
+<p>While a stream builtin waits, such as a LINEIN of a FIFO that no writer has
+written to yet, no other activity runs a clause either; they go on once it
+returns. In ooRexx the other activities run during the wait (<a href="../deviations.html#16-blocking-operations-hold-every-activity">Deviation
+16</a>). A test shows
+this, since the wait needs a writer outside the program.</p>
 <div class="rule" id="r-conc.activities.deviation.18"><a href="#r-conc.activities.deviation.18">[conc.activities.deviation.18]</a></div>
 <p>Two activities that each busy-wait inside nested constructs, such as
 <code>INTERPRET</code>, for a variable that only the other sets, where the program must

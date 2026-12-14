@@ -177,7 +177,7 @@
 <pre><code>LINEOUT([name] [, [string] [, line]])
 </code></pre>
 <p class="references">ANSI: 9.7.5; rexxref: Functions &gt; Built-in Functions &gt; LINEOUT (Line Output)</p>
-<p class="deviations">Deviations: D56, D60</p>
+<p class="deviations">Deviations: D56, D60, D73, D82</p>
 <p>LINEOUT writes a string and a line end to a <a href="index.html#r-bif.index.stream.name">stream</a>
 and answers 0 when it did, or 1 when it could not. Given a line number it
 writes there; given neither a string nor a line number it closes the
@@ -535,6 +535,19 @@ call sysfiledelete f
 </code></pre>
 <pre><code class="language-output">61621A63640A
 </code></pre>
+<div class="rule" id="r-bif.lineout.deviation.73"><a href="#r-bif.lineout.deviation.73">[bif.lineout.deviation.73]</a></div>
+<p>A standard output or standard error that is closed when the interpreter
+starts is open on <code>/dev/null</code>, so a LINEOUT to it answers 0 and the stream is
+<code>READY:</code>. In ooRexx the write answers 1 and the stream is <code>ERROR:9</code> (<a href="../deviations.html#73-a-standard-descriptor-closed-at-start">Deviation
+73</a>). The examples
+of this book run with both open, so tests show this.</p>
+<div class="rule" id="r-bif.lineout.deviation.82"><a href="#r-bif.lineout.deviation.82">[bif.lineout.deviation.82]</a></div>
+<p>A LINEOUT that closes a FIFO, which this program opened by writing to it,
+answers 0 and consumes none of what is in the FIFO, so a reader gets every
+line written. ooRexx answers 1 and consumes one byte: the reader of a line
+<code>hello</code> that was written before the close gets <code>ello</code> (<a href="../deviations.html#82-closing-lineout-on-a-fifo">Deviation
+82</a>). A test shows this, since an
+example has no reader to hold the FIFO open.</p>
 
                     </main>
 
