@@ -3,10 +3,11 @@
 ## Reporting a vulnerability
 
 Use **Report a vulnerability** on the repository’s [Security Advisories
-page](https://github.com/antiguru/correxxt/security/advisories) if GitHub
-offers it. Otherwise, open a public issue asking only for a private security
-contact. Keep the vulnerability details, logs, and attachments in the private
-channel. [GitHub’s reporting guide][report-privately] describes this process.
+page](https://github.com/antiguru/correxxt/security/advisories). This opens a
+private report that only you and the maintainers can see. Don’t open a public
+issue for a vulnerability. Keep the vulnerability details, logs, and
+attachments in the private report. [GitHub’s reporting guide][report-privately]
+describes this process.
 
 In the private report, include the exact correxxt version or commit, the
 operating system, the affected component, and the observed impact. Continue
@@ -34,9 +35,11 @@ loading, and the [C API](spec/src/native/index.md). Also report failures of
 access controls on the [`rxapi` service](docs/design/rxapi.md), such as an
 unauthorized user gaining access to another user’s API service.
 
-Correxxt has no published support window or security backport policy. If
-you already know whether the issue affects the current `main` branch, include
-that information with the affected version.
+## Supported versions
+
+Only the latest 0.x release gets security fixes; earlier releases get no
+backports. If you already know whether the issue affects the current `main`
+branch, include that information with the affected version.
 
 [report-privately]: https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately
 [heap-limit]: docs/developing.md#running-oorexx-and-correxxt
