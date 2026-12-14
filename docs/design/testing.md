@@ -105,7 +105,10 @@ fresh copy with its own API service.
 * ooRexx's results are reported beside correxxt's and never gate.
 * The `suite` job of `.github/workflows/gate.yml` runs the gate nightly, and on a pull request
   that changes that workflow or the pinned ooRexx and ooTest trees. It uploads `target/suite/` as
-  the `suite-gate` artifact.
+  the `suite-gate` artifact. When the gate fails, the job's log lists each red group's line of
+  `verdicts.tsv` and prints `failures.txt`: the failure and error blocks of each side's `-V 2`
+  output for every red group, at most 25 blocks a side and 40 lines a block, so that why a group
+  is red can be read without the artifact.
 
 ## Generate a conformance summary
 

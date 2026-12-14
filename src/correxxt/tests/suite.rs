@@ -171,6 +171,9 @@ pub struct GroupRun {
     pub tests_ran: Option<String>,
     /// The runs' time, summed.
     pub took: Duration,
+    /// The failure and error blocks of the run that ended normally, as
+    /// [`failure_details`] cuts them from its `-V 2` detail.
+    pub failure_details: Vec<String>,
 }
 
 impl GroupRun {
@@ -189,6 +192,7 @@ impl GroupRun {
             cap,
             tests_ran: None,
             took: Duration::ZERO,
+            failure_details: Vec::new(),
         }
     }
 
@@ -629,6 +633,33 @@ fn end_reason(process: &ProcessRun, deadline: Duration) -> Option<String> {
     })
 }
 
+/// The most lines [`failure_details`] keeps of one block.
+const DETAIL_LINES: usize = 40;
+
+/// Each `[failure]` or `[error]` block of a `-V 2` run's `stdout`, from its
+/// header line to the blank line that ends it, at most [`DETAIL_LINES`]
+/// lines of it, so that a red group's reasons can be read without the
+/// group's whole output.
+fn failure_details(stdout: &[u8]) -> Vec<String> {
+    let mut blocks = Vec::new();
+    let text = String::from_utf8_lossy(stdout);
+    let mut block: Option<Vec<&str>> = None;
+    for line in text.lines() {
+        if line.starts_with("[failure] ") || line.starts_with("[error] ") {
+            blocks.extend(block.take().map(|lines| lines.join("\n")));
+            block = Some(vec![line]);
+        } else if line.trim().is_empty() {
+            blocks.extend(block.take().map(|lines| lines.join("\n")));
+        } else if let Some(lines) = block.as_mut()
+            && lines.len() < DETAIL_LINES
+        {
+            lines.push(line);
+        }
+    }
+    blocks.extend(block.map(|lines| lines.join("\n")));
+    blocks
+}
+
 /// Records one run's tests in `result`, and answers how it ended early.
 fn record(
     result: &mut GroupRun,
@@ -644,6 +675,9 @@ fn record(
         None => {
             result.ended_normally = true;
             result.tests_ran = tests_ran(&process.run.stdout);
+            result
+                .failure_details
+                .extend(failure_details(&process.run.stdout));
             let failing: BTreeSet<String> = failing(&process.run)
                 .iter()
                 .map(|name| name.to_ascii_uppercase())
@@ -709,6 +743,28 @@ pub fn table(revision: &str, results: &[(GroupRun, GroupRun)]) -> String {
         }
     }
     table
+}
+
+/// The most failure and error blocks [`failure_section`] keeps of one side.
+const DETAIL_BLOCKS: usize = 25;
+
+/// A red group's section of `failures.txt`: each side's failure and error
+/// blocks, the first [`DETAIL_BLOCKS`] of them, so that why a group is red
+/// can be read from the gate's log, whose artifacts are not always at hand.
+fn failure_section(oracle: &GroupRun, ours: &GroupRun) -> String {
+    let mut section = String::new();
+    for (side, run) in [("crate", ours), ("oracle", oracle)] {
+        let _ = writeln!(
+            section,
+            "== {} ({side}): {} blocks",
+            run.group,
+            run.failure_details.len()
+        );
+        for block in run.failure_details.iter().take(DETAIL_BLOCKS) {
+            let _ = writeln!(section, "{block}\n");
+        }
+    }
+    section
 }
 
 /// Each test whose verdict differs between the sides, with both.
@@ -884,8 +940,9 @@ pub fn per_test(
 /// Judges the groups run, with the denominator check: every
 /// group `testOORexx.rex` finds, or those [`GROUPS_ENV`] names, on both
 /// sides, each judged against the row files. Writes the table, the
-/// oracle-difference report, the per-test record and `verdicts.tsv` beside
-/// [`table_path`] before asserting every group green.
+/// oracle-difference report, the per-test record, `verdicts.tsv` and each
+/// red group's [`failure_section`] in `failures.txt` beside [`table_path`]
+/// before asserting every group green.
 #[test]
 fn l3_core_suite() {
     if !suite_gate() {
@@ -946,12 +1003,14 @@ fn l3_core_suite() {
     let mut verdicts =
         format!("# ootest revision {revision}\ngroup\tverdict\tcrate\toracle denominator\n");
     let mut red = Vec::new();
+    let mut failures = format!("# ootest revision {revision}\n");
     for (oracle, ours) in &results {
         let group_rows = rows_of(&rows, &oracle.group);
         let problems = judge(oracle, ours, &group_rows);
         let verdict = if problems.is_empty() { "green" } else { "red" };
         if !problems.is_empty() {
             red.push(oracle.group.clone());
+            failures.push_str(&failure_section(oracle, ours));
         }
         let _ = writeln!(
             verdicts,
@@ -963,6 +1022,7 @@ fn l3_core_suite() {
     }
     let verdict_path = beside("verdicts.tsv");
     fs::write(&verdict_path, verdicts).expect("cannot write the verdicts");
+    fs::write(beside("failures.txt"), failures).expect("cannot write the failures");
     eprintln!(
         "suite: {} groups, {} red, table {}, verdicts {}",
         results.len(),
@@ -1281,6 +1341,33 @@ fn only_a_record_of_every_group_at_the_recorded_revision_is_a_full_run() {
     assert!(full_run_record(&header("13178", "# groups base/bif/C2X"), "13178").is_err());
     assert!(full_run_record(&header("13177", ALL_GROUPS_LINE), "13178").is_err());
     assert!(full_run_record("# ootest revision 13178\ngroup\ttest\n", "13178").is_err());
+}
+
+/// A block runs from its `[failure]` or `[error]` header to the blank line,
+/// or the next header, that ends it, and keeps at most [`DETAIL_LINES`]
+/// lines; what lies outside a block is not kept.
+#[test]
+fn the_failure_details_are_the_failure_and_error_blocks() {
+    let long: String = (0..DETAIL_LINES + 5)
+        .map(|at| format!("  line {at}\n"))
+        .collect();
+    let stdout = format!(
+        "Interpreter: x\nFailures: 2\n\n\
+         [failure] [20261214 01:02:03.000000]\n  Test:   TEST_ONE\n  Expected: [1]\n\n\
+         [error] [20261214 01:02:04.000000]\n  Test:   TEST_TWO\n\
+         [failure] [20261214 01:02:05.000000]\n{long}\nTotal time: 1\n"
+    );
+    let blocks = failure_details(stdout.as_bytes());
+    assert_eq!(
+        blocks[..2],
+        [
+            "[failure] [20261214 01:02:03.000000]\n  Test:   TEST_ONE\n  Expected: [1]",
+            "[error] [20261214 01:02:04.000000]\n  Test:   TEST_TWO",
+        ]
+    );
+    assert_eq!(blocks.len(), 3);
+    assert_eq!(blocks[2].lines().count(), DETAIL_LINES);
+    assert!(!blocks.iter().any(|block| block.contains("Total time")));
 }
 
 /// The expected set is what the group runs: the test methods of the classes
