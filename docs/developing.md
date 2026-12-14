@@ -287,6 +287,8 @@ From the repository root, under the memory cap:
 * ThreadSanitizer runs take `TSAN_OPTIONS=suppressions=ci/tsan.supp`, which hides the dynamic
   linker's `dl_close` race that two interpreters in one process show.
 * Mutation runs build with `--profile mutation`, so a mutant never overwrites the release binary.
+* Fuzz targets live in `fuzz/` and run on a nightly toolchain; [Fuzzing](design/testing.md#fuzzing)
+  says how.
 * `cargo test NAME` exits 0 when nothing matches; check the count of tests that ran.
 * The `licenses` CI workflow runs `scripts/check-licence-text.sh`, which fails when a tracked file
   names the ooRexx licence; `scripts/check-oorexx-citations.sh`, which fails when a tracked file

@@ -504,6 +504,13 @@ impl Builder {
     }
 }
 
+// How many states `add` has popped on this thread, so tests and the fuzz
+// target can check that matching stays linear in the subject.
+#[cfg(any(test, fuzzing))]
+thread_local! {
+    static WORK: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 /// A set of states, each with the earliest start that reaches it.
 struct Threads {
     start_of: Vec<u32>,
@@ -540,6 +547,8 @@ impl Regex {
     fn add(&self, threads: &mut Threads, state: u32, start: u32, stack: &mut Vec<u32>) {
         stack.push(state);
         while let Some(state) = stack.pop() {
+            #[cfg(any(test, fuzzing))]
+            WORK.with(|work| work.set(work.get() + 1));
             let held = threads.start_of[usize::cast_from(state)];
             if held <= start {
                 continue;
@@ -698,6 +707,102 @@ impl Regex {
     }
 }
 
+/// The most states [`Regex::add`] may pop for a pass over `n` bytes with
+/// `states` states: each state is entered at most once per byte for a given
+/// start and popped at most once more per edge into it.
+#[cfg(any(test, fuzzing))]
+fn work_bound(n: usize, states: usize) -> u64 {
+    4 * u64::cast_from(n + 1) * u64::cast_from(states)
+}
+
+/// Runs `f`, panicking if it pops more states than [`work_bound`] allows.
+#[cfg(any(test, fuzzing))]
+fn bounded<T>(what: &str, n: usize, states: usize, f: impl FnOnce() -> T) -> T {
+    WORK.with(|work| work.set(0));
+    let answer = f();
+    let work = WORK.with(std::cell::Cell::get);
+    assert!(
+        work <= work_bound(n, states),
+        "{what} popped {work} states over {n} bytes with {states} states"
+    );
+    answer
+}
+
+#[cfg(not(any(test, fuzzing)))]
+fn bounded<T>(_: &str, _: usize, _: usize, f: impl FnOnce() -> T) -> T {
+    f()
+}
+
+/// Compiles `pattern` and runs every matcher on `subject`, panicking if an
+/// answer is out of range, the matchers disagree, or (in tests and fuzzing)
+/// a pass does more than linear work. The fuzz target in `fuzz/` calls it.
+#[doc(hidden)]
+pub fn exercise(pattern: &[u8], subject: &[u8]) {
+    let effective = pattern
+        .iter()
+        .position(|b| *b == 0)
+        .unwrap_or(pattern.len());
+    let (regex, consumed) = match compile(pattern) {
+        Ok(compiled) => compiled,
+        Err(error) => {
+            assert!(
+                error.exhausts_resources() || (1..=6).contains(&error.code),
+                "error code {}",
+                error.code
+            );
+            assert!(
+                error.position <= effective + 1,
+                "error position {}",
+                error.position
+            );
+            return;
+        }
+    };
+    assert!(consumed <= effective, "consumed {consumed} of {effective}");
+    let n = subject.len();
+    let states = regex.states.len();
+    match bounded("maximal match", n, states, || regex.match_maximal(subject)) {
+        (true, at) => assert!(
+            at == n || (at > 0 && subject[at - 1] == 0),
+            "maximal match at {at}"
+        ),
+        (false, consumed) => assert!(consumed <= n),
+    }
+    let (minimal, length) = bounded("minimal match", n, states, || regex.match_minimal(subject));
+    assert!(length <= n);
+    let (start, end) = bounded("minimal pos", n, states, || regex.pos(subject, true));
+    let (longest_start, longest_end) = bounded("maximal pos", 2 * n + 1, states, || {
+        regex.pos(subject, false)
+    });
+    assert_eq!(start, longest_start, "minimal and maximal pos start apart");
+    if start == 0 {
+        assert_eq!((end, longest_end), (0, 0));
+    } else {
+        assert!(start <= n + 1 && start <= end + 1 && end <= longest_end && longest_end <= n);
+    }
+    // `pos` takes a separate pass from `match`: they must agree on where the
+    // first match starts and how short it can be.
+    if start == 1 {
+        assert_eq!((minimal, length), (true, end), "minimal match against pos");
+    } else {
+        assert!(!minimal, "minimal match where pos found none at 1");
+    }
+    if n <= 64 {
+        let first = (0..=n).find(|k| regex.match_minimal(&subject[*k..]).0);
+        match first {
+            None => assert_eq!(start, 0, "pos found a match no start has"),
+            Some(k) => {
+                assert_eq!(
+                    start,
+                    k + 1,
+                    "pos start against the first start with a match"
+                );
+                assert_eq!(regex.match_minimal(&subject[k..]), (true, end - k));
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use correxxt_cast::CastFrom;
@@ -776,5 +881,28 @@ mod tests {
             .expect("spawning a thread")
             .join()
             .expect("the thread finishes");
+    }
+
+    /// Random short patterns over the bytes that build structure, on
+    /// subjects of two letters and an occasional NUL: every matcher answers
+    /// in range, `pos` and `match` agree, and no pass does more than linear
+    /// work. The fuzz target in `fuzz/` searches the same property further.
+    #[test]
+    fn matchers_agree_and_stay_linear() {
+        let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut next = move |below: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            usize::cast_from(seed % u64::cast_from(below))
+        };
+        let alphabet = b"ab.?*+|()[]{}2,^-\\:";
+        for _ in 0..50_000 {
+            let pattern: Vec<u8> = (0..=next(24))
+                .map(|_| alphabet[next(alphabet.len())])
+                .collect();
+            let subject: Vec<u8> = (0..next(100)).map(|_| b"aab\0"[next(4)]).collect();
+            super::exercise(&pattern, &subject);
+        }
     }
 }

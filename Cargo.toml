@@ -45,7 +45,7 @@ unsafe_code = "deny"
 
 # `tests/loom.rs` builds the baton, inbox and timer sources under
 # `--cfg loom` (`src/correxxt/src/sync.rs`).
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(loom)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(loom)', 'cfg(fuzzing)'] }
 
 # Adopted from `TimelyDataflow/timely-dataflow`'s `Cargo.toml`. Levels follow
 # that file except where a line below says otherwise.
