@@ -503,13 +503,14 @@ The rule's new text and what else changes with it are under step 7.
 
 ## Library embedders on small stacks (#69)
 
-#69 asks for two things: `Debug`, `PartialEq` and `Clone` that do not overflow on a deep tree, and a
-parser that does not exhaust a small caller's stack before its depth counter raises 11.1.
+#69, closed on 2026-12-13, asked for two things: `Debug`, `PartialEq` and `Clone` that do not
+overflow on a deep tree, and a parser that does not exhaust a small caller's stack before its depth
+counter raises 11.1.
 
 The arena closes the first: `Debug`, `PartialEq`, `Clone`, `Drop` and the image codec are loops over
 flat vectors and use no stack per level, on any thread.
 
-The second is open. The parser recurses per level of parentheses and argument lists, so the crate's
+The second was left to the open steps when #69 closed. The parser recurses per level of parentheses and argument lists, so the crate's
 module documentation asks an embedder to parse through `with_parser_stack` or on a thread of
 `PARSER_STACK_BYTES`; on a default thread, nesting a few hundred levels deep parses and nesting
 near `MAX_EXPR_DEPTH` can abort before the counter is reached
@@ -606,7 +607,7 @@ Each step is a pull request that builds and passes on its own.
    parser for expressions.
 7. **No nesting limit.** `MAX_EXPR_DEPTH`, `PARSER_STACK_BYTES` and `with_parser_stack` go (all
    public in `correxxt-parse`, so this breaks its API, and `compiled.rs` and `tests/deep.rs` use
-   them), and the crate's module documentation stops asking for a sized thread; this closes #69.
+   them), and the crate's module documentation stops asking for a sized thread, which is the small-stack half #69 left to these steps.
    An arena past its `u32` widths raises Error 5 instead of panicking. The step changes
    `r[expr.index.nesting]` so that parentheses, argument lists, prefix operators and message sends
    nest to any depth and an expression that keeps more values pending than the interpreter holds
