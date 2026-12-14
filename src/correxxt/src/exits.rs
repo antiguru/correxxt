@@ -24,9 +24,6 @@ pub(crate) struct Exits {
     /// The interpreter is an embedding instance, whose own root program runs no
     /// initialization or termination exit: only the programs it is asked to call do.
     instance: bool,
-    /// An instance's root program, which stands in for a native root: no clause exit runs
-    /// between its clauses and no halt it takes is cleared.
-    root: Option<crate::ProgramId>,
 }
 
 impl Exits {
@@ -58,7 +55,6 @@ impl Interp {
         let mut exits = Exits {
             handlers: [None; exit_code::COUNT],
             instance,
-            root: None,
         };
         let mut set = |code: c_int, handler: Option<ExitHandler>| {
             if let Some(slot) = usize::try_from(code)
@@ -341,18 +337,10 @@ impl Interp {
             })
     }
 
-    /// Marks `program` as this instance's root program.
-    pub(crate) fn set_instance_root(&mut self, program: crate::ProgramId) {
-        if let Some(exits) = self.exits.as_mut() {
-            exits.root = Some(program);
-        }
-    }
-
-    /// Whether `program` is this instance's root program.
-    fn is_instance_root(&self, program: crate::ProgramId) -> bool {
-        self.exits
-            .as_ref()
-            .is_some_and(|exits| exits.root == Some(program))
+    /// Whether `program` is this instance's root program, which stands in for a native root: no
+    /// clause exit runs between its clauses and no halt it takes is cleared.
+    pub(crate) fn is_instance_root(&self, program: crate::ProgramId) -> bool {
+        self.instance_root == Some(program)
     }
 
     /// The depth of the innermost frame that is the program's own, not a library's: the frame

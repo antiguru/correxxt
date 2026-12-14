@@ -1366,16 +1366,24 @@ fn an_attached_threads_context_and_instance_outlive_terminate() {
 // spec: bif.index.stream.lifetime
 /// Each program and package prologue an embedding runs on an instance's thread context opens
 /// its files afresh: a program `CallProgram` runs reads the first line of a file that
-/// `LoadPackage`'s prologue, and an earlier `CallProgram`, also read. A program shares its
-/// streams with the `::REQUIRES` prologue its install ran (the line that prologue wrote is
-/// waiting) and with an external routine it calls (#1615). Measured on the oracle with the same
-/// driver and programs.
+/// `LoadPackage`'s prologue, and an earlier `CallProgram`, also read, and a package's prologue
+/// reads that line after a `::REQUIRES` prologue of a package that failed to load read it. A
+/// program shares its streams with the `::REQUIRES` prologue its install ran (the line that
+/// prologue wrote is waiting) and with an external routine it calls (#1615). Measured on the
+/// oracle with the same driver and programs; standard output goes a line at a time, as the
+/// oracle writes it, so the driver's line falls between the programs' lines.
 #[test]
 fn each_program_an_embedding_runs_has_its_own_streams() {
-    let output = run_driver(
+    let output = run_binary_with(
+        &driver("callprogram_streams"),
         "callprogram_streams",
         &[
             ("in.txt", "one\ntwo\nthree\n"),
+            (
+                "pkgfail.rex",
+                "say 'pkgfail ran'\n::requires 'rin.rex'\n::requires 'missing_zz.rex'\n",
+            ),
+            ("rin.rex", "say 'rin read:' linein('in.txt')\n"),
             ("pkg.rex", "say 'pkg read:' linein('in.txt')\n"),
             ("prog.rex", "say 'prog read:' linein('in.txt')\n"),
             (
@@ -1391,12 +1399,14 @@ fn each_program_an_embedding_runs_has_its_own_streams() {
             ("ext.rex", "say 'ext read:' linein('in.txt')\n"),
         ],
         &[],
+        &[(correxxt::UNBUFFERED_ENV, "1")],
+        |_| {},
     );
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        "pkg read: one\nprog read: one\nprog read: one\nreq READY 1\next read: one\n\
-         caller read: two\n",
+        "rin read: one\nc load failed\npkg read: one\nprog read: one\nprog read: one\n\
+         req READY 1\next read: one\ncaller read: two\n",
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );

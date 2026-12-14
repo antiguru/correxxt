@@ -1481,7 +1481,7 @@ impl Interp {
         let mut program = None;
         let mut lowest = None;
         for (at, frame) in self.frames().enumerate() {
-            if self.instance_root == Some(frame.program_id) {
+            if self.is_instance_root(frame.program_id) {
                 return lowest;
             }
             lowest = Some(at);
@@ -1500,7 +1500,7 @@ impl Interp {
     pub(crate) fn nothing_below(&self, from: usize) -> bool {
         self.frames()
             .skip(from)
-            .all(|frame| self.instance_root == Some(frame.program_id))
+            .all(|frame| self.is_instance_root(frame.program_id))
     }
 
     /// Gives the running activation, which has nothing below it, the stream

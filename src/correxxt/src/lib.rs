@@ -1805,7 +1805,9 @@ struct Interp {
     /// program `CallProgram` runs starts with; `None` the platform default.
     pub(crate) default_address: Option<Rc<[u8]>>,
     /// An embedding instance's root program, the one its host calls run on
-    /// ([`INSTANCE_ROOT`]); `None` outside an embedding.
+    /// ([`INSTANCE_ROOT`]), which stands in for ooRexx's native base: it owns
+    /// no stream table, runs no clause exit and is not a user program;
+    /// `None` outside an embedding.
     pub(crate) instance_root: Option<ProgramId>,
     /// An embedding instance's `REGISTERED_ENVIRONMENTS`: the classic
     /// subcommand handler an upper-cased environment name is served by.
@@ -5554,7 +5556,6 @@ pub(crate) fn run_instance(
         interp.leave_next_native = true;
         let program = Rc::new(program);
         let program_id = interp.load_program(Rc::clone(&program));
-        interp.set_instance_root(program_id);
         interp.instance_root = Some(program_id);
         interp.run_loaded(program, program_id, CallType::Command, None, None)
     });
