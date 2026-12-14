@@ -40,7 +40,13 @@ use crate::run::{QuickKind, QuickTest};
 /// earn a compile back are about the same for any body; this many bounds what
 /// a loop that ends just after it is compiled pays for it at about the time it
 /// already spent driven.
-const THRESHOLD: u32 = 7168;
+///
+/// Under `--cfg jit_eager`, a test build's setting, it is one: every loop is
+/// compiled at its first pass boundary, so that programs whose loops never
+/// reach the real threshold, such as the specification's examples and the
+/// corpus, run their loops compiled and check that compiled code prints what
+/// the interpreter prints.
+const THRESHOLD: u32 = if cfg!(jit_eager) { 1 } else { 7168 };
 /// A body is compiled only when it has at least this many steps compiled code
 /// does itself for each op the host runs.
 const HOSTED_SHARE: usize = 8;
@@ -949,7 +955,9 @@ fn pass_of(
         }
     }
     steps.retain(|step| !matches!(step, Step::Dropped));
-    if hosted * HOSTED_SHARE + test_invokes * TEST_RESUME_STEPS > native {
+    // The cost gate decides speed, not meaning: `--cfg jit_eager` skips it,
+    // so that a body of mostly hosted ops is compiled and checked too.
+    if !cfg!(jit_eager) && hosted * HOSTED_SHARE + test_invokes * TEST_RESUME_STEPS > native {
         return None;
     }
     let budget = u64::cast_from((native / HOSTED_SHARE).max(1));
@@ -1877,7 +1885,10 @@ impl Host for Driven<'_, '_> {
             Some(window) => (window.as_mut_ptr(), u64::cast_from(window.len())),
             None => (std::ptr::null_mut(), 0),
         };
-        if !self.retire
+        // Retiring decides speed, not meaning: `--cfg jit_eager` keeps every
+        // loop compiled.
+        if !cfg!(jit_eager)
+            && !self.retire
             && native.passes >= RETIRE_AFTER
             && self.hosted > native.passes * self.budget
         {
