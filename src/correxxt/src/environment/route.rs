@@ -303,6 +303,19 @@ impl Interp {
             .and_then(|pending| pending.trace_failure)
     }
 
+    /// Raises now the refusal of a trace line this activation just wrote, so
+    /// that the clause stops where the refused line stands: what ooRexx does
+    /// once a destination's `LINEOUT` raises.
+    #[inline]
+    pub(crate) fn raise_refused_trace(&mut self) -> Result<(), Failure> {
+        if !self.activity.pending_traps.is_empty()
+            && let Some(failure) = self.take_trace_failure()
+        {
+            return Err(failure);
+        }
+        Ok(())
+    }
+
     /// The failed `LINEOUT` of a trace delivery: a condition the destination
     /// raised leaves the line on stdout, as ooRexx does since r13424 (SF
     /// #2149), and the failure is raised in the traced activation at its

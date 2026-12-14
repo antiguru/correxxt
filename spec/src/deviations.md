@@ -430,14 +430,11 @@ reading and writing, counts from the read position. ooRexx counts it from the
 position that the last read, write or SEEK used, and from the write position
 when there has been none since the stream was opened.
 
-## 50. A trace line that cannot be delivered
+## 50. Withdrawn
 
-When the destination refuses the result line of `ADDRESS VALUE`, correxxt
-switches to the new environment before raising the condition. ooRexx keeps
-the old environment. When a parse target's result line is refused, correxxt
-continues assigning targets before raising the condition. ooRexx keeps the
-assignment whose result was refused but stops before the next target.
-See the [examples](r:instr.trace.deviation.50) and #1617.
+A trace line that cannot be delivered stops `ADDRESS VALUE` and `PARSE` where
+ooRexx stops them ([rule](r:instr.trace.result.address-value.refused),
+[rule](r:instr.trace.result.parse.refused); #1617).
 
 ## 51. `.context~rs` inside INTERPRET
 
