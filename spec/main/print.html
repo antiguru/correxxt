@@ -20598,7 +20598,7 @@ r: procedure
 <pre><code>TRACE [setting | VALUE expression | (expression)]
 </code></pre>
 <p class="references">ANSI: 6.3.2.85, 8.3.26; rexxref: Keyword Instructions &gt; TRACE; Keyword Instructions &gt; TRACE &gt; The Format of Trace Output</p>
-<p class="deviations">Deviations: D0, D7, D50</p>
+<p class="deviations">Deviations: D0, D7</p>
 <p>TRACE chooses how much of a running program the interpreter reports, and the
 report is a stream of lines in a fixed format. This page specifies the forms
 of the instruction, when a new setting takes effect, where the lines go and
@@ -22312,14 +22312,10 @@ say n 'clause lines'
 </code></pre>
 <pre><code class="language-output">4 clause lines
 </code></pre>
-<div class="rule" id="r-instr.trace.deviation.50"><a href="instructions/trace.html#r-instr.trace.deviation.50">[instr.trace.deviation.50]</a></div>
-<p>When an <code>ADDRESS VALUE</code> result line is refused, correxxt changes its active
-environment before raising the condition; ooRexx keeps the old one. When
-a parse target's result line is refused, correxxt assigns later targets
-before raising the condition; ooRexx stops after the target whose line
-was refused. This is separate from refusal of the <a href="instructions/trace.html#r-instr.trace.result.parse-value.refused"><code>VALUE</code> keyword
-line</a>, which prevents all
-template assignments on both interpreters.</p>
+<div class="rule" id="r-instr.trace.result.address-value.refused"><a href="instructions/trace.html#r-instr.trace.result.address-value.refused">[instr.trace.result.address-value.refused]</a></div>
+<p>A destination that refuses the result line of <code>ADDRESS VALUE</code>, or of
+<code>ADDRESS (expression)</code>, raises the condition before the active environment
+changes: <code>ADDRESS()</code> still answers the environment the clause began with.</p>
 <pre><code class="language-rexx">x = 'oldx'
 y = 'oldy'
 address 'BAR'
@@ -22341,8 +22337,18 @@ exit
  return 0
 </code></pre>
 <pre><code class="language-output">       &gt;&gt;&gt;   "FOO"
-caught 93.900 FOO oldx oldy
+caught 93.900 BAR oldx oldy
 </code></pre>
+<div class="rule" id="r-instr.trace.result.parse.refused"><a href="instructions/trace.html#r-instr.trace.result.parse.refused">[instr.trace.result.parse.refused]</a></div>
+<p>A destination that refuses a line <code>PARSE</code> traces while it assigns raises the
+condition before the next target is assigned. A refused <code>VAR</code> keyword line
+or line of the source string stops it before any target; a refused <code>&gt;=&gt;</code> or
+<code>&gt;&gt;&gt;</code> line of a target keeps that target's assignment; a refused <code>&gt;.&gt;</code> line
+of a placeholder stops it before the next target; a refused line of a
+pattern stops it before the targets to the pattern's left. This is separate
+from refusal of the <a href="instructions/trace.html#r-instr.trace.result.parse-value.refused"><code>VALUE</code> keyword
+line</a>, which comes before the
+string conversion.</p>
 <pre><code class="language-rexx">x = 'oldx'
 y = 'oldy'
 address 'BAR'
@@ -22364,7 +22370,68 @@ exit
  return 0
 </code></pre>
 <pre><code class="language-output">       &gt;&gt;&gt;   "a"
-caught 93.900 BAR a b
+caught 93.900 BAR a oldy
+</code></pre>
+<pre><code class="language-rexx">s = 'a b'
+x = 'oldx'
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+parse var s x .
+exit
+caught: trace off
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x
+exit
+::class sink
+::method lineout
+ use arg line
+ if pos('&gt;&gt;&gt;', line) &gt; 0 &amp; pos('"a b"', line) &gt; 0 then raise syntax 93.900
+ return 0
+</code></pre>
+<pre><code class="language-output">       &gt;&gt;&gt;   "a b"
+caught 93.900 oldx
+</code></pre>
+<pre><code class="language-rexx">d = ','
+x = 'oldx'
+y = 'oldy'
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+parse value 'a,b' with x (d) y
+exit
+caught: trace off
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x y
+exit
+::class sink
+::method lineout
+ use arg line
+ if pos('&gt;&gt;&gt;', line) &gt; 0 &amp; pos('","', line) &gt; 0 then raise syntax 93.900
+ return 0
+</code></pre>
+<pre><code class="language-output">       &gt;&gt;&gt;   ","
+caught 93.900 oldx oldy
+</code></pre>
+<pre><code class="language-rexx">x = 'oldx'
+z = 'oldz'
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace i
+parse value 'a b c' with x . z
+exit
+caught: trace off
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x z
+exit
+::class sink
+::method lineout
+ use arg line
+ if pos('&gt;.&gt;', line) &gt; 0 then raise syntax 93.900
+ return 0
+</code></pre>
+<pre><code class="language-output">       &gt;.&gt;   "b"
+caught 93.900 a oldz
 </code></pre>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="use"><a class="header" href="#use">USE</a></h1>
 <pre><code>USE [STRICT] ARG [target [= default]] [, ...] | USE LOCAL [name]...
@@ -143752,13 +143819,10 @@ elsewhere. A relative SEEK that names neither position, on a stream open for
 reading and writing, counts from the read position. ooRexx counts it from the
 position that the last read, write or SEEK used, and from the write position
 when there has been none since the stream was opened.</p>
-<h2 id="50-a-trace-line-that-cannot-be-delivered"><a class="header" href="#50-a-trace-line-that-cannot-be-delivered">50. A trace line that cannot be delivered</a></h2>
-<p>When the destination refuses the result line of <code>ADDRESS VALUE</code>, correxxt
-switches to the new environment before raising the condition. ooRexx keeps
-the old environment. When a parse target's result line is refused, correxxt
-continues assigning targets before raising the condition. ooRexx keeps the
-assignment whose result was refused but stops before the next target.
-See the <a href="instructions/trace.html#r-instr.trace.deviation.50">examples</a> and #1617.</p>
+<h2 id="50-withdrawn"><a class="header" href="#50-withdrawn">50. Withdrawn</a></h2>
+<p>A trace line that cannot be delivered stops <code>ADDRESS VALUE</code> and <code>PARSE</code> where
+ooRexx stops them (<a href="instructions/trace.html#r-instr.trace.result.address-value.refused">rule</a>,
+<a href="instructions/trace.html#r-instr.trace.result.parse.refused">rule</a>; #1617).</p>
 <h2 id="51-contextrs-inside-interpret"><a class="header" href="#51-contextrs-inside-interpret">51. <code>.context~rs</code> inside INTERPRET</a></h2>
 <p>Inside an INTERPRET, <code>.context~rs</code> answers the same value as <code>.rs</code>. In ooRexx
 it answers the caller's earlier value until the INTERPRET ends.</p>
