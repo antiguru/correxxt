@@ -506,6 +506,19 @@ say t h v u
 compiled: line 2
 quiet builtin calls: yes
 
+# a quiet builtin evaluated while another call's argument is already pushed:
+# the pending argument is not steady, and the block says so
+run
+do m = 1 to 10000
+  k = m // 12 + 1
+  w = date('M', right(k, 2, 0) || '/15/24', 'U')
+end
+say w
+----
+May
+compiled: line 1
+quiet builtin calls: yes
+
 # a quiet builtin that fails in a compiled body is raised again by the full
 # path, from a clause the interpreter holds
 run
