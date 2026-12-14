@@ -757,6 +757,9 @@ impl Interp {
             let whole = self.copied_piece(&source, 0..cursor.length);
             self.trace_result(indent, &whole);
             self.give_parse_buffer(whole);
+            // A refused source line stops the clause before any target is
+            // assigned.
+            self.raise_refused_trace()?;
         }
         Ok((source, cursor))
     }
@@ -1016,6 +1019,10 @@ impl Interp {
                     if let Some(buffer) = shown {
                         self.give_parse_buffer(buffer);
                     }
+                    // A refused line of this target, its `>=>` or its
+                    // `>>>`, keeps this assignment and stops before the
+                    // next target, as ooRexx does.
+                    self.raise_refused_trace()?;
                 }
                 // The `.` placeholder consumes a field and assigns nothing,
                 // and its own line is emitted **even when it consumed
@@ -1031,6 +1038,7 @@ impl Interp {
                         let shown = self.copied_piece(source, piece);
                         self.trace_dummy(indent, &shown);
                         self.give_parse_buffer(shown);
+                        self.raise_refused_trace()?;
                     }
                 }
             }

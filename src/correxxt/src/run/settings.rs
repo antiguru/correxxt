@@ -549,6 +549,12 @@ impl Interp {
         let mut text = self.take_result_buffer();
         text.extend_from_slice(&self.to_text(value));
         self.trace_result(self.activity.clause_state.current_value_indent, &text);
+        // A refused `>>>` line stops the clause before the environment
+        // changes: measured, `ADDRESS()` still answers the old one.
+        if let Err(failure) = self.raise_refused_trace() {
+            self.give_result_buffer(text);
+            return Err(failure);
+        }
         if text.len() > MAX_ADDRESS_NAME_LENGTH {
             let raised = Raised::environment_name_too_long(MAX_ADDRESS_NAME_LENGTH, &text);
             self.give_result_buffer(text);
