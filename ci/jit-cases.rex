@@ -3,7 +3,7 @@
    Usage: rexx jit-cases.rex REXX WORKDIR CASE_FILE...
 
    Each case's program is written to WORKDIR as t.rex and run there. Its stdout lines followed
-   by its stderr lines, with the program's full path read as t.rex, must be the case's expected
+   by its stderr lines, with any path to the program read as t.rex, must be the case's expected
    output without the lines that say which loops compiled and whether builtin calls took the
    quiet path: only the in-process test can see those. A platform where the library tests do
    not build (Windows) runs the cases this way, with a rexx built with the jit feature, so that
@@ -86,7 +86,18 @@ exit 0
   output~appendAll(errors)
   actual = .array~new
   do line over output
-    line = line~strip('T', '0d'x)~changeStr(path, 't.rex')
-    actual~append(line)
+    actual~append(bareName(line~strip('T', '0d'x)))
   end
   return actual
+
+/* An error message names the program by the path the interpreter resolved, which on Windows
+   need not be spelled the way qualify() spells it, so any word that is a path to t.rex reads
+   as t.rex. */
+::routine bareName
+  use strict arg line
+  do n = line~words to 1 by -1
+    word = line~word(n)
+    if word~endsWith('\t.rex') | word~endsWith('/t.rex') then
+      line = line~changeStr(word, 't.rex')
+  end
+  return line
