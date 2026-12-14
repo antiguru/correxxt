@@ -432,11 +432,12 @@ when there has been none since the stream was opened.
 
 ## 50. A trace line that cannot be delivered
 
-When the trace destination refuses a line, the same condition as ooRexx's is
-raised. Some clauses still apply the effect described by a refused line
-before raising the condition. For example, correxxt assigns the target
-of `PARSE VALUE` if the destination refuses its `VALUE` line. ooRexx leaves
-the target unchanged.
+When the destination refuses the result line of `ADDRESS VALUE`, correxxt
+switches to the new environment before raising the condition. ooRexx keeps
+the old environment. When a parse target's result line is refused, correxxt
+continues assigning targets before raising the condition. ooRexx keeps the
+assignment whose result was refused but stops before the next target.
+See the [examples](r:instr.trace.deviation.50) and #1617.
 
 ## 51. `.context~rs` inside INTERPRET
 

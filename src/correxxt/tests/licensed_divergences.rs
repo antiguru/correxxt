@@ -227,34 +227,60 @@ const LICENSED_DIVERGENCES: &[LicensedDivergence] = &[
                        both nobuffer: <1 write 18, read 1, +3 read 4, =5 write 5, -2 write 3\n",
     },
     LicensedDivergence {
-        name: "undelivered-do-to-binds-first",
-        // The destination refuses the TO keyword line. The oracle leaves the
-        // control variable untouched, and this crate has already bound it.
-        program: "x = 'old'\n\
+        name: "undelivered-address-value-switches-first",
+        program: "x = 'oldx'\n\
+              y = 'oldy'\n\
+              address 'BAR'\n\
               .traceoutput~destination(.sink~new)\n\
-              signal on syntax name e\n\
-              trace o\n\
+              signal on syntax name caught\n\
               trace r\n\
-              do x = 1 to 2\n\
-              \x20 nop\n\
-              end\n\
+              address value 'FOO'\n\
+              trace off\n\
+              say 'uncaught' address() x y\n\
               exit\n\
-              e: trace o\n\
+              caught: trace off\n\
               .traceoutput~destination(.output)\n\
-              say 'caught' condition('o')~code x\n\
+              say 'caught' condition('o')~code address() x y\n\
+              exit\n\
               ::class sink\n\
-              ::method init\n\
-              \x20 expose n\n\
-              \x20 n = 0\n\
               ::method lineout\n\
-              \x20 expose n\n\
-              \x20 n = n + 1\n\
-              \x20 if n = 2 then raise syntax 93.900\n\
-              \x20 return 0\n",
+              \x20use arg line\n\
+              \x20if pos('>>>', line) > 0 & pos('\"FOO\"', line) > 0 then raise syntax 93.900\n\
+              \x20return 0\n",
         exit_code: 0,
         stderr: "",
-        oracle_stdout: "       >K>   \"TO\" => \"2\"\ncaught 93.900 old\n",
-        crate_stdout: "       >K>   \"TO\" => \"2\"\ncaught 93.900 1\n",
+        oracle_stdout: "\x20\x20\x20\x20\x20\x20\x20>>>   \"FOO\"\n\
+                       caught 93.900 BAR oldx oldy\n",
+        crate_stdout: "\x20\x20\x20\x20\x20\x20\x20>>>   \"FOO\"\n\
+                      caught 93.900 FOO oldx oldy\n",
+    },
+    LicensedDivergence {
+        name: "undelivered-parse-result-assigns-later-target",
+        program: "x = 'oldx'\n\
+              y = 'oldy'\n\
+              address 'BAR'\n\
+              .traceoutput~destination(.sink~new)\n\
+              signal on syntax name caught\n\
+              trace r\n\
+              parse value 'a b' with x y\n\
+              trace off\n\
+              say 'uncaught' address() x y\n\
+              exit\n\
+              caught: trace off\n\
+              .traceoutput~destination(.output)\n\
+              say 'caught' condition('o')~code address() x y\n\
+              exit\n\
+              ::class sink\n\
+              ::method lineout\n\
+              \x20use arg line\n\
+              \x20if pos('>>>', line) > 0 & pos('\"a\"', line) > 0 then raise syntax 93.900\n\
+              \x20return 0\n",
+        exit_code: 0,
+        stderr: "",
+        oracle_stdout: "\x20\x20\x20\x20\x20\x20\x20>>>   \"a\"\n\
+                       caught 93.900 BAR a oldy\n",
+        crate_stdout: "\x20\x20\x20\x20\x20\x20\x20>>>   \"a\"\n\
+                      caught 93.900 BAR a b\n",
     },
     LicensedDivergence {
         name: "context-rs-in-interpret",

@@ -1821,6 +1821,101 @@ nest: procedure
 1
 ```
 
+r[instr.trace.result.parse-value.refused]
+A destination that refuses the `VALUE` keyword line of `PARSE VALUE` raises
+the condition before the string conversion and template assignments.
+
+```rexx
+x = 'old'
+.traceoutput~destination(.sink~new)
+signal on syntax name e
+trace o
+trace r
+parse value 'new' with x
+exit
+e: trace o
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x
+::class sink
+::method init
+  expose n
+  n = 0
+::method lineout
+  expose n
+  n = n + 1
+  if n = 2 then raise syntax 93.900
+  return 0
+```
+
+```output
+       >K>   "VALUE" => "new"
+caught 93.900 old
+```
+
+r[instr.trace.loop.header.refused]
+If the destination refuses a keyword line while a loop header is being set
+up, the condition is raised before that operand is checked or any later
+header expression is evaluated. The loop does not start. In a [controlled
+loop](r:instr.do.control), the interpreter does not perform the initial
+assignment to the control variable. Effects that occurred before the
+refusal are not undone: if the refused line announces the [COUNTER
+reset](r:instr.do.counter), the counter is already zero.
+
+```rexx
+x = 40
+.local~ran = 0
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+do x = 1 to x + 1 by mark()
+  nop
+end
+exit
+caught: trace o
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x .local~ran
+exit
+mark: .local~ran = 1; return 1
+::class sink
+::method lineout
+  use arg line
+  if pos('>K>', line) > 0 & pos('"TO"', line) > 0 then raise syntax 93.900
+  return 0
+```
+
+```output
+       >K>   "TO" => "41"
+caught 93.900 40 0
+```
+
+```rexx
+x = 40
+n = 99
+.local~ran = 0
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+do counter n x = mark() to 2
+  nop
+end
+exit
+caught: trace o
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code x n .local~ran
+exit
+mark: .local~ran = 1; return 1
+::class sink
+::method lineout
+  use arg line
+  if pos('>K>', line) > 0 & pos('"COUNTER"', line) > 0 then raise syntax 93.900
+  return 0
+```
+
+```output
+       >K>   "COUNTER" => "0"
+caught 93.900 40 0 0
+```
+
 ## Deviations
 
 r[instr.trace.deviation.0]
@@ -1909,68 +2004,65 @@ say n 'clause lines'
 4 clause lines
 ```
 
-r[instr.trace.result.parse-value.refused]
-A destination that refuses the `VALUE` keyword line of `PARSE VALUE` raises
-the condition before the string conversion and template assignments.
-
-```rexx
-x = 'old'
-.traceoutput~destination(.sink~new)
-signal on syntax name e
-trace o
-trace r
-parse value 'new' with x
-exit
-e: trace o
-.traceoutput~destination(.output)
-say 'caught' condition('o')~code x
-::class sink
-::method init
-  expose n
-  n = 0
-::method lineout
-  expose n
-  n = n + 1
-  if n = 2 then raise syntax 93.900
-  return 0
-```
-
-```output
-       >K>   "VALUE" => "new"
-caught 93.900 old
-```
-
 r[instr.trace.deviation.50]
-Some trace lines still raise the destination's condition after the clause has
-applied the effect the line describes. For example, correxxt binds the
-variable of a controlled `DO` before raising a refusal of its `TO` line.
-ooRexx leaves the variable unchanged.
+When an `ADDRESS VALUE` result line is refused, correxxt changes its active
+environment before raising the condition; ooRexx keeps the old one. When
+a parse target's result line is refused, correxxt assigns later targets
+before raising the condition; ooRexx stops after the target whose line
+was refused. This is separate from refusal of the [`VALUE` keyword
+line](r:instr.trace.result.parse-value.refused), which prevents all
+template assignments on both interpreters.
 
 ```rexx
-x = 'old'
+x = 'oldx'
+y = 'oldy'
+address 'BAR'
 .traceoutput~destination(.sink~new)
-signal on syntax name e
-trace o
+signal on syntax name caught
 trace r
-do x = 1 to 2
-  nop
-end
+address value 'FOO'
+trace off
+say 'uncaught' address() x y
 exit
-e: trace o
+caught: trace off
 .traceoutput~destination(.output)
-say 'caught' condition('o')~code x
+say 'caught' condition('o')~code address() x y
+exit
 ::class sink
-::method init
-  expose n
-  n = 0
 ::method lineout
-  expose n
-  n = n + 1
-  if n = 2 then raise syntax 93.900
-  return 0
+ use arg line
+ if pos('>>>', line) > 0 & pos('"FOO"', line) > 0 then raise syntax 93.900
+ return 0
 ```
 
 ```output
-       >K>   "TO" => "2"
-caught 93.900 1
+       >>>   "FOO"
+caught 93.900 FOO oldx oldy
+```
+
+```rexx
+x = 'oldx'
+y = 'oldy'
+address 'BAR'
+.traceoutput~destination(.sink~new)
+signal on syntax name caught
+trace r
+parse value 'a b' with x y
+trace off
+say 'uncaught' address() x y
+exit
+caught: trace off
+.traceoutput~destination(.output)
+say 'caught' condition('o')~code address() x y
+exit
+::class sink
+::method lineout
+ use arg line
+ if pos('>>>', line) > 0 & pos('"a"', line) > 0 then raise syntax 93.900
+ return 0
+```
+
+```output
+       >>>   "a"
+caught 93.900 BAR a b
 ```

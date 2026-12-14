@@ -708,6 +708,14 @@ impl Interp {
             keyword,
             &text,
         );
+        // A refused header line stops setup before the next expression
+        // or the initial control binding. A COUNTER reset has already
+        // stored zero, but the rest of its header must not run either.
+        if !self.activity.pending_traps.is_empty()
+            && let Some(failure) = self.take_trace_failure()
+        {
+            return Err(failure);
+        }
         Ok(())
     }
 
