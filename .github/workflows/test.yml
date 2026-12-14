@@ -840,6 +840,10 @@ jobs:
             oodocs
           key: ${{ needs.third-party.outputs.key }}
           fail-on-cache-miss: true
+      - name: The build compiles every loop
+        # The spec examples and the corpus pass without the JIT too: this fails if the cfg did
+        # not reach the crate.
+        run: cargo test --locked -p correxxt --features jit --lib -- --ignored --exact ir::drive::jit_host::tests::a_short_loop_compiles_under_jit_eager
       - name: Spec examples and corpus, every loop compiled
         env:
           REXX_CORPUS_GATE: "1"

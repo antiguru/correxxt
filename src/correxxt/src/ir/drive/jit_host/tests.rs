@@ -582,3 +582,14 @@ fn a_32_bit_host_compiles_nothing() {
     .as_bytes());
     assert_eq!(compiled_runs(), 0, "a loop compiled on a 32-bit host");
 }
+
+/// Under `--cfg jit_eager` a loop compiles at its first pass boundary, so a
+/// loop of three passes runs compiled. The `jit-eager` job runs this to show
+/// that the cfg reached the crate: its other tests pass without the JIT too.
+#[test]
+#[ignore = "run by the jit-eager job, in a build with --cfg jit_eager"]
+fn a_short_loop_compiles_under_jit_eager() {
+    reset_compiled_runs();
+    ran(b"t = 0\ndo i = 1 to 3\n  t = t + i\nend\nsay t");
+    assert_eq!(compiled_runs(), 1, "the loop did not compile");
+}
