@@ -24,9 +24,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The `jit` feature's own tests on Windows x64, where Cranelift's generated code calls the
-  # host's helpers with the Windows calling convention; the `jit` job of `test.yml` runs them on
-  # x86-64 Linux. Debug, so the Cranelift verifier runs on every loop compiled.
+  # The JIT's cases on Windows x64, where Cranelift's generated code calls the host's helpers
+  # with the Windows calling convention; the `jit` job of `test.yml` runs them as tests on x86-64
+  # Linux. The library's tests do not build on Windows, so the cases run through a `rexx.exe`
+  # built with the feature (`ci/jit-cases.py`). Debug, so the Cranelift verifier runs on every
+  # loop compiled.
   jit:
     name: Windows jit tests
     runs-on: windows-2025
@@ -36,8 +38,10 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache: false
-      - name: JIT tests, debug
-        run: cargo test --locked -p correxxt --features jit --lib -- jit
+      - name: Build rexx.exe with jit
+        run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx --features correxxt/jit
+      - name: JIT cases, debug
+        run: python ci/jit-cases.py target/debug/rexx.exe src/correxxt/src/ir/drive/jit_cases/run src/correxxt/src/ir/drive/jit_cases/catch
 
   api-libraries:
     name: Windows interpreter and library tests
