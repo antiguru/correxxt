@@ -30,6 +30,23 @@ Windows, run `.\target\release\rexx.exe -v` from the repository root. For the ex
 below, put that binary directory on your `PATH` or use full paths to the
 correxxt commands.
 
+### The JIT (unstable)
+
+The `jit` feature compiles loops that run many passes to machine code with
+Cranelift. It is off by default and unstable: like anything a non-default
+feature adds, it can change or go in any release. It changes only speed: a
+program does and prints the same with it as without it.
+Loops are compiled only after thousands of passes, so most programs run at
+about the same speed. The feature needs Rust 1.97 or later.
+
+```sh
+cargo build --release --locked --features correxxt/jit
+```
+
+It compiles loops on Linux x86-64, macOS on Apple silicon and Windows x64.
+Cranelift has no backend for 32-bit x86, so there the feature builds but
+compiles nothing, and every loop runs as it does without it.
+
 ## Run a program
 
 Run a short command with `-e`.
