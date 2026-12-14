@@ -569,8 +569,9 @@ name unless one was set, and raises NOSTRING for it in most positions.
 
 ## 73. A standard descriptor closed at start
 
-A standard descriptor closed when the interpreter starts is open on
-`/dev/null`, so writes to it succeed. In ooRexx they fail with `ERROR:9`.
+A standard output or standard error closed when the interpreter starts is
+open on `/dev/null`, so writes to it succeed. In ooRexx they fail with `ERROR:9`
+([rule](r:bif.lineout.deviation.73)).
 
 ## 74. APPEND on a write-only file
 
@@ -633,7 +634,8 @@ value line shows the default's name.
 
 ## 82. Closing LINEOUT on a FIFO
 
-A LINEOUT that closes a FIFO consumes no input. ooRexx consumes a byte.
+A LINEOUT that closes a FIFO consumes no input. ooRexx consumes a byte
+([rule](r:bif.lineout.deviation.82)).
 
 ## 83. Withdrawn
 
@@ -728,7 +730,8 @@ ERROR. ooRexx answers an unpredictable negative value, or 0
 ## 92. The interpreter's own descriptors
 
 The interpreter's own descriptors are numbered 1000 or above, and rxsock and
-SysClose calls answer EBADF for them. In ooRexx a program can close them.
+SysClose calls answer EBADF for them. In ooRexx a program can close them
+([rule](r:rxunixsys.files.deviation.92)).
 
 ## 93. rxqueue with no session
 
