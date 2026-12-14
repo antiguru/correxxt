@@ -945,9 +945,10 @@ governed: lines("envsec_tab.tmp")
 <div class="rule" id="r-env.security.stream.close"><a href="#r-env.security.stream.close">[env.security.stream.close]</a></div>
 <p>A replacement still in the stream table is sent <code>CLOSE</code> with no arguments
 when the method or program that owns the table ends (<a href="../builtins/index.html#r-bif.index.stream.lifetime">the stream lifetime
-rule</a>). A routine that borrows its caller's
-table leaves that table open, including a replacement whose earlier
-<code>LINEOUT</code> raised a condition that the routine trapped. A missing <code>CLOSE</code>
+rule</a>). A routine, or a program that a caller
+ran, borrows its caller's table and leaves that table open, including a
+replacement whose earlier <code>LINEOUT</code> raised a condition that the routine or
+program trapped. A missing <code>CLOSE</code>
 raises <code>SYNTAX 97.1</code>. A condition raised by <code>CLOSE</code> can be trapped in the
 owning method or program.
 The order of the close messages is unspecified. Every replacement is closed
