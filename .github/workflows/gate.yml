@@ -61,7 +61,9 @@ jobs:
           fi
       # The suite gate runs where the gate runs, except on a pull request: there it runs only
       # when the pull request changes this workflow or what pins the ooRexx and ooTest trees,
-      # since it takes a runner far longer than the gate.
+      # since it takes a runner far longer than the gate. A pull request that changes only the
+      # suite gate's own test code or rows (`src/correxxt/tests/suite.rs`, `tests/suite/`,
+      # `corpus/suite-*`) does not run it, since many do; the nightly finds a mistake there.
       - id: suite
         env:
           EVENT: ${{ github.event_name }}
