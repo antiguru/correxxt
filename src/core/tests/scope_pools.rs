@@ -298,3 +298,25 @@ fn tracing_with_order_records_reaches_each_scope_and_value() {
     expected.sort_by_key(|handle| format!("{handle:?}"));
     assert_eq!(reached, expected);
 }
+
+/// A scope's run is answered whole only when it is exactly as long as asked:
+/// one more entry, or one fewer, and it is not.
+#[test]
+fn only_answers_a_run_of_exactly_that_length() {
+    let (sup, sub) = scopes();
+    let mut pools = ScopePools::new();
+    pools.set(sub, b"X", ObjRef::heap(9, 0));
+    for (slot, name) in (1u32..).zip([b"A", b"B", b"C"]) {
+        pools.set(sup, name, ObjRef::heap(slot, 0));
+    }
+    pools.set(ObjRef::NIL, b"Y", ObjRef::heap(8, 0));
+    let found = pools.only::<3>(sup).expect("sup's run of three");
+    let names: Vec<&[u8]> = found.iter().map(|entry| &*entry.name).collect();
+    assert_eq!(names, [b"A", b"B", b"C"]);
+    assert!(pools.only::<2>(sup).is_none());
+    pools.set(sup, b"D", ObjRef::heap(4, 0));
+    assert!(pools.only::<3>(sup).is_none());
+    assert!(pools.only::<4>(sup).is_some());
+    pools.clear(sup, b"D");
+    assert!(pools.only::<3>(sup).is_some());
+}

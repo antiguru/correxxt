@@ -1173,6 +1173,20 @@ impl ScopePools {
             .then_some(first)
     }
 
+    /// `scope`'s whole run, when it is exactly `N` entries long: [`leading`]
+    /// that also shows the scope binds nothing else.
+    ///
+    /// [`leading`]: Self::leading
+    #[inline]
+    pub fn only<const N: usize>(&self, scope: ObjRef) -> Option<&[PoolEntry; N]> {
+        let start = self.entries.iter().position(|entry| entry.scope == scope)?;
+        let rest = &self.entries[start..];
+        let first = rest.first_chunk::<N>()?;
+        (first.iter().all(|entry| entry.scope == scope)
+            && rest.get(N).is_none_or(|entry| entry.scope != scope))
+        .then_some(first)
+    }
+
     /// Appends every object these pools reach: each scope's own identity and
     /// every value bound in it.
     fn trace(&self, out: &mut Vec<ObjRef>) {
