@@ -14,7 +14,7 @@ fn supplier_over(interp: &mut Interp, items: &[&[u8]]) -> ObjRef {
     for arg in args.iter().flatten() {
         interp.roots.activity_mut().push_temp(*arg);
     }
-    let array_class = interp.object_model().array;
+    let array_class = interp.object_model().held.array;
     let caller = interp.caller();
     let array = interp
         .send_message(array_class, b"OF", None, &args, caller)
@@ -39,7 +39,7 @@ fn text_of(interp: &mut Interp, value: Option<ObjRef>) -> Vec<u8> {
 fn a_supplier_reads_its_state_by_identity_as_it_steps() {
     let mut interp = Interp::new();
     let supplier = supplier_over(&mut interp, &[b"a", b"b"]);
-    let scope = interp.object_model().supplier;
+    let scope = interp.object_model().held.supplier;
     assert!(
         shared_state(&interp, supplier, scope).is_some(),
         "a new supplier's state"
@@ -57,7 +57,7 @@ fn a_supplier_reads_its_state_by_identity_as_it_steps() {
 fn a_supplier_whose_state_was_bound_by_name_reads_and_steps_the_same() {
     let mut interp = Interp::new();
     let made = supplier_over(&mut interp, &[b"a", b"b"]);
-    let scope = interp.object_model().supplier;
+    let scope = interp.object_model().held.supplier;
     let (items, indexes, _) = supplier_state(&mut interp, made).expect("a supplier's state");
     let bare = new_instance(&mut interp, scope).expect("a Supplier instance");
     interp.roots.activity_mut().push_temp(bare);

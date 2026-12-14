@@ -835,7 +835,7 @@ impl Interp {
         if let Some(supplier) = answered {
             self.roots.activity_mut().push_temp(supplier);
             let class = self.class_of_value(supplier);
-            let wanted = self.object_model().supplier;
+            let wanted = self.object_model().held.supplier;
             if let Some(class) = class
                 && self.classes().is_a(class, wanted)
             {

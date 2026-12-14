@@ -100,18 +100,18 @@ pub(super) fn native_class(
     };
     let model = interp.object_model();
     Ok(Some(match kind {
-        Primitive::String | Primitive::SmallInt => model.string,
-        Primitive::Object => model.object,
-        Primitive::Array => model.array,
-        Primitive::Package => model.package,
-        Primitive::Method => model.method,
-        Primitive::Routine => model.routine,
-        Primitive::Context => model.context,
-        Primitive::StackFrame => model.stack_frame,
+        Primitive::String | Primitive::SmallInt => model.held.string,
+        Primitive::Object => model.held.object,
+        Primitive::Array => model.held.array,
+        Primitive::Package => model.held.package,
+        Primitive::Method => model.held.method,
+        Primitive::Routine => model.held.routine,
+        Primitive::Context => model.held.context,
+        Primitive::StackFrame => model.held.stack_frame,
         Primitive::RexxInfo => model.rexx_info,
-        Primitive::Message => model.message,
-        Primitive::VariableReference => model.variable_reference,
-        Primitive::Stem => model.stem,
+        Primitive::Message => model.held.message,
+        Primitive::VariableReference => model.held.variable_reference,
+        Primitive::Stem => model.held.stem,
         Primitive::Class(class) => model.classes.class_of(class),
         Primitive::Instance { class, .. } => class,
     }))
@@ -739,7 +739,7 @@ fn copy_object(interp: &mut Interp, receiver: ObjRef) -> Result<ObjRef, Failure>
 /// `.nil`, renders `The NIL object` and answers `an Object` for `~defaultName`.
 fn copy_nil(interp: &mut Interp) -> ObjRef {
     let model = interp.object_model();
-    let (class, behaviour) = (model.object, model.nil_behaviour);
+    let (class, behaviour) = (model.held.object, model.nil_behaviour);
     let body = Body::Instance {
         class,
         behaviour,
@@ -824,7 +824,7 @@ fn duplicate_stem_store(interp: &mut Interp, copy: ObjRef) {
     // A stem's body holds nothing outside its slot, so nothing is charged.
     let fresh = interp.alloc_with(BehaviourId::STEM, body);
     interp.roots.activity_mut().push_temp(fresh);
-    let scope = interp.object_model().stem;
+    let scope = interp.object_model().held.stem;
     interp.set_pool_variable(copy, scope, super::hash::stem::STEM_STORE, fresh);
 }
 
@@ -834,7 +834,7 @@ fn duplicate_stem_store(interp: &mut Interp, copy: ObjRef) {
 fn duplicate_executable(interp: &mut Interp, original: ObjRef, copy: ObjRef) {
     interp.copy_executable_records(original, copy);
     let model = interp.object_model();
-    for scope in [model.method, model.routine] {
+    for scope in [model.held.method, model.held.routine] {
         let held = interp
             .pools_of(copy)
             .and_then(|pools| pools.get(scope, super::construct::SUBCLASS_ANNOTATIONS));
@@ -863,7 +863,7 @@ fn duplicate_package_tables(interp: &mut Interp, copy: ObjRef) -> Result<(), Fai
             data.tables[routines] = Some(fresh);
         }
     }
-    let scope = interp.object_model().package;
+    let scope = interp.object_model().held.package;
     let annotations = match interp.heap.get(copy).map(|held| &held.body) {
         Some(Body::Native(native)) => native.annotations(),
         Some(Body::Instance { pools, .. }) => {
@@ -1101,7 +1101,7 @@ fn started_message(
 ) -> Result<NativeStarted, Failure> {
     let (name, scope) = decode_message_name(interp, Some(message))?;
     interp.validate_scope_override(receiver, scope)?;
-    let class = interp.object_model().message;
+    let class = interp.object_model().held.message;
     let object = interp.native_instance(class);
     interp.set_native_entry(object, MESSAGE_TARGET, receiver);
     let held_name = interp.text(&name);
@@ -1615,7 +1615,7 @@ impl Interp {
 
     /// Whether `object` is a `Message` this crate built.
     pub(crate) fn is_message(&mut self, object: ObjRef) -> bool {
-        let message = self.object_model().message;
+        let message = self.object_model().held.message;
         matches!(
             self.heap.get(object).map(|held| &held.body),
             Some(Body::Native(native)) if native.class() == message
@@ -1631,8 +1631,8 @@ impl Interp {
         let model = self.object_model.as_ref()?;
         let entry = super::construct::SUBCLASS_ANNOTATIONS;
         pools
-            .get(model.method, entry)
-            .or_else(|| pools.get(model.routine, entry))
+            .get(model.held.method, entry)
+            .or_else(|| pools.get(model.held.routine, entry))
     }
 
     /// [`Interp::executable_subclass_annotations`], or the table a `Package`
@@ -1640,7 +1640,7 @@ impl Interp {
     pub(crate) fn subclass_annotations(&self, pools: &correxxt_core::ScopePools) -> Option<ObjRef> {
         let model = self.object_model.as_ref()?;
         self.executable_subclass_annotations(pools)
-            .or_else(|| pools.get(model.package, super::construct::SUBCLASS_ANNOTATIONS))
+            .or_else(|| pools.get(model.held.package, super::construct::SUBCLASS_ANNOTATIONS))
     }
 
     /// The scope a `Message` subclass instance keeps its message's entries
@@ -1648,8 +1648,8 @@ impl Interp {
     pub(crate) fn message_entry_scope(&self, object: ObjRef) -> Option<ObjRef> {
         let model = self.object_model.as_ref()?;
         match &self.heap.get(object)?.body {
-            Body::Instance { class, .. } if model.classes.is_a(*class, model.message) => {
-                Some(model.message)
+            Body::Instance { class, .. } if model.classes.is_a(*class, model.held.message) => {
+                Some(model.held.message)
             }
             _ => None,
         }
@@ -1978,7 +1978,7 @@ pub(super) fn decode_message_name(
     // A plain `Array` is read as it stands, holes and all. Any other object
     // is sent `request('ARRAY')`, so an `Array` subclass and an object that
     // answers an array name a message too.
-    let plain_array = interp.object_model().array;
+    let plain_array = interp.object_model().held.array;
     let answered = if interp.array_body(message).is_some()
         && interp.class_of_value(message) == Some(plain_array)
     {
@@ -2111,7 +2111,7 @@ fn converted_array_argument(
         interp.roots.activity_mut().push_temp(array);
         // An answer that is an `Array` subclass instance holds its slots in
         // the store behind it.
-        let plain_array = interp.object_model().array;
+        let plain_array = interp.object_model().held.array;
         let is_array = interp
             .class_of_value(array)
             .is_some_and(|held| interp.classes().is_a(held, plain_array));

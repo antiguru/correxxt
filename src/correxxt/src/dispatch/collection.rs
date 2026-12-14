@@ -113,7 +113,7 @@ pub(super) fn store_scope(interp: &mut Interp) -> ObjRef {
     // The `Array` class the object model resolved at bootstrap, which is what
     // a lookup of the name answers: the registry's names change only with a
     // class defined or collected, and `Array` is never collected.
-    interp.object_model().array
+    interp.object_model().held.array
 }
 
 // ---- the contents protocol ----
@@ -339,7 +339,7 @@ pub(super) fn is_queue(interp: &mut Interp, receiver: ObjRef) -> bool {
     let Some(class) = interp.class_of_value(receiver) else {
         return false;
     };
-    let queue = interp.object_model().queue;
+    let queue = interp.object_model().held.queue;
     interp.classes().is_a(class, queue)
 }
 

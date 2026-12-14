@@ -73,7 +73,7 @@ fn live(interp: &mut Interp, receiver: ObjRef) -> Result<usize, Failure> {
 /// An object of its own identity, nothing else: the `CSELF` of one
 /// `.CommandContext`.
 pub(crate) fn new_identity(interp: &mut Interp) -> ObjRef {
-    let class = interp.object_model().object;
+    let class = interp.object_model().held.object;
     match new_instance(interp, class) {
         Ok(object) => object,
         Err(_) => unreachable!("Object is not abstract"),

@@ -36,7 +36,7 @@ pub(super) mod stem;
 
 /// The class the store's entries are bound under.
 fn hash_scope(interp: &mut Interp) -> ObjRef {
-    interp.object_model().table
+    interp.object_model().held.table
 }
 
 /// The two classes this task owns.
@@ -1097,7 +1097,7 @@ pub(crate) fn store_item(interp: &mut Interp, receiver: ObjRef, index: ObjRef) -
 
 /// A fresh `Directory` whose store is sized for `capacity` entries.
 pub(crate) fn new_directory(interp: &mut Interp, capacity: usize) -> Result<ObjRef, Failure> {
-    let class = interp.object_model().directory;
+    let class = interp.object_model().held.directory;
     let directory = new_instance(interp, class)?;
     install_store(interp, directory, CONTENTS, capacity)?;
     Ok(directory)
@@ -1105,7 +1105,7 @@ pub(crate) fn new_directory(interp: &mut Interp, capacity: usize) -> Result<ObjR
 
 /// A fresh `StringTable` with the store `.StringTable~new` gives one.
 pub(crate) fn new_string_table(interp: &mut Interp) -> Result<ObjRef, Failure> {
-    let class = interp.object_model().string_table;
+    let class = interp.object_model().held.string_table;
     let table = new_instance(interp, class)?;
     install_store(interp, table, CONTENTS, MINIMUM_ENTRIES)?;
     Ok(table)
@@ -1952,7 +1952,7 @@ pub(super) fn directory_of(
     interp: &mut Interp,
     entries: Vec<(Vec<u8>, ObjRef)>,
 ) -> Result<ObjRef, Failure> {
-    let class = interp.object_model().directory;
+    let class = interp.object_model().held.directory;
     let directory = new_instance(interp, class)?;
     let frame = interp.roots.activity_mut().push_frame();
     for (name, value) in entries {

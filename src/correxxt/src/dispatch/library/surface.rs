@@ -1195,7 +1195,7 @@ impl Interp {
             return None;
         }
         let owner = frame.owner;
-        let scope = self.object_model().object;
+        let scope = self.object_model().held.object;
         match self.pools_of(owner).and_then(|pools| pools.get(scope, b"")) {
             Some(table) => self.array_slots_of(table),
             None => Some(Vec::new()),
@@ -1205,7 +1205,7 @@ impl Interp {
     /// Replaces [`Interp::object_memory`]'s buffers.
     fn set_object_memory(&mut self, buffers: Vec<Option<ObjRef>>) -> Option<()> {
         let owner = self.native_frame().owner;
-        let scope = self.object_model().object;
+        let scope = self.object_model().held.object;
         let table = Surface::new_array(self, &buffers);
         self.roots.activity_mut().push_temp(table);
         self.set_pool_variable(owner, scope, b"", table);

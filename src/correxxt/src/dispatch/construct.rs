@@ -55,7 +55,7 @@ pub(super) fn native_directory_new(
     args: &[Option<ObjRef>],
 ) -> Result<super::NativeStarted, Failure> {
     let class = class_receiver(interp, receiver)?;
-    if class == interp.object_model().directory {
+    if class == interp.object_model().held.directory {
         native_hash_collection_new(interp, cleared, receiver, args)
     } else {
         native_new(interp, cleared, receiver, args)
@@ -110,7 +110,7 @@ pub(super) fn native_message_new(
             _ => args[3..].to_vec(),
         },
     };
-    let object = if class == interp.object_model().message {
+    let object = if class == interp.object_model().held.message {
         interp.native_instance(class)
     } else {
         new_instance(interp, class)?
@@ -432,7 +432,7 @@ pub(super) fn native_string_new(
         return Err(Raised::missing_method_argument(1).into());
     };
     let text = required_string_argument(interp, value, 1)?;
-    if class != interp.object_model().string {
+    if class != interp.object_model().held.string {
         let bytes: Box<[u8]> = interp.to_text(text).into();
         let held = bytes.len();
         let object = new_instance(interp, class)?;
@@ -468,7 +468,7 @@ pub(super) fn native_stem_new(
         }
         None => Vec::new(),
     };
-    let stem_class = interp.object_model().stem;
+    let stem_class = interp.object_model().held.stem;
     let object = interp.alloc_with(
         correxxt_core::BehaviourId::STEM,
         Body::Stem {
@@ -584,7 +584,7 @@ pub(super) fn native_weak_reference_new(
     let Some(referent) = args.first().copied().flatten() else {
         return Err(Raised::missing_method_argument(1).into());
     };
-    let scope = interp.object_model().weak_reference;
+    let scope = interp.object_model().held.weak_reference;
     let object = new_instance(interp, class)?;
     let cell = weak_referent_cell(interp, referent);
     interp.set_pool_variable(object, scope, WEAK_REFERENT, cell);
@@ -600,7 +600,7 @@ fn native_weak_reference_value(
     receiver: ObjRef,
     _args: &[Option<ObjRef>],
 ) -> Result<Option<ObjRef>, Failure> {
-    let scope = interp.object_model().weak_reference;
+    let scope = interp.object_model().held.weak_reference;
     let cell = interp
         .pools_of(receiver)
         .and_then(|pools| pools.get(scope, WEAK_REFERENT));
