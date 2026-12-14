@@ -1150,6 +1150,7 @@ impl ScopePools {
     }
 
     /// Every name `scope`'s pool binds, with its value, in binding order.
+    #[inline]
     pub fn entries(&self, scope: ObjRef) -> &[PoolEntry] {
         let Some(start) = self.entries.iter().position(|entry| entry.scope == scope) else {
             return &[];
@@ -1171,6 +1172,15 @@ impl ScopePools {
             .iter()
             .all(|entry| entry.scope == scope)
             .then_some(first)
+    }
+
+    /// `scope`'s whole run, when it is exactly `N` entries long: [`leading`]
+    /// that also shows the scope binds nothing else.
+    ///
+    /// [`leading`]: Self::leading
+    #[inline]
+    pub fn only<const N: usize>(&self, scope: ObjRef) -> Option<&[PoolEntry; N]> {
+        self.entries(scope).try_into().ok()
     }
 
     /// Appends every object these pools reach: each scope's own identity and
