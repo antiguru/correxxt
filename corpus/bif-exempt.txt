@@ -20,6 +20,13 @@
 # at 28, 0 and 3. If it goes red, rule on the row first -- give it an owner, or
 # record it as a known gap -- and then move the number to match.
 #
+# SETLOCAL::test_endlocal_no_setlocal#1 is ANOMALY because the row's operand is
+# `self~run(...)`, a send to the group's own private method `run`, which starts
+# a second interpreter through the ooTest framework. Lifted out of the group,
+# SELF is an unassigned symbol whose value is the string `SELF`, and sending it
+# `run` raises 97.2 (a private method) on ooRexx as well, so the row cannot pass
+# outside the group; the group itself passes on both interpreters.
+#
 ERRORTEXT::test_ERRORTEXT#22	MISMATCH
 ERRORTEXT::test_ERRORTEXT#27	MISMATCH
 ERRORTEXT::test_ERRORTEXT#32	MISMATCH

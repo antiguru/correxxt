@@ -720,3 +720,38 @@ fn the_population_choices_price_is_reproduced_by_an_independent_rule() {
         provenance()
     );
 }
+
+/// A body runs with its group's `::routine`s after it, as it does in the
+/// group file, so a call to one resolves instead of raising 43.1. The
+/// routine's own lines run up to the next directive, and a method after it
+/// is not carried.
+#[test]
+fn a_body_carries_the_groups_routines_and_nothing_after_them() {
+    let out = one_body(
+        "::method test_1\n   self~assertSame(4, twice(2))\n\
+         ::routine twice\n   return arg(1) * 2\n\
+         ::method test_other\n   say 'not carried'\n",
+    );
+    assert_eq!(out.rows(), 1, "{:?}", out.blocked);
+    assert_eq!(
+        out.bodies[0].program,
+        "   say '@@ASSERTSAME 1' ((4) == (twice(2)))\n\
+         ::routine twice\n   return arg(1) * 2\n"
+    );
+}
+
+/// A `::routine` line inside `::resource` data is data, so it is not
+/// carried; the data ends at the first line starting with the delimiter, the
+/// default `::END`, a string as written, or a symbol in upper case.
+#[test]
+fn a_routine_inside_resource_data_is_not_carried() {
+    let source = "::method test_1\n   self~assertSame(1, 1)\n\
+                  ::resource a\n::routine in_a\n::END\n\
+                  ::resource b end \"  ::end\"\n::routine in_b\n  ::end\n\
+                  ::resource c end q\nq\n::routine in_c\nQ\n\
+                  ::routine kept\n   return 1\n";
+    assert_eq!(
+        correxxt_extract::keyword::group_routines(source),
+        "::routine kept\n   return 1\n"
+    );
+}
