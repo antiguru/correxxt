@@ -607,8 +607,8 @@ Each step is a pull request that builds and passes on its own.
    parser for expressions.
 7. **No nesting limit.** `MAX_EXPR_DEPTH`, `PARSER_STACK_BYTES` and `with_parser_stack` go (all
    public in `correxxt-parse`, so this breaks its API, and `compiled.rs` and `tests/deep.rs` use
-   them), and the crate's module documentation stops asking for a sized thread, which is the small-stack half #69 left to these steps.
-   An arena past its `u32` widths raises Error 5 instead of panicking. The step changes
+   them), and the crate's module documentation stops asking for a sized thread, which is the
+   small-stack half #69 left to these steps. An arena past its `u32` widths raises Error 5 instead of panicking. The step changes
    `r[expr.index.nesting]` so that parentheses, argument lists, prefix operators and message sends
    nest to any depth and an expression that keeps more values pending than the interpreter holds
    raises `SYNTAX 5`, while routine calls nested at run time keep their limit and 11.1. With it
