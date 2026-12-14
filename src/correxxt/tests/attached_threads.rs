@@ -1184,6 +1184,33 @@ after: 1 line2
     );
 }
 
+/// [`thread_interface_supplier_members_run_a_library_subclass_s_own_methods`] where the library
+/// methods that run send a message a program's class redefines: `next` reads with the `lineIn` of a
+/// program's subclass of `Stream`, and a program's subclass of `StreamSupplier` whose `init` never
+/// ran is named in the 98.901 its entry methods raise by the `defaultName` it redefines. Those
+/// sends use ordinary method lookup, so each override runs. Not asked of the oracle, which ends any
+/// program that gives these members the supplier a stream answers with a segmentation fault
+/// (`corpus/oracle-crashes.txt` entry 77).
+// spec: native.threads.members
+#[test]
+fn a_library_method_a_supplier_member_runs_sends_its_messages_by_ordinary_lookup() {
+    let expected = "\
+Streamy lineIn 1
+StreamSupplier 1 line1 1
+Streamy lineIn 2
+SupplierAvailable 1
+SupplierItem line1
+SupplierIndex 1
+SupplierAvailable 1
+after: 1 line2
+syntax 98.901 Initialization of object \"a bare supplier\" is incomplete.
+";
+    assert_eq!(
+        run_ours("attach-ssupsends", "ssupsends.rex"),
+        (expected.to_owned(), String::new(), 0)
+    );
+}
+
 /// An attached thread's message waits on an event semaphore that a started activity, asleep
 /// when the message arrives, posts once its sleep of seven seconds ends. The sleep may end the
 /// wait, so stderr says nothing of it however long it takes.

@@ -264,8 +264,13 @@ ahead of the first class a program made. A method a program's class defines
 under the matching name, such as `PUT`, `ISINSTANCEOF` or `HASMETHOD`, does
 not run, nor does a method the object was given with `setMethod` under that
 name. A subclass the interpreter's own library defines, such as that of the
-supplier a stream answers, keeps its own methods. A computed directory entry
-still runs when `DirectoryAt` reads it. A message the entry sends to the
+supplier a stream answers, keeps its own methods. A message such a method
+sends uses ordinary method lookup and can run a program's override, such as the
+`lineIn` of a program's subclass of `Stream` the supplier reads, or the
+`defaultName` of a program's subclass of that supplier class whose `init` never
+ran. ooRexx ends the process with a segmentation fault when these members are
+given the supplier a stream answers (`corpus/oracle-crashes.txt` entry 77). A
+computed directory entry still runs when `DirectoryAt` reads it. A message the entry sends to the
 directory uses ordinary method lookup and can run a subclass override. The
 members act the same on every thread, attached or not. Their tests need an
 extension that calls them by name, so they run outside this page.
