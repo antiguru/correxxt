@@ -64,6 +64,15 @@ pub(crate) struct Activity {
     /// An ended method activation's emptied `EXPOSE` list, kept for its
     /// allocations until the next `EXPOSE` takes it.
     pub(crate) spare_exposed: Option<Box<crate::activation::Exposures>>,
+    /// The stream table an installing level left as it ended with no
+    /// activation below it but an embedding's instance root, for the next
+    /// level so placed, and at last the program (or the package's prologue)
+    /// whose install ran them, to take: the `::REQUIRES` prologues and that
+    /// program share one table (#1615).
+    /// An outermost run clears it as it starts and where its install fails,
+    /// so nothing passes from one top-level program or loaded package to the
+    /// next.
+    pub(crate) outer_streams: Option<Box<crate::activation::StreamTable>>,
     /// The native activations on the stack, innermost last. Each carries the
     /// objects an extension's handles name (D5), rooted by
     /// [`Activity::object_roots`] for exactly as long as the frame is on this
@@ -660,6 +669,7 @@ impl Activity {
             suspended: _,
             spare_activations: _,
             spare_exposed: _,
+            outer_streams: _,
             native_handles: _,
             native_spares: _,
             internal_levels: _,
@@ -826,6 +836,7 @@ impl Activity {
             suspended: Vec::new(),
             spare_activations: Vec::new(),
             spare_exposed: None,
+            outer_streams: None,
             thread: None,
             attached: false,
             native_handles: Vec::new(),
@@ -1020,6 +1031,7 @@ impl Activity {
             spare_activations: _,
             // Empty whenever it is kept.
             spare_exposed: _,
+            outer_streams,
             // Handles for constants that are not heap objects, and the
             // innermost native call, whose frame `native_handles` roots.
             thread: _,
@@ -1286,6 +1298,11 @@ impl Activity {
             .chain(suspended.iter().map(Box::as_ref))
         {
             activation.object_roots(out);
+        }
+        // The streams a `::REQUIRES` prologue left for the program after it,
+        // which only this table holds until that program takes it.
+        if let Some(table) = outer_streams {
+            out.extend(table.values().map(|entry| entry.object()));
         }
     }
 }
