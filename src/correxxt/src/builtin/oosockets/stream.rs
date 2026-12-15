@@ -428,8 +428,9 @@ pub(crate) fn attach(
 
 // --- Arguments ---------------------------------------------------------------
 
-/// 93.902 past `most` arguments, 93.901 where fewer than `least`, and
-/// 93.903 for a required one omitted.
+/// 93.902 past `most` arguments, also for a method that takes none
+/// (`r[oosockets.tcpsocket.deviation.223]`), 93.901 where fewer than
+/// `least`, and 93.903 for a required one omitted.
 pub(crate) fn check_count(
     args: &[Option<ObjRef>],
     least: usize,

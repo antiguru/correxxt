@@ -1,6 +1,7 @@
 ---
 element: "TCPSocket"
 kind: class
+deviations: [223]
 ---
 
 # TCPSocket
@@ -666,7 +667,7 @@ READY: UNKNOWN
 
 r[oosockets.tcpsocket.arguments]
 A method whose description here takes no arguments raises `SYNTAX 93.902`
-when given one. `position` raises `SYNTAX 93.963`, as for a transient
+when given one ([the deviation rule](r:oosockets.tcpsocket.deviation.223)). `position` raises `SYNTAX 93.963`, as for a transient
 stream.
 
 ```rexx
@@ -715,4 +716,27 @@ c~close; srv~close
 ```output
 0 []
 The NIL object 0 0
+```
+
+## Deviations
+
+r[oosockets.tcpsocket.deviation.223]
+A method of the package that takes no arguments, such as `close`, `flush`,
+`description` or `localAddress`, raises `SYNTAX 93.902` when given one, on
+every class of the package. ooRexx ignores the argument for many of them, so
+that the example below prints `READY:` there
+([Deviation 223](../deviations.md)).
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+signal on syntax
+say c~flush(1)
+syntax: say condition("o")~code
+c~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+93.902
 ```

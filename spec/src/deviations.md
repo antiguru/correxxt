@@ -2051,3 +2051,14 @@ as the package ([rule](r:env.search.deviation.221)). Ruled by the owner on
 of an empty host. ooRexx looks the null string up and raises `SYNTAX 48.3`,
 unknown host ([rule](r:oosockets.network.deviation.222)). Ruled by the owner
 on 2026-12-15 (#1245).
+
+## 223. ooSockets methods without arguments take none
+
+A method of the `oosockets.cls` package that its book documents without
+arguments, such as `close`, `flush`, `description` or `localAddress`, raises
+`SYNTAX 93.902` when it is given one, as a built-in method does. ooRexx raises
+it for some of them, such as `shutdownInput` and the getters of attributes
+like `lineEnd` and `readTimeout`, and ignores the argument for the others,
+which then do what they do without it
+([rule](r:oosockets.tcpsocket.deviation.223)). Ruled by the owner on
+2026-12-15 (#1245).
