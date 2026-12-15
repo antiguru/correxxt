@@ -545,6 +545,105 @@ nostring an Object
 x an Object
 ```
 
+r[instr.catch.options]
+A CATCH clause that matches the ERROR or FAILURE of a command takes it before
+`::OPTIONS ERROR SYNTAX` or `::OPTIONS FAILURE SYNTAX` can make a SYNTAX error
+of it, as a trap for the condition would: the clause catches the condition as
+itself, with `RC` the command's return code. The same holds for a NOTREADY,
+NOSTRING or LOSTDIGITS that a command handler raises, ahead of the
+`::OPTIONS` for that condition. A clause whose code does not
+match leaves the option to act. A FAILURE that no clause or trap takes becomes
+an ERROR as [the fallback rule](r:cond.error.fallback) says, unless
+`::OPTIONS FAILURE SYNTAX` makes a SYNTAX error of it first, and a CATCH ERROR
+then takes that ERROR.
+
+```rexx
+do
+  address system 'exit 3'
+catch error
+  say 'error' rc
+end
+do
+  address system 'exit 4'
+catch error 5
+  say 'not this one'
+catch syntax
+  say 'syntax' condition('o')~code
+end
+do
+  address nosuchenv 'echo x'
+catch error
+  say 'as' condition('c')
+end
+.commandhandler~register('RAISER', .raiser~new)
+do
+  address raiser 'x'
+catch error
+  say 'handler' rc
+end
+do
+  call inner
+catch error
+  say 'caller' rc
+end
+exit
+inner: procedure
+  address system 'exit 3'
+  return
+::options error syntax
+::class raiser subclass commandhandler
+::method command
+  use arg command, context
+  context~raiseError(7)
+```
+
+```output
+error 3
+syntax 98.970
+as ERROR
+handler 7
+caller 3
+```
+
+```rexx
+.commandhandler~register('RAISER', .raiser~new)
+say run('NOTREADY')
+say run('NOSTRING')
+say run('LOSTDIGITS')
+say run('ERROR')
+exit
+run: procedure
+  signal on syntax
+  do
+    address raiser arg(1)
+  catch notready
+    return 'caught' condition('c')
+  catch nostring
+    return 'caught' condition('c')
+  catch lostdigits
+    return 'caught' condition('c')
+  catch error
+    return 'caught' condition('c')
+  end
+  return 'after'
+syntax: return 'SYNTAX' condition('o')~code
+::options notready syntax
+::options nostring syntax
+::options lostdigits syntax
+::options error syntax
+::class raiser subclass commandhandler
+::method command
+  use arg command, context
+  context~raise(command, 5)
+```
+
+```output
+caught NOTREADY
+caught NOSTRING
+caught LOSTDIGITS
+caught ERROR
+```
+
 ## What the clause sees
 
 r[instr.catch.information]
