@@ -168,6 +168,13 @@ static LIBRARIES: &[RustLibrary] = &[
                 "Network_resolve",
                 crate::builtin::oosockets::network::resolve,
             ),
+            // A native only this crate's tests bind, for a wait that keeps
+            // an object (`crate::builtin::oosockets::wait::tests`).
+            #[cfg(test)]
+            (
+                "Test_keepAcrossWait",
+                crate::builtin::oosockets::wait::tests::keep_across_wait,
+            ),
         ],
     },
     // The upstream Windows build does not ship this Unix extension.

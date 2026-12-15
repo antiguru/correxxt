@@ -122,8 +122,9 @@ pub(crate) fn resolve(
         interp,
         Question::Addresses(host.clone()),
         deadline,
+        ObjRef::NIL,
         Box::new(host),
-        |interp, answer, held| {
+        |interp, answer, _kept, held| {
             let host = held_host(held)?;
             match answer {
                 Ok(Answer::Addresses(found)) => Ok(Some(strings(interp, &texts(&found)))),
@@ -152,6 +153,7 @@ pub(crate) fn canonical_name(
         interp,
         Question::Canonical(host.clone()),
         deadline,
+        ObjRef::NIL,
         Box::new(host),
         name_answered,
     )
@@ -161,6 +163,7 @@ pub(crate) fn canonical_name(
 fn name_answered(
     interp: &mut Interp,
     answer: Result<Answer, Unanswered>,
+    _kept: ObjRef,
     held: Box<dyn std::any::Any + Send>,
 ) -> Answered {
     let host = held_host(held)?;
@@ -192,6 +195,7 @@ pub(crate) fn host_name(
         interp,
         Question::Name(address),
         deadline,
+        ObjRef::NIL,
         Box::new(text),
         name_answered,
     )
@@ -398,12 +402,26 @@ pub(crate) fn interfaces(
         return Err(Loud::scheduler_inconsistency("oosockets.cls has no NetworkInterface").into());
     };
     let frame = interp.roots.activity_mut().push_frame();
+    let made = interface_objects(interp, class, &listed);
+    let answer = made.map(|made| interp.new_array(&made));
+    interp.roots.activity_mut().pop_frame(frame);
+    answer.map(Some)
+}
+
+/// A `NetworkInterface` of `class` for each of `listed`, each rooted as a
+/// temporary of the caller's root frame; the condition a `NEW` raised, or
+/// 91.999 where it answered nothing.
+fn interface_objects(
+    interp: &mut Interp,
+    class: ObjRef,
+    listed: &[Interface],
+) -> Result<Vec<Option<ObjRef>>, Failure> {
     let mut made = Vec::with_capacity(listed.len());
-    for interface in &listed {
-        let Ok(Some(object)) = interp.send(class, b"NEW", None, &[]) else {
-            interp.roots.activity_mut().pop_frame(frame);
-            return Ok(None);
-        };
+    for interface in listed {
+        let caller = interp.caller();
+        let object = interp
+            .send_message(class, b"NEW", None, &[], caller)?
+            .ok_or_else(|| Raised::no_result(b"NEW"))?;
         interp.roots.activity_mut().push_temp(object);
         let owner = interp.pool_owner(object)?;
         let name = interp.text(interface.name.as_bytes());
@@ -422,9 +440,7 @@ pub(crate) fn interfaces(
         interp.set_pool_variable(owner, class, b"ADDRESSES", addresses);
         made.push(Some(object));
     }
-    let array = interp.new_array(&made);
-    interp.roots.activity_mut().pop_frame(frame);
-    Ok(Some(array))
+    Ok(made)
 }
 
 #[cfg(test)]

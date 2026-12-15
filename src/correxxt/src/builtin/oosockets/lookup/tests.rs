@@ -1,8 +1,65 @@
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
-use super::{Answer, Begun, LIMIT, Outcome, Question, Ticket, begin};
+use super::{Answer, Begun, LIMIT, Outcome, Question, Ticket, begin, table};
+use crate::builtin::oosockets::error::NetError;
 use crate::builtin::oosockets::wait::EndMark;
+
+/// A name whose lookup blocks in the resolver until [`open_the_gate`].
+const BLOCKED: &str = "oosockets-test-blocked";
+
+/// A name whose lookup panics in the resolver.
+const PANICKING: &str = "oosockets-test-panic";
+
+/// Whether a blocked lookup may go on, and how many have entered the
+/// resolver.
+static GATE: Mutex<(bool, usize)> = Mutex::new((true, 0));
+static GATE_MOVED: Condvar = Condvar::new();
+
+fn gate() -> std::sync::MutexGuard<'static, (bool, usize)> {
+    GATE.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// What the resolver answers for the names only tests ask: [`BLOCKED`] waits
+/// for the gate, [`PANICKING`] panics; `None` for every other question.
+pub(super) fn hook(question: &Question) -> Option<Outcome> {
+    let Question::Addresses(name) = question else {
+        return None;
+    };
+    if name.as_slice() == PANICKING.as_bytes() {
+        panic!("a resolver call panicked, as this test asks");
+    }
+    if name.as_slice() != BLOCKED.as_bytes() {
+        return None;
+    }
+    let mut state = gate();
+    state.1 += 1;
+    GATE_MOVED.notify_all();
+    while !state.0 {
+        state = GATE_MOVED
+            .wait(state)
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+    }
+    Some(Ok(Answer::Addresses(Vec::new())))
+}
+
+/// Opens the gate when dropped, so a failing test leaves no lookup blocked.
+struct Gate;
+
+impl Gate {
+    fn closed() -> Gate {
+        *gate() = (false, 0);
+        Gate
+    }
+}
+
+impl Drop for Gate {
+    fn drop(&mut self) {
+        gate().0 = true;
+        GATE_MOVED.notify_all();
+    }
+}
 
 /// The lookups are the process's: the tests that look up take turns, so
 /// that one's lookups under way do not count against another's limit. Each
@@ -17,13 +74,21 @@ pub(crate) fn turn() -> std::sync::MutexGuard<'static, ()> {
 /// The outcome `ticket`'s lookup comes to, waited for through a mark as a
 /// caller waits.
 fn awaited(ticket: &Ticket) -> Outcome {
+    awaited_within(ticket, 1000)
+        .unwrap_or_else(|| panic!("the lookup was not answered within ten seconds"))
+}
+
+/// [`awaited`] for at most `ticks` hundredths of a second.
+fn awaited_within(ticket: &Ticket, ticks: u32) -> Option<Outcome> {
     let mark = EndMark::unregistered();
     ticket.watch(&mark);
-    for _ in 0..1000 {
+    for _ in 0..ticks {
         if mark.ended() {
-            return ticket
-                .outcome()
-                .expect("an ended mark's lookup is answered");
+            return Some(
+                ticket
+                    .outcome()
+                    .expect("an ended mark's lookup is answered"),
+            );
         }
         #[expect(
             clippy::disallowed_methods,
@@ -31,7 +96,7 @@ fn awaited(ticket: &Ticket) -> Outcome {
         )]
         std::thread::sleep(Duration::from_millis(10));
     }
-    panic!("the lookup was not answered within ten seconds");
+    None
 }
 
 fn under_way(begun: Begun) -> Ticket {
@@ -131,4 +196,92 @@ fn lookups_beyond_the_limit_are_refused() {
     }
     let again = under_way(begin(addresses_of("after-the-limit.localhost"), delay));
     let _ = awaited(&again);
+}
+
+/// **A lookup does not wait behind another one's resolver call**: while one
+/// lookup is blocked in the resolver, another question is answered
+/// (spec: oosockets.index.lookups).
+#[test]
+fn a_blocked_lookup_holds_up_no_other() {
+    let _turn = turn();
+    let gate_closed = Gate::closed();
+    let blocked = under_way(begin(addresses_of(BLOCKED), Duration::ZERO));
+    let mut entered = gate();
+    while entered.1 == 0 {
+        entered = GATE_MOVED
+            .wait_timeout(entered, Duration::from_secs(10))
+            .map_or_else(|poisoned| poisoned.into_inner().0, |(guard, _)| guard);
+    }
+    drop(entered);
+    let other = under_way(begin(
+        Question::Name(
+            "127.0.0.1"
+                .parse::<std::net::IpAddr>()
+                .expect("an address")
+                .into(),
+        ),
+        Duration::from_millis(2),
+    ));
+    let answered = awaited_within(&other, 300);
+    assert!(
+        blocked.outcome().is_none(),
+        "the blocked lookup was answered"
+    );
+    drop(gate_closed);
+    awaited(&blocked).expect("the blocked lookup answers once the gate opens");
+    answered
+        .expect("a lookup waited behind a blocked one")
+        .expect("127.0.0.1 has a name or is its own");
+}
+
+/// **A resolver call that panics answers its lookup with a failure**, and
+/// the lookup and its thread no longer count.
+#[test]
+fn a_panicking_resolver_answers_with_a_failure() {
+    let _turn = turn();
+    let ticket = under_way(begin(addresses_of(PANICKING), Duration::ZERO));
+    let failure = awaited(&ticket).expect_err("a panic is no answer");
+    assert_eq!(failure.name, "EAI_FAIL");
+    for _ in 0..1000 {
+        let counts = table()
+            .as_ref()
+            .map(|table| (table.under_way, table.workers, table.busy));
+        if counts == Some((0, 0, 0)) {
+            return;
+        }
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a test waits in real time for a lookup thread to end"
+        )]
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!(
+        "the panicked lookup still counts: {:?}",
+        table().as_ref().map(|t| (t.under_way, t.workers, t.busy))
+    );
+}
+
+/// **A failure with no words of its own has fixed words, the system's
+/// reason after a colon** (spec: oosockets.index.errors.what).
+#[cfg(target_os = "linux")]
+#[test]
+fn a_failure_without_words_of_its_own_has_fixed_words() {
+    let system = NetError::os(libc::EMFILE);
+    assert_eq!(system.what, "system failure: Too many open files");
+    assert_eq!(system.name, "EMFILE");
+    let lookup = NetError::lookup(libc::EAI_MEMORY);
+    assert_eq!(lookup.what, "name lookup failed: Memory allocation failure");
+    assert_eq!(NetError::os(libc::ECONNREFUSED).what, "connection refused");
+}
+
+/// **A failure of the system during a lookup is reported by its errno**, not
+/// as an unknown host.
+#[cfg(unix)]
+#[test]
+fn a_system_failure_in_a_lookup_is_reported_by_its_errno() {
+    let missing = std::fs::File::open("/nonexistent/oosockets-test");
+    assert!(missing.is_err());
+    let failure = super::lookup_error(dns_lookup::LookupError::new(libc::EAI_SYSTEM));
+    assert_eq!(failure.name, "ENOENT");
+    assert_eq!(failure.number, i64::from(libc::ENOENT));
 }

@@ -67,11 +67,16 @@ pub(crate) fn deadline(interp: &Interp, limit: Limit) -> Option<Instant> {
 }
 
 /// A wait: the descriptors and what each waits for (none is a wait for the
-/// mark, the deadline or a halt alone), the deadline, and the mark.
+/// mark, the deadline or a halt alone), the deadline, the mark, and the
+/// object kept rooted across it.
 pub(crate) struct Wait {
     pub(crate) polls: Vec<PollRequest>,
     pub(crate) deadline: Option<Instant>,
     pub(crate) mark: std::sync::Arc<EndMark>,
+    /// The one object the wait keeps alive, `.nil` for none: the receiver,
+    /// or an `Array` of the objects the continuation needs. It is `resume`'s
+    /// receiver argument.
+    pub(crate) kept: ObjRef,
 }
 
 /// Parks the running method of the `oosockets` library on `wait`; once it
@@ -79,6 +84,10 @@ pub(crate) struct Wait {
 /// how it ended and for `held`. Where the method's frame is not the only
 /// thing pinning the activity, the wait is pinned and `resume` runs before
 /// this returns.
+///
+/// Nothing in `held` is rooted, and it can hold no `ObjRef`, which is not
+/// `Send`. An object the continuation needs goes in `wait.kept`, which
+/// `resume` is given back.
 pub(crate) fn park(
     interp: &mut Interp,
     wait: Wait,
@@ -91,7 +100,7 @@ pub(crate) fn park(
         wait.deadline,
         wait.mark,
         held,
-        ObjRef::NIL,
+        wait.kept,
         resume,
     )?;
     Ok(Some(answer))
@@ -103,3 +112,6 @@ pub(crate) fn take(interp: &mut Interp) -> Result<(Ended, Box<dyn std::any::Any 
     crate::builtin::rxsock::take_external(interp)
         .ok_or_else(|| Loud::scheduler_inconsistency("an oosockets wait resumed with none").into())
 }
+
+#[cfg(test)]
+pub(crate) mod tests;

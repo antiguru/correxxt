@@ -180,3 +180,16 @@ say m~result~items > 0
 rc> 0
 out> other after the wait: 1
 out> 1
+
+# a NetworkInterface that cannot be made: the condition its NEW raised
+program
+.NetworkInterface~define("INIT", "raise syntax 40.1")
+signal on syntax
+a = .Network~interfaces
+say "answered" a~class
+exit
+syntax: say "raised" condition("o")~code
+::requires "oosockets.cls"
+----
+rc> 0
+out> raised 40.1

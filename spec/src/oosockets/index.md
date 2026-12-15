@@ -174,9 +174,11 @@ The first item of `ADDITIONAL` is what failed, in plain words, then the hosts
 and the port it was for in parentheses, separated by a comma and a blank, the
 port after the word `port`: `connection refused (localhost, port 8888)`,
 `unknown host (no-such-host.invalid, port 80)`, `timed out (example.org)`,
-`name not found (x)`. These words are the same on every system. Where the
-system's reason says more than they do, it follows them after a colon and a
-blank, and the words after the colon are not specified.
+`name not found (x)`. These words are the same on every system. A failure
+that has no words of its own is `system failure`, where the system failed, or
+`name lookup failed`, where the resolver did. Where the system's reason says
+more than the words do, it follows them after a colon and a blank, and the
+words after the colon are not specified.
 
 r[oosockets.index.errors.additional]
 The condition's `ADDITIONAL` is an array of five strings: what failed with the

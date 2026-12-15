@@ -81,7 +81,8 @@ impl NetError {
     /// The failure of a system call that set `errno`.
     pub(crate) fn os(errno: i32) -> NetError {
         let text = os_text(errno);
-        let what = os_words(errno).map_or_else(|| lower_first(&text), str::to_owned);
+        let what =
+            os_words(errno).map_or_else(|| with_reason("system failure", &text), str::to_owned);
         NetError {
             what,
             name: errno_name(errno).map_or_else(|| errno.to_string(), str::to_owned),
@@ -95,7 +96,8 @@ impl NetError {
     /// answered `code`.
     pub(crate) fn lookup(code: i32) -> NetError {
         let text = gai_text(code);
-        let what = gai_words(code).map_or_else(|| lower_first(&text), str::to_owned);
+        let what =
+            gai_words(code).map_or_else(|| with_reason("name lookup failed", &text), str::to_owned);
         NetError {
             what,
             name: gai_name(code).map_or_else(|| code.to_string(), str::to_owned),
@@ -169,11 +171,13 @@ pub(crate) fn raise(layer: Layer, error: &NetError, subject: Subject<'_>) -> Fai
 
 /// `text` with its first letter in lower case, as what failed is written
 /// after the code's own words.
-fn lower_first(text: &str) -> String {
-    let mut chars = text.chars();
-    match chars.next() {
-        Some(first) => first.to_lowercase().chain(chars).collect(),
-        None => String::new(),
+/// Fixed `words` for a failure that has none of its own, with the system's
+/// `reason` after a colon where it gives one (`r[oosockets.index.errors.what]`).
+fn with_reason(words: &str, reason: &str) -> String {
+    if reason.is_empty() {
+        words.to_owned()
+    } else {
+        format!("{words}: {reason}")
     }
 }
 

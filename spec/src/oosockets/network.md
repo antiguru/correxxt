@@ -116,9 +116,7 @@ say last == "127.0.0.1" | last == "::1"
 
 r[oosockets.network.interfaces]
 `interfaces` returns an array of `NetworkInterface` objects, one for each of
-the machine's interfaces, in the order the system lists them. The method is
-not available on Windows, where it raises `SYNTAX 48.3`, as `localAddresses`
-does.
+the machine's interfaces, in the order the system lists them.
 
 r[oosockets.network.interface]
 A `NetworkInterface` has the attributes `name`, the interface's name; `index`,

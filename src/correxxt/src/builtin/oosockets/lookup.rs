@@ -120,6 +120,8 @@ struct Table {
     queue: Vec<Job>,
     /// The resolver threads running.
     workers: usize,
+    /// The resolver threads running a lookup; the others are free.
+    busy: usize,
 }
 
 static TABLE: Mutex<Option<Table>> = Mutex::new(None);
@@ -204,7 +206,11 @@ pub(crate) fn begin(question: Question, delay: Duration) -> Begun {
     let entry = Arc::new(Entry {
         state: Mutex::new(State::UnderWay(Vec::new())),
     });
-    if table.workers < WORKERS && table.workers <= table.queue.len() {
+    // A thread is started where the free ones are fewer than the queued
+    // lookups, this one included: a lookup never waits behind another one's
+    // resolver call while fewer than `WORKERS` run.
+    let free = table.workers - table.busy;
+    if table.workers < WORKERS && free <= table.queue.len() {
         let started = std::thread::Builder::new()
             .name("oosockets lookup".into())
             .stack_size(WORKER_STACK_BYTES)
@@ -250,16 +256,45 @@ fn work() {
             }
             Some((at, start_at)) if start_at <= now => {
                 let job = table.queue.swap_remove(at);
+                table.busy += 1;
                 drop(guard);
+                let mut running = Running {
+                    entry: Some(Arc::clone(&job.entry)),
+                };
                 let outcome = resolve(&job.key.question);
+                running.entry = None;
                 finish(&job.entry, outcome);
                 guard = self::table();
+                if let Some(table) = guard.as_mut() {
+                    table.busy -= 1;
+                }
             }
             Some((_, start_at)) => {
                 guard = QUEUED
                     .wait_timeout(guard, start_at - now)
                     .map_or_else(|poisoned| poisoned.into_inner().0, |(guard, _)| guard);
             }
+        }
+    }
+}
+
+/// A lookup a resolver thread runs. Dropped while it still holds its entry,
+/// the resolver panicked: the lookup is answered with a failure and the
+/// thread, which ends, no longer counts, so that no wait for it waits for
+/// good.
+struct Running {
+    entry: Option<Arc<Entry>>,
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let Some(entry) = self.entry.take() else {
+            return;
+        };
+        finish(&entry, Err(NetError::lookup(eai_fail())));
+        if let Some(table) = table().as_mut() {
+            table.busy -= 1;
+            table.workers -= 1;
         }
     }
 }
@@ -291,6 +326,10 @@ fn finish(entry: &Entry, outcome: Outcome) {
 
 /// Asks the system's resolver.
 fn resolve(question: &Question) -> Outcome {
+    #[cfg(test)]
+    if let Some(outcome) = tests::hook(question) {
+        return outcome;
+    }
     match question {
         Question::Addresses(name) => {
             let found = addresses(name, 0)?;
@@ -328,10 +367,18 @@ const EAI_NONAME: i32 = windows_sys::Win32::Networking::WinSock::WSAHOST_NOT_FOU
 
 /// The error of a resolver call: its own code, or, where it failed in a
 /// way `dns-lookup` reports as an I/O error, the system's.
-fn lookup_error(error: &dns_lookup::LookupError) -> NetError {
-    match error.kind() {
-        dns_lookup::LookupErrorKind::IO => NetError::lookup(EAI_NONAME),
-        _ => NetError::lookup(error.error_num()),
+/// The failure a resolver call reports: a failure of the system, by its
+/// `errno`, or the resolver's own code.
+fn lookup_error(error: dns_lookup::LookupError) -> NetError {
+    let code = error.error_num();
+    let system = matches!(
+        error.kind(),
+        dns_lookup::LookupErrorKind::System | dns_lookup::LookupErrorKind::IO
+    );
+    let errno = std::io::Error::from(error).raw_os_error();
+    match errno {
+        Some(errno) if system => NetError::os(errno),
+        _ => NetError::lookup(code),
     }
 }
 
@@ -351,8 +398,7 @@ fn addresses(name: &[u8], flags: i32) -> Result<Vec<(Address, Option<String>)>, 
         socktype: dns_lookup::SockType::Stream.into(),
         protocol: 0,
     };
-    let answers = dns_lookup::getaddrinfo(Some(text), None, Some(hints))
-        .map_err(|error| lookup_error(&error))?;
+    let answers = dns_lookup::getaddrinfo(Some(text), None, Some(hints)).map_err(lookup_error)?;
     let mut found: Vec<(Address, Option<String>)> = Vec::new();
     for info in answers {
         let info = info.map_err(|error| NetError::os(error.raw_os_error().unwrap_or(0)))?;
@@ -383,7 +429,7 @@ fn reverse(address: Address) -> Outcome {
         Err(error) if error.error_num() == EAI_NONAME => {
             Ok(Answer::Name(address.text().into_bytes()))
         }
-        Err(error) => Err(lookup_error(&error)),
+        Err(error) => Err(lookup_error(error)),
     }
 }
 
@@ -406,13 +452,22 @@ fn service(name: &[u8], datagram: bool) -> Outcome {
         socktype: socktype.into(),
         protocol: 0,
     };
-    let answers = dns_lookup::getaddrinfo(None, Some(text), Some(hints))
-        .map_err(|error| lookup_error(&error))?;
+    let answers = dns_lookup::getaddrinfo(None, Some(text), Some(hints)).map_err(lookup_error)?;
     answers
         .flatten()
         .map(|info| Answer::Port(info.sockaddr.port()))
         .next()
         .ok_or_else(|| NetError::lookup(eai_service()))
+}
+
+#[cfg(unix)]
+fn eai_fail() -> i32 {
+    libc::EAI_FAIL
+}
+
+#[cfg(windows)]
+fn eai_fail() -> i32 {
+    windows_sys::Win32::Networking::WinSock::WSANO_RECOVERY
 }
 
 #[cfg(unix)]
@@ -437,10 +492,11 @@ pub(crate) enum Unanswered {
 }
 
 /// What [`ask`]'s continuation is given: the answer, or why there is none,
-/// and what the caller gave [`ask`] to hold.
+/// the object the caller gave [`ask`] to keep, and what it gave it to hold.
 pub(crate) type Then = fn(
     &mut Interp,
     Result<Answer, Unanswered>,
+    ObjRef,
     Box<dyn std::any::Any + Send>,
 ) -> Result<Option<ObjRef>, Failure>;
 
@@ -457,23 +513,26 @@ struct Asking {
 /// is answered or cannot be. A question answered already, refused, or with a
 /// deadline that has passed, does not park; otherwise the caller parks until
 /// the lookup is answered, the deadline passes or a halt comes.
-/// `held` is handed to `then`.
+/// `kept` stays rooted across the wait and `held` holds no object (as
+/// [`wait::park`] says); both are handed to `then`.
 pub(crate) fn ask(
     interp: &mut Interp,
     question: Question,
     deadline: Option<Instant>,
+    kept: ObjRef,
     held: Box<dyn std::any::Any + Send>,
     then: Then,
 ) -> Result<Option<ObjRef>, Failure> {
     let delay = test_delay(interp);
     let ticket = match begin(question, delay) {
         Begun::Answered(outcome) => {
-            return then(interp, outcome.map_err(Unanswered::Failed), held);
+            return then(interp, outcome.map_err(Unanswered::Failed), kept, held);
         }
         Begun::UnderWay(ticket) => ticket,
     };
     wait_for(
         interp,
+        kept,
         Asking {
             ticket,
             deadline,
@@ -485,15 +544,20 @@ pub(crate) fn ask(
 
 /// Parks for `asking`'s lookup, or answers at once where it is answered or
 /// its deadline has passed.
-fn wait_for(interp: &mut Interp, asking: Asking) -> Result<Option<ObjRef>, Failure> {
+fn wait_for(interp: &mut Interp, kept: ObjRef, asking: Asking) -> Result<Option<ObjRef>, Failure> {
     if let Some(outcome) = asking.ticket.outcome() {
-        return (asking.then)(interp, outcome.map_err(Unanswered::Failed), asking.held);
+        return (asking.then)(
+            interp,
+            outcome.map_err(Unanswered::Failed),
+            kept,
+            asking.held,
+        );
     }
     if asking
         .deadline
         .is_some_and(|deadline| interp.now() >= deadline)
     {
-        return (asking.then)(interp, Err(Unanswered::TimedOut), asking.held);
+        return (asking.then)(interp, Err(Unanswered::TimedOut), kept, asking.held);
     }
     let mark = EndMark::unregistered();
     asking.ticket.watch(&mark);
@@ -504,6 +568,7 @@ fn wait_for(interp: &mut Interp, asking: Asking) -> Result<Option<ObjRef>, Failu
             polls: Vec::new(),
             deadline,
             mark,
+            kept,
         },
         Box::new(asking),
         resume,
@@ -513,7 +578,7 @@ fn wait_for(interp: &mut Interp, asking: Asking) -> Result<Option<ObjRef>, Failu
 /// [`ask`]'s continuation once its wait has ended: a halt first, then the
 /// answer, then the deadline; a wait that ended for none of them waits
 /// again.
-fn resume(interp: &mut Interp, _receiver: ObjRef) -> Result<Option<ObjRef>, Failure> {
+fn resume(interp: &mut Interp, kept: ObjRef) -> Result<Option<ObjRef>, Failure> {
     let (ended, held) = wait::take(interp)?;
     let Ok(asking) = held.downcast::<Asking>() else {
         return Err(crate::Loud::scheduler_inconsistency(
@@ -531,16 +596,17 @@ fn resume(interp: &mut Interp, _receiver: ObjRef) -> Result<Option<ObjRef>, Fail
         halted, timed_out, ..
     } = ended;
     if halted {
-        return then(interp, Err(Unanswered::Halted), held);
+        return then(interp, Err(Unanswered::Halted), kept, held);
     }
     if let Some(outcome) = ticket.outcome() {
-        return then(interp, outcome.map_err(Unanswered::Failed), held);
+        return then(interp, outcome.map_err(Unanswered::Failed), kept, held);
     }
     if timed_out {
-        return then(interp, Err(Unanswered::TimedOut), held);
+        return then(interp, Err(Unanswered::TimedOut), kept, held);
     }
     wait_for(
         interp,
+        kept,
         Asking {
             ticket,
             deadline,
