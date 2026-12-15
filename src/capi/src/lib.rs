@@ -2,8 +2,8 @@
 //! owns all of the API's state; `librexxapi.so.4` forwards to it.
 //!
 //! This crate is a part of correxxt. A program that runs Rexx starts at the
-//! [`correxxt`](https://docs.rs/correxxt) crate, which also maps the other
-//! parts.
+//! [`correxxt`](https://antiguru.github.io/correxxt/api/) crate, which also
+//! maps the other parts.
 
 mod exports;
 mod rexxapi_exports;

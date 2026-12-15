@@ -16,8 +16,8 @@
 //! not have; each has message number [`errors::OWN_MESSAGE_NUMBER`].
 //!
 //! This crate is a part of correxxt. A program that runs Rexx starts at the
-//! [`correxxt`](https://docs.rs/correxxt) crate, which also maps the other
-//! parts.
+//! [`correxxt`](https://antiguru.github.io/correxxt/api/) crate, which also
+//! maps the other parts.
 
 pub mod errors {
     include!(concat!(env!("OUT_DIR"), "/errors.rs"));
