@@ -79920,7 +79920,8 @@ DateTime 2003-01-15T12:05:06.000000
 <p><code>lastModified=</code> takes a <code>DateTime</code> and sets the time at which the file or
 directory at the absolute path was last changed to the date and the time of
 day of its fields, as read in the host's time zone: the offset of the argument
-plays no part. It does nothing where nothing is, and makes no file. The
+plays no part. It does nothing where nothing is, and makes no file. It answers
+<code>1</code> where it set the time and <code>0</code> where it did not, as where nothing is. The
 argument is sent <code>isA</code> with <code>.DateTime</code>; one that answers false raises
 <code>SYNTAX 88.914</code>, and so does a string, a number, <code>.nil</code> or a <code>TimeSpan</code>. Sent
 as a message, <code>lastModified=</code> takes exactly one argument: none raises
@@ -79937,6 +79938,7 @@ say f~lastModified~isoDate
 n = .file~new('spec-file-time-none.tmp')
 n~lastModified = d
 say n~exists
+say f~"LASTMODIFIED="(e) n~"LASTMODIFIED="(d) n~exists
 call try 'f~"LASTMODIFIED="("text")'
 call try 'f~"LASTMODIFIED="(.nil)'
 call try 'f~"LASTMODIFIED="(5)'
@@ -79964,6 +79966,7 @@ bad: say arg(1) '=&gt;' condition('o')~code
 <pre><code class="language-output">2003-01-15T12:05:06.000000
 2004-02-16T07:08:09.000000
 0
+1 0 0
 f~"LASTMODIFIED="("text") =&gt; 88.914
 f~"LASTMODIFIED="(.nil) =&gt; 88.914
 f~"LASTMODIFIED="(5) =&gt; 88.914
@@ -80000,8 +80003,8 @@ DateTime 2002-03-04T05:06:07.000000
 <div class="rule" id="r-class.file.lastaccessed-set"><a href="classes/file.html#r-class.file.lastaccessed-set">[class.file.lastaccessed-set]</a></div>
 <p><code>lastAccessed=</code> takes a <code>DateTime</code> and sets the time of last use of the file
 or directory at the absolute path as <a href="classes/file.html#r-class.file.lastmodified-set"><code>lastModified=</code>
-does</a>, with the same checks and errors, and
-does nothing where nothing is.</p>
+does</a>, with the same checks, errors and
+answer, and does nothing where nothing is.</p>
 <pre><code class="language-rexx">f = .file~new('spec-file-access.tmp')
 call lineout f~path, 'x'
 call lineout f~path
@@ -80010,6 +80013,7 @@ say f~lastAccessed~isoDate
 n = .file~new('spec-file-access-none.tmp')
 n~lastAccessed = .datetime~new(2002, 3, 4, 5, 6, 7, 0, 0)
 say n~exists
+say f~"LASTACCESSED="(.datetime~new(2002, 3, 4, 5, 6, 7)) n~"LASTACCESSED="(.datetime~new)
 signal on syntax name b1
 f~"LASTACCESSED="("text")
 b1: say condition('o')~code
@@ -80023,6 +80027,7 @@ junk = f~delete
 </code></pre>
 <pre><code class="language-output">2002-03-04T05:06:07.000000
 0
+1 0
 88.914
 93.901
 93.902
@@ -99267,8 +99272,11 @@ when its name is the built-in's: a symbol name, or a literal name in
 uppercase, with no namespace. A symbol call does not resolve to the built-in
 when the code it is in (the main program, a routine or a method) has a label
 of its name, wherever the label is. A literal call resolves to it whatever
-labels there are, and a <code>::ROUTINE</code> of the name prevents neither. So
-<code>errortext(40.1, 'F')</code> needs 6.07 and <code>errortext(40.1,,)</code> only 6.05. Code that
+labels there are, and a <code>::ROUTINE</code> of the name prevents neither. The routine
+that a <code>CALL ON</code> instruction names, after <code>NAME</code> or as the name of a <code>USER</code>
+condition, counts as a symbol call of that name with no argument, whether it is
+written as a symbol or as a literal. So <code>errortext(40.1, 'F')</code> needs 6.07,
+<code>errortext(40.1,,)</code> only 6.05 and <code>call on halt name gc</code> 6.06. Code that
 an INTERPRET instruction runs is not translated, and raises nothing.</p>
 <h3 id="running-an-image"><a class="header" href="#running-an-image">Running an image</a></h3>
 <div class="rule" id="r-env.invocation.rexxc.run"><a href="environment/invocation.html#r-env.invocation.rexxc.run">[env.invocation.rexxc.run]</a></div>
@@ -137263,8 +137271,9 @@ provides from the start, such as <code>SysSleep</code>, a function of a library 
 <a href="builtins/rxfuncadd.html">RXFUNCADD</a> or a <a href="builtins/../directives/requires.html#r-dir.requires.library"><code>::requires</code></a>
 directive with the <code>LIBRARY</code> keyword has loaded, and a name that
 <a href="builtins/rxfuncadd.html">RXFUNCADD</a> has registered. The answer is <code>1</code> for every other
-name, such as a name that was never registered. The null string is a name like
-any other. The answer is written as the digit <code>0</code> or <code>1</code>.</p>
+name, such as a name that was never registered or the name of a builtin
+function, <code>FILESPEC</code>, <code>DIRECTORY</code> and <code>BEEP</code> included. The null string is a
+name like any other. The answer is written as the digit <code>0</code> or <code>1</code>.</p>
 <pre><code class="language-rexx">say rxfuncquery('SysSleep')
 say rxfuncquery('spec_rxfuncquery_never')
 say rxfuncquery('')
@@ -137275,6 +137284,8 @@ say rxfuncquery('RxCalcTan')
 say rxfuncadd('RxCalcTan', 'rxmath')
 say rxfuncquery('RxCalcTan')
 say rxfuncquery('RxCalcArcTan')
+say rxfuncquery('LENGTH') rxfuncquery('FILESPEC') rxfuncquery('Directory'),
+  rxfuncquery('beep')
 </code></pre>
 <pre><code class="language-output">0
 1
@@ -137286,6 +137297,7 @@ say rxfuncquery('RxCalcArcTan')
 0
 0
 0
+1 1 1 1
 </code></pre>
 <div class="rule" id="r-bif.rxfuncquery.case"><a href="builtins/rxfuncquery.html#r-bif.rxfuncquery.case">[bif.rxfuncquery.case]</a></div>
 <p>The name is compared without regard to case, and it is compared as it is

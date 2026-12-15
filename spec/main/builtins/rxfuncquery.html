@@ -224,8 +224,9 @@ provides from the start, such as <code>SysSleep</code>, a function of a library 
 <a href="rxfuncadd.html">RXFUNCADD</a> or a <a href="../directives/requires.html#r-dir.requires.library"><code>::requires</code></a>
 directive with the <code>LIBRARY</code> keyword has loaded, and a name that
 <a href="rxfuncadd.html">RXFUNCADD</a> has registered. The answer is <code>1</code> for every other
-name, such as a name that was never registered. The null string is a name like
-any other. The answer is written as the digit <code>0</code> or <code>1</code>.</p>
+name, such as a name that was never registered or the name of a builtin
+function, <code>FILESPEC</code>, <code>DIRECTORY</code> and <code>BEEP</code> included. The null string is a
+name like any other. The answer is written as the digit <code>0</code> or <code>1</code>.</p>
 <pre><code class="language-rexx">say rxfuncquery('SysSleep')
 say rxfuncquery('spec_rxfuncquery_never')
 say rxfuncquery('')
@@ -236,6 +237,8 @@ say rxfuncquery('RxCalcTan')
 say rxfuncadd('RxCalcTan', 'rxmath')
 say rxfuncquery('RxCalcTan')
 say rxfuncquery('RxCalcArcTan')
+say rxfuncquery('LENGTH') rxfuncquery('FILESPEC') rxfuncquery('Directory'),
+  rxfuncquery('beep')
 </code></pre>
 <pre><code class="language-output">0
 1
@@ -247,6 +250,7 @@ say rxfuncquery('RxCalcArcTan')
 0
 0
 0
+1 1 1 1
 </code></pre>
 <div class="rule" id="r-bif.rxfuncquery.case"><a href="#r-bif.rxfuncquery.case">[bif.rxfuncquery.case]</a></div>
 <p>The name is compared without regard to case, and it is compared as it is

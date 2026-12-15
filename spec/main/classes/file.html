@@ -1318,7 +1318,8 @@ DateTime 2003-01-15T12:05:06.000000
 <p><code>lastModified=</code> takes a <code>DateTime</code> and sets the time at which the file or
 directory at the absolute path was last changed to the date and the time of
 day of its fields, as read in the host's time zone: the offset of the argument
-plays no part. It does nothing where nothing is, and makes no file. The
+plays no part. It does nothing where nothing is, and makes no file. It answers
+<code>1</code> where it set the time and <code>0</code> where it did not, as where nothing is. The
 argument is sent <code>isA</code> with <code>.DateTime</code>; one that answers false raises
 <code>SYNTAX 88.914</code>, and so does a string, a number, <code>.nil</code> or a <code>TimeSpan</code>. Sent
 as a message, <code>lastModified=</code> takes exactly one argument: none raises
@@ -1335,6 +1336,7 @@ say f~lastModified~isoDate
 n = .file~new('spec-file-time-none.tmp')
 n~lastModified = d
 say n~exists
+say f~"LASTMODIFIED="(e) n~"LASTMODIFIED="(d) n~exists
 call try 'f~"LASTMODIFIED="("text")'
 call try 'f~"LASTMODIFIED="(.nil)'
 call try 'f~"LASTMODIFIED="(5)'
@@ -1362,6 +1364,7 @@ bad: say arg(1) '=&gt;' condition('o')~code
 <pre><code class="language-output">2003-01-15T12:05:06.000000
 2004-02-16T07:08:09.000000
 0
+1 0 0
 f~"LASTMODIFIED="("text") =&gt; 88.914
 f~"LASTMODIFIED="(.nil) =&gt; 88.914
 f~"LASTMODIFIED="(5) =&gt; 88.914
@@ -1398,8 +1401,8 @@ DateTime 2002-03-04T05:06:07.000000
 <div class="rule" id="r-class.file.lastaccessed-set"><a href="#r-class.file.lastaccessed-set">[class.file.lastaccessed-set]</a></div>
 <p><code>lastAccessed=</code> takes a <code>DateTime</code> and sets the time of last use of the file
 or directory at the absolute path as <a href="#r-class.file.lastmodified-set"><code>lastModified=</code>
-does</a>, with the same checks and errors, and
-does nothing where nothing is.</p>
+does</a>, with the same checks, errors and
+answer, and does nothing where nothing is.</p>
 <pre><code class="language-rexx">f = .file~new('spec-file-access.tmp')
 call lineout f~path, 'x'
 call lineout f~path
@@ -1408,6 +1411,7 @@ say f~lastAccessed~isoDate
 n = .file~new('spec-file-access-none.tmp')
 n~lastAccessed = .datetime~new(2002, 3, 4, 5, 6, 7, 0, 0)
 say n~exists
+say f~"LASTACCESSED="(.datetime~new(2002, 3, 4, 5, 6, 7)) n~"LASTACCESSED="(.datetime~new)
 signal on syntax name b1
 f~"LASTACCESSED="("text")
 b1: say condition('o')~code
@@ -1421,6 +1425,7 @@ junk = f~delete
 </code></pre>
 <pre><code class="language-output">2002-03-04T05:06:07.000000
 0
+1 0
 88.914
 93.901
 93.902

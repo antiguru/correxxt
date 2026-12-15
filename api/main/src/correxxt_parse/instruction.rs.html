@@ -1742,245 +1742,251 @@
 <a href=#1742 id=1742 data-nosnippet>1742</a>            </span><span class="self">self</span>.required_end(E21_904)<span class="question-mark">?</span>;
 <a href=#1743 id=1743 data-nosnippet>1743</a>        }
 <a href=#1744 id=1744 data-nosnippet>1744</a>
-<a href=#1745 id=1745 data-nosnippet>1745</a>        <span class="prelude-val">Ok</span>(ConditionTrap {
-<a href=#1746 id=1746 data-nosnippet>1746</a>            on,
-<a href=#1747 id=1747 data-nosnippet>1747</a>            condition: condition_name,
-<a href=#1748 id=1748 data-nosnippet>1748</a>            label,
-<a href=#1749 id=1749 data-nosnippet>1749</a>        })
-<a href=#1750 id=1750 data-nosnippet>1750</a>    }
-<a href=#1751 id=1751 data-nosnippet>1751</a>
-<a href=#1752 id=1752 data-nosnippet>1752</a>    <span class="doccomment">/// An argument list with no bracket to match, which is the form every
-<a href=#1753 id=1753 data-nosnippet>1753</a>    /// instruction uses.
-<a href=#1754 id=1754 data-nosnippet>1754</a>    </span><span class="kw">fn </span>arg_list(<span class="kw-2">&amp;mut </span><span class="self">self</span>, closer: <span class="prelude-ty">Option</span>&lt;Tag&gt;) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;<span class="prelude-ty">Option</span>&lt;ExprId&gt;&gt;, ParseError&gt; {
-<a href=#1755 id=1755 data-nosnippet>1755</a>        parse_arg_list(<span class="self">self</span>.ctx, <span class="kw-2">&amp;mut </span><span class="self">self</span>.cursor, closer)
+<a href=#1745 id=1745 data-nosnippet>1745</a>        <span class="kw">if </span>on
+<a href=#1746 id=1746 data-nosnippet>1746</a>            &amp;&amp; is_call
+<a href=#1747 id=1747 data-nosnippet>1747</a>            &amp;&amp; <span class="kw">let </span><span class="prelude-val">Some</span>(label) = <span class="kw-2">&amp;</span>label
+<a href=#1748 id=1748 data-nosnippet>1748</a>        {
+<a href=#1749 id=1749 data-nosnippet>1749</a>            <span class="self">self</span>.ctx.note_trap_call(label);
+<a href=#1750 id=1750 data-nosnippet>1750</a>        }
+<a href=#1751 id=1751 data-nosnippet>1751</a>        <span class="prelude-val">Ok</span>(ConditionTrap {
+<a href=#1752 id=1752 data-nosnippet>1752</a>            on,
+<a href=#1753 id=1753 data-nosnippet>1753</a>            condition: condition_name,
+<a href=#1754 id=1754 data-nosnippet>1754</a>            label,
+<a href=#1755 id=1755 data-nosnippet>1755</a>        })
 <a href=#1756 id=1756 data-nosnippet>1756</a>    }
 <a href=#1757 id=1757 data-nosnippet>1757</a>
-<a href=#1758 id=1758 data-nosnippet>1758</a>    <span class="doccomment">/// The variable list, shared by `DROP`, `EXPOSE` and `PROCEDURE EXPOSE`.
-<a href=#1759 id=1759 data-nosnippet>1759</a>    </span><span class="kw">fn </span>variable_list(<span class="kw-2">&amp;mut </span><span class="self">self</span>, missing: Msg&lt;<span class="number">0</span>&gt;) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;VariableRef&gt;, ParseError&gt; {
-<a href=#1760 id=1760 data-nosnippet>1760</a>        <span class="kw">let </span><span class="kw-2">mut </span>out = Vec::new();
-<a href=#1761 id=1761 data-nosnippet>1761</a>        <span class="kw">while let </span><span class="prelude-val">Some</span>(token) = <span class="self">self</span>.next_real() {
-<a href=#1762 id=1762 data-nosnippet>1762</a>            <span class="kw">match </span><span class="kw-2">&amp;</span>token.kind {
-<a href=#1763 id=1763 data-nosnippet>1763</a>                TokenKind::Symbol { id, class } =&gt; {
-<a href=#1764 id=1764 data-nosnippet>1764</a>                    <span class="comment">// The CLASS test, not the spelling test. Measured, and the
-<a href=#1765 id=1765 data-nosnippet>1765</a>                    // two disagree: `drop .5` is 31.2 from here while
-<a href=#1766 id=1766 data-nosnippet>1766</a>                    // `drop (.5)` is 31.3 from the variable path's own check.
-<a href=#1767 id=1767 data-nosnippet>1767</a>                    </span><span class="self">self</span>.need_variable_class(token, <span class="kw-2">*</span>class)<span class="question-mark">?</span>;
-<a href=#1768 id=1768 data-nosnippet>1768</a>                    out.push(VariableRef::Direct(<span class="kw-2">*</span>id));
-<a href=#1769 id=1769 data-nosnippet>1769</a>                }
-<a href=#1770 id=1770 data-nosnippet>1770</a>                <span class="comment">// `(name)`, whose value names the variable. This path goes
-<a href=#1771 id=1771 data-nosnippet>1771</a>                // through the variable path, so its error numbers come from the
-<a href=#1772 id=1772 data-nosnippet>1772</a>                // spelling and not from the class.
-<a href=#1773 id=1773 data-nosnippet>1773</a>                </span>TokenKind::LeftParen =&gt; {
-<a href=#1774 id=1774 data-nosnippet>1774</a>                    <span class="kw">let </span><span class="prelude-val">Some</span>(inner) = <span class="self">self</span>.next_real() <span class="kw">else </span>{
-<a href=#1775 id=1775 data-nosnippet>1775</a>                        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(E20_906, []));
-<a href=#1776 id=1776 data-nosnippet>1776</a>                    };
-<a href=#1777 id=1777 data-nosnippet>1777</a>                    <span class="kw">let </span>TokenKind::Symbol { id, class } = inner.kind <span class="kw">else </span>{
-<a href=#1778 id=1778 data-nosnippet>1778</a>                        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(E20_906, []));
-<a href=#1779 id=1779 data-nosnippet>1779</a>                    };
-<a href=#1780 id=1780 data-nosnippet>1780</a>                    need_variable(<span class="self">self</span>.ctx, id, class, <span class="self">self</span>.clause_byte)<span class="question-mark">?</span>;
-<a href=#1781 id=1781 data-nosnippet>1781</a>                    out.push(VariableRef::Indirect(id));
-<a href=#1782 id=1782 data-nosnippet>1782</a>                    <span class="kw">match </span><span class="self">self</span>.next_real() {
-<a href=#1783 id=1783 data-nosnippet>1783</a>                        <span class="comment">// Measured as
-<a href=#1784 id=1784 data-nosnippet>1784</a>                        // 46.901 for `drop (v`.
-<a href=#1785 id=1785 data-nosnippet>1785</a>                        </span><span class="prelude-val">None </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(E46_901, [])),
-<a href=#1786 id=1786 data-nosnippet>1786</a>                        <span class="prelude-val">Some</span>(close) <span class="kw">if </span>close.kind.tag() == Tag::RightParen =&gt; {}
-<a href=#1787 id=1787 data-nosnippet>1787</a>                        <span class="comment">// 46.1 for
-<a href=#1788 id=1788 data-nosnippet>1788</a>                        // `drop (v x`.
-<a href=#1789 id=1789 data-nosnippet>1789</a>                        </span><span class="prelude-val">Some</span>(other) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.found(E46_1, <span class="prelude-val">Some</span>(other))),
-<a href=#1790 id=1790 data-nosnippet>1790</a>                    }
-<a href=#1791 id=1791 data-nosnippet>1791</a>                }
-<a href=#1792 id=1792 data-nosnippet>1792</a>                <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(missing, [])),
-<a href=#1793 id=1793 data-nosnippet>1793</a>            }
-<a href=#1794 id=1794 data-nosnippet>1794</a>        }
-<a href=#1795 id=1795 data-nosnippet>1795</a>        <span class="kw">if </span>out.is_empty() {
-<a href=#1796 id=1796 data-nosnippet>1796</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(missing, []));
-<a href=#1797 id=1797 data-nosnippet>1797</a>        }
-<a href=#1798 id=1798 data-nosnippet>1798</a>        <span class="prelude-val">Ok</span>(out)
-<a href=#1799 id=1799 data-nosnippet>1799</a>    }
-<a href=#1800 id=1800 data-nosnippet>1800</a>
-<a href=#1801 id=1801 data-nosnippet>1801</a>    <span class="doccomment">/// `LEAVE`'s and `ITERATE`'s optional block name, `symbol` raised for a
-<a href=#1802 id=1802 data-nosnippet>1802</a>    /// name that is not a symbol and `data` for anything after it.
-<a href=#1803 id=1803 data-nosnippet>1803</a>    </span><span class="kw">fn </span>block_name(<span class="kw-2">&amp;mut </span><span class="self">self</span>, symbol: Msg&lt;<span class="number">0</span>&gt;, data: Msg&lt;<span class="number">1</span>&gt;) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;SymbolId&gt;, ParseError&gt; {
-<a href=#1804 id=1804 data-nosnippet>1804</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(token) = <span class="self">self</span>.next_real() <span class="kw">else </span>{
-<a href=#1805 id=1805 data-nosnippet>1805</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
-<a href=#1806 id=1806 data-nosnippet>1806</a>        };
-<a href=#1807 id=1807 data-nosnippet>1807</a>        <span class="kw">let </span>TokenKind::Symbol { id, .. } = token.kind <span class="kw">else </span>{
-<a href=#1808 id=1808 data-nosnippet>1808</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(symbol, []));
-<a href=#1809 id=1809 data-nosnippet>1809</a>        };
-<a href=#1810 id=1810 data-nosnippet>1810</a>        <span class="self">self</span>.required_end(data)<span class="question-mark">?</span>;
-<a href=#1811 id=1811 data-nosnippet>1811</a>        <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(id))
-<a href=#1812 id=1812 data-nosnippet>1812</a>    }
-<a href=#1813 id=1813 data-nosnippet>1813</a>
-<a href=#1814 id=1814 data-nosnippet>1814</a>    <span class="doccomment">/// An optional `LABEL name`, then an optional `CASE expr`, which is a
-<a href=#1815 id=1815 data-nosnippet>1815</a>    /// different instruction class and a different `WHEN` grammar under it.
-<a href=#1816 id=1816 data-nosnippet>1816</a>    </span><span class="kw">fn </span>select(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;InstructionKind, ParseError&gt; {
-<a href=#1817 id=1817 data-nosnippet>1817</a>        <span class="kw">let </span><span class="kw-2">mut </span>label = <span class="prelude-val">None</span>;
-<a href=#1818 id=1818 data-nosnippet>1818</a>        <span class="kw">let </span><span class="kw-2">mut </span>case = <span class="prelude-val">None</span>;
-<a href=#1819 id=1819 data-nosnippet>1819</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(token) = <span class="self">self</span>.peek_real() {
-<a href=#1820 id=1820 data-nosnippet>1820</a>            <span class="comment">// Anything that is not a symbol cannot be either keyword.
-<a href=#1821 id=1821 data-nosnippet>1821</a>            </span><span class="kw">if </span>token.kind.tag() != Tag::Symbol {
-<a href=#1822 id=1822 data-nosnippet>1822</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.found(E25_923, <span class="prelude-val">Some</span>(token)));
-<a href=#1823 id=1823 data-nosnippet>1823</a>            }
-<a href=#1824 id=1824 data-nosnippet>1824</a>            <span class="kw">let </span><span class="kw-2">mut </span>token = token;
-<a href=#1825 id=1825 data-nosnippet>1825</a>            <span class="kw">if </span><span class="self">self</span>.sub_keyword(token) == <span class="prelude-val">Some</span>(SUB_LABEL) {
-<a href=#1826 id=1826 data-nosnippet>1826</a>                <span class="self">self</span>.next_real();
-<a href=#1827 id=1827 data-nosnippet>1827</a>                <span class="kw">let </span><span class="prelude-val">Some</span>(name) = <span class="self">self</span>.next_real() <span class="kw">else </span>{
-<a href=#1828 id=1828 data-nosnippet>1828</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(E20_918, []));
-<a href=#1829 id=1829 data-nosnippet>1829</a>                };
-<a href=#1830 id=1830 data-nosnippet>1830</a>                <span class="kw">let </span>TokenKind::Symbol { id, .. } = name.kind <span class="kw">else </span>{
-<a href=#1831 id=1831 data-nosnippet>1831</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(E20_918, []));
-<a href=#1832 id=1832 data-nosnippet>1832</a>                };
-<a href=#1833 id=1833 data-nosnippet>1833</a>                label = <span class="prelude-val">Some</span>(id);
-<a href=#1834 id=1834 data-nosnippet>1834</a>                <span class="kw">match </span><span class="self">self</span>.peek_real() {
-<a href=#1835 id=1835 data-nosnippet>1835</a>                    <span class="prelude-val">Some</span>(next) =&gt; token = next,
-<a href=#1836 id=1836 data-nosnippet>1836</a>                    <span class="prelude-val">None </span>=&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>(select_node(label, case)),
-<a href=#1837 id=1837 data-nosnippet>1837</a>                }
-<a href=#1838 id=1838 data-nosnippet>1838</a>            }
-<a href=#1839 id=1839 data-nosnippet>1839</a>            <span class="kw">if </span>token.kind.tag() == Tag::Symbol {
-<a href=#1840 id=1840 data-nosnippet>1840</a>                <span class="kw">if </span><span class="self">self</span>.sub_keyword(token) != <span class="prelude-val">Some</span>(SUB_CASE) {
-<a href=#1841 id=1841 data-nosnippet>1841</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.found(E25_923, <span class="prelude-val">Some</span>(token)));
-<a href=#1842 id=1842 data-nosnippet>1842</a>                }
-<a href=#1843 id=1843 data-nosnippet>1843</a>                <span class="self">self</span>.next_real();
-<a href=#1844 id=1844 data-nosnippet>1844</a>                case = <span class="prelude-val">Some</span>(<span class="self">self</span>.expr(Terminators::EOC, E35_933)<span class="question-mark">?</span>);
-<a href=#1845 id=1845 data-nosnippet>1845</a>            }
-<a href=#1846 id=1846 data-nosnippet>1846</a>            <span class="comment">// Nothing else may follow either option.
-<a href=#1847 id=1847 data-nosnippet>1847</a>            </span><span class="self">self</span>.required_end(E25_923)<span class="question-mark">?</span>;
-<a href=#1848 id=1848 data-nosnippet>1848</a>        }
-<a href=#1849 id=1849 data-nosnippet>1849</a>        <span class="prelude-val">Ok</span>(select_node(label, case))
-<a href=#1850 id=1850 data-nosnippet>1850</a>    }
-<a href=#1851 id=1851 data-nosnippet>1851</a>
-<a href=#1852 id=1852 data-nosnippet>1852</a>    <span class="doccomment">/// Raises the error a non-variable symbol `token` of `class` gets in a
-<a href=#1853 id=1853 data-nosnippet>1853</a>    /// `DROP`, `EXPOSE`, `PROCEDURE EXPOSE` or `USE LOCAL` list, naming it.
-<a href=#1854 id=1854 data-nosnippet>1854</a>    </span><span class="kw">fn </span>need_variable_class(<span class="kw-2">&amp;</span><span class="self">self</span>, token: <span class="kw-2">&amp;</span>Token, class: SymbolClass) -&gt; <span class="prelude-ty">Result</span>&lt;(), ParseError&gt; {
-<a href=#1855 id=1855 data-nosnippet>1855</a>        <span class="kw">match </span>class {
-<a href=#1856 id=1856 data-nosnippet>1856</a>            SymbolClass::Variable | SymbolClass::Stem | SymbolClass::Compound =&gt; <span class="prelude-val">Ok</span>(()),
-<a href=#1857 id=1857 data-nosnippet>1857</a>            SymbolClass::Constant =&gt; <span class="prelude-val">Err</span>(<span class="self">self</span>.found(E31_2, <span class="prelude-val">Some</span>(token))),
-<a href=#1858 id=1858 data-nosnippet>1858</a>            SymbolClass::Dummy | SymbolClass::DotSymbol =&gt; <span class="prelude-val">Err</span>(<span class="self">self</span>.found(E31_3, <span class="prelude-val">Some</span>(token))),
-<a href=#1859 id=1859 data-nosnippet>1859</a>        }
-<a href=#1860 id=1860 data-nosnippet>1860</a>    }
-<a href=#1861 id=1861 data-nosnippet>1861</a>
-<a href=#1862 id=1862 data-nosnippet>1862</a>    <span class="doccomment">/// The upcased spelling of a symbol, or a literal's decoded bytes.
-<a href=#1863 id=1863 data-nosnippet>1863</a>    </span><span class="kw">fn </span>value_of(<span class="kw-2">&amp;</span><span class="self">self</span>, token: <span class="kw-2">&amp;</span>Token) -&gt; Box&lt;[u8]&gt; {
-<a href=#1864 id=1864 data-nosnippet>1864</a>        <span class="kw">match </span><span class="kw-2">&amp;</span>token.kind {
-<a href=#1865 id=1865 data-nosnippet>1865</a>            TokenKind::Symbol { id, .. } =&gt; Box::from(<span class="self">self</span>.ctx.symbols.name(<span class="kw-2">*</span>id).as_bytes()),
-<a href=#1866 id=1866 data-nosnippet>1866</a>            TokenKind::Literal { value } =&gt; value.clone(),
-<a href=#1867 id=1867 data-nosnippet>1867</a>            other =&gt; <span class="macro">panic!</span>(<span class="string">"value_of on {other:?}"</span>),
-<a href=#1868 id=1868 data-nosnippet>1868</a>        }
-<a href=#1869 id=1869 data-nosnippet>1869</a>    }
-<a href=#1870 id=1870 data-nosnippet>1870</a>
-<a href=#1871 id=1871 data-nosnippet>1871</a>    <span class="kw">fn </span>sub_keyword(<span class="kw-2">&amp;</span><span class="self">self</span>, token: <span class="kw-2">&amp;</span>Token) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
-<a href=#1872 id=1872 data-nosnippet>1872</a>        <span class="kw">match </span><span class="kw-2">&amp;</span>token.kind {
-<a href=#1873 id=1873 data-nosnippet>1873</a>            TokenKind::Symbol { id, .. } =&gt; <span class="self">self</span>.ctx.keywords.sub_keywords.index_of(<span class="kw-2">*</span>id),
-<a href=#1874 id=1874 data-nosnippet>1874</a>            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
-<a href=#1875 id=1875 data-nosnippet>1875</a>        }
-<a href=#1876 id=1876 data-nosnippet>1876</a>    }
-<a href=#1877 id=1877 data-nosnippet>1877</a>
-<a href=#1878 id=1878 data-nosnippet>1878</a>    <span class="doccomment">/// `IF` and the `SELECT` half of `WHEN`, which share one instruction class.
-<a href=#1879 id=1879 data-nosnippet>1879</a>    </span><span class="kw">fn </span>if_instruction(
-<a href=#1880 id=1880 data-nosnippet>1880</a>        <span class="kw-2">mut </span><span class="self">self</span>,
-<a href=#1881 id=1881 data-nosnippet>1881</a>        cursor: <span class="kw-2">&amp;mut </span>ClauseCursor,
-<a href=#1882 id=1882 data-nosnippet>1882</a>        which: PendingThen,
-<a href=#1883 id=1883 data-nosnippet>1883</a>        block: <span class="kw-2">&amp;</span>Block,
-<a href=#1884 id=1884 data-nosnippet>1884</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;Instruction, ParseError&gt; {
-<a href=#1885 id=1885 data-nosnippet>1885</a>        <span class="comment">// 35.929 is the logical-list error, which the condition parser
-<a href=#1886 id=1886 data-nosnippet>1886</a>        // raises before the required-expression check's own 35.902 or 35.903 can
-<a href=#1887 id=1887 data-nosnippet>1887</a>        // be reached.
-<a href=#1888 id=1888 data-nosnippet>1888</a>        </span><span class="kw">let </span>kind = <span class="kw">match </span>which {
-<a href=#1889 id=1889 data-nosnippet>1889</a>            PendingThen::If =&gt; InstructionKind::If {
-<a href=#1890 id=1890 data-nosnippet>1890</a>                condition: <span class="self">self</span>.logical(Terminators::IF, E35_929)<span class="question-mark">?</span>,
-<a href=#1891 id=1891 data-nosnippet>1891</a>                false_target: <span class="prelude-val">None</span>,
-<a href=#1892 id=1892 data-nosnippet>1892</a>            },
-<a href=#1893 id=1893 data-nosnippet>1893</a>            <span class="comment">// The control stack is asked which SELECT it is in, and the answer
-<a href=#1894 id=1894 data-nosnippet>1894</a>            // decides three things: whether the clause is legal, which grammar
-<a href=#1895 id=1895 data-nosnippet>1895</a>            // it follows, and which instruction class it becomes.
-<a href=#1896 id=1896 data-nosnippet>1896</a>            </span>PendingThen::When =&gt; <span class="kw">match </span>block.enclosing_select() {
-<a href=#1897 id=1897 data-nosnippet>1897</a>                <span class="comment">// Measured for a `WHEN` with nothing open at all and for one
-<a href=#1898 id=1898 data-nosnippet>1898</a>                // inside a `DO` that is itself inside a `SELECT`, which is 9.1
-<a href=#1899 id=1899 data-nosnippet>1899</a>                // too because the `DO` stops the search, and for one after an
-<a href=#1900 id=1900 data-nosnippet>1900</a>                // `OTHERWISE`.
-<a href=#1901 id=1901 data-nosnippet>1901</a>                </span>EnclosingSelect::None =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(E9_1, [])),
-<a href=#1902 id=1902 data-nosnippet>1902</a>                EnclosingSelect::Plain =&gt; InstructionKind::When {
-<a href=#1903 id=1903 data-nosnippet>1903</a>                    condition: <span class="self">self</span>.logical(Terminators::IF, E35_929)<span class="question-mark">?</span>,
-<a href=#1904 id=1904 data-nosnippet>1904</a>                    false_target: <span class="prelude-val">None</span>,
-<a href=#1905 id=1905 data-nosnippet>1905</a>                    exit: <span class="prelude-val">None</span>,
-<a href=#1906 id=1906 data-nosnippet>1906</a>                },
-<a href=#1907 id=1907 data-nosnippet>1907</a>                EnclosingSelect::Case =&gt; InstructionKind::WhenCase {
-<a href=#1908 id=1908 data-nosnippet>1908</a>                    values: parse_case_when_list(<span class="self">self</span>.ctx, <span class="kw-2">&amp;mut </span><span class="self">self</span>.cursor, Terminators::IF)<span class="question-mark">?</span>,
-<a href=#1909 id=1909 data-nosnippet>1909</a>                    false_target: <span class="prelude-val">None</span>,
-<a href=#1910 id=1910 data-nosnippet>1910</a>                    exit: <span class="prelude-val">None</span>,
-<a href=#1911 id=1911 data-nosnippet>1911</a>                },
-<a href=#1912 id=1912 data-nosnippet>1912</a>            },
-<a href=#1913 id=1913 data-nosnippet>1913</a>        };
-<a href=#1914 id=1914 data-nosnippet>1914</a>        <span class="kw">let </span>end_at = <span class="self">self</span>.condition_end();
-<a href=#1915 id=1915 data-nosnippet>1915</a>        <span class="kw">let </span>byte = <span class="self">self</span>.clause_byte;
-<a href=#1916 id=1916 data-nosnippet>1916</a>        <span class="kw">let </span>instruction = <span class="self">self</span>.finish_split(cursor, kind, end_at, Remainder::Then);
-<a href=#1917 id=1917 data-nosnippet>1917</a>        cursor.expect_then(which, byte);
-<a href=#1918 id=1918 data-nosnippet>1918</a>        <span class="prelude-val">Ok</span>(instruction)
-<a href=#1919 id=1919 data-nosnippet>1919</a>    }
-<a href=#1920 id=1920 data-nosnippet>1920</a>
-<a href=#1921 id=1921 data-nosnippet>1921</a>    <span class="doccomment">/// Adds to `watched` each variable exposed at this point that `condition`
-<a href=#1922 id=1922 data-nosnippet>1922</a>    /// names, once: the variables `GUARD ... WHEN` watches, of which it
-<a href=#1923 id=1923 data-nosnippet>1923</a>    /// requires at least one. A loop over the condition's nodes in index
-<a href=#1924 id=1924 data-nosnippet>1924</a>    /// order, which meets the leaves left to right.
-<a href=#1925 id=1925 data-nosnippet>1925</a>    </span><span class="kw">fn </span>guard_exposes(<span class="kw-2">&amp;</span><span class="self">self</span>, condition: ExprId, block: <span class="kw-2">&amp;</span>Block, watched: <span class="kw-2">&amp;mut </span>Vec&lt;Box&lt;[u8]&gt;&gt;) {
-<a href=#1926 id=1926 data-nosnippet>1926</a>        <span class="kw">let </span><span class="kw-2">mut </span>watch = |name: <span class="kw-2">&amp;</span>str| {
-<a href=#1927 id=1927 data-nosnippet>1927</a>            <span class="kw">if </span>block.is_exposed(name.as_bytes())
-<a href=#1928 id=1928 data-nosnippet>1928</a>                &amp;&amp; !watched.iter().any(|seen| <span class="kw-2">**</span>seen == <span class="kw-2">*</span>name.as_bytes())
-<a href=#1929 id=1929 data-nosnippet>1929</a>            {
-<a href=#1930 id=1930 data-nosnippet>1930</a>                watched.push(name.as_bytes().into());
-<a href=#1931 id=1931 data-nosnippet>1931</a>            }
-<a href=#1932 id=1932 data-nosnippet>1932</a>        };
-<a href=#1933 id=1933 data-nosnippet>1933</a>        <span class="kw">let </span>exprs = <span class="self">self</span>.ctx.exprs.borrow();
-<a href=#1934 id=1934 data-nosnippet>1934</a>        <span class="kw">for </span>node <span class="kw">in </span>exprs.range(condition) {
-<a href=#1935 id=1935 data-nosnippet>1935</a>            <span class="kw">match </span><span class="kw-2">*</span>node.kind() {
-<a href=#1936 id=1936 data-nosnippet>1936</a>                NodeKind::Variable(id) | NodeKind::Stem(id) =&gt; watch(<span class="self">self</span>.ctx.symbols.name(id)),
-<a href=#1937 id=1937 data-nosnippet>1937</a>                <span class="comment">// `&gt;name` watches the variable it names, the same as reading
-<a href=#1938 id=1938 data-nosnippet>1938</a>                // it (`r[instr.guard.when.exposed]`).
-<a href=#1939 id=1939 data-nosnippet>1939</a>                </span>NodeKind::VariableReference { symbol, .. } =&gt; watch(<span class="self">self</span>.ctx.symbols.name(symbol)),
-<a href=#1940 id=1940 data-nosnippet>1940</a>                <span class="comment">// A compound contributes its stem and its variable tail
-<a href=#1941 id=1941 data-nosnippet>1941</a>                // pieces, wherever else in the body it is referenced
-<a href=#1942 id=1942 data-nosnippet>1942</a>                // (`r[instr.guard.when.exposed]`).
-<a href=#1943 id=1943 data-nosnippet>1943</a>                </span>NodeKind::Compound(id) =&gt; {
-<a href=#1944 id=1944 data-nosnippet>1944</a>                    <span class="kw">let </span>(stem, tails) = compound_parts(<span class="self">self</span>.ctx.symbols.name(id));
-<a href=#1945 id=1945 data-nosnippet>1945</a>                    watch(stem);
-<a href=#1946 id=1946 data-nosnippet>1946</a>                    <span class="kw">for </span>tail <span class="kw">in </span>tails {
-<a href=#1947 id=1947 data-nosnippet>1947</a>                        <span class="kw">if let </span>Tail::Variable(piece) = tail {
-<a href=#1948 id=1948 data-nosnippet>1948</a>                            watch(piece);
-<a href=#1949 id=1949 data-nosnippet>1949</a>                        }
-<a href=#1950 id=1950 data-nosnippet>1950</a>                    }
-<a href=#1951 id=1951 data-nosnippet>1951</a>                }
-<a href=#1952 id=1952 data-nosnippet>1952</a>                NodeKind::Literal(<span class="kw">_</span>)
-<a href=#1953 id=1953 data-nosnippet>1953</a>                | NodeKind::Constant(<span class="kw">_</span>)
-<a href=#1954 id=1954 data-nosnippet>1954</a>                | NodeKind::DotVariable(<span class="kw">_</span>)
-<a href=#1955 id=1955 data-nosnippet>1955</a>                | NodeKind::ClassResolver { .. }
-<a href=#1956 id=1956 data-nosnippet>1956</a>                | NodeKind::Omitted
-<a href=#1957 id=1957 data-nosnippet>1957</a>                | NodeKind::Prefix { .. }
-<a href=#1958 id=1958 data-nosnippet>1958</a>                | NodeKind::Binary { .. }
-<a href=#1959 id=1959 data-nosnippet>1959</a>                | NodeKind::Call { .. }
-<a href=#1960 id=1960 data-nosnippet>1960</a>                | NodeKind::QualifiedCall { .. }
-<a href=#1961 id=1961 data-nosnippet>1961</a>                | NodeKind::Message { .. }
-<a href=#1962 id=1962 data-nosnippet>1962</a>                | NodeKind::List(<span class="kw">_</span>)
-<a href=#1963 id=1963 data-nosnippet>1963</a>                | NodeKind::Logical(<span class="kw">_</span>) =&gt; {}
-<a href=#1964 id=1964 data-nosnippet>1964</a>            }
-<a href=#1965 id=1965 data-nosnippet>1965</a>        }
-<a href=#1966 id=1966 data-nosnippet>1966</a>    }
-<a href=#1967 id=1967 data-nosnippet>1967</a>}
-<a href=#1968 id=1968 data-nosnippet>1968</a>
-<a href=#1969 id=1969 data-nosnippet>1969</a><span class="doccomment">/// A `SELECT` with nothing wired to it yet.
-<a href=#1970 id=1970 data-nosnippet>1970</a></span><span class="kw">fn </span>select_node(label: <span class="prelude-ty">Option</span>&lt;SymbolId&gt;, case: <span class="prelude-ty">Option</span>&lt;ExprId&gt;) -&gt; InstructionKind {
-<a href=#1971 id=1971 data-nosnippet>1971</a>    InstructionKind::Select {
-<a href=#1972 id=1972 data-nosnippet>1972</a>        label,
-<a href=#1973 id=1973 data-nosnippet>1973</a>        case,
-<a href=#1974 id=1974 data-nosnippet>1974</a>        whens: Vec::new(),
-<a href=#1975 id=1975 data-nosnippet>1975</a>        otherwise: <span class="prelude-val">None</span>,
-<a href=#1976 id=1976 data-nosnippet>1976</a>        end: <span class="prelude-val">None</span>,
-<a href=#1977 id=1977 data-nosnippet>1977</a>        handlers: <span class="prelude-val">None</span>,
-<a href=#1978 id=1978 data-nosnippet>1978</a>    }
-<a href=#1979 id=1979 data-nosnippet>1979</a>}
-<a href=#1980 id=1980 data-nosnippet>1980</a>
-<a href=#1981 id=1981 data-nosnippet>1981</a><span class="doccomment">/// The number of digits a `TRACE` skip count is converted under.
-<a href=#1982 id=1982 data-nosnippet>1982</a></span><span class="kw">const </span>TRACE_DIGITS: usize = <span class="number">9</span>;
-<a href=#1983 id=1983 data-nosnippet>1983</a>
-<a href=#1984 id=1984 data-nosnippet>1984</a><span class="attr">#[cfg(test)]
-<a href=#1985 id=1985 data-nosnippet>1985</a></span><span class="kw">mod </span>tests;
+<a href=#1758 id=1758 data-nosnippet>1758</a>    <span class="doccomment">/// An argument list with no bracket to match, which is the form every
+<a href=#1759 id=1759 data-nosnippet>1759</a>    /// instruction uses.
+<a href=#1760 id=1760 data-nosnippet>1760</a>    </span><span class="kw">fn </span>arg_list(<span class="kw-2">&amp;mut </span><span class="self">self</span>, closer: <span class="prelude-ty">Option</span>&lt;Tag&gt;) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;<span class="prelude-ty">Option</span>&lt;ExprId&gt;&gt;, ParseError&gt; {
+<a href=#1761 id=1761 data-nosnippet>1761</a>        parse_arg_list(<span class="self">self</span>.ctx, <span class="kw-2">&amp;mut </span><span class="self">self</span>.cursor, closer)
+<a href=#1762 id=1762 data-nosnippet>1762</a>    }
+<a href=#1763 id=1763 data-nosnippet>1763</a>
+<a href=#1764 id=1764 data-nosnippet>1764</a>    <span class="doccomment">/// The variable list, shared by `DROP`, `EXPOSE` and `PROCEDURE EXPOSE`.
+<a href=#1765 id=1765 data-nosnippet>1765</a>    </span><span class="kw">fn </span>variable_list(<span class="kw-2">&amp;mut </span><span class="self">self</span>, missing: Msg&lt;<span class="number">0</span>&gt;) -&gt; <span class="prelude-ty">Result</span>&lt;Vec&lt;VariableRef&gt;, ParseError&gt; {
+<a href=#1766 id=1766 data-nosnippet>1766</a>        <span class="kw">let </span><span class="kw-2">mut </span>out = Vec::new();
+<a href=#1767 id=1767 data-nosnippet>1767</a>        <span class="kw">while let </span><span class="prelude-val">Some</span>(token) = <span class="self">self</span>.next_real() {
+<a href=#1768 id=1768 data-nosnippet>1768</a>            <span class="kw">match </span><span class="kw-2">&amp;</span>token.kind {
+<a href=#1769 id=1769 data-nosnippet>1769</a>                TokenKind::Symbol { id, class } =&gt; {
+<a href=#1770 id=1770 data-nosnippet>1770</a>                    <span class="comment">// The CLASS test, not the spelling test. Measured, and the
+<a href=#1771 id=1771 data-nosnippet>1771</a>                    // two disagree: `drop .5` is 31.2 from here while
+<a href=#1772 id=1772 data-nosnippet>1772</a>                    // `drop (.5)` is 31.3 from the variable path's own check.
+<a href=#1773 id=1773 data-nosnippet>1773</a>                    </span><span class="self">self</span>.need_variable_class(token, <span class="kw-2">*</span>class)<span class="question-mark">?</span>;
+<a href=#1774 id=1774 data-nosnippet>1774</a>                    out.push(VariableRef::Direct(<span class="kw-2">*</span>id));
+<a href=#1775 id=1775 data-nosnippet>1775</a>                }
+<a href=#1776 id=1776 data-nosnippet>1776</a>                <span class="comment">// `(name)`, whose value names the variable. This path goes
+<a href=#1777 id=1777 data-nosnippet>1777</a>                // through the variable path, so its error numbers come from the
+<a href=#1778 id=1778 data-nosnippet>1778</a>                // spelling and not from the class.
+<a href=#1779 id=1779 data-nosnippet>1779</a>                </span>TokenKind::LeftParen =&gt; {
+<a href=#1780 id=1780 data-nosnippet>1780</a>                    <span class="kw">let </span><span class="prelude-val">Some</span>(inner) = <span class="self">self</span>.next_real() <span class="kw">else </span>{
+<a href=#1781 id=1781 data-nosnippet>1781</a>                        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(E20_906, []));
+<a href=#1782 id=1782 data-nosnippet>1782</a>                    };
+<a href=#1783 id=1783 data-nosnippet>1783</a>                    <span class="kw">let </span>TokenKind::Symbol { id, class } = inner.kind <span class="kw">else </span>{
+<a href=#1784 id=1784 data-nosnippet>1784</a>                        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(E20_906, []));
+<a href=#1785 id=1785 data-nosnippet>1785</a>                    };
+<a href=#1786 id=1786 data-nosnippet>1786</a>                    need_variable(<span class="self">self</span>.ctx, id, class, <span class="self">self</span>.clause_byte)<span class="question-mark">?</span>;
+<a href=#1787 id=1787 data-nosnippet>1787</a>                    out.push(VariableRef::Indirect(id));
+<a href=#1788 id=1788 data-nosnippet>1788</a>                    <span class="kw">match </span><span class="self">self</span>.next_real() {
+<a href=#1789 id=1789 data-nosnippet>1789</a>                        <span class="comment">// Measured as
+<a href=#1790 id=1790 data-nosnippet>1790</a>                        // 46.901 for `drop (v`.
+<a href=#1791 id=1791 data-nosnippet>1791</a>                        </span><span class="prelude-val">None </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(E46_901, [])),
+<a href=#1792 id=1792 data-nosnippet>1792</a>                        <span class="prelude-val">Some</span>(close) <span class="kw">if </span>close.kind.tag() == Tag::RightParen =&gt; {}
+<a href=#1793 id=1793 data-nosnippet>1793</a>                        <span class="comment">// 46.1 for
+<a href=#1794 id=1794 data-nosnippet>1794</a>                        // `drop (v x`.
+<a href=#1795 id=1795 data-nosnippet>1795</a>                        </span><span class="prelude-val">Some</span>(other) =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.found(E46_1, <span class="prelude-val">Some</span>(other))),
+<a href=#1796 id=1796 data-nosnippet>1796</a>                    }
+<a href=#1797 id=1797 data-nosnippet>1797</a>                }
+<a href=#1798 id=1798 data-nosnippet>1798</a>                <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(missing, [])),
+<a href=#1799 id=1799 data-nosnippet>1799</a>            }
+<a href=#1800 id=1800 data-nosnippet>1800</a>        }
+<a href=#1801 id=1801 data-nosnippet>1801</a>        <span class="kw">if </span>out.is_empty() {
+<a href=#1802 id=1802 data-nosnippet>1802</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(missing, []));
+<a href=#1803 id=1803 data-nosnippet>1803</a>        }
+<a href=#1804 id=1804 data-nosnippet>1804</a>        <span class="prelude-val">Ok</span>(out)
+<a href=#1805 id=1805 data-nosnippet>1805</a>    }
+<a href=#1806 id=1806 data-nosnippet>1806</a>
+<a href=#1807 id=1807 data-nosnippet>1807</a>    <span class="doccomment">/// `LEAVE`'s and `ITERATE`'s optional block name, `symbol` raised for a
+<a href=#1808 id=1808 data-nosnippet>1808</a>    /// name that is not a symbol and `data` for anything after it.
+<a href=#1809 id=1809 data-nosnippet>1809</a>    </span><span class="kw">fn </span>block_name(<span class="kw-2">&amp;mut </span><span class="self">self</span>, symbol: Msg&lt;<span class="number">0</span>&gt;, data: Msg&lt;<span class="number">1</span>&gt;) -&gt; <span class="prelude-ty">Result</span>&lt;<span class="prelude-ty">Option</span>&lt;SymbolId&gt;, ParseError&gt; {
+<a href=#1810 id=1810 data-nosnippet>1810</a>        <span class="kw">let </span><span class="prelude-val">Some</span>(token) = <span class="self">self</span>.next_real() <span class="kw">else </span>{
+<a href=#1811 id=1811 data-nosnippet>1811</a>            <span class="kw">return </span><span class="prelude-val">Ok</span>(<span class="prelude-val">None</span>);
+<a href=#1812 id=1812 data-nosnippet>1812</a>        };
+<a href=#1813 id=1813 data-nosnippet>1813</a>        <span class="kw">let </span>TokenKind::Symbol { id, .. } = token.kind <span class="kw">else </span>{
+<a href=#1814 id=1814 data-nosnippet>1814</a>            <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(symbol, []));
+<a href=#1815 id=1815 data-nosnippet>1815</a>        };
+<a href=#1816 id=1816 data-nosnippet>1816</a>        <span class="self">self</span>.required_end(data)<span class="question-mark">?</span>;
+<a href=#1817 id=1817 data-nosnippet>1817</a>        <span class="prelude-val">Ok</span>(<span class="prelude-val">Some</span>(id))
+<a href=#1818 id=1818 data-nosnippet>1818</a>    }
+<a href=#1819 id=1819 data-nosnippet>1819</a>
+<a href=#1820 id=1820 data-nosnippet>1820</a>    <span class="doccomment">/// An optional `LABEL name`, then an optional `CASE expr`, which is a
+<a href=#1821 id=1821 data-nosnippet>1821</a>    /// different instruction class and a different `WHEN` grammar under it.
+<a href=#1822 id=1822 data-nosnippet>1822</a>    </span><span class="kw">fn </span>select(<span class="kw-2">&amp;mut </span><span class="self">self</span>) -&gt; <span class="prelude-ty">Result</span>&lt;InstructionKind, ParseError&gt; {
+<a href=#1823 id=1823 data-nosnippet>1823</a>        <span class="kw">let </span><span class="kw-2">mut </span>label = <span class="prelude-val">None</span>;
+<a href=#1824 id=1824 data-nosnippet>1824</a>        <span class="kw">let </span><span class="kw-2">mut </span>case = <span class="prelude-val">None</span>;
+<a href=#1825 id=1825 data-nosnippet>1825</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(token) = <span class="self">self</span>.peek_real() {
+<a href=#1826 id=1826 data-nosnippet>1826</a>            <span class="comment">// Anything that is not a symbol cannot be either keyword.
+<a href=#1827 id=1827 data-nosnippet>1827</a>            </span><span class="kw">if </span>token.kind.tag() != Tag::Symbol {
+<a href=#1828 id=1828 data-nosnippet>1828</a>                <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.found(E25_923, <span class="prelude-val">Some</span>(token)));
+<a href=#1829 id=1829 data-nosnippet>1829</a>            }
+<a href=#1830 id=1830 data-nosnippet>1830</a>            <span class="kw">let </span><span class="kw-2">mut </span>token = token;
+<a href=#1831 id=1831 data-nosnippet>1831</a>            <span class="kw">if </span><span class="self">self</span>.sub_keyword(token) == <span class="prelude-val">Some</span>(SUB_LABEL) {
+<a href=#1832 id=1832 data-nosnippet>1832</a>                <span class="self">self</span>.next_real();
+<a href=#1833 id=1833 data-nosnippet>1833</a>                <span class="kw">let </span><span class="prelude-val">Some</span>(name) = <span class="self">self</span>.next_real() <span class="kw">else </span>{
+<a href=#1834 id=1834 data-nosnippet>1834</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(E20_918, []));
+<a href=#1835 id=1835 data-nosnippet>1835</a>                };
+<a href=#1836 id=1836 data-nosnippet>1836</a>                <span class="kw">let </span>TokenKind::Symbol { id, .. } = name.kind <span class="kw">else </span>{
+<a href=#1837 id=1837 data-nosnippet>1837</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(E20_918, []));
+<a href=#1838 id=1838 data-nosnippet>1838</a>                };
+<a href=#1839 id=1839 data-nosnippet>1839</a>                label = <span class="prelude-val">Some</span>(id);
+<a href=#1840 id=1840 data-nosnippet>1840</a>                <span class="kw">match </span><span class="self">self</span>.peek_real() {
+<a href=#1841 id=1841 data-nosnippet>1841</a>                    <span class="prelude-val">Some</span>(next) =&gt; token = next,
+<a href=#1842 id=1842 data-nosnippet>1842</a>                    <span class="prelude-val">None </span>=&gt; <span class="kw">return </span><span class="prelude-val">Ok</span>(select_node(label, case)),
+<a href=#1843 id=1843 data-nosnippet>1843</a>                }
+<a href=#1844 id=1844 data-nosnippet>1844</a>            }
+<a href=#1845 id=1845 data-nosnippet>1845</a>            <span class="kw">if </span>token.kind.tag() == Tag::Symbol {
+<a href=#1846 id=1846 data-nosnippet>1846</a>                <span class="kw">if </span><span class="self">self</span>.sub_keyword(token) != <span class="prelude-val">Some</span>(SUB_CASE) {
+<a href=#1847 id=1847 data-nosnippet>1847</a>                    <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.found(E25_923, <span class="prelude-val">Some</span>(token)));
+<a href=#1848 id=1848 data-nosnippet>1848</a>                }
+<a href=#1849 id=1849 data-nosnippet>1849</a>                <span class="self">self</span>.next_real();
+<a href=#1850 id=1850 data-nosnippet>1850</a>                case = <span class="prelude-val">Some</span>(<span class="self">self</span>.expr(Terminators::EOC, E35_933)<span class="question-mark">?</span>);
+<a href=#1851 id=1851 data-nosnippet>1851</a>            }
+<a href=#1852 id=1852 data-nosnippet>1852</a>            <span class="comment">// Nothing else may follow either option.
+<a href=#1853 id=1853 data-nosnippet>1853</a>            </span><span class="self">self</span>.required_end(E25_923)<span class="question-mark">?</span>;
+<a href=#1854 id=1854 data-nosnippet>1854</a>        }
+<a href=#1855 id=1855 data-nosnippet>1855</a>        <span class="prelude-val">Ok</span>(select_node(label, case))
+<a href=#1856 id=1856 data-nosnippet>1856</a>    }
+<a href=#1857 id=1857 data-nosnippet>1857</a>
+<a href=#1858 id=1858 data-nosnippet>1858</a>    <span class="doccomment">/// Raises the error a non-variable symbol `token` of `class` gets in a
+<a href=#1859 id=1859 data-nosnippet>1859</a>    /// `DROP`, `EXPOSE`, `PROCEDURE EXPOSE` or `USE LOCAL` list, naming it.
+<a href=#1860 id=1860 data-nosnippet>1860</a>    </span><span class="kw">fn </span>need_variable_class(<span class="kw-2">&amp;</span><span class="self">self</span>, token: <span class="kw-2">&amp;</span>Token, class: SymbolClass) -&gt; <span class="prelude-ty">Result</span>&lt;(), ParseError&gt; {
+<a href=#1861 id=1861 data-nosnippet>1861</a>        <span class="kw">match </span>class {
+<a href=#1862 id=1862 data-nosnippet>1862</a>            SymbolClass::Variable | SymbolClass::Stem | SymbolClass::Compound =&gt; <span class="prelude-val">Ok</span>(()),
+<a href=#1863 id=1863 data-nosnippet>1863</a>            SymbolClass::Constant =&gt; <span class="prelude-val">Err</span>(<span class="self">self</span>.found(E31_2, <span class="prelude-val">Some</span>(token))),
+<a href=#1864 id=1864 data-nosnippet>1864</a>            SymbolClass::Dummy | SymbolClass::DotSymbol =&gt; <span class="prelude-val">Err</span>(<span class="self">self</span>.found(E31_3, <span class="prelude-val">Some</span>(token))),
+<a href=#1865 id=1865 data-nosnippet>1865</a>        }
+<a href=#1866 id=1866 data-nosnippet>1866</a>    }
+<a href=#1867 id=1867 data-nosnippet>1867</a>
+<a href=#1868 id=1868 data-nosnippet>1868</a>    <span class="doccomment">/// The upcased spelling of a symbol, or a literal's decoded bytes.
+<a href=#1869 id=1869 data-nosnippet>1869</a>    </span><span class="kw">fn </span>value_of(<span class="kw-2">&amp;</span><span class="self">self</span>, token: <span class="kw-2">&amp;</span>Token) -&gt; Box&lt;[u8]&gt; {
+<a href=#1870 id=1870 data-nosnippet>1870</a>        <span class="kw">match </span><span class="kw-2">&amp;</span>token.kind {
+<a href=#1871 id=1871 data-nosnippet>1871</a>            TokenKind::Symbol { id, .. } =&gt; Box::from(<span class="self">self</span>.ctx.symbols.name(<span class="kw-2">*</span>id).as_bytes()),
+<a href=#1872 id=1872 data-nosnippet>1872</a>            TokenKind::Literal { value } =&gt; value.clone(),
+<a href=#1873 id=1873 data-nosnippet>1873</a>            other =&gt; <span class="macro">panic!</span>(<span class="string">"value_of on {other:?}"</span>),
+<a href=#1874 id=1874 data-nosnippet>1874</a>        }
+<a href=#1875 id=1875 data-nosnippet>1875</a>    }
+<a href=#1876 id=1876 data-nosnippet>1876</a>
+<a href=#1877 id=1877 data-nosnippet>1877</a>    <span class="kw">fn </span>sub_keyword(<span class="kw-2">&amp;</span><span class="self">self</span>, token: <span class="kw-2">&amp;</span>Token) -&gt; <span class="prelude-ty">Option</span>&lt;usize&gt; {
+<a href=#1878 id=1878 data-nosnippet>1878</a>        <span class="kw">match </span><span class="kw-2">&amp;</span>token.kind {
+<a href=#1879 id=1879 data-nosnippet>1879</a>            TokenKind::Symbol { id, .. } =&gt; <span class="self">self</span>.ctx.keywords.sub_keywords.index_of(<span class="kw-2">*</span>id),
+<a href=#1880 id=1880 data-nosnippet>1880</a>            <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#1881 id=1881 data-nosnippet>1881</a>        }
+<a href=#1882 id=1882 data-nosnippet>1882</a>    }
+<a href=#1883 id=1883 data-nosnippet>1883</a>
+<a href=#1884 id=1884 data-nosnippet>1884</a>    <span class="doccomment">/// `IF` and the `SELECT` half of `WHEN`, which share one instruction class.
+<a href=#1885 id=1885 data-nosnippet>1885</a>    </span><span class="kw">fn </span>if_instruction(
+<a href=#1886 id=1886 data-nosnippet>1886</a>        <span class="kw-2">mut </span><span class="self">self</span>,
+<a href=#1887 id=1887 data-nosnippet>1887</a>        cursor: <span class="kw-2">&amp;mut </span>ClauseCursor,
+<a href=#1888 id=1888 data-nosnippet>1888</a>        which: PendingThen,
+<a href=#1889 id=1889 data-nosnippet>1889</a>        block: <span class="kw-2">&amp;</span>Block,
+<a href=#1890 id=1890 data-nosnippet>1890</a>    ) -&gt; <span class="prelude-ty">Result</span>&lt;Instruction, ParseError&gt; {
+<a href=#1891 id=1891 data-nosnippet>1891</a>        <span class="comment">// 35.929 is the logical-list error, which the condition parser
+<a href=#1892 id=1892 data-nosnippet>1892</a>        // raises before the required-expression check's own 35.902 or 35.903 can
+<a href=#1893 id=1893 data-nosnippet>1893</a>        // be reached.
+<a href=#1894 id=1894 data-nosnippet>1894</a>        </span><span class="kw">let </span>kind = <span class="kw">match </span>which {
+<a href=#1895 id=1895 data-nosnippet>1895</a>            PendingThen::If =&gt; InstructionKind::If {
+<a href=#1896 id=1896 data-nosnippet>1896</a>                condition: <span class="self">self</span>.logical(Terminators::IF, E35_929)<span class="question-mark">?</span>,
+<a href=#1897 id=1897 data-nosnippet>1897</a>                false_target: <span class="prelude-val">None</span>,
+<a href=#1898 id=1898 data-nosnippet>1898</a>            },
+<a href=#1899 id=1899 data-nosnippet>1899</a>            <span class="comment">// The control stack is asked which SELECT it is in, and the answer
+<a href=#1900 id=1900 data-nosnippet>1900</a>            // decides three things: whether the clause is legal, which grammar
+<a href=#1901 id=1901 data-nosnippet>1901</a>            // it follows, and which instruction class it becomes.
+<a href=#1902 id=1902 data-nosnippet>1902</a>            </span>PendingThen::When =&gt; <span class="kw">match </span>block.enclosing_select() {
+<a href=#1903 id=1903 data-nosnippet>1903</a>                <span class="comment">// Measured for a `WHEN` with nothing open at all and for one
+<a href=#1904 id=1904 data-nosnippet>1904</a>                // inside a `DO` that is itself inside a `SELECT`, which is 9.1
+<a href=#1905 id=1905 data-nosnippet>1905</a>                // too because the `DO` stops the search, and for one after an
+<a href=#1906 id=1906 data-nosnippet>1906</a>                // `OTHERWISE`.
+<a href=#1907 id=1907 data-nosnippet>1907</a>                </span>EnclosingSelect::None =&gt; <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="self">self</span>.error(E9_1, [])),
+<a href=#1908 id=1908 data-nosnippet>1908</a>                EnclosingSelect::Plain =&gt; InstructionKind::When {
+<a href=#1909 id=1909 data-nosnippet>1909</a>                    condition: <span class="self">self</span>.logical(Terminators::IF, E35_929)<span class="question-mark">?</span>,
+<a href=#1910 id=1910 data-nosnippet>1910</a>                    false_target: <span class="prelude-val">None</span>,
+<a href=#1911 id=1911 data-nosnippet>1911</a>                    exit: <span class="prelude-val">None</span>,
+<a href=#1912 id=1912 data-nosnippet>1912</a>                },
+<a href=#1913 id=1913 data-nosnippet>1913</a>                EnclosingSelect::Case =&gt; InstructionKind::WhenCase {
+<a href=#1914 id=1914 data-nosnippet>1914</a>                    values: parse_case_when_list(<span class="self">self</span>.ctx, <span class="kw-2">&amp;mut </span><span class="self">self</span>.cursor, Terminators::IF)<span class="question-mark">?</span>,
+<a href=#1915 id=1915 data-nosnippet>1915</a>                    false_target: <span class="prelude-val">None</span>,
+<a href=#1916 id=1916 data-nosnippet>1916</a>                    exit: <span class="prelude-val">None</span>,
+<a href=#1917 id=1917 data-nosnippet>1917</a>                },
+<a href=#1918 id=1918 data-nosnippet>1918</a>            },
+<a href=#1919 id=1919 data-nosnippet>1919</a>        };
+<a href=#1920 id=1920 data-nosnippet>1920</a>        <span class="kw">let </span>end_at = <span class="self">self</span>.condition_end();
+<a href=#1921 id=1921 data-nosnippet>1921</a>        <span class="kw">let </span>byte = <span class="self">self</span>.clause_byte;
+<a href=#1922 id=1922 data-nosnippet>1922</a>        <span class="kw">let </span>instruction = <span class="self">self</span>.finish_split(cursor, kind, end_at, Remainder::Then);
+<a href=#1923 id=1923 data-nosnippet>1923</a>        cursor.expect_then(which, byte);
+<a href=#1924 id=1924 data-nosnippet>1924</a>        <span class="prelude-val">Ok</span>(instruction)
+<a href=#1925 id=1925 data-nosnippet>1925</a>    }
+<a href=#1926 id=1926 data-nosnippet>1926</a>
+<a href=#1927 id=1927 data-nosnippet>1927</a>    <span class="doccomment">/// Adds to `watched` each variable exposed at this point that `condition`
+<a href=#1928 id=1928 data-nosnippet>1928</a>    /// names, once: the variables `GUARD ... WHEN` watches, of which it
+<a href=#1929 id=1929 data-nosnippet>1929</a>    /// requires at least one. A loop over the condition's nodes in index
+<a href=#1930 id=1930 data-nosnippet>1930</a>    /// order, which meets the leaves left to right.
+<a href=#1931 id=1931 data-nosnippet>1931</a>    </span><span class="kw">fn </span>guard_exposes(<span class="kw-2">&amp;</span><span class="self">self</span>, condition: ExprId, block: <span class="kw-2">&amp;</span>Block, watched: <span class="kw-2">&amp;mut </span>Vec&lt;Box&lt;[u8]&gt;&gt;) {
+<a href=#1932 id=1932 data-nosnippet>1932</a>        <span class="kw">let </span><span class="kw-2">mut </span>watch = |name: <span class="kw-2">&amp;</span>str| {
+<a href=#1933 id=1933 data-nosnippet>1933</a>            <span class="kw">if </span>block.is_exposed(name.as_bytes())
+<a href=#1934 id=1934 data-nosnippet>1934</a>                &amp;&amp; !watched.iter().any(|seen| <span class="kw-2">**</span>seen == <span class="kw-2">*</span>name.as_bytes())
+<a href=#1935 id=1935 data-nosnippet>1935</a>            {
+<a href=#1936 id=1936 data-nosnippet>1936</a>                watched.push(name.as_bytes().into());
+<a href=#1937 id=1937 data-nosnippet>1937</a>            }
+<a href=#1938 id=1938 data-nosnippet>1938</a>        };
+<a href=#1939 id=1939 data-nosnippet>1939</a>        <span class="kw">let </span>exprs = <span class="self">self</span>.ctx.exprs.borrow();
+<a href=#1940 id=1940 data-nosnippet>1940</a>        <span class="kw">for </span>node <span class="kw">in </span>exprs.range(condition) {
+<a href=#1941 id=1941 data-nosnippet>1941</a>            <span class="kw">match </span><span class="kw-2">*</span>node.kind() {
+<a href=#1942 id=1942 data-nosnippet>1942</a>                NodeKind::Variable(id) | NodeKind::Stem(id) =&gt; watch(<span class="self">self</span>.ctx.symbols.name(id)),
+<a href=#1943 id=1943 data-nosnippet>1943</a>                <span class="comment">// `&gt;name` watches the variable it names, the same as reading
+<a href=#1944 id=1944 data-nosnippet>1944</a>                // it (`r[instr.guard.when.exposed]`).
+<a href=#1945 id=1945 data-nosnippet>1945</a>                </span>NodeKind::VariableReference { symbol, .. } =&gt; watch(<span class="self">self</span>.ctx.symbols.name(symbol)),
+<a href=#1946 id=1946 data-nosnippet>1946</a>                <span class="comment">// A compound contributes its stem and its variable tail
+<a href=#1947 id=1947 data-nosnippet>1947</a>                // pieces, wherever else in the body it is referenced
+<a href=#1948 id=1948 data-nosnippet>1948</a>                // (`r[instr.guard.when.exposed]`).
+<a href=#1949 id=1949 data-nosnippet>1949</a>                </span>NodeKind::Compound(id) =&gt; {
+<a href=#1950 id=1950 data-nosnippet>1950</a>                    <span class="kw">let </span>(stem, tails) = compound_parts(<span class="self">self</span>.ctx.symbols.name(id));
+<a href=#1951 id=1951 data-nosnippet>1951</a>                    watch(stem);
+<a href=#1952 id=1952 data-nosnippet>1952</a>                    <span class="kw">for </span>tail <span class="kw">in </span>tails {
+<a href=#1953 id=1953 data-nosnippet>1953</a>                        <span class="kw">if let </span>Tail::Variable(piece) = tail {
+<a href=#1954 id=1954 data-nosnippet>1954</a>                            watch(piece);
+<a href=#1955 id=1955 data-nosnippet>1955</a>                        }
+<a href=#1956 id=1956 data-nosnippet>1956</a>                    }
+<a href=#1957 id=1957 data-nosnippet>1957</a>                }
+<a href=#1958 id=1958 data-nosnippet>1958</a>                NodeKind::Literal(<span class="kw">_</span>)
+<a href=#1959 id=1959 data-nosnippet>1959</a>                | NodeKind::Constant(<span class="kw">_</span>)
+<a href=#1960 id=1960 data-nosnippet>1960</a>                | NodeKind::DotVariable(<span class="kw">_</span>)
+<a href=#1961 id=1961 data-nosnippet>1961</a>                | NodeKind::ClassResolver { .. }
+<a href=#1962 id=1962 data-nosnippet>1962</a>                | NodeKind::Omitted
+<a href=#1963 id=1963 data-nosnippet>1963</a>                | NodeKind::Prefix { .. }
+<a href=#1964 id=1964 data-nosnippet>1964</a>                | NodeKind::Binary { .. }
+<a href=#1965 id=1965 data-nosnippet>1965</a>                | NodeKind::Call { .. }
+<a href=#1966 id=1966 data-nosnippet>1966</a>                | NodeKind::QualifiedCall { .. }
+<a href=#1967 id=1967 data-nosnippet>1967</a>                | NodeKind::Message { .. }
+<a href=#1968 id=1968 data-nosnippet>1968</a>                | NodeKind::List(<span class="kw">_</span>)
+<a href=#1969 id=1969 data-nosnippet>1969</a>                | NodeKind::Logical(<span class="kw">_</span>) =&gt; {}
+<a href=#1970 id=1970 data-nosnippet>1970</a>            }
+<a href=#1971 id=1971 data-nosnippet>1971</a>        }
+<a href=#1972 id=1972 data-nosnippet>1972</a>    }
+<a href=#1973 id=1973 data-nosnippet>1973</a>}
+<a href=#1974 id=1974 data-nosnippet>1974</a>
+<a href=#1975 id=1975 data-nosnippet>1975</a><span class="doccomment">/// A `SELECT` with nothing wired to it yet.
+<a href=#1976 id=1976 data-nosnippet>1976</a></span><span class="kw">fn </span>select_node(label: <span class="prelude-ty">Option</span>&lt;SymbolId&gt;, case: <span class="prelude-ty">Option</span>&lt;ExprId&gt;) -&gt; InstructionKind {
+<a href=#1977 id=1977 data-nosnippet>1977</a>    InstructionKind::Select {
+<a href=#1978 id=1978 data-nosnippet>1978</a>        label,
+<a href=#1979 id=1979 data-nosnippet>1979</a>        case,
+<a href=#1980 id=1980 data-nosnippet>1980</a>        whens: Vec::new(),
+<a href=#1981 id=1981 data-nosnippet>1981</a>        otherwise: <span class="prelude-val">None</span>,
+<a href=#1982 id=1982 data-nosnippet>1982</a>        end: <span class="prelude-val">None</span>,
+<a href=#1983 id=1983 data-nosnippet>1983</a>        handlers: <span class="prelude-val">None</span>,
+<a href=#1984 id=1984 data-nosnippet>1984</a>    }
+<a href=#1985 id=1985 data-nosnippet>1985</a>}
+<a href=#1986 id=1986 data-nosnippet>1986</a>
+<a href=#1987 id=1987 data-nosnippet>1987</a><span class="doccomment">/// The number of digits a `TRACE` skip count is converted under.
+<a href=#1988 id=1988 data-nosnippet>1988</a></span><span class="kw">const </span>TRACE_DIGITS: usize = <span class="number">9</span>;
+<a href=#1989 id=1989 data-nosnippet>1989</a>
+<a href=#1990 id=1990 data-nosnippet>1990</a><span class="attr">#[cfg(test)]
+<a href=#1991 id=1991 data-nosnippet>1991</a></span><span class="kw">mod </span>tests;
 </code></pre></div></section></main></body></html>

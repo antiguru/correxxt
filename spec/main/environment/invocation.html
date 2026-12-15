@@ -648,8 +648,11 @@ when its name is the built-in's: a symbol name, or a literal name in
 uppercase, with no namespace. A symbol call does not resolve to the built-in
 when the code it is in (the main program, a routine or a method) has a label
 of its name, wherever the label is. A literal call resolves to it whatever
-labels there are, and a <code>::ROUTINE</code> of the name prevents neither. So
-<code>errortext(40.1, 'F')</code> needs 6.07 and <code>errortext(40.1,,)</code> only 6.05. Code that
+labels there are, and a <code>::ROUTINE</code> of the name prevents neither. The routine
+that a <code>CALL ON</code> instruction names, after <code>NAME</code> or as the name of a <code>USER</code>
+condition, counts as a symbol call of that name with no argument, whether it is
+written as a symbol or as a literal. So <code>errortext(40.1, 'F')</code> needs 6.07,
+<code>errortext(40.1,,)</code> only 6.05 and <code>call on halt name gc</code> 6.06. Code that
 an INTERPRET instruction runs is not translated, and raises nothing.</p>
 <h3 id="running-an-image"><a class="header" href="#running-an-image">Running an image</a></h3>
 <div class="rule" id="r-env.invocation.rexxc.run"><a href="#r-env.invocation.rexxc.run">[env.invocation.rexxc.run]</a></div>
