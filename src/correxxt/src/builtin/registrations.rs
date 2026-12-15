@@ -110,7 +110,12 @@ pub(crate) fn rxfuncquery(
     args: Args<'_>,
 ) -> Result<ObjRef, Failure> {
     let upper = required_string(interp, args, 1).to_ascii_uppercase();
-    if interp.function_loaded(&upper)
+    // r[bif.rxfuncquery.answer]: the REXX package's routines share their names
+    // with builtins, and a builtin's name is not one a library made available.
+    let util_routine = internal_routines::lookup(&upper)
+        .is_some_and(|row| row.body.is_some() && row.package == Package::RexxUtil);
+    if util_routine
+        || interp.package_routine(&upper).is_some()
         || interp.classic_functions.contains_key(&upper)
         || capi::registered_entry(Registry::Function, &upper).is_some()
     {

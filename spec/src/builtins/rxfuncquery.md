@@ -61,8 +61,9 @@ provides from the start, such as `SysSleep`, a function of a library that
 [RXFUNCADD](rxfuncadd.md) or a [`::requires`](r:dir.requires.library)
 directive with the `LIBRARY` keyword has loaded, and a name that
 [RXFUNCADD](rxfuncadd.md) has registered. The answer is `1` for every other
-name, such as a name that was never registered. The null string is a name like
-any other. The answer is written as the digit `0` or `1`.
+name, such as a name that was never registered or the name of a builtin
+function, `FILESPEC`, `DIRECTORY` and `BEEP` included. The null string is a
+name like any other. The answer is written as the digit `0` or `1`.
 
 ```rexx
 say rxfuncquery('SysSleep')
@@ -75,6 +76,8 @@ say rxfuncquery('RxCalcTan')
 say rxfuncadd('RxCalcTan', 'rxmath')
 say rxfuncquery('RxCalcTan')
 say rxfuncquery('RxCalcArcTan')
+say rxfuncquery('LENGTH') rxfuncquery('FILESPEC') rxfuncquery('Directory'),
+  rxfuncquery('beep')
 ```
 
 ```output
@@ -88,6 +91,7 @@ say rxfuncquery('RxCalcArcTan')
 0
 0
 0
+1 1 1 1
 ```
 
 r[bif.rxfuncquery.case]

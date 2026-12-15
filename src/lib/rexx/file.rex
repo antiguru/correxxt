@@ -225,7 +225,7 @@
   expose qualifiedPath
   use strict arg date
   if \date~isA(.DateTime) then raise syntax 88.914 array('date', 'DateTime')
-  self~setLastModifiedImpl(qualifiedPath, date~fullDate)
+  return self~setLastModifiedImpl(qualifiedPath, date~fullDate)
 
 -- r[class.file.lastaccessed], r[class.file.lastaccessed-set]
 ::attribute lastAccessed get
@@ -239,7 +239,7 @@
   expose qualifiedPath
   use strict arg date
   if \date~isA(.DateTime) then raise syntax 88.914 array('date', 'DateTime')
-  self~setLastAccessedImpl(qualifiedPath, date~fullDate)
+  return self~setLastAccessedImpl(qualifiedPath, date~fullDate)
 
 -- r[class.file.list]
 ::method list

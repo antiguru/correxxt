@@ -282,7 +282,7 @@ finished:
     id = class~id
     answer = value~request(id)
     if answer~isA(class) == 1 then return answer
-    raise syntax 93.978 array (name, id, answer)
+    raise syntax 93.978 array (name, id, value)
   end
   /* The number checks. */
   if kind == 'numberRange' | kind == 'wholeNumberRange' then digitsAt = 5

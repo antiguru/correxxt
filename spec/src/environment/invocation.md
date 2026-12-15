@@ -548,8 +548,11 @@ when its name is the built-in's: a symbol name, or a literal name in
 uppercase, with no namespace. A symbol call does not resolve to the built-in
 when the code it is in (the main program, a routine or a method) has a label
 of its name, wherever the label is. A literal call resolves to it whatever
-labels there are, and a `::ROUTINE` of the name prevents neither. So
-`errortext(40.1, 'F')` needs 6.07 and `errortext(40.1,,)` only 6.05. Code that
+labels there are, and a `::ROUTINE` of the name prevents neither. The routine
+that a `CALL ON` instruction names, after `NAME` or as the name of a `USER`
+condition, counts as a symbol call of that name with no argument, whether it is
+written as a symbol or as a literal. So `errortext(40.1, 'F')` needs 6.07,
+`errortext(40.1,,)` only 6.05 and `call on halt name gc` 6.06. Code that
 an INTERPRET instruction runs is not translated, and raises nothing.
 
 ### Running an image

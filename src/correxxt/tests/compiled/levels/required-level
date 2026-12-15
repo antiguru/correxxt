@@ -260,6 +260,59 @@ call directory
 ----
 60700
 
+# A CALL ON trap names a routine that is called with no arguments: like a
+# symbol call, it reaches the built-in unless the body has a label of its name.
+
+level
+call on halt name gc
+----
+60600
+
+level
+call on halt name 'GC'
+----
+60600
+
+level
+call on user gc
+----
+60600
+
+level
+call on halt name beep
+----
+60700
+
+level
+call on error name filespec
+----
+60700
+
+level
+call on halt name gc; exit; gc: return
+----
+60500
+
+level
+call on halt name 'gc'
+----
+60500
+
+level
+call on halt name 'GC'; exit; gc: return
+----
+60500
+
+level
+signal on halt name gc
+----
+60500
+
+level
+call on halt name errortext
+----
+60500
+
 # ERRORTEXT is 6.07 with more than one argument, up to the last one given.
 
 level
