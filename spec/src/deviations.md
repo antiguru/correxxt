@@ -2062,3 +2062,20 @@ like `lineEnd` and `readTimeout`, and ignores the argument for the others,
 which then do what they do without it
 ([rule](r:oosockets.tcpsocket.deviation.223)). Ruled by the owner on
 2026-12-15 (#1245).
+
+## 224. A close from another activity leaves NOTREADY:closed
+
+A read or a write of a `TCPSocket` of the `oosockets.cls` package that waits
+while another activity closes the socket ends with `NOTREADY`, the description
+`NOTREADY:closed`, which the ooSockets book gives for a socket this program
+closed. ooRexx raises `NOTREADY` with the description `ERROR:EBADF socket is
+closed` there ([rule](r:oosockets.tcpsocket.deviation.224)). Ruled by the
+owner on 2026-12-15 (#1245).
+
+## 225. bufferOutput takes no .nil
+
+Setting `bufferOutput` of a `TCPSocket` of the `oosockets.cls` package to
+`.nil` raises `SYNTAX 88.917`, as any other value that is not `.true`,
+`.false` or a positive whole number does. ooRexx raises `SYNTAX 97.1`
+([rule](r:oosockets.tcpsocket.deviation.225)). Ruled by the owner on
+2026-12-15 (#1245).

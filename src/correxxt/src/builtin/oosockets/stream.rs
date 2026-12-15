@@ -830,7 +830,8 @@ fn read_step(
     loop {
         let mut state = connection.borrow_mut();
         if state.is_closed() {
-            // Closed while the read waited (`r[oosockets.tcpsocket.close.others]`).
+            // Closed while the read waited (`r[oosockets.tcpsocket.close.others]`,
+            // `r[oosockets.tcpsocket.deviation.224]`).
             drop(state);
             let empty = interp.text(b"");
             return notready(interp, receiver, connection, Status::Closed, empty);
@@ -1805,6 +1806,7 @@ pub(crate) fn set_buffer_output(
         (_, Some(count)) if count > 0 => usize::try_from(count).ok(),
         _ => None,
     };
+    // Any other value, `.nil` as well (`r[oosockets.tcpsocket.deviation.225]`).
     if size.is_none() && text.as_slice() != b"0" {
         let mut found =
             b"must be .true, .false or a positive whole number of bytes; found ".to_vec();

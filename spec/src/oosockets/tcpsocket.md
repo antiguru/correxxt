@@ -1,7 +1,7 @@
 ---
 element: "TCPSocket"
 kind: class
-deviations: [223]
+deviations: [223, 224, 225]
 ---
 
 # TCPSocket
@@ -405,7 +405,8 @@ kept until 65536 bytes are, set to a positive whole number until that many
 are, and kept bytes are sent by a write that does not fit, by `flush`, by
 `close`, and by a read that has to wait for the peer. Set to `.false`, which it
 is at first, what was kept is sent and writes are sent at once again. It
-returns `.true` or `.false`. Another value raises `SYNTAX 88.917`.
+returns `.true` or `.false`. Another value, `.nil` as well, raises `SYNTAX
+88.917` ([the deviation rule](r:oosockets.tcpsocket.deviation.225)).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -638,7 +639,7 @@ sent by close
 r[oosockets.tcpsocket.close.others]
 `close` does not wait for a read or a write that waits in another activity: it
 closes the socket, and that read or write ends with `NOTREADY`
-(`NOTREADY:closed`).
+(`NOTREADY:closed`; [the deviation rule](r:oosockets.tcpsocket.deviation.224)).
 
 r[oosockets.tcpsocket.abort]
 `abort` closes the socket without sending what was kept, and so that the peer
@@ -739,4 +740,54 @@ c~close; srv~close
 
 ```output
 93.902
+```
+
+r[oosockets.tcpsocket.deviation.224]
+A read or a write that waits while another activity closes the socket ends
+with `NOTREADY` and the description `NOTREADY:closed`. ooRexx's description
+there is `ERROR:EBADF socket is closed`, so that the example below prints that
+in place of `NOTREADY:closed` ([Deviation 224](../deviations.md)).
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+m = .Reader~new~start("read", s)
+call SysSleep 0.3
+s~close
+say m~result
+c~close; srv~close
+::class Reader
+::method read
+  use arg s
+  do
+    s~lineIn
+  catch notready
+    return s~description
+  end
+  return "read a line"
+::requires "oosockets.cls"
+```
+
+```output
+NOTREADY:closed
+```
+
+r[oosockets.tcpsocket.deviation.225]
+Setting `bufferOutput` to `.nil` raises `SYNTAX 88.917`. ooRexx raises
+`SYNTAX 97.1` there, so that the example below prints `97.1`
+([Deviation 225](../deviations.md)).
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+signal on syntax
+c~bufferOutput = .nil
+syntax: say condition("o")~code
+c~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+88.917
 ```
