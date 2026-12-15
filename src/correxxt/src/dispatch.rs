@@ -1569,6 +1569,49 @@ pub(crate) struct ObjectModel {
     /// `.nil`'s own behaviour: `Object`'s with `COPY`, `START` and
     /// `OBJECTNAME=` hidden.
     nil_behaviour: correxxt_classes::BehaviourHandle,
+    /// The instance behaviour of each class [`Interp::receiver_behaviour`]
+    /// answers for a value this crate builds, so that a send to one reads
+    /// no class table. A class's instance-behaviour handle is fixed when the
+    /// class is defined; a method added to the class changes what the
+    /// handle's dictionary holds, not the handle.
+    primitive_behaviours: PrimitiveBehaviours,
+}
+
+/// [`ObjectModel::primitive_behaviours`]: for each [`Primitive`] that answers
+/// a native class's own instance behaviour, that class and its behaviour.
+#[derive(Clone, Copy)]
+struct PrimitiveBehaviours {
+    string: (ObjRef, BehaviourHandle),
+    array: (ObjRef, BehaviourHandle),
+    package: (ObjRef, BehaviourHandle),
+    method: (ObjRef, BehaviourHandle),
+    routine: (ObjRef, BehaviourHandle),
+    context: (ObjRef, BehaviourHandle),
+    stack_frame: (ObjRef, BehaviourHandle),
+    rexx_info: (ObjRef, BehaviourHandle),
+    message: (ObjRef, BehaviourHandle),
+    variable_reference: (ObjRef, BehaviourHandle),
+    stem: (ObjRef, BehaviourHandle),
+}
+
+impl PrimitiveBehaviours {
+    /// Each class's current instance behaviour in `classes`.
+    fn look_up(classes: &ClassRegistry, held: &HeldClasses, rexx_info: ObjRef) -> Self {
+        let pair = |class: ObjRef| (class, classes.instance_behaviour_handle(class));
+        PrimitiveBehaviours {
+            string: pair(held.string),
+            array: pair(held.array),
+            package: pair(held.package),
+            method: pair(held.method),
+            routine: pair(held.routine),
+            context: pair(held.context),
+            stack_frame: pair(held.stack_frame),
+            rexx_info: pair(rexx_info),
+            message: pair(held.message),
+            variable_reference: pair(held.variable_reference),
+            stem: pair(held.stem),
+        }
+    }
 }
 
 impl ObjectModel {
@@ -1768,6 +1811,7 @@ impl ObjectModel {
             }
         }
         natives.seal();
+        let primitive_behaviours = PrimitiveBehaviours::look_up(&classes, &held, rexx_info);
         ObjectModel {
             classes,
             natives,
@@ -1775,6 +1819,7 @@ impl ObjectModel {
             rexx_info,
             store_holders,
             nil_behaviour,
+            primitive_behaviours,
         }
     }
 
@@ -1891,8 +1936,12 @@ enum MemoTarget {
     Rexx(MemoBody),
     /// A generated `::ATTRIBUTE` getter or setter any caller may send.
     Accessor(crate::GeneratedMethod),
-    /// Anything else, so that a native method's send does not ask the
-    /// tables again on every send to learn it is none of the above.
+    /// A primitive any caller may send that runs off a stack frame of its
+    /// own, the arm [`Interp::begin_native`] runs: everything but a
+    /// [`NativeBody::Leveled`] one.
+    Native(NativeEntry),
+    /// Anything else, so that a send to it does not ask the tables again on
+    /// every send to learn it is none of the above.
     Other,
     /// The site's name resolves to nothing in the memo's behaviour, and the
     /// memo's resolution is the behaviour's `UNKNOWN` (r[class.methods.unknown]).
@@ -2401,30 +2450,31 @@ impl Interp {
     fn receiver_behaviour(&mut self, receiver: ObjRef) -> Result<Behaviour, &'static str> {
         let kind = self.receiver_kind(receiver)?;
         let model = self.object_model();
-        let live = match kind {
+        let held = &model.primitive_behaviours;
+        let (owner, methods) = match kind {
             // Both arms answer one behaviour, which is what makes
             // `Primitive::SmallInt` a distinction without a divergence: a small
             // integer has the id `String`, so a small integer's messages
             // resolve against `String`'s instance behaviour exactly as a
             // literal's do. This fold is one of the two sites that would change
             // if that ever stopped being true.
-            Primitive::String | Primitive::SmallInt => model.held.string,
+            Primitive::String | Primitive::SmallInt => held.string,
             Primitive::Object => {
                 return Ok(Behaviour::Instance {
                     methods: model.nil_behaviour,
                     owner: model.held.object,
                 });
             }
-            Primitive::Array => model.held.array,
-            Primitive::Package => model.held.package,
-            Primitive::Method => model.held.method,
-            Primitive::Routine => model.held.routine,
-            Primitive::Context => model.held.context,
-            Primitive::StackFrame => model.held.stack_frame,
-            Primitive::RexxInfo => model.rexx_info,
-            Primitive::Message => model.held.message,
-            Primitive::VariableReference => model.held.variable_reference,
-            Primitive::Stem => model.held.stem,
+            Primitive::Array => held.array,
+            Primitive::Package => held.package,
+            Primitive::Method => held.method,
+            Primitive::Routine => held.routine,
+            Primitive::Context => held.context,
+            Primitive::StackFrame => held.stack_frame,
+            Primitive::RexxInfo => held.rexx_info,
+            Primitive::Message => held.message,
+            Primitive::VariableReference => held.variable_reference,
+            Primitive::Stem => held.stem,
             Primitive::Class(class) => return Ok(Behaviour::ClassSide(class)),
             Primitive::Instance { class, behaviour } => {
                 return Ok(Behaviour::Instance {
@@ -2433,10 +2483,11 @@ impl Interp {
                 });
             }
         };
-        Ok(Behaviour::Instance {
-            methods: self.classes().instance_behaviour_handle(live),
-            owner: live,
-        })
+        debug_assert!(
+            model.classes.instance_behaviour_handle(owner) == methods,
+            "a native class's instance-behaviour handle changed after bootstrap"
+        );
+        Ok(Behaviour::Instance { methods, owner })
     }
 
     /// [`Interp::resolve_in`] with the receiver's behaviour looked up.
@@ -2619,6 +2670,9 @@ impl Interp {
                 ) =>
             {
                 MemoTarget::Accessor(generated)
+            }
+            Ok(Invocable::Native(entry)) if !matches!(entry.body, NativeBody::Leveled(_)) => {
+                MemoTarget::Native(entry)
             }
             _ => other,
         }
@@ -3242,92 +3296,105 @@ impl Interp {
                 None,
             );
         }
-        let outcome = match invocable {
+        match invocable {
             // A leveled primitive is run by `run_other`, off this path.
             Invocable::Native(entry) if !matches!(entry.body, NativeBody::Leveled(_)) => {
-                let outer = self.activity.native_method.replace(resolution.method);
-                let probe = 0u8;
-                let outcome = match (entry.arity, entry.body) {
-                    // A primitive that sends to itself with no Rexx code in
-                    // between, such as Table's `SUPPLIER` run as a Directory's
-                    // method entry, recurses on the Rust stack alone, which no
-                    // activation count bounds (r[class.object.native-recursion]).
-                    _ if self.primitive_stack_exhausted(&raw const probe) => {
-                        Err(Raised::insufficient_stack().into())
-                    }
-                    // A `String` method given to an object of another class
-                    // and run on it (r[class.object.borrowed-native]).
-                    _ if entry.string_only && !self.is_string_valued(receiver) => {
-                        Err(Raised::receiver_kind("String").into())
-                    }
-                    (Arity::Fixed(arity), _) if args.len() > arity => {
-                        Err(Raised::too_many_method_arguments(arity).into())
-                    }
-                    (_, NativeBody::Compared { run, row }) => {
-                        let registered = COMPARED_METHODS[usize::from(row)].1.as_bytes();
-                        if name != registered
-                            || args.len() > DeferredLevel::MAX_ARGUMENTS
-                            || self.argument_may_run_rexx(args)
-                        {
-                            self.run_leveled(run, cleared, resolution, receiver, name, args)
-                                .map(NativeStarted::Ran)
-                        } else {
-                            let ran = self.hold_method_level(
-                                receiver,
-                                registered,
-                                Some(resolution),
-                                args,
-                                |interp| {
-                                    pinned!(
-                                        interp,
-                                        crate::pinning::PinKind::native(registered),
-                                        run(interp, cleared, receiver, args)
-                                    )
-                                },
-                            );
-                            self.serve_posted_halt();
-                            ran.map(NativeStarted::Ran)
-                        }
-                    }
-                    (_, NativeBody::Run(run) | NativeBody::Leveled(run)) => {
-                        let ran = pinned!(
-                            self,
-                            crate::pinning::PinKind::native(name),
-                            run(self, cleared, receiver, args)
-                        );
-                        self.serve_posted_halt();
-                        ran.map(NativeStarted::Ran)
-                    }
-                    (_, NativeBody::Begin(begin)) => begin(self, cleared, receiver, args),
-                };
-                self.activity.native_method = outer;
-                match outcome {
-                    Ok(NativeStarted::Ran(value)) => Ok(value),
-                    Ok(NativeStarted::Entered(then)) => {
-                        let blame = NativeBlame {
-                            name: name.into(),
-                            scope: resolution.scope,
-                            receiver,
-                            args: args.into(),
-                        };
-                        match self.activity.native_park.as_mut() {
-                            Some(park) => park.thens.push((then, Some(blame))),
-                            None => self.push_native_tail(then, Some(blame)),
-                        }
-                        return Ok(Started::Entered);
-                    }
-                    Err(failure) => {
-                        let scope = self.scope_id(resolution.scope);
-                        self.blame_native_method(name, &scope, receiver, args);
-                        Err(failure)
-                    }
+                self.begin_native(entry, cleared, resolution, receiver, name, args)
+            }
+            other => self.begin_invoke_other(other, cleared, resolution, receiver, name, args),
+        }
+    }
+
+    /// [`Interp::begin_invoke`] for a primitive `entry` that runs off a stack
+    /// frame of its own: every [`NativeBody`] but [`NativeBody::Leveled`],
+    /// which [`Interp::begin_invoke_other`] runs.
+    #[inline(always)]
+    fn begin_native(
+        &mut self,
+        entry: NativeEntry,
+        cleared: Cleared,
+        resolution: Resolution,
+        receiver: ObjRef,
+        name: &[u8],
+        args: &[Option<ObjRef>],
+    ) -> Result<Started<Option<ObjRef>>, Failure> {
+        let outer = self.activity.native_method.replace(resolution.method);
+        let probe = 0u8;
+        let outcome = match (entry.arity, entry.body) {
+            // A primitive that sends to itself with no Rexx code in
+            // between, such as Table's `SUPPLIER` run as a Directory's
+            // method entry, recurses on the Rust stack alone, which no
+            // activation count bounds (r[class.object.native-recursion]).
+            _ if self.primitive_stack_exhausted(&raw const probe) => {
+                Err(Raised::insufficient_stack().into())
+            }
+            // A `String` method given to an object of another class
+            // and run on it (r[class.object.borrowed-native]).
+            _ if entry.string_only && !self.is_string_valued(receiver) => {
+                Err(Raised::receiver_kind("String").into())
+            }
+            (Arity::Fixed(arity), _) if args.len() > arity => {
+                Err(Raised::too_many_method_arguments(arity).into())
+            }
+            (_, NativeBody::Compared { run, row }) => {
+                let registered = COMPARED_METHODS[usize::from(row)].1.as_bytes();
+                if name != registered
+                    || args.len() > DeferredLevel::MAX_ARGUMENTS
+                    || self.argument_may_run_rexx(args)
+                {
+                    self.run_leveled(run, cleared, resolution, receiver, name, args)
+                        .map(NativeStarted::Ran)
+                } else {
+                    let ran = self.hold_method_level(
+                        receiver,
+                        registered,
+                        Some(resolution),
+                        args,
+                        |interp| {
+                            pinned!(
+                                interp,
+                                crate::pinning::PinKind::native(registered),
+                                run(interp, cleared, receiver, args)
+                            )
+                        },
+                    );
+                    self.serve_posted_halt();
+                    ran.map(NativeStarted::Ran)
                 }
             }
-            other => {
-                return self.begin_invoke_other(other, cleared, resolution, receiver, name, args);
+            (_, NativeBody::Run(run) | NativeBody::Leveled(run)) => {
+                let ran = pinned!(
+                    self,
+                    crate::pinning::PinKind::native(name),
+                    run(self, cleared, receiver, args)
+                );
+                self.serve_posted_halt();
+                ran.map(NativeStarted::Ran)
             }
+            (_, NativeBody::Begin(begin)) => begin(self, cleared, receiver, args),
         };
-        outcome.map(Started::Ran)
+        self.activity.native_method = outer;
+        match outcome {
+            Ok(NativeStarted::Ran(value)) => Ok(Started::Ran(value)),
+            Ok(NativeStarted::Entered(then)) => {
+                let blame = NativeBlame {
+                    name: name.into(),
+                    scope: resolution.scope,
+                    receiver,
+                    args: args.into(),
+                };
+                match self.activity.native_park.as_mut() {
+                    Some(park) => park.thens.push((then, Some(blame))),
+                    None => self.push_native_tail(then, Some(blame)),
+                }
+                Ok(Started::Entered)
+            }
+            Err(failure) => {
+                let scope = self.scope_id(resolution.scope);
+                self.blame_native_method(name, &scope, receiver, args);
+                Err(failure)
+            }
+        }
     }
 
     /// The security seam for one send, the one place it is asked: the
@@ -3351,7 +3418,10 @@ impl Interp {
     }
 
     /// [`Interp::begin_invoke`] for the `::METHOD` body a send site's memo
-    /// keeps: the security seam, then the body, with no table read.
+    /// keeps: the security seam, then the body, with no table read. Inlined
+    /// into the send site's path, which it was before [`MemoTarget::Native`]
+    /// grew that path past the compiler's own choice to inline it.
+    #[inline(always)]
     fn begin_memo_method(
         &mut self,
         resolution: Resolution,
@@ -3408,6 +3478,30 @@ impl Interp {
             name,
             args,
         )
+    }
+
+    /// [`Interp::begin_invoke`] for the primitive a send site's memo keeps:
+    /// the security seam, then the primitive, with no table read for what
+    /// the method runs or who may send it.
+    fn begin_memo_native(
+        &mut self,
+        resolution: Resolution,
+        entry: NativeEntry,
+        receiver: ObjRef,
+        name: &[u8],
+        args: &[Option<ObjRef>],
+    ) -> Result<Started<Option<ObjRef>>, Failure> {
+        let (cleared, _) = match self.clear_send(
+            receiver,
+            name,
+            args,
+            resolution.method,
+            SuperScope::Known(None),
+        )? {
+            Ok(cleared) => cleared,
+            Err(answered) => return Ok(Started::Ran(answered)),
+        };
+        self.begin_native(entry, cleared, resolution, receiver, name, args)
     }
 
     /// [`Interp::begin_invoke`] for a method whose body is neither Rexx nor
@@ -4594,6 +4688,9 @@ impl Interp {
                 }
                 Some((resolution, MemoTarget::Accessor(generated))) => {
                     return self.begin_memo_accessor(resolution, generated, receiver, name, args);
+                }
+                Some((resolution, MemoTarget::Native(entry))) => {
+                    return self.begin_memo_native(resolution, entry, receiver, name, args);
                 }
                 Some((unknown, MemoTarget::Unknown)) => {
                     // The receiver's own methods come ahead of the memo for
