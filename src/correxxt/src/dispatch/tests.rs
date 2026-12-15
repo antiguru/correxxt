@@ -2989,3 +2989,64 @@ fn a_held_native_class_is_the_class_the_registry_finds_for_its_id() {
         assert_eq!(interp.native_class(id), found, "{id}");
     }
 }
+
+/// A send site's memo keeps the primitive a send through it resolved and
+/// runs it from there, and a method `define`d over the primitive afterwards
+/// is the one the next send through that memo runs. The receiver is an
+/// instance of an `Array` subclass, since `Array` itself takes no `define`.
+#[test]
+fn a_send_memo_keeps_a_primitive_until_its_class_answers_another_method() {
+    let mut interp = Interp::new();
+    let send = |interp: &mut Interp, receiver: ObjRef, name: &[u8], args: &[Option<ObjRef>]| {
+        interp
+            .send_message(receiver, name, None, args, no_caller())
+            .expect("the send runs")
+    };
+    let array_class = interp.classes().lookup("Array").expect("Array is native");
+    let class_name = interp.text(b"A");
+    let class = send(&mut interp, array_class, b"SUBCLASS", &[Some(class_name)])
+        .expect("SUBCLASS answers the class");
+    let one = ObjRef::small_int(1).expect("1 fits the tag");
+    let array = send(
+        &mut interp,
+        class,
+        b"OF",
+        &[Some(one), Some(one), Some(one)],
+    )
+    .expect("OF answers the array");
+    let memo = Cell::new(None);
+    let size_through_memo = |interp: &mut Interp, memo: &Cell<Option<SendMemo>>| {
+        let size = interp
+            .begin_send_at(array, b"SIZE", memo, &[], no_caller())
+            .and_then(|started| interp.complete_send(started))
+            .expect("SIZE runs")
+            .expect("SIZE answers a value");
+        interp.to_text(size).into_owned()
+    };
+    assert_eq!(size_through_memo(&mut interp, &memo), b"3");
+    assert!(
+        matches!(
+            memo.get(),
+            Some(SendMemo {
+                target: MemoTarget::Native(_),
+                ..
+            })
+        ),
+        "the memo did not keep Array's SIZE primitive"
+    );
+    assert_eq!(size_through_memo(&mut interp, &memo), b"3");
+    let name = interp.text(b"SIZE");
+    let source = interp.text(b"return 99");
+    send(&mut interp, class, b"DEFINE", &[Some(name), Some(source)]);
+    assert_eq!(size_through_memo(&mut interp, &memo), b"99");
+    assert!(
+        matches!(
+            memo.get(),
+            Some(SendMemo {
+                target: MemoTarget::Rexx(_),
+                ..
+            })
+        ),
+        "the memo kept the primitive the define replaced"
+    );
+}
