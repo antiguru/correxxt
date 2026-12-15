@@ -65,6 +65,17 @@ impl ParseCtx<'_> {
         }
     }
 
+    /// The routine a `CALL ON` trap names: called with no arguments when the
+    /// condition is raised, it uses the built-in unless the body has a label of
+    /// that name, as a symbol call does.
+    pub(crate) fn note_trap_call(&self, name: &[u8]) {
+        if let Some(required_level) = self.required_level
+            && let Some(builtin) = builtin_level(name, 0)
+        {
+            required_level.pending.borrow_mut().push(builtin);
+        }
+    }
+
     /// A call of a literal name, which skips internal labels.
     pub(crate) fn note_literal_call(&self, name: &[u8], count: usize) {
         if let Some(required_level) = self.required_level

@@ -1742,6 +1742,12 @@ impl<'a> Inst<'a> {
             self.required_end(E21_904)?;
         }
 
+        if on
+            && is_call
+            && let Some(label) = &label
+        {
+            self.ctx.note_trap_call(label);
+        }
         Ok(ConditionTrap {
             on,
             condition: condition_name,

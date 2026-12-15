@@ -1275,7 +1275,8 @@ r[class.file.lastmodified-set]
 `lastModified=` takes a `DateTime` and sets the time at which the file or
 directory at the absolute path was last changed to the date and the time of
 day of its fields, as read in the host's time zone: the offset of the argument
-plays no part. It does nothing where nothing is, and makes no file. The
+plays no part. It does nothing where nothing is, and makes no file. It answers
+`1` where it set the time and `0` where it did not, as where nothing is. The
 argument is sent `isA` with `.DateTime`; one that answers false raises
 `SYNTAX 88.914`, and so does a string, a number, `.nil` or a `TimeSpan`. Sent
 as a message, `lastModified=` takes exactly one argument: none raises
@@ -1294,6 +1295,7 @@ say f~lastModified~isoDate
 n = .file~new('spec-file-time-none.tmp')
 n~lastModified = d
 say n~exists
+say f~"LASTMODIFIED="(e) n~"LASTMODIFIED="(d) n~exists
 call try 'f~"LASTMODIFIED="("text")'
 call try 'f~"LASTMODIFIED="(.nil)'
 call try 'f~"LASTMODIFIED="(5)'
@@ -1323,6 +1325,7 @@ bad: say arg(1) '=>' condition('o')~code
 2003-01-15T12:05:06.000000
 2004-02-16T07:08:09.000000
 0
+1 0 0
 f~"LASTMODIFIED="("text") => 88.914
 f~"LASTMODIFIED="(.nil) => 88.914
 f~"LASTMODIFIED="(5) => 88.914
@@ -1365,8 +1368,8 @@ DateTime 2002-03-04T05:06:07.000000
 r[class.file.lastaccessed-set]
 `lastAccessed=` takes a `DateTime` and sets the time of last use of the file
 or directory at the absolute path as [`lastModified=`
-does](r:class.file.lastmodified-set), with the same checks and errors, and
-does nothing where nothing is.
+does](r:class.file.lastmodified-set), with the same checks, errors and
+answer, and does nothing where nothing is.
 
 ```rexx
 f = .file~new('spec-file-access.tmp')
@@ -1377,6 +1380,7 @@ say f~lastAccessed~isoDate
 n = .file~new('spec-file-access-none.tmp')
 n~lastAccessed = .datetime~new(2002, 3, 4, 5, 6, 7, 0, 0)
 say n~exists
+say f~"LASTACCESSED="(.datetime~new(2002, 3, 4, 5, 6, 7)) n~"LASTACCESSED="(.datetime~new)
 signal on syntax name b1
 f~"LASTACCESSED="("text")
 b1: say condition('o')~code
@@ -1392,6 +1396,7 @@ junk = f~delete
 ```output
 2002-03-04T05:06:07.000000
 0
+1 0
 88.914
 93.901
 93.902
