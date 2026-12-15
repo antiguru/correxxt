@@ -23,6 +23,8 @@
 #   BSF_WORK       compiled classes, the library directory, logs and results.tsv.
 #                  Default: target/bsf4oorexx/work.
 #   BSF_EXPECTED   the expected-failure list. Default: ci/bsf-expected-failures.txt.
+#   BSF_RETRY      the timing tests whose group runs again when they fail.
+#                  Default: ci/bsf-retried-tests.txt.
 #   BSF_GROUPS     the list of every group the sources hold. Default: ci/bsf-groups.txt.
 #   BSF_TIMEOUT    seconds one group may run. Default: 180.
 #   OOTEST         the ooTest checkout whose framework runs the groups. Default: ootest.
@@ -127,6 +129,7 @@ fi
 release=${REXX_RELEASE:-${CARGO_TARGET_DIR:-$root/target}/release}
 work=${BSF_WORK:-$root/target/bsf4oorexx/work}
 expected=${BSF_EXPECTED:-$root/ci/bsf-expected-failures.txt}
+retry_list=${BSF_RETRY:-$root/ci/bsf-retried-tests.txt}
 group_timeout=${BSF_TIMEOUT:-180}
 ootest=${OOTEST:-$root/ootest}
 if [ -z "${JAVA_HOME:-}" ]; then
@@ -140,6 +143,7 @@ done
 [ -f "$ootest/framework/OOREXXUNIT.CLS" ] || die "no ooTest framework under $ootest"
 [ -f "$JAVA_HOME/include/jni.h" ] || die "no JDK at JAVA_HOME=$JAVA_HOME"
 [ -f "$expected" ] || die "no expected-failure list at $expected"
+[ -f "$retry_list" ] || die "no retry list at $retry_list"
 command -v memcap >/dev/null || die "memcap is not on PATH"
 
 dev=$sources/bsf4oorexx.dev
@@ -152,32 +156,48 @@ check_groups "$sources" || exit 1
 # The expected-failure list: a group path relative to testUnits, then its reason, and under it an
 # indented line for each test the group fails: `failure` or `error`, then the test's class and its
 # name joined by `::`, each as ooTest prints it, spaces included.
-declare -A listed failing
-group=
-while IFS= read -r line; do
-    case ${line#"${line%%[![:space:]]*}"} in '' | '#'*) continue ;; esac
-    case $line in
-        [[:space:]]*)
-            [ -n "$group" ] || die "$expected: a test before any group: $line"
-            read -r kind name <<< "$line"
-            [ "$kind" = failure ] || [ "$kind" = error ] ||
-                die "$expected: not failure or error: $line"
-            case $name in
-                ?*::?*) ;;
-                *) die "$expected: not a kind and a CLASS::NAME: $line" ;;
-            esac
-            failing[$group]+="$kind $name"$'\n'
-            ;;
-        *)
-            read -r group reason <<< "$line"
-            [ -n "$reason" ] || die "$expected: $group has no reason"
-            listed[$group]=$reason
-            failing[$group]=
-            ;;
-    esac
-done < "$expected"
-for group in "${!listed[@]}"; do
-    [ -n "${failing[$group]}" ] || die "$expected: $group names no failing test"
+#
+# The retry list has the same form. A group it names, which may not be in the expected-failure list
+# too, runs a second time when its first run ends normally and every test it failed is one the list
+# names for it; the second run's verdict is the group's. These are tests that assert an upper bound
+# on how long a sleep took, which a loaded host can miss on any engine.
+#
+# read_list FILE REASONS TESTS: reads FILE into the associative arrays named REASONS (group to
+# reason) and TESTS (group to its `failure` or `error` lines, newline-terminated).
+read_list() {
+    local file=$1 line group='' kind name reason
+    local -n reasons=$2 tests=$3
+    while IFS= read -r line; do
+        case ${line#"${line%%[![:space:]]*}"} in '' | '#'*) continue ;; esac
+        case $line in
+            [[:space:]]*)
+                [ -n "$group" ] || die "$file: a test before any group: $line"
+                read -r kind name <<< "$line"
+                [ "$kind" = failure ] || [ "$kind" = error ] ||
+                    die "$file: not failure or error: $line"
+                case $name in
+                    ?*::?*) ;;
+                    *) die "$file: not a kind and a CLASS::NAME: $line" ;;
+                esac
+                tests[$group]+="$kind $name"$'\n'
+                ;;
+            *)
+                read -r group reason <<< "$line"
+                [ -n "$reason" ] || die "$file: $group has no reason"
+                reasons[$group]=$reason
+                tests[$group]=
+                ;;
+        esac
+    done < "$file"
+    for group in "${!reasons[@]}"; do
+        [ -n "${tests[$group]}" ] || die "$file: $group names no failing test"
+    done
+}
+declare -A listed failing retried retrying
+read_list "$expected" listed failing
+read_list "$retry_list" retried retrying
+for group in "${!retried[@]}"; do
+    [ -z "${listed[$group]+x}" ] || die "$retry_list: $group is in $expected too"
 done
 
 mkdir -p "$work"
@@ -263,12 +283,9 @@ failed_tests() {
             if ($1 == "Class:") print kind, rest("Class") "::" name
         }' "$log" | LC_ALL=C sort
 }
-declare -A seen
-[ "${#groups[@]}" -gt 0 ] || die "no .testGroup under $units"
-for group in "${groups[@]}"; do
-    seen[$group]=1
-    total=$((total + 1))
-    log=$work/logs/$(echo "$group" | tr / _).log
+# Runs $group once into $log and sets rc, elapsed, secs, ran, assertions, failures, errors,
+# abnormal and clean from it.
+run_group() {
     start=$(date +%s%N)
     rc=0
     (cd "$units/$(dirname "$group")" &&
@@ -299,6 +316,29 @@ for group in "${groups[@]}"; do
     clean=
     if [ "$rc" = 0 ] && [ -z "$abnormal" ] && [ "$failures" = 0 ] && [ "$errors" = 0 ]; then
         clean=1
+    fi
+}
+declare -A seen
+[ "${#groups[@]}" -gt 0 ] || die "no .testGroup under $units"
+for group in "${groups[@]}"; do
+    seen[$group]=1
+    total=$((total + 1))
+    log=$work/logs/$(echo "$group" | tr / _).log
+    run_group
+    # A group on the retry list runs again, once, when its run ended normally and failed only
+    # tests the list names for it. The first run's log is kept beside the second's.
+    rerun=
+    if [ -n "${retried[$group]+x}" ] && [ "$rc" = 0 ] && [ -z "$abnormal" ] && [ -z "$clean" ]; then
+        found=$(failed_tests)
+        named=$(grep -c . <<< "$found" || true)
+        unlisted=$(LC_ALL=C comm -13 <(printf '%s' "${retrying[$group]}" | LC_ALL=C sort) \
+            <(echo "$found"))
+        if [ "$named" -gt 0 ] && [ "$named" = $((${failures:-0} + ${errors:-0})) ] &&
+            [ -z "$unlisted" ]; then
+            rerun=$(sed 's/^[a-z]* //' <<< "$found" | paste -s -d, -)
+            mv "$log" "${log%.log}.first.log"
+            run_group
+        fi
     fi
     if [ -n "${listed[$group]+x}" ]; then
         if [ -n "$abnormal" ]; then
@@ -343,12 +383,17 @@ for group in "${groups[@]}"; do
         fi
     elif [ -n "$clean" ]; then
         verdict=pass
+        if [ -n "$rerun" ]; then
+            verdict="pass on its second run"
+            verdict+=" (the first failed $rerun; retried for ${retried[$group]})"
+        fi
         passed=$((passed + 1))
     elif [ -n "$abnormal" ]; then
         verdict="FAIL: $abnormal"
         bad=$((bad + 1))
     else
         verdict="FAIL: exit status $rc"
+        [ -z "$rerun" ] || verdict+=" on its second run too"
         bad=$((bad + 1))
     fi
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$group" "$rc" "$ran" "$assertions" "$failures" \
@@ -358,6 +403,12 @@ done
 for group in "${!listed[@]}"; do
     if [ -z "${seen[$group]+x}" ]; then
         row "| $group | | | | | | | FAIL: listed as an expected failure but no such group |"
+        bad=$((bad + 1))
+    fi
+done
+for group in "${!retried[@]}"; do
+    if [ -z "${seen[$group]+x}" ]; then
+        row "| $group | | | | | | | FAIL: listed for a retry but no such group |"
         bad=$((bad + 1))
     fi
 done

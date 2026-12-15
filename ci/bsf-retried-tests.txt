@@ -1,0 +1,15 @@
+# BSF4ooRexx timing tests whose group scripts/run-bsf4oorexx.sh runs a second time when they fail,
+# in the form of ci/bsf-expected-failures.txt: the group's path under bsf4oorexx.dev/testUnits and
+# the reason, then an indented line for each test, as ooTest reports it in the group's log. The
+# group's second run decides its verdict, so a test that misses twice fails the job. A group may
+# not be in both lists.
+#
+# Each test here asserts that a sleep took less than its interval plus a fixed margin. A sleep
+# interval is a floor, not a ceiling: the time the host takes to schedule the call, and to run the
+# first call into the Java side, falls inside the measured window, and a loaded host stretches it
+# past the margin under the oracle and correxxt alike (#1224).
+
+# The first .bsf~bsf.sleep of the process, timed with TIME('R') against a window of 0.4 to 0.6
+# seconds.
+bsf4rexx/lex/oo/sleep.testGroup #1224
+    failure sleep.testGroup::TEST_1
