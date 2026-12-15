@@ -673,7 +673,8 @@ for the objects it hands to Java, can use it from any other
 The rxapi daemon starts only when a program first needs it, and prints its
 own messages. ooRexx starts it with every interpreter. The daemon runs
 detached, in a session of its own, and is no child of the program that started
-it; the one ooRexx starts is a child of that interpreter's process.
+it; the one ooRexx starts is a child of that interpreter's process. Ruled by
+the owner on 2026-12-15 (#864).
 
 Its directory (`REXX_API_DIR`) has to belong to the user and give no access
 to anyone else. A directory the group or others can use is refused, and the
@@ -2041,4 +2042,4 @@ A `::REQUIRES` directive without `LIBRARY`, and `new` and `loadPackage` of
 `Package` given only a name, look for a file and nothing else. ooRexx also
 looks in the macrospace, and installs a macro of that name that it finds there
 as the package ([rule](r:env.search.deviation.221)). Ruled by the owner on
-2026-12-15 (#1673); that issue revisits the choice.
+2026-12-15 (#864); #1673 revisits the choice.
