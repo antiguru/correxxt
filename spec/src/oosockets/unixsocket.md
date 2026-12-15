@@ -78,6 +78,11 @@ say sysFileExists(p)
 0
 ```
 
+r[oosockets.unixsocket.server.end]
+A server the program does not close removes its file, as `close` does, when
+its object goes, and at the latest when the program ends; only a program that
+is killed leaves the file behind.
+
 r[oosockets.unixsocket.server.names]
 The server's `path` is the path as given, and its `localAddress` too;
 `localPort` is 0, and `string` is `a UnixServerSocket on`, a blank and the

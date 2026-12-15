@@ -40,3 +40,21 @@ fn stream_programs() {
     });
     assert!(cases > 0, "{STREAM_CASES} ran no case");
 }
+
+/// **A Unix server the program does not close removes its file when the
+/// program ends** (spec: oosockets.unixsocket.server.end).
+#[cfg(unix)]
+#[test]
+fn an_unclosed_unix_server_removes_its_file_at_the_end() {
+    let _turn = crate::builtin::oosockets::lookup::tests::turn();
+    let path = std::env::temp_dir().join(format!("correxxt-unclosed-{}.sock", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let program = format!(
+        "srv = .UnixServerSocket~new(\"{}\")\nsay sysFileExists(\"{}\")\n::requires \"oosockets.cls\"\n",
+        path.display(),
+        path.display()
+    );
+    let outcome = crate::run_program("/t.rex", program.into_bytes(), crate::Invocation::none());
+    assert_eq!(rendered(&outcome), "rc> 0\nout> 1\n");
+    assert!(!path.exists(), "{} is still there", path.display());
+}

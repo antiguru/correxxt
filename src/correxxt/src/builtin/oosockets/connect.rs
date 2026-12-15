@@ -526,6 +526,11 @@ fn step(interp: &mut Interp, receiver: ObjRef, mut c: Connecting, delay: Duratio
                 c.drop_attempts();
                 return Err(c.fail(&failure));
             }
+            // The service's lookup is limited as the hosts' are.
+            None if c.lookup_deadline.is_some_and(|deadline| now >= deadline) => {
+                c.drop_attempts();
+                return Err(c.fail(&NetError::timed_out()));
+            }
             None => {}
         }
     }

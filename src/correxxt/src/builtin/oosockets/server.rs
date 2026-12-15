@@ -120,6 +120,20 @@ impl Server {
     }
 }
 
+/// A server that is not closed when its object goes, at the end of the
+/// program as well, removes the file it made as `close` would
+/// (`r[oosockets.unixsocket.server.end]`).
+impl Drop for Server {
+    fn drop(&mut self) {
+        if !self.sockets.is_empty() {
+            #[cfg(unix)]
+            if let Listening::Unix { path, made } = &self.listening {
+                remove_if_ours(path, *made);
+            }
+        }
+    }
+}
+
 /// The server `receiver` is, or a closed one.
 fn server(interp: &Interp, receiver: ObjRef) -> SharedServer {
     let held = match interp.heap.get(receiver).map(|object| &object.body) {

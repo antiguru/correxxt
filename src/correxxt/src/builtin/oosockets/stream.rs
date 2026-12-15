@@ -196,6 +196,9 @@ pub(crate) struct Connection {
     /// The mark of a read that waits for its descriptor, which a shut input
     /// ends.
     reading: Option<Reading>,
+    /// The marks of the `readable` calls waiting to read, which a shut input
+    /// ends.
+    readables: Vec<Reading>,
 }
 
 /// The mark of a read waiting for its descriptor.
@@ -233,6 +236,7 @@ impl Connection {
             reads: Gate::default(),
             writes: Gate::default(),
             reading: None,
+            readables: Vec::new(),
         }
     }
 
@@ -264,6 +268,7 @@ impl Connection {
             reads: Gate::default(),
             writes: Gate::default(),
             reading: None,
+            readables: Vec::new(),
         }
     }
 
@@ -360,6 +365,9 @@ impl Connection {
         self.writes.close();
         if let Some(Reading(reading)) = self.reading.take() {
             reading.end();
+        }
+        for Reading(readable) in self.readables.drain(..) {
+            readable.end();
         }
         self.kept.clear();
         self.input.clear();
@@ -566,6 +574,9 @@ struct Pending {
     own: usize,
     /// A read that holds the write gate too, to send what was kept first.
     flushing: bool,
+    /// The call has waited: a read that has sends no kept bytes
+    /// (`r[oosockets.tcpsocket.bufferoutput]`).
+    waited: bool,
 }
 
 impl Pending {
@@ -578,6 +589,7 @@ impl Pending {
             sent: 0,
             own: 0,
             flushing: false,
+            waited: false,
         }
     }
 
@@ -595,6 +607,8 @@ fn park(
     mark: Arc<EndMark>,
     pending: Pending,
 ) -> Answered {
+    let mut pending = pending;
+    pending.waited = true;
     let deadline = pending.deadline;
     wait::park(
         interp,
@@ -873,7 +887,9 @@ fn read_step(
         drop(state);
         // Nothing to answer yet: what was kept goes out before the wait,
         // where no write is under way.
-        if !pending.flushing {
+        // Decided once, before the read first waits: a read already waiting
+        // leaves what is kept later to `flush`.
+        if !pending.flushing && !pending.waited {
             let mut state = connection.borrow_mut();
             if !state.kept.is_empty() && !state.writes.busy {
                 state.writes.busy = true;
@@ -955,8 +971,13 @@ fn begin_write(
             return closed_write(interp, receiver, &connection, written, bytes.len());
         }
         state.drain();
+        // Kept only while no write is under way or waiting, so that kept bytes
+        // never go out before an earlier write's
+        // (`r[oosockets.tcpsocket.activities.order]`).
         if let (Some(size), Written::Line | Written::Chars) = (state.buffer, written)
             && state.kept.len() + bytes.len() < size
+            && !state.writes.busy
+            && state.writes.queue.is_empty()
         {
             state.kept.extend_from_slice(&bytes);
             state.status = Status::Ready;
@@ -1159,11 +1180,11 @@ fn ready_now(state: &mut Connection, mode: Mode) -> Option<bool> {
     match mode {
         Mode::Write => None,
         Mode::Read | Mode::Line => {
-            if state.reads.busy {
-                return Some(false);
-            }
             if state.input_shut {
                 return Some(true);
+            }
+            if state.reads.busy {
+                return Some(false);
             }
             let answers = |state: &Connection| {
                 state.end.is_some()
@@ -1186,6 +1207,8 @@ fn ready_now(state: &mut Connection, mode: Mode) -> Option<bool> {
 struct Readable {
     mode: Mode,
     limit: Option<Instant>,
+    /// The mark of its wait to read, which a shut input ends.
+    mark: Option<Arc<EndMark>>,
 }
 
 /// `readable`'s answer now, or its wait.
@@ -1237,6 +1260,14 @@ fn readable_step(
         let mark = crate::builtin::rxsock::mark_parked(&polls);
         (polls, readable.limit, mark)
     };
+    let mut readable = readable;
+    if mode != Mode::Write {
+        connection
+            .borrow_mut()
+            .readables
+            .push(Reading(Arc::clone(&mark)));
+        readable.mark = Some(Arc::clone(&mark));
+    }
     wait::park(
         interp,
         wait::Wait {
@@ -1255,11 +1286,18 @@ fn resume_readable(interp: &mut Interp, receiver: ObjRef) -> Answered {
     let Ok(readable) = held.downcast::<Readable>() else {
         return Err(Loud::scheduler_inconsistency("a readable resumed with another wait").into());
     };
+    let mut readable = *readable;
+    let connection = connection(interp, receiver);
+    if let Some(mark) = readable.mark.take() {
+        connection
+            .borrow_mut()
+            .readables
+            .retain(|Reading(waiting)| !Arc::ptr_eq(waiting, &mark));
+    }
     if ended.halted {
         return Ok(Some(ObjRef::NIL));
     }
-    let connection = connection(interp, receiver);
-    readable_step(interp, receiver, &connection, *readable)
+    readable_step(interp, receiver, &connection, readable)
 }
 
 // --- The methods ------------------------------------------------------------------
@@ -1510,6 +1548,10 @@ pub(crate) fn shutdown_input(
     if let Some(Reading(reading)) = state.reading.take() {
         reading.end();
     }
+    // A shut input is ready to read: the waiting `readable` calls answer.
+    for Reading(readable) in state.readables.drain(..) {
+        readable.end();
+    }
     state.drain();
     drop(state);
     Ok(Some(interp.text(b"0")))
@@ -1619,7 +1661,16 @@ pub(crate) fn readable(
     };
     let connection = connection(interp, receiver);
     let limit = wait::deadline(interp, limit);
-    readable_step(interp, receiver, &connection, Readable { mode, limit })
+    readable_step(
+        interp,
+        receiver,
+        &connection,
+        Readable {
+            mode,
+            limit,
+            mark: None,
+        },
+    )
 }
 
 /// `description` (`r[oosockets.tcpsocket.description]`).

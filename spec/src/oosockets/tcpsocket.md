@@ -296,7 +296,8 @@ r[oosockets.tcpsocket.shutdowninput]
 `shutdownInput` ends the reading of the socket: every read from then on is at
 the end of the stream, what had come and had not been read is dropped, and
 what comes later is too. A read that waits in another activity ends as at the
-end of the stream. It returns 0; on a closed socket it raises `NOTREADY`
+end of the stream, and a `readable` waiting to read there returns `.true`. It
+returns 0; on a closed socket it raises `NOTREADY`
 (`NOTREADY:closed`) and returns 1.
 
 ```rexx
@@ -403,7 +404,10 @@ r[oosockets.tcpsocket.bufferoutput]
 `bufferOutput` says whether writes are kept: set to `.true`, the writes are
 kept until 65536 bytes are, set to a positive whole number until that many
 are, and kept bytes are sent by a write that does not fit, by `flush`, by
-`close`, and by a read that has to wait for the peer. Set to `.false`, which it
+`close` and `shutdownOutput`, and by a read that has to wait for the peer. A
+read already waiting when bytes are kept does not send them. While another
+activity's write is under way or waiting, a write is not kept but waits its
+turn, so kept bytes never go out before an earlier write. Set to `.false`, which it
 is at first, what was kept is sent and writes are sent at once again. It
 returns `.true` or `.false`. Another value, `.nil` as well, raises `SYNTAX
 88.917` ([the deviation rule](r:oosockets.tcpsocket.deviation.225)).
@@ -489,8 +493,9 @@ answer
 r[oosockets.tcpsocket.readtimeout]
 `readTimeout` limits each read's wait ([the timeout
 rule](r:oosockets.index.timeouts.argument)); where it runs out, the read
-returns what an ended stream would and raises `NOTREADY`
-(`NOTREADY:TIMEOUT`), and the bytes that came are kept for the next read. It
+returns `""` and raises `NOTREADY` (`NOTREADY:TIMEOUT`), and the bytes that
+came are kept for the next read. A write's wait is limited by `writeTimeout`
+instead. It
 returns the value as it was set, `.nil` at first.
 
 ```rexx
@@ -581,8 +586,10 @@ return
 r[oosockets.tcpsocket.description]
 `description` returns the state the last read or write left: `READY:` where
 it succeeded; `NOTREADY:EOF` at the end of the stream; `NOTREADY:TIMEOUT`
-where a timeout ran out; `NOTREADY:closed` where the socket was closed by this
-program, before the call or while it waited; `ERROR:` then the error's name, a
+where a timeout ran out; `NOTREADY:closed` where a write found the socket
+closed by this program, or where a read or write was waiting when another
+activity closed it (a read of a socket already closed gives `NOTREADY:EOF`);
+`ERROR:` then the error's name, a
 blank and what failed, where the connection failed; and `UNKNOWN:` once the
 socket is closed. `state` returns the word before the colon.
 

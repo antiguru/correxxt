@@ -1,4 +1,4 @@
-# spec: oosockets.tcpsocket.new.attempts oosockets.tcpsocket.new.self
+# spec: oosockets.tcpsocket.new.attempts oosockets.tcpsocket.new.self oosockets.tcpsocket.new
 # spec: oosockets.tcpsocket.new.error oosockets.unixsocket.new.full
 # Making a connection: the attempts on several addresses, a local address and
 # port, and what refuses.
@@ -77,3 +77,20 @@ srv~close
 ----
 rc> 0
 out> ECONNREFUSED 1 1
+
+# a port given as a service name is looked up within the connectTimeout, and
+# the wait for it ends there
+program
+call value "OOSOCKETS_TEST_LOOKUP_DELAY", 3000, "ENVIRONMENT"
+t = time("e")
+signal on syntax
+c = oo:TCPSocket~new("127.0.0.1", "http", 1)
+say "connected"
+exit
+syntax:
+call value "OOSOCKETS_TEST_LOOKUP_DELAY", "", "ENVIRONMENT"
+say condition("o")~additional[2] (time("e") - t < 2)
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> ETIMEDOUT 1

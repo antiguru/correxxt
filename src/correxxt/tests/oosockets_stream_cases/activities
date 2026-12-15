@@ -1,6 +1,6 @@
 # spec: oosockets.tcpsocket.close.others oosockets.tcpsocket.activities.order
 # spec: oosockets.tcpsocket.chars oosockets.tcpsocket.available oosockets.tcpsocket.readable
-# spec: oosockets.tcpsocket.writetimeout oosockets.tcpsocket.readtimeout
+# spec: oosockets.tcpsocket.writetimeout oosockets.tcpsocket.shutdowninput
 # spec: oosockets.tcpserversocket.accept oosockets.tcpserversocket.close
 # A socket used from several activities: a close ends the waits of the
 # others, reads and accepts are made in the order they come, and the methods
@@ -87,7 +87,7 @@ out> 1 1 0 0
 out> one two
 
 # a write timeout ends a write to a peer that does not read, with
-# NOTREADY:TIMEOUT; a read timeout keeps what came for the next read
+# NOTREADY:TIMEOUT
 program
 srv = oo:TCPServerSocket~new(0, "127.0.0.1")
 c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
@@ -143,3 +143,24 @@ a~close; b~close
 rc> 0
 out> 1 1
 out> 48.3
+
+# a readable that waits in another activity answers once the input is shut,
+# a shut input being ready to read
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+m = .Watcher~new~start("watch", s)
+call SysSleep 0.3
+t = time("e")
+s~shutdownInput
+say m~result (time("e") - t < 2)
+c~close; s~close; srv~close
+::class Watcher
+::method watch
+  use arg s
+  return s~readable(10)
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1 1
