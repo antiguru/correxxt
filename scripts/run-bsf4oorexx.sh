@@ -406,6 +406,12 @@ for group in "${!listed[@]}"; do
         bad=$((bad + 1))
     fi
 done
+for group in "${!retried[@]}"; do
+    if [ -z "${seen[$group]+x}" ]; then
+        row "| $group | | | | | | | FAIL: listed for a retry but no such group |"
+        bad=$((bad + 1))
+    fi
+done
 
 summary="BSF4ooRexx r$BSF_REVISION: $passed of $total groups pass, ${#listed[@]} listed as expected failures, $bad wrong"
 row ""
