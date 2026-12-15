@@ -4,8 +4,8 @@ use <a href="fn.with_parser_stack.html" title="fn correxxt_parse::with_parser_st
 of stack. On a smaller stack, native stack exhaustion can abort the process
 before parsing reaches <a href="constant.MAX_EXPR_DEPTH.html" title="constant correxxt_parse::MAX_EXPR_DEPTH"><code>MAX_EXPR_DEPTH</code></a>.</p>
 <p>This crate is a part of correxxt. A program that runs Rexx starts at the
-<a href="https://docs.rs/correxxt"><code>correxxt</code></a> crate, which also maps the other
-parts.</p>
+<a href="https://antiguru.github.io/correxxt/api/"><code>correxxt</code></a> crate, which also
+maps the other parts.</p>
 </div></details><h2 id="structs" class="section-header">Structs<a href="#structs" class="anchor">§</a></h2><dl class="item-table"><dt><a class="struct" href="struct.Address.html" title="struct correxxt_parse::Address">Address</a></dt><dd>An <code>ADDRESS</code> instruction.</dd><dt><a class="struct" href="struct.AddressIo.html" title="struct correxxt_parse::AddressIo">Address<wbr>Io</a></dt><dd><code>ADDRESS ... WITH</code> input and output redirection.</dd><dt><a class="struct" href="struct.Annotate.html" title="struct correxxt_parse::Annotate">Annotate</a></dt><dd>A <code>::ANNOTATE</code> directive.</dd><dt><a class="struct" href="struct.Annotation.html" title="struct correxxt_parse::Annotation">Annotation</a></dt><dd>One <code>name value</code> pair of a <code>::ANNOTATE</code> directive.</dd><dt><a class="struct" href="struct.Args.html" title="struct correxxt_parse::Args">Args</a></dt><dd>A list of arguments or items, each present or omitted.</dd><dt><a class="struct" href="struct.AttributeDirective.html" title="struct correxxt_parse::AttributeDirective">Attribute<wbr>Directive</a></dt><dd>A <code>::ATTRIBUTE</code> directive.</dd><dt><a class="struct" href="struct.Body.html" title="struct correxxt_parse::Body">Body</a></dt><dd>A directive’s code body. A program read from an image (see
 <a href="fn.program_from_static_image.html" title="fn correxxt_parse::program_from_static_image"><code>crate::program_from_static_image</code></a>) holds each one still encoded until
 it is first read; reading it then decodes it, once. Every other body is
