@@ -1,6 +1,7 @@
 ---
 element: "Search"
 kind: concept
+deviations: [221]
 rexxref: "Functions > Search Order; Functions > Search Order > Locating External Rexx Files; Directives > ::REQUIRES"
 ---
 
@@ -857,4 +858,43 @@ zq2.so 1
 zq.c3 1
 ZQ4 1
 zq4 0
+```
+
+## Deviations
+
+r[env.search.deviation.221]
+A `::REQUIRES` directive without `LIBRARY`, and `new` and `loadPackage` of
+`Package` given only a name, look for a file as [the required
+rule](r:env.search.required) says and nothing else: a macro in [the
+macrospace](r:util.macrospace.names) is not found by them, and a name that
+finds no file raises `SYNTAX 43.901` although a macro of that name is there
+([Deviation 221](../deviations.md)). ooRexx also looks in the
+macrospace, and installs the macro it finds there as the package. In the
+example a macro is added from a file that is then deleted, and the three
+search for its name.
+
+```rexx
+call lineout 'a3zqmrq.txt', 'say "the macro ran"'
+call lineout 'a3zqmrq.txt'
+say SysAddRexxMacro('A3ZQMRQ', 'a3zqmrq.txt')
+call sysfiledelete 'a3zqmrq.txt'
+call try '.package~new("A3ZQMRQ")'
+call try '.context~package~loadPackage("A3ZQMRQ")'
+call try '.package~new("a3zqmrs", .array~of("::requires ""A3ZQMRQ"""))'
+say SysDropRexxMacro('A3ZQMRQ')
+exit
+try: signal on syntax name e
+  interpret 'r =' arg(1)
+  say arg(1) '=> ok'
+  return
+e: say arg(1) '=>' condition('o')~code
+  return
+```
+
+```output
+0
+.package~new("A3ZQMRQ") => 43.901
+.context~package~loadPackage("A3ZQMRQ") => 43.901
+.package~new("a3zqmrs", .array~of("::requires ""A3ZQMRQ""")) => 43.901
+0
 ```

@@ -714,6 +714,31 @@ fn a_started_daemon_does_not_keep_inherited_descriptors() {
     assert!(!held.contains(&label), "{held:?}");
 }
 
+/// The number of descriptors the daemon `service` runs has open, from `/proc`.
+#[cfg(target_os = "linux")]
+fn daemon_descriptors(service: &ServiceDir) -> usize {
+    std::fs::read_dir(format!("/proc/{}/fd", service.pid()))
+        .expect("the daemon's descriptors")
+        .count()
+}
+
+/// A connection holds one descriptor in the daemon, from its welcome until the client goes.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_connection_is_one_descriptor_in_the_daemon() {
+    let service = ServiceDir::new();
+    let _client = service.connect();
+    let before = daemon_descriptors(&service);
+
+    let stream = raw_client(&service.dir);
+    assert_eq!(daemon_descriptors(&service), before + 1);
+
+    drop(stream);
+    eventually("the daemon closes the connection", || {
+        daemon_descriptors(&service) == before
+    });
+}
+
 /// Review Focus 5.
 #[test]
 fn another_protocol_version_gets_its_own_socket_and_daemon() {

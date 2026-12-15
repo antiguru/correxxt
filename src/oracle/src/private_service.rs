@@ -18,7 +18,11 @@ const SOCKET_NAME_ROOM: usize = 40;
 /// Which side a service is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Side {
+    /// correxxt, its service in the directory itself through `REXX_API_DIR`.
     Crate,
+    /// correxxt, reached as a user's run on Unix reaches it: through `XDG_RUNTIME_DIR` alone,
+    /// its service in the directory's `correxxt`.
+    CrateRuntime,
     Oracle,
 }
 
@@ -27,7 +31,7 @@ impl Side {
     pub fn variable(self) -> &'static str {
         match self {
             Side::Crate => "REXX_API_DIR",
-            Side::Oracle => "XDG_RUNTIME_DIR",
+            Side::CrateRuntime | Side::Oracle => "XDG_RUNTIME_DIR",
         }
     }
 }
@@ -103,9 +107,15 @@ impl PrivateService {
             .env(variable, dir)
             .env_remove("RXQUEUE")
             .env_remove("RXQUEUESESSION");
+        if self.side == Side::CrateRuntime {
+            // An inherited `REXX_API_DIR` would come before the runtime directory.
+            command.env_remove("REXX_API_DIR");
+        }
     }
 
-    /// Stops correxxt's service through its own binary where available.
+    /// Stops correxxt's service through its own binary where available. The stop sees the
+    /// variables the run saw, so it finds the service where the run's did, `correxxt` in the
+    /// directory for [`Side::CrateRuntime`], on every Unix host and without the Linux process scan.
     fn stop(&self) {
         if let Some(rxapi) = &self.crate_rxapi {
             let mut command = Command::new(rxapi);

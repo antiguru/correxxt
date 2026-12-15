@@ -86,7 +86,9 @@ past 256 MiB of images returns 1. Load with a name list loads only those names.
 * **Versions.** Each protocol version has its own socket (`rxapi.<version>.sock`) and lock file, so
   an upgraded client starts a new service and the old one keeps serving old clients.
 * **Exit.** The service exits when no client is connected and it holds no named queue,
-  registration or macro. `rxapi --stop` is the explicit stop, used by tests; with nothing running
+  registration or macro. One that no client has connected to yet waits for a first one for a grace
+  (`IDLE_GRACE` in `src/rxapi/src/bin/rxapi.rs`, replaced by `REXX_API_IDLE_MS`) long enough for a
+  service started by hand to outlive its starter's preparation. `rxapi --stop` is the explicit stop, used by tests; with nothing running
   it exits 0 silently. `RexxShutDownAPI` does nothing and returns 1.
 * **Death.** A closed connection is the only end signal, for a clean exit and a crash alike. If the
   service dies, its state is lost, connected clients get 1004, and the next new process starts a

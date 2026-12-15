@@ -11,7 +11,7 @@ use std::os::fd::AsFd;
 #[cfg(unix)]
 use std::os::unix::fs::{FileTypeExt, OpenOptionsExt};
 #[cfg(unix)]
-use std::os::unix::net::{UnixListener, UnixStream as ServiceStream};
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
@@ -29,6 +29,39 @@ use crate::message::wire::{self, Command};
 use crate::message::{Item, Reply, Request, Timestamp};
 #[cfg(unix)]
 use crate::transport::unix::{Unix, lock_path, peer_uid, socket_path};
+
+/// A connection's socket, shared by its reader, its writer and the owner, so that a connection
+/// holds one descriptor in the daemon however many threads use it.
+#[cfg(unix)]
+#[derive(Clone)]
+struct ServiceStream(Arc<UnixStream>);
+
+#[cfg(unix)]
+impl std::ops::Deref for ServiceStream {
+    type Target = UnixStream;
+
+    fn deref(&self) -> &UnixStream {
+        &self.0
+    }
+}
+
+#[cfg(unix)]
+impl Read for ServiceStream {
+    fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
+        (&*self.0).read(bytes)
+    }
+}
+
+#[cfg(unix)]
+impl Write for ServiceStream {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        (&*self.0).write(bytes)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        (&*self.0).flush()
+    }
+}
 
 /// How long a silent connector may hold a thread before its handshake.
 #[cfg(unix)]
@@ -286,6 +319,7 @@ fn accept(listener: UnixListener, version: u32, uid: u32, limit: usize, events: 
         let connection = next_connection;
         next_connection += 1;
         let events = events.clone();
+        let stream = ServiceStream(Arc::new(stream));
         spawn(move || read_client(stream, connection, version, limit, events));
     }
 }
@@ -364,15 +398,6 @@ fn read_client(
     if !accepted_hello(&mut stream, version) {
         return;
     }
-    #[cfg(unix)]
-    let Ok(writer) = stream.try_clone() else {
-        return;
-    };
-    #[cfg(unix)]
-    let Ok(owner_stream) = stream.try_clone() else {
-        return;
-    };
-    #[cfg(windows)]
     let (writer, owner_stream) = (stream.clone(), stream.clone());
     let (outgoing, to_write) = mpsc::channel();
     let backlog = Arc::new(Backlog::default());
@@ -607,7 +632,8 @@ mod tests {
         #[cfg(unix)]
         {
             let (events, incoming) = mpsc::channel();
-            let (stream, _peer) = ServiceStream::pair().expect("a pair");
+            let (stream, _peer) = UnixStream::pair().expect("a pair");
+            let stream = ServiceStream(Arc::new(stream));
             let (outgoing, _to_write) = mpsc::channel();
             let connected = Event::Connected {
                 connection: 0,
