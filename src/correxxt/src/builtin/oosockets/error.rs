@@ -169,8 +169,6 @@ pub(crate) fn raise(layer: Layer, error: &NetError, subject: Subject<'_>) -> Fai
     .into()
 }
 
-/// `text` with its first letter in lower case, as what failed is written
-/// after the code's own words.
 /// Fixed `words` for a failure that has none of its own, with the system's
 /// `reason` after a colon where it gives one (`r[oosockets.index.errors.what]`).
 fn with_reason(words: &str, reason: &str) -> String {

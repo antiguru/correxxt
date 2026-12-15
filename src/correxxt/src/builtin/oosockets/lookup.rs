@@ -207,8 +207,10 @@ pub(crate) fn begin(question: Question, delay: Duration) -> Begun {
         state: Mutex::new(State::UnderWay(Vec::new())),
     });
     // A thread is started where the free ones are fewer than the queued
-    // lookups, this one included: a lookup never waits behind another one's
-    // resolver call while fewer than `WORKERS` run.
+    // lookups, this one included, so that while fewer than `WORKERS` run a
+    // lookup waits behind another one's resolver call only where the system
+    // cannot start a thread. Then the lookup is queued for the threads that
+    // run, or, where none runs, answered with the failure to start one.
     let free = table.workers - table.busy;
     if table.workers < WORKERS && free <= table.queue.len() {
         let started = std::thread::Builder::new()
@@ -365,8 +367,6 @@ const EAI_NONAME: i32 = libc::EAI_NONAME;
 #[cfg(windows)]
 const EAI_NONAME: i32 = windows_sys::Win32::Networking::WinSock::WSAHOST_NOT_FOUND;
 
-/// The error of a resolver call: its own code, or, where it failed in a
-/// way `dns-lookup` reports as an I/O error, the system's.
 /// The failure a resolver call reports: a failure of the system, by its
 /// `errno`, or the resolver's own code.
 fn lookup_error(error: dns_lookup::LookupError) -> NetError {
