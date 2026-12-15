@@ -1,5 +1,9 @@
-# The tests the framework does not run on this host.
-# One row per test: dir/group, TEST, NotRun, reason. `platform windows`,
+# The tests the framework does not run on this host, and the groups the gate
+# does not judge on correxxt.
+# One row per test: dir/group, TEST, NotRun, reason; or one row per group:
+# dir/group, *, Excluded, reason, the reason naming the issue whose resolution
+# ends the exclusion as `#N`. Both sides still run an excluded group; it is
+# red only when correxxt passes it, so the row then has to go. `platform windows`,
 # `restrictOS line N` and `test type NAME` rows are the ones
 # `suite_rows::derived_rows` derives from the group files, and
 # `the_row_files_hold_only_checked_rows` (`tests/suite.rs`) asserts each is
@@ -333,3 +337,17 @@ samples/windows/wmi	TEST_ACCOUNTS	NotRun	restrictOS line 42
 samples/windows/wmi	TEST_OSINFO	NotRun	restrictOS line 42
 samples/windows/wmi	TEST_PROCESS	NotRun	restrictOS line 42
 samples/windows/wmi	TEST_SERVICES	NotRun	restrictOS line 42
+extensions/sockets/Certificates	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
+extensions/sockets/DNS	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
+extensions/sockets/DTLSSocket	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
+extensions/sockets/Halt	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
+extensions/sockets/Lookup	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
+extensions/sockets/MulticastSocket	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
+extensions/sockets/Options	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
+extensions/sockets/Select	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
+extensions/sockets/TCPServerSocket	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
+extensions/sockets/TCPSocket	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
+extensions/sockets/TLSServerSocket	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
+extensions/sockets/TLSSocket	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
+extensions/sockets/UDPSocket	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
+extensions/sockets/UnixSocket	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)

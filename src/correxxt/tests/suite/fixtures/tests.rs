@@ -475,6 +475,8 @@ fn class_files(dir: &std::path::Path) -> BTreeSet<String> {
         .collect()
 }
 
+/// The crate side's `bin` holds the oracle `bin`'s class files but
+/// [`super::WITHHELD_CLASS_FILES`], each of which the oracle has.
 #[test]
 fn the_crate_side_bin_holds_the_oracle_bins_class_files_and_no_other_binary() {
     let run = scratch_run("class-files");
@@ -488,8 +490,12 @@ fn the_crate_side_bin_holds_the_oracle_bins_class_files_and_no_other_binary() {
     );
     let bin = interpreter_bin(&run);
     let oracle_bin = super::oracle_root().join("bin");
-    assert!(class_files(&oracle_bin).contains("mime.cls"));
-    assert_eq!(class_files(&bin), class_files(&oracle_bin));
+    let mut lent = class_files(&oracle_bin);
+    assert!(lent.contains("mime.cls"));
+    for withheld in super::WITHHELD_CLASS_FILES {
+        assert!(lent.remove(*withheld), "the oracle has no {withheld}");
+    }
+    assert_eq!(class_files(&bin), lent);
     let path = format!("{}:/usr/bin:/bin", bin.display());
     assert_eq!(check_path(&path, &bin), Ok(()));
     // A name the harness lays no binary under: `fs::copy` onto one of its hard links would

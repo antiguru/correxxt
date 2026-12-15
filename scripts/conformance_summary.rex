@@ -82,6 +82,8 @@ do name over .array~of('suite-licences.txt', 'suite-not-run.txt')
     category = fields[3]
     select
       when category == 'NotRun' then kind = 'Not run'
+      /* An Excluded row covers a whole group, its test field `*`. */
+      when category == 'Excluded' then kind = 'Excluded group'
       when category == 'Unspecified' then kind = 'Assertion allowance'
       otherwise kind = 'Test licence'
     end
@@ -124,12 +126,15 @@ end
 say
 say 'The suite inventory groups ooTest paths by area. Test licences describe why a test'
 say 'is outside the required pass set. Assertion allowances leave the test in that set.'
-say code('suite-not-run.txt') 'records framework exclusions on the gate host.'
+say code('suite-not-run.txt') 'records framework exclusions on the gate host, and the groups'
+say 'the gate excludes on correxxt, each with its reason.'
 say
-call tableHeader .array~of('ooTest area', 'Test licences', 'Assertion allowances', 'Framework exclusions')
+call tableHeader .array~of('ooTest area', 'Test licences', 'Assertion allowances', 'Framework exclusions', ,
+  'Excluded groups')
 do area over counts~allIndexes~sort
   row = counts[area]
-  call tableRow .array~of(area, tally(row, 'Test licence'), tally(row, 'Assertion allowance'), tally(row, 'Not run'))
+  call tableRow .array~of(area, tally(row, 'Test licence'), tally(row, 'Assertion allowance'), tally(row, 'Not run'), ,
+    tally(row, 'Excluded group'))
 end
 say
 say '## Observed results'
@@ -154,7 +159,7 @@ say '## Recorded exclusions and allowances'
 say
 say '### ooTest'
 say
-call tableHeader .array~of('Area', 'Category', 'Reason', 'Tests')
+call tableHeader .array~of('Area', 'Category', 'Reason', 'Rows')
 do key over reasons~allIndexes~sort
   row = key~makeArray(tab)
   row~append(reasons[key])
@@ -316,6 +321,7 @@ cannotRead:
     when group~startsWith('BASE/REXXUTIL/') then return 'RexxUtil'
     when group~startsWith('EXTENSIONS/PLATFORM/') then return 'Platform extensions'
     when group~startsWith('EXTENSIONS/RXSOCK/') then return 'RxSock'
+    when group~startsWith('EXTENSIONS/SOCKETS/') then return 'ooSockets'
     otherwise return 'Other'
   end
 
@@ -367,7 +373,8 @@ cannotRead:
   lines~delete(1)
   counts = .table~new
   seen = .table~new
-  valid = 'passed|failed|blocked|started|blocked at load|not started'~makeArray('|')
+  /* The first four are the started outcomes; an excluded test was not run, for its reason. */
+  valid = 'passed|failed|blocked|started|blocked at load|not started|excluded'~makeArray('|')
   engines = .array~of('ooRexx', 'correxxt')
   do fields over records(lines, 5, source)
     identity = fields[1] || tab || fields[2]
@@ -379,7 +386,7 @@ cannotRead:
       verdict = fields[column]
       parse var verdict status ': ' reason
       select
-        when status == 'blocked' | status == 'blocked at load' then
+        when status == 'blocked' | status == 'blocked at load' | status == 'excluded' then
           known = verdict \== status & \blank(reason)
         otherwise known = valid~hasItem(verdict)
       end
@@ -401,9 +408,10 @@ cannotRead:
   if selected \== 'all' then scope = 'selected groups (' || escapeHtml(selected) || ')'
   say 'ooTest r' || revision || ', ' || scope || '. These are per-test outcomes as recorded by the suite gate.'
   say 'A test blocked at load never started. A started test can lack a final verdict.'
+  say 'An excluded test is outside the gate on that engine, for the reason its group''s row records.'
   say
   call tableHeader .array~of('Area', 'Engine', 'Started', 'Passed', 'Failed', 'Blocked in test', ,
-    'Started without verdict', 'Blocked at load', 'Not started')
+    'Started without verdict', 'Blocked at load', 'Not started', 'Excluded')
   do key over counts~allIndexes~sort
     outcomes = counts[key]
     row = key~makeArray('09'x)

@@ -83,6 +83,18 @@ fresh copy with its own API service.
   enumerated from source, less its rows in `corpus/suite-licences.txt` (Deviation,
   environment and known-flaky rows, each with a checked reason) and
   `corpus/suite-not-run.txt` (tests the framework does not run on this host).
+* An Excluded row of `suite-not-run.txt` takes a whole group out of the gate on correxxt: its
+  test field is `*`, and its reason names the issue whose resolution ends the exclusion. Both
+  sides still run the group. `verdicts.tsv` gives it the verdict `excluded` with the row's reason,
+  and the per-test record gives each of its tests the owner `Excluded` and the crate verdict
+  `excluded: REASON`. The group is red only when correxxt passes it, so the row goes once its
+  cause is gone; the row check fails a row of a group that does not exist, one that names no
+  issue, and any other row of an excluded group.
+* The `extensions/sockets` groups are excluded: correxxt does not ship ooSockets (#1245), and
+  ooRexx's ooSockets hosted by correxxt's C API fails in them (#1683). The crate side's `bin` gets
+  every class file of ooRexx's `bin` but `oosockets.cls`, so the crate side does not load
+  ooRexx's ooSockets. The rows go when correxxt ships ooSockets, or when #1683 is fixed and the
+  crate side gets `oosockets.cls` again.
 * An unspecified row in `suite-licences.txt` leaves its test in the expected set and names, by
   line in the group file, the assertions that check what a cited rule leaves unspecified, such as
   a message's wording. In each side's copy a guard in front of each named line keeps that

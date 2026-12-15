@@ -32,6 +32,8 @@ cat > suite-not-run.txt <<'TSV'
 # ootest revision 13624
 base/rexxutil/platform/windows/SysIni	TEST_C	NotRun	restrictOS line 12
 extensions/platform/windows/ole/OLEObject	TEST_D	NotRun	platform windows
+extensions/sockets/TCPSocket	*	Excluded	not shipped (#1245)
+extensions/sockets/UDPSocket	*	Excluded	not shipped (#1245)
 TSV
 cd "$repo"
 git init -q --object-format=sha1
@@ -46,7 +48,7 @@ printf '%s\n' 'uncommitted inventory edit' >> corpus/differential.txt
 cd "$scratch"
 cat > 'suite results.tsv' <<'TSV'
 # ootest revision 13624
-# groups base/class/Stream,API/oo/METHOD
+# groups base/class/Stream,API/oo/METHOD,extensions/sockets/TCPSocket
 group	test	row	oracle	crate
 base/class/Stream	TEST_A	-	passed	passed
 base/class/Stream	TEST_B	Deviation(1)	passed	not started
@@ -54,6 +56,8 @@ base/class/Stream	TEST_C	-	passed	failed
 base/class/Stream	TEST_D	-	passed	blocked: timeout
 base/class/Stream	TEST_E	-	passed	started
 API/oo/METHOD	TEST_A	-	passed	blocked at load: no summary
+extensions/sockets/TCPSocket	TEST_A	Excluded	passed	excluded: not shipped (#1245)
+extensions/sockets/TCPSocket	TEST_B	Excluded	failed	excluded: not shipped (#1245)
 TSV
 shard() {
     printf 'correxxt differential corpus report -- corpus/differential.txt -- shard %s of 2\n' "$1"
@@ -92,11 +96,13 @@ shows '- ooTest pin r13624'
 shows '- 3 programs are listed in `differential.txt`.'
 shows '- `deviations.tsv` lists 2 active (1 of them untestable) and 1 withdrawn Deviations.'
 shows '| later-level | 1 | BEEP |'
-shows '| Built-in functions | 0 | 1 | 0 |'
-shows '| Streams | 1 | 0 | 0 |'
-shows '| RexxUtil | 0 | 0 | 1 |'
-shows '| Platform extensions | 0 | 0 | 1 |'
+shows '| Built-in functions | 0 | 1 | 0 | 0 |'
+shows '| Streams | 1 | 0 | 0 | 0 |'
+shows '| RexxUtil | 0 | 0 | 1 | 0 |'
+shows '| Platform extensions | 0 | 0 | 1 | 0 |'
+shows '| ooSockets | 0 | 0 | 0 | 2 |'
 shows '| RexxUtil | NotRun | restrictOS line 12 | 1 |'
+shows '| ooSockets | Excluded | not shipped (#1245) | 2 |'
 shows $'| lang/four.rex | Recorded\tDeviation |'
 shows 'No strict corpus log supplied.'
 shows 'No ooTest per-test report supplied.'
@@ -106,10 +112,12 @@ render --run-commit="$commit" --corpus-log 'corpus first.log' --suite-report 'su
 clean_stderr
 shows 'Strict differential reports cover 1 of 2 shards.'
 shows '| 2 | 1 | 1 |'
-shows 'ooTest r13624, selected groups (base/class/Stream,API/oo/METHOD). These are per-test outcomes as recorded by the suite gate.'
-shows '| Streams | correxxt | 4 | 1 | 1 | 1 | 1 | 0 | 1 |'
-shows '| Streams | ooRexx | 5 | 5 | 0 | 0 | 0 | 0 | 0 |'
-shows '| Native API | correxxt | 0 | 0 | 0 | 0 | 0 | 1 | 0 |'
+shows 'ooTest r13624, selected groups (base/class/Stream,API/oo/METHOD,extensions/sockets/TCPSocket). These are per-test outcomes as recorded by the suite gate.'
+shows '| Streams | correxxt | 4 | 1 | 1 | 1 | 1 | 0 | 1 | 0 |'
+shows '| Streams | ooRexx | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 |'
+shows '| Native API | correxxt | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 |'
+shows '| ooSockets | correxxt | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |'
+shows '| ooSockets | ooRexx | 2 | 1 | 1 | 0 | 0 | 0 | 0 | 0 |'
 
 render --run-commit "$commit" --corpus-log 'corpus complete.log'
 clean_stderr
@@ -130,6 +138,8 @@ rejects 'unknown verdict' --run-commit "$commit" --suite-report invalid.tsv
 sed 's/blocked: timeout/passed: unexpected reason/' 'suite results.tsv' > invalid.tsv
 rejects 'unknown verdict' --run-commit "$commit" --suite-report invalid.tsv
 sed 's/blocked: timeout/blocked/' 'suite results.tsv' > invalid.tsv
+rejects 'unknown verdict' --run-commit "$commit" --suite-report invalid.tsv
+sed 's/excluded: not shipped (#1245)/excluded/' 'suite results.tsv' > invalid.tsv
 rejects 'unknown verdict' --run-commit "$commit" --suite-report invalid.tsv
 cat 'corpus first.log' 'corpus first.log' > invalid.log
 rejects 'repeated or inconsistent shard indices' --run-commit "$commit" --corpus-log invalid.log

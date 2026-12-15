@@ -5,6 +5,9 @@ pub fn check_row(row: &Row, context: &Context) -> Result<(), String> {
     if !context.groups.contains(&row.group) {
         return Err("no such group".to_string());
     }
+    if row.owner == Owner::Excluded {
+        return check_excluded(row);
+    }
     let text = read_lossy(&context.group_file(&row.group));
     let (dir, group) = row.group.rsplit_once('/').unwrap_or(("", &row.group));
     let defined = source_test_names_in(&context.root, dir, group).contains(&row.test);
@@ -37,11 +40,31 @@ pub fn check_row(row: &Row, context: &Context) -> Result<(), String> {
                 Ok(())
             }
         }
+        Owner::Excluded => check_excluded(row),
         Owner::NotRun => check_not_run(row, &text, context),
         Owner::Unspecified => {
             check_assertions(row, &text, context)?;
             check_unspecified(row, context)
         }
+    }
+}
+
+/// An Excluded row names the whole group and, in its reason, the issue whose
+/// resolution ends the exclusion, as `#N`.
+fn check_excluded(row: &Row) -> Result<(), String> {
+    if row.test != WHOLE_GROUP {
+        return Err(format!("the test is not {WHOLE_GROUP}"));
+    }
+    let names_an_issue = row.reason.match_indices('#').any(|(at, _)| {
+        row.reason[at + 1..]
+            .bytes()
+            .next()
+            .is_some_and(|byte| byte.is_ascii_digit())
+    });
+    if names_an_issue {
+        Ok(())
+    } else {
+        Err("the reason names no issue as `#N`".to_string())
     }
 }
 
