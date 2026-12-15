@@ -13,9 +13,21 @@
 //!   reactor, and the timeout arguments that limit them.
 //! - [`lookup`]: the lookup engine every name goes through.
 //! - [`network`]: the `Network` class's methods for names and interfaces.
+//!
+//! The stream sockets:
+//!
+//! - [`transport`]: the way a connection's bytes go, which TLS replaces in
+//!   place.
+//! - [`stream`]: `TCPSocket` and `UnixSocket` as streams.
+//! - [`connect`]: making a connection.
+//! - [`server`]: `TCPServerSocket` and `UnixServerSocket`.
 
 pub(crate) mod address;
+pub(crate) mod connect;
 pub(crate) mod error;
 pub(crate) mod lookup;
 pub(crate) mod network;
+pub(crate) mod server;
+pub(crate) mod stream;
+pub(crate) mod transport;
 pub(crate) mod wait;

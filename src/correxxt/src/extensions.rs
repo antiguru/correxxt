@@ -168,6 +168,176 @@ static LIBRARIES: &[RustLibrary] = &[
                 "Network_resolve",
                 crate::builtin::oosockets::network::resolve,
             ),
+            (
+                "TCPSocket_init",
+                crate::builtin::oosockets::connect::tcp_init,
+            ),
+            (
+                "TCPSocket_lineIn",
+                crate::builtin::oosockets::stream::line_in,
+            ),
+            (
+                "TCPSocket_charIn",
+                crate::builtin::oosockets::stream::char_in,
+            ),
+            ("TCPSocket_read", crate::builtin::oosockets::stream::read),
+            ("TCPSocket_peek", crate::builtin::oosockets::stream::peek),
+            (
+                "TCPSocket_lineOut",
+                crate::builtin::oosockets::stream::line_out,
+            ),
+            ("TCPSocket_say", crate::builtin::oosockets::stream::say),
+            (
+                "TCPSocket_charOut",
+                crate::builtin::oosockets::stream::char_out,
+            ),
+            ("TCPSocket_flush", crate::builtin::oosockets::stream::flush),
+            ("TCPSocket_close", crate::builtin::oosockets::stream::close),
+            ("TCPSocket_abort", crate::builtin::oosockets::stream::abort),
+            (
+                "TCPSocket_shutdownInput",
+                crate::builtin::oosockets::stream::shutdown_input,
+            ),
+            (
+                "TCPSocket_shutdownOutput",
+                crate::builtin::oosockets::stream::shutdown_output,
+            ),
+            ("TCPSocket_chars", crate::builtin::oosockets::stream::chars),
+            ("TCPSocket_lines", crate::builtin::oosockets::stream::lines),
+            (
+                "TCPSocket_available",
+                crate::builtin::oosockets::stream::available,
+            ),
+            (
+                "TCPSocket_readable",
+                crate::builtin::oosockets::stream::readable,
+            ),
+            (
+                "TCPSocket_description",
+                crate::builtin::oosockets::stream::description,
+            ),
+            ("TCPSocket_state", crate::builtin::oosockets::stream::state),
+            (
+                "TCPSocket_string",
+                crate::builtin::oosockets::stream::string,
+            ),
+            (
+                "TCPSocket_localAddress",
+                crate::builtin::oosockets::stream::local_address,
+            ),
+            (
+                "TCPSocket_localPort",
+                crate::builtin::oosockets::stream::local_port,
+            ),
+            (
+                "TCPSocket_remoteAddress",
+                crate::builtin::oosockets::stream::remote_address,
+            ),
+            (
+                "TCPSocket_remotePort",
+                crate::builtin::oosockets::stream::remote_port,
+            ),
+            (
+                "TCPSocket_lineEnd",
+                crate::builtin::oosockets::stream::line_end,
+            ),
+            (
+                "TCPSocket_setLineEnd",
+                crate::builtin::oosockets::stream::set_line_end,
+            ),
+            (
+                "TCPSocket_bufferOutput",
+                crate::builtin::oosockets::stream::buffer_output,
+            ),
+            (
+                "TCPSocket_setBufferOutput",
+                crate::builtin::oosockets::stream::set_buffer_output,
+            ),
+            (
+                "TCPSocket_readTimeout",
+                crate::builtin::oosockets::stream::read_timeout,
+            ),
+            (
+                "TCPSocket_setReadTimeout",
+                crate::builtin::oosockets::stream::set_read_timeout,
+            ),
+            (
+                "TCPSocket_writeTimeout",
+                crate::builtin::oosockets::stream::write_timeout,
+            ),
+            (
+                "TCPSocket_setWriteTimeout",
+                crate::builtin::oosockets::stream::set_write_timeout,
+            ),
+            (
+                "TCPSocket_secure",
+                crate::builtin::oosockets::stream::secure,
+            ),
+            (
+                "TCPSocket_noTlsText",
+                crate::builtin::oosockets::stream::no_tls_text,
+            ),
+            (
+                "TCPSocket_noCertificate",
+                crate::builtin::oosockets::stream::no_certificate,
+            ),
+            (
+                "TCPSocket_noCertificates",
+                crate::builtin::oosockets::stream::no_certificates,
+            ),
+            (
+                "TCPServerSocket_init",
+                crate::builtin::oosockets::server::tcp_init,
+            ),
+            (
+                "TCPServerSocket_accept",
+                crate::builtin::oosockets::server::accept,
+            ),
+            (
+                "TCPServerSocket_acceptTimeout",
+                crate::builtin::oosockets::server::accept_timeout,
+            ),
+            (
+                "TCPServerSocket_setAcceptTimeout",
+                crate::builtin::oosockets::server::set_accept_timeout,
+            ),
+            (
+                "TCPServerSocket_close",
+                crate::builtin::oosockets::server::close,
+            ),
+            (
+                "TCPServerSocket_localAddress",
+                crate::builtin::oosockets::server::local_address,
+            ),
+            (
+                "TCPServerSocket_localAddresses",
+                crate::builtin::oosockets::server::local_addresses,
+            ),
+            (
+                "TCPServerSocket_localPort",
+                crate::builtin::oosockets::server::local_port,
+            ),
+            (
+                "TCPServerSocket_string",
+                crate::builtin::oosockets::server::string,
+            ),
+            (
+                "TCPServerSocket_readable",
+                crate::builtin::oosockets::server::readable,
+            ),
+            (
+                "UnixSocket_init",
+                crate::builtin::oosockets::connect::unix_init,
+            ),
+            ("UnixSocket_path", crate::builtin::oosockets::stream::path),
+            (
+                "UnixServerSocket_init",
+                crate::builtin::oosockets::server::unix_init,
+            ),
+            (
+                "UnixServerSocket_path",
+                crate::builtin::oosockets::server::path,
+            ),
             // A native only this crate's tests bind, for a wait that keeps
             // an object (`crate::builtin::oosockets::wait::tests`).
             #[cfg(test)]

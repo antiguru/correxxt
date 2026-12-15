@@ -1,0 +1,718 @@
+---
+element: "TCPSocket"
+kind: class
+---
+
+# TCPSocket
+
+A `TCPSocket` of [the ooSockets package](index.md) is one end of a TCP
+connection, and a stream: what one end writes, the other reads, in order. A
+program makes one by connecting to a server with `new`, and a
+[`TCPServerSocket`](tcpserversocket.md) makes one for each connection it
+accepts. The class is a subclass of `InputOutputStream`, so that a socket can
+be read and written with the methods every stream has. The examples connect to
+a server on the machine itself, on a port the system chooses.
+
+## Connecting
+
+r[oosockets.tcpsocket.new]
+`new(host, port [, connectTimeout] [, localAddress] [, localPort])` connects
+to the port of the host and returns the connected socket. The host is an
+address or a name, as [the hosts rule](r:oosockets.index.hosts) has them, or a
+collection of addresses and names; the port is a whole number from 0 to 65535
+or a service name. The host and the port are required (`93.901` for fewer
+arguments, `93.903` for an omitted host or port), and arguments past the local
+port raise `93.902`. A host or a port that is the null string raises
+`SYNTAX 88.908`, and an empty collection, or one with an item that is not a
+string of an address or a name, `SYNTAX 88.917`. `connectTimeout` limits all
+that `new` does, the lookups included ([the limit
+rule](r:oosockets.index.timeouts.limit)); where it runs out, `new` raises
+`SYNTAX 48.3` with `timed out`. `localAddress`, an address or a name that
+stands for its first address, and `localPort`, a whole number from 0 to 65535
+(`SYNTAX 88.903` or `88.907` otherwise), say where the connection is made
+from; omitted, `""`, `.nil` or `0`, the system chooses.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+s = .TCPSocket~new("127.0.0.1", srv~localPort, 5)
+say s~class~id s~remoteAddress (s~remotePort = srv~localPort)
+s~close
+srv~close
+::requires "oosockets.cls"
+```
+
+```output
+TCPSOCKET 127.0.0.1 1
+```
+
+r[oosockets.tcpsocket.new.attempts]
+A host with several addresses is connected to as RFC 8305 says: the addresses
+of one host are tried alternating between IPv6 and IPv4, starting with the
+family of the first; a collection's are tried in its order, each item's in the
+resolver's order. An attempt that has neither succeeded nor failed after 250
+milliseconds lets the next address be tried beside it, and one that fails lets
+the next be tried at once; the first connection made is the socket's, and the
+other attempts are dropped. The names of a collection are looked up together,
+and the attempts start as their addresses come. With a local port, one attempt
+is under way at a time, since only one can use the port: an attempt that has
+had its 250 milliseconds is given up for the next address, and the last
+address has all the time left. Where the last fails, the addresses given up
+are tried again, one at a time in the same order, each with an even share of
+the time left and the last with all of it. With a local address, only the
+addresses of its family are tried.
+
+r[oosockets.tcpsocket.new.error]
+Where `connectTimeout` runs out first, `new` raises `SYNTAX 48.3` with `timed
+out`, whatever the attempts before met. Where every attempt fails before, it
+raises `SYNTAX 48.3` for the attempt that got furthest: a refusal or a reset by the peer before a timeout, a timeout before
+any other failure, and among failures of one kind the first. Its
+[`ADDITIONAL`](r:oosockets.index.errors.additional) names the hosts and the
+port as given. A collection none of whose names is found raises the lookup
+failure of its first name, and one with addresses none of which is of the
+local address's family `EAFNOSUPPORT`.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+port = srv~localPort
+srv~close
+signal on syntax
+s = .TCPSocket~new("127.0.0.1", port)
+syntax:
+c = condition("o")
+say c~code (c~additional[1] = "connection refused (127.0.0.1, port" port")")
+say c~additional[2]
+::requires "oosockets.cls"
+```
+
+```output
+48.3 1
+ECONNREFUSED
+```
+
+r[oosockets.tcpsocket.new.self]
+A socket that would be connected to its own address and port, which TCP allows
+when a port the system chose for the attempt is the port connected to, is not
+connected: the attempt fails as refused.
+
+## Strings and addresses
+
+r[oosockets.tcpsocket.string]
+`string` returns the host and the port of the connection, as
+[the endpoint form](r:oosockets.index.addresses.shown) shows them: for a
+socket made by `new`, the host as given where it was one string, else the
+address connected to, and the port as a number; for a socket a server
+accepted, the peer's address and port. It does not change when the socket is
+closed.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+port = srv~localPort
+s = .TCPSocket~new("localhost", port)
+say s~string = "localhost:"port
+t = .TCPSocket~new(.array~of("127.0.0.1"), " "port" ")
+say t~string = "127.0.0.1:"port
+s~close; t~close
+say s~string = "localhost:"port
+srv~close
+::requires "oosockets.cls"
+```
+
+```output
+1
+1
+1
+```
+
+r[oosockets.tcpsocket.addresses]
+`localAddress` and `remoteAddress` return this end's and the peer's address,
+as [the addresses rule](r:oosockets.index.addresses.shown) shows them, and
+`localPort` and `remotePort` their ports. Once the socket is closed, the
+addresses are the null string and the ports `0`.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+s = .TCPSocket~new("127.0.0.1", srv~localPort)
+a = srv~accept
+say s~localAddress (s~localPort = a~remotePort) (a~localPort = srv~localPort)
+s~close
+say "["s~localAddress"]" s~localPort "["s~remoteAddress"]" s~remotePort
+a~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+127.0.0.1 1 1
+[] 0 [] 0
+```
+
+## Reading
+
+r[oosockets.tcpsocket.linein]
+`lineIn` returns the next line, waiting until it has come: the bytes up to a
+line feed, without it and without a carriage return before it. The last line
+of the stream, without a line feed after it, is a line too. At the end of the
+stream it returns the null string and raises `NOTREADY` (`NOTREADY:EOF`). The
+first argument, a position, raises `SYNTAX 93.958`; the second, a count of
+lines, may be 0, which returns the null string without reading, or 1, and any
+other count raises `SYNTAX 93.914`.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~charOut("one" || "0a"x || "two" || "0d0a"x || "0a"x || "three")
+c~close
+say s~lineIn
+say s~lineIn
+say "["s~lineIn"]"
+say s~lineIn
+say "["s~lineIn"]" s~description
+s~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+one
+two
+[]
+three
+[] NOTREADY:EOF
+```
+
+r[oosockets.tcpsocket.charin]
+`charIn([position] [, length])` returns the next `length` bytes, 1 if
+omitted, waiting until they have all come; 0 returns the null string at once.
+At the end of the stream it returns those that came and raises `NOTREADY`. A
+position raises `SYNTAX 93.958`, and a length that is not zero or a positive
+whole number `SYNTAX 93.906`.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~charOut("abc")
+c~close
+say s~charIn(, 2)
+signal on notready
+say s~charIn(, 5)
+notready:
+say condition("c") s~description
+s~close; c~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+ab
+NOTREADY NOTREADY:EOF
+```
+
+r[oosockets.tcpsocket.read]
+`read([max])` returns the bytes that have come, at most `max` of them (65536
+if omitted), waiting only until there is one. At the end of the stream it
+returns the null string and raises `NOTREADY`. A `max` that is not a positive
+whole number raises `SYNTAX 93.907`.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~lineOut("hello")
+say s~read~length
+say try(s, 0) try(s, "x")
+s~close; c~close; srv~close
+exit
+try: procedure
+  use arg socket, value
+  signal on syntax
+  return socket~read(value)
+syntax: return condition("o")~code
+::requires "oosockets.cls"
+```
+
+```output
+7
+93.907 93.907
+```
+
+r[oosockets.tcpsocket.peek]
+`peek([max])` returns what `read` would, and leaves it to be read.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~charOut("abcdef")
+say s~charIn(, 2)
+say s~peek(2)
+say s~charIn(, 3)
+say s~read
+say s~charIn(, 0)"|"
+s~close; c~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+ab
+cd
+cde
+f
+|
+```
+
+r[oosockets.tcpsocket.chars]
+`chars` returns the count of bytes that have come and not been read; where
+none have, 1 while the stream has not ended and 0 once it has. It does not
+wait, and while a read waits in another activity it returns 1, what comes then
+being that read's. `lines` returns 1 where `chars` would return more than 0,
+and 0 otherwise; its option argument is taken and has no effect.
+
+r[oosockets.tcpsocket.available]
+`available` returns the count of bytes that have come and not been read, 0
+where none have. It does not wait, and returns 0 while a read waits in another
+activity.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+say s~chars s~lines s~available
+c~charOut("abc")
+call syssleep 0.2
+say s~chars s~lines s~available
+c~close
+say s~charIn(, 3) s~chars s~lines s~available
+s~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+1 1 0
+3 1 3
+abc 0 0 0
+```
+
+r[oosockets.tcpsocket.shutdowninput]
+`shutdownInput` ends the reading of the socket: every read from then on is at
+the end of the stream, what had come and had not been read is dropped, and
+what comes later is too. A read that waits in another activity ends as at the
+end of the stream. It returns 0; on a closed socket it raises `NOTREADY`
+(`NOTREADY:closed`) and returns 1.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~lineOut("dropped")
+call syssleep 0.2
+say s~shutdownInput
+call on notready name caught
+say "["s~lineIn"]" s~description s~chars
+c~lineOut("x")
+say s~lineIn"|"
+exit
+caught: return
+::requires "oosockets.cls"
+```
+
+```output
+0
+[] NOTREADY:EOF 0
+|
+```
+
+## Writing
+
+r[oosockets.tcpsocket.lineout]
+`lineOut(string)` writes the string and the line end, waiting until the
+system has taken them, and returns 0. Without an argument it writes nothing
+and returns 0. `say([string])` writes the string, the null string if omitted,
+and the line end. A failure raises `NOTREADY` and returns 1.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+say c~lineOut("one") c~lineOut c~say c~say("two")
+c~close
+say s~lineIn"|"s~lineIn"|"s~lineIn"|"
+s~close; c~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+0 0 0 0
+one||two|
+```
+
+r[oosockets.tcpsocket.charout]
+`charOut(string)` writes the string as it is and returns 0, or, where the
+write fails, the count of the string's bytes that were not written, with
+`NOTREADY`. Without a string it writes nothing and returns 0. A position
+raises `SYNTAX 93.958`.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+say c~charOut("ab") c~charOut c~charOut("")
+signal on syntax
+c~charOut("x", 1)
+syntax:
+say condition("o")~code
+c~close
+say s~charIn(, 10)
+s~close; c~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+0 0 0
+93.958
+ab
+```
+
+r[oosockets.tcpsocket.lineend]
+`lineEnd` is the line end `lineOut` and `say` write after the line, the
+carriage return and line feed `"0d0a"x` at first. Any string may be set,
+`.nil` and the null string for none.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+say c~lineEnd~c2x
+c~lineOut("one")
+c~lineEnd = "0a"x
+c~say("two")
+c~lineEnd = "|"
+say c~lineOut("three") c~charOut("four")
+c~close
+say s~charIn(, 100)~c2x
+s~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+0D0A
+0 0
+6F6E650D0A74776F0A74687265657C666F7572
+```
+
+r[oosockets.tcpsocket.bufferoutput]
+`bufferOutput` says whether writes are kept: set to `.true`, the writes are
+kept until 65536 bytes are, set to a positive whole number until that many
+are, and kept bytes are sent by a write that does not fit, by `flush`, by
+`close`, and by a read that has to wait for the peer. Set to `.false`, which it
+is at first, what was kept is sent and writes are sent at once again. It
+returns `.true` or `.false`. Another value raises `SYNTAX 88.917`.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+say c~bufferOutput
+c~bufferOutput = .true
+c~lineOut("kept")
+say s~readable(0.2)
+c~bufferOutput = .false
+say s~lineIn c~bufferOutput
+signal on syntax
+c~bufferOutput = "yes"
+syntax:
+say condition("o")~code
+s~close; c~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+0
+0
+kept 0
+88.917
+```
+
+r[oosockets.tcpsocket.flush]
+`flush` sends what `bufferOutput` kept and returns `READY:`, or the
+description of the failure with `NOTREADY`.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~bufferOutput = 100
+say c~bufferOutput
+c~lineOut("kept")
+say s~readable(0.2)
+say c~flush
+say s~lineIn
+s~close; c~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+1
+0
+READY:
+kept
+```
+
+r[oosockets.tcpsocket.shutdownoutput]
+`shutdownOutput` sends what was kept, then tells the peer that nothing more
+comes: the peer reads to the end of the stream, and this end may go on
+reading. It returns 0; on a closed socket it raises `NOTREADY` and returns 1.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~lineOut("question")
+say c~shutdownOutput
+say s~lineIn
+say "["s~lineIn"]" s~state
+s~lineOut("answer")
+say c~lineIn
+s~close; c~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+0
+question
+[] NOTREADY
+answer
+```
+
+## Timeouts and activities
+
+r[oosockets.tcpsocket.readtimeout]
+`readTimeout` limits each read's wait ([the timeout
+rule](r:oosockets.index.timeouts.argument)); where it runs out, the read
+returns what an ended stream would and raises `NOTREADY`
+(`NOTREADY:TIMEOUT`), and the bytes that came are kept for the next read. It
+returns the value as it was set, `.nil` at first.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+say s~readTimeout
+s~readTimeout = 0.2
+c~charOut("par")
+say "["s~lineIn"]" s~description
+c~lineOut("tial")
+say s~lineIn s~description
+s~close; c~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+The NIL object
+[] NOTREADY:TIMEOUT
+partial READY:
+```
+
+r[oosockets.tcpsocket.writetimeout]
+`writeTimeout` limits each write's wait for the system to take the bytes, the
+writes of `flush`, `shutdownOutput` and `close` included; where it runs out,
+the write raises `NOTREADY` (`NOTREADY:TIMEOUT`), and the bytes not taken are
+dropped.
+
+r[oosockets.tcpsocket.activities.order]
+One activity may read a socket while another writes to it. The reads of one
+socket are made one at a time, and so are its writes: a read that comes while
+another waits waits for it, and they are made in the order they came.
+
+r[oosockets.tcpsocket.readable]
+`readable([timeout] [, mode])` returns `.true` when the socket is ready, and
+`.false` when the timeout runs out first, waiting at most that long (`.nil`, as
+long as it takes). With mode `R`, the default, ready is when a read would not
+wait, with `L` when a `lineIn` would not, and with `W` when a write would not.
+A closed socket, or one at the end of its stream, is ready. While a read waits
+in another activity the socket is not ready to read. The mode is one of `R`,
+`L` and `W`, in either case (`SYNTAX 88.916` otherwise).
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+say s~readable(0) s~readable(0, "w")
+c~charOut("no end")
+say s~readable(5) s~readable(0.2, "L")
+c~close
+say s~readable(5, "L")
+s~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+0 1
+1 0
+1
+```
+
+## State and NOTREADY
+
+r[oosockets.tcpsocket.notready]
+A read or a write that cannot be made raises the `NOTREADY` condition and
+returns what a stream returns then. The condition's description is the
+socket's `string`, and its `ADDITIONAL` the socket.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~close
+call on notready name caught
+got = s~lineIn
+s~close; srv~close
+exit
+caught:
+say (condition("d") = s~string) (condition("o")~additional == s)
+return
+::requires "oosockets.cls"
+```
+
+```output
+1 1
+```
+
+r[oosockets.tcpsocket.description]
+`description` returns the state the last read or write left: `READY:` where
+it succeeded; `NOTREADY:EOF` at the end of the stream; `NOTREADY:TIMEOUT`
+where a timeout ran out; `NOTREADY:closed` where the socket was closed by this
+program, before the call or while it waited; `ERROR:` then the error's name, a
+blank and what failed, where the connection failed; and `UNKNOWN:` once the
+socket is closed. `state` returns the word before the colon.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~close
+call on notready name caught
+got = s~lineIn
+say s~description s~state
+s~close
+say s~description s~state
+say s~lineOut("x") s~description
+srv~close
+exit
+caught: return
+::requires "oosockets.cls"
+```
+
+```output
+NOTREADY:EOF NOTREADY
+UNKNOWN: UNKNOWN
+1 NOTREADY:closed
+```
+
+## Closing
+
+r[oosockets.tcpsocket.close]
+`close` sends what was kept, then closes the socket and returns `READY:`. If
+what was kept cannot be sent, the socket is closed all the same, and `close`
+raises `NOTREADY` and returns the description of the failure. Closing a closed
+socket returns `READY:` and does nothing. On a closed socket a read returns
+what an ended stream would with `NOTREADY`, and a write fails with `NOTREADY`
+(`NOTREADY:closed`).
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~bufferOutput = .true
+c~lineOut("sent by close")
+say c~close c~close
+say s~lineIn
+s~close; c~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+READY: READY:
+sent by close
+```
+
+r[oosockets.tcpsocket.close.others]
+`close` does not wait for a read or a write that waits in another activity: it
+closes the socket, and that read or write ends with `NOTREADY`
+(`NOTREADY:closed`).
+
+r[oosockets.tcpsocket.abort]
+`abort` closes the socket without sending what was kept, and so that the peer
+learns of it as of a failure: its next read or write fails as reset. It
+returns `READY:`, on a closed socket as well.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+say c~abort c~state
+call on notready name caught
+say "["s~lineIn"]" s~description
+s~close; srv~close
+exit
+caught: return
+::requires "oosockets.cls"
+```
+
+```output
+READY: UNKNOWN
+[] ERROR:ECONNRESET connection reset by peer
+```
+
+## Arguments
+
+r[oosockets.tcpsocket.arguments]
+A method whose description here takes no arguments raises `SYNTAX 93.902`
+when given one. `position` raises `SYNTAX 93.963`, as for a transient
+stream.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+do name over "shutdownInput", "lineEnd", "readTimeout"
+  say name try(c, name, 1)
+end
+say try(c, "position", 1)
+s~close; c~close; srv~close
+exit
+try: procedure
+  use arg socket, name, value
+  signal on syntax
+  socket~send(name, value)
+  return "no error"
+syntax: return condition("o")~code
+::requires "oosockets.cls"
+```
+
+```output
+shutdownInput 93.902
+lineEnd 93.902
+readTimeout 93.902
+93.963
+```
+
+## Without TLS
+
+r[oosockets.tcpsocket.plain]
+A connection without TLS answers the TLS methods as having none: `secure`
+returns `.false`; `protocol`, `cipher`, `applicationProtocol` and
+`serverName` the null string; `peerCertificate` `.nil`; and
+`peerCertificates` and `acceptedIssuers` a new empty array.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+say c~secure "["c~protocol || c~cipher || c~applicationProtocol || c~serverName"]"
+say c~peerCertificate c~peerCertificates~items c~acceptedIssuers~items
+c~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+0 []
+The NIL object 0 0
+```
