@@ -664,7 +664,10 @@ for the objects it hands to Java, can use it from any other
 (<a href="environment/objects.html#r-env.objects.deviation.85">rule</a>).</p>
 <h2 id="86-the-api-daemon"><a class="header" href="#86-the-api-daemon">86. The API daemon</a></h2>
 <p>The rxapi daemon starts only when a program first needs it, and prints its
-own messages. ooRexx starts it with every interpreter.</p>
+own messages. ooRexx starts it with every interpreter. The daemon runs
+detached, in a session of its own, and is no child of the program that started
+it; the one ooRexx starts is a child of that interpreter's process. Ruled by
+the owner on 2026-12-15 (#864).</p>
 <p>Its directory (<code>REXX_API_DIR</code>) has to belong to the user and give no access
 to anyone else. A directory the group or others can use is refused, and the
 first attempt to reach the service, for a queue, a registration or the
@@ -1737,6 +1740,12 @@ book says that it holds the parsed response to the last command. ooRexx leaves
 it the null string after <code>connect</code> and an empty <code>Array</code> after <code>send</code>
 (<a href="rxsock/smtp.html#r-rxsock.smtp.deviation.220">rule</a>). Ruled by the owner on 2026-12-13
 (#1550).</p>
+<h2 id="221-a-required-package-is-not-looked-for-in-the-macrospace"><a class="header" href="#221-a-required-package-is-not-looked-for-in-the-macrospace">221. A required package is not looked for in the macrospace</a></h2>
+<p>A <code>::REQUIRES</code> directive without <code>LIBRARY</code>, and <code>new</code> and <code>loadPackage</code> of
+<code>Package</code> given only a name, look for a file and nothing else. ooRexx also
+looks in the macrospace, and installs a macro of that name that it finds there
+as the package (<a href="environment/search.html#r-env.search.deviation.221">rule</a>). Ruled by the owner on
+2026-12-15 (#864); #1673 revisits the choice.</p>
 
                     </main>
 

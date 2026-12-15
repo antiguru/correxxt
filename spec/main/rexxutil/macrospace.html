@@ -229,7 +229,8 @@ parent: [] [A]
 </code></pre>
 <div class="rule" id="r-util.macrospace.deviation.86"><a href="#r-util.macrospace.deviation.86">[util.macrospace.deviation.86]</a></div>
 <p>The service prints its own messages (<a href="../deviations.html">Deviation 86</a>), and the
-refusal of its directory is one of them. The service keeps its files in a
+refusal of its directory is one of them. The service runs detached, in a
+session of its own, and is no child of the program that started it. The service keeps its files in a
 directory, which the environment variable <code>REXX_API_DIR</code> names where it is set. The directory has to belong to the user
 who runs the program and to give no access to anyone else: a directory that
 the group or others can use is refused, and no service is started or reached in

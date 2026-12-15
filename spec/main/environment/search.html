@@ -175,6 +175,7 @@
                     <main>
                         <h1 id="search"><a class="header" href="#search">Search</a></h1>
 <p class="references">rexxref: Functions &gt; Search Order; Functions &gt; Search Order &gt; Locating External Rexx Files; Directives &gt; ::REQUIRES</p>
+<p class="deviations">Deviations: D221</p>
 <p>A program names code that lives outside it in four ways: a call of a routine
 that the program does not define, a <code>::REQUIRES</code> directive, a program name on
 the command line, and a library name. This page specifies how each is found:
@@ -943,6 +944,39 @@ zq2.so 1
 zq.c3 1
 ZQ4 1
 zq4 0
+</code></pre>
+<h2 id="deviations"><a class="header" href="#deviations">Deviations</a></h2>
+<div class="rule" id="r-env.search.deviation.221"><a href="#r-env.search.deviation.221">[env.search.deviation.221]</a></div>
+<p>A <code>::REQUIRES</code> directive without <code>LIBRARY</code>, and <code>new</code> and <code>loadPackage</code> of
+<code>Package</code> given only a name, look for a file as <a href="#r-env.search.required">the required
+rule</a> says and nothing else: a macro in <a href="../rexxutil/macrospace.html#r-util.macrospace.names">the
+macrospace</a> is not found by them, and a name that
+finds no file raises <code>SYNTAX 43.901</code> although a macro of that name is there
+(<a href="../deviations.html">Deviation 221</a>). ooRexx also looks in the
+macrospace, and installs the macro it finds there as the package. In the
+example a macro is added from a file that is then deleted, and the three
+search for its name.</p>
+<pre><code class="language-rexx">call lineout 'a3zqmrq.txt', 'say "the macro ran"'
+call lineout 'a3zqmrq.txt'
+say SysAddRexxMacro('A3ZQMRQ', 'a3zqmrq.txt')
+call sysfiledelete 'a3zqmrq.txt'
+call try '.package~new("A3ZQMRQ")'
+call try '.context~package~loadPackage("A3ZQMRQ")'
+call try '.package~new("a3zqmrs", .array~of("::requires ""A3ZQMRQ"""))'
+say SysDropRexxMacro('A3ZQMRQ')
+exit
+try: signal on syntax name e
+  interpret 'r =' arg(1)
+  say arg(1) '=&gt; ok'
+  return
+e: say arg(1) '=&gt;' condition('o')~code
+  return
+</code></pre>
+<pre><code class="language-output">0
+.package~new("A3ZQMRQ") =&gt; 43.901
+.context~package~loadPackage("A3ZQMRQ") =&gt; 43.901
+.package~new("a3zqmrs", .array~of("::requires ""A3ZQMRQ""")) =&gt; 43.901
+0
 </code></pre>
 
                     </main>
