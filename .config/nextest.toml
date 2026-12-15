@@ -167,7 +167,7 @@ retries = 1
 # correxxt::spec: oracle: runs or reads the oracle build (third_party/oracle) (1 test)
 # correxxt::state_builtin_oracle: oracle: runs or reads the oracle build (third_party/oracle) (1 test)
 # correxxt::stream_model: oracle: runs or reads the oracle build (third_party/oracle) (2 tests)
-# correxxt::suite: oracle+source: needs the oracle binary and files of the submodule (17 tests)
+# correxxt::suite: oracle+source: needs the oracle binary and files of the submodule (18 tests)
 # correxxt::timing_witnesses: oracle: runs or reads the oracle build (third_party/oracle) (1 test)
 # correxxt::unreachable_classes: oracle: runs or reads the oracle build (third_party/oracle) (1 test)
 [profile.standalone]
@@ -413,6 +413,7 @@ not (
   | (binary_id(=correxxt::suite) & test(=fixtures::tests::sysfiletree_launches_use_distinct_populated_child_temporary_directories))
   | (binary_id(=correxxt::suite) & test(=fixtures::tests::the_crate_side_bin_holds_the_oracle_bins_class_files_and_no_other_binary))
   | (binary_id(=correxxt::suite) & test(=fixtures::tests::the_crate_side_finds_its_own_rexx_and_rexxc))
+  | (binary_id(=correxxt::suite) & test(=fixtures::tests::the_crate_side_loads_a_package_that_requires_its_own_directory))
   | (binary_id(=correxxt::suite) & test(=fixtures::tests::the_expected_set_follows_test_classes_through_the_file_as_the_framework_does))
   | (binary_id(=correxxt::suite) & test(=fixtures::tests::the_expected_set_is_what_the_framework_starts_whatever_the_file_comments_or_quotes))
   | (binary_id(=correxxt::suite) & test(=fixtures::tests::the_marker_file_names_the_test_a_kill_at_the_bound_ended_in))
