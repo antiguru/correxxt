@@ -14,18 +14,6 @@
 #   RAISED  Not an attribution: the harness's own word for "exited non-zero and
 #       named no construct". Each row carrying it needs its cause written here:
 #
-#       CALL::test_expression and CALL::test_literal fail under the C++ oracle
-#       itself (Error 43, Routine not found) because they call ::routines the
-#       standalone program does not carry (routine "label" and routine ""). An
-#       unresolved routine name raises 43.1 here too, so this is agreement
-#       with the oracle. Neither body can pass by implementing anything,
-#       because the extraction dropped the ::routines they call.
-#
-#       CALL::test_on_name: the body's third `call charin "/"` raises NOTREADY
-#       under `call on notready name trap`, and TRAP is a ::routine of the
-#       group, which the extracted program does not carry; the C++ oracle
-#       raises 43.1 on the same call, so this is agreement with the oracle.
-#
 #       NUMERIC::test_42: `::method "test_42"` is the only method in its
 #       neighbourhood with no `return` before its trailing
 #       `dig: Return digits()`, so the extracted program falls into that
@@ -33,31 +21,4 @@
 #       C++ oracle exits 3 on the same program, so this is the extraction and
 #       not a divergence.
 #
-#       CATCH::test_code_error*, CATCH::test_code_failure and
-#       FINALLY::test_catch_code_error_ignored: the bodies call the group's
-#       ::routines raiseErrorRc and raiseFailureRc, which the extracted
-#       program does not carry; the C++ oracle raises 43.1 on the same call,
-#       so this is agreement with the oracle.
-#
-#       RAISE::test_RAISE_RETURN_result_signal_on and ...EXIT...: the bodies
-#       call the group's ::routines raisableConditions and signalOnResult,
-#       which the extracted program does not carry; the C++ oracle raises 43.1
-#       on the same call, so this is agreement with the oracle.
-#
-CALL::test_literal	RAISED
-CALL::test_expression	RAISED
-CALL::test_on_name	RAISED
-CATCH::test_code_error	RAISED
-CATCH::test_code_error_call_on	RAISED
-CATCH::test_code_error_negative	RAISED
-CATCH::test_code_error_not_caught	RAISED
-CATCH::test_code_error_numeric	RAISED
-CATCH::test_code_error_string	RAISED
-CATCH::test_code_error_variable_routine	RAISED
-CATCH::test_code_error_variable_unset	RAISED
-CATCH::test_code_error_variable_value	RAISED
-CATCH::test_code_failure	RAISED
 NUMERIC::test_42	RAISED
-FINALLY::test_catch_code_error_ignored	RAISED
-RAISE::test_RAISE_EXIT_result_signal_on	RAISED
-RAISE::test_RAISE_RETURN_result_signal_on	RAISED

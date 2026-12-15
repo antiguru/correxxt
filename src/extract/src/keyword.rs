@@ -25,9 +25,10 @@ pub struct KeywordBody {
     pub group: String,
     pub method: String,
     /// The method's own source, verbatim, with every `self~assertSame`
-    /// replaced by its `SAY`. Comments are **kept** -- see `rewrite_body`
-    /// for the measurement that says removing one changes what the code
-    /// around it means.
+    /// replaced by its `SAY`, followed by every `::routine` of its group (see
+    /// [`group_routines`]). Comments are **kept** -- see `rewrite_body` for
+    /// the measurement that says removing one changes what the code around
+    /// it means.
     pub program: String,
     /// How many `self~assertSame` calls this program checks -- statically,
     /// as written. A loop can execute one of them many times.
@@ -163,6 +164,7 @@ pub(crate) fn is_symbol_char(c: char) -> bool {
 pub fn extract_keyword(group: &str, source: &str) -> KeywordExtraction {
     let mut out = KeywordExtraction::default();
     let mut accounted = 0usize;
+    let routines = group_routines(source);
 
     for method in crate::extract(source) {
         let raw = count_assert_same(&method.body);
@@ -194,7 +196,7 @@ pub fn extract_keyword(group: &str, source: &str) -> KeywordExtraction {
             Ok((program, assertions)) => out.bodies.push(KeywordBody {
                 group: group.to_string(),
                 method: method.name,
-                program,
+                program: program + &routines,
                 assertions,
             }),
             Err((reason, detail)) => out.blocked.push(BlockedBody {
@@ -220,6 +222,94 @@ pub fn extract_keyword(group: &str, source: &str) -> KeywordExtraction {
     }
 
     out
+}
+
+/// Every `::routine` directive of `source` with the lines that follow it up
+/// to the next directive, verbatim and in file order, so a lifted body can
+/// still call the routines its group defines. In the group file they sit in
+/// the same package as the method; a body run alone without them raises
+/// 43.1 on its first call to one. `::resource` data is skipped: a
+/// `::routine` written inside it is data, not a directive
+/// (`r[dir.resource.section]`), and the data runs up to the first line that
+/// starts with the end delimiter (`r[dir.resource.delimiter]`).
+pub fn group_routines(source: &str) -> String {
+    let mut out = String::new();
+    let mut in_routine = false;
+    let mut resource_end: Option<String> = None;
+    for line in source.lines() {
+        if let Some(end) = &resource_end {
+            if line.starts_with(end.as_str()) {
+                resource_end = None;
+            }
+            continue;
+        }
+        let lower = line.trim_start().to_ascii_lowercase();
+        if lower.starts_with("::") {
+            in_routine = lower.starts_with("::routine")
+                && !lower["::routine".len()..]
+                    .chars()
+                    .next()
+                    .is_some_and(is_symbol_char);
+            if lower.starts_with("::resource") {
+                resource_end = Some(resource_delimiter(line.trim_start()));
+            }
+        }
+        if in_routine {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// The end delimiter a `::resource` directive line names: the string or
+/// symbol after its `END` keyword, or `::END` when it names none. A symbol
+/// delimiter matches only in upper case (`r[dir.resource.delimiter]`).
+///
+/// The directive is read as tokens: `::resource`, the name (a string, or a
+/// symbol up to whitespace or `;`), then `END` in any case after any
+/// whitespace. A name that contains the word `end` is still only a name.
+fn resource_delimiter(directive: &str) -> String {
+    let rest = directive["::resource".len()..].trim_start();
+    let after_name = match rest.chars().next() {
+        Some(quote @ ('"' | '\'')) => string_end(rest, quote),
+        _ => rest
+            .find(|c: char| c.is_whitespace() || c == ';')
+            .unwrap_or(rest.len()),
+    };
+    let rest = rest[after_name..].trim_start();
+    let keyword_len = rest
+        .find(|c: char| c.is_whitespace() || c == ';')
+        .unwrap_or(rest.len());
+    if !rest[..keyword_len].eq_ignore_ascii_case("end") {
+        return "::END".to_string();
+    }
+    let rest = rest[keyword_len..].trim_start();
+    match rest.chars().next() {
+        Some(quote @ ('"' | '\'')) => rest[1..string_end(rest, quote) - 1]
+            .replace(&format!("{quote}{quote}"), &quote.to_string()),
+        _ => rest
+            .split(|c: char| c.is_whitespace() || c == ';')
+            .next()
+            .unwrap_or("")
+            .to_ascii_uppercase(),
+    }
+}
+
+/// The byte offset just past the string that `text` starts with, whose
+/// opening character is `quote`; a doubled `quote` inside it stands for one
+/// quote character. An unterminated string runs to the end of `text`.
+fn string_end(text: &str, quote: char) -> usize {
+    let mut chars = text.char_indices().skip(1).peekable();
+    while let Some((at, c)) = chars.next() {
+        if c != quote {
+            continue;
+        }
+        if chars.next_if(|&(_, next)| next == quote).is_none() {
+            return at + 1;
+        }
+    }
+    text.len()
 }
 
 /// Rewrites a method body into a standalone program, or says why it cannot
