@@ -133,7 +133,7 @@ call value "OOSOCKETS_TEST_LOOKUP_DELAY", 1063, "ENVIRONMENT"
 m = oo:Network~start("resolve", "localhost")
 call SysSleep 0.2
 t = time("e")
-say oo:Network~canonicalName("127.1") oo:Network~localHostName \== ""
+say oo:Network~canonicalName("127.1") (oo:Network~localHostName \== "")
 say "at once:" (time("e") - t < 0.5)
 say m~result~items > 0
 ::requires "oosockets.cls" namespace oo
@@ -141,4 +141,22 @@ say m~result~items > 0
 rc> 0
 out> 127.0.0.1 1
 out> at once: 1
+out> 1
+
+# an activity whose lookup is answered first goes on first, whatever lookup
+# another activity that began after it still waits for
+program
+call value "OOSOCKETS_TEST_LOOKUP_DELAY", 300, "ENVIRONMENT"
+t = time("e")
+a = oo:Network~start("resolve", "localhost")
+call SysSleep 0.1
+call value "OOSOCKETS_TEST_LOOKUP_DELAY", 3000, "ENVIRONMENT"
+b = oo:Network~start("resolve", "localhost")
+call SysSleep 0.1
+say (a~result~items > 0) "first:" (time("e") - t < 1.5)
+say b~result~items > 0
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1 first: 1
 out> 1
