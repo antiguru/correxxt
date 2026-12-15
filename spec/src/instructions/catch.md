@@ -545,6 +545,54 @@ nostring an Object
 x an Object
 ```
 
+r[instr.catch.options]
+A CATCH clause that matches the ERROR or FAILURE of a command takes it before
+`::OPTIONS ERROR SYNTAX` or `::OPTIONS FAILURE SYNTAX` can make a SYNTAX error
+of it, as a trap for the condition would: the clause catches the condition as
+itself, with `RC` the command's return code. A clause whose code does not
+match leaves the option to act. A FAILURE that no clause or trap takes becomes
+an ERROR as [the fallback rule](r:cond.error.fallback) says, unless
+`::OPTIONS FAILURE SYNTAX` makes a SYNTAX error of it first, and a CATCH ERROR
+then takes that ERROR.
+
+```rexx
+do
+  address system 'exit 3'
+catch error
+  say 'error' rc
+end
+do
+  address system 'exit 4'
+catch error 5
+  say 'not this one'
+catch syntax
+  say 'syntax' condition('o')~code
+end
+do
+  address nosuchenv 'echo x'
+catch error
+  say 'as' condition('c')
+end
+.commandhandler~register('RAISER', .raiser~new)
+do
+  address raiser 'x'
+catch error
+  say 'handler' rc
+end
+::options error syntax
+::class raiser subclass commandhandler
+::method command
+  use arg command, context
+  context~raiseError(7)
+```
+
+```output
+error 3
+syntax 98.970
+as ERROR
+handler 7
+```
+
 ## What the clause sees
 
 r[instr.catch.information]

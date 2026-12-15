@@ -1493,9 +1493,15 @@ impl Interp {
         //
         // A handler's `LOSTDIGITS`, `NOSTRING` and `NOTREADY` escalate here
         // too, under their own `::OPTIONS`; `NOVALUE` has none.
+        //
+        // A CATCH clause that takes the condition answers it, so it is not
+        // escalated here and goes on to be raised as itself below.
         match &outcome.condition {
             Some(held) => {
-                if held.name != b"NOVALUE" && self.condition_raises_syntax(&held.name) {
+                if held.name != b"NOVALUE"
+                    && self.condition_raises_syntax(&held.name)
+                    && !self.handler_condition_caught(held, &held.name)
+                {
                     return Err(self.handler_escalation(held, &held.name));
                 }
             }
@@ -1504,7 +1510,13 @@ impl Interp {
                     && self.condition_raises_syntax(condition.as_bytes())
                 {
                     let rc = outcome.rc.to_string().into_bytes();
-                    return Err(escalated(condition.as_bytes(), command, &rc).into());
+                    let code = match &outcome.supplied {
+                        Some(supplied) => supplied.text.as_slice(),
+                        None => rc.as_slice(),
+                    };
+                    if !self.caught_by_catch(condition.as_bytes(), Some(code)) {
+                        return Err(escalated(condition.as_bytes(), command, &rc).into());
+                    }
                 }
             }
         }
@@ -1574,6 +1586,31 @@ impl Interp {
         }
     }
 
+    /// Whether an active CATCH clause takes `condition` raised with the return
+    /// code `code`. The `::OPTIONS` that makes a SYNTAX error of a condition
+    /// acts only on one that nothing answers (`r[dir.options.condition]`), and
+    /// a CATCH clause that matches it answers it ahead of any trap
+    /// (`r[instr.catch.precedence]`).
+    fn caught_by_catch(&self, condition: &[u8], code: Option<&[u8]>) -> bool {
+        let code = match code {
+            Some(text) => crate::ir::drive::RaisedCode::Text(text),
+            None => crate::ir::drive::RaisedCode::None,
+        };
+        self.trap_or_catch_for(condition, code)
+            .is_some_and(|trap| trap.catch)
+    }
+
+    /// [`Interp::caught_by_catch`] for a handler's condition raised as
+    /// `name`: an `ERROR` or `FAILURE` carries the code
+    /// [`Interp::raise_handler_condition`] gives it.
+    fn handler_condition_caught(&self, held: &HandlerCondition, name: &[u8]) -> bool {
+        let code = match held.rc.or(held.result) {
+            Some(result) if matches!(name, b"ERROR" | b"FAILURE") => self.plain_code_text(result),
+            _ => None,
+        };
+        self.caught_by_catch(name, code.as_deref())
+    }
+
     /// The `SYNTAX` error the `::OPTIONS` for `condition` makes of a
     /// handler's condition: its description and, for `ERROR` and `FAILURE`
     /// alone, its `RESULT` as the `RC` substitution.
@@ -1607,7 +1644,10 @@ impl Interp {
         // re-raise of an untrapped `FAILURE` re-enters here as `ERROR`, the
         // second `ERROR SYNTAX` test.
         let command_status = matches!(name, b"ERROR" | b"FAILURE");
-        if command_status && self.condition_raises_syntax(name) {
+        if command_status
+            && self.condition_raises_syntax(name)
+            && !self.handler_condition_caught(held, name)
+        {
             return Err(self.handler_escalation(held, name));
         }
         // The `RC` of the condition object the handler raised it from comes
@@ -1693,15 +1733,18 @@ impl Interp {
         // on error` armed runs the handler and exits 0. The reraise below
         // re-enters here, which is the second check after a FAILURE becomes an
         // ERROR.
-        if self.condition_raises_syntax(condition.as_bytes()) {
-            return Err(
-                escalated(condition.as_bytes(), command, &rc.to_string().into_bytes()).into(),
-            );
-        }
+        // A CATCH clause that takes the condition answers it first.
         let code = match supplied {
             Some(supplied) => supplied.text.clone(),
             None => rc.to_string().into_bytes(),
         };
+        if self.condition_raises_syntax(condition.as_bytes())
+            && !self.caught_by_catch(condition.as_bytes(), Some(&code))
+        {
+            return Err(
+                escalated(condition.as_bytes(), command, &rc.to_string().into_bytes()).into(),
+            );
+        }
         // One `Raised` for both branches. `result` beside `rc` is what parts
         // a command's condition from every other: measured, its directory
         // carries `RESULT` under `SIGNAL ON` and under `CALL ON` alike, where
