@@ -1,6 +1,7 @@
 ---
 element: "Network"
 kind: class
+deviations: [222]
 ---
 
 # Network and NetworkInterface
@@ -17,7 +18,9 @@ only what holds on every one.
 r[oosockets.network.resolve]
 `resolve(host [, timeout])` returns an array of the host's addresses as
 strings, each once, IPv6 and IPv4 in the order the resolver gives them, and an
-address as the only item for an address. A host that is not found raises
+address as the only item for an address. A host that is the null string raises
+`SYNTAX 88.908` ([the deviation rule](r:oosockets.network.deviation.222)). A
+host that is not found raises
 `SYNTAX 48.3` with the error name the resolver gives, `EAI_NONAME` for a name
 no name server knows. The host is required (`93.901`), and arguments past the
 timeout raise `93.902`.
@@ -185,4 +188,23 @@ syntax: say condition("o")~additional[2]
 
 ```output
 ETIMEDOUT
+```
+
+## Deviations
+
+r[oosockets.network.deviation.222]
+`resolve` raises `SYNTAX 88.908` for a host that is the null string, as every
+method of the package does for an empty host. ooRexx looks the null string up
+and raises `SYNTAX 48.3`, so that the example below prints `48.3` there
+([Deviation 222](../deviations.md)).
+
+```rexx
+signal on syntax
+say .Network~resolve("")
+syntax: say condition("o")~code
+::requires "oosockets.cls"
+```
+
+```output
+88.908
 ```

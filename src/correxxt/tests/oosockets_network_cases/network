@@ -3,6 +3,7 @@
 # spec: oosockets.index.timeouts.halt oosockets.index.timeouts.expired
 # spec: oosockets.index.timeouts.limit oosockets.index.errors.syntax oosockets.index.errors.codes
 # spec: oosockets.index.lookups oosockets.index.timeouts.activities
+# spec: oosockets.index.errors.what
 # The Network class's names and interfaces, run as programs
 # (`r[oosockets.network.resolve]` and the rules cited above). Output that depends on the machine is reduced to
 # what holds on every machine.
@@ -159,4 +160,23 @@ say b~result~items > 0
 ----
 rc> 0
 out> 1 first: 1
+out> 1
+
+# a native method that waits while it holds its object's guard keeps it: a
+# guarded method of the same object runs once the wait has ended
+program
+call value "OOSOCKETS_TEST_LOOKUP_DELAY", 400, "ENVIRONMENT"
+o = .Guarded~new
+t = time("e")
+m = o~start("ask", "localhost")
+call SysSleep 0.1
+say o~other "after the wait:" (time("e") - t >= 0.35)
+say m~result~items > 0
+::class Guarded
+::method ask external "LIBRARY oosockets Network_resolve"
+::method other
+  return "other"
+----
+rc> 0
+out> other after the wait: 1
 out> 1

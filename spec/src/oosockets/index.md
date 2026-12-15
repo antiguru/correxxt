@@ -166,8 +166,17 @@ for such an argument (error 88 or 93).
 r[oosockets.index.errors.codes]
 The code is `48.4` for every failure of the TLS and DTLS classes, a failure of
 the socket underneath included, and `48.3` for a failure of any other class.
-The message names what failed and, in parentheses, the hosts and port it was
-for; its wording is not specified ([the text rule](r:conv.error.text)).
+The message is the code's own text with the first item of `ADDITIONAL` in it;
+the code's text is not specified ([the text rule](r:conv.error.text)).
+
+r[oosockets.index.errors.what]
+The first item of `ADDITIONAL` is what failed, in plain words, then the hosts
+and the port it was for in parentheses, separated by a comma and a blank, the
+port after the word `port`: `connection refused (localhost, port 8888)`,
+`unknown host (no-such-host.invalid, port 80)`, `timed out (example.org)`,
+`name not found (x)`. These words are the same on every system. Where the
+system's reason says more than they do, it follows them after a colon and a
+blank, and the words after the colon are not specified.
 
 r[oosockets.index.errors.additional]
 The condition's `ADDITIONAL` is an array of five strings: what failed with the
