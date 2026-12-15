@@ -265,25 +265,51 @@ pub fn group_routines(source: &str) -> String {
 /// The end delimiter a `::resource` directive line names: the string or
 /// symbol after its `END` keyword, or `::END` when it names none. A symbol
 /// delimiter matches only in upper case (`r[dir.resource.delimiter]`).
+///
+/// The directive is read as tokens: `::resource`, the name (a string, or a
+/// symbol up to whitespace or `;`), then `END` in any case after any
+/// whitespace. A name that contains the word `end` is still only a name.
 fn resource_delimiter(directive: &str) -> String {
-    let clause = directive.split(';').next().unwrap_or("");
-    let lower = clause.to_ascii_lowercase();
-    let after_end = lower
-        .match_indices(" end ")
-        .next()
-        .map(|(at, _)| clause[at + " end ".len()..].trim_start());
-    match after_end {
-        Some(rest) if rest.starts_with(['"', '\'']) => {
-            let quote = rest.chars().next().expect("starts with a quote");
-            rest[1..].split(quote).next().unwrap_or("").to_string()
-        }
-        Some(rest) => rest
-            .split_whitespace()
+    let rest = directive["::resource".len()..].trim_start();
+    let after_name = match rest.chars().next() {
+        Some(quote @ ('"' | '\'')) => string_end(rest, quote),
+        _ => rest
+            .find(|c: char| c.is_whitespace() || c == ';')
+            .unwrap_or(rest.len()),
+    };
+    let rest = rest[after_name..].trim_start();
+    let keyword_len = rest
+        .find(|c: char| c.is_whitespace() || c == ';')
+        .unwrap_or(rest.len());
+    if !rest[..keyword_len].eq_ignore_ascii_case("end") {
+        return "::END".to_string();
+    }
+    let rest = rest[keyword_len..].trim_start();
+    match rest.chars().next() {
+        Some(quote @ ('"' | '\'')) => rest[1..string_end(rest, quote) - 1]
+            .replace(&format!("{quote}{quote}"), &quote.to_string()),
+        _ => rest
+            .split(|c: char| c.is_whitespace() || c == ';')
             .next()
             .unwrap_or("")
             .to_ascii_uppercase(),
-        None => "::END".to_string(),
     }
+}
+
+/// The byte offset just past the string that `text` starts with, whose
+/// opening character is `quote`; a doubled `quote` inside it stands for one
+/// quote character. An unterminated string runs to the end of `text`.
+fn string_end(text: &str, quote: char) -> usize {
+    let mut chars = text.char_indices().skip(1).peekable();
+    while let Some((at, c)) = chars.next() {
+        if c != quote {
+            continue;
+        }
+        if chars.next_if(|&(_, next)| next == quote).is_none() {
+            return at + 1;
+        }
+    }
+    text.len()
 }
 
 /// Rewrites a method body into a standalone program, or says why it cannot

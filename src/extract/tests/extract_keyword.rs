@@ -755,3 +755,27 @@ fn a_routine_inside_resource_data_is_not_carried() {
         "::routine kept\n   return 1\n"
     );
 }
+
+/// The `END` keyword of a `::resource` directive may follow the name after
+/// any whitespace, a tab included.
+#[test]
+fn a_resource_end_keyword_may_follow_any_whitespace() {
+    let source = "::resource c\tend q\n::routine in_c\nQ\n\
+                  ::routine kept\n   return 1\n";
+    assert_eq!(
+        correxxt_extract::keyword::group_routines(source),
+        "::routine kept\n   return 1\n"
+    );
+}
+
+/// A quoted resource name that contains the word `end` is only a name; the
+/// data runs to the default `::END`.
+#[test]
+fn a_resource_name_containing_end_is_not_the_end_keyword() {
+    let source = "::resource \"x end y\"\n::routine in_x\n::END\n\
+                  ::routine kept\n   return 1\n";
+    assert_eq!(
+        correxxt_extract::keyword::group_routines(source),
+        "::routine kept\n   return 1\n"
+    );
+}
