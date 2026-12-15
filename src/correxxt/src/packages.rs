@@ -47,6 +47,10 @@ static SHIPPED: &[Shipped] = &[
         name: "smtp.cls",
         source: include_bytes!("../packages/smtp.cls"),
     },
+    Shipped {
+        name: "oosockets.cls",
+        source: include_bytes!("../packages/oosockets.cls"),
+    },
 ];
 
 /// The shipped package a `::REQUIRES` of `name` finds: its file name, or that

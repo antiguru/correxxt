@@ -1,0 +1,283 @@
+---
+element: "oosockets"
+kind: chapter
+---
+
+# The ooSockets package
+
+The package `oosockets.cls` gives a program sockets as objects: TCP and UDP
+sockets, servers, and the names, addresses and interfaces of the machine. This
+page holds what all its classes share: how the package is made available, how
+hosts and addresses are written and shown, how a failure is raised, and how a
+wait for the network is limited and interrupted. [The Network page](network.md)
+holds the class that looks up names and lists the interfaces. Every example on
+these pages works on the machine itself, without a network.
+
+## Availability
+
+r[oosockets.index.available]
+The classes are not preloaded. A program makes them available with
+`::requires "oosockets.cls"`, which every installation provides; the package's
+public classes are then found as any required package's are, and with a
+`namespace` on the directive also by that namespace's name. Before that, a name
+such as `.Network` is the string it spells.
+
+```rexx
+say .Network
+call run
+exit
+run: procedure
+  say .network~canonicalName("127.0.0.1")
+  say oo:Network~canonicalName("::1")
+  return
+::requires "oosockets.cls" namespace oo
+```
+
+```output
+The NETWORK class
+127.0.0.1
+::1
+```
+
+r[oosockets.index.arguments.string]
+A host or an address is taken as the argument's string value: an object that
+is not a string is sent `STRING`, and what it returns is the host, so that
+`.nil` stands for the name `The NIL object`.
+
+```rexx
+say .Network~canonicalName(.Home~new)
+::class Home
+::method string
+  return "127.0.0.1"
+::requires "oosockets.cls"
+```
+
+```output
+127.0.0.1
+```
+
+## Hosts and addresses
+
+r[oosockets.index.hosts]
+A host is a name to be looked up, such as `localhost`, or an address, IPv4 or
+IPv6; an IPv6 address is written without brackets. A name may stand for
+several addresses, IPv6 and IPv4. An address is never looked up: it is its own
+answer at once, whatever the timeout. A host that is the null string raises
+`SYNTAX 88.908`. A name not in ASCII must be given in its ASCII form
+(`xn--...`); it is not converted.
+
+```rexx
+say .Network~resolve("127.0.0.1", 0)~items .Network~resolve("::1", 0)[1]
+signal on syntax
+say .Network~canonicalName("")
+syntax: say condition("o")~code
+::requires "oosockets.cls"
+```
+
+```output
+1 ::1
+88.908
+```
+
+r[oosockets.index.addresses.forms]
+A text is an IPv4 address in every form the system's numbers-and-dots notation
+takes: one to four parts separated by dots, each decimal, octal with a leading
+`0`, or hexadecimal with a leading `0x` or `0X`, the last part filling the bytes
+that remain. It is an IPv6 address in the notation of RFC 4291, with an
+optional zone after a `%`. Any other text is a name, among them a text with a
+blank before or after it, `[::1]`, and `1.2.3.256`.
+
+```rexx
+do host over .array~of("127.1", "0x7f.1", "0177.0.0.1", "2130706433", "10.1.2")
+  say host "->" .Network~canonicalName(host, 0)
+end
+signal on syntax
+say .Network~canonicalName("1.2.3.256", 0)
+syntax: say condition("o")~additional[2]
+::requires "oosockets.cls"
+```
+
+```output
+127.1 -> 127.0.0.1
+0x7f.1 -> 127.0.0.1
+0177.0.0.1 -> 127.0.0.1
+2130706433 -> 127.0.0.1
+10.1.2 -> 10.1.0.2
+ETIMEDOUT
+```
+
+r[oosockets.index.addresses.shown]
+An address the package returns is shown in one form: IPv4 as four decimal
+numbers, IPv6 in its short form, in lower case, with the longest run of two
+or more zero groups written `::`.
+
+```rexx
+say .Network~canonicalName("FE80:0:0:0:0:0:0:A")
+say .Network~canonicalName("2001:db8:0:0:1:0:0:1")
+::requires "oosockets.cls"
+```
+
+```output
+fe80::a
+2001:db8::1:0:0:1
+```
+
+r[oosockets.index.addresses.mapped]
+An IPv4-mapped IPv6 address (`::ffff:` and an IPv4 address) is shown as the
+IPv4 address it maps.
+
+```rexx
+say .Network~canonicalName("::ffff:127.0.0.1") .Network~resolve("::FFFF:7f00:1")[1]
+::requires "oosockets.cls"
+```
+
+```output
+127.0.0.1 127.0.0.1
+```
+
+r[oosockets.index.hosts.zones]
+The zone of an IPv6 address says which interface it is on. A zone may be the
+number of an interface, for any IPv6 address, or the name of one, for a
+link-local or an interface-local or link-local multicast address; any other
+zone makes the text a name. An address is shown with its zone as the name of
+its interface where the zone is the number of one, and as the number where it
+is not.
+
+```rexx
+say .Network~canonicalName("fe80::1%999999")
+::requires "oosockets.cls"
+```
+
+```output
+fe80::1%999999
+```
+
+> Ports, and how a socket's own and its peer's address and port are shown, are
+> specified with the socket classes.
+
+## Errors
+
+r[oosockets.index.errors.syntax]
+A failure of the network or of the system, such as a host that is not found
+or a lookup that runs out of time, raises a `SYNTAX` condition of error 48.
+An argument the package does not take raises the condition any method raises
+for such an argument (error 88 or 93).
+
+r[oosockets.index.errors.codes]
+The code is `48.4` for every failure of the TLS and DTLS classes, a failure of
+the socket underneath included, and `48.3` for a failure of any other class.
+The message names what failed and, in parentheses, the hosts and port it was
+for; its wording is not specified ([the text rule](r:conv.error.text)).
+
+r[oosockets.index.errors.additional]
+The condition's `ADDITIONAL` is an array of five strings: what failed with the
+hosts and port in parentheses, as the message has it; the system's name for
+the error, such as `ECONNREFUSED` or `EAI_NONAME`, or `ETIMEDOUT` for a timeout
+the package's own; the system's number for it, `0` where it has none; the
+system's text for it, the null string where it has none; and where it failed,
+`SOCKET`, `TLS` or `DNS`.
+
+```rexx
+signal on syntax
+say .Network~resolve("localhost", 0)
+syntax:
+c = condition("o")
+say c~code
+do item over c~additional
+  say "["item"]"
+end
+::requires "oosockets.cls"
+```
+
+```output
+48.3
+[timed out (localhost)]
+[ETIMEDOUT]
+[0]
+[]
+[SOCKET]
+```
+
+## Lookups
+
+r[oosockets.index.lookups]
+A name is looked up by the system's resolver, off the activity that asked: the
+activity waits for the answer as for any wait for the network, and the
+package's other activities run meanwhile. A lookup whose caller stops waiting,
+because its time ran out or a halt came, is given up but not stopped: it ends
+on its own.
+
+r[oosockets.index.lookups.join]
+The same question asked while a lookup of it is under way waits for that
+lookup's answer, and asked within a second of the answer gets that answer at
+once, a failure as well. A question is what is asked (the addresses of a name,
+its canonical name, the name of an address) and of what. The environment
+variable `OOSOCKETS_TEST_LOOKUP_DELAY`, which is for the package's own tests,
+holds up each lookup by its milliseconds; a question asked under another value
+of it is another question.
+
+r[oosockets.index.lookups.limit]
+At most 64 lookups are under way at a time, given up or not. A lookup beyond
+them is refused at once with `SYNTAX 48.3`, whose `ADDITIONAL` names the
+refusal (`too many lookups under way (64)`) and whose error name is
+`EAI_AGAIN`, the name of a failure that may succeed later.
+
+## Timeouts, activities and HALT
+
+r[oosockets.index.timeouts.argument]
+A timeout is `.nil`, for no limit, or a number of seconds that is not
+negative; fractions are allowed. A timeout that is omitted is `.nil`. One that
+is not a number raises `SYNTAX 88.917`, and a negative one `SYNTAX 88.925`.
+
+```rexx
+do t over .array~of("soon", -1, "1e1", 0.5)
+  do
+    say .Network~resolve("::1", t)[1]
+  catch c = syntax
+    say c~code
+  end
+end
+::requires "oosockets.cls"
+```
+
+```output
+88.917
+88.925
+::1
+::1
+```
+
+r[oosockets.index.timeouts.limit]
+A method's timeout limits all the waiting it does for the network, from the
+call on. A timeout of 0 takes only what is at hand: an address, or an answer
+the [join rule](r:oosockets.index.lookups.join) gives again.
+
+r[oosockets.index.timeouts.expired]
+A method whose timeout runs out raises `SYNTAX 48.3` with `timed out` and the
+hosts as what failed, the error name `ETIMEDOUT`, the number `0` and no text;
+the methods that the socket pages say return `.nil` or raise `NOTREADY` instead
+do so.
+
+```rexx
+call value "OOSOCKETS_TEST_LOOKUP_DELAY", 3000, "ENVIRONMENT"
+t = time("e")
+signal on syntax
+say .Network~canonicalName("localhost", 0.2)
+syntax:
+c = condition("o")
+say c~additional[1] c~additional[2] (time("e") - t < 2)
+::requires "oosockets.cls"
+```
+
+```output
+timed out (localhost) ETIMEDOUT 1
+```
+
+r[oosockets.index.timeouts.activities]
+A method that waits for the network makes only the activity that called it
+wait; the other activities run on, and may call the package meanwhile.
+
+r[oosockets.index.timeouts.halt]
+A halt ends a wait for the network at once, a halt of the activity's message by
+`Message~halt` as well as a halt of the program, and the `HALT` condition is
+then raised at the call that waited.

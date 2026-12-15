@@ -31,6 +31,7 @@ pub fn prefix_for(relative: &Path) -> Option<String> {
         "rexxutil" => "util",
         "rxmath" => "rxmath",
         "rxsock" => "rxsock",
+        "oosockets" => "oosockets",
         "rxunixsys" => "rxunixsys",
         "environment" => "env",
         "concurrency" => "conc",

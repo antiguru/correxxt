@@ -4170,10 +4170,18 @@ impl Interp {
                 _ => None,
             }
         };
-        match record {
-            Some(record) => request_halt(record, description, false, false) != Some(false),
-            None => true,
+        let Some(record) = record else {
+            return true;
+        };
+        let queued = request_halt(record, description, false, false);
+        // A wait of the `oosockets` library ends on any halt
+        // (`r[oosockets.index.timeouts.halt]`), this one included; every other
+        // park sees it at its next clause.
+        #[cfg(any(unix, windows))]
+        if queued == Some(true) && crate::builtin::rxsock::waits_externally(record) {
+            self.wake_for_halt(target);
         }
+        queued != Some(false)
     }
 
     /// Records the running activity as `message`'s sender, which

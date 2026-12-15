@@ -1,0 +1,21 @@
+//! The `oosockets` library, run in Rust: the natives of `oosockets.cls`
+//! (`docs/design/extensions.md`, `r[oosockets.index.available]`).
+//!
+//! The package's documented methods are native methods of this library,
+//! bound by `::METHOD ... EXTERNAL` directives, so nothing the package uses
+//! privately is a method or class a program can see. The shared layer the
+//! socket classes build on:
+//!
+//! - [`address`]: hosts, addresses, ports and service names, and how
+//!   addresses are shown.
+//! - [`error`]: the `SYNTAX` 48.3 and 48.4 conditions and their `ADDITIONAL`.
+//! - [`wait`]: waits that park only the calling activity, over the `rxsock`
+//!   reactor, and the timeout arguments that limit them.
+//! - [`lookup`]: the lookup engine every name goes through.
+//! - [`network`]: the `Network` class's methods for names and interfaces.
+
+pub(crate) mod address;
+pub(crate) mod error;
+pub(crate) mod lookup;
+pub(crate) mod network;
+pub(crate) mod wait;
