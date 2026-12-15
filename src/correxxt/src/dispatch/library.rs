@@ -660,16 +660,27 @@ impl Interp {
 
     /// The baton as the running activity's native call in the native frame
     /// `frame` vacates it, recorded ([`Interp::push_vacancy`]) until
-    /// [`Interp::pop_vacancy`]. The first thread that recalls the baton from
-    /// elsewhere while it is vacated starts a pool thread to serve it
-    /// ([`crate::island::wait_served`]). A call nobody calls back from
-    /// elsewhere starts none.
+    /// [`Interp::pop_vacancy`]. Where another activity is alive, a pool
+    /// thread is handed the vacancy as the call starts and runs the other
+    /// activities until it returns, so that a call that blocks does not stop
+    /// them (`r[native.threads.blocking]`), unless a thread serves a vacancy
+    /// below already ([`Interp::serves_vacancy_at_once`]). Otherwise the first
+    /// thread that recalls the baton from elsewhere while it is vacated
+    /// starts one ([`crate::island::wait_served`]), and a call nobody calls
+    /// back from elsewhere starts none. The eager start costs each such call
+    /// a thread handover, which a server started on a timer would spare a
+    /// call that returns quickly (#1693).
     ///
     /// The interpreter is reached through the answer only, until it drops:
     /// its root pointer is derived last, from this borrow.
     pub(crate) fn vacated(&mut self, frame: u64) -> Vacated {
+        let server = match self.serves_vacancy_at_once() {
+            true => self.start_vacancy_server(),
+            false => None,
+        };
         self.push_vacancy(frame);
         Vacated {
+            server,
             baton: Arc::clone(&self.baton),
             inbox: self.timer.inbox(),
             activity: self.running_activity(),
@@ -1001,19 +1012,33 @@ impl Interp {
     /// this interpreter meanwhile. A deterministic switch mode keeps the
     /// baton, as it does for every native call.
     pub(crate) fn wait_vacated(&mut self, wait: impl FnOnce()) {
-        self.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
+        self.wait_vacated_holding(&[], wait);
+    }
+
+    /// [`Interp::wait_vacated`], with the objects in `held` rooted as the
+    /// arguments of the wait's native frame until it returns: objects its
+    /// caller uses once `wait` has run, which the other activities' collections
+    /// meanwhile must not free. Answers what `wait` answers.
+    pub(crate) fn wait_vacated_holding<R>(
+        &mut self,
+        held: &[Option<ObjRef>],
+        wait: impl FnOnce() -> R,
+    ) -> R {
+        self.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", held, None);
         pin_enter!(self, crate::pinning::PinKind::NativeApiCallback);
-        if self.switch.is_none() {
+        let answer = if self.switch.is_none() {
             let frame = self.native_token();
             let vacated = self.vacated(frame);
-            vacated.around(wait);
+            let answer = vacated.around(wait);
             drop(vacated);
             self.pop_vacancy(frame);
+            answer
         } else {
-            wait();
-        }
+            wait()
+        };
         let _ = self.pop_native_frame();
         pin_leave!(self);
+        answer
     }
 
     /// What a native call answers once its frame is off the stack: the value,
@@ -1937,6 +1962,9 @@ impl<'p> Recalling<'p> {
 /// taken, and recalls the baton from the thread serving the vacancy where one
 /// does, as a pool thread recalls it for a callback of its call.
 pub(crate) struct Vacated {
+    /// The pool thread the vacancy is handed to as the call starts, which
+    /// runs the other activities until it returns.
+    server: Option<std::thread::ThreadId>,
     baton: Arc<InterpBaton>,
     inbox: Arc<Inbox<Posted>>,
     activity: ActivityId,
@@ -1992,7 +2020,10 @@ impl Vacated {
     /// it is free, else once the thread it was handed to has seen the call
     /// return and given it back.
     pub(crate) fn around<R>(&self, call: impl FnOnce() -> R) -> R {
-        let depth = self.baton.vacate(self.own);
+        let depth = match self.server {
+            Some(server) => self.baton.vacate_to(self.own, server),
+            None => self.baton.vacate(self.own),
+        };
         self.depth.set(Some(depth));
         let answer = call();
         if !self.baton.reclaim_free(depth) {

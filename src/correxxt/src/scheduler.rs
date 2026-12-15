@@ -2945,6 +2945,21 @@ impl Interp {
         }
     }
 
+    /// Whether a native call about to vacate the baton has a pool thread
+    /// serve its vacancy from the start: where another activity is alive,
+    /// and no thread serves a vacancy below it already. A call nested in a
+    /// served one, through a callback, runs within that one's service, so a
+    /// callback recursion does not start a thread a level. A server started
+    /// only once a call has run for a while is #1693.
+    pub(crate) fn serves_vacancy_at_once(&self) -> bool {
+        self.others_live()
+            && !self
+                .activities
+                .vacancies
+                .iter()
+                .any(|vacancy| vacancy.served)
+    }
+
     /// Whether an activity other than the running one is alive.
     pub(crate) fn others_live(&self) -> bool {
         self.activities.idle.len() - 1 > self.activities.free.len()

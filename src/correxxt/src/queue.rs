@@ -206,6 +206,13 @@ impl Interp {
         rxapi_client::session_handle()
     }
 
+    /// `request`'s status from the service, asked through [`Interp::api_request`]. A queue
+    /// operation holds no object across its request: the queue methods' receivers and
+    /// arguments are rooted by the sends that run them, and its answer is made after.
+    fn remote_status(&mut self, request: Request) -> u64 {
+        self.api_request(&[], || call_status(request))
+    }
+
     /// `RexxAddQueue(name, line, lifo)`.
     pub(crate) fn queue_add(&mut self, name: &[u8], line: Vec<u8>, lifo: bool) -> u64 {
         if self.queue_is_local(name) {
@@ -215,7 +222,7 @@ impl Interp {
             }
             return OK;
         }
-        call_status(Request::AddQueue {
+        self.remote_status(Request::AddQueue {
             session: Self::session(),
             name: Some(name.to_vec()),
             data: line,
@@ -234,7 +241,7 @@ impl Interp {
             name: Some(name.to_vec()),
             wait: NO_WAIT,
         };
-        match rxapi_client::client()?.call(request)? {
+        match self.api_request(&[], || rxapi_client::client()?.call(request))? {
             Reply::Pulled {
                 item: Some(item), ..
             } => Ok(item.data),
@@ -243,7 +250,7 @@ impl Interp {
     }
 
     /// `RexxQueryQueue(name)`'s count, 0 on any failure.
-    pub(crate) fn queue_count(&self, name: &[u8]) -> u64 {
+    pub(crate) fn queue_count(&mut self, name: &[u8]) -> u64 {
         if self.queue_is_local(name) {
             return u64::cast_from(self.queue.len());
         }
@@ -251,7 +258,9 @@ impl Interp {
             session: Self::session(),
             name: Some(name.to_vec()),
         };
-        match rxapi_client::client().and_then(|client| client.call(request)) {
+        match self.api_request(&[], || {
+            rxapi_client::client().and_then(|client| client.call(request))
+        }) {
             Ok(Reply::QueueCount {
                 count: Some(count), ..
             }) => count,
@@ -265,14 +274,14 @@ impl Interp {
             self.queue.lines.clear();
             return OK;
         }
-        call_status(Request::ClearQueue {
+        self.remote_status(Request::ClearQueue {
             session: Self::session(),
             name: Some(name.to_vec()),
         })
     }
 
     /// `RexxCreateQueue` into a buffer of `MAX_QUEUE_NAME_LENGTH + 1`: the name, or the code.
-    pub(crate) fn queue_create(&self, requested: Option<&[u8]>) -> Result<Vec<u8>, u64> {
+    pub(crate) fn queue_create(&mut self, requested: Option<&[u8]>) -> Result<Vec<u8>, u64> {
         if requested.is_some_and(is_session) {
             return Err(QUEUE_BAD_NAME);
         }
@@ -281,7 +290,7 @@ impl Interp {
             requested: requested.map(<[u8]>::to_vec),
             size: NAME_BUFFER,
         };
-        match rxapi_client::client()?.call(request)? {
+        match self.api_request(&[], || rxapi_client::client()?.call(request))? {
             Reply::QueueCreated {
                 status: OK,
                 name: Some(name),
@@ -292,31 +301,31 @@ impl Interp {
     }
 
     /// `RexxOpenQueue(name)`.
-    pub(crate) fn queue_open(&self, name: &[u8]) -> u64 {
+    pub(crate) fn queue_open(&mut self, name: &[u8]) -> u64 {
         if is_session(name) {
             return OK;
         }
-        call_status(Request::OpenQueue {
+        self.remote_status(Request::OpenQueue {
             name: Some(name.to_vec()),
         })
     }
 
     /// `RexxQueueExists(name)`.
-    pub(crate) fn queue_exists(&self, name: &[u8]) -> u64 {
+    pub(crate) fn queue_exists(&mut self, name: &[u8]) -> u64 {
         if is_session(name) {
             return OK;
         }
-        call_status(Request::QueueExists {
+        self.remote_status(Request::QueueExists {
             name: Some(name.to_vec()),
         })
     }
 
     /// `RexxDeleteQueue(name)`.
-    pub(crate) fn queue_delete(&self, name: &[u8]) -> u64 {
+    pub(crate) fn queue_delete(&mut self, name: &[u8]) -> u64 {
         if is_session(name) {
             return QUEUE_BAD_NAME;
         }
-        call_status(Request::DeleteQueue {
+        self.remote_status(Request::DeleteQueue {
             name: Some(name.to_vec()),
         })
     }
@@ -377,25 +386,30 @@ impl Interp {
                 false => self.queue_pull(&wait.name).ok(),
             };
         };
-        let client = rxapi_client::client().ok()?;
-        if halted {
-            client.cancel(&remote.token);
-        }
-        let line = match remote.take() {
-            Ok(Reply::Pulled {
-                item: Some(item), ..
-            }) => item.data,
-            _ => return None,
-        };
-        if !halted {
-            return Some(line);
-        }
-        // A line the service will not take back is the wait's answer after all, rather than
-        // lost.
-        if add_to_session(client, Some(wait.name), line.clone(), LIFO) != OK {
-            return Some(line);
-        }
-        None
+        // The cancelled pull's answer and the line put back are waits for the service, asked
+        // through `Interp::api_request`.
+        let name = wait.name;
+        self.api_request(&[], move || {
+            let client = rxapi_client::client().ok()?;
+            if halted {
+                client.cancel(&remote.token);
+            }
+            let line = match remote.take() {
+                Ok(Reply::Pulled {
+                    item: Some(item), ..
+                }) => item.data,
+                _ => return None,
+            };
+            if !halted {
+                return Some(line);
+            }
+            // A line the service will not take back is the wait's answer after all, rather
+            // than lost.
+            if add_to_session(client, Some(name), line.clone(), LIFO) != OK {
+                return Some(line);
+            }
+            None
+        })
     }
 
     /// Makes the session queue reachable from a child about to start: this process connects,
@@ -404,7 +418,11 @@ impl Interp {
     /// the child gets no handle; a queue holding lines raises 48.1, as any queue operation does.
     pub(crate) fn share_session_queue(&mut self) -> Result<(), Failure> {
         if self.queue.sharing == Sharing::Local {
-            match rxapi_client::client() {
+            // Connecting, which may start the service, is asked through `Interp::api_request`.
+            // The lines then move on the baton: an activity that ran while they were in
+            // transit would find the session queue missing lines that are in neither place.
+            let connected = self.api_request(&[], rxapi_client::client);
+            match connected {
                 Ok(client) => {
                     // A line the service refuses raises 48.1, and that line and the ones after
                     // it stay here. The lines before it have already moved to the service, but

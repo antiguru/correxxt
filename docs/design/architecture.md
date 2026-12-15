@@ -156,9 +156,13 @@ table, not guessed.
   native library has loaded or an outside host runs the program; after that it goes on, as
   **Waits nothing can end** says.
 * **External calls give up the baton.** Outside the simulation mode, a call into an external
-  library, or a classic handler, that runs on its activity's thread runs with the baton vacated. The
-  first thread that calls back from elsewhere meanwhile starts a pool thread, which runs the
-  scheduler until the call returns. A call nobody calls back from starts none, so a program with one
+  library, or a classic handler, that runs on its activity's thread runs with the baton vacated.
+  So does every wait for an answer of the API service where another activity is alive
+  (`Interp::api_request`), except the move of the session queue's lines to the service as a command
+  starts, which stays on the baton so that no other activity sees the queue half moved. Where
+  another activity is alive as the call starts, a pool thread is handed the vacancy at once and runs
+  the scheduler until the call returns. Otherwise the first thread that calls back from elsewhere
+  meanwhile starts one, and a call nobody calls back from starts none, so a program with one
   activity pays nothing. System exit handlers and the libraries built into the interpreter run on
   the baton.
 * **Attached activities.** A callback through an attached thread's context recalls the baton. The

@@ -545,6 +545,40 @@ fn a_native_call_only_another_activity_can_end_is_refused_after_its_bound() {
     );
 }
 
+/// Main waits in a read of ooRexx's `oosockets.cls` (its native library, in
+/// the build's `lib`) under `INTERPRET`, which pins it, so the call runs with
+/// the baton vacated rather than leaving its driver. The line comes from a
+/// started activity, which only a thread that runs the other activities
+/// during the call lets send it; the read's timeout bounds the run where
+/// nothing does.
+// spec: native.threads.blocking
+#[test]
+fn a_pinned_external_call_runs_the_other_activities_while_it_waits() {
+    let classes = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../build/bin/oosockets.cls")
+        .canonicalize()
+        .expect("checkout-local build/bin missing: run python3 scripts/test_preflight.py");
+    let source = format!(
+        "srv = oo:TCPServerSocket~new(0, '127.0.0.1')\n\
+         t = .peer~new~start('SERVE', srv)\n\
+         s = oo:TCPSocket~new('127.0.0.1', srv~localPort)\n\
+         s~readTimeout = 10\n\
+         interpret 'line = s~lineIn'\n\
+         say 'read' line 'peer' t~result\n\
+         s~close; srv~close\n\
+         ::requires '{}' namespace oo\n\
+         ::class peer\n::method serve\n  use arg srv\n  c = srv~accept\n  \
+         c~lineOut('sent')\n  c~close\n  return 'served'\n",
+        classes.display()
+    );
+    let began = std::time::Instant::now();
+    let run = counted(&source, false, bounded());
+    let took = began.elapsed();
+    assert_eq!(run.outcome.exit_code, 0, "{}", run.stderr());
+    assert_eq!(run.stdout(), "read sent peer served\n");
+    assert!(took < std::time::Duration::from_secs(5), "took {took:?}");
+}
+
 /// The same server and client over this crate's Rust `rxsock`: its accept
 /// parks its activity rather than blocking the baton, so in the simulation
 /// mode too main connects and the run ends normally

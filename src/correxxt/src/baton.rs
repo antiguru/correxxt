@@ -324,6 +324,21 @@ impl<L: Copy> Baton<L> {
     ///
     /// If this thread does not hold it.
     pub(crate) fn vacate(&self, lent: L) -> usize {
+        self.vacate_handing(lent, None)
+    }
+
+    /// [`Baton::vacate`], with the vacancy handed to the thread `to` at once,
+    /// which holds the baton by it as by a lend, as though it had claimed it
+    /// and [`Baton::hand_vacancy`] had handed it there.
+    ///
+    /// # Panics
+    ///
+    /// If this thread does not hold it.
+    pub(crate) fn vacate_to(&self, lent: L, to: thread::ThreadId) -> usize {
+        self.vacate_handing(lent, Some(to))
+    }
+
+    fn vacate_handing(&self, lent: L, to: Option<thread::ThreadId>) -> usize {
         let me = me().1;
         let mut state = lock(&self.state);
         assert_eq!(
@@ -334,12 +349,12 @@ impl<L: Copy> Baton<L> {
         let depth = state.lends.len();
         state.lends.push(Lend {
             lender: me,
-            lendee: None,
+            lendee: to,
             lent,
             vacancy: true,
             claimed: false,
         });
-        self.set_holder(&mut state, None);
+        self.set_holder(&mut state, to);
         self.notify(state);
         depth
     }

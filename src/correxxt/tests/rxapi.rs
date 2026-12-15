@@ -205,6 +205,123 @@ fn a_killed_daemon_gives_a_clean_error() {
     assert_eq!(output.status.code(), Some(0));
 }
 
+/// While a call's resolution waits for the service to say whether the name is a macro, the
+/// other activities run: with the daemon stopped for two seconds, a started activity stamps the
+/// time during the wait.
+// spec: native.threads.blocking
+#[test]
+fn other_activities_run_while_a_call_waits_for_the_service() {
+    let service = Service::new();
+    let output = service.run(
+        "numeric digits 20\n\
+         'true'\n\
+         .local~go = .true; .local~stamps = .array~new\n\
+         t = .beater~new~start('beat')\n\
+         'kill -STOP $(cat \"$REXX_API_DIR\"/rxapi.*.lock)'\n\
+         '(sleep 2; kill -CONT $(cat \"$REXX_API_DIR\"/rxapi.*.lock)) >/dev/null 2>&1 &'\n\
+         t0 = time('F')\n\
+         call tryExternal\n\
+         t1 = time('F')\n\
+         .local~go = .false\n\
+         t~result\n\
+         inside = 0\n\
+         do s over .stamps\n\
+           if s > t0 + 500000, s < t1 - 500000 then inside = inside + 1\n\
+         end\n\
+         say 'stalled' (t1 - t0 >= 1500000) 'ran' (inside > 0)\n\
+         exit\n\
+         tryExternal:\n\
+           signal on syntax name notFound\n\
+           call NoSuchRoutineAskedOfTheService\n\
+         notFound:\n\
+           return\n\
+         ::class beater\n\
+         ::method beat\n\
+           do while .go\n\
+             .stamps~append(time('F'))\n\
+             call SysSleep 0.05\n\
+           end\n",
+    );
+    assert_eq!(stdout(&output), "stalled 1 ran 1\n", "{}", stderr(&output));
+    assert_eq!(output.status.code(), Some(0));
+}
+
+/// Runs `request` twice, the second time with the daemon stopped for two seconds, while a
+/// started activity stamps the time, after `setup` has run. The first run leaves each call site
+/// its resolution, so the second asks the service only what `request` itself asks. Answers
+/// whether the second run waited for the daemon and whether the activity ran meanwhile.
+fn stall_with_a_beater(setup: &str, request: &str) -> String {
+    let service = Service::new();
+    let output = service.run(&format!(
+        "numeric digits 20\n\
+         'true'\n\
+         {setup}\n\
+         .local~go = .true; .local~stamps = .array~new\n\
+         t = .beater~new~start('beat')\n\
+         do i = 1 to 2\n\
+           if i = 2 then do\n\
+             'kill -STOP $(cat \"$REXX_API_DIR\"/rxapi.*.lock)'\n\
+             '(sleep 2; kill -CONT $(cat \"$REXX_API_DIR\"/rxapi.*.lock)) >/dev/null 2>&1 &'\n\
+             t0 = time('F')\n\
+           end\n\
+           {request}\n\
+         end\n\
+         t1 = time('F')\n\
+         .local~go = .false\n\
+         t~result\n\
+         inside = 0\n\
+         do s over .stamps\n\
+           if s > t0 + 500000, s < t1 - 500000 then inside = inside + 1\n\
+         end\n\
+         say 'stalled' (t1 - t0 >= 1500000) 'ran' (inside > 0)\n\
+         exit\n\
+         ::class beater\n\
+         ::method beat\n\
+           do while .go\n\
+             .stamps~append(time('F'))\n\
+             call SysSleep 0.05\n\
+           end\n",
+    ));
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    stdout(&output)
+}
+
+/// Other activities run while a queue operation waits for the service.
+// spec: native.threads.blocking
+#[test]
+fn other_activities_run_while_a_queue_operation_waits_for_the_service() {
+    let answer = stall_with_a_beater("q = .RexxQueue~new(.RexxQueue~create)", "q~queue('line')");
+    assert_eq!(answer, "stalled 1 ran 1\n");
+}
+
+/// Other activities run while a registration query waits for the service.
+// spec: native.threads.blocking
+#[test]
+fn other_activities_run_while_a_registration_query_waits_for_the_service() {
+    let answer = stall_with_a_beater("nop", "call RxFuncQuery 'NoSuchFunctionAskedOfTheService'");
+    assert_eq!(answer, "stalled 1 ran 1\n");
+}
+
+/// Other activities run while a macrospace routine waits for the service.
+// spec: native.threads.blocking
+#[test]
+fn other_activities_run_while_a_macrospace_routine_waits_for_the_service() {
+    let answer = stall_with_a_beater("nop", "call SysQueryRexxMacro 'NOSUCHMACRO'");
+    assert_eq!(answer, "stalled 1 ran 1\n");
+}
+
+/// Other activities run while a macro's call waits for the service to hand over its image.
+// spec: native.threads.blocking
+#[test]
+fn other_activities_run_while_a_macro_call_waits_for_its_image() {
+    let answer = stall_with_a_beater(
+        "call lineout 'macro.rex', 'return 1'; call lineout 'macro.rex'\n\
+         call SysAddRexxMacro 'STALLMACRO', 'macro.rex'",
+        "call StallMacro",
+    );
+    assert_eq!(answer, "stalled 1 ran 1\n");
+}
+
 /// Review Focus 3: a halt ends a wait on an empty external queue, and the queue still works.
 #[test]
 fn a_halt_ends_a_queue_wait_and_leaves_the_queue_usable() {

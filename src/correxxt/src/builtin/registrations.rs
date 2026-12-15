@@ -63,10 +63,12 @@ pub(crate) fn rxfuncadd(
         LibraryLoad::Version => return Err(Raised::library_version(&module).into()),
         LibraryLoad::Missing => {}
     }
-    let made = register_function(&upper, &module, &procedure);
+    // The service is asked through `Interp::api_request`; the arguments wait
+    // rooted in the value buffer.
+    let made = interp.api_request(&[], || register_function(&upper, &module, &procedure));
     let resolved = interp.resolve_classic_function(&upper);
     if !resolved && made {
-        drop_function(&upper);
+        interp.api_request(&[], || drop_function(&upper));
     }
     interp.routines_changed();
     Ok(boolean(interp, !resolved))
@@ -121,10 +123,12 @@ pub(crate) fn rxfuncquery(
     {
         return Ok(boolean(interp, false));
     }
-    let status = registry_status(Request::QueryRegistration {
-        registry: Registry::Function,
-        name: upper,
-        library: Vec::new(),
+    let status = interp.api_request(&[], || {
+        registry_status(Request::QueryRegistration {
+            registry: Registry::Function,
+            name: upper,
+            library: Vec::new(),
+        })
     });
     Ok(boolean(interp, status != OK))
 }
@@ -139,13 +143,15 @@ pub(crate) fn rxfuncdrop(
     interp.classic_functions.remove(&upper);
     interp.routines_changed();
     if capi::registered_entry(Registry::Function, &upper).is_some() {
-        let status = capi::deregister(Registry::Function, &upper, None);
+        let status = interp.api_request(&[], || capi::deregister(Registry::Function, &upper, None));
         return Ok(boolean(interp, status != OK));
     }
-    let status = registry_status(Request::Deregister {
-        registry: Registry::Function,
-        name: upper,
-        library: Vec::new(),
+    let status = interp.api_request(&[], || {
+        registry_status(Request::Deregister {
+            registry: Registry::Function,
+            name: upper,
+            library: Vec::new(),
+        })
     });
     Ok(boolean(interp, status != OK))
 }

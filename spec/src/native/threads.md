@@ -56,6 +56,16 @@ rc 0
 posted
 ```
 
+r[native.threads.blocking]
+While a routine or method of a native library that is not built in runs, the
+program's other activities run, also where the call is made inside a nested
+construct, such as `INTERPRET` or a program that a `CALL` runs. They run as
+well while the interpreter waits for an answer from the API service: to an
+operation on an external data queue, a registration, a macrospace routine, or
+the search for and the call of a macro. The tests of this rule need a call that
+blocks until another activity acts, or an API service that does not answer, so
+they run outside this page.
+
 r[native.threads.attach.deviation.178]
 While a message that an attached thread sends runs, the activity that was
 running when it arrived makes no progress in Rexx clauses ([Deviation

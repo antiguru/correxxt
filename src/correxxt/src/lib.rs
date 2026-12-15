@@ -3011,7 +3011,12 @@ impl Interp {
         arguments: Vec<Option<ObjRef>>,
         call_type: CallType,
     ) -> Result<Option<ObjRef>, Failure> {
-        let Some(image) = crate::builtin::rexxutil::macros::macro_image(name) else {
+        // The arguments are rooted through the request: once it has answered,
+        // the call context below is the first place that roots them.
+        let image = self.api_request(&arguments, || {
+            crate::builtin::rexxutil::macros::macro_image(name)
+        });
+        let Some(image) = image else {
             return Err(Raised::routine_not_found(name).into());
         };
         self.enter_program_text(name, name, image, arguments, call_type)

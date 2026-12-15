@@ -117,6 +117,10 @@ fn load(name: &[u8], instore: Option<Instore>) -> Result<Loaded, (Vec<u8>, i32)>
             text: source,
             image_wanted: true,
         }),
+        // Asked before the run's interpreter exists, so no activity of it waits
+        // on the request. A native call of another interpreter that starts this
+        // run has left that interpreter's baton wherever another of its
+        // activities is alive (`r[native.threads.blocking]`).
         Instore {
             source: None,
             image: None,
