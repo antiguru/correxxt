@@ -143,6 +143,16 @@ Run `bash scripts/conformance_summary_tests.sh` under the same memory
 cap as the interpreter tests. Set `REXX` to select a specific built
 interpreter.
 
+The `conformance` job of `.github/workflows/gate.yml` renders the summary
+wherever that workflow runs either gate, whatever the gates concluded. It
+passes the gate job's standard error, which that job keeps as the `gate-log`
+artifact, as `--corpus-log` when it holds a strict shard report, and the
+suite gate's `tests.tsv` as `--suite-report` when the suite job wrote one.
+The summary goes to the job summary and, rendered as a one-page mdBook with
+its Markdown source, to the `conformance` artifact. A run on main publishes
+that page to the documentation site's `conformance/` directory, which the
+README links.
+
 ## The BSF4ooRexx suite
 
 The `bsf4oorexx` CI job runs `scripts/run-bsf4oorexx.sh`: it exports BSF4ooRexx from its svn

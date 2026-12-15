@@ -2,7 +2,8 @@ name: "Gate"
 # The workspace in gate mode (`REXX_CORPUS_GATE=1`), which compares against the oracle where
 # the regular tiers only run correxxt. Too long for every pull request, so it runs nightly on
 # main, on a change to the pinned ooRexx or its build script, on a pull request labelled `gate`,
-# and by hand. The `suite` job runs the ooTest suite gate (`REXX_SUITE_GATE=1`) beside it.
+# and by hand. The `suite` job runs the ooTest suite gate (`REXX_SUITE_GATE=1`) beside it, and
+# the `conformance` job writes the conformance summary from what the two recorded.
 on:
   schedule:
     - cron: "17 3 * * *"
@@ -137,9 +138,21 @@ jobs:
         # The API tests start `rxapi`, which `cargo test` does not build.
         run: cargo build --locked --workspace --bins
       - name: Cargo test in gate mode
+        # Standard error goes to the log as well, for the conformance summary: the differential
+        # corpus writes each shard's report there.
         env:
           REXX_CORPUS_GATE: "1"
-        run: cargo test --locked --workspace --no-fail-fast
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/gate-log"
+          { cargo test --locked --workspace --no-fail-fast 2>&1 1>&3 \
+              | tee "$RUNNER_TEMP/gate-log/stderr.log"; } 3>&1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gate-log
+          path: ${{ runner.temp }}/gate-log/
+          if-no-files-found: ignore
 
   # The ooTest suite gate (`tests/suite.rs`, `docs/design/testing.md`): every ooTest group on
   # ooRexx and on correxxt, judged against the row files. A job of its own beside the gate, so
@@ -208,3 +221,111 @@ jobs:
           name: suite-gate
           path: target/suite/
           if-no-files-found: ignore
+
+  # The conformance summary (`scripts/conformance_summary.rex`, `docs/design/testing.md`): the
+  # tracked inventories at this commit, with the differential corpus reports of the gate's log and
+  # the suite gate's per-test record where this run has them. It runs where either gate was to
+  # run, whatever the gates concluded, and writes the summary to the job summary and, rendered as
+  # a page, to the `conformance` artifact.
+  conformance:
+    name: conformance summary
+    needs: [decide, gate, suite]
+    if: always() && (needs.decide.outputs.run == 'true' || needs.decide.outputs.suite == 'true')
+    runs-on: ubuntu-26.04
+    env:
+      MDBOOK_VERSION: "0.4.40"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: false
+      - uses: actions/download-artifact@v8
+        # Absent when the gate job ended before it wrote its log; not looked for at all when
+        # the gate was skipped.
+        if: needs.gate.result != 'skipped'
+        continue-on-error: true
+        with:
+          name: gate-log
+          path: ${{ runner.temp }}/gate-log
+      - uses: actions/download-artifact@v8
+        # Absent when the suite gate did not run or ended before it wrote its record.
+        continue-on-error: true
+        with:
+          name: suite-gate
+          path: ${{ runner.temp }}/suite
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache-key: conformance
+      - name: Build the interpreter
+        run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
+      - name: Write the summary
+        # A log without a strict shard report (a gate that ended before the corpus ran) is left
+        # out, so the summary says no corpus log was supplied rather than failing.
+        run: |
+          args=(--run-commit "$(git rev-parse HEAD)")
+          log="$RUNNER_TEMP/gate-log/stderr.log"
+          if [ -f "$log" ] && grep -q '^correxxt differential corpus report -- ' "$log"; then
+            args+=(--corpus-log "$log")
+          fi
+          if [ -f "$RUNNER_TEMP/suite/tests.tsv" ]; then
+            args+=(--suite-report "$RUNNER_TEMP/suite/tests.tsv")
+          fi
+          mkdir -m 700 "$RUNNER_TEMP/api"
+          ulimit -v 8388608
+          REXX_API_DIR="$RUNNER_TEMP/api" target/debug/rexx scripts/conformance_summary.rex \
+            "${args[@]}" > "$RUNNER_TEMP/conformance.md"
+          cat "$RUNNER_TEMP/conformance.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Install mdBook
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -sSL "https://github.com/rust-lang/mdBook/releases/download/v${MDBOOK_VERSION}/mdbook-v${MDBOOK_VERSION}-x86_64-unknown-linux-gnu.tar.gz" \
+            | tar -xz -C "$HOME/.local/bin"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Render the page
+        # A one-page book, so the page looks like the specification beside it. The Markdown
+        # source is published with it.
+        run: |
+          book="$RUNNER_TEMP/book"
+          mkdir -p "$book/src"
+          cp "$RUNNER_TEMP/conformance.md" "$book/src/index.md"
+          printf '# Summary\n\n[Conformance](index.md)\n' > "$book/src/SUMMARY.md"
+          printf '[book]\ntitle = "correxxt conformance"\n\n[output.html]\nno-section-label = true\n' \
+            > "$book/book.toml"
+          mdbook build "$book" -d "$RUNNER_TEMP/site"
+          cp "$RUNNER_TEMP/conformance.md" "$RUNNER_TEMP/site/conformance.md"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: conformance
+          path: ${{ runner.temp }}/site/
+
+  # A run on main publishes the summary into the documentation site's `conformance/` directory,
+  # beside the specification. A job of its own, so the token that can write the site never runs
+  # code a pull request changed. It shares `deploy-docs` with `deploy-spec.yml`, whose deploy
+  # starts from the published site and so keeps the directory, so neither overwrites the other's
+  # push with an older copy.
+  publish-conformance:
+    name: publish the conformance summary
+    needs: conformance
+    # `always()` is needed: a job's default `success()` covers every job upstream of it, not
+    # only its direct `needs`, so a failed `gate` or `suite` would skip the publish although
+    # `conformance` ran and succeeded.
+    if: always() && needs.conformance.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    concurrency:
+      group: deploy-docs
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: conformance
+          path: ${{ runner.temp }}/site
+      - uses: peaceiris/actions-gh-pages@v4
+        # The page's file names are the same on every run, so keeping the directory's files
+        # leaves nothing stale behind that a link reaches.
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: ${{ runner.temp }}/site
+          destination_dir: conformance
+          keep_files: true

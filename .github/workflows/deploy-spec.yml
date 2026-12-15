@@ -11,7 +11,8 @@ name: "Deploy documentation"
 # `api/` directory; the book's version picker reads `spec/versions.json`.
 # `spec/index.html` and `api/index.html` redirect to that document's newest
 # tag, or to `main/` while it has none. Other documents get their own top-level
-# directory beside these.
+# directory beside these: the gate workflow publishes the conformance summary to
+# `conformance/` (`gate.yml`), and the site root links it once it is there.
 on:
   push:
     branches:
@@ -120,6 +121,10 @@ jobs:
           redirect "$site/spec/index.html" "The correxxt Language Specification" "$(latest spec)"
           redirect "$site/api/index.html" "correxxt API documentation" "$(latest api)"
           # The site root lists the documents.
+          conformance=
+          if [ -f "$site/conformance/index.html" ]; then
+            conformance='<li><a href="conformance/">Conformance summary against the pinned ooRexx</a></li>'
+          fi
           cat > "$site/index.html" <<EOF
           <!doctype html>
           <meta charset="utf-8">
@@ -127,6 +132,7 @@ jobs:
           <ul>
           <li><a href="spec/">The correxxt Language Specification</a></li>
           <li><a href="api/">correxxt API documentation</a></li>
+          $conformance
           </ul>
           EOF
           touch "$site/.nojekyll"
