@@ -236,7 +236,9 @@ jobs:
         with:
           submodules: false
       - uses: actions/download-artifact@v8
-        # Absent when the gate job ended before it wrote its log.
+        # Absent when the gate job ended before it wrote its log; not looked for at all when
+        # the gate was skipped.
+        if: needs.gate.result != 'skipped'
         continue-on-error: true
         with:
           name: gate-log
@@ -300,7 +302,10 @@ jobs:
   publish-conformance:
     name: publish the conformance summary
     needs: conformance
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # `always()` is needed: a job's default `success()` covers every job upstream of it, not
+    # only its direct `needs`, so a failed `gate` or `suite` would skip the publish although
+    # `conformance` ran and succeeded.
+    if: always() && needs.conformance.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     permissions:
       contents: write
