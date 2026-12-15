@@ -579,6 +579,15 @@ do
 catch error
   say 'handler' rc
 end
+do
+  call inner
+catch error
+  say 'caller' rc
+end
+exit
+inner: procedure
+  address system 'exit 3'
+  return
 ::options error syntax
 ::class raiser subclass commandhandler
 ::method command
@@ -591,6 +600,7 @@ error 3
 syntax 98.970
 as ERROR
 handler 7
+caller 3
 ```
 
 ## What the clause sees

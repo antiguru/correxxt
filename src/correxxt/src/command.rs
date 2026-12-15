@@ -1604,11 +1604,18 @@ impl Interp {
     /// `name`: an `ERROR` or `FAILURE` carries the code
     /// [`Interp::raise_handler_condition`] gives it.
     fn handler_condition_caught(&self, held: &HandlerCondition, name: &[u8]) -> bool {
-        let code = match held.rc.or(held.result) {
+        let code = self.handler_code_text(held, name);
+        self.caught_by_catch(name, code.as_deref())
+    }
+
+    /// The code a CATCH clause compares for a handler's condition raised as
+    /// `name` (`r[instr.catch.code]`): the `RC` entry, else the `RESULT`, of
+    /// an `ERROR` or `FAILURE` alone.
+    fn handler_code_text(&self, held: &HandlerCondition, name: &[u8]) -> Option<Vec<u8>> {
+        match held.rc.or(held.result) {
             Some(result) if matches!(name, b"ERROR" | b"FAILURE") => self.plain_code_text(result),
             _ => None,
-        };
-        self.caught_by_catch(name, code.as_deref())
+        }
     }
 
     /// The `SYNTAX` error the `::OPTIONS` for `condition` makes of a
@@ -1644,9 +1651,22 @@ impl Interp {
         // re-raise of an untrapped `FAILURE` re-enters here as `ERROR`, the
         // second `ERROR SYNTAX` test.
         let command_status = matches!(name, b"ERROR" | b"FAILURE");
+        // The code a CATCH clause compares, carried on the condition so that
+        // the clause this decision finds is the one that takes it
+        // (`r[instr.catch.code]`); `pending_rc` still gives the condition
+        // and `RC` the object itself.
+        let rc_text = self.handler_code_text(held, name);
+        let raised = Raised {
+            description: held.description.clone(),
+            rc: rc_text,
+            ..Raised::condition(std::borrow::Cow::Owned(
+                String::from_utf8_lossy(name).into_owned(),
+            ))
+        };
+        let trap = self.trap_or_catch_for(name, crate::ir::drive::RaisedCode::of(&raised));
         if command_status
             && self.condition_raises_syntax(name)
-            && !self.handler_condition_caught(held, name)
+            && !trap.as_ref().is_some_and(|trap| trap.catch)
         {
             return Err(self.handler_escalation(held, name));
         }
@@ -1659,22 +1679,7 @@ impl Interp {
             None => None,
         };
         let description = held.description_is_nil.then_some(ObjRef::NIL);
-        // The code a CATCH clause compares, carried on the condition so that
-        // the clause this decision finds is the one that takes it
-        // (`r[instr.catch.code]`); `pending_rc` still gives the condition
-        // and `RC` the object itself.
-        let rc_text = match code {
-            Some(result) if command_status => self.plain_code_text(result),
-            _ => None,
-        };
-        let raised = Raised {
-            description: held.description.clone(),
-            rc: rc_text,
-            ..Raised::condition(std::borrow::Cow::Owned(
-                String::from_utf8_lossy(name).into_owned(),
-            ))
-        };
-        match self.trap_or_catch_for(name, crate::ir::drive::RaisedCode::of(&raised)) {
+        match trap {
             Some(trap) if trap.call => {
                 self.activity.pending_rc = rc;
                 self.activity.pending_entries = held.entries;
