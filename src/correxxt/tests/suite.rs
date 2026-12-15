@@ -376,17 +376,39 @@ pub fn crate_bin(run: &Path) -> PathBuf {
     bin
 }
 
-/// Copies the oracle `bin`'s Rexx class files (`*.cls`) into the crate
-/// side's `bin`, so a program searching `PATH` for one finds it on both sides.
+/// Copies the oracle `bin`'s Rexx class files (`*.cls`) and its directories,
+/// whole, into the crate side's `bin`, so a program searching `PATH` for one
+/// finds it on both sides. A package's own files sit in such a directory and
+/// are required by a path relative to it, as `parser.cls` requires
+/// `parser/DebugSettings.cls`.
 fn lay_class_files(bin: &Path) {
     let from = oracle_root().join("bin");
     for entry in
         fs::read_dir(&from).unwrap_or_else(|e| panic!("cannot read {}: {e}", from.display()))
     {
         let file = entry.expect("a directory entry").path();
-        if file.extension().is_some_and(|extension| extension == "cls") {
-            let to = bin.join(file.file_name().expect("a file name"));
+        let to = bin.join(file.file_name().expect("a file name"));
+        if file.is_dir() {
+            copy_tree(&file, &to);
+        } else if file.extension().is_some_and(|extension| extension == "cls") {
             fs::copy(&file, &to).unwrap_or_else(|e| panic!("cannot copy {}: {e}", file.display()));
+        }
+    }
+}
+
+/// Copies the directory `from` and everything below it to `to`.
+fn copy_tree(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap_or_else(|e| panic!("cannot create {}: {e}", to.display()));
+    for entry in
+        fs::read_dir(from).unwrap_or_else(|e| panic!("cannot read {}: {e}", from.display()))
+    {
+        let file = entry.expect("a directory entry").path();
+        let target = to.join(file.file_name().expect("a file name"));
+        if file.is_dir() {
+            copy_tree(&file, &target);
+        } else {
+            fs::copy(&file, &target)
+                .unwrap_or_else(|e| panic!("cannot copy {}: {e}", file.display()));
         }
     }
 }

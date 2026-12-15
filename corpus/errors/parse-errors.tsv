@@ -1259,6 +1259,14 @@ translation	99.951	4	do\n nop\nfinally\n signal value "X"\nend\nx: nop
 translation	99.951	4	do\n nop\nfinally\n signal (x)\nend
 translation	99.951	4	do\n nop\nfinally\n raise user x return\nend
 translation	99.951	4	do\n nop\nfinally\n raise syntax 4 exit\nend
+translation	99.951	4	do\n nop\nfinally\n raise user x return 1/\nend
+translation	99.951	4	do\n nop\nfinally\n raise user x exit exit\nend
+translation	99.951	4	do\n nop\nfinally\n raise user x return 1 return 2\nend
+translation	99.951	4	do\n nop\nfinally\n raise user x,\n  exit 1/\nend
+translation	35.1	4	do\n nop\nfinally\n return 1/\nend
+translation	35.1	4	do\n nop\nfinally\n exit 1/\nend
+translation	25.907	2	nop\nraise user x return 1/
+translation	35.1	2	nop\nraise user x exit exit
 translation	99.951	4	do\n nop\nfinally\n reply 1\nend
 translation	99.951	6	::class t\n::method m\n do\n  nop\n finally\n  reply\n end
 translation	99.951	6	::class t\n::method m\n do\n  nop\n finally\n  forward to (self)\n end
