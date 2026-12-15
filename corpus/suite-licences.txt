@@ -110,4 +110,5 @@ extensions/platform/unix/rxunixsys/SysUnix	TEST_SYSSTAT_SIZE	Environment	the tes
 extensions/platform/unix/rxunixsys/SysUnix	TEST_WORDEXP	Deviation 90	SysWordexp refuses the unquoted pathname pattern *
 utilities/rexx/rexx_command	TEST_PASSINGARGS7	Deviation 40	a child rexx's OUTPUT and ERROR merged into one array interleave by hand-over
 utilities/rxapi	TEST_RXAPI_LOCKED	Deviation 86	the test expects rxapi already running in every Rexx process and the oracle's two lock-file lines from a second rxapi
+utilities/rxapi	TEST_RXAPI_WAIT_RELEASES_KERNEL_LOCK	Deviation 86	the helper looks for rxapi as a child of rexx (pgrep -P), and the daemon is detached and no child of the program; the lock wait the test would measure is #1672
 utilities/rxqueue/rxQueue	TEST_STDERR_TO_RXQUEUE	Deviation 40	a child rexx's stdout and stderr merged into one pipe interleave by hand-over

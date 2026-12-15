@@ -175,12 +175,11 @@ pub fn crate_run_once(
         command.env("TMPDIR", temporary);
     }
     let [rxapi, _, _] = service_binaries();
+    // The run finds its service through `XDG_RUNTIME_DIR` alone, as the oracle's run and a
+    // user's do, so a test that gives its own children a runtime directory reaches their service.
     let service =
-        PrivateService::new(Side::Crate, Some(rxapi)).expect("private correxxt API service");
-    let (variable, service_dir) = service.variable();
-    command
-        .env(variable, service_dir)
-        .env("XDG_RUNTIME_DIR", service_dir);
+        PrivateService::new(Side::CrateRuntime, Some(rxapi)).expect("private correxxt API service");
+    service.configure(&mut command);
     let process = run_process(command, None, deadline + Duration::from_secs(30));
     drop(service);
     let tests = started_in_file(&marker(run));

@@ -12,7 +12,10 @@ use correxxt_rxapi::transport::{PlatformClient, service_dir};
 
 /// The status `rxapi.testGroup` sees when another instance holds the lock.
 const LOCKED: u8 = 13;
-const IDLE_GRACE: Duration = Duration::from_secs(5);
+/// How long a daemon nobody has connected to waits for a first client. A daemon started by hand
+/// outlives a few seconds of its starter's preparation, as `rxapi.testGroup`'s `TEST_BUG_1762`
+/// needs.
+const IDLE_GRACE: Duration = Duration::from_secs(30);
 
 fn say(line: &str) {
     let _ = writeln!(std::io::stdout(), "{line}");
