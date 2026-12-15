@@ -240,9 +240,10 @@ jobs:
           -E 'package(correxxt) & (binary(attached_threads) | binary(instance_identity))' --run-ignored ignored-only --profile ci
 
   # BSF4ooRexx's test suite on a release build, through its JNI library compiled against
-  # include/. The groups in ci/bsf-expected-failures.txt fail the tests listed there (#731). Any
-  # other group that does not pass fails the job, and so does a listed group that passes or fails
-  # other tests.
+  # include/. The groups in ci/bsf-expected-failures.txt fail the tests listed there (#731). A group
+  # in ci/bsf-retried-tests.txt runs again when it fails only the timing tests listed there (#1224).
+  # Any other group that does not pass fails the job, and so does a listed group that passes or
+  # fails other tests.
   bsf4oorexx:
     name: BSF4ooRexx test suite
     needs: [third-party]
