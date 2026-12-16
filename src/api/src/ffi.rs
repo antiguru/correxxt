@@ -7713,7 +7713,10 @@ mod tests {
             unsafe { (t.RequestGlobalReference)(thread, local.cast()) }
         });
         assert_eq!(refused, None);
-        assert!(host.global_handles.holds(object), "the request held nothing");
+        assert!(
+            host.global_handles.holds(object),
+            "the request held nothing"
+        );
         let ((), refused) = with_thread(&mut host, |thread, t| {
             // SAFETY: `thread` is live for the call and `global` is the
             // handle the request answered.
