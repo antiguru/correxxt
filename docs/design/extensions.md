@@ -1,14 +1,14 @@
 # Extension libraries
 
-`rxmath`, `rxregexp`, `rxunixsys` and `rxsock` are built into the interpreter as Rust internal
-packages: naming them binds to Rust before any `dlopen`, and no `.so` is involved. The Rexx
-packages that ship with them (`rxregexp.cls`, `socket.cls`, `streamsocket.cls`, `mime.cls`,
-`smtp.cls`) are written for correxxt and compiled into the interpreter
-(`src/correxxt/src/packages.rs`). A `::REQUIRES` finds one only after every search route has
-missed, so a file of that name on the search path is loaded in its place. `hostemu` and
-`orxncurses` stay C extensions, built unmodified from `third_party/ooRexx` against `include/` by
-`scripts/build-extensions.sh` and loaded through the native API. Only the upstream tier of the tests
-builds them.
+`rxmath`, `rxregexp`, `rxunixsys`, `rxsock` and `oosockets` are built into the interpreter as
+Rust internal packages: naming them binds to Rust before any `dlopen`, and no `.so` is
+involved. The Rexx packages that ship with them (`rxregexp.cls`, `socket.cls`,
+`streamsocket.cls`, `mime.cls`, `smtp.cls`, `oosockets.cls`) are written for correxxt and
+compiled into the interpreter (`src/correxxt/src/packages.rs`). A `::REQUIRES` finds one only
+after every search route has missed, so a file of that name on the search path is loaded in its
+place. `hostemu` and `orxncurses` stay C extensions, built unmodified from `third_party/ooRexx`
+against `include/` by `scripts/build-extensions.sh` and loaded through the native API. Only the
+upstream tier of the tests builds them.
 
 OS calls go through `rustix` or safe crates (`nix`, `dns-lookup`, `if-addrs`). The granted
 `unsafe` is `correxxt/src/builtin/rxsock_sys.rs` (raw socket options on a borrowed descriptor),
@@ -139,6 +139,46 @@ IPv4 only; a socket is its descriptor number.
 * `SockGetHostId` examines every interface, the last included (Deviation 217).
 * The interpreter's own descriptors sit at 1000 and above (`correxxt_rxapi::reserved`); rxsock and
   rxunixsys answer errno 9 for them, as for a closed descriptor.
+
+## oosockets
+
+The natives of `oosockets.cls`, under `src/correxxt/src/builtin/oosockets/`. The package binds
+every documented method it implements natively straight to a library method (`::METHOD ...
+EXTERNAL "LIBRARY oosockets ..."`), so no private helper is a class or method a program can
+see; `Network`'s are class methods and unguarded.
+
+* **Modules.** `address` reads hosts, addresses and ports and shows addresses (IPv4 in the
+  numbers-and-dots forms `inet_aton` takes, IPv6 with a numeric zone or an interface's name,
+  IPv4-mapped shown as IPv4). `error` builds the 48.3 and 48.4 conditions and their five
+  `ADDITIONAL` items from a `NetError`. `wait` reads timeout arguments and parks a native method.
+  `lookup` is the lookup engine. `network` holds `Network`'s methods.
+* **Wait model.** A native method that has to wait calls `wait::park` with the descriptors to
+  poll, a deadline, an `EndMark`, the one object to keep rooted (an `Array` for several), and a
+  continuation, which is handed that object back; what else it holds holds no object. The
+  activity parks unpinned through
+  rxsock's helper (the reactor, or a pool thread on Windows) as rxsock's own waits do, the call
+  answers `Entered`, and the continuation runs when the wait ends, with the `Ended` reasons:
+  `halted`, `marked` (something ended the mark: an answered lookup, a close) and `timed_out`.
+  A continuation may park again. A halt, by signal or by `Message~halt`, ends the wait at once;
+  the continuation answers and the HALT is raised at the call's clause.
+* **Lookups.** Each question (its kind, its subject and the test delay) has one entry in a
+  process-wide table: a question asked while its lookup is under way, or within a second of the
+  answer, gets that lookup. At most 64 are under way; the 65th is refused with 48.3 and
+  `EAI_AGAIN`. Under way lookups queue for a pool of at most 16 resolver threads. A thread is
+  started whenever the free ones are fewer than the queued lookups, so a lookup waits behind
+  another's resolver call only once all 16 are busy; a thread ends when the queue is empty. A job
+  starts once its test delay (`OOSOCKETS_TEST_LOOKUP_DELAY`, milliseconds, read from the
+  interpreter's environment) has passed. Each resolver thread reserves a stack and an allocator
+  arena of address space, so bounding the threads keeps lookups working under an address-space
+  limit. A resolver call that panics answers its lookup with `EAI_FAIL`. A caller that gives up
+  leaves its lookup to finish. `Network~lookupTimeout` is the interpreter's.
+* **Errors.** `error::raise(layer, &NetError, Subject)` is the one way a 48.3 or 48.4 is raised:
+  the subject renders the parenthesised hosts and port, the layer picks the code, and the TLS
+  layer reports a socket failure's place as `TLS`. Words for errno and `EAI_*` codes are the
+  package's own; a code without words of its own is `system failure` or `name lookup failed`
+  with the system's text after a colon, and the system's text is also the fourth item.
+* `interfaces` and `localAddresses` list interfaces through `getifaddrs`; on Windows they raise
+  48.3.
 
 ## Rexx packages
 

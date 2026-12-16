@@ -1,5 +1,6 @@
 //! The extension libraries this crate runs in Rust: `rxmath`, `rxregexp`,
-//! `rxsock` and `rxunixsys` (`docs/design/extensions.md`).
+//! `rxsock`, `rxunixsys`, and `oosockets`, the natives of the shipped
+//! `oosockets.cls` (`docs/design/extensions.md`).
 //!
 //! A program sees each as a shared library: [`Interp::resolve_library`] answers a
 //! library whose tables name the routines and methods with no address
@@ -127,6 +128,54 @@ static LIBRARIES: &[RustLibrary] = &[
             ("SockLoadFuncs", crate::builtin::rxsock::load_funcs),
         ],
         methods: &[],
+    },
+    // The natives of the shipped `oosockets.cls` (`crate::builtin::oosockets`).
+    #[cfg(any(unix, windows))]
+    RustLibrary {
+        name: "oosockets",
+        opened: crate::builtin::rxsock_wait::prepare,
+        routines: &[],
+        methods: &[
+            (
+                "Network_canonicalName",
+                crate::builtin::oosockets::network::canonical_name,
+            ),
+            (
+                "Network_hostName",
+                crate::builtin::oosockets::network::host_name,
+            ),
+            (
+                "Network_interfaces",
+                crate::builtin::oosockets::network::interfaces,
+            ),
+            (
+                "Network_localAddresses",
+                crate::builtin::oosockets::network::local_addresses,
+            ),
+            (
+                "Network_localHostName",
+                crate::builtin::oosockets::network::local_host_name,
+            ),
+            (
+                "Network_lookupTimeout",
+                crate::builtin::oosockets::network::lookup_timeout,
+            ),
+            (
+                "Network_setLookupTimeout",
+                crate::builtin::oosockets::network::set_lookup_timeout,
+            ),
+            (
+                "Network_resolve",
+                crate::builtin::oosockets::network::resolve,
+            ),
+            // A native only this crate's tests bind, for a wait that keeps
+            // an object (`crate::builtin::oosockets::wait::tests`).
+            #[cfg(test)]
+            (
+                "Test_keepAcrossWait",
+                crate::builtin::oosockets::wait::tests::keep_across_wait,
+            ),
+        ],
     },
     // The upstream Windows build does not ship this Unix extension.
     #[cfg(unix)]

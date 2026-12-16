@@ -29,6 +29,9 @@ pub(crate) mod registrations;
 
 #[cfg(any(unix, windows))]
 mod native_args;
+/// The `oosockets` library's natives, run in Rust.
+#[cfg(any(unix, windows))]
+pub(crate) mod oosockets;
 /// The builtins that read or move the interpreter's own platform state, and
 /// the bodies of the `REXX` package's three internal routines, which are the
 /// same kind of code reached through a different table.

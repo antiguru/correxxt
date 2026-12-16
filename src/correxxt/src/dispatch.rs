@@ -3982,12 +3982,13 @@ impl Interp {
         })
     }
 
-    /// [`Interp::park_routine_with`] for the body of a routine of a library
-    /// this crate runs in Rust (`crate::extensions`). Where nothing but the
-    /// routine's own frame pins the activity, the park is recorded for the
-    /// root driver and the routine's call answers `Entered` once the body
-    /// returns (`run_rust_routine`), so that the other activities run while
-    /// this one waits; otherwise the wait is pinned.
+    /// [`Interp::park_routine_with`] for the body of a routine or method of a
+    /// library this crate runs in Rust (`crate::extensions`). Where nothing
+    /// but the call's own frame pins the activity, and the call holds no guard
+    /// lock, the park is recorded for the root driver and the call answers
+    /// `Entered` once the body returns (`run_rust_routine`,
+    /// `run_rust_method`), so that the other activities run while this one
+    /// waits; otherwise the wait is pinned.
     #[cfg(any(unix, windows))]
     pub(crate) fn park_rust_routine(
         &mut self,
@@ -3995,7 +3996,14 @@ impl Interp {
         resume: NativeResume,
         receiver: ObjRef,
     ) -> Result<ObjRef, Failure> {
-        if self.activity.pin_depth == 1 && !self.activity.resuming {
+        if self.activity.pin_depth == 1
+            && !self.activity.resuming
+            && !self
+                .activity
+                .native_handles
+                .last()
+                .is_some_and(|frame| frame.reserved)
+        {
             self.activity.native_park = Some(Box::new(NativePark {
                 reason,
                 resume,

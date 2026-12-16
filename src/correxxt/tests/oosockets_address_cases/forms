@@ -1,0 +1,93 @@
+# spec: oosockets.index.addresses.forms oosockets.index.addresses.shown oosockets.index.hosts.zones
+# Which texts are addresses, and how each is shown (r[oosockets.index.hosts]).
+# A line of input is one text between quotes; its output line is the address
+# as shown, or "name" where the text is a host name to look up.
+
+# IPv4 in every form the system's address parser takes
+parse
+"127.0.0.1"
+"127.1"
+"0x7f.1"
+"0177.0.0.1"
+"0x7F000001"
+"2130706433"
+"4294967295"
+"10.1.2"
+"0"
+----
+127.0.0.1
+127.0.0.1
+127.0.0.1
+127.0.0.1
+127.0.0.1
+127.0.0.1
+255.255.255.255
+10.1.0.2
+0.0.0.0
+
+# not IPv4: names
+parse
+"127.0.0.1 "
+" 127.0.0.1"
+"1.2.3.256"
+"1.2.3.4."
+"1.2.3.4.5"
+"4294967296"
+"-1"
+"08.1.1.1"
+"0x"
+"1..2"
+""
+"localhost"
+----
+name
+name
+name
+name
+name
+name
+name
+name
+name
+name
+name
+name
+
+# IPv6, shown in the shortest form, IPv4-mapped as IPv4
+parse
+"::1"
+"0:0:0:0:0:0:0:1"
+"FE80::A"
+"::ffff:1.2.3.4"
+"::FFFF:7f00:1"
+"::1.2.3.4"
+"2001:db8:0:0:1:0:0:1"
+"2001:db8::"
+"::"
+----
+::1
+::1
+fe80::a
+1.2.3.4
+127.0.0.1
+::1.2.3.4
+2001:db8::1:0:0:1
+2001:db8::
+::
+
+# zones: a number for any address, shown as the number where no interface
+# has it; none on IPv4
+parse
+"fe80::1%999999"
+"::1%999999"
+"fe80::1%"
+"[::1]"
+"::1%nosuchinterface"
+"127.0.0.1%1"
+----
+fe80::1%999999
+::1%999999
+name
+name
+name
+name

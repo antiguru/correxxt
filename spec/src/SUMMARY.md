@@ -226,6 +226,8 @@
   - [StreamSocket](rxsock/streamsocket.md)
   - [mimepart and mimemultipart](rxsock/mime.md)
   - [smtpmsg and smtp](rxsock/smtp.md)
+- [The ooSockets package](oosockets/index.md)
+  - [Network and NetworkInterface](oosockets/network.md)
 - [Built-in functions](builtins/index.md)
   - [ABBREV](builtins/abbrev.md)
   - [ABS](builtins/abs.md)
