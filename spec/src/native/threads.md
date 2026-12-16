@@ -1,7 +1,7 @@
 ---
 element: "Threads and halting"
 kind: concept
-deviations: [10, 19, 166, 176, 177, 178, 230]
+deviations: [10, 19, 166, 176, 177, 178, 235]
 ---
 
 # Threads and halting
@@ -59,7 +59,7 @@ posted
 r[native.threads.blocking]
 While a routine or method of a native library that is not built in runs, the
 program's other activities run, at the latest once it has run for a scheduling
-slice ([the rule of Deviation 230](r:native.threads.blocking.deviation.230)),
+slice ([the rule of Deviation 235](r:native.threads.blocking.deviation.235)),
 also where the call is made inside a nested construct, such as `INTERPRET` or a
 program that a `CALL` runs. They run as well while the interpreter waits for an
 answer from the API service: to an operation on an external data queue, a
@@ -76,14 +76,14 @@ returns (#1704). The tests of this rule need a
 call that blocks until another activity acts, or an API service that does not
 answer, so they run outside this page.
 
-r[native.threads.blocking.deviation.230]
+r[native.threads.blocking.deviation.235]
 A call or a wait for the service that has blocked for longer than a scheduling
 slice has the other activities run on another thread meanwhile; one that
 returns within the slice runs none. Once the blocked call has returned, its
 activity goes on only when the activity running on that thread has left every
 nested construct it entered, such as INTERPRET, a method that `run` runs or an
 `UNINIT` method that a collection runs ([Deviation
-230](../deviations.md#230-a-blocked-native-call-returns-after-a-nested-construct-it-let-run)).
+235](../deviations.md#235-a-blocked-native-call-returns-after-a-nested-construct-it-let-run)).
 ooRexx lets it go on at once. The tests of this rule need a call that blocks,
 so they run outside this page.
 

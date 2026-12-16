@@ -2052,12 +2052,12 @@ of an empty host. ooRexx looks the null string up and raises `SYNTAX 48.3`,
 unknown host ([rule](r:oosockets.network.deviation.222)). Ruled by the owner
 on 2026-12-15 (#1245).
 
-## 230. A blocked native call returns after a nested construct it let run
+## 235. A blocked native call returns after a nested construct it let run
 
 While a call into a native library that is not built in, or a wait for an
 answer of the API service, has kept an activity off the interpreter for longer
 than a scheduling slice, the other activities run on another thread
-([rule](r:native.threads.blocking.deviation.230)). One that enters a nested
+([rule](r:native.threads.blocking.deviation.235)). One that enters a nested
 construct there, such as INTERPRET, a method that `run` runs or an `UNINIT`
 method that a collection runs, holds the blocked activity back once its call
 has returned, until the construct ends; a construct that waits for the blocked
