@@ -362,11 +362,11 @@ fn a_quick_vacated_call_does_not_bury_its_activity_below_an_uninit() {
     );
 }
 
-/// The leftover of a served vacancy (Deviation 222): main's pinned `NAP` outlasts a slice, so a
+/// The leftover of a served vacancy (Deviation 230): main's pinned `NAP` outlasts a slice, so a
 /// thread runs the forcer meanwhile, whose `GC('FORCE')` runs an `UNINIT` that waits for main to
 /// set a flag. Once `NAP` has returned, main goes on only when the `UNINIT` has ended, its wait
 /// for the flag having run out.
-// spec: native.threads.blocking.deviation.222
+// spec: native.threads.blocking.deviation.230
 #[test]
 fn a_blocked_vacated_call_returns_after_the_uninit_its_server_ran() {
     let ran = run(

@@ -166,7 +166,7 @@ table, not guessed.
   until the call returns; a call that returns within the slice costs no thread, and so does one made
   while a thread already serves a vacancy below it, so that callback recursion does not start a
   thread a level. A returned call whose server runs an activity inside a nested construct waits for
-  it to leave the construct (Deviation 222). Before the slice, or without another activity, the
+  it to leave the construct (Deviation 230). Before the slice, or without another activity, the
   first thread that calls back from elsewhere meanwhile starts one, and a call nobody calls back
   from starts none, so a program with one activity pays nothing. System exit handlers and the
   libraries built into the interpreter run on the baton.
