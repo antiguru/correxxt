@@ -5,13 +5,17 @@
    leave that filter and, with it, the upstream set, so this check resolves each entry against the
    list of the built test archive:
 
-       cargo nextest list --archive-file ARCHIVE --message-format oneline |
-           rexx check_standalone_filter.rex CONFIG
+       cargo nextest list --archive-file ARCHIVE --run-ignored all --message-format oneline \
+           --color never | rexx check_standalone_filter.rex CONFIG
+
+   `--run-ignored all` keeps the ignored tests in the list, and `--color never` keeps colour codes
+   out of it under CARGO_TERM_COLOR=always.
 
    A filter entry is `binary_id(=B)` (a whole binary), `(binary_id(=B) & test(=T))` (one test of a
    binary) or `test(=T)` (one test compiled into several binaries). The list must come from a
    profile without a default filter, as `default` and `ci` are. Each of its lines is a binary id
-   and a test name, separated by one space.
+   and a test name, separated by one space. A binary with no tests has no line, so an entry naming
+   a whole binary without tests is reported as missing.
 
    The check gates CI, so it fails closed: it answers 0 only once it has checked a nonzero count
    of entries and found each of them. */
@@ -50,9 +54,13 @@ failed:
   use strict arg message
   raise syntax 93.900 array (message)
 
-/* The `default-filter` of `[profile.NAME]` in the TOML file `path`, written as a multi-line
-   literal string ('''...''') or a one-line literal string ('...'). Any other spelling is
-   refused, so that the check never runs against less than the filter. */
+/* The `default-filter` of `[profile.NAME]` in the TOML file `path`, which must be written as a
+   multi-line literal string ('''...'''), the only spelling a three-line filter can have without
+   escapes. Any other spelling, a second such key or a second such table is refused, so that the
+   check never runs against less than the filter. Every key's multi-line string is skipped whole,
+   so that a line inside one is never read as a key or a table. Multi-line arrays are not
+   tracked: a line of one that starts with `[` reads as a table, which can only end the table
+   early and so fail closed. */
 ::routine defaultFilter
   use strict arg path, name
   stream = .stream~new(path)
@@ -60,47 +68,60 @@ failed:
   lines = stream~arrayIn
   stream~close
   header = '[profile.'name']'
+  inTable = .false
+  seen = .false
+  filter = .nil
   i = 1
   do while i <= lines~items
-    if lines[i]~strip == header then leave
-    i += 1
-  end
-  if i > lines~items then call fail path 'has no' header 'table'
-  do i = i + 1 to lines~items
     line = lines[i]~strip
-    if line~startsWith('[') then leave
-    if \line~startsWith('default-filter') then iterate
-    parse var line key '=' value
-    if key~strip \== 'default-filter' then iterate
-    value = value~strip
-    if value~startsWith("'''") then do
-      value = value~substr(4)
-      /* A newline right after the opening delimiter is not part of the string. */
-      text = ''
-      started = value \== ''
-      do forever
-        at = value~pos("'''")
-        if at > 0 then do
-          if value~substr(at + 3)~strip \== '' then
-            call fail 'text after the default-filter string in' path
-          return text || value~left(at - 1)
-        end
-        if started then text ||= value || '0a'x
-        started = .true
-        i += 1
-        if i > lines~items then call fail 'the default-filter string in' path 'is not closed'
-        value = lines[i]
+    i += 1
+    if line == '' | line~startsWith('#') then iterate
+    if line~startsWith('[') then do
+      inTable = line == header
+      if inTable then do
+        if seen then call fail header 'appears twice in' path
+        seen = .true
       end
+      iterate
     end
-    if value~startsWith("'") then do
-      parse var value "'" text "'" rest
-      if rest~strip \== '' | value~countStr("'") \= 2 then
-        call fail 'the default-filter string in' path 'is not one literal string'
-      return text
+    parse var line key '=' value
+    key = key~strip
+    value = value~strip
+    delimiter = ''
+    if value~startsWith("'''") | value~startsWith('"""') then delimiter = value~left(3)
+    if inTable & key == 'default-filter' then do
+      if filter \== .nil then call fail 'default-filter appears twice in' header 'in' path
+      if delimiter \== "'''" then
+        call fail 'the default-filter in' path 'is not a multi-line literal string'
     end
-    call fail 'the default-filter in' path 'is not a literal string'
+    if delimiter == '' then iterate
+    /* The string runs from after the opening delimiter to the next delimiter, a newline right
+       after the opening one not being part of it. */
+    rest = value~substr(4)
+    text = ''
+    started = rest \== ''
+    do forever
+      at = rest~pos(delimiter)
+      if at > 0 then leave
+      if started then text ||= rest || '0a'x
+      started = .true
+      if i > lines~items then call fail 'a multi-line string in' path 'is not closed'
+      rest = lines[i]
+      i += 1
+    end
+    text ||= rest~left(at - 1)
+    if inTable & key == 'default-filter' then do
+      if rest~substr(at + 3)~strip \== '' then
+        call fail 'text after the default-filter string in' path
+      /* TOML allows no control character but tab and newline in a literal string. */
+      if verify(text, xrange('00'x, '08'x) || xrange('0b'x, '1f'x) || '7f'x, 'M') > 0 then
+        call fail 'the default-filter string in' path 'holds a control character'
+      filter = text
+    end
   end
-  call fail 'the' header 'table in' path 'has no default-filter'
+  if \seen then call fail path 'has no' header 'table'
+  if filter == .nil then call fail 'the' header 'table in' path 'has no default-filter'
+  return filter
 
 /* The filter's entries, each an array of its binary id and its test name, either .nil.
    A line that is not one of the three entry shapes is refused. */
