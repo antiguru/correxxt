@@ -930,6 +930,40 @@ fn a_released_local_reference_is_collectable_inside_its_call() {
     interp.pop_native_frame();
 }
 
+/// **A released global reference stops holding its object**, the others
+/// staying held, and resolves only until a collection takes the object.
+#[test]
+fn a_released_global_reference_is_collectable() {
+    use correxxt_api::callbacks::Surface;
+    use correxxt_api::values::Host;
+    use correxxt_core::ObjRef;
+    let mut interp = Interp::new();
+    let fresh = |interp: &mut Interp| {
+        interp.heap.alloc(correxxt_core::Body::Array {
+            slots: Vec::new().into(),
+            dimensions: None,
+        })
+    };
+    let (released, held) = (fresh(&mut interp), fresh(&mut interp));
+    let released_handle = interp.global_references.register(released);
+    let held_handle = interp.global_references.register(held);
+    Surface::release_global_reference(&mut interp, released_handle);
+    interp.push_native_frame(ObjRef::NIL, ObjRef::NIL, None, b"", &[], None);
+    assert_eq!(Host::resolve(&mut interp, released_handle), Some(released));
+    interp.collect_now();
+    assert!(
+        interp.heap.get(released).is_none(),
+        "the released object lived"
+    );
+    assert!(
+        interp.heap.get(held).is_some(),
+        "the held object was collected"
+    );
+    assert_eq!(Host::resolve(&mut interp, released_handle), None);
+    assert_eq!(Host::resolve(&mut interp, held_handle), Some(held));
+    interp.pop_native_frame();
+}
+
 /// **Registering an object the call pushed as a temporary pops it**, so the
 /// call's `locals` alone root it, and leaves one pushed before the call.
 #[test]

@@ -557,6 +557,10 @@ impl Surface for FakeHost {
         self.global_handles.register(object);
     }
 
+    fn release_global_reference(&mut self, handle: crate::layout::RexxObjectPtr) {
+        self.global_handles.release(handle, |_| true);
+    }
+
     fn allocate_object_memory(&mut self, size: usize) -> Option<POINTER> {
         let buffer = self.native(NativeState::zeroed(size));
         self.memory.push(buffer);

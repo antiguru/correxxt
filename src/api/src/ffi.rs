@@ -5291,7 +5291,7 @@ unsafe extern "C" fn release_global_reference(
     let mut room = Room::new();
     // SAFETY: as `whole_number_to_object`.
     or_nothing!(unsafe { innermost_activation(&mut room, context, "ReleaseGlobalReference") })
-        .global_reference("RexxThreadInterface.ReleaseGlobalReference", object);
+        .release_global_reference(object);
 }
 
 /// # Safety

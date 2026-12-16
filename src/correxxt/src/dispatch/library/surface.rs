@@ -4,7 +4,7 @@ use correxxt_cast::CastFrom;
 use std::borrow::Cow;
 
 use correxxt_api::callbacks::{BufferKind, Surface};
-use correxxt_api::layout::POINTER;
+use correxxt_api::layout::{POINTER, RexxObjectPtr};
 use correxxt_api::values::Numeric;
 use correxxt_core::{
     BehaviourId, Body, BufferState, Bytes, Decoded, NativeState, ObjRef, ScopePools, VarRef,
@@ -760,6 +760,12 @@ impl Surface for Interp {
 
     fn global_reference(&mut self, object: ObjRef) {
         self.global_references.register(object);
+    }
+
+    fn release_global_reference(&mut self, handle: RexxObjectPtr) {
+        let heap = &self.heap;
+        self.global_references
+            .release(handle, |object| super::lives(heap, object));
     }
 
     fn allocate_object_memory(&mut self, size: usize) -> Option<POINTER> {
