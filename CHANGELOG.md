@@ -14,15 +14,15 @@ The first release of correxxt, a Rust implementation of the ooRexx language.
 ### What it is
 
 - An interpreter for ooRexx programs (`rexx`), with the compiler `rexxc`, the IR printer `rexx-ir`, the `rxapi` service and its `rxqueue` and `rxsubcom` clients.
-- Behaviour is defined against the C++ ooRexx interpreter, pinned at r13934. Output matches it byte for byte, except for the differences listed in `spec/src/deviations.md`.
+- Behaviour is defined against the C++ ooRexx interpreter, pinned at r13934. Output matches it byte for byte, except where the specification lists a Deviation (`spec/src/deviations.md`) or leaves the difference unspecified, as it does for the text of error messages.
 - It keeps ooRexx's dynamic object model and replaces the execution model. It uses a register IR, stackless activities under a scheduler, and value representations a program cannot observe.
-- `librexx` and `librexxapi` provide ooRexx's C API. Extensions built against the headers in `include/` load through the `librexx.so.4` and `librexxapi.so.4` names.
+- `librexx` and `librexxapi` provide ooRexx's C API. Extensions built against the headers in `include/` load through the `librexx.so.4` and `librexxapi.so.4` names on Linux (`librexx.4.dylib` and `librexxapi.4.dylib` on macOS, `rexx.dll` and `rexxapi.dll` on Windows).
 - The `correxxt` crate embeds the interpreter in Rust programs.
 
 ### Platforms
 
 - Supported platforms are the ones CI tests: Linux on x86-64 and 32-bit x86, macOS 15 on Apple silicon, and Windows x64. They are tested to different depths; the user guide's Known limits says how.
-- The release has an archive for each platform and a Debian package for amd64, with SHA-256 sums.
+- The release has an archive for each platform, a Debian package for amd64 with its debug symbols package, and SHA-256 sums for all of them.
 - The Windows archive has `rexx`, `rxapi`, `rxqueue` and `rxsubcom` with the two DLLs and their import libraries. `rexxc` and `rexx-ir` are not included there.
 - The Linux archives and the Debian package are built on Ubuntu 24.04 and need glibc 2.39 at most, so they run on Ubuntu 24.04 and newer and on Debian 13. Older systems, such as Debian 12, are not supported.
 
