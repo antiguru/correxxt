@@ -263,14 +263,21 @@ f
 r[oosockets.tcpsocket.chars]
 `chars` returns the count of bytes that have come and not been read; where
 none have, 1 while the stream has not ended and 0 once it has. It does not
-wait, and while a read waits in another activity it returns 1, what comes then
-being that read's. `lines` returns 1 where `chars` would return more than 0,
-and 0 otherwise; its option argument is taken and has no effect.
+wait. While a read waits in another activity it counts the bytes that came
+before that read and it has not taken, and returns 1 where there are none,
+what comes then being that read's; once the socket is closed it returns 0 until
+that read ends. `lines` returns 1 where `chars` would return more than 0, and
+0 otherwise; its option argument is taken and has no effect.
 
 r[oosockets.tcpsocket.available]
 `available` returns the count of bytes that have come and not been read, 0
 where none have. It does not wait, and returns 0 while a read waits in another
 activity.
+
+r[oosockets.tcpsocket.private]
+`TCPSocket` has the private methods `enterRead` and `leaveRead`, with which a
+subclass holds the socket's reads as a read under way would, and lets them go;
+what they do otherwise is unspecified.
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
@@ -627,8 +634,9 @@ r[oosockets.tcpsocket.close]
 what was kept cannot be sent, the socket is closed all the same, and `close`
 raises `NOTREADY` and returns the description of the failure. Closing a closed
 socket returns `READY:` and does nothing. On a closed socket a read returns
-what an ended stream would with `NOTREADY`, and a write fails with `NOTREADY`
-(`NOTREADY:closed`).
+what an ended stream would: what had come before the close and had not been
+read, which `chars` and `available` count, and then the null string with
+`NOTREADY`. A write fails with `NOTREADY` (`NOTREADY:closed`).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")

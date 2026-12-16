@@ -166,8 +166,8 @@ rc> 0
 out> 1 1
 
 # a read already waiting when bytes are kept does not send them, even when it
-# wakes and waits again; chars answers 1 while a read is under way, which shows
-# the reader waiting
+# wakes and waits again; available answers 0 while a read is under way, which
+# shows the reader waiting
 program
 srv = oo:TCPServerSocket~new(0, "127.0.0.1")
 c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
@@ -175,7 +175,7 @@ s = srv~accept
 c~charOut("abcde")
 do until s~chars = 5; call SysSleep 0.01; end
 m = .Reader~new~start("read", s)
-do until s~chars = 1; call SysSleep 0.01; end
+do until s~available = 0; call SysSleep 0.01; end
 s~bufferOutput = .true
 s~lineOut("kept")
 c~charOut("f")

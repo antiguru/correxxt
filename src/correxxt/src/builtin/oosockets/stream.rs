@@ -219,6 +219,9 @@ pub(crate) struct Connection {
     /// The marks of the `select` and `readable` calls waiting on the
     /// socket, which a shut input ends.
     readables: Vec<Reading>,
+    /// A subclass holds the read gate through `enterRead`, as a read under
+    /// way would, until `leaveRead`; a close does not end the hold.
+    holding: bool,
     /// What the socket keeps of its options (`linger`, the keep-alive
     /// numbers).
     option_state: options::Kept,
@@ -260,6 +263,7 @@ impl Connection {
             writes: Gate::default(),
             reading: None,
             readables: Vec::new(),
+            holding: false,
             option_state: options::Kept::default(),
         }
     }
@@ -293,6 +297,7 @@ impl Connection {
             writes: Gate::default(),
             reading: None,
             readables: Vec::new(),
+            holding: false,
             option_state: options::Kept::default(),
         }
     }
@@ -473,9 +478,22 @@ impl Connection {
         for Reading(readable) in self.readables.drain(..) {
             readable.end();
         }
+        // What had come and was not read stays readable, as at the end of
+        // the stream (`r[oosockets.tcpsocket.close]`).
         self.kept.clear();
-        self.input.clear();
-        self.start = 0;
+    }
+
+    /// Whether a read is under way: one that holds the read gate, or a hold
+    /// through `enterRead`.
+    fn read_under_way(&self) -> bool {
+        self.reads.busy || self.holding
+    }
+
+    /// What `chars` and `available` count on a closed socket: the bytes
+    /// that came before the close and are not read, none while a read is
+    /// under way.
+    fn unread_when_closed(&self) -> usize {
+        if self.holding { 0 } else { self.unread().len() }
     }
 }
 
@@ -917,8 +935,19 @@ fn take_at_end(connection: &mut Connection, want: Want) -> (Vec<u8>, bool) {
 fn begin_read(interp: &mut Interp, receiver: ObjRef, want: Want) -> Answered {
     let connection = connection(interp, receiver);
     if connection.borrow().is_closed() {
-        let empty = interp.text(b"");
-        return notready(interp, receiver, &connection, Status::Eof, empty);
+        // A closed socket reads as an ended stream: what came before the
+        // close, then nothing (`r[oosockets.tcpsocket.close]`).
+        let mut state = connection.borrow_mut();
+        let (answer, raise) = match take(&mut state, want) {
+            Some(answer) => (answer, false),
+            None => take_at_end(&mut state, want),
+        };
+        drop(state);
+        let answer = interp.text_built(answer);
+        if raise {
+            return notready(interp, receiver, &connection, Status::Eof, answer);
+        }
+        return Ok(Some(answer));
     }
     let deadline = connection.borrow().read_timeout.deadline(interp);
     queue(
@@ -1427,7 +1456,7 @@ impl Selectable for Member {
         if state.input_shut {
             return Readiness::Ready;
         }
-        if state.reads.busy {
+        if state.read_under_way() {
             return Readiness::Later;
         }
         let answers = |state: &Connection| {
@@ -1730,11 +1759,15 @@ pub(crate) fn chars(
     let connection = connection(interp, receiver);
     let count = {
         let mut state = connection.borrow_mut();
-        if state.is_closed() || state.input_shut {
+        if state.is_closed() {
+            state.unread_when_closed()
+        } else if state.input_shut {
             state.drain();
             0
-        } else if state.reads.busy {
-            1
+        } else if state.read_under_way() {
+            // What came before the read began is counted; what comes now is
+            // the read's.
+            state.unread().len().max(1)
         } else {
             state.fill_now(1);
             match state.arrived() {
@@ -1758,10 +1791,12 @@ pub(crate) fn lines(
     let connection = connection(interp, receiver);
     let more = {
         let mut state = connection.borrow_mut();
-        if state.is_closed() || state.input_shut {
+        if state.is_closed() {
+            state.unread_when_closed() > 0
+        } else if state.input_shut {
             state.drain();
             false
-        } else if state.reads.busy {
+        } else if state.read_under_way() {
             true
         } else {
             state.fill_now(1);
@@ -1782,7 +1817,9 @@ pub(crate) fn available(
     let connection = connection(interp, receiver);
     let count = {
         let mut state = connection.borrow_mut();
-        if state.is_closed() || state.input_shut || state.reads.busy {
+        if state.is_closed() {
+            state.unread_when_closed()
+        } else if state.input_shut || state.read_under_way() {
             state.drain();
             0
         } else {
@@ -1791,6 +1828,89 @@ pub(crate) fn available(
         }
     };
     Ok(Some(interp.text(count.to_string().as_bytes())))
+}
+
+/// `enterRead`, a private method: holds the read gate as a read under way
+/// does, waiting its turn behind the reads before it, until `leaveRead`
+/// (`r[oosockets.tcpsocket.private]`).
+pub(crate) fn enter_read(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 0, 0)?;
+    let connection = connection(interp, receiver);
+    let mut state = connection.borrow_mut();
+    if state.is_closed() || state.holding {
+        return Ok(None);
+    }
+    match state.reads.enter() {
+        None => {
+            state.holding = true;
+            Ok(None)
+        }
+        Some(mark) => {
+            drop(state);
+            let held = Arc::clone(&mark);
+            wait::park(
+                interp,
+                wait::Wait {
+                    polls: Vec::new(),
+                    deadline: None,
+                    mark,
+                    kept: receiver,
+                },
+                Box::new(held),
+                resume_enter_read,
+            )
+        }
+    }
+}
+
+/// The read gate came to a waiting `enterRead` (its mark was set), or the
+/// wait ended otherwise.
+fn resume_enter_read(interp: &mut Interp, receiver: ObjRef) -> Answered {
+    let (ended, held) = wait::take(interp)?;
+    let Ok(mark) = held.downcast::<Arc<EndMark>>() else {
+        return Err(Loud::scheduler_inconsistency("an enterRead resumed with another wait").into());
+    };
+    let connection = connection(interp, receiver);
+    let mut state = connection.borrow_mut();
+    if state.is_closed() {
+        return Ok(if ended.halted {
+            Some(ObjRef::NIL)
+        } else {
+            None
+        });
+    }
+    if !ended.marked {
+        state.reads.forget(&mark);
+        return Ok(Some(ObjRef::NIL));
+    }
+    if ended.halted {
+        state.reads.leave();
+        return Ok(Some(ObjRef::NIL));
+    }
+    state.holding = true;
+    Ok(None)
+}
+
+/// `leaveRead`, a private method: ends the hold `enterRead` took
+/// (`r[oosockets.tcpsocket.private]`).
+pub(crate) fn leave_read(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    _scope: ObjRef,
+    args: &[Option<ObjRef>],
+) -> Answered {
+    check_count(args, 0, 0)?;
+    let connection = connection(interp, receiver);
+    let mut state = connection.borrow_mut();
+    if std::mem::take(&mut state.holding) && !state.is_closed() {
+        state.reads.leave();
+    }
+    Ok(None)
 }
 
 /// `readable([timeout] [, mode])`: `select` of this socket alone

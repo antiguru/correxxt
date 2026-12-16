@@ -340,6 +340,14 @@ static LIBRARIES: &[RustLibrary] = &[
             ),
             ("Network_select", crate::builtin::oosockets::select::select),
             (
+                "TCPSocket_enterRead",
+                crate::builtin::oosockets::stream::enter_read,
+            ),
+            (
+                "TCPSocket_leaveRead",
+                crate::builtin::oosockets::stream::leave_read,
+            ),
+            (
                 "TCPSocket_option",
                 crate::builtin::oosockets::options::stream_option,
             ),

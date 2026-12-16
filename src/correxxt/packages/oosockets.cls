@@ -67,6 +67,8 @@
 ::method peerCertificates unguarded external "LIBRARY oosockets TCPSocket_noCertificates"
 ::method acceptedIssuers unguarded external "LIBRARY oosockets TCPSocket_noCertificates"
 ::method option unguarded external "LIBRARY oosockets TCPSocket_option"
+::method enterRead private unguarded external "LIBRARY oosockets TCPSocket_enterRead"
+::method leaveRead private unguarded external "LIBRARY oosockets TCPSocket_leaveRead"
 ::method options unguarded external "LIBRARY oosockets TCPSocket_options"
 ::method options class unguarded external "LIBRARY oosockets TCPSocket_classOptions"
 ::method noDelay unguarded external "LIBRARY oosockets TCPSocket_noDelay"
