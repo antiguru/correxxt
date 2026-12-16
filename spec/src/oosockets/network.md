@@ -188,6 +188,80 @@ syntax: say condition("o")~additional[2]
 ETIMEDOUT
 ```
 
+## Waiting on several sockets
+
+r[oosockets.network.select]
+`select(sockets [, timeout] [, mode])` waits until at least one of the sockets
+is ready, and returns a new `Array` of those that are, in the order the
+collection's `allItems` gives them; an empty one when the timeout (`.nil`, the
+default, for as long as it takes) runs out first. The sockets are an `Array`
+or any other collection, and may be of any of the package's classes, mixed. A
+socket that is closed, also by another activity while `select` waits, is
+ready. A `HALT` ends the wait at the caller.
+
+r[oosockets.network.select.mode]
+With mode `R`, the default, a connection is ready when a read would not wait:
+data has come, or its stream has ended, failed or been closed; a server is
+ready when a client waits for `accept`. With `L` a connection is ready only
+when a whole line has come, or its stream has ended. With `W` a connection is
+ready when it takes more data without waiting, and a server only once it is
+closed. The mode is `R`, `L` or `W`, in either case.
+
+r[oosockets.network.select.kept]
+Before it first looks at the sockets, `select` sends what `bufferOutput` kept
+on each connection, as much as goes without waiting, unless a write is under
+way on it in another activity; the rest stays kept.
+
+r[oosockets.network.select.others]
+A connection on which a read is under way in another activity is not ready to
+read, a connection with a write under way not ready to write, and a server
+with an `accept` under way not ready, unless it is closed: what comes is that
+call's. `select` does not wait for those calls to return, nor longer than its
+timeout.
+
+r[oosockets.network.select.arguments]
+A `sockets` that is not a collection, or an item that is not a socket, raises
+`SYNTAX 88.917`; a timeout that is not `.nil` or a number of seconds raises
+`88.917` (`88.925` for a negative one), a mode that is not `R`, `L` or `W`
+`88.916`. `sockets` is required (`93.901`), and arguments past the mode raise
+`93.902`.
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+all = .array~of(srv, s)
+say .Network~select(all, 0)~items
+d = .TCPSocket~new("127.0.0.1", srv~localPort)
+c~lineOut("hello")
+r = .Network~select(all, 5)
+say r~items (r[1] == srv) (r[2] == s)
+say .Network~select(.list~of(c), 0, "w")~items
+call try '.Network~select(c)'
+call try '.Network~select(.array~of(c, 42))'
+call try '.Network~select(all, -1)'
+call try '.Network~select(all, 0, "x")'
+c~close; d~close; s~close; srv~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  return
+bad: say condition("o")~code
+  return
+::requires "oosockets.cls"
+```
+
+```output
+0
+2 1 1
+1
+88.917
+88.917
+88.925
+88.916
+```
+
 ## Deviations
 
 r[oosockets.network.deviation.222]

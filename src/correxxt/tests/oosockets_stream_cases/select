@@ -1,0 +1,232 @@
+# spec: oosockets.network.select oosockets.network.select.mode
+# spec: oosockets.network.select.kept oosockets.network.select.others
+# spec: oosockets.network.select.arguments oosockets.tcpsocket.readable
+# spec: oosockets.tcpsocket.read
+# Network~select over connections and servers, and readable, which is select
+# of one socket.
+
+# the ready sockets come back in the order of the collection, as a new array
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+a = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+x = srv~accept
+b = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+y = srv~accept
+all = .list~of(x, y, srv)
+say oo:Network~select(all, 0)~items
+b~lineOut("to y"); a~lineOut("to x")
+call SysSleep 0.2
+r = oo:Network~select(all, 5)
+say r~class~id r~items (r[1] == x) (r[2] == y) all~items
+r = oo:Network~select(.array~of(y, y), 0)
+say r~items
+a~close; b~close; x~close; y~close; srv~close
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 0
+out> Array 2 1 1 3
+out> 2
+
+# with mode L a connection is ready only with a whole line, or at the end
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~charOut("half")
+call SysSleep 0.2
+say oo:Network~select(.array~of(s), 0, "l")~items oo:Network~select(.array~of(s), 0)~items
+c~lineOut(" a line")
+say oo:Network~select(.array~of(s), 5, "L")~items s~lineIn
+c~charOut("tail")
+c~close
+say oo:Network~select(.array~of(s), 5, "L")~items
+s~close; srv~close
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 0 1
+out> 1 half a line
+out> 1
+
+# with mode W a connection is ready while it takes data; a server is not
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+say oo:Network~select(.array~of(c, srv), 0, "W")~items
+say c~readable(0, "w") srv~readable(0)
+srv~close
+say oo:Network~select(.array~of(srv), 0, "W")~items
+c~close; s~close
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1
+out> 1 0
+out> 1
+
+# a socket closed while select waits is ready, and the wait ends at once
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+m = .Waiter~new~start("wait", s, srv)
+call SysSleep 0.3
+t = time("e")
+s~close
+say m~result (time("e") - t < 1)
+c~close; srv~close
+::class Waiter
+::method wait
+  use arg s, srv
+  r = oo:Network~select(.array~of(srv, s), 10)
+  return r~items (r[1] == s)
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1 1 1
+
+# a server closed while select waits is ready
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+m = .Waiter~new~start("wait", srv)
+call SysSleep 0.3
+t = time("e")
+srv~close
+say m~result (time("e") - t < 1)
+::class Waiter
+::method wait
+  use arg srv
+  return oo:Network~select(.array~of(srv), 10)~items
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1 1
+
+# a read under way in another activity holds the socket: select does not
+# count it as ready, nor wait for the read
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+m = .Reader~new~start("read", s)
+call SysSleep 0.3
+c~charOut("for the ")
+call SysSleep 0.3
+t = time("e")
+say oo:Network~select(.array~of(s), 0.3)~items s~readable(0.2)
+c~lineOut("reader")
+say m~result (time("e") - t < 2)
+c~close; s~close; srv~close
+::class Reader
+::method read
+  use arg s
+  return s~lineIn
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 0 0
+out> for the reader 1
+
+# an accept under way in another activity holds the server
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+m = .Acceptor~new~start("take", srv)
+call SysSleep 0.3
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+call SysSleep 0.2
+say srv~readable(0.2)
+say m~result
+c~close; srv~close
+::class Acceptor
+::method take
+  use arg srv
+  s = srv~accept
+  s~close
+  return "accepted"
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 0
+out> accepted
+
+# what bufferOutput kept is sent before the wait: it may be the request
+# whose reply is waited for
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+m = .Echo~new~start("echo", s)
+c~bufferOutput = .true
+c~lineOut("ping")
+say oo:Network~select(.array~of(c), 5)~items c~lineIn
+c~lineOut("again")
+say c~readable(5) c~lineIn
+c~close; s~close; srv~close
+::class Echo
+::method echo
+  use arg s
+  loop 2
+    s~lineOut("re:" s~lineIn)
+  end
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1 re: ping
+out> 1 re: again
+
+# the arguments
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+net = oo:Network
+call try 'net~select("a socket")'
+call try 'net~select(.object~new)'
+call try 'net~select(.array~of(c, .nil))'
+call try 'net~select(.array~of(c), "soon")'
+call try 'net~select(.array~of(c), -1)'
+call try 'net~select(.array~of(c), 0, "x")'
+call try 'c~readable(0, "")'
+call try 'net~select(.array~of(c), 0, "R", 4)'
+call try 'net~select'
+say oo:Network~select(.bag~of(c, c), 0, "W")~items oo:Network~select(.set~new, 0)~items
+c~close; srv~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad: say condition("o")~code condition("o")~additional~lastItem
+  return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 88.917 must be an array or another collection; found a socket
+out> 88.917 must be an array or another collection; found an Object
+out> 88.917 item 2 must be a socket; found The NIL object
+out> 88.917 must be .nil or a number of seconds; found "soon"
+out> 88.925 -1
+out> 88.916 X
+out> 88.916 
+out> 93.902 3
+out> 93.901 1
+out> 2 0
+
+# read takes what has come since the last read as well
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+c~charOut("12345")
+say s~readable(5) s~charIn(, 3)
+c~charOut("67")
+call SysSleep 0.2
+say s~read
+c~close; s~close; srv~close
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1 123
+out> 4567

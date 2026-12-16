@@ -231,6 +231,7 @@
   - [TCPSocket](oosockets/tcpsocket.md)
   - [TCPServerSocket](oosockets/tcpserversocket.md)
   - [UnixSocket and UnixServerSocket](oosockets/unixsocket.md)
+  - [Socket options](oosockets/options.md)
 - [Built-in functions](builtins/index.md)
   - [ABBREV](builtins/abbrev.md)
   - [ABS](builtins/abs.md)

@@ -16,8 +16,9 @@ fn rendered(outcome: &crate::Outcome) -> String {
 
 /// **The stream sockets and their servers, run as programs**: what happens
 /// between activities (a close, reads and accepts in turn), the connection
-/// attempts, and the timeouts (spec: oosockets.tcpsocket.close.others
-/// oosockets.tcpsocket.activities.order oosockets.tcpsocket.new.attempts).
+/// attempts, the timeouts, the options and `select` (spec:
+/// oosockets.tcpsocket.close.others oosockets.tcpsocket.activities.order
+/// oosockets.tcpsocket.new.attempts).
 #[test]
 fn stream_programs() {
     let _turn = crate::builtin::oosockets::lookup::tests::turn();
@@ -39,6 +40,31 @@ fn stream_programs() {
         });
     });
     assert!(cases > 0, "{STREAM_CASES} ran no case");
+}
+
+/// **The Unix domain sockets, run as programs** (spec: oosockets.options.unix).
+#[cfg(unix)]
+#[test]
+fn unix_programs() {
+    let _turn = crate::builtin::oosockets::lookup::tests::turn();
+    let mut cases = 0;
+    datadriven::walk("tests/oosockets_unix_cases", |file| {
+        file.run(|case| {
+            cases += 1;
+            assert_eq!(
+                case.directive, "program",
+                "unknown directive {:?}",
+                case.directive
+            );
+            let outcome = crate::run_program(
+                "/t.rex",
+                case.input.clone().into_bytes(),
+                crate::Invocation::none(),
+            );
+            rendered(&outcome)
+        });
+    });
+    assert!(cases > 0, "tests/oosockets_unix_cases ran no case");
 }
 
 /// **A Unix server the program does not close removes its file when the

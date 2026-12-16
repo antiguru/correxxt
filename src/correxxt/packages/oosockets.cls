@@ -21,6 +21,7 @@
 ::method interfaces class unguarded external "LIBRARY oosockets Network_interfaces"
 ::method lookupTimeout class unguarded external "LIBRARY oosockets Network_lookupTimeout"
 ::method "lookupTimeout=" class unguarded external "LIBRARY oosockets Network_setLookupTimeout"
+::method select class unguarded external "LIBRARY oosockets Network_select"
 
 
 ::class TCPSocket public subclass InputOutputStream
@@ -65,6 +66,25 @@
 ::method peerCertificate unguarded external "LIBRARY oosockets TCPSocket_noCertificate"
 ::method peerCertificates unguarded external "LIBRARY oosockets TCPSocket_noCertificates"
 ::method acceptedIssuers unguarded external "LIBRARY oosockets TCPSocket_noCertificates"
+::method option unguarded external "LIBRARY oosockets TCPSocket_option"
+::method options unguarded external "LIBRARY oosockets TCPSocket_options"
+::method options class unguarded external "LIBRARY oosockets TCPSocket_classOptions"
+::method noDelay unguarded external "LIBRARY oosockets TCPSocket_noDelay"
+::method "noDelay=" unguarded external "LIBRARY oosockets TCPSocket_setNoDelay"
+::method keepAlive unguarded external "LIBRARY oosockets TCPSocket_keepAlive"
+::method "keepAlive=" unguarded external "LIBRARY oosockets TCPSocket_setKeepAlive"
+::method keepAliveIdle unguarded external "LIBRARY oosockets TCPSocket_keepAliveIdle"
+::method "keepAliveIdle=" unguarded external "LIBRARY oosockets TCPSocket_setKeepAliveIdle"
+::method keepAliveInterval unguarded external "LIBRARY oosockets TCPSocket_keepAliveInterval"
+::method "keepAliveInterval=" unguarded external "LIBRARY oosockets TCPSocket_setKeepAliveInterval"
+::method keepAliveCount unguarded external "LIBRARY oosockets TCPSocket_keepAliveCount"
+::method "keepAliveCount=" unguarded external "LIBRARY oosockets TCPSocket_setKeepAliveCount"
+::method linger unguarded external "LIBRARY oosockets TCPSocket_linger"
+::method "linger=" unguarded external "LIBRARY oosockets TCPSocket_setLinger"
+::method receiveBufferSize unguarded external "LIBRARY oosockets TCPSocket_receiveBufferSize"
+::method "receiveBufferSize=" unguarded external "LIBRARY oosockets TCPSocket_setReceiveBufferSize"
+::method sendBufferSize unguarded external "LIBRARY oosockets TCPSocket_sendBufferSize"
+::method "sendBufferSize=" unguarded external "LIBRARY oosockets TCPSocket_setSendBufferSize"
 
 
 ::class TCPServerSocket public
@@ -79,18 +99,27 @@
 ::method localPort unguarded external "LIBRARY oosockets TCPServerSocket_localPort"
 ::method string unguarded external "LIBRARY oosockets TCPServerSocket_string"
 ::method readable unguarded external "LIBRARY oosockets TCPServerSocket_readable"
+::method option unguarded external "LIBRARY oosockets TCPServerSocket_option"
+::method options unguarded external "LIBRARY oosockets TCPServerSocket_options"
+::method options class unguarded external "LIBRARY oosockets TCPServerSocket_classOptions"
+::method receiveBufferSize unguarded external "LIBRARY oosockets TCPServerSocket_receiveBufferSize"
+::method "receiveBufferSize=" unguarded external "LIBRARY oosockets TCPServerSocket_setReceiveBufferSize"
+::method sendBufferSize unguarded external "LIBRARY oosockets TCPServerSocket_sendBufferSize"
+::method "sendBufferSize=" unguarded external "LIBRARY oosockets TCPServerSocket_setSendBufferSize"
 
 
 ::class UnixSocket public subclass TCPSocket
 
 ::method init unguarded external "LIBRARY oosockets UnixSocket_init"
 ::method path unguarded external "LIBRARY oosockets UnixSocket_path"
+::method options class unguarded external "LIBRARY oosockets UnixSocket_classOptions"
 
 
 ::class UnixServerSocket public subclass TCPServerSocket
 
 ::method init unguarded external "LIBRARY oosockets UnixServerSocket_init"
 ::method path unguarded external "LIBRARY oosockets UnixServerSocket_path"
+::method options class unguarded external "LIBRARY oosockets UnixServerSocket_classOptions"
 
 
 ::class NetworkInterface public

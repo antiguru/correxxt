@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use std::net::SocketAddr;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use correxxt_api::callbacks::Surface as _;
 use correxxt_core::{Body, ExtensionFields, ExtensionState, NativeState, ObjRef};
@@ -24,6 +24,8 @@ use super::connect;
 use super::error::{self, Layer, NetError, Subject};
 use super::lookup::{self, Answer, Question, Unanswered};
 use super::network::lookup_limit;
+use super::options::{self, OptionSocket};
+use super::select::{self, Mode, Readiness, Selectable};
 use super::stream::{self, Answered, Connection, Gate, Kind, check_count};
 use super::transport::{self, Plain, Transport, WOULD_BLOCK};
 use super::wait::{self, EndMark};
@@ -88,8 +90,40 @@ impl Server {
         self.port.to_string().into_bytes()
     }
 
+    pub(crate) fn is_closed(&self) -> bool {
+        self.sockets.is_empty()
+    }
+
+    /// What a failure of the server names: its port, or a Unix server's
+    /// path.
+    fn subject(&self) -> (Vec<Vec<u8>>, Option<Vec<u8>>) {
+        match &self.listening {
+            Listening::Unix { path, .. } => (vec![path.clone()], None),
+            Listening::Tcp => (Vec::new(), Some(self.subject_port())),
+        }
+    }
+
+    /// The server as the option engine sees it; it keeps no option state of
+    /// its own, so `kept` is a scratch one.
+    pub(crate) fn option_socket<'a>(&'a self, kept: &'a mut options::Kept) -> OptionSocket<'a> {
+        let (hosts, port) = self.subject();
+        let class = match self.listening {
+            Listening::Tcp => options::Class::TcpServer,
+            Listening::Unix { .. } => options::Class::UnixServer,
+        };
+        OptionSocket {
+            class,
+            layer: Layer::Socket,
+            descriptors: self.sockets.iter().collect(),
+            hosts,
+            port,
+            timeouts: [options::millis(self.accept_timeout.1), 0],
+            kept,
+        }
+    }
+
     /// The failure of a call on a closed server.
-    fn closed_failure(&self) -> Failure {
+    pub(crate) fn closed_failure(&self) -> Failure {
         let error = NetError {
             what: "the server socket is closed".to_owned(),
             number: 0,
@@ -134,9 +168,9 @@ impl Drop for Server {
     }
 }
 
-/// The server `receiver` is, or a closed one.
-fn server(interp: &Interp, receiver: ObjRef) -> SharedServer {
-    let held = match interp.heap.get(receiver).map(|object| &object.body) {
+/// The native state of `object`, where it is a server's.
+fn held(interp: &Interp, object: ObjRef) -> Option<Held> {
+    match interp.heap.get(object).map(|object| &object.body) {
         Some(Body::Instance {
             native: Some(native),
             ..
@@ -145,8 +179,12 @@ fn server(interp: &Interp, receiver: ObjRef) -> SharedServer {
             _ => None,
         },
         _ => None,
-    };
-    match held {
+    }
+}
+
+/// The server `receiver` is, or a closed one.
+pub(crate) fn server(interp: &Interp, receiver: ObjRef) -> SharedServer {
+    match held(interp, receiver) {
         Some(Held(shared)) => shared,
         None => Rc::new(RefCell::new(Server::closed())),
     }
@@ -793,8 +831,8 @@ pub(crate) fn string(
     Ok(Some(interp.text_built(shown)))
 }
 
-/// `readable([timeout])`: whether a client waits for `accept`
-/// (`r[oosockets.tcpserversocket.readable]`). A closed server is ready.
+/// `readable([timeout])`: whether a client waits for `accept`, `select` of
+/// this server alone (`r[oosockets.tcpserversocket.readable]`).
 pub(crate) fn readable(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -802,57 +840,45 @@ pub(crate) fn readable(
     args: &[Option<ObjRef>],
 ) -> Answered {
     check_count(args, 0, 1)?;
-    let limit =
-        wait::timeout_argument(interp, args.first().copied().flatten(), "timeout")?.unwrap_or(None);
-    let deadline = wait::deadline(interp, limit);
-    readable_step(interp, receiver, deadline)
+    select::readable(
+        interp,
+        receiver,
+        args.first().copied().flatten(),
+        Mode::Read,
+    )
 }
 
-fn readable_step(interp: &mut Interp, receiver: ObjRef, deadline: Option<Instant>) -> Answered {
-    let shared = server(interp, receiver);
-    let polls: Vec<PollRequest> = shared
-        .borrow()
-        .sockets
-        .iter()
-        .map(|socket| (transport::raw(socket), PollFlags::IN))
-        .collect();
-    if polls.is_empty() {
-        return Ok(Some(stream::boolean(interp, true)));
-    }
-    let ready = rxsock_sys::poll(polls.iter().copied(), Some(Duration::ZERO), None)
-        .map(|(_, revents)| {
-            revents
+/// A server as `select` and `readable` see it.
+struct Member(SharedServer);
+
+/// The server `object` is, for `select`.
+pub(crate) fn selectable(interp: &Interp, object: ObjRef) -> Option<Box<dyn Selectable>> {
+    let Held(shared) = held(interp, object)?;
+    let member: Box<dyn Selectable> = Box::new(Member(shared));
+    Some(member)
+}
+
+impl Selectable for Member {
+    /// Ready when a client waits for `accept`, or once closed; an accept
+    /// under way holds the server (`r[oosockets.network.select.others]`). A
+    /// server takes no data: it is never ready to write until closed.
+    fn readiness(&self, mode: Mode) -> Readiness {
+        let state = self.0.borrow();
+        if state.is_closed() {
+            return Readiness::Ready;
+        }
+        if state.accepts.busy() || mode == Mode::Write {
+            return Readiness::Later;
+        }
+        Readiness::Waits {
+            polls: state
+                .sockets
                 .iter()
-                .any(|revents| crate::builtin::rxsock::answers(PollFlags::IN, *revents))
-        })
-        .unwrap_or(true);
-    if ready {
-        return Ok(Some(stream::boolean(interp, true)));
+                .map(|socket| (transport::raw(socket), PollFlags::IN))
+                .collect(),
+            decides: true,
+        }
     }
-    if deadline.is_some_and(|deadline| interp.now() >= deadline) {
-        return Ok(Some(stream::boolean(interp, false)));
-    }
-    let mark = crate::builtin::rxsock::mark_parked(&polls);
-    wait::park(
-        interp,
-        wait::Wait {
-            polls,
-            deadline,
-            mark,
-            kept: receiver,
-        },
-        Box::new(deadline),
-        |interp, receiver| {
-            let (ended, held) = wait::take(interp)?;
-            if ended.halted {
-                return Ok(Some(ObjRef::NIL));
-            }
-            let deadline = held.downcast::<Option<Instant>>().map_err(|_| {
-                Loud::scheduler_inconsistency("a readable resumed with another wait")
-            })?;
-            readable_step(interp, receiver, *deadline)
-        },
-    )
 }
 
 // --- Unix domain sockets -----------------------------------------------------------

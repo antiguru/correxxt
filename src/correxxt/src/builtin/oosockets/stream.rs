@@ -18,14 +18,15 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use correxxt_api::callbacks::Surface as _;
 use correxxt_core::{Body, ExtensionFields, ExtensionState, NativeState, ObjRef};
-use rustix::event::PollFlags;
 
 use super::address::{self, Address};
-use super::error::NetError;
+use super::error::{Layer, NetError};
+use super::options::{self, OptionSocket};
+use super::select::{self, Mode, Readiness, Selectable};
 use super::transport::{READ_PIECE, Transport, WOULD_BLOCK};
 use super::wait::{self, EndMark, Ended, Limit};
 use crate::builtin::rxsock_sys::PollRequest;
@@ -82,9 +83,18 @@ impl Status {
     }
 
     /// The failure of a call that set `errno`, as a description shows it.
-    fn os(errno: i32) -> Status {
+    pub(crate) fn os(errno: i32) -> Status {
         let error = NetError::os(errno);
         Status::Error(format!("{} {}", error.name, error.what))
+    }
+
+    /// The failure of a call on a socket this program closed, as a call
+    /// that is not a read or a write reports it.
+    pub(crate) fn closed_error() -> Status {
+        Status::Error(format!(
+            "{} socket is closed",
+            NetError::os(super::transport::EBADF).name
+        ))
     }
 }
 
@@ -109,6 +119,11 @@ impl Timeout {
     fn deadline(&self, interp: &Interp) -> Option<Instant> {
         wait::deadline(interp, self.limit)
     }
+
+    /// The timeout in milliseconds, 0 for none.
+    fn millis(&self) -> u64 {
+        options::millis(self.limit)
+    }
 }
 
 /// One at a time: the calls of one kind (reads, or writes) on a socket. A
@@ -131,6 +146,11 @@ impl std::fmt::Debug for Gate {
 }
 
 impl Gate {
+    /// Whether a call holds the gate.
+    pub(crate) fn busy(&self) -> bool {
+        self.busy
+    }
+
     /// Takes the gate, or answers the mark to wait on for it.
     pub(crate) fn enter(&mut self) -> Option<Arc<EndMark>> {
         if !self.busy {
@@ -196,9 +216,12 @@ pub(crate) struct Connection {
     /// The mark of a read that waits for its descriptor, which a shut input
     /// ends.
     reading: Option<Reading>,
-    /// The marks of the `readable` calls waiting to read, which a shut input
-    /// ends.
+    /// The marks of the `select` and `readable` calls waiting on the
+    /// socket, which a shut input ends.
     readables: Vec<Reading>,
+    /// What the socket keeps of its options (`linger`, the keep-alive
+    /// numbers).
+    option_state: options::Kept,
 }
 
 /// The mark of a read waiting for its descriptor.
@@ -237,6 +260,7 @@ impl Connection {
             writes: Gate::default(),
             reading: None,
             readables: Vec::new(),
+            option_state: options::Kept::default(),
         }
     }
 
@@ -269,11 +293,73 @@ impl Connection {
             writes: Gate::default(),
             reading: None,
             readables: Vec::new(),
+            option_state: options::Kept::default(),
         }
     }
 
     pub(crate) fn is_closed(&self) -> bool {
         self.transport.is_none()
+    }
+
+    /// What a failure of the socket names: the host and port it was
+    /// connected to as `string` shows them, or a Unix socket's path.
+    fn subject(&self) -> (Vec<Vec<u8>>, Option<Vec<u8>>) {
+        if let Kind::Unix { path, .. } = &self.kind {
+            return (vec![path.clone()], None);
+        }
+        match self.shown.iter().rposition(|&byte| byte == b':') {
+            Some(at) => {
+                let host = &self.shown[..at];
+                let host = host
+                    .strip_prefix(b"[")
+                    .and_then(|host| host.strip_suffix(b"]"))
+                    .unwrap_or(host);
+                (vec![host.to_vec()], Some(self.shown[at + 1..].to_vec()))
+            }
+            None => (vec![self.shown.clone()], None),
+        }
+    }
+
+    /// The socket as the option engine sees it.
+    pub(crate) fn option_socket(&mut self) -> OptionSocket<'_> {
+        let (hosts, port) = self.subject();
+        let class = match self.kind {
+            Kind::Tcp => options::Class::Tcp,
+            Kind::Unix { .. } => options::Class::Unix,
+        };
+        OptionSocket {
+            class,
+            layer: Layer::Socket,
+            descriptors: self
+                .transport
+                .as_ref()
+                .map(|transport| vec![transport.socket()])
+                .unwrap_or_default(),
+            hosts,
+            port,
+            timeouts: [self.read_timeout.millis(), self.write_timeout.millis()],
+            kept: &mut self.option_state,
+        }
+    }
+
+    /// Sends what `bufferOutput` kept, as much as goes without waiting,
+    /// where no write is under way (`r[oosockets.network.select.kept]`). What
+    /// does not go, or fails, stays kept for the next read or write.
+    fn send_kept_now(&mut self) {
+        if self.kept.is_empty() || self.writes.busy {
+            return;
+        }
+        let Some(transport) = self.transport.as_mut() else {
+            return;
+        };
+        let mut sent = 0;
+        while sent < self.kept.len() {
+            match transport.send(&self.kept[sent..]) {
+                Ok(0) | Err(_) => break,
+                Ok(count) => sent += count,
+            }
+        }
+        self.kept.drain(..sent);
     }
 
     fn unread(&self) -> &[u8] {
@@ -361,6 +447,24 @@ impl Connection {
                 transport.close();
             }
         }
+        self.end_waits();
+    }
+
+    /// Takes the transport off the connection, which is closed from then
+    /// on, and ends every other wait on it, leaving the descriptor open for
+    /// `close` to finish with (`r[oosockets.options.linger.wait]`).
+    fn detach(&mut self) -> Option<Transport> {
+        let transport = self.transport.take();
+        if let Some(transport) = &transport {
+            crate::builtin::rxsock::end_waits_on(transport.id(), || ());
+        }
+        self.end_waits();
+        transport
+    }
+
+    /// Ends the waits of the calls on the connection, which finds it closed,
+    /// and drops what is kept.
+    fn end_waits(&mut self) {
         self.reads.close();
         self.writes.close();
         if let Some(Reading(reading)) = self.reading.take() {
@@ -392,9 +496,9 @@ impl ExtensionFields for Held {
     }
 }
 
-/// The connection `receiver` is, or a closed one where it has none.
-pub(crate) fn connection(interp: &Interp, receiver: ObjRef) -> Shared {
-    let held = match interp.heap.get(receiver).map(|object| &object.body) {
+/// The native state of `object`, where it is a stream socket's.
+fn held(interp: &Interp, object: ObjRef) -> Option<Held> {
+    match interp.heap.get(object).map(|object| &object.body) {
         Some(Body::Instance {
             native: Some(native),
             ..
@@ -403,8 +507,12 @@ pub(crate) fn connection(interp: &Interp, receiver: ObjRef) -> Shared {
             _ => None,
         },
         _ => None,
-    };
-    match held {
+    }
+}
+
+/// The connection `receiver` is, or a closed one where it has none.
+pub(crate) fn connection(interp: &Interp, receiver: ObjRef) -> Shared {
+    match held(interp, receiver) {
         Some(Held(shared)) => shared,
         None => Rc::new(RefCell::new(Connection::closed())),
     }
@@ -495,7 +603,7 @@ pub(crate) fn boolean(interp: &mut Interp, value: bool) -> ObjRef {
 /// Puts the stream in `status` and raises `NOTREADY` for it, answering
 /// `answer` (`r[oosockets.tcpsocket.notready]`): the condition's description
 /// is the socket's `string`, and its `ADDITIONAL` the socket.
-fn notready(
+pub(crate) fn notready(
     interp: &mut Interp,
     receiver: ObjRef,
     connection: &Shared,
@@ -545,14 +653,6 @@ enum Written {
     /// `READY:` or the failure's description, and the socket closed
     /// (`close`).
     Close,
-}
-
-/// What `readable` asks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Mode {
-    Read,
-    Line,
-    Write,
 }
 
 #[derive(Debug)]
@@ -857,6 +957,13 @@ fn read_step(
             let empty = interp.text(b"");
             return notready(interp, receiver, connection, Status::Eof, empty);
         }
+        if let Want::Some(most) | Want::Peek(most) = want {
+            // What has come since is the read's too, as far as it goes
+            // without waiting (`r[oosockets.tcpsocket.read]`).
+            if !state.unread().is_empty() && state.unread().len() < most {
+                state.fill_now(most);
+            }
+        }
         if let Some(answer) = take(&mut state, want) {
             state.status = Status::Ready;
             drop(state);
@@ -1155,149 +1262,208 @@ fn finish_write(
                 None => closed_write(interp, receiver, connection, written, 0),
             }
         }
-        Written::Close => {
-            let mut state = connection.borrow_mut();
-            state.close_now(false);
-            state.status = Status::Unknown;
-            drop(state);
-            Ok(Some(interp.text(b"READY:")))
-        }
+        Written::Close => close_lingering(interp, receiver, connection),
     }
 }
 
-// --- readable --------------------------------------------------------------------
+// --- close with linger ----------------------------------------------------------------
 
-/// How often `readable` looks again while a read under way holds the
-/// socket's input.
-const READ_UNDER_WAY_RECHECK: Duration = Duration::from_millis(50);
-
-/// Whether `mode` is ready now; `None` where only a wait can tell.
-fn ready_now(state: &mut Connection, mode: Mode) -> Option<bool> {
-    if state.is_closed() {
-        return Some(true);
+/// Closes the connection; with `linger` set, after telling the peer that
+/// nothing more comes and waiting for it to close its end
+/// (`r[oosockets.options.linger.wait]`).
+fn close_lingering(interp: &mut Interp, receiver: ObjRef, connection: &Shared) -> Answered {
+    let mut state = connection.borrow_mut();
+    let linger = state.option_state.linger.as_ref().map(|(_, time)| *time);
+    state.status = Status::Unknown;
+    let Some(time) = linger else {
+        state.close_now(false);
+        drop(state);
+        return Ok(Some(interp.text(b"READY:")));
+    };
+    let Some(mut transport) = state.detach() else {
+        drop(state);
+        return Ok(Some(interp.text(b"READY:")));
+    };
+    drop(state);
+    if let Err(errno) = transport.shutdown_output() {
+        transport.close();
+        return linger_failed(interp, receiver, connection, &Status::os(errno));
     }
-    state.drain();
-    match mode {
-        Mode::Write => None,
-        Mode::Read | Mode::Line => {
-            if state.input_shut {
-                return Some(true);
-            }
-            if state.reads.busy {
-                return Some(false);
-            }
-            let answers = |state: &Connection| {
-                state.end.is_some()
-                    || match mode {
-                        Mode::Line => state.unread().contains(&b'\n'),
-                        _ => !state.unread().is_empty(),
-                    }
-            };
-            if answers(state) {
-                return Some(true);
-            }
-            state.fill_now(state.unread().len() + 1);
-            answers(state).then_some(true)
-        }
-    }
+    let deadline = interp.now().checked_add(time);
+    linger_step(
+        interp,
+        receiver,
+        connection,
+        Lingering {
+            transport,
+            deadline,
+        },
+    )
 }
 
-/// A `readable` that waits: what it asks, and when the call's time runs
-/// out.
-struct Readable {
-    mode: Mode,
-    limit: Option<Instant>,
-    /// The mark of its wait to read, which a shut input ends.
-    mark: Option<Arc<EndMark>>,
+/// A `close` that waits for the peer's close: the transport it took off the
+/// connection, and when it gives up.
+struct Lingering {
+    transport: Transport,
+    deadline: Option<Instant>,
 }
 
-/// `readable`'s answer now, or its wait.
-fn readable_step(
+fn linger_step(
     interp: &mut Interp,
     receiver: ObjRef,
     connection: &Shared,
-    readable: Readable,
+    lingering: Lingering,
 ) -> Answered {
-    let mode = readable.mode;
-    let (now, polls, busy) = {
-        let mut state = connection.borrow_mut();
-        let now = ready_now(&mut state, mode);
-        let polls = state.transport.as_ref().map(|transport| {
-            let interest = match mode {
-                Mode::Write => transport.write_interest(),
-                Mode::Read | Mode::Line => transport.read_interest(),
-            };
-            vec![(transport.id(), interest)]
-        });
-        (now, polls, state.reads.busy)
-    };
-    if now == Some(true) {
-        return Ok(Some(boolean(interp, true)));
+    let mut lingering = lingering;
+    // What the peer still sends is dropped.
+    let mut dropped = Vec::new();
+    loop {
+        dropped.clear();
+        match lingering.transport.receive(&mut dropped, READ_PIECE) {
+            Ok(0) => {
+                lingering.transport.close();
+                return Ok(Some(interp.text(b"READY:")));
+            }
+            Ok(_) => {}
+            Err(WOULD_BLOCK) => break,
+            Err(errno) => {
+                lingering.transport.close();
+                return linger_failed(interp, receiver, connection, &Status::os(errno));
+            }
+        }
     }
-    let Some(polls) = polls else {
-        return Ok(Some(boolean(interp, true)));
-    };
-    if mode == Mode::Write
-        && let Ok((_, revents)) =
-            crate::builtin::rxsock_sys::poll(polls.iter().copied(), Some(Duration::ZERO), None)
-        && revents
-            .first()
-            .is_some_and(|revents| crate::builtin::rxsock::answers(PollFlags::OUT, *revents))
+    if lingering
+        .deadline
+        .is_some_and(|deadline| interp.now() >= deadline)
     {
-        return Ok(Some(boolean(interp, true)));
+        // Closed as without linger: the system goes on sending.
+        lingering.transport.close();
+        return linger_failed(interp, receiver, connection, &Status::Timeout);
     }
-    let at = interp.now();
-    if readable.limit.is_some_and(|limit| at >= limit) {
-        return Ok(Some(boolean(interp, false)));
-    }
-    // While a read is under way, what comes is that read's: look again
-    // after a while, or once the call's time is up.
-    let (polls, until, mark) = if busy && mode != Mode::Write {
-        let recheck = at + READ_UNDER_WAY_RECHECK;
-        let until = readable.limit.map_or(recheck, |limit| limit.min(recheck));
-        (Vec::new(), Some(until), EndMark::unregistered())
-    } else {
-        let mark = crate::builtin::rxsock::mark_parked(&polls);
-        (polls, readable.limit, mark)
-    };
-    let mut readable = readable;
-    if mode != Mode::Write {
-        connection
-            .borrow_mut()
-            .readables
-            .push(Reading(Arc::clone(&mark)));
-        readable.mark = Some(Arc::clone(&mark));
-    }
+    let polls = vec![(
+        lingering.transport.id(),
+        lingering.transport.read_interest(),
+    )];
+    let deadline = lingering.deadline;
     wait::park(
         interp,
         wait::Wait {
             polls,
-            deadline: until,
-            mark,
+            deadline,
+            mark: EndMark::unregistered(),
             kept: receiver,
         },
-        Box::new(readable),
-        resume_readable,
+        Box::new(lingering),
+        resume_linger,
     )
 }
 
-fn resume_readable(interp: &mut Interp, receiver: ObjRef) -> Answered {
+fn resume_linger(interp: &mut Interp, receiver: ObjRef) -> Answered {
     let (ended, held) = wait::take(interp)?;
-    let Ok(readable) = held.downcast::<Readable>() else {
-        return Err(Loud::scheduler_inconsistency("a readable resumed with another wait").into());
+    let Ok(lingering) = held.downcast::<Lingering>() else {
+        return Err(Loud::scheduler_inconsistency("a close resumed with another wait").into());
     };
-    let mut readable = *readable;
-    let connection = connection(interp, receiver);
-    if let Some(mark) = readable.mark.take() {
-        connection
-            .borrow_mut()
-            .readables
-            .retain(|Reading(waiting)| !Arc::ptr_eq(waiting, &mark));
-    }
     if ended.halted {
+        lingering.transport.close();
         return Ok(Some(ObjRef::NIL));
     }
-    readable_step(interp, receiver, &connection, readable)
+    let connection = connection(interp, receiver);
+    linger_step(interp, receiver, &connection, *lingering)
+}
+
+/// A `close` whose wait for the peer ended in `why`: the socket is closed,
+/// and `NOTREADY` says why.
+fn linger_failed(
+    interp: &mut Interp,
+    receiver: ObjRef,
+    connection: &Shared,
+    why: &Status,
+) -> Answered {
+    let answer = interp.text(why.description().as_bytes());
+    notready(interp, receiver, connection, Status::Unknown, answer)
+}
+
+// --- select ----------------------------------------------------------------------
+
+/// A stream socket as `select` and `readable` see it.
+struct Member(Shared);
+
+/// The stream socket `object` is, for `select`.
+pub(crate) fn selectable(interp: &Interp, object: ObjRef) -> Option<Box<dyn Selectable>> {
+    let Held(shared) = held(interp, object)?;
+    let member: Box<dyn Selectable> = Box::new(Member(shared));
+    Some(member)
+}
+
+impl Selectable for Member {
+    fn before_wait(&self) {
+        self.0.borrow_mut().send_kept_now();
+    }
+
+    /// Ready to read: bytes that have come, a whole line for `Line`, or the
+    /// end; ready to write: room for more. Closed is ready. A read or a write
+    /// under way holds the socket (`r[oosockets.network.select.others]`).
+    fn readiness(&self, mode: Mode) -> Readiness {
+        let mut state = self.0.borrow_mut();
+        if state.is_closed() {
+            return Readiness::Ready;
+        }
+        state.drain();
+        let Some(transport) = state.transport.as_ref() else {
+            return Readiness::Ready;
+        };
+        let id = transport.id();
+        let (read_interest, write_interest) =
+            (transport.read_interest(), transport.write_interest());
+        if mode == Mode::Write {
+            if state.writes.busy {
+                return Readiness::Later;
+            }
+            return Readiness::Waits {
+                polls: vec![(id, write_interest)],
+                decides: true,
+            };
+        }
+        if state.input_shut {
+            return Readiness::Ready;
+        }
+        if state.reads.busy {
+            return Readiness::Later;
+        }
+        let answers = |state: &Connection| {
+            state.end.is_some()
+                || match mode {
+                    Mode::Line => state.unread().contains(&b'\n'),
+                    _ => !state.unread().is_empty(),
+                }
+        };
+        if answers(&state) {
+            return Readiness::Ready;
+        }
+        let most = state.unread().len() + 1;
+        state.fill_now(most);
+        if answers(&state) {
+            return Readiness::Ready;
+        }
+        Readiness::Waits {
+            polls: vec![(id, read_interest)],
+            decides: false,
+        }
+    }
+
+    fn watch(&self, mark: &Arc<EndMark>) {
+        let mut state = self.0.borrow_mut();
+        if !state.is_closed() {
+            state.readables.push(Reading(Arc::clone(mark)));
+        }
+    }
+
+    fn unwatch(&self, mark: &Arc<EndMark>) {
+        self.0
+            .borrow_mut()
+            .readables
+            .retain(|Reading(waiting)| !Arc::ptr_eq(waiting, mark));
+    }
 }
 
 // --- The methods ------------------------------------------------------------------
@@ -1461,11 +1627,7 @@ fn begin_flush(interp: &mut Interp, receiver: ObjRef, written: Written) -> Answe
     }
     if busy && matches!(written, Written::Close) {
         // A write under way sends what was kept: close does not wait for it.
-        let mut state = connection.borrow_mut();
-        state.close_now(false);
-        state.status = Status::Unknown;
-        drop(state);
-        return Ok(Some(interp.text(b"READY:")));
+        return close_lingering(interp, receiver, &connection);
     }
     if matches!(written, Written::Flush) && connection.borrow().kept.is_empty() && !busy {
         return Ok(Some(interp.text(b"READY:")));
@@ -1631,7 +1793,8 @@ pub(crate) fn available(
     Ok(Some(interp.text(count.to_string().as_bytes())))
 }
 
-/// `readable([timeout] [, mode])` (`r[oosockets.tcpsocket.readable]`).
+/// `readable([timeout] [, mode])`: `select` of this socket alone
+/// (`r[oosockets.tcpsocket.readable]`).
 pub(crate) fn readable(
     interp: &mut Interp,
     receiver: ObjRef,
@@ -1639,38 +1802,8 @@ pub(crate) fn readable(
     args: &[Option<ObjRef>],
 ) -> Answered {
     check_count(args, 0, 2)?;
-    let limit = wait::timeout_argument(interp, arg(args, 0), "timeout")?.unwrap_or(None);
-    let mode = match arg(args, 1) {
-        None => Mode::Read,
-        Some(value) => {
-            let text = address::text_argument(interp, value)?;
-            match text.to_ascii_uppercase().as_slice() {
-                b"R" => Mode::Read,
-                b"L" => Mode::Line,
-                b"W" => Mode::Write,
-                _ => {
-                    return Err(Raised::syntax(
-                        88,
-                        916,
-                        vec![b"mode".to_vec(), b"\"R\", \"L\", \"W\"".to_vec(), text],
-                    )
-                    .into());
-                }
-            }
-        }
-    };
-    let connection = connection(interp, receiver);
-    let limit = wait::deadline(interp, limit);
-    readable_step(
-        interp,
-        receiver,
-        &connection,
-        Readable {
-            mode,
-            limit,
-            mark: None,
-        },
-    )
+    let mode = select::mode_argument(interp, arg(args, 1))?;
+    select::readable(interp, receiver, arg(args, 0), mode)
 }
 
 /// `description` (`r[oosockets.tcpsocket.description]`).

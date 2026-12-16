@@ -535,9 +535,11 @@ r[oosockets.tcpsocket.readable]
 `.false` when the timeout runs out first, waiting at most that long (`.nil`, as
 long as it takes). With mode `R`, the default, ready is when a read would not
 wait, with `L` when a `lineIn` would not, and with `W` when a write would not.
-A closed socket, or one at the end of its stream, is ready. While a read waits
-in another activity the socket is not ready to read. The mode is one of `R`,
-`L` and `W`, in either case (`SYNTAX 88.916` otherwise).
+A closed socket, or one at the end of its stream, is ready. It is
+[`Network~select`](r:oosockets.network.select) of the socket alone, and so
+sends what was kept first, and the socket is not ready to read while a read
+waits in another activity. The mode is one of `R`, `L` and `W`, in either case
+(`SYNTAX 88.916` otherwise).
 
 ```rexx
 srv = .TCPServerSocket~new(0, "127.0.0.1")
