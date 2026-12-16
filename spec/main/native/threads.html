@@ -174,7 +174,7 @@
                 <div id="content" class="content">
                     <main>
                         <h1 id="threads-and-halting"><a class="header" href="#threads-and-halting">Threads and halting</a></h1>
-<p class="deviations">Deviations: D10, D19, D166, D176, D177, D178</p>
+<p class="deviations">Deviations: D10, D19, D166, D176, D177, D178, D235</p>
 <p>Native code may start threads of its own, and may ask the interpreter to halt
 activities. This page states what a program sees of both. The examples use
 <a href="index.html#the-fixture-libraries">the fixture library <code>specfixture</code></a>. The ones
@@ -218,6 +218,35 @@ call sysfiledelete 'n3zqattach.rex'
 1
 posted
 </code></pre>
+<div class="rule" id="r-native.threads.blocking"><a href="#r-native.threads.blocking">[native.threads.blocking]</a></div>
+<p>While a routine or method of a native library that is not built in runs, the
+program's other activities run, at the latest once it has run for a scheduling
+slice (<a href="#r-native.threads.blocking.deviation.235">the rule of Deviation 235</a>),
+also where the call is made inside a nested construct, such as <code>INTERPRET</code> or a
+program that a <code>CALL</code> runs. They run as well while the interpreter waits for an
+answer from the API service: to an operation on an external data queue, a
+registration, a macrospace routine, or the search for and the call of a macro.
+This holds too for a call made while no other activity is alive, once a
+callback of it starts one, and for a call whose callbacks ran for longer than
+the slice before it blocked. A trace line's delivery that holds a guard is the
+exception: its calls and its waits for the service need not give the other
+activities a turn (<a href="../concurrency/locks.html#r-conc.locks.trace.deviation.14">the rule of Deviation
+14</a>). A known limit: a call made by a callback
+of a call that has blocked, and whose activity therefore runs while the other
+activities run on another thread, still stops them if it blocks too, until it
+returns (#1704). The tests of this rule need a
+call that blocks until another activity acts, or an API service that does not
+answer, so they run outside this page.</p>
+<div class="rule" id="r-native.threads.blocking.deviation.235"><a href="#r-native.threads.blocking.deviation.235">[native.threads.blocking.deviation.235]</a></div>
+<p>A call or a wait for the service that has blocked for longer than a scheduling
+slice has the other activities run on another thread meanwhile; one that
+returns within the slice runs none. Once the blocked call has returned, its
+activity goes on only when the activity running on that thread has left every
+nested construct it entered, such as INTERPRET, a method that <code>run</code> runs or an
+<code>UNINIT</code> method that a collection runs (<a href="../deviations.html#235-a-blocked-native-call-returns-after-a-nested-construct-it-let-run">Deviation
+235</a>).
+ooRexx lets it go on at once. The tests of this rule need a call that blocks,
+so they run outside this page.</p>
 <div class="rule" id="r-native.threads.attach.deviation.178"><a href="#r-native.threads.attach.deviation.178">[native.threads.attach.deviation.178]</a></div>
 <p>While a message that an attached thread sends runs, the activity that was
 running when it arrived makes no progress in Rexx clauses (<a href="../deviations.html#178-a-message-from-an-attached-thread-stops-the-activity-it-interrupts">Deviation

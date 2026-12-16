@@ -111654,7 +111654,7 @@ live object. The API does not define such a use, and ooRexx may reach the
 object that took the collected one's place (<a href="native/../deviations.html#95-a-native-handle-used-after-its-object-is-collected">Deviation
 95</a>).</p>
 <div style="break-before: page; page-break-before: always;"></div><h1 id="threads-and-halting"><a class="header" href="#threads-and-halting">Threads and halting</a></h1>
-<p class="deviations">Deviations: D10, D19, D166, D176, D177, D178</p>
+<p class="deviations">Deviations: D10, D19, D166, D176, D177, D178, D235</p>
 <p>Native code may start threads of its own, and may ask the interpreter to halt
 activities. This page states what a program sees of both. The examples use
 <a href="native/index.html#the-fixture-libraries">the fixture library <code>specfixture</code></a>. The ones
@@ -111698,6 +111698,35 @@ call sysfiledelete 'n3zqattach.rex'
 1
 posted
 </code></pre>
+<div class="rule" id="r-native.threads.blocking"><a href="native/threads.html#r-native.threads.blocking">[native.threads.blocking]</a></div>
+<p>While a routine or method of a native library that is not built in runs, the
+program's other activities run, at the latest once it has run for a scheduling
+slice (<a href="native/threads.html#r-native.threads.blocking.deviation.235">the rule of Deviation 235</a>),
+also where the call is made inside a nested construct, such as <code>INTERPRET</code> or a
+program that a <code>CALL</code> runs. They run as well while the interpreter waits for an
+answer from the API service: to an operation on an external data queue, a
+registration, a macrospace routine, or the search for and the call of a macro.
+This holds too for a call made while no other activity is alive, once a
+callback of it starts one, and for a call whose callbacks ran for longer than
+the slice before it blocked. A trace line's delivery that holds a guard is the
+exception: its calls and its waits for the service need not give the other
+activities a turn (<a href="native/../concurrency/locks.html#r-conc.locks.trace.deviation.14">the rule of Deviation
+14</a>). A known limit: a call made by a callback
+of a call that has blocked, and whose activity therefore runs while the other
+activities run on another thread, still stops them if it blocks too, until it
+returns (#1704). The tests of this rule need a
+call that blocks until another activity acts, or an API service that does not
+answer, so they run outside this page.</p>
+<div class="rule" id="r-native.threads.blocking.deviation.235"><a href="native/threads.html#r-native.threads.blocking.deviation.235">[native.threads.blocking.deviation.235]</a></div>
+<p>A call or a wait for the service that has blocked for longer than a scheduling
+slice has the other activities run on another thread meanwhile; one that
+returns within the slice runs none. Once the blocked call has returned, its
+activity goes on only when the activity running on that thread has left every
+nested construct it entered, such as INTERPRET, a method that <code>run</code> runs or an
+<code>UNINIT</code> method that a collection runs (<a href="native/../deviations.html#235-a-blocked-native-call-returns-after-a-nested-construct-it-let-run">Deviation
+235</a>).
+ooRexx lets it go on at once. The tests of this rule need a call that blocks,
+so they run outside this page.</p>
 <div class="rule" id="r-native.threads.attach.deviation.178"><a href="native/threads.html#r-native.threads.attach.deviation.178">[native.threads.attach.deviation.178]</a></div>
 <p>While a message that an attached thread sends runs, the activity that was
 running when it arrived makes no progress in Rexx clauses (<a href="native/../deviations.html#178-a-message-from-an-attached-thread-stops-the-activity-it-interrupts">Deviation
@@ -145609,6 +145638,19 @@ as the package (<a href="environment/search.html#r-env.search.deviation.221">rul
 of an empty host. ooRexx looks the null string up and raises <code>SYNTAX 48.3</code>,
 unknown host (<a href="oosockets/network.html#r-oosockets.network.deviation.222">rule</a>). Ruled by the owner
 on 2026-12-15 (#1245).</p>
+<h2 id="235-a-blocked-native-call-returns-after-a-nested-construct-it-let-run"><a class="header" href="#235-a-blocked-native-call-returns-after-a-nested-construct-it-let-run">235. A blocked native call returns after a nested construct it let run</a></h2>
+<p>While a call into a native library that is not built in, or a wait for an
+answer of the API service, has kept an activity off the interpreter for longer
+than a scheduling slice, the other activities run on another thread
+(<a href="native/threads.html#r-native.threads.blocking.deviation.235">rule</a>). One that enters a nested
+construct there, such as INTERPRET, a method that <code>run</code> runs or an <code>UNINIT</code>
+method that a collection runs, holds the blocked activity back once its call
+has returned, until the construct ends; a construct that waits for the blocked
+activity to act waits until its wait ends some other way, or for ever. ooRexx
+runs each activity on its own thread, so the call's activity goes on as soon as
+the call returns. A call that returns within the slice runs no other activity
+and is not held back. Ruled by the owner on 2026-12-16 (#1701), which also
+redesigns the hand-back.</p>
 
                     </main>
 
