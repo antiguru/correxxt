@@ -84,6 +84,10 @@ jobs:
         run: |
           ulimit -v 8388608
           REXX="$PWD/target/debug/rexx" bash scripts/conformance_summary_tests.sh
+      - name: Check the test preflight
+        # `test_preflight.py` runs before any rexx is built, so it stays Python; its own
+        # controls run here with the other script tests.
+        run: python3 scripts/test_preflight_tests.py
       - name: Check the standalone filter names
         # Every test the `standalone` profile filters out must still exist in the archive, so a
         # renamed test cannot silently leave the upstream set. A step here, not a test, because
@@ -91,8 +95,12 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/list"
           cargo nextest list --archive-file "$ARCHIVE" --extract-to "$RUNNER_TEMP/list" \
-            --workspace-remap . --message-format json > "$RUNNER_TEMP/test-list.json"
-          python3 scripts/check_standalone_filter.py .config/nextest.toml < "$RUNNER_TEMP/test-list.json"
+            --workspace-remap . --run-ignored all --message-format oneline --color never \
+            > "$RUNNER_TEMP/test-list.txt"
+          ulimit -v 8388608
+          REXX="$PWD/target/debug/rexx" bash scripts/check_standalone_filter_tests.sh
+          target/debug/rexx scripts/check_standalone_filter.rex .config/nextest.toml \
+            < "$RUNNER_TEMP/test-list.txt"
       - name: Compile the headers in include/ as C and as C++
         # Each header on its own, with the warnings an embedder's build commonly turns on.
         # `-Wextern-c-compat` flags a C++ handle type declared inside an `extern "C"` block,
@@ -382,6 +390,10 @@ jobs:
         env:
           RUSTDOCFLAGS: -D warnings
         run: cargo doc --locked --workspace --no-deps --lib
+      - name: The C API reference builds without warnings
+        # The deploy (`deploy-spec.yml`) publishes it; any Doxygen warning, such as a declaration
+        # in include/ with no documentation, fails the build.
+        run: scripts/build-capi-docs.sh "$RUNNER_TEMP/capi" check
 
   # Every publishable crate builds from its packaged tarball, as the release job publishes it:
   # no file read from outside the package, and no versioned dev-dependency cycle.
@@ -783,13 +795,14 @@ jobs:
           test "${{ needs.jit.result }}" = success
           test "${{ needs.jit-eager.result }}" = success
           # macOS alone may be skipped for want of a runner. GitHub's hosted macOS arm64 pool can
-          # have no capacity for hours; the job then ends `cancelled` without ever starting a
-          # step. That says nothing about the code, so it passes here with a warning. A macOS job
-          # that ran and failed, or that was cancelled after a step began (a timeout, a newer
-          # push), still fails. Only a cancelled job with no runner and no steps counts as never
-          # having started.
+          # have no capacity for hours; the job then ends without ever starting a step. Its check
+          # run reads `cancelled`, and `needs` hands this job either `cancelled` or `abandoned`
+          # (seen on #1710 and #1711). That says nothing about the code, so it passes here with a
+          # warning. A macOS job that ran and failed, or that was cancelled after a step began (a
+          # timeout, a newer push), still fails. Only a cancelled or abandoned job with no runner
+          # and no steps counts as never having started.
           # --paginate prints one result per page; --slurp gathers the pages so the count is one number.
-          if [ "$MACOS_RESULT" = cancelled ]; then
+          if [ "$MACOS_RESULT" = cancelled ] || [ "$MACOS_RESULT" = abandoned ]; then
             started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate --slurp \
               | jq '[.[].jobs[] | select(.name == "macOS build and clippy") | select(.runner_name != "" or (.steps | length) > 0)] | length')
             if [ "$started" = 0 ]; then

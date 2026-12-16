@@ -27,7 +27,8 @@ jobs:
   # The JIT's cases on Windows x64, where Cranelift's generated code calls the host's helpers
   # with the Windows calling convention; the `jit` job of `test.yml` runs them as tests on x86-64
   # Linux. The library's tests do not build on Windows, so the cases run through a `rexx.exe`
-  # built with the feature, which also runs the script that checks them (`ci/jit-cases.rex`).
+  # built with the feature. The script that checks them (`ci/jit-cases.rex`) runs on a `rexx.exe`
+  # built without it, so that its own loops are not compiled by what it tests.
   # Debug, so the Cranelift verifier runs on every loop compiled.
   jit:
     name: Windows jit tests
@@ -39,14 +40,17 @@ jobs:
         with:
           cache: false
       - name: Build rexx.exe with jit
-        run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx --features correxxt/jit
+        run: cargo build --locked --target-dir target/jit -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx --features correxxt/jit
+      - name: Build rexx.exe without jit, to run the checking script
+        run: cargo build --locked -p correxxt -p correxxt-capi -p correxxt-capi-rxapi --lib --bin rexx
       - name: JIT cases, debug
         shell: pwsh
         run: |
-          $rexx = (Resolve-Path target/debug/rexx.exe).Path
+          $driver = (Resolve-Path target/debug/rexx.exe).Path
+          $rexx = (Resolve-Path target/jit/debug/rexx.exe).Path
           $work = Join-Path $env:RUNNER_TEMP 'jit-cases'
           New-Item -ItemType Directory -Path $work | Out-Null
-          & $rexx ci/jit-cases.rex $rexx $work src/correxxt/src/ir/drive/jit_cases/run src/correxxt/src/ir/drive/jit_cases/catch
+          & $driver ci/jit-cases.rex $rexx $work src/correxxt/src/ir/drive/jit_cases/run src/correxxt/src/ir/drive/jit_cases/catch
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   api-libraries:

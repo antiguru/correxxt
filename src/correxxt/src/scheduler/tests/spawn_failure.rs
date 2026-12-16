@@ -70,11 +70,8 @@ fn command_spawn_failure_creates_no_child_and_repeats() {
         "call probe\ncall probe\nsay 'progress'\nexit\nprobe: procedure\nsignal on syntax name caught\naddress system 'echo child > {}'\nsay 'CHILD RAN'\nreturn\ncaught: say condition('o')~code\nreturn\n",
         marker.display()
     );
-    let mut unrelated = std::process::Command::new("python3")
-        .args([
-            "-c",
-            "import sys; print('ready',flush=True); sys.stdin.buffer.read(1)",
-        ])
+    let mut unrelated = std::process::Command::new("sh")
+        .args(["-c", "echo ready; head -c 1 > /dev/null"])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
         .spawn()

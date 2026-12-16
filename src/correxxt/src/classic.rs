@@ -17,14 +17,21 @@ const SUBCOM_FAILURE: u16 = 2;
 impl Interp {
     /// The handler `name` resolves to in `registry`, as [`capi::resolve`] finds it, with
     /// this interpreter's library search. A library it loads counts as an external native
-    /// library ([`Interp::load_classic_procedure`]).
+    /// library ([`Interp::load_classic_procedure`]). The service is asked with `held` rooted
+    /// ([`Interp::api_request`]).
     pub(crate) fn resolve_classic(
         &mut self,
         registry: Registry,
         name: &[u8],
         start: bool,
+        held: &[Option<ObjRef>],
     ) -> Result<Option<ClassicEntry>, u64> {
-        match capi::registration(registry, name, start)? {
+        // A lookup that starts no service has nothing to wait for without one.
+        let registration = match start || crate::rxapi_client::service_present() {
+            true => self.api_request(held, || capi::registration(registry, name, start)),
+            false => capi::registration(registry, name, start),
+        };
+        match registration? {
             capi::Registration::Entry(entry) => Ok(Some(entry)),
             capi::Registration::Library { library, procedure } => {
                 let entry = if registry == Registry::Function {
@@ -71,29 +78,51 @@ impl Interp {
     }
 
     /// The classic handler `name` names, kept from an earlier call or resolved now. A lookup
-    /// starts no service.
-    pub(crate) fn classic_function(&mut self, name: &[u8]) -> Option<ClassicEntry> {
+    /// starts no service, and keeps `held` rooted while it asks one.
+    pub(crate) fn classic_function(
+        &mut self,
+        name: &[u8],
+        held: &[Option<ObjRef>],
+    ) -> Option<ClassicEntry> {
         let upper = name.to_ascii_uppercase();
         if let Some(entry) = self.classic_functions.get(&upper) {
             return Some(*entry);
         }
+        let generation = self.routine_generation;
         let entry = self
-            .resolve_classic(Registry::Function, &upper, false)
+            .resolve_classic(Registry::Function, &upper, false, held)
             .ok()
             .flatten()?;
-        self.classic_functions.insert(upper, entry);
+        self.keep_classic_function(upper, entry, generation);
         Some(entry)
     }
 
+    /// Keeps `entry` for `upper`, resolved by a lookup that began under
+    /// `generation`, unless a routine table moved meanwhile: the lookup gives
+    /// up the baton while it asks the service, and an `RXFUNCDROP` another
+    /// activity ran then removed what it would keep. The next call looks it up
+    /// again.
+    fn keep_classic_function(&mut self, upper: Vec<u8>, entry: ClassicEntry, generation: u32) {
+        if self.routine_generation == generation {
+            self.classic_functions.insert(upper, entry);
+        }
+    }
+
     /// Resolves `name` as `RxFuncAdd` does once it has registered it, starting a service if
-    /// needed, and keeps the handler. Whether it resolved.
-    pub(crate) fn resolve_classic_function(&mut self, upper: &[u8]) -> bool {
-        match self.resolve_classic(Registry::Function, upper, true) {
+    /// needed, and keeps the handler ([`Interp::keep_classic_function`]). The handler, where
+    /// it resolved.
+    pub(crate) fn resolve_classic_function(&mut self, upper: &[u8]) -> Option<ClassicEntry> {
+        // Its callers hold no object across it that is not rooted elsewhere:
+        // `RXFUNCADD`'s arguments wait in the value buffer, and installing a
+        // registered `::ROUTINE` already gives up the baton where it loads a
+        // library ([`Interp::resolve_library`]).
+        let generation = self.routine_generation;
+        match self.resolve_classic(Registry::Function, upper, true, &[]) {
             Ok(Some(entry)) => {
-                self.classic_functions.insert(upper.to_vec(), entry);
-                true
+                self.keep_classic_function(upper.to_vec(), entry, generation);
+                Some(entry)
             }
-            _ => false,
+            _ => None,
         }
     }
 
@@ -104,7 +133,7 @@ impl Interp {
         name: &[u8],
         arguments: &[Option<ObjRef>],
     ) -> Result<Option<ObjRef>, Failure> {
-        let Some(entry) = self.classic_function(name) else {
+        let Some(entry) = self.classic_function(name, arguments) else {
             return Err(Raised::routine_not_found(name).into());
         };
         self.call_classic_entry(name, arguments, |name, borrowed, queue| {
@@ -175,7 +204,11 @@ impl Interp {
             .cloned()
             .unwrap_or_else(|| environment.to_vec());
         let entry = self
-            .resolve_classic(Registry::Subcom, &registered, false)
+            // Its callers hold no object that is not rooted elsewhere: a
+            // command's redirection targets are rooted in the frame its clause
+            // pushes, and the handler `.CommandHandler~register` is given is
+            // that method's argument.
+            .resolve_classic(Registry::Subcom, &registered, false, &[])
             .ok()
             .flatten()?;
         self.classic_subcoms.insert(upper, entry);

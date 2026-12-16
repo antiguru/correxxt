@@ -1240,11 +1240,19 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
     let f = "exit\nf: return '-'\n";
     assert_eq!(
         runs(
+            &format!("s.1 = 'a-b'\nparse var s.1 x (f()) y\nsay x y\n{f}"),
+            "a b\n"
+        ),
+        1,
+        "the template engine's pattern"
+    );
+    assert_eq!(
+        runs(
             &format!("parse upper value 'a-b' with x (f()) y\nsay x y\n{f}"),
             "A B\n"
         ),
         1,
-        "the template engine's pattern"
+        "a fold is walked whole by its opening, which runs its pattern's region"
     );
     assert_eq!(
         runs(
@@ -1279,6 +1287,36 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
         ),
         5,
         "USE ARG's message-term targets, bound and defaulted, and none for an omitted one"
+    );
+}
+
+/// The compiled walk folds a `PARSE UPPER` or `PARSE LOWER` source, and `ARG`'s
+/// strings, before it splits them: past a pattern operand its opening
+/// evaluates, into a whole-string piece taken after it, over a later
+/// argument, and for a string the fold leaves as it is.
+#[test]
+fn the_compiled_walk_folds_its_source() {
+    let outcome = execute(
+        TEST_PATH,
+        b"parse upper value 'ab-cd ef' with x (f()) y z\nsay x '|' y '|' z\n\
+          parse lower value 'AB-CD EF' with x (f()) y\nsay x '|' y\n\
+          s = 'Gh-Ij'\nparse upper var s x (f()) +0 y\nsay x '|' y '|' s\n\
+          call g 'kl-mn', 'Op qr'\nparse upper value 'ST-12' with x (f()) y\nsay x '|' y\nexit\n\
+          f: return '-'\n\
+          g: arg x (f()) y, z w\nsay x '|' y '|' z '|' w\nreturn\n"
+            .to_vec(),
+        false,
+        Invocation::none().with_deadline(RUN_DEADLINE),
+    );
+    assert_eq!(
+        outcome.exit_code,
+        0,
+        "stderr: {:?}",
+        String::from_utf8_lossy(&outcome.stderr)
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&outcome.stdout),
+        "AB | CD | EF\nab | cd ef\nGH | -IJ | Gh-Ij\nKL | MN | OP | QR\nST | 12\n"
     );
 }
 

@@ -87,10 +87,21 @@ fn output_before_input_completes_through_run_in_with() {
 #[test]
 fn output_before_input_completes_through_write_and_wait() {
     let dir = fresh_run_dir();
-    let file = dir.join("pipe.py");
-    fs::write(&file, b"import os, sys\nos.write(1, b'O' * 262144)\nos.write(2, b'E' * 262144)\ndata = sys.stdin.buffer.read()\nsys.exit(23 if data == b'I' * 2097152 else 99)\n").expect("write finite child");
+    let file = dir.join("pipe.sh");
+    // 256 KiB of `O` to stdout and of `E` to stderr, then all of stdin, which
+    // ends with 23 if it is 2 MiB of `I`.
+    fs::write(
+        &file,
+        b"head -c 262144 /dev/zero | tr '\\000' O\n\
+          head -c 262144 /dev/zero | tr '\\000' E >&2\n\
+          got=$(cksum)\n\
+          want=$(head -c 2097152 /dev/zero | tr '\\000' I | cksum)\n\
+          if [ \"$got\" = \"$want\" ]; then exit 23; fi\n\
+          exit 99\n",
+    )
+    .expect("write finite child");
     let output = support::oracle::write_and_wait(
-        Command::new("python3").arg(&file).stdin(Stdio::piped()),
+        Command::new("sh").arg(&file).stdin(Stdio::piped()),
         &vec![b'I'; INPUT_LEN],
         &file,
     );
@@ -118,8 +129,8 @@ fn early_exit_with_oversized_stdin_preserves_exit_status() {
         assert!(outcome.stderr.is_empty());
     }
     let output = support::oracle::write_and_wait(
-        Command::new("python3")
-            .args(["-c", "raise SystemExit(17)"])
+        Command::new("sh")
+            .args(["-c", "exit 17"])
             .stdin(Stdio::piped()),
         &input,
         &file,

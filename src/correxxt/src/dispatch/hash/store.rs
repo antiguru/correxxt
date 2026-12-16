@@ -596,7 +596,8 @@ fn build(
     interp.roots.activity_mut().push_temp(slots);
     let used = entries.len();
     let counts = Counts { used, live: used }.encode();
-    let [n_indexes, n_items, n_codes, n_slots, n_used] = pool_names(interp, half).clone();
+    let [n_indexes, n_items, n_codes, n_slots, n_used] =
+        pool_names(&interp.hash_names, half).clone();
     // A capacity [`initialize_store`] left pending goes, so that the half's
     // entries are bound together in their order, as [`shared_run`] reads them.
     if pool_variable(interp, receiver, scope, half.indexes).is_none()
@@ -886,19 +887,25 @@ pub(super) fn refuse_storeless(interp: &mut Interp, receiver: ObjRef) -> Result<
 
 fn set_counts(interp: &mut Interp, receiver: ObjRef, half: Half, counts: Counts) {
     let scope = hash_scope(interp);
-    // The copy of the name [`build`] bound, whose entry is found by identity.
-    let [_, _, _, _, name] = pool_names(interp, half);
-    let name = Rc::clone(name);
-    interp.set_pool_variable_shared(receiver, scope, &name, counts.encode());
+    let value = counts.encode();
+    // **The entry is written in place where it can be**: found by identity, as the
+    // copy of the name [`build`] bound, on an object no `GUARD WHEN` watches.
+    // The names and the heap are separate fields, so the name is borrowed rather
+    // than cloned for this.
+    let [_, _, _, _, name] = pool_names(&interp.hash_names, half);
+    if !Interp::set_pool_entry_shared(&mut interp.heap, receiver, scope, name, value) {
+        let name = Rc::clone(name);
+        interp.set_pool_variable(receiver, scope, &name, value);
+    }
     bump_store_generation(interp);
 }
 
 /// `half`'s names as [`PoolNames`] keeps them.
-fn pool_names(interp: &Interp, half: Half) -> &[Rc<[u8]>; 5] {
+fn pool_names(names: &PoolNames, half: Half) -> &[Rc<[u8]>; 5] {
     if half == CONTENTS {
-        &interp.hash_names.contents
+        &names.contents
     } else {
-        &interp.hash_names.methods
+        &names.methods
     }
 }
 

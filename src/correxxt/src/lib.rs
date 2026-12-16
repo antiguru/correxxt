@@ -399,7 +399,22 @@ fn new_pool() -> crate::scheduler::Pool {
     if POOL_FIXED.with(std::cell::Cell::get) {
         pool.fix_at_bound();
     }
+    pool.refuse(POOL_REFUSALS.with(std::cell::Cell::get));
     pool
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many reservations the pools of interpreters this thread makes
+    /// refuse first.
+    static POOL_REFUSALS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Has the pools of interpreters this thread makes refuse their first
+/// `reservations` reservations, as where the system refuses a thread.
+#[cfg(test)]
+pub(crate) fn set_pool_refusals(reservations: usize) {
+    POOL_REFUSALS.with(|refusals| refusals.set(reservations));
 }
 
 #[cfg(test)]
@@ -3011,7 +3026,12 @@ impl Interp {
         arguments: Vec<Option<ObjRef>>,
         call_type: CallType,
     ) -> Result<Option<ObjRef>, Failure> {
-        let Some(image) = crate::builtin::rexxutil::macros::macro_image(name) else {
+        // The arguments are rooted through the request: once it has answered,
+        // the call context below is the first place that roots them.
+        let image = self.api_request(&arguments, || {
+            crate::builtin::rexxutil::macros::macro_image(name)
+        });
+        let Some(image) = image else {
             return Err(Raised::routine_not_found(name).into());
         };
         self.enter_program_text(name, name, image, arguments, call_type)
@@ -5414,6 +5434,8 @@ fn execute_kept(
     let chunks_refused = interp.chunks_refused;
     #[cfg(test)]
     crate::dispatch::library::note_callback_takes(interp.baton.takes());
+    #[cfg(test)]
+    crate::timer::note_busy_claims(interp.baton.busy_claims());
     #[cfg(test)]
     crate::scheduler::note_abandoned_held(&interp.activities);
 

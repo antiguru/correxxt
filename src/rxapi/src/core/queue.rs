@@ -64,7 +64,7 @@ enum Target {
 
 #[derive(Default)]
 pub(super) struct Queues {
-    /// By folded name. The empty key is the hidden queue a NULL name reaches.
+    /// By folded name.
     named: HashMap<Vec<u8>, Queue>,
     sessions: HashMap<u64, Session>,
     next_tag: u64,
@@ -168,13 +168,14 @@ impl Queues {
         }
     }
 
+    /// Opens the queue of the name, or finds it open. NULL and `SESSION` name
+    /// the session queue, which always exists.
     pub(super) fn open(&mut self, name: Option<Vec<u8>>) -> Reply {
         let opened = |status, duplicate| Reply::QueueOpened { status, duplicate };
-        match name {
-            Some(name) if !is_valid(&name) => opened(QUEUE_BAD_NAME, None),
-            Some(name) if is_session(&name) => opened(OK, Some(true)),
-            name => {
-                let key = fold(&name.unwrap_or_default());
+        match target(name) {
+            Err(status) => opened(status, None),
+            Ok(Target::Session) => opened(OK, Some(true)),
+            Ok(Target::Named(key)) => {
                 let existed = self.named.contains_key(&key);
                 self.named.entry(key).or_default();
                 opened(OK, Some(existed))
@@ -182,12 +183,14 @@ impl Queues {
         }
     }
 
+    /// Whether the queue of the name exists. NULL and `SESSION` name the
+    /// session queue, which always does.
     pub(super) fn exists(&self, name: Option<Vec<u8>>) -> Reply {
-        Reply::Status(match name {
-            Some(name) if !is_valid(&name) => QUEUE_BAD_NAME,
-            Some(name) if is_session(&name) => OK,
-            name => {
-                if self.named.contains_key(&fold(&name.unwrap_or_default())) {
+        Reply::Status(match target(name) {
+            Err(status) => status,
+            Ok(Target::Session) => OK,
+            Ok(Target::Named(key)) => {
+                if self.named.contains_key(&key) {
                     OK
                 } else {
                     QUEUE_NOT_REGISTERED
@@ -196,14 +199,14 @@ impl Queues {
         })
     }
 
+    /// Deletes the queue of the name. NULL and `SESSION` name the session
+    /// queue, which cannot be deleted.
     pub(super) fn delete(&mut self, name: Option<Vec<u8>>) -> Reply {
-        if name
-            .as_ref()
-            .is_some_and(|name| !is_valid(name) || is_session(name))
-        {
-            return Reply::Status(QUEUE_BAD_NAME);
-        }
-        let key = fold(&name.unwrap_or_default());
+        let key = match target(name) {
+            Err(status) => return Reply::Status(status),
+            Ok(Target::Session) => return Reply::Status(QUEUE_BAD_NAME),
+            Ok(Target::Named(key)) => key,
+        };
         Reply::Status(match self.named.get(&key) {
             None => QUEUE_NOT_REGISTERED,
             Some(queue) if !queue.waiters.is_empty() => QUEUE_ACCESS,
