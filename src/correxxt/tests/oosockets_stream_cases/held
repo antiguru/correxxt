@@ -36,6 +36,7 @@ s~hold
 say s~chars s~available s~lines s~readable(0)
 s~close
 say s~chars s~lines s~available s~readable(0)
+say "["s~lineIn"]" s~chars
 s~release
 say s~chars s~lines s~available
 say "["s~lineIn"]" s~chars
@@ -50,6 +51,7 @@ c~close; srv~close
 rc> 0
 out> 3 0 1 0
 out> 0 0 0 1
+out> [] 0
 out> 3 1 3
 out> [abc] 0
 
@@ -117,3 +119,34 @@ out> 8 1 8 UNKNOWN
 out> one two 0
 out> []
 out> NOTREADY NOTREADY:EOF
+
+# a hold in one activity makes a hold in another wait its turn
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+s = .HeldSocket~new("127.0.0.1", srv~localPort)
+c = srv~accept
+a = .Holder~new~start("take", s, "A")
+call SysSleep 0.3
+b = .Holder~new~start("take", s, "B")
+call SysSleep 0.3
+say a~completed b~completed
+s~release
+call SysSleep 0.3
+say b~completed b~result
+s~release
+c~close; s~close; srv~close
+::requires "oosockets.cls" namespace oo
+::class HeldSocket subclass oo:TCPSocket
+::method hold unguarded
+  self~enterRead
+::method release unguarded
+  self~leaveRead
+::class Holder
+::method take
+  use arg s, name
+  s~hold
+  return name "holds"
+----
+rc> 0
+out> 1 0
+out> 1 B holds

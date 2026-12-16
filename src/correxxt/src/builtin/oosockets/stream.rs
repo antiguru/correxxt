@@ -938,9 +938,15 @@ fn begin_read(interp: &mut Interp, receiver: ObjRef, want: Want) -> Answered {
         // A closed socket reads as an ended stream: what came before the
         // close, then nothing (`r[oosockets.tcpsocket.close]`).
         let mut state = connection.borrow_mut();
-        let (answer, raise) = match take(&mut state, want) {
-            Some(answer) => (answer, false),
-            None => take_at_end(&mut state, want),
+        let (answer, raise) = if state.holding {
+            // The bytes are the held read's until it ends, as `chars` counts
+            // (`r[oosockets.tcpsocket.chars]`).
+            (Vec::new(), true)
+        } else {
+            match take(&mut state, want) {
+                Some(answer) => (answer, false),
+                None => take_at_end(&mut state, want),
+            }
         };
         drop(state);
         let answer = interp.text_built(answer);
@@ -1352,6 +1358,15 @@ fn linger_step(
             Ok(0) => {
                 lingering.transport.close();
                 return Ok(Some(interp.text(b"READY:")));
+            }
+            // The time is checked on every pass: a peer that keeps sending
+            // does not hold the close past it.
+            Ok(_)
+                if lingering
+                    .deadline
+                    .is_some_and(|deadline| interp.now() >= deadline) =>
+            {
+                break;
             }
             Ok(_) => {}
             Err(WOULD_BLOCK) => break,
@@ -1842,7 +1857,7 @@ pub(crate) fn enter_read(
     check_count(args, 0, 0)?;
     let connection = connection(interp, receiver);
     let mut state = connection.borrow_mut();
-    if state.is_closed() || state.holding {
+    if state.is_closed() {
         return Ok(None);
     }
     match state.reads.enter() {

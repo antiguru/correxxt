@@ -125,11 +125,13 @@ bad: say condition("o")~code
 ```
 
 r[oosockets.options.linger]
-`SO_LINGER` is two whole numbers: `1` or `0` for on or off, and the seconds.
-Set on, it sets `linger` to the seconds; set off, it sets `linger` to `.nil`,
-whatever the seconds. On with `0` seconds is what `abort` does, and raises
+`SO_LINGER` is two numbers: `1` or `0` for on or off, and the seconds, which
+are not negative and may have a fraction, as `linger`'s. Set on, it sets
+`linger` to the seconds; set off, it sets `linger` to `.nil`, whatever the
+seconds. On with `0` seconds is what `abort` does, and raises
 `SYNTAX 88.937`; any other value raises `88.917`. It reads `1` and `linger`
-while `linger` is set, and `0 0` otherwise. A server has no `SO_LINGER` of its
+while `linger` is set, and `0 0` otherwise, so that what it reads can be set
+again. A server has no `SO_LINGER` of its
 own: it reads `0 0`, and setting it raises `88.938`.
 
 ```rexx
@@ -138,7 +140,7 @@ c = .TCPSocket~new("127.0.0.1", srv~localPort)
 say c~option("SO_LINGER") c~option("SO_LINGER", " 1   7 ") c~linger
 say c~option("SO_LINGER", "0 9") (c~linger == .nil)
 call try 'c~option("SO_LINGER", "1 0")'
-call try 'c~option("SO_LINGER", "1 2.5")'
+call try 'c~option("SO_LINGER", "1 -1")'
 call try 'c~option("SO_LINGER", "1")'
 call try 'srv~option("SO_LINGER", "1 1")'
 c~close; srv~close

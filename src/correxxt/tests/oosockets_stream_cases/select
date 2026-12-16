@@ -129,16 +129,23 @@ rc> 0
 out> 0 0
 out> for the reader 1
 
-# an accept under way in another activity holds the server
+# an accept under way in another activity holds the server: a readable
+# that waits first and wakes with the acceptor for the same client does not
+# count it as ready
 program
 srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+r = .Asker~new~start("ask", srv)
+call SysSleep 0.3
 m = .Acceptor~new~start("take", srv)
 call SysSleep 0.3
 c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
-call SysSleep 0.2
-say srv~readable(0.2)
+say r~result
 say m~result
 c~close; srv~close
+::class Asker
+::method ask
+  use arg srv
+  return srv~readable(1)
 ::class Acceptor
 ::method take
   use arg srv
@@ -150,6 +157,36 @@ c~close; srv~close
 rc> 0
 out> 0
 out> accepted
+
+# a HALT ends a select that waits, at the caller's line
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+s = srv~accept
+m = .Waiter~new~start("wait", srv, s)
+call SysSleep 0.5
+t = time("e")
+m~halt
+do 100 while \m~completed; call SysSleep 0.05; end
+say m~result (time("e") - t < 2)
+say oo:Network~select(.array~of(s), 0)~items
+c~lineOut("after")
+say oo:Network~select(.array~of(s), 5)~items s~lineIn
+c~close; s~close; srv~close
+::class Waiter
+::method wait
+  use arg srv, s
+  signal on halt
+  r = oo:Network~select(.array~of(srv, s))
+  return "returned" r~items
+halt:
+  return "HALT"
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> HALT 1
+out> 0
+out> 1 after
 
 # what bufferOutput kept is sent before the wait: it may be the request
 # whose reply is waited for

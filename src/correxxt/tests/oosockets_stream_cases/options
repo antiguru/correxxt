@@ -125,7 +125,8 @@ say (srv~options["SO_TYPE"] == .nil) srv~receiveBufferSize
 signal on syntax
 srv~option("SO_TYPE")
 syntax:
-say condition("o")~code
+what = condition("o")~additional[1]
+say condition("o")~code left(what, pos(" (", what) - 1)
 ::requires "oosockets.cls" namespace oo
 ----
 rc> 0
@@ -133,7 +134,7 @@ out> 1 1
 out> 1 0 0
 out> 0 0 1 0
 out> 1 0
-out> 48.3
+out> 48.3 SO_TYPE: the server socket is closed
 
 # the keep-alive numbers are .nil until set, and what was set after close
 program
@@ -205,6 +206,40 @@ out> 88.917
 out> 88.917
 out> 1 0 0
 out> 3 1 3
+
+# SO_LINGER reads what can be set again, fractions of seconds included
+program
+srv = oo:TCPServerSocket~new(0, "127.0.0.1")
+c = oo:TCPSocket~new("127.0.0.1", srv~localPort)
+c~linger = 0.5
+v = c~option("SO_LINGER")
+say v c~option("SO_LINGER", v) c~linger
+say c~option("SO_LINGER", "1 2.25") c~linger
+c~linger = "5.0"
+say c~option("SO_LINGER", c~option("SO_LINGER")) c~linger
+call try 'c~option("SO_LINGER", "1 0.0")'
+call try 'c~option("SO_LINGER", "2 1")'
+call try 'c~option("SO_LINGER", "1 1 1")'
+call try 'c~option("SO_LINGER", "1 soon")'
+c~close; srv~close
+exit
+try:
+  signal on syntax name bad
+  interpret arg(1)
+  say "no condition"
+  return
+bad: say condition("o")~code
+  return
+::requires "oosockets.cls" namespace oo
+----
+rc> 0
+out> 1 0.5 1 0.5 0.5
+out> 1 2.25 2.25
+out> 1 5.0 5.0
+out> 88.937
+out> 88.917
+out> 88.917
+out> 88.917
 
 # noDelay set on a closed socket raises NOTREADY, as a write does
 program

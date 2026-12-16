@@ -259,7 +259,11 @@ impl OptionSocket<'_> {
     }
 
     fn closed_failure(&self, prefix: Option<Name>) -> Failure {
-        self.failure(prefix, closed_error())
+        let mut error = closed_error();
+        if self.class.server() {
+            error.what = "the server socket is closed".to_owned();
+        }
+        self.failure(prefix, error)
     }
 }
 
@@ -360,9 +364,9 @@ fn os(error: rustix::io::Errno) -> Sys {
     Sys::Os(error.raw_os_error())
 }
 
-/// Whether this system has `SO_USELOOPBACK` (Linux has not; 64 is another
-/// option there).
-const HAS_USELOOPBACK: bool = !cfg!(any(target_os = "linux", target_os = "android"));
+/// Whether this system has `SO_USELOOPBACK`: Linux has not (64 is another
+/// option there), nor has Windows.
+const HAS_USELOOPBACK: bool = !cfg!(any(target_os = "linux", target_os = "android", windows));
 
 /// The system's value of `name` on `socket`, as the option shows it.
 fn sys_read(name: Name, socket: &OwnedFd) -> Result<Vec<u8>, Sys> {
@@ -388,7 +392,7 @@ fn sys_read(name: Name, socket: &OwnedFd) -> Result<Vec<u8>, Sys> {
         Name::KeepIntvl => keep_interval(socket)?,
         Name::KeepCnt => keep_count(socket)?,
         Name::IpTos => ip_tos(socket)?,
-        Name::Ipv6Tclass => u64::from(rustix::net::sockopt::ipv6_tclass(socket).map_err(os)?),
+        Name::Ipv6Tclass => ipv6_tclass(socket)?,
         Name::IpTtl => u64::from(rustix::net::sockopt::ip_ttl(socket).map_err(os)?),
         Name::Ipv6UnicastHops => {
             u64::from(rustix::net::sockopt::ipv6_unicast_hops(socket).map_err(os)?)
@@ -423,9 +427,7 @@ fn sys_write(name: Name, socket: &OwnedFd, value: i64) -> Result<(), Sys> {
         Name::KeepIntvl => set_keep_interval(socket, in_range(value)?),
         Name::KeepCnt => set_keep_count(socket, in_range(value)?),
         Name::IpTos => set_ip_tos(socket, value),
-        Name::Ipv6Tclass => {
-            rustix::net::sockopt::set_ipv6_tclass(socket, in_range(value)?).map_err(os)
-        }
+        Name::Ipv6Tclass => set_ipv6_tclass(socket, in_range(value)?),
         Name::IpTtl => rustix::net::sockopt::set_ip_ttl(socket, in_range(value)?).map_err(os),
         Name::Ipv6UnicastHops => {
             let hops = u8::try_from(value).map_err(|_| Sys::Os(einval()))?;
@@ -567,6 +569,56 @@ mod tos {
 
 use tos::{ip_tos, set_ip_tos};
 
+/// Where the system has `IPV6_TCLASS` by name; Windows has no traffic class
+/// over IPv6 (`r[oosockets.options.absent]`).
+#[cfg(not(any(
+    windows,
+    target_os = "solaris",
+    target_os = "illumos",
+    target_os = "espidf",
+    target_os = "haiku",
+    target_os = "horizon",
+    target_os = "redox",
+    target_os = "vita"
+)))]
+mod tclass {
+    use super::{OwnedFd, Sys, os};
+
+    pub(super) fn ipv6_tclass(socket: &OwnedFd) -> Result<u64, Sys> {
+        Ok(u64::from(
+            rustix::net::sockopt::ipv6_tclass(socket).map_err(os)?,
+        ))
+    }
+
+    pub(super) fn set_ipv6_tclass(socket: &OwnedFd, value: u32) -> Result<(), Sys> {
+        rustix::net::sockopt::set_ipv6_tclass(socket, value).map_err(os)
+    }
+}
+
+#[cfg(any(
+    windows,
+    target_os = "solaris",
+    target_os = "illumos",
+    target_os = "espidf",
+    target_os = "haiku",
+    target_os = "horizon",
+    target_os = "redox",
+    target_os = "vita"
+))]
+mod tclass {
+    use super::{OwnedFd, Sys};
+
+    pub(super) fn ipv6_tclass(_socket: &OwnedFd) -> Result<u64, Sys> {
+        Err(Sys::Absent)
+    }
+
+    pub(super) fn set_ipv6_tclass(_socket: &OwnedFd, _value: u32) -> Result<(), Sys> {
+        Err(Sys::Absent)
+    }
+}
+
+use tclass::{ipv6_tclass, set_ipv6_tclass};
+
 // --- Values -----------------------------------------------------------------------
 
 /// Milliseconds of `limit`, to the nearest (0: none).
@@ -678,35 +730,46 @@ fn logical(name: &str, text: &[u8]) -> Result<bool, Failure> {
     }
 }
 
-/// `SO_LINGER`'s value: on or off and the seconds, two whole numbers
+/// A number of seconds that is not negative, as a time; `None` for one
+/// that is not such a number, and an endless time for one past any clock.
+pub(crate) fn seconds_of(text: &[u8]) -> Option<Duration> {
+    let number = Number::parse_bytes(text)?;
+    if number.signum() < 0 {
+        return None;
+    }
+    // The decimal form at full precision reads as a float; one past a
+    // float's range is endless.
+    let seconds: f64 = number
+        .format(u64::try_from(correxxt_num::DIGITS64).unwrap_or(20))
+        .parse()
+        .unwrap_or(f64::INFINITY);
+    Some(Duration::try_from_secs_f64(seconds).unwrap_or(Duration::MAX))
+}
+
+/// `SO_LINGER`'s value: on or off, `1` or `0`, and the seconds, a number
+/// that is not negative, fractions allowed as for `linger`
 /// (`r[oosockets.options.linger]`). On with 0 seconds is `abort`'s.
 fn linger_value(text: &[u8]) -> Result<Option<(Vec<u8>, Duration)>, Failure> {
     let words: Vec<&[u8]> = text
         .split(u8::is_ascii_whitespace)
         .filter(|word| !word.is_empty())
         .collect();
-    let numbers: Vec<i64> = words
-        .iter()
-        .filter_map(|word| address::whole(word))
-        .collect();
-    match numbers.as_slice() {
-        [on @ (0 | 1), seconds] if words.len() == 2 && *seconds >= 0 => match (on, seconds) {
-            (0, _) => Ok(None),
-            (_, 0) => Err(set_through(
-                "SO_LINGER on with 0 seconds",
-                "the abort method",
-            )),
-            (_, seconds) => {
-                let time = u64::try_from(*seconds).unwrap_or(u64::MAX);
-                Ok(Some((
-                    seconds.to_string().into_bytes(),
-                    Duration::from_secs(time),
-                )))
-            }
-        },
-        _ => {
+    let parsed = match words.as_slice() {
+        [on, seconds] => address::whole(on)
+            .filter(|on| *on == 0 || *on == 1)
+            .zip(seconds_of(seconds).map(|time| (seconds.to_vec(), time))),
+        _ => None,
+    };
+    match parsed {
+        Some((0, _)) => Ok(None),
+        Some((_, (_, time))) if time.is_zero() => Err(set_through(
+            "SO_LINGER on with 0 seconds",
+            "the abort method",
+        )),
+        Some((_, seconds)) => Ok(Some(seconds)),
+        None => {
             let mut found =
-                b"must be two whole numbers, 1 or 0 for on or off and the seconds; found ".to_vec();
+                b"must be 1 or 0 for on or off and a number of seconds; found ".to_vec();
             found.extend_from_slice(text);
             Err(Raised::syntax(88, 917, vec![b"value".to_vec(), found]).into())
         }
@@ -1272,8 +1335,8 @@ pub(crate) fn set_linger(
             found.extend_from_slice(&text);
             return Err(Raised::syntax(88, 917, vec![b"linger".to_vec(), found]).into());
         }
-        let limit = super::wait::seconds(interp, value, "linger")?;
-        Some((text, limit.unwrap_or(Duration::MAX)))
+        let limit = seconds_of(&text).unwrap_or(Duration::MAX);
+        Some((text, limit))
     };
     stream::connection(interp, receiver)
         .borrow_mut()
