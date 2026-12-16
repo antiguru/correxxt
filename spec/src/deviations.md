@@ -2106,3 +2106,12 @@ value outside 0 to 255 raises `SYNTAX 48.3` with `EINVAL`. ooRexx keeps the
 value's low byte, so that 300 becomes 44
 ([rule](r:oosockets.options.deviation.228)). Ruled by the owner on 2026-12-16
 (#1245).
+
+## 229. SO_LINGER takes a fraction of a second
+
+The option `SO_LINGER` of a `TCPSocket` of the `oosockets.cls` package takes
+its seconds with a fraction, as the `linger` attribute does, so that what it
+reads can be set again. ooRexx takes only whole seconds and raises
+`SYNTAX 88.917` for a fraction, though it reads the fraction `linger` was set
+to ([rule](r:oosockets.options.deviation.229)). Ruled by the owner on
+2026-12-16 (#1245).

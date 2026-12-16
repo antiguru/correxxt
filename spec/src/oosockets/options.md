@@ -1,7 +1,7 @@
 ---
 element: "socket options"
 kind: concept
-deviations: [228]
+deviations: [228, 229]
 ---
 
 # Socket options
@@ -131,7 +131,7 @@ are not negative and may have a fraction, as `linger`'s. Set on, it sets
 seconds. On with `0` seconds is what `abort` does, and raises
 `SYNTAX 88.937`; any other value raises `88.917`. It reads `1` and `linger`
 while `linger` is set, and `0 0` otherwise, so that what it reads can be set
-again. A server has no `SO_LINGER` of its
+again ([the deviation rule](r:oosockets.options.deviation.229)). A server has no `SO_LINGER` of its
 own: it reads `0 0`, and setting it raises `88.938`.
 
 ```rexx
@@ -379,4 +379,26 @@ done: c~close; srv~close
 
 ```output
 48.3 EINVAL
+```
+
+r[oosockets.options.deviation.229]
+`SO_LINGER` takes seconds with a fraction, as `linger` does, so that the value
+it reads after `linger` was set to a fraction can be set again. ooRexx takes
+only whole seconds there and raises `SYNTAX 88.917`, so that the example below
+prints `88.917` ([Deviation 229](../deviations.md)).
+
+```rexx
+srv = .TCPServerSocket~new(0, "127.0.0.1")
+c = .TCPSocket~new("127.0.0.1", srv~localPort)
+c~linger = 0.5
+signal on syntax
+say c~option("SO_LINGER", c~option("SO_LINGER")) c~linger
+signal done
+syntax: say condition("o")~code
+done: c~close; srv~close
+::requires "oosockets.cls"
+```
+
+```output
+1 0.5 0.5
 ```
