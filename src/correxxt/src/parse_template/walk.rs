@@ -72,7 +72,8 @@ enum Opened {
 /// One walk in hand: the parse string, the cursor over it, and for `PARSE
 /// ARG` the argument the next template reads. Under a fold that changes the
 /// string, `source` is the folded copy in a pool buffer, and `value` is the
-/// unfolded string.
+/// unfolded string. Such a walk is never filed: a folding clause has no runs,
+/// and its opening walks it whole.
 struct Walk {
     value: ObjRef,
     source: SourceText,
@@ -209,11 +210,8 @@ impl Interp {
     }
 
     /// Files `walk` in the registers from `base`, for the op that goes on
-    /// with it. Under a fold the unfolded string is filed and a folded copy's
-    /// buffer goes back to the pool: [`Interp::filed_walk`] folds it again,
-    /// which costs a copy where filing the copy would cost a string.
-    fn file_walk(&mut self, registers: RegFrame<'_>, base: u16, walk: Walk) {
-        self.give_source(walk.source);
+    /// with it.
+    fn file_walk(registers: RegFrame<'_>, base: u16, walk: &Walk) {
         let cursor = &walk.cursor;
         registers.set(base + SOURCE, walk.value);
         registers.set(base + ORIGIN, cursor.origin.unwrap_or(ObjRef::NIL));
@@ -222,8 +220,8 @@ impl Interp {
         registers.set(base + NEXT_ARGUMENT, position(walk.next_argument));
     }
 
-    /// The walk [`Interp::file_walk`] filed from `base`, its string folded
-    /// again under `parse`'s fold.
+    /// The walk [`Interp::file_walk`] filed from `base`, of a clause that
+    /// does not fold.
     fn filed_walk(&mut self, parse: &Parse, registers: RegFrame<'_>, base: u16) -> Walk {
         let value = registers.get(base + SOURCE);
         let mut walk = self.walk_over(parse, value, at(registers, base, NEXT_ARGUMENT));
@@ -355,10 +353,9 @@ impl Interp {
         let to = usize::from(to);
         self.walk_entries(code, regions, parse, 0, to, None, &mut walk)?;
         if to < parse.template.len() && base != crate::ir::Op::ARG_OMITTED {
-            self.file_walk(registers, base, walk);
-        } else {
-            self.give_source(walk.source);
+            Self::file_walk(registers, base, &walk);
         }
+        self.give_source(walk.source);
         Ok(true)
     }
 
@@ -456,9 +453,7 @@ impl Interp {
             &mut walk,
         )?;
         if to < parse.template.len() {
-            self.file_walk(registers, base, walk);
-        } else {
-            self.give_source(walk.source);
+            Self::file_walk(registers, base, &walk);
         }
         Ok(())
     }

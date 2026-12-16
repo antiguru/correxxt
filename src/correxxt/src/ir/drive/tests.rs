@@ -1251,8 +1251,8 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
             &format!("parse upper value 'a-b' with x (f()) y\nsay x y\n{f}"),
             "A B\n"
         ),
-        0,
-        "a fold is walked compiled, its pattern an op of its own"
+        1,
+        "a fold is walked whole by its opening, which runs its pattern's region"
     );
     assert_eq!(
         runs(
@@ -1291,9 +1291,9 @@ fn parse_operands_and_message_targets_run_from_their_value_regions() {
 }
 
 /// The compiled walk folds a `PARSE UPPER` or `PARSE LOWER` source, and `ARG`'s
-/// strings, before it splits them: across a pattern operand that files the
-/// walk between ops, into a whole-string piece taken after the filing, over a
-/// later argument, and for a string the fold leaves as it is.
+/// strings, before it splits them: past a pattern operand its opening
+/// evaluates, into a whole-string piece taken after it, over a later
+/// argument, and for a string the fold leaves as it is.
 #[test]
 fn the_compiled_walk_folds_its_source() {
     let outcome = execute(

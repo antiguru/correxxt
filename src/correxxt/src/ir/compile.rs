@@ -2867,7 +2867,14 @@ fn push_template<'a>(
     (opening, strings): (ParseOpening, u8),
     untraced: bool,
 ) -> Result<(), Emit> {
-    let runs = untraced && opening != ParseOpening::Engine && compiled_template(parse);
+    // A folding clause is walked whole by its opening: between two ops its
+    // folded copy would have to be filed as a string of its own or folded
+    // again at each op, and either costs more than the template engine's
+    // one fold.
+    let runs = untraced
+        && opening != ParseOpening::Engine
+        && compiled_template(parse)
+        && !(parse.upper || parse.lower);
     /// The operand of `entry` that the stream evaluates: one that is not a
     /// literal or a simple variable, which the walk reads where it reaches
     /// it, as the template engine reads them.
