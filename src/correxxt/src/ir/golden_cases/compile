@@ -2279,15 +2279,33 @@ registers: 1
 consts:
 
 # a PARSE the compiler hands the template engine runs its operands from value regions
-# `UPPER` folds the parse string, so the clause is the engine's: the
-# opening alone in the stream, and a region per pattern operand, the
-# literal one included.
+# `PARSE VAR` of a compound is the engine's: the opening alone in the
+# stream, and a region per pattern operand, the literal one included.
+compile
+parse var s.i x (f()) y ' ' z
+----
+0: Clause index=0 end=2
+1: ParseBegin index=0 src=omitted base=omitted to=3 opening=Engine strings=0
+value node=1:
+2: CallArgs node=1 site=0 argc=0 dst=0
+3: Answer src=0
+value node=3:
+4: Const dst=0 konst=0
+5: Answer src=0
+registers: 1
+consts: ' '
+
+# a fold is walked compiled, whole by its opening
+# `UPPER` folds the parse string as the walk opens it. The walk is not
+# filed between ops, which would mean filing the folded copy or folding
+# again at each op, so the pattern operand runs from its value region as
+# the opening reaches it.
 compile
 parse upper value 'a b' with x (f()) y ' ' z
 ----
 0: Clause index=0 end=3
 1: Const dst=0 konst=0
-2: ParseBegin index=0 src=0 base=omitted to=3 opening=Engine strings=0
+2: ParseBegin index=0 src=0 base=omitted to=3 opening=Value strings=0
 value node=2:
 3: CallArgs node=2 site=0 argc=0 dst=1
 4: Answer src=1
