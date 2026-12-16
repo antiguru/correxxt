@@ -7,136 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.0](https://github.com/antiguru/correxxt/compare/v0.0.0...v0.1.0) - 2026-12-16
+## [0.1.0](https://github.com/antiguru/correxxt/releases/tag/v0.1.0) - YYYY-MM-DD
 
-### Other
+The first release of correxxt, a Rust implementation of the ooRexx language.
 
-- A registered function naming a package library's typed routine is not found ([#1700](https://github.com/antiguru/correxxt/pull/1700))
-- End a wait that begins with a halt already pending ([#1696](https://github.com/antiguru/correxxt/pull/1696))
-- Ask the baton less on a vacated native call ([#1694](https://github.com/antiguru/correxxt/pull/1694))
-- Exclude the extensions/sockets groups from the suite gate on correxxt ([#1686](https://github.com/antiguru/correxxt/pull/1686))
-- Run a memoized primitive from the send site ([#1687](https://github.com/antiguru/correxxt/pull/1687))
-- Reach the suite's rxapi through XDG_RUNTIME_DIR, hold one descriptor per connection, and record two rxapi deviations ([#1659](https://github.com/antiguru/correxxt/pull/1659))
-- Run ooTest's extensions/parser groups ([#1658](https://github.com/antiguru/correxxt/pull/1658))
-- Green eight suite groups of #1676: licence rows and four fixes ([#1684](https://github.com/antiguru/correxxt/pull/1684))
-- Let a matching CATCH take a command's ERROR or FAILURE ahead of ::OPTIONS SYNTAX ([#1677](https://github.com/antiguru/correxxt/pull/1677))
-- Expect SockGetHostId to examine the last interface in its host test ([#1671](https://github.com/antiguru/correxxt/pull/1671))
-- Fuzz the RxRegExp engine and check that matching stays linear ([#1663](https://github.com/antiguru/correxxt/pull/1663))
-- test every loop compiled, on every platform, and document the feature ([#1634](https://github.com/antiguru/correxxt/pull/1634))
-- Stop ADDRESS VALUE and PARSE at a refused trace line ([#1670](https://github.com/antiguru/correxxt/pull/1670))
-- Skip the method-table read on a hash store that holds only its contents ([#1669](https://github.com/antiguru/correxxt/pull/1669))
-- Pin what a supplier member's library method sends to a program's override ([#1666](https://github.com/antiguru/correxxt/pull/1666))
-- Keep each red suite group's failure detail and print it in the gate log ([#1665](https://github.com/antiguru/correxxt/pull/1665))
-- Declare the object model's held classes in one table ([#1664](https://github.com/antiguru/correxxt/pull/1664))
-- A program run by CALL, a function call or ::REQUIRES shares its caller's streams ([#1636](https://github.com/antiguru/correxxt/pull/1636))
-- Report the stall of the host's own held call that a wait serves ([#1635](https://github.com/antiguru/correxxt/pull/1635))
-- Stop loop setup when a header trace line is refused ([#1613](https://github.com/antiguru/correxxt/pull/1613))
-- Check Deviations 13 and 16 with spec rules and tests ([#1623](https://github.com/antiguru/correxxt/pull/1623))
-- Check Deviations 73, 82 and 92 with spec rules and tests ([#1622](https://github.com/antiguru/correxxt/pull/1622))
-- Check Deviations 12, 67, 85, 91, 95 and 185 with spec rules and tests ([#1621](https://github.com/antiguru/correxxt/pull/1621))
-- Follow the rxsock book for a multipart's type and an SMTP session's localhost and response ([#1620](https://github.com/antiguru/correxxt/pull/1620))
-- Take the external routine traceback line from the message table ([#1619](https://github.com/antiguru/correxxt/pull/1619))
-- Withdraw Deviation 27 ([#1618](https://github.com/antiguru/correxxt/pull/1618))
-- Keep a refused Socket from holding a descriptor ([#1614](https://github.com/antiguru/correxxt/pull/1614))
-- Mark Outcome, StackSpan and ProgramInput non_exhaustive ([#1611](https://github.com/antiguru/correxxt/pull/1611))
-- Bump nix from 0.31.3 to 0.32.0 ([#1625](https://github.com/antiguru/correxxt/pull/1625))
-- Read a whole-number native argument by its string, as ooRexx does ([#1612](https://github.com/antiguru/correxxt/pull/1612))
-- SockGetHostId examines the last interface ([#1594](https://github.com/antiguru/correxxt/pull/1594))
-- Require a check for every active Deviation ([#1608](https://github.com/antiguru/correxxt/pull/1608))
-- Raise error 5 for a regular expression nested too deeply ([#1607](https://github.com/antiguru/correxxt/pull/1607))
-- API docs: promise only what the correxxt page shows, hide tool and test items ([#1591](https://github.com/antiguru/correxxt/pull/1591))
-- Compare error report lines in spec examples up to their numbers ([#1606](https://github.com/antiguru/correxxt/pull/1606))
-- Raise 93.958 on the first SEEK of a transient stream ([#1603](https://github.com/antiguru/correxxt/pull/1603))
-- Keep a session queue line the service refuses ([#1602](https://github.com/antiguru/correxxt/pull/1602))
-- Fill a SELECT's fallback indent only where no branch covers ([#1601](https://github.com/antiguru/correxxt/pull/1601))
-- Read RexxStart's short and -e's status at nine digits ([#1600](https://github.com/antiguru/correxxt/pull/1600))
-- Unhold a mutex under its owner when a trace destination releases it ([#1597](https://github.com/antiguru/correxxt/pull/1597))
-- Treat an empty REXX_SWITCH_MODE as unset; drop a dead branch and a stale citation ([#1595](https://github.com/antiguru/correxxt/pull/1595))
-- no <I< after the destination refuses the instruction's >I> ([#1590](https://github.com/antiguru/correxxt/pull/1590))
-- API docs: say where to start and what each crate root item is for ([#1588](https://github.com/antiguru/correxxt/pull/1588))
-- TRACE(): announce the entry pair where the TRACE instruction would ([#1586](https://github.com/antiguru/correxxt/pull/1586))
-- report no host aliases, resolve through the system resolver ([#1551](https://github.com/antiguru/correxxt/pull/1551))
-- ::CONSTANT: an expression sees no label of the main program ([#1561](https://github.com/antiguru/correxxt/pull/1561))
-- Advance ooRexx to r13934, ooTest to r13936 and oodocs to r13932 ([#1525](https://github.com/antiguru/correxxt/pull/1525))
-- hold a pool thread's recall with the callbacks ([#1559](https://github.com/antiguru/correxxt/pull/1559))
-- smtperrno starts as the null string ([#1560](https://github.com/antiguru/correxxt/pull/1560))
-- Key TimeSpan~hashCode like a string's hash code ([#1553](https://github.com/antiguru/correxxt/pull/1553))
-- Hash names a program makes at run time with the run's seed ([#1552](https://github.com/antiguru/correxxt/pull/1552))
-- Send a Message~halt to the trace delivery the message's activity waits on ([#1547](https://github.com/antiguru/correxxt/pull/1547))
-- SetThreadTrace takes effect from the next clause ([#1546](https://github.com/antiguru/correxxt/pull/1546))
-- A failed close at program end replaces the program's error ([#1545](https://github.com/antiguru/correxxt/pull/1545))
-- Run a class's ::CONSTANT expressions in one activation ([#1544](https://github.com/antiguru/correxxt/pull/1544))
-- Refuse a borrowed library method that uses its object's state ([#1513](https://github.com/antiguru/correxxt/pull/1513))
-- smtp connect: an omitted authid or password is the null string ([#1536](https://github.com/antiguru/correxxt/pull/1536))
-- Specify mimepart and mimemultipart ([#1535](https://github.com/antiguru/correxxt/pull/1535))
-- Pin hash_of's string arm with a Relation method run on a Directory ([#1529](https://github.com/antiguru/correxxt/pull/1529))
-- Record that a body ran off its end only where a <I< line can follow ([#1528](https://github.com/antiguru/correxxt/pull/1528))
-- Cite the inherit rules on store_put and tie EMPTY to its sources ([#1526](https://github.com/antiguru/correxxt/pull/1526))
-- Count CATCH blocks in the ending indent rule and share it ([#1523](https://github.com/antiguru/correxxt/pull/1523))
-- Show the clause a body ended on in its <I< frame ([#1515](https://github.com/antiguru/correxxt/pull/1515))
-- Say which script the restaging test stages through ([#1519](https://github.com/antiguru/correxxt/pull/1519))
-- Test that a Directory files its indexes under the run's seed ([#1518](https://github.com/antiguru/correxxt/pull/1518))
-- Report a failed LEAVE or ITERATE at its own indent ([#1517](https://github.com/antiguru/correxxt/pull/1517))
-- Read a supplier's state by identity, once per send ([#1498](https://github.com/antiguru/correxxt/pull/1498))
-- Give a condition that no level positions no POSITION, PROGRAM or PACKAGE ([#1505](https://github.com/antiguru/correxxt/pull/1505))
-- Record a send left unsettled by a later SYNTAX as an ooRexx defect ([#1492](https://github.com/antiguru/correxxt/pull/1492))
-- Replace the staged API library links by a rename ([#1516](https://github.com/antiguru/correxxt/pull/1516))
-- Report the oracle's >I> frame for a constant, an empty body and TRACE ([#1511](https://github.com/antiguru/correxxt/pull/1511))
-- Name a called program and an RXTRACE routine in their >I> frame ([#1508](https://github.com/antiguru/correxxt/pull/1508))
-- Read a hash receiver's kind once on entry to put and remove ([#1506](https://github.com/antiguru/correxxt/pull/1506))
-- File string-keyed store indexes under a faster keyed hash ([#1491](https://github.com/antiguru/correxxt/pull/1491))
-- Test both parts of the traceback line's cache key ([#1487](https://github.com/antiguru/correxxt/pull/1487))
-- Report an announced body's first clause as its >I> frame ([#1482](https://github.com/antiguru/correxxt/pull/1482))
-- Raise 97.1 for a StreamSocket made from a Socket with no peer ([#1475](https://github.com/antiguru/correxxt/pull/1475))
-- Replace the IR driver's open_clause! macro with Interp::open_clause ([#1481](https://github.com/antiguru/correxxt/pull/1481))
-- Hold Buffer and MutableBuffer in the object model ([#1479](https://github.com/antiguru/correxxt/pull/1479))
-- Read a hash receiver's kind once per store read ([#1477](https://github.com/antiguru/correxxt/pull/1477))
-- Memoize the INIT send that native construction makes ([#1476](https://github.com/antiguru/correxxt/pull/1476))
-- Report a failure with no positioning level with no program or line ([#1466](https://github.com/antiguru/correxxt/pull/1466))
-- Mask a message text across the lines its insert spans ([#1464](https://github.com/antiguru/correxxt/pull/1464))
-- Resolve the remaining per-call native class lookups once ([#1474](https://github.com/antiguru/correxxt/pull/1474))
-- Render a traced clause's frame line once for all its trace lines ([#1473](https://github.com/antiguru/correxxt/pull/1473))
-- Weigh clauses that hand a loop back to the driver as idle in the JIT cost check ([#1469](https://github.com/antiguru/correxxt/pull/1469))
-- Compile a condition's items from the arena without collecting them ([#1468](https://github.com/antiguru/correxxt/pull/1468))
-- Keep the compiler's pending-operand stack between compiles ([#1467](https://github.com/antiguru/correxxt/pull/1467))
-- Reserve subcode 900 for errors programs raise ([#1462](https://github.com/antiguru/correxxt/pull/1462))
-- Bump ooRexx to r13878, and ooTest and oodocs to r13880 ([#1459](https://github.com/antiguru/correxxt/pull/1459))
-- Order the nested hostwait driver's calls so the self-wait is reached ([#1454](https://github.com/antiguru/correxxt/pull/1454))
-- Run a timer row's second try alone on the machine ([#1449](https://github.com/antiguru/correxxt/pull/1449))
-- Raise a started method's propagated error again at RESULT's clause ([#1447](https://github.com/antiguru/correxxt/pull/1447))
-- End socket waits of every interpreter instance on a SockClose ([#1448](https://github.com/antiguru/correxxt/pull/1448))
-- Name a compiled method in the report of a RAISE PROPAGATE raised again in it ([#1446](https://github.com/antiguru/correxxt/pull/1446))
-- Let callers' CATCH clauses take a condition a method raises for an internal routine ([#1445](https://github.com/antiguru/correxxt/pull/1445))
-- Write a started message's error report before the message ends ([#1431](https://github.com/antiguru/correxxt/pull/1431))
-- Raise 98.907 for a TimeSpan or DateTime method run on another object or in another scope ([#1435](https://github.com/antiguru/correxxt/pull/1435))
-- Name the caller's clause when RAISE PROPAGATE passes on an internal routine's error ([#1430](https://github.com/antiguru/correxxt/pull/1430))
-- Keep a thrown or caller-trapped condition over a failed stream close ([#1429](https://github.com/antiguru/correxxt/pull/1429))
-- Run a Method object's code when Routine's call reaches it through setMethod ([#1428](https://github.com/antiguru/correxxt/pull/1428))
-- Join three message literals that a wrap left a run of spaces in ([#1426](https://github.com/antiguru/correxxt/pull/1426))
-- Raise 98.907 for a TimeSpan method run on an object that is no TimeSpan ([#1424](https://github.com/antiguru/correxxt/pull/1424))
-- Widen Deviation 187 to a SYNTAX error that a RAISE raises ([#1418](https://github.com/antiguru/correxxt/pull/1418))
-- Fill the send buffer until it stays full in the closed-wait test ([#1416](https://github.com/antiguru/correxxt/pull/1416))
-- Keep a replaced error's levels under a failed stream close ([#1413](https://github.com/antiguru/correxxt/pull/1413))
-- Name the clause that ended a level when a FINALLY held its EXIT ([#1412](https://github.com/antiguru/correxxt/pull/1412))
-- Keep an error that came back to a method when its stream table fails to close ([#1409](https://github.com/antiguru/correxxt/pull/1409))
-- Don't echo the END a landed run never reaches ([#1408](https://github.com/antiguru/correxxt/pull/1408))
-- Trace clauses after a SIGNAL or CALL into a block without its indent ([#1407](https://github.com/antiguru/correxxt/pull/1407))
-- Raise 5.0 for a map collection size no heap can hold ([#1406](https://github.com/antiguru/correxxt/pull/1406))
-- Raise 11.1 when a primitive recurses into itself ([#1405](https://github.com/antiguru/correxxt/pull/1405))
-- Refuse borrowed Method and Routine methods with 98.907 ([#1404](https://github.com/antiguru/correxxt/pull/1404))
-- Rename interrexx to correxxt ([#1403](https://github.com/antiguru/correxxt/pull/1403))
-- Point the part crates and the guide at the published API docs ([#1675](https://github.com/antiguru/correxxt/pull/1675))
-- Fill a native call's descriptor array from a constant ([#1497](https://github.com/antiguru/correxxt/pull/1497))
-- Publish with release-plz through crates.io trusted publishing ([#1455](https://github.com/antiguru/correxxt/pull/1455))
-- Keep a foreign thread's send off a thread context's retry cells ([#1452](https://github.com/antiguru/correxxt/pull/1452))
-- Read a POINTERSTRING argument with the host's sscanf ([#1451](https://github.com/antiguru/correxxt/pull/1451))
-- Move the Cargo workspace to the repository root, crates under src/ ([#1393](https://github.com/antiguru/correxxt/pull/1393))
-- Replace librexxapi's symbol-table scan with exact export checks ([#1441](https://github.com/antiguru/correxxt/pull/1441))
-- Keep interpreter crates out of librexxapi's dependencies ([#1443](https://github.com/antiguru/correxxt/pull/1443))
-- Record DateTime Deviations 210, 211 and 212 ([#1533](https://github.com/antiguru/correxxt/pull/1533))
-- record Moritz's Dec 11 rulings on six Deviations ([#1543](https://github.com/antiguru/correxxt/pull/1543))
-- Replace interrexx's own .900 errors with numbered ones ([#1396](https://github.com/antiguru/correxxt/pull/1396))
-- Pin method arguments whose STRING answer has no string value ([#1453](https://github.com/antiguru/correxxt/pull/1453))
-- Cover the internal-routine and INTERPRET exclusions of a typed HALT's FINALLY ([#1444](https://github.com/antiguru/correxxt/pull/1444))
-- Show an untrapped HALT that a line typed at a pause raises as the line's error (Deviation 205) ([#1290](https://github.com/antiguru/correxxt/pull/1290)) ([#1388](https://github.com/antiguru/correxxt/pull/1388))
-- Name no implementation in the saved macrospace header ([#1402](https://github.com/antiguru/correxxt/pull/1402))
+### What it is
+
+- An interpreter for ooRexx programs (`rexx`), with the compiler `rexxc`, the IR printer `rexx-ir`, the `rxapi` service and its `rxqueue` and `rxsubcom` clients.
+- Behaviour is defined against the C++ ooRexx interpreter, pinned at r13934. Output matches it byte for byte, except for the differences listed in `spec/src/deviations.md`.
+- It keeps ooRexx's dynamic object model and replaces the execution model. It uses a register IR, stackless activities under a scheduler, and value representations a program cannot observe.
+- `librexx` and `librexxapi` provide ooRexx's C API. Extensions built against the headers in `include/` load through the `librexx.so.4` and `librexxapi.so.4` names.
+- The `correxxt` crate embeds the interpreter in Rust programs.
+
+### Platforms
+
+- Supported platforms are the ones CI tests: Linux on x86-64 and 32-bit x86, macOS 15 on Apple silicon, and Windows x64. They are tested to different depths; the user guide's Known limits says how.
+- The release has an archive for each platform and a Debian package for amd64, with SHA-256 sums.
+- The Windows archive has `rexx`, `rxapi`, `rxqueue` and `rxsubcom` with the two DLLs and their import libraries. `rexxc` and `rexx-ir` are not included there.
+- The Linux archives and the Debian package are built on Ubuntu 24.04 and need glibc 2.39 at most, so they run on Ubuntu 24.04 and newer and on Debian 13. Older systems, such as Debian 12, are not supported.
+
+### Before moving from ooRexx
+
+- Read the user guide's section "Differences to check when moving from ooRexx", and the deviation list. The differences include hash collections iterating in insertion order, instances following later changes to their class, and one `.environment` per interpreter instance.
+- Check error codes and subcodes, not message text: the text can differ.
+- These ooRexx packages are not included: the ooSockets extension (`oosockets.cls`), `json.cls`, `yaml.cls`, `rxftp.cls`, `csvStream.cls`, `dateparser.cls`, `parser.cls`, `logicalwrapper.cls` and `ncurses.cls`. A program that requires one of them finds it only when a copy is on the search path.
+- Compiled images are not promised to work across releases. Keep the source.
+
+### Compatibility from here
+
+What later releases keep stable is in the user guide's "What stays the same between releases". It covers the behaviour the specification states, the C API, the public Rust API, and the command line and documented environment variables. Before 1.0, a minor version bump may break any of these.
