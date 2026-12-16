@@ -787,13 +787,14 @@ jobs:
           test "${{ needs.jit.result }}" = success
           test "${{ needs.jit-eager.result }}" = success
           # macOS alone may be skipped for want of a runner. GitHub's hosted macOS arm64 pool can
-          # have no capacity for hours; the job then ends `cancelled` without ever starting a
-          # step. That says nothing about the code, so it passes here with a warning. A macOS job
-          # that ran and failed, or that was cancelled after a step began (a timeout, a newer
-          # push), still fails. Only a cancelled job with no runner and no steps counts as never
-          # having started.
+          # have no capacity for hours; the job then ends without ever starting a step. Its check
+          # run reads `cancelled`, and `needs` hands this job either `cancelled` or `abandoned`
+          # (seen on #1710 and #1711). That says nothing about the code, so it passes here with a
+          # warning. A macOS job that ran and failed, or that was cancelled after a step began (a
+          # timeout, a newer push), still fails. Only a cancelled or abandoned job with no runner
+          # and no steps counts as never having started.
           # --paginate prints one result per page; --slurp gathers the pages so the count is one number.
-          if [ "$MACOS_RESULT" = cancelled ]; then
+          if [ "$MACOS_RESULT" = cancelled ] || [ "$MACOS_RESULT" = abandoned ]; then
             started=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate --slurp \
               | jq '[.[].jobs[] | select(.name == "macOS build and clippy") | select(.runner_name != "" or (.steps | length) > 0)] | length')
             if [ "$started" = 0 ]; then
