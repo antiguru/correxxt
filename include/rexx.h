@@ -416,10 +416,12 @@ typedef int REXXENTRY RexxExitHandler(int, int, PEXIT);
  * `strptr` are both `NULL` runs the macrospace macro of the program's name. Under `RXCOMMAND`,
  * a single argument `//T`, compared without regard to case, translates the program without
  * running it. The return code becomes the result as a whole number where a `short` holds it,
- * else 0; Answers 0, or the negated major number of the error that ended the program, which
- * the return code then holds too. A result that does not fit its buffer with a NUL comes in a
- * block `RexxFreeMemory` releases; where the program gives no result, the result's `strptr`
- * becomes `NULL` and its length 0, even where the caller gave a buffer.
+ * else 0. It answers 0, or the negated major number of the error that ended the program, which
+ * the return code then holds too; under `//T` it leaves the return code as it was. A result
+ * that does not fit its buffer with a NUL comes in a block `RexxFreeMemory` releases. Where a
+ * run that ended without an error gives no result, the result's `strptr` becomes `NULL` and
+ * its length 0, even where the caller gave a buffer; after an error or under `//T` the
+ * caller's `RXSTRING` is left as it was.
  */
 int REXXENTRY RexxStart(size_t, CONSTRXSTRING *, CSTRING, RXSTRING *, CSTRING, int, RXSYSEXIT *, short *, RXSTRING *);
 /**
@@ -653,16 +655,16 @@ RexxReturnCode REXXENTRY RexxClearMacroSpace(void);
  * where the requested name does not fit the buffer or a generated one was cut to fit. A
  * generated name has at least 10 characters. Where it was cut, the queue is still made under
  * the whole generated name, so the name in the buffer names nothing and the queue stays until
- * the service ends.
+ * something deletes it by its whole name.
  */
 RexxReturnCode REXXENTRY RexxCreateQueue(char *, size_t, CSTRING, size_t *);
 /**
  * Opens the queue of the name, creating it where it does not exist, and sets the flag to 1
  * where it existed already and 0 where it was created. `SESSION`, compared without regard to
- * case, names the session queue. `NULL` does not: it names a queue of its own, not the session
- * queue, which outlives the process and keeps the API service running until something deletes
- * it. Answers `RXQUEUE_OK`, `RXQUEUE_BADQNAME` for an invalid name, and `RXQUEUE_NOTINIT`
- * where the service is unreachable.
+ * case, names the session queue. `NULL` does not: it names a queue of its own, apart from the
+ * session queue. That queue outlives the process and keeps the API service running until
+ * something deletes it. Answers `RXQUEUE_OK`, `RXQUEUE_BADQNAME` for an invalid name, and
+ * `RXQUEUE_NOTINIT` where the service is unreachable.
  */
 RexxReturnCode REXXENTRY RexxOpenQueue(CSTRING, size_t *);
 /**
@@ -684,7 +686,7 @@ RexxReturnCode REXXENTRY RexxDeleteQueue(CSTRING);
 /**
  * Writes through the count pointer the number of lines the queue of the name holds, where
  * `NULL` or `SESSION` names the session queue. Answers `RXQUEUE_OK`, `RXQUEUE_NOTREG` with a
- * count of 0 where there is no such queue, and `RXQUEUE_BADQNAME` for an invalid name, and
+ * count of 0 where there is no such queue, `RXQUEUE_BADQNAME` for an invalid name, and
  * `RXQUEUE_NOTINIT` where the service is unreachable.
  */
 RexxReturnCode REXXENTRY RexxQueryQueue(CSTRING, size_t *);
@@ -692,8 +694,8 @@ RexxReturnCode REXXENTRY RexxQueryQueue(CSTRING, size_t *);
  * Adds the bytes the `CONSTRXSTRING` holds as a line of the queue of the name, at its back for
  * `RXQUEUE_FIFO` and at its front for `RXQUEUE_LIFO`. `NULL` or `SESSION` names the session
  * queue. Answers `RXQUEUE_OK`, `RXQUEUE_PRIORITY` for any other flag, `RXQUEUE_NOTREG` where
- * there is no such queue, and `RXQUEUE_BADQNAME` for an invalid name, and `RXQUEUE_NOTINIT`
- * where the service is unreachable.
+ * there is no such queue, `RXQUEUE_BADQNAME` for an invalid name, and `RXQUEUE_NOTINIT` where
+ * the service is unreachable.
  */
 RexxReturnCode REXXENTRY RexxAddQueue(CSTRING, CONSTRXSTRING *, size_t);
 /**
@@ -711,8 +713,8 @@ RexxReturnCode REXXENTRY RexxPullFromQueue(CSTRING, RXSTRING *, RexxQueueTime *,
 /**
  * Removes every line from the queue of the name, which stays in place; `NULL` or `SESSION`
  * names the session queue. Answers `RXQUEUE_OK`, `RXQUEUE_NOTREG` where there is no such
- * queue, and `RXQUEUE_BADQNAME` for an invalid name, and `RXQUEUE_NOTINIT` where the service
- * is unreachable.
+ * queue, `RXQUEUE_BADQNAME` for an invalid name, and `RXQUEUE_NOTINIT` where the service is
+ * unreachable.
  */
 RexxReturnCode REXXENTRY RexxClearQueue(CSTRING);
 /**
