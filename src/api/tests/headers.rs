@@ -95,3 +95,37 @@ fn every_interface_member_is_documented() {
         "these have no description: {missing:#?}"
     );
 }
+
+/// Every export a header declares carries a description into it (#1131).
+#[test]
+fn every_declared_export_is_documented() {
+    use correxxt_api::exports::{Declared, EXPORTS};
+    let missing: Vec<&str> = EXPORTS
+        .iter()
+        .filter(|export| export.declared != Declared::Nowhere)
+        .filter(|export| export.docs.iter().all(|line| line.trim().is_empty()))
+        .map(|export| export.name)
+        .collect();
+    assert!(missing.is_empty(), "these have no description: {missing:?}");
+}
+
+/// Each platform's queue-time type is set in its prototypes and typedefs only, so the
+/// platform headers describe the platform exports in the same words.
+#[test]
+fn platform_exports_are_described_alike_on_every_platform() {
+    let sections = sections(&[]);
+    let docs = |file: &str| -> Vec<&str> {
+        let section = sections
+            .iter()
+            .find(|section| section.file.ends_with(file) && section.name == "platform-exports")
+            .unwrap_or_else(|| panic!("no platform exports in {file}"));
+        section
+            .text
+            .lines()
+            .filter(|line| line.trim_start().starts_with('*'))
+            .collect()
+    };
+    let unix = docs("unix/rexxplatformapis.h");
+    assert!(!unix.is_empty());
+    assert_eq!(unix, docs("windows/rexxplatformapis.h"));
+}

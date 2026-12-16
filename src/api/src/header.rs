@@ -415,7 +415,11 @@ pub fn sections(errors: &[ErrorRow<'_>]) -> Vec<Section> {
         section("rexx.h", "pointers", typedefs(C_POINTER_TYPEDEFS)),
         section("rexx.h", "handlers", handler_typedefs(C_HANDLERS)),
         section("rexx.h", "constants", constants(CLASSIC_LIMITS)),
-        section("rexx.h", "exports", exports(Declared::In("rexx.h"))),
+        section(
+            "rexx.h",
+            "exports",
+            exports(Declared::In("rexx.h"), legacy_queue_time()),
+        ),
         section("rexxapidefs.h", "constants", constants(CLASSIC_CONSTANTS)),
         section("oorexxapi.h", "contexts", context_typedefs()),
         section("oorexxapi.h", "handlers", handler_typedefs(API_HANDLERS)),
@@ -427,7 +431,7 @@ pub fn sections(errors: &[ErrorRow<'_>]) -> Vec<Section> {
         section(
             "oorexxapi.h",
             "exports",
-            exports(Declared::In("oorexxapi.h")),
+            exports(Declared::In("oorexxapi.h"), legacy_queue_time()),
         ),
         section("oorexxerrors.h", "errors", error_codes(errors)),
     ];
@@ -446,7 +450,7 @@ pub fn sections(errors: &[ErrorRow<'_>]) -> Vec<Section> {
         out.push(section(
             &format!("{dir}/rexxplatformapis.h"),
             "platform-exports",
-            exports(Declared::Platform).replace(legacy_queue_time(), platform.queue_time),
+            exports(Declared::Platform, platform.queue_time),
         ));
     }
     out
@@ -661,14 +665,17 @@ pub fn prototype(export: &Export) -> String {
     .replace("RexxLegacyQueueTime", legacy_queue_time())
 }
 
-/// The exports declared where `declared` says: each prototype, then the
-/// typedef of a pointer to each and the upper-case alias of each, where they
-/// have one.
-fn exports(declared: Declared) -> String {
+/// The exports declared where `declared` says: each prototype after its
+/// documentation, then the typedef of a pointer to each and the upper-case
+/// alias of each, where they have one. A queue time in a prototype or a
+/// typedef is `queue_time`; the documentation is left as written.
+fn exports(declared: Declared, queue_time: &str) -> String {
     let mine: Vec<&Export> = EXPORTS.iter().filter(|e| e.declared == declared).collect();
     let mut out = String::new();
     for export in &mine {
-        writeln!(out, "{}", prototype(export)).unwrap();
+        c_doc(&mut out, export.docs);
+        let line = prototype(export).replace(legacy_queue_time(), queue_time);
+        writeln!(out, "{line}").unwrap();
     }
     if matches!(declared, Declared::In("rexx.h") | Declared::Platform) {
         out.push('\n');
@@ -678,7 +685,7 @@ fn exports(declared: Declared) -> String {
                 continue;
             }
             let (returns, parameters) = signature(&declaration);
-            let parameters = parameters.replace("RexxLegacyQueueTime", legacy_queue_time());
+            let parameters = parameters.replace("RexxLegacyQueueTime", queue_time);
             writeln!(
                 out,
                 "typedef {};",
