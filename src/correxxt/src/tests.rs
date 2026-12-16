@@ -491,7 +491,7 @@ fn a_command_traced_for_its_error_prints_the_debug_banner() {
 #[test]
 fn the_stack_span_comes_from_the_deepest_call_chain() {
     let routine = "exit\nf: if arg(1) = 0 then return 0\n\
-                   parse upper value 'x' with a (f(arg(1) - 1)) b\nreturn 1\n";
+                   s.1 = 'x'\nparse var s.1 a (f(arg(1) - 1)) b\nreturn 1\n";
     let alone = format!("say f(20)\n{routine}");
     let then_a_fragment = format!("say f(20)\ninterpret \"say length('b')\"\n{routine}");
 

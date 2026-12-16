@@ -1010,7 +1010,9 @@ fn the_daemon_exits_when_nobody_is_connected_and_it_holds_nothing() {
     drop(client);
     assert_eq!(
         other
-            .call(Request::QueueExists { name: None })
+            .call(Request::QueueExists {
+                name: Some(b"q".to_vec())
+            })
             .expect("still served"),
         Reply::Status(QUEUE_NOT_REGISTERED)
     );

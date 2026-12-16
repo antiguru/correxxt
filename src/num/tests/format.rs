@@ -639,7 +639,7 @@ fn exponent_oversize_is_still_reported_when_only_the_post_carry_exponent_overflo
     // the first check could not have known about. 9.996E+99's pre-carry
     // exponent (99, two digits) fits `expp` 2, but rounding to 0 decimals
     // carries it to 100 (three digits), which does not -- confirmed against
-    // the interpreter, and by `src/num/tests/gen-curated-sets.py fmtcarry`.
+    // the interpreter, and by `src/num/tests/gen-curated-sets.rex fmtcarry`.
     let err = fmt(
         "9.996e99",
         9,

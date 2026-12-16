@@ -48,6 +48,29 @@ fn a_tagged_integer_renders_as_its_own_display_does() {
     );
 }
 
+/// `write_small_int` spells every integer as `Display` does, at each count
+/// of digits, odd and even, either side of each power of ten, and with a
+/// sign.
+#[test]
+fn write_small_int_spells_every_digit_count_as_display_does() {
+    let mut cases: Vec<i64> = (0..=10_000).collect();
+    let mut power: i64 = 1;
+    while let Some(next) = power.checked_mul(10) {
+        cases.extend([power - 1, power, power + 1, next - 1]);
+        power = next;
+    }
+    cases.extend([i64::MAX, i64::MIN, i64::MIN + 1]);
+    for case in cases.clone() {
+        cases.push(-case.max(i64::MIN + 1));
+    }
+    for case in cases {
+        let mut buffer = [b'?'; TEXT_SCRATCH];
+        let at = write_small_int(&mut buffer, case);
+        assert_eq!(&buffer[at..], case.to_string().as_bytes(), "{case}");
+        assert!(buffer[..at].iter().all(|&byte| byte == b'?'), "{case}");
+    }
+}
+
 /// A remembered parse answers what a fresh one answers, for every
 /// spelling a handle can carry -- numeric and not, at every slot the
 /// table has.

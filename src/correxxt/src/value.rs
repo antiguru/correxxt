@@ -62,8 +62,8 @@ impl TextNumbers {
 pub(crate) const TEXT_SCRATCH: usize = 20;
 const _: () = assert!(TEXT_SCRATCH >= correxxt_core::INLINE_TEXT);
 
-/// Writes `value`'s decimal spelling into the tail of `buffer`, answering the
-/// index it starts at.
+/// `value`'s rendering at the digits and form it was made with, made into
+/// `text` the first time and read from there after.
 fn num_rendering<'a>(
     value: &Number,
     created_digits: u32,
@@ -88,16 +88,34 @@ pub(crate) fn small_int_inline_text(value: i64) -> Option<InlineText> {
     }
 }
 
+/// Every pair of decimal digits, `00` to `99`, in order.
+const DIGIT_PAIRS: &[u8; 200] = b"\
+    0001020304050607080910111213141516171819\
+    2021222324252627282930313233343536373839\
+    4041424344454647484950515253545556575859\
+    6061626364656667686970717273747576777879\
+    8081828384858687888990919293949596979899";
+
+/// Writes `value`'s decimal spelling into the tail of `buffer`, answering the
+/// index it starts at.
 fn write_small_int(buffer: &mut [u8; TEXT_SCRATCH], value: i64) -> usize {
     let mut at = buffer.len();
     let mut magnitude = value.unsigned_abs();
-    loop {
+    // Two digits a step, from a table of every pair: half the divisions of
+    // one digit a step.
+    while magnitude >= 100 {
+        let pair = 2 * usize::try_from(magnitude % 100).expect("a pair of decimal digits");
+        magnitude /= 100;
+        at -= 2;
+        buffer[at..at + 2].copy_from_slice(&DIGIT_PAIRS[pair..pair + 2]);
+    }
+    if magnitude >= 10 {
+        let pair = 2 * usize::try_from(magnitude).expect("a pair of decimal digits");
+        at -= 2;
+        buffer[at..at + 2].copy_from_slice(&DIGIT_PAIRS[pair..pair + 2]);
+    } else {
         at -= 1;
-        buffer[at] = b'0' + u8::try_from(magnitude % 10).expect("a decimal digit");
-        magnitude /= 10;
-        if magnitude == 0 {
-            break;
-        }
+        buffer[at] = b'0' + u8::try_from(magnitude).expect("a decimal digit");
     }
     if value < 0 {
         at -= 1;
