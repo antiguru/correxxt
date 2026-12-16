@@ -33,12 +33,17 @@ MARKDOWN_SUPPORT       = YES
 DISTRIBUTE_GROUP_DOC   = YES
 
 # Read the headers as C++ sees them, so that the context structs' methods are
-# documented. The CORREXXT_ macros are the headers' own, not part of the API.
+# documented. The calling-convention macros expand to nothing, so that each
+# table member reads as the pointer to a function it is; no other macro is
+# expanded. The CORREXXT_ macros are the headers' own, not part of the API.
 ENABLE_PREPROCESSING   = YES
-MACRO_EXPANSION        = NO
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
 SEARCH_INCLUDES        = YES
 INCLUDE_PATH           = include include/platform/unix
-PREDEFINED             = __cplusplus
+PREDEFINED             = __cplusplus \
+                         RexxEntry= \
+                         REXXENTRY=
 EXCLUDE_SYMBOLS        = CORREXXT_*
 
 # Every declaration is documented, so a warning is a fault.
