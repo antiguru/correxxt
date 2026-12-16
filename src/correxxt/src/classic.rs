@@ -26,10 +26,14 @@ impl Interp {
     ) -> Result<Option<ClassicEntry>, u64> {
         match capi::registration(registry, name, start)? {
             capi::Registration::Entry(entry) => Ok(Some(entry)),
-            capi::Registration::Library { library, procedure } => self
-                .load_classic_procedure(&library, &procedure)
-                .map(Some)
-                .ok_or(capi::NOT_REGISTERED),
+            capi::Registration::Library { library, procedure } => {
+                let entry = if registry == Registry::Function {
+                    self.load_classic_function(&library, &procedure)
+                } else {
+                    self.load_classic_procedure(&library, &procedure)
+                };
+                entry.map(Some).ok_or(capi::NOT_REGISTERED)
+            }
             capi::Registration::Unbound => Ok(None),
         }
     }
@@ -43,6 +47,20 @@ impl Interp {
         procedure: &[u8],
     ) -> Option<ClassicEntry> {
         let entry = correxxt_api::load::classic_procedure(
+            library,
+            procedure,
+            &self.library_search,
+            &self.cwd,
+        )?;
+        self.note_external_library();
+        Some(entry)
+    }
+
+    /// The classic function `procedure` names in `library`, loaded as
+    /// [`correxxt_api::load::classic_function`] loads it, which finds no typed routine of a
+    /// package library, and otherwise as [`Interp::load_classic_procedure`].
+    fn load_classic_function(&mut self, library: &[u8], procedure: &[u8]) -> Option<ClassicEntry> {
+        let entry = correxxt_api::load::classic_function(
             library,
             procedure,
             &self.library_search,
