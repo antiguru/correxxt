@@ -60,13 +60,19 @@ impl Meeting {
     }
 }
 
-static MEETINGS: [Meeting; 3] = [Meeting::new(), Meeting::new(), Meeting::new()];
+static MEETINGS: [Meeting; 4] = [
+    Meeting::new(),
+    Meeting::new(),
+    Meeting::new(),
+    Meeting::new(),
+];
 
 /// How long the meeting in each slot waits for its second call.
-const PATIENCE: [Duration; 3] = [
+const PATIENCE: [Duration; 4] = [
     Duration::from_secs(10),
     Duration::from_millis(300),
     Duration::from_secs(2),
+    Duration::from_secs(10),
 ];
 
 extern "C-unwind" fn meet<const SLOT: usize>(
@@ -118,6 +124,7 @@ fn library() -> correxxt_api::load::Library {
         ("MEET", meet::<0>),
         ("MEETBRIEFLY", meet::<1>),
         ("MEETATFULLPOOL", meet::<2>),
+        ("MEETNESTED", meet::<3>),
         ("NAP", nap),
         ("HERE", here),
         ("SENDTHENAWAIT", correxxt_api::load::send_then_await),
@@ -305,6 +312,130 @@ fn two_native_calls_waiting_for_each_other_meet_on_pool_threads() {
     assert_eq!(ran.stdout(), "main\nother\n");
     assert_eq!(ran.exits, 2);
     assert_eq!(MEETINGS[0].outcome(), (2, 0));
+}
+
+/// A native call that returns at once, made under `INTERPRET`, which pins it, so that it runs
+/// with the baton vacated, while another activity's `GC('FORCE')` runs an `UNINIT` that waits
+/// for main to set a flag: the call is not served by a thread that would leave main below the
+/// `UNINIT` until the method ended, and main sets the flag within the method's wait. The first
+/// example of `conc.halt.uninit.runs` with the quick call in main's loop.
+// spec: conc.halt.uninit.runs, native.threads.blocking
+#[test]
+fn a_quick_vacated_call_does_not_bury_its_activity_below_an_uninit() {
+    let ran = run(
+        ".environment~log = .array~new\n\
+         .environment~go = .false\n\
+         .environment~started = 0\n\
+         x = .blocker~new\n\
+         drop x\n\
+         m = .worker~new~start('forcer')\n\
+         do 600 until .environment~started > 0\n\
+           interpret 'call HERE'\n\
+           call syssleep 0.01\n\
+         end\n\
+         .environment~log~append('main goes on')\n\
+         .environment~go = .true\n\
+         say m~result\n\
+         say .environment~log~makeString('l', '|')\n\
+         ::requires 'pooltest' LIBRARY\n\
+         ::class worker\n\
+         ::method forcer unguarded\n\
+           do 600 until .environment~started > 0\n\
+             call gc 'force'\n\
+           end\n\
+           .environment~log~append('GC returns')\n\
+           return 'worker done'\n\
+         ::class blocker\n\
+         ::method uninit\n\
+           .environment~log~append('uninit starts')\n\
+           .environment~started += 1\n\
+           do 300 until .environment~go\n\
+             call syssleep 0.01\n\
+           end\n\
+           .environment~log~append('uninit ends')\n",
+        None,
+    );
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(
+        ran.stdout(),
+        "worker done\nuninit starts|main goes on|uninit ends|GC returns\n"
+    );
+}
+
+/// The leftover of a served vacancy (Deviation 222): main's pinned `NAP` outlasts a slice, so a
+/// thread runs the forcer meanwhile, whose `GC('FORCE')` runs an `UNINIT` that waits for main to
+/// set a flag. Once `NAP` has returned, main goes on only when the `UNINIT` has ended, its wait
+/// for the flag having run out.
+// spec: native.threads.blocking.deviation.222
+#[test]
+fn a_blocked_vacated_call_returns_after_the_uninit_its_server_ran() {
+    let ran = run(
+        ".environment~log = .array~new\n\
+         .environment~go = .false\n\
+         .environment~started = 0\n\
+         x = .blocker~new\n\
+         drop x\n\
+         m = .worker~new~start('forcer')\n\
+         interpret 'call NAP'\n\
+         .environment~log~append('main goes on')\n\
+         .environment~go = .true\n\
+         say m~result\n\
+         say .environment~log~makeString('l', '|')\n\
+         ::requires 'pooltest' LIBRARY\n\
+         ::class worker\n\
+         ::method forcer unguarded\n\
+           do 600 until .environment~started > 0\n\
+             call gc 'force'\n\
+           end\n\
+           .environment~log~append('GC returns')\n\
+           return 'worker done'\n\
+         ::class blocker\n\
+         ::method uninit\n\
+           .environment~log~append('uninit starts')\n\
+           .environment~started += 1\n\
+           do 50 until .environment~go\n\
+             call syssleep 0.01\n\
+           end\n\
+           .environment~log~append('uninit ends')\n",
+        None,
+    );
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(
+        ran.stdout(),
+        "worker done\nuninit starts|uninit ends|GC returns|main goes on\n"
+    );
+}
+
+/// A native call that blocks, made by a callback of another native call that runs with the
+/// baton vacated: the other activities run while it blocks. Main's pinned `SENDTHENAWAIT` sends
+/// `INNER`, which raises a flag and waits in `MEETNESTED` for a started activity that calls it
+/// only once it has seen the flag, so the two meet only where that activity runs meanwhile.
+// spec: native.threads.blocking
+#[test]
+fn a_blocking_call_in_a_callback_of_a_vacated_call_runs_the_others() {
+    MEETINGS[3].reset();
+    let ran = run(
+        ".environment~flag = 0\n\
+         t = .t~new~start('other')\n\
+         interpret \"r = SENDTHENAWAIT(.k~new, 'INNER', '/nonexistent/correxxt-nested')\"\n\
+         say 'main' r t~result\n\
+         ::requires 'pooltest' LIBRARY\n\
+         ::class k\n\
+         ::method inner\n\
+           .environment~flag = 1\n\
+           call MEETNESTED\n\
+         ::class t\n\
+         ::method other\n\
+           do until .environment~flag = 1\n\
+             call syssleep 0.01\n\
+           end\n\
+           call MEETNESTED\n\
+           return 'other'\n",
+        None,
+    );
+    assert_eq!(ran.outcome.exit_code, 0, "{}", ran.stderr());
+    assert_eq!(ran.stdout(), "main 0 other\n");
+    assert_eq!(MEETINGS[3].outcome(), (2, 0));
 }
 
 /// Where the pool is disabled, a call runs on the releasing thread

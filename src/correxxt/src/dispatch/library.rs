@@ -660,27 +660,26 @@ impl Interp {
 
     /// The baton as the running activity's native call in the native frame
     /// `frame` vacates it, recorded ([`Interp::push_vacancy`]) until
-    /// [`Interp::pop_vacancy`]. Where another activity is alive, a pool
-    /// thread is handed the vacancy as the call starts and runs the other
-    /// activities until it returns, so that a call that blocks does not stop
-    /// them (`r[native.threads.blocking]`), unless a thread serves a vacancy
-    /// below already ([`Interp::serves_vacancy_at_once`]). Otherwise the first
-    /// thread that recalls the baton from elsewhere while it is vacated
-    /// starts one ([`crate::island::wait_served`]), and a call nobody calls
-    /// back from elsewhere starts none. The eager start costs each such call
-    /// a thread handover, which a server started on a timer would spare a
-    /// call that returns quickly (#1693).
+    /// [`Interp::pop_vacancy`]. Where another activity is alive, a call that
+    /// has not returned a slice after it vacated has its vacancy handed to a
+    /// pool thread, which runs the other activities until it returns, so
+    /// that a call that blocks does not stop them
+    /// (`r[native.threads.blocking]`); a call that returns within the slice
+    /// costs no thread. A trace delivery that holds a guard has none served
+    /// so ([`Interp::delivery_keeps_the_kernel`]). Otherwise, and before the
+    /// slice has passed, the first thread that recalls the baton from
+    /// elsewhere while it is vacated starts one
+    /// ([`crate::island::wait_served`]), and a call nobody calls back from
+    /// elsewhere starts none.
     ///
     /// The interpreter is reached through the answer only, until it drops:
     /// its root pointer is derived last, from this borrow.
     pub(crate) fn vacated(&mut self, frame: u64) -> Vacated {
-        let server = match self.serves_vacancy_at_once() {
-            true => self.start_vacancy_server(),
-            false => None,
-        };
+        let watch =
+            (self.others_live() && !self.delivery_keeps_the_kernel()).then(|| self.timer.handle());
         self.push_vacancy(frame);
         Vacated {
-            server,
+            watch,
             baton: Arc::clone(&self.baton),
             inbox: self.timer.inbox(),
             activity: self.running_activity(),
@@ -1962,9 +1961,10 @@ impl<'p> Recalling<'p> {
 /// taken, and recalls the baton from the thread serving the vacancy where one
 /// does, as a pool thread recalls it for a callback of its call.
 pub(crate) struct Vacated {
-    /// The pool thread the vacancy is handed to as the call starts, which
-    /// runs the other activities until it returns.
-    server: Option<std::thread::ThreadId>,
+    /// Where another activity is alive, the timer entry that hands the
+    /// vacancy to a pool thread once the call has run a slice
+    /// ([`crate::island::serve_late`]).
+    watch: Option<crate::timer::TimerHandle>,
     baton: Arc<InterpBaton>,
     inbox: Arc<Inbox<Posted>>,
     activity: ActivityId,
@@ -2020,8 +2020,16 @@ impl Vacated {
     /// it is free, else once the thread it was handed to has seen the call
     /// return and given it back.
     pub(crate) fn around<R>(&self, call: impl FnOnce() -> R) -> R {
-        let depth = match self.server {
-            Some(server) => self.baton.vacate_to(self.own, server),
+        let depth = match self.watch {
+            Some(watch) => {
+                let (depth, number) = self.baton.vacate_numbered(self.own);
+                watch.watch(crate::timer::Watch {
+                    baton: Arc::clone(&self.baton),
+                    depth,
+                    number,
+                });
+                depth
+            }
             None => self.baton.vacate(self.own),
         };
         self.depth.set(Some(depth));

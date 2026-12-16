@@ -322,6 +322,54 @@ fn other_activities_run_while_a_macro_call_waits_for_its_image() {
     assert_eq!(answer, "stalled 1 ran 1\n");
 }
 
+/// The first example of `conc.halt.uninit.runs` with the service connected, so that each of
+/// main's `SysSleep` calls asks it whether the name is a macro. An activity's `GC('FORCE')` runs an
+/// `UNINIT` that waits for main to set a flag. Main's quick request does not leave it below the
+/// `UNINIT`, which would hold it back until the method ended.
+// spec: conc.halt.uninit.runs, native.threads.blocking
+#[test]
+fn a_quick_service_request_does_not_bury_its_activity_below_an_uninit() {
+    let service = Service::new();
+    let output = service.run(
+        "q = rxqueue('create'); call rxqueue 'delete', q\n\
+         .environment~log = .array~new\n\
+         .environment~go = .false\n\
+         .environment~started = 0\n\
+         x = .blocker~new\n\
+         drop x\n\
+         m = .worker~new~start('forcer')\n\
+         do 600 until .environment~started > 0\n\
+           call syssleep 0.01\n\
+         end\n\
+         .environment~log~append('main goes on')\n\
+         .environment~go = .true\n\
+         say m~result\n\
+         say .environment~log~makeString('l', '|')\n\
+         ::class worker\n\
+         ::method forcer unguarded\n\
+           do 600 until .environment~started > 0\n\
+             call gc 'force'\n\
+           end\n\
+           .environment~log~append('GC returns')\n\
+           return 'worker done'\n\
+         ::class blocker\n\
+         ::method uninit\n\
+           .environment~log~append('uninit starts')\n\
+           .environment~started += 1\n\
+           do 300 until .environment~go\n\
+             call syssleep 0.01\n\
+           end\n\
+           .environment~log~append('uninit ends')\n",
+    );
+    assert_eq!(
+        stdout(&output),
+        "worker done\nuninit starts|main goes on|uninit ends|GC returns\n",
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(output.status.code(), Some(0));
+}
+
 /// Review Focus 3: a halt ends a wait on an empty external queue, and the queue still works.
 #[test]
 fn a_halt_ends_a_queue_wait_and_leaves_the_queue_usable() {

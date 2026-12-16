@@ -161,11 +161,14 @@ table, not guessed.
   (`Interp::api_request`), except the move of the session queue's lines to the service as a command
   starts, which stays on the baton so that no other activity sees the queue half moved. Where
   another activity is alive as the call starts, and the call is not made in a trace delivery that
-  holds a guard (`Interp::delivery_keeps_the_kernel`), a pool thread is handed the vacancy at once
-  and runs the scheduler until the call returns. Otherwise the first thread that calls back from
-  elsewhere meanwhile starts one, and a call nobody calls back from starts none, so a program with
-  one activity pays nothing. System exit handlers and the libraries built into the interpreter run
-  on the baton.
+  holds a guard (`Interp::delivery_keeps_the_kernel`), the timer thread hands the vacancy to a pool
+  thread once the call has blocked for a slice (`island::serve_late`), which runs the scheduler
+  until the call returns; a call that returns within the slice costs no thread. A returned call
+  whose server runs an activity inside a nested construct waits for it to leave the construct
+  (Deviation 222). Before the slice, or without another activity, the first thread that calls back
+  from elsewhere meanwhile starts one, and a call nobody calls back from starts none, so a program
+  with one activity pays nothing. System exit handlers and the libraries built into the interpreter
+  run on the baton.
 * **Attached activities.** A callback through an attached thread's context recalls the baton. The
   holder lends it at its running activity's next clause boundary, during that activity's wait, or
   during its call into an external library, and the callback's Rexx code runs on the attached

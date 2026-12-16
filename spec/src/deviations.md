@@ -2051,3 +2051,18 @@ as the package ([rule](r:env.search.deviation.221)). Ruled by the owner on
 of an empty host. ooRexx looks the null string up and raises `SYNTAX 48.3`,
 unknown host ([rule](r:oosockets.network.deviation.222)). Ruled by the owner
 on 2026-12-15 (#1245).
+
+## 222. A blocked native call returns after a nested construct it let run
+
+While a call into a native library that is not built in, or a wait for an
+answer of the API service, has kept an activity off the interpreter for longer
+than a scheduling slice, the other activities run on another thread
+([rule](r:native.threads.blocking.deviation.222)). One that enters a nested
+construct there, such as INTERPRET, a method that `run` runs or an `UNINIT`
+method that a collection runs, holds the blocked activity back once its call
+has returned, until the construct ends; a construct that waits for the blocked
+activity to act waits until its wait ends some other way, or for ever. ooRexx
+runs each activity on its own thread, so the call's activity goes on as soon as
+the call returns. A call that returns within the slice runs no other activity
+and is not held back. Ruled by the owner on 2026-12-16 (#1693); #1701 redesigns
+the hand-back.

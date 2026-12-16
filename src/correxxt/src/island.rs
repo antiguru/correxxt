@@ -151,6 +151,25 @@ pub(crate) fn wait_served(baton: &InterpBaton, unless_closed: bool) -> Option<Le
     }
 }
 
+/// On the timer thread, a slice after a native call vacated the baton at
+/// `depth` as the vacancy numbered `number` while another activity was alive:
+/// where the vacancy is still free, claims it and hands it to a pool thread it
+/// starts to run the other activities until the call returns
+/// (`r[native.threads.blocking]`). A call that returned meanwhile, or whose
+/// vacancy a recall claimed, starts none.
+pub(crate) fn serve_late(baton: &InterpBaton, depth: usize, number: u64) {
+    let Some(island) = baton.try_claim_vacancy(depth, number) else {
+        return;
+    };
+    // SAFETY: as in `wait_served`: the claim holds the baton, and the vacating
+    // thread touches the interpreter again only once it has the vacancy back.
+    let started = unsafe { island.0.as_ref() }.start_vacancy_server();
+    match started {
+        Some(server) => baton.hand_vacancy(server),
+        None => baton.free_vacancy(),
+    }
+}
+
 /// Closes the baton it holds when it drops, as the interpreter holding it
 /// does: a thread still waiting for a lend, a callback whose recall nothing
 /// served, wakes and is refused.

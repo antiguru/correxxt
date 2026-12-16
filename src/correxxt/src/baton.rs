@@ -37,6 +37,8 @@ struct State<L> {
     closed: bool,
     /// How many threads wait on `changed`.
     waiting: usize,
+    /// How many vacancies were made, which numbers each.
+    vacated: u64,
 }
 
 struct Lend<L> {
@@ -49,6 +51,8 @@ struct Lend<L> {
     /// Whether a thread holds the vacancy by its claim
     /// ([`Baton::await_lend_or_vacancy`]), until it hands it on or frees it.
     claimed: bool,
+    /// The vacancy's number ([`Baton::vacate_numbered`]), `0` for a lend.
+    number: u64,
 }
 
 /// This thread's key, which no other thread of the process is given and
@@ -97,6 +101,7 @@ impl<L: Copy> Baton<L> {
                 lends: Vec::new(),
                 closed: false,
                 waiting: 0,
+                vacated: 0,
             }),
             changed: Condvar::new(),
             held_by: AtomicU64::new(0),
@@ -242,6 +247,7 @@ impl<L: Copy> Baton<L> {
             lent,
             vacancy: false,
             claimed: false,
+            number: 0,
         });
         self.set_holder(&mut state, Some(to));
         // Not `notify`: the guard stays held to wait below.
@@ -324,21 +330,17 @@ impl<L: Copy> Baton<L> {
     ///
     /// If this thread does not hold it.
     pub(crate) fn vacate(&self, lent: L) -> usize {
-        self.vacate_handing(lent, None)
+        self.vacate_numbered(lent).0
     }
 
-    /// [`Baton::vacate`], with the vacancy handed to the thread `to` at once,
-    /// which holds the baton by it as by a lend, as though it had claimed it
-    /// and [`Baton::hand_vacancy`] had handed it there.
+    /// [`Baton::vacate`], answering the vacancy's number besides its depth,
+    /// which [`Baton::try_claim_vacancy`] names it by. Numbers are not
+    /// reused, so a later vacancy at the same depth is not taken for it.
     ///
     /// # Panics
     ///
     /// If this thread does not hold it.
-    pub(crate) fn vacate_to(&self, lent: L, to: thread::ThreadId) -> usize {
-        self.vacate_handing(lent, Some(to))
-    }
-
-    fn vacate_handing(&self, lent: L, to: Option<thread::ThreadId>) -> usize {
+    pub(crate) fn vacate_numbered(&self, lent: L) -> (usize, u64) {
         let me = me().1;
         let mut state = lock(&self.state);
         assert_eq!(
@@ -347,16 +349,40 @@ impl<L: Copy> Baton<L> {
             "a thread vacated a baton it does not hold"
         );
         let depth = state.lends.len();
+        state.vacated += 1;
+        let number = state.vacated;
         state.lends.push(Lend {
             lender: me,
-            lendee: to,
+            lendee: None,
             lent,
             vacancy: true,
             claimed: false,
+            number,
         });
-        self.set_holder(&mut state, to);
+        self.set_holder(&mut state, None);
         self.notify(state);
-        depth
+        (depth, number)
+    }
+
+    /// Claims the vacancy at `depth` numbered `number` where it is still
+    /// free and innermost, without waiting, as [`Baton::await_lend_or_vacancy`]
+    /// claims one: what it was vacated with, or `None` where it was taken
+    /// back, claimed or held under a lend.
+    pub(crate) fn try_claim_vacancy(&self, depth: usize, number: u64) -> Option<L> {
+        let me = me().1;
+        let mut state = lock(&self.state);
+        if state.holder.is_some() || state.lends.len() != depth + 1 {
+            return None;
+        }
+        let lend = state.lends.last_mut()?;
+        if !lend.free() || lend.number != number {
+            return None;
+        }
+        lend.lendee = Some(me);
+        lend.claimed = true;
+        let lent = lend.lent;
+        self.set_holder(&mut state, Some(me));
+        Some(lent)
     }
 
     /// Takes the vacancy at `depth` back for this thread, which vacated it,
@@ -565,6 +591,28 @@ impl<L: Copy> Baton<L> {
 #[cfg(all(test, not(loom)))]
 mod tests {
     use super::{Awaited, Baton};
+
+    /// A late claim takes only the vacancy it names: one taken back and made
+    /// again at the same depth is a new vacancy, which a claim naming the old
+    /// one leaves alone, and a claim naming the new one takes it.
+    #[test]
+    fn a_late_claim_takes_only_the_vacancy_it_names() {
+        let baton = Baton::<u8>::new();
+        baton.acquire();
+        let (depth, old) = baton.vacate_numbered(1);
+        assert!(baton.reclaim_free(depth));
+        let (again, new) = baton.vacate_numbered(2);
+        assert_eq!(again, depth);
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                assert_eq!(baton.try_claim_vacancy(depth, old), None);
+                assert_eq!(baton.try_claim_vacancy(depth, new), Some(2));
+                baton.free_vacancy();
+            });
+        });
+        assert!(baton.reclaim_free(depth));
+        baton.release();
+    }
 
     /// A thread claims the vacancy and frees it again, as one that finds no
     /// pool thread to hand it to does: the vacating thread, taking it back

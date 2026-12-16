@@ -227,6 +227,49 @@ struct Live {
     slice_began: Option<Instant>,
     /// The deadline it idles until, while it is idle.
     idle_until: Option<Instant>,
+    /// The vacancies the timer thread serves once their instant is due
+    /// ([`TimerHandle::watch`]).
+    watches: Vec<(Instant, Watch)>,
+}
+
+/// A native call's vacancy for the timer thread to have served once a slice
+/// has passed: the baton it was vacated on, at `depth`, as the vacancy
+/// numbered `number` ([`crate::baton::Baton::vacate_numbered`]).
+pub(crate) struct Watch {
+    pub(crate) baton: Arc<crate::island::InterpBaton>,
+    pub(crate) depth: usize,
+    pub(crate) number: u64,
+}
+
+impl Watch {
+    fn run(self) {
+        crate::island::serve_late(&self.baton, self.depth, self.number);
+    }
+}
+
+/// An interpreter's entry in the timer, for another thread of its to name.
+#[derive(Clone, Copy)]
+pub(crate) struct TimerHandle {
+    id: u64,
+}
+
+impl TimerHandle {
+    /// Has the timer thread serve `watch` once a slice from now is due,
+    /// unless the interpreter is gone by then.
+    pub(crate) fn watch(self, watch: Watch) {
+        let at = now() + SLICE_LENGTH;
+        let mut live = live();
+        let Some(entry) = live.entry(self.id) else {
+            return;
+        };
+        // An armed entry is ticked within a slice anyway.
+        let armed = entry.slice_began.is_some();
+        entry.watches.push((at, watch));
+        drop(live);
+        if !armed {
+            registry().wake.notify();
+        }
+    }
 }
 
 struct State {
@@ -263,9 +306,19 @@ impl State {
     /// One round of the timer at `now`: sets `SLICE` in each armed
     /// interpreter whose slice has run out, then wakes each idle one whose
     /// deadline is due, and answers the next instant either falls due.
-    fn tick(&mut self, now: Instant) -> Option<Instant> {
+    fn tick(&mut self, now: Instant, due: &mut Vec<Watch>) -> Option<Instant> {
         let mut next: Option<Instant> = None;
         for entry in &mut self.live {
+            let mut at = 0;
+            while at < entry.watches.len() {
+                if entry.watches[at].0 <= now {
+                    due.push(entry.watches.swap_remove(at).1);
+                } else {
+                    let when = entry.watches[at].0;
+                    next = Some(next.map_or(when, |next| next.min(when)));
+                    at += 1;
+                }
+            }
             if let Some(began) = entry.slice_began {
                 let mut due = began + SLICE_LENGTH;
                 if due <= now {
@@ -352,6 +405,7 @@ impl Registration {
             inbox: Arc::clone(&inbox),
             slice_began: None,
             idle_until: None,
+            watches: Vec::new(),
         });
         Registration {
             id,
@@ -362,6 +416,11 @@ impl Registration {
 
     pub(crate) fn requests(&self) -> &Requests {
         self.inbox.requests()
+    }
+
+    /// This entry, for another thread to name.
+    pub(crate) fn handle(&self) -> TimerHandle {
+        TimerHandle { id: self.id }
     }
 
     /// The inbox, borrowed: [`Registration::inbox`] without the count a clone costs.
@@ -493,7 +552,12 @@ fn run_timer() {
     #[cfg(not(all(loom, test)))]
     crate::signal::block();
     let registry = registry();
+    let mut due: Vec<Watch> = Vec::new();
     loop {
+        // Outside the registry's lock: serving a vacancy starts a pool thread.
+        for watch in due.drain(..) {
+            watch.run();
+        }
         let timeout = {
             let mut live = lock(&registry.state);
             if live.live.is_empty() {
@@ -502,7 +566,11 @@ fn run_timer() {
             }
             post_signal_halts(&registry.wake, &live);
             let now = now();
-            live.tick(now).map(|at| at.saturating_duration_since(now))
+            let next = live.tick(now, &mut due);
+            if !due.is_empty() {
+                continue;
+            }
+            next.map(|at| at.saturating_duration_since(now))
         };
         registry.wake.wait(timeout);
     }
