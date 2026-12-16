@@ -26,8 +26,9 @@
 #define RXMETHOD 3
 #define RXSCRIPT 4
 /**
- * The exit codes of a `RXSYSEXIT` list, which ends at an entry of `RXENDLST`.
- * `RXNOOFEXITS` is one more than the highest exit code.
+ * The exit codes of a `RXSYSEXIT` list or a `RexxContextExit` list, each of
+ * which ends at an entry of `RXENDLST`. `RXNOOFEXITS` is one more than the
+ * highest exit code.
  */
 #define RXENDLST 0
 #define RXFNC 2
@@ -77,9 +78,10 @@
 #define RXEXIT_RAISE_ERROR (-1)
 /**
  * The function codes a `SHVBLOCK` gives `RexxVariablePool` in `shvcode`, and the
- * return code bits the pool sets in each block's `shvret`. The pool answers the
- * blocks' codes OR'ed together, or `RXSHV_NOAVL` where it cannot be used. Some
- * function codes and return codes share a value.
+ * bits the pool sets in each block's `shvret`. The pool answers every block's
+ * `shvret` OR'ed together, or `RXSHV_NOAVL` where the calling thread runs no
+ * external function, subcommand handler or exit. Some function codes and return
+ * codes share a value.
  */
 #define RXSHV_OK 0x00
 #define RXSHV_SET 0x00
@@ -98,9 +100,11 @@
 #define RXSHV_BADF 0x80
 #define RXSHV_NOAVL 144
 /**
- * The registration flags and return codes of subcommand handlers, and the flags
- * a subcommand handler sets to report an error or a failure.
- * See r[native.header.classic-handlers].
+ * The flags and return codes of the subcommand registration, drop and query
+ * calls, and `RXSUBCOM_ISREG`, which a query writes to its flag word.
+ * `RXSUBCOM_ERROR` and `RXSUBCOM_FAILURE` are the bits a subcommand handler sets
+ * in its flags to report an error or a failure. See
+ * r[native.header.classic-handlers].
  */
 #define RXSUBCOM_DROPPABLE 0x00
 #define RXSUBCOM_OK 0
@@ -119,9 +123,10 @@
 #define RXSUBCOM_BADTYPE 1003
 #define RXSUBCOM_NOTINIT 1004
 /**
- * The registration flags and return codes of exit handlers, and the flags an
- * exit handler sets to report an error or a failure.
- * See r[native.header.classic-handlers].
+ * The flags and return codes of the exit registration, drop and query calls, and
+ * `RXEXIT_ISREG`, which a query writes to its flag word. Nothing reads
+ * `RXEXIT_ERROR` or `RXEXIT_FAILURE`: an `RXCMD` exit reports an error or a
+ * failure through `rxfcerr` and `rxfcfail`. See r[native.header.exit-flags].
  */
 #define RXEXIT_DROPPABLE 0x00
 #define RXEXIT_OK 0
@@ -140,8 +145,8 @@
 #define RXEXIT_BADTYPE 1003
 #define RXEXIT_NOTINIT 1004
 /**
- * The kinds and return codes of external function registration.
- * See r[native.header.classic-functions].
+ * The kinds and return codes of the external function registration, drop and
+ * query calls. See r[native.header.classic-functions].
  */
 #define RXFUNC_OK 0
 #define RXFUNC_DYNALINK 1
@@ -200,14 +205,17 @@
 #define RXAPI_MEMFAIL 1002
 #define RXAPI_NORXAPI 1004
 /**
- * The return codes of `RexxSetHalt`, `RexxSetTrace` and `RexxResetTrace`.
+ * The return codes of `RexxSetHalt`, `RexxSetTrace` and `RexxResetTrace`, which
+ * answer `RXARI_OK` or `RXARI_NOT_FOUND`; none of them answers
+ * `RXARI_PROCESSING_ERROR`.
  */
 #define RXARI_OK 0
 #define RXARI_NOT_FOUND 1
 #define RXARI_PROCESSING_ERROR 2
 /**
- * The size in bytes of the result buffer the interface provides.
- * See r[native.header.classic-start].
+ * The size in bytes of the result buffer handed to an external function and to a
+ * subcommand handler, and of the `retc` buffer of the function and command
+ * exits. See r[native.header.classic-start].
  */
 #define RXAUTOBUFLEN 256
 /* END GENERATED constants */
