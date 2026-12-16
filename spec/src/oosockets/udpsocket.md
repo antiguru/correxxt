@@ -1,7 +1,7 @@
 ---
 element: "UDPSocket"
 kind: class
-deviations: [223]
+deviations: [223, 233, 234]
 ---
 
 # UDPSocket
@@ -108,7 +108,9 @@ a socket made with `0.0.0.0` or `::`, whose `Datagram`s still give that
 address as [their `localAddress`](r:oosockets.datagram.localaddress). Where
 that datagram came to a group's or a broadcast address, or the system will
 not send from the address, the system chooses the address the answer leaves
-from, and the answer is sent all the same. A datagram to anyone else leaves
+from, and the answer is sent all the same ([the deviation
+rule](r:oosockets.udpsocket.deviation.233) for `0.0.0.0` and `::`). A
+datagram to anyone else leaves
 from the socket's address of the destination's family on a socket made with
 an address or a name, and from the address the system chooses on a socket on
 every address, made without an address or with `0.0.0.0` or `::`. On a system
@@ -192,7 +194,8 @@ r[oosockets.udpsocket.peek]
 `peek` waits as `receive` does and returns the same `Datagram` the next
 `receive` returns, without taking it: the next `receive` or `peek` returns that
 datagram again. Where the system reported an error that `receive` would raise,
-`peek` raises it and leaves it: the next `receive` or `peek` raises it again.
+`peek` raises it and leaves it: the next `receive` or `peek` raises it again
+([the deviation rule](r:oosockets.udpsocket.deviation.234)).
 
 ```rexx
 a = .UDPSocket~new(0, "127.0.0.1")
@@ -475,4 +478,62 @@ u~close
 
 ```output
 93.902
+```
+
+r[oosockets.udpsocket.deviation.233]
+A socket made with `0.0.0.0` or `::` answers a sender from the machine's
+address the sender's datagram came to, as a socket made without an address
+does. ooRexx answers from the address the system chooses, so that on Linux,
+where every `127.x.y.z` address is the machine's, the client below, connected
+to `127.0.0.2`, receives nothing and the example prints `0.0.0.0 The NIL
+object` there ([Deviation 233](../deviations.md)).
+
+```rexx
+srv = .UDPSocket~new(0, "0.0.0.0")
+c = .UDPSocket~new(0, "127.0.0.1")
+c~connect("127.0.0.2", srv~localPort)
+c~send("question")
+d = srv~receive
+srv~send("answer", d~address, d~port)
+c~receiveTimeout = 1
+say d~localAddress c~receive
+srv~close; c~close
+::requires "oosockets.cls"
+```
+
+```output
+0.0.0.0 answer
+```
+
+r[oosockets.udpsocket.deviation.234]
+A `peek` that raises an error the system reported leaves it for the next
+`receive`, which raises it again. ooRexx's `peek` uses the error up, so that
+in the example below, where the peer has nothing on its port, the `receive`
+after the `peek` waits out its timeout and returns `.nil` there
+([Deviation 234](../deviations.md)).
+
+```rexx
+p = .UDPSocket~new(0, "127.0.0.1")
+port = p~localPort
+p~close
+u = .UDPSocket~new(0, "127.0.0.1")
+u~connect("127.0.0.1", port)
+u~send("x")
+call SysSleep 0.2
+u~receiveTimeout = 0.5
+do i = 1 to 2
+  do
+    if i = 1 then say u~peek
+    else say u~receive
+  catch c = syntax
+    say c~code c~additional[2]
+  end
+end
+u~close
+::requires "oosockets.cls"
+```
+
+```output
+48.3 ECONNREFUSED
+48.3 ECONNREFUSED
 ```
