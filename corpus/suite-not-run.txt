@@ -340,13 +340,11 @@ samples/windows/wmi	TEST_SERVICES	NotRun	restrictOS line 42
 extensions/sockets/Certificates	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
 extensions/sockets/DNS	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
 extensions/sockets/DTLSSocket	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
-extensions/sockets/Halt	*	Excluded	its UDP, TLS and DTLS tests need parts of ooSockets correxxt does not ship yet (#1245)
+extensions/sockets/Halt	*	Excluded	its TLS and DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), and its test of an untrapped HALT looks for a line of ooRexx's own package in the traceback
 extensions/sockets/Lookup	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
-extensions/sockets/MulticastSocket	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
-extensions/sockets/Options	*	Excluded	its UDPSocket, MulticastSocket and TLS tests need parts of ooSockets correxxt does not ship yet (#1245), and its test of abort during another activity's read expects the description Deviation 224 replaces
-extensions/sockets/Select	*	Excluded	its UDPSocket, MulticastSocket, TLS and DTLS tests need parts of ooSockets correxxt does not ship yet (#1245)
-extensions/sockets/TCPSocket	*	Excluded	its TLSSocket and MulticastSocket tests need parts of ooSockets correxxt does not ship yet (#1245)
+extensions/sockets/Options	*	Excluded	its TLS and DTLS tests need parts of ooSockets correxxt does not ship yet (#1245), its test of abort during another activity's read expects the description Deviation 224 replaces, and its test of a UDPSocket's options compares the message text of error 88.938
+extensions/sockets/Select	*	Excluded	its TLS and DTLS tests need parts of ooSockets correxxt does not ship yet (#1245)
+extensions/sockets/TCPSocket	*	Excluded	its TLSSocket tests need parts of ooSockets correxxt does not ship yet (#1245)
 extensions/sockets/TLSServerSocket	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
 extensions/sockets/TLSSocket	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
-extensions/sockets/UDPSocket	*	Excluded	correxxt does not ship ooSockets (#1245), and ooRexx's ooSockets hosted by correxxt's C API fails in the group (#1683)
 extensions/sockets/UnixSocket	*	Excluded	its STARTTLS test needs parts of ooSockets correxxt does not ship yet (#1245)

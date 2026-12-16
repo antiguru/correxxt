@@ -9,7 +9,10 @@
 
    The socket classes' methods are the library's too, every one unguarded:
    one activity reads a socket while another writes to it or closes it. A
-   socket's state is the library's, kept with the object. */
+   socket's state is the library's, kept with the object.
+
+   A Datagram holds what a receive took: the library sets its object
+   variables, and a program can make one with new. */
 
 ::class Network public
 
@@ -122,6 +125,88 @@
 ::method init unguarded external "LIBRARY oosockets UnixServerSocket_init"
 ::method path unguarded external "LIBRARY oosockets UnixServerSocket_path"
 ::method options class unguarded external "LIBRARY oosockets UnixServerSocket_classOptions"
+
+
+::class UDPSocket public
+
+::method init unguarded external "LIBRARY oosockets UDPSocket_init"
+::method send unguarded external "LIBRARY oosockets UDPSocket_send"
+::method receive unguarded external "LIBRARY oosockets UDPSocket_receive"
+::method peek unguarded external "LIBRARY oosockets UDPSocket_peek"
+::method available unguarded external "LIBRARY oosockets UDPSocket_available"
+::method readable unguarded external "LIBRARY oosockets UDPSocket_readable"
+::method connect unguarded external "LIBRARY oosockets UDPSocket_connect"
+::method connected unguarded external "LIBRARY oosockets UDPSocket_connected"
+::method disconnect unguarded external "LIBRARY oosockets UDPSocket_disconnect"
+::method close unguarded external "LIBRARY oosockets UDPSocket_close"
+::method localAddress unguarded external "LIBRARY oosockets UDPSocket_localAddress"
+::method localAddresses unguarded external "LIBRARY oosockets UDPSocket_localAddresses"
+::method localPort unguarded external "LIBRARY oosockets UDPSocket_localPort"
+::method remoteAddress unguarded external "LIBRARY oosockets UDPSocket_remoteAddress"
+::method remotePort unguarded external "LIBRARY oosockets UDPSocket_remotePort"
+::method string unguarded external "LIBRARY oosockets UDPSocket_string"
+::method receiveTimeout unguarded external "LIBRARY oosockets UDPSocket_receiveTimeout"
+::method "receiveTimeout=" unguarded external "LIBRARY oosockets UDPSocket_setReceiveTimeout"
+::method broadcast unguarded external "LIBRARY oosockets UDPSocket_broadcast"
+::method "broadcast=" unguarded external "LIBRARY oosockets UDPSocket_setBroadcast"
+::method receiveBufferSize unguarded external "LIBRARY oosockets UDPSocket_receiveBufferSize"
+::method "receiveBufferSize=" unguarded external "LIBRARY oosockets UDPSocket_setReceiveBufferSize"
+::method sendBufferSize unguarded external "LIBRARY oosockets UDPSocket_sendBufferSize"
+::method "sendBufferSize=" unguarded external "LIBRARY oosockets UDPSocket_setSendBufferSize"
+::method option unguarded external "LIBRARY oosockets UDPSocket_option"
+::method options unguarded external "LIBRARY oosockets UDPSocket_options"
+::method options class unguarded external "LIBRARY oosockets UDPSocket_classOptions"
+
+
+::class MulticastSocket public subclass UDPSocket
+
+::method init unguarded external "LIBRARY oosockets MulticastSocket_init"
+::method joinGroup unguarded external "LIBRARY oosockets MulticastSocket_joinGroup"
+::method leaveGroup unguarded external "LIBRARY oosockets MulticastSocket_leaveGroup"
+::method loopback unguarded external "LIBRARY oosockets MulticastSocket_loopback"
+::method "loopback=" unguarded external "LIBRARY oosockets MulticastSocket_setLoopback"
+::method networkInterface unguarded external "LIBRARY oosockets MulticastSocket_networkInterface"
+::method "networkInterface=" unguarded external "LIBRARY oosockets MulticastSocket_setNetworkInterface"
+::method timeToLive unguarded external "LIBRARY oosockets MulticastSocket_timeToLive"
+::method "timeToLive=" unguarded external "LIBRARY oosockets MulticastSocket_setTimeToLive"
+::method options class unguarded external "LIBRARY oosockets MulticastSocket_classOptions"
+
+
+::class Datagram public
+
+::method init unguarded
+  expose data address port localAddress
+  use strict arg data, address, port, localAddress = ""
+
+::method data unguarded
+  expose data
+  use strict arg
+  return data
+
+::method address unguarded
+  expose address
+  use strict arg
+  return address
+
+::method port unguarded
+  expose port
+  use strict arg
+  return port
+
+::method localAddress unguarded
+  expose localAddress
+  use strict arg
+  return localAddress
+
+::method string unguarded
+  expose data
+  use strict arg
+  return data
+
+::method makeString unguarded
+  expose data
+  use strict arg
+  return data
 
 
 ::class NetworkInterface public

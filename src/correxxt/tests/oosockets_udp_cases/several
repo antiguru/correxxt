@@ -1,0 +1,76 @@
+# spec: oosockets.udpsocket.several oosockets.udpsocket.receive.order
+# spec: oosockets.udpsocket.connect.name oosockets.udpsocket.localaddress
+# spec: oosockets.datagram.localaddress
+# A UDPSocket made with a name that has an IPv6 and an IPv4 address: one
+# socket on both, which takes turns between them and, connected, receives on
+# the peer's family alone. "localhost" is ::1 and 127.0.0.1.
+
+# it is on both addresses, receives on each, and says which one a datagram came to
+program
+u = .UDPSocket~new(0, "localhost")
+a = u~localAddresses
+say a~items (a~makeArray~sortWith(.CaselessComparator~new)~makeString("L", " "))
+s4 = .UDPSocket~new(0, "127.0.0.1")
+s6 = .UDPSocket~new(0, "::1")
+s4~send("four", "127.0.0.1", u~localPort)
+s6~send("six", "::1", u~localPort)
+got = .array~new
+do 2
+  d = u~receive
+  got~append(d~data"@"d~localAddress)
+end
+say got~sortWith(.CaselessComparator~new)~makeString("L", " ")
+u~receiveBufferSize = 200000
+say u~receiveBufferSize >= 200000
+u~close; s4~close; s6~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> 2 127.0.0.1 ::1
+out> four@127.0.0.1 six@::1
+out> 1
+
+# a busy address keeps no other waiting: the receives take turns
+program
+u = .UDPSocket~new(0, "localhost")
+s4 = .UDPSocket~new(0, "127.0.0.1")
+s6 = .UDPSocket~new(0, "::1")
+do 3
+  s4~send("4", "127.0.0.1", u~localPort)
+  s6~send("6", "::1", u~localPort)
+end
+call SysSleep 0.2
+order = ""
+do 6
+  order = order || u~receive~data
+end
+say (order~left(2)~pos("4") > 0 & order~left(2)~pos("6") > 0) length(order)
+u~close; s4~close; s6~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> 1 6
+
+# connected, it reaches the peer from the address of the peer's family, and
+# receives on that address alone until disconnect
+program
+u = .UDPSocket~new(0, "localhost")
+p = .UDPSocket~new(0, "127.0.0.1")
+s6 = .UDPSocket~new(0, "::1")
+u~connect("127.0.0.1", p~localPort)
+say u~localAddress
+s6~send("on ::1", "::1", u~localPort)
+p~send("from the peer", "127.0.0.1", u~localPort)
+u~receiveTimeout = 0.3
+say u~receive
+say u~receive
+u~disconnect
+say u~receive
+u~close; p~close; s6~close
+::requires "oosockets.cls"
+----
+rc> 0
+out> 127.0.0.1
+out> from the peer
+out> The NIL object
+out> on ::1
